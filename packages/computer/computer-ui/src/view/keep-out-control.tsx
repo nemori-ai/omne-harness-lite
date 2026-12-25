@@ -61,12 +61,12 @@ function useKeepOut(client: ComputerClient, tenant: TenantId) {
       live = false
     }
   }, [client, tenant, asked])
-  return [read, useCallback(() => setAsked(count => count + 1), [])] as const
+  return [read, useCallback(() => setAsked(count => count + 1), []), asked] as const
 }
 
 /** The applications an agent keeps out of: who put each there, one more, and those the person answered 始终禁止 to. */
 export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
-  const [read, again] = useKeepOut(client, tenant)
+  const [read, again, round] = useKeepOut(client, tenant)
   const changes = changesIn(subject.value)
   const told = read.kind === 'read' ? read.value : undefined
   const entries = entriesOf(changes, told?.given, told?.lookOnly)
@@ -107,7 +107,7 @@ export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
           </>
         )}
       </ReadBlock>
-      <WaysOff client={client} tenant={tenant} disabled={subject.disabled} />
+      <WaysOff client={client} tenant={tenant} disabled={subject.disabled} round={round} />
     </div>
   )
 }

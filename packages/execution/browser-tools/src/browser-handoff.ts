@@ -26,6 +26,7 @@ import {
   contextPort,
   handedBackText,
   handOverOptions,
+  onCard,
   tree,
   waitsForPerson,
   type Arguments,
@@ -96,13 +97,13 @@ function card(reason: string, page: PageBrief, returnAfterMs: number | null) {
   return {
     cardId: 'h1',
     kind: 'question',
-    title: reason,
-    description: `agent 需要你在这一页上做一件事：${reason}。到浏览器里按「接管」做完，再按「交还」；也可以在这里答一句。${waitsForPerson(returnAfterMs, '这一页')}`,
+    title: onCard(reason, 256, '这一页'),
+    description: `agent 需要你在这一页上做一件事：${onCard(reason, 3000, '这一页')}。到浏览器里按「接管」做完，再按「交还」；也可以在这里答一句。${waitsForPerson(returnAfterMs, '这一页')}`,
     declineConsequence: 'agent 收到你没有答复，会接着用这一页。',
     detail: {
       state: 'given',
       rows: [
-        { label: '页面', value: page.title === '' ? page.url : page.title },
+        { label: '页面', value: onCard(page.title || page.url, 500, '没有标题') },
         { label: '网站', value: site },
       ],
       typed: { kind: 'browser-tab', value: JSON.stringify({ tab: page.tab }) },

@@ -145,6 +145,9 @@ private final class Stamped: NSWindow {
     if order["hide"] != nil { return NSApp.hide(nil) }
     if let flash = order["flash"] as? [String: Double] { return self.flash(flash) }
     if let on = order["tick"] as? Bool { return bench.ticks.tick(on) }
+    if let on = order["sheet"] as? Bool { return hangs(on) }
+    if order["full"] != nil { return (acted ?? work)?.toggleFullScreen(nil) ?? () }
+    if order["shut"] != nil { return acted?.close() ?? () }
     marked = 0
     work?.stamps = 0
     acted?.stamps = 0
@@ -157,6 +160,12 @@ private final class Stamped: NSWindow {
     if !small { place(acted, wantedPlace()) }
   }
 
+  /// What an application asks before it goes on, hung on its window.
+  private func hangs(_ on: Bool) {
+    guard on else { return acted?.attachedSheet.map { acted?.endSheet($0) } ?? () }
+    let sheet = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 260, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+    acted?.beginSheet(sheet)
+  }
   private func put(_ how: String) {
     for one in NSDocumentController.shared.documents { one.close() }
     switch how {

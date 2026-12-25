@@ -256,7 +256,7 @@ const FAILURES: {
     kind: 'needs',
     why: 'the person has this window now, and nothing works on it, not even looking, until they give it back',
     first:
-      'go on with something else, you are told when it is back; or call Computer handoff on it to wait for them',
+      'call Computer handoff on it to wait for them; or go on with something else, and say in the end that this is left',
   }),
   away: ({ because }) => ABSENT[because],
 }

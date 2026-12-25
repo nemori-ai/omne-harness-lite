@@ -14,7 +14,14 @@ export function WaysOff({
   client,
   tenant,
   disabled,
-}: Readonly<{ client: ComputerClient; tenant: TenantId; disabled: boolean }>) {
+  round,
+}: Readonly<{
+  client: ComputerClient
+  tenant: TenantId
+  disabled: boolean
+  /** Goes up whenever the page around it reads anew. */
+  round: number
+}>) {
   const [ways, setWays] = useState<readonly ComputerWayOff[]>([])
   const [asked, setAsked] = useState(0)
   const [opening, setOpening] = useState<string | null>(null)
@@ -27,7 +34,7 @@ export function WaysOff({
     return () => {
       live = false
     }
-  }, [client, tenant, asked])
+  }, [client, tenant, asked, round])
   const open = async (off: ComputerWayOff) => {
     setOpening(nameOf(off))
     const { way, app } = off

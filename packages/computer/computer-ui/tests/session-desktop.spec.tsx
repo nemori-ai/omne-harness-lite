@@ -206,6 +206,19 @@ it('goes where the agent goes until the person picks a window, and stays with on
   expect(looks.of(SESSION)).toBeNull()
 })
 
+it('stays where the person went while they waited for the answer', async () => {
+  const { client, looks } = await shown([view('w1', { busy: true }), view('w2')])
+  let answers: (answer: unknown) => void = () => undefined
+  const slow = () => new Promise(resolve => (answers = resolve))
+  Object.assign(client, { 'lock-window': slow, 'return-window': slow })
+  await press('熔断')
+  fireEvent.click(screen.getByRole('tab', { name: /Plan w2/u }))
+  await settle()
+  answers({ outcome: 'succeeded', body: {} })
+  await settle()
+  expect([selected(), looks.of(SESSION)]).toEqual([expect.stringContaining('Plan w2'), 'w2'])
+})
+
 it('shows one that waits for the person first, and marks those of an agent that was sent out', async () => {
   const child = view('w3', { session: 'f'.repeat(64), busy: true })
   const { list } = await shown([child, view('w1')])
@@ -220,9 +233,11 @@ it('says so when the pictures broke, the window closed, or the system lets nobod
   await see({ kind: 'dark' })
   expect(text()).toContain('系统还没许 omne 录屏')
   expect(words()).toEqual(['接管', '熔断'])
+  expect(document.querySelector<HTMLElement>('canvas')?.hidden).toBe(true)
   sights[0]!.end({ kind: 'uncertain' })
   await settle()
   expect(text()).toContain('画面断了，正在重新连上')
+  expect(text()).not.toContain('录屏')
   cleanup()
   const other = await shown([view('w1')])
   other.sights[0]!.end({ kind: 'ended', reason: 'closed' })

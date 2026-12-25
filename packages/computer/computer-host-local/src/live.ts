@@ -24,7 +24,8 @@ export function helperLive(helper: Helper): DesktopLive {
     async watch(window, pixels) {
       watched.add(window)
       const { answer } = await helper.ask('watch', { window, pixels }, BEGIN_MS)
-      return answer === 'withheld' || answer === 'gone' ? answer : 'comes'
+      if (answer === null) return 'comes'
+      return answer === 'withheld' ? answer : 'gone'
     },
     async unwatch(window) {
       if (watched.delete(window)) await helper.ask('unwatch', { window }, BRIEF_MS)

@@ -467,7 +467,7 @@ export function createScriptedBrowserFacility(
   const turned = (tab: Tab, event: HandoverEvent): boolean => {
     const { state, effects } = stepHandover(handoverOf(tab.hold), event)
     tab.hold = state.hold
-    return effects.length === 0
+    return !effects.some(({ do: what }) => what === 'refuse')
   }
   const agentTab = (id: string): Tab | FacilityReason => {
     const tab = tabOf(id)

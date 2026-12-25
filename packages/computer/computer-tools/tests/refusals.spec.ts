@@ -150,7 +150,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'with-person': [
     { why: 'with-person', token: null },
-    'did not run: the person has this window now, and nothing works on it, not even looking, until they give it back. First go on with something else, you are told when it is back; or call Computer handoff on it to wait for them. Then send the same call again.',
+    'did not run: the person has this window now, and nothing works on it, not even looking, until they give it back. First call Computer handoff on it to wait for them; or go on with something else, and say in the end that this is left. Then send the same call again.',
   ],
   'away locked': [
     away('locked'),

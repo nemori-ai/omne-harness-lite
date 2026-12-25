@@ -1,4 +1,5 @@
 import type { DesktopAccount } from './account.ts'
+import { NotOnDisk } from './sides.ts'
 import type { Timers } from './timers.ts'
 
 const AGAIN_MS = 1000
@@ -16,7 +17,12 @@ export type AppLockDeps = Readonly<{
   changed: () => void
 }>
 
-type Lock = { readonly name: string; owed: readonly string[]; written: Promise<void> }
+type Lock = {
+  readonly name: string
+  owed: readonly string[]
+  written: Promise<void>
+  going: Promise<void> | undefined
+}
 
 export const isAppLock = (lock: string): boolean => lock.startsWith(MARK)
 
@@ -35,9 +41,9 @@ export class AppLocks {
   read(locks: Readonly<Record<string, readonly string[]>>): void {
     for (const [name, owed] of Object.entries(locks)) {
       const run = name.slice(MARK.length, name.lastIndexOf('|'))
-      const lock: Lock = { name, owed, written: Promise.resolve() }
+      const lock: Lock = { name, owed, written: Promise.resolve(), going: undefined }
       this.all.set(run, lock)
-      void this.tell(run, lock, Promise.resolve())
+      void this.tell(run, lock, Promise.resolve()).catch(() => undefined)
     }
   }
   has(run: string): boolean {
@@ -49,30 +55,35 @@ export class AppLocks {
 
   /** Answers once nothing more goes to the application and the disk has the lock. */
   async lock(run: string): Promise<void> {
+    await this.all.get(run)?.going
     const known = this.all.get(run)
     if (known !== undefined) return known.written
     const name = `${MARK}${run}|${this.deps.tenure}.${String((this.made += 1))}`
     const { scopes, over } = this.deps.cut(run)
-    const lock: Lock = { name, owed: scopes, written: Promise.resolve() }
+    const lock: Lock = { name, owed: scopes, written: Promise.resolve(), going: undefined }
     lock.written = this.kept(() => this.deps.account.lock(name, lock.owed))
     this.all.set(run, lock)
     this.deps.changed()
-    void this.tell(run, lock, over)
+    void this.tell(run, lock, over).catch(() => undefined)
     await Promise.all([over, lock.written])
   }
   /** It is off here only once it is off the disk too, or it would come back with the next one who keeps this. */
   async unlock(run: string): Promise<void> {
     const lock = this.all.get(run)
-    if (lock === undefined) return
+    if (lock !== undefined) await (lock.going ??= this.goes(run, lock))
+  }
+  private async goes(run: string, lock: Lock): Promise<void> {
     await lock.written
     await this.kept(() => this.deps.account.lock(lock.name, null))
-    if (this.all.get(run) !== lock) return
     this.all.delete(run)
     this.deps.changed()
   }
 
   private async kept(write: () => Promise<boolean>): Promise<void> {
-    while (!this.over && !(await write().catch(() => false))) await this.waits(AGAIN_MS)
+    while (!(await write().catch(() => false))) {
+      if (this.over) throw new NotOnDisk()
+      await this.waits(AGAIN_MS)
+    }
   }
   private waits(ms: number): Promise<void> {
     return new Promise(done => void this.deps.timers.after(ms, done))
@@ -80,7 +91,7 @@ export class AppLocks {
   private async tell(run: string, lock: Lock, over: Promise<unknown>): Promise<void> {
     await over
     await lock.written
-    const stands = () => !this.over && this.all.get(run) === lock
+    const stands = () => !this.over && lock.going === undefined
     while (stands() && lock.owed.length > 0) {
       for (const scope of lock.owed) {
         if (!(await this.deps.tell(scope, run, lock.name).catch(() => false))) continue

@@ -315,7 +315,6 @@ export class Desktop {
     const window = taken.window ?? (await this.chosen(scope, of, input.window))
     if ('kind' in window) return this.stopped(call) ?? window
     const seen = await this.eyes.look(window.id, null)
-    // The file itself is what was allowed, whatever address a window that shows it gives it.
     const isFile = taken.file !== undefined && window.document === taken.file
     const at = { run: taken.run, id: window.id, key: keyOf(taken.run, window) }
     const other = isFile ? undefined : await this.keptBack(known, at, input.allowed)
@@ -450,7 +449,9 @@ export class Desktop {
       changed: told,
       gone: seen.gone.length,
       more: appeared.length + changed.length - shown.length - told.length,
-      windows: seen.windows.map(window => infoOf(this.hold(scope, held, window).ref, window)),
+      windows: this.freeOf(held.run, seen.windows).map(window =>
+        infoOf(this.hold(scope, held, window).ref, window),
+      ),
     }
   }
 
@@ -520,10 +521,11 @@ export class Desktop {
   ): Promise<Answer<Readonly<{ released: number }>>> {
     const foreign = await this.foreign(tenant)
     if (foreign !== undefined) return foreign
-    const mine = this.scopes.get(scope)
-    const going = [...(mine?.keys() ?? [])].filter(ref => window === null || ref === window)
-    for (const ref of going) {
-      const { key } = mine!.get(ref)!
+    // Whoever opened one that the person has would take it from under their hands.
+    const going = [...(this.scopes.get(scope)?.values() ?? [])].filter(
+      ({ ref, key }) => (window === null || ref === window) && !this.keeper.isTheirs(key),
+    )
+    for (const { ref, key } of going) {
       this.keeper.holds.apply({ kind: 'let-go', scope, window: key })
       this.drop(scope, ref)
     }
@@ -566,11 +568,11 @@ export class Desktop {
   async takeBack(
     tenant: string,
     scope: string,
-    { token, answered }: Readonly<{ token: string; answered: boolean }>,
+    { token, answered, name }: Readonly<{ token: string; answered: boolean; name?: string }>,
   ): Promise<Answer<null>> {
     const kept = await this.kept(tenant)
     if (kept !== undefined) return kept
-    const window = this.keeper.givenWith(scope, token)
+    const window = this.keeper.givenWith(scope, token, name)
     if (window === undefined) return refused({ why: 'closed' })
     return (await this.keeper.sides.wake(window, token, answered))
       ? given(null)
@@ -723,10 +725,17 @@ export class Desktop {
     }
     const [only, ...others] = windows
     if (others.length === 0) return only!
-    const infos = windows.map(window => infoOf(this.hold(scope, of, window).ref, window))
+    const free = this.freeOf(of.run, windows)
+    if (free.length < 2) return free[0] ?? only!
+    const infos = free.map(window => infoOf(this.hold(scope, of, window).ref, window))
     return refused({ why: 'many-windows', windows: infos })
   }
 
+  private freeOf(run: string, windows: readonly SeenWindow[]): readonly SeenWindow[] {
+    return windows.filter(
+      window => this.keeper.keptBy({ run, window: keyOf(run, window) }) === undefined,
+    )
+  }
   private hold(scope: string, { run, app }: Of, { id, number }: SeenWindow): Held {
     const mine = this.scopes.get(scope) ?? new Map<WindowRef, Held>()
     const known = [...mine.values()].find(held => held.run === run && held.id === id)

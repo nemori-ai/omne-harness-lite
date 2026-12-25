@@ -198,7 +198,8 @@ export class Acting {
     const before = this.holds.may(window, scope)
     if (before === 'held') return no('held')
     if (before === 'closed') {
-      const effects = this.holds.apply({ kind: 'open', window, scope, now: this.timers.now() })
+      const now = this.timers.now()
+      const effects = this.holds.apply({ kind: 'open', window, scope, now, pastTheLimit: false })
       const refused = effects.find(effect => effect.do === 'refuse')
       if (refused !== undefined) return no(refused.why === 'unread' ? 'no-record' : refused.why)
       if (seenBefore) this.holds.apply({ kind: 'looked', window })

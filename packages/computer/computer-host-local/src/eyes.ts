@@ -67,6 +67,7 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       (await askApp('windows', { run }, waits.briefMs)).answer as Awaited<
         ReturnType<DesktopEyes['windows']>
       >,
+    mayBeThere: (run, number) => ask<boolean>('there', { run, number }, waits.briefMs),
     whereabouts: () => ask<Whereabouts>('whereabouts', {}, waits.briefMs),
     async site(window) {
       const { answer } = await askApp('site', { window }, waits.lookMs)

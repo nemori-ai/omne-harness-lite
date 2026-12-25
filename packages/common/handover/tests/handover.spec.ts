@@ -319,11 +319,11 @@ describe('in any order', () => {
       if (each.kind === 'wake') expect(each.answered).toBe(true)
     })
   })
-  it('work is cut off wherever the person takes or locks what the agent was at', () => {
+  it('work is cut off wherever the person takes or locks what the agent was at, or it asks them there itself', () => {
     always((before, { kind }, { effects }) => {
       const cuts = effects.some(effect => effect.do === 'cut')
       if (kind === 'take') expect(cuts).toBe(before.hold.holder === 'agent')
-      else expect(cuts).toBe(kind === 'lock' && !barred(before))
+      else expect(cuts).toBe((kind === 'lock' || kind === 'ask') && !barred(before))
     })
   })
 })

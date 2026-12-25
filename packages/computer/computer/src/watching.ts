@@ -13,6 +13,7 @@ import type {
   WindowSight,
   WindowSights,
 } from '@omne-harness/computer-contract'
+import { randomInt } from 'node:crypto'
 import type { DesktopEyes } from './eyes.ts'
 import { seenNow } from './seen-window.ts'
 import type { LiveNews } from './live.ts'
@@ -42,7 +43,7 @@ type Viewer = {
 }
 
 type Parts = Readonly<{
-  eyes: Pick<DesktopEyes, 'windows' | 'live'>
+  eyes: Pick<DesktopEyes, 'windows' | 'mayBeThere' | 'live'>
   timers: Timers
   holdOf: (window: string) => PersonHoldView
   closed: (window: string) => void
@@ -54,7 +55,8 @@ export class Watching {
   private readonly parts: Parts
   private readonly windows = new Map<string, Watched>()
   private readonly viewers = new Map<number, Viewer>()
-  private came = 0
+  /** Not from one on: a watch kept with who held this before is nobody's here, least of all another's. */
+  private came = randomInt(2 ** 47)
 
   constructor(parts: Parts) {
     this.parts = parts

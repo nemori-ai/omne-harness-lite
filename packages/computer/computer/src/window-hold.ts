@@ -21,7 +21,7 @@ export type HoldState = Readonly<{
 type OfWindow<K extends string> = Readonly<{ kind: K; window: string }>
 export type HoldEvent =
   | Readonly<{ kind: 'read'; rows: Readonly<Record<string, string>>; now: number }>
-  | (OfWindow<'open'> & Readonly<{ scope: string; now: number }>)
+  | (OfWindow<'open'> & Readonly<{ scope: string; now: number; pastTheLimit: boolean }>)
   | OfWindow<'written' | 'not-written' | 'begun' | 'looked' | 'closed'>
   /** No key of the batch comes any more, or the helper is `lost` and nobody can say so. `unsure`: something was sent of
    * which nobody knows what became. */
@@ -97,13 +97,16 @@ function leavers(from: Step): Step {
   return step
 }
 
-function open(state: HoldState, window: string, scope: string, now: number): Step {
+function open(
+  state: HoldState,
+  { window, scope, now, pastTheLimit }: Extract<HoldEvent, { kind: 'open' }>,
+): Step {
   if (!state.read) return refuse(state, window, 'unread')
   if (state.leaving.includes(scope)) return refuse(state, window, 'closed')
   const hold = state.windows[window]
   if (hold !== undefined && hold.owner !== null && hold.owner !== scope)
     return refuse(state, window, 'held')
-  if (hold?.owner !== scope && of(state, scope).length >= WINDOWS_A_SCOPE)
+  if (!pastTheLimit && hold?.owner !== scope && of(state, scope).length >= WINDOWS_A_SCOPE)
     return refuse(state, window, 'full')
   const { state: next, effects } = kept(state, window, {
     ...(hold ?? { ...FREE, disk: null }),
@@ -145,7 +148,7 @@ function ofWindow(state: HoldState, hold: Hold, event: Extract<HoldEvent, { wind
         hold.owner === event.scope ? put(state, window, { ...hold, going: true }) : state,
       )
     case 'open':
-      return open(state, window, event.scope, event.now)
+      return open(state, event)
   }
 }
 
@@ -203,7 +206,7 @@ export function stepHold(state: HoldState, event: HoldEvent): Step {
       return still({ ...state, orphan: true, windows: Object.fromEntries(resting) })
     }
     case 'open':
-      return open(state, event.window, event.scope, event.now)
+      return open(state, event)
     default: {
       const hold = state.windows[event.window]
       return hold === undefined ? still(state) : leavers(ofWindow(state, hold, event))

@@ -77,16 +77,19 @@ export class Keeper {
       off: this.off,
       marks: { wanted: at => this.marks.wanted(at), tell: (at, step) => this.marks.tell(at, step) },
     })
-    const changed = () => this.changed()
+    const changed = () => {
+      this.widened()
+      this.changed()
+    }
     this.sides = new Sides({
       account,
       timers,
       tenure,
-      changed,
+      changed: () => this.changed(),
       close,
       cut: window => {
-        const taken = this.sides.of(window)?.hold.holder === 'person'
-        const { over } = this.cut(({ at }) => at?.window === window, taken ? 'taken' : 'locked')
+        const why = this.isTheirs(window) ? 'taken' : 'locked'
+        const { over } = this.cut(({ at }) => at?.window === window, why)
         holds.apply({ kind: 'unseen', windows: [window] })
         return over
       },
@@ -97,10 +100,7 @@ export class Keeper {
       account,
       timers,
       tenure,
-      changed: () => {
-        this.widened()
-        changed()
-      },
+      changed,
       cut: run => {
         const { scopes, over } = this.cut(({ at }) => at?.run === run, 'locked')
         const mine = holds.all.filter(([window]) => runOf(window) === run)
@@ -122,12 +122,11 @@ export class Keeper {
       },
       tell: async (scope, name) =>
         (await tell(scope, { name, what: 'everything', at: {} })) !== 'not-told',
-      changed: () => this.widened(),
+      changed,
     })
     guard.listen(event => {
       if (this.over) return
       if (event.kind === 'lost') {
-        // A batch between two steps would not notice, and go on where others may be by then.
         this.acting.cut(() => true, 'helper')
         holds.apply({ kind: 'helper-lost' })
       }
@@ -178,6 +177,8 @@ export class Keeper {
     const all = locks.filter(([lock]) => !isAppLock(lock))
     this.locks.read(Object.fromEntries(all), await guard.boxed())
     this.widened()
+    for (const [window, { hold }] of this.sides.windows)
+      if (hold.holder === 'person' && this.ownerOf(window) === undefined) this.sides.left(window)
     return true
   }
   private widened(): void {
@@ -208,14 +209,25 @@ export class Keeper {
       return scope === undefined ? [] : [[window, scope] as const]
     })
   }
+  /** What the person has stays under the session it was shown for, though that only looked at it. */
+  async take(window: string, returnAfterMs: number | null): Promise<void> {
+    const [scope, now] = [this.ownerOf(window), this.parts.timers.now()]
+    if (scope !== undefined)
+      this.holds.apply({ kind: 'open', window, scope, now, pastTheLimit: true })
+    await this.sides.take(window, returnAfterMs)
+  }
+  isTheirs(window: string): boolean {
+    return this.sides.of(window)?.hold.holder === 'person'
+  }
   holdFor(window: string, scope: string): 'held' | 'full' | 'closed' | 'no-record' | undefined {
     if (this.holds.may(window, scope) === 'held') return 'held'
-    const effects = this.holds.apply({ kind: 'open', window, scope, now: this.parts.timers.now() })
+    const now = this.parts.timers.now()
+    const effects = this.holds.apply({ kind: 'open', window, scope, now, pastTheLimit: false })
     const refused = effects.find(effect => effect.do === 'refuse')
     return refused && (refused.why === 'unread' ? 'no-record' : refused.why)
   }
-  /** The window a scope gave to the person with this token, or that they gave back as the answer to it. */
-  givenWith(scope: string, token: string): string | undefined {
+  givenWith(scope: string, token: string, name?: string): string | undefined {
+    if (name !== undefined && this.ownerOf(name) === scope) return name
     const has = ({ hold, reply }: Handover) =>
       reply?.token === token || (hold.holder === 'person' && hold.token === token)
     return this.sides.windows.find(([one, side]) => has(side) && this.ownerOf(one) === scope)?.[0]

@@ -107,7 +107,10 @@ function Windows({
         view={shown}
         allLocked={locked}
         onTurned={(turn, answer) => {
-          if (answer.outcome === 'succeeded' && turn !== 'lock-app' && turn !== 'unlock-app')
+          // They may have gone to another window while they waited for the answer.
+          const stayed = looks.of(session) === picked
+          const wide = turn === 'lock-app' || turn === 'unlock-app'
+          if (answer.outcome === 'succeeded' && stayed && !wide)
             // Taken, the window is where the person is; given back, they go where the agent goes again.
             looks.pick(session, turn === 'done' || turn === 'cannot' ? null : shown.window)
           onTurned()

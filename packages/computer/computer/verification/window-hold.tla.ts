@@ -39,7 +39,7 @@ export const doRead = () => {
 }
 export const doOpen = (scope: Scope, window: Window) => {
   if (left.includes(scope) || !take()) return
-  apply({ kind: 'open', window, scope, now })
+  apply({ kind: 'open', window, scope, now, pastTheLimit: false })
 }
 export const doLooked = (window: Window) => {
   if (!state.orphan && state.windows[window]?.seen === false && take())

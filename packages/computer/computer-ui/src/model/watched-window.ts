@@ -86,11 +86,12 @@ export class WatchedWindow {
     this.#pixels = pixels
     this.#sights.look(pixels)
   }
-  /** Nobody looks: no picture is taken for them. */
+  /** Nobody looks: no picture is taken for them, and what was known of it is not known to be so when they come back. */
   leave(): void {
     this.#pixels = undefined
     this.#sights.leave()
     this.#shows(null)
+    this.#set({ link: 'reading', hold: null, title: null })
   }
 
   #shows(agent: AgentStep | null): void {

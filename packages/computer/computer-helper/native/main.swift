@@ -32,11 +32,16 @@ private struct Sent: @unchecked Sendable {
 }
 
 private struct Unknown: Error {}
+/// A film, and whether it has begun: whoever comes while it begins is told of that, too.
+private struct Running {
+  let film: Film
+  let begun: Task<Void, Error>
+}
 
 @MainActor final class Helper {
   private let channel: Channel
   private let pictures: Channel
-  private var films: [String: Film] = [:]
+  private var films: [String: Running] = [:]
   private var watched: Set<String> = []
   private let began = ProcessInfo.processInfo.systemUptime
   private let lock = DesktopLock()
@@ -102,7 +107,9 @@ private struct Unknown: Error {}
     case "windows":
       guard let run = Run(name: word("run")) else { throw Refused.gone }
       return (try await windows.windows(of: run), nil)
-    case "whereabouts": return (whereabouts() as Any? ?? NSNull(), nil)
+    case "there":
+      return (Run(name: word("run")).map { windows.mayBeThere(word("number"), of: $0) } ?? false, nil)
+    case "whereabouts": return (await whereabouts() as Any? ?? NSNull(), nil)
     case "site":
       return (await site(word("window")) as Any? ?? NSNull(), nil)
     case "look":
@@ -128,9 +135,9 @@ private struct Unknown: Error {}
     case "watch": try await watch(word("window"), pixels: ask["pixels"] as? Double ?? 1)
     case "unwatch":
       watched.remove(word("window"))
-      films[word("window")]?.rest()
+      films[word("window")]?.film.rest()
       ends(word("window"))
-    case "seen": films[word("window")]?.seen(ask["number"] as? Int ?? 0)
+    case "seen": films[word("window")]?.film.seen(ask["number"] as? Int ?? 0)
     case "present": return (["came": try await present(word("window"))], nil)
     case "act": return (try await act(ask), nil)
     case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
@@ -166,32 +173,63 @@ private struct Unknown: Error {}
 
   /// Whoever goes from one window to the next comes back often, and while one stream ends the system starts no other.
   private func ends(_ id: String) {
-    guard let film = films[id] else { return }
+    guard let film = films[id]?.film else { return }
     Task { @MainActor in
       try? await Task.sleep(for: .milliseconds(1500))
-      guard films[id] === film, !watched.contains(id) else { return }
-      films.removeValue(forKey: id)?.end()
+      guard !watched.contains(id) else { return }
+      if forgets(film) { film.end() }
     }
+  }
+  @discardableResult private func forgets(_ film: Film) -> Bool {
+    guard films[film.id]?.film === film else { return false }
+    films[film.id] = nil
+    return true
   }
   private func watch(_ id: String, pixels: Double) async throws {
     guard CGPreflightScreenCaptureAccess() else { throw Refused.withheld }
     watched.insert(id)
-    if let film = films[id] { return film.look(pixels: pixels) }
-    let window = try await windows.ask(id) { $0 }
-    guard watched.contains(id) else { return }
-    if let film = films[id] { return film.look(pixels: pixels) }
-    let film = Film(window, pixels: pixels) { [pictures] in pictures.send($0, bytes: $1) }
-    films[id] = film
-    do { try await film.begin() } catch {
-      if films[id] === film { films[id] = nil }
+    if films[id] == nil {
+      let window = try await windows.ask(id) { $0 }
+      guard watched.contains(id) else { return }
+      if films[id] == nil { films[id] = begins(window, pixels) }
+    }
+    guard let running = films[id] else { return }
+    running.film.look(pixels: pixels)
+    do { try await running.begun.value } catch {
+      forgets(running.film)
       throw error
     }
+  }
+  private func begins(_ window: Window, _ pixels: Double) -> Running {
+    let film = Film(window, pixels: pixels, send: { [pictures] in pictures.send($0, bytes: $1) }) { [weak self, id = window.id] in
+      Task { @MainActor in
+        if let film = self?.films[id]?.film, film.isOver { self?.forgets(film) }
+      }
+    }
+    return Running(film: film, begun: Task { try await film.begin() })
+  }
+
+  /// The window the person is at, and how long they have touched nothing: by hand or from afar. What this helper sends goes to
+  /// one process alone, and is not among what is counted here.
+  private func whereabouts() async -> [String: Any]? {
+    let pid = frontPid()
+    guard let run = NSRunningApplication(processIdentifier: pid).flatMap({ Run($0) }),
+      let front = inOrder().first(where: { $0.pid == pid }), let any = CGEventType(rawValue: ~0)
+    else { return nil }
+    let idle = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
+    let window = (try? await windows.under(front.id, of: run)) ?? front.id
+    return ["run": run.name, "number": named(window, of: pid), "idleMs": Int(idle * 1000)]
   }
 
   private func present(_ id: String) async throws -> String {
     guard AXIsProcessTrusted() else { return "not-shown" }
+    let asked = ProcessInfo.processInfo.systemUptime
     do {
-      return try await windows.ask(id) { [seat] window in comesForward(window, seat) ? "shown" : "not-shown" }
+      return try await windows.ask(id) { [seat] window in
+        // Whoever pressed for it long ago is somewhere else by now, and would be dragged away from there.
+        guard ProcessInfo.processInfo.systemUptime - asked < 2 else { return "not-shown" }
+        return comesForward(window, seat) ? "shown" : "not-shown"
+      }
     } catch Refused.gone { return "gone" } catch is Refused { return "not-shown" }
   }
 

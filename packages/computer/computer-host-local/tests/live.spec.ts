@@ -52,10 +52,11 @@ describe('the pictures of a window', () => {
     ])
   })
 
-  it('are said to be withheld, or the window to be gone', async () => {
-    const answers = ['withheld', 'gone']
+  it('are said to be withheld, or not to come: also where the application does not answer', async () => {
+    const answers = ['withheld', 'gone', 'no-answer']
     const { live } = world(() => ({ answer: answers.shift() }))
-    expect([await live.watch('a', 1), await live.watch('b', 1)]).toEqual(['withheld', 'gone'])
+    const said = [await live.watch('a', 1), await live.watch('b', 1), await live.watch('c', 1)]
+    expect(said).toEqual(['withheld', 'gone', 'gone'])
   })
 
   it.each([

@@ -60,6 +60,33 @@ describe('handoff', () => {
     expect(account.sides).toEqual({})
   })
 
+  it.each([
+    ['o1', 'done', 'the person gave the window back'],
+    ['o2', 'cannot', 'the person cannot do it; find another way'],
+  ] as const)('has it back from beside the window too, with %s', async (answers, did, said) => {
+    const { call, asks, desktop, key, read } = await opened()
+    const meanwhile = async () => {
+      const window = key()
+      await desktop.person.giveBack('mine', window, did)
+      await desktop.person.replied('mine', { window, token: 'call-7', heard: true })
+    }
+    const { text } = await call('handoff', asks, { answers, meanwhile })
+    expect(text).toMatch(/^done Computer handoff/u)
+    expect(text).toContain(said)
+    expect(await read()).toContain('Lisbon')
+  })
+
+  it('brings a card for a reason and a title of any length', async () => {
+    const { call, asks, paper } = await opened()
+    paper.apps[0]!.windows[0]!.title = '长'.repeat(900)
+    const { card } = await call('handoff', { ...asks, reason: '🙂'.repeat(5000) })
+    const { questions } = JSON.parse(writeJsonText(card as never))
+    const { title, description, detail } = questions[0]
+    expect([...title]).toHaveLength(256)
+    expect([...description].length).toBeLessThan(4096)
+    expect([...detail.rows[1]!.value]).toHaveLength(500)
+  })
+
   it('stays with the person who took it over before the card was answered', async () => {
     const { call, asks, desktop, key, read } = await opened()
     const meanwhile = async () => {

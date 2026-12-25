@@ -15,6 +15,10 @@ export const handOverOptions = (thing: string) => [
   { id: CANNOT, label: '做不了', description: '这件事我做不了，agent 要换个办法。' },
 ]
 
+/** So much of a text that others wrote as a card takes in one place: no card comes of one that is empty or too long. */
+export const onCard = (text: string, most: number, none: string): string =>
+  text === '' ? none : [...text.toWellFormed()].slice(0, most).join('')
+
 export const waitsForPerson = (ms: number | null, thing: string): string =>
   ms === null
     ? '不处理，它会一直等你。'

@@ -27,8 +27,7 @@ let waits = false
 const step = (event: HandoverEvent) => {
   const next = stepHandover(state, event)
   const { state: to, effects } = next
-  if (barred(to) && !barred(state) && event.kind !== 'ask')
-    if (!effects.some(effect => effect.do === 'cut')) bad = true
+  if (barred(to) && !barred(state)) if (!effects.some(effect => effect.do === 'cut')) bad = true
   if (to.owed !== state.owed) word = to.owed?.what ?? null
   state = {
     ...to,
@@ -66,7 +65,8 @@ const doTouch = () => {
 
 const doAsk = () => {
   if (asleep || state.reply !== null || card === 'waits') return
-  if (step({ kind: 'ask', token: 'c', returnAfterMs: 1, now: 0 }).length > 0) return
+  const effects = step({ kind: 'ask', token: 'c', returnAfterMs: 1, now: 0 })
+  if (effects.some(effect => effect.do === 'refuse')) return
   card = 'waits'
   asleep = true
   waits = false

@@ -5,7 +5,7 @@ import type { Timers } from './timers.ts'
 const LOOK_MS = 10_000
 
 type Parts = Readonly<{
-  eyes: Pick<DesktopEyes, 'windows' | 'whereabouts'>
+  eyes: Pick<DesktopEyes, 'windows' | 'mayBeThere' | 'whereabouts'>
   timers: Timers
   /** The windows the person has now. */
   windows: () => readonly string[]

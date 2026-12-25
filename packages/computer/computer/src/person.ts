@@ -12,7 +12,7 @@ import type {
 import type { DesktopEyes } from './eyes.ts'
 import type { DesktopGuard } from './guard.ts'
 import type { Keeper } from './keeper.ts'
-import { keyOf, runOf, seenNow } from './seen-window.ts'
+import { hasClosed, keyOf, runOf, seenNow } from './seen-window.ts'
 import type { Timers } from './timers.ts'
 import { Watching } from './watching.ts'
 import { WithPerson } from './with-person.ts'
@@ -28,6 +28,7 @@ type Parts = Readonly<{
   kept: (tenant: string) => Promise<Refused | undefined>
 }>
 
+const COMES_WITHIN_MS = 3_000
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
 const refused = (refusal: Refusal): Refused => ({ kind: 'refused', refusal })
 
@@ -48,9 +49,11 @@ export class PersonSide {
   private readonly theirs: WithPerson
   private hears: () => void = () => {}
   private told = ''
+  private readonly timers: Timers
 
   constructor({ eyes, guard, timers, keeper, kept }: Parts) {
     this.eyes = eyes
+    this.timers = timers
     this.guard = guard
     this.keeper = keeper
     this.kept = kept
@@ -85,8 +88,9 @@ export class PersonSide {
   async take(tenant: string, window: string, returnAfterMs: number | null): Promise<PersonDid> {
     const kept = await this.personAt(tenant, window)
     if (kept !== undefined) return kept
-    await this.keeper.sides.take(window, returnAfterMs)
-    return this.handed(window)
+    const pressedAt = this.timers.now()
+    await this.keeper.take(window, returnAfterMs)
+    return this.handed(window, pressedAt)
   }
   async lock(tenant: string, at: LockAt): Promise<PersonDid> {
     const kept = await this.personAt(tenant, 'window' in at ? at.window : undefined)
@@ -99,8 +103,9 @@ export class PersonSide {
     const kept = await this.personAt(tenant, 'window' in at ? at.window : undefined)
     if (kept !== undefined) return kept
     if ('app' in at) return (await this.keeper.apps.unlock(at.app), given(null))
+    const pressedAt = this.timers.now()
     await this.keeper.sides.unlock(at.window)
-    return this.handed(at.window)
+    return this.handed(at.window, pressedAt)
   }
   async giveBack(
     tenant: string,
@@ -137,13 +142,19 @@ export class PersonSide {
       if (typeof all === 'string') continue
       for (const window of all) titled.set(keyOf(run, window), window.title)
     }
+    const closed = new Set<string>()
+    for (const [window] of keys)
+      if (
+        !titled.has(window) &&
+        answered.has(runOf(window)) &&
+        (await hasClosed(this.eyes, window))
+      )
+        closed.add(window)
+    for (const window of closed) this.keeper.closed(window)
     const windows = keys.flatMap(([window, scope]): PersonWindow[] => {
+      if (closed.has(window)) return []
       const run = runOf(window)
       const title = titled.get(window)
-      if (title === undefined && answered.has(run)) {
-        this.keeper.closed(window)
-        return []
-      }
       const app = { run, name: names.get(run) ?? '', locked: this.keeper.apps.has(run) }
       const [hold, busy] = [holdView(this.keeper, window), this.keeper.busy(window)]
       return [{ window, scope, app, title: title ?? '', busy, hold }]
@@ -195,11 +206,13 @@ export class PersonSide {
     return known ? undefined : refused({ why: 'closed' })
   }
   /** Where the person is to work in it now, it comes before them; one that does not say anything is theirs all the same. */
-  private async handed(window: string): Promise<PersonDid> {
+  private async handed(window: string, pressedAt: number): Promise<PersonDid> {
     const side = this.keeper.sides.of(window)
     if (side === undefined || !operable(side.hold)) return given(null)
     const seen = await seenNow(this.eyes, window)
     if (seen === 'unsure') return given(null)
+    const mayBeElsewhere = this.timers.now() - pressedAt > COMES_WITHIN_MS
+    if (mayBeElsewhere) return given(null)
     const came =
       seen === 'gone' ? seen : await this.guard.present(seen.id).catch(() => 'not-shown' as const)
     if (came !== 'gone') return given(null)

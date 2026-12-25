@@ -129,14 +129,20 @@ function replied(state: Handover, token: string, heard: boolean): HandoverStep {
   return still(tells ? say(next, 'returned') : next)
 }
 
-function ask(state: Handover, token: string, returnAfterMs: number | null, now: number) {
+function ask(
+  state: Handover,
+  token: string,
+  returnAfterMs: number | null,
+  now: number,
+): HandoverStep {
   const held = person(state.hold)
   if (held !== undefined && held.token !== null) return refuse(state, 'asked-already')
   const hold: Hold = held
     ? { ...held, token }
     : { holder: 'person', locked: state.hold.locked, operating: false, why: 'card', token }
-  const turn = barred(state) ? state.turn : state.turn + 1
-  return still({ ...state, hold, turn, reply: null, returnAfterMs, touchedAt: now })
+  const next = { ...state, hold, reply: null, returnAfterMs, touchedAt: now }
+  if (barred(state)) return still(next)
+  return { state: { ...next, turn: state.turn + 1 }, effects: [{ do: 'cut' }] }
 }
 function wake(state: Handover, token: string, answered: boolean, now: number): HandoverStep {
   const held = person(state.hold)

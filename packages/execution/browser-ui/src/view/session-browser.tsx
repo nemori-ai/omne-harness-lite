@@ -142,7 +142,8 @@ function Tabs({
         view={shown}
         onOpen={onOpen}
         onTurned={(turn, answer) => {
-          if (answer.outcome === 'succeeded')
+          // They may have gone to another tab while they waited for the answer.
+          if (answer.outcome === 'succeeded' && looks.of(session) === picked)
             // Taken, the tab is where the person is; given back, they go where the agent goes again.
             looks.pick(session, turn === 'done' || turn === 'cannot' ? null : shown.tab)
           onSettled({ outcome: 'succeeded' })

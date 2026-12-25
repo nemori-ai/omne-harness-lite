@@ -60,7 +60,8 @@ export interface DesktopFacility<P> {
   give(
     request: Asked<P, { window: WindowRef; token: string; returnAfterMs: number | null }>,
   ): Told<GivenWindow>
-  takeBack(request: Asked<P, { token: string; answered: boolean }>): Told<null>
+  /** `name`: the window as `give` named it. */
+  takeBack(request: Asked<P, { token: string; answered: boolean; name?: string }>): Told<null>
   /** Stops what this scope has under way, between two keys, and answers once no more of it comes. */
   stop(request: Asked<P>): Told<Readonly<{ stopped: number }>>
   /** Brings up what the system asks before it gives a permission. Only a person's own click leads here. */

@@ -6,6 +6,7 @@ export {
   HANDED_BACK,
   handedBackText,
   handOverOptions,
+  onCard,
   waitsForPerson,
   type CardWaits,
 } from './hand-over-card.ts'

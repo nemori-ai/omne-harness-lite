@@ -27,6 +27,7 @@ export type ScriptedWindow = {
   building?: boolean
   asks?: boolean
   document?: string
+  onAnotherDesktop?: boolean
 }
 export type ScriptedApp = {
   facts: AppFacts
@@ -181,7 +182,8 @@ export function scriptedEyes(
       if (app === undefined) return 'gone'
       if (app.withheld === true) return 'withheld'
       if (app.hangs === true) return 'no-answer'
-      return app.windows.map(({ id, title, onScreen = true, asks = false, document = null }) => ({
+      const listed = app.windows.filter(({ onAnotherDesktop }) => onAnotherDesktop !== true)
+      return listed.map(({ id, title, onScreen = true, asks = false, document = null }) => ({
         id,
         title,
         width: 800,
@@ -192,6 +194,10 @@ export function scriptedEyes(
         number: `n${id}`,
       }))
     },
+    mayBeThere: async (run, number) =>
+      desktop.apps.some(
+        app => app.run === run && app.windows.some(({ id }) => `n${id}` === number),
+      ),
     whereabouts: async () => desktop.personAt,
     async site(id) {
       note(`site ${id}`)

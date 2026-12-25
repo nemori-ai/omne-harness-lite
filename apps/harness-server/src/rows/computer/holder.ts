@@ -28,7 +28,6 @@ import {
   matchAsked,
   type BodyHandle,
   type Locality,
-  type Signal,
 } from '../../locality/index.ts'
 import { within } from '../../locality/within.ts'
 import { registeredTenants } from '../registered-tenants.ts'
@@ -141,11 +140,12 @@ function holdHere(
   return { handle, withdraw }
 }
 
-const CHANGED_SIGNAL = 'computer.changed'
-/** What is known here of changes, and said to the other processes; a burst of them is one. */
+const CHANGED_TOPIC = 'computer.changed'
+type Told = Readonly<{ slot: string; tenant: string }>
+/** Said to every process, for any of them may serve whoever looks on; a burst of changes is one. */
 function changesOf(tenants: () => Promise<string | undefined>) {
   const listening = new Map<string, Set<() => void>>()
-  let signal: Signal | undefined
+  let others: ((tenant: string) => void) | undefined
   let owed = false
   const hear = (tenant: string) => {
     for (const changed of listening.get(tenant) ?? []) changed()
@@ -167,18 +167,28 @@ function changesOf(tenants: () => Promise<string | undefined>) {
         void tenants().then(tenant => {
           if (tenant === undefined) return
           hear(tenant)
-          signal?.emit(tenant)
+          others?.(tenant)
         })
       })
     },
     over(locality: Locality) {
-      const made = locality.signal(CHANGED_SIGNAL)
-      const stop = made.subscribe(hear)
-      signal = made
+      const body = locality.body<Told, true>(
+        CHANGED_TOPIC,
+        ({ slot }) => ({ kind: 'slot', slot }),
+        {
+          answer: async ({ tenant }) => (hear(tenant), true),
+          read: () => true,
+          drop: () => undefined,
+        },
+      )
+      const says = (tenant: string) => {
+        for (const slot of locality.slots())
+          if (slot !== locality.selfSlot()) void body.ask({ slot, tenant }).catch(() => undefined)
+      }
+      others = says
       return () => {
-        if (signal === made) signal = undefined
-        stop()
-        made.withdraw()
+        if (others === says) others = undefined
+        body.withdraw()
       }
     },
   }

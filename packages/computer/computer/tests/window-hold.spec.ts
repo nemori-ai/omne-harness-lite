@@ -22,11 +22,12 @@ const run = (events: readonly HoldEvent[], from: HoldState = HOLD_START) => {
   return { state, effects, last: effects.at(-1) }
 }
 const ready: readonly HoldEvent[] = [{ kind: 'read', rows: {}, now: 0 }, { kind: 'orphan-gone' }]
-const open = (scope: string, window: string, now = 0): HoldEvent => ({
+const open = (scope: string, window: string, now = 0, pastTheLimit = false): HoldEvent => ({
   kind: 'open',
   window,
   scope,
   now,
+  pastTheLimit,
 })
 const has = (scope: string, window: string): readonly HoldEvent[] => [
   open(scope, window),
@@ -156,7 +157,13 @@ const scope = fc.constantFrom(...SCOPES)
 const event: fc.Arbitrary<HoldEvent> = fc.oneof(
   {
     weight: 3,
-    arbitrary: fc.record({ kind: fc.constant('open' as const), window, scope, now: fc.nat(9) }),
+    arbitrary: fc.record({
+      kind: fc.constant('open' as const),
+      window,
+      scope,
+      now: fc.nat(9),
+      pastTheLimit: fc.boolean(),
+    }),
   },
   {
     weight: 4,

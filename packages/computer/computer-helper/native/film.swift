@@ -40,9 +40,12 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
   private var unchanged = 0
   private var over = false
   private var rests = false
+  private let broke: @Sendable () -> Void
 
-  init(_ window: Window, pixels: Double, send: @escaping @Sendable ([String: Any], Data?) -> Void) {
-    (id, number, self.pixels, self.send) = (window.id, window.number, pixels, send)
+  init(
+    _ window: Window, pixels: Double, send: @escaping @Sendable ([String: Any], Data?) -> Void, broke: @escaping @Sendable () -> Void
+  ) {
+    (id, number, self.pixels, self.send, self.broke) = (window.id, window.number, pixels, send, broke)
   }
 
   func begin() async throws {
@@ -53,6 +56,8 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     try await made.startCapture()
     let late = queue.sync { () -> Bool in
       stream = made
+      // Whoever came meanwhile may see more of it than the one it was begun for.
+      if !over { refit() }
       return over
     }
     if late { try? await made.stopCapture() }
@@ -75,6 +80,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
       settles()
     }
   }
+  var isOver: Bool { queue.sync { over } }
   func rest() { queue.async { [self] in rests = true } }
   func end() { queue.async { [self] in close() } }
 
@@ -105,9 +111,10 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     return settings
   }
   private func refit() {
+    guard let stream else { return }
     let before = size
     let settings = fitted()
-    guard size != before, let stream else { return }
+    guard size != before else { return }
     Task { try? await stream.updateConfiguration(settings) }
   }
 
@@ -115,6 +122,7 @@ final class Film: NSObject, SCStreamOutput, SCStreamDelegate, @unchecked Sendabl
     queue.async { [self] in
       guard !over else { return }
       close()
+      broke()
       send(["event": "over", "window": id], nil)
     }
   }

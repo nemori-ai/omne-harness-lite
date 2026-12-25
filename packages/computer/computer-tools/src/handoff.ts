@@ -12,6 +12,7 @@ import type { FacilityResult } from '@omne-harness/execution-environment-contrac
 import {
   handedBackText,
   handOverOptions,
+  onCard,
   tree,
   waitsForPerson,
   type Arguments,
@@ -48,13 +49,16 @@ export async function unlessLeft<T>(
   return back.kind === 'done' && back.value.kind === 'given' ? ask() : answer
 }
 
-type Waiting = Readonly<{ window: string; token: string }>
+type Waiting = Readonly<{ window: string; token: string; name: string }>
 const encoder = new TextEncoder()
 function readWaiting(bytes: Uint8Array): Waiting | undefined {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes)
-    const { window, token } = JSON.parse(text) as Record<string, unknown>
-    return typeof window === 'string' && typeof token === 'string' ? { window, token } : undefined
+    const kept = JSON.parse(text) as Record<keyof Waiting, unknown>
+    const { window, token, name } = kept
+    return [window, token, name].every(one => typeof one === 'string')
+      ? (kept as Waiting)
+      : undefined
   } catch {
     return undefined
   }
@@ -65,14 +69,14 @@ function card(reason: string, at: GivenWindow, returnAfterMs: number | null) {
   return {
     cardId: 'h1',
     kind: 'question',
-    title: reason,
-    description: `agent 需要你在这扇窗口里做一件事：${reason}。在会话侧栏里按「接管」，窗口会到你面前，做完按「交还」；直接去窗口里做也行，做完在这里答一句。${waitsForPerson(returnAfterMs, THING)}`,
+    title: onCard(reason, 256, THING),
+    description: `agent 需要你在这扇窗口里做一件事：${onCard(reason, 3000, THING)}。在会话侧栏里按「接管」，窗口会到你面前，做完按「交还」；直接去窗口里做也行，做完在这里答一句。${waitsForPerson(returnAfterMs, THING)}`,
     declineConsequence: 'agent 收到你没有答复，会接着用这扇窗口。',
     detail: {
       state: 'given',
       rows: [
-        { label: '应用', value: at.app },
-        { label: '窗口', value: at.title === '' ? '没有标题' : at.title },
+        { label: '应用', value: onCard(at.app, 500, '已经退出') },
+        { label: '窗口', value: onCard(at.title, 500, '没有标题') },
       ],
       typed: { kind: 'computer-window', value: JSON.stringify({ window: at.name }) },
     },
@@ -82,12 +86,11 @@ function card(reason: string, at: GivenWindow, returnAfterMs: number | null) {
 
 /** The person answered, and the window did not come back with the answer. */
 function notBack(back: FacilityResult<Told<unknown>>): string {
-  if (back.kind === 'unknown')
-    return 'Whether the window came back to you is not known: look at it before you act on it.'
-  if (back.kind !== 'done') return 'The desktop cannot be reached now.'
-  return withPerson(back) === undefined
-    ? 'The window is gone: open the application again.'
-    : 'They have the window again, so it stays with them: go on with something else until they give it back.'
+  const why = back.kind === 'done' && back.value.kind === 'refused' && back.value.refusal.why
+  if (why === 'closed') return 'The window is gone: open the application again.'
+  return why === 'with-person'
+    ? 'They have the window again, so it stays with them: go on with something else until they give it back.'
+    : 'Whether the window came back to you is not known: look at it before you act on it.'
 }
 
 const usual = windowReturnAfterMs(COMPUTER_RETURN_AFTER_DEFAULT)
@@ -103,7 +106,7 @@ export const handoffExecutor: CheckpointedToolExecutor<
     owner: '@omne-harness/computer-tools',
     name: 'computer-handoff-state-json',
     revision: '1',
-    changes: 'The window and the token of one hand-off as UTF-8 JSON text.',
+    changes: 'The window, its name and the token of one hand-off as UTF-8 JSON text.',
   })
   return {
     checkpoint: {
@@ -134,7 +137,9 @@ export const handoffExecutor: CheckpointedToolExecutor<
       if ('failure' in settled) return fail(settled.failure)
       return succeed({
         kind: 'suspended' as const,
-        state: encoder.encode(JSON.stringify({ window, token } satisfies Waiting)),
+        state: encoder.encode(
+          JSON.stringify({ window, token, name: settled.value.name } satisfies Waiting),
+        ),
         closedResult:
           'The hand-off was closed before the person answered: nobody came in the time the tenant allows, or it was called off. The next command on the window has it back, unless the person took it over or locked it.',
         wait: {
@@ -153,11 +158,11 @@ export const handoffExecutor: CheckpointedToolExecutor<
           what: 'what was kept of this hand-off cannot be read',
           effect: 'unknown',
         } satisfies CallFailure)
-      const { window, token } = waiting
+      const { window, token, name } = waiting
       const said = handedBackText(response, 'window')
       const head = `Computer handoff window=${window}: ${said}`
       const desktop = environment.device(desktopFacility)
-      const back = await desktop.takeBack({ token, answered: true })
+      const back = await desktop.takeBack({ token, answered: true, name })
       const isBack = back.kind === 'done' && back.value.kind === 'given'
       return isBack
         ? done(`done ${head}. It may have changed: look at it before you act on it`)

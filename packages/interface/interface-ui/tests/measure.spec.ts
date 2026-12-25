@@ -54,6 +54,22 @@ describe('what is drawn now, read without changing anything', () => {
     expect(names('weather.card')).toEqual(['weather.card'])
   })
 
+  it('says nothing of what is for the person alone, nor of what it is called', () => {
+    document.body.innerHTML = `
+      <main data-omne-part="app">Tabs
+        <div data-omne-part="browser.question" data-omne-for-person="" role="alertdialog" aria-label="Pay 40?">
+          <p data-omne-part="browser.said">Pay 40?</p>
+        </div>
+      </main>`
+    const { parts, layers } = measure(document)
+    expect(parts.map(({ part, text }) => [part, text])).toEqual([
+      ['app', 'Tabs'],
+      ['browser.question', ''],
+      ['browser.said', ''],
+    ])
+    expect(layers).toEqual([])
+  })
+
   it('lists at most 300 parts and counts the rest', () => {
     document.body.innerHTML = Array.from(
       { length: 310 },

@@ -29,6 +29,13 @@ export type SideWord = Readonly<{ name: string; what: WordKind; window: string }
 /** `interrupted`: it was at work and stopped for that, so that it is to hear when it may go on. */
 export type Heard = 'interrupted' | 'heard' | 'not-told'
 
+/** Whoever keeps the account now does not have it, so nobody is told that it is so. */
+export class NotOnDisk extends Error {
+  constructor() {
+    super('this is not on the disk')
+  }
+}
+
 export type SideDeps = Readonly<{
   account: Pick<DesktopAccount, 'side'>
   timers: Timers
@@ -202,6 +209,7 @@ export class Sides {
   private async settled(window: string): Promise<void> {
     const side = this.all.get(window)
     await Promise.all([side?.over, side?.keeping])
+    if (this.over && side && JSON.stringify(rowOf(side)) !== side.disk) throw new NotOnDisk()
   }
   private keep(window: string, side: Side): Promise<void> {
     side.keeping ??= this.written(window, side)

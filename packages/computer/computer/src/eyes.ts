@@ -98,6 +98,7 @@ export interface DesktopEyes {
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld' | 'no-answer'>
+  mayBeThere(run: string, number: string): Promise<boolean>
   whereabouts(): Promise<Whereabouts>
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>

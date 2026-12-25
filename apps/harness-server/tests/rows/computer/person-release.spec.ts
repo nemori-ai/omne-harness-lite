@@ -130,7 +130,9 @@ it(
       expect((await listed())[0]!['hold']).toMatchObject({ holder: 'person', asked: true })
       expect(await ask(tree, 'return-window', { window, did: 'cannot' })).toEqual(DONE)
       const ended = toolResults(await endedRuns(tree, session, 3))
-      expect(ended.at(-1)).toContain('the person cannot do it; find another way')
+      expect(ended.at(-1)).toMatch(
+        /^done Computer handoff .*the person cannot do it; find another way/u,
+      )
       expect((await listed())[0]!['hold']).toEqual({ holder: 'agent', locked: false })
 
       const kept = spawnSync('grep', ['-rlF', '-D', 'skip', PLAYED_PICTURE, dirname(tree.home)], {

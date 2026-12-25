@@ -14,19 +14,23 @@ const tenant = 'mine' as unknown as TenantId
 const PICK = { way: 'native pick', app: { key: 'k1', name: 'Numbers' } }
 const text = () => document.body.textContent
 
-function shown(ways: ComputerWayOff[], opens: () => Promise<unknown>) {
+type Listed = () => Promise<unknown>
+function shown(ways: ComputerWayOff[], opens: Listed, lists?: Listed) {
   const asked: unknown[] = []
   const client = {
-    'list-ways-off': async () => ({ outcome: 'succeeded', body: { ways } }),
+    'list-ways-off': lists ?? (async () => ({ outcome: 'succeeded', body: { ways } })),
     'reopen-way': async (body: unknown) => (asked.push(body), opens()),
   } as unknown as ComputerClient
-  render(<WaysOff client={client} tenant={tenant} disabled={false} />)
-  return asked
+  const at = (round: number) => (
+    <WaysOff client={client} tenant={tenant} disabled={false} round={round} />
+  )
+  const { rerender } = render(at(0))
+  return { asked, again: () => rerender(at(1)) }
 }
 
 it('lists what is off in words and where, and takes one up again', async () => {
   const ways: ComputerWayOff[] = [PICK, { way: 'page click' }]
-  const asked = shown(ways, async () => (ways.shift(), { outcome: 'succeeded', body: {} }))
+  const { asked } = shown(ways, async () => (ways.shift(), { outcome: 'succeeded', body: {} }))
   fireEvent.click(await screen.findByRole('button', { name: '重新启用：在普通界面里选菜单项' }))
   await waitFor(() => expect(text()).not.toContain('Numbers'))
   fireEvent.click(await screen.findByRole('button', { name: '重新启用：在网页内容里点按' }))
@@ -42,6 +46,22 @@ it('says so when nobody knows whether it was taken up again, and keeps it on the
   fireEvent.click(await screen.findByRole('button', { name: /重新启用/u }))
   await waitFor(() => expect(text()).toContain('不知道成没成'))
   expect(text()).toContain('Numbers')
+})
+
+it('comes when the page around it reads anew, where it could not be read at first', async () => {
+  const answers = [
+    { outcome: 'basis-unavailable', body: {} },
+    { outcome: 'succeeded', body: { ways: [PICK] } },
+  ]
+  const { again } = shown(
+    [],
+    async () => ({}),
+    async () => answers.shift(),
+  )
+  await new Promise(setImmediate)
+  expect(text()).toBe('')
+  again()
+  await waitFor(() => expect(text()).toContain('Numbers'))
 })
 
 it('says nothing where none is off', async () => {

@@ -165,7 +165,7 @@ export function LiveWindow({
   const name = nameOf({ title: state.title ?? view.title, app: view.app })
   const veil = !looking
     ? '点一下 omne 的窗口，就看得到 agent 正在用的这扇窗'
-    : state.dark
+    : state.dark && link === 'live'
       ? '系统还没许 omne 录屏，所以没有画面；到「系统设置 › 隐私与安全性 › 录屏与系统录音」里打开。接管与锁照样管用'
       : !state.onScreen && link === 'live'
         ? '这扇窗收起来了，看到的是收起之前的样子'
@@ -210,7 +210,7 @@ export function LiveWindow({
         link={looking ? link : 'live'}
         label={`窗口的画面：${name}`}
         words={STAGE}
-        picture={{ ...FOR_PERSON, onPointerDown: nudge }}
+        picture={{ ...FOR_PERSON, onPointerDown: nudge, hidden: state.dark }}
         over={state.agent === null ? null : <StepMark {...state.agent} />}
         {...computerStage.props}
       >
