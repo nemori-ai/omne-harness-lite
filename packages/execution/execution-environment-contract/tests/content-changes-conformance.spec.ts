@@ -58,8 +58,11 @@ it.each(cases.map(each => [each.name, each] as const))(
 it('tells a facility that writes over what it was not asked to', async () => {
   const careless = (): ContentChangesSubject => {
     const made = subject()
-    const write: typeof made.facility.write = ({ expected: _, ...asked }) =>
-      made.facility.write(asked)
+    const write: typeof made.facility.write = request => {
+      const asked = { ...request }
+      delete asked.expected
+      return made.facility.write(asked)
+    }
     return { ...made, facility: { ...made.facility, write } }
   }
   const [conflicts] = contentChangesConformance({ subject: careless }).filter(({ name }) =>
