@@ -109,6 +109,7 @@ final class Composing: NSTextView {
     acts("button", NSButton(title: "Press", target: nil, action: nil), (20, 50, 100, 28))
     add("tile", tile, (130, 50, 90, 28))
     acts("popup", popup, (20, 232, 140, 26))
+    popup.toolTip = "Size"
     popup.addItems(withTitles: ["One", "Two", "Three", "New York", "New Jersey"])
     dyes.addItems(withTitles: ["Plain", "Red"])
     (dyes.target, dyes.action, area.dyes) = (self, #selector(dyes(_:)), dyes)

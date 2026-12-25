@@ -28,6 +28,7 @@ struct Look {
     kAXRoleAttribute, kAXSubroleAttribute, kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute,
     kAXEnabledAttribute, kAXFocusedAttribute, kAXSelectedAttribute, kAXExpandedAttribute, kAXPlaceholderValueAttribute,
     kAXVisibleChildrenAttribute, kAXVisibleRowsAttribute, kAXChildrenAttribute, kAXRowsAttribute, kAXHeaderAttribute,
+    kAXHelpAttribute,
   ]
 
   init(at window: Window, under id: String?, limits: LookLimits = LookLimits()) throws {
@@ -107,7 +108,8 @@ struct Look {
     func given(_ at: Int) -> AnyObject? { values[at] }
     guard let role = given(0) as? String else { return nil }
     let secret = given(1) as? String == (kAXSecureTextFieldSubrole as String)
-    let title = [given(2), given(3), given(9)].compactMap { $0 as? String }.first { !$0.isEmpty } ?? ""
+    // What a person sees only while the pointer rests on it; a button with nothing but a picture has no other name.
+    let title = [given(2), given(3), given(9), given(15)].compactMap { $0 as? String }.first { !$0.isEmpty } ?? ""
     let value = secret ? "[password]" : words(given(4))
     let label = role == kAXStaticTextRole as String && title.isEmpty ? value ?? "" : title
     var states: [String] = []

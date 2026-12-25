@@ -58,7 +58,8 @@ describe('writing in a window', { skip: !MAY_USE_THE_SCREEN }, () => {
   it('of its own kind of application comes without a key', { timeout: 90_000 }, async () => {
     const stage = new Stage()
     const { window } = await stage.subject({ trial: 'subject', ...QUIET })
-    await expectWritten(stage, window, APP, NATIVE)
+    const seen = await expectWritten(stage, window, APP, NATIVE)
+    expect(seen).toMatch(/pop up button "Size"/u)
     expect(keysOf(window)).toEqual([])
   })
 
@@ -74,7 +75,7 @@ async function expectWritten(
   window: Running,
   allowed: Allowed,
   cases: readonly Case[],
-): Promise<void> {
+): Promise<string> {
   const { helper, desktop, account, textOf } = realDesktop()
   try {
     const opened = await desktop.open('mine', 's', { allowed, window: null })
@@ -101,6 +102,7 @@ async function expectWritten(
       came.map(({ what, wanted }) => [what, wanted]),
     )
     expect(account.ways).toEqual({})
+    return await textOf('s', name, 'structure', allowed)
   } finally {
     await helper.close()
     await stage.close()
