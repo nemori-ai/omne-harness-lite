@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import type { DispatchId, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
+import type { DispatchId, LineRef, SessionRef, TenantId } from '@omne-harness/dispatch-contract'
 
 const digest = (parts: readonly string[]): string =>
   createHash('sha256').update(JSON.stringify(parts)).digest('hex')
@@ -14,7 +14,7 @@ export function reportInputOf(id: DispatchId): string {
   return `report/${id}`
 }
 
-/** The identity of a message: the same sender sending the same message identity again recalls it. */
-export function messageInputOf(sender: SessionRef, message: string): string {
+/** The identity of a message: the same work sending the same message identity again recalls it, from whichever of its sessions. */
+export function messageInputOf(sender: LineRef | SessionRef, message: string): string {
   return `message/${digest(['message', sender, message])}`
 }

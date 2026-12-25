@@ -14,7 +14,7 @@ const postType = (name: string, label: string, use: string, person: 'weak' | 'st
   label,
   description: `一个 agent 写给人或别的 agent 看的一条${use}。对象是写它的那个 agent。`,
   kind: { kind: 'event' as const },
-  subject: { presence: 'required' as const, hint: '写这一条的 agent 的引用' },
+  subject: { presence: 'required' as const, hint: '写这一条的 agent 的引用', agent: true as const },
   subscribable: ['person' as const, 'agent' as const],
   nameable: ['person' as const, 'agent' as const],
   defaults: { person, agent: 'off' as const },

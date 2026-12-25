@@ -110,10 +110,6 @@ async function fixture(step: Step = {}) {
     provider: 'host-terminals',
     scope: freshScope(),
     settings: terminalSettings({ startBoundMs: 5_000, stopBoundMs: 5_000 }),
-    prerequisites: {
-      facts: () => 'unknown',
-      ready: () => Promise.reject(new Error('the Linux probe is not asked')),
-    },
     unavailable: missing => unavailable.push(missing),
     platform,
   })

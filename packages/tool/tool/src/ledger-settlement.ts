@@ -10,6 +10,7 @@ import type {
   DurableEvidence,
   ToolExecutionRef,
   ToolFailure,
+  ToolResultVersion,
   ToolState,
 } from '@omne-harness/tool-contract'
 import type { ToolFinalEnvelope, ToolTask } from '@omne-harness/tool-contract/provider'
@@ -32,6 +33,7 @@ import {
 import { planOwedReleases, processCustodyCovered } from './ledger-release-plan.ts'
 
 import { lateVersionOf, releasedQueue } from './ledger-ending.ts'
+import { owedFileChanges } from './ledger-file-changes.ts'
 import { dropSuspensionContent, nextState, type WriteCommand } from './ledger-start.ts'
 import { type StateBody } from './ledger-state.ts'
 import {
@@ -192,6 +194,20 @@ function lateState<B extends ContentBlock>(
   return succeed(nextState(call, body, mint.revision))
 }
 
+function settledFinals(
+  snapshot: Snapshot,
+  saved: FactEventRecord,
+  result: ToolResultVersion,
+  settlement: DurableEvidence,
+): LedgerWrite[] {
+  return [...snapshot.facts.values()].flatMap(alias => {
+    const { fact } = alias
+    if (fact.kind !== 'final' || !sameFactValue(alias.start, saved.start)) return []
+    const settled = { ...fact, payload: { kind: 'settled', result, settlement } } as const
+    return [put({ kind: 'fact-event', fact: { ...alias, fact: settled } })]
+  })
+}
+
 export function decidePreserveResult<B extends ContentBlock>(
   snapshot: Snapshot,
   command: PreserveCommand,
@@ -283,6 +299,11 @@ export function decidePreserveResult<B extends ContentBlock>(
     ),
     ...uses.ok,
     ...dropSuspensionContent(snapshot),
+    ...owedFileChanges(call.request, command.operation, {
+      kind: 'over',
+      result: first.version.version,
+      touches: value.fileTouches,
+    }),
     put(operationRecord(command, { kind: 'preserve-result', state: state.ok }, mint)),
     put({
       kind: 'task',
@@ -300,25 +321,7 @@ export function decidePreserveResult<B extends ContentBlock>(
       ? []
       : closingWrites(snapshot, 'all', 'failed')),
   ]
-  for (const alias of snapshot.facts.values()) {
-    if (alias.fact.kind !== 'final' || !sameFactValue(alias.start, saved.start)) continue
-    writes.push(
-      put({
-        kind: 'fact-event',
-        fact: {
-          ...alias,
-          fact: {
-            ...alias.fact,
-            payload: {
-              kind: 'settled',
-              result: first.version.version,
-              settlement: state.ok.source,
-            },
-          },
-        },
-      }),
-    )
-  }
+  writes.push(...settledFinals(snapshot, saved, first.version.version, state.ok.source))
   if (plan === null)
     writes.push(put({ kind: 'task', task: { ...task, state: 'blocked', diagnostic } }))
   else writes.push({ kind: 'delete', key: taskKey(task) })

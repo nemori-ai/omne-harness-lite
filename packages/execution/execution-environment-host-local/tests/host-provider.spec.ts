@@ -30,7 +30,9 @@ import {
 import manifest from '../package.json' with { type: 'json' }
 import { createHostFilesDomain as createSourceDomain, domainInternals } from '../src/host-domain.ts'
 import { createHostFilesProvider as createSourceProvider } from '../src/host-provider.ts'
-import { readBootId, scopeDigest, scopeReference } from '../src/host-scope.ts'
+import { sideNames } from '../src/content-swap/side-names.ts'
+import { scopeDigest, scopeReference } from '../src/supervised-scope.ts'
+import { readBootId } from '../src/linux-execution/host-scope.ts'
 
 const packageVersion = manifest.version
 
@@ -41,7 +43,7 @@ vi.mock('node:fs/promises', async importOriginal => {
   return {
     ...actual,
     async unlink(...args: Parameters<typeof actual.unlink>) {
-      if (control.failUnlink && String(args[0]).includes('.omne-batch-'))
+      if (control.failUnlink && String(args[0]).includes('.omne-new-'))
         throw Object.assign(new Error('injected EIO'), { code: 'EIO' })
       return actual.unlink(...args)
     },
@@ -657,7 +659,7 @@ onLinux('reports the staged file a published batch leaves to the provider diagno
       generation: provider.generation,
       batch: outcome.batch.id,
       path: join(tree.root, 'one.txt'),
-      temporary: `.omne-batch-${outcome.batch.id}-0`,
+      temporary: sideNames('one.txt').staged,
       code: 'EIO',
     },
   ])
@@ -939,12 +941,12 @@ it('keeps no retained-process index where the platform is not Linux', async () =
 
 it('lists only the retained terminals where the platform is not Linux, without asking the supervisor', async () => {
   const host = await retentionHost([])
+  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
   const provider = createSourceProvider({
     domain: createSourceDomain(),
     stateDirectory: host.state,
     command: { probeRetryMs: 3_600_000 },
   })
-  Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true })
   expect(await provider.listRecoveryResources?.(scope1)).toEqual({ kind: 'listed', resources: [] })
   expect(await host.calls()).toEqual([])
   Object.defineProperty(process, 'platform', realPlatform ?? { value: 'linux' })

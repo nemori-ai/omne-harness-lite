@@ -3,6 +3,7 @@ import {
   type Dispatch,
   type DispatchId,
   type DispatchQuery,
+  type LineRef,
   type SessionRef,
   type TenantId,
 } from '@omne-harness/dispatch-contract'
@@ -27,6 +28,10 @@ export type StoreAnswer<T> =
 /** A read either returns the facts or says it could not read. It never answers empty instead. */
 export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
+/** What the registry lists by: `dispatcher` is that one session here, `line` every session of the work. */
+export type DispatchRows = Omit<DispatchQuery, 'by'> &
+  Readonly<{ by: DispatchQuery['by'] | Readonly<{ line: LineRef }> }>
+
 /** The registry of dispatches, in the words of the domain. Each write is one commit of one tenant and runs one script. */
 export interface DispatchStore {
   accept(tenant: TenantId, command: AcceptCommand): Promise<StoreAnswer<AcceptResult>>
@@ -37,8 +42,8 @@ export interface DispatchStore {
 
   dispatch(tenant: TenantId, id: DispatchId): Promise<StoreRead<Dispatch | null>>
   ofSession(tenant: TenantId, session: SessionRef): Promise<StoreRead<Dispatch | null>>
-  openOf(tenant: TenantId, dispatcher: SessionRef): Promise<StoreRead<number>>
-  list(tenant: TenantId, query: DispatchQuery): Promise<StoreRead<readonly Dispatch[]>>
+  openOf(tenant: TenantId, line: LineRef): Promise<StoreRead<number>>
+  list(tenant: TenantId, query: DispatchRows): Promise<StoreRead<readonly Dispatch[]>>
   /** The dispatches that still have a step to take: open, an outcome not handed over, a stop not confirmed. */
   unfinished(tenant: TenantId): Promise<StoreRead<readonly Dispatch[]>>
 }

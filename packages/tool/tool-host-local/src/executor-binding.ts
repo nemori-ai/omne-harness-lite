@@ -54,8 +54,9 @@ type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 
   Readonly<{ start: Start }>
 type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, CallFailure>
 import { directoryVisitOf } from './directory-visits.ts'
+import { fileTouchesOf } from './file-touches.ts'
 import { personWaitEnded, personWaitOf } from './program-source.ts'
-import type { ToolDirectoryVisit } from '@omne-harness/tool-contract'
+import type { ToolDirectoryVisit, ToolFileTouches } from '@omne-harness/tool-contract'
 
 type Final = Extract<ToolExecutionFact, { kind: 'final' }>
 
@@ -98,6 +99,7 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         operation: ToolOperationSlot
         arguments: unknown
         directoryVisit?: ToolDirectoryVisit | undefined
+        fileTouches?: ToolFileTouches | undefined
         outcome:
           | Readonly<{ kind: 'returned'; value: unknown }>
           | Readonly<{ kind: 'failed'; failure: ProgramCallFailure }>
@@ -219,6 +221,12 @@ function noted<P>(
   noteCallFacts(scope.context, facts)
   return facts.request.invocation.kind === 'programmatic' ? markProgramCall(scope) : scope
 }
+
+/** What the host saw of a call that is over. A call it made tells of its own. */
+const observedOf = (environment: unknown) => ({
+  directoryVisit: directoryVisitOf(environment),
+  fileTouches: fileTouchesOf(environment),
+})
 
 type Suspended = Extract<AuthorSegment<Uint8Array, unknown>, { kind: 'suspended' }>
 
@@ -424,7 +432,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       ...input,
       operation,
       arguments: parsed,
-      directoryVisit: directoryVisitOf(environment),
+      ...observedOf(environment),
       outcome,
       closing,
       execution,
@@ -475,7 +483,7 @@ export function createLocalToolBindings<P, E, B extends ContentBlock>(
       ...input,
       operation,
       arguments: parsed,
-      directoryVisit: directoryVisitOf(environment),
+      ...observedOf(environment),
       outcome,
       closing: closing ?? Promise.resolve(succeed(undefined)),
       execution,

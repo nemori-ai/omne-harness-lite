@@ -4,6 +4,8 @@ export type FileRoots = string | readonly string[]
 
 export type FileEffect = 'read' | 'write'
 
+export type PathStyle = 'posix' | 'windows'
+
 /** A root taken out of a side. `deepest`: weighed with the roots allowed, so a deeper one of those gives back what lies below it. `all`: nothing below it, whatever is allowed deeper; it may say why, and which directory holds what to change instead. */
 export type ExcludedRoot =
   | Readonly<{ root: string; below: 'deepest' }>
@@ -31,6 +33,7 @@ export const fileEffects = Object.freeze({
   list: reads,
   search: reads,
   recoverBatch: reads,
+  readKept: reads,
   write: writes,
   mkdir: writes,
   remove: writes,
@@ -74,8 +77,8 @@ export function windowsPathSegments(
   return { ok: true, drive, segments }
 }
 
-export function pathParts(path: string, platform: NodeJS.Platform): readonly string[] | undefined {
-  if (platform === 'win32') {
+export function pathParts(path: string, style: PathStyle): readonly string[] | undefined {
+  if (style === 'windows') {
     const parsed = windowsPathSegments(path)
     return parsed.ok ? [parsed.drive, ...parsed.segments] : undefined
   }
@@ -88,13 +91,13 @@ export function pathParts(path: string, platform: NodeJS.Platform): readonly str
 export function segmentsBelow(
   root: string,
   path: string,
-  platform: NodeJS.Platform = process.platform,
+  style: PathStyle,
 ): readonly string[] | undefined {
-  const base = pathParts(root, platform)
-  const parts = pathParts(path, platform)
+  const base = pathParts(root, style)
+  const parts = pathParts(path, style)
   if (base === undefined || parts === undefined) return undefined
   const same = (left: string, right: string | undefined) =>
-    platform === 'win32' ? left.toLowerCase() === right?.toLowerCase() : left === right
+    style === 'windows' ? left.toLowerCase() === right?.toLowerCase() : left === right
   if (base.some((part, index) => !same(part, parts[index]))) return undefined
   return parts.slice(base.length)
 }

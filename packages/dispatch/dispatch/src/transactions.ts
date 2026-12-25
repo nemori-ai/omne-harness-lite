@@ -38,7 +38,7 @@ export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): Accept
     return sameRequest(known, dispatch)
       ? { kind: 'recalled', dispatch: known }
       : { kind: 'conflict' }
-  if (txn.openOf(dispatch.dispatcher) >= command.maxOpen) return { kind: 'too-many-open' }
+  if (txn.openOf(dispatch.line) >= command.maxOpen) return { kind: 'too-many-open' }
   txn.insert(dispatch)
   return { kind: 'accepted', dispatch }
 }

@@ -9,7 +9,7 @@ export type Recipient =
   | Readonly<{ kind: 'person' }>
 export type Level = 'weak' | 'strong'
 
-/** That a recipient follows a DRB as a whole (`member` null) or one member of it. DRB's fact; `origin` is who wrote it, as the subscriptions port names them. */
+/** That a recipient follows a DRB as a whole (`member` null) or one member of it. DRB's fact, a session named by its line; `origin` is who wrote it, as the subscriptions port names them. */
 export type Intent = Readonly<{
   drb: DrbId
   recipient: Recipient

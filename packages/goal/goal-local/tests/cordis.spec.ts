@@ -7,7 +7,7 @@ import { GoalPolicyError } from '@omne-harness/goal-local'
 import { createGoalLocalPlugin } from '@omne-harness/goal-local/cordis'
 import type { SqlStorage } from '@omne-harness/sql-contract'
 import { StorageService } from '@omne-harness/sql-contract/cordis'
-import { fakePorts, optionsOf, OWNER, SESSION, SET, T1 } from './fixture.ts'
+import { fakePorts, KEY, optionsOf, OWNER, SESSION, SET, T1 } from './fixture.ts'
 import { openSqlWorld, type SqlWorld } from './storage/world.ts'
 
 class FixtureStorage extends StorageService {
@@ -51,7 +51,7 @@ it('starts when the storage is there, binds both faces, and withdraws them when 
     await local.dispose()
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()
     expect(await goals?.read(OWNER, SESSION)).toEqual({ kind: 'basis-unavailable' })
-    expect(await world.store.latest(T1, SESSION)).toMatchObject({
+    expect(await world.store.latest(T1, KEY)).toMatchObject({
       kind: 'read',
       value: { state: { status: 'active' } },
     })

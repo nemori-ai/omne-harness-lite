@@ -18,11 +18,13 @@ import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { instantTextOf } from '../../entry/time.ts'
 import { scheduleSessionSide } from '../schedule/session-side.ts'
+import { workReadsOf } from '../session-provider/work-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { domainCallerOf } from './domain-caller.ts'
+import { domainCallerOf, workCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
+type Called = Readonly<{ principal: unknown; tenant: TenantId }>
 
 const nowOf = (ctx: Context) => () => ScheduleInstantSchema.parse(instantTextOf(ctx, 'Schedules'))
 
@@ -34,39 +36,22 @@ export function attachReleaseScheduleReads(
 ): () => void {
   if (input.name !== 'Schedules') return () => {}
   const tenant = tenantCodec.encode(input.tenant)
-  const caller = () =>
-    domainCallerOf(toolRuntimeHolder(ctx).verifier(), input.principal, input.tenant)
   const reads = bindScheduleReads({
     tenant: tenant.ok ? tenant.value : '',
     queries: () => ctx.get(scheduleQueriesKey),
     now: nowOf(ctx),
-    newSessionDefaults: async () =>
-      scheduleSessionSide(ctx).ofSession?.(input.tenant, (await caller())?.session ?? null),
-    async context() {
-      const caller = await domainCallerOf(
-        toolRuntimeHolder(ctx).verifier(),
-        input.principal,
-        input.tenant,
-      )
-      if (caller === undefined) return undefined
-      return ScheduleCallContextSchema.parse({
-        principalRef: caller.principalRef,
-        owner: { kind: 'tenant', tenantId: caller.tenantId, ownerId: caller.ownerId },
-        actor: { kind: 'agent', actorRef: caller.actorRef },
-        authContextRef: 'tool/Schedules',
-        requestId: 'release-detail',
-        originatingSessionRef: caller.session,
-      })
-    },
+    newSessionDefaults: newSessionDefaults(ctx, input),
+    context: agentContext(ctx, { ...input, call: 'release-detail' }, 'Schedules'),
   })
   return attachScheduleReads(input.signal, reads)
 }
 
-/** The session agent's context of one call, for Schedules and Jobs alike. */
-function agentContext(ctx: Context, parent: Parent, tool: string) {
+/** The session agent's context of one call, for Schedules and Jobs alike: what it keeps, it keeps for the work of its session. */
+function agentContext(ctx: Context, parent: Called & Readonly<{ call: string }>, tool: string) {
   return async () => {
-    const caller = await domainCallerOf(
+    const caller = await workCallerOf(
       toolRuntimeHolder(ctx).verifier(),
+      workReadsOf(ctx),
       parent.principal,
       parent.tenant,
     )
@@ -82,7 +67,7 @@ function agentContext(ctx: Context, parent: Parent, tool: string) {
   }
 }
 
-function newSessionDefaults(ctx: Context, parent: Parent) {
+function newSessionDefaults(ctx: Context, parent: Called) {
   return async () => {
     const caller = await domainCallerOf(
       toolRuntimeHolder(ctx).verifier(),

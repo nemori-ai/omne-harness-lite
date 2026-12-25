@@ -170,6 +170,9 @@ catalogs:
     '@ai-markdown/react':
       specifier: 3.8.0
       version: 3.8.0
+    '@codemirror/commands':
+      specifier: 6.11.2
+      version: 6.11.2
     '@codemirror/language':
       specifier: 6.13.1
       version: 6.13.1
@@ -314,6 +317,9 @@ catalogs:
     dependency-cruiser:
       specifier: 18.9.0
       version: 18.9.0
+    diff:
+      specifier: 9.0.0
+      version: 9.0.0
     docx-preview:
       specifier: 0.4.1
       version: 0.4.1
@@ -1149,6 +1155,9 @@ importers:
       '@omne-harness/execution-environment-program':
         specifier: workspace:*
         version: link:../../packages/execution/execution-environment-program
+      '@omne-harness/file-view-contract':
+        specifier: workspace:*
+        version: link:../../packages/file-view/file-view-contract
       '@omne-harness/goal':
         specifier: workspace:*
         version: link:../../packages/goal/goal
@@ -1692,6 +1701,9 @@ importers:
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-contract
+      '@omne-harness/workspace-copies-git':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-copies-git
       '@omne-harness/workspace-cordis-contract':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-cordis-contract
@@ -3512,6 +3524,25 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/common/line-changes:
+    dependencies:
+      diff:
+        specifier: 'catalog:'
+        version: 9.0.0
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -5354,6 +5385,10 @@ importers:
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/file-view/file-view-contract:
+    dependencies:
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -5370,6 +5405,9 @@ importers:
 
   packages/file-view/file-view-ui:
     dependencies:
+      '@codemirror/commands':
+        specifier: 'catalog:'
+        version: 6.11.2
       '@codemirror/language':
         specifier: 'catalog:'
         version: 6.13.1
@@ -5400,6 +5438,9 @@ importers:
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../file-view-contract
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/shell-contract':
         specifier: workspace:*
         version: link:../../frontend/shell-contract
@@ -5440,6 +5481,12 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.64.1
+      '@tailwindcss/vite':
+        specifier: 'catalog:'
+        version: 4.3.3(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -5455,12 +5502,21 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 'catalog:'
+        version: 6.3.0(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -10685,6 +10741,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/modality':
         specifier: workspace:*
         version: link:../../common/modality
@@ -10859,6 +10918,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/operation-result':
         specifier: workspace:*
         version: link:../../common/operation-result
@@ -11384,6 +11446,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract
@@ -11471,10 +11536,38 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/workspace/workspace-copies-git:
+    dependencies:
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
+      '@omne-harness/workspace-contract':
+        specifier: workspace:*
+        version: link:../workspace-contract
+    devDependencies:
+      '@omne-harness/file-view-contract':
+        specifier: workspace:*
+        version: link:../../file-view/file-view-contract
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -11683,6 +11776,9 @@ importers:
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../../file-view/file-view-contract
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/public-contract':
         specifier: workspace:*
         version: link:../../access/public-contract
@@ -12213,6 +12309,9 @@ packages:
 
   '@codemirror/autocomplete@6.20.4':
     resolution: {integrity: sha512-yF8RhOf2SXlg00+qtupzLhrglcas61boqaONiNcbPIebHCpJocpqTBA6dyrtUrQO47hqyTdeob/3XnYilT7TaQ==}
+
+  '@codemirror/commands@6.11.2':
+    resolution: {integrity: sha512-NbH6Q9lmcXvf9s5/mMJIwL2Hjl2NEdsN/dDlezGnaFOQgNZ59dT7ndKUf21/PIjJacD/Ti2Ifi4TsBkO6WHvsg==}
 
   '@codemirror/lang-angular@0.1.4':
     resolution: {integrity: sha512-oap+gsltb/fzdlTQWD6BFF4bSLKcDnlxDsLdePiJpCVNKWXSTAbiiQeYI3UmES+BLAdkmIC1WjyztC1pi/bX4g==}
@@ -16281,6 +16380,10 @@ packages:
   diff-match-patch@1.0.5:
     resolution: {integrity: sha512-IayShXAgj/QMXgB0IWmKx+rOPuGMhqm5w6jvFxmVenXKIzRqTAAsbBPT3kWQeGANj3jGgvcvv4yK6SxqYmikgw==}
 
+  diff@9.0.0:
+    resolution: {integrity: sha512-svtcdpS8CgJyqAjEQIXdb3OjhFVVYjzGAPO8WGCmRbrml64SPw/jJD4GoE98aR7r25A0XcgrK3F02yw9R/vhQw==}
+    engines: {node: '>=0.3.1'}
+
   dir-compare@4.2.0:
     resolution: {integrity: sha512-2xMCmOoMrdQIPHdsTawECdNPwlVFB9zGcz3kuhmBO6U3oU+UQjsue0i8ayLKpgBcm+hcXPMVSGUN9d+pvJ6+VQ==}
 
@@ -19550,6 +19653,13 @@ snapshots:
   '@chevrotain/types@11.1.2': {}
 
   '@codemirror/autocomplete@6.20.4':
+    dependencies:
+      '@codemirror/language': 6.13.1
+      '@codemirror/state': 6.7.6
+      '@codemirror/view': 6.44.2
+      '@lezer/common': 1.5.7
+
+  '@codemirror/commands@6.11.2':
     dependencies:
       '@codemirror/language': 6.13.1
       '@codemirror/state': 6.7.6
@@ -23530,6 +23640,8 @@ snapshots:
   dfa@1.2.0: {}
 
   diff-match-patch@1.0.5: {}
+
+  diff@9.0.0: {}
 
   dir-compare@4.2.0:
     dependencies:

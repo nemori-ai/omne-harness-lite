@@ -253,6 +253,7 @@ export type WorkReach = Readonly<{
   domain: DomainRef
   tenant: string
   session: string
+  opensAtRest?: boolean
   bounds?: WorkCacheBounds
 }>
 
@@ -264,13 +265,16 @@ async function readOne(
   input: Readonly<{ [key: string]: JsonValue }> = {},
 ): Promise<Readonly<{ output: Record }> | Readonly<{ unavailable: string }>> {
   try {
-    const result = await reach.storage.read({
-      domain: reach.domain,
-      handler,
-      protocol: PROTOCOL,
-      requestKey: randomUUID(),
-      input: { ...input, tenant: reach.tenant, session: reach.session },
-    })
+    const result = await reach.storage.read(
+      {
+        domain: reach.domain,
+        handler,
+        protocol: PROTOCOL,
+        requestKey: randomUUID(),
+        input: { ...input, tenant: reach.tenant, session: reach.session },
+      },
+      { opensAtRest: reach.opensAtRest === true },
+    )
     if (result.kind !== 'read')
       return {
         unavailable: `read ${handler}: ${result.kind === 'cancelled' ? 'cancelled' : result.reason}`,

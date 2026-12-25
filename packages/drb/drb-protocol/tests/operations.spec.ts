@@ -198,6 +198,11 @@ describe('reading', () => {
       { kind: 'not-taken', reason: 'no such source' },
       { kind: 'absent' },
       { kind: 'unavailable', reason: 'Session is not there now' },
+      { kind: 'waiting', returnedFrom: null, session: 'session-3' },
+      { kind: 'working', run: 'run-2', session: 'session-3' },
+      { kind: 'ended', outcome: 'completed', run: 'run-3', session: 'session-3' },
+      { kind: 'settled', by: 'archived', session: 'session-3' },
+      { kind: 'not-taken', reason: 'no such source', session: 'session-3' },
     ]
     const entries = fates.map(fate => ({ ...handed, fate }))
     expectRoundTrip(operations.history.outcomes.succeeded, { entries })
@@ -271,7 +276,7 @@ describe('reading', () => {
     expect(bad.map(each => readSample(operations.create.outcomes.succeeded, each).ok)).toEqual(
       Array(4).fill(false),
     )
-    expect(revisionOf(drbProtocol)).toBe(4)
+    expect(revisionOf(drbProtocol)).toBe(5)
   })
 
   it('from revision 3 carries what a waking found of each member, apart from the entries, in show and in history', () => {

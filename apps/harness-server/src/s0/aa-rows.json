@@ -251,6 +251,7 @@
       "row": "workspace",
       "names": [
         "storage",
+        "principalIssuer",
         "principalVerifier",
         "tenantStanding"
       ]
@@ -2905,6 +2906,12 @@
           "scenario": "—"
         },
         {
+          "name": "paying",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "pending",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2929,6 +2936,12 @@
           "scenario": "—"
         },
         {
+          "name": "readings",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "retired",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2942,6 +2955,12 @@
         },
         {
           "name": "sections",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "stamped",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

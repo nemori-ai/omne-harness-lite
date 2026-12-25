@@ -15,13 +15,17 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
+import { movedTo, type Move } from '../model/change-names.ts'
+import { moveDrafts, type DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
+import type { FreshMarks } from '../model/fresh-marks.ts'
 import type { FileOpener } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import type { WatchedInstance } from '../model/file-watch.ts'
+import { NO_RECORD } from '../model/words.ts'
 import { workspaceFiles } from '../parts.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
@@ -35,6 +39,8 @@ export type FilesKit = Readonly<{
   reads: FileReads
   watch: WatchInstance
   open: FileOpener
+  drafts: DraftMarks
+  fresh: FreshMarks
   memory: TreeMemory
 }>
 
@@ -164,19 +170,24 @@ function Files({
   roots,
   through,
 }: Readonly<{ kit: FilesKit; roots: readonly FileRoot[]; through: string | null }>) {
-  const { reads, watch, memory } = kit
-  const [tree] = useState(() => new FileTree(reads, memory, roots))
+  const { reads, watch, drafts, memory } = kit
+  const [tree] = useState(() => new FileTree(kit, roots))
   const [search] = useState(() => new FileSearch(reads, roots))
   const [asked, setAsked] = useState('')
   const [reveal, setReveal] = useState<string | null>(null)
-  const { press: open, opening, selected, said } = useOpening(kit.open, roots.length > 1)
+  const { press: open, opening, selected, said, follow } = useOpening(kit.open, roots.length > 1)
   const [element, seen] = useSeen()
   useEffect(() => {
     if (!seen) return undefined
-    const stops = [tree.watch(watch), search.watch(watch)]
+    const moved = (root: FileRoot, move: Move): void => {
+      follow(root, move)
+      moveDrafts(drafts, root.at, move)
+    }
+    const stops = [tree.watch(watch, moved), search.watch(watch)]
     return () => stops.forEach(stop => stop())
-  }, [tree, search, watch, seen])
+  }, [tree, search, watch, seen, drafts, follow])
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
+  const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
   const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
   const revealed = useCallback(() => setReveal(null), [])
@@ -190,6 +201,11 @@ function Files({
       {shut === null ? (
         <>
           <StaleNotice why={behind} />
+          {hasGap ? (
+            <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
+              <p>{NO_RECORD}</p>
+            </InlineNotice>
+          ) : null}
           {said === null ? null : (
             <InlineNotice tone="caution">
               <p>{said}</p>
@@ -206,6 +222,7 @@ function Files({
           {asked.trim() === '' ? (
             <FileTreeView
               tree={tree}
+              drafts={drafts}
               memory={memory}
               selected={selected}
               opening={opening}
@@ -242,7 +259,13 @@ function useOpening(opener: FileOpener, several: boolean) {
     },
     [opener, several],
   )
-  return { press, opening, selected, said }
+  const follow = useCallback((root: FileRoot, move: Move): void => {
+    setSelected(at => {
+      const to = at === null || at.root !== root.key ? null : movedTo(at.path, move)
+      return to === null ? at : { root: root.key, path: to }
+    })
+  }, [])
+  return { press, opening, selected, said, follow }
 }
 
 /** The field above the tree. The focus stays in it: the arrows move through what was found, Enter opens it. */

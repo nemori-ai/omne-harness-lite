@@ -82,7 +82,7 @@ it('shares the domain bound between ordinary, retained and successor providers',
   if (process.platform !== 'win32') return context.skip()
   const f = await fixture()
   const successor = createHostFilesProvider({ domain: f.domain })
-  const capacity = domainInternals(f.domain)?.windowsCapacity()
+  const capacity = domainInternals(f.domain)?.terminalCapacity()
   if (!capacity) throw new Error('missing capacity')
   const reservations = Array.from({ length: 64 }, () => capacity.terminal())
   try {

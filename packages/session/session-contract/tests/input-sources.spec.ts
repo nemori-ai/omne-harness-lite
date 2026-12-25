@@ -41,7 +41,8 @@ describe('admitSource: subject kind x accepted subject x wake rule', () => {
     [FROM_MEMBER, 'as-requested', MEMBER, {}, { ...person, wakes: true }],
     [FROM_MEMBER, 'as-requested', MEMBER, { wake: true }, { ...person, wakes: true }],
     [FROM_MEMBER, 'as-requested', MEMBER, { wake: false }, { ...person, wakes: false }],
-    [FROM_MEMBER, 'always', MEMBER, { wake: false }, 'wake-flag-not-allowed'],
+    [FROM_MEMBER, 'always', MEMBER, { wake: false }, { ...person, wakes: false }],
+    [FROM_MEMBER, 'always', MEMBER, { wake: true }, 'wake-flag-not-allowed'],
     [FROM_MEMBER, 'never', MEMBER, { wake: true }, 'wake-flag-not-allowed'],
     // a system component, to a source that accepts that component
     [FROM_PROBE, 'always', PROBE, {}, { ...system, wakes: true }],

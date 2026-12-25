@@ -50,6 +50,7 @@ import type {
   ExecutionRef,
   BackgroundDisposition,
   AdoptionNote,
+  CarriedState,
   CompactionEnded,
   HandoffBaton,
 } from './values.ts'
@@ -185,6 +186,7 @@ export type SessionEntry =
       frame?: LiveFrameFact
       /** Held back until `run` ends. */
       after?: true
+      stays?: true
     }>
   | Readonly<{
       kind: 'intake.handed-over'
@@ -277,6 +279,7 @@ export type SessionEntry =
       createOperation: SessionOperationId
       baton: HandoffBaton
       forwarded: readonly InputId[]
+      carried?: CarriedState
       calledFor: CompactionEnded['calledFor']
       reason: string
     }>

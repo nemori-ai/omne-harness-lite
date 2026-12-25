@@ -4,7 +4,12 @@ import {
   type FrameSource,
 } from '@omne-harness/access-cordis-contract'
 import { tenantEquals, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
-import type { FileChange, InstanceId } from '@omne-harness/workspace-contract'
+import {
+  authorKind,
+  type ChangeAuthor,
+  type FileChange,
+  type InstanceId,
+} from '@omne-harness/workspace-contract'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { prepare, type WorkspaceContributionInput } from './prepare.ts'
 
@@ -13,7 +18,10 @@ type Frame = FrameOf<ObserveFiles>
 
 const CHANGED: Frame = Object.freeze({ kind: 'changed' })
 
-/** Who did it is told by name to the tenant it was done for, and to any other only as another participant. */
+/** What a client that knows no `who` has always shown of a person. */
+const nameOf = (by: ChangeAuthor) => (authorKind(by) === 'person' ? '你' : by.name)
+
+/** What did it is told to the tenant it was done for, and to any other only as another participant. */
 function changeOf({ files, moved, by }: FileChange, observer: TenantId): Frame {
   return {
     kind: 'changed',
@@ -24,7 +32,7 @@ function changeOf({ files, moved, by }: FileChange, observer: TenantId): Frame {
         by === null
           ? { kind: 'unknown' }
           : tenantEquals(by.tenant, observer)
-            ? { kind: 'named', name: by.name }
+            ? { kind: 'named', name: nameOf(by), who: authorKind(by) }
             : { kind: 'another-participant' },
     },
   }

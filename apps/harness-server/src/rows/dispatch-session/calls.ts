@@ -17,6 +17,7 @@ import {
 import type { DefaultModels } from '../dispatch/holder.ts'
 import { checkedPlace } from '../session-access/place.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
+import { workPortOf } from '../session-provider/work-port.ts'
 import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
 import { readForkPointOf } from './fork-point.ts'
 
@@ -99,6 +100,7 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
   }
 
   return {
+    lines: workPortOf(ctx, system),
     async create(input): Promise<Called<unknown>> {
       const service = intake()
       const creation = await creationOf(input)
@@ -114,11 +116,6 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
         ...(loopGraph === undefined ? {} : { loopGraph }),
       })
     },
-    async accept({ tenant, session, operation, value }) {
-      const service = intake()
-      if (service === undefined) return absent('the Session service')
-      return service.work.accept({ principal: system, tenant, session, operation, value })
-    },
     async fate({ tenant, session, input }) {
       const service = intake()
       if (service === undefined) return absent('the Session service')
@@ -129,7 +126,8 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (as === 'none') return { kind: 'read', value: null }
       const service = maintainer()
       if (as === 'unavailable' || service === undefined) return UNAVAILABLE
-      const read = await service.work.readWork({ principal: as.principal, tenant, session })
+      const named = { principal: as.principal, tenant, session, opensAtRest: true }
+      const read = await service.work.readWork(named)
       return 'ok' in read ? { kind: 'read', value: read.ok } : UNAVAILABLE
     },
     async modelSelection({ tenant, session }) {

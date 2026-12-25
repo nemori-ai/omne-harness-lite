@@ -20,7 +20,7 @@ import {
   type ScopeCoordinate,
   type StopReading,
   type StopStatus,
-} from './host-scope.ts'
+} from './supervised-scope.ts'
 import type { RetainedTail } from './retained-tail.ts'
 
 export type RetainedSupervision = Readonly<{
@@ -41,6 +41,7 @@ export type RetainedProcessIndexInput = Readonly<{
   capacityPerScope: number
   pollMs: number
   supervision(): Promise<RetainedSupervision | undefined>
+  syncDirectory?: ((directory: string) => void) | undefined
   diagnose?: ((fact: RetainedMarkerFact) => void) | undefined
 }>
 
@@ -244,7 +245,7 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
       await mkdir(directory, { recursive: true })
       await writeFile(temporary, JSON.stringify(marker), { flush: true })
       await rename(temporary, markerPath(entry.key))
-      syncDirectory(directory)
+      ;(input.syncDirectory ?? syncDirectory)(directory)
       return true
     } catch {
       await rm(temporary, { force: true }).catch(() => undefined)
@@ -638,10 +639,8 @@ export function createRetainedProcessIndex(input: RetainedProcessIndexInput): Re
   })
 }
 
-/** Flushes the directory after the rename, so the marker's name survives a host crash. Windows opens
- *  no directory as a file and NTFS journals the rename, so nothing is flushed there. */
-function syncDirectory(directory: string): void {
-  if (process.platform === 'win32') return
+/** Flushes a directory after a rename in it, so the name survives a crash of the host. */
+export function syncDirectory(directory: string): void {
   const descriptor = openSync(directory, 'r')
   try {
     fsyncSync(descriptor)

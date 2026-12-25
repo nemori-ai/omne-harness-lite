@@ -22,5 +22,7 @@ export type AgentInstanceRef = Readonly<{ owner: 'agent'; id: string }>
 export type SessionCallerClass = 'intake' | 'coordinator' | 'maintainer' | 'reader'
 
 export type SessionAccess<P> = Access<P> & Readonly<{ session: SessionId }>
+/** `opensAtRest`: the session is asked for by its name, so one that no process holds is opened first. A sweep over many leaves them at rest. */
+export type WorkReadAccess<P> = SessionAccess<P> & Readonly<{ opensAtRest?: boolean }>
 export type Mutation<P> = SessionAccess<P> & Readonly<{ operation: SessionOperationId }>
 export type AdvanceRef = Readonly<{ run: RunId; attempt: AttemptId; instance: AgentInstanceRef }>

@@ -6,6 +6,7 @@ import type { BatchToHand, GoalExamining } from '@omne-harness/goal'
 import type { GoalChecking } from '@omne-harness/goal-contract'
 import { createExamining } from '../../../src/rows/goal-session/examining.ts'
 import type { Runner } from '../../../src/rows/goal-session/rerun.ts'
+import { lineId, workSession } from '../goal/line-values.ts'
 
 const SYSTEM = { kind: 'system', component: 'goal' }
 // The directory a batch is examined in is copied first: one small file, not the directory of this member.
@@ -15,7 +16,8 @@ afterAll(() => rmSync(WHERE, { recursive: true, force: true }))
 const RERUN = { id: 'A1', evidence: { kind: 'rerun', command: 'node accept.js' } } as const
 const EXAMINED = { id: 'A2', evidence: { kind: 'examination', method: '走一局' } } as const
 const batchOf = (change: Partial<BatchToHand> = {}): BatchToHand => ({
-  session: 's-1',
+  line: lineId('s-1'),
+  beside: workSession('s-2'),
   request: 'examine/1/1/call-1',
   examiner: null,
   where: null,
@@ -133,19 +135,19 @@ describe('the examining side of goals on the release', () => {
 
   it('asks the session that examines for the calls of its round, whether its round is over, to stop, and to let go', async () => {
     const w = world()
-    const out = { session: 's-1', examiner: 'examiner-1', request: 'examine/1/1/call-1' }
+    const out = { line: lineId('s-1'), examiner: 'examiner-1', request: 'examine/1/1/call-1' }
     expect(await w.examining.calls('t-1', 'examiner-1', out.request)).toEqual({
       kind: 'read',
       value: [],
     })
     expect(await w.examining.ended('t-1', out)).toBe('going')
     await w.examining.cancel('t-1', out)
-    await w.examining.close('t-1', { session: 's-1', examiner: 'examiner-1' })
+    await w.examining.close('t-1', 'examiner-1')
     expect(w.asked).toEqual([
       ['calls', 't-1', 'examiner-1', out.request],
       ['ended', 't-1', out],
       ['cancel', 't-1', out],
-      ['close', 't-1', { session: 's-1', examiner: 'examiner-1' }],
+      ['close', 't-1', 'examiner-1'],
     ])
   })
 

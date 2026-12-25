@@ -423,7 +423,7 @@ describe('the ports the contributing rows mount', () => {
     expect(await sessions.row(T, S)).toEqual({ kind: 'unavailable' })
     expect(await sessions.modelOf(T, S)).toEqual({ kind: 'unavailable' })
     expect(await sessions.startFate(T, started)).toEqual({ kind: 'unavailable' })
-    expect(await sessions.has(T, S, 'report/x')).toEqual({ kind: 'unavailable' })
+    expect(await sessions.headRow(T, S)).toEqual({ kind: 'unavailable' })
     expect(await sessions.create(T, {} as never)).toEqual({ kind: 'unknown' })
     expect(await sessions.send(T, {} as never)).toEqual({ kind: 'unknown' })
     expect(await sessions.cancelStart(T, started)).toEqual({ kind: 'unknown' })

@@ -26,6 +26,7 @@ import {
   fakeClock,
   fakeStanding,
 } from '@omne-harness/notification/testing'
+import type { SessionId, SessionLineId, WorkSnapshot } from '@omne-harness/session-contract'
 import { createNotificationAuthority } from '../../../src/rows/notification/authority.ts'
 import { subscriptionCreators } from '../../../src/rows/notification/creators.ts'
 import { drainOutbox, type OutboxReads } from '../../../src/rows/drb-notification/outbox.ts'
@@ -67,6 +68,10 @@ export function world() {
   /** `calls` false: every tool call has ended, so a creator is known only while the port lends one. */
   const live = { sending: true, calls: true }
   const lent = new Map<string, CallOrigin>()
+  /** The first session of the line a session is on; a session not here is the first of its own. */
+  const lines = new Map<string, string>()
+  /** The session that goes on with a line, null while it is not created; a line not here is in one session. */
+  const heads = new Map<string, string | null>()
   const originOfCall = (call: string | undefined): CallOrigin | undefined =>
     call?.startsWith(CALL)
       ? { actorRef: `agent-of-${call.slice(CALL.length)}`, session: call.slice(CALL.length), call }
@@ -98,6 +103,22 @@ export function world() {
     subscriptions: () => subscriptions,
     consumers: () => drbPorts.ports().consumers,
     originOf: asker => originOfCall(calls.get(asker.principal)),
+    work: {
+      lineOf: async (_tenant, session) =>
+        session === 'unread'
+          ? { kind: 'unavailable' }
+          : { kind: 'line', line: (lines.get(session) ?? session) as SessionLineId },
+      async standing(_tenant, session) {
+        if (session === 'unread') return { kind: 'unavailable' }
+        const line = (lines.get(session) ?? session) as SessionLineId
+        const goesOn = heads.get(line)
+        const from = session as SessionId
+        const segments = [from]
+        if (goesOn === null) return { kind: 'on-the-way', line, segments, from, next: from }
+        const of = { line, segments, session: (goesOn ?? session) as SessionId }
+        return { kind: 'work', ...of, stands: 'quiet', work: {} as WorkSnapshot }
+      },
+    },
     async lend(_tenant, origin, run) {
       lent.set(origin.call, origin)
       try {
@@ -192,6 +213,8 @@ export function world() {
     services: () => services,
     drbPorts,
     port,
+    lines,
+    heads,
     live,
     sources,
     /** Takes the source off the registry while it runs: Notification closes no scope of it then. */

@@ -7,7 +7,8 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
-  Protocol,     \* "check-rename" | "link-check-rename" | "exchange" | "move-away"
+  Protocol,     \* writes: "check-rename" | "link-check-rename" | "exchange" | "move-away"
+                \* removals: "take-away" | "link-check-unlink"
   ByVersion,    \* TRUE: compare the time and size of the file. FALSE: compare its content
   Serial,       \* TRUE: omne's own writers of one path take turns
   LookAgain,    \* TRUE: after setting the held file aside, look at it again before letting it go
@@ -48,6 +49,8 @@ Init ==
 
 Free == CHOOSE i \in Inodes \ used : \A j \in Inodes \ used : i <= j
 Busy(w) == pc[w] \notin {"idle", "end"}
+Removing == Protocol \in {"take-away", "link-check-unlink"}
+Linking == Protocol \in {"link-check-rename", "link-check-unlink"}
 
 (* ---- outside programs ---- *)
 Replace ==
@@ -84,9 +87,11 @@ Turn(w) == Serial => \A v \in Writers \ {w} : ~Busy(v)
 
 Start(w) ==
   /\ pc[w] = "idle" /\ Turn(w) /\ Inodes \ used # {}
-  /\ mine' = [mine EXCEPT ![w] = Free] /\ used' = used \cup {Free}
-  /\ data' = [data EXCEPT ![Free] = next] /\ next' = next + 1
-  /\ pc' = [pc EXCEPT ![w] = IF Protocol = "link-check-rename" THEN "link" ELSE "check"]
+  /\ IF Removing
+     THEN UNCHANGED <<mine, used, data, next>>
+     ELSE /\ mine' = [mine EXCEPT ![w] = Free] /\ used' = used \cup {Free}
+          /\ data' = [data EXCEPT ![Free] = next] /\ next' = next + 1
+  /\ pc' = [pc EXCEPT ![w] = IF Linking /\ tgt # None THEN "link" ELSE "check"]
   /\ UNCHANGED <<tgt, look, seen, basis, side, last, answer, kept, outside, covered, rep, inp, crash>>
 
 Same(w, i) == IF ByVersion THEN i \in look ELSE data[i] = basis[w]
@@ -100,10 +105,12 @@ Link(w) ==
 
 Check(w) ==
   /\ pc[w] = "check"
-  /\ LET i == IF Protocol = "link-check-rename" THEN side[w] ELSE tgt IN
-     IF Same(w, i)
+  /\ LET i == IF Linking THEN side[w] ELSE tgt IN
+     IF i # None /\ Same(w, i)
      THEN /\ pc' = [pc EXCEPT ![w] = CASE Protocol = "exchange" -> "swap"
                                           [] Protocol = "move-away" -> "away"
+                                          [] Protocol = "take-away" -> "take"
+                                          [] Protocol = "link-check-unlink" -> "unlink"
                                           [] OTHER -> "rename"]
           /\ UNCHANGED answer
      ELSE Finish(w, "conflict")
@@ -153,6 +160,15 @@ Swap(w) ==
   /\ UNCHANGED <<data, used, next, look, seen, basis, mine, last, answer, kept, outside, covered,
                  rep, inp, crash>>
 
+(* A removal ends with nothing at the path, so it may take what is there away first and look at    *)
+(* exactly that. Taking the name away instead leaves only the file linked before the check.       *)
+TakeAway(w) ==
+  /\ pc[w] \in {"take", "unlink"} /\ tgt # None /\ tgt' = None
+  /\ side' = IF pc[w] = "take" THEN [side EXCEPT ![w] = tgt] ELSE side
+  /\ pc' = [pc EXCEPT ![w] = "recheck"]
+  /\ UNCHANGED <<data, used, next, look, seen, basis, mine, last, answer, kept, outside, covered,
+                 rep, inp, crash>>
+
 (* A stop leaves the files as they are. The held file is found again by its name and kept. *)
 Crash(w) ==
   /\ crash < Crashes /\ Busy(w) /\ crash' = crash + 1
@@ -161,14 +177,15 @@ Crash(w) ==
   /\ UNCHANGED <<tgt, data, used, next, look, seen, basis, mine, side, last, outside, covered, rep, inp>>
 
 Next == Replace \/ WriteInto \/ WriteHeld \/ \E w \in Writers :
-          Start(w) \/ Link(w) \/ Check(w) \/ Away(w) \/ Rename(w) \/ Recheck(w) \/ Aside(w) \/ Swap(w) \/ Crash(w)
+          Start(w) \/ Link(w) \/ Check(w) \/ Away(w) \/ Rename(w) \/ Recheck(w) \/ Aside(w) \/ Swap(w)
+          \/ TakeAway(w) \/ Crash(w)
 Spec == Init /\ [][Next]_vars
 
 (* ---- properties ---- *)
-Written == outside \cup {data[mine[w]] : w \in {v \in Writers : answer[v] \in {"saved", "saved-kept"}}}
+Written == outside \cup {data[mine[w]] : w \in {v \in Writers : mine[v] # None /\ answer[v] \in {"saved", "saved-kept"}}}
 Settled == \A w \in Writers : ~Busy(w)
 (* What was written is there, or was set aside, or was written over by one who had seen it. *)
 NothingLostSilently == Settled => \A c \in Written : (tgt # None /\ c = data[tgt]) \/ c \in kept \/ c \in covered
-(* The path never points at nothing. *)
+(* The path never points at nothing. Asked of writes only: a removal is meant to leave nothing.    *)
 AlwaysThere == tgt # None
 =============================================================================

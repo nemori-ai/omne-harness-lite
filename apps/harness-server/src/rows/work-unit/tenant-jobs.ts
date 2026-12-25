@@ -193,14 +193,18 @@ export async function beatTenantJobs(ports: TenantJobPorts): Promise<TenantJobBe
   }
   const jobs = ports.jobs()
   const wanted = new Set(jobs.flatMap(job => held.map(tenant => markOf(job.key, tenant))))
-  let stopped = 0
-  for (const [mark, running] of ports.running) {
-    if (wanted.has(mark) || untold.has(textOf(running.tenant))) continue
-    if (!(await stopOf(running, ports.warn))) continue
-    ports.running.delete(mark)
-    stopped += 1
-    ports.log(`tenant job stopped: tenant=${textOf(running.tenant)}`)
-  }
+  const ending = [...ports.running].filter(
+    ([mark, { tenant }]) => !wanted.has(mark) && !untold.has(textOf(tenant)),
+  )
+  const ended = await Promise.all(
+    ending.map(async ([mark, running]) => {
+      if (!(await stopOf(running, ports.warn))) return false
+      ports.running.delete(mark)
+      ports.log(`tenant job stopped: tenant=${textOf(running.tenant)}`)
+      return true
+    }),
+  )
+  const stopped = ended.filter(Boolean).length
   let started = 0
   let failed = 0
   for (const job of jobs) {

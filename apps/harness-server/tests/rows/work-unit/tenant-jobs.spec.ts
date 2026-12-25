@@ -63,6 +63,29 @@ function ports(given: {
 }
 
 describe('the beat of the tenant jobs', () => {
+  it('stops all that must stop at once, so one slow to stop keeps no other running', async () => {
+    const slow = Promise.withResolvers<void>()
+    const stopping: TenantId[] = []
+    let where: 'held' | 'elsewhere' = 'held'
+    const held = ports({
+      jobs: [
+        job('file-writes', tenant => () => {
+          stopping.push(tenant)
+          return tenant === A ? slow.promise : undefined
+        }),
+      ],
+      tenants: [A, B],
+      holds: () => where,
+    })
+    await held.beat()
+    where = 'elsewhere'
+    const beating = held.beat()
+    await new Promise(resolve => setImmediate(resolve))
+    expect([stopping, held.running.size]).toEqual([[A, B], 1])
+    slow.resolve()
+    expect(await beating).toMatchObject({ stopped: 2 })
+  })
+
   it('starts a job only for the tenants whose unit this process holds', async () => {
     const starts: TenantId[] = []
     const held = ports({

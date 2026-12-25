@@ -20,8 +20,8 @@ import {
   type RetainedReservation,
   type RetainedSupervision,
 } from '../src/host-retained-processes.ts'
-import type { MembersReading, ScopeCoordinate, StopReading } from '../src/host-scope.ts'
-import { scopeDigest, scopeReference } from '../src/host-scope.ts'
+import type { MembersReading, ScopeCoordinate, StopReading } from '../src/supervised-scope.ts'
+import { scopeDigest, scopeReference } from '../src/supervised-scope.ts'
 import { createRetainedTail } from '../src/retained-tail.ts'
 
 function tenantOf(account: string): TenantId {

@@ -1,4 +1,4 @@
-import type { DispatchQuery } from '@omne-harness/dispatch-contract'
+import type { DispatchRows } from '@omne-harness/dispatch'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
@@ -12,8 +12,8 @@ export type ReadName = keyof typeof READS
 const READS = {
   dispatch: (port: SqlPort, id: never) => sqlTxn(port).dispatch(id),
   ofSession: (port: SqlPort, session: never) => sqlTxn(port).ofSession(session),
-  openOf: (port: SqlPort, dispatcher: never) => sqlTxn(port).openOf(dispatcher),
-  list: (port: SqlPort, query: DispatchQuery) => listDispatches(port, query),
+  openOf: (port: SqlPort, line: never) => sqlTxn(port).openOf(line),
+  list: (port: SqlPort, query: DispatchRows) => listDispatches(port, query),
   unfinished: unfinishedDispatches,
 } as const
 

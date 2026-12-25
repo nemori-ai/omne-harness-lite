@@ -42,8 +42,12 @@
 - `BudgetTerms` · `input-sources.d.ts`
 - `COMPACTION_COMMIT_CLEARS` · `compaction-commit.d.ts`
 - `CONTEXT_SCOPE_KINDS` · `context-scopes.d.ts`
+- `CONTINUITY_HANDOFF_PURPOSE` · `continuity.d.ts`
 - `CallBinding` · `values.d.ts`
 - `CallRegistrationView` · `call-registration.d.ts`
+- `CarriedChild` · `values.d.ts`
+- `CarriedState` · `values.d.ts`
+- `CarriedTodo` · `todos.d.ts`
 - `ChildRecord` · `standing.d.ts`
 - `ClockSample` · `values.d.ts`
 - `ClosingDisposition` · `values.d.ts`
@@ -77,6 +81,7 @@
 - `Decision` · `judgments.d.ts`
 - `DeclarationChange` · `values.d.ts`
 - `DeliveredInputs` · `faces.d.ts`
+- `Delivery` · `delivery.d.ts`
 - `DerivedAdmission` · `input-sources.d.ts`
 - `DerivedInputKind` · `input-sources.d.ts`
 - `DerivedMessage` · `values.d.ts`
@@ -97,6 +102,8 @@
 - `ExecutionStatus` · `ports.d.ts`
 - `ExternalCompletion` · `faces.d.ts`
 - `FORK_SETTLED_WINDOW` · `fork-settled.d.ts`
+- `FileMark` · `touched-files.d.ts`
+- `FileTouch` · `touched-files.d.ts`
 - `ForkFacts` · `fork.d.ts`
 - `ForkPoint` · `fork.d.ts`
 - `ForkPointJudgment` · `fork.d.ts`
@@ -190,6 +197,7 @@
 - `RELATIONS_TO_REFERENCE` · `directory-relation.d.ts`
 - `RecoveryTask` · `values.d.ts`
 - `ReduceResult` · `judgments.d.ts`
+- `ReferenceStanding` · `directory-relation.d.ts`
 - `RelatedSession` · `standing.d.ts`
 - `Relation` · `values.d.ts`
 - `RelationToReference` · `directory-relation.d.ts`
@@ -227,6 +235,7 @@
 - `SeenSelection` · `workspace-selection.d.ts`
 - `SelectedDrb` · `values.d.ts`
 - `SelectedResource` · `workspace-selection.d.ts`
+- `SendRefusal` · `delivery.d.ts`
 - `SenderView` · `utterance-resolver.d.ts`
 - `SessionAccess` · `identity.d.ts`
 - `SessionAccessCheck` · `access.d.ts`
@@ -288,6 +297,7 @@
 - `SessionFactBoundary` · `history-values.d.ts`
 - `SessionFactKind` · `history-values.d.ts`
 - `SessionFailure` · `faces.d.ts`
+- `SessionFileTouches` · `touched-files.d.ts`
 - `SessionFork` · `fork.d.ts`
 - `SessionFrozen` · `values.d.ts`
 - `SessionHistory` · `faces.d.ts`
@@ -303,6 +313,7 @@
 - `SessionIntakeLimits` · `intake.d.ts`
 - `SessionInternalPrincipals` · `ports.d.ts`
 - `SessionLateCallFact` · `call-settlement.d.ts`
+- `SessionLineId` · `line.d.ts`
 - `SessionListFilter` · `faces.d.ts`
 - `SessionListItem` · `faces.d.ts`
 - `SessionListPage` · `faces.d.ts`
@@ -362,15 +373,31 @@
 - `TodoMutationReceipt` · `todos.d.ts`
 - `TodoPage` · `todos.d.ts`
 - `TodoPageCursor` · `todos.d.ts`
+- `TodosLeft` · `todos.d.ts`
+- `TouchedFile` · `touched-files.d.ts`
 - `UNKNOWN_MODEL_PROVENANCE` · `model-provenance.d.ts`
 - `UnarchivedLifecycle` · `faces.d.ts`
+- `UndeliveredInput` · `values.d.ts`
 - `Utterance` · `utterance-resolver.d.ts`
 - `UtteranceResolver` · `utterance-resolver.d.ts`
 - `UtteranceResolverRegistry` · `utterance-resolver.d.ts`
 - `VisibleTodoItem` · `todos.d.ts`
 - `Waiting` · `values.d.ts`
 - `WaitingCall` · `intake-reads.d.ts`
+- `WorkAt` · `work-lines.d.ts`
+- `WorkFate` · `work-lines.d.ts`
+- `WorkLinePorts` · `work-lines.d.ts`
+- `WorkLines` · `work-lines.d.ts`
+- `WorkPort` · `work-lines.d.ts`
+- `WorkRead` · `work-lines.d.ts`
+- `WorkReadAccess` · `identity.d.ts`
+- `WorkRequest` · `work-lines.d.ts`
+- `WorkSent` · `work-lines.d.ts`
 - `WorkSnapshot` · `values.d.ts`
+- `WorkStanding` · `work-lines.d.ts`
+- `WorkStands` · `work-lines.d.ts`
+- `WorkStop` · `work-lines.d.ts`
+- `WorkVoice` · `work-lines.d.ts`
 - `WorkspaceAttachment` · `values.d.ts`
 - `WorkspaceChanger` · `values.d.ts`
 - `admitDerived` · `input-sources.d.ts`
@@ -395,6 +422,7 @@
 - `callWithLate` · `call-settlement.d.ts`
 - `cancelEstablished` · `judgments.d.ts`
 - `cancellationDriveOf` · `decision-support.d.ts`
+- `carriedFrom` · `carried.d.ts`
 - `checkedDeclaration` · `input-sources.d.ts`
 - `checkedProcessor` · `before-intake.d.ts`
 - `checkedResolver` · `utterance-resolver.d.ts`
@@ -416,10 +444,12 @@
 - `createBeforeIntakeRegistry` · `before-intake.d.ts`
 - `createInputSourceRegistry` · `input-sources.d.ts`
 - `createUtteranceResolverRegistry` · `utterance-resolver.d.ts`
+- `createWorkLines` · `work-lines.d.ts`
 - `decide` · `decide.d.ts`
 - `decideCompactionCommit` · `compaction-commit.d.ts`
 - `decideControlConsequences` · `control-normalization.d.ts`
 - `defaultTitle` · `title.d.ts`
+- `deliveryOf` · `delivery.d.ts`
 - `deliveryReads` · `decide-delivery.d.ts`
 - `deriveDriveOperation` · `operations.d.ts`
 - `deriveHandoffSessionId` · `compaction-request.d.ts`
@@ -438,6 +468,7 @@
 - `forkPointBefore` · `fork.d.ts`
 - `forkPointText` · `fork.d.ts`
 - `forkRowOf` · `fork-settled.d.ts`
+- `forwardOperation` · `continued.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
 - `heldBack` · `intake.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
@@ -468,17 +499,20 @@
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
+- `lineOf` · `line.d.ts`
 - `listedWorkspaces` · `workspace-selection.d.ts`
 - `loopGraphDigest` · `loop-selection.d.ts`
 - `loopSelection` · `loop-selection.d.ts`
 - `loopSelectionBlock` · `loop-selection.d.ts`
 - `loopSelectionText` · `loop-selection.d.ts`
 - `loopSelections` · `loop-selection.d.ts`
+- `mayHandOff` · `compaction-request.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
 - `originalContent` · `before-intake.d.ts`
 - `originalModelRows` · `model-originals.d.ts`
+- `ownLine` · `line.d.ts`
 - `ownPositionAfter` · `fork.d.ts`
 - `parseForkPoint` · `fork.d.ts`
 - `parseInputSourceName` · `input-sources.d.ts`
@@ -521,7 +555,9 @@
 - `runStartInputs` · `intake.d.ts`
 - `samePlace` · `session-place.d.ts`
 - `screenInput` · `before-intake.d.ts`
+- `segmentsTo` · `continuity.d.ts`
 - `selectedResource` · `workspace-selection.d.ts`
+- `sendAlongLine` · `line.d.ts`
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
@@ -529,6 +565,7 @@
 - `settledInBackground` · `call-settlement.d.ts`
 - `shortCallId` · `background-calls.d.ts`
 - `sourceRequestIdentities` · `source-requests.d.ts`
+- `spokenTitle` · `title.d.ts`
 - `standingOf` · `standing.d.ts`
 - `startAnswerOf` · `start-answer.d.ts`
 - `summarizeModelProvenance` · `model-provenance.d.ts`
@@ -1195,6 +1232,17 @@ export type SessionCallWait = Readonly<{
 }>;
 ```
 
+## 声明文件 `carried.d.ts`
+
+```ts
+import type { CarriedChild, CarriedState, WorkSnapshot } from './values.ts';
+export declare const CARRIED_TODO_BYTES: number;
+type Labelled = Pick<WorkSnapshot, 'changes' | 'creation' | 'spokenTitle'>;
+export declare const childrenOf: ({ session, children, broughtChildren, }: Pick<WorkSnapshot, 'session' | 'children' | 'broughtChildren'>) => readonly CarriedChild[];
+export declare function carriedFrom(snapshot: Labelled & Pick<WorkSnapshot, 'session' | 'todos' | 'run' | 'children' | 'broughtChildren'>): CarriedState | undefined;
+export {};
+```
+
 ## 声明文件 `committed-bindings.d.ts`
 
 ```ts
@@ -1275,6 +1323,7 @@ export declare function compactionAfterTerminal(held: Readonly<{
 export declare function decideCompactionEnd(snapshot: WorkSnapshot, command: Extract<SessionCommand, {
     kind: 'endCompaction';
 }>): Decision;
+export declare const mayHandOff: (snapshot: Pick<WorkSnapshot, 'relation' | 'continuedBy' | 'creation' | 'lifecycle' | 'frozen'>) => boolean;
 export declare function deriveHandoffSessionId(tenant: WorkSnapshot['tenant'], session: SessionId, operation: SessionOperationId): SessionId;
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
@@ -1315,12 +1364,32 @@ export declare function contextScopesOf(session: Holder, entries: readonly Pick<
 export {};
 ```
 
+## 声明文件 `continued.d.ts`
+
+```ts
+import type { InputId, SessionId, SessionOperationId } from './identity.ts';
+import type { DecideReads, Decision } from './judgments.ts';
+import type { RoutedInput, WorkSnapshot } from './values.ts';
+export declare const forwardOperation: (session: SessionId, input: InputId) => SessionOperationId;
+export declare function continuedAnswer(snapshot: Pick<WorkSnapshot, 'session' | 'continuedBy'>, asked: Readonly<{
+    operation: SessionOperationId;
+    value: RoutedInput;
+}>, reads: DecideReads): Decision | null;
+```
+
 ## 声明文件 `continuity.d.ts`
 
 ```ts
 import type { SessionId } from './identity.ts';
-import type { Relation } from './values.ts';
-export declare function continuesFrom(relation: Relation | undefined, origin: SessionId): boolean;
+import type { SessionCreation, WorkSnapshot } from './values.ts';
+export declare const CONTINUITY_HANDOFF_PURPOSE = "continuity-handoff";
+export declare function segmentsTo({ session, line, relation, }: Pick<WorkSnapshot, 'session' | 'line' | 'relation'>): readonly SessionId[];
+export declare const continuesFrom: (snapshot: Parameters<typeof segmentsTo>[0], origin: SessionId) => boolean;
+type Problem = Readonly<{
+    field: string;
+    reason: string;
+}> | null;
+export declare function continuationProblem(creation: SessionCreation): Problem;
 export type SessionContinuity = Readonly<{
     kind: 'continues' | 'not' | 'unavailable';
 }>;
@@ -1331,6 +1400,7 @@ export type SessionContinuitySource = Readonly<{
         session: string;
     }>): Promise<SessionContinuity>;
 }>;
+export {};
 ```
 
 ## 声明文件 `control-normalization.d.ts`
@@ -1564,12 +1634,18 @@ export declare function validateInitializationRecall(previous: WorkSnapshot | nu
 
 ```ts
 import type { GuardCommand } from './ports.ts';
-import { type AdmittedSource, type IntakeAccessVerdict } from './input-sources.ts';
+import { type AdmittedSource, type IntakeAccessVerdict, type SourceTerms } from './input-sources.ts';
 import { type SessionIntakeLimits } from './intake.ts';
 import type { DecideReads, Decision } from './judgments.ts';
 import type { RoutedInput } from './values.ts';
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
+}>;
+type JudgedTerms = Exclude<SourceTerms, {
+    kind: 'unavailable';
+}>;
+export declare function sourceTermsOf(reads: DecideReads): JudgedTerms | Extract<Decision, {
+    kind: 'rejected';
 }>;
 export declare const MAX_INPUT_SAID_BYTES = 1048576;
 type Admitted = Readonly<{
@@ -1748,6 +1824,28 @@ export declare function declaredEntries(snapshot: WorkSnapshot, operation: Sessi
 }>): EncodedEntry[];
 ```
 
+## 声明文件 `delivery.d.ts`
+
+```ts
+import type { Outcome } from '@omne-harness/operation-result';
+import type { SessionFailure } from './faces.ts';
+import type { UndeliveredInput } from './values.ts';
+export type SendRefusal = Exclude<UndeliveredInput['reason'], 'unreadable'>;
+export type Delivery = Readonly<{
+    kind: 'arrived';
+}> | Readonly<{
+    kind: 'later';
+    diagnostic: string;
+}> | Readonly<{
+    kind: 'unknown';
+}> | Readonly<{
+    kind: 'refused';
+    reason: SendRefusal;
+    detail: string;
+}>;
+export declare function deliveryOf(answer: Outcome<unknown, SessionFailure>): Delivery;
+```
+
 ## 声明文件 `directory-relation.d.ts`
 
 ```ts
@@ -1772,7 +1870,10 @@ export type DirectoryStanding = Readonly<{
     root: SessionId;
     depth: number;
 }>;
-export declare function relationToReference(row: DirectoryStanding, reference: DirectoryStanding): RelationToReference;
+export type ReferenceStanding = DirectoryStanding & Readonly<{
+    earlier?: readonly SessionId[];
+}>;
+export declare function relationToReference(row: DirectoryStanding, reference: ReferenceStanding): RelationToReference;
 ```
 
 ## 声明文件 `entries-interpretation.d.ts`
@@ -1804,7 +1905,7 @@ import type { JsonValue } from '@omne-harness/json-text';
 import { type TenantId, type WorkspaceId } from '@omne-harness/legal-identity';
 import type { Message } from '@omne-harness/message';
 import type { Adoption, AgentInstanceRef, AttemptId, ConsumptionId, DurableEvidence, InitialBatch, InputId, RunId, SessionId, SessionOperationId, TodoItemId } from './identity.ts';
-import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, AttachedWorkspace, WorkspaceChanger, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CompactionEnded, HandoffBaton } from './values.ts';
+import type { BoundedClose, ModelProvenance, InitializationResult, Participation, RecoveryTask, RunCallRecord, RunEnd, RunStanding, RunTerminal, AttachedWorkspace, WorkspaceChanger, SessionCreation, ResidentAdoption, ResidentSegment, ResidentTool, DeclarationChange, SessionTree, AutoArchivePolicy, IdleObservation, ControlProgress, ContextScopeBinding, CallBinding, ProducedResult, ProducerRef, InputBatch, Waiting, ExecutionRef, BackgroundDisposition, AdoptionNote, CarriedState, CompactionEnded, HandoffBaton } from './values.ts';
 import type { EntryClass, HistoryEntry } from './faces.ts';
 import type { AdmittedSource, IntakeAccessVerdict } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
@@ -1906,6 +2007,7 @@ export type SessionEntry = Readonly<{
     said?: unknown;
     frame?: LiveFrameFact;
     after?: true;
+    stays?: true;
 }> | Readonly<{
     kind: 'intake.handed-over';
     input: InputId;
@@ -2012,6 +2114,7 @@ export type SessionEntry = Readonly<{
     createOperation: SessionOperationId;
     baton: HandoffBaton;
     forwarded: readonly InputId[];
+    carried?: CarriedState;
     calledFor: CompactionEnded['calledFor'];
     reason: string;
 }> | Readonly<{
@@ -2198,9 +2301,9 @@ import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { CompactionContext, Message, RecordEntryRef } from '@omne-harness/message';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { Adoption, AdvanceRef, AgentInstanceRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision, TodoItemId } from './identity.ts';
+import type { Adoption, AdvanceRef, AgentInstanceRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess } from './identity.ts';
 import type { ControlOperationResolution, SessionCallTerminal, SessionControlReceipt, SessionModelSelection } from './control-values.ts';
-import type { AutoArchivePolicy, BoundedClose, CallBinding, Control, ControlProgress, DeclarationChange, DerivedMessage, ModelProvenance, AdoptionNote, FreezeVerdict, IdleObservation, InitializationResult, Participation, ProducedResult, ProducerRef, ResidentAdoption, RoutedInput, RunTerminal, ScopeReleaseDisposition, SessionCreation, SessionWaiting, WorkSnapshot, Attendance } from './values.ts';
+import type { AutoArchivePolicy, BoundedClose, CallBinding, Control, ControlProgress, DeclarationChange, DerivedMessage, ModelProvenance, AdoptionNote, FreezeVerdict, IdleObservation, InitializationResult, Participation, ProducedResult, ProducerRef, ResidentAdoption, RoutedInput, RunTerminal, ScopeReleaseDisposition, SessionCreation, SessionWaiting, UndeliveredInput, WorkSnapshot, Attendance } from './values.ts';
 import type { InputFate } from './input-fate.ts';
 import type { PendingPage, WaitingCall } from './intake-reads.ts';
 export type SessionFailure = Readonly<{
@@ -2245,6 +2348,9 @@ export type SessionFailure = Readonly<{
 }> | Readonly<{
     kind: 'frozen';
     verdict: FreezeVerdict | null;
+}> | Readonly<{
+    kind: 'continued';
+    successor: SessionId;
 }> | Readonly<{
     kind: 'archived' | 'no-input' | 'run-active' | 'not-ready' | 'login-required' | 'not-found' | 'nothing-pending' | 'cancelled';
 }>;
@@ -2371,7 +2477,7 @@ export interface SessionWork<P> {
     takeBackInput(input: Mutation<P> & Readonly<{
         input: InputId;
     }>): Reply<CommitReceipt>;
-    readWork(input: SessionAccess<P>): Reply<WorkSnapshot>;
+    readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>;
     readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>;
     readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>;
     readBackgroundCalls(input: SessionAccess<P>): Reply<readonly BackgroundCallView[]>;
@@ -2589,10 +2695,16 @@ export type ProducerFact = Readonly<{
     producer: ProducerRef;
     source: DurableEvidence;
     directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit;
+    fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
     kind: 'account';
     producer: ProducerRef;
     source: DurableEvidence;
+}> | Readonly<{
+    kind: 'files-touched';
+    producer: ProducerRef;
+    source: DurableEvidence;
+    fileTouches: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
     kind: 'release';
     consumption: ConsumptionId;
@@ -2615,6 +2727,7 @@ export type ProducerFact = Readonly<{
     successor: SessionId;
     createOperation: SessionOperationId;
     source: DurableEvidence;
+    undelivered?: readonly UndeliveredInput[];
 }> | Readonly<{
     kind: 'scope-release';
     archive: SessionOperationId;
@@ -2820,6 +2933,7 @@ type DirectoryAccess<P> = Readonly<{
     limit: number;
     filter?: SessionListFilter;
     reference?: SessionId;
+    earlier?: readonly SessionId[];
 }>;
 export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>;
 export interface SessionDirectory<P> {
@@ -3095,6 +3209,9 @@ export type SessionCallerClass = 'intake' | 'coordinator' | 'maintainer' | 'read
 export type SessionAccess<P> = Access<P> & Readonly<{
     session: SessionId;
 }>;
+export type WorkReadAccess<P> = SessionAccess<P> & Readonly<{
+    opensAtRest?: boolean;
+}>;
 export type Mutation<P> = SessionAccess<P> & Readonly<{
     operation: SessionOperationId;
 }>;
@@ -3108,12 +3225,12 @@ export type AdvanceRef = Readonly<{
 ## 声明文件 `index.d.ts`
 
 ```ts
-export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, } from './identity.ts';
+export type { Adoption, AdvanceRef, AgentInstanceRef, AttemptId, BatchId, ConsumerRef, ConsumptionId, DurableEvidence, EntryId, InitialBatch, InputId, Mutation, ResidentKey, RunId, SessionAccess, SessionCallerClass, SessionId, SessionIdentity, SessionOperationId, SessionRevision, TodoItemId, WorkReadAccess, } from './identity.ts';
 export { advanceAnswerOf, startAnswerOf } from './start-answer.ts';
 export { requiredWorkEntries, compactionCallChangeOf } from './work-entry-state.ts';
-export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
+export type { AutoArchivePolicy, BoundedClose, CallBinding, ClockSample, Consumption, ContextMaterial, Control, ControlIntent, ControlProgress, ControlTarget, DeclarationChange, AdoptionNote, DerivedMessage, ExecutionRef, FreezeVerdict, IdleCoverage, IdleObservation, InitializationResult, InitializationSource, InitializationSources, InputBatch, Modes, Participation, ProducedResult, ProducerRef, RecoveryTask, HandoffBaton, CarriedChild, CarriedState, UndeliveredInput, CompactionEnded, Relation, Attendance, ClosingDisposition, SessionTree, ResidentTool, ResultConsumption, RoutedInput, RunCallRecord, RunEnd, RunFailure, RunStanding, RunState, RunTerminal, ScopeReleaseDisposition, BackgroundDisposition, SessionCreation, SessionFrozen, SessionWaiting, Waiting, WorkSnapshot, AttachedWorkspace, SelectedDrb, WorkspaceChanger, WorkspaceAttachment, } from './values.ts';
 export type { AdmittedMessage, DeliveredInputs, CommitReceipt, InputWithdrawal, CompactionContextRead, Completion, EntryClass, ExternalCompletion, HistoryEntry, HistoryPage, ModelViewBasis, ForkPointRead, ModelViewRead, ModelViewRow, OperationResolution, PendingReason, ProducerFact, ReleasedScope, Reply, ResidentReference, SessionDirectory, SessionFaces, SessionFailure, SessionHistory, ArchivedBy, SessionListFilter, SessionListItem, SessionListPage, SessionListRelation, UnarchivedLifecycle, SessionManagement, SessionReconciliation, SessionWork, StartAdoption, NotedStart, ReloadOutcome, PausedRunOutcome, CompactionRequestOutcome, StartedRun, } from './faces.ts';
-export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, deriveHandoffSessionId, } from './compaction-request.ts';
+export { compactionAfterTerminal, judgeCompactionRequest, type CompactionRequestAnswer, type CompactionRequestQuestion, deriveHandoffSessionId, mayHandOff, } from './compaction-request.ts';
 export { INGRESS_FAMILIES, deriveDriveOperation, deriveIngressOperation, deriveSessionOperation, ingressOperations, withdrawalOf, type DriveOperationElements, type IngressFamily, type IngressOperations, type SessionOperationElements, } from './operations.ts';
 export type { ControlOperationResolution, SavedModelSelection, SessionCallLookup, SessionCallTerminal, SessionControlAnswer, SessionControlReceipt, SessionModelSelection, SessionRunLookup, } from './control-values.ts';
 export type { SessionEntriesBoundary, SessionEntriesChannel, SessionEntriesInterpretation, SessionEntriesItem, SessionEntriesObservation, SessionEntriesProgress, SessionEntriesReceipt, SessionEntriesStart, SessionLogCommitObservation, SessionLogReceipt, } from './interpretation-values.ts';
@@ -3123,11 +3240,18 @@ export { cancelEstablished, expectedHolds, expectedRevision, judgeAdvance, judge
 export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
-export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
-export { continuesFrom } from './continuity.ts';
+export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type ReferenceStanding, type RelationToReference, } from './directory-relation.ts';
+export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts';
+export { forwardOperation } from './continued.ts';
+export { createWorkLines } from './work-lines.ts';
+export type { WorkAt, WorkFate, WorkLinePorts, WorkLines, WorkPort, WorkRead, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, WorkVoice, } from './work-lines.ts';
+export { carriedFrom } from './carried.ts';
+export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts';
+export { lineOf, ownLine, sendAlongLine } from './line.ts';
+export type { SessionLineId } from './line.ts';
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts';
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
-export { DEFAULT_TITLE_CHARACTERS, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
+export { DEFAULT_TITLE_CHARACTERS, spokenTitle, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
 export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, writtenAttached, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
@@ -3172,7 +3296,7 @@ export { archiveCollapse, backgroundCalls, controlAnswer, controlRoutes, type Ar
 export { backgroundInputId, judgeBackgroundOutcome, type BackgroundOutcomeJudgment, } from './background-outcome.ts';
 export type { SessionIntakeLimits } from './intake.ts';
 export { INTAKE_BUDGET_REQUIRED, INTAKE_GUARD_OWNER, admitDerived, admitDerivedOf, admitSource, createInputSourceRegistry, inputSourceName, commandInput, prepareEntriesTerms, prepareIntakeTerms, budgetTermsOf, commitWithinBudget, withIntakeTerms, intakeTermsOf, parseInputSourceName, checkedDeclaration, type AdmittedSource, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSourceRegistry, type InputSources, type IntakeBasis, type IntakeAccessVerdict, type IntakeSubject, type SourceTerms, type IntakeTerms, type SessionDerivedInputs, type SessionIntakeBudget, type BudgetTerms, type SourceAdmission, type SourceRefusal, } from './input-sources.ts';
-export type { TodoItem, VisibleTodoItem, TodoMutationReceipt, TodoPageCursor, TodoPage, SessionTodos, } from './todos.ts';
+export type { CarriedTodo, TodosLeft, TodoItem, VisibleTodoItem, TodoMutationReceipt, TodoPageCursor, TodoPage, SessionTodos, } from './todos.ts';
 export type { SessionPermissionAssignment, SessionPermissions, SessionPermissionChangeBasis, SessionPermissionWriteQualification, } from './permission-values.ts';
 export { rebuildSessionPermissions, type SessionPermissionHistory } from './permission-history.ts';
 export { backgroundCallView, shortCallId } from './background-calls.ts';
@@ -3188,6 +3312,7 @@ export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
+export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts';
 ```
 
 ## 声明文件 `initialization-parse.d.ts`
@@ -3304,19 +3429,22 @@ export declare function validateResult(value: InitializationGuardResult, plan: I
 
 ```ts
 import type { SessionEntry, SessionEntryKind } from './entries.ts';
-import type { InputId, RunId } from './identity.ts';
+import type { InputId, RunId, SessionId } from './identity.ts';
 import type { Attendance, RunTerminal } from './values.ts';
-export type InputFate = Readonly<{
+type Open = Readonly<{
+    continuedBy?: SessionId;
+}>;
+export type InputFate = (Readonly<{
     kind: 'pending';
     returnedFrom: RunId | null;
-}> | Readonly<{
+}> & Open) | (Readonly<{
     kind: 'taken';
     run: RunId;
-}> | Readonly<{
+}> & Open) | (Readonly<{
     kind: 'answered';
     run: RunId;
     terminal: 'active' | RunTerminal['outcome'];
-}> | Readonly<{
+}> & Open) | Readonly<{
     kind: 'settled';
     by: 'cancelled' | 'archived' | 'frozen';
     run: RunId | null;
@@ -3326,6 +3454,7 @@ export type InputFate = Readonly<{
 }>;
 export declare const INPUT_FATE_KINDS: readonly SessionEntryKind[];
 export declare function foldInputFate(input: InputId, entries: Iterable<SessionEntry>, attendance: Attendance): InputFate | null;
+export {};
 ```
 
 ## 声明文件 `input-leases.d.ts`
@@ -3333,7 +3462,7 @@ export declare function foldInputFate(input: InputId, entries: Iterable<SessionE
 ```ts
 import type { InputId } from './identity.ts';
 import type { RunTerminal, WorkSnapshot } from './values.ts';
-export declare function pendingAfterTerminal(snapshot: Pick<WorkSnapshot, 'pending' | 'unanswered'>, outcome: RunTerminal['outcome']): readonly InputId[];
+export declare function pendingAfterTerminal(snapshot: Pick<WorkSnapshot, 'pending' | 'unanswered' | 'handedOffRun' | 'stayingInputs'>, outcome: RunTerminal['outcome']): readonly InputId[];
 ```
 
 ## 声明文件 `input-sources.d.ts`
@@ -3420,6 +3549,7 @@ export interface SessionDerivedInputs {
 export type SourceTerms = Readonly<{
     kind: 'admitted';
     source: AdmittedSource;
+    spoken?: true;
 }> | Readonly<{
     kind: 'refused';
     reason: SourceRefusal;
@@ -3549,7 +3679,8 @@ export declare function pendingIntakeCount(snapshot: Pick<WorkSnapshot, 'pending
 export declare function inputsToDeliver(snapshot: Pick<WorkSnapshot, 'deliveredTail'>, ordered: readonly InputId[]): readonly InputId[];
 export declare function runStartInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'> | null | undefined): readonly InputId[];
 export declare function wakingInputs(snapshot: Pick<WorkSnapshot, 'pending' | 'quietInputs' | 'deferredInputs'>): readonly InputId[];
-export declare function keptFromHandoff(snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'taken' | 'run'>): ReadonlySet<InputId>;
+export declare function keptFromHandoff(snapshot: Pick<WorkSnapshot, 'deferredInputs' | 'stayingInputs' | 'taken' | 'run'>): ReadonlySet<InputId>;
+export declare const staysHere: (snapshot: Pick<WorkSnapshot, 'stayingInputs'>, input: InputId) => boolean;
 export declare function heldBack(snapshot: Pick<WorkSnapshot, 'deferredInputs'>): ReadonlySet<InputId>;
 ```
 
@@ -3849,7 +3980,6 @@ export type DecideReads = Readonly<{
     history?: SessionHistoryReads;
     compaction: CompactionContext | null;
     compactionEpoch?: string;
-    children?: readonly SessionId[];
     related?: import('./standing.ts').RelatedSession | null;
     fork?: import('./fork.ts').ForkFacts;
     idleObservation?: IdleObservation;
@@ -3890,6 +4020,25 @@ export declare function resolveOperation(record: OperationRecord | null, operati
 export type { GuardCommand, SessionCommand };
 export declare const cancelEstablished: (snapshot: Pick<WorkSnapshot, 'controls'>, run: string) => boolean;
 export declare function reloadRefusal(snapshot: Pick<WorkSnapshot, 'controls' | 'frozen' | 'run' | 'revision'>, run: string, expected: SessionRevision): SessionFailure | null;
+```
+
+## 声明文件 `line.d.ts`
+
+```ts
+import type { Outcome } from '@omne-harness/operation-result';
+import type { SessionFailure } from './faces.ts';
+import type { SessionId } from './identity.ts';
+import type { WorkSnapshot } from './values.ts';
+export type SessionLineId = string & {
+    readonly __sessionLine: unique symbol;
+};
+export declare const ownLine: (session: SessionId) => SessionLineId;
+export declare const lineOf: (snapshot: Readonly<{
+    session: SessionId;
+    line?: SessionLineId;
+}>) => SessionLineId;
+export declare const isHead: (snapshot: Pick<WorkSnapshot, 'continuedBy'>) => boolean;
+export declare function sendAlongLine<T>(address: SessionId, send: (session: SessionId) => Promise<Outcome<T, SessionFailure>>): Promise<Outcome<T, SessionFailure>>;
 ```
 
 ## 声明文件 `live-fold.d.ts`
@@ -3984,6 +4133,7 @@ export declare function executionReadThrough(snapshot: WorkSnapshot, run: RunId,
 
 ```ts
 import type { JsonValue } from '@omne-harness/json-text';
+import type { SavedLoopSelection } from './control-values.ts';
 import type { SessionCreation } from './values.ts';
 import type { WorkSnapshot } from './values.ts';
 import type { DurableEvidence } from './identity.ts';
@@ -3999,6 +4149,7 @@ export type SessionLoopSelection = Readonly<{
 type LoopHistory = Pick<WorkSnapshot, 'changes' | 'creation'>;
 export declare function loopSelection(snapshot: LoopHistory): SessionLoopSelection;
 export declare function runLoopSelection(snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>, run: string): SessionLoopSelection;
+export declare function savedLoopOfRun(snapshot: LoopHistory & Pick<WorkSnapshot, 'run'>): SavedLoopSelection | undefined;
 export type SessionLoopSelections = Readonly<{
     current: SessionLoopSelection;
     previous: SessionLoopSelection;
@@ -4230,6 +4381,11 @@ export type SessionOperationElements = Readonly<{
     kind: 'continuity-forward';
     successor: SessionId;
     input: InputId;
+}> | Readonly<{
+    kind: 'work-stop';
+    session: SessionId;
+    run: RunId;
+    request: string;
 }>;
 export type DriveOperationElements = Readonly<{
     kind: 'invoke';
@@ -4389,7 +4545,7 @@ import type { SessionCallBinding } from './call-settlement.ts';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
 import type { Outcome } from '@omne-harness/operation-result';
-import type { Adoption, AdvanceRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
+import type { Adoption, AdvanceRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision, WorkReadAccess } from './identity.ts';
 import type { ClockSample, Control, FreezeVerdict, IdleObservation, ProducedResult, ProducerRef, ResidentAdoption, RoutedInput, ScopeReleaseDisposition, WorkSnapshot } from './values.ts';
 import type { BackgroundCallState } from './background-calls.ts';
 import type { ControlOperationResolution, SessionModelSelection } from './control-values.ts';
@@ -4628,7 +4784,7 @@ export interface SessionTransactionPort<P> {
         }>;
         guards: readonly GuardCommand[];
     }>): ReturnType<Mutations[K]>;
-    readWork(input: SessionAccess<P>): Reply<WorkSnapshot>;
+    readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>;
     readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>;
     readCall(input: SessionAccess<P> & Readonly<{
         producer: ProducerRef;
@@ -4817,13 +4973,13 @@ export declare function projectSessionLog(snapshot: WorkSnapshot, observation: S
 
 ```ts
 import type { SessionEntry } from './entries.ts';
-import type { RecoveryTask, WorkSnapshot } from './values.ts';
+import type { RecoveryTask, RunTerminal, WorkSnapshot } from './values.ts';
 import type { DurableEvidence, SessionId, SessionOperationId } from './identity.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
 type Draft = {
     -readonly [K in keyof WorkSnapshot]: WorkSnapshot[K];
 };
-export declare function forwardStillHeld(draft: Draft): void;
+export declare function forwardPending(draft: Draft, outcome: RunTerminal['outcome']): void;
 export declare function isHandoffTaskOf(task: RecoveryTask, fact: Readonly<{
     successor: SessionId;
     createOperation: SessionOperationId;
@@ -4895,8 +5051,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:505f14dd5bb9653cc0fa7bb45d08930b2d8859b20f20e84f15bf3fae32a7f857";
-export declare const SESSION_RELEASE_DIGEST = "sha256:505f14dd5bb9653cc0fa7bb45d08930b2d8859b20f20e84f15bf3fae32a7f857";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
+export declare const SESSION_RELEASE_DIGEST = "sha256:2494c073bc19014a587371d30f849c9507aeda3145b79bfa30ef357e711b88b6";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5819,6 +5975,12 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         closing?: import("./values.ts").ClosingDisposition;
         once?: true;
         title?: string;
+        line?: import("./line.ts").SessionLineId;
+        todos?: readonly import("./todos.ts").CarriedTodo[];
+        todosLeft?: readonly import("./todos.ts").TodosLeft[];
+        pinned?: true;
+        children?: readonly import("./values.ts").CarriedChild[];
+        noHandoff?: true;
         fork?: import('./fork.ts').SessionFork;
     }>) => Promise<Outcome<Readonly<{
         receipt: CommitReceipt;
@@ -5906,17 +6068,23 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         attendance?: import("./values.ts").Attendance;
         resident?: boolean;
         children?: readonly SessionId[];
+        broughtChildren?: readonly import("./values.ts").CarriedChild[];
         autoArchive?: import("./values.ts").AutoArchivePolicy;
         taken?: readonly InputId[];
         unanswered?: readonly InputId[];
         awaitingPerson?: true;
         compactionRequest?: SessionOperationId;
         handedOffRun?: RunId;
+        line?: import("./line.ts").SessionLineId;
+        continuedBy?: SessionId;
+        spokenTitle?: string;
         backgroundPlaceholders?: readonly import("./identity.ts").ConsumptionId[];
         backgroundCalls?: readonly import("./background-calls.ts").BackgroundCallRecord[];
         backgroundOrdinal?: number;
         uncountedInputs?: readonly InputId[];
         quietInputs?: readonly InputId[];
+        stayingInputs?: readonly InputId[];
+        wentAlong?: readonly InputId[];
         deferredInputs?: readonly Readonly<{
             input: InputId;
             run: RunId | null;
@@ -5936,6 +6104,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             scope: string;
             declaration: import("./values.ts").DeclarationChange;
         }>[];
+        touchedFiles?: readonly import("./touched-files.ts").TouchedFile[];
         workspaceVisit?: import("./values.ts").WorkspaceDirectoryVisit;
         workspaceBackgroundVisits?: readonly Readonly<{
             consumption: import("./identity.ts").ConsumptionId;
@@ -6021,11 +6190,13 @@ export { withMemberSubject } from './testing-access.ts';
 ## 声明文件 `title.d.ts`
 
 ```ts
+import type { Message } from '@omne-harness/message';
 export declare const DEFAULT_TITLE_CHARACTERS = 32;
 export declare const TITLE_CHARACTERS = 80;
 export declare function foldTitle(value: string): string | null;
 export declare function defaultTitle(value: string): string | null;
 export declare function isTitle(value: string): boolean;
+export declare function spokenTitle(message: Pick<Message, 'blocks'>): string | null;
 ```
 
 ## 声明文件 `todos.d.ts`
@@ -6039,6 +6210,11 @@ export type TodoItem = Readonly<{
     status: 'pending' | 'completed' | 'removed';
     createdAt: SessionRevision;
     changedAt: SessionRevision;
+}>;
+export type CarriedTodo = Pick<TodoItem, 'id' | 'text'>;
+export type TodosLeft = Readonly<{
+    session: SessionId;
+    count: number;
 }>;
 export type VisibleTodoItem = TodoItem & Readonly<{
     status: 'pending' | 'completed';
@@ -6057,9 +6233,55 @@ export type TodoPage = Readonly<{
     revision: SessionRevision;
     items: readonly VisibleTodoItem[];
     next: TodoPageCursor | null;
+    left?: readonly TodosLeft[];
 }>;
 export type SessionTodos<P> = Pick<SessionWork<P>, 'addTodo' | 'removeTodo' | 'markTodoComplete' | 'listTodos'>;
+export declare const validTodoId: (id: unknown) => id is TodoItemId;
 export declare function validTodoText(text: unknown): text is string;
+```
+
+## 声明文件 `touched-files.d.ts`
+
+```ts
+export type FileMark = Readonly<{
+    version: string | null;
+    stamp: Readonly<{
+        sizeBytes: number;
+        modifiedMs: number;
+    }> | null;
+}>;
+export type FileTouch = Readonly<{
+    atMs: number;
+    path: string;
+}> & (Readonly<{
+    kind: 'seen';
+} & FileMark> | Readonly<{
+    kind: 'moved';
+    from: string;
+    isDirectory: boolean;
+} & FileMark> | Readonly<{
+    kind: 'gone';
+    isDirectory: boolean;
+}>);
+type InInstance = Readonly<{
+    workspace: string;
+    instance: string;
+}>;
+export type SessionFileTouches = InInstance & Readonly<{
+    files: readonly FileTouch[];
+}>;
+export type TouchedFile = InInstance & Readonly<{
+    path: string;
+    atMs: number;
+}> & (Readonly<{
+    kind: 'seen';
+} & FileMark> | Readonly<{
+    kind: 'gone';
+    isDirectory: boolean;
+}>);
+export declare const TOUCHED_FILES = 1000;
+export declare function touchedFilesAfter(before: readonly TouchedFile[], { files, ...place }: SessionFileTouches): readonly TouchedFile[];
+export {};
 ```
 
 ## 声明文件 `uninterpreted-calls.d.ts`
@@ -6136,12 +6358,13 @@ export declare function createUtteranceResolverRegistry<P>(): UtteranceResolverR
 ## 声明文件 `values.d.ts`
 
 ```ts
+import type { SessionLineId } from './line.ts';
 import type { SessionLoopSelection } from './loop-selection.ts';
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts';
 import type { SessionPermissions } from './permission-values.ts';
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts';
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions';
-import type { TodoItem } from './todos.ts';
+import type { CarriedTodo, TodoItem, TodosLeft } from './todos.ts';
 import type { BackgroundCallRecord, StopInitiator } from './background-calls.ts';
 import type { SessionWorkEntryIndex } from './work-entry-values.ts';
 import type { JsonValue } from '@omne-harness/json-text';
@@ -6154,6 +6377,7 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 import type { Adoption, AdvanceRef, AttemptId, ConsumerRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, BatchId, RunId, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
 import type { LiveFrameFact } from './live-fold.ts';
+import type { TouchedFile } from './touched-files.ts';
 export type ResidentTool = Readonly<{
     capability: string;
     version: string;
@@ -6365,6 +6589,7 @@ export type RoutedInput = Readonly<{
     source: InputSourceName;
     wake?: boolean;
     afterRun?: true;
+    stays?: true;
     said?: unknown;
     sender?: SessionId;
 }> | Readonly<{
@@ -6465,8 +6690,10 @@ export type RecoveryTask = Readonly<{
     successor: SessionId;
     createOperation: SessionOperationId;
     baton: HandoffBaton;
+    carried?: CarriedState;
     forwarded: readonly InputId[];
     held: readonly InputId[];
+    outcome?: RunTerminal['outcome'];
     basis: DurableEvidence;
     state: 'pending';
 }>;
@@ -6570,8 +6797,23 @@ export type SessionCreation = Readonly<{
     closing?: ClosingDisposition;
     once?: true;
     title?: string;
+    line?: SessionLineId;
+    todos?: readonly CarriedTodo[];
+    todosLeft?: readonly TodosLeft[];
+    pinned?: true;
+    children?: readonly CarriedChild[];
+    noHandoff?: true;
     fork?: import('./fork.ts').SessionFork;
 }>;
+export type UndeliveredInput = Readonly<{
+    input: InputId;
+    reason: 'archived' | 'frozen' | 'denied' | 'invalid' | 'unreadable';
+}>;
+export type CarriedChild = Readonly<{
+    session: SessionId;
+    parent: SessionId;
+}>;
+export type CarriedState = Readonly<Pick<SessionCreation, 'title' | 'todos' | 'todosLeft' | 'pinned' | 'initialLoop' | 'children'>>;
 export type InitializationSource = Readonly<{
     item: string;
     owner: string;
@@ -6789,17 +7031,23 @@ export type WorkSnapshot = Readonly<{
     attendance?: Attendance;
     resident?: boolean;
     children?: readonly SessionId[];
+    broughtChildren?: readonly CarriedChild[];
     autoArchive?: AutoArchivePolicy;
     taken?: readonly InputId[];
     unanswered?: readonly InputId[];
     awaitingPerson?: true;
     compactionRequest?: SessionOperationId;
     handedOffRun?: RunId;
+    line?: SessionLineId;
+    continuedBy?: SessionId;
+    spokenTitle?: string;
     backgroundPlaceholders?: readonly ConsumptionId[];
     backgroundCalls?: readonly BackgroundCallRecord[];
     backgroundOrdinal?: number;
     uncountedInputs?: readonly InputId[];
     quietInputs?: readonly InputId[];
+    stayingInputs?: readonly InputId[];
+    wentAlong?: readonly InputId[];
     deferredInputs?: readonly Readonly<{
         input: InputId;
         run: RunId | null;
@@ -6819,6 +7067,7 @@ export type WorkSnapshot = Readonly<{
         scope: string;
         declaration: DeclarationChange;
     }>[];
+    touchedFiles?: readonly TouchedFile[];
     workspaceVisit?: WorkspaceDirectoryVisit;
     workspaceBackgroundVisits?: readonly Readonly<{
         consumption: ConsumptionId;
@@ -7037,6 +7286,120 @@ export type SessionWorkEntryIndex = Readonly<{
     calls: readonly SessionCallEntryReferences[];
     controls: readonly SessionControlEntryReferences[];
 }>;
+```
+
+## 声明文件 `work-lines.d.ts`
+
+```ts
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { Outcome } from '@omne-harness/operation-result';
+import { type Delivery } from './delivery.ts';
+import type { SessionFailure } from './faces.ts';
+import type { InputId, RunId, SessionId, SessionOperationId } from './identity.ts';
+import type { InputFate } from './input-fate.ts';
+import type { InputSourceName } from './input-sources.ts';
+import { type SessionLineId } from './line.ts';
+import type { RoutedInput, WorkSnapshot } from './values.ts';
+type Ordinary = Extract<RoutedInput, {
+    kind: 'ordinary';
+}>;
+export type WorkAt = Readonly<{
+    tenant: TenantId;
+    session: SessionId;
+}>;
+type Unread = Readonly<{
+    kind: 'none';
+}> | Readonly<{
+    kind: 'unavailable';
+}>;
+export type WorkStands = 'running' | 'waiting' | 'quiet' | 'archived' | 'frozen';
+export type WorkStanding = Readonly<{
+    kind: 'work';
+    line: SessionLineId;
+    segments: readonly SessionId[];
+    session: SessionId;
+    stands: WorkStands;
+    work: WorkSnapshot;
+}> | Readonly<{
+    kind: 'on-the-way';
+    line: SessionLineId;
+    segments: readonly SessionId[];
+    from: SessionId;
+    next: SessionId;
+}> | Unread;
+export type WorkRequest<P> = Readonly<{
+    principal: P;
+    tenant: TenantId;
+    address: SessionId;
+    source: InputSourceName;
+    request: string;
+    input(id: InputId, session: SessionId): Ordinary;
+}>;
+export type WorkSent = Readonly<{
+    kind: 'arrived';
+    session: SessionId;
+    input: InputId;
+}> | Exclude<Delivery, {
+    kind: 'arrived';
+}>;
+export type WorkFate = Readonly<{
+    kind: 'known';
+    session: SessionId;
+    fate: InputFate;
+}> | Readonly<{
+    kind: 'absent';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type WorkStop = 'stopped' | 'asked' | 'later';
+export type WorkVoice = Readonly<{
+    kind: 'acts';
+    line: SessionLineId;
+}> | Readonly<{
+    kind: 'moved';
+    to: SessionId;
+}> | Unread;
+export interface WorkLines<P> {
+    lineOf(at: WorkAt): Promise<Readonly<{
+        kind: 'line';
+        line: SessionLineId;
+    }> | Unread>;
+    standing(at: WorkAt): Promise<WorkStanding>;
+    send(request: WorkRequest<P>): Promise<WorkSent>;
+    fate(request: Omit<WorkRequest<P>, 'input'>): Promise<WorkFate>;
+    stop(at: WorkAt & Readonly<{
+        request: string;
+        urgency: 'graceful' | 'force';
+    }>): Promise<WorkStop>;
+    voiceOf(at: WorkAt): Promise<WorkVoice>;
+}
+export type WorkPort = Omit<WorkLines<unknown>, 'send' | 'fate'> & Readonly<{
+    send(request: Omit<WorkRequest<unknown>, 'principal'>): Promise<WorkSent>;
+    fate(request: Omit<WorkRequest<unknown>, 'principal' | 'input'>): Promise<WorkFate>;
+}>;
+export type WorkRead = WorkSnapshot | 'none' | 'unavailable';
+type Answered = Promise<Outcome<unknown, SessionFailure>>;
+export type WorkLinePorts<P> = Readonly<{
+    read(at: WorkAt): Promise<WorkRead>;
+    accept(input: WorkAt & Readonly<{
+        principal: P;
+        operation: SessionOperationId;
+        value: Ordinary;
+    }>): Answered;
+    fate(input: WorkAt & Readonly<{
+        principal: P;
+        input: InputId;
+    }>): Promise<Outcome<InputFate, SessionFailure>>;
+    cancelRun(input: WorkAt & Readonly<{
+        operation: SessionOperationId;
+        run: RunId;
+        urgency: 'graceful' | 'force';
+    }>): Answered;
+}>;
+export declare function standsOf(work: WorkSnapshot): WorkStands;
+export declare function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P>;
+export {};
 ```
 
 ## 声明文件 `workspace-selection.d.ts`

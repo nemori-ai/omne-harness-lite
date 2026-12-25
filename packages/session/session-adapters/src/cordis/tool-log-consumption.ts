@@ -43,6 +43,7 @@ import {
   type ToolDelivery,
 } from '@omne-harness/tool-contract'
 import { backgroundReminder } from './background-reminder.ts'
+import { sessionFileTouches } from '../files-touched.ts'
 import { canonical } from '../testing/canonical.ts'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
 import { entriesAfter, entriesBatch, progressOf, savedProgress } from './entries-window.ts'
@@ -244,6 +245,7 @@ function interpretationOf(
       const { consumer } = entry
       const step = agentAction(consumer) ? stepOfToolAction(consumer.position) : null
       const batch = JSON.stringify([consumer.work, step ?? consumer.position])
+      const { fileTouches: touches } = delivery.value
       return [
         {
           kind: 'execution',
@@ -257,6 +259,9 @@ function interpretationOf(
                   ...(backgrounded ? {} : { batch }),
                 },
               }),
+          ...(touches === undefined || touches.instances.length === 0
+            ? {}
+            : { fileTouches: sessionFileTouches(touches) }),
         },
         ...(delivery.account === null ? [] : [account]),
         ...(backgrounded

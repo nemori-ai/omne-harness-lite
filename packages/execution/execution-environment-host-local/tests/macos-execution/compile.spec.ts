@@ -12,11 +12,7 @@ import {
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  compileSessionReader,
-  sessionReader,
-  type SessionReader,
-} from '../../src/macos-execution/compile.ts'
+import { compileSessionReader, sessionReader } from '../../src/macos-execution/compile.ts'
 
 const swap = vi.hoisted(() => ({
   paths: new Map<string, string>(),
@@ -145,7 +141,7 @@ onPosix('compileSessionReader', () => {
 })
 
 onPosix('sessionReader', () => {
-  it('does not keep a missing answer, keeps a ready one, and never drops a newer compile', async () => {
+  it('does not keep a missing answer, keeps a ready one, and makes it again once it is cleared away', async () => {
     const cc = await fakeCompiler()
     await writeFile(join(root, 'file'), '')
     swap.temporary = join(root, 'file')
@@ -154,22 +150,46 @@ onPosix('sessionReader', () => {
 
     swap.temporary = root
     swap.paths.set('/usr/bin/xcode-select', '/usr/bin/false')
-    const missing = sessionReader()
-    let ready: Promise<SessionReader> | undefined
-    const retried = missing.then(() => {
-      swap.paths.set('/usr/bin/xcode-select', '/usr/bin/true')
-      swap.paths.set('/usr/bin/cc', cc)
-      ready = sessionReader()
-    })
-    expect(sessionReader()).toBe(missing)
-    expect(await missing).toEqual({ kind: 'missing', missing: 'commandLineTools' })
-    await retried
-    if (ready === undefined) throw new Error('the retry did not run')
-    expect(ready).not.toBe(missing)
-    const reading = await ready
+    expect(await sessionReader()).toEqual({ kind: 'missing', missing: 'commandLineTools' })
+    swap.paths.set('/usr/bin/xcode-select', '/usr/bin/true')
+    swap.paths.set('/usr/bin/cc', cc)
+    const [reading] = await Promise.all([sessionReader(), sessionReader()])
     if (reading.kind !== 'ready') throw new Error(`expected a reader: ${JSON.stringify(reading)}`)
     expect(reading.path.startsWith(join(root, 'omne-macos-execution'))).toBe(true)
     expect(await executable(reading.path)).toBe(true)
-    expect(sessionReader()).toBe(ready)
+    swap.paths.set('/usr/bin/cc', '/usr/bin/false')
+    expect(await sessionReader()).toEqual(reading)
+    await rm(join(root, 'omne-macos-execution'), { recursive: true })
+    expect(await sessionReader()).toEqual({ kind: 'missing', missing: 'compile' })
+    swap.paths.set('/usr/bin/cc', cc)
+    expect(await sessionReader()).toEqual(reading)
+    expect(await executable(reading.path)).toBe(true)
+  })
+
+  it('never drops a newer compile for the one whose program was cleared away', async () => {
+    swap.temporary = root
+    swap.paths.set('/usr/bin/xcode-select', '/usr/bin/true')
+    swap.paths.set('/usr/bin/cc', await fakeCompiler())
+    const first = await sessionReader()
+    await rm(join(root, 'omne-macos-execution'), { recursive: true })
+    await writeFile(join(root, 'cc.log'), '')
+    const again = await Promise.all(Array.from({ length: 8 }, () => sessionReader()))
+    expect(again).toEqual(again.map(() => first))
+    const compiles = await readFile(join(root, 'cc.log'), 'utf8')
+    expect(compiles.trim().split('\n')).toHaveLength(1)
+  })
+
+  it('makes a program that did not start anew', async () => {
+    const cc = await fakeCompiler()
+    swap.temporary = root
+    swap.paths.set('/usr/bin/xcode-select', '/usr/bin/true')
+    swap.paths.set('/usr/bin/cc', cc)
+    const reading = await sessionReader()
+    if (reading.kind !== 'ready') throw new Error(`expected a reader: ${JSON.stringify(reading)}`)
+    const good = await readFile(reading.path, 'utf8')
+    await writeFile(reading.path, 'torn')
+    await sessionReader.spoiled(reading.path)
+    expect(await sessionReader()).toEqual(reading)
+    expect(await readFile(reading.path, 'utf8')).toBe(good)
   })
 })

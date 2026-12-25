@@ -44,6 +44,7 @@ export type {
   SessionRuntimeContextTrustInput,
   StepCommittedBlocks,
 } from './runtime-context-trust.ts'
+export { createFilesTouched, type FilesTouchedInput } from './files-touched.ts'
 export { historySessionOf } from './history-session.ts'
 export { decodeSessionSlotRef, encodeSessionSlotRef } from './slot-ref.ts'
 export type { SessionSlot, SessionSlotRefFailure } from './slot-ref.ts'

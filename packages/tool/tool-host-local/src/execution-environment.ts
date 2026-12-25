@@ -100,11 +100,10 @@ function authorOf<P>(
   ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader'>,
 ) {
   const directory = request.request.directory
+  const { name } = request.request.availability.definition
   return createAuthorEnvironment({
     access: request,
-    reportDirectoryVisits: ['Files', 'Shell'].includes(
-      request.request.availability.definition.name,
-    ),
+    observe: { directories: ['Files', 'Shell'].includes(name), files: name === 'Files' },
     origin: plan.acquire.origin,
     lease,
     ...ports,

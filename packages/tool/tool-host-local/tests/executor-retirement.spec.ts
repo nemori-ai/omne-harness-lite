@@ -61,7 +61,7 @@ async function world(
     execution?: boolean
     fiber?: { dispose(): Promise<void> }
     receiver?: ExecutorInput['receiver']
-    scan?: ExecutorInput['recovery']['scan']
+    scan?: ExecutorInput['ledger']['recovery']['scan']
     capacity?: number
     recoveryFault?: (count: number) => RecoveryAnswer | undefined
     logger?: Context['logger']
@@ -171,7 +171,10 @@ async function world(
     },
     receiver:
       options.receiver ?? (f.input.position.receiver as unknown as ExecutorInput['receiver']),
-    recovery: { scan: options.scan ?? (async () => succeed({ calls: [], next: null })) },
+    ledger: {
+      recovery: { scan: options.scan ?? (async () => succeed({ calls: [], next: null })) },
+      fileChanges: f.ledger.fileChanges,
+    },
     instance: () => instanceId,
     maintenance: () => null,
   })
@@ -329,7 +332,7 @@ it('the executor lets a call go and its pacing entries go with it', async () => 
   }
 })
 
-type Scan = ExecutorInput['recovery']['scan']
+type Scan = ExecutorInput['ledger']['recovery']['scan']
 type ScanAnswer = Awaited<ReturnType<Scan>>
 
 function pagedScan(

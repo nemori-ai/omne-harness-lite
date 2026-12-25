@@ -520,7 +520,11 @@ it('adds what it leaves out of a list to what the list went round itself, and ke
     },
   }
   const scope: FilesScope = { except: { read: [nested(w.ref.dir)] } }
-  const files = withoutExcludedRoots({ list: async () => listed } as never, scope, token)
+  const files = withoutExcludedRoots({ list: async () => listed } as never, {
+    scope,
+    pathStyle: 'posix',
+    objectOf: token,
+  })
   expect(await files.list(request(w.work.dir, await token(w.work.dir), 'list'))).toEqual({
     kind: 'done',
     value: {
@@ -566,9 +570,11 @@ describe('where a host path stands to the roots left out', () => {
     const door = join(w.away.dir, 'door')
     await symlink(w.ref.dir, door)
     const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
-    expect(await excludedOnHost(scope, 'write', door)).toBe('free')
-    expect(await excludedOnHost(scope, 'write', door, { follow: true })).toBe('excluded')
-    expect(await excludedOnHost(scope, 'read', w.ref.dir)).toBe('free')
+    expect(await excludedOnHost(scope, 'write', door, { style: 'posix' })).toBe('free')
+    expect(await excludedOnHost(scope, 'write', door, { style: 'posix', follow: true })).toBe(
+      'excluded',
+    )
+    expect(await excludedOnHost(scope, 'read', w.ref.dir, { style: 'posix' })).toBe('free')
     expect(await canonicalHostPath(door, false)).toBe(door)
     expect(await canonicalHostPath(join(door, 'none', 'x'), false)).toBe(
       join(w.ref.dir, 'none', 'x'),
@@ -580,10 +586,14 @@ describe('where a host path stands to the roots left out', () => {
     const loop = join(w.away.dir, 'loop')
     await symlink(loop, loop)
     const scope: FilesScope = { except: { write: [nested(w.ref.dir)] } }
-    expect(await excludedOnHost(scope, 'write', join(loop, 'x'))).toBe('unknown')
-    expect(await excludedOnHost({ ...scope, write: w.base }, 'write', join(loop, 'x'))).toBe(
+    expect(await excludedOnHost(scope, 'write', join(loop, 'x'), { style: 'posix' })).toBe(
       'unknown',
     )
+    expect(
+      await excludedOnHost({ ...scope, write: w.base }, 'write', join(loop, 'x'), {
+        style: 'posix',
+      }),
+    ).toBe('unknown')
     expect(
       await w.files.mkdir({
         ...request(join(loop, 'x'), await token(w.away.dir), 'mkdir'),

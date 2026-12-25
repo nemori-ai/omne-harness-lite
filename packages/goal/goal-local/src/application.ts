@@ -10,6 +10,7 @@ import {
   type GoalClosures,
   type GoalExamining,
   type GoalJudging,
+  type GoalLines,
   type GoalSessions,
 } from '@omne-harness/goal'
 import type { GoalChecking, GoalReconciling, Goals } from '@omne-harness/goal-contract'
@@ -28,6 +29,7 @@ export type GoalLocalOptions = Readonly<{
     }>
   ports: Readonly<{
     authority: GoalAuthority
+    lines: GoalLines
     sessions: GoalSessions
     cards: GoalCards
     calls: GoalCalls
@@ -128,7 +130,7 @@ export async function createGoalLocalApplication(
     hints: { wake },
     hands: owns,
   })
-  const { reconcile: settle, observe, compacted, reran, ...goals } = registry
+  const { reconcile: settle, observe, compacted, begun, reran, ...goals } = registry
   const reconcile = async (tenant: string): Promise<void> => {
     if (await owns(tenant)) await settle(tenant)
   }
@@ -165,7 +167,7 @@ export async function createGoalLocalApplication(
   schedule()
   return {
     goals: guarded(goals, lifetime, STOPPED),
-    checking: guarded({ observe, compacted, reran }, lifetime, STOPPED),
+    checking: guarded({ observe, compacted, begun, reran }, lifetime, STOPPED),
     reconciling: {
       reconcile: tenant =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(reconcile(tenant)),

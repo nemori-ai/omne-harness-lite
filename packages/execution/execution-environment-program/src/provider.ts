@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { release } from 'node:os'
 import { loadQuickJSWasm, type CodemodeWasmModule } from '@earendil-works/pi-codemode'
 import type {
   EnvironmentFacilities,
@@ -10,6 +9,7 @@ import type {
   IsolationClaim,
   LeaseInvalidation,
   OriginalAcquisition,
+  PlatformFacts,
   ProgramFacility,
   ProgramLimits,
   ProgramRun,
@@ -22,6 +22,8 @@ import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import { startProgram, type ProgramEngine } from './run.ts'
 
 export type ProgramProviderOptions = Readonly<{
+  /** The system the domains run on, told as it is; nothing here depends on it. */
+  platform: PlatformFacts
   /** The most a caller may ask for. A request above any of them is refused, never lowered. */
   ceilings?: Partial<ProgramLimits>
   /** Execution domains that may exist at the same time; a run beyond it is refused with `capacity`. */
@@ -178,7 +180,7 @@ function acquisitionBook(lease: (held: Held) => EnvironmentLease, evidence: Json
   return { lookup, admit, open }
 }
 
-export function createProgramProvider(options: ProgramProviderOptions = {}): EnvironmentProvider {
+export function createProgramProvider(options: ProgramProviderOptions): EnvironmentProvider {
   const version = packageVersion()
   const generation = randomUUID()
   const facilities: readonly FacilityKey[] = Object.freeze(['program'])
@@ -215,7 +217,7 @@ export function createProgramProvider(options: ProgramProviderOptions = {}): Env
         () => 'satisfied' as const,
         () => 'unsatisfied' as const,
       )
-      const platform = { os: process.platform, release: release() }
+      const { platform } = options
       const identity = { provider: programProviderName, generation, version, platform }
       return Object.freeze({ ...identity, facilities, isolation, prerequisites })
     },

@@ -39,14 +39,18 @@ export function pausedNote(record: GoalRecord): string | null {
   )
 }
 
-/** What the agent is told after its context was compacted: what the goal is for, where the material is, what is still open. Null when no goal is in progress. */
-export function compactedNote(record: GoalRecord): string | null {
+const COMPACTED = 'The context of this session was compacted. Its goal still stands'
+const TAKEN_OVER =
+  'This session goes on with the work of an earlier session. The goal of that work still stands'
+
+/** What the goal in progress is for, where the material is, what is still open. Null when none is in progress. */
+function standingNote(record: GoalRecord, opening: string): string | null {
   if (record.state.status !== 'active') return null
   const references = renderReferences(record.body)
   const open = gapOf(record)
   const summary = progressSummary(record.body, record.readings, record.state)
   return parts(
-    'The context of this session was compacted. Its goal still stands, and your work is still checked against it each time you are about to stop.',
+    `${opening}, and your work is still checked against it each time you are about to stop.`,
     `Purpose: ${record.body.purpose}`,
     summary,
     references === '' ? null : `Where the material is:\n${references}`,
@@ -54,6 +58,11 @@ export function compactedNote(record: GoalRecord): string | null {
     'Goal show reads the whole goal, how far each entry is from done, and your progress list.',
   )
 }
+
+/** What the agent is told of the goal in progress after its context was compacted. */
+export const compactedNote = (record: GoalRecord): string | null => standingNote(record, COMPACTED)
+/** What the agent of the next session is told of the goal in progress before its first request. */
+export const takenOverNote = (record: GoalRecord): string | null => standingNote(record, TAKEN_OVER)
 
 function outcomeLabel(record: GoalRecord): string | null {
   const { state } = record

@@ -166,7 +166,7 @@ it('edits exactly one match without changing Chinese, CRLF or missing final newl
   expect(result).toContain('--- /a')
   expect(result).toContain('+new\r')
   expect(fixture.text('/a')).toBe('中文\r\nnew\r\n末尾')
-  expect(fixture.writes[0]?.expectedVersion).toBe('1')
+  expect(fixture.writes).toHaveLength(1)
   for (const [old_text, text] of [
     [
       'missing',

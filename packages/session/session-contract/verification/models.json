@@ -264,12 +264,6 @@
       "expected": "TakenShown"
     },
     {
-      "name": "delivery-first-take-only",
-      "model": "models/input-delivery/InputDelivery.tla",
-      "config": "models/input-delivery/first-take-only.cfg",
-      "expected": "AskHasNews"
-    },
-    {
       "name": "search-non-atomic-cover",
       "model": "models/search-coverage/SearchCoverage.tla",
       "config": "models/search-coverage/bad-non-atomic-cover.cfg",

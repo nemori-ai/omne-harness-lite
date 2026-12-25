@@ -397,7 +397,7 @@ describe('brief and submit, in the session that examines for a goal', () => {
     const batch = { key, criteria: ['A1' as const], delivery: 'handed' as const, ran: {} }
     const examination = { ...set.examination, batch, used: 1, examiner: EXAMINER }
     await made.store.commit(TENANT, {
-      session: SESSION,
+      session: set.session,
       expected: set.version,
       next: { ...set, examination },
     })

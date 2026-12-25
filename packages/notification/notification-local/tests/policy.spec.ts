@@ -138,7 +138,7 @@ describe('the sources this group registers for itself', () => {
       label,
       description: `一个 agent 写给人或别的 agent 看的一条${use}。对象是写它的那个 agent。`,
       kind: { kind: 'event' },
-      subject: { presence: 'required', hint: '写这一条的 agent 的引用' },
+      subject: { presence: 'required', hint: '写这一条的 agent 的引用', agent: true },
       subscribable: ['person', 'agent'],
       nameable: ['person', 'agent'],
       defaults: { person, agent: 'off' },

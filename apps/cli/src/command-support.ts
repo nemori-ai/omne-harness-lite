@@ -7,6 +7,7 @@ import {
   type RuleValue,
   type TenantId,
 } from '@omne-harness/public-contract'
+import { sessionProtocol } from '@omne-harness/session-protocol'
 import type { CliOutput, CommandEnvironment, ExitCode } from './cli-types.ts'
 import { openLink, type Link } from './link.ts'
 import { readLoginState, type LoginState } from './login-state.ts'
@@ -95,31 +96,60 @@ export type OwnerResolution =
   | { readonly kind: 'owner'; readonly owner: TenantId }
   | { readonly kind: 'exit'; readonly code: ExitCode }
 
-export function resolveOwner(
+type Asking = Readonly<{
+  login: Pick<Extract<LoadedLogin, { kind: 'login' }>, 'directory' | 'tenant' | 'link'>
+  newId: () => string
+}>
+const NOT_ITS_SESSION = new Set(['denied', 'not-found'])
+
+/** Which of these tenants has the session, as the server tells; `untold`: it could not say of one, and no other has it. */
+async function tenantThatHas(
+  session: string,
+  tenants: readonly TenantId[],
+  { login, newId }: Asking,
+): Promise<TenantId | 'none' | 'untold'> {
+  let told = true
+  for (const tenant of tenants) {
+    const body = { tenant, session }
+    const result = await login.link.call(sessionProtocol, 'read-session-place', body, newId())
+    if (result.kind === 'rejected') return 'none'
+    if (result.kind === 'response' && result.outcome === 'succeeded') return tenant
+    if (result.kind !== 'response' || !NOT_ITS_SESSION.has(result.outcome)) told = false
+  }
+  return told ? 'none' : 'untold'
+}
+
+/** The tenant a session belongs to: the one given, the one recorded here, or the one the server says has it. */
+export async function resolveOwner(
   command: string,
   session: string,
   given: TenantId | undefined,
-  directory: string,
+  asking: Asking,
   output: CliOutput,
-): OwnerResolution {
-  let owner = given
-  if (owner === undefined) {
-    const records = readSessionOwners(directory)
-    if (records.kind === 'failure')
-      return { kind: 'exit', code: localFailure(output, records.message) }
-    owner = readTenantText(records.owners.get(session) ?? '')
+): Promise<OwnerResolution> {
+  if (given !== undefined) return { kind: 'owner', owner: given }
+  const { directory, tenant: acting } = asking.login
+  const records = readSessionOwners(directory)
+  if (records.kind === 'failure')
+    return { kind: 'exit', code: localFailure(output, records.message) }
+  const recorded = readTenantText(records.owners.get(session) ?? '')
+  if (recorded !== undefined) return { kind: 'owner', owner: recorded }
+
+  const texts = new Set([encodeTenantText(acting), ...records.owners.values()])
+  const tenants = [...texts].flatMap(tenant => readTenantText(tenant) ?? [])
+  const told = await tenantThatHas(session, tenants, asking)
+  const how = 'Add --tenant <tenant>.\n'
+  if (told === 'none') {
+    const message = `omne ${command}: the owner tenant of this session is unknown\n${how}`
+    return { kind: 'exit', code: usageError(output, message) }
   }
-  if (owner === undefined)
-    return {
-      kind: 'exit',
-      code: usageError(
-        output,
-        `omne ${command}: the owner tenant of this session is unknown
-Add --tenant <tenant>.
-`,
-      ),
-    }
-  return { kind: 'owner', owner }
+  if (told === 'untold') {
+    output.stderr(
+      `omne ${command}: the server cannot tell the owner tenant of this session now\n${how}`,
+    )
+    return { kind: 'exit', code: 4 }
+  }
+  return { kind: 'owner', owner: told }
 }
 
 export function withoutProof(body: unknown): unknown {

@@ -37,6 +37,7 @@ export function acceptedOrdinary(
         source,
         ...(verdict === undefined ? {} : { verdict }),
         ...(input.said === undefined ? {} : { said: input.said }),
+        ...(input.stays === true ? { stays: true as const } : {}),
         ...(input.afterRun === true && run !== null ? { after: true as const } : {}),
       },
       { owner: 'session', via: 'intake', source: input.origin },

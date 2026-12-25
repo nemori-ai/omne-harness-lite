@@ -6,6 +6,7 @@ import type {
   ResourceScope,
   ToolAvailability,
   ToolAvailabilityReference,
+  ToolCallRoot,
   ToolInvocation,
   ToolInvokeRequest,
 } from './definitions.ts'
@@ -153,6 +154,11 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
+const root: Check<ToolCallRoot> = record({
+  path: filled,
+  workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
+})
+
 const excludedRoot = variant('below', {
   deepest: record({ below: literal('deepest'), root: filled }),
   all: record({ below: literal('all'), root: filled }, { why: filled, instead: filled }),
@@ -173,10 +179,7 @@ const COURSE_MAX_CHARS = 2_000
 const pinnedFields = {
   releaseTarget: filled,
   course: within(COURSE_MAX_CHARS, filled),
-  directory: record(
-    { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
-    { generation: filled, files: filesScope },
-  ),
+  directory: record({ path: filled, roots: list(root) }, { generation: filled, files: filesScope }),
 } as const
 
 const fixedToolRequest: Check<FixedToolRequest> = once(

@@ -16,7 +16,7 @@ import {
   sessionId,
   testingWorkspace,
 } from '@omne-harness/session-contract/testing'
-import { referenceOf } from '../src/worker/list-standing.ts'
+import { indexOf, referenceOf } from '../src/worker/list-standing.ts'
 import { listFilters, listStatements } from '../src/worker/read-session-list.ts'
 import { LISTED_WORKSPACE_ROWS } from '../src/worker/schema.ts'
 import { app, TENANT_A, TENANT_B, textOf, type App } from './fixtures/app.ts'
@@ -394,6 +394,34 @@ describe('what each row is to a reference', () => {
     expect([...seen].sort()).toEqual([...RELATIONS_TO_REFERENCE].sort())
   })
 
+  it('takes what was of the sessions a reference goes on for as its own, on the rows and in every filter', async () => {
+    const a = await app()
+    await tree(a)
+    const from = (origin: string) => ({
+      relation: { kind: 'handoff', origin: sessionId(origin), basis } satisfies Relation,
+    })
+    await a.create(TENANT_A, 'r2', from('r'))
+    await a.create(TENANT_A, 'r3', from('r2'))
+    await a.create(TENANT_A, 'c2', child('r2'))
+    await a.create(TENANT_A, 'o', from('r2'))
+    const all = [...TREE, 'r2', 'r3', 'c2', 'o']
+    const earlier = [sessionId('r'), sessionId('r2')]
+    const reference = { reference: sessionId('r3'), earlier }
+    const expected = (session: string) =>
+      relationToReference(place(a, session), { ...place(a, 'r3'), earlier })
+    for (const item of await items(a, reference))
+      expect(item.toReference, item.session).toBe(expected(item.session))
+    for (const value of RELATIONS_TO_REFERENCE)
+      expect(await sessions(a, { ...reference, filter: { toReference: value } }), value).toEqual(
+        all.filter(session => expected(session) === value).sort(),
+      )
+    expect(await sessions(a, { ...reference, filter: { toReference: 'child' } })).toEqual([
+      'a',
+      'b',
+      'c2',
+    ])
+  })
+
   it('carries the relation into the archived list too', async () => {
     const a = await app()
     await tree(a)
@@ -463,9 +491,17 @@ describe('what each row is to a reference', () => {
 })
 
 describe('the filters land on the indexes', () => {
-  const plans = (a: App, filter: SessionListFilter, reference: string | null) => {
-    const filters = listFilters({ filter }, reference === null ? null : place(a, reference))
-    return listStatements({ tenant: textOf(TENANT_A), after: null }, filters).map(([sql, params]) =>
+  const plans = (
+    a: App,
+    filter: SessionListFilter,
+    reference: string | null,
+    earlier: readonly string[] = [],
+  ) => {
+    const from = earlier.map(sessionId)
+    const by = reference === null ? null : { ...place(a, reference), earlier: from }
+    const filters = listFilters({ filter }, by)
+    const input = { tenant: textOf(TENANT_A), after: null }
+    return listStatements(input, filters, indexOf(filter, by)).map(([sql, params]) =>
       port(a)
         .execute(`EXPLAIN QUERY PLAN ${sql}`, [...params, 10n])
         .rows.map(row => String(row[3]))
@@ -486,6 +522,15 @@ describe('the filters land on the indexes', () => {
     await tree(a)
     for (const plan of plans(a, filter, reference)) {
       expect(plan).toContain(`USING INDEX ${index}`)
+      expect(plan).not.toMatch(/\bSCAN\b|SUBQUERY/u)
+    }
+  })
+
+  it('reads the children of a work that went through several sessions through the same index', async () => {
+    const a = await app()
+    await tree(a)
+    for (const plan of plans(a, { toReference: 'child' }, 'r', ['a', 'b'])) {
+      expect(plan).toContain('USING INDEX sl_session_list_parent_idx')
       expect(plan).not.toMatch(/\bSCAN\b|SUBQUERY/u)
     }
   })

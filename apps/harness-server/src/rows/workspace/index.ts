@@ -1,4 +1,6 @@
+import { isAbsolute } from 'node:path'
 import { z } from 'zod'
+import { fileSavingSettings } from '@omne-harness/file-view-contract'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
@@ -14,6 +16,7 @@ import {
   workspaceTypesPlugin,
 } from '@omne-harness/workspace-cordis-contract/cordis'
 import { assetDigests } from '@omne-harness/workspace-asset-source'
+import { createGitCopies } from '@omne-harness/workspace-copies-git'
 import { DirectoryType, localSourceFiles } from '@omne-harness/workspace-filesystem'
 import { GitType } from '@omne-harness/workspace-git'
 import {
@@ -21,18 +24,36 @@ import {
   workspacePersistenceParticipant,
   type WorkspaceBinding,
 } from '@omne-harness/workspace-local'
+import { SettingDefinitionsSchema } from '@omne-harness/settings'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
-import { workspaceOutsideFilesSettings } from '@omne-harness/workspace-local'
+import {
+  workspaceChangeKeepingSettings,
+  workspaceOutsideFilesSettings,
+} from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
+import { hostSetAside } from '../execution-host/offers.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
+import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { changeKeepingReader } from './change-keeping.ts'
 import { createHostContents } from './contents.ts'
-import { offerFileNews } from './file-news.ts'
+import { clearStoppedMerges } from './stopped-merges.ts'
+import { writesAtHolder } from './writes-at-holder.ts'
+import { offerFileNews, tellElsewhere } from './file-news.ts'
 
-/** The name of this node. A position belongs to at most one active instance of a node. */
-export const workspaceConfig = z.strictObject({ node: z.string().min(1) })
+const absolutePath = z.string().refine(isAbsolute)
+const amount = z.number().int().positive().safe()
+
+export const workspaceConfig = z.strictObject({
+  /** The name of this node. A position belongs to at most one active instance of a node. */
+  node: z.string().min(1),
+  /** Of this process alone: what a process before it left here is cleared when it starts. */
+  mergeDirectory: absolutePath,
+  /** The parts of files still being sent: how many bytes at once, and how long after the last of a file. */
+  sentParts: z.strictObject({ heldBytes: amount, keepMs: amount }),
+})
 
 /** The storage combination of the workspace participant, from the catalogue of the running code. */
 export async function workspaceCombination(): Promise<WorkspaceBinding> {
@@ -63,7 +84,9 @@ export const workspaceRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: workspaceConfig,
   async body(ctx, raw) {
-    const { node } = workspaceConfig.parse(raw)
+    const { node, mergeDirectory, sentParts } = workspaceConfig.parse(raw)
+    await clearStoppedMerges(mergeDirectory)
+    const time = runTimeOf(ctx)
     const logger = ctx.logger('workspace')
     ctx.plugin(workspaceTypesPlugin)
     const provider = ctx.plugin(createWorkspaceLocalPlugin(), {
@@ -80,13 +103,39 @@ export const workspaceRow = defineRow({
         standing: () => ctx.get(tenantStandingKey) as TenantStandingSource | undefined,
       }),
       sources: { files: localSourceFiles, digests: assetDigests },
-      contents: createHostContents(() => runTimeOf(ctx).now()),
+      contents: createHostContents({
+        now: () => time.now(),
+        setAside: () => hostSetAside(ctx),
+        diagnose: found => logger.warn(found),
+      }),
+      copies: createGitCopies({ scratchDirectory: mergeDirectory }),
+      clock: {
+        now: () => time.now(),
+        after: (ms: number, run: () => void) => time.after(ms, run, { background: true }),
+      },
+      keepChangesMs: changeKeepingReader(() => ctx.get(tenantIndependentSettingsKey, false)),
+      parts: sentParts,
+      atHolder: writesAtHolder(ctx),
+      tellElsewhere: instance => tellElsewhere(ctx, instance),
+      diagnose: found => logger.warn(found),
     })
     await provider.await()
     offerFileNews(ctx)
-    // The workspace declares the setting; the assembly hands it to the independent settings point.
+    // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),
+    )
+    ctx.plugin(
+      independentSettingsPlugin(
+        'workspace-change-keeping-settings',
+        workspaceChangeKeepingSettings,
+      ),
+    )
+    ctx.plugin(
+      independentSettingsPlugin(
+        'file-view-saving-settings',
+        SettingDefinitionsSchema.parse(fileSavingSettings),
+      ),
     )
     ctx.inject([workspaceTypesKey], child => {
       child.workspaceTypes.contribute(new DirectoryType())

@@ -152,6 +152,48 @@ describe('the subscriptions port over Notification', () => {
     expect(await w.subscribed('session-1')).toEqual([])
   })
 
+  it('takes the sessions of one line of work for one follower, whichever of them asks and however many use the DRB', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    w.lines.set('session-2', 'session-1')
+    w.drbPorts.selected.set('session-1', id)
+    await w.services().use.subscribe(w.askerOf('session-1'), follow('session-1', id))
+    w.drbPorts.selected.set('session-2', id)
+    w.heads.set('session-1', 'session-2')
+    expect(await w.port.of(TENANT, id)).toEqual({ kind: 'read', value: ['session-1'] })
+    const origins = [
+      await w.port.origin(w.askerOf('session-2'), { kind: 'session', consumer: 'session-1' }),
+      await w.port.origin(w.askerOf('session-1'), { kind: 'session', consumer: 'session-2' }),
+    ]
+    expect(origins).toMatchObject([
+      { kind: 'read', value: { session: 'session-2' } },
+      { kind: 'read', value: { session: 'session-1' } },
+    ])
+    const unread = { kind: 'session', consumer: 'unread' } as const
+    expect(await w.port.origin(w.askerOf('session-1'), unread)).toEqual({
+      kind: 'unavailable',
+      reason: 'the session cannot be read now',
+    })
+    w.drbPorts.selected.set('unread', id)
+    expect((await w.port.of(TENANT, id)).kind).toBe('unavailable')
+  })
+
+  it('counts what the session that goes on selects, and no earlier one; one work on its way silences no other', async () => {
+    const w = world()
+    const id = await w.make('Spring', [['drafts', '/drafts']])
+    for (const session of ['session-1', 'session-3']) {
+      w.drbPorts.selected.set(session, id)
+      await w.services().use.subscribe(w.askerOf(session), follow(session, id))
+    }
+    const following = { kind: 'read', value: ['session-1', 'session-3'] }
+    expect(await w.port.of(TENANT, id)).toEqual(following)
+    w.heads.set('session-1', null)
+    expect(await w.port.of(TENANT, id)).toEqual(following)
+    w.lines.set('session-2', 'session-1')
+    w.heads.set('session-1', 'session-2')
+    expect(await w.port.of(TENANT, id)).toEqual({ kind: 'read', value: ['session-3'] })
+  })
+
   it('writes again after the call that asked has ended, in the name of that call; and removes as the recipient itself', async () => {
     const w = world()
     const id = await w.make('Spring', [['drafts', '/drafts']])

@@ -110,5 +110,7 @@ export interface Locality {
   workers(): number
   selfSlot(): string | undefined
   ownsTenant(tenant: string): Promise<boolean>
+  /** Since when this process has held a tenant it owns without a break: what was done before may have been done elsewhere. */
+  heldSince(tenant: string): number | undefined
   ownsSystem(): Promise<boolean>
 }

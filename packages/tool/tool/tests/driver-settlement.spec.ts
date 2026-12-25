@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
-import { type ToolStartRecord, type ToolTerminal } from '@omne-harness/tool-contract'
+import type {
+  ToolFileTouch,
+  ToolFileTouches,
+  ToolStartRecord,
+  ToolTerminal,
+} from '@omne-harness/tool-contract'
 import {
   readToolInvocationRef,
   decodeToolRevision,
@@ -974,11 +979,19 @@ describe('a call that ran and whose record the store rejects for good', () => {
     delivery: { kind: 'pending' },
   })
 
-  async function finished(store: NonNullable<StartOptions['store']>, content: string) {
+  async function finished(
+    store: NonNullable<StartOptions['store']>,
+    content: string,
+    fileTouches?: ToolFileTouches,
+  ) {
     const f = fixture({ store })
     const run = await f.invoke('first')
     const final = await f.final(run.call)
-    const result = { ...final.result, content: [text('answer', content)] }
+    const result = {
+      ...final.result,
+      content: [text('answer', content)],
+      ...(fileTouches === undefined ? {} : { fileTouches }),
+    }
     await f.h.binding.controls.finish(await f.start(run.call), { ...final, result })
     await flush()
     await f.pump()
@@ -1016,6 +1029,40 @@ describe('a call that ran and whose record the store rejects for good', () => {
       expect(saved.state).toMatchObject(rejectionOf('command_limit'))
     } finally {
       await f.close()
+    }
+  })
+
+  it.each([
+    ['its facts', over, big],
+    ['only its result', settling, 'done'],
+  ])('says that files may have changed when %s went, and not when it only read', async (...of) => {
+    const [, matches, content] = of
+    const file = { path: 'a', atMs: 1, version: null, stamp: null }
+    const inInstance = (touch: ToolFileTouch): ToolFileTouches => ({
+      instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [touch] }],
+      isWhole: true,
+    })
+    for (const [touches, kept] of [
+      [
+        inInstance({ ...file, kind: 'written', before: null, lines: null }),
+        { instances: [], isWhole: false },
+      ],
+      [inInstance({ ...file, kind: 'read' }), undefined],
+    ] as const) {
+      const times = matches === over ? Number.POSITIVE_INFINITY : 1
+      const { f, run, saved } = await finished(
+        memory => losingCommits(memory, matches, 'rejected', times),
+        content,
+        touches,
+      )
+      try {
+        expect(saved.state).toMatchObject(rejectionOf('command_limit'))
+        const result = saved.result!.version
+        const read = ok(await f.h.ledger.delivery.read({ ...run.access, result }))
+        expect(read.fileTouches).toEqual(kept)
+      } finally {
+        await f.close()
+      }
     }
   })
 

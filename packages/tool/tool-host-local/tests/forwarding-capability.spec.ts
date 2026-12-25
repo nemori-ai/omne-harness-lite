@@ -4,6 +4,7 @@ import { toolsCapabilityOf, type ToolInvokeOutcome } from '@omne-harness/tool-co
 import type { ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { createLocalToolForwarding } from '@omne-harness/tool-host-local'
 import { SUSPENDED_NOTE } from '../src/tool-forwarding.ts'
+import { forwardingConsumer } from '../src/invocation-forwarding.ts'
 import { forwardingFixture } from './forwarding-values.ts'
 
 const scope = (signal = new AbortController().signal): ToolExecutionScope => ({
@@ -39,6 +40,7 @@ it('returns within the attempt budget, closes its attachment, and drains a late 
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () => ({ kind: 'association-unknown' }),
       invoke: async () => {
         invoked++
@@ -86,6 +88,7 @@ it('aborting during accepted target preparation ends only the author wait and dr
       return succeed(f.target)
     },
     forwarding: () => ({
+      received: async () => true,
       resume: async () => ({ kind: 'association-unknown' }),
       invoke: async input => {
         expect(input.intent).toEqual(f.intent)
@@ -189,6 +192,7 @@ it('clears unknown responsibility using the original parent when another Tools c
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () =>
         recovered
           ? { kind: 'accepted', reference: f.reference, state: f.call.state, recovered: true }
@@ -258,6 +262,7 @@ it('keeps a timed-out invocation lookup pending at the same target reference wit
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () => {
         resumed++
         return { kind: 'association-unknown' }
@@ -304,6 +309,7 @@ it.each(['execute', 'forwarding-read'] as const)(
         return fail({ kind: 'denied', action: 'admit' })
       },
       forwarding: () => ({
+        received: async () => true,
         resume: async () => {
           if (operation === 'forwarding-read') {
             await gate.promise
@@ -388,6 +394,7 @@ it.each([
       consumer: async () => fail({ kind: 'denied', action: 'unused' }),
       prepareTarget: async () => succeed(f.target),
       forwarding: () => ({
+        received: async () => true,
         resume: async () => ({ kind: 'association-unknown' }),
         invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
         presented: () => {
@@ -406,6 +413,56 @@ it.each([
     expect(looks).toBeGreaterThan(kind === 'completed' ? 2 : 1)
     // Only a result brought back lets the parent release its copy; a pending one keeps it for read_result.
     expect(presented).toBe(kind === 'completed' ? 1 : 0)
+    await attached.finish('returned')
+    await provider.close()
+  },
+)
+
+it.each([
+  ['has what it came to, and is not answered as done before that', 3, 'completed'],
+  ['does not get it, and is answered as waited for', Number.POSITIVE_INFINITY, 'pending'],
+] as const)(
+  'a target that settled is looked at until the place it was forwarded from %s',
+  async (_, savedAt, kind) => {
+    const f = await forwardingFixture()
+    const target = 'the-target' as never
+    const consumer = forwardingConsumer(f.parent.call)
+    const asked: unknown[] = []
+    let presented = 0
+    const provider = createLocalToolForwarding({
+      attemptMs: 60,
+      runtime: () => ({
+        queries: {
+          lookup: async () => {
+            const delivery = { kind: 'pending', delivery: 'd', consumer }
+            return succeed({ kind: 'found', state: { ...f.call.state, delivery } })
+          },
+        },
+      }),
+      catalog: () => undefined,
+      reader: () => ({
+        present: async () => ((presented += 1), 'presented'),
+        read: async () => fail({ kind: 'unused' }),
+      }),
+      consumer: async () => fail({ kind: 'denied', action: 'unused' }),
+      prepareTarget: async () => succeed(f.target),
+      forwarding: () => ({
+        resume: async () => ({ kind: 'association-unknown' }),
+        invoke: async () => ({ kind: 'accepted', reference: target, state: f.call.state }),
+        received: async (given: unknown) => asked.push(given) >= savedAt,
+      }),
+    } as never)
+    const attached = provider.bind(f.parent, scope())
+    const capability = toolsCapabilityOf(attached.context)
+    if (capability === undefined) throw new Error('missing attachment')
+    expect(await capability.execute(f.intent)).toMatchObject({ kind, reference: target })
+    expect(presented).toBe(kind === 'completed' ? 1 : 0)
+    expect(asked.length).toBeGreaterThanOrEqual(3)
+    expect(asked[0]).toMatchObject({ consumer, reference: target, result: 'parent-result' })
+    const read = await capability.readResult({ kind: 'invocation', reference: target, after: null })
+    if (kind === 'pending')
+      expect(read.content[0]).toMatchObject({ text: expect.stringContaining('waiting') })
+    else expect(read).toBe('presented')
     await attached.finish('returned')
     await provider.close()
   },
@@ -436,6 +493,7 @@ it('a target that went to the background is answered as background at once, not 
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () => ({ kind: 'association-unknown' }),
       invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
     }),
@@ -477,6 +535,7 @@ it('a target that settles between the last look and the bound is still brought b
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () => ({ kind: 'association-unknown' }),
       invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
       presented: () => {
@@ -517,6 +576,7 @@ it('a target waiting at a checkpoint is looked at until the bound and answered a
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
       invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
     }),
@@ -570,6 +630,7 @@ it('a target waiting at a checkpoint that settles within the bound, such as a ta
     consumer: async () => fail({ kind: 'denied', action: 'unused' }),
     prepareTarget: async () => succeed(f.target),
     forwarding: () => ({
+      received: async () => true,
       resume: async () => ({ kind: 'association-unknown' }),
       invoke: async () => ({ kind: 'accepted', reference: f.reference, state: f.call.state }),
     }),

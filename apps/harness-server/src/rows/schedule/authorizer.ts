@@ -35,7 +35,7 @@ export function actorOf(context: ScheduleCallContext): ScheduleActor {
   return actor.kind === 'agent' && originatingSessionRef !== null ? 'agent' : 'other'
 }
 
-/** An agent manages only the schedules it created in its session. */
+/** An agent manages only the schedules it created in its session, or in one whose work that session goes on with: the context names both by the work. */
 export function ownedByAgent(
   context: ScheduleCallContext,
   current: ScheduleRecord | null,
@@ -73,17 +73,18 @@ function recovery(context: ScheduleCallContext) {
   }
 }
 
-/** An agent's author is the session and the call its live call runs in; none when it is not live. */
+/** An agent's author is the work of its session, as the context names it, and the live call; none when the call is not live. */
 function agentAuthor(
   context: ScheduleCallContext,
   origin: CallOrigin | undefined,
 ): ScheduleAuthor | undefined {
-  return origin === undefined
+  const { actor, originatingSessionRef } = context
+  return origin === undefined || originatingSessionRef === null
     ? undefined
     : {
         kind: 'agent',
-        actorRef: context.actor.actorRef,
-        originatingSessionRef: origin.session,
+        actorRef: actor.actorRef,
+        originatingSessionRef,
         originatingCallRef: origin.call,
       }
 }

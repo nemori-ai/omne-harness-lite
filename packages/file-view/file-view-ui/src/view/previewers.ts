@@ -5,13 +5,11 @@ import type { FileViewHost } from '../host.ts'
 import { OFFICE_TYPES } from '../model/office-preview.ts'
 import { CsvPreview } from './csv-preview.tsx'
 import { DiagramPreview } from './diagram-preview.tsx'
-import { FallbackPreview } from './fallback-preview.tsx'
 import { HtmlPreview } from './html-preview.tsx'
 import { ImagePreview } from './image-preview.tsx'
 import { JsonPreview } from './json-preview.tsx'
 import { MarkdownPreview } from './markdown-preview.tsx'
 import { PdfPreview } from './pdf-preview.tsx'
-import { TextPreview } from './text-preview.tsx'
 import { VideoPreview } from './video-preview.tsx'
 
 /** What every previewer is given: the file, its bytes checked to be the version the facts name, and what the host offers. */
@@ -25,12 +23,12 @@ export type PreviewerProps = Readonly<{
 }>
 
 /** How one kind of file is previewed. `opening` is said while a previewer that loads late is on its way. */
-export type Previewer = Readonly<{
-  id: string
-  mediaTypes: readonly string[]
-  view: ComponentType<PreviewerProps>
-  opening?: string
-}>
+export type Previewer = Readonly<{ id: string; mediaTypes: readonly string[] }> &
+  (
+    | Readonly<{ view: ComponentType<PreviewerProps>; opening?: string }>
+    /** Drawn as text that can be typed in; one that `mayBeBinary` only when it turns out to be text. */
+    | Readonly<{ view: 'text'; mayBeBinary: boolean }>
+  )
 
 /** A file of no known kind is read to see whether it is text only when it is no larger than this. */
 export const FALLBACK_LIMIT = 1_048_576
@@ -45,7 +43,7 @@ const OfficePreview = lazy(async () => ({
 export const PREVIEWERS: readonly Previewer[] = [
   { id: 'markdown', mediaTypes: ['text/markdown'], view: MarkdownPreview },
   { id: 'html', mediaTypes: ['text/html'], view: HtmlPreview },
-  { id: 'text', mediaTypes: ['text/plain'], view: TextPreview },
+  { id: 'text', mediaTypes: ['text/plain'], view: 'text', mayBeBinary: false },
   { id: 'csv', mediaTypes: ['text/csv'], view: CsvPreview },
   { id: 'json', mediaTypes: ['application/json'], view: JsonPreview },
   {
@@ -68,10 +66,9 @@ export const PREVIEWERS: readonly Previewer[] = [
   },
 ]
 
-const FALLBACK: Previewer = { id: 'fallback', mediaTypes: [], view: FallbackPreview }
+const FALLBACK: Previewer = { id: 'fallback', mediaTypes: [], view: 'text', mayBeBinary: true }
 
 const TOLD_BY_NAME = new Set(['image', 'markdown', 'diagram'])
-/** The rows a file stored as plain text may still be, by its name: those that are text themselves. */
 const WORDS = new Set(['markdown', 'diagram'])
 
 export type Chosen = Readonly<{ previewer: Previewer; mediaType: string }>

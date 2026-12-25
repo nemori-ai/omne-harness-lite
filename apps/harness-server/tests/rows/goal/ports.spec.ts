@@ -9,9 +9,11 @@ import {
   createGoalAuthority,
   lateCalls,
   lateExamining,
+  lateLines,
   lateSessions,
 } from '../../../src/rows/goal/ports.ts'
 import { SESSION_WORK_COMPONENT } from '../../../src/rows/tool-runtime/session-work.ts'
+import { lineId, lineThrough, workSession } from './line-values.ts'
 
 const tenantOf = (account: string): LegalTenant => {
   const parsed = tenantCodec.parse(
@@ -84,7 +86,8 @@ const decide = (
 
 describe('who may ask what of the goal of a session on the release', () => {
   it('the agent of the session reads its goal, proposes, hands in an answered card and keeps its progress list', async () => {
-    for (const action of OF_THE_AGENT) expect(await decide(work(A), action)).toBe('permitted')
+    for (const action of OF_THE_AGENT)
+      expect(await decide(work(A), action)).toBe('permitted-as-its-work')
   })
 
   it('the agent of the session sets, revises, pauses, resumes, cancels, aborts and settles nothing', async () => {
@@ -112,7 +115,7 @@ describe('who may ask what of the goal of a session on the release', () => {
 
   it('the work of a session may ask for the brief and hand in readings: whether it examines for a goal is the record of that goal', async () => {
     for (const action of ['brief', 'submit'] as const) {
-      expect(await decide(work(A), action)).toBe('permitted')
+      expect(await decide(work(A), action)).toBe('permitted-as-its-work')
       expect(await decide(work(A, 'session-2'), action)).toBe('denied')
     }
   })
@@ -187,7 +190,7 @@ describe('who may ask what of the goal of a session on the release', () => {
         session,
         action,
       )
-    expect(await checking(work(A), 'observe')).toBe('permitted')
+    expect(await checking(work(A), 'observe')).toBe('permitted-as-its-work')
     for (const action of [...OF_THE_AGENT, ...OF_THE_OWNER])
       expect(await checking(work(A), action)).toBe('denied')
     expect(await decide(work(A), 'observe')).toBe('denied')
@@ -227,7 +230,7 @@ describe('an assembly that lets the agent of a session set its own goal', () => 
       'the agent of the session',
       work(A),
       ['denied', 'denied', 'denied'],
-      ['permitted', 'denied', 'denied'],
+      ['permitted-as-its-work', 'denied', 'denied'],
     ],
     [
       'the agent of another session',
@@ -266,13 +269,15 @@ describe('an assembly that lets the agent of a session set its own goal', () => 
     const check = { tenant: textOf(A), subject: checkSubject(work(A)) }
     for (const action of ['set', 'observe'] as const)
       expect(await authority(work(A), true).decide(check, 'session-1', action)).toBe(
-        action === 'observe' ? 'permitted' : 'denied',
+        action === 'observe' ? 'permitted-as-its-work' : 'denied',
       )
   })
 })
 
 describe('the ports the contributing rows mount', () => {
+  const S = lineThrough('s')
   const holder = (): GoalHolder => ({
+    lines: null,
     sessions: null,
     calls: null,
     history: null,
@@ -284,22 +289,25 @@ describe('the ports the contributing rows mount', () => {
   })
   it('while nothing is mounted a read is unavailable and a reminder stays owed', async () => {
     const empty = holder()
-    expect(await lateSessions(empty).facts('t', 's')).toEqual({ kind: 'unavailable' })
-    expect(await lateSessions(empty).asked('t', 's')).toEqual({ kind: 'unavailable' })
+    expect(await lateSessions(empty).facts('t', S)).toEqual({ kind: 'unavailable' })
+    expect(await lateSessions(empty).asked('t', S)).toEqual({ kind: 'unavailable' })
     const wake = {
       kind: 'start',
       request: 'start/1/1',
-      session: 's',
+      session: workSession('s'),
       rendered: '',
       open: '',
       implied: false,
       left: 9,
     } as const
     expect(await lateSessions(empty).wake('t', wake)).toBe('unknown')
-    expect(await lateCalls(empty).cited('t', 's', ['call-1'], '0')).toEqual({ kind: 'unavailable' })
-    expect(await lateSessions(empty).running('t', 's')).toEqual({ kind: 'unavailable' })
+    expect(await lateCalls(empty).cited('t', S, ['call-1'], 's#0')).toEqual({ kind: 'unavailable' })
+    expect(await lateSessions(empty).running('t', S)).toEqual({ kind: 'unavailable' })
+    expect(await lateSessions(empty).begins('t', S)).toEqual({ kind: 'unavailable' })
+    expect(await lateLines(empty).read('t', 's')).toEqual({ kind: 'unavailable' })
     const batch = {
-      session: 's',
+      line: lineId('s'),
+      beside: workSession('s'),
       request: 'examine/1/1/',
       examiner: null,
       where: null,
@@ -307,10 +315,10 @@ describe('the ports the contributing rows mount', () => {
       criteria: [],
     }
     expect(await lateExamining(empty).hand('t', batch)).toEqual({ kind: 'unknown' })
-    const nobody = { session: 's', examiner: 'x', request: 'examine/1/1/' }
+    const nobody = { line: lineId('s'), examiner: 'x', request: 'examine/1/1/' }
     expect(await lateExamining(empty).ended('t', nobody)).toBe('unknown')
     await lateExamining(empty).cancel('t', nobody)
-    await lateExamining(empty).close('t', { session: 's', examiner: 'x' })
+    await lateExamining(empty).close('t', 'x')
     expect(await lateExamining(empty).calls('t', 'x', 'examine/1/1/')).toEqual({
       kind: 'unavailable',
     })
@@ -326,8 +334,12 @@ describe('the ports the contributing rows mount', () => {
       asked: async () => ({ kind: 'read', value: { at: '30', text: '把首页降下来' } }),
       wake: async () => 'sent',
       running: async () => ({ kind: 'read', value: true }),
+      begins: async () => ({ kind: 'read', value: true }),
     } satisfies GoalSessions
-    expect(await sessions.running('t', 's')).toEqual({ kind: 'read', value: true })
+    expect(await sessions.running('t', S)).toEqual({ kind: 'read', value: true })
+    expect(await sessions.begins('t', S)).toEqual({ kind: 'read', value: true })
+    mounted.lines = { read: async () => ({ kind: 'read', value: S }) }
+    expect(await lateLines(mounted).read('t', 's')).toEqual({ kind: 'read', value: S })
     const examining = lateExamining(mounted)
     mounted.examining = {
       hand: async () => ({ kind: 'handed', examiner: 'x' }),
@@ -336,12 +348,13 @@ describe('the ports the contributing rows mount', () => {
       cancel: async () => undefined,
       close: async () => undefined,
     }
-    const out = { session: 's', examiner: 'x', request: 'examine/1/1/' }
+    const out = { line: lineId('s'), examiner: 'x', request: 'examine/1/1/' }
     expect(await examining.ended('t', out)).toBe('ended')
     await examining.cancel('t', out)
-    await examining.close('t', { session: 's', examiner: 'x' })
+    await examining.close('t', 'x')
     const batch = {
-      session: 's',
+      line: lineId('s'),
+      beside: workSession('s'),
       request: 'examine/1/1/',
       examiner: null,
       where: null,
@@ -349,18 +362,18 @@ describe('the ports the contributing rows mount', () => {
       criteria: [],
     }
     expect(await examining.hand('t', batch)).toEqual({ kind: 'handed', examiner: 'x' })
-    expect(await sessions.asked('t', 's')).toEqual({
+    expect(await sessions.asked('t', S)).toEqual({
       kind: 'read',
       value: { at: '30', text: '把首页降下来' },
     })
-    expect(await sessions.facts('t', 's')).toEqual({
+    expect(await sessions.facts('t', S)).toEqual({
       kind: 'read',
       value: { attendance: 'unattended', moment: '3', drive: null },
     })
     const wake = {
       kind: 'resume',
       request: 'resume/1/2',
-      session: 's',
+      session: workSession('s'),
       rendered: '',
       open: '',
       implied: false,
@@ -368,10 +381,11 @@ describe('the ports the contributing rows mount', () => {
     } as const
     expect(await sessions.wake('t', wake)).toBe('sent')
     const calls = lateCalls(mounted)
-    mounted.calls = { cited: async (_t, _s, refs) => ({ kind: 'read', value: refs }) }
-    expect(await calls.cited('t', 's', ['call-1'], '0')).toEqual({
+    const found = [{ given: 'call-1', ref: 's1:call-1' }]
+    mounted.calls = { cited: async () => ({ kind: 'read', value: found }) }
+    expect(await calls.cited('t', S, ['call-1'], 's#0')).toEqual({
       kind: 'read',
-      value: ['call-1'],
+      value: found,
     })
   })
 })

@@ -30,9 +30,11 @@ import { createReleaseToolIdentity, releasePrincipalCodec } from './access.ts'
 import { toolCrossing } from './crossing.ts'
 import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { slotStandings } from '../../slot-standing.ts'
+import { filesTouchedBySession } from './files-touched.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
+import { toolChangesKept } from '../workspace/tool-changes.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import { createVideoReader } from '@omne-harness/media-adapters'
 import { releaseVideoReader } from '../video-decoder.ts'
@@ -129,6 +131,7 @@ function inputFor(
     principalCodec: releasePrincipalCodec,
     definitions: releaseCurrentDefinitions(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
+    filesTouched: filesTouchedBySession(root),
     forwarding: {
       authority: () => root.get(toolStartAuthorityKey, false),
       isParent: request => isReleaseToolsRequest(releaseOf(root), request),
@@ -152,7 +155,7 @@ function inputFor(
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
     warn: text => root.logger('tool-runtime').warn(text),
-    settledIn: (tenant, instance) => callSettledIn(root, tenant, instance),
+    settledIn: instance => callSettledIn(root, instance),
   })
   const decisions = releaseToolDecisions(root)
   const input: LocalToolRuntimeInput = {
@@ -192,6 +195,10 @@ function inputFor(
     observerQueueFrames: config.observerQueueFrames,
     observerResidenceMs: config.observerResidenceMs,
     recoveryAccess,
+    fileChanges: {
+      keeper: toolChangesKept(root, config.untoldChanges.authorWaitMs),
+      atMost: config.untoldChanges.pendingCalls,
+    },
     ...(lostContact === undefined ? {} : { lostContact }),
     crossing: local =>
       toolCrossing({

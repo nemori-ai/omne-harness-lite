@@ -17,7 +17,6 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { prepareNativeHooks, spawnWithNativeHooks } from './macos-files/native-hooks.ts'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
   originRef,
@@ -30,6 +29,7 @@ import {
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { createHostFilesEngine, type HostFilesEngine } from '../src/host-files.ts'
 import type { HostFileDiagnostic } from '../src/host-file-batch.ts'
+import { sideNames } from '../src/content-swap/side-names.ts'
 
 type Rule = {
   fn: string
@@ -56,9 +56,13 @@ async function beforeNative(fn: string, args: readonly unknown[]) {
     throw Object.assign(new Error(`injected ${rule.code}`), { code: rule.code })
 }
 
-vi.mock('../src/macos-files/launcher.ts', () => ({
-  spawnFilesHelper: (executable: string) => spawnWithNativeHooks(executable, beforeNative),
-}))
+vi.mock('../src/macos-files/change-helper.ts', async original => {
+  const { withCalls } = await import('./macos-files/helper-calls.ts')
+  return withCalls(
+    await original<typeof import('../src/macos-files/change-helper.ts')>(),
+    beforeNative,
+  )
+})
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -84,11 +88,13 @@ vi.mock('node:fs/promises', async importOriginal => {
   }
 })
 
+const onMac = process.platform === 'darwin'
+const STAGED = '.omne-new-'
+
 const dirs: string[] = []
 
 beforeEach(async ({ skip }) => {
   skip(process.platform !== 'linux' && process.platform !== 'darwin')
-  if (process.platform === 'darwin') await prepareNativeHooks()
 })
 
 afterEach(async () => {
@@ -236,13 +242,16 @@ it('publishes every entry, leaves no temporary file and records the batch as com
   })
 })
 
-it('answers committed and names the temporary file that stays when it cannot be removed after a publication', async () => {
+it('answers committed and names the temporary file that stays when it cannot be removed after a publication', async ({
+  skip,
+}) => {
+  skip(onMac, 'the new content moves to its name in one step here')
   const seen: HostFileDiagnostic[] = []
   const s = await setup({ diagnose: diagnostic => seen.push(diagnostic) })
-  rules.list.push({ fn: 'unlink', match: '.omne-batch-', skip: 0, code: 'EIO' })
+  rules.list.push({ fn: 'unlink', match: STAGED, skip: 0, code: 'EIO' })
   const outcome = committedOutcome(await commit(s.facility, [created(s, 'one.txt', 'one')]))
   expect(outcome.published).toEqual([join(s.files, 'one.txt')])
-  const temporary = `.omne-batch-${outcome.batch.id}-0`
+  const temporary = sideNames('one.txt').staged
   expect(await readdir(s.files)).toEqual([temporary, 'one.txt'])
   expect(seen).toEqual([
     {
@@ -255,13 +264,16 @@ it('answers committed and names the temporary file that stays when it cannot be 
   ])
 })
 
-it('does not let a failing diagnostic sink change the result of a published batch', async () => {
+it('does not let a failing diagnostic sink change the result of a published batch', async ({
+  skip,
+}) => {
+  skip(onMac, 'the new content moves to its name in one step here')
   const s = await setup({
     diagnose: () => {
       throw new Error('sink failed')
     },
   })
-  rules.list.push({ fn: 'unlink', match: '.omne-batch-', skip: 0, code: 'EIO' })
+  rules.list.push({ fn: 'unlink', match: STAGED, skip: 0, code: 'EIO' })
   const outcome = committedOutcome(await commit(s.facility, [created(s, 'one.txt', 'one')]))
   expect(outcome.published).toEqual([join(s.files, 'one.txt')])
 })
@@ -312,7 +324,7 @@ it('stops at an entry whose target changed, removes the temporary files and name
   const victim = await replacing(s, 'victim.txt', 'mine')
   rules.list.push({
     fn: 'open',
-    match: '.omne-batch-',
+    match: STAGED,
     skip: 3,
     run: () => writeFile(victim.path, 'changed by someone else'),
   })

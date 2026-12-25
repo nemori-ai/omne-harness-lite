@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { goalsKey } from '@omne-harness/goal-cordis-contract/cordis'
 import type { GoalCaller, Proposal } from '@omne-harness/goal-contract'
+import { decodePosition } from '@omne-harness/goal-session'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { goalHolder } from '../../../src/rows/goal/holder.ts'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
@@ -12,6 +13,7 @@ import {
   textsOf,
   toolCallsThenText,
 } from '../../support/release-tree.ts'
+import { lineThrough, workSession } from './line-values.ts'
 
 const SET: Proposal = {
   kind: 'set',
@@ -99,19 +101,22 @@ describe('the goal rows on the release tree', () => {
 
           const sessions = goalHolder(tree.scope).sessions
           if (sessions === null) throw new Error('the session port is not mounted')
-          const facts = await sessions.facts(text.value, session)
+          const work = lineThrough(session)
+          const facts = await sessions.facts(text.value, work)
           if (facts.kind !== 'read' || facts.value === null) throw new Error(JSON.stringify(facts))
           expect(facts.value.attendance).toBe('attended')
-          expect(BigInt(facts.value.moment)).toBeGreaterThan(0n)
+          const place = decodePosition(facts.value.moment)
+          expect(place?.session).toBe(session)
+          expect(BigInt(place?.entry ?? 0)).toBeGreaterThan(0n)
 
           const calls = goalHolder(tree.scope).calls
           if (calls === null) throw new Error('the check of cited calls is not mounted')
           const cited = ['call-help-1', 'call-nobody-made']
-          expect(await calls.cited(text.value, session, cited, '0')).toEqual({
+          expect(await calls.cited(text.value, work, cited, `${session}#0`)).toEqual({
             kind: 'read',
-            value: ['call-help-1'],
+            value: [{ given: 'call-help-1', ref: 's1:call-help-1' }],
           })
-          expect(await calls.cited(text.value, session, cited, facts.value.moment)).toEqual({
+          expect(await calls.cited(text.value, work, cited, facts.value.moment)).toEqual({
             kind: 'read',
             value: [],
           })
@@ -119,14 +124,14 @@ describe('the goal rows on the release tree', () => {
             kind: 'refused',
             reason: { kind: 'state', reason: 'no-live-goal' },
           })
-          expect(await sessions.facts(text.value, 'f'.repeat(64))).toEqual({
+          expect(await sessions.facts(text.value, lineThrough('f'.repeat(64)))).toEqual({
             kind: 'read',
             value: null,
           })
           const wake = {
             kind: 'start',
             request: 'start/1/1',
-            session,
+            session: workSession(session),
             rendered: 'THE-GOAL',
             open: '',
             implied: false,

@@ -764,7 +764,12 @@ it('joins the engine of a files scope once, hears its diagnostics, and leaves ev
   await under(undefined, 'bare')
   // The engine without a scope is joined when the provider is made, each scope when it is first named.
   expect(joins.map(joined => joined.scope)).toEqual([{}, both])
-  joins[1]?.tell({ batch: 'b', path: '/p', temporary: '/t' } as never)
+  joins[1]?.tell({
+    kind: 'temporaryFileRemains',
+    batch: 'b',
+    path: '/p',
+    temporary: '/t',
+  } as never)
   expect(heard).toEqual([
     {
       kind: 'temporaryFileRemains',

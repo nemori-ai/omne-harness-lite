@@ -11,14 +11,20 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { useMemo, useSyncExternalStore } from 'react'
-import { createWorkspaceChoices, type WorkspaceChoices } from './model/choices.ts'
+import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
+import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
+import { fileWrites } from './model/file-writes.ts'
+import { FreshMarks } from './model/fresh-marks.ts'
 import { createFileOpener } from './model/open-file.ts'
+import { SaveNames } from './model/save-names.ts'
 import { sharedFileWatch } from './model/shared-watch.ts'
 import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { workspaceParts } from './parts.ts'
 import type { AttachedReader, FilePlace } from './ports.ts'
+import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
+import { OnShow } from './view/on-show.tsx'
 import { WorkspacesPage } from './view/workspaces-page.tsx'
 
 export const WORKSPACES_PAGE_ID = 'workspaces'
@@ -35,13 +41,21 @@ export type SessionFiles = Readonly<{
   side: PointSink<Readonly<{ session: string }>>
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
+  viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
   files?: SessionFiles
-  /** Where the page keeps what it remembers on this device. */
   store?: () => TextStore
 }>
+
+const now = (): number =>
+  /* wall-clock: internal-name -- The instant a save is named at is told to the service, which compares it with its own. */ Date.now()
+
+const after = (ms: number, run: () => void): (() => void) => {
+  const timer = setTimeout(run, ms)
+  return () => clearTimeout(timer)
+}
 
 function FilesOf({
   attached,
@@ -62,13 +76,34 @@ function filesBesideSession(
   given: Readonly<{
     attached: Reader<AttachedReader>
     place: Reader<FilePlace>
+    choices: WorkspaceChoices
+    viewer: Reader<Readonly<{ drafts: DraftMarks }>>
     store: WorkspaceUiOptions['store']
   }>,
 ): void {
   const reads = fileReads(client)
   const watch = sharedFileWatch(client)
-  const open = createFileOpener({ reads, watch, place: () => given.place.get() })
-  const kit = { reads, watch, open, memory: treeMemory(given.store) }
+  const writes = fileWrites(client, new SaveNames(now))
+  const drafts = draftsOf(given.viewer)
+  const fresh = new FreshMarks(client, given.store)
+  const open = createFileOpener({
+    reads,
+    writes,
+    watch,
+    after,
+    place: () => given.place.get(),
+    choices: tenant => writablePlaces(given.choices, tenant),
+    drawBeside: (ask, shown) => (
+      <>
+        <OnShow shown={shown} />
+        <ElsewherePanel ask={ask} />
+      </>
+    ),
+    seen: file => void fresh.look(file),
+    saved: (file, version) => void fresh.saved(file, version),
+    hasDraft: identity => drafts.read().has(identity),
+  })
+  const kit = { reads, watch, open, drafts, fresh, memory: treeMemory(given.store) }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,
@@ -96,8 +131,9 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       workspace: needProtocol<ClientOf<WorkspaceProtocol>>(workspaceProtocol),
       attached: needPoint(files?.attached, { optional: true }),
       place: needPoint(files?.place, { optional: true }),
+      viewer: needPoint(files?.viewer, { optional: true }),
     },
-    apply(shell, { workspace: client, attached, place }, provide) {
+    apply(shell, { workspace: client, attached, place, viewer }, provide) {
       for (const part of workspaceParts) part.declare(shell)
       const choices = createWorkspaceChoices(client)
       provide(workspaceChoicesKey, choices)
@@ -112,6 +148,12 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
           ),
       })
       if (files !== undefined)
-        filesBesideSession(shell, client, files.side, { attached, place, store })
+        filesBesideSession(shell, client, files.side, {
+          attached,
+          place,
+          choices,
+          viewer,
+          store,
+        })
     },
   })

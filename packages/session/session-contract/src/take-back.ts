@@ -81,6 +81,8 @@ export function decideTakeBack(
     })
   if (takeBack === null || takeBack.role !== 'user')
     return rejected({ kind: 'denied', action: 'takeBackInput' })
+  if (snapshot.continuedBy !== undefined && snapshot.wentAlong?.includes(input) === true)
+    return rejected({ kind: 'continued', successor: snapshot.continuedBy })
   if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
   if (takeBack.read || !snapshot.pending.includes(input) || begunWith(snapshot, input))
     return rejected({ kind: 'conflict', operation })

@@ -35,7 +35,7 @@ import {
   actorText,
   entryText,
   followedByPerson,
-  fateRun,
+  fateOpens,
   memberById,
   type MemberNaming,
   type SessionNaming,
@@ -62,7 +62,8 @@ const NO_PICKER: Reader<DrbSessionPicker> = { get: () => undefined, subscribe: (
 const FOLLOW_MS = 5000
 const inFlight = (view: DrbViewBody): boolean =>
   [...view.recent, ...(view.handoffs ?? [])].some(
-    ({ fate }) => fate?.kind === 'waiting' || fate?.kind === 'working',
+    ({ fate }) =>
+      fate?.kind === 'waiting' || (fate?.kind === 'working' && fate.session === undefined),
   )
 
 export type DrbDetailProps = Readonly<{
@@ -336,8 +337,7 @@ function Record({ view, say, member, onOpenSession }: RecordProps) {
   const entries = [...older, ...view.recent].flatMap(entry => {
     const text = entryText(entry, say, member)
     const { what, fate } = entry
-    const run = fateRun(fate)
-    const opens = what.kind === 'handoff' && run !== undefined ? { session: what.to, run } : null
+    const opens = what.kind === 'handoff' ? fateOpens(fate, what.to) : null
     return text === null ? [] : [{ seq: entry.seq, at: entry.at, text, opens }]
   })
   const remarks = (view.notes ?? []).map(remark => ({

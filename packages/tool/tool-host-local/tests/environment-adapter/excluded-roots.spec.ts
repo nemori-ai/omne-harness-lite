@@ -86,7 +86,7 @@ function environmentOf(directory: string, files: FilesScope) {
       facilities: ['files'],
     },
     media: () => undefined,
-    directory: { path: directory, workspace: null, files },
+    directory: { path: directory, roots: [], files },
   })
 }
 

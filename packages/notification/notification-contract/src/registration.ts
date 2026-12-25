@@ -45,6 +45,7 @@ const eventTypeShape = z.object({
   subject: z.object({
     presence: z.enum(['none', 'optional', 'required']),
     hint: z.string(),
+    agent: z.literal(true).optional(),
     accepts: fn.optional(),
   }),
   subscribable: recipientKinds,

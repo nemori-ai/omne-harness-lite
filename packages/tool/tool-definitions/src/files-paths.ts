@@ -1,4 +1,5 @@
 import { posix, win32 } from 'node:path'
+import type { PathStyle } from '@omne-harness/execution-environment-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 
 type Files = FilesAuthorEnvironment['files']
@@ -14,6 +15,9 @@ export function workingDirectoryOf(text: string): WorkingDirectory | undefined {
   if (text.startsWith('/')) return { path: text, flavor: posix }
   return undefined
 }
+
+/** How a path is written, by its own text: a tool is told of paths, not of the system they are on. */
+export const styleOf = (path: string): PathStyle => (windowsRoot.test(path) ? 'windows' : 'posix')
 
 function isRelative(path: string, flavor: PathFlavor): boolean {
   return !flavor.isAbsolute(path) && !(flavor === win32 && driveRelative.test(path))

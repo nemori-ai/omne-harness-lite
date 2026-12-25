@@ -280,6 +280,10 @@ it('routes exact business arguments and preserves complete recovered receipts an
   expect(listing.list).toHaveBeenLastCalledWith({ after: cursor, limit: 100 })
   await test.run('list', { after: null, limit: 1 }, listing)
   expect(listing.list).toHaveBeenLastCalledWith({ after: null, limit: 1 })
+  const left = [{ session: 'ses_before', count: 3 }]
+  expect(JSON.parse(await test.run('list', {}, replying({ ok: { ...page, left } })))).toEqual({
+    ok: { ...page, left },
+  })
 })
 const FROZEN =
   'add did not run: this session is stopped for good, because a tool of it is gone. Sending it again will not help. Instead: tell the person, who can go on in another session.'

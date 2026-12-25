@@ -58,6 +58,8 @@ export function decideProducerFact(
         ),
       ])
     }
+    case 'files-touched':
+      return entries([encodeEntry({ kind: 'call.execution-fact', fact }, origin)])
     case 'release': {
       if (fact.result.producer.kind === 'model')
         return rejected({
@@ -92,10 +94,12 @@ export function decideProducerFact(
         return invalid('fact.child', 'no matching cascade task')
       break
     case 'continuity-handoff': {
-      const task = snapshot.tasks.find(item => isHandoffTaskOf(item, fact))
-      if (task === undefined) return invalid('fact.successor', 'no matching handoff task')
-      if (task.held.length > 0)
+      if (!snapshot.tasks.some(item => isHandoffTaskOf(item, fact)))
+        return invalid('fact.successor', 'no matching handoff task')
+      if (snapshot.handedOffRun !== undefined)
         return invalid('fact.successor', 'the Run that handed off has not ended')
+      if (fact.undelivered?.some(({ input }) => snapshot.wentAlong?.includes(input) !== true))
+        return invalid('fact.undelivered', 'an input that did not go along')
       break
     }
     case 'routed-input':

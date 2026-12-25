@@ -9,7 +9,7 @@ import {
   type SessionManagement,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import type { FixedToolRequest } from '@omne-harness/tool-contract'
+import { mainRootOf, type FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   operationId,
@@ -29,6 +29,7 @@ import {
 import { canonicalDigest } from '@omne-harness/tool'
 import { targetOf } from '../session-access/workspace-targets.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
 import { verifySessionWork, type VerifiedSessionWork } from '../tool-runtime/session-work.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: Pick<FixedToolRequest, 'directory'> }>
@@ -74,10 +75,9 @@ const REFUSALS: Partial<Record<SessionFailure['kind'], string>> = {
 export const SWITCH_ABSENT = 'a service the switch needs is absent'
 export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
-function pinnedWorkspaceOf({ directory }: Parent['request']): WorkspaceId | null {
-  const pinned = directory?.workspace?.id as { text?: unknown } | undefined
-  const parsed = workspaceCodec.parse(String(pinned?.text))
-  return parsed.ok ? parsed.value : null
+function currentOf({ directory }: Parent['request']): WorkspaceId | null {
+  const main = directory === undefined ? undefined : mainRootOf(directory)
+  return (main && pinnedRoot(main)?.workspace?.id) ?? null
 }
 
 export function createBoundWorkspaceSwitch(
@@ -85,7 +85,7 @@ export function createBoundWorkspaceSwitch(
   ports: SwitchPorts,
 ): BoundWorkspaceSwitch {
   const access = { principal: parent.principal, tenant: parent.tenant }
-  const current = pinnedWorkspaceOf(parent.request)
+  const current = currentOf(parent.request)
 
   async function byWorkspace(text: string): Promise<Aim | AimStop> {
     const workspace = workspaceCodec.parse(text)

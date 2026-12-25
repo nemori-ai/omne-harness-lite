@@ -1,5 +1,5 @@
 import type { FileSource, SourceFacts, SourceNews } from '@omne-harness/file-view-contract'
-import type { FileSources, PreviewFile } from '../../src/model/preview-files.ts'
+import type { DraftMarks, FileSources, PreviewFile } from '../../src/model/preview-files.ts'
 
 type Block = Readonly<{
   id: string
@@ -41,6 +41,36 @@ export function testSource(
     rename: next => {
       facts = { ...facts, name: next }
       for (const listener of listeners) listener({ kind: 'changed' })
+    },
+  }
+}
+
+type Marks = ReturnType<DraftMarks['read']>
+
+/** Which files have a draft, as whoever draws files says: `mark` says it anew. */
+export function testDrafts(
+  marks: Marks = new Map(),
+): DraftMarks &
+  Readonly<{ mark: (marks: Marks) => void; keepUntil: (kept: Promise<void>) => void }> {
+  const listeners = new Set<() => void>()
+  let now = marks
+  let keeping = Promise.resolve()
+  return {
+    read: () => now,
+    kept: async identity => {
+      await keeping
+      return now.get(identity) !== 'only-here'
+    },
+    keepUntil: kept => {
+      keeping = kept
+    },
+    watch: listener => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    mark: next => {
+      now = next
+      for (const listener of listeners) listener()
     },
   }
 }

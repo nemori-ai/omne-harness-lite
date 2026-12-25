@@ -1,7 +1,7 @@
 {
   "member": "goal",
   "model": "models/Goal.tla",
-  "scope": "finite model Goal: one session, at most two goals one after another, two revisions each and a budget of two rounds. Case attended: a person can confirm a drafted goal, edit, pause, resume, cancel and settle by an exit. Case unattended: the creator of the session sets, cancels and aborts; nobody can pause. The constant AgentSets says whether the assembly lets the agent of a session set its goal. It is false in these two cases and in the two examined ones below: no change of the goal comes from a tool call of the agent. Cases unattended-agent-sets and examined-unattended-agent-sets are the unattended ones with AgentSets true: besides the creator, the agent sets a goal while none is live, and no other change of the goal comes from a tool call of the agent. The model does not ask for a live run when the agent sets, so it lets the agent set at more moments than the tool does. With a person attending the agent cannot set, so there is no attended case with AgentSets true. Cases examined-attended and examined-unattended: one goal with one revision, whose body has one criterion an examiner reads besides the ones read on the spot; the worker's writes are counted up to two, the budget holds two examinations; a batch goes to the examiner, whose reading is taken from the truth at the moment it hands it in, or it hands in that it cannot tell. Each action is one conditional write of the goal store, one commit of the session, or one step of the run. The judge's verdict is taken from the truth at the moment the observation starts: the model is about races between commands and late observations and about replays after a crash, not about how well a judge judges. Not modelled: how well an examiner examines, several examined criteria in one batch, the session of the examiner and what it costs, the examination by a program, the content of a goal and its validation, metrics and readings, the kinds of exits and what counts as success, the progress list, the decision call and its failures, stagnation, the creation of the card, several sessions. Each control switches on one fault through the constant Faults and must violate exactly its invariant. No liveness is checked and there is no refinement proof to the implementation.",
+  "scope": "finite model Goal: one line of work, at most two goals one after another, two revisions each and a budget of two rounds. Case attended: a person can confirm a drafted goal, edit, pause, resume, cancel and settle by an exit. Case unattended: the creator of the session sets, cancels and aborts; nobody can pause. The constant AgentSets says whether the assembly lets the agent of a session set its goal. It is false in these two cases and in the two examined ones below: no change of the goal comes from a tool call of the agent. Cases unattended-agent-sets and examined-unattended-agent-sets are the unattended ones with AgentSets true: besides the creator, the agent sets a goal while none is live, and no other change of the goal comes from a tool call of the agent. The model does not ask for a live run when the agent sets, so it lets the agent set at more moments than the tool does. With a person attending the agent cannot set, so there is no attended case with AgentSets true. Cases examined-attended and examined-unattended: one goal with one revision, whose body has one criterion an examiner reads besides the ones read on the spot; the worker's writes are counted up to two, the budget holds two examinations; a batch goes to the examiner, whose reading is taken from the truth at the moment it hands it in, or it hands in that it cannot tell. Each action is one conditional write of the goal store, one commit of the session, or one step of the run. The judge's verdict is taken from the truth at the moment the observation starts: the model is about races between commands and late observations and about replays after a crash, not about how well a judge judges. Cases handed-on-attended, handed-on-unattended and handed-on-examined let the work be handed on once from one session to the next, with one goal and one revision where a person attends, two goals and no revision where nobody does, and one goal, no revision and one write in each session where a criterion is examined; the other cases have one session. A handoff ends the run and changes nothing of the goal; the person may open a run in the session that handed on, and its end counts nothing. The last write is known by its session and its number there, and each session numbers from one. The controls run without a handoff, but for the three that need one: bare-position, stray-counts and by-session. Not modelled: the delivery of a reminder along the line and the time in which the next session is recorded and not created, which the model of the session's handoff covers, how well an examiner examines, several examined criteria in one batch, the session of the examiner and what it costs, the examination by a program, the content of a goal and its validation, metrics and readings, the kinds of exits and what counts as success, the progress list, the decision call and its failures, stagnation, the creation of the card. Each control switches on one fault through the constant Faults and must violate exactly its invariant. No liveness is checked and there is no refinement proof to the implementation.",
   "workers": 4,
   "timeoutSeconds": 900,
   "cases": [
@@ -33,6 +33,21 @@
     {
       "name": "examined-unattended-agent-sets",
       "config": "models/examined-unattended-agent-sets.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "handed-on-attended",
+      "config": "models/handed-on-attended.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "handed-on-unattended",
+      "config": "models/handed-on-unattended.cfg",
+      "expected": "complete"
+    },
+    {
+      "name": "handed-on-examined",
+      "config": "models/handed-on-examined.cfg",
       "expected": "complete"
     }
   ],
@@ -121,6 +136,21 @@
       "name": "worker-submit",
       "config": "models/worker-submit.cfg",
       "expected": "OnlyExaminerReads"
+    },
+    {
+      "name": "bare-position",
+      "config": "models/bare-position.cfg",
+      "expected": "ExamBeforeAchieve"
+    },
+    {
+      "name": "stray-counts",
+      "config": "models/stray-counts.cfg",
+      "expected": "OnlyHeadCounts"
+    },
+    {
+      "name": "by-session",
+      "config": "models/by-session.cfg",
+      "expected": "OneLivePerLine"
     }
   ],
   "mutations": []
