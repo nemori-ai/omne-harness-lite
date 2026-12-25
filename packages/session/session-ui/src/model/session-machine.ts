@@ -1,3 +1,5 @@
+import type { PlaceRefusal, Together } from './attached-here.ts'
+import type { KeptItem } from './place-memory.ts'
 import type { UserAttachment } from '@omne-harness/session-protocol'
 import type { ClientOf, ObservationEnd as ClientObservationEnd } from '@omne-harness/sdk/core'
 import type { ObserveSessionFrame, SessionProtocol } from '@omne-harness/session-protocol'
@@ -127,10 +129,17 @@ export type Words = Readonly<{
 
 /** Whom words are said to: a session made for them, or one there is. */
 export type SayTo =
-  | Readonly<{ kind: 'new'; createCallId: string; resource?: CreateResource }>
+  | (Readonly<{ kind: 'new'; createCallId: string }> & CreatePlace)
   | Readonly<{ kind: 'session'; session: string }>
 
-export type Placeless = Readonly<{ reason: string; choice: PlacedChoice }>
+export type Placeless =
+  | Readonly<{ kind: 'one'; reason: string; choice: PlacedChoice }>
+  | Readonly<{
+      kind: 'several'
+      refused: readonly PlaceRefusal[]
+      places: Several
+      choice: CreateChoice
+    }>
 
 export type State =
   | Readonly<{ kind: 'none'; notice: Notice | null; placeless?: Placeless }>
@@ -150,16 +159,17 @@ type CreateBody = Parameters<ClientOf<SessionProtocol>['create-session']>[0]
 export type CreateResource = NonNullable<CreateBody['resource']>
 
 /** What a new session is created with; a part left out is the definition's own. */
-export type CreateChoice = Readonly<{
-  definition?: string
-  model?: string
-  resource?: CreateResource
-}>
+export type CreateChoice = Readonly<{ definition?: string; model?: string }> & CreatePlace
+type Several = readonly [KeptItem, ...KeptItem[]]
+export type CreatePlace = Readonly<{ resource?: CreateResource; places?: Several }>
+export type MadeAnswer =
+  | CreateAnswer
+  | (Readonly<{ outcome: 'not-together' }> & Omit<Extract<Together, { kind: 'refused' }>, 'kind'>)
 export type PlacedChoice = CreateChoice & Readonly<{ resource: CreateResource }>
 
 export type Event =
   | (Readonly<{ kind: 'create'; createCallId: string }> & CreateChoice)
-  | Readonly<{ kind: 'create-answered'; createCallId: string; answer: CreateAnswer }>
+  | Readonly<{ kind: 'create-answered'; createCallId: string; answer: MadeAnswer }>
   | Readonly<{ kind: 'create-confirm' }>
   | Readonly<{ kind: 'create-confirmed'; createCallId: string; answer: CreateQueryAnswer }>
   | Readonly<{
@@ -442,6 +452,8 @@ function onCreateAnswered(state: State, event: Extract<Event, { kind: 'create-an
       return askCreate(state)
     case 'unavailable':
       return same({ kind: 'none', notice: NOT_SENT('建会话的请求') })
+    case 'not-together':
+      return same(notTogether(state.choice, answer))
     default: {
       const placeless = placelessOf(state.choice, answer)
       return same({
@@ -453,11 +465,26 @@ function onCreateAnswered(state: State, event: Extract<Event, { kind: 'create-an
   }
 }
 
+function notTogether(
+  { places, ...choice }: CreateChoice,
+  { places: refusals, text }: Extract<MadeAnswer, { outcome: 'not-together' }>,
+): State {
+  const notice = {
+    kind: 'refused',
+    text: `没有建成会话：${text}。`,
+    again: false,
+    failure: null,
+  } as const
+  return places === undefined || refusals.length === 0
+    ? { kind: 'none', notice }
+    : { kind: 'none', notice, placeless: { kind: 'several', refused: refusals, places, choice } }
+}
+
 function placelessOf(choice: CreateChoice, answer: CreateAnswer): Placeless | null {
   const refusal = answer.outcome === 'invalid' ? answer.body.resource : undefined
   const { resource } = choice
   if (refusal === undefined || resource === undefined) return null
-  return { reason: refusal.reason, choice: { ...choice, resource } }
+  return { kind: 'one', reason: refusal.reason, choice: { ...choice, resource } }
 }
 
 type Creating = Extract<State, { kind: 'creating' }>

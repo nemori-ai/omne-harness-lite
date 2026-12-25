@@ -1,26 +1,30 @@
+import type { AttachedHere } from './attached-here.ts'
 import { Cells } from './offered-choices.ts'
+import type { CreatePlace } from './session-machine.ts'
 import type { SelectedResource, WorkspaceTarget } from './workspace-selection.ts'
 
-/** A text kept on this device for each tenant. */
 export type PlaceTexts = Readonly<{
   read(tenant: string): string | null
   write(tenant: string, text: string): void
 }>
 
-type NamedWorkspace = WorkspaceTarget & Readonly<{ name: string }>
+type KeptWorkspace = WorkspaceTarget &
+  Readonly<{ name: string; subdirectory?: string; readonly?: true }>
+type KeptDrb = Readonly<{ drb: string; name: string }>
+/** One of the several a session works in: a workspace, only a directory of it when it says so, or a DRB that brings its own. */
+export type KeptItem = KeptWorkspace | KeptDrb
 
-/** Where a person last let a session work: without a workspace, in these with the main one first, or through a DRB. */
+/** Where a person last let a session work: without a workspace, in these with the main one first, or through a DRB with a name of its own. */
 export type KeptPlace =
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'workspaces'; workspaces: readonly [NamedWorkspace, ...NamedWorkspace[]] }>
-  | Readonly<{ kind: 'drb'; drb: string; name: string }>
+  | Readonly<{ kind: 'workspaces'; workspaces: readonly [KeptItem, ...KeptItem[]] }>
+  | (Readonly<{ kind: 'drb' }> & KeptDrb)
 
 type Kept = Readonly<{ last: KeptPlace | null; recent: readonly string[] }>
 
 const NOTHING: Kept = { last: null, recent: [] }
 const RECENT = 8
 
-/** Two selections with one key are the same place. */
 export const placeKey = (resource: SelectedResource | null): string =>
   resource === null
     ? 'none'
@@ -35,20 +39,56 @@ export function keptPlace(resource: SelectedResource | null, name: string): Kept
   return { kind: 'workspaces', workspaces: [{ workspace, instance, name }] }
 }
 
-export function resourceOf(place: KeptPlace): SelectedResource | null {
-  switch (place.kind) {
-    case 'none':
-      return null
-    case 'drb':
-      return { kind: 'drb', drb: place.drb }
-    case 'workspaces': {
-      const { workspace, instance } = place.workspaces[0]
-      return { kind: 'workspace', workspace, instance }
+/** What a person keeps of what is attached; null when nothing is: then what they had last is kept. */
+export function keptHere({ drb, places }: Pick<AttachedHere, 'drb' | 'places'>): KeptPlace | null {
+  if (drb?.named === true) return { kind: 'drb', drb: drb.drb, name: drb.title }
+  const items = places.flatMap(({ at, name, readonly, brought }, index): readonly KeptItem[] => {
+    if (brought !== null) {
+      const first = places.findIndex(each => each.brought?.drb === brought.drb)
+      return first === index ? [{ drb: brought.drb, name: brought.title }] : []
     }
-  }
+    if (at === null) return []
+    const { workspace, instance, subdirectory } = at
+    return [
+      {
+        workspace,
+        instance,
+        name,
+        ...(subdirectory === null ? {} : { subdirectory }),
+        ...(readonly ? { readonly } : {}),
+      },
+    ]
+  })
+  const [main, ...others] = items
+  return main === undefined ? null : { kind: 'workspaces', workspaces: [main, ...others] }
 }
 
-/** What a person reads for it; null without a workspace. */
+const itemKey = (item: KeptItem): string =>
+  'drb' in item ? item.drb : JSON.stringify([item.workspace, item.instance, item.subdirectory])
+export const itemsOf = (place: KeptPlace): readonly KeptItem[] => {
+  if (place.kind === 'none') return []
+  return place.kind === 'drb' ? [{ drb: place.drb, name: place.name }] : place.workspaces
+}
+
+export function withPlace(place: KeptPlace, other: KeptPlace): KeptPlace {
+  const there = itemsOf(place)
+  const keys = new Set(there.map(itemKey))
+  const [main, ...others] = [...there, ...itemsOf(other).filter(each => !keys.has(itemKey(each)))]
+  if (main === undefined || (others.length === 0 && place.kind === 'drb')) return place
+  return { kind: 'workspaces', workspaces: [main, ...others] }
+}
+
+/** What a new session starts with: nothing, one it can select by itself, or several that are kept together first. */
+export function startOf(place: KeptPlace): CreatePlace {
+  if (place.kind === 'none') return {}
+  if (place.kind === 'drb') return { resource: { kind: 'drb', drb: place.drb } }
+  const [main, ...others] = place.workspaces
+  if (others.length > 0 || 'drb' in main || main.subdirectory !== undefined || main.readonly)
+    return { places: place.workspaces }
+  const { workspace, instance } = main
+  return { resource: { kind: 'workspace', workspace, instance } }
+}
+
 export function nameOf(place: KeptPlace): string | null {
   if (place.kind === 'none') return null
   return place.kind === 'drb' ? place.name : place.workspaces[0].name
@@ -59,12 +99,22 @@ const recordOf = (value: unknown): Readonly<Record<string, unknown>> =>
 const texts = (value: unknown, keys: readonly string[]): boolean =>
   keys.every(key => typeof recordOf(value)[key] === 'string')
 
+function isItem(value: unknown): value is KeptItem {
+  if (texts(value, ['drb', 'name'])) return true
+  const { subdirectory = '', readonly = true } = recordOf(value)
+  return (
+    texts(value, ['workspace', 'instance', 'name']) &&
+    typeof subdirectory === 'string' &&
+    readonly === true
+  )
+}
+
 function isPlace(value: unknown): value is KeptPlace {
   const { kind, workspaces } = recordOf(value)
   if (kind === 'none') return true
   if (kind === 'drb') return texts(value, ['drb', 'name'])
   if (kind !== 'workspaces' || !Array.isArray(workspaces) || workspaces.length === 0) return false
-  return workspaces.every(each => texts(each, ['workspace', 'instance', 'name']))
+  return workspaces.every(isItem)
 }
 
 function parsed(text: string | null): Kept {
@@ -88,7 +138,6 @@ export class PlaceMemory {
     this.texts = texts
   }
 
-  /** The same value until another place is used. */
   read(tenant: string): Kept {
     const known = this.used.read(tenant) ?? this.stored.get(tenant)
     if (known !== undefined) return known
@@ -101,13 +150,14 @@ export class PlaceMemory {
     return this.used.subscribe(tenant, listener)
   }
 
-  use(tenant: string, place: KeptPlace): void {
+  /** `picked`: what the person picked to get there; null when they changed what was there already. */
+  use(tenant: string, place: KeptPlace, picked: SelectedResource | null): void {
     const { recent } = this.read(tenant)
-    const key = placeKey(resourceOf(place))
-    const others = recent.filter(each => each !== key)
+    const key = placeKey(picked)
     const next = {
       last: place,
-      recent: place.kind === 'none' ? recent : [key, ...others].slice(0, RECENT),
+      recent:
+        picked === null ? recent : [key, ...recent.filter(each => each !== key)].slice(0, RECENT),
     }
     this.used.show(tenant, next)
     this.texts?.write(tenant, JSON.stringify(next))

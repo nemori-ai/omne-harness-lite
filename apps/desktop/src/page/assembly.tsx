@@ -39,7 +39,12 @@ import {
 } from '@omne-harness/canvas-ui/cordis'
 import '@omne-harness/computer-ui/computer-ui.css'
 import { createComputerUiModule } from '@omne-harness/computer-ui/cordis'
-import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
+import {
+  createDrbUiModule,
+  drbAttachedKey,
+  drbChoicesKey,
+  drbTarget,
+} from '@omne-harness/drb-ui/cordis'
 import '@omne-harness/drb-ui/drb-ui.css'
 import '@omne-harness/file-view-ui/file-view-ui.css'
 import {
@@ -395,6 +400,7 @@ function pageModules(
       placeTexts: storedTenantTexts(store, PLACES_KEY),
       ...directoryPicker(),
       drbChoices: drbChoicesKey,
+      attachedPlaces: drbAttachedKey,
       drbPlace: drbTarget,
       blockReads: sessionReadsSourceKey,
       canvasElement,

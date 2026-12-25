@@ -1,37 +1,157 @@
-import { InlineNotice } from '@omne-harness/ui-kit'
-import { nameOf, placeKey, resourceOf, type PlaceMemory } from '../model/place-memory.ts'
+import {
+  Button,
+  InlineNotice,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@omne-harness/ui-kit'
+import { useState } from 'react'
+import {
+  nameOf,
+  placeKey,
+  startOf,
+  type KeptItem,
+  type KeptPlace,
+  type PlaceMemory,
+} from '../model/place-memory.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
-import type { Placeless } from '../model/session-machine.ts'
+import type { CreateChoice, Placeless } from '../model/session-machine.ts'
 import { reasonText } from '../model/workspace-selection.ts'
 
-/** A session was not made because its place cannot be worked in: which one, why, and how to make it all the same. */
-export function PlacelessNotice({
-  refused,
-  memory,
-  tenant,
-  driver,
+const NOWHERE = '不选工作区时不限目录。'
+
+type Props = Readonly<{
+  refused: Placeless
+  memory: PlaceMemory
+  tenant: string | undefined
+  driver: SessionDriver
+}>
+
+/** What can still be started with when some of the several cannot: `main`: whether the main one is among those left. */
+export function leftOf({ places, refused }: Extract<Placeless, { kind: 'several' }>): Readonly<{
+  left: readonly KeptItem[]
+  main: boolean
+  why: string
+}> {
+  const why = new Map(refused.map(({ at, reason }) => [at, reason]))
+  const said = places.flatMap(({ name }, at) =>
+    why.has(at) ? [`「${name}」${why.get(at) ?? ''}`] : [],
+  )
+  return { left: places.filter((_, at) => !why.has(at)), main: !why.has(0), why: said.join('；') }
+}
+
+function placeWith(main: KeptItem, others: readonly KeptItem[]): KeptPlace {
+  return { kind: 'workspaces', workspaces: [main, ...others] }
+}
+
+/** Without the main one the person says which of the others is: none of them takes its place by itself. */
+function AnotherMain({
+  left,
+  onMade,
 }: {
-  readonly refused: Placeless
-  readonly memory: PlaceMemory
-  readonly tenant: string | undefined
-  readonly driver: SessionDriver
+  readonly left: readonly KeptItem[]
+  readonly onMade: (main: KeptItem) => void
 }) {
-  const last = tenant === undefined ? null : memory.read(tenant).last
-  const { choice, reason } = refused
-  const named =
-    last !== null && placeKey(resourceOf(last)) === placeKey(choice.resource) ? nameOf(last) : null
+  const [at, choose] = useState('')
+  const main = at === '' ? undefined : left[Number(at)]
+  return (
+    <span className="omne-attached-ways">
+      <Select value={at} onValueChange={choose}>
+        <SelectTrigger aria-label="选哪一个为主" size="sm">
+          <SelectValue placeholder="选哪一个为主" />
+        </SelectTrigger>
+        <SelectContent>
+          {left.map(({ name }, index) => (
+            <SelectItem key={index} value={String(index)}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        size="compact"
+        variant="outline"
+        disabled={main === undefined}
+        onClick={() => main !== undefined && onMade(main)}
+      >
+        以它为主再建
+      </Button>
+    </span>
+  )
+}
+
+function SomeMissing({
+  refused,
+  onStart,
+}: {
+  readonly refused: Extract<Placeless, { kind: 'several' }>
+  readonly onStart: (place: KeptPlace) => void
+}) {
+  const { left, main, why } = leftOf(refused)
+  const [first, ...others] = left
+  const said = `没有建成会话：${why}。`
+  if (first === undefined) return <Nowhere said={said} onStart={onStart} />
+  if (main)
+    return (
+      <InlineNotice
+        tone="danger"
+        action={{
+          label: refused.refused.length === 1 ? '不带它再建' : '不带它们再建',
+          onClick: () => onStart(placeWith(first, others)),
+        }}
+      >
+        {said}
+      </InlineNotice>
+    )
+  return (
+    <InlineNotice tone="danger">
+      <p>{`${said}它是主工作区，先选另一个为主。`}</p>
+      <AnotherMain
+        left={left}
+        onMade={chosen =>
+          onStart(
+            placeWith(
+              chosen,
+              left.filter(each => each !== chosen),
+            ),
+          )
+        }
+      />
+    </InlineNotice>
+  )
+}
+
+function Nowhere({
+  said,
+  onStart,
+}: {
+  readonly said: string
+  readonly onStart: (place: KeptPlace) => void
+}) {
   return (
     <InlineNotice
       tone="danger"
-      action={{
-        label: '不选工作区建',
-        onClick: () => {
-          if (tenant !== undefined) memory.use(tenant, { kind: 'none' })
-          driver.createSession({ ...choice, resource: null })
-        },
-      }}
+      action={{ label: '不选工作区建', onClick: () => onStart({ kind: 'none' }) }}
     >
-      {`没有建成会话：${named === null ? '' : `「${named}」`}${reasonText(reason)}。不选工作区时不限目录。`}
+      {`${said}${NOWHERE}`}
     </InlineNotice>
   )
+}
+
+/** A session was not made because of where it was to work: which one, why, and how to make it all the same. */
+export function PlacelessNotice({ refused, memory, tenant, driver }: Props) {
+  const start = (place: KeptPlace): void => {
+    if (tenant !== undefined) memory.use(tenant, place, null)
+    const { resource: _resource, places: _places, ...choice }: CreateChoice = refused.choice
+    driver.createSession({ ...choice, place: startOf(place) })
+  }
+  if (refused.kind === 'several') return <SomeMissing refused={refused} onStart={start} />
+  const last = tenant === undefined ? null : memory.read(tenant).last
+  const { choice, reason } = refused
+  const kept = last === null ? undefined : startOf(last).resource
+  const isLast = kept !== undefined && placeKey(kept) === placeKey(choice.resource)
+  const named = last !== null && isLast ? `「${nameOf(last) ?? ''}」` : ''
+  return <Nowhere said={`没有建成会话：${named}${reasonText(reason)}。`} onStart={start} />
 }

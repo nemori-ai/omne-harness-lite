@@ -1,3 +1,5 @@
+import type { Together } from './attached-here.ts'
+import type { KeptItem } from './place-memory.ts'
 import { listedFiles, type ListedFiles } from './file-preview.ts'
 import type { SenderSeen } from './composer-assistant.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -22,7 +24,8 @@ import { BUSY, GONE, NO_WORDS, sayFate, type Said, type SayAnswer, type SayTarge
 import {
   sayBlocked,
   type CreateChoice,
-  type CreateResource,
+  type CreatePlace,
+  type MadeAnswer,
   type SayTo,
   type SendHow,
   type Urgency,
@@ -33,11 +36,13 @@ export type SessionDriverDeps = Readonly<{
   client: ClientOf<SessionProtocol>
   tenant: TenantId
   newId?: () => string
-  newPlace?: () => CreateResource | undefined
+  newPlace?: () => CreatePlace
+  together?: (createCallId: string, items: readonly KeptItem[]) => Promise<Together>
   schedule?: (run: () => void, delayMs: number) => () => void
 }>
 
-type NewSession = Omit<CreateChoice, 'resource'> & Readonly<{ resource?: CreateResource | null }>
+type NewSession = Omit<CreateChoice, 'resource' | 'places'> &
+  Readonly<{ place?: CreatePlace | null }>
 
 const HISTORY_PAGE_BYTES = '65536'
 /** How long a return to the window settles before the list is read again: focus and visibility arrive together. */
@@ -52,7 +57,7 @@ export function notSent<T>(
     .catch(() => ({ outcome: 'unavailable' as const }))
 }
 
-type Peer = Readonly<{ client: ClientOf<SessionProtocol>; tenant: TenantId }>
+type Peer = Pick<Required<SessionDriverDeps>, 'client' | 'tenant' | 'together'>
 
 type CallEffect = Exclude<
   WorkspaceEffect,
@@ -160,6 +165,31 @@ function snapshotParts(): (frame: ObserveSessionFrame) => ObserveSessionFrame | 
   }
 }
 
+async function made(
+  {
+    createCallId,
+    definition,
+    model,
+    resource,
+    places,
+  }: Extract<CallEffect, { kind: 'create-session' }>,
+  { client, together }: Peer,
+): Promise<MadeAnswer> {
+  const kept = places === undefined ? null : await together(createCallId, places)
+  if (kept?.kind === 'refused')
+    return { outcome: 'not-together', places: kept.places, text: kept.text }
+  const start = kept === null ? resource : ({ kind: 'drb', drb: kept.drb } as const)
+  return notSent(() =>
+    client['create-session']({
+      createCallId,
+      purpose: '',
+      ...(definition === undefined ? {} : { definition }),
+      ...(model === undefined ? {} : { model }),
+      ...(start === undefined ? {} : { resource: start }),
+    }),
+  )
+}
+
 const CALLS: Calls = {
   'list-sessions': ({ token, cursor, within }, { client, tenant }) => {
     const only =
@@ -172,18 +202,10 @@ const CALLS: Calls = {
       client['list-sessions']({ tenant, cursor, conversations: true, pinnedFirst: true, ...only }),
     ).then(answer => ({ kind: 'list-read', token, answer, within }))
   },
-  'create-session': ({ createCallId, definition, model, resource }, { client }) =>
-    notSent(() =>
-      client['create-session']({
-        createCallId,
-        purpose: '',
-        ...(definition === undefined ? {} : { definition }),
-        ...(model === undefined ? {} : { model }),
-        ...(resource === undefined ? {} : { resource }),
-      }),
-    ).then(answer => ({
+  'create-session': (effect, peer) =>
+    made(effect, peer).then(answer => ({
       kind: 'create-answered',
-      createCallId,
+      createCallId: effect.createCallId,
       answer,
     })),
   'query-create-session': ({ createCallId }, { client, tenant }) =>
@@ -262,7 +284,8 @@ export class SessionDriver {
   constructor(deps: SessionDriverDeps) {
     this.#deps = {
       newId: () => crypto.randomUUID(),
-      newPlace: () => undefined,
+      newPlace: () => ({}),
+      together: async () => ({ kind: 'refused', places: [], text: '现在做不到' }),
       schedule: (run, delayMs) => {
         const timer = setTimeout(run, delayMs)
         return () => clearTimeout(timer)
@@ -318,14 +341,10 @@ export class SessionDriver {
     this.dispatch({ kind: 'older-wanted', session })
   }
 
-  createSession({ resource, ...choice }: NewSession = {}): void {
+  createSession({ place, ...choice }: NewSession = {}): void {
     const createCallId = this.#deps.newId()
-    this.dispatch({ kind: 'create', createCallId, ...choice, ...this.#placed(resource) })
-  }
-
-  #placed(resource?: CreateResource | null): Readonly<{ resource?: CreateResource }> {
-    const place = resource === undefined ? this.#deps.newPlace() : resource
-    return place === undefined || place === null ? {} : { resource: place }
+    const start = place === undefined ? this.#deps.newPlace() : (place ?? {})
+    this.dispatch({ kind: 'create', createCallId, ...choice, ...start })
   }
 
   confirmCreate(): void {
@@ -367,7 +386,7 @@ export class SessionDriver {
     if (this.#disposed) return { kind: 'failed', reason: GONE }
     const to: SayTo =
       target.kind === 'new'
-        ? { kind: 'new', createCallId: this.#deps.newId(), ...this.#placed() }
+        ? { kind: 'new', createCallId: this.#deps.newId(), ...this.#deps.newPlace() }
         : target
     if (sayBlocked(this.#state.session, to)) return { kind: 'failed', reason: BUSY }
     const said: Said = { to, acceptId: this.#deps.newId(), inputId, messageId }

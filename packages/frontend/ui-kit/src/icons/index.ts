@@ -40,6 +40,7 @@ export const AddIcon = defineIcon('add', GLYPHS.add)
 export const MoreIcon = defineIcon('more', GLYPHS.more)
 export const PinIcon = defineIcon('pin', GLYPHS.pin)
 export const RetryIcon = defineIcon('retry', GLYPHS.retry)
+export const SwapIcon = defineIcon('swap', GLYPHS.swap)
 export const SendIcon = defineIcon('send', GLYPHS.send)
 export const OpenIcon = defineIcon('open', GLYPHS.open)
 export const StopIcon = defineIcon('stop', GLYPHS.stop)
@@ -112,6 +113,7 @@ export const ICONS: Readonly<Record<string, Icon>> = {
   pin: PinIcon,
   disclosure: DisclosureIcon,
   retry: RetryIcon,
+  swap: SwapIcon,
   send: SendIcon,
   open: OpenIcon,
   stop: StopIcon,
