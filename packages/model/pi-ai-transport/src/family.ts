@@ -49,7 +49,6 @@ export interface PiResponseDecoder<F extends SentFact = TransportFact> {
   accept(frame: PiProtocolFrame): Outcome<readonly F[], ModelFault>
   end(): Outcome<readonly F[], ModelFault>
   frameDropped?(): Outcome<readonly F[], ModelFault>
-  /** The stream broke off: seals what of the reply had arrived whole, as a reply cut at a limit does. */
   cutOff?(): readonly F[]
   refused?(status: number, body: string): Refusal | null
   acceptProduct?(

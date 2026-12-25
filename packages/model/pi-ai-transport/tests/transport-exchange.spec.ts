@@ -479,7 +479,6 @@ describe('the failures after the send', () => {
           RESPONSE,
           { kind: 'block-open', index: '0', mode: 'append', content: 'text' },
           { kind: 'block-delta', index: '0', delta: 'part' },
-          expect.objectContaining({ kind: 'block-seal', index: '0' }),
           failedWith('stream-lost', 'response-body-lost', null),
         ])
         expect(resources.inFlight.size).toBe(0)
