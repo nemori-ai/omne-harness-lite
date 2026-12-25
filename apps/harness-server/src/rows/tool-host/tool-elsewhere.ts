@@ -1,17 +1,16 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { CategoryElsewhere, ElsewhereEntry, ElsewhereListing } from '@omne-harness/assets'
+import { deployment, list } from '@omne-harness/dynamis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { toolGatesOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
   TOOL_ENTRY_SOURCES_POINT,
+  type ToolEntrySource,
   type ToolMessageContentBlock,
   type ToolSourceEntry,
 } from '@omne-harness/tool-contract/provider'
-import {
-  toolEntrySourcesKey,
-  type ToolEntrySourcesService,
-} from '@omne-harness/tool-cordis-contract/cordis'
 import { GUEST_TOOL_CATEGORY } from '@omne-harness/tool-host-local'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
 import { registrantOf } from '../../entry/tool-release.ts'
@@ -33,13 +32,20 @@ const UNREAD: Read = { given: [], completeness: 'partial' }
 async function givenOf(ctx: Context, tenantRef: string): Promise<Read> {
   const tenant = tenantCodec.parse(tenantRef)
   const registrant = registrantOf(ctx)
-  const service = ctx.get(toolEntrySourcesKey, false) as
-    | ToolEntrySourcesService<unknown, ToolMessageContentBlock>
-    | undefined
-  if (!tenant.ok || registrant === undefined || service === undefined) return UNREAD
+  const tree = ctx.get(dynamisKey, false) as DynamisService | undefined
+  if (!tenant.ok || registrant === undefined || tree === undefined) return UNREAD
   const access = { tenant: tenant.value, principal: registrant.principal }
+  const sources = list<ToolEntrySource<unknown, ToolMessageContentBlock>>(
+    tree.registry(),
+    TOOL_ENTRY_SOURCES_POINT,
+    null,
+    entrySourceScope(access),
+  )
+  if (sources.kind !== 'read') return UNREAD
+  // A source of the deployment gives no tool of a plugin: what it cannot tell leaves nothing out here.
+  const putByTenant = sources.items.filter(({ entry }) => entry.scope.length > deployment.length)
   const listed = await Promise.all(
-    service.sources(entrySourceScope(access)).map(async source => {
+    putByTenant.map(async ({ entry: { item: source } }) => {
       const read = await source.list(access).catch(() => undefined)
       return read === undefined || 'failure' in read
         ? undefined

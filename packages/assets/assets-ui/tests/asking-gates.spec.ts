@@ -185,6 +185,7 @@ function served(options: {
     view,
     writes,
     interfere: (act: () => void) => interfere.push(act),
+    pick: (item: string, pick: string) => void picks.set(item, pick),
     bump: () => void (revision += 1),
     refuseEnable: () => void (refusesEnable = true),
     unsettledFor: (times: number) => void (settling = times),
@@ -239,6 +240,16 @@ describe('the gates of one asset allowed together', () => {
       'invoke auto',
       'rights auto',
     ])
+  })
+
+  it('a gate that always asks and that the person refused is in neither list: its calls are refused, not asked', async () => {
+    const av = served({ enabled: false, fixed: 'read' })
+    av.pick('read', 'deny')
+    await av.settled()
+    expect([av.asking(), av.always()]).toEqual([['关口 invoke', '关口 rights'], []])
+    await av.adopt()
+    await av.settled()
+    expect(av.always()).toEqual([])
   })
 
   it('told with the enable, waits until the gates read as permissions, then sets them', async () => {

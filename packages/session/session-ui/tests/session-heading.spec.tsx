@@ -793,7 +793,7 @@ it('收进「更多」的权限处理照样能改：选一个值就发；改成�
   ).toEqual([
     '需要时拒绝agent 要你许可的动作直接不做',
     '需要时问我agent 要你许可的动作先停下来问你',
-    '跳过询问agent 的动作不再问你，直接做',
+    '跳过询问agent 的动作直接做，只有每次都问的那些还问你',
   ])
   fireEvent.click(within(choices).getByRole('menuitemradio', { name: /^跳过询问/u }))
   const change = await fake.next('change-permission-mode')

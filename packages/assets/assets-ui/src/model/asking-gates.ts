@@ -35,12 +35,16 @@ function willAsk(view: SettingView): boolean {
   return pick?.kind === 'string' && pick.value === ASK
 }
 
+const asks = (view: SettingView): boolean =>
+  willAsk(view) ||
+  (view.kind === 'permission' && view.effective.kind === 'value' && view.effective.value === ASK)
+
 /** The gates of one asset that ask now, or will once the asset is enabled, and that the tenant may set not to. */
 export const askingGates = (rows: readonly Row[]): readonly AskingGate[] =>
   rows.filter(({ view }) => !alwaysAsks(view) && (takesUnasked(view) || willAsk(view))).map(gateOf)
 
 export const alwaysAskingGates = (rows: readonly Row[]): readonly AskingGate[] =>
-  rows.filter(({ view }) => alwaysAsks(view)).map(gateOf)
+  rows.filter(({ view }) => alwaysAsks(view) && asks(view)).map(gateOf)
 
 const gateOf = ({ key, view }: Row): AskingGate => ({ key, title: view.declaration.title })
 
