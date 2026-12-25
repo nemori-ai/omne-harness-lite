@@ -287,9 +287,9 @@ async function openApplication(
         owner.kind === 'tenant'
           ? ((await scheduleSessionSide(ctx).reach?.(owner.tenantId, session)) ?? 'unknown')
           : 'unknown',
-      marks: async (owner, session) =>
+      marks: async (owner, session, kept) =>
         owner.kind === 'tenant'
-          ? ((await scheduleSessionSide(ctx).marks?.(owner.tenantId, session)) ?? 'unknown')
+          ? ((await scheduleSessionSide(ctx).marks?.(owner.tenantId, session, kept)) ?? 'unknown')
           : 'unknown',
     },
     query: {

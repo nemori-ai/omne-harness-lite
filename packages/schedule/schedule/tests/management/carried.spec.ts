@@ -77,9 +77,9 @@ function world(
   now: Awaited<ReturnType<ReadScheduleSessionMarks>> | Error = [NOW],
   control: 'active' | 'draft' = 'active',
 ) {
-  const marks = vi.fn<ReadScheduleSessionMarks>(async () => {
+  const marks = vi.fn<ReadScheduleSessionMarks>(async (_owner, _session, kept) => {
     if (now instanceof Error) throw now
-    return now
+    return now === 'unknown' ? now : [...kept.filter(each => !now.includes(each)), ...now]
   })
   const found = record(control)
   const agent = by.actor.kind === 'agent'

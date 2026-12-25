@@ -9,10 +9,11 @@ import {
 import { managementValueEqual } from './references.ts'
 import type { ManagementRequest } from './types.ts'
 
-/** The marks for reading only a session carries now, each as text. */
+/** These marks, each as text, brought to what a session carries now: those it carries as they are there, and those it does not as they were kept. */
 export type ReadScheduleSessionMarks = (
   owner: ScheduleOwner,
   sessionRef: string,
+  kept: readonly string[],
 ) => Promise<readonly string[] | 'unknown'>
 
 type Work = ScheduleWork | null
@@ -24,7 +25,7 @@ const placeOf = (work: Work) => {
   return session === null ? null : [session.workspace, session.drbRef ?? null]
 }
 
-/** What the new session of some work takes along: what an agent arranges, all its own session carries and what was kept before; what anyone else does, what was kept before as long as it works in the same place. */
+/** What the new session of some work takes along: what an agent arranges, all its own session carries as it does now, and what else was kept before; what anyone else does, what was kept before as long as it works in the same place. */
 export async function marksFor(
   read: ReadScheduleSessionMarks,
   { actor, owner, originatingSessionRef: own }: ScheduleCallContext,
@@ -36,8 +37,7 @@ export async function marksFor(
   if (actor.kind !== 'agent')
     return managementValueEqual(placeOf(work), placeOf(before)) ? kept : []
   if (own === null) return kept
-  const now = await read(owner, own).catch(() => 'unknown' as const)
-  return now === 'unknown' ? now : [...kept, ...now]
+  return read(owner, own, kept).catch(() => 'unknown' as const)
 }
 
 /** The request as it is kept: the work it writes carries the marks that go with it, whatever its caller wrote. */

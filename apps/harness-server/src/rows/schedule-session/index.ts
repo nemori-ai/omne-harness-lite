@@ -61,7 +61,8 @@ export const scheduleSessionRow = defineRow({
     const ofDefinition: typeof side.ofDefinition = (tenant, definition) =>
       definitionDefaultsOf(ctx, tenant, definition)
     const reach: typeof side.reach = (tenant, session) => sessionReachOf(ctx, tenant, session)
-    const marks: typeof side.marks = (tenant, session) => sessionMarksOf(ctx, tenant, session)
+    const marks: typeof side.marks = (tenant, session, kept) =>
+      sessionMarksOf(ctx, tenant, session, kept)
     Object.assign(side, { ofSession, ofDefinition, reach, marks })
     return {
       async stop() {

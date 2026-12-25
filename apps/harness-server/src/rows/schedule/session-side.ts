@@ -13,7 +13,13 @@ export type ScheduleSessionSide = {
   ofDefinition: ((tenant: string, definition: string) => Promise<ForNew | undefined>) | null
   reach: ((tenant: string, session: string) => Promise<ScheduleSessionReach>) | null
   /** The marks for reading only the work of a session carries now, each as text. */
-  marks: ((tenant: string, session: string) => Promise<readonly string[] | 'unknown'>) | null
+  marks:
+    | ((
+        tenant: string,
+        session: string,
+        kept: readonly string[],
+      ) => Promise<readonly string[] | 'unknown'>)
+    | null
 }
 
 const sides = new WeakMap<Context, ScheduleSessionSide>()
