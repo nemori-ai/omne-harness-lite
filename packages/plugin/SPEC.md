@@ -582,6 +582,6 @@ flowchart LR
 | PL-I45 | 备着的 plugin 在装之前对谁都不生效，也不运行代码；列出来的每一句都从它的清单算出 | 没装的代码自己跑了起来；说它认得一种文件，装上却打不开 | 放着备着的时要装的一组不变的用例；发行树上逐份：列出的每个点与键，装上之后真的由它放着 |
 | PL-I46 | 装一份备着的不覆盖租户改过的那一份，除非写明要换；同一次操作重发只装一次 | 人改过的 plugin 被发行的顶掉 | 「租户此刻持有」四行的用例；发布结果不知道时重发的用例 |
 | PL-I47 | 一份 plugin 的必需成员放不放、这一份是装上还是等着，与可选成员的点此刻在不在、可选成员放不放得上无关：可选成员的点不在，只有它不放，不算缺；点在而它放不上，只有它不放，原因记在这一代上；必需成员的点不在，照旧整份等着。只有一种例外：登记表整批不收时分不出是哪一项，整份装失败 | 没装声明那个点的另一份，这一份的工具、协议、权限与技能全都不生效；另一份换了一版、不再收这一份的那几项，这一份整份装失败 | `plugin-host-local/tests/server-install.spec.ts` 的可选一组与穷举可选点在不在的性质用例；`server-side.spec.ts` 的可选点出现与消失；服务端发行树上的可选成员用例 |
-| PL-I50 | 契约写着 `byPerson` 的操作，经借给 Plugin 代码的协议客户端一次也不发 | Plugin 的界面代码替人点「允许」，或绕过「每次都问」直接做花钱的动作 | `plugin-ui/tests/code.spec.ts`；桌面应用 `tests/person-operations.spec.ts`（哪几个操作的封闭清单） |
+| PL-I50 | 契约写着 `byPerson` 的操作，经借给 Plugin 代码的协议客户端一次也不发 | Plugin 的界面代码替人点「允许」，或绕过「每次都问」直接做花钱的动作 | `plugin-ui/tests/code.spec.ts`；桌面应用 `tests/person-operations.spec.ts`：发行的每份协议的每个操作都从借来的客户端调一遍，答 `denied` 的恰好是那份封闭清单 |
 | PL-I48 | `optional` 只出现在服务端一侧、落在别的 Plugin 声明的点上的成员：写在客户端一侧、落在这一份自己声明的点上、落在应用的点上或本身是声明的，清单不合格，原因指到成员 | 一份 Plugin 把官方的点标成可选，官方的点不在时它悄悄缺一块；一份把自己的点标成可选 | `plugin-protocol/tests/manifest.spec.ts` 的可选一组；`plugin-host-local/tests/category.spec.ts` 与 `server-install.spec.ts` 的官方宿主一条 |
 | PL-I49 | 可选成员的点出现或消失时，这一份用同一版换一代：旧的一代在新的一代有结局之前一直在点上，两代各自撤下、不互相撤；两代共用的代码在两代都撤下之后才卸 | 换代的一瞬间必需成员失效；旧一代的撤下把新一代撤掉，或新一代的代码被卸掉 | `plugin-protocol/verification/side-state.tla.ts`（含 `invOverIsLiveWhileLoading`）；`loader.spec.ts` 同一版的两代；发行树上：监听者在换代的每一刻都读得到必需成员的条目 |
