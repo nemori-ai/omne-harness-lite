@@ -543,6 +543,7 @@
 - `withdrawalOf` · `operations.d.ts`
 - `withoutCommitted` · `committed-bindings.d.ts`
 - `workspaceGeneration` · `workspace-selection.d.ts`
+- `writtenAttached` · `workspace-selection.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
 
@@ -1972,7 +1973,7 @@ export type SessionEntry = Readonly<{
     drb?: SessionCreation['drb'];
     emptied?: true;
     attached: readonly AttachedWorkspace[];
-    attachedBefore: readonly AttachedWorkspace[];
+    attachedBefore?: readonly AttachedWorkspace[];
     by: WorkspaceChanger;
     duringRun: boolean;
     basis: DurableEvidence;
@@ -2792,7 +2793,7 @@ export type SessionListItem = Readonly<{
     depth: number;
     attendance: Attendance;
     definition: string;
-    workspaces: readonly ListedWorkspace[];
+    workspaces?: readonly ListedWorkspace[];
     toReference: RelationToReference | null;
 }>;
 export type SessionListFilter = Readonly<{
@@ -3128,7 +3129,7 @@ export type { SessionContinuity, SessionContinuitySource } from './continuity.ts
 export { MAX_SESSION_DEPTH, atDeepestLayer, childRecorded, judgeStanding, relatedOf, relatedSessionOf, standingOf, closingOf, type ChildRecord, type RelatedSession, } from './standing.ts';
 export { DEFAULT_TITLE_CHARACTERS, TITLE_CHARACTERS, defaultTitle, foldTitle, isTitle, } from './title.ts';
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts';
-export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
+export { attachedWorkspaces, listedWorkspaces, type ListedWorkspace, writtenAttached, selectedResource, workspaceGeneration, type NothingSelected, type SeenSelection, type SelectedResource, } from './workspace-selection.ts';
 export { handedGraphProblem, LOOP_SELECTION_BLOCK, loopGraphDigest, loopSelection, loopSelectionBlock, loopSelections, runLoopSelection, loopSelectionText, type LoopSelectionBlock, type SessionLoopSelection, type SessionLoopSelections, } from './loop-selection.ts';
 export { cancellationDriveOf, runCancelledBy } from './decision-support.ts';
 export { batchEvidence } from './batch-evidence.ts';
@@ -3224,7 +3225,8 @@ export declare const initializationKey: (item: Readonly<{
 }>) => string;
 export declare function planItem(value: unknown): InitializationPlanItem;
 export declare function tenantText(tenant: TenantId): string;
-export declare function creationInput(creation: Pick<SessionCreation, 'workspace'>): JsonValue;
+export declare function withoutRead<P extends Pick<SessionCreation, 'attached'>>(place: P): Omit<P, "attached">;
+export declare function creationInput(creation: Pick<SessionCreation, 'workspace' | 'attached'>): JsonValue;
 export declare function initializationRegistrationCommit(input: Readonly<{
     tenant: TenantId;
     session: SessionId;
@@ -4893,8 +4895,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:679307ee2a3f5e56b322c5032ed7406213ec55acf12ea7f41683f1c7eb1df443";
-export declare const SESSION_RELEASE_DIGEST = "sha256:679307ee2a3f5e56b322c5032ed7406213ec55acf12ea7f41683f1c7eb1df443";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:505f14dd5bb9653cc0fa7bb45d08930b2d8859b20f20e84f15bf3fae32a7f857";
+export declare const SESSION_RELEASE_DIGEST = "sha256:505f14dd5bb9653cc0fa7bb45d08930b2d8859b20f20e84f15bf3fae32a7f857";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -7069,9 +7071,13 @@ export type SeenSelection = Readonly<{
 type Standing = Pick<WorkSnapshot, 'creation' | 'changes'>;
 export declare function selectedResource(snapshot: Standing): SelectedResource | NothingSelected;
 export declare function selectionIs(snapshot: Standing, seen: SeenSelection): boolean;
-export declare const attachedWorkspaces: (snapshot: Standing) => readonly AttachedWorkspace[];
-export type ListedWorkspace = Pick<AttachedWorkspace, 'workspace' | 'name'>;
-export declare function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[];
+export declare function writtenAttached(snapshot: Standing): readonly AttachedWorkspace[] | null;
+export declare function attachedWorkspaces(snapshot: Standing): readonly AttachedWorkspace[] | null;
+export type ListedWorkspace = Readonly<{
+    workspace: string;
+    name: string | null;
+}>;
+export declare function listedWorkspaces(snapshot: Standing): readonly ListedWorkspace[] | null;
 export declare function workspaceSelection(snapshot: Standing): WorkspaceSelection | null;
 export declare function workspaceGeneration(snapshot: Standing): string;
 export {};

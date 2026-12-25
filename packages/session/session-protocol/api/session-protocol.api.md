@@ -605,7 +605,15 @@ export declare const listedWorkspaces: {
             };
             readonly name: {
                 rule: {
-                    readonly kind: 'text';
+                    readonly kind: 'one-of';
+                    readonly rules: readonly [
+                        {
+                            readonly kind: 'text';
+                        },
+                        {
+                            readonly kind: 'null';
+                        }
+                    ];
                 };
             };
         };
@@ -1783,12 +1791,12 @@ export declare const sessionProtocol: {
                         readonly session: string;
                         readonly title: string | null;
                         readonly workspaces?: readonly {
-                            readonly name: string;
+                            readonly name: string | null;
                             readonly workspace: string;
                         }[];
                     }[];
                     readonly workspaces?: readonly {
-                        readonly name: string;
+                        readonly name: string | null;
                         readonly workspace: string;
                     }[];
                 }>;
@@ -1838,7 +1846,7 @@ export declare const sessionProtocol: {
                         readonly session: string;
                         readonly title: string | null;
                         readonly workspaces?: readonly {
-                            readonly name: string;
+                            readonly name: string | null;
                             readonly workspace: string;
                         }[];
                     }[];
