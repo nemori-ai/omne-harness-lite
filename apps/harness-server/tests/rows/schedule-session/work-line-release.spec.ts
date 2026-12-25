@@ -17,6 +17,7 @@ import {
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
 import { DRAFT, WRITE } from '../goal/journey.ts'
+import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
 const PADDING = 'memo '.repeat(8_000)
@@ -160,6 +161,7 @@ it(
         const jobs = succeeded(await tree.cli(['schedule', 'session-jobs', '--session', named]))
         expect((jobs['items'] as { job: string }[]).map(item => item.job)).toEqual([job])
       }
+      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
     })
   },
 )

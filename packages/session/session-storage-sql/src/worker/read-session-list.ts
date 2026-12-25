@@ -1,5 +1,6 @@
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import {
+  indexOf,
   referenceOf,
   STANDING_COLUMNS,
   standingClauses,
@@ -84,19 +85,27 @@ function own(input: Pick<Input, 'lifecycle' | 'titleContains'>): readonly Clause
 export function listStatements(
   input: Pick<Input, 'tenant' | 'after' | 'pinnedFirst'>,
   filters: readonly Clause[],
+  index?: string,
 ): readonly (readonly [string, readonly SqlValue[]])[] {
+  const from = `sl_session_list${index === undefined ? '' : ` INDEXED BY ${index}`}`
   const where = filters.map(([clause]) => clause).join(' AND ')
   const params: readonly SqlValue[] = filters.flatMap(([, values]) => values)
   const segments = input.pinnedFirst === true ? pinnedFirst : byActivity
   return segments(input.after).map(([segment, values]) => [
-    `SELECT ${COLUMNS} FROM sl_session_list WHERE tenant = ? AND ${where} AND ${segment} LIMIT ?`,
+    `SELECT ${COLUMNS} FROM ${from} WHERE tenant = ? AND ${where} AND ${segment} LIMIT ?`,
     [input.tenant, ...params, ...values],
   ])
 }
 
-function page(port: Executor, input: Input, filters: readonly Clause[]): Row[] {
+function page(
+  port: Executor,
+  input: Input,
+  reference: Parameters<typeof standingClauses>[1],
+): Row[] {
+  const filters = listFilters(input, reference)
+  const index = indexOf(input.filter ?? {}, reference)
   const rows: Row[] = []
-  for (const [sql, params] of listStatements(input, filters)) {
+  for (const [sql, params] of listStatements(input, filters, index)) {
     const left = input.limit + 1 - rows.length
     if (left === 0) break
     rows.push(...rowsOf(port, sql, [...params, BigInt(left)]))
@@ -116,9 +125,11 @@ export default handler('session.list', (raw, port) => {
   const input = raw as unknown as Input
   if (!valid(input)) throw new Error('invalid input')
   const reference =
-    input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
+    input.reference === undefined
+      ? null
+      : referenceOf(port, input.tenant, input.reference, input.earlier)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
-  const rows = page(port, input, listFilters(input, reference))
+  const rows = page(port, input, reference)
   const shown = rows.slice(0, input.limit)
   const items = shown.map(row => ({
     session: text(row['session']),

@@ -581,6 +581,7 @@ type DirectoryAccess<P> = Readonly<{
   limit: number
   filter?: SessionListFilter
   reference?: SessionId
+  earlier?: readonly SessionId[]
 }>
 export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 /** A session is in exactly one of the two lists: the ones not archived, or the archived ones. */

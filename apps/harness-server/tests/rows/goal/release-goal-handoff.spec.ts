@@ -23,6 +23,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { count, DRAFT, reminders, SENT_ON, WRITE } from './journey.ts'
+import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const TAKEN_OVER = 'This session goes on with the work of an earlier session.'
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
@@ -178,6 +179,7 @@ it(
         },
       })
       expect(await read(session)).toEqual(settled)
+      expect(misfiled(tree.storageRoot, { origin: session, successor })).toEqual(FILED)
     })
   },
 )

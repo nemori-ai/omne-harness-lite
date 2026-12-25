@@ -1,26 +1,22 @@
-import type { Context } from '@deepseek-ai/cordis'
 import { createHash } from 'node:crypto'
 import type { ContentBlock } from '@omne-harness/content-block'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ModelResultSessions, SendAnswer } from '@omne-harness/model-tools'
 import {
   inputSourceName,
-  sourceRequestIdentities,
   type InputId,
   type InputSourceDeclaration,
   type RoutedInput,
   type SessionId,
+  type WorkPort,
 } from '@omne-harness/session-contract'
-import {
-  sessionInputSourcesKey,
-  sessionKey,
-  type SessionService,
-} from '@omne-harness/session-cordis-contract/cordis'
+import { sessionInputSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
 import { MODEL_TOOLS_PRINCIPAL_KEY } from '../../entry/model-tools-principal.ts'
 import { defineRow } from '../../row.ts'
 import { MODEL_TOOLS_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { modelToolsHolder } from '../model-tools/index.ts'
+import { workPortOf } from '../session-provider/work-port.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
@@ -67,37 +63,20 @@ function resultInput(
   }
 }
 
-/** Session's intake as the system principal of Models: one input per result, the same request recalled. */
-function sessionsOf(ctx: Context, system: unknown): ModelResultSessions {
-  const scope = ctx.intercept(sessionKey, { caller: 'intake' })
+/** The work of sessions as Models sends into it: one input per result, the same request recalled wherever it arrived. */
+export function modelResultSessions(lines: Pick<WorkPort, 'send'>): ModelResultSessions {
   return {
     async send(tenant: TenantId, { session, request, text, shown, wake }): Promise<SendAnswer> {
-      const service = scope.get(sessionKey, false) as SessionService | undefined
-      if (service === undefined) return 'unknown'
-      const to = session as SessionId
-      const ids = sourceRequestIdentities({
+      const sent = await lines.send({
         tenant,
+        address: session as SessionId,
         source: MODEL_RESULTS_SOURCE,
         request,
-        session: to,
+        input: id => resultInput(id, text, shown, wake),
       })
-      try {
-        const accepted = await service.work.accept({
-          principal: system,
-          tenant,
-          session: to,
-          operation: ids.accept,
-          value: resultInput(ids.input, text, shown, wake),
-        })
-        if ('ok' in accepted) return 'sent'
-        const { kind } = accepted.failure
-        if (kind === 'archived' || kind === 'frozen') return { refused: 'archived' }
-        return kind === 'denied' || kind === 'not-found'
-          ? { refused: 'no-such-session' }
-          : 'unknown'
-      } catch {
-        return 'unknown'
-      }
+      if (sent.kind === 'arrived') return 'sent'
+      if (sent.kind !== 'refused' || sent.reason === 'invalid') return 'unknown'
+      return { refused: sent.reason === 'denied' ? 'no-such-session' : 'archived' }
     },
   }
 }
@@ -112,7 +91,7 @@ export const modelToolsSessionRow = defineRow({
   async body(ctx) {
     installRowGrant(ctx, MODEL_TOOLS_COMPONENT)
     const holder = modelToolsHolder(ctx)
-    const sessions = sessionsOf(ctx, ctx.get(MODEL_TOOLS_PRINCIPAL_KEY) as unknown)
+    const sessions = modelResultSessions(workPortOf(ctx, ctx.get(MODEL_TOOLS_PRINCIPAL_KEY)))
     ctx.inject([sessionInputSourcesKey], child => {
       child[sessionInputSourcesKey].register(modelResultsSource(MODEL_TOOLS_COMPONENT))
     })

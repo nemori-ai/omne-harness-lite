@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
-  headOf,
-  isHead,
   lineOf,
   sendAlongLine,
   type SessionFailure,
@@ -64,13 +62,5 @@ describe('the line of a session', () => {
   it('is the one it was created with, else its own', () => {
     expect(lineOf({ session: id('s1') })).toBe('s1')
     expect(lineOf({ session: id('s2'), line: 's1' as SessionLineId })).toBe('s1')
-  })
-
-  it('goes on at its last session only', () => {
-    const line = { kind: 'line', line: 's1' as SessionLineId, created: true } as const
-    expect(headOf({ ...line, segments: [id('s1'), id('s2')] })).toBe('s2')
-    expect(() => headOf({ ...line, segments: [] })).toThrow(TypeError)
-    expect(isHead({})).toBe(true)
-    expect(isHead({ continuedBy: id('s2') })).toBe(false)
   })
 })

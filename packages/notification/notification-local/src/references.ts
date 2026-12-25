@@ -69,12 +69,8 @@ async function valueBy<T, R>(
   return outcome.kind === 'done' ? { ...outcome, value: await shown(outcome.value) } : outcome
 }
 
-/** The faces as their callers have them: an agent is taken by any of its references, kept under one, and shown by the one that goes on now. */
-export function withReferences<F extends Faces>(
-  faces: F,
-  references: References,
-  sources: Pick<NotificationSources, 'lookup'>,
-): F {
+/** How the agents a face is given are named to what is kept, and how what is kept is shown. */
+function namingBy(references: References, sources: Pick<NotificationSources, 'lookup'>) {
   function aboutAgent(tenant: TenantId, { source, type }: Pick<Subscription, 'source' | 'type'>) {
     const found = sources.lookup(source, tenant)
     return (
@@ -173,13 +169,35 @@ export function withReferences<F extends Faces>(
     ...pointing,
     locator: pointing.locator && (await references.leads(tenant, pointing.locator)),
   })
-
-  const { sending, inbox, subscriptions } = faces
   const listed = (ctx: CallContext) => {
     const name = currentIn(ctx.tenant)
     return (found: readonly Subscription[]) =>
       Promise.all(found.map(each => keyBy(name, ctx.tenant, each)))
   }
+
+  return {
+    aboutAgent,
+    currentIn,
+    asKept,
+    towards,
+    about,
+    eventBy,
+    keyBy,
+    summaryBy,
+    pointed,
+    listed,
+  }
+}
+
+/** The faces as their callers have them: an agent is taken by any of its references, kept under one, and shown by the one that goes on now. */
+export function withReferences<F extends Faces>(
+  faces: F,
+  references: References,
+  sources: Pick<NotificationSources, 'lookup'>,
+): F {
+  const { aboutAgent, currentIn, asKept, towards, about, ...by } = namingBy(references, sources)
+  const { eventBy, keyBy, summaryBy, pointed, listed } = by
+  const { sending, inbox, subscriptions } = faces
 
   return {
     ...faces,

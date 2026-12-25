@@ -170,11 +170,11 @@ export async function runReadSessionDiagnostics(
 
   const loaded = loadLogin(read.values, output, environment)
   if (loaded.kind === 'exit') return loaded.code
-  const resolved = resolveOwner(name, session, read.tenant, loaded.directory, output)
+  const { newId } = environment.services
+  const resolved = await resolveOwner(name, session, read.tenant, { login: loaded, newId }, output)
   if (resolved.kind === 'exit') return resolved.code
   const { owner } = resolved
 
-  const { newId } = environment.services
   const messageId = newId()
   const reading = await readAll(
     loaded.link,

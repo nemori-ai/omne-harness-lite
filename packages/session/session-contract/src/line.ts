@@ -12,24 +12,6 @@ export const lineOf = (
   snapshot: Readonly<{ session: SessionId; line?: SessionLineId }>,
 ): SessionLineId => snapshot.line ?? ownLine(snapshot.session)
 
-/** `segments` ends with the head, the session that goes on with the work. `created`: it is there already. */
-export type SessionLine = Readonly<{
-  kind: 'line'
-  line: SessionLineId
-  segments: readonly SessionId[]
-  created: boolean
-}>
-export type SessionLineRead =
-  | SessionLine
-  | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'unavailable' }>
-
-export const headOf = ({ segments }: SessionLine): SessionId => {
-  const head = segments.at(-1)
-  if (head === undefined) throw new TypeError('a line has at least one session')
-  return head
-}
-
 export const isHead = (snapshot: Pick<WorkSnapshot, 'continuedBy'>): boolean =>
   snapshot.continuedBy === undefined
 

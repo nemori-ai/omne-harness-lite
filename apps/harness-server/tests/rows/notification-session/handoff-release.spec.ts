@@ -17,6 +17,7 @@ import {
   type Entry,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
 const PADDING = 'memo '.repeat(8_000)
@@ -178,6 +179,7 @@ it(
       expect(await subscriptions.list(ownerOf(tree), PERSON)).toMatchObject({
         value: [{ scope: { equals: successor } }],
       })
+      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
     })
   },
 )

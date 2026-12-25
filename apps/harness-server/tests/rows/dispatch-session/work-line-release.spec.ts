@@ -14,6 +14,7 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { call, DISPATCHED, registryAs, reminders } from '../dispatch/release-support.ts'
+import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
 const PADDING = 'memo '.repeat(8_000)
@@ -149,6 +150,7 @@ it(
         await heard(tree, origin, TAKE_OVER),
       ]).toEqual([1, 1, 0, 0])
       expect(count(await historyOf(tree, origin), 'run.started')).toBe(1)
+      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
     })
   },
 )

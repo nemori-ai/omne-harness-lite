@@ -72,7 +72,9 @@ export default handler('session.list-archived', (raw, port) => {
   const input = raw as unknown as Input
   if (!valid(input)) throw new Error('invalid input')
   const reference =
-    input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
+    input.reference === undefined
+      ? null
+      : referenceOf(port, input.tenant, input.reference, input.earlier)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
   const where = filters(input, standingClauses(input.filter ?? {}, reference, 'l.'))
   const rows = rowsOf(

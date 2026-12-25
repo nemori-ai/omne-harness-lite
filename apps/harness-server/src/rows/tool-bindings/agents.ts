@@ -18,6 +18,7 @@ import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { agentDefinitionCatalogKey } from '../agent-adoptions/definition-catalog.ts'
+import { workReadsOf } from '../session-provider/work-port.ts'
 import { turnOfSession } from '../tenant-assets/turn.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { domainCallerOf } from './domain-caller.ts'
@@ -51,12 +52,16 @@ export function bindReleaseAgents(
     if (who === undefined) return { failure: 'denied' }
     const directory = reader.get(sessionKey, false)?.directory
     if (directory === undefined) return { failure: 'unavailable' }
+    const session = who.session as SessionId
+    const at = await workReadsOf(ctx).standing({ tenant: parent.tenant, session })
+    if (at.kind !== 'work' && at.kind !== 'on-the-way') return { failure: 'unavailable' }
     const asked = {
       principal: parent.principal,
       tenant: parent.tenant,
       after: filter.cursor,
       limit: filter.limit,
-      reference: who.session as SessionId,
+      reference: session,
+      earlier: at.segments.slice(0, at.segments.indexOf(session)),
       filter: filterOf(filter),
     }
     const page = filter.archived

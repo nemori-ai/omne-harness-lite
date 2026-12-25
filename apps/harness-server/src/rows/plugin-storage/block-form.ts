@@ -15,10 +15,11 @@ import {
   SESSION_CONTEXT_BLOCKS_EXAMPLE,
   SESSION_CONTEXT_BLOCKS_POINT,
   SESSION_CONTEXT_BLOCKS_TRIAL,
-  type SessionContextBlock,
 } from '@omne-harness/session-cordis-contract/cordis'
+import { lineOf } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { tenantText } from '../../entry/tenant-scope.ts'
+import { workKey, type KeptBlock } from './work-key.ts'
 
 /** What a plugin keeps under a key, as a block supplies it: bytes are no value. */
 export type ValueRead = (
@@ -151,7 +152,7 @@ export const blockFormEntry = (read: ValueRead) => ({
 
 /** A block the model of a session is kept told: data that names where the plugin keeps its value for each session. */
 export function sessionBlockForm(read: ValueRead): GuestForm {
-  return (given, { key, plugin }): SessionContextBlock => {
+  return (given, { key, plugin }): KeptBlock => {
     if (!isRecord(given) || Object.keys(given).some(field => field !== 'from'))
       throw new TypeError(
         'this point takes data { from } and no code: it is read before each step of every session, so the code of the plugin keeps the value in the port storage when it changes',
@@ -163,8 +164,10 @@ export function sessionBlockForm(read: ValueRead): GuestForm {
         'from is the first part of the key in the port storage, before /<session>',
       )
     return {
-      async read({ tenant, session }) {
-        const answer = await read(tenantText(tenant), plugin, `${from}/${session}`)
+      from,
+      async read({ tenant, session }, work) {
+        const key = workKey(from, lineOf({ ...work, session }))
+        const answer = await read(tenantText(tenant), plugin, key)
         if (answer.kind === 'value') return answer.value
         return answer.kind === 'none' ? null : undefined
       },
@@ -172,7 +175,7 @@ export function sessionBlockForm(read: ValueRead): GuestForm {
   }
 }
 
-export const SESSION_BLOCK_GIVES = `data { from: "<text>" } and no code. The key of the member starts with the name of your plugin and a dot. The value for a session is what your plugin keeps in the port storage under <from>/<session>, <session> being the session your command, tool or protocol is called for: put it there when it changes, delete it when there is none. The host reads it before each step and tells the model: in full the first time and after a compaction, and otherwise only when it changed. At most ${SESSION_BLOCK_BYTES} bytes of JSON; over that, or while the storage cannot answer, the model is told that it cannot be read.`
+export const SESSION_BLOCK_GIVES = `data { from: "<text>" } and no code. The key of the member starts with the name of your plugin and a dot. The value for a session is what your plugin keeps in the port storage under <from>/<session>, <session> being the session your command or protocol is called for: put it there when it changes, delete it when there is none. A session that goes on with the work of another has the value of that one: either session names the same key, and list gives it with the first session of the work. The host reads it before each step and tells the model: in full the first time and after a compaction, and otherwise only when it changed. At most ${SESSION_BLOCK_BYTES} bytes of JSON; over that, or while the storage cannot answer, the model is told that it cannot be read.`
 
 export const sessionBlockFormEntry = (read: ValueRead) => ({
   point: GUEST_FORMS_POINT,

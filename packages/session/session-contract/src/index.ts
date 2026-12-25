@@ -242,6 +242,7 @@ export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
   type DirectoryStanding,
+  type ReferenceStanding,
   type RelationToReference,
 } from './directory-relation.ts'
 export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts'
@@ -263,8 +264,8 @@ export type {
 } from './work-lines.ts'
 export { carriedFrom } from './carried.ts'
 export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts'
-export { headOf, isHead, lineOf, ownLine, sendAlongLine } from './line.ts'
-export type { SessionLine, SessionLineId, SessionLineRead } from './line.ts'
+export { lineOf, ownLine, sendAlongLine } from './line.ts'
+export type { SessionLineId } from './line.ts'
 export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
