@@ -12,6 +12,8 @@ export type SwitchAnswer =
       directory: string | null
       associated: boolean
       unfinished: readonly string[]
+      /** Why nothing may be written there though it is switched to: what keeps each place, in a sentence. */
+      still: readonly string[]
     }>
   | Readonly<{
       kind: 'refused'

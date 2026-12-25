@@ -43,27 +43,20 @@ describe('a workspace member marked for reading only', () => {
     ['nothing outside', { read: ROOT, write: ROOT }, { read: ROOT }],
     ['reading outside', { write: ROOT }, {}],
     ['reading and writing outside', {}, {}],
-  ])(
-    'lets nothing be written with %s allowed, and closes its directory to what others may write',
-    async (_setting, value, read) => {
-      const world = workspaceWorld()
-      world.reaches({ kind: 'read', value })
-      const { roots, layer } = await world.kind.contributes(markReadonly(WHOLE, true), ASKER)
-      expect(roots).toEqual([
-        {
-          directory: ROOT,
-          name: 'site',
-          writable: false,
-          scope: {
-            ...(read as object),
-            write: [],
-            except: { write: [{ root: ROOT, below: 'deepest' }] },
-          },
-        },
-      ])
-      expect(layer).toEqual((await world.kind.contributes(WHOLE, ASKER)).layer)
-    },
-  )
+  ])('lets nothing be written with %s allowed', async (_setting, value, read) => {
+    const world = workspaceWorld()
+    world.reaches({ kind: 'read', value })
+    const { roots, layer } = await world.kind.contributes(markReadonly(WHOLE, true), ASKER)
+    expect(roots).toEqual([
+      {
+        directory: ROOT,
+        name: 'site',
+        writable: false,
+        scope: { ...(read as object), write: [] },
+      },
+    ])
+    expect(layer).toEqual((await world.kind.contributes(WHOLE, ASKER)).layer)
+  })
 })
 
 describe('the root of a workspace member', () => {
@@ -84,15 +77,24 @@ describe('the root of a workspace member', () => {
     })
   })
 
-  it('is where the links in it lead, under the name it was written with', async () => {
+  it('is given by no directory a link leads to: it cannot be used, and says where to go instead', async () => {
     const world = workspaceWorld()
     world.links.set(`${ROOT}/docs`, `${ROOT}/notes/real`)
-    const docs = { directory: `${ROOT}/notes/real`, name: 'docs' }
-    expect((await world.kind.contributes(DOCS, ASKER)).roots[0]).toMatchObject(docs)
-    expect((await world.kind.contributes(markReadonly(DOCS, true), ASKER)).roots[0]).toMatchObject({
-      ...docs,
-      scope: { except: { write: [{ root: `${ROOT}/notes/real`, below: 'deepest' }] } },
+    for (const docs of [DOCS, markReadonly(DOCS, true)]) {
+      expect((await world.kind.contributes(docs, ASKER)).roots).toEqual([])
+      expect(await world.kind.availability(docs, ASKER)).toEqual({
+        state: 'unavailable',
+        reason: `${ROOT}/docs goes through a link, which is not followed; it leads to ${ROOT}/notes/real: attach that one`,
+      })
+    }
+    world.links.set(`${ROOT}/docs`, null)
+    expect(await world.kind.availability(DOCS, ASKER)).toEqual({
+      state: 'unavailable',
+      reason: `${ROOT}/docs goes through a link, which is not followed`,
     })
+    world.links.clear()
+    expect(await world.kind.availability(DOCS, ASKER)).toEqual({ state: 'ready' })
+    expect((await world.kind.contributes(DOCS, ASKER)).roots).toHaveLength(1)
   })
 
   it('comes from a kind that says its members give directories', () => {

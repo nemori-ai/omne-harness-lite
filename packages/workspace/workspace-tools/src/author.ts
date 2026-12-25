@@ -143,7 +143,7 @@ const silent = (diagnostic: string): CallFailure => ({
 export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
   switch (answer.kind) {
     case 'switched':
-      return `done ${NAME} directory=${answer.directory ?? 'unknown'} associated=${answer.associated ? 'yes' : 'no'}\n${[NEXT_STEP, ...answer.unfinished].join(' ')}`
+      return `done ${NAME} directory=${answer.directory ?? 'unknown'} associated=${answer.associated ? 'yes' : 'no'}\n${[NEXT_STEP, ...answer.still, ...answer.unfinished].join(' ')}`
     case 'refused':
       throw new ToolCallError(refusalOf(target, answer))
     case 'half-done':

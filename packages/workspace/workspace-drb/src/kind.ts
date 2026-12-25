@@ -27,18 +27,18 @@ export type FileReach = Readonly<{
   write?: string | readonly string[]
 }>
 
+export type PlaceAnswer =
+  | Read<Readonly<{ directory: string; files: FileReach }>>
+  | Readonly<{ kind: 'linked'; leads: string | null }>
+
 /** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. */
 export type WorkspaceMemberPorts = Readonly<{
   verify(
     asker: Asker,
     at: Readonly<{ workspace: string; instance: InstanceId }>,
   ): Promise<Verification>
-  /** Where `root`, a directory under the instance's `instance`, is once its links are followed, and how far the asker's file requests reach when a session works there. */
-  place(
-    asker: Asker,
-    root: string,
-    instance: string,
-  ): Promise<Read<Readonly<{ directory: string; files: FileReach }>>>
+  /** Where `root`, a directory under the instance's `instance`, is, and how far the asker's file requests reach when a session works there. `linked`: a link stands on the way to it, which is not followed; `leads`: where it leads, null when that cannot be told or is outside. */
+  place(asker: Asker, root: string, instance: string): Promise<PlaceAnswer>
   /** The instant a version kept now is of. */
   now(): string
 }>
@@ -95,16 +95,18 @@ function rootFor(
 ): DirectoryRoot {
   const reads = read === undefined ? {} : { read }
   const head = { directory, name: basename(written) || written }
-  if (use === 'reads') {
-    const except = { write: [{ root: directory, below: 'deepest' }] }
-    return { ...head, writable: false, scope: { ...reads, write: [], except } }
-  }
+  if (use === 'reads') return { ...head, writable: false, scope: { ...reads, write: [] } }
   if (write === undefined) return { ...head, writable: true, scope: reads }
   return { ...head, writable: write.length > 0, scope: { ...reads, write } }
 }
 
 const failed = (error: unknown) =>
   `the workspace could not be asked: ${error instanceof Error ? error.message : 'it threw'}`
+
+const linkedText = (root: string, leads: string | null) =>
+  leads === null
+    ? `${root} goes through a link, which is not followed`
+    : `${root} goes through a link, which is not followed; it leads to ${leads}: attach that one`
 
 async function lookAt(ports: WorkspaceMemberPorts, ref: ResourceRef, asker: Asker): Promise<Look> {
   const target = workspaceMemberTarget(ref)
@@ -175,7 +177,14 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
     directory: true,
     reference: WRITTEN,
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
-    availability: async (ref, asker) => available(await lookAt(ports, ref, asker)),
+    async availability(ref, asker) {
+      const look = await lookAt(ports, ref, asker)
+      if (look.state !== 'ready' || look.target.directory === null) return available(look)
+      const place = await ports.place(asker, look.root, look.instance)
+      return place.kind === 'linked'
+        ? { state: 'unavailable', reason: linkedText(look.root, place.leads) }
+        : available(look)
+    },
     async operations(ref, _role, asker) {
       const look = usable(await lookAt(ports, ref, asker))
       return typeof look === 'string'
@@ -190,6 +199,7 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
       const look = usable(await lookAt(ports, ref, asker))
       if (typeof look === 'string') return NO_CONTRIBUTION
       const place = await ports.place(asker, look.root, look.instance)
+      if (place.kind === 'linked') return NO_CONTRIBUTION
       if (place.kind !== 'read') throw new Error(place.diagnostic)
       const { directory, files } = place.value
       const { workspace, instance } = look.target

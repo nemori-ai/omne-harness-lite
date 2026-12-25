@@ -199,7 +199,8 @@ describe('a SwitchWorkspace call', () => {
   it('takes the port away when the execution is finished', async () => {
     const attached = attachWorkspaceSwitch(
       scope(),
-      answering({ kind: 'switched', directory: null, associated: false, unfinished: [] }).bound,
+      answering({ kind: 'switched', directory: null, associated: false, unfinished: [], still: [] })
+        .bound,
     )
     expect(workspaceSwitchOf(attached.context)).toBeDefined()
     await attached.finish({ kind: 'completed' } as never)
@@ -208,7 +209,7 @@ describe('a SwitchWorkspace call', () => {
 
   it.each<[SwitchAnswer, string]>([
     [
-      { kind: 'switched', directory: '/work/feature', associated: true, unfinished: [] },
+      { kind: 'switched', directory: '/work/feature', associated: true, unfinished: [], still: [] },
       'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one.',
     ],
     [
@@ -217,8 +218,9 @@ describe('a SwitchWorkspace call', () => {
         directory: null,
         associated: false,
         unfinished: ['还有 3 个文件没合。'],
+        still: ['Nothing can be written there.'],
       },
-      'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one. 还有 3 个文件没合。',
+      'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. Skills and tools the workspace brings can be found from the next run on, not in this one. Nothing can be written there. 还有 3 个文件没合。',
     ],
   ])('answers %j in words the model can act on', async (answer, text) => {
     expect(await fixture().run({ directory: '/a' }, answering(answer).bound)).toBe(text)
