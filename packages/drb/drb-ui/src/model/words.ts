@@ -58,6 +58,8 @@ export function actorText(actor: DrbActorBody, say: SessionNaming = sessionById)
 }
 
 const HAN = /[一-鿿]/u
+export const forPeople = (reason: string): string | null => (HAN.test(reason) ? reason : null)
+export const unended = (sentence: string): string => sentence.replace(/。$/u, '')
 
 /** What a person reads of an availability besides its state word; a condition, a next step or a reason written for the model is not shown. */
 export function availabilityText(availability: DrbAvailabilityBody): string | null {
@@ -117,6 +119,24 @@ export function refusalText(refusal: DrbRefusalBody): string {
       ? `${refusal.reason}。下一步：${refusal.next}`
       : `${refusal.reason}。`
   return REFUSAL_WORDS[refusal.code] ?? '这次没有做成。'
+}
+
+const ATTACH_WORDS: Readonly<Record<string, string>> = {
+  'not-attached': '它已经不在挂着的几个里',
+  'attached-otherwise': '它已经挂着，只是能不能改和这次要的不一样',
+  'inside-another': '它是里层的 DRB 带来的，要去那一份里改',
+  'no-directory': '它现在没有能用的目录',
+  'only-a-person': '只有人能放开',
+  'cannot-be-marked': '它只存版本，不能再标成只读',
+  'member-not-found': '找不到它，或者没有在它里面工作的权限',
+  'not-found': '找不到它，或者没有在它里面工作的权限',
+  'too-many-members': '挂得太多了，先拿掉用不着的',
+}
+
+export function attachRefusalText(refusal: DrbRefusalBody | undefined): string {
+  if (refusal === undefined) return '这次没有做成'
+  const said = forPeople(refusal.reason) === null ? ATTACH_WORDS[refusal.code] : undefined
+  return said ?? unended(refusalText(refusal))
 }
 
 export function unaskedText(reason: string): string {

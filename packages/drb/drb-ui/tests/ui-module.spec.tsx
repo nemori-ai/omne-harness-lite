@@ -21,6 +21,7 @@ it('the entries give the module factory, its page, its parts and the key of its 
     'DRB_PAGE_ID',
     'DRB_PAGE_ORDER',
     'createDrbUiModule',
+    'drbAttachedKey',
     'drbChoicesKey',
     'drbParts',
     'drbTarget',
