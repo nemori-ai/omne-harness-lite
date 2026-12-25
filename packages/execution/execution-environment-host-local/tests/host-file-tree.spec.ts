@@ -202,7 +202,7 @@ it('does not follow a directory that was replaced by a link', async () => {
 it('answers unknown when reading the directory fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
   const result = await files().list(request(base, await hostObjectToken(base), 'eio'))
   expect(result).toEqual({ kind: 'unknown', requestId: 'eio' })
 })
@@ -210,7 +210,7 @@ it('answers unknown when reading the directory fails half way', async () => {
 it('answers unknown when the search fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
   const result = await files().search({
     ...request(base, await hostObjectToken(base), 'eio'),
     pattern: { by: 'name', glob: 'x' },
@@ -652,11 +652,13 @@ it('refuses copy for a directory, a link, an old version, a missing source and a
   expect(await exists(to)).toBe(false)
 })
 
+const COPIED_TO = process.platform === 'darwin' ? '.omne-copy-' : '.omne-new-'
+
 it('removes its temporary file and keeps the target when a replacing write fails', async () => {
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'ENOSPC', times: 1 })
+  faults.rules.push({ fn: 'write', match: COPIED_TO, code: 'ENOSPC', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -675,8 +677,8 @@ it('answers unknown and keeps the target when the temporary file cannot be remov
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'EIO', times: 1 })
-  faults.rules.push({ fn: 'unlink', match: '.omne-new-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'write', match: COPIED_TO, code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'unlink', match: COPIED_TO, code: 'EIO', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
