@@ -122,6 +122,8 @@ type World = Partial<Pick<DefinitionReadingInput, 'layers' | 'served'>> &
   Readonly<{
     config?: Partial<AgentAdoptionsConfig>
     others?: readonly CapabilityRef[]
+    /** The categories that cannot be read. */
+    unread?: readonly string[]
     /** The official layer at each reading, in place of the definitions given. */
     official?: () => readonly OfficialAsset[] | 'unavailable'
   }>
@@ -129,13 +131,14 @@ type World = Partial<Pick<DefinitionReadingInput, 'layers' | 'served'>> &
 /** The reading of the definitions a deployment brings, as its row makes it, over the layers the case gives. */
 export function readingOf(
   definitions: readonly Brought[],
-  { config: patch, others, official, layers, served = servedInMemory() }: World = {},
+  { config: patch, others, unread = [], official, layers, served = servedInMemory() }: World = {},
 ): DefinitionMappings & DefinitionReading {
   const config = adoptionsConfig(patch)
   const layer = officialLayer(definitions, others)
   const reading = createDefinitionReading({
     config,
     official: createOfficialDefinitions({ official: official ?? (() => layer), served }),
+    readable: category => !unread.includes(category),
     layers: layers ?? (async () => undefined),
     served,
   })

@@ -4,7 +4,7 @@ import { officialPlugin, type OfficialPluginDefinition } from '@omne-harness/plu
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { readManifest } from '@omne-harness/plugin-protocol'
 import { describe, expect, it } from 'vitest'
-import { heldOf, listedBy, made, note, noteRoot, serviceOf, settled, world } from './support.ts'
+import { held, listedBy, made, note, noteRoot, serviceOf, settled, world } from './support.ts'
 
 const FAILED = 3 satisfies (typeof import('@deepseek-ai/cordis').FiberState)['FAILED']
 
@@ -52,6 +52,15 @@ describe('the manifest', () => {
         ],
       },
     })
+    const listed = files !== undefined && 'ok' in files ? files.ok.entries : []
+    const [one, two] = listed
+    const text = async (path: string, digest: string) => {
+      const read = await own!.files!.open(path, digest)
+      return 'ok' in read ? new TextDecoder().decode(read.ok) : read.failure
+    }
+    expect(await text(one!.path, one!.digest)).toBe('one')
+    expect(await text(one!.path, two!.digest)).toBe('entry-not-found')
+    expect(await text('notes/gone.txt', one!.digest)).toBe('entry-not-found')
   })
 })
 
@@ -60,11 +69,25 @@ describe('installing and taking back', () => {
     const { ctx, registry, seen } = await world()
     const definition = await base()
     const fiber = await ctx.plugin(officialPlugin(definition).plugin)
-    expect(heldOf(registry(), 'thing')).toEqual(listedBy(definition))
+    expect(held(registry())).toEqual(listedBy(definition))
     await fiber.dispose()
-    const counts = seen.map(each => heldOf(each, 'thing').length)
+    const counts = seen.map(each => held(each).length)
     expect(new Set(counts)).toEqual(new Set([0, listedBy(definition).length]))
-    expect(heldOf(registry(), 'thing')).toEqual([])
+    expect(held(registry())).toEqual([])
+  })
+
+  it('an item a plugin inside puts by itself shows as one the manifest does not list', async () => {
+    const { ctx, registry } = await world()
+    const inside = {
+      name: 'quite-another-name',
+      apply: (inner: Context) =>
+        inner.dynamis.put([
+          { point: 'host.items', key: 'hidden', id: '', rank: 0, scope: [], digest: 'h', item: 1 },
+        ]),
+    }
+    const definition = await base({ inside: [inside] })
+    await ctx.plugin(officialPlugin(definition).plugin)
+    expect(held(registry())).toEqual([...listedBy(definition), 'host.items/hidden'].sort())
   })
 
   it('takes the members back before what is inside goes', async () => {
@@ -72,8 +95,7 @@ describe('installing and taking back', () => {
     const left: (readonly string[])[] = []
     const inside = {
       name: 'thing-store',
-      apply: (inner: Context) =>
-        void inner.effect(() => () => left.push(heldOf(registry(), 'thing'))),
+      apply: (inner: Context) => void inner.effect(() => () => left.push(held(registry()))),
     }
     const fiber = await ctx.plugin(officialPlugin(await base({ inside: [inside] })).plugin)
     await fiber.dispose()
@@ -99,7 +121,7 @@ describe('installing and taking back', () => {
     finish()
     await going
     expect(order).toEqual(['drained', 'inside gone'])
-    expect(heldOf(registry(), 'thing')).toEqual([])
+    expect(held(registry())).toEqual([])
   })
 
   it('makes an item with a service of a plugin inside', async () => {
@@ -124,6 +146,14 @@ describe('installing and taking back', () => {
     const { plugin } = officialPlugin(await base({ inside: [inside] }))
     await ctx.plugin(plugin, { most: 3 })
     expect(given).toEqual([{ most: 3 }])
+  })
+
+  it('has the shape of its configuration when it gives one, and none otherwise', async () => {
+    const Config = ((given: unknown) => given) as unknown as NonNullable<
+      OfficialPluginDefinition['Config']
+    >
+    expect(officialPlugin(await base({ Config })).plugin.Config).toBe(Config)
+    expect('Config' in officialPlugin(await base()).plugin).toBe(false)
   })
 })
 
@@ -164,7 +194,7 @@ describe('a member that cannot be put', () => {
     await expect(fiber.await()).rejects.toThrow(named)
     await settled()
     expect(fiber.state).toBe(FAILED)
-    expect([...seen, registry()].flatMap(each => heldOf(each, 'thing'))).toEqual([])
+    expect([...seen, registry()].flatMap(each => held(each))).toEqual([])
     expect(inside).toBe(0)
   })
 })

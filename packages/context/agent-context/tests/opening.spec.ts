@@ -219,14 +219,14 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       '# Role\n\nYou help.\n\n## Doing the work\n\nA lower heading.',
       '# Understanding the task\n\nRead first.',
       '# Understanding the code\n\nRead first.',
-      '# Doing the work\n\n```sh\n# Role\n```\n\nStill the work.',
-      '# Changing the code\n\nEdit.',
+      '#  Doing the work\n\n   ```sh\n# Role\n~~~\n# Role\n````\n\nA line with ``` in it.\n\nStill the work.',
+      '# Changing the code\n\n``\n\nEdit.',
       '# Working with tools and skills\n\nUse tools.',
-      '# Evidence\n\nCheck.',
-      '# Communication\n\nCall me captain.\n\n```md\n# Evidence\n```\n\nStill how to talk.',
+      '# Evidence\n\n- Guardrail: Report only what you observed.',
+      '# Communication\n\nCall me captain.\n\n```md\n# Doing the work\n```\n\nStill how to talk.',
       '# 安全\n\n不碰密钥。',
     ]
-    const kept = [written[0], written[1], written[8], written[9]].join('\n\n')
+    const kept = [written[0], written[1], written[7], written[8], written[9]].join('\n\n')
     const definition = [
       { id: 'instructions', text: written.join('\n\n') },
       { id: 'work', text: '# Doing the work #\n\nAll of it goes.' },

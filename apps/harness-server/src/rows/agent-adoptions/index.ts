@@ -29,17 +29,17 @@ const plugin: Plugin.Object = {
         'the deployment keeps no served definitions: an adopted definition would not outlive its release',
       )
     const { defaultDefinition } = config
-    // A category that is not there, or that two contribute, gives no definition: that is not the same as none.
-    const brought = () => {
-      const categories = ctx.get(assetCategoriesKey)
-      const listing = categories?.view.describe(DEFINITION_CATEGORY, null)
-      return categories === undefined || listing === undefined || !('point' in listing)
-        ? 'unavailable'
-        : categories.official()
+    const readable = (category: string): boolean => {
+      const listing = ctx.get(assetCategoriesKey)?.view.describe(category, null)
+      return listing !== undefined && 'point' in listing
     }
+    const brought = () =>
+      readable(DEFINITION_CATEGORY)
+        ? (ctx.get(assetCategoriesKey)?.official() ?? 'unavailable')
+        : 'unavailable'
     const official = createOfficialDefinitions({ official: brought, served })
     const layers = definitionLayersOf(ctx)
-    const reading = createDefinitionReading({ config, official, layers, served })
+    const reading = createDefinitionReading({ config, official, readable, layers, served })
     ctx.plugin(agentDefinitionCategory(definitionEffectOf(ctx), agentPortraitOf(ctx, reading)))
     new AgentAdoptionsImpl(ctx, reading)
     new DefinitionMappingsImpl(ctx, { identity: contentDigest(config), defaultDefinition }, reading)

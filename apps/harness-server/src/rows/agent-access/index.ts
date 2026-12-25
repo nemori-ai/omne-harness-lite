@@ -103,9 +103,9 @@ export function agentDefinitionsOf(
           .map(({ name, type, summary }) => ({ name, type, summary })),
         unusable: [
           ...unusable.map(({ name, reason }) => ({ name, reason })),
-          ...definitions.flatMap(({ name }) => {
+          ...definitions.flatMap(({ name, type }) => {
             const reason = why.get(name)
-            return reason === undefined ? [] : [{ name, reason }]
+            return reason === undefined ? [] : [{ name, reason, type }]
           }),
         ],
       }

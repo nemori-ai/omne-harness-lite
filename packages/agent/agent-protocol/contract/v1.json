@@ -3,11 +3,12 @@
     "1": "sha256:91d0c9b3ce03a24b8991b9b12a7cddfbb453f48139dc9d8942e6f3993aac47fa",
     "2": "sha256:9a136f31970ac283bf0b729416e4e49238233f712b1ed63b5c5468ad82f14ee5",
     "3": "sha256:af85c75f7a3ef2e648d2da01ec9d20af902bfd0f13088c2d92cd63c25d616142",
-    "4": "sha256:44da38cf6f24ee7b900c86da561eb51af469318bd3d73d3b12757ca8f5c61795"
+    "4": "sha256:44da38cf6f24ee7b900c86da561eb51af469318bd3d73d3b12757ca8f5c61795",
+    "5": "sha256:724115f89be719ce53793934bb46183099192fb6094fbb40ebcf726cde2a5019"
   },
   "major": 1,
   "name": "agent",
-  "revision": 4,
+  "revision": 5,
   "rules": {
     "observations": {
       "observe-session-loop": {
@@ -287,6 +288,17 @@
                         "rule": {
                           "kind": "text"
                         }
+                      },
+                      "type": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "master",
+                            "non-master"
+                          ]
+                        },
+                        "since": 5
                       }
                     },
                     "kind": "object"

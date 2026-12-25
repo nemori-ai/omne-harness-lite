@@ -410,4 +410,20 @@ describe('the mapping table', () => {
       { category: 'tool', name: 'Web' },
     ])
   })
+
+  it.each(['tool', 'skill'])(
+    'cannot be read while the official %s category it inherits cannot: a session with none of them is not made',
+    async category => {
+      const inherits = brought('alpha', {
+        inherit: { from: 'official', categories: ['tool', 'skill'], resident: true },
+      })
+      const names = brought('beta', { references: [toolRef('Shell')] })
+      const reading = readingOf([inherits, names], { unread: [category] })
+      expect(await reading.brought('alpha')).toEqual({
+        kind: 'unavailable',
+        diagnostic: `the definition alpha inherits every official ${category}, and those cannot be read now`,
+      })
+      expect((await reading.brought('beta'))?.kind).toBe('found')
+    },
+  )
 })

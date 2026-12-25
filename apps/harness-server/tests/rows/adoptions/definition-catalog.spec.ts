@@ -4,10 +4,14 @@ import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordi
 import {
   assetCategoriesPlugin,
   broughtDefinitionsPlugin,
+  categoryContributionPlugin,
 } from '@omne-harness/assets-cordis-contract/cordis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { HeldHolding, OfficialAsset } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { skillCategoryPlugin } from '@omne-harness/skill-host-local/cordis'
+import { toolBodyContract, toolCategoryDisplay } from '@omne-harness/tool-contract'
+import { toolToolsPoint } from '@omne-harness/tool-cordis-contract/cordis'
 import { expect, it } from 'vitest'
 import { offerServed } from '../../../src/rows/agent-adoptions/served-definitions.ts'
 import { agentDefinitionCatalogKey } from '../../../src/rows/agent-adoptions/definition-catalog.ts'
@@ -75,12 +79,20 @@ const tenantAssets = (options: Tree) => ({
   },
 })
 
+const toolCategoryPlugin = categoryContributionPlugin(
+  'tool-category',
+  { contract: toolBodyContract(), display: toolCategoryDisplay },
+  toolToolsPoint,
+)
+
 /** The row on a tree with the registry, the categories and the tenant assets, as the release has them. */
 async function treeOf(definitions: readonly OfficialAsset[], options: Tree = {}) {
   const ctx = new Context()
   const rest = async () => {
     await ctx.plugin(DynamisService)
     await ctx.plugin(assetCategoriesPlugin)
+    await ctx.plugin(toolCategoryPlugin)
+    await ctx.plugin(skillCategoryPlugin)
     await ctx.plugin(tenantAssets(options))
     await new Promise<void>(resolve => setImmediate(resolve))
   }

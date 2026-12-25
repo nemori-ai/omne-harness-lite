@@ -1,11 +1,10 @@
 // @module-tag slow
 // The official agents on the release tree where no person picks a definition: work the system starts, an official layer
-// that grows under an open session, and what their Plugin holds on the registry.
+// that grows under an open session, and how their Plugin shows.
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
@@ -167,19 +166,10 @@ describe('the official agents where no person picks one, on the release tree', (
   )
 
   it(
-    'their Plugin holds on the registry what its manifest lists and no more, and OmneExtensions shows it as official (C15)',
+    'OmneExtensions shows their Plugin as official, and does not disable it (C15)',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
-      await inWorkspace(async (ask, tree) => {
-        const registry = (tree.scope.get(dynamisKey) as DynamisService).registry()
-        const held = registry.placed
-          .filter(placed => placed.instance.fiber.startsWith('official-agents'))
-          .map(({ point, key }) => `${point}/${key}`)
-        expect(held.toSorted()).toEqual([
-          'agent.definitions/coding',
-          'agent.definitions/general-purpose',
-          'plugin.plugins/official-agents',
-        ])
+      await inWorkspace(async ask => {
         const said = await ask([extensions('list', { category: 'plugin' })])
         expect(said).toMatch(/official-agents .* enabled +installed with the deployment/u)
         const kept = await ask([

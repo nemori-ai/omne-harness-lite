@@ -172,7 +172,7 @@ describe('the definitions port over the catalog (AG-70)', () => {
     expect(await port.visible(TENANT)).toEqual({
       kind: 'listed',
       definitions: [CODING],
-      unusable: [BROKEN, { name: 'reviewer', reason: why }],
+      unusable: [BROKEN, { name: 'reviewer', reason: why, type: HELD.type }],
     })
     expect(asked).toEqual([[TENANT]])
   })
@@ -340,7 +340,7 @@ describe('agent/v1 on the release tree (C15)', () => {
         const answer = await me.agent['list-agent-definitions']({ tenant: me.tenant })
         if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
         expect(answer.body.definitions.map(one => one.name)).not.toContain('faxer')
-        expect(answer.body.unusable).toContainEqual({ name: 'faxer', reason })
+        expect(answer.body.unusable).toContainEqual({ name: 'faxer', reason, type: 'master' })
       })
       expect(exitCode).toBe(0)
     },

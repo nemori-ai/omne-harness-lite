@@ -4,6 +4,7 @@
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { bodyOf, savedTenant } from '../r9/support.ts'
@@ -80,6 +81,26 @@ async function publish(tree: ReleaseTree, name: string, head: string): Promise<v
   expect(published.status, published.stderr + published.stdout).toBe(0)
 }
 
+/** The members the manifest of an official Plugin lists, as the official layer holds that manifest. */
+async function listedBy(tree: ReleaseTree, name: string) {
+  const layer = tree.scope.get('assetCategories')?.official() ?? 'unavailable'
+  if (layer === 'unavailable') throw new Error('the official layer cannot be read')
+  const files = layer.find(
+    ({ capability }) => capability.category === 'plugin' && capability.name === name,
+  )?.files
+  const listing = await files?.manifest()
+  const entry =
+    listing !== undefined && 'ok' in listing
+      ? listing.ok.entries.find(({ path }) => path === 'plugin.json')
+      : undefined
+  const read = entry === undefined ? undefined : await files?.open(entry.path, entry.digest)
+  if (read === undefined || !('ok' in read)) throw new Error(`no manifest of ${name}`)
+  const { server } = JSON.parse(new TextDecoder().decode(read.ok)) as {
+    server: { members: readonly { point: string; key: string }[] }
+  }
+  return server.members
+}
+
 describe('the official agents on the release tree', () => {
   it(
     'a session made without a name is one of general-purpose on its own model; a named model wins, a definition that names none takes the one of the deployment, and only a master is taken (C7, C9)',
@@ -118,7 +139,7 @@ describe('the official agents on the release tree', () => {
   )
 
   it(
-    'general-purpose has every official tool at hand, and the tools of either agent are the same bytes in the next run (C10, C19)',
+    'general-purpose has every official tool and skill at hand, and the tools of either agent are the same bytes in the next run (C10, C19)',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const { requests, script } = listening()
@@ -127,7 +148,15 @@ describe('the official agents on the release tree', () => {
           const session = await made(tree, '--definition', name)
           const [first] = await turn(tree, requests, session)
           const [second] = await turn(tree, requests, session)
-          if (name === 'general-purpose') expect(namesOf(first)).toEqual(RELEASED.toSorted())
+          if (name === 'general-purpose') {
+            expect(namesOf(first)).toEqual(RELEASED.toSorted())
+            const [, kept = ''] = first!.system.split('\n## Skills kept at hand\n')
+            const skills = await listed(tree, 'skill')
+            expect(skills.length).toBeGreaterThan(5)
+            expect([...kept.matchAll(/^- ([a-z-]+): /gmu)].map(each => each[1]).toSorted()).toEqual(
+              skills.map(([each]) => each).toSorted(),
+            )
+          }
           expect(first?.tools.length, name).toBeGreaterThan(0)
           expect(JSON.stringify(second?.tools), name).toBe(JSON.stringify(first?.tools))
         }
@@ -154,10 +183,33 @@ describe('the official agents on the release tree', () => {
   )
 
   it(
-    'their Plugin is listed as official and brings the two and nothing else (C15)',
-    { tags: ['slow'], timeout: 240_000 },
+    'their Plugin is listed as official, and what the registry holds with it and not without it is what its manifest lists (C15)',
+    { tags: ['slow'], timeout: 300_000 },
     async () => {
+      const official = (tree: ReleaseTree) =>
+        (tree.scope.get(dynamisKey) as DynamisService)
+          .registry()
+          .placed.filter(({ scope }) => scope.length === 0)
+          .map(({ point, key, id }) =>
+            // A provider of an execution environment is named anew at each start.
+            [point, key.replace(/@[0-9a-f-]{36}$/u, ''), id].join('/'),
+          )
+      let without: readonly string[] = []
+      await onReleaseTree(
+        { script: listening().script, withoutRows: () => ['official-agents'] },
+        async tree => void (without = official(tree)),
+      )
       const exit = await onReleaseTree({ script: listening().script }, async tree => {
+        const own = official(tree)
+        expect(own.filter(each => !without.includes(each)).toSorted()).toEqual(
+          [
+            ...(await listedBy(tree, 'official-agents')).map(
+              ({ point, key }) => `${point}/${key}/`,
+            ),
+            'plugin.plugins/official-agents/',
+          ].toSorted(),
+        )
+        expect(without.filter(each => !own.includes(each))).toEqual([])
         await made(tree, '--definition', 'coding')
         expect(await listed(tree, 'plugin')).toEqual([['official-agents', 'official']])
         expect(await listed(tree, 'AgentDefinition')).toEqual([

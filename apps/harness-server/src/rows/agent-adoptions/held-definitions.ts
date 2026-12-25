@@ -1,4 +1,8 @@
-import type { AgentDefinition } from '@omne-harness/agent-contract'
+import {
+  INHERITED_CATEGORIES,
+  type AgentDefinition,
+  type InheritedCategory,
+} from '@omne-harness/agent-contract'
 import { capabilityId, collectCandidates, evaluate, type Candidate } from '@omne-harness/assets'
 import type { Adoption } from '@omne-harness/session-contract'
 import {
@@ -20,12 +24,15 @@ export const HELD_DEFINITION_OWNER = '@omne-harness/assets'
 
 export type DefinitionReadingInput = Readonly<{
   config: Pick<AgentAdoptionsConfig, 'runtime' | 'initialModelSelection'>
-  /** The official layer as it is now; undefined while it cannot be read. */
   official(): Promise<OfficialDefinitions | undefined>
+  /** False for a category that is not there or that two contribute: it brings nothing, which is not holding nothing. */
+  readable(category: string): boolean
   /** The layers of the asker for the definition category; undefined while they cannot be read. */
   layers(asker: DefinitionAsker): Promise<AssetLayers | undefined>
   served: ServedDefinitions
 }>
+
+type Official = OfficialDefinitions & Readonly<{ unread: readonly InheritedCategory[] }>
 
 const absent = (reason: string): DefinitionLookup => ({ kind: 'absent', reason })
 /** The name is held in force, and the version held under it cannot be used. */
@@ -46,25 +53,32 @@ const heldOf = (candidate: Adoption): Candidate =>
 
 export function createDefinitionReading(input: DefinitionReadingInput): DefinitionReading {
   const { config } = input
-  /** The official layer, or why it cannot be read. */
-  const officialNow = async (): Promise<OfficialDefinitions | string> => {
+  const officialNow = async (): Promise<Official | string> => {
+    const unread = INHERITED_CATEGORIES.filter(category => !input.readable(category))
     try {
-      return (await input.official()) ?? 'the definitions the deployment brings cannot be read'
+      const official = await input.official()
+      if (official === undefined) return 'the definitions the deployment brings cannot be read'
+      return { ...official, unread }
     } catch (error) {
       return error instanceof Error ? error.message : String(error)
     }
   }
   const found = (
-    official: OfficialDefinitions,
+    official: Official,
     candidate: Adoption,
     definition: AgentDefinition,
-  ): DefinitionLookup => ({
-    kind: 'found',
-    ...definitionEntry(config, candidate, definition, official.capabilities),
-  })
+  ): DefinitionLookup => {
+    const unread = definition.inherit?.categories.find(each => official.unread.includes(each))
+    if (unread !== undefined)
+      return unavailable(
+        `the definition ${definition.name} inherits every official ${unread}, and those cannot be read now`,
+      )
+    const { capabilities } = official
+    return { kind: 'found', ...definitionEntry(config, candidate, definition, capabilities) }
+  }
 
   async function heldFound(
-    official: OfficialDefinitions,
+    official: Official,
     layers: AssetLayers,
     name: string,
     held: Candidate,
@@ -80,7 +94,7 @@ export function createDefinitionReading(input: DefinitionReadingInput): Definiti
   }
 
   // The official layer keeps its names: no other layer is asked for one it holds.
-  const broughtIn = (official: OfficialDefinitions, name: string): DefinitionLookup | undefined => {
+  const broughtIn = (official: Official, name: string): DefinitionLookup | undefined => {
     const own = official.definitions.get(name)
     return own === undefined ? undefined : found(official, own.candidate, own.definition)
   }

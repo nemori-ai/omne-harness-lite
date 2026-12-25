@@ -102,13 +102,19 @@ export function definitionEffectOf(ctx: Context): CategoryEffect {
     name: string,
     body: JsonValue | string,
   ): Promise<DefinitionFacts> {
-    const none = { name, official: official(name), residents: [], inert: [] }
+    const none = {
+      name,
+      official: official(name),
+      type: 'non-master',
+      residents: [],
+      inert: [],
+    } as const
     if (typeof body === 'string') return { ...none, refused: body }
     const written = await writtenDefinitionOf(body)
     if (typeof written === 'string') return { ...none, refused: written }
     const tenant = tenantCodec.parse(tenantRef)
     const residents = residentsOf(ctx, tenantRef, tenant.ok ? tenant.value : undefined, written)
-    return { ...none, refused: null, residents }
+    return { ...none, refused: null, type: written.type, residents }
   }
   async function bodyIn(name: string, content: PublishContent): Promise<JsonValue | string> {
     const contract = ctx.get(assetCategoriesKey)?.view.lookup(DEFINITION_CATEGORY, null)

@@ -51,24 +51,26 @@ describe('what is told of a tool and of a definition, on the release tree', () =
         expect(told).toHaveLength(6)
         const [tool, broken, files, counter, coding, boss] = told as [string, ...string[]]
         expect(tool).toContain(
-          '+ tool.tools / wordcount   → held; Tools of this tenant finds it and calls it from now',
+          '+ tool.tools「wordcount」   → held; Tools of this tenant finds it and calls it from now',
         )
         expect(tool).toContain('A call of it asks a person unless the session lets it through.')
-        expect(broken).toContain('! tool.tools / broken   → would be refused: tool.json: ')
-        expect(files).toContain('→ would be refused: the deployment holds a tool named Files')
+        expect(broken).toContain('! tool.tools「broken」   → would be refused: tool.json: ')
+        expect(files).toContain(
+          '→ would be refused: irreplaceable-official: tool Files is held on the official layer and cannot be replaced',
+        )
         // The tool and the skill it keeps resident are not published yet: each is said, with what it means.
-        expect(counter).toContain('+ agent.definitions / counter   → held; work can be handed')
+        expect(counter).toContain('+ agent.definitions「counter」   → held; work can be handed')
         expect(counter).toContain(
-          '! wordcount: tool.tools / wordcount   → its resident tool wordcount is not there now',
+          '! wordcount: tool.tools「wordcount」   → its resident tool wordcount is not there now',
         )
         expect(counter).not.toContain('Files   →')
         expect(counter).toContain(
-          '! tidy-notes: skill.skills / tidy-notes   → its resident skill tidy-notes is not there now (this tenant does not hold it): a session with it starts without it',
+          '! tidy-notes: skill.skills「tidy-notes」   → its resident skill tidy-notes is not there now (this tenant does not hold it): a session with it starts without it',
         )
         expect(coding).toContain(
-          '! agent.definitions / coding   → would be refused: irreplaceable-official: AgentDefinition coding is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
+          '! agent.definitions「coding」   → would be refused: irreplaceable-official: AgentDefinition coding is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
         )
-        expect(boss).toContain('→ would be refused: AGENT.md: type is master')
+        expect(boss).toContain('and a person can start a session with it')
 
         const after = await ask(
           [publish('op-1', 'AgentDefinition', 'counter')],
@@ -80,24 +82,24 @@ describe('what is told of a tool and of a definition, on the release tree', () =
         expect(shown).toHaveLength(4)
         const [early, held, late, deployed] = shown as [string, ...string[]]
         expect(early).toContain(
-          'agent.definitions / counter   [not in effect]   a session with it cannot start now: a resident tool is not there',
+          'agent.definitions「counter」   [not in effect]   a session with it cannot start now: a resident tool is not there',
         )
-        expect(early).toMatch(/tool\.tools \/ wordcount +\[not in effect\] +its resident tool/u)
+        expect(early).toMatch(/tool\.tools「wordcount」 +\[not in effect\] +its resident tool/u)
         expect(held).toMatch(
-          /tool\.tools \/ wordcount +\[selected\] +Tools of this tenant calls it now/u,
+          /tool\.tools「wordcount」 +\[selected\] +Tools of this tenant calls it now/u,
         )
         expect(late).toMatch(
-          /agent\.definitions \/ counter +\[selected\] +work can be handed to it now, and a session made with it/u,
+          /agent\.definitions「counter」 +\[selected\] +work can be handed to it now, and a person cannot start a session with it: its type is non-master/u,
         )
         expect(late).toMatch(
-          /tool\.tools \/ Files +\[in effect\] +a tool this definition keeps resident/u,
+          /tool\.tools「Files」 +\[in effect\] +a tool this definition keeps resident/u,
         )
-        expect(late).toMatch(/tool\.tools \/ wordcount +\[in effect\]/u)
+        expect(late).toMatch(/tool\.tools「wordcount」 +\[in effect\]/u)
         expect(late).toMatch(
-          /skill\.skills \/ tidy-notes +\[not in effect\] +its resident skill tidy-notes is not there now \(this tenant does not hold it\)/u,
+          /skill\.skills「tidy-notes」 +\[not in effect\] +its resident skill tidy-notes is not there now \(this tenant does not hold it\)/u,
         )
         expect(deployed).toMatch(
-          /tool\.tools \/ Files +\[selected\] +installed with the deployment/u,
+          /tool\.tools「Files」 +\[selected\] +installed with the deployment/u,
         )
       })
     },

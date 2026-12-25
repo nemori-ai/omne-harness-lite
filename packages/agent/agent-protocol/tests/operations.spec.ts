@@ -129,7 +129,10 @@ describe('list-agent-definitions (AG-70)', () => {
       {},
     ])
       expect([bad, readSample(list.outcomes.succeeded, bad).ok]).toEqual([bad, false])
-    const unusable = [{ name: 'broken', reason: 'the definition broken is not used' }]
+    const unusable = [
+      { name: 'broken', reason: 'the definition broken is not used' },
+      { name: 'faxer', reason: 'its tool is not there', type: 'non-master' as const },
+    ]
     expectRoundTrip(list.outcomes.succeeded, { definitions: [coding], unusable })
     expectRoundTrip(list.outcomes.succeeded, { definitions: [], unusable: [] })
     for (const bad of [

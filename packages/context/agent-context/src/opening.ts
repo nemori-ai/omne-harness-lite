@@ -48,7 +48,6 @@ const WORKER_MECHANICS: ReadonlySet<string> = new Set([
   'doing the work',
   'changing the code',
   'working with tools and skills',
-  'evidence',
 ])
 
 /** The text without its parts under a first-level heading that says how a worker works. A heading inside a fence is text. */

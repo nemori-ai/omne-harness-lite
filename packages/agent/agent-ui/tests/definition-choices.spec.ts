@@ -38,11 +38,22 @@ describe('the Agent definitions a tenant can pick from', () => {
     const why = 'the definition broken is not used: its body is refused (summary)'
     const { choices } = choicesOver({
       outcome: 'succeeded',
-      body: { definitions: [HELPER, CODING], unusable: [{ name: 'broken', reason: why }] },
+      body: {
+        definitions: [HELPER, CODING],
+        unusable: [
+          { name: 'broken', reason: why },
+          { name: 'faxer', reason: why, type: 'master' as const },
+          { name: 'fax-hand', reason: why, type: 'non-master' as const },
+        ],
+      },
     })
     expect(await choices.list(TENANT)).toEqual({
       kind: 'listed',
-      choices: [shown(CODING), { name: 'broken', summary: '', unusable: why }],
+      choices: [
+        shown(CODING),
+        { name: 'broken', summary: '', unusable: why },
+        { name: 'faxer', summary: '', unusable: why },
+      ],
     })
   })
 

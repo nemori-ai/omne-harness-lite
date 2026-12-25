@@ -1,7 +1,8 @@
 // @module-tag slow
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { randomBytes } from 'node:crypto'
-import { readdirSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -821,7 +822,20 @@ it(
           ])
           expect(set.status, set.stderr).toBe(0)
         }
-        const session = await tools.session('alice', ['--definition', 'coding'])
+        const directory = realpathSync(mkdtempSync(join(tmpdir(), 'without-web-')))
+        writeFileSync(
+          join(directory, 'AGENT.md'),
+          '---\nname: without-web\ntype: master\nsummary: Has to look for Web.\nreferences:\n  - { category: tool, name: Tools, resident: true }\n  - { category: tool, name: Code, resident: true }\n---\nAnswer.\n',
+        )
+        const published = await tools.cli('alice', [
+          'asset',
+          'create',
+          'AgentDefinition:without-web',
+          '--dir',
+          directory,
+        ])
+        expect(published.status, published.stderr).toBe(0)
+        const session = await tools.session('alice', ['--definition', 'without-web'])
         const forwarded = await tools.turn('alice', session, [
           {
             id: 'forward_web',

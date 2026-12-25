@@ -39,12 +39,10 @@ export function createAgentDefinitionChoices(client: Client): AgentDefinitionCho
         const choices: AgentDefinitionChoice[] = listed.body.definitions
           .filter(({ type }) => type === 'master')
           .map(({ name, summary }) => ({ name, summary }))
-        // The ones the tenant holds and cannot use come last, each with why: what kind they are cannot be read.
-        const unusable = (listed.body.unusable ?? []).map(({ name, reason }) => ({
-          name,
-          summary: '',
-          unusable: reason,
-        }))
+        // The ones the tenant holds and cannot use come last, each with why; one whose type cannot be read may be a master.
+        const unusable = (listed.body.unusable ?? [])
+          .filter(({ type }) => type !== 'non-master')
+          .map(({ name, reason }) => ({ name, summary: '', unusable: reason }))
         return {
           kind: 'listed',
           choices: [...choices, ...unusable],

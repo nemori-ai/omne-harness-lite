@@ -1001,6 +1001,7 @@ export declare function attributeItem(text: string | undefined): AttributeItem |
 
 ```ts
 import type { AssetStanding, ImpactLine, PlacedLine } from '@omne-harness/assets';
+import type { AgentDefinition } from './definition.ts';
 export type ResidentTool = Readonly<{
     name: string;
     there: boolean | null;
@@ -1012,6 +1013,7 @@ export type DefinitionFacts = Readonly<{
     name: string;
     official: boolean;
     refused: string | null;
+    type: AgentDefinition['type'];
     residents: readonly ResidentTool[];
     inert: readonly string[];
 }>;

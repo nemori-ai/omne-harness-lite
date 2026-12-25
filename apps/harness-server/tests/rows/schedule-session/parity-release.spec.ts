@@ -338,7 +338,14 @@ describe('a person and an agent do the same things with schedules and Jobs', () 
         async tree => {
           const shop = await registeredProject(tree, base, 'shop')
           const made = succeeded(
-            await tree.cli(['create-session', '--definition', 'coding', ...shop.at]),
+            await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+              ...shop.at,
+            ]),
           )
           const session = String(made['session'])
           succeeded(

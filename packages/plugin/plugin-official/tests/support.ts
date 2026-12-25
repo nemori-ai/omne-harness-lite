@@ -82,10 +82,10 @@ export async function world(): Promise<World> {
   return { ctx, registry: () => (ctx.get('dynamis') as DynamisService).registry(), seen }
 }
 
-/** What the registry holds of one official plugin, as point and key. */
-export const heldOf = (registry: Registry, name: string): readonly string[] =>
+/** Whatever is put on the points of a world, as point and key, whoever put it; the points themselves are left out. */
+export const held = (registry: Registry): readonly string[] =>
   registry.placed
-    .filter(placed => placed.instance.fiber.startsWith(name))
+    .filter(({ point }) => point !== 'dynamis.points')
     .map(({ point, key }) => `${point}/${key}`)
     .sort()
 

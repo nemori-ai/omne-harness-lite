@@ -13,7 +13,15 @@ import type {
 import { HELD_DEFINITION_OWNER } from '../../../src/rows/agent-adoptions/held-definitions.ts'
 import type { AssetLayers } from '../../../src/rows/tenant-assets/layers.ts'
 import { fixtureTenant } from '../../entry/support.ts'
-import { adoptionOf, bodyOf, candidateOf, environment, readingOf } from './definitions.ts'
+import {
+  adoptionOf,
+  bodyOf,
+  candidateOf,
+  environment,
+  officialLayer,
+  readingOf,
+} from './definitions.ts'
+import { releasedDefinitions } from './released.ts'
 import { deployed } from './support.ts'
 
 const alpha = fixtureTenant('a')
@@ -127,6 +135,37 @@ const entryOf = (lookup: DefinitionLookup) => {
 }
 
 describe('the definition a tenant holds, read as an entry of the table', () => {
+  it('the official definitions, held by a tenant instead, are the same but for whose they are (C6)', async () => {
+    const released = await releasedDefinitions()
+    const others = [
+      { category: 'tool', name: 'Shell' },
+      { category: 'skill', name: 'tidy' },
+    ]
+    for (const { capability, version, body } of released) {
+      const { name } = capability
+      const held = { layer: 'tenant', name, asset: `asset-${name}`, version } as const
+      const layers = async (asker: DefinitionAsker) => {
+        const read = layersOf({ held: { alpha: [held] } }, asker)
+        return read === undefined ? undefined : { ...read, body: async () => body }
+      }
+      const config = { runtime: CUSTOM, initialModelSelection: CUSTOM_MODEL }
+      const byTenant = readingOf([], { config, layers, others })
+      const byDeployment = readingOf([], {
+        config,
+        official: () => [...released, ...officialLayer([], others)],
+      })
+      const whose = async (reading: typeof byTenant) => {
+        const { entry, side } = entryOf(await reading.named({ tenant: alpha }, name))
+        const { candidate, initialModelSelection, ...rest } = entry
+        const { basis: _, ...model } = initialModelSelection ?? { basis: null }
+        return { owner: candidate.owner, same: { ...rest, side, model } }
+      }
+      const [mine, theirs] = [await whose(byTenant), await whose(byDeployment)]
+      expect(mine.owner).not.toBe(theirs.owner)
+      expect(mine.same, name).toEqual(theirs.same)
+    }
+  })
+
   it('answers a definition the deployment brings without reading any other layer', async () => {
     const { reading, asked } = worldOf({ held: { alpha: [{ ...TENANT_HELD, name: 'alpha' }] } })
     const named = entryOf(await reading.named({ tenant: alpha }, 'alpha'))

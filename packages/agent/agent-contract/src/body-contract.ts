@@ -43,8 +43,8 @@ export const agentDefinitionCategoryDisplay: CategoryDisplay = Object.freeze({
     'type says who can start with it. master: a person picks it for a new session, and it can be handed work too. non-master, or type left out: it is only handed work.',
     'defaultModel: { name, reasoningEffort? } is the model a session starts with when none is named. inherit: { from: official, categories: [tool, skill], resident: true } takes in every official tool and skill there is, without listing them; what comes or goes later follows by itself.',
     'Two fields choose loops. defaultLoop names the loop that a session of this definition runs when it selects none. Without it, the official loop runs. allowedLoops lists the loops that such a session may select. Without it, any loop that fits may run. A loop fits when the definition gives what its nodes use: the tools, the definitions they hand work to, and a model of each kind they ask.',
-    'It is handed work with Agents, or a session is made with it by its name; its last reply is what the one who handed it the work receives. Published again, it is used from the next run.',
-    'Kept unpublished in a workspace, under .omne/agents/<name>/, it is there from the next turn of a session in that workspace and can be handed work; a session is made with it by its name only once it is published.',
+    'It is handed work with Agents, or, when its type is master, a person starts a session with it; its last reply is what the one who handed it the work receives. Published again, it is used from the next run.',
+    'Kept unpublished in a workspace, under .omne/agents/<name>/, it is there from the next turn of a session in that workspace and can be handed work; a person can start a session with it only once it is published, and only when its type is master.',
   ].join('\n'),
 })
 

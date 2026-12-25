@@ -26,13 +26,24 @@ it('both guard secrets by the same words, and in every case', () => {
   for (const line of guarding[0]!) expect(line).toMatch(/^- Guardrail: /u)
 })
 
-it('both keep the headings by which a live opening leaves out how a worker works', () => {
+it('both keep the headings by which a live opening leaves out how a worker works, and no guardrail stands under those', () => {
   const headings = (name: string) => written(name).match(/^# .+$/gmu)
   const around = (...work: readonly string[]) =>
-    ['Role', 'Following the request', ...work, 'Communication', 'Safety'].map(each => `# ${each}`)
-  const last = ['Working with tools and skills', 'Evidence']
-  expect(headings('general-purpose')).toEqual(
-    around('Understanding the task', 'Doing the work', ...last),
-  )
-  expect(headings('coding')).toEqual(around('Understanding the code', 'Changing the code', ...last))
+    ['Role', 'Following the request', ...work, 'Evidence', 'Communication', 'Safety'].map(
+      each => `# ${each}`,
+    )
+  const mechanics = {
+    'general-purpose': [
+      'Understanding the task',
+      'Doing the work',
+      'Working with tools and skills',
+    ],
+    coding: ['Understanding the code', 'Changing the code', 'Working with tools and skills'],
+  }
+  for (const [name, work] of Object.entries(mechanics)) {
+    expect(headings(name)).toEqual(around(...work))
+    for (const part of written(name).split(/^# /mu))
+      if (work.some(heading => part.startsWith(`${heading}\n`)))
+        expect(part).not.toContain('Guardrail:')
+  }
 })

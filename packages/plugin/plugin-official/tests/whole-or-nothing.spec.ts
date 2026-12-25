@@ -3,7 +3,7 @@ import { officialPlugin, type OfficialPluginDefinition } from '@omne-harness/plu
 import * as fc from 'fast-check'
 import { expect, it } from 'vitest'
 import {
-  heldOf,
+  held,
   listedBy,
   made,
   note,
@@ -61,11 +61,11 @@ async function walk(
   const all = listedBy(whole)
   const wrongAt = (step: string): string | undefined => {
     const expected = installed && outer.on && inner.on ? all : []
-    const held = heldOf(here.registry(), 'thing')
-    if (JSON.stringify(held) !== JSON.stringify(expected))
-      return `${step}: holds ${held.join()} instead of ${expected.join()}`
-    const partly = here.seen.find(each => ![0, all.length].includes(heldOf(each, 'thing').length))
-    return partly === undefined ? undefined : `${step}: seen with ${heldOf(partly, 'thing').join()}`
+    const now = held(here.registry())
+    if (JSON.stringify(now) !== JSON.stringify(expected))
+      return `${step}: holds ${now.join()} instead of ${expected.join()}`
+    const partly = here.seen.find(each => ![0, all.length].includes(held(each).length))
+    return partly === undefined ? undefined : `${step}: seen with ${held(partly).join()}`
   }
   let wrong = wrongAt('installed')
   for (const step of steps) {
