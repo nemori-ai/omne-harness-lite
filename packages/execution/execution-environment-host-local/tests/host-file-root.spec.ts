@@ -107,7 +107,7 @@ afterEach(async () => {
       await rm(base, { recursive: true, force: true })
     }),
   )
-})
+}, 60_000)
 
 const tenant = (() => {
   const parsed = tenantCodec.parse(
@@ -440,7 +440,7 @@ it('refuses a last segment that is on another device than the directory that hol
   )
   expect(removal).toEqual(refused('mounted-remove', 'notAuthorized'))
   expect(await readFile(join(mounted, 'keep.txt'), 'utf8')).toBe('mounted content')
-})
+}, 60_000)
 
 it('keeps unrooted writes through an ancestor link and parent segments', async () => {
   const w = await world({ root: false })

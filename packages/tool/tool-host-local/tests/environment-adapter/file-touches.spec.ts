@@ -47,7 +47,12 @@ function call(
   around: (files: EnvironmentFacilities['files']) => EnvironmentFacilities['files'] = files =>
     files,
 ) {
-  const setAside = { stateDirectory: base, retainedBytes: 1_000_000, keepMs: 1_000_000 }
+  const setAside = {
+    tenant: tenantA,
+    stateDirectory: base,
+    retainedBytes: 1_000_000,
+    keepMs: 1_000_000,
+  }
   const files = around(createHostFiles(scope, undefined, setAside))
   const facilities: Partial<EnvironmentFacilities> = { files }
   const lease = {

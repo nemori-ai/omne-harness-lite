@@ -11,7 +11,7 @@ import {
 } from 'node:fs'
 import { chmod, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import {
   onReleaseTree,
@@ -25,11 +25,18 @@ import { registered, run, sessionIn, saveGuidanceEvidence } from '../support/wor
 type Files = typeof import('node:fs/promises')
 
 /** Once the batch has put the first file in place and noted it, its directory takes no change any more. */
-function stopAfterFirst(first: string) {
+function stopAfterFirst(first: string, second: string) {
   const files = createRequire(import.meta.url)('node:fs/promises') as Files
   const original = files.rename
   const noted: { receipts: readonly string[]; firstByThen: string }[] = []
   const batches = new Set<string>()
+  const { open } = files
+  let tries = 0
+  files.open = async (path, ...rest) => {
+    const isHeld = /^\/(?:\.vol|proc\/self\/fd)\//u.test(String(path))
+    if (noted.length > 0 && isHeld && String(path).endsWith(`/${basename(second)}`)) tries++
+    return open(path, ...rest)
+  }
   files.rename = async (from, to) => {
     await original(from, to)
     if (!/\/batches\/.+\.json$/u.test(String(to))) return
@@ -46,11 +53,12 @@ function stopAfterFirst(first: string) {
   syncBuiltinESMExports()
   const restore = () => {
     files.rename = original
+    files.open = open
     syncBuiltinESMExports()
     chmodSync(dirname(first), 0o755)
   }
   onTestFinished(restore)
-  return { noted, batches, restore }
+  return { noted, batches, restore, tries: () => tries }
 }
 
 function partialReceipt(text: string) {
@@ -80,7 +88,7 @@ it(
       second = join(leaf, 'second.txt')
     writeFileSync(first, 'original-one')
     writeFileSync(second, 'original-two')
-    const fault = stopAfterFirst(first)
+    const fault = stopAfterFirst(first, second)
     const requests: { rawBody: string; path: string }[] = []
     const dialogue = toolCallsByRequest(() =>
       requests.length === 1
@@ -126,7 +134,14 @@ it(
           const disk = { first: readFileSync(first, 'utf8'), second: readFileSync(second, 'utf8') }
           expect(disk).toEqual({ first: 'published-one', second: 'original-two' })
           expect(fault.noted).toEqual([{ receipts: [first], firstByThen: 'published-one' }])
-          expect(fault.batches.size).toBe(1)
+          const [batch = '', ...others] = fault.batches
+          expect(others).toEqual([])
+          // Neither met by another's change nor done: as far as the batch knows it is still under way.
+          expect(JSON.parse(readFileSync(batch, 'utf8'))).toMatchObject({
+            state: 'publishing',
+            receipts: [first],
+          })
+          expect(fault.tries()).toBeGreaterThan(0)
           const originalResults = toolResults(entries).filter(text =>
             text.includes('whether every file was changed'),
           )

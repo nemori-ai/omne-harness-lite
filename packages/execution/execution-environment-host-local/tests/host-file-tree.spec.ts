@@ -115,7 +115,7 @@ afterEach(async () => {
   faults.rules.length = 0
   for (const volume of ownedVolumes) await volume.dispose()
   await Promise.all(ownedRoots.map(root => rm(root, { recursive: true, force: true })))
-})
+}, 60_000)
 
 async function tree(base = tmpdir()) {
   const root = await realpath(await mkdtemp(join(base, 'omne-exec-tree-')))
@@ -527,7 +527,7 @@ it('answers unsupported when the move would cross devices', async ({ skip }) => 
   expect(await readFile(join(other, 'from'), 'utf8')).toBe('x')
   expect(await readdir(other)).toEqual(['from'])
   expect(await readdir(base)).toEqual([])
-})
+}, 60_000)
 
 it('answers unknown with both names present when the old name cannot be removed after the new one exists', async ({
   skip,

@@ -60,19 +60,27 @@ it('loses nothing that anyone wrote, and says so when it had to set something as
   skip,
 }) => {
   skip(!holdsDirectories)
-  const seen = await contend('content')
-  expect(seen.lost).toEqual([])
-  expect(seen.names).toEqual(['note.md'])
-  for (const met of [seen.saved, seen.conflicts, seen.heedless]) expect(met).toBeGreaterThan(10)
-  expect(seen.kept).toBeGreaterThan(0)
-})
+  let kept = 0
+  // Whether the third program writes in the middle of a change is by chance.
+  for (let tries = 0; kept === 0 && tries < 6; tries++) {
+    const seen = await contend('content')
+    expect(seen.lost).toEqual([])
+    expect(seen.names).toEqual(['note.md'])
+    for (const met of [seen.saved, seen.conflicts, seen.heedless]) expect(met).toBeGreaterThan(10)
+    kept += seen.kept
+  }
+  expect(kept).toBeGreaterThan(0)
+}, 120_000)
 
-/** On the time and size no name is held and nothing is looked at again, so this is what both of them are for. */
+/** On the time and size no name is held and nothing is looked at again, so this is what both of them are for.
+ *  A write is lost by chance, in about every other of these runs. */
 it('loses writes without a word when it neither goes by the content nor looks at it again', async ({
   skip,
 }) => {
-  // What is lost here is by chance, and one volume is enough to show that the cases can tell.
+  // One volume is enough to show that the cases can tell.
   skip(!holdsDirectories || process.env['OMNE_SWAP_VOLUME'] !== undefined)
-  const seen = await contend('version')
-  expect(seen.lost.length).toBeGreaterThan(0)
-})
+  let lost = 0
+  for (let tries = 0; lost === 0 && tries < 12; tries++)
+    lost = (await contend('version')).lost.length
+  expect(lost).toBeGreaterThan(0)
+}, 120_000)

@@ -179,10 +179,43 @@ const SLOW_TO_TAKE = `
   }`
 
 type Drawn = { getBoundingClientRect(): { top: number } }
+type DrawnLines = {
+  querySelectorAll(selector: string): Iterable<Drawn & { textContent: string | null }>
+}
+type Painting = { requestAnimationFrame(frame: () => void): void }
 
 const line = (page: Page, words: string) => code(page).locator('.cm-line', { hasText: words })
 const topOf = (page: Page, words: string) =>
   line(page, words).evaluate((element: Drawn) => Math.round(element.getBoundingClientRect().top))
+
+/** Every place the line had on the screen from now until asked, each as it was painted. */
+async function placesOf(page: Page, words: string): Promise<() => Promise<readonly unknown[]>> {
+  const seen = await code(page).evaluateHandle((root: DrawnLines, wanted) => {
+    const { requestAnimationFrame } = globalThis as unknown as Painting
+    const places: (number | 'gone')[] = []
+    const look = () => {
+      const lines = [...root.querySelectorAll('.cm-line')]
+      const at = lines.find(each => each.textContent?.includes(wanted))
+      const place = at === undefined ? 'gone' : Math.round(at.getBoundingClientRect().top)
+      if (places.at(-1) !== place) places.push(place)
+    }
+    const { port1, port2 } = new MessageChannel()
+    Object.assign(port1, { onmessage: look })
+    const watching = { places, isOver: false }
+    const frame = () => {
+      // What is asked after the callbacks of a frame is asked of what that frame painted.
+      port2.postMessage(0)
+      if (!watching.isOver) requestAnimationFrame(frame)
+    }
+    requestAnimationFrame(frame)
+    return watching
+  }, words)
+  return () =>
+    seen.evaluate(watching => {
+      watching.isOver = true
+      return watching.places
+    })
+}
 const notice = (page: Page) => shownFile(page).locator('[data-inline-notice]')
 const save = (page: Page) => shownFile(page).getByRole('button', { name: '保存', exact: true })
 const status = (page: Page) => shownFile(page).locator('.omne-file-status')
@@ -360,6 +393,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
 
   await test.step('6 它同时在改：三次都当场出现，光标跟着字，眼前的行不跳，组字不断', async () => {
     const before = await topOf(page, 'Math.max')
+    const places = await placesOf(page, 'Math.max')
     go('过期的优惠券不要算', 0)
     await expect(line(page, 'import { expired }')).toBeVisible({ timeout: 60_000 })
     await expect(notice(page)).toContainText('agent 刚改了第 2 行，不碰你这一处')
@@ -385,6 +419,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(line(page, 'if (expired')).toBeVisible({ timeout: 15_000 })
     await expect(notice(page)).toContainText('agent 刚改了第 2、5 行，不碰你这一处')
     await expect.poll(() => topOf(page, 'Math.max')).toBe(before)
+    expect(await places()).toEqual([before])
     await expect(line(page, 'Math.max')).toHaveText('  return Math.max(0, sum - off)')
     await shot('both-at-it')
 
@@ -406,6 +441,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
 
   await test.step('7 保存：不问，两边都在磁盘上，别的一个字节没变；哪几行是谁的还看得出，眼前的行不动', async () => {
     const before = await topOf(page, 'Math.max')
+    const places = await placesOf(page, 'Math.max')
     await page.keyboard.press('ControlOrMeta+s')
     await expect(status(page)).toHaveText('存上了，两边的改动都在', { timeout: 15_000 })
     expect(disk('src/cart.ts')).toBe(both)
@@ -415,6 +451,7 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
     await expect(status(page)).toHaveText('存上了，两边的改动都在')
     await expect(notice(page)).toHaveCount(0)
     await expect.poll(() => topOf(page, 'Math.max')).toBe(before)
+    expect(await places()).toEqual([before])
     expect(
       await code(page)
         .locator('.cm-line[data-by]')

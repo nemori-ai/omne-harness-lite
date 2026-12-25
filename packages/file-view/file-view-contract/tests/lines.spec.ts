@@ -1,7 +1,6 @@
-import { changedLines, linesOf } from '@omne-harness/line-changes'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { carried, endOf, linesAt, spliced, untouched } from '../src/lines.ts'
+import { carried, untouched } from '../src/lines.ts'
 import { textEdits } from '../src/text-edits.ts'
 import { applied } from '../src/testing/index.ts'
 
