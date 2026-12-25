@@ -173,37 +173,41 @@ const test = base.extend<{ shop: string }, { server: string; wire: Wire }>({
     { scope: 'worker' },
   ],
   server: [async ({ wire }, provide) => provide(wire.origin), { scope: 'worker' }],
-  // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
-  shop: async ({}, provide) => {
-    const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-files-')))
-    const root = join(above, 'shop')
-    for (const directory of ['src', 'docs', 'assets', 'node_modules/left-pad'])
-      mkdirSync(join(root, directory), { recursive: true })
-    writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
-    writeFileSync(join(root, 'README.md'), '# 小店\n')
-    writeFileSync(
-      join(root, 'node_modules/left-pad/index.js'),
-      'module.exports = coupon => coupon\n',
-    )
-    writeFileSync(join(root, 'src/cart.ts'), CART)
-    writeFileSync(
-      join(root, 'src/coupon.ts'),
-      'export const expired = coupon => coupon.until < now()\n',
-    )
-    writeFileSync(join(root, 'src/index.ts'), "export * from './cart.ts'\n")
-    writeFileSync(join(root, 'docs/index.ts'), `${LINES.join('\n')}\n`)
-    writeFileSync(join(root, 'docs/更新记录.md'), versions(''))
-    writeFileSync(join(root, 'docs/配置.md'), settings(''))
-    writeFileSync(
-      join(root, 'docs/周报.md'),
-      '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
-    )
-    writeFileSync(join(root, 'docs/退货流程.md'), returns(''))
-    for (let at = 0; at < 10_000; at += 1)
-      writeFileSync(join(root, 'assets', `icon-${String(at).padStart(5, '0')}.svg`), '<svg/>')
-    await provide(root)
-    rmSync(above, { recursive: true, force: true })
-  },
+  // Ten thousand files take their own time on a busy disk, none of it from the test's.
+  shop: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
+    async ({}, provide) => {
+      const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-files-')))
+      const root = join(above, 'shop')
+      for (const directory of ['src', 'docs', 'assets', 'node_modules/left-pad'])
+        mkdirSync(join(root, directory), { recursive: true })
+      writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
+      writeFileSync(join(root, 'README.md'), '# 小店\n')
+      writeFileSync(
+        join(root, 'node_modules/left-pad/index.js'),
+        'module.exports = coupon => coupon\n',
+      )
+      writeFileSync(join(root, 'src/cart.ts'), CART)
+      writeFileSync(
+        join(root, 'src/coupon.ts'),
+        'export const expired = coupon => coupon.until < now()\n',
+      )
+      writeFileSync(join(root, 'src/index.ts'), "export * from './cart.ts'\n")
+      writeFileSync(join(root, 'docs/index.ts'), `${LINES.join('\n')}\n`)
+      writeFileSync(join(root, 'docs/更新记录.md'), versions(''))
+      writeFileSync(join(root, 'docs/配置.md'), settings(''))
+      writeFileSync(
+        join(root, 'docs/周报.md'),
+        '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
+      )
+      writeFileSync(join(root, 'docs/退货流程.md'), returns(''))
+      for (let at = 0; at < 10_000; at += 1)
+        writeFileSync(join(root, 'assets', `icon-${String(at).padStart(5, '0')}.svg`), '<svg/>')
+      await provide(root)
+      rmSync(above, { recursive: true, force: true })
+    },
+    { timeout: 400_000 },
+  ],
 })
 
 type Scrolled = { scrollTop: number; scrollHeight: number }
