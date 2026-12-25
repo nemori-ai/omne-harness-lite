@@ -1,5 +1,6 @@
-// node scripts/build.ts [--trial]: compiles the helper and puts its app together. `--trial` signs it as the hand of
-// the testbed, which the owner of this machine already gave both permissions: for tests here, never for a release.
+// node scripts/build.ts [--trial [--first-here]]: compiles the helper and puts its app together. `--trial` signs it as the
+// hand of the testbed, which has both permissions here: for tests, never for a release. `--first-here`, once on a machine
+// that gave it none yet, makes the identity to give them to.
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -23,7 +24,7 @@ const plist = ({ name, bundle }: Signing) => `<?xml version="1.0" encoding="UTF-
 </dict></plist>
 `
 
-export function buildHelper(as: Signing): void {
+export function buildHelper(as: Signing, first = false): void {
   const contents = join(appPath(as), 'Contents')
   rmSync(appPath(as), { recursive: true, force: true })
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
@@ -45,11 +46,14 @@ export function buildHelper(as: Signing): void {
     ],
     { stdio: 'inherit' },
   )
-  signApp(appPath(as), as)
+  signApp(appPath(as), as, first)
 }
 
 if (import.meta.main) {
   if (process.platform !== 'darwin')
     process.stdout.write('the helper is built on macOS only: skipped\n')
-  else buildHelper(process.argv.includes('--trial') ? TRIAL : HELPER)
+  else {
+    const asked = new Set(process.argv.slice(2))
+    buildHelper(asked.has('--trial') ? TRIAL : HELPER, asked.has('--first-here'))
+  }
 }
