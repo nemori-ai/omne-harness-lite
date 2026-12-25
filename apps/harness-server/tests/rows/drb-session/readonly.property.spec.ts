@@ -39,7 +39,7 @@ type Around =
 type Click = Readonly<{
   t: 'click'
   who: Session
-  how: 'free' | 'remove' | 'attach' | 'let one' | 'let all' | 'elsewhere' | 'nowhere'
+  how: 'free' | 'remove' | 'attach' | 'let one' | 'let all' | 'elsewhere' | 'nowhere' | 'the DRB'
   dir: Dir
   late: Agent | Around | null
 }>
@@ -228,17 +228,24 @@ async function played(steps: readonly Step[]): Promise<readonly string[]> {
             return { kind: await world.reselect(who, { kind: 'resource', ref: at }, looked) }
           case 'nowhere':
             return { kind: await world.reselect(who, { kind: 'none' }, looked) }
+          case 'the DRB':
+            return { kind: await world.reselect(who, { kind: 'drb', drb: outer }, looked) }
         }
       }
       const answer = await world.stopAfter(again ? Number.POSITIVE_INFINITY : (stop ?? 99), run)
       const sure = answer?.kind === 'done'
-      const whole = how === 'let all' || how === 'elsewhere' || how === 'nowhere'
+      const stays =
+        how === 'let all' || (how === 'the DRB' && from.kind === 'drb' && from.drb === outer)
+      const whole = stays || how === 'elsewhere' || how === 'nowhere' || how === 'the DRB'
       if (how === 'let one') {
         // Which one the client shows first is its own: what it let go of is not told apart here.
-        oracle.let(who, seen, null, false)
+        oracle.let(who, seen, null, false, { stays: true })
         sharp = false
       } else if (answer === null || sure)
-        oracle.let(who, seen, whole ? null : at.identity, sure, how === 'remove')
+        oracle.let(who, seen, whole ? null : at.identity, sure, {
+          takes: how === 'remove',
+          stays,
+        })
       const drb = from.kind === 'drb' ? from.drb : null
       if (drb !== null && (how === 'free' || how === 'remove' || how === 'attach')) {
         const now = (await world.drbs()).get(drb)?.definition.revision
@@ -353,6 +360,7 @@ const click: fc.Arbitrary<Click> = fc.record({
     'let all',
     'elsewhere',
     'nowhere',
+    'the DRB',
   ),
   dir,
   late: fc.oneof(

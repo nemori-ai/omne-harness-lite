@@ -25,7 +25,7 @@ import {
   type SleepPolicy,
   type TenantId,
 } from '@omne-harness/drb-contract'
-import { graphUnder, type DrbTxn } from '../txn.ts'
+import { drbsIn, graphAround, type DrbTxn } from '../txn.ts'
 import { oweSubscriptions } from './subscribe.ts'
 
 export type NewDrb = Readonly<{
@@ -131,7 +131,7 @@ export type AdjustCommand = Readonly<{
 /** Adjusts a DRB at the revision the caller read; the member graph is judged and written in this one transaction. */
 export function adjustDrb(txn: DrbTxn, command: AdjustCommand): AdjustResult {
   const { id, expected, change, by, through, at } = command
-  const tenant = graphUnder(txn, id)
+  const tenant = graphAround(txn, [id, ...drbsIn(change.add ?? [])])
   const barred = barredFrom(tenant.get(id), by)
   if (barred !== null) return { kind: 'refused', refusal: barred }
   const result = decideAdjust(tenant, id, expected, change, by, at)

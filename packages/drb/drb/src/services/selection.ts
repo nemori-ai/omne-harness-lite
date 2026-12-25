@@ -34,7 +34,7 @@ function answerOf(result: AdoptResult): Outcome<Adopted> {
 /** What a consumer that selected a DRB gets from it now: each member asked once, and one that gives nothing takes nothing from the others. */
 export function createSelection(deps: DrbDependencies) {
   async function of(asker: Asker, id: DrbId): Promise<Outcome<Selection>> {
-    const live = await liveOf(deps, asker)
+    const live = await liveOf(deps, asker, [id])
     if (live.kind !== 'done') return live
     const { tenant, asking } = live.value
     const drb = tenant.get(id)
@@ -57,7 +57,7 @@ export function createSelection(deps: DrbDependencies) {
     marks: (asker: Asker, drbs: readonly DrbId[], carried: readonly string[]) =>
       marksOf(deps, asker, drbs, carried),
     async changed(asker: Asker, id: DrbId): Promise<Outcome<Changed | null>> {
-      const live = await liveOf(deps, asker)
+      const live = await liveOf(deps, asker, [id])
       return live.kind === 'done' ? done(lastChanged(live.value.tenant, id)) : live
     },
     /** The first answer under a key is the one it keeps, with what gave nothing then; a later run asks anew under its own. */

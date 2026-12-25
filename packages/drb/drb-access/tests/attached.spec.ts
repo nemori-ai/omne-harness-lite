@@ -191,6 +191,10 @@ describe('what is attached to a session, for the row of the workspaces', () => {
     const use = { tenant: TENANT, session: SESSION, drb, controlId: 'u', frees: [later.mark] }
     expect((await w.call('use', use)).outcome).toBe('succeeded')
     expect((await w.read()).held).toEqual([])
+    w.ports.marks.set(SESSION, [seen])
+    const leave = { tenant: TENANT, session: SESSION, controlId: 'l', frees: [seen.mark] }
+    expect((await w.call('leave', leave)).outcome).toBe('succeeded')
+    expect((await w.read()).held).toEqual([])
   })
 
   it('has succeeded though how it stands since cannot be read', async () => {

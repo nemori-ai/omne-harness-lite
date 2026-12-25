@@ -1,4 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { withinScope } from '@omne-harness/execution-environment-contract'
+import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import type {
   AttachedNow,
@@ -101,6 +103,18 @@ async function attachedNow(
   return attached === undefined ? {} : { attached }
 }
 
+/** Whether each may be written is what the step may do in it, whatever its marks say. */
+function writtenIn(value: WorkingDirectory, reading: AttachedReading): AttachedReading {
+  if (value.state === 'unusable' || reading.attached === undefined) return reading
+  const attached = reading.attached.map((each): AttachedNow => {
+    if (each.standing.state !== 'usable') return each
+    const { directory } = each.standing
+    const writable = withinScope(value.files, 'write', directory, hostPathStyle())
+    return { ...each, workspace: { ...each.workspace, writable } }
+  })
+  return { ...reading, attached }
+}
+
 /** The selection a session's work shows, with the directory a step beginning now would verify. */
 export function selectionsOf(ports: SelectionPorts): ResourceSelections {
   return {
@@ -120,7 +134,7 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
         kind: 'read',
         selection,
         directory,
-        ...attached,
+        ...('unavailable' in held ? attached : writtenIn(held, attached)),
         ...('unavailable' in held ? {} : keptFromWriting(held)),
         revision: String(work.ok.revision),
       }

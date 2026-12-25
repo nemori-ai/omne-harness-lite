@@ -63,21 +63,24 @@ type World = Readonly<{
   standing?: WorkStanding
 }>
 
+type Listing = Parameters<SessionDirectory<unknown>['list']>[0]
+
 function reads(world: World) {
-  const listed: unknown[] = []
-  const directory = {
-    async list(input: { principal: unknown; after: string | null }) {
-      listed.push(input.principal)
-      if (world.pages === 'refused') return fail({ kind: 'denied' })
-      const page = world.pages[input.after === null ? 0 : Number(input.after)]
-      return succeed(page!)
-    },
-  } as unknown as SessionDirectory<unknown>
+  const listed: Pick<Listing, 'principal' | 'filter'>[] = []
+  const asked: string[] = []
+  const list = async ({ principal, after, filter }: Listing) => {
+    listed.push({ principal, ...(filter === undefined ? {} : { filter }) })
+    if (world.pages === 'refused') return fail({ kind: 'denied' })
+    const page = world.pages[after === null ? 0 : Number(after)]
+    return succeed(page!)
+  }
+  const directory = { list, listArchived: list } as unknown as SessionDirectory<unknown>
   const port: ConsumerReads = {
     system: SYSTEM,
     directory: () => directory,
     session: {
       async stands(_tenant, session) {
+        asked.push(session)
         const stands = world.works[session]
         if (stands === undefined) return { kind: 'read', value: { kind: 'absent' } }
         return stands === 'away'
@@ -93,7 +96,7 @@ function reads(world: World) {
     targets: { check: async () => ({ kind: 'unavailable' }) },
     workspaces: () => undefined,
   }
-  return { port, listed }
+  return { port, listed, asked }
 }
 
 const page = (
@@ -139,68 +142,97 @@ describe('whether a session works now, as Session itself judges whether a Run go
   })
 })
 
+const chosen = (
+  session: string,
+  at: string | null,
+  drb: string | null,
+  working = false,
+): SessionListItem => ({ ...item(session, at), selects: { drb, working } })
+
 describe('the consumers port: the sessions not archived that selected a DRB now', () => {
-  it('answers the sessions that selected this DRB over every page, each with when it went idle, null while busy', async () => {
-    const { port, listed } = reads({
+  it('answers the sessions the directory says selected these DRBs over every page, each with when it went idle, null while it works; it asks none of them', async () => {
+    const { port, listed, asked } = reads({
       pages: [
-        page([item('ses_1', '2026-11-30T10:00:00.000Z'), item('ses_2', null)], '1'),
-        page([item('ses_3', '2026-11-30T11:00:00Z'), item('ses_4', null)]),
+        page(
+          [chosen('ses_1', '2026-11-30T10:00:00.000Z', DRB), chosen('ses_2', null, DRB, true)],
+          '1',
+        ),
+        page([chosen('ses_3', '2026-11-30T11:00:00Z', OTHER_DRB)]),
       ],
-      works: {
-        ses_1: selecting(DRB),
-        ses_2: selecting(DRB, true),
-        ses_3: selecting(DRB),
-        ses_4: selecting(OTHER_DRB),
-      },
+      works: {},
     })
+    expect(await sessionConsumers(port).using(TENANT, [DRB, OTHER_DRB])).toEqual({
+      kind: 'read',
+      value: [
+        { ref: 'ses_1', drb: DRB, idleSince: '2026-11-30T10:00:00.000Z' },
+        { ref: 'ses_2', drb: DRB, idleSince: null },
+        { ref: 'ses_3', drb: OTHER_DRB, idleSince: '2026-11-30T11:00:00.000Z' },
+      ],
+    })
+    const asks = { principal: SYSTEM, filter: { drbs: [DRB, OTHER_DRB] } }
+    expect(listed).toEqual([asks, asks])
+    expect(asked).toEqual([])
+  })
+
+  it('asks by its name only a session the directory does not know the selection of', async () => {
+    const { port, asked } = reads({
+      pages: [
+        page([
+          chosen('ses_1', '2026-11-30T10:00:00.000Z', null),
+          chosen('ses_2', null, null),
+          chosen('ses_3', null, null),
+          chosen('ses_4', '2026-11-30T10:00:00.000Z', DRB),
+        ]),
+      ],
+      works: { ses_1: selecting(DRB), ses_2: selecting(OTHER_DRB) },
+    })
+    const idleSince = '2026-11-30T10:00:00.000Z'
     expect(await sessionConsumers(port).using(TENANT, [DRB])).toEqual({
       kind: 'read',
       value: [
-        { ref: 'ses_1', idleSince: '2026-11-30T10:00:00.000Z' },
-        { ref: 'ses_2', idleSince: null },
-        { ref: 'ses_3', idleSince: '2026-11-30T11:00:00.000Z' },
+        { ref: 'ses_1', drb: DRB, idleSince },
+        { ref: 'ses_4', drb: DRB, idleSince },
       ],
     })
-    expect(listed).toEqual([SYSTEM, SYSTEM])
+    expect(asked).toEqual(['ses_1', 'ses_2', 'ses_3'])
   })
 
-  it('answers none when no session selected it, a workspace or nothing included', async () => {
-    const { port } = reads({
-      pages: [page([item('ses_1', null), item('ses_2', null)])],
-      works: { ses_1: selecting(null), ses_2: selecting(OTHER_DRB) },
+  it('answers which DRBs an archived session still selects', async () => {
+    const { port, listed } = reads({
+      pages: [page([chosen('ses_1', null, DRB), chosen('ses_2', null, DRB)])],
+      works: {},
     })
-    expect(await sessionConsumers(port).using(TENANT, [DRB])).toEqual({ kind: 'read', value: [] })
+    const kept = await sessionConsumers(port).kept(TENANT, 'any')
+    expect(kept).toEqual({ kind: 'read', value: new Set([DRB]) })
+    expect(listed).toEqual([{ principal: SYSTEM, filter: { drbs: 'any' } }])
   })
 
-  it('answers unavailable when the directory, a page, or one session cannot be read: unread is not none', async () => {
-    const consumers = (world: World) => sessionConsumers(reads(world).port)
-    expect(await consumers({ pages: 'refused', works: {} }).using(TENANT, [DRB])).toEqual({
+  it('answers unavailable when the directory, a page, or a session it has to ask cannot be read: unread is not none', async () => {
+    const using = (world: World) => sessionConsumers(reads(world).port).using(TENANT, [DRB])
+    expect(await using({ pages: 'refused', works: {} })).toEqual({
       kind: 'unavailable',
       reason: 'the session directory answered denied',
     })
-    expect(
-      await consumers({ pages: [page([], null, 'partial')], works: {} }).using(TENANT, [DRB]),
-    ).toEqual({ kind: 'unavailable', reason: 'the session directory gave a partial list' })
-    expect(
-      await consumers({ pages: [page([item('ses_1', null)])], works: { ses_1: 'away' } }).using(
-        TENANT,
-        [DRB],
-      ),
-    ).toEqual({ kind: 'unavailable', reason: 'session ses_1 answered unavailable' })
-    expect(
-      await consumers({
-        pages: [page([item('ses_1', null)])],
-        works: { ses_1: selecting(DRB) },
-      }).using(TENANT, [DRB]),
-    ).toEqual({ kind: 'unavailable', reason: 'session ses_1 has no last activity time' })
+    expect(await using({ pages: [page([], null, 'partial')], works: {} })).toEqual({
+      kind: 'unavailable',
+      reason: 'the session directory gave a partial list',
+    })
+    const unknown = [page([chosen('ses_1', null, null)])]
+    expect(await using({ pages: unknown, works: { ses_1: 'away' } })).toEqual({
+      kind: 'unavailable',
+      reason: 'session ses_1 answered unavailable',
+    })
+    expect(await using({ pages: [page([chosen('ses_1', null, DRB)])], works: {} })).toEqual({
+      kind: 'unavailable',
+      reason: 'session ses_1 has no last activity time',
+    })
     const absent = sessionConsumers({
       ...reads({ pages: [], works: {} }).port,
       directory: () => undefined,
     })
-    expect(await absent.using(TENANT, [DRB])).toEqual({
-      kind: 'unavailable',
-      reason: 'the session directory is not there',
-    })
+    const gone = { kind: 'unavailable', reason: 'the session directory is not there' }
+    expect(await absent.using(TENANT, [DRB])).toEqual(gone)
+    expect(await absent.kept(TENANT, [DRB])).toEqual(gone)
   })
 
   it('reads the DRB one session selected, null for a workspace or nothing', async () => {

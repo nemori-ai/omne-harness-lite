@@ -1,6 +1,5 @@
 import {
   decideOnlyFor,
-  selectedDrb,
   type Actor,
   type Asker,
   type Consumers,
@@ -15,25 +14,20 @@ import { sleep } from './life.ts'
 
 type Uses = Readonly<{ works: boolean; kept: boolean }>
 
-/** Whether a consumer works in it, and whether an archived one still selects it: those that ever used it are asked, each what it selects now. */
+/** Whether a consumer works in it, and whether an archived one still selects it. One its record holds to use it works in it, whatever the list of who selects what says yet. */
 async function usesOf(
   consumers: Consumers,
-  asker: Asker,
+  { tenant }: Asker,
   id: DrbId,
-  those: ReadonlySet<string>,
+  recorded: readonly string[],
 ): Promise<Outcome<Uses>> {
-  const uses = { works: false, kept: false }
-  for (const consumer of those) {
-    const stood = await consumers.stands(asker.tenant, consumer)
-    if (stood.kind === 'unavailable') return unavailable(stood.reason)
-    const { value } = stood
-    if (value.kind === 'absent' || selectedDrb(value.selected) !== id) continue
-    if (value.archived) uses.kept = true
-    else return done({ works: true, kept: false })
-  }
-  const using = await consumers.using(asker.tenant, [id])
+  if (recorded.length > 0) return done({ works: true, kept: false })
+  const using = await consumers.using(tenant, [id])
   if (using.kind === 'unavailable') return unavailable(using.reason)
-  return done({ ...uses, works: using.value.length > 0 })
+  if (using.value.length > 0) return done({ works: true, kept: false })
+  const kept = await consumers.kept(tenant, [id])
+  if (kept.kind === 'unavailable') return unavailable(kept.reason)
+  return done({ works: false, kept: kept.value.has(id) })
 }
 
 /** One DRB only for one consumer takes its step: awake while a session works in it, asleep while none does, and not listed once none selects it. Who uses it is told elsewhere: anything recorded here since it was read leaves it for the next pass, as does what cannot be read. */
@@ -46,19 +40,19 @@ export async function tend(
   if (life.state !== 'open' || onlyFor === undefined) return done('stay')
   const { consumers } = deps.ports()
   if (consumers === undefined) return unavailable(NO_PORT('consumers'))
-  const ever = await deps.store.usedEver(asker.tenant, id)
-  if (ever.kind === 'unavailable') return unread(ever)
+  const users = await deps.store.users(asker.tenant, id)
+  if (users.kind === 'unavailable') return unread(users)
   const owing = await deps.store.outbox(asker.tenant)
   if (owing.kind === 'unavailable') return unread(owing)
   const owed = owing.value.some(item => item.kind === 'select' && item.drb === id)
-  const uses = await usesOf(consumers, asker, id, new Set([onlyFor, ...ever.value.consumers]))
+  const uses = await usesOf(consumers, asker, id, users.value.consumers)
   if (uses.kind !== 'done') return uses
   const sleeping = life.sleep === 'sleeping'
   const step = decideOnlyFor({ ...uses.value, sleeping, unused: life.unused === true, owed })
   if (step === 'stay') return done(step)
   const to = step === 'wake' ? 'awake' : 'sleeping'
   const answer = await sleep(deps, asker, by, id, to, {
-    seenSeq: ever.value.seq,
+    seenSeq: users.value.seq,
     ...(step === 'hide' ? { unused: true } : {}),
   })
   if (answer.kind !== 'done') return answer
@@ -66,18 +60,20 @@ export async function tend(
   return done(now.state === 'open' && now.sleep === to ? step : 'stay')
 }
 
-/** The DRBs only for one consumer that a change of what this one selects may touch: its own, and those it left. */
+/** The DRBs only for one consumer that a change of what this one selects may touch: its own that somebody selected so far, the one it selects now, and those it left. */
 export async function tendAround(
   deps: DrbDependencies,
   asker: Asker,
   by: Actor,
   consumer: string,
+  to: DrbId | null,
   left: readonly DrbId[],
 ): Promise<Outcome<null>> {
   const own = await deps.store.onlyFor(asker.tenant, consumer)
   if (own.kind === 'unavailable') return unread(own)
   const drbs = new Map(own.value.map(drb => [drb.id, drb]))
-  for (const id of left) {
+  for (const id of [...(to === null ? [] : [to]), ...left]) {
+    if (drbs.has(id)) continue
     const read = await deps.store.get(asker.tenant, id)
     if (read.kind === 'unavailable') return unread(read)
     if (read.value !== null) drbs.set(id, read.value)

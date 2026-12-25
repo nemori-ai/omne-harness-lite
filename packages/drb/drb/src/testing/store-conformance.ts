@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {
   intentKey,
   wantedKey,
+  type DrbId,
   type Feed,
   type Intent,
   type MemberId,
@@ -10,6 +11,7 @@ import {
   type SettleEvent,
   type Written,
 } from '@omne-harness/drb-contract'
+import type { InUse } from '../store.ts'
 import type { CreateCommand } from '../transactions/manage.ts'
 import type { SubscriptionCommand } from '../transactions/subscribe.ts'
 import {
@@ -25,6 +27,7 @@ import {
   ROLE,
   committed,
   value,
+  idsInUse,
   creation,
   closing,
   operation,
@@ -67,10 +70,7 @@ export const storeConformance: readonly StoreCase[] = [
         await store.create(T1, { ...creation('c'), request: 'req-a', intent: 'something else' }),
       )
       assert.equal(other.kind === 'refused' && other.refusal.code, 'request-conflict')
-      assert.deepEqual(
-        value(await store.live(T1)).map(drb => drb.id),
-        [id('a')],
-      )
+      assert.deepEqual(await idsInUse(store, T1), [id('a')])
       assert.deepEqual(
         value(await store.records(T1, id('a'), 0, 10)).map(entry => [entry.seq, entry.what]),
         [[1, { kind: 'created', revision: 1 }]],
@@ -100,12 +100,7 @@ export const storeConformance: readonly StoreCase[] = [
         value(await store.records(T1, id('d'), 0, 10)).map(entry => entry.what.kind),
         ['derived'],
       )
-      assert.deepEqual(
-        value(await store.live(T1))
-          .map(drb => drb.id)
-          .sort(),
-        [id('c'), id('d')],
-      )
+      assert.deepEqual(await idsInUse(store, T1), [id('c'), id('d')])
     },
   },
   {
@@ -161,7 +156,7 @@ export const storeConformance: readonly StoreCase[] = [
       const store = await create()
       committed(await store.create(T1, creation('a')))
       assert.equal(value(await store.get(T2, id('a'))), null)
-      assert.deepEqual(value(await store.live(T2)), [])
+      assert.deepEqual(await idsInUse(store, T2), [])
       assert.deepEqual(value(await store.list(T2, { state: 'open', text: '', limit: 10 })), {
         drbs: [],
         unnamed: 0,
@@ -415,12 +410,7 @@ export const storeConformance: readonly StoreCase[] = [
       )
       assert.deepEqual(value(await store.records(T1, id('a'), 0, 10)), [])
       assert.equal(value(await store.get(T1, id('a')))?.life.state, 'deleted')
-      assert.deepEqual(
-        value(await store.live(T1))
-          .map(drb => drb.id)
-          .sort(),
-        [id('b'), id('r')],
-      )
+      assert.deepEqual(await idsInUse(store, T1), [id('b')])
       assert.deepEqual(
         value(await store.outbox(T1))
           .filter(item => item.id.includes(id('a')))
@@ -711,19 +701,103 @@ export const storeConformance: readonly StoreCase[] = [
         value(await store.usedBy(T1, 's1')),
         value(await store.usedBy(T1, 's2')),
         value(await store.usedBy(T1, 's3')),
-        value(await store.usersOf(T1, id('a'))),
-        value(await store.usersOf(T1, id('c'))),
+        value(await store.users(T1, id('a'))),
+        value(await store.users(T1, id('c'))),
         value(await store.usedBy(T2, 's1')),
+      ]
+      const [C, GONE] = [
+        { seq: 4, consumers: ['s1'] },
+        { seq: 0, consumers: [] },
       ]
       const before = await read()
       committed(await store.close(T1, closing('c', { action: 'delete' })))
       assert.deepEqual(
         [before, await read()],
         [
-          [[id('b'), id('c')], [id('a')], [], ['s2'], ['s1'], []],
-          [[id('b')], [id('a')], [], ['s2'], [], []],
+          [[id('b'), id('c')], [id('a')], [], { seq: 4, consumers: ['s2'] }, C, []],
+          [[id('b')], [id('a')], [], { seq: 4, consumers: ['s2'] }, GONE, []],
         ],
       )
+    },
+  },
+  {
+    name: 'around a DRB is what it holds or held and what holds it, however far, the deleted ones too; no other is read with it, nor one that nobody selects any more',
+    async run(create) {
+      const store = await create()
+      const only = { ...creation('hidden', [inner('mid')]), title: '', onlyFor: 's9' }
+      const all = [
+        creation('leaf', [dir('/w1')]),
+        creation('mid', [inner('leaf')]),
+        creation('top', [inner('mid'), inner('side')]),
+        creation('other', [dir('/w1')]),
+        creation('side'),
+      ]
+      for (const each of [all[0]!, all[1]!, all[4]!, all[2]!, all[3]!, only as CreateCommand])
+        committed(await store.create(T1, each))
+      const around = async (...names: string[]) =>
+        value(await store.around(T1, names.map(id)))
+          .map(drb => drb.id)
+          .sort()
+      const ids = (...names: string[]) => names.map(id).sort()
+      assert.deepEqual(await around('mid'), ids('mid', 'top', 'side', 'leaf', 'hidden'))
+      assert.deepEqual(await around('other', 'none'), ids('other'))
+      const hide = { to: 'sleeping', unused: true, by: PERSON, at: at(3) } as const
+      committed(await store.sleep(T1, { ...hide, id: id('hidden') }))
+      assert.deepEqual(await around('leaf'), ids('leaf', 'mid', 'top', 'side'))
+      assert.deepEqual(await around('hidden'), ids('hidden', 'mid', 'leaf'))
+      committed(await store.close(T1, closing('mid', { action: 'delete' })))
+      assert.deepEqual(await around('top'), ids('top', 'mid', 'side'))
+      assert.deepEqual(await around('leaf'), ids('leaf'))
+      const gone = value(await store.around(T1, [id('top')])).find(drb => drb.id === id('mid'))
+      assert.equal(gone?.life.state, 'deleted')
+      const take = { id: id('top'), expected: 1, change: { remove: [m(1)] }, by: PERSON, at: at(4) }
+      committed(await store.adjust(T1, take))
+      assert.deepEqual(await around('top'), ids('top', 'side'))
+      assert.deepEqual(value(await store.around(T2, [id('top')])), [])
+    },
+  },
+  {
+    name: 'a pass reads every DRB in use once, page after page, with how it stands and who its record holds to use it; not one that is closed, nor one that nobody selects any more',
+    async run(create) {
+      const store = await create()
+      const idle = { sleep: { kind: 'idle', afterMinutes: 5 } } as const
+      for (const name of ['a', 'b', 'c', 'r']) committed(await store.create(T1, creation(name)))
+      committed(await store.create(T1, creation('d', [], idle)))
+      for (const name of ['e', 'f'])
+        committed(
+          await store.create(T1, { ...creation(name), title: '', onlyFor: 's1' } as CreateCommand),
+        )
+      const marks = [
+        ['a', 's1', 'used'],
+        ['a', 's2', 'used'],
+        ['a', 's1', 'left'],
+        ['e', 's1', 'used'],
+      ] as const
+      for (const [drb, consumer, kind] of marks)
+        committed(
+          await store.note(T1, { drb: id(drb), by: BY, at: at(2), what: { kind, consumer } }),
+        )
+      const sleep = { to: 'sleeping', by: PERSON, at: at(3) } as const
+      committed(await store.sleep(T1, { ...sleep, id: id('b') }))
+      committed(await store.sleep(T1, { ...sleep, id: id('f'), unused: true }))
+      committed(await store.close(T1, closing('r')))
+      const found = []
+      for (let after: DrbId | null = null; ;) {
+        const page: readonly InUse[] = value(await store.inUse(T1, after))
+        if (page.length === 0) break
+        found.push(...page)
+        after = page.at(-1)!.id
+      }
+      const plain = { onlyFor: false, sleeping: false, idles: false, users: [] }
+      assert.deepEqual(found, [
+        { ...plain, id: id('a'), users: ['s2'] },
+        { ...plain, id: id('b'), sleeping: true },
+        { ...plain, id: id('c') },
+        { ...plain, id: id('d'), idles: true },
+        { ...plain, id: id('e'), onlyFor: true, users: ['s1'] },
+      ])
+      const mine = value(await store.onlyFor(T1, 's1')).map(drb => drb.id)
+      assert.deepEqual(mine, [id('e')])
     },
   },
   {

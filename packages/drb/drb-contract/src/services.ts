@@ -139,7 +139,7 @@ export type DrbView = Readonly<{
   standing: Standing
   members: readonly MemberView[] | null
   aggregate: Aggregate | null
-  users: PortRead<readonly Consumer[]>
+  users: PortRead<readonly Omit<Consumer, 'drb'>[]>
   subscribers: PortRead<readonly string[]>
   follows: readonly Follow[]
   recorded: number

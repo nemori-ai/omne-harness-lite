@@ -79,7 +79,9 @@ type Held = Awaited<ReturnType<typeof heldNow<unknown>>>
 type Issued = Readonly<{ ok: unknown }> | Readonly<{ failure: Pick<SessionFailure, 'kind'> }>
 export type SessionSidePorts = Readonly<{
   principalOf(tenant: TenantId, session: SessionId): Promise<Issued | undefined>
-  readWork(access: Access): ReturnType<SessionWork<unknown>['readWork']> | undefined
+  readWork(
+    access: Access & Readonly<{ opensAtRest: true }>,
+  ): ReturnType<SessionWork<unknown>['readWork']> | undefined
   management(): Pick<SessionManagement<unknown>, 'change'> | undefined
   queryOperation(): SessionWork<unknown>['queryOperation'] | undefined
   held(access: Access, work: WorkSnapshot): Promise<Held | undefined>
@@ -130,7 +132,7 @@ function unpacked(input: SelectionChange): SelectionChange {
 
 export function sessionOps(ports: SessionSidePorts) {
   async function stands(access: Access): Promise<PortRead<SessionStands>> {
-    const work = await ports.readWork(access)
+    const work = await ports.readWork({ ...access, opensAtRest: true })
     if (work === undefined) return NOT_THERE
     if ('failure' in work) return unread(`session ${access.session} answered ${work.failure.kind}`)
     const facts = workFactsOf(work.ok)
@@ -142,7 +144,7 @@ export function sessionOps(ports: SessionSidePorts) {
   }
 
   async function held(access: Access): Promise<PortRead<readonly CarriedMark[]>> {
-    const work = await ports.readWork(access)
+    const work = await ports.readWork({ ...access, opensAtRest: true })
     if (work === undefined) return NOT_THERE
     if ('failure' in work) return unread(`session ${access.session} answered ${work.failure.kind}`)
     const carried = await ports.held(access, work.ok)
@@ -184,7 +186,7 @@ export function sessionOps(ports: SessionSidePorts) {
   }
 
   async function note({ wanted, ...access }: AttachedChange): Promise<Answer> {
-    const work = await ports.readWork(access)
+    const work = await ports.readWork({ ...access, opensAtRest: true })
     if (work === undefined) return NOT_THERE
     if ('failure' in work) return unread(`session ${access.session} answered ${work.failure.kind}`)
     const tenant = tenantCodec.encode(access.tenant)

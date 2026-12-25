@@ -10,7 +10,7 @@ import {
   type PortRead,
 } from '@omne-harness/drb-contract'
 import { done, unavailable, unread } from '../outcome.ts'
-import { UNREAD, type DrbDependencies } from './context.ts'
+import { graphOf, UNREAD, type DrbDependencies } from './context.ts'
 import { recordsOf } from './records.ts'
 
 const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
@@ -41,9 +41,9 @@ async function standingAt(
   made: readonly string[],
 ): Promise<PortRead<Standing>> {
   const { consumers, subscriptions, schedules, programCalls } = deps.ports()
-  const all = await deps.store.live(asker.tenant)
+  const all = await graphOf(deps, asker.tenant, [id])
   if (all.kind === 'unavailable') return { kind: 'unavailable', reason: UNREAD }
-  const reached = reachedFrom(new Map(all.value.map(drb => [drb.id, drb])), id)
+  const reached = reachedFrom(all.value, id)
   const [users, subscribers, intending, live] = await Promise.all([
     consumers?.using(asker.tenant, reached) ?? NOTHING,
     subscriptions?.of(asker.tenant, id) ?? NOTHING,

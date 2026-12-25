@@ -19,13 +19,20 @@ import type {
   SettleEvent,
   TenantId,
 } from '@omne-harness/drb-contract'
-import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
+import type { DrbStore, InUse, StoreAnswer, StoreRead } from '../store.ts'
 import { attach, endAttach } from '../transactions/attach.ts'
 import { closeDrb, dropOutbox, writePending } from '../transactions/close.ts'
 import { adjustDrb, createDrb, sleepDrb } from '../transactions/manage.ts'
 import { noteRecord, recordOperation } from '../transactions/operate.ts'
 import { adoptSelection } from '../transactions/select.ts'
-import type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from '../txn.ts'
+import {
+  drbsIn,
+  graphAround,
+  type AdoptedSelection,
+  type DrbTxn,
+  type OperationEntry,
+  type RequestRecord,
+} from '../txn.ts'
 import { writeSubscription } from '../transactions/subscribe.ts'
 import { marksOf, stillUsing } from '../use-records.ts'
 
@@ -79,7 +86,11 @@ export function memoryTxn(facts: TenantFacts): DrbTxn {
   return {
     drb: id => facts.drbs.get(id) ?? null,
     putDrb: drb => void facts.drbs.set(drb.id, drb),
-    live: () => [...facts.drbs.values()].filter(drb => drb.life.state !== 'deleted'),
+    holders: id =>
+      [...facts.drbs.values()].filter(
+        ({ life, definition }) =>
+          life.state === 'open' && life.unused !== true && drbsIn(definition.members).includes(id),
+      ),
     bumpGraph: () => (facts.graph += 1),
     appendRecord(drb: DrbId, at: Instant, by: Actor, what: RecordWhat) {
       const seq = (facts.seqs.get(drb) ?? 0) + 1
@@ -145,6 +156,24 @@ function listIn(facts: TenantFacts, query: ListQuery): Listed {
     : { drbs: named.slice(0, query.limit), unnamed: found.length - named.length }
 }
 
+const usersIn = (facts: TenantFacts, drb: DrbId): readonly string[] =>
+  stillUsing(marksOf(facts.records.get(drb) ?? [])).map(pair => pair.consumer)
+
+const PAGE = 2
+/** A page is short, so that a caller that reads only the first one is found out. */
+function inUseIn(facts: TenantFacts, after: DrbId | null): readonly InUse[] {
+  return [...facts.drbs.values()]
+    .flatMap(({ id, life, definition }) => {
+      if (life.state !== 'open' || life.unused === true || id <= (after ?? '')) return []
+      const sleeping = life.sleep === 'sleeping'
+      const idles = definition.sleep.kind === 'idle'
+      const onlyFor = definition.onlyFor !== undefined
+      return [{ id, onlyFor, sleeping, idles, users: usersIn(facts, id) }]
+    })
+    .sort((a, b) => (a.id < b.id ? -1 : 1))
+    .slice(0, PAGE)
+}
+
 export type MemoryStore = DrbStore &
   Readonly<{
     /** The next commit answers this instead of committing: `unknown` commits it all the same. */
@@ -152,6 +181,8 @@ export type MemoryStore = DrbStore &
     unreadable(on: boolean): void
     commits(): number
     facts(tenant: TenantId): TenantFacts
+    /** Every DRB of the tenant that is not deleted. */
+    stored(tenant: TenantId): readonly Drb[]
   }>
 
 /** The repository in memory, empty or over facts another one had: every script runs on a copy of the tenant's facts that is kept only when it returns. */
@@ -216,12 +247,14 @@ export function createMemoryStore(
       read(tenant, txn => ({ intents: txn.intents(), feeds: txn.feeds(), written: txn.written() })),
     request: (tenant, scope, request) => read(tenant, txn => txn.request(scope, request)),
     get: (tenant, id) => read(tenant, txn => txn.drb(id)),
-    live: tenant => read(tenant, txn => txn.live()),
+    around: (tenant, ids) => read(tenant, txn => [...graphAround(txn, ids).values()]),
+    inUse: (tenant, after) => read(tenant, (_txn, facts) => inUseIn(facts, after)),
     list: (tenant, query) => read(tenant, (_txn, facts) => listIn(facts, query)),
     onlyFor: (tenant, consumer) =>
       read(tenant, (_txn, facts) =>
         [...facts.drbs.values()].filter(
-          drb => drb.life.state === 'open' && drb.definition.onlyFor === consumer,
+          ({ life, definition }) =>
+            life.state === 'open' && life.unused !== true && definition.onlyFor === consumer,
         ),
       ),
     records: (tenant, drb, after, limit) => read(tenant, txn => txn.records(drb, after, limit)),
@@ -238,19 +271,16 @@ export function createMemoryStore(
           .filter(pair => pair.consumer === consumer)
           .map(pair => pair.drb as DrbId),
       ),
-    usersOf: (tenant, drb) =>
-      read(tenant, (_txn, facts) =>
-        stillUsing(marksOf(facts.records.get(drb) ?? [])).map(pair => pair.consumer),
-      ),
-    usedEver: (tenant, drb) =>
-      read(tenant, (_txn, facts) => {
-        const entries = facts.records.get(drb) ?? []
-        const consumers = new Set(marksOf(entries).map(each => each.consumer))
-        return { seq: entries.at(-1)?.seq ?? 0, consumers: [...consumers] }
-      }),
+    users: (tenant, drb) =>
+      read(tenant, (_txn, facts) => ({
+        seq: facts.records.get(drb)?.at(-1)?.seq ?? 0,
+        consumers: usersIn(facts, drb),
+      })),
     failNext: kind => void (failing = kind),
     unreadable: on => void (blind = on),
     commits: () => commits,
     facts: factsOf,
+    stored: tenant =>
+      [...factsOf(tenant).drbs.values()].filter(drb => drb.life.state !== 'deleted'),
   }
 }

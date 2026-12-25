@@ -1,5 +1,4 @@
 import {
-  DRB_KIND,
   marksIn,
   markText,
   parseMark,
@@ -17,29 +16,20 @@ import {
 } from '@omne-harness/drb-contract'
 import { done, unread } from '../outcome.ts'
 import type { DrbStore, StoreRead } from '../store.ts'
-import { liveOf, type DrbDependencies } from './context.ts'
+import { askingOf } from '../asking.ts'
+import type { DrbDependencies } from './context.ts'
 import { gaveByItself } from './told.ts'
 
-/** These DRBs and all they hold or held, the deleted ones too. */
-async function under(
+/** These DRBs and all they hold or held, the deleted ones too: what is marked in one that is gone is kept from being written yet. */
+async function keeping(
   store: DrbStore,
   tenant: TenantId,
-  live: ReadonlyMap<DrbId, Drb>,
   roots: readonly DrbId[],
 ): Promise<StoreRead<ReadonlyMap<DrbId, Drb>>> {
-  const known = new Map<DrbId, Drb>()
-  const seen = new Set(roots)
-  for (const id of seen) {
-    const drb = live.get(id)
-    const read = drb === undefined ? await store.get(tenant, id) : { kind: 'read', value: drb }
-    if (read.kind === 'unavailable') return { kind: 'unavailable' }
-    const { value } = read as Extract<StoreRead<Drb | null>, { kind: 'read' }>
-    if (value === null) continue
-    known.set(id, value)
-    for (const { ref } of [...value.definition.members, ...(value.definition.kept ?? [])])
-      if (ref.kind === DRB_KIND) seen.add(ref.identity as DrbId)
-  }
-  return { kind: 'read', value: known }
+  const read = await store.around(tenant, roots)
+  return read.kind === 'read'
+    ? { kind: 'read', value: new Map(read.value.map(drb => [drb.id, drb])) }
+    : read
 }
 
 /** Whether naming the place a mark is on lets go of it. What a copy keeps from being written goes only with all the rest: naming its source is enough once the copy is gone, and not before. */
@@ -52,11 +42,11 @@ export async function markedPlaces(
   texts: readonly string[],
 ): Promise<Outcome<ReadonlyMap<string, ResourceRef>>> {
   const marks = texts.flatMap(text => parseMark(text) ?? [])
-  const live = await deps.store.live(asker.tenant)
-  if (live.kind === 'unavailable') return unread(live)
-  const tenant = new Map(live.value.map(drb => [drb.id, drb]))
-  const roots = marks.map(({ root }) => root)
-  const known = await under(deps.store, asker.tenant, tenant, roots)
+  const known = await keeping(
+    deps.store,
+    asker.tenant,
+    marks.map(({ root }) => root),
+  )
   if (known.kind === 'unavailable') return unread(known)
   const places = new Map<string, ResourceRef>()
   for (const mark of marks) {
@@ -75,12 +65,10 @@ export async function marksOf(
 ): Promise<Outcome<readonly GivenMark[]>> {
   const marks = carried.flatMap(text => parseMark(text) ?? [])
   if (drbs.length + marks.length === 0) return done([])
-  const live = await liveOf(deps, asker)
-  if (live.kind !== 'done') return live
-  const { tenant, asking } = live.value
   const roots = [...drbs, ...marks.map(({ root }) => root)]
-  const known = await under(deps.store, asker.tenant, tenant, roots)
+  const known = await keeping(deps.store, asker.tenant, roots)
   if (known.kind === 'unavailable') return unread(known)
+  const asking = askingOf(deps.kinds, asker, known.value, deps.kindTimeoutMs)
   const find = (id: DrbId) => known.value.get(id)
   const found = new Map<string, FoundMark>()
   for (const mark of marks) {

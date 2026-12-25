@@ -135,6 +135,14 @@ function marking(entry: Entry, readonly: boolean): Unmarking {
   }
 }
 
+export function markIds(
+  entries: readonly Entry[],
+  what: ResourceRef,
+): NonNullable<PlacedChange['readonly']> {
+  const at = heldAt(entries, what)
+  return typeof at === 'number' ? marking(entries[at]!, true).ids : []
+}
+
 function madeMain(entries: readonly Entry[], at: number, unmarks: boolean): Applied {
   const main = entries.findIndex(gives)
   const entry = entries[at]!

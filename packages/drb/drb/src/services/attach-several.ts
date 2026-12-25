@@ -168,7 +168,7 @@ export async function plannedMake(
     return refused(HAS_ITS_OWN)
   const taken = derive === undefined ? done(null) : await derivedFrom(deps, asker, derive)
   if (taken.kind !== 'done') return taken
-  const copied = await takenOver(now, taken.value?.members ?? [])
+  const copied = await takenOver(deps, asker, now, taken.value?.members ?? [])
   if (copied.kind !== 'done') return copied
   const first = now.selected.kind === 'resource' ? now.entries : []
   const held = (entries: readonly Entry[], { member }: Entry) => attachedAs(entries, member.ref)

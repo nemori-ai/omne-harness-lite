@@ -75,7 +75,7 @@ function stepped({ members }: ReturnType<typeof all>, before: Now = NOTHING) {
   })
   const { places, files, unanswered } = directoriesOf({ members }, before.places)
   const writes = places.flatMap(each => (each.state === 'usable' ? [each.directory] : []))
-  const carried = carriedOn(given, { carried: before.carried, freed: [] }, DRB, writes)
+  const carried = carriedOn(given, { carried: before.carried, moves: [] }, DRB, writes)
   return { unanswered, carried, ...withheld({ places, files, writes }, carried, DRB) }
 }
 const within = (files: FilesReach, effect: FileEffect, path: string) =>
@@ -261,6 +261,29 @@ describe('the marks a session keeps from elsewhere', () => {
     expect(kept(CARRIED_LIMIT + 2, 2).unwritable).toBeUndefined()
   })
 
+  it('are let go of until the session comes again to the DRB they were found through', () => {
+    const mark = `${DRB}/m1#1`
+    const gave = { state: 'given', roots: [{ directory: '/ref', name: 'ref', writable: true }] }
+    const given = [{ mark, ref: { kind: 'x', identity: 'ref' }, name: 'ref', gave, lets: [] }]
+    const all = [{ mark, allows: null }]
+    const some = [{ mark, allows: '/ref/in' }]
+    const here = { drb: DRB, entered: false, frees: [] }
+    const away = { drb: null, entered: false, frees: [] }
+    const back = { drb: DRB, entered: true, frees: [] }
+    const after = (before: Partial<CarriedMark>, ...moves: object[]) => {
+      const carried = [{ mark, name: 'ref', ...before }]
+      const [now] = carriedOn(given as never, { carried, moves: moves as never }, DRB, [])
+      return [now?.freed === true, now?.allows ?? []]
+    }
+    expect(after({}, { ...away, frees: all })).toEqual([true, []])
+    expect(after({ freed: true }, away)).toEqual([true, []])
+    expect(after({}, { ...away, frees: all }, back)).toEqual([false, []])
+    expect(after({ freed: true }, back, away)).toEqual([false, []])
+    expect(after({}, { ...back, frees: all })).toEqual([false, []])
+    expect(after({}, back, { ...here, frees: all })).toEqual([true, []])
+    expect(after({}, { ...away, frees: some }, back)).toEqual([false, ['/ref/in']])
+  })
+
   it('are read with the same reason nothing is written, for a person', () => {
     const marks = Array.from({ length: CARRIED_LIMIT + 2 }, (_, at) => from(at))
     const { roots: _never, ...untold } = from(0)
@@ -268,6 +291,19 @@ describe('the marks a session keeps from elsewhere', () => {
     expect(whyUnwritable(marks.slice(2), DRB)).toBeUndefined()
     expect(whyUnwritable([...marks, untold], DRB)).toEqual({ why: 'untold', name: 'ref 0' })
     expect(whyUnwritable([{ ...untold, freed: true }], DRB)).toBeUndefined()
+  })
+
+  it('leave a place to be written as far as the rest of what is attached lets it be, whatever its own mark says', () => {
+    const [app, ref] = ['/app', '/app/ref'].map((directory, at) => ({
+      ...stepped(all([{ path: directory, readonly: at === 1 }])).places[0]!,
+      member: `m${String(at + 1)}`,
+    }))
+    const at = { files: { write: '/app' }, places: [app!, ref!], writes: ['/app'] }
+    const writable = (marks: readonly CarriedMark[]) =>
+      withheld(at, marks, DRB).places.map(each => each.writable)
+    const mark = { mark: `${DRB}/m2#1`, name: 'ref', roots: [{ root: '/app/ref' }] }
+    expect(writable([mark])).toEqual([true, false])
+    expect(writable([{ ...mark, freed: true }])).toEqual([true, true])
   })
 
   it('say which directory, why it is and what to change instead, as long as nothing in it may be written', () => {

@@ -256,7 +256,7 @@ export async function ownDirectories(
   const stood = await targets.places({ ...input, before: [] })
   if (stood.kind !== 'usable') return stood
   const { places, files } = stood
-  const since = { carried: [], passed: [], freed: [] }
+  const since = { carried: [], passed: [], moves: [] }
   const settled = await targets.withhold({
     ...input,
     since,

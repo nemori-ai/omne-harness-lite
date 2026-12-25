@@ -68,8 +68,9 @@ function started(disk: Disk | null, flaw?: Flaw) {
     stopHere()
   }
   const now = (to: Selecting): Selected => {
-    if (to.kind === 'emptied') return { kind: 'none', emptied: true }
-    return to.kind === 'drb' ? to : { ...to, name: to.ref.identity }
+    if (to.kind === 'drb') return to
+    if (to.kind === 'resource') return { ...to, name: to.ref.identity }
+    return { kind: 'none', emptied: to.kind === 'emptied' }
   }
   const same = (a: Selected, b: Selected) => JSON.stringify(a) === JSON.stringify(b)
   let asked = 0
@@ -79,9 +80,10 @@ function started(disk: Disk | null, flaw?: Flaw) {
     async using(_tenant, drbs) {
       sync()
       const at = selectedDrb(log.selected)
-      const uses = at !== null && drbs.includes(at)
-      return { kind: 'read', value: uses ? [{ ref: HERE, idleSince: null }] : [] }
+      const uses = at !== null && (drbs === 'any' || drbs.includes(at))
+      return { kind: 'read', value: uses ? [{ ref: HERE, drb: at, idleSince: null }] : [] }
     },
+    kept: async () => ({ kind: 'read', value: new Set() }),
     async stands() {
       sync()
       return { kind: 'read', value: { kind: 'there', archived: false, selected: log.selected } }

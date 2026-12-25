@@ -57,7 +57,7 @@ export type DrbDirectoryTargets<P> = Readonly<{
       principal: P
       tenant: TenantId
       drb: string | null
-      since: Pick<SinceLastStep, 'carried' | 'passed' | 'freed'>
+      since: Pick<SinceLastStep, 'carried' | 'passed' | 'moves'>
       standing: Standing | null
     }>,
   ): Promise<

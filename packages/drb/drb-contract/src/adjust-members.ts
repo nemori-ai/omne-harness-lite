@@ -115,7 +115,7 @@ function setReadonly(draft: Draft, id: MemberId, readonly: boolean, by: Actor): 
   const member = draft.members[at] ?? taken!
   if (member.directory !== true) return NO_DIRECTORY
   if (readonly) {
-    if (!marksReading(member)) draft.marked.add(id)
+    draft.marked.add(id)
     return null
   }
   if (!marksReading(member) && !draft.marked.has(id)) {
@@ -182,6 +182,7 @@ function comesBack(draft: Draft, { at, role, ref }: Add, by: Actor): boolean {
   draft.added.push(member.id)
   if (ref.kind === DRB_KIND) draft.touchesGraph = true
   if (by.kind === 'person' && !readsOnly(ref)) setReadonly(draft, member.id, false, by)
+  else if (readsOnly(ref) && !marksReading(taken)) draft.marked.add(member.id)
   return true
 }
 

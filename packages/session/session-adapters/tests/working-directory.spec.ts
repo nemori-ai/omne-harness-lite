@@ -622,9 +622,30 @@ describe('the marks for reading only a session carries from step to step', () =>
     })
     expect(w.asked[0]).toMatchObject({
       drb: null,
-      since: { carried: [OLD], passed: ['drb_1', 'drb_2'], freed: frees },
+      since: {
+        carried: [OLD],
+        passed: ['drb_1', 'drb_2'],
+        moves: [
+          { drb: 'drb_2', entered: true, frees },
+          { drb: null, entered: false, frees: [] },
+        ],
+      },
       standing: { files: inside('/srv/blog'), writes: ['/srv/blog'] },
     })
+  })
+
+  it('tell a DRB it came to from elsewhere from one selected again as it is, and from the one it was made with', async () => {
+    const frees = [{ mark: OLD.mark, allows: null }]
+    const again = { ...toDrb('drb_1'), frees }
+    const w = carrying([toDrb('drb_1'), again, toBlog, toDrb('drb_1')], HELD)
+    await w.refresh()
+    expect(w.asked[0]?.since.moves).toEqual([
+      { drb: null, entered: false, frees: [] },
+      { drb: 'drb_1', entered: true, frees: [] },
+      { drb: 'drb_1', entered: false, frees },
+      { drb: null, entered: false, frees: [] },
+      { drb: 'drb_1', entered: true, frees: [] },
+    ])
   })
 
   it('come from the session it was started from until its first step, and are read whatever scope wrote them last', async () => {

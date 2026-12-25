@@ -18,6 +18,8 @@ const read = <T>(value: T) => ({ kind: 'read', value }) as const
 
 const holds = (outer: string, inner: string) => `${inner}/`.startsWith(`${outer}/`)
 
+const among = (drbs: readonly DrbId[] | 'any', drb: DrbId) => drbs === 'any' || drbs.includes(drb)
+
 type Follow = (asker: Asker, consumer: string, to: DrbId | null) => Promise<unknown>
 
 /** The session side as a double, but for the lines of work: what each consumer selected, what it was asked to select and what it answers. `follow` stands for the session adapter, which tells DRB what a consumer reaches after each selection. */
@@ -48,12 +50,18 @@ export function fakeConsumers(answer: () => PortAnswer) {
     return { kind: 'none', emptied: drb === null }
   }
   const consumers: Omit<Consumers, 'lineOf'> = {
-    async using(_tenant: TenantId, drbs: readonly DrbId[]) {
+    async using(_tenant: TenantId, drbs: readonly DrbId[] | 'any') {
       const using: Consumer[] = []
-      for (const [ref, at] of selected)
-        if (at !== null && drbs.includes(at) && !archived.has(ref) && !gone.has(ref))
-          using.push({ ref, idleSince: idle.get(ref) ?? null })
+      for (const [ref, drb] of selected)
+        if (drb !== null && among(drbs, drb) && !archived.has(ref) && !gone.has(ref))
+          using.push({ ref, drb, idleSince: idle.get(ref) ?? null })
       return read(using)
+    },
+    async kept(_tenant, drbs) {
+      const kept = [...selected].flatMap(([ref, drb]) =>
+        drb !== null && among(drbs, drb) && archived.has(ref) && !gone.has(ref) ? [drb] : [],
+      )
+      return read(new Set(kept))
     },
     async select(asker, by, consumer, to, request, seen, frees = []) {
       const letGo = frees.length === 0 ? {} : { frees }
@@ -69,6 +77,7 @@ export function fakeConsumers(answer: () => PortAnswer) {
       marks.set(consumer, stay)
       const drb = to.kind === 'drb' ? to.drb : null
       selected.set(consumer, drb)
+      if (to.kind === 'none') selected.delete(consumer)
       if (to.kind === 'resource') resources.set(consumer, to.ref)
       else resources.delete(consumer)
       taken.set(key, { kind: 'done' })

@@ -26,7 +26,11 @@ const SNAPSHOT = {
   changes: [],
   revision: 7,
 }
-const ATTACHED = { state: 'attached', directory: '/srv/blog' } as const
+const ATTACHED = {
+  state: 'attached',
+  directory: '/srv/blog',
+  files: { read: ['/'], write: ['/srv/blog'] },
+} as const
 
 const written = (name: string) => ({
   workspace: `wsp_${name}`,
@@ -113,6 +117,19 @@ describe('the selection of a session that stands at a DRB', () => {
       revision: '3',
     })
     expect(now.asked.at(-1)).toBe('drb_00000001')
+  })
+
+  it('says of each workspace whether the step may write in it, not whether a member marks it', async () => {
+    const attached = ['notes', 'blog'].map(name => ({
+      workspace: { ...written(name), writable: name === 'notes' },
+      standing: { state: 'usable', directory: `/srv/${name}` } as const,
+    }))
+    const files = { write: ['/srv/blog'] }
+    const held = { state: 'drb', drb: 'drb_00000001', places: [], directory: '/srv', files }
+    const read = await ports(work, held as never, { attached }).read()
+    expect(
+      read.kind === 'read' && read.attached?.map(({ workspace }) => workspace.writable),
+    ).toEqual([false, true])
   })
 
   it('says why nothing can be written, wherever the session stands', async () => {
@@ -268,7 +285,7 @@ describe('the workspace selection a session access reads', () => {
     expect(await read()).toEqual({
       kind: 'read',
       selection: { kind: 'workspace', workspace: WORKSPACE, attachment: ATTACHMENT },
-      directory: ATTACHED,
+      directory: { state: 'attached', directory: '/srv/blog' },
       attached: [
         {
           workspace: {

@@ -15,7 +15,7 @@ import {
   type Refusal,
   type SettleEvent,
 } from '@omne-harness/drb-contract'
-import { graphOf, graphUnder, type DrbTxn } from '../txn.ts'
+import { graphAround, type DrbTxn } from '../txn.ts'
 import { endIntentsOf } from './subscribe.ts'
 
 export type CloseCommand = Readonly<{
@@ -70,7 +70,7 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const open = drb as Drb
   const wasOpen = open.life.state === 'open'
   const how = action === 'release' ? 'released' : 'deleted'
-  const graph = graphOf(txn)
+  const graph = graphAround(txn, [id])
   const holders = holdersOf(graph, id)
   const revision = open.definition.revision
   if (wasOpen) {
@@ -97,9 +97,8 @@ export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
     return { kind: 'closed', drb: released, before: open, wasOpen, holders }
   }
   const { sleep, members } = open.definition
-  const under = graphUnder(txn, id)
   const kept = [
-    ...members.flatMap(member => keptOf(each => under.get(each), member) ?? []),
+    ...members.flatMap(member => keptOf(each => graph.get(each), member) ?? []),
     ...(open.definition.kept ?? []),
   ]
   const keeping = kept.length === 0 ? {} : { kept }

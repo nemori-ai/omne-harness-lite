@@ -17,16 +17,17 @@ export type PortRead<T> =
   | Readonly<{ kind: 'read'; value: T }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
-export type Consumer = Readonly<{ ref: string; idleSince: Instant | null }>
+export type Consumer = Readonly<{ ref: string; drb: DrbId; idleSince: Instant | null }>
 export type ConsumerLine = Readonly<{ line: string; head: string }>
 export type ConsumerStands =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'there'; archived: boolean; selected: Selected }>
 /** What a person let go of: one mark, by its identity, for one directory or all it keeps (null). */
 export type Freed = Readonly<{ mark: string; allows: string | null }>
-/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change, whatever became of the target since; given what the asker saw, one that changed since is left as it is. What a person let go of is written down in the same commit. What it answers holds after a stop. A consumer may hand its work on to another: `line` names the work, `head` is the one at it now. */
+/** The consumers (sessions) whose selected resource is one of these DRBs now; `kept` are the DRBs that an archived one still selects, which uses none until it comes back. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change, whatever became of the target since; given what the asker saw, one that changed since is left as it is. What a person let go of is written down in the same commit. What it answers holds after a stop. A consumer may hand its work on to another: `line` names the work, `head` is the one at it now. */
 export interface Consumers {
-  using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>
+  using(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<readonly Consumer[]>>
+  kept(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<ReadonlySet<DrbId>>>
   select(
     asker: Asker,
     by: Actor,

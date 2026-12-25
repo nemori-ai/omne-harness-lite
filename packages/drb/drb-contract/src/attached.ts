@@ -10,9 +10,10 @@ export type Selected =
 export const selectedDrb = (selected: Selected): DrbId | null =>
   selected.kind === 'drb' ? selected.drb : null
 
-/** What a consumer is asked to select. `emptied`: all it had is taken away, so nothing is within its reach. */
+/** What a consumer is asked to select. `emptied`: all it had is taken away, so nothing is within its reach. `none`: it selects nothing still, and is not limited. */
 export type Selecting =
   | Readonly<{ kind: 'emptied' }>
+  | Readonly<{ kind: 'none' }>
   | Readonly<{ kind: 'resource'; ref: ResourceRef }>
   | Readonly<{ kind: 'drb'; drb: DrbId }>
 

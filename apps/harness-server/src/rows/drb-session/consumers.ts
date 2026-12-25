@@ -4,6 +4,7 @@ import {
   type Consumer,
   type ConsumerLine,
   type Consumers,
+  type DrbId,
   type Freed,
   type Instant,
   type PortAnswer,
@@ -47,28 +48,54 @@ export const answered = (failure: Readonly<{ kind: string; diagnostic?: string }
   failure.diagnostic === undefined ? failure.kind : `${failure.kind}: ${failure.diagnostic}`
 const read = <T>(value: T): PortRead<T> => ({ kind: 'read', value })
 
-export async function unarchived(
-  reads: Pick<ConsumerReads, 'directory' | 'system'>,
+type Chosen = Readonly<{ item: SessionListItem; drb: DrbId; working: boolean }>
+
+/** The sessions that select one of these DRBs, as the directory keeps them; one it does not know of is asked by its name. */
+async function selecting(
+  { directory, system, session }: Pick<ConsumerReads, 'directory' | 'system' | 'session'>,
   tenant: TenantId,
-): Promise<readonly SessionListItem[] | Unread> {
-  const directory = reads.directory()
-  if (directory === undefined) return unread('the session directory is not there')
-  const items: SessionListItem[] = []
+  drbs: readonly DrbId[] | 'any',
+  how: 'list' | 'listArchived',
+): Promise<readonly Chosen[] | Unread> {
+  const listing = directory()
+  if (listing === undefined) return unread('the session directory is not there')
+  const found: Chosen[] = []
   let after: string | null = null
   do {
-    const page = await directory.list({ principal: reads.system, tenant, after, limit: PAGE })
+    const asked: Parameters<typeof listing.list>[0] = {
+      principal: system,
+      tenant,
+      after,
+      limit: PAGE,
+      filter: { drbs },
+    }
+    const page: Awaited<ReturnType<typeof listing.list>> = await (how === 'list'
+      ? listing.list(asked)
+      : listing.listArchived({ ...asked, from: null, to: null, by: null, titleContains: null }))
     if ('failure' in page) return unread(`the session directory answered ${answered(page.failure)}`)
-    items.push(...page.ok.items)
+    for (const item of page.ok.items) {
+      const { drb = null, working = false } = item.selects ?? {}
+      if (drb !== null) {
+        found.push({ item, drb: drb as DrbId, working })
+        continue
+      }
+      const stood = await session.stands(tenant, item.session)
+      if (stood.kind !== 'read') return stood
+      if (stood.value.kind === 'absent') continue
+      const { selected, busy } = stood.value
+      if (selected.kind === 'drb' && (drbs === 'any' || drbs.includes(selected.drb)))
+        found.push({ item, drb: selected.drb, working: busy })
+    }
     if (page.ok.next === null && page.ok.completeness === 'partial')
       return unread('the session directory gave a partial list')
     after = page.ok.next
   } while (after !== null)
-  return items
+  return found
 }
 
 /** A session is idle from its last activity while it does not work. */
-function idleSince(busy: boolean, item: SessionListItem): Instant | null | Unread {
-  if (busy) return null
+function idleSince({ working, item }: Chosen): Instant | null | Unread {
+  if (working) return null
   const millis = item.lastActivityAt === null ? Number.NaN : Date.parse(item.lastActivityAt)
   if (Number.isNaN(millis)) return unread(`session ${item.session} has no last activity time`)
   return instantSchema.parse(new Date(millis).toISOString())
@@ -92,7 +119,7 @@ async function lineNow(
     : unread(`the work of session ${session} cannot be read now`)
 }
 
-/** DRB's consumers port over Session: the sessions not archived that selected a DRB, each read once. */
+/** DRB's consumers port over Session: who selects a DRB is told by the session directory, so no session is waked for it; what is asked of one session is asked by its name. */
 export function sessionConsumers(reads: ConsumerReads): Consumers {
   const standing = async (
     tenant: DrbTenantId,
@@ -107,23 +134,21 @@ export function sessionConsumers(reads: ConsumerReads): Consumers {
     async using(tenant, drbs) {
       const legal = legalTenant(tenant)
       if (legal === null) return unread('the tenant is no tenant of Session')
-      const items = await unarchived(reads, legal)
-      if ('kind' in items) return items
+      const found = await selecting(reads, legal, drbs, 'list')
+      if ('kind' in found) return found
       const using: Consumer[] = []
-      for (const item of items) {
-        if (item.lifecycle === 'archived') continue
-        const stood = await reads.session.stands(legal, item.session)
-        if (stood.kind !== 'read') return stood
-        const { value } = stood
-        if (value.kind === 'absent')
-          return unread(`session ${item.session} is listed and not there`)
-        const { selected, archived, busy } = value
-        if (archived || selected.kind !== 'drb' || !drbs.includes(selected.drb)) continue
-        const since = idleSince(busy, item)
+      for (const each of found) {
+        const since = idleSince(each)
         if (since !== null && typeof since === 'object') return since
-        using.push({ ref: item.session, idleSince: since })
+        using.push({ ref: each.item.session, drb: each.drb, idleSince: since })
       }
       return read(using)
+    },
+    async kept(tenant, drbs) {
+      const legal = legalTenant(tenant)
+      if (legal === null) return unread('the tenant is no tenant of Session')
+      const found = await selecting(reads, legal, drbs, 'listArchived')
+      return 'kind' in found ? found : read(new Set(found.map(({ drb }) => drb)))
     },
     async selected(tenant, consumer): Promise<PortRead<Selected>> {
       const stood = await standing(tenant, consumer)
@@ -183,6 +208,7 @@ async function declarationOf(
   const by = { who: asker.by.kind === 'agent' ? 'agent' : 'person', session: 'this' } as const
   const none = { kind: 'workspace', value: null, workspaceAttachment: null, by } as const
   const caller = { principal: asker.principal as Principal, tenant }
+  if (to.kind === 'none') return { ...none, attached: [], basis: NO_DRB }
   if (to.kind === 'emptied') return { ...none, emptied: true, attached: [], basis: NO_DRB }
   if (to.kind === 'resource') {
     const target = instanceOf(to.ref)

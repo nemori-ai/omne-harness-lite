@@ -2,8 +2,8 @@ import type { FollowInput, Left, NoteInput, Noted, Outcome } from '@omne-harness
 import {
   admit,
   memberAt,
-  outersOf,
   reach,
+  reachedFrom,
   refusal,
   selectedDrb,
   standingOf,
@@ -17,7 +17,7 @@ import {
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { pathOf } from './address.ts'
 import { createAttached } from './attached.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { graphOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { ported } from './ported.ts'
 import { reconcile } from './reach.ts'
 import { tendAround } from './tend.ts'
@@ -48,12 +48,12 @@ export function createUse(deps: DrbDependencies) {
     if (consumers === undefined) return unavailable(NO_PORT('consumers'))
     const selected = await consumers.selected(asker.tenant, consumer)
     if (selected.kind === 'unavailable') return unavailable(selected.reason)
-    const live = await store.live(asker.tenant)
-    if (live.kind === 'unavailable') return unread(live)
-    const tenant = new Map(live.value.map(each => [each.id, each]))
     const at = selectedDrb(selected.value)
-    const from = at === null ? null : { kind: DRB_KIND, identity: at }
-    return reach(tenant, from).includes(drb) ? done(null) : refused(OUT_OF_REACH)
+    if (at === null) return refused(OUT_OF_REACH)
+    const graph = await graphOf(deps, asker.tenant, [at])
+    if (graph.kind === 'unavailable') return unread(graph)
+    const reached = reach(graph.value, { kind: DRB_KIND, identity: at })
+    return reached.includes(drb) ? done(null) : refused(OUT_OF_REACH)
   }
 
   return {
@@ -96,7 +96,7 @@ export function createUse(deps: DrbDependencies) {
       to: DrbId | null,
     ): Promise<Outcome<null>> {
       const left = await reconcile(deps, asker, by, consumer, to)
-      return left.kind === 'done' ? tendAround(deps, asker, by, consumer, left.value) : left
+      return left.kind === 'done' ? tendAround(deps, asker, by, consumer, to, left.value) : left
     },
 
     subscribe: (asker: Asker, input: FollowInput) =>
@@ -110,15 +110,13 @@ export function createUse(deps: DrbDependencies) {
     },
 
     async usersOf(asker: Asker, drb: DrbId): Promise<Outcome<readonly string[]>> {
-      const live = await liveOf(deps, asker)
-      if (live.kind !== 'done') return live
-      const users = new Set<string>()
-      for (const id of [drb, ...outersOf(live.value.tenant, drb)]) {
-        const ever = await store.usedEver(asker.tenant, id)
-        if (ever.kind === 'unavailable') return unread(ever)
-        for (const consumer of ever.value.consumers) users.add(consumer)
-      }
-      return done([...users])
+      const { consumers } = deps.ports()
+      if (consumers === undefined) return unavailable(NO_PORT('consumers'))
+      const graph = await graphOf(deps, asker.tenant, [drb])
+      if (graph.kind === 'unavailable') return unread(graph)
+      const using = await consumers.using(asker.tenant, reachedFrom(graph.value, drb))
+      if (using.kind === 'unavailable') return unavailable(using.reason)
+      return done(using.value.map(({ ref }) => ref))
     },
 
     /** Hands something over to a named consumer: refused when that one cannot take it, never given to another. */
@@ -147,7 +145,7 @@ export function createUse(deps: DrbDependencies) {
       if (words.trim() === '') return refused(NO_WORDS)
       let member: MemberPath | null = null
       if (input.member !== null) {
-        const live = await liveOf(deps, asker)
+        const live = await liveOf(deps, asker, [drb])
         if (live.kind !== 'done') return live
         const path = pathOf(live.value.tenant, drb, input.member.split('/'))
         if (typeof path === 'string' || memberAt(live.value.tenant, drb, path) === null)

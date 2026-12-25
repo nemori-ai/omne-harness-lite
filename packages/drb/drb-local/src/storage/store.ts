@@ -42,7 +42,8 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     following: tenant => read(tenant, 'following', []),
     request: (tenant, scope, request) => read(tenant, 'request', [scope, request]),
     get: (tenant, id) => read(tenant, 'get', [id]),
-    live: tenant => read(tenant, 'live', []),
+    around: (tenant, ids) => read(tenant, 'around', [ids]),
+    inUse: (tenant, after) => read(tenant, 'inUse', [after]),
     list: (tenant, query) => read(tenant, 'list', [query]),
     onlyFor: (tenant, consumer) => read(tenant, 'onlyFor', [consumer]),
     records: (tenant, drb, after, limit) => read(tenant, 'records', [drb, after, limit]),
@@ -53,8 +54,7 @@ export function storeOver({ commit, read }: StoreWays): DrbStore {
     allPending: tenant => read(tenant, 'allPending', []),
     adoption: (tenant, key) => read(tenant, 'adoption', [key]),
     usedBy: (tenant, consumer) => read(tenant, 'usedBy', [consumer]),
-    usersOf: (tenant, drb) => read(tenant, 'usersOf', [drb]),
-    usedEver: (tenant, drb) => read(tenant, 'usedEver', [drb]),
+    users: (tenant, drb) => read(tenant, 'users', [drb]),
   }
 }
 

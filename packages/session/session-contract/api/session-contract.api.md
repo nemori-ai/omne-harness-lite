@@ -2933,6 +2933,10 @@ export type SessionListItem = Readonly<{
     attendance: Attendance;
     definition: string;
     workspaces?: readonly ListedWorkspace[];
+    selects?: Readonly<{
+        drb: string | null;
+        working: boolean;
+    }>;
     toReference: RelationToReference | null;
 }>;
 export type SessionListFilter = Readonly<{
@@ -2943,6 +2947,7 @@ export type SessionListFilter = Readonly<{
     attendance?: Attendance;
     definition?: string;
     workspace?: string;
+    drbs?: readonly string[] | 'any';
     toReference?: RelationToReference;
 }>;
 export type SessionListPage = Readonly<{
@@ -5079,8 +5084,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:2be0bb37d781ce35cd84e09d1b3b2cc92dfacad74a587dc546c9e48197122d6d";
-export declare const SESSION_RELEASE_DIGEST = "sha256:2be0bb37d781ce35cd84e09d1b3b2cc92dfacad74a587dc546c9e48197122d6d";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:cea77b025e251481a828a779cf058306ccfb3f7773898e3251e690da22ac3743";
+export declare const SESSION_RELEASE_DIGEST = "sha256:cea77b025e251481a828a779cf058306ccfb3f7773898e3251e690da22ac3743";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

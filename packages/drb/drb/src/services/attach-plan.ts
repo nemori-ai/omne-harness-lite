@@ -6,6 +6,7 @@ import {
   holdingOf,
   howOf,
   keepingOf,
+  markIds,
   markReadonly,
   ONLY_A_PERSON,
   placeOf,
@@ -56,7 +57,8 @@ export const instead = (stands: Selecting, entries: readonly Entry[]): Planned =
   named: entries,
 })
 export const asItStands = ({ selected, entries }: Now): Planned => {
-  const stands: Selecting = selected.kind === 'none' ? { kind: 'emptied' } : selected
+  const none = selected.kind === 'none' && !selected.emptied ? 'none' : 'emptied'
+  const stands: Selecting = selected.kind === 'none' ? { kind: none } : selected
   return { ...instead(stands, entries), named: [] }
 }
 
@@ -197,7 +199,10 @@ async function letAway(
   return kept(deps, consumers, asker, now, { ...wanted, after: now.entries, named: [], change })
 }
 
-function namedIn(after: readonly Entry[], { kind, what }: AttachOperation): readonly Entry[] {
+export function namedIn(
+  after: readonly Entry[],
+  { kind, what }: AttachOperation,
+): readonly Entry[] {
   const named = after.filter(each => placeOf(each.member.ref) === placeOf(what))
   if (kind !== 'attach' && kind !== 'replace') return named
   const asked = <T extends Readonly<{ ref: ResourceRef }>>(each: T): T => ({
@@ -220,7 +225,7 @@ export async function planned(
   now: Now,
   input: AttachInput,
 ): Promise<Outcome<Planned>> {
-  const { operation, way } = input
+  const { operation } = input
   const added = await addedBy(now, operation)
   if (added.kind !== 'done') return added
   const whole = wholeOf(now, operation, added.value)
@@ -231,18 +236,52 @@ export async function planned(
     if (away.kind !== 'done') return away
     return away.value === null ? refused(result.refusal) : done(away.value)
   }
-  if (result.kind === 'unchanged') return done(unchanged(now))
+  if (result.kind === 'unchanged') {
+    const again = await markedAgain(consumers, asker, now, operation)
+    if (again.kind !== 'done') return again
+    if (again.value === null) return done(unchanged(now))
+    return changing(deps, consumers, asker, now, input, now.entries, { readonly: again.value })
+  }
   const { entries: after, change } = result
   if (operation.kind === 'set-readonly' && operation.readonly) {
     const unfit = await unmarkable(now.live.asking, operation.what)
     if (unfit !== null) return refused(unfit)
   }
+  return changing(deps, consumers, asker, now, input, after, change)
+}
+
+async function changing(
+  deps: DrbDependencies,
+  consumers: Consumers,
+  asker: Asker,
+  now: Now,
+  { operation, way }: AttachInput,
+  after: readonly Entry[],
+  change: PlacedChange,
+): Promise<Outcome<Planned>> {
   const named = namedIn(after, operation)
   const held = await holdingBy(consumers, asker, now, [operation.kind], way ?? null)
   if (held.kind !== 'done') return held
   const from = sourceOf(now)
   const words = from?.definition ?? NO_WORDS
   return kept(deps, consumers, asker, now, { ...held.value, after, named, change, words, from })
+}
+
+async function markedAgain(
+  consumers: Consumers,
+  asker: Asker,
+  now: Now,
+  operation: AttachOperation,
+): Promise<Outcome<NonNullable<PlacedChange['readonly']> | null>> {
+  if (operation.kind !== 'set-readonly' || !operation.readonly) return done(null)
+  const at = placeOf(operation.what)
+  const gave = placesOf(now.entries).find(each => placeOf(each.ref) === at)?.gave
+  const directory = gave?.state === 'given' ? gave.roots[0]?.directory : undefined
+  if (directory === undefined) return done(null)
+  const held = await consumers.held(asker, now.consumer, [directory])
+  if (held.kind === 'unavailable') return unavailable(held.reason)
+  if (held.value.some(({ over }) => over.length > 0)) return done(null)
+  return done(markIds(now.entries, operation.what))
 }
 
 /** What the kinds say is not done yet in the places a plan takes away. */

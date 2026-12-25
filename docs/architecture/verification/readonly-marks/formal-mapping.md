@@ -42,7 +42,7 @@
 | `Relink` | 路径上出现链接就用不了，不跟过去 | [管理类型](../../../../packages/workspace/SPEC.md#管理类型) |
 | `Arrange`、`Create` | 受理的那一刻带上来源此刻的标记，写明了别的地方也带 | [派发](../../../../packages/dispatch/SPEC.md)、[日程](../../../../packages/schedule/SPEC.md#执行意图与承接) |
 | `PageFree`、`PageSub`、`PageUnnest` | 人在 DRB 上做的：一次提交，每个用着它的会话下一步读到 | [会话挂着的工作区](../../../../packages/drb/SPEC.md#会话挂着的工作区) |
-| `Click`、`ToSession`、`ToDrb`、`Drop` | 人在会话里放开：点的时候记下看到的几枚；先写会话日志，再写 DRB；哪里都能断 | 同上 |
+| `Click`、`ToSession`、`ToDrb`、`Drop` | 人在会话里放开：点的时候记下看到的几枚；先写会话日志，再写 DRB；哪里都能断。整份换走放开的，重新选上那份 DRB 时清掉 | 同上 |
 | `Step` | 一步开始时算一次，和范围一起提交；换选走过一次就一定重写块 | [会话的规格](../../../../packages/session/SPEC.md)的工作目录块 |
 
 ## 性质
@@ -74,6 +74,8 @@
 | `bad-no-inherit`、`bad-inherit-block`、`bad-inherit-named` | 新会话带上来源的；带的是此刻算出的；写明了地方的也带 | 同上 |
 | `bad-by-state` | 放开只由人写下 | 同上 |
 | `bad-by-place` | 放开的是人看到的那几枚，不是送到时那里的全部 | 同上 |
+| `bad-comes-back` | 会话重新选上一份 DRB 时，整份换走放开的里面那几枚重新算 | 同上 |
+| `bad-same` | 再选一次已经选着的那份，只放开没挂着的 | 同上 |
 | `bad-direct` | 直接选着一个工作区时也减 | 同上 |
 | `bad-unmark` | agent 不能把只读改回能写 | 同上 |
 | `bad-delete` | 删除时留着标记 | 同上 |

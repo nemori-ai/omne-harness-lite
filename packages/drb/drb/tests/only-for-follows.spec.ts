@@ -148,6 +148,15 @@ describe('a DRB only for one session, told at once and by each idle pass', () =>
     }
   })
 
+  it('stays awake while the record holds that somebody uses it, though the list of who selects what does not say so yet', async () => {
+    const w = await standing()
+    const { consumers } = w.ports.ports()
+    const none = async () => ({ kind: 'read', value: [] }) as const
+    w.ports.over({ consumers: { ...consumers!, using: none } })
+    valueOf(await w.services.use.moved(ASKER, SYSTEM, HERE, ID))
+    expect([(await w.pass()).slept, await w.life()]).toEqual([[], 'awake'])
+  })
+
   it('is asked after no more by a pass while nobody selects it', async () => {
     const w = await standing()
     w.ports.selected.set(HERE, null)

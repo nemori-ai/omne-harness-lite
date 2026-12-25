@@ -175,7 +175,7 @@ describe('changing what is attached to a session, for every way it is kept and e
     'changes nothing where %s already is what is asked, asks nobody and copies nothing',
     async holding => {
       const w = await standing(holding)
-      const commits = (await w.store.live(TENANT)) as { value: readonly unknown[] }
+      const commits = w.store.stored(TENANT)
       for (const operation of [
         { kind: 'attach', what: A },
         { kind: 'make-main', what: A },
@@ -189,8 +189,7 @@ describe('changing what is attached to a session, for every way it is kept and e
           freed: [],
           still: [],
         })
-      const live = (await w.store.live(TENANT)) as { value: readonly unknown[] }
-      expect(live.value).toEqual(commits.value)
+      expect(w.store.stored(TENANT)).toEqual(commits)
       expect(w.ports.selecting).toEqual([])
     },
   )
@@ -329,10 +328,10 @@ describe('what is attached or taken away', () => {
             : directoryKind().contributes(ref, asker),
       }
       const w = await standing('own', { note, silent, workspace })
-      const before = await w.store.live(TENANT)
+      const before = w.store.stored(TENANT)
       const answer = await w.change({ kind: 'attach', what })
       expect(answer.kind === 'refused' ? answer.refusal.code : answer.kind).toBe(code)
-      expect(await w.store.live(TENANT)).toEqual(before)
+      expect(w.store.stored(TENANT)).toEqual(before)
     },
   )
 
@@ -455,9 +454,9 @@ describe('the request key of a change and the version it was asked over', () => 
       const { seen } = await w.read()
       const again = { request: 'key', seen, way: 'copy' } as const
       const first = await w.change(OPERATIONS.attach, again)
-      const [after, drbs] = [await w.shown(), await w.store.live(TENANT)]
+      const [after, drbs] = [await w.shown(), w.store.stored(TENANT)]
       expect(await w.change(OPERATIONS.attach, again)).toEqual(first)
-      expect([await w.shown(), await w.store.live(TENANT)]).toEqual([after, drbs])
+      expect([await w.shown(), w.store.stored(TENANT)]).toEqual([after, drbs])
       expect(codeOf(await w.change(OPERATIONS.replace, again))).toBe('request-conflict')
     },
   )
@@ -516,8 +515,7 @@ describe('the request key of a change and the version it was asked over', () => 
     }
     w.ports.answers.select = { kind: 'done' }
     const done = valueOf(await w.change(OPERATIONS.attach, key))
-    const live = await w.store.live(TENANT)
-    expect(live.kind === 'read' && live.value.map(each => each.id)).toEqual([
+    expect(w.store.stored(TENANT).map(each => each.id)).toEqual([
       (done.stands as { drb: DrbId }).drb,
     ])
     expect(await w.shown()).toEqual(['/a', '/c'])
@@ -564,8 +562,7 @@ describe('the request key of a change and the version it was asked over', () => 
   })
 
   const lifeOf = async (w: Awaited<ReturnType<typeof standing>>) => {
-    const live = await w.store.live(TENANT)
-    return live.kind === 'read' ? live.value[0]?.life : live.kind
+    return w.store.stored(TENANT)[0]?.life
   }
   const UNUSED = { state: 'open', sleep: 'sleeping', unused: true }
 
@@ -598,8 +595,7 @@ describe('the request key of a change and the version it was asked over', () => 
       const { seen } = await w.read()
       w.ports.answers.select = { kind: 'unknown' }
       await w.change(OPERATIONS.attach, { request: 'key', seen })
-      const live = await w.store.live(TENANT)
-      const made = live.kind === 'read' ? live.value[0]!.id : ('' as DrbId)
+      const made = w.store.stored(TENANT)[0]!.id
       const real = w.ports.ports().consumers!
       if (silent)
         w.ports.over({

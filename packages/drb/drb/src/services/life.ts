@@ -76,7 +76,7 @@ export async function settle(
   drb: Drb,
   event: SettleEvent,
 ): Promise<Readonly<{ unfinished: readonly string[]; checks: readonly MemberCheck[] }>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [])
   const members = drb.definition.members.filter(member => member.ref.kind !== DRB_KIND)
   if (live.kind !== 'done') {
     const note = UNREAD

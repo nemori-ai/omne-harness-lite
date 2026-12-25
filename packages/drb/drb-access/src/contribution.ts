@@ -169,7 +169,7 @@ function useHandlers(input: DrbContributionInput) {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     return committing(
-      () => ready.faces.use.leave(ready.asker, ready.by, body.session, body.controlId),
+      () => ready.faces.use.leave(ready.asker, ready.by, body.session, body.controlId, body.frees),
       ({ left }) => succeeded({ left }),
     )
   }

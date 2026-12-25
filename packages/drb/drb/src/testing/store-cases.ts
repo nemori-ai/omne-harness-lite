@@ -96,3 +96,13 @@ export const adoption = (name: string, revision: number, source: string): Adopte
   layer: [{ key: `workspace:${source}`, source: { kind: 'workspace', at: source }, from: [m(1)] }],
   lacking: [{ from: [m(2), m(1)], name: 'docs', reason: 'its disk is away' }],
 })
+
+/** Every DRB in use, read page after page. */
+export async function idsInUse(store: DrbStore, tenant: TenantId): Promise<readonly DrbId[]> {
+  const ids: DrbId[] = []
+  for (;;) {
+    const page = value(await store.inUse(tenant, ids.at(-1) ?? null))
+    if (page.length === 0) return ids
+    ids.push(...page.map(each => each.id))
+  }
+}

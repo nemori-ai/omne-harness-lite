@@ -86,7 +86,8 @@ it('keeps the DRBs, their records, the request keys, what keys adopted and what 
   const again = await openSqlWorld({ root })
   try {
     const { store } = again
-    expect(value(await store.live(T1)).map(drb => [drb.id, drb.life.state])).toEqual([
+    const stored = value(await store.around(T1, [A, B]))
+    expect(stored.map(drb => [drb.id, drb.life.state])).toEqual([
       [A, 'open'],
       [B, 'released'],
     ])

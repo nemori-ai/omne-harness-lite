@@ -23,6 +23,7 @@ describe('public entries', () => {
   it('exports the port factories, the binding and scope owner sources, the notifier registration and the materials, and nothing else at the root', () => {
     const root = rootEntry as Record<string, unknown>
     expect(Object.keys(root).sort()).toEqual([
+      'DRB_UNKNOWN',
       'SESSION_DIRECTORY',
       'SESSION_DIRECTORY_FACT',
       'SESSION_DIRECTORY_MIGRATION',

@@ -62,7 +62,12 @@ function left(dirs: readonly Dir[]) {
       : [],
   )
   const stood = { ...directoriesOf({ members }, []), writes: dirs.map(({ path }) => path) }
-  const carried = carriedOn(marks, { carried: [], freed }, DRB, stood.writes)
+  const carried = carriedOn(
+    marks,
+    { carried: [], moves: [{ drb: DRB, entered: false, frees: freed }] },
+    DRB,
+    stood.writes,
+  )
   const { files, places } = withheld(stood, carried, DRB)
   const asked = rootsInDrb(places).map((root, at) =>
     dirs[at]!.isLost ? { root, lost: 'gone' } : { root },

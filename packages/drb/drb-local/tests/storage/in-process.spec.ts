@@ -3,13 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { storeConformance } from '@omne-harness/drb/testing'
 import { marksIn, type DrbId } from '@omne-harness/drb-contract'
 import {
+  aroundOf,
+  HOLDERS,
+  IN_USE,
   listOf,
   listStatement,
   ONLY_FOR,
   sqlTxn,
   unnamedStatement,
+  USED_IN,
 } from '../../src/storage/facts.ts'
 import migration from '../../src/storage/migration.ts'
+import holders from '../../src/storage/migration-holders.ts'
 import onlyFor from '../../src/storage/migration-only-for.ts'
 import { TABLES } from '../../src/storage/schema.ts'
 import { createInProcessStore, portOf } from './in-process.ts'
@@ -67,6 +72,80 @@ describe('the migration', () => {
     expect(planOf(db, count)).toMatch(/USING INDEX drb_drbs_only_for/)
     db.exec('DROP INDEX drb_drbs_only_for')
     expect(onlyFor.verify(portOf(db))).toMatchObject({ kind: 'failed' })
+  })
+
+  it('says which DRB holds which of those stored before it, and finds the holders of one, and the ones in use, by index', () => {
+    const db = new DatabaseSync(':memory:')
+    migration.up(portOf(db))
+    onlyFor.up(portOf(db))
+    const [INNER, OUTER] = ['drb_00000001', 'drb_00000002'] as const
+    const role = { name: 'part', purpose: '' }
+    const by = { kind: 'person', principal: 'p1' }
+    const at = '2026-11-30T09:00:00.000Z'
+    const put = db.prepare(
+      "INSERT INTO drb_drbs (id, state, updated_at, hay, record) VALUES (?, 'open', ?, '', ?)",
+    )
+    const held = { ref: { kind: 'drb', identity: INNER }, role }
+    for (const [id, members] of [
+      [INNER, []],
+      [
+        OUTER,
+        [
+          { id: 'm1', ...held },
+          { id: 'm2', ...held },
+        ],
+      ],
+    ] as const) {
+      const sleep = { kind: 'never', reason: '' }
+      const definition = { revision: 1, title: id, purpose: '', scope: '', members, sleep }
+      const life = { state: 'open', sleep: 'awake' }
+      const times = { createdAt: at, updatedAt: at }
+      const row = { id, tenant: 't1', definition, minted: 2, createdBy: by, derivedFrom: null }
+      put.run(id, at, JSON.stringify({ ...row, life, ...times }))
+    }
+    holders.up(portOf(db))
+    expect(holders.verify(portOf(db))).toEqual({ kind: 'verified' })
+    expect(aroundOf(portOf(db), [INNER as DrbId]).map(drb => drb.id)).toEqual([INNER, OUTER])
+    const plan = (sql: string, params: (string | number)[]) => planOf(db, { sql, params })
+    expect(plan(HOLDERS, [INNER]).split('\n')).toEqual([
+      expect.stringMatching(/^SEARCH h USING PRIMARY KEY \(inner=\?\)/),
+      expect.stringMatching(/^SEARCH d USING INDEX .*\(id=\?\)/),
+      expect.stringMatching(/ORDER BY/),
+    ])
+    expect(plan(IN_USE, ['', 9])).toMatch(/USING INDEX drb_drbs_in_use \(id>\?\)/)
+    expect(plan(USED_IN, ['', OUTER])).not.toMatch(/SCAN/)
+    db.exec('DROP INDEX drb_drbs_in_use')
+    expect(holders.verify(portOf(db))).toMatchObject({ kind: 'failed' })
+  })
+
+  it('reads what a run adopted before directories were told by name: as a row of that version has it', () => {
+    const db = new DatabaseSync(':memory:')
+    migration.up(portOf(db))
+    const DRB = 'drb_fqda6arx9ho02ir20k95y5z89a'
+    const shop = { read: '/w/shop', write: '/w/shop' }
+    const docs = { read: '/w/docs', write: '/w/docs' }
+    const source = {
+      kind: 'workspace',
+      workspace: 'wsp_mdh9wn0dywwa824e07jebvpfpf',
+      instance: 'wsi_nq7jgmpqpweqp9yt3n66jzh2vb',
+    }
+    const layer = [{ key: `workspace:${source.workspace}`, source, from: ['m1'] }]
+    const roots = [
+      { directory: '/w/shop', scope: shop, from: ['m1'] },
+      { directory: '/w/docs', scope: docs, from: ['m2'] },
+    ]
+    const put = db.prepare('INSERT INTO drb_adoptions (key, drb, record) VALUES (?, ?, ?)')
+    put.run('run_1', DRB, JSON.stringify({ drb: DRB, revision: 1, roots, layer }))
+    expect(sqlTxn(portOf(db)).adoption('run_1')).toEqual({
+      drb: DRB,
+      revision: 1,
+      roots: [
+        { ...roots[0], name: 'shop', writable: true },
+        { ...roots[1], name: 'docs', writable: true },
+      ],
+      layer,
+      lacking: [],
+    })
   })
 
   it('opens what was stored before it: a directory says it is one, and a place for reading only which time it was marked', () => {

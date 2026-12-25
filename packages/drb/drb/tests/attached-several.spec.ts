@@ -224,10 +224,10 @@ describe('several attached at once without a DRB of a name', () => {
 
   it('leave nothing behind when one of them cannot be had', async () => {
     const w = several(['/hidden'])
-    const before = await w.store.live(TENANT)
+    const before = w.store.stored(TENANT)
     const add = [...ADD, { ref: dir('/hidden'), role: role('h') }]
     expect(codeOf(await w.attach({ add }))).toBe('member-not-found')
-    expect(await w.store.live(TENANT)).toEqual(before)
+    expect(w.store.stored(TENANT)).toEqual(before)
   })
 
   it('keep a mark for reading only that an agent copies as another one, which is not there when it is left out', async () => {

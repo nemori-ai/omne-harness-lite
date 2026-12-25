@@ -221,6 +221,7 @@
 - `lastKnownOf` · `resource-answers.d.ts`
 - `leavesOf` · `derive.d.ts`
 - `lifeSchema` · `values.d.ts`
+- `markIds` · `attaching.d.ts`
 - `markReadonly` · `directory.d.ts`
 - `markText` · `marks.d.ts`
 - `markedAt` · `adjust-members.d.ts`
@@ -365,6 +366,8 @@ export declare const selectedDrb: (selected: Selected) => DrbId | null;
 export type Selecting = Readonly<{
     kind: 'emptied';
 }> | Readonly<{
+    kind: 'none';
+}> | Readonly<{
     kind: 'resource';
     ref: ResourceRef;
 }> | Readonly<{
@@ -437,6 +440,7 @@ export declare const insideAnother: (drb: DrbId) => Readonly<{
 export declare function attachedAs(entries: readonly Entry[], what: ResourceRef): Readonly<{
     kind: 'free' | 'unchanged';
 }> | Refused;
+export declare function markIds(entries: readonly Entry[], what: ResourceRef): NonNullable<PlacedChange['readonly']>;
 export declare function applied(entries: readonly Entry[], operation: AttachOperation, added: Entry | null, person: boolean): Applied;
 export type Keeping = Readonly<{
     kind: 'select';
@@ -866,6 +870,7 @@ export type PortRead<T> = Readonly<{
 }>;
 export type Consumer = Readonly<{
     ref: string;
+    drb: DrbId;
     idleSince: Instant | null;
 }>;
 export type ConsumerLine = Readonly<{
@@ -884,7 +889,8 @@ export type Freed = Readonly<{
     allows: string | null;
 }>;
 export interface Consumers {
-    using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
+    using(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<readonly Consumer[]>>;
+    kept(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<ReadonlySet<DrbId>>>;
     select(asker: Asker, by: Actor, consumer: string, to: Selecting, request: string, seen?: Selected, frees?: readonly Freed[]): Promise<PortAnswer | Readonly<{
         kind: 'changed';
     }>>;
@@ -1328,7 +1334,7 @@ export type DrbView = Readonly<{
     standing: Standing;
     members: readonly MemberView[] | null;
     aggregate: Aggregate | null;
-    users: PortRead<readonly Consumer[]>;
+    users: PortRead<readonly Omit<Consumer, 'drb'>[]>;
     subscribers: PortRead<readonly string[]>;
     follows: readonly Follow[];
     recorded: number;

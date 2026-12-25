@@ -48,10 +48,11 @@ const kind: ResourceKind = {
 function world() {
   let minted = 0
   let minute = 0
+  const ports = fakePorts()
   const services = createDrbServices({
     store: createMemoryStore(),
     kinds: kindsOf({ workspace: kind }),
-    ports: fakePorts().ports,
+    ports: ports.ports,
     clock: {
       now: () => new Date(Date.UTC(2026, 11, 26, 0, (minute += 1))).toISOString() as Instant,
     },
@@ -59,11 +60,10 @@ function world() {
     kindTimeoutMs: 200,
   })
   const targets = drbTargetsOf(() => services)
-  const selected = new Map<string, DrbId>()
   const noted: [string, Change][] = []
   const session: Pick<SessionSide, 'stands' | 'self' | 'note'> = {
     stands: async (_tenant, at) => {
-      const drb = selected.get(at)
+      const drb = ports.selected.get(at) ?? undefined
       return {
         kind: 'read',
         value:
@@ -103,7 +103,7 @@ function world() {
       return valueOf(await services.manage.create(ASKER, PERSON, given)).drb.id
     },
     async uses(at: string, drb: DrbId) {
-      selected.set(at, drb)
+      ports.selected.set(at, drb)
       valueOf(await services.use.moved(ASKER, SYSTEM, at, drb))
     },
     /** Moves its last member to the front. */

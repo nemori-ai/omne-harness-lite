@@ -7,6 +7,7 @@ import {
   type Asker,
   type AttachOperation,
   type Consumers,
+  type DrbId,
   type Entry,
   type Freed,
   type HeldMark,
@@ -33,14 +34,19 @@ async function directoryOf(now: Now, ref: ResourceRef): Promise<string | null> {
   return gave.state === 'given' ? (gave.roots[0]?.directory ?? null) : null
 }
 
+/** The person has the session select `to` in place of everything: nothing, or this DRB. */
+export type Whole = Readonly<{ kind: 'whole'; to: DrbId | null }>
 /** `writes`: a place a person says may be written, `leaves`: one they take away, which opens nothing around it. */
 type Letting = Readonly<{ ref: ResourceRef; how: 'writes' | 'leaves' }>
 function letBy(now: Now, { kind, what, ...rest }: AttachOperation): readonly Letting[] {
   if (kind === 'detach') return [{ ref: what, how: 'leaves' }]
-  if (kind === 'make-main' || ('readonly' in rest ? rest.readonly : readsOnly(what))) return []
-  const writes = { ref: what, how: 'writes' } as const
+  if (kind === 'make-main') return []
+  const reads = 'readonly' in rest ? rest.readonly : readsOnly(what)
   const main = kind === 'replace' ? now.entries.find(({ brings }) => brings.length > 0) : undefined
-  return main === undefined ? [writes] : [writes, { ref: main.member.ref, how: 'leaves' }]
+  return [
+    ...(reads ? [] : [{ ref: what, how: 'writes' } as const]),
+    ...(main === undefined ? [] : [{ ref: main.member.ref, how: 'leaves' } as const]),
+  ]
 }
 
 /** Which of the marks a person saw keep what they let be written: every one over it, whatever DRB and by whatever name it came. Those made since are not among them. */
@@ -50,19 +56,24 @@ export async function lettingGo(
   asker: Asker,
   by: Actor,
   now: Now,
-  operation: AttachOperation | 'whole',
+  operation: AttachOperation | Whole,
   seen: readonly string[],
 ): Promise<Outcome<readonly LetGo[]>> {
   if (by.kind !== 'person' || seen.length === 0) return done([])
-  const lets = operation === 'whole' ? [] : letBy(now, operation)
+  const isWhole = operation.kind === 'whole'
+  // Selected again as it is, the DRB still marks what is attached in it.
+  const stays = isWhole && operation.to !== null && operation.to === now.drb?.id
+  const lets = isWhole ? [] : letBy(now, operation)
   const directories = await Promise.all(lets.map(({ ref }) => directoryOf(now, ref)))
   const over = directories.filter(each => each !== null)
   const inside = new Set(directories.filter((_each, at) => lets[at]!.how === 'writes'))
   const held = await consumers.held(asker, now.consumer, over)
   if (held.kind === 'unavailable') return unavailable(held.reason)
   const places = new Set(lets.map(({ ref }) => placeOf(ref)))
-  const goes = (mark: string) => operation === 'whole' || byItsPlace(mark)
-  const shown = held.value.filter(({ mark }) => seen.includes(mark) && goes(mark))
+  const goes = (mark: string) => isWhole || byItsPlace(mark)
+  const shown = held.value.filter(
+    ({ mark, attached }) => seen.includes(mark) && goes(mark) && !(stays && attached),
+  )
   const marked = await markedPlaces(
     deps,
     asker,
@@ -72,7 +83,7 @@ export async function lettingGo(
   return done(
     shown.flatMap(({ mark, name, over: kept }): readonly LetGo[] => {
       const on = marked.value.get(mark)
-      const whole = operation === 'whole' || (on !== undefined && places.has(placeOf(on)))
+      const whole = isWhole || (on !== undefined && places.has(placeOf(on)))
       const own = ownOf(now, mark)
       if (whole || kept.some(each => each.whole)) return [{ mark, name, allows: null, own }]
       return kept

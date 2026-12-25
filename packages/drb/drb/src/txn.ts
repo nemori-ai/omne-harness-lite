@@ -17,6 +17,7 @@ import type {
   MemberId,
   RecordEntry,
   RecordWhat,
+  ResourceRef,
   SettleEvent,
 } from '@omne-harness/drb-contract'
 
@@ -31,8 +32,8 @@ export type OperationEntry = Readonly<{ seq: number; call: string | 'none' | nul
 export interface DrbTxn {
   drb(id: DrbId): Drb | null
   putDrb(drb: Drb): void
-  /** Every DRB of the tenant that is not deleted: the member graph. */
-  live(): readonly Drb[]
+  /** The DRBs in use that hold this one as a member: the edges of the member graph the other way. One that nobody selects any more holds nothing for anybody. */
+  holders(id: DrbId): readonly Drb[]
   bumpGraph(): number
 
   appendRecord(drb: DrbId, at: Instant, by: Actor, what: RecordWhat): number
@@ -66,23 +67,21 @@ export interface DrbTxn {
   dropPending(drb: DrbId, member: MemberId, event: SettleEvent): void
 }
 
-/** The member graph with each deleted DRB that this one still holds: it says yet what it keeps from being written. */
-export function graphUnder(txn: DrbTxn, id: DrbId): ReadonlyMap<DrbId, Drb> {
-  const graph = new Map(graphOf(txn))
-  const seen = new Set<DrbId>()
-  const visit = (at: DrbId): void => {
-    if (seen.has(at)) return
-    seen.add(at)
-    const drb = graph.get(at) ?? txn.drb(at)
-    if (drb === null) return
-    graph.set(at, drb)
-    for (const { ref } of [...drb.definition.members, ...(drb.definition.kept ?? [])])
-      if (ref.kind === DRB_KIND) visit(ref.identity as DrbId)
+/** The member graph around these DRBs: all that holds them, and all that any of those hold or held. A deleted one is in it, for what it keeps from being written yet. */
+export function graphAround(txn: DrbTxn, ids: readonly DrbId[]): ReadonlyMap<DrbId, Drb> {
+  const around = new Set(ids)
+  for (const id of around) for (const holder of txn.holders(id)) around.add(holder.id)
+  const graph = new Map<DrbId, Drb>()
+  for (const id of around) {
+    const drb = txn.drb(id)
+    if (drb === null) continue
+    graph.set(id, drb)
+    for (const inner of drbsIn([...drb.definition.members, ...(drb.definition.kept ?? [])]))
+      around.add(inner)
   }
-  visit(id)
   return graph
 }
 
-/** The member graph of the tenant the transaction is in, by identity. */
-export const graphOf = (txn: DrbTxn): ReadonlyMap<DrbId, Drb> =>
-  new Map(txn.live().map(each => [each.id, each]))
+/** The DRBs among these members. */
+export const drbsIn = (members: readonly Readonly<{ ref: ResourceRef }>[]): readonly DrbId[] =>
+  members.flatMap(({ ref }) => (ref.kind === DRB_KIND ? [ref.identity as DrbId] : []))

@@ -6,7 +6,7 @@ import {
   type SelectionChange,
   type SessionSidePorts,
 } from '../../../src/rows/drb-session/session-side.ts'
-import { succeed } from '@omne-harness/operation-result'
+import { fail, succeed } from '@omne-harness/operation-result'
 import {
   evidence,
   operationId,
@@ -26,14 +26,18 @@ function elsewhere(lost?: Exclude<Asked<unknown>, { kind: 'answered' }>) {
   const synced: string[] = []
   const portsOf = (process: string): SessionSidePorts => ({
     principalOf: async () => ({ ok: 'the-session' }),
-    readWork: async () =>
-      succeed({
+    // A session at rest: read without opening it, nobody holds it.
+    readWork: async ({ opensAtRest }) => {
+      if (opensAtRest !== true)
+        return fail({ kind: 'unavailable', owner: 'x', diagnostic: 'unit_not_held' }) as never
+      return succeed({
         lifecycle: 'dormant',
         frozen: null,
         run: { kind: 'none' },
         pending: [],
         creation: { workspace: null, workspaceAttachment: null, drb: { drb: 'drb_00000001' } },
-      } as never),
+      } as never)
+    },
     management: () => ({
       async change(input) {
         if (process === 'here') throw new Error('this process does not hold the session')

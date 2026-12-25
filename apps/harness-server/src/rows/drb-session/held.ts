@@ -42,10 +42,18 @@ function rootsNow({ mark, gave }: GivenMark): readonly Root[] | undefined {
   )
 }
 
+function isFreed(mark: string, before: boolean, moves: SinceLastStep['moves']): boolean {
+  const root = parseMark(mark)?.root
+  return moves.reduce((freed, { drb, entered, frees }) => {
+    if (entered && drb === root) return false
+    return freed || frees.some(each => each.mark === mark && each.allows === null)
+  }, before)
+}
+
 /** The marks as the session carries them on: each that still stands, with where it was last told, what may be written in it, and what a person let go of here. */
 export function carriedOn(
   given: readonly GivenMark[],
-  { carried, freed }: Pick<SinceLastStep, 'carried' | 'freed'>,
+  { carried, moves }: Pick<SinceLastStep, 'carried' | 'moves'>,
   drb: string | null,
   writes: readonly string[],
 ): readonly CarriedMark[] {
@@ -53,11 +61,13 @@ export function carriedOn(
     const { mark, name, attached, lets } = each
     const before = carried.find(one => one.mark === mark)
     const roots = rootsNow(each) ?? before?.roots
-    const now = freed.filter(one => one.mark === mark).map(one => one.allows)
-    const allows = [...(before?.allows ?? []), ...now.filter(one => one !== null)]
+    const now = moves.flatMap(({ frees }) => frees).filter(one => one.mark === mark)
+    const allows = [
+      ...(before?.allows ?? []),
+      ...now.flatMap(one => (one.allows === null ? [] : [one.allows])),
+    ]
     const whole =
-      before?.freed === true ||
-      now.includes(null) ||
+      isFreed(mark, before?.freed === true, moves) ||
       (roots !== undefined &&
         roots.length > 0 &&
         roots.every(({ root }) => coveredBy(allows, root)))
@@ -128,7 +138,14 @@ export function withheld(
   const style = hostPathStyle()
   const nothing = whyNothing(marks, drb)
   const active = marks.filter(each => !letGo(each))
-  if (nothing === undefined && active.length === 0) return standing
+  const settled = (reach: FilesReach, left: (of: FilesReach) => FilesReach) =>
+    standing.places.map(place => {
+      if (place.state !== 'usable') return place
+      const writable = withinScope(reach, 'write', place.directory, style)
+      return { ...place, writable, files: left(place.files) }
+    })
+  if (nothing === undefined && active.length === 0)
+    return { ...standing, places: settled(files, same => same) }
   const kept = (directory: string) => active.some(mark => keeps(mark, directory))
   const open = once(active.flatMap(({ lets: some = [], allows = [] }) => [...some, ...allows]))
     .filter(directory => !kept(directory))
@@ -153,13 +170,8 @@ export function withheld(
   const { except = {} } = files
   const notWrite = [...(except.write ?? []), ...excluded]
   const reach = { ...left(files), except: { ...except, write: onceExcluded(notWrite) } }
-  const places = standing.places.map(place => {
-    if (place.state !== 'usable') return place
-    const writable = place.writable && withinScope(reach, 'write', place.directory, style)
-    return { ...place, writable, files: left(place.files) }
-  })
   const why = nothing === undefined ? {} : { unwritable: nothing }
-  return { ...standing, files: reach, places, ...why }
+  return { ...standing, files: reach, places: settled(reach, left), ...why }
 }
 
 const onceExcluded = (roots: readonly ExcludedRoot[]): readonly ExcludedRoot[] =>

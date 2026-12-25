@@ -10,6 +10,7 @@ import {
   dir,
   committed,
   value,
+  idsInUse,
   creation,
   type StoreCase,
 } from './store-cases.ts'
@@ -54,10 +55,7 @@ export const attachConformance: readonly StoreCase[] = [
       assert.deepEqual(committed(await store.attach(T1, other)), { kind: 'recalled', record })
       const conflict = committed(await store.attach(T1, { ...command, intent: 'two' }))
       assert.equal(conflict.kind === 'refused' && conflict.refusal.code, 'request-conflict')
-      assert.deepEqual(
-        value(await store.live(T1)).map(each => each.id),
-        [drb.id],
-      )
+      assert.deepEqual(await idsInUse(store, T1), [drb.id])
 
       const stale = {
         ...command,
@@ -105,8 +103,8 @@ export const attachConformance: readonly StoreCase[] = [
         )
       await note('s1', 'used')
       await note('s1', 'left')
-      const read = value(await store.usedEver(T1, id('a')))
-      assert.deepEqual(read, { seq: 3, consumers: ['s1'] })
+      const read = value(await store.users(T1, id('a')))
+      assert.deepEqual(read, { seq: 3, consumers: [] })
       const hide = { id: id('a'), to: 'sleeping', unused: true, by: PERSON, at: drb.at } as const
       const listed = async () =>
         value(await store.list(T1, { state: 'open', text: '', limit: 9, unnamed: true })).drbs
@@ -117,8 +115,8 @@ export const attachConformance: readonly StoreCase[] = [
       await note('s2', 'used')
       assert.equal(committed(await store.sleep(T1, { ...hide, seenSeq: read.seq })).kind, 'moved')
       assert.deepEqual([await listed(), await unnamed()], [1, 1])
-      const { seq, consumers } = value(await store.usedEver(T1, id('a')))
-      assert.deepEqual(consumers, ['s1', 's2'])
+      const { seq, consumers } = value(await store.users(T1, id('a')))
+      assert.deepEqual(consumers, ['s2'])
       assert.equal(committed(await store.sleep(T1, { ...hide, seenSeq: seq })).kind, 'changed')
       assert.deepEqual([await listed(), await unnamed()], [0, 0])
       assert.equal(value(await store.get(T1, id('a')))?.life.state, 'open')

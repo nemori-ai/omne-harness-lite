@@ -39,6 +39,7 @@ import type { Asking } from '../asking.ts'
 import { adjustRefused, done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import { lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { derivedFrom } from './derived.ts'
+import { drbsIn } from '../txn.ts'
 import { placed, unmarkable } from './placed.ts'
 import { pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
@@ -117,7 +118,7 @@ const followsOf = (
   )
 
 async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Outcome<DrbView>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [drb.id])
   if (live.kind !== 'done') return live
   const [records, pending, following] = await Promise.all([
     recordsOf(deps.store, asker.tenant, drb.id),
@@ -155,7 +156,10 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
         : aggregate(
             members.map(each => ({ member: each.member.id, availability: each.availability })),
           ),
-    users,
+    users:
+      users.kind === 'read'
+        ? { kind: 'read', value: users.value.map(({ ref, idleSince }) => ({ ref, idleSince })) }
+        : users,
     subscribers,
     follows: await followsOf(deps, following.value.intents, drb),
     recorded: records.value.length,
@@ -171,7 +175,7 @@ async function made(
   drb: Drb,
   recalled: boolean,
 ): Promise<Outcome<Created>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [drb.id])
   if (live.kind !== 'done') return live
   const members = await Promise.all(
     drb.definition.members.map(member => memberView(live.value.asking, member)),
@@ -186,7 +190,7 @@ async function create(
   input: CreateInput,
   derivedFrom: Readonly<{ drb: DrbId; revision: number }> | null = null,
 ): Promise<Outcome<Created>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, drbsIn(input.members))
   if (live.kind !== 'done') return live
   const members = await placed(live.value.asking, input.members)
   if (members.kind !== 'done') return members
@@ -227,7 +231,7 @@ async function adjust(
   expected: number,
   asked: NamedChange,
 ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [id, ...drbsIn(asked.add ?? [])])
   if (live.kind !== 'done') return live
   const { members = [], kept = [] } = live.value.tenant.get(id)?.definition ?? {}
   const change = changeById([...members, ...kept], asked)
@@ -252,7 +256,7 @@ export function createManage(deps: DrbDependencies) {
 
   return {
     async kinds(asker: Asker): Promise<Outcome<readonly KindView[]>> {
-      const live = await liveOf(deps, asker)
+      const live = await liveOf(deps, asker, [])
       if (live.kind !== 'done') return live
       const kinds = live.value.asking.kinds()
       return kinds === undefined

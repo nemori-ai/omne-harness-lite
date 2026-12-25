@@ -228,6 +228,64 @@ describe('what a person lets go of', () => {
     expect(w.order).toEqual(['session', 'DRB', 'DRB'])
   })
 
+  it('is not what is attached in the DRB they have it work in again as it is, only what is attached no more', async () => {
+    const w = await referring()
+    const gone = { ...OLD, mark: `${w.id}/m9#1` }
+    w.ports.marks.set(HERE, [
+      { mark: w.own, name: 'ref', directories: ['/srv/ref'], attached: true },
+      gone,
+    ])
+    valueOf(await w.services.use.use(ASKER, PERSON, HERE, w.id, 'again', [w.own, gone.mark]))
+    expect(w.freed()).toEqual([all(gone)])
+  })
+
+  it('goes for the main one another takes the place of, though that one is for reading only too', async () => {
+    const w = await referring({ ...OLD, directories: ['/app'] })
+    const what = markReadonly(dir('/srv/new'), true)
+    valueOf(await w.change({ kind: 'replace', what }, PERSON, [OLD.mark]))
+    expect(w.freed()).toEqual([all(OLD)])
+  })
+
+  it('leaves a session that is limited to nothing so, and one that had all taken away so', async () => {
+    for (const emptied of [false, true]) {
+      const w = await referring(OLD)
+      if (emptied) valueOf(await w.services.use.leave(ASKER, PERSON, HERE, 'leave'))
+      else w.ports.selected.delete(HERE)
+      w.ports.selecting.length = 0
+      valueOf(await w.change(unmark, PERSON, [OLD.mark]))
+      expect(w.ports.selecting.map(({ to }) => to)).toEqual([
+        { kind: emptied ? 'emptied' : 'none' },
+      ])
+      const { seen } = valueOf(await w.services.attached.read(ASKER, HERE))
+      expect(seen).toEqual({ kind: 'none', emptied })
+    }
+  })
+
+  it('answers what still keeps a place from being written the same when the request is asked again', async () => {
+    const w = await referring(OLD)
+    const { seen } = valueOf(await w.services.attached.read(ASKER, HERE))
+    const input = { operation: { kind: 'attach', what: FREE }, seen, request: 'k' } as const
+    const first = valueOf(await w.services.attached.change(ASKER, PERSON, HERE, input))
+    expect(first.still).toMatchObject([{ place: 'ref', mark: OLD.mark }])
+    const again = valueOf(await w.services.attached.change(ASKER, PERSON, HERE, input))
+    expect(again.still).toEqual(first.still)
+    w.ports.marks.set(HERE, [])
+    const later = valueOf(await w.services.attached.change(ASKER, PERSON, HERE, input))
+    expect(later.still).toEqual([])
+  })
+
+  it('is marked again when the session writes in it all the same, and is no change when a mark keeps it', async () => {
+    const w = await referring()
+    const mark = { ...unmark, readonly: true } as const
+    const own = { mark: w.own, name: 'ref', directories: ['/srv/ref'], attached: true }
+    w.ports.marks.set(HERE, [own])
+    expect(valueOf(await w.change(mark)).changed).toBe(false)
+    w.ports.marks.set(HERE, [])
+    expect(valueOf(await w.change(mark)).changed).toBe(true)
+    const at = await w.store.get(TENANT, w.id)
+    expect(at.kind === 'read' && at.value?.definition.members[1]?.mark?.no).toBe(2)
+  })
+
   it('writes nothing in the DRB when the session selects something else since', async () => {
     const w = await referring(OLD)
     const real = w.ports.ports().consumers!

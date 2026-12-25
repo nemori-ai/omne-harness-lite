@@ -14,13 +14,22 @@ import {
   type PendingSettle,
   type RecordEntry,
 } from '@omne-harness/drb-contract'
-import { stillUsing, type DrbTxn, type OperationEntry, type UsedEver } from '@omne-harness/drb'
+import {
+  drbsIn,
+  graphAround,
+  stillUsing,
+  type DrbTxn,
+  type InUse,
+  type OperationEntry,
+  type RecordedUse,
+} from '@omne-harness/drb'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import {
   adoptedSelectionSchema,
   feedSchema,
   intentSchema,
   outboxItemSchema,
+  PASS_PAGE,
   writtenSchema,
   pendingSettleSchema,
   recordEntrySchema,
@@ -102,7 +111,7 @@ export function listOf(port: SqlPort, query: ListQuery): Listed {
 }
 
 export const ONLY_FOR =
-  "SELECT record FROM drb_drbs WHERE only_for = ? AND state = 'open' ORDER BY rowid"
+  "SELECT record FROM drb_drbs WHERE only_for = ? AND state = 'open' AND unused = 0 ORDER BY rowid"
 export const onlyForOf = (port: SqlPort, consumer: string): Drb[] =>
   rows(port, drbSchema, ONLY_FOR, [consumer])
 
@@ -130,8 +139,8 @@ export function allPendingOf(port: SqlPort): PendingSettle[] {
   return rows(port, pendingSettleSchema, 'SELECT record FROM drb_pending ORDER BY rowid', [])
 }
 
-const marks = (port: SqlPort, sql: string, param: string) =>
-  select(port, sql, [param]).map(([drb, consumer, kind]) => ({
+const marks = (port: SqlPort, sql: string, params: readonly string[]) =>
+  select(port, sql, params).map(([drb, consumer, kind]) => ({
     drb: text.parse(drb),
     consumer: text.parse(consumer),
     used: kind === 'used',
@@ -141,20 +150,44 @@ const MARKS = "SELECT drb, json_extract(record, '$.what.consumer'), kind FROM dr
 const LAST_SEQ = 'SELECT max(seq) FROM drb_records WHERE drb = ? LIMIT 1'
 export function usedByOf(port: SqlPort, consumer: string): string[] {
   const sql = `${MARKS} kind IN ('used', 'left') AND json_extract(record, '$.what.consumer') = ? ORDER BY drb, seq`
-  return stillUsing(marks(port, sql, consumer)).map(pair => pair.drb)
+  return stillUsing(marks(port, sql, [consumer])).map(pair => pair.drb)
 }
 
-export function usersOfDrb(port: SqlPort, drb: string): string[] {
-  const sql = `${MARKS} drb = ? AND kind IN ('used', 'left') ORDER BY seq`
-  return stillUsing(marks(port, sql, drb)).map(pair => pair.consumer)
-}
-
-export function usedEverOf(port: SqlPort, drb: string): UsedEver {
+export function usersOfDrb(port: SqlPort, drb: string): RecordedUse {
   const [last] = port.execute(LAST_SEQ, [drb]).rows
   const sql = `${MARKS} drb = ? AND kind IN ('used', 'left') ORDER BY seq`
-  const consumers = new Set(marks(port, sql, drb).map(each => each.consumer))
-  return { seq: Number(count.parse(last?.[0] ?? 0)), consumers: [...consumers] }
+  const consumers = stillUsing(marks(port, sql, [drb])).map(pair => pair.consumer)
+  return { seq: Number(count.parse(last?.[0] ?? 0)), consumers }
 }
+
+export const aroundOf = (port: SqlPort, ids: readonly DrbId[]): Drb[] => [
+  ...graphAround(sqlTxn(port), ids).values(),
+]
+
+export const IN_USE =
+  "SELECT id, only_for IS NOT NULL, json_extract(record, '$.life.sleep') = 'sleeping', json_extract(record, '$.definition.sleep.kind') = 'idle' FROM drb_drbs INDEXED BY drb_drbs_in_use WHERE state = 'open' AND unused = 0 AND id > ? ORDER BY id LIMIT ?"
+export const USED_IN =
+  "SELECT drb, json_extract(record, '$.what.consumer'), kind FROM drb_records WHERE drb IN (SELECT id FROM drb_drbs INDEXED BY drb_drbs_in_use WHERE state = 'open' AND unused = 0 AND id > ? AND id <= ?) AND kind IN ('used', 'left') ORDER BY drb, seq"
+
+export function inUseOf(port: SqlPort, after: DrbId | null): InUse[] {
+  const { rows: page } = port.execute(IN_USE, [after ?? '', PASS_PAGE])
+  const last = page.at(-1)?.[0]
+  if (last === undefined) return []
+  const users = new Map<string, string[]>()
+  const span = [after ?? '', text.parse(last)]
+  for (const { drb, consumer } of stillUsing(marks(port, USED_IN, span)))
+    users.set(drb, [...(users.get(drb) ?? []), consumer])
+  return page.map(([id, onlyFor, sleeping, idles]) => ({
+    id: text.parse(id) as DrbId,
+    onlyFor: Number(onlyFor) === 1,
+    sleeping: Number(sleeping) === 1,
+    idles: Number(idles) === 1,
+    users: users.get(text.parse(id)) ?? [],
+  }))
+}
+
+export const HOLDERS =
+  "SELECT d.record FROM drb_holders h CROSS JOIN drb_drbs d ON d.id = h.holder WHERE h.inner = ? AND d.state = 'open' AND d.unused = 0 ORDER BY d.rowid"
 
 const recordsSql = (where: string) =>
   `SELECT record FROM drb_records WHERE drb = ? AND ${where} ORDER BY seq`
@@ -165,14 +198,11 @@ export function sqlTxn(port: SqlPort): DrbTxn {
     drb: id => one(rows(port, drbSchema, 'SELECT record FROM drb_drbs WHERE id = ?', [id])),
     putDrb(drb) {
       port.execute(PUT_DRB, rowOf(drb))
+      port.execute('DELETE FROM drb_holders WHERE holder = ?', [drb.id])
+      for (const inner of new Set(drbsIn(drb.definition.members)))
+        port.execute('INSERT INTO drb_holders (inner, holder) VALUES (?, ?)', [inner, drb.id])
     },
-    live: () =>
-      rows(
-        port,
-        drbSchema,
-        "SELECT record FROM drb_drbs WHERE state <> 'deleted' ORDER BY rowid",
-        [],
-      ),
+    holders: id => rows(port, drbSchema, HOLDERS, [id]),
     bumpGraph() {
       const [row] = port.execute(
         "INSERT INTO drb_graph (name, version) VALUES ('members', 1) ON CONFLICT(name) DO UPDATE SET version = version + 1 RETURNING version",

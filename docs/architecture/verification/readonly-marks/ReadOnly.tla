@@ -25,7 +25,9 @@ CONSTANTS Budget,
   SeesCarried,   \* DRB 里已经能写、会话还带着同一处标记时，不当成没有变化
   AgentCannotUnmark, DeleteKeeps,
   Routed,        \* 身份里带着经哪条路径够到：人把里层整份拿掉，经它来的就没了
-  Numbered       \* 重新标一次是新的一枚
+  Numbered,      \* 重新标一次是新的一枚
+  Rearms,        \* 整枚放开的，再选上它所在的那一份就重新算
+  StaysMarked    \* 改选的就是正选着的那一份时，还挂着的那几枚不放开
 VARIABLES gen, def, spare, nest, kept, gone, moved, sel, at, win, K, plan, ask,
           hist, shut, rels, xs, tw, just, left
 store == <<gen, def, spare, nest, kept, gone, moved>>
@@ -56,17 +58,21 @@ Roots(t) == IF t \in {"r", "s"} THEN Dir(t)
               THEN (IF t = "D" THEN Dir("w") ELSE {}) \cup UNION {Dir(x) : x \in {y \in PlacesOf("E") : (t = "E" \/ y # "z" \/ nest = "in") /\ (y \in PlacesOf(t) \/ nest = "in") /\ Holds(t, y)}}
             ELSE {}
 Allowed(q) == IF q = "R" THEN Under ELSE {"RS"}
+AttachedIn(d, i) == i.root = d /\ (i.home = d \/ nest = "in") /\ def[i.home]["r"] = "ro"
+\* 第 n 次改选是不是从别处选上了 d
+Enters(ses, n, d) == win[ses][n].sel = d /\ (IF n = 1 THEN at[ses] ELSE win[ses][n-1].sel) # d
 \* 从上一块的标记起，加上之后选过的每一份里的，再记上人放开的；谁先谁后不影响结果
 Now(ses) ==
   LET met == Marks(sel[ses]) \cup
              (IF Window THEN Marks(at[ses]) \cup UNION {Marks(win[ses][i].sel) : i \in DOMAIN win[ses]} ELSE {})
       before == IF Remembers THEN K[ses] ELSE {}
       ids == {i \in {k.id : k \in before} \cup met : Stands(i)}
-      freed == UNION {win[ses][i].rel : i \in DOMAIN win[ses]}
-      ok(i) == UNION {k.ok : k \in {b \in before : b.id = i}} \cup UNION {Allowed(f[2]) : f \in {g \in freed : g[1] = i}}
+      again(i, n) == Rearms /\ \E m \in DOMAIN win[ses] : m >= n /\ Enters(ses, m, i.root)
+      ok(i) == UNION {{a \in k.ok : a # "R" \/ ~again(i, 1)} : k \in {b \in before : b.id = i}} \cup
+               UNION {{f[2] : f \in {g \in win[ses][n].rel : g[1] = i /\ (g[2] # "R" \/ ~again(i, n))}} : n \in DOMAIN win[ses]}
   IN IF ~LiftByPerson /\ "R" \in Roots(sel[ses]) /\ Marks(sel[ses]) = {} THEN {}
      ELSE {[id |-> i, ok |-> ok(i)] : i \in ids}
-Cut(k) == Under \ (k.ok \cup (IF ~SparesOnly \/ spare[k.id.home] THEN {"RS"} ELSE {}))
+Cut(k) == Under \ (UNION {Allowed(a) : a \in k.ok} \cup (IF ~SparesOnly \/ spare[k.id.home] THEN {"RS"} ELSE {}))
 Written(ses) == Roots(sel[ses]) \ (IF ~CutsAll /\ sel[ses] \notin DRB THEN {} ELSE UNION {Cut(k) : k \in Now(ses)})
 Applied(ses) == {k.id : k \in {j \in Now(ses) : Cut(j) # {}}}
 
@@ -79,16 +85,18 @@ Track(DropId(_), DropSes(_, _, _)) ==
       hd == {i \in hist["D"] : ~DropId(i)} \cup OwnRo("D")' \cup
             (IF nest' = "in" /\ he # {} THEN {Id("D", "E")'} ELSE {})
       h == [d \in DRB |-> IF d = "D" THEN hd ELSE he]
-      open(ses, i, q) == (q = "RS" /\ spare'[i.home]) \/ <<i, q>> \in rels'[ses]
+      open(ses, i, q) == (q = "RS" /\ spare'[i.home]) \/ \E a \in {"R", "RS"} : <<i, q, a>> \in rels'[ses]
   IN /\ hist' = h
      /\ shut' = [ses \in Ses |-> {t \in shut[ses] : ~DropId(t[1]) /\ ~DropSes(ses, t[1], t[2])} \cup
           (IF sel'[ses] \in DRB THEN {t \in h[sel'[ses]] \X Under : ~open(ses, t[1], t[2])} ELSE {})]
 NoId(i) == FALSE
+\* 选上一份之后，它里面整枚放开过的重新算
+Left(r, d) == {t \in r : t[3] # "R" \/ t[1].root # d}
 NoSes(ses, i, q) == FALSE
 Spend == left > 0 /\ left' = left - 1
 Quiet == /\ just' = [ses \in Ses |-> ""] /\ Spend
-         /\ UNCHANGED <<at, K, plan, ask, rels, xs>>
-Agent == Quiet /\ Track(NoId, NoSes)
+         /\ UNCHANGED <<at, K, plan, ask, xs>>
+Agent == Quiet /\ UNCHANGED rels /\ Track(NoId, NoSes)
 Still == UNCHANGED <<sel, win, tw>>
 ShutIds(ses) == {t[1] : t \in shut[ses]}
 Passed(ses) == UNION {hist[d] : d \in tw[ses]}
@@ -134,7 +142,7 @@ AgentSelect(ses, t) ==
   /\ ses \in Born /\ t # sel[ses] /\ t \notin gone
   /\ sel' = [sel EXCEPT ![ses] = t] /\ win' = [win EXCEPT ![ses] = Append(@, [sel |-> t, rel |-> {}])]
   /\ tw' = [tw EXCEPT ![ses] = @ \cup ({t} \cap DRB)]
-  /\ UNCHANGED store /\ Agent
+  /\ UNCHANGED store /\ Quiet /\ rels' = [rels EXCEPT ![ses] = Left(@, t)] /\ Track(NoId, NoSes)
 \* 改成链接，也能改回来
 Relink == moved' = ~moved /\ UNCHANGED <<gen, def, spare, nest, kept, gone>> /\ Still /\ Agent
 \* 派发、日程：安排的那一刻把标记存下，过一阵才真的建会话；日程可以写明别的地方
@@ -149,9 +157,10 @@ Arrange(t) ==
   /\ just' = [ses \in Ses |-> ""] /\ UNCHANGED <<store, at, win, ask, hist, tw>>
 Create ==
   /\ sel["c"] = "planned" /\ plan \notin gone
-  /\ sel' = [sel EXCEPT !["c"] = plan] /\ at' = [at EXCEPT !["c"] = plan]
+  /\ sel' = [sel EXCEPT !["c"] = plan] /\ win' = [win EXCEPT !["c"] = <<[sel |-> plan, rel |-> {}]>>]
+  /\ rels' = [rels EXCEPT !["c"] = Left(@, plan)]
   /\ tw' = [tw EXCEPT !["c"] = {plan} \cap DRB]
-  /\ UNCHANGED <<store, win, K, plan, ask, rels, xs, just, left>> /\ Track(NoId, NoSes)
+  /\ UNCHANGED <<store, at, K, plan, ask, xs, just, left>> /\ Track(NoId, NoSes)
 \* 删除：谁发起都一样，不放开
 Close(d) ==
   /\ d \notin gone /\ gone' = gone \cup {d}
@@ -183,13 +192,14 @@ PageUnnest ==
 \* free：把 r 改回能写或拿掉；sub：把 s 挂成能写的；lift：放开列着的一枚；select：整份改选
 Click(ses, op, d, to) ==
   LET seen == {k.id : k \in Now(ses)}
-      ids == IF op = "lift" THEN {i \in seen : Id(d, d).home = i.home} ELSE seen IN
+      ids == IF op = "lift" THEN {i \in seen : d = i.home /\ ~AttachedIn(sel[ses], i)} ELSE seen IN
   /\ Spend /\ ses \in Born /\ ask[ses] = NoAsk
   /\ op \in {"free", "sub"} => (sel[ses] = d /\ d \in DRB /\ d \notin gone)
   /\ op = "free" => (def[d]["r"] # to \/ seen # {}) /\ ~(def[d]["r"] = "none" /\ to = "none")
   /\ op = "lift" => ids # {}
   /\ op = "select" => to \notin gone
   /\ ask' = [ask EXCEPT ![ses] = [op |-> op, d |-> d, to |-> to, seen |-> ids, sel |-> sel[ses],
+       same |-> IF op = "select" /\ to = sel[ses] THEN {i \in seen : AttachedIn(to, i)} ELSE {},
        was |-> IF d \in DRB THEN <<def[d], gen[d]>> ELSE <<>>, did |-> {}]]
   /\ just' = [s \in Ses |-> ""]
   /\ UNCHANGED <<store, sel, at, win, K, plan, hist, shut, rels, xs, tw>>
@@ -199,6 +209,8 @@ Aim(a) == IF a.op = "sub" THEN "RS" ELSE "R"
 NeedsDrb(a) == a.op \in {"free", "sub"} /\ ~(def[a.d]["r"] = a.to /\ a.op = "free")
 \* 人认为放开了的：他点的时候看到的那几枚
 Meant(a, i, q) == i \in a.seen /\ q \in Allowed(Aim(a))
+\* 两次提交之间又选上过它所在的那一份：会话里那一半重新算，答复写明它还挡着
+Held(ses, a, i, q) == ~SessionFirst \/ (i.root = a.d /\ i.home = a.d) \/ \E x \in {"R", "RS"} : <<i, q, x>> \in rels[ses]
 Finish(ses, a, parts) ==
   IF parts THEN /\ ask' = [ask EXCEPT ![ses] = NoAsk]
                 /\ just' = [just EXCEPT ![ses] = IF a.op = "select" THEN "" ELSE IF a.op = "free" /\ a.to # "rw" THEN "" ELSE Aim(a)]
@@ -207,7 +219,8 @@ ToSession(ses) ==
   LET a == ask[ses]
       mine == {i \in (IF ById THEN a.seen ELSE {k.id : k \in Now(ses)}) : ~(a.op \in {"free", "sub"} /\ i.root = a.d /\ i.home = a.d)}
       blind == ~SeesCarried /\ a.op = "free" /\ def[a.d]["r"] = a.to
-      rel == IF blind THEN {} ELSE {<<i, Aim(a)>> : i \in mine}
+      rel == IF blind THEN {} ELSE {<<i, Aim(a)>> : i \in (IF StaysMarked THEN mine \ a.same ELSE mine)}
+      meant == (a.seen \cap mine) \ a.same
       t == IF a.op = "select" THEN a.to ELSE sel[ses]
       last == IF SessionFirst THEN ~NeedsDrb(a) ELSE TRUE IN
   /\ a # NoAsk /\ "session" \notin a.did /\ (SessionFirst \/ "drb" \in a.did \/ ~NeedsDrb(a))
@@ -215,10 +228,11 @@ ToSession(ses) ==
   /\ sel' = [sel EXCEPT ![ses] = t]
   /\ win' = IF rel = {} /\ t = sel[ses] THEN win ELSE [win EXCEPT ![ses] = Append(@, [sel |-> t, rel |-> rel])]
   /\ tw' = [tw EXCEPT ![ses] = @ \cup ({t} \cap DRB)]
-  /\ rels' = [rels EXCEPT ![ses] = @ \cup {<<i, q>> : i \in a.seen \cap mine, q \in Allowed(Aim(a))}]
+  /\ LET all == rels[ses] \cup {<<i, q, Aim(a)>> : i \in meant, q \in Allowed(Aim(a))}
+     IN rels' = [rels EXCEPT ![ses] = IF t = sel[ses] THEN all ELSE Left(all, t)]
   /\ IF last THEN Finish(ses, a, TRUE) ELSE ask' = [ask EXCEPT ![ses].did = @ \cup {"session"}] /\ UNCHANGED just
   /\ UNCHANGED <<store, at, K, plan, xs, left>>
-  /\ Track(NoId, LAMBDA s, i, q : s = ses /\ i \in mine /\ Meant(a, i, q))
+  /\ Track(NoId, LAMBDA s, i, q : s = ses /\ i \in meant /\ Meant(a, i, q))
 ToDrb(ses) ==
   LET a == ask[ses] IN
   /\ a # NoAsk /\ NeedsDrb(a) /\ (SessionFirst => "session" \in a.did) /\ "drb" \notin a.did
@@ -231,7 +245,7 @@ ToDrb(ses) ==
      ELSE /\ ask' = [ask EXCEPT ![ses].did = {"drb"}]
           /\ just' = [just EXCEPT ![ses] = IF a.op = "free" /\ a.to # "rw" THEN "" ELSE Aim(a)]
   /\ Track(LAMBDA i : a.op = "free" /\ i.home = a.d,
-           LAMBDA s, i, q : (a.op = "sub" /\ i.home = a.d /\ q = "RS") \/ (s = ses /\ Meant(a, i, q)))
+           LAMBDA s, i, q : (a.op = "sub" /\ i.home = a.d /\ q = "RS") \/ (s = ses /\ Meant(a, i, q) /\ Held(ses, a, i, q)))
 
 (* ---- 一步开始：算一次，提交进会话日志 ---- *)
 Step(ses) ==
@@ -261,7 +275,7 @@ NextLong ==
   \/ \E d \in DRB : Mark(d, {"none", "rw"}) \/ PageFree(d, "rw")
   \/ AgentDetach("D", "r") \/ AgentAttach("D", "r")
   \/ \E t \in DRB : AgentSelect("p", t)
-  \/ \E d \in DRB : Click("p", "lift", d, "none") \/ Click("p", "free", d, "rw")
+  \/ \E d \in DRB : Click("p", "lift", d, "none") \/ Click("p", "free", d, "rw") \/ Click("p", "select", "none", d)
   \/ ToSession("p") \/ ToDrb("p") \/ Drop("p") \/ Step("p")
 SpecLong == Init /\ [][NextLong]_vars
 \* 同上，换成里层：E 套进 D、拿掉、再套回，r 在 E 里标与放开

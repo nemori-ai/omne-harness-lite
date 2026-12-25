@@ -15,19 +15,21 @@ import {
   type AttachOperation,
   type Consumers,
   type DrbId,
+  type Entry,
   type ForNew,
   type Freed,
   type Outcome,
+  type ResourceRef,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { AttachCommand, AttachRecord, AttachResult } from '../transactions/attach.ts'
 import { REQUEST_CONFLICT } from '../transactions/manage.ts'
-import { asItStands, instead, planned, unfinishedIn, type Planned } from './attach-plan.ts'
+import { asItStands, instead, namedIn, planned, unfinishedIn, type Planned } from './attach-plan.ts'
 import { plannedAdjust, plannedMake } from './attach-several.ts'
 import { changedSince, drbEntry, readNow, shownOf, type Now } from './attached-now.ts'
 import { NO_PORT, type DrbDependencies } from './context.ts'
 import { madeForNew, plannedForNew } from './for-new.ts'
-import { lettingGo, stillReading, type LetGo } from './letting.ts'
+import { lettingGo, stillReading, type LetGo, type Whole } from './letting.ts'
 import { ported } from './ported.ts'
 import { pruneAround } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
@@ -68,7 +70,6 @@ async function written(
   return done(value)
 }
 
-/** Reads once for one change who uses what: that reads every session of the tenant. */
 function usingOnce(consumers: Consumers): Consumers {
   const read = new Map<string, ReturnType<Consumers['using']>>()
   return {
@@ -82,9 +83,30 @@ function usingOnce(consumers: Consumers): Consumers {
   }
 }
 
+async function told(
+  consumers: Consumers,
+  asker: Asker,
+  consumer: string,
+  named: readonly Entry[],
+  ended: AttachRecord['done'],
+): Promise<Outcome<AttachDone>> {
+  const still = await stillReading(consumers, asker, consumer, named)
+  // It is done whatever keeps it from being written cannot be told now.
+  return done({ ...ended, still: still.kind === 'done' ? still.value : [] })
+}
+
 type Plan = (consumers: Consumers, now: Now) => Promise<Outcome<Planned>>
-type Lets = Readonly<{ operation: AttachOperation | 'whole'; seen: readonly string[] }>
-const NOTHING_LET: Lets = { operation: 'whole', seen: [] }
+type Lets = Readonly<{ operation: AttachOperation | Whole; seen: readonly string[] }>
+const NOTHING_LET: Lets = { operation: { kind: 'whole', to: null }, seen: [] }
+/** What a request names, and which of the places attached now those are, for one answered again. */
+type Naming = Readonly<{
+  refs: readonly ResourceRef[]
+  among(entries: readonly Entry[]): readonly Entry[]
+}>
+const namedBy = (refs: readonly ResourceRef[]): Naming => ({
+  refs,
+  among: entries => refs.flatMap(what => namedIn(entries, { kind: 'attach', what })),
+})
 
 /** Writes a plan, and has the consumer select what it came to with what a person let go of. */
 function createCarrying(deps: DrbDependencies) {
@@ -155,19 +177,9 @@ function createCarrying(deps: DrbDependencies) {
     if (wrote.value.kind === 'stale') return changedNow(consumers, asker, now.consumer)
     const asked = { by, consumer: now.consumer, ...key }
     const ended = await finish(deps, consumers, asker, asked, wrote.value.record)
-    return ended.kind === 'done' ? told(consumers, asker, now, plan, ended.value) : ended
-  }
-
-  async function told(
-    consumers: Consumers,
-    asker: Asker,
-    { consumer }: Now,
-    { named }: Planned,
-    ended: AttachRecord['done'],
-  ): Promise<Outcome<AttachDone>> {
-    const still = await stillReading(consumers, asker, consumer, named)
-    // It is done whatever keeps it from being written cannot be told now.
-    return done({ ...ended, still: still.kind === 'done' ? still.value : [] })
+    return ended.kind === 'done'
+      ? told(consumers, asker, now.consumer, plan.named, ended.value)
+      : ended
   }
 
   return carried
@@ -182,6 +194,7 @@ export function createAttached(deps: DrbDependencies) {
     consumer: string,
     key: Key,
     plan: Plan,
+    named: Naming,
     lets: Lets = NOTHING_LET,
   ): Promise<Outcome<AttachDone>> {
     if (by.kind === 'agent' && by.consumer !== consumer) return ANOTHERS
@@ -192,9 +205,12 @@ export function createAttached(deps: DrbDependencies) {
     if (kept.kind !== 'done') return kept
     if (kept.value !== null) {
       const ended = await finish(deps, consumers, asker, { by, consumer, ...key }, kept.value)
-      return ended.kind === 'done' ? done({ ...ended.value, still: [] }) : ended
+      if (ended.kind !== 'done') return ended
+      const since = await readNow(deps, consumers, asker, consumer)
+      const entries = since.kind === 'done' ? named.among(since.value.entries) : []
+      return told(consumers, asker, consumer, entries, ended.value)
     }
-    const read = await readNow(deps, consumers, asker, consumer)
+    const read = await readNow(deps, consumers, asker, consumer, named.refs)
     if (read.kind !== 'done') return read
     const now = read.value
     const letGo = await lettingGo(deps, consumers, asker, by, now, lets.operation, lets.seen)
@@ -229,7 +245,9 @@ export function createAttached(deps: DrbDependencies) {
         seen === null || seenIs(seen, now.selected, now.drb)
           ? planned(deps, consumers, asker, by, now, input)
           : changedSince(deps, consumers, asker, now)
-      return once(asker, by, consumer, key, plan, { operation, seen: frees })
+      const among = (entries: readonly Entry[]) => namedIn(entries, operation)
+      const named: Naming = { refs: [operation.what], among }
+      return once(asker, by, consumer, key, plan, named, { operation, seen: frees })
     },
 
     adjust(
@@ -240,11 +258,12 @@ export function createAttached(deps: DrbDependencies) {
     ): Promise<Outcome<AttachDone>> {
       const intent = canonicalIntent({ change, revision: revision ?? null })
       const key = { scope: `adjust/${consumer}`, request, intent }
-      return once(asker, by, consumer, key, async (consumers, now) =>
+      const plan: Plan = async (consumers, now) =>
         revision === undefined || revision === now.drb?.definition.revision
           ? plannedAdjust(deps, consumers, asker, by, now, change)
-          : changedSince(deps, consumers, asker, now),
-      )
+          : changedSince(deps, consumers, asker, now)
+      const named = namedBy((change.add ?? []).map(({ ref }) => ref))
+      return once(asker, by, consumer, key, plan, named)
     },
 
     make(
@@ -255,9 +274,9 @@ export function createAttached(deps: DrbDependencies) {
     ): Promise<Outcome<AttachDone>> {
       const { request, ...rest } = input
       const key = { scope: `make/${consumer}`, request, intent: canonicalIntent(rest) }
-      return once(asker, by, consumer, key, (consumers, now) =>
-        plannedMake(deps, consumers, asker, now, input),
-      )
+      const plan: Plan = (consumers, now) => plannedMake(deps, consumers, asker, now, input)
+      const named = namedBy(input.add.map(({ ref }) => ref))
+      return once(asker, by, consumer, key, plan, named)
     },
 
     async forNew(
@@ -303,7 +322,12 @@ export function createAttached(deps: DrbDependencies) {
         return added.kind === 'done' ? done(instead({ kind: 'drb', drb }, [added.value])) : added
       }
       const intent = { ...key, intent: drb ?? 'nothing' }
-      return once(asker, by, consumer, intent, plan, { operation: 'whole', seen: frees })
+      const refs = drb === null ? [] : [{ kind: DRB_KIND, identity: drb }]
+      const named: Naming = { refs, among: entries => entries }
+      return once(asker, by, consumer, intent, plan, named, {
+        operation: { kind: 'whole', to: drb },
+        seen: frees,
+      })
     },
   }
 }

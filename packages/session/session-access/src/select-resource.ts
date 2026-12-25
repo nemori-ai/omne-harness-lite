@@ -5,7 +5,15 @@ import type {
   DurableEvidence,
   SeenSelection,
 } from '@omne-harness/session-contract'
-import { commitCall, readCall, refused, UNAVAILABLE, type Answer, type Body } from './answers.ts'
+import {
+  commitCall,
+  readCall,
+  refused,
+  UNAVAILABLE,
+  type Admitted,
+  type Answer,
+  type Body,
+} from './answers.ts'
 import type { BackgroundCallPorts } from './background-calls.ts'
 import { controlOperation } from './derivation.ts'
 import type {
@@ -22,6 +30,7 @@ export type SelectResourcePorts = BackgroundCallPorts &
   Readonly<{
     workspaces: () => WorkspaceTargets | undefined
     drbs: () => DrbTargets | undefined
+    selections: () => ResourceSelections | undefined
   }>
 
 /** Taking the resource away is the person's own declaration: no owner of a resource stands behind it. */
@@ -118,6 +127,19 @@ async function declared(
   }
 }
 
+async function freesOfUnattached(
+  { selections }: Pick<SelectResourcePorts, 'selections'>,
+  access: Admitted['access'],
+  { resource, frees = [] }: Pick<Body<'select-resource'>, 'resource' | 'frees'>,
+): Promise<readonly string[] | null> {
+  if (frees.length === 0 || resource?.kind !== 'drb') return frees
+  const read = await readCall(async () => selections()?.read(access))
+  if (read === undefined || read === 'basis-unavailable' || read.kind !== 'read') return null
+  const { selection, held = [] } = read
+  if (selection.kind !== 'drb' || selection.drb !== resource.drb) return frees
+  return frees.filter(mark => !held.some(each => each.attached && each.mark === mark))
+}
+
 type Seen = NonNullable<Body<'select-resource'>['seen']>
 
 const seenOf = ({ resource, emptied }: Seen): SeenSelection =>
@@ -143,7 +165,8 @@ export async function selectResource(
   const { directory, ...rest } = target
   const stays = body.resource === null && body.emptied === true ? EMPTIED : {}
   const seen = body.seen === undefined ? {} : { seen: seenOf(body.seen) }
-  const marks = body.frees ?? []
+  const marks = await freesOfUnattached(ports, access, body)
+  if (marks === null) return UNAVAILABLE
   const frees = marks.length === 0 ? {} : { frees: marks.map(mark => ({ mark, allows: null })) }
   const declaration = {
     kind: 'workspace',

@@ -12,7 +12,7 @@ export {
   type SubscriptionCommand,
   type SubscriptionResult,
 } from './transactions/subscribe.ts'
-export type { DrbStore, StoreAnswer, StoreRead, UsedEver } from './store.ts'
+export type { DrbStore, InUse, RecordedUse, StoreAnswer, StoreRead } from './store.ts'
 export {
   attach,
   endAttach,
@@ -51,7 +51,14 @@ export {
 } from './transactions/operate.ts'
 export { adoptSelection, type AdoptCommand, type AdoptResult } from './transactions/select.ts'
 export { marksOf, stillUsing, type UseMark } from './use-records.ts'
-export type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from './txn.ts'
+export {
+  drbsIn,
+  graphAround,
+  type AdoptedSelection,
+  type DrbTxn,
+  type OperationEntry,
+  type RequestRecord,
+} from './txn.ts'
 
 import { actorSchema, refusal, type DrbServices, type PortAnswer } from '@omne-harness/drb-contract'
 import { refused } from './outcome.ts'

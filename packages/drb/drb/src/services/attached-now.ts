@@ -27,6 +27,7 @@ import {
   type Selected,
 } from '@omne-harness/drb-contract'
 import { done, refused, unavailable } from '../outcome.ts'
+import { drbsIn } from '../txn.ts'
 import { byItsPlace, markedPlaces } from './marks.ts'
 import { liveOf, type DrbDependencies, type Live } from './context.ts'
 import { placed } from './placed.ts'
@@ -68,13 +69,15 @@ export async function readNow(
   consumers: Consumers,
   asker: Asker,
   consumer: string,
+  named: readonly ResourceRef[] = [],
 ): Promise<Outcome<Now>> {
   const selected = await consumers.selected(asker.tenant, consumer)
   if (selected.kind === 'unavailable') return unavailable(selected.reason)
-  const live = await liveOf(deps, asker)
-  if (live.kind !== 'done') return live
   const at = selected.value
   const id = selectedDrb(at)
+  const ids = [...(id === null ? [] : [id]), ...drbsIn(named.map(ref => ({ ref })))]
+  const live = await liveOf(deps, asker, ids)
+  if (live.kind !== 'done') return live
   const drb = id === null ? undefined : live.value.tenant.get(id)
   const head = { consumer, selected: at, live: live.value, drb }
   if (at.kind === 'resource') {
@@ -224,9 +227,14 @@ export const newEntry = (now: Now, { ref, role }: NewMember): Promise<Outcome<En
 
 /** Members taken over from a DRB: each stays, whether it can be used now or not. */
 export async function takenOver(
-  now: Now,
+  deps: DrbDependencies,
+  asker: Asker,
+  at: Now,
   members: readonly NewMember[],
 ): Promise<Outcome<readonly Entry[]>> {
+  const live = await liveOf(deps, asker, drbsIn(members))
+  if (live.kind !== 'done') return live
+  const now = { ...at, live: live.value }
   const { asking } = now.live
   const entries: Entry[] = []
   for (const { ref, role } of members) {

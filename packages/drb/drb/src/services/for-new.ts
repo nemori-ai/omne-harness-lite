@@ -12,6 +12,7 @@ import {
 } from '@omne-harness/drb-contract'
 import { done, refused } from '../outcome.ts'
 import type { AttachRecord } from '../transactions/attach.ts'
+import { drbsIn } from '../txn.ts'
 import type { NewDrb } from '../transactions/manage.ts'
 import { NO_WORDS, onlyForNow } from './attach-plan.ts'
 import { addedBy, type Now } from './attached-now.ts'
@@ -38,7 +39,7 @@ export async function plannedForNew(
   places: readonly ResourceRef[],
 ): Promise<Outcome<NewDrb | Extract<ForNew, { kind: 'nothing-made' }>>> {
   if (places.length === 0) return NOTHING
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, drbsIn(places.map(ref => ({ ref }))))
   if (live.kind !== 'done') return live
   const entries: Entry[] = []
   const selected = { kind: 'none', emptied: false } as const

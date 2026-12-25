@@ -23,6 +23,7 @@ export const MIGRATION = { owner: PARTICIPANT, id: 'drb-1' }
 export const CONSUMERS_MIGRATION = { owner: PARTICIPANT, id: 'drb-2' }
 export const FOLLOW_MIGRATION = { owner: PARTICIPANT, id: 'drb-3' }
 export const ONLY_FOR_MIGRATION = { owner: PARTICIPANT, id: 'drb-4' }
+export const HOLDERS_MIGRATION = { owner: PARTICIPANT, id: 'drb-5' }
 export const TABLES = [
   'drb_drbs',
   'drb_records',
@@ -35,7 +36,9 @@ export const TABLES = [
 
 /** The tables of `drb-3`: who follows what, how each member is subscribed to, and what was written in Notification. */
 export const FOLLOW_TABLES = ['drb_intents', 'drb_feeds', 'drb_written']
-export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES]
+/** The table of `drb-5`: which DRB holds which. */
+export const HOLDERS_TABLE = 'drb_holders'
+export const ALL_TABLES = [...TABLES, ...FOLLOW_TABLES, HOLDERS_TABLE]
 
 const seq = z.number().int().positive()
 const text = z.string()
@@ -167,7 +170,7 @@ export const requestRecordSchema = z.strictObject({
 }) as unknown as z.ZodType<RequestRecord>
 
 const from = z.array(memberIdSchema)
-export const adoptedSelectionSchema = z.strictObject({
+const adoptedSchema = z.strictObject({
   drb: drbIdSchema,
   revision: z.number().int().min(0),
   roots: z.array(
@@ -182,7 +185,27 @@ export const adoptedSelectionSchema = z.strictObject({
   ),
   layer: z.array(z.strictObject({ key: text, source: jsonSchema, from })),
   lacking: z.array(z.strictObject({ from, name: text, reason: text })),
-}) as unknown as z.ZodType<AdoptedSelection>
+})
+
+/** What an adoption written before it told which members did not answer says: its roots had no names, and each could be written. */
+function fromBeforeLacking(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || 'lacking' in value) return value
+  const { roots, ...rest } = value as { roots?: unknown }
+  if (!Array.isArray(roots)) return value
+  const named = (roots as readonly Readonly<Record<string, unknown>>[]).map(root => ({
+    name:
+      String(root['directory'])
+        .split(/[\\/]/u)
+        .findLast(part => part !== '') ?? '/',
+    writable: true,
+    ...root,
+  }))
+  return { ...rest, roots: named, lacking: [] }
+}
+export const adoptedSelectionSchema = z.preprocess(
+  fromBeforeLacking,
+  adoptedSchema,
+) as unknown as z.ZodType<AdoptedSelection>
 
 const recipientSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('session'), consumer: text }),
@@ -216,6 +239,9 @@ export const writtenSchema = z.strictObject({
 
 /** The most rows one statement may return. More is a failure, never a shorter answer. */
 export const ROW_LIMIT = 20_000
+
+/** How many DRBs one page of a pass over the tenant has. */
+export const PASS_PAGE = 1000
 
 /** The scripts a commit may run. The participant refuses any other name. */
 export const SCRIPTS = [

@@ -9,9 +9,15 @@ type Entry = Readonly<{
   serial: number
   dir: string
   bars: boolean
+  no: number | null
 }>
 type Own = Omit<Entry, 'root'>
-type Seen = Readonly<{ met: readonly Entry[]; also: readonly Entry[] }>
+/** `attached`: those on places attached when a person looked. */
+type Seen = Readonly<{
+  met: readonly Entry[]
+  also: readonly Entry[]
+  attached: ReadonlySet<string>
+}>
 const keyOf = ({ root, home, place, serial }: Entry) => `${root}|${home}|${place}|${String(serial)}`
 
 const COPY = '/copy'
@@ -33,6 +39,11 @@ export function openOracle(world: World) {
   const freed = new Map<string, Set<string>>()
   /** Let go of in an operation that was stopped before it was done: whether it was is not told. */
   const maybe = new Map<string, Set<string>>()
+  /** Let go of all of it, until the session selects again the DRB it was found through; `whether` is not told after a stop. */
+  const wholes = new Set<string>()
+  const whether = new Set<string>()
+  const stood = new Map<Session, DrbId | null>()
+  const attached = new Map<Session, Set<string>>()
   const passed = new Map<Session, Set<DrbId>>()
   /** Marks made in a DRB after a session left it and before its next step: the one thing it may take along that it never met. */
   const taken = new Map<Session, Entry[]>()
@@ -60,15 +71,18 @@ export function openOracle(world: World) {
     for (const drb of drbs.values()) {
       const { members } = drb.definition
       const writes = members.filter(({ ref }) => ref.kind !== DRB_KIND && !readsOnly(ref))
-      const made = (key: string, dir: string, bars: boolean) => {
-        if (own.has(ownKey(drb.id, key))) return
+      const made = (key: string, dir: string, bars: boolean, no: number | null) => {
+        const before = own.get(ownKey(drb.id, key))
+        if (before !== undefined && before.no === no) return
+        // Marked again, it is another one, and the one before is no more.
+        if (before !== undefined) drop(entry => entry.serial === before.serial)
         serial += 1
-        own.set(ownKey(drb.id, key), { home: drb.id, place: key, serial, dir, bars })
+        own.set(ownKey(drb.id, key), { home: drb.id, place: key, serial, dir, bars, no })
         inside.set(serial, new Set(bars ? [] : writes.map(({ ref }) => ref.identity)))
       }
-      for (const { ref } of members) {
-        if (readsOnly(ref)) made(placeOf(ref), ref.identity, false)
-        if (ref.identity === COPY) made(barsOf(placeOf(ref)), SOURCE, true)
+      for (const { ref, mark } of members) {
+        if (readsOnly(ref)) made(placeOf(ref), ref.identity, false, mark?.no ?? null)
+        if (ref.identity === COPY) made(barsOf(placeOf(ref)), SOURCE, true, null)
       }
     }
     for (const root of drbs.keys()) {
@@ -83,7 +97,21 @@ export function openOracle(world: World) {
       const marks = met.get(session) ?? new Map<string, Entry>()
       met.set(session, marks)
       const drb = selectedDrb(session)
+      if (drb !== null && stood.get(session) !== drb)
+        for (const set of [wholes, whether])
+          for (const key of set) if (key.startsWith(`${session}|${drb}|`)) set.delete(key)
+      stood.set(session, drb)
+      attached.set(session, new Set())
       if (drb === null) continue
+      const placed = new Map(
+        reaches(drbs, drb).map(id => [
+          id,
+          new Set((drbs.get(id)?.definition.members ?? []).map(({ ref }) => placeOf(ref))),
+        ]),
+      )
+      for (const [key, { home, place }] of found.get(drb) ?? [])
+        if (placed.get(home)?.has(place.replace(/ bars$/u, '')) === true)
+          attached.get(session)!.add(key)
       passed.set(session, (passed.get(session) ?? new Set()).add(drb))
       for (const [key, entry] of found.get(drb) ?? []) marks.set(key, entry)
     }
@@ -102,6 +130,8 @@ export function openOracle(world: World) {
     const over = (dirs: Iterable<string> | undefined) => [...(dirs ?? [])].some(d => holds(d, path))
     const key = `${session}|${keyOf(entry)}`
     return (
+      wholes.has(key) ||
+      (unsure && whether.has(key)) ||
       over([...inside.get(entry.serial)!].filter(d => d !== entry.dir && holds(entry.dir, d))) ||
       over(freed.get(key)) ||
       (unsure && over(maybe.get(key)))
@@ -151,23 +181,42 @@ export function openOracle(world: World) {
       return {
         met: [...marks.values()],
         also: passedBy(session).filter(entry => !marks.has(keyOf(entry))),
+        attached: attached.get(session) ?? new Set(),
       }
     },
-    /** A person let go of the marks they saw over a directory, or of all of each: `null`. */
-    let(session: Session, seen: Seen, dir: string | null, sure: boolean, takes = false) {
+    /** A person let go of the marks they saw over a directory, or of all of each: `null`. `stays`: they selected what was selected, which lets go of nothing that is attached. */
+    let(
+      session: Session,
+      seen: Seen,
+      dir: string | null,
+      sure: boolean,
+      { takes = false, stays = false } = {},
+    ) {
       for (const entry of [...seen.met, ...seen.also]) {
         if (dir !== null && (entry.bars || !holds(entry.dir, dir))) continue
         // Taking a place away lets go of what marks that place, and opens nothing around it.
         if (takes && entry.dir !== dir) continue
+        const known = sure && !seen.also.includes(entry)
         const key = `${session}|${keyOf(entry)}`
-        const into = sure && !seen.also.includes(entry) ? freed : maybe
-        into.set(key, (into.get(key) ?? new Set()).add(dir ?? '/'))
+        if (stays && seen.attached.has(keyOf(entry))) {
+          if (attached.get(session)?.has(keyOf(entry)) !== true) whether.add(key)
+        } else if (dir === null || dir === entry.dir) (known ? wholes : whether).add(key)
+        else {
+          const into = known ? freed : maybe
+          into.set(key, (into.get(key) ?? new Set()).add(dir))
+        }
       }
     },
     /** What one session gives another it starts, as of now. */
     arranged(from: Session, session: Session): () => void {
       const marks = new Map(met.get(from))
       const extra = passedBy(from)
+      const all = [wholes, whether].map(set => ({
+        set,
+        mine: [...set]
+          .filter(key => key.startsWith(`${from}|`))
+          .map(key => `${session}${key.slice(from.length)}`),
+      }))
       const lets = [freed, maybe].map(map => ({
         map,
         mine: [...map]
@@ -178,6 +227,7 @@ export function openOracle(world: World) {
         met.set(session, new Map([...marks].filter(([key]) => met.get(from)?.has(key))))
         passed.set(session, new Set())
         taken.set(session, extra)
+        for (const { set, mine } of all) for (const key of mine) set.add(key)
         for (const { map, mine } of lets) for (const [key, dirs] of mine) map.set(key, dirs)
       }
     },

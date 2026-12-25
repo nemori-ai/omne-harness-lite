@@ -242,6 +242,62 @@ it(
 )
 
 it(
+  'a person who puts another DRB in place of one and comes back to it does not let its reference be written: not by a file tool, nor by a command that names it; marked again where the session may write, it is kept at once',
+  { tags: ['slow'], timeout: 480_000 },
+  async () => {
+    const exitCode = await onReleaseTree(OPTIONS, async tree => {
+      const base = baseOf('readonly-back-')
+      const shop = await registeredProject(tree, base, 'shop')
+      const docs = await registeredProject(tree, base, 'docs')
+      const reading = await drbOfWorkspaces(tree, [shop, { ...docs, readonly: true }])
+      const other = await drbOfWorkspaces(tree, [shop])
+      const person = personOf(tree)
+      const step = planner(tree)
+      const session = await inSession(tree, shop.at)
+      await cliOk(tree, ['select-resource', '--session', session, '--drb', reading])
+      const shell = (script: string) =>
+        command('Shell', 'execute', { script }, 'a step of the test')
+      const inDocs = (name: string) => join(docs.directory, name)
+      const docsNow = async () => {
+        const { places, held } = await person.attached(session)
+        const { readonly, writable } = places[1]
+        return { readonly, writable, held: held.length }
+      }
+      const kept = { readonly: true, writable: false, held: 1 }
+
+      await step(session, [files('list', { path: '.' })])
+      expect(await docsNow()).toEqual(kept)
+      for (const [at, drb] of [other, reading].entries()) {
+        const { controlId, frees } = await person.bodyOf(session, `whole-${String(at)}`, {})
+        const answer = await person.ask('use', { session, drb, controlId, frees })
+        expect(answer.outcome, JSON.stringify(answer)).toBe('succeeded')
+        if (drb === other) await step(session, [files('list', { path: '.' })])
+      }
+      expect(await docsNow()).toEqual(kept)
+      const results = await step(
+        session,
+        [write(inDocs('file.md'))],
+        [shell(`touch ${inDocs('shell.md')}`)],
+        [shell('cd ../docs && touch moved.md')],
+        [shell(`cat ${inDocs('README.md')} > copy.md`)],
+      )
+      expect(forReference(results)).toBe(3)
+      expect(['file.md', 'shell.md', 'moved.md'].filter(name => existsSync(inDocs(name)))).toEqual(
+        [],
+      )
+      expect(existsSync(join(shop.directory, 'copy.md'))).toBe(true)
+
+      const mark = { what: refOf(docs), way: 'together' }
+      await person.change(session, 'set-read-only', 'let', { ...mark, readonly: false })
+      expect(await docsNow()).toEqual({ readonly: false, writable: true, held: 0 })
+      await person.change(session, 'set-read-only', 'again', { ...mark, readonly: true })
+      expect(await docsNow()).toEqual(kept)
+    })
+    expect(exitCode).toBe(0)
+  },
+)
+
+it(
   'once a person lets a place shared by two sessions be written, both write it',
   { tags: ['slow'], timeout: 480_000 },
   async () => {

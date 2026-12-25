@@ -239,6 +239,46 @@ describe('select-resource of a workspace, row by row', () => {
     expect(await select(world, session)).toEqual({ outcome: 'conflict', body: {} })
   })
 
+  it('selecting the same DRB again lets go of nothing that is attached in it, and of nothing at all while that cannot be told', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const held = ['drb_1/m1#1', 'drb_1/m2#1'].map((mark, at) => ({
+      mark,
+      name: mark,
+      directories: [],
+      attached: at === 0,
+    }))
+    const at = (drb: string) =>
+      world.holdSelection({
+        kind: 'read',
+        selection: { kind: 'drb', drb, basis: 'b' },
+        directory: { state: 'default', directory: '/srv' },
+        attached: [],
+        held,
+        revision: '1',
+      })
+    const again = (controlId: string) =>
+      ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+        tenant: ALICE.tenant,
+        session,
+        controlId,
+        resource: { kind: 'drb', drb: 'drb_1' },
+        frees: held.map(({ mark }) => mark),
+      })
+    const frees = () =>
+      calls(world, 'change').map(call =>
+        ((call.input as { frees?: { mark: string }[] }).frees ?? []).map(({ mark }) => mark),
+      )
+    at('drb_1')
+    await again('a')
+    at('drb_2')
+    await again('b')
+    expect(frees()).toEqual([['drb_1/m2#1'], ['drb_1/m1#1', 'drb_1/m2#1']])
+    world.holdSelection('throw')
+    expect(await again('c')).toEqual({ outcome: 'basis-unavailable' })
+    expect(frees()).toHaveLength(2)
+  })
+
   it('the marks the person lets go of go with the change, all of what each keeps', async () => {
     const world = createWorld()
     const session = await created(world)

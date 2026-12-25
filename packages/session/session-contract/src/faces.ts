@@ -571,6 +571,7 @@ export type SessionListItem = Readonly<{
   attendance: Attendance
   definition: string
   workspaces?: readonly ListedWorkspace[]
+  selects?: Readonly<{ drb: string | null; working: boolean }>
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
@@ -581,6 +582,7 @@ export type SessionListFilter = Readonly<{
   attendance?: Attendance
   definition?: string
   workspace?: string
+  drbs?: readonly string[] | 'any'
   toReference?: RelationToReference
 }>
 export type SessionListPage = Readonly<{

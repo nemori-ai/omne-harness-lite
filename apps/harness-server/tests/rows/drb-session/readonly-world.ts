@@ -183,7 +183,7 @@ export function openWorld() {
     snapshot: snapshotOf(session),
   })
 
-  const placeFor = (to: Selecting | Readonly<{ kind: 'none' }>) => {
+  const placeFor = (to: Selecting) => {
     const none = { value: null, workspaceAttachment: null } as const
     if (to.kind === 'none') return none
     if (to.kind === 'emptied') return { ...none, emptied: true as const }
@@ -196,7 +196,7 @@ export function openWorld() {
   }
   async function change(
     session: Session,
-    to: Selecting | Readonly<{ kind: 'none' }>,
+    to: Selecting,
     by: Actor,
     more: Readonly<{ seen?: Selected; frees?: readonly FreedMark[] }> = {},
   ): Promise<'done' | 'changed'> {
@@ -228,7 +228,8 @@ export function openWorld() {
     async using(_tenant, drbs) {
       const value = [...logs.keys()].flatMap(session => {
         const at = selectedBy(session)
-        return at.kind === 'drb' && drbs.includes(at.drb) ? [{ ref: session, idleSince: null }] : []
+        const isAmong = at.kind === 'drb' && (drbs === 'any' || drbs.includes(at.drb))
+        return isAmong ? [{ ref: session, drb: at.drb, idleSince: null }] : []
       })
       return { kind: 'read', value }
     },
@@ -323,9 +324,7 @@ export function openWorld() {
 
   const key = () => `ask ${String((asked += 1))}`
   const drbs = async (): Promise<ReadonlyMap<DrbId, Drb>> => {
-    const read = await store.live(ASKER.tenant)
-    if (read.kind !== 'read') throw new Error('unread')
-    return new Map(read.value.map(drb => [drb.id, drb]))
+    return new Map(store.stored(ASKER.tenant).map(drb => [drb.id, drb]))
   }
   const held = async (session: Session): Promise<readonly HeldMark[]> => {
     const read = await consumers.held(ASKER, session, [])
@@ -424,12 +423,12 @@ export function openWorld() {
       )
     },
     /** A person has it work elsewhere, or lets go of marks where it is, by the session alone. */
-    reselect(
-      session: Session,
-      to: Selecting | Readonly<{ kind: 'none' }>,
-      { selected, marks }: Looked,
-    ) {
-      const frees = marks.map(mark => ({ mark, allows: null }))
+    async reselect(session: Session, to: Selecting, { selected, marks }: Looked) {
+      const stays = to.kind === 'drb' && same(to, selectedBy(session))
+      const attached = stays ? (await held(session)).filter(each => each.attached) : []
+      const frees = marks
+        .filter(mark => !attached.some(each => each.mark === mark))
+        .map(mark => ({ mark, allows: null }))
       return change(session, to, PERSON, { seen: selected, frees })
     },
     use: (session: Session, drb: DrbId) =>
