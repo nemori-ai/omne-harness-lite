@@ -1,4 +1,4 @@
-# 一条命令还原进度面板与路线图：重建路线图页，每分钟写一次进度，只在本机回环上提供页面。
+# 一条命令还原进度面板与路线图：重建路线图页，每十秒写一次进度，只在本机回环上提供页面。
 # 用法：python3 plan/panel.py [端口]，缺省 47831。页面里跳到演示的链接写的是 47831，换端口时这里一并改写。
 import functools,http.server,os,subprocess,sys,threading,time
 H=os.path.dirname(os.path.abspath(__file__)); port=int(sys.argv[1]) if len(sys.argv)>1 else 47831
@@ -7,7 +7,7 @@ import progress
 progress.build()
 def loop():
     while True:
-        time.sleep(60)
+        time.sleep(10)
         try: progress.build()
         except Exception as e: print(progress.iso(time.time()),repr(e),flush=True)
 class Page(http.server.SimpleHTTPRequestHandler):

@@ -38,7 +38,7 @@
     open.forEach(id => { const x = document.getElementById(id); if (x) x.open = true })
   }
   const stamp = () => { if (!last) return; const m = (Date.now() - new Date(last.at)) / 60000, e = $('p-at'); e.classList.toggle('stale', m > 5); e.textContent = m > 5 ? `进度停在 ${when(last.at)}（${ago(last.at)}），之后的还没取到` : `进度每分钟自动更新，上次 ${ago(last.at)}` }
-  const pull = async () => { try { const r = await fetch('progress.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw r.status; last = await r.json(); draw(last) } catch (e) { if (!last) $('p-at').textContent = '进度没取到，过一分钟再试' } stamp() }
-  pull(); setInterval(pull, 60000)
+  const pull = async () => { try { const r = await fetch('progress.json?' + Date.now(), { cache: 'no-store' }); if (!r.ok) throw r.status; last = await r.json(); draw(last) } catch (e) { if (!last) $('p-at').textContent = '进度没取到，过十秒再试' } stamp() }
+  pull(); setInterval(pull, 10000)
 })()
 </script>
