@@ -37,6 +37,7 @@ const FIELDS: ReadonlySet<string> = new Set([
   ...POSITIVE,
   ...NON_NEGATIVE,
   'reconciliationDelaysMs',
+  'brokenReplyDelaysMs',
   'jointCommits',
   'coordination',
   'loopGuardPolicy',
@@ -116,6 +117,9 @@ function issuesOf(value: unknown): readonly Issue[] {
   const delays = read('reconciliationDelaysMs')
   if (!Array.isArray(delays) || delays.length === 0 || !delays.every(isNonNegative))
     issues.push('reconciliationDelaysMs: not a non-empty list of non-negative safe integers')
+  const broken = read('brokenReplyDelaysMs')
+  if (broken !== undefined && !(Array.isArray(broken) && broken.every(isNonNegative)))
+    issues.push('brokenReplyDelaysMs: not a list of non-negative safe integers')
   issues.push(
     ...['maxLoopCalls', 'haltLimit'].flatMap(field => optionalCountIssues(field, read(field))),
   )

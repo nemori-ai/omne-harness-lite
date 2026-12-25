@@ -90,6 +90,7 @@ export {
   InlineNotice,
   type InlineNoticeProps,
   NoticeLine,
+  PartialNotice,
   type NoticeTone,
   type NoticeAction,
   type NoticeFact,

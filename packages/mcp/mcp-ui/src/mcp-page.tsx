@@ -11,6 +11,7 @@ import {
   NoticeLine,
   StatusPill,
   ConnectionIcon,
+  PartialNotice,
 } from '@omne-harness/ui-kit'
 import { readTenantText } from '@omne-harness/public-contract'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
@@ -117,12 +118,7 @@ function McpBody({
       return (
         <div ref={page} className="mcp-page" {...mcpPage.props}>
           {snapshot.partial ? (
-            <NoticeLine
-              notice={{
-                kind: 'unavailable',
-                text: '有的来源暂时读不到，接入点可能没列全。',
-              }}
-            />
+            <PartialNotice what="接入点" />
           ) : snapshot.holdings.length === 0 && placed.length === 0 ? (
             <EmptyState icon={ConnectionIcon} title={NO_ENDPOINT} hint={NO_ENDPOINT_HINT} />
           ) : null}

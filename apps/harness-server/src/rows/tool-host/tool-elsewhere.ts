@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CategoryElsewhere, ElsewhereEntry, ElsewhereListing } from '@omne-harness/assets'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { ToolDefinition } from '@omne-harness/tool-contract'
+import { toolGatesOf, type ToolDefinition } from '@omne-harness/tool-contract'
 import {
   TOOL_ENTRY_SOURCES_POINT,
   type ToolMessageContentBlock,
@@ -74,12 +74,13 @@ function shownOf(definition: ToolDefinition, plugin: string) {
     command?.parameters.kind === 'declared' ? plain(command.parameters.value.schema) : null
   const release = command?.release
   const gate = release !== undefined && 'gate' in release ? release.gate : null
-  return { summary, gate, body: { name: definition.name, plugin, summary, gate, parameters } }
+  const gateTitle = toolGatesOf(definition).find(each => each.id === gate)?.title ?? gate
+  return { summary, gateTitle, body: { name: definition.name, plugin, summary, gate, parameters } }
 }
 
 function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
   const plugin = entry.capability.name
-  const { summary, gate, body } = shownOf(entry.definition, plugin)
+  const { summary, gateTitle, body } = shownOf(entry.definition, plugin)
   const read = readJsonText(JSON.stringify(body), BODY_LIMITS)
   if (read.kind !== 'ok') return undefined
   return {
@@ -91,7 +92,7 @@ function entryOf({ entry, prefix }: Given): ElsewhereEntry | undefined {
       description: summary,
       facts: [
         { name: '来自', text: `插件「${plugin}」` },
-        ...(gate === null ? [] : [{ name: '权限', text: gate }]),
+        ...(gateTitle === null ? [] : [{ name: '权限', text: gateTitle }]),
       ],
     },
     body: read.value,

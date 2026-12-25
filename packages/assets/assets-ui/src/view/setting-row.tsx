@@ -44,6 +44,7 @@ import type { CategoryGovernance } from '../model/governance.ts'
 import type { SettingsDriver } from '../model/settings-driver.ts'
 import type { Row, Sent } from '../model/settings-machine.ts'
 import { bodyOfText, NUMBER } from '../model/create-body.ts'
+import { alwaysAsks, ASK } from '../model/asking-gates.ts'
 import { assetsControl } from '../model/points.ts'
 import {
   effectiveText,
@@ -206,9 +207,10 @@ function PickedText({ row }: { readonly row: Row }): JSX.Element | null {
   if (row.view.editable.kind !== 'yes') return null
   const shown = shownPick(row)
   const picked = choicesOf(row.view, controlFor(row.view))?.find(choice => choice.value === shown)
-  return picked?.description === undefined ? null : (
-    <p className="assets-setting-choice-text">{picked.description}</p>
-  )
+  if (picked === undefined) return null
+  const text =
+    picked.value === ASK && alwaysAsks(row.view) ? '每次先问你，不能改成自动。' : picked.description
+  return text === undefined ? null : <p className="assets-setting-choice-text">{text}</p>
 }
 
 function Targets({ row, driver }: Props): JSX.Element | null {

@@ -14,7 +14,7 @@ const GATES = ['invoke', 'read', 'rights']
 const text = (value: string) => ({ kind: 'string', value }) as const
 
 /** The same gate while its plugin is disabled: an ordinary value that reads as a permission once adopted. */
-function unadopted(item: string, pick: string): SettingView {
+function unadopted(item: string, pick: string, takes: readonly string[]): SettingView {
   const raw = {
     kind: 'object',
     entries: [
@@ -22,7 +22,22 @@ function unadopted(item: string, pick: string): SettingView {
       { key: 'pick', value: text(pick) },
     ],
   } as const
-  const properties = { kind: 'object', entries: raw.entries } as const
+  const form = {
+    kind: 'object',
+    entries: [{ key: 'enum', value: { kind: 'array', items: takes.map(text) } }],
+  } as const
+  const nullForm = { kind: 'object', entries: [{ key: 'type', value: text('null') }] } as const
+  const picks = {
+    kind: 'object',
+    entries: [{ key: 'anyOf', value: { kind: 'array', items: [form, nullForm] } }],
+  } as const
+  const properties = {
+    kind: 'object',
+    entries: [
+      { key: 'allowedSet', value: { kind: 'null' } },
+      { key: 'pick', value: picks },
+    ],
+  } as const
   const base = ordinaryView()
   if (base.kind !== 'ordinary') throw new Error('not ordinary')
   return {
@@ -39,7 +54,11 @@ function unadopted(item: string, pick: string): SettingView {
 type Overrides = Parameters<typeof permissionView>[0]
 
 /** A server that holds one plugin whose settings share one revision, as the real one does. */
-function served(options: { enabled: boolean; gates?: Readonly<Record<string, Overrides>> }) {
+function served(options: {
+  enabled: boolean
+  gates?: Readonly<Record<string, Overrides>>
+  fixed?: string
+}) {
   let { enabled } = options
   let revision = 1
   let adopted = options.enabled
@@ -56,9 +75,16 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
           revision: String(revision),
           declaration: { ...permissionView().declaration, title: `关口 ${item}` },
           effective: { kind: 'value', value: picks.get(item)!, source: 'default' },
+          ...(item === options.fixed && {
+            choices: permissionView().choices.filter(choice => choice.value !== 'auto'),
+          }),
           ...options.gates?.[item],
         })
-      : unadopted(item, picks.get(item)!)
+      : unadopted(
+          item,
+          picks.get(item)!,
+          item === options.fixed ? ['deny', 'ask'] : ['deny', 'ask', 'auto'],
+        )
   const answers: Readonly<Record<string, (body: never) => unknown>> = {
     'list-settings': () => ({
       outcome: 'succeeded',
@@ -146,11 +172,13 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
   const settled = async (): Promise<void> => {
     for (let turn = 0; turn < 40; turn += 1) await new Promise(resolve => setTimeout(resolve, 0))
   }
-  const gates = () => {
+  const entry = () => {
     const shown = view.getSnapshot()
     if (shown.kind !== 'read' || shown.assets.kind !== 'read') throw new Error('not read')
-    return shown.assets.entries[0]!.asking
+    return shown.assets.entries[0]!
   }
+  const gates = () => entry().asking
+  const always = (): readonly string[] => entry().alwaysAsking.map(gate => gate.title)
   const asking = (): readonly string[] => gates().map(gate => gate.title)
   const keys = (): readonly string[] => gates().map(gate => gate.key)
   return {
@@ -167,6 +195,7 @@ function served(options: { enabled: boolean; gates?: Readonly<Record<string, Ove
     },
     settled,
     asking,
+    always,
     keys,
   }
 }
@@ -193,6 +222,23 @@ describe('the gates of one asset allowed together', () => {
     })
     await av.settled()
     expect(av.asking()).toEqual([])
+  })
+
+  it('a gate that no one may set not to ask is told apart, before the enable and after it, and is never written', async () => {
+    const av = served({ enabled: false, fixed: 'read' })
+    await av.settled()
+    expect(av.asking()).toEqual(['关口 invoke', '关口 rights'])
+    expect(av.always()).toEqual(['关口 read'])
+    av.view.setEnabled('av', true)
+    av.view.allowGates('av', av.keys())
+    await av.settled()
+    await av.adopt()
+    await av.settled()
+    expect(av.always()).toEqual(['关口 read'])
+    expect(av.writes.filter(write => write.endsWith(' auto'))).toEqual([
+      'invoke auto',
+      'rights auto',
+    ])
   })
 
   it('told with the enable, waits until the gates read as permissions, then sets them', async () => {

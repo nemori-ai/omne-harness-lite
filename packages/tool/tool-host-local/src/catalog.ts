@@ -311,6 +311,14 @@ function liveReader<P>(input: LocalToolCatalogInput<P>) {
   return { liveFor, stable }
 }
 
+function entriesNamed(
+  entries: readonly ToolCatalogSearchEntry[],
+  names: readonly string[],
+): readonly ToolCatalogSearchEntry[] {
+  const byName = new Map(entries.map(entry => [entry.definition.name, entry]))
+  return names.flatMap(name => byName.get(name) ?? [])
+}
+
 const openToPrograms = (candidate: CatalogCandidate) =>
   candidate.kind !== 'known' && candidate.definition.programmable === true
 
@@ -441,16 +449,7 @@ export function createLocalToolCatalog<P>(input: LocalToolCatalogInput<P>): Tool
       )
         return fail({ kind: 'invalid-cursor', reason: 'catalog-snapshot-changed' })
       const offset = window.ok?.offset ?? 0
-      const pageNames = new Set(ranked.names.slice(offset, offset + request.limit))
-      const byName = new Map(
-        entries
-          .filter(entry => pageNames.has(entry.definition.name))
-          .map(entry => [entry.definition.name, entry]),
-      )
-      const page = ranked.names.slice(offset, offset + request.limit).flatMap(name => {
-        const entry = byName.get(name)
-        return entry === undefined ? [] : [entry]
-      })
+      const page = entriesNamed(entries, ranked.names.slice(offset, offset + request.limit))
       const checked = await stable(live.ok, request, request.after)
       if ('failure' in checked) return checked
       const { withheld } = live.ok.sourced

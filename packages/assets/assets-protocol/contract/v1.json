@@ -14,11 +14,12 @@
     "12": "sha256:73fe4dd60a2770b6b38bc993b94a2f619fa53c2de8fa48423ab4b262e902169a",
     "13": "sha256:899c28738e65b15ae3d6d58aac24e32db2be8066c25f10fe49b02e9bb1e393b3",
     "14": "sha256:8671db95440aa3bea3b429b2f68fccb812920775f9d1da5f6d264f29abc2d755",
-    "15": "sha256:2f8da040992f85f1aeaf74f4ce072a6885b5f14bc399c5db381f8cd4ce230fd2"
+    "15": "sha256:d23a24092fef9f6ac891a06334bd176bcbef5fdd4e20611ff1a8223072fbb5bb",
+    "16": "sha256:19391930e569e133cce63fa537fc2264873cb3a8cd9f219058ccf828631551fb"
   },
   "major": 1,
   "name": "assets",
-  "revision": 15,
+  "revision": 16,
   "rules": {
     "observations": {
       "observe-assets": {
@@ -923,6 +924,38 @@
                         ]
                       }
                     },
+                    "gives": {
+                      "optional": true,
+                      "rule": {
+                        "item": {
+                          "fields": {
+                            "category": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "categoryTitle": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "name": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            },
+                            "says": {
+                              "rule": {
+                                "kind": "string"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        "kind": "array"
+                      },
+                      "since": 15
+                    },
                     "givesCompleteness": {
                       "optional": true,
                       "rule": {
@@ -932,7 +965,7 @@
                           "partial"
                         ]
                       },
-                      "since": 15
+                      "since": 16
                     },
                     "places": {
                       "rule": {

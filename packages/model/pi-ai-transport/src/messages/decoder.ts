@@ -105,9 +105,11 @@ const START: Streaming = Object.freeze({
 
 export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDecoder {
   let phase: Phase = START
+  let left: Streaming | null = null
   const skipped = new Set<string>()
   const settle = (result: StepResult): Outcome<readonly TransportFact[], ModelFault> => {
     if ('fault' in result) {
+      if (phase.kind === 'streaming') left = phase
       phase = ENDED
       return { failure: result.fault }
     }
@@ -118,6 +120,13 @@ export function createMessagesDecoder(input: MessagesDecoderInput): PiResponseDe
     accept: (frame: PiProtocolFrame) => settle(accept(input, phase, frame, skipped)),
     end: () => settle(end(input, phase)),
     frameDropped: () => settle(frameDropped(input, phase)),
+    cutOff: () => {
+      const from = phase.kind === 'streaming' ? phase : left
+      phase = ENDED
+      left = null
+      const cut = from === null ? null : cutShort(input, from)
+      return cut === null || 'fault' in cut ? [] : cut.facts
+    },
     refused: (status: number, body: string): RequestRefusal | null =>
       status === 400 && REPLAY_REFUSAL.test(body) ? replayRefusal(body) : null,
   })
@@ -161,7 +170,12 @@ function accept(
 function frameDropped(input: MessagesDecoderInput, phase: Phase): StepResult {
   if (phase.kind === 'ended') return protocol('frame-after-end')
   if (phase.kind === 'draining') return { phase, facts: [] }
-  if (phase.kind === 'finished' || phase.provider === null) return protocol(FRAME_TOO_LARGE)
+  if (phase.kind === 'finished') return protocol(FRAME_TOO_LARGE)
+  return cutShort(input, phase) ?? protocol(FRAME_TOO_LARGE)
+}
+
+function cutShort(input: MessagesDecoderInput, phase: Streaming): StepResult | null {
+  if (phase.provider === null) return null
   const reasoning = phase.open?.kind === 'thinking' || phase.open?.kind === 'redacted'
   return truncate(input, { phase, facts: [] }, reasoning ? CUT_REASONING : CUT_CONTENT)
 }

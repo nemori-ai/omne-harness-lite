@@ -9,6 +9,7 @@ import {
   Section,
   NoticeLine,
   SettingsIcon,
+  PartialNotice,
 } from '@omne-harness/ui-kit'
 import { useEffect, useMemo, useState, useSyncExternalStore, type JSX } from 'react'
 import { groupsOf } from '../model/setting-groups.ts'
@@ -77,11 +78,7 @@ function Groups({ driver }: { readonly driver: SettingsDriver }): JSX.Element {
       const groups = groupsOf(list.rows)
       return (
         <>
-          {list.partial ? (
-            <NoticeLine
-              notice={{ kind: 'unavailable', text: '有的来源暂时读不到，列表可能不全。' }}
-            />
-          ) : null}
+          {list.partial ? <PartialNotice /> : null}
           {groups.length === 0 ? (
             <EmptyState icon={SettingsIcon} title="不属于资产的设置会按组列在这里。" />
           ) : null}

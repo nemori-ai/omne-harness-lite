@@ -670,7 +670,7 @@ describe('describe-asset with a category that tells its effect', () => {
     })
   })
 
-  it('tells what a place gives in another category, of this asset alone, and says so when that category cannot tell all of it', async () => {
+  it('tells what a place gives in another category, and what it gives from none of its places, of this asset alone, and says so when that category cannot tell all of it', async () => {
     const summary = (description: string) => ({ title: 't', description, facts: [] })
     const given = (from: string, via?: { point: string; key: string }) => ({
       name: `${from}-tool`,
@@ -680,7 +680,7 @@ describe('describe-asset with a category that tells its effect', () => {
       body: { kind: 'null' } as const,
     })
     const via = { point: 'tool.tools', key: 'weather__forecast' }
-    type Told = { places: { gives?: unknown }[]; givesCompleteness?: string }
+    type Told = { places: { gives?: unknown }[]; gives?: unknown; givesCompleteness?: string }
     const effectWith = async (list: CategoryElsewhere['list']): Promise<Told> => {
       const world = setup(categoriesWith({ placement: placement('placed'), impact }, { list }))
       world.state.answer = asset
@@ -690,7 +690,7 @@ describe('describe-asset with a category that tells its effect', () => {
     }
     const entries = [given('skill:review', via), given('skill:other', via), given('skill:review')]
     const whole = await effectWith(async () => ({ entries, completeness: 'complete' }))
-    expect(whole.givesCompleteness).toBeUndefined()
+    expect([whole.givesCompleteness, whole.gives]).toEqual([undefined, undefined])
     expect(whole.places.map(place => place.gives)).toEqual([
       undefined,
       [{ category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' }],
@@ -702,6 +702,16 @@ describe('describe-asset with a category that tells its effect', () => {
     expect([some.places[1]?.gives, some.givesCompleteness]).toEqual([
       whole.places[1]?.gives,
       'partial',
+    ])
+    // A part the operator runs for it gives from a member the package does not have.
+    const elsewhere = { point: 'tool.entry-sources', key: 'av__' }
+    const apart = await effectWith(async () => ({
+      entries: [given('skill:review', elsewhere), given('skill:other', elsewhere)],
+      completeness: 'complete',
+    }))
+    expect(apart.places.map(place => place.gives)).toEqual([undefined, undefined])
+    expect(apart.gives).toEqual([
+      { category: 'tool', categoryTitle: '工具', name: 'skill:review-tool', says: '看天气' },
     ])
   })
 

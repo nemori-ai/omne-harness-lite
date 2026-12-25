@@ -146,3 +146,9 @@ export function NoticeLine({
     </InlineNotice>
   )
 }
+
+export const PartialNotice = ({
+  what = '列表',
+}: Readonly<{ what?: string }>): React.JSX.Element => (
+  <NoticeLine notice={{ kind: 'unavailable', text: `有的来源暂时读不到，${what}可能不全。` }} />
+)

@@ -21,6 +21,8 @@ export type GatewayAnswer = Readonly<{
   body: string
   headers?: Readonly<Record<string, string>>
   rest?: Readonly<{ after: Promise<void>; body: string }>
+  /** After the body the stream ends in the middle of one more event. */
+  breaksOff?: true
 }>
 
 // A script answers in chat-completions terms whatever interface the request was sent on, and reads `asked`, not `rawBody`.
@@ -157,7 +159,7 @@ export async function startModelGateway(
             ...reply.headers,
           })
           if (reply.rest === undefined) {
-            response.end(reply.body)
+            response.end(reply.breaksOff === true ? `${reply.body}data: {"ty` : reply.body)
             answeredMs += now() - began
             return
           }

@@ -11,6 +11,7 @@ import {
   costLookupOf,
   lateProductsOf,
   decodeRevision,
+  faultIsTransient,
   faultProblem,
   growingContentOf,
 } from '@omne-harness/model-contract'
@@ -576,11 +577,16 @@ function finishReplay(
       'the request must declare every supplier, and cleanup must clear the blocks with the request',
   )
 }
+// A reply its consumer can go on from: a completed one, or one a passing fault broke off after content.
+const goesOn = (termination: Termination): boolean =>
+  termination.kind === 'completed' ||
+  (termination.kind === 'failed' && faultIsTransient(termination.fault.cause))
+
 function settledReplay(call: CallDocument, termination: Termination): SettledReplay | undefined {
   const latest = call.dispatches.at(-1)
-  if (termination.kind !== 'completed' || latest === undefined) return undefined
+  if (latest === undefined || !goesOn(termination)) return undefined
   const cut = latest.blocks.some(block => block.kind === 'growing' && block.content === 'thinking')
-  if (termination.reason === 'limit' && cut) return undefined
+  if (cut) return undefined
   const sealed = latest.blocks.flatMap(b => (b.kind === 'sealed' ? [b.block] : []))
   const replay = finishReplay(call, latest, sealed)
   return replay.kind === 'range' ? replay.range : undefined
