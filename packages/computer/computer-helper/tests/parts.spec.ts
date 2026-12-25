@@ -43,21 +43,30 @@ it(
   },
 )
 
-it('a window that hides more of any other is seen, and each has hands of its own', DARWIN, () => {
-  expect(said('order.swift').split('\n')).toEqual([
-    'over the front: true',
-    'over one beside: true',
-    'behind both: false',
-    'where nothing is: false',
-    'over what the front hides: false',
-    'moved over: true',
-    'moved up beside: false',
-    'stays as it lay: false',
-    'grows over it: true',
-    'hands apart: true',
-    'wheel holds nothing: true',
-  ])
-})
+it(
+  'a window that hides more of any other is seen, one that stays in front is told of, and each has hands of its own',
+  DARWIN,
+  () => {
+    expect(said('order.swift').split('\n')).toEqual([
+      'over the front: true',
+      'over one beside: true',
+      'behind both: false',
+      'where nothing is: false',
+      'over what the front hides: false',
+      'moved over: true',
+      'moved up beside: false',
+      'stays as it lay: false',
+      'grows over it: true',
+      'in front for a moment: false',
+      'for a moment, and their keys go to it: true',
+      'stays in front: true',
+      'comes again and again: true',
+      'comes now and then: false',
+      'hands apart: true',
+      'wheel holds nothing: true',
+    ])
+  },
+)
 
 it(
   'windows lie side by side on the screen of the agents, then each lower than the last, and none reaches beyond it',

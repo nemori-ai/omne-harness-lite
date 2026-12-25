@@ -37,6 +37,7 @@ final class KeyGuard: @unchecked Sendable {
     lock.withLock { taps[pid] = tap }
     CFRunLoopAddSource(loop, CFMachPortCreateRunLoopSource(nil, tap, 0), .commonModes)
   }
+  var stood: Set<pid_t> { lock.withLock { Set(taps.keys) } }
   func leaves(_ pid: pid_t) {
     if let tap = lock.withLock({ taps.removeValue(forKey: pid) }) { CFMachPortInvalidate(tap) }
   }

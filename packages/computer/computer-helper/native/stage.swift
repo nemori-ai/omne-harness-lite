@@ -61,6 +61,7 @@ final class Stage: @unchecked Sendable {
     watch.start()
     seat.onAct = { [weak self] in self?.stirs() }
     seat.unseen = { [screen] in screen.frame }
+    seat.guarded = { [keys] in keys.stood }
   }
 
   /// Something is done there just now, of which a window may come.

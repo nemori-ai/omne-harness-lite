@@ -92,10 +92,12 @@ it(
       const more = await own.press('New')
       await sleep(300)
       const panel = await answers(own, 'Panel', 'Cancel')
-      // Last, for whoever comes forward once is not acted in that way again.
       const front = await own.press('Front')
       await sleep(300)
-      return { ask, more, front, panel, said: said(logs.boxes) }
+      // It came forward for a moment, and is acted in as before.
+      const after = await own.press('New')
+      await sleep(300)
+      return { ask, more, front, panel, after, said: said(logs.boxes) }
     }
     const shell = async () => {
       const own = await agent('shell', 'Trial Shell')
@@ -169,10 +171,12 @@ it(
     const all = [true, true, true, true, true]
     expect(came).toMatchObject({ one: all, two: all, three: all, four: all, sum: true, word: true })
     expect(came['boxes']).toMatchObject({
-      said: expect.arrayContaining(['ask yes', 'new', 'front', 'panel cancel']),
+      said: expect.arrayContaining(['ask yes', 'front', 'panel cancel']),
     })
+    expect(said(logs.boxes).filter(line => line === 'new')).toHaveLength(2)
+    expect(said(logs.shell).filter(line => line === 'new')).toHaveLength(3)
     expect(came['shell']).toMatchObject({
-      said: expect.arrayContaining(['line 苹果', 'scrolled', 'ask 0', 'new']),
+      said: expect.arrayContaining(['line 苹果', 'scrolled', 'ask 0']),
     })
     expect(said(logs.shell)).not.toContain('covered')
     expect(told).not.toContain('露 ')

@@ -20,6 +20,15 @@ import AppKit
       ("grows over it", [front, at(9, 3, 310, 50), beside], [front, at(9, 3, 250, 100), beside]),
     ]
     print(looks.map { "\($0): \(covers(3, from: $1, to: $2))" }.joined(separator: "\n"))
+    func isTouch(_ looks: [Double], isGuarded: Bool) -> Bool {
+      var stay = Stay()
+      return looks.reduce(false) { stay.isTouch($1, isGuarded: isGuarded) || $0 }
+    }
+    print("in front for a moment: \(isTouch([1, 1.008], isGuarded: true))")
+    print("for a moment, and their keys go to it: \(isTouch([1], isGuarded: false))")
+    print("stays in front: \(isTouch((0..<12).map { 1 + Double($0) * 0.008 }, isGuarded: true))")
+    print("comes again and again: \(isTouch([1, 1.3, 1.6, 1.9, 2.2], isGuarded: true))")
+    print("comes now and then: \(isTouch([1, 4, 7, 10, 13], isGuarded: true))")
     let (one, other) = (Aim.hands(), Aim.hands())
     print("hands apart: \(one.sourceStateID != other.sourceStateID && one.sourceStateID != .combinedSessionState)")
     print("wheel holds nothing: \(Aim.wheel(from: one, x: 0, y: 5)?.flags == [])")
