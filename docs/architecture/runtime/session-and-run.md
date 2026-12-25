@@ -93,7 +93,7 @@ flowchart LR
 | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 权限处理 | `never`、`auto_permission`、`bypass-permissions` | 授权域按它决定仍需询问时的处理方式。`bypass-permissions` 只跳过询问，不越过结构化权限限制。                                                                   |
 | 执行环境 | 会话层的目标环境设置声明                         | 设置求值拥有者按默认、组织、租户、工作区、会话的次序求出有效值，上层锁定照常生效。Tool 装载时由设置读取适配器取得有效值，固定在 `FixedToolRequest.settings`。 |
-| 协作     | `co-work`、`auto-drive`                          | 元能力宿主按它开放或关闭向人提问。`auto-drive` 另外增加目标完成检查。                                                                                         |
+| 协作     | `co-work`、`auto-drive`                          | 官方工具宿主按它开放或关闭向人提问。`auto-drive` 另外增加目标完成检查。                                                                                         |
 
 谁能改模式：
 
@@ -111,7 +111,7 @@ flowchart LR
 
 Session 作为生产者向 Runtime Context 供给一个块 `session.modes`，保存三轴的当前值。这个块由 Session 持久保存，恢复时由 Session 重新发布原值。消费者类是模型与协调者，Tool 与扩展不是它的消费者。
 
-模式词到各消费者取值的翻译是 Session 适配成员里的纯函数，带来源证据，经 Runtime Context 的需要绑定交给消费者。授权域与元能力宿主只读自己的值，不认识模式词。Session 的契约不出现执行环境的类型。翻译表归[适配成员](../../../packages/session/SPEC.md#领域边界)。
+模式词到各消费者取值的翻译是 Session 适配成员里的纯函数，带来源证据，经 Runtime Context 的需要绑定交给消费者。授权域与官方工具宿主只读自己的值，不认识模式词。Session 的契约不出现执行环境的类型。翻译表归[适配成员](../../../packages/session/SPEC.md#领域边界)。
 
 目标环境设置不经 Runtime Context 块，走设置求值：
 
@@ -130,7 +130,7 @@ flowchart LR
     Modes --> Block1[session.modes 块]
     Block1 --> Translate[适配成员翻译]
     Translate --> Auth[授权域的处理方式]
-    Translate --> Meta[元能力宿主的提问开关]
+    Translate --> Meta[官方工具宿主的提问开关]
     Modes -->|执行环境模式变化，同一次提交| Decl[会话层目标环境设置声明]
     Decl --> Eval[设置求值<br/>默认 · 组织 · 租户 · 工作区 · 会话]
     Eval --> Load[Tool 装载时固定到 FixedToolRequest.settings]
