@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { bodyOf, savedTenant } from '../../r9/support.ts'
+import { bodyOf } from '../../r9/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
-import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   executionFailures,
   historyOf,
@@ -15,8 +14,9 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { mediaClientOf } from '../media-access/support.ts'
-import { send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
+import { send, uploaded, words, type Reference } from '../media-intake/support.ts'
 import { withRouteReadingWordsOnly } from '../session-access/words-only-route.ts'
+import { ownConverters } from '../media-converters/named.ts'
 
 const PDF = new TextEncoder().encode('%PDF-1.4\nfixture body\n')
 const LONG = 'The report says the passphrase is BLUE GIRAFFE 4172. '.repeat(400)
@@ -113,19 +113,7 @@ async function longReader(tree: ReleaseTree): Promise<void> {
   engines.register(
     createScriptedEngine(answer, { name: 'doc.long', accepts: ['application/pdf'] }).engine,
   )
-  const made = await tree.clients.assets['create-asset']({
-    tenant: tenantOf(savedTenant(tree.home)),
-    operation: 'define-application-pdf',
-    category: 'converter',
-    name: 'application-pdf',
-    body: treeOf({
-      kind: 'application-pdf',
-      engine: 'doc.long',
-      parameters: {},
-      egress: { kind: 'in-process' },
-    }),
-  })
-  if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+  await ownConverters(tree, { 'application-pdf': 'doc.long' })
 }
 
 describe('the same model judged as reading words only (C34)', () => {

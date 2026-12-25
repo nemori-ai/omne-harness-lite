@@ -314,7 +314,7 @@ describe('the publish service: a name held where it cannot be replaced (table 5.
     expect(outcome).toEqual({
       kind: 'invalid',
       reason:
-        'irreplaceable-official: note a is held on the official layer and cannot be replaced; nothing was published',
+        'irreplaceable-official: note a is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
     })
     expect(opened).toEqual([])
     expect(published).toEqual([])
@@ -373,8 +373,8 @@ describe('how a new holding on a layer stands against the wider layers', () => {
   it('更宽的层上站得住的同名条目不可替换或带替换锁：irreplaceable，写明是哪一层', () => {
     for (const locks of [{ immutable: true }, { replaceLocked: true }]) {
       expect(
-        publishStanding([read('official', candidate('o', locks)), read('tenant')], 'tenant'),
-      ).toEqual({ kind: 'irreplaceable', layer: 'official' })
+        publishStanding([read('organization', candidate('o', locks)), read('tenant')], 'tenant'),
+      ).toEqual({ kind: 'irreplaceable', layer: 'organization' })
     }
   })
 
@@ -400,14 +400,21 @@ describe('how a new holding on a layer stands against the wider layers', () => {
     ).toEqual({ kind: 'irreplaceable', layer: 'official' })
   })
 
-  it('更宽的层没有同名、同名可替换、或那一份已禁用：free', () => {
-    for (const official of [
+  it('官方层有同名：irreplaceable，不看它声明没声明、此刻用不用得了', () => {
+    for (const flags of [{}, { immutable: true }, { disabled: true }])
+      expect(
+        publishStanding([read('official', candidate('o', flags)), read('tenant')], 'tenant'),
+      ).toEqual({ kind: 'irreplaceable', layer: 'official' })
+  })
+
+  it('更宽的层没有同名、组织层的同名可替换或已禁用：free', () => {
+    for (const wider of [
       read('official'),
-      read('official', candidate('o')),
-      read('official', candidate('o', { immutable: true, disabled: true })),
+      read('organization', candidate('o')),
+      read('organization', candidate('o', { immutable: true, disabled: true })),
       { layer: 'official', state: 'not-applicable' } as const,
     ]) {
-      expect(publishStanding([official, read('tenant', candidate('t'))], 'tenant')).toEqual({
+      expect(publishStanding([wider, read('tenant', candidate('t'))], 'tenant')).toEqual({
         kind: 'free',
       })
     }

@@ -3,8 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { bodyOf, savedTenant } from '../../r9/support.ts'
-import { tenantOf } from '../../support/protocol-clients.ts'
+import { bodyOf } from '../../r9/support.ts'
 import {
   executionFailures,
   historyOf,
@@ -15,7 +14,8 @@ import {
 } from '../../support/release-tree.ts'
 import { mediaClientOf } from '../media-access/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
-import { send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
+import { send, uploaded, words, type Reference } from '../media-intake/support.ts'
+import { ownConverters } from '../media-converters/named.ts'
 
 const MODEL = 'qwen/qwen3.8-omni-flash'
 const HEARD = '蓝色长颈鹿四一七二'
@@ -72,20 +72,7 @@ async function voiceConverter(tree: ReleaseTree): Promise<void> {
   engines.register(
     createScriptedEngine(answer, { name: 'voice.heard', accepts: ['audio/*'] }).engine,
   )
-  const tenant = tenantOf(savedTenant(tree.home))
-  const made = await tree.clients.assets['create-asset']({
-    tenant,
-    operation: 'define-voice',
-    category: 'converter',
-    name: 'voice',
-    body: treeOf({
-      kind: 'voice',
-      engine: 'voice.heard',
-      parameters: {},
-      egress: { kind: 'in-process' },
-    }),
-  })
-  if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+  await ownConverters(tree, { voice: 'voice.heard' })
 }
 
 describe('a voice an input refers to, sent to a model that hears speech (C32)', () => {

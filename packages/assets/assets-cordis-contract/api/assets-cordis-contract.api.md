@@ -57,7 +57,7 @@ import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
 import { type createSettingsRegistry, type IndependentSettingsView, type SettingDefinitions } from '@omne-harness/settings';
 export type BroughtDefinition = Readonly<{
     name: string;
-    item: HeldItem;
+    item: Readonly<Pick<HeldItem, 'asset' | 'version'>>;
     body: JsonValue;
     files?: PackageReader;
 }>;

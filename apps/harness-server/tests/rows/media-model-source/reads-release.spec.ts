@@ -16,8 +16,9 @@ import {
 } from '../../support/release-tree.ts'
 import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
 import { mediaClientOf, noisePng } from '../media-access/support.ts'
-import { picture, send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
+import { picture, send, uploaded, words, type Reference } from '../media-intake/support.ts'
 import { selectModel, withRouteReadingWordsOnly } from '../session-access/words-only-route.ts'
+import { ownConverters } from '../media-converters/named.ts'
 
 const SEES = 'openai/gpt-6.2-sol'
 const READS_PDF_AS_WORDS = 'openai/gpt-5.6-luna'
@@ -79,19 +80,7 @@ async function converters(tree: ReleaseTree): Promise<void> {
     createScriptedEngine(into(EXTRACTED), { name: 'doc.reads', accepts: ['application/pdf'] })
       .engine,
   )
-  for (const [name, engine] of [
-    ['voice', 'voice.reads'],
-    ['application-pdf', 'doc.reads'],
-  ] as const) {
-    const made = await tree.clients.assets['create-asset']({
-      tenant: tenantOf(savedTenant(tree.home)),
-      operation: `define-${name}`,
-      category: 'converter',
-      name,
-      body: treeOf({ kind: name, engine, parameters: {}, egress: { kind: 'in-process' } }),
-    })
-    if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
-  }
+  await ownConverters(tree, { voice: 'voice.reads', 'application-pdf': 'doc.reads' })
 }
 
 async function created(tree: ReleaseTree): Promise<string> {

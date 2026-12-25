@@ -261,6 +261,7 @@ export function standingText(standing: AssetStandingView): string {
     case 'selected':
       return '在用'
     case 'filtered': {
+      if (standing.by === 'official') return '没有生效：官方也有一个叫这个名字的'
       const by = standing.by === null ? undefined : LAYER_NAMES[standing.by]
       return by === undefined ? FILTERED[standing.reason] : `${FILTERED[standing.reason]}（${by}）`
     }

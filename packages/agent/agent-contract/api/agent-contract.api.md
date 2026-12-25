@@ -480,7 +480,6 @@
 - `isLoopData` · `loop-record-codec.d.ts`
 - `isLoopDetachAction` · `identity.d.ts`
 - `isLoopPointPosition` · `loop-definition.d.ts`
-- `isOfficialLoopName` · `loop-name.d.ts`
 - `judgeAccess` · `identity.d.ts`
 - `judgeAdoption` · `identity.d.ts`
 - `judgeAgentDefinition` · `judge-definition.d.ts`
@@ -2260,7 +2259,7 @@ export declare function judgeAuthority(value: unknown): Outcome<Authority, Struc
 
 ```ts
 export { agentBodyContract, agentDefinitionCategoryDisplay } from './body-contract.ts';
-export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, checkLoopGraph, isOfficialLoopName, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
+export { LOOP_FILE, LOOP_POINT_ALLOWS, LOOP_GRAPH_FILE, OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, checkLoopGraph, decodeLoopDefinition, isLoopPointPosition, loopDefinitionCategoryDisplay, loopGraphProblemText, loopPointPosition, pointObjectProblem, } from './loop-definition.ts';
 export type { LoopDefinition, LoopDefinitionProblem, LoopDefinitionRefusal, LoopPointAllow, LoopPointDeclaration, } from './loop-definition.ts';
 export { GRAPH_BODY_LIMITS } from './graph-package.ts';
 export { loopBodyContract, loopDefinitionLayout } from './loop-package.ts';
@@ -3208,7 +3207,7 @@ import { type CategoryDisplay, type JudgeContext } from '@omne-harness/assets';
 import { type Outcome } from '@omne-harness/operation-result';
 import type { LoopPointPosition } from './extensions.ts';
 import { type LoopGraphProblem } from './loop-graph.ts';
-import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName } from './loop-name.ts';
+import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from './loop-name.ts';
 import type { LoopData } from './loop-record.ts';
 export declare const LOOP_FILE = "LOOP.md";
 export declare const LOOP_GRAPH_FILE = "loop.json";
@@ -3239,7 +3238,7 @@ export type LoopDefinitionProblem = Readonly<{
     reason: string;
 }>;
 export declare const LOOP_POINT_POSITION: RegExp;
-export { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES, isOfficialLoopName };
+export { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES };
 type Plain = Readonly<Record<string, unknown>>;
 type Decoded<Value> = Outcome<Value, LoopDefinitionProblem>;
 export declare const isPlain: (value: unknown) => value is Plain;
@@ -3518,7 +3517,6 @@ export declare const LOOP_NAME: RegExp;
 export declare const OFFICIAL_LOOP_NAME = "default";
 export declare const LIVE_LOOP_NAME = "live";
 export declare const OFFICIAL_LOOP_NAMES: readonly string[];
-export declare const isOfficialLoopName: (name: string) => boolean;
 export declare function definitionLoopsProblem(defaultLoop: unknown, allowedLoops: unknown): string | undefined;
 ```
 

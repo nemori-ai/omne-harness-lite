@@ -4,8 +4,7 @@ import { createScriptedEngine } from '@omne-harness/media-contract/testing'
 import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
-import { bodyOf, savedTenant } from '../../r9/support.ts'
-import { tenantOf } from '../../support/protocol-clients.ts'
+import { bodyOf } from '../../r9/support.ts'
 import {
   executionFailures,
   historyOf,
@@ -15,9 +14,10 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { mediaClientOf } from '../media-access/support.ts'
-import { send, treeOf, uploaded, words, type Reference } from '../media-intake/support.ts'
+import { send, uploaded, words, type Reference } from '../media-intake/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
 import { selectModel } from '../session-access/words-only-route.ts'
+import { ownConverters } from '../media-converters/named.ts'
 
 const READS_WORDS = 'openai/gpt-6.2-sol'
 const HEARS = 'qwen/qwen3.8-omni-flash'
@@ -72,19 +72,7 @@ async function countedConverter(tree: ReleaseTree) {
   const answer = async () => ({ kind: 'converted' as const, text: HEARD, derived: [] })
   const scripted = createScriptedEngine(answer, { name: 'voice.counted', accepts: ['audio/*'] })
   engines.register(scripted.engine)
-  const made = await tree.clients.assets['create-asset']({
-    tenant: tenantOf(savedTenant(tree.home)),
-    operation: 'define-voice',
-    category: 'converter',
-    name: 'voice',
-    body: treeOf({
-      kind: 'voice',
-      engine: 'voice.counted',
-      parameters: {},
-      egress: { kind: 'in-process' },
-    }),
-  })
-  if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+  await ownConverters(tree, { voice: 'voice.counted' })
   return scripted.calls
 }
 

@@ -1,4 +1,4 @@
-import { mediaProtocol } from '@omne-harness/media-protocol'
+import { CONVERTER_CHOICES_FORMAT, mediaProtocol } from '@omne-harness/media-protocol'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import {
   needPoint,
@@ -23,6 +23,11 @@ import type { AssetPort } from './view/asset-body.ts'
 import { AttachmentTrayView } from './view/attachment-tray.tsx'
 import { CanvasFiles, CanvasObject, type CanvasFrame } from './view/canvas.tsx'
 import { ConverterBlock } from './view/converter-block.tsx'
+import {
+  ConverterChoices,
+  type ConverterChoicesSubject,
+  type ConverterList,
+} from './view/converter-choices.tsx'
 import { fileSources, type FileSources } from './view/file-sources.tsx'
 import { MEDIA_BLOCKS } from './view/media-block.tsx'
 import { browserMicrophone } from './view/microphone.ts'
@@ -73,10 +78,11 @@ export type MediaUiOptions = Readonly<{
   /** What takes the attachments of a draft, when the assembly names who provides it; the module works without. */
   drafts?: ServiceKey<Drafts>
   holding?: KeyedPointSink<Readonly<{ category: string; name: string }>>
-  assets?: ServiceKey<AssetPort>
+  assets?: ServiceKey<AssetPort & ConverterList>
   canvasElement?: RenderPointSink<MediaCanvasElementSubject>
   canvasIntake?: RenderPointSink<MediaCanvasIntakeSubject>
   callMedia?: RenderPointSink<Readonly<{ content: unknown }>>
+  settingControl?: RenderPointSink<ConverterChoicesSubject>
 }>
 
 const CONVERTER_CATEGORY = 'converter'
@@ -192,6 +198,23 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
           )
         },
       })
+      options.settingControl?.put(
+        shell,
+        CONVERTER_CHOICES_FORMAT,
+        ({ scope, subject, generic }) => {
+          const port = assets.get()
+          return scope === undefined || port === undefined ? (
+            generic()
+          ) : (
+            <ConverterChoices
+              port={port}
+              tenant={scope}
+              category={CONVERTER_CATEGORY}
+              subject={subject}
+            />
+          )
+        },
+      )
       return pictures.close
     },
   })

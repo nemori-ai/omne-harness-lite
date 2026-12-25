@@ -90,7 +90,6 @@ it('exports exactly the judgments, the constants, the identity decoders and the 
     'isLoopData',
     'isLoopDetachAction',
     'isLoopPointPosition',
-    'isOfficialLoopName',
     'judgeAccess',
     'judgeAdoption',
     'judgeAgentDefinition',

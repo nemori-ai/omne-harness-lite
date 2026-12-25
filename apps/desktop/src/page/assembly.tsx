@@ -435,6 +435,7 @@ function pageModules(
       canvasElement,
       canvasIntake,
       callMedia: toolCallMedia,
+      settingControl: assetsControl,
     }),
     sessionReadsUiModule,
     createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),

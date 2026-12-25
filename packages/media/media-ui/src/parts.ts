@@ -90,7 +90,16 @@ export const mediaIntake = definePart({
   when: '有文件拖到纸上时',
 })
 
+export const mediaConverters = definePart({
+  name: 'media.converters',
+  label: '每种媒体用哪一份转换件',
+  summary: '设置里按媒体种类点转换件的名字',
+  within: 'assets.setting.control',
+  depths: ['tokens', 'style'],
+})
+
 export const mediaParts = [
+  mediaConverters,
   mediaTray,
   mediaTrayChip,
   mediaTrayAttach,

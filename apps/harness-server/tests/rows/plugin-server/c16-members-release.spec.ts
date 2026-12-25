@@ -14,6 +14,7 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
 import { settled } from '../../support/tools-flow.ts'
 import { testPeer, type TestPeer } from '../mcp/peer.ts'
+import { nameConverters } from '../media-converters/named.ts'
 
 const peers: TestPeer[] = []
 afterEach(async () => {
@@ -28,7 +29,7 @@ const MEMBERS = [
   },
   {
     point: 'media.converters',
-    key: 'text-markdown',
+    key: 'markdown-reader',
     data: {
       kind: 'text-markdown',
       engine: 'pdf.extract-text',
@@ -54,7 +55,7 @@ function otherTenant() {
 }
 
 it(
-  "a plugin's endpoint takes its address from the plugin's settings, connects and lists its actions; its converter is the one in force; another tenant has neither",
+  "a plugin's endpoint takes its address from the plugin's settings, connects and lists its actions; its converter is used once the tenant names it; another tenant has neither",
   { tags: ['slow'], timeout: 420_000 },
   async () => {
     const peer = await testPeer([{ name: 'echo', description: 'Echoes the text.', answer: 'echo' }])
@@ -99,6 +100,9 @@ it(
       expect(await adoption.endpoint(elsewhere, ref)).toEqual({ ok: 'not-adopted' })
 
       const converters = tree.scope.get(mediaConverterDefinitionsKey) as ConverterDefinitions
+      const unnamed = await converters.resolve({ tenant, mediaType: 'text/markdown' })
+      expect(unnamed, 'installed and not named').toEqual({ ok: { kind: 'none' } })
+      await nameConverters(tree, tenant, { 'text-markdown': 'markdown-reader' })
       const mine = await converters.resolve({ tenant, mediaType: 'text/markdown' })
       expect(mine).toMatchObject({ ok: { kind: 'resolved', engine: 'pdf.extract-text' } })
       const theirs = await converters.resolve({ tenant: otherTenant(), mediaType: 'text/markdown' })

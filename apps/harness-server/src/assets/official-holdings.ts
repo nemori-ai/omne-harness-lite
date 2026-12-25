@@ -5,7 +5,6 @@ import {
   projectOfficialSettings,
   readBodyText,
   type SyncBodyContract,
-  type HeldItem,
   type JsonValue,
 } from '@omne-harness/assets'
 import {
@@ -38,20 +37,13 @@ export function officialAssetRef(category: string, name: string): string {
   return `${SOURCE}/${category}/${name}`
 }
 
-/** An official definition as the item its category's point holds; `irreplaceable`: no more specific layer puts another in its place. */
+/** An official definition as the one who brings it names it: which asset, and which version of it. */
 export function officialItem(
   category: string,
   name: string,
   version: string,
-  irreplaceable = false,
-): HeldItem {
-  return {
-    asset: officialAssetRef(category, name),
-    version,
-    disabled: false,
-    immutable: irreplaceable,
-    replaceLocked: false,
-  }
+): Readonly<{ asset: string; version: string }> {
+  return { asset: officialAssetRef(category, name), version }
 }
 
 export function toolAsset(definition: ToolDefinition): OfficialAsset {

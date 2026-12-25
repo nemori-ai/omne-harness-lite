@@ -423,7 +423,7 @@ describe('what a change would do and where a held one stands', () => {
           of: null,
           point: 'plugin.plugins',
           key: 'tidy',
-          says: '→ would be refused: irreplaceable-official: plugin tidy is held on the official layer and cannot be replaced; nothing was published',
+          says: '→ would be refused: irreplaceable-official: plugin tidy is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
         },
       ],
       loads: null,

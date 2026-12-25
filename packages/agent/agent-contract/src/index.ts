@@ -6,7 +6,6 @@ export {
   OFFICIAL_LOOP_NAME,
   OFFICIAL_LOOP_NAMES,
   checkLoopGraph,
-  isOfficialLoopName,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,

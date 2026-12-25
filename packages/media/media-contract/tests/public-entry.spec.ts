@@ -16,6 +16,8 @@ it('exports the pure functions of the contract', () => {
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'ACCEPTED_MEDIA_TYPES',
+    'CONVERTER_CHOICES_FORMAT',
+    'CONVERTER_KIND_FACT',
     'MEASURED_IMAGE_TYPES',
     'OFFICE_MEDIA_TYPES',
     'REPRESENTATION_OWNER',

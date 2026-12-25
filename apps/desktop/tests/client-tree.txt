@@ -156,6 +156,8 @@ system
       assets.control  [keyed-one]
         array
           computer-ui#1  [effective]
+        media.converter-choices
+          media-ui#1  [effective]
         object
           web-settings-ui#1  [effective]
       assets.create-form  [keyed-list, v1.2]
@@ -609,6 +611,8 @@ system
           mcp-ui#1  [effective]
         mcp.page
           mcp-ui#1  [effective]
+        media.converters
+          media-ui#1  [effective]
         media.file
           media-ui#1  [effective]
         media.intake

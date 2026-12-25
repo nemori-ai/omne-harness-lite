@@ -148,8 +148,8 @@ describe('publish', () => {
 
   it.each([
     [
-      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published',
-      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published',
+      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
+      'irreplaceable-official: bundle pill-send is held on the official layer and cannot be replaced; nothing was published; publish it under another name',
     ],
     [
       'held-by-deployment',

@@ -52,7 +52,7 @@ const plugin: Plugin.Object = {
         agentDefinitionsPoint.name,
         table.mappings.entries().map(({ name, candidate }) => ({
           name,
-          item: officialItem(DEFINITION_CATEGORY, name, candidate.digest, true),
+          item: officialItem(DEFINITION_CATEGORY, name, candidate.digest),
           body: releaseDocument(table.agentSide(candidate)?.definition),
         })),
       ),

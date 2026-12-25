@@ -12,7 +12,7 @@ import { packageJudged } from '../tenant-assets/layers.ts'
 import type { OfficialSkillPorts } from './tenant-skills.ts'
 
 /** A skill a member brings with the release, as its list gives it; a tenant may replace it unless it is marked. */
-export type ListedSkill = Readonly<{ name: string; directory: string; irreplaceable?: boolean }>
+export type ListedSkill = Readonly<{ name: string; directory: string }>
 
 /** A skill the release brings, as the official layer holds it, and the directory its files lie in. */
 export type BroughtSkill = BroughtDefinition & Readonly<{ files: PackageReader; directory: string }>
@@ -24,12 +24,12 @@ export async function officialSkills(
   const contract = skillBodyContract()
   const source = createDirectorySource()
   return Promise.all(
-    skills.map(async ({ name, directory, irreplaceable = false }) => {
+    skills.map(async ({ name, directory }) => {
       const files = directoryPackageReader(source, directory)
       const judged = await packageJudged(contract, files)
       if (judged === undefined)
         throw new Error(`the official skill ${name} in ${directory} cannot be read as a skill`)
-      const item = officialItem(contract.category, name, judged.digest, irreplaceable)
+      const item = officialItem(contract.category, name, judged.digest)
       return { name, item, body: judged.body, files, directory }
     }),
   )
