@@ -121,7 +121,7 @@ extension Hand {
   fileprivate func over(_ input: [String: Any], _ kept: Aim?) throws -> (Aim, CGPoint) {
     let own = try aim()
     let at = place(of: input, in: own)
-    let hung = family().first { $0.frame.contains(at) }.map { Aim(pid: own.pid, window: $0.number, bounds: $0.frame, hands: own.hands) }
+    let hung = family().first { $0.frame.contains(at) }.map { Aim(pid: own.pid, window: $0.number, bounds: $0.frame) }
     let aim = kept ?? hung ?? own
     return (aim, CGPoint(x: at.x - aim.bounds.minX, y: at.y - aim.bounds.minY))
   }
@@ -133,7 +133,7 @@ extension Hand {
     if hears, awake == focused { return }
     awake = hears ? focused : window.number
     let own = try aim()
-    let one = hears ? Aim(pid: own.pid, window: focused!, bounds: own.bounds, hands: own.hands) : own
+    let one = hears ? Aim(pid: own.pid, window: focused!, bounds: own.bounds) : own
     try gets(one, hears: { try hears || hasKeyboard() })
   }
 }

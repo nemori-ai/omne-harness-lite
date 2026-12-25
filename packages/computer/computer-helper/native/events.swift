@@ -37,9 +37,10 @@ struct Aim {
   let window: CGWindowID
   let bounds: CGRect
   /// The keyboard and the pointer it is done with: nothing that the person or anybody else holds down is held in it.
-  let hands: CGEventSource
+  var hands = Aim.hands
 
-  static func hands() -> CGEventSource { CGEventSource(stateID: .privateState)! }
+  /// One for all: the system keeps a page of memory for each that is made, also after it is let go.
+  static let hands = CGEventSource(stateID: .privateState)!
   static func passes(_ event: CGEvent, to pid: pid_t) { postTo?(pid, event) }
   static var works: Bool { postTo != nil && setWindowPoint != nil && postRecord != nil && processFor != nil }
 

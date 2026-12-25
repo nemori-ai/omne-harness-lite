@@ -128,7 +128,7 @@ final class Stage: @unchecked Sendable {
     seat.acts(on: run.pid)
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
     if let first = windows(of: app).first, let number = numberOf(first), let box = try? Box(first)?.frame {
-      Aim(pid: run.pid, window: number, bounds: box, hands: Aim.hands()).becomesKey()
+      Aim(pid: run.pid, window: number, bounds: box).becomesKey()
     } else if forWindow {
       opensAgain(run, app)
     }

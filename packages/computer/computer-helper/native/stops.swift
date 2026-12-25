@@ -108,7 +108,7 @@ struct DownBox: Sendable {
   func lifts() {
     guard let place, let kept = try? Data(contentsOf: place) else { return }
     if let down = try? JSONDecoder().decode(Down.self, from: kept), let run = Run(name: down.run) {
-      Aim(pid: run.pid, window: down.window, bounds: down.bounds, hands: Aim.hands()).mouse(.leftMouseUp, at: down.at, count: 1, flags: [])
+      Aim(pid: run.pid, window: down.window, bounds: down.bounds).mouse(.leftMouseUp, at: down.at, count: 1, flags: [])
     }
     empty()
   }

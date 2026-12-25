@@ -6,7 +6,7 @@ import AppKit
 final class Turn: @unchecked Sendable {
   /// A page that is pressed while another application has a menu open hears no pointer any more, so a press waits as well.
   static let menu = Turn { pid in isUp(.popUpMenuWindow) { $0 != pid } || isPressed(within: answer) }
-  static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) }
+  static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) || isWriting() }
   /// What an application let go of is put down only a while after: until then the system has a window up for it.
   static func isCarrying(_ pid: pid_t) -> Bool { isUp(.draggingWindow) { $0 == pid } }
   /// A press takes the application of the person a moment to answer with a menu.
@@ -23,6 +23,12 @@ final class Turn: @unchecked Sendable {
   private static func isMethod(_ pid: pid_t) -> Bool {
     var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
     return proc_pidpath(pid, &path, UInt32(path.count)) > 0 && String(cString: path).contains("/Input Methods/")
+  }
+  /// Whether the person writes now, where they may choose characters by an input method. The system hands the keyboard to
+  /// whatever is dragged from, with no way round it: a word that is being chosen meanwhile comes to nothing, and so does going
+  /// over to that method. Told by the half second, which does for this.
+  private static func isWriting() -> Bool {
+    Layout.now.mayGoByMethod && CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown) < 2.5
   }
   private static func isPressed(within seconds: Double) -> Bool {
     Presses.now.since([.leftMouseDown, .rightMouseDown, .otherMouseDown]) < seconds

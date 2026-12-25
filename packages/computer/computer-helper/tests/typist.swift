@@ -93,6 +93,8 @@ import Carbon
             if let bad { (lost, wrong) = (lost + 1, wrong + "/" + bad) }
             if pages % 8 == 0 || isSounding { chosen += count } else { gone += count }
           }
+          // They stop to think now and then, and only so can anything be dragged beside them.
+          if isBusy { usleep(5_000_000) }
           continue
         }
         while part.count < (isFull || isBusy ? 80 : 200), !isOver {

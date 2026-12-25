@@ -35,8 +35,7 @@ import AppKit
     print("stays while nobody could look: \(isTouch([1, 1.2], isGuarded: true, longest: 0.5))")
     print("comes again and again: \(isTouch([1, 1.3, 1.6, 1.9, 2.2], isGuarded: true))")
     print("comes now and then: \(isTouch([1, 4, 7, 10, 13], isGuarded: true))")
-    let (one, other) = (Aim.hands(), Aim.hands())
-    print("hands apart: \(one.sourceStateID != other.sourceStateID && one.sourceStateID != .combinedSessionState)")
-    print("wheel holds nothing: \(Aim.wheel(from: one, x: 0, y: 5)?.flags == [])")
+    print("hands apart: \(![.combinedSessionState, .hidSystemState].contains(Aim.hands.sourceStateID))")
+    print("wheel holds nothing: \(Aim.wheel(from: Aim.hands, x: 0, y: 5)?.flags == [])")
   }
 }

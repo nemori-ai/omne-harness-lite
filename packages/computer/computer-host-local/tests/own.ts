@@ -72,7 +72,14 @@ export async function pointing(
   const line = log?.lines().find(each => each.startsWith('{')) ?? '{}'
   const places = JSON.parse(line) as Record<string, Spot>
   const part = (name: string, across = 0): Spot => [places[name]![0] + across, places[name]![1]]
-  const first = async (step: ActStep) => (await own.act(step)).steps[0]!.end
+  const first = async (step: ActStep) => {
+    // Told that somebody has it now, an agent comes again after a while.
+    for (let left = 6; ; left -= 1) {
+      const said = (await own.act(step)).steps[0]!
+      if (said.end !== 'refused' || said.why !== 'one-at-a-time' || left === 0) return said.end
+      await sleep(2_000)
+    }
+  }
   return {
     shot,
     part,

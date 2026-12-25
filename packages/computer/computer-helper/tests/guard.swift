@@ -23,7 +23,7 @@ import AppKit
   static func ready(_ pid: pid_t) -> (Aim, AXUIElement) {
     let app = AXUIElementCreateApplication(pid)
     let window = (try! attribute(app, kAXWindowsAttribute) as! [AXUIElement])[0]
-    let aim = Aim(pid: pid, window: numberOf(window)!, bounds: try! Box(window)!.frame, hands: Aim.hands())
+    let aim = Aim(pid: pid, window: numberOf(window)!, bounds: try! Box(window)!.frame)
     aim.becomesKey()
     usleep(150_000)
     let field = field(in: window)!

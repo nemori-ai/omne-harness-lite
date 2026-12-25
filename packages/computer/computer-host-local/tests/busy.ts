@@ -20,7 +20,7 @@ export async function works(
   const place = realpathSync(mkdtempSync(join(tmpdir(), 'own-displays-')))
   let isOver = false
   const wrong: unknown[] = []
-  let done = 0
+  let [done, putOff] = [0, 0]
   const right = (isRight: boolean, what: unknown) => {
     if (isRight) done += 1
     else wrong.push(what)
@@ -81,7 +81,14 @@ export async function works(
           ends.push(await drag(part('card'), part('shelf')))
           await sleep(500)
           const came = log.lines().slice(before)
-          right(came.includes('keep') && came.includes('dropped card'), { nth, ends, came })
+          // Beside somebody who writes on and on nothing is dragged, and the step says so.
+          const isPutOff = ends.at(-1) === 'refused'
+          if (isPutOff) putOff += 1
+          right(came.includes('keep') && (isPutOff || came.includes('dropped card')), {
+            nth,
+            ends,
+            came: came.slice(-4),
+          })
         }
       }
       const all = [
@@ -98,9 +105,9 @@ export async function works(
     },
     how,
   )
-  process.stdout.write(`${JSON.stringify({ done, wrong })}\n`)
+  process.stdout.write(`${JSON.stringify({ done, putOff, wrong })}\n`)
   expect(came).toEqual({ text: undefined, sum: undefined, boxes: undefined, shell: undefined })
   expect(done).toBeGreaterThan(10)
   expect(seen.shown).toEqual([])
-  return { seen, person, wrong, done }
+  return { seen, person, wrong, done, putOff }
 }

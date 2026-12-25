@@ -20,7 +20,7 @@ it(
   { skip: !MAY_ADD_A_SCREEN, timeout: (MINUTES + 5) * 60_000 },
   async () => {
     const samples: Sample[] = []
-    const { seen, person, wrong, done } = await works(
+    const { seen, person, wrong, done, putOff } = await works(
       async () => {
         const [pid] = helpers()
         let cpu = loadOf(pid!)[0]!.seconds
@@ -51,11 +51,14 @@ it(
       `${JSON.stringify({ done, wrong: wrong.length, helper: grew('helper'), cpu: grew('cpu') })}\n`,
     )
     expect(person).toMatchObject({ lost: 0, copied: 0, why: 'told' })
-    expect(person!.typed).toBeGreaterThan(MINUTES * 300)
-    expect(Math.min(person!.chosen, person!.elsewhere)).toBeGreaterThan(MINUTES * 5)
+    expect(person!.typed).toBeGreaterThan(MINUTES * 200)
+    expect(Math.min(person!.chosen, person!.elsewhere)).toBeGreaterThan(MINUTES * 4)
     expect(seen).toMatchObject(UNSEEN)
-    expect(longestInFront(seen)).toBeLessThan(MINUTES * A_MOMENT_MS)
+    // Their other application is one of theirs, by the name the first has.
+    const { 'OMNE Trial Helper': _, ...msInFront } = seen.msInFront
+    expect(longestInFront({ ...seen, msInFront })).toBeLessThan(MINUTES * A_MOMENT_MS)
     expect(wrong).toEqual([])
+    expect(putOff, 'most of what is dragged finds its time').toBeLessThan(done / 20)
     expect(grew('helper')).toBeLessThan(1.1)
     expect(grew('cpu')).toBeLessThan(1.1)
   },
