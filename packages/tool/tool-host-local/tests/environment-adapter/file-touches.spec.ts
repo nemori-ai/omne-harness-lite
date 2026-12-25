@@ -253,12 +253,12 @@ it('says that changes were left out when there were more than it tells, and not 
   expect(changesLeftOut({})).toBe(false)
 })
 
-it('compares the texts of one call on one effort, and past so many bytes not at all', async () => {
+it('finds the lines of each file of one call as if it were the only one, and past so much of it all does not say', async () => {
   const own = call()
   const lines = (line: (index: number) => string) =>
-    Array.from({ length: 300 }, (_, index) => `${line(index)}\n`).join('')
+    Array.from({ length: 1_500 }, (_, index) => `${line(index)}\n`).join('')
   const before = lines(index => `${index}`)
-  const after = lines(index => (index % 2 === 0 ? 'x' : `${index}`))
+  const after = lines(index => (index % 3 === 0 && index < 480 ? 'x' : `${index}`))
   const paths = ['a', 'b', 'c', 'd']
   for (const path of paths) {
     await writeFile(at(path), before)
@@ -273,10 +273,32 @@ it('compares the texts of one call on one effort, and past so many bytes not at 
   })
   const places = () =>
     filesOf(own)?.flatMap(file => (file.kind === 'written' ? [file.lines?.places.length] : []))
-  expect(places()).toEqual([150, 150, 1, 1])
+  expect(places()).toEqual([160, 160, 160, 160])
 
   const bytes = text('0123456789abcde\n'.repeat((COMPARED_BYTES * 3) / 4 / 16))
   for (const path of ['e', 'f', 'g'])
     await own.files.write({ path: at(path), bytes, mode: 'create' })
   expect(places()?.slice(-3)).toEqual([1, 1, undefined])
+})
+
+it('does not say which lines changed once finding them took one call too long', async () => {
+  const own = call()
+  const lines = (word: string) =>
+    Array.from({ length: 1_100 }, (_, index) => `${word}${index}\n`).join('')
+  const paths = Array.from({ length: 18 }, (_, index) => `f${index}`)
+  for (const path of paths) {
+    await writeFile(at(path), lines('a'))
+    await own.files.read({ path: at(path) })
+  }
+  await own.files.commitBatch({
+    entries: paths.map(path => ({
+      path: at(path),
+      bytes: text(lines('b')),
+      expected: { digest: sha(lines('a')) as `sha256:${string}` },
+    })),
+  })
+  const told = filesOf(own)?.flatMap(file =>
+    file.kind === 'written' ? [file.lines?.places.length] : [],
+  )
+  expect(told).toEqual([...Array.from({ length: 16 }, () => 1), undefined, undefined])
 })

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { openedFile, ownLines, stepDraft } from '@omne-harness/file-view-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import type { InstanceId } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -150,7 +151,11 @@ it(
 
       const told = (files: string[], who: string) => ({
         kind: 'changed',
-        change: { files, moved: [], by: { kind: 'named', name: who, who } },
+        change: {
+          files,
+          moved: [],
+          by: { kind: 'named', name: who === 'person' ? '你' : who, who },
+        },
       })
       await expect
         .poll(() => watch.frames, { timeout: 10_000 })
@@ -240,6 +245,58 @@ it(
         count => count === 0,
       )
       expect(await versions()).toEqual([['cart.ts', sha('b\n')]])
+    })
+  },
+)
+
+it(
+  'names the lines of every file of one call as the file view does when it shows the same change',
+  { tags: ['slow'], timeout: 360_000 },
+  async () => {
+    const root = join(realpathSync(mkdtempSync(join(tmpdir(), 'workspace-lines-'))), 'shop')
+    onTestFinished(() => rmSync(join(root, '..'), { recursive: true, force: true }))
+    mkdirSync(root)
+    const lines = (line: (at: number) => string) =>
+      Array.from({ length: 1_000 }, (_, at) => `${line(at)}\n`).join('')
+    const before = lines(String)
+    const files = [200, 160].map((count, at) => ({
+      path: `f${at}.ts`,
+      after: lines(line => (line % 5 === 0 && line < 5 * count ? 'x' : `${line}`)),
+    }))
+    for (const { path } of files) writeFileSync(join(root, path), before)
+    const edits = files.map(({ path, after }) => ({ path, old_text: before, new_text: after }))
+    const patch = { command: 'patch', intent: 'change both', params: { edits } }
+    let isAsked = false
+    const script = toolCallsByRequest(() => {
+      if (isAsked) return []
+      isAsked = true
+      return [{ id: 'call_1', tool: 'Files', arguments: JSON.stringify(patch) }]
+    })
+    await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
+      const selected = await registered(tree, root)
+      await run(tree, await sessionIn(tree, selected))
+      const { principal, tenant } = tree.registrar()
+      const workspace = workspaceCodec.parse(selected[1] ?? '')
+      if (!workspace.ok) throw new Error('workspace')
+      const recorded = await tree.scope
+        .get(workspaceContentsKey)
+        ?.changes.since(
+          { principal, tenant },
+          { workspace: workspace.value, instance: selected[3] as InstanceId },
+          0,
+        )
+      if (recorded?.kind !== 'read') throw new Error(JSON.stringify(recorded))
+      const told = recorded.changes.flatMap(change => change.files)
+      expect(told.map(file => file.path).sort()).toEqual(files.map(({ path }) => path))
+      for (const { path, after } of files) {
+        const file = told.find(each => each.path === path)
+        const drawn = stepDraft(openedFile({ content: before, version: '1' }, true), {
+          kind: 'typed',
+          draft: after,
+        })
+        const places = file?.kind === 'written' ? file.lines?.places : undefined
+        expect(places?.map(place => place.after)).toEqual(ownLines(drawn.state))
+      }
     })
   },
 )

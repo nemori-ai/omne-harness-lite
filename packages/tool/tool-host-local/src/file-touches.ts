@@ -1,7 +1,7 @@
 import { createHash, type Hash } from 'node:crypto'
 import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { lineChangeEffort, lineChanges, type LineChanges } from '@omne-harness/line-changes'
+import { lineChanges, type LineChanges } from '@omne-harness/line-changes'
 import type {
   FileContentDigest,
   FileStamp,
@@ -41,16 +41,18 @@ const textOf = (bytes: Uint8Array): string | null => {
   }
 }
 
-/** The texts of one call are compared on one effort, and not at all past so many bytes of them. */
+/** Half a second for one call: past that, and past so many bytes, nobody says which lines, rather than say others. */
+const MOST_STEPS = 16_000_000
+
 function createLineComparison() {
-  const effort = lineChangeEffort()
+  const spent = { steps: 0 }
   let room = 2 * COMPARED_BYTES
   return (before: Uint8Array | null, after: Uint8Array): LineChanges | null => {
     if (before === null || after.byteLength > COMPARED_BYTES) return null
     room -= before.byteLength + after.byteLength
-    if (room < 0) return null
+    if (room < 0 || spent.steps >= MOST_STEPS) return null
     const [old, now] = [textOf(before), textOf(after)]
-    return old === null || now === null ? null : lineChanges(old, now, effort)
+    return old === null || now === null ? null : lineChanges(old, now, spent)
   }
 }
 

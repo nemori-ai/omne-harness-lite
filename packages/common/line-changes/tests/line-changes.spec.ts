@@ -4,7 +4,6 @@ import {
   changedLines,
   isLineChanges,
   LINE_CHANGE_BOUNDS,
-  lineChangeEffort,
   lineChanges,
   linesOf,
 } from '@omne-harness/line-changes'
@@ -64,17 +63,26 @@ it('is done with two texts that have little in common before anyone waits for it
   })
 })
 
-it('tells one place in what is compared once the effort they share is used up', () => {
-  const every = (count: number) =>
-    numbered(2 * count, index => (index % 2 === 0 ? 'x' : `${index}`))
-  const effort = lineChangeEffort()
-  const placesIn = (count: number) =>
-    lineChanges(numbered(2 * count), every(count), effort).places.length
-  expect([placesIn(150), placesIn(150), placesIn(150), placesIn(10)]).toEqual([150, 150, 1, 1])
-  expect(lineChanges(numbered(20), every(10)).places).toHaveLength(10)
-  expect(lineChanges('a\n', 'a\nb\n', effort).places).toEqual([
-    { before: span(1, 0), after: span(1, 1), text: { removed: [], added: ['b'] } },
+/** So many lines, each by itself, changed in a text of 3000. */
+const scattered = (count: number) =>
+  numbered(3_000, index => (index % 5 === 0 && index < 5 * count ? 'x' : `${index}`))
+
+it('tells each of the lines changed until they are too many to be found one by one', () => {
+  const before = linesOf(numbered(3_000))
+  expect(changedLines(before, linesOf(scattered(500)))).toHaveLength(500)
+  expect(changedLines(before, linesOf(scattered(501)))).toEqual([
+    { before: span(0, 2_501), after: span(0, 2_501) },
   ])
+  const [old, now] = [numbered(40_000), numbered(40_000, index => (index % 81 ? `${index}` : 'x'))]
+  expect(changedLines(linesOf(old), linesOf(now))).toHaveLength(494)
+})
+
+it('counts what it took to find them, the most when they were not found', () => {
+  const spent = { steps: 0 }
+  lineChanges('a\nb\n', 'a\nB\n', spent)
+  expect(spent.steps).toBe(4)
+  lineChanges(numbered(3_000), scattered(501), spent)
+  expect(spent.steps).toBe(1_000_004)
 })
 
 const text = fc
@@ -127,22 +135,6 @@ it('tells as few lines as they can be, and an equal line between any two places'
     { numRuns: 1000 },
   )
 })
-
-it.each([200, 249, 251, 600])(
-  'names the same lines to whoever asks, also when %i of them changed',
-  count => {
-    const [before, after] = [
-      numbered(3_000),
-      numbered(3_000, index => (index % 5 === 0 && index < 5 * count ? 'x' : `${index}`)),
-    ]
-    const { places, more } = lineChanges(before, after)
-    const all = changedLines(linesOf(before), linesOf(after))
-    expect(all.length).toBe(places.length + more)
-    expect(all.slice(0, places.length)).toEqual(
-      places.map(place => ({ before: place.before, after: place.after })),
-    )
-  },
-)
 
 it.each([
   null,

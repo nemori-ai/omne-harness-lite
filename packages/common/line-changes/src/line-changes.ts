@@ -9,37 +9,34 @@ export type ChangedPlace = Readonly<{ before: LineSpan; after: LineSpan }>
 export type LineChange = ChangedPlace &
   Readonly<{ text: Readonly<{ removed: readonly string[]; added: readonly string[] }> | null }>
 
-/** The first places in the order of the lines, and how many more there are. */
 export type LineChanges = Readonly<{ places: readonly LineChange[]; more: number }>
 
 export const LINE_CHANGE_BOUNDS = Object.freeze({ textLines: 40, lineLength: 400, places: 200 })
 
-/** What finding the least change may take, some 30 ms in all; once used up, all between is one place. */
-export type LineChangeEffort = { left: number }
+/** So many lines taken out and put in are found one by one, in 40 ms at most; past that all between is one place. */
+const MOST_EDITS = 1_000
 
-export const lineChangeEffort = (): LineChangeEffort => ({ left: 250_000 })
-
-const CHARACTERS_FOR_ONE = 32
+/** What finding them took, for who has many texts to compare: the square of how many there were. */
+export type LineChangeSteps = { steps: number }
 
 /** Each with its end, so that a last line without one is another line. */
 export const linesOf = (text: string): string[] => text.match(/[^\n]*\n|[^\n]+$/gu) ?? []
 
-function leastChange(before: string[], after: string[], effort: LineChangeEffort) {
-  const most = Math.floor(Math.sqrt(Math.max(0, effort.left)))
-  if (Math.abs(before.length - after.length) > most) return undefined
-  const parts = diffArrays(before, after, { maxEditLength: most })
-  const changed = parts?.reduce(
+function leastChange(before: string[], after: string[], spent: LineChangeSteps) {
+  if (Math.abs(before.length - after.length) > MOST_EDITS) return undefined
+  const parts = diffArrays(before, after, { maxEditLength: MOST_EDITS })
+  const edits = parts?.reduce(
     (sum, { added, removed, value }) => sum + (added || removed ? value.length : 0),
     0,
   )
-  effort.left -= (changed ?? most) ** 2
+  spent.steps += (edits ?? MOST_EDITS) ** 2
   return parts
 }
 
 function placesBetween(
   before: string[],
   after: string[],
-  { offset, effort }: Readonly<{ offset: number; effort: LineChangeEffort }>,
+  { offset, spent }: Readonly<{ offset: number; spent: LineChangeSteps }>,
 ): readonly ChangedPlace[] {
   const whole = {
     before: { start: offset, count: before.length },
@@ -47,7 +44,7 @@ function placesBetween(
   }
   if (before.length === 0 || after.length === 0)
     return before.length === after.length ? [] : [whole]
-  const parts = leastChange(before, after, effort)
+  const parts = leastChange(before, after, spent)
   if (parts === undefined) return [whole]
   const places: ChangedPlace[] = []
   let [old, now] = [offset, offset]
@@ -94,31 +91,28 @@ const shown = (line: string): string => {
     : text
 }
 
-const lengthOf = (lines: readonly string[]) => lines.reduce((sum, line) => sum + line.length, 0)
-
 /** The fewest places that lead from the one to the other, in order and with an equal line between any two. */
 export function changedLines(
   before: readonly string[],
   after: readonly string[],
-  effort: LineChangeEffort = lineChangeEffort(),
+  spent: LineChangeSteps = { steps: 0 },
 ): readonly ChangedPlace[] {
-  effort.left -= Math.floor((lengthOf(before) + lengthOf(after)) / CHARACTERS_FOR_ONE)
   const start = sharedStart(before, after)
   const end = sharedEnd(before, after, start)
   return placesBetween(
     before.slice(start, before.length - end),
     after.slice(start, after.length - end),
-    { offset: start, effort },
+    { offset: start, spent },
   )
 }
 
 export function lineChanges(
   before: string,
   after: string,
-  effort: LineChangeEffort = lineChangeEffort(),
+  spent: LineChangeSteps = { steps: 0 },
 ): LineChanges {
   const [old, now] = [linesOf(before), linesOf(after)]
-  const places = changedLines(old, now, effort)
+  const places = changedLines(old, now, spent)
   let room: number = LINE_CHANGE_BOUNDS.textLines
   const told = places.slice(0, LINE_CHANGE_BOUNDS.places).map((place): LineChange => {
     const size = place.before.count + place.after.count

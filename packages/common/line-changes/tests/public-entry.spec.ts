@@ -6,7 +6,6 @@ it('gives the changes of a text, their bounds and the check of their shape', asy
     'LINE_CHANGE_BOUNDS',
     'changedLines',
     'isLineChanges',
-    'lineChangeEffort',
     'lineChanges',
     'linesOf',
   ])
