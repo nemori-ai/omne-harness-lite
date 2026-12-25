@@ -22,7 +22,7 @@ flowchart LR
     AM[模型侧适配器]
     AE[扩展阶段适配器]
     AD[动作准入提供者]
-    TH[工具元能力宿主]
+    TH[官方工具宿主]
   end
   RQ[请求组装<br/>纯操作 + 贡献登记面]
   producers -->|登记供给| RC
