@@ -173,6 +173,36 @@ export function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P> {
     return answer !== null && deliveryOf(answer).kind === 'arrived' ? 'asked' : 'later'
   }
 
+  /** What one session tells of an input. Null: it never had it. */
+  async function fateIn(
+    asked: Parameters<WorkLinePorts<P>['fate']>[0],
+  ): Promise<InputFate | ReturnType<typeof unread> | null> {
+    const answer = await ports.fate(asked).catch(() => null)
+    if (answer === null) return unread('the session did not answer')
+    if ('ok' in answer) return answer.ok
+    const { failure } = answer
+    if (failure.kind === 'denied') return null
+    return unread('diagnostic' in failure ? failure.diagnostic : failure.kind)
+  }
+
+  /** An input that waited went along with the work under the identity it had: the last session that has it tells. */
+  async function followed(
+    { principal, tenant, session, input }: Parameters<WorkLinePorts<P>['fate']>[0],
+    first: InputFate,
+  ): Promise<WorkFate> {
+    let known: Extract<WorkFate, { kind: 'known' }> = { kind: 'known', session, fate: first }
+    for (;;) {
+      const next = 'continuedBy' in known.fate ? known.fate.continuedBy : undefined
+      if (next === undefined) return known
+      known = { ...known, session: next }
+      if (known.fate.kind !== 'pending') return known
+      const found = await fateIn({ principal, tenant, session: next, input })
+      if (found === null) return known
+      if (found.kind === 'unavailable') return found
+      known = { ...known, fate: found }
+    }
+  }
+
   async function fate({
     principal,
     tenant,
@@ -180,31 +210,16 @@ export function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P> {
     source,
     request,
   }: Parameters<WorkLines<P>['fate']>[0]): Promise<WorkFate> {
-    let known: WorkFate = ABSENT
-    let carried: InputId | null = null
     for (let session = address; ;) {
-      const at = { tenant, session }
-      const input: InputId =
-        carried ?? sourceRequestIdentities({ tenant, source, request, session }).input
-      const answer = await ports.fate({ principal, ...at, input }).catch(() => null)
-      if (answer === null) return unread('the session did not answer')
-      if ('failure' in answer) {
-        const { failure } = answer
-        if (failure.kind !== 'denied')
-          return unread('diagnostic' in failure ? failure.diagnostic : failure.kind)
-        if (carried !== null) return known
-        const work = await read(at)
-        if (work === 'unavailable') return unread('the session cannot be read')
-        if (work === 'none' || work.continuedBy === undefined) return known
-        session = work.continuedBy
-        continue
-      }
-      const { ok: found } = answer
-      const next = 'continuedBy' in found ? found.continuedBy : undefined
-      known = { kind: 'known', session: next ?? session, fate: found }
-      if (found.kind !== 'pending' || next === undefined) return known
-      carried = input
-      session = next
+      const { input } = sourceRequestIdentities({ tenant, source, request, session })
+      const asked = { principal, tenant, session, input }
+      const found = await fateIn(asked)
+      if (found?.kind === 'unavailable') return found
+      if (found !== null) return followed(asked, found)
+      const work = await read({ tenant, session })
+      if (work === 'unavailable') return unread('the session cannot be read')
+      if (work === 'none' || work.continuedBy === undefined) return ABSENT
+      session = work.continuedBy
     }
   }
 
