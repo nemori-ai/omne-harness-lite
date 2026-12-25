@@ -48,6 +48,20 @@ describe('the cursors of a reader', () => {
     expect(made.at(cursor, at(1))).toBeUndefined()
   })
 
+  it('another view, one block more and one block that moved each have a cursor of their own', () => {
+    const { made } = cursors(4)
+    const other = { ...blocks(1)[0]!, key: 'test.other' as ContextBlockKey }
+    const cuts = [
+      made.cut(at(1), blocks(1)),
+      made.cut(at(2), blocks(1)),
+      made.cut(at(2), [...blocks(1), other]),
+      made.cut(at(2), [...blocks(1), { ...other, revision: 2 }]),
+    ]
+    expect(new Set(cuts.map(cut => cut.cursor)).size).toBe(4)
+    made.clear()
+    expect(made.at(cuts[3]!, at(2))).toBeUndefined()
+  })
+
   it('a cursor at the retention itself still answers', () => {
     const { made } = cursors(4)
     const cursor = made.cut(at(1), blocks(1))

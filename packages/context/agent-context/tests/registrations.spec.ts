@@ -59,4 +59,25 @@ describe('the source sets of the targets a process works for', () => {
     expect(await held.using('b', register('b'), done)).toHaveProperty('failure')
     expect(registered).toEqual(['a'])
   })
+
+  it('one still being asked for at the close is withdrawn when it comes, runs nothing, and what is left open is told', async () => {
+    const outstanding = [{ source: 'late' }] as never
+    const settled = Promise.resolve<SourceSettlement>({ kind: 'unavailable', outstanding })
+    const asked = Promise.withResolvers<Readonly<{ ok: ContextRegistration }>>()
+    const held = createRegistrations(4)
+    let ran = false
+    const using = held.using(
+      'late',
+      () => asked.promise,
+      async () => {
+        ran = true
+        return { ok: 'ran' }
+      },
+    )
+    const closing = held.close()
+    asked.resolve({ ok: { withdraw: () => ({ settled }) } as unknown as ContextRegistration })
+    expect(await using).toMatchObject({ failure: { diagnostic: 'agent-context-closed' } })
+    expect(await closing).toEqual({ kind: 'unavailable', outstanding })
+    expect(ran).toBe(false)
+  })
 })
