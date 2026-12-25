@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import { createPrincipalCalls, type PrincipalCallsOptions, type SlotAccess } from './slot-reads.ts'
 
 type Op = 'open' | 'next' | 'close'
@@ -99,13 +100,10 @@ export function createSlotStreams(options: SlotStreamsOptions): SlotStreams {
 
   async function* remote(slot: string, id: string, input: SlotAccess, signal: AbortSignal) {
     const unit = { kind: 'slot', slot } as const
-    const stopped = new Promise<'stopped'>(done =>
-      signal.addEventListener('abort', () => done('stopped'), { once: true }),
-    )
     try {
       while (!signal.aborted) {
-        const step = await Promise.race([calls.send(unit, 'next', { ...input, id }), stopped])
-        if (step === 'stopped') return
+        const step = await unlessAborted(calls.send(unit, 'next', { ...input, id }), signal)
+        if (step === ABORTED) return
         const answer = step.kind === 'answered' && isRecord(step.answer) ? step.answer : undefined
         if (answer?.['kind'] === 'done') return
         if (answer?.['kind'] !== 'frame') {

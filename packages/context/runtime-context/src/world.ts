@@ -23,6 +23,7 @@ import type {
   SupplyCallback,
 } from '@omne-harness/runtime-context-contract'
 import { judgeRegistration } from '@omne-harness/runtime-context-contract'
+import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import type { ResolvedRuntimeContextConfig } from './config.js'
 import type { Diagnose, RuntimeContextDiagnostic } from './diagnostics.js'
 import { createReadCache, type ReadCache } from './read-cache.js'
@@ -150,7 +151,6 @@ export interface World<P> {
   readonly cache: ReadCache<CachedRead>
   descriptor(at: OfTenant, key: ContextBlockKey): Descriptor | undefined
   catalogOf(at: OfTenant): ReadonlyMap<ContextBlockKey, Descriptor>
-  readonly cancelled: Promise<typeof CANCELLED>
   diagnose(event: RuntimeContextDiagnostic): void
   state(scope: ScopeRef): ScopeState | undefined
   touch(s: ScopeState): void
@@ -177,10 +177,7 @@ export interface World<P> {
 
 export function createWorld<P>(options: WorldOptions<P>): World<P> {
   const { trust, config } = options
-  let cancel: (value: typeof CANCELLED) => void = () => {}
-  const cancelled = new Promise<typeof CANCELLED>(resolve => {
-    cancel = resolve
-  })
+  const cancel = new AbortController()
   const pending = new Set<Promise<unknown>>()
   let closing: Promise<void> | undefined
 
@@ -210,7 +207,6 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
     ),
     descriptor: (at, key) => world.catalogOf(at).get(key),
     catalogOf: at => world.descriptors.get(tenantText(at.tenant) ?? '') ?? NO_DECLARATIONS,
-    cancelled,
     diagnose,
     state: (scope: ScopeRef) => world.scopes.get(scope.ref),
     touch(s: ScopeState) {
@@ -286,8 +282,9 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
       world.targetsVersion++
       return s
     },
-    wait<T>(waiting: Promise<T>): Promise<T | typeof CANCELLED> {
-      return Promise.race([waiting, cancelled])
+    async wait<T>(waiting: Promise<T>): Promise<T | typeof CANCELLED> {
+      const answer = await unlessAborted(waiting, cancel.signal)
+      return answer === ABORTED ? CANCELLED : answer
     },
     async decide(ask) {
       let decision: AuthorityDecision<P> | HolderDecision<P> | typeof CANCELLED
@@ -354,7 +351,7 @@ export function createWorld<P>(options: WorldOptions<P>): World<P> {
     world.closed = true
     for (const end of world.readers) end()
     world.readers.clear()
-    cancel(CANCELLED)
+    cancel.abort()
     await within(Promise.allSettled(pending), config.settleBoundMs)
     world.cache.clear()
     world.refreshes.clear()
