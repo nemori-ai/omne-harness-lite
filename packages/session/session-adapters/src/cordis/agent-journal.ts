@@ -230,7 +230,7 @@ type Book<P> = {
   readonly tenantText: string
   readonly session: SessionId
   view: SessionJournalView
-  readonly blobs: Map<string, string>
+  blobs: Map<string, string>
   readonly parsed: Map<string, unknown>
   copy: Copy<P> | null
   published: number | null
