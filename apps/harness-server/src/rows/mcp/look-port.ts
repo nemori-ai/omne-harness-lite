@@ -127,13 +127,11 @@ function notDone(failure: OperationFailure | NotSentReason): PortAnswer {
 }
 
 /** Whether what is known of the actions must be taken anew: it never was, or the endpoint was lost since. */
-const isStale = (view: CatalogView, action: string): boolean =>
+const isStale = (view: CatalogView): boolean =>
   view.kind === 'not-acquired' ||
   view.actions.some(
-    ({ name, availability }) =>
-      name === action &&
-      availability.kind === 'unavailable' &&
-      availability.reason === 'connection-unavailable',
+    ({ availability }) =>
+      availability.kind === 'unavailable' && availability.reason === 'connection-unavailable',
   )
 
 async function actionOf(
@@ -146,7 +144,7 @@ async function actionOf(
   const first = await deps.discovery.current(access, ref)
   if ('failure' in first) return notDone(first.failure)
   let view = first.ok
-  if (isStale(view, action)) {
+  if (isStale(view)) {
     const { connectBound } = deps
     const taken = await deps.discovery.refresh(access, { ref, connectBound, signal })
     if ('failure' in taken)
@@ -155,7 +153,7 @@ async function actionOf(
     if ('failure' in second) return notDone(second.failure)
     view = second.ok
   }
-  if (view.kind === 'not-acquired' || isStale(view, action)) return NOT_LISTED
+  if (view.kind === 'not-acquired' || isStale(view)) return NOT_LISTED
   return view.actions.find(each => each.name === action) ?? refused('no-such-action')
 }
 

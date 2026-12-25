@@ -57,7 +57,7 @@ type Given = Readonly<{
   adopted?: 'not-adopted' | 'unknown' | undefined
   actions?: readonly string[] | 'never' | 'later'
   /** The endpoint was lost, and its actions marked so; `back` when it can be reached again. */
-  lost?: 'back' | 'away' | 'silent'
+  lost?: 'back' | 'away' | 'silent' | 'kept' | 'signed-out'
   levels?: Readonly<Record<string, GateLevel>>
   onRefresh?: () => void
 }>
@@ -76,7 +76,10 @@ function shop(given: Given = {}) {
   const availability = () =>
     lost === undefined
       ? { kind: 'available' }
-      : { kind: 'unavailable', reason: 'connection-unavailable' }
+      : {
+          kind: 'unavailable',
+          reason: lost === 'signed-out' ? 'authorization-required' : 'connection-unavailable',
+        }
   const deps: LookDeps = {
     adoption: () => ({
       endpoint: async (_access, ref) => {
@@ -111,6 +114,7 @@ function shop(given: Given = {}) {
         if (lost === 'silent') return fail({ kind: 'effect-unknown' }) as never
         if (given.actions === 'never' || lost === 'away')
           return fail({ kind: 'connection-unavailable' })
+        if (lost === 'kept') return succeed({ kind: 'kept' }) as never
         ;[listed, lost] = [true, undefined]
         return succeed({ kind: 'published' }) as never
       },
@@ -239,9 +243,11 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     pass(2_000)
     expect(await look(ORDER)).toEqual(refused('too-soon: wait 3000 ms'))
     expect((await look({ ...ORDER, arguments: { order: '8' } })).outcome).toBe('done')
+    const neighbour = TENANT.replace('acc_0', 'acc_1')
+    expect((await look(ORDER, { ...CALLER, tenant: neighbour })).outcome).toBe('done')
     pass(3_000)
     expect((await look(ORDER)).outcome).toBe('done')
-    expect(sent).toHaveLength(3)
+    expect(sent).toHaveLength(4)
   })
 
   it('a refused question does not hold back the next one', async () => {
@@ -266,11 +272,21 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     back.pass(5_000)
     expect((await back.look(ORDER)).outcome).toBe('done')
     expect([back.refreshes(), back.sent.length]).toEqual([1, 2])
-    for (const lost of ['away', 'silent'] as const) {
+    for (const lost of ['away', 'silent', 'kept'] as const) {
       const { look, sent } = shop({ lost })
       expect(await look(ORDER)).toMatchObject({ outcome: 'unavailable' })
       expect(sent).toEqual([])
     }
+  })
+
+  it('asks an endpoint that lost its sign-in, which then says what the person does', async () => {
+    const answer: InvokeResult = {
+      kind: 'not-sent',
+      reason: { kind: 'authorization-required' } as never,
+    }
+    const { look, refreshes, sent } = shop({ lost: 'signed-out', answer })
+    expect(await look(ORDER)).toMatchObject(NEEDS_PERSON)
+    expect([refreshes(), sent.length]).toEqual([0, 1])
   })
 
   it('does not try an endpoint that is away more often than the question may be asked', async () => {
@@ -334,6 +350,7 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     const { look, sent } = shop({ answer: outcome({ kind: 'unknown', cause: 'stream-broken' }) })
     expect(await look(ORDER)).toEqual({ outcome: 'unknown' })
     expect(sent).toHaveLength(1)
+    expect(sent[0]?.signal?.aborted).toBe(false)
   })
 
   it('gives what the peer said when it did not do it', async () => {
@@ -364,5 +381,8 @@ describe('the port mcp: a plugin asks an endpoint it brings itself', () => {
     )
     const said = outcome({ kind: 'toolError', content: [text('错'.repeat(80))] })
     expect(await shop({ answer: said }).look(ORDER)).toEqual(refused('too-large'))
+    const fault = { kind: 'peer-error', code: 1, message: '错'.repeat(80) }
+    const code = outcome({ kind: 'protocolError', fault })
+    expect(await shop({ answer: code }).look(ORDER)).toEqual(refused('too-large'))
   })
 })
