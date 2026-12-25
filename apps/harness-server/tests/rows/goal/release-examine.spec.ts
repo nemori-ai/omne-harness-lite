@@ -473,6 +473,12 @@ describe('a criterion examined by a session of its own, on the release tree', ()
           () => recordOf(tree, session),
           record => record.examination.batch?.delivery === 'handed',
         )
+        // Handed over is not started: revised before the examiner runs, there is no run to stop.
+        await pollUntil(
+          'the examiner to be at work on it',
+          () => seen.examiner.length,
+          requests => requests > 0,
+        )
         const workerRequests = seen.worker.length
         const entry = { ...SNAKE.criteria[0], statement: '方向键与 WASD 都能控制蛇' }
         const changes = treeOf([{ op: 'replace', id: 'A1', entry }])
