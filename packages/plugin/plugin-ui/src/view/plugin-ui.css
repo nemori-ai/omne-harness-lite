@@ -76,6 +76,10 @@
     font-size: var(--omne-text-caption);
   }
 
+  .plugin-view-partial {
+    margin-top: var(--omne-space-inline);
+  }
+
   .plugin-view-section {
     margin: var(--omne-space-block) 0 var(--omne-space-inline);
     font-size: var(--omne-text-ui);

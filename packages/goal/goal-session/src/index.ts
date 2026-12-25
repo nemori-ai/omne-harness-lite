@@ -1,4 +1,11 @@
-export type { Called, ExaminerCalls, HistoryResults, Ordinary, SessionCalls } from './ports.ts'
+export type {
+  Called,
+  ExaminerCalls,
+  HistoryResults,
+  Ordinary,
+  PlaceCheck,
+  SessionCalls,
+} from './ports.ts'
 export { answeredCalls, CITED_PAGE_LIMIT, createGoalCalls, NO_ENTRY } from './calls.ts'
 export { GOAL_SOURCES, goalInputSources, type GoalSource } from './sources.ts'
 export { continueText, resumeText, startText } from './inputs.ts'

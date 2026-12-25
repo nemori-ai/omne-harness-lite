@@ -47,6 +47,7 @@ export const UNIT_PAUSE = { after: 3 } as const
 /** How long a request waits at the front door for the worker of its unit to come back, and how often it looks. */
 export const UNIT_RETURN = { everyMs: 200, withinMs: 30_000 } as const
 export const SLOT_SPAWN_AT_BUSY = 2
+export const UNIT_LEAVE_MS = 1_000
 export const STORAGE_RESTART_LIMIT = { max: 3, stableMs: 60_000 } as const
 
 export const WORKER_COUNT_RULE = {
@@ -77,6 +78,7 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'run.call-recorded',
   'intake.routed',
   'session.handed-off',
+  'session.workspace-changed',
   'message.compaction',
 ] as const
 

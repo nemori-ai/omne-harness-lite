@@ -137,6 +137,7 @@
 - `DECISION_CARD_DRAFT_SCHEMA` · `judge-output.d.ts`
 - `DecisionCardDraft` · `extensions.d.ts`
 - `DecisionCards` · `passages.d.ts`
+- `DefaultModel` · `inheritance.d.ts`
 - `DefinitionFacts` · `effect.d.ts`
 - `DenialCategory` · `passages.d.ts`
 - `Dimension` · `extensions.d.ts`
@@ -179,8 +180,11 @@
 - `HandoffReference` · `passages.d.ts`
 - `HandoffRequest` · `passages.d.ts`
 - `HandoffResolution` · `passages.d.ts`
+- `INHERITED_CATEGORIES` · `inheritance.d.ts`
 - `INSTRUCTION_LIMITS` · `definition.d.ts`
 - `IdentityFailure` · `identity.d.ts`
+- `Inheritance` · `inheritance.d.ts`
+- `InheritedCategory` · `inheritance.d.ts`
 - `InitialInputs` · `execution.d.ts`
 - `InputBatch` · `evaluation.d.ts`
 - `InputBatchId` · `identity.d.ts`
@@ -424,6 +428,7 @@
 - `acceptanceIn` · `snapshot.d.ts`
 - `admissionActionOf` · `identity.d.ts`
 - `admissionPassageOf` · `identity.d.ts`
+- `adoptedReferences` · `inheritance.d.ts`
 - `agentBodyContract` · `body-contract.d.ts`
 - `agentDefinitionCategoryDisplay` · `body-contract.d.ts`
 - `answersAtOnce` · `loop-record.d.ts`
@@ -934,6 +939,7 @@ export type PreparedCompactionCommit = Readonly<{
 
 ```ts
 import type { PermissionUpperBound } from '@omne-harness/permissions';
+import type { DefaultModel, Inheritance } from './inheritance.ts';
 export declare const ATTRIBUTE_ITEMS: readonly [
     'first_token_wait_limit',
     'post_first_token_stall_limit',
@@ -979,6 +985,8 @@ export type AgentDefinition = {
     readonly permissionBounds?: readonly PermissionUpperBound[];
     readonly defaultLoop?: string;
     readonly allowedLoops?: readonly string[];
+    readonly defaultModel?: DefaultModel;
+    readonly inherit?: Inheritance;
 };
 export type AgentDefinitionListing = Readonly<{
     name: string;
@@ -2280,6 +2288,7 @@ export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type L
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
+export { INHERITED_CATEGORIES, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, } from './inheritance.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
 export { DECISION_CARD_DRAFT_SCHEMA, POINT_OUTPUTS, cardDraftOf, cardRequestOf, judgeCardDraft, judgeExtensionOutput, judgeInjectedReminder, } from './judge-output.ts';
@@ -2319,6 +2328,30 @@ export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
 export type * from './action-qualification.ts';
 export { definitionImpact, definitionPlaces, type DefinitionFacts, type ResidentTool, } from './effect.ts';
+```
+
+## 声明文件 `inheritance.d.ts`
+
+```ts
+import { type ReasoningEffort } from '@omne-harness/model-contract';
+import type { AgentDefinition, AssetReference, CapabilityRef } from './definition.ts';
+export declare const INHERITED_CATEGORIES: readonly [
+    'tool',
+    'skill'
+];
+export type InheritedCategory = (typeof INHERITED_CATEGORIES)[number];
+export type Inheritance = Readonly<{
+    from: 'official';
+    categories: readonly InheritedCategory[];
+    resident?: boolean;
+}>;
+export type DefaultModel = Readonly<{
+    name: string;
+    reasoningEffort?: ReasoningEffort;
+}>;
+export declare function inheritProblem(value: unknown): string | undefined;
+export declare function defaultModelProblem(value: unknown): string | undefined;
+export declare function adoptedReferences(definition: Pick<AgentDefinition, 'references' | 'inherit'>, official: readonly CapabilityRef[]): readonly AssetReference[];
 ```
 
 ## 声明文件 `journal.d.ts`

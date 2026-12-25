@@ -507,6 +507,38 @@ export declare const workspaceProtocol: {
                 readonly type?: string;
             }>;
         };
+        readonly claim: {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly by: "associated" | "known" | "registered";
+                    readonly instance: string;
+                    readonly workspace: string;
+                }>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly by: "associated" | "known" | "registered";
+                    readonly instance: string;
+                    readonly workspace: string;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
+                }>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'commit';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly address: string;
+                readonly operation: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+            readonly since: 3;
+        };
         readonly list: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{

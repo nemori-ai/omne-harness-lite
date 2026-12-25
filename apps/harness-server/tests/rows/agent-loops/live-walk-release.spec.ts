@@ -194,10 +194,11 @@ describe('a call on the release tree, through the official loop live (C206)', ()
         await call_(tree, session, 'leg-1')
         expect(await loopOf(tree, session)).toEqual('live')
         await pollUntil(
-          'the call to open',
-          () => upstream.links.map(each => each.heard.length > 0),
-          opened => opened.length === 1 && opened[0] === true,
+          'the call to open and say how it starts',
+          () => upstream.links[0]?.heard.length ?? 0,
+          heard => heard > 0,
         )
+        expect(upstream.links).toHaveLength(1)
         const link = upstream.links[0]!
 
         // 3. The opening: the definition's instructions, the dynamically projected bound worker tools, then the loop's own; the text run in its history.

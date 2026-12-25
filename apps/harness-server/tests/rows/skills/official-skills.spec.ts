@@ -37,7 +37,7 @@ describe('the skills the release brings', () => {
     expect(summary).toMatchObject({ title: 'skin-authoring' })
     const listed = await skill!.files.manifest()
     if (!('ok' in listed)) throw new Error(listed.failure)
-    expect(listed.ok.entries.map(entry => entry.path)).toEqual(['SKILL.md'])
+    expect(listed.ok.entries.map(entry => entry.path)).toEqual(['.omne/skill.json', 'SKILL.md'])
   })
 
   it('the handbook keeps only practices and points at the registry for shapes, ports, media blocks and live intake (C108)', async () => {
@@ -66,6 +66,7 @@ describe('the skills the release brings', () => {
     const listed = await skill!.files.manifest()
     if (!('ok' in listed)) throw new Error(listed.failure)
     expect(listed.ok.entries.map(entry => entry.path)).toEqual([
+      '.omne/skill.json',
       'SKILL.md',
       'references/format.md',
       'references/trying.md',

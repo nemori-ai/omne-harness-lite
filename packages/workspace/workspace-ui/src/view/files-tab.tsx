@@ -65,7 +65,7 @@ function Now({
   kit,
   tenant,
   choose,
-}: Readonly<{ now: Attached; kit: FilesKit; tenant: At['tenant']; choose: () => boolean }>) {
+}: Readonly<{ now: Attached; kit: FilesKit; tenant: At['tenant']; choose: () => true | string }>) {
   switch (now.kind) {
     case 'unread':
       return <LoadingState label="正在读这个会话的工作区…" />
@@ -83,19 +83,23 @@ function Now({
   }
 }
 
-function NoWorkspace({ choose }: Readonly<{ choose: () => boolean }>) {
-  const [shut, setShut] = useState(false)
+function NoWorkspace({ choose }: Readonly<{ choose: () => true | string }>) {
+  const [why, setWhy] = useState<string | null>(null)
+  const ask = () => {
+    const can = choose()
+    setWhy(can === true ? null : can)
+  }
   return (
     <>
       <EmptyState
         icon={FolderIcon}
         title="这个会话没有挂工作区。"
         hint="挂上一个，这里就是它的文件。"
-        action={<Button onClick={() => setShut(!choose())}>选工作区</Button>}
+        action={<Button onClick={ask}>选工作区</Button>}
       />
-      {shut ? (
+      {why !== null ? (
         <InlineNotice tone="neutral">
-          <p>从这里打不开选择，用会话上的「工作区」选。</p>
+          <p>现在选不了：{why}。</p>
         </InlineNotice>
       ) : null}
     </>

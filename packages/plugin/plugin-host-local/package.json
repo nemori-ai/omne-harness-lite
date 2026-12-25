@@ -34,6 +34,7 @@
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/assets-cordis-contract": "workspace:*",
+    "@omne-harness/credential-place": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/execution-environment-contract": "workspace:*",
     "@omne-harness/json-text": "workspace:*",

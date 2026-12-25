@@ -50,6 +50,7 @@ it('the public entry exports the values, the resource protocol and the pure deci
     'refusal',
     'resourceRefSchema',
     'roleSchema',
+    'selectedDrb',
     'settledOnWake',
     'sleepPolicySchema',
     'standingOf',

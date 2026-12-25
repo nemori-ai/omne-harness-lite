@@ -1,6 +1,7 @@
 import {
+  ITEM_COLUMN_NAMES,
   referenceOf,
-  STANDING_COLUMN_NAMES,
+  someUnknown,
   standingClauses,
   standingOfRow,
   type Clause,
@@ -23,10 +24,12 @@ type Input = StandingQuery &
 
 const LISTED = ['session', 'created_at', 'last_activity_at', 'lifecycle', 'title']
 const COLUMNS = [
-  ...[...LISTED, ...STANDING_COLUMN_NAMES].map(column => `l.${column}`),
+  ...[...LISTED, ...ITEM_COLUMN_NAMES].map(column => `l.${column}`),
   'a.archived_at',
   'a.archived_by',
 ].join(', ')
+const FROM =
+  'sl_session_list l LEFT JOIN sl_session_archive a ON a.tenant = l.tenant AND a.session = l.session'
 const ORDER = "COALESCE(a.archived_at, '')"
 const nullable = (cell: Row[string] | undefined): string | null =>
   cell === null || cell === undefined ? null : text(cell)
@@ -74,11 +77,20 @@ export default handler('session.list-archived', (raw, port) => {
   const reference =
     input.reference === undefined ? null : referenceOf(port, input.tenant, input.reference)
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
+  const { workspace, ...others } = input.filter ?? {}
   const where = filters(input, standingClauses(input.filter ?? {}, reference, 'l.'))
+  const unknown =
+    workspace !== undefined &&
+    someUnknown(
+      port,
+      FROM,
+      input.tenant,
+      filters({ ...input, after: null }, standingClauses(others, reference, 'l.')),
+      'l.',
+    )
   const rows = rowsOf(
     port,
-    `SELECT ${COLUMNS} FROM sl_session_list l
-      LEFT JOIN sl_session_archive a ON a.tenant = l.tenant AND a.session = l.session
+    `SELECT ${COLUMNS} FROM ${FROM}
       WHERE l.tenant = ? AND ${where.map(([clause]) => clause).join(' AND ')}
       ORDER BY ${ORDER} DESC, l.session LIMIT ?`,
     [input.tenant, ...where.flatMap(([, params]) => params), BigInt(input.limit + 1)],
@@ -99,5 +111,5 @@ export default handler('session.list-archived', (raw, port) => {
     rows.length > input.limit && last !== undefined
       ? { at: nullable(last['archived_at']) ?? '', session: text(last['session']) }
       : null
-  return { items, next, completeness: 'complete' }
+  return { items, next, completeness: unknown ? 'partial' : 'complete' }
 })

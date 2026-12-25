@@ -142,7 +142,7 @@ it('draws the way the last run walked when asked, and the next graph at rest whe
 
 it('says why nothing is shown, without a reconnecting notice when there is no right to see it', () => {
   drawn({ problem: 'denied', link: 'lost' })
-  expect(screen.getByText('没有权限看这个会话的环。')).toBeTruthy()
+  expect(screen.getByText('这个会话不在了，或没有权限看它的环。')).toBeTruthy()
   expect(screen.queryByText('连接断了，正在重连。')).toBeNull()
   expect(screen.queryAllByRole('option')).toEqual([])
 })
@@ -261,7 +261,9 @@ it('reports again when the row it keeps drawing stops running, and draws no name
   expect(running).toEqual([true, false])
   told({ problem: 'denied' })
   expect(document.querySelector('.agent-loop-row .agent-loop-name')).toBeNull()
-  expect(document.querySelector('.agent-loop-row')?.textContent).toBe('没有权限看这个会话的环。')
+  expect(document.querySelector('.agent-loop-row')?.textContent).toBe(
+    '这个会话不在了，或没有权限看它的环。',
+  )
 })
 
 it('draws a row still reading as the kit loading state, and says it does not run', () => {

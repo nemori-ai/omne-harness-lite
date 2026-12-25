@@ -8,5 +8,10 @@ export {
   type SessionFiles,
   type WorkspaceUiOptions,
 } from './module.tsx'
-export type { WorkspaceChoice, WorkspaceChoiceListing, WorkspaceChoices } from './model/choices.ts'
+export type {
+  ClaimedDirectory,
+  WorkspaceChoice,
+  WorkspaceChoiceListing,
+  WorkspaceChoices,
+} from './model/choices.ts'
 export type { Attached, AttachedPlace, AttachedReader, FilePlace } from './ports.ts'

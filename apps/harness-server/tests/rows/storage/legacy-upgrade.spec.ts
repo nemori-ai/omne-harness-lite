@@ -25,10 +25,10 @@ import {
 import { storageCatalog } from '../../../src/rows/storage/catalog.ts'
 import {
   LAYOUT_BACKUP_DIRECTORY,
-  LAYOUT_MARKER_FILE,
   migrateStateLayout,
   type LayoutInput,
 } from '../../../src/state-layout.ts'
+import { LAYOUT_MARKER_FILE } from '../../../src/state-layout-marker.ts'
 import {
   TENANT_A,
   TENANT_B,
@@ -178,9 +178,14 @@ describe('a state directory of the layout before', () => {
     const rows = tenant
       .get('sl_session_list')!
       .map(row => JSON.parse(row) as SessionDirectoryExpected['directory'])
-    // The list is the one from before, with the commit of the session it shows; nothing is pinned or in the background.
+    // The list is the one from before, with the commit of the session it shows; what a session had attached was not kept then and is said not to be known, nothing is pinned or in the background.
     expect(rows.map(({ seq: _seq, ...row }) => row)).toEqual(
-      listed.map(row => ({ ...JSON.parse(row), pinned_at: null, background_calls: 0 })),
+      listed.map(row => ({
+        ...JSON.parse(row),
+        attached: null,
+        pinned_at: null,
+        background_calls: 0,
+      })),
     )
     expect(rows.map(row => [row.session, row.seq])).toEqual([
       ['s1', 1],

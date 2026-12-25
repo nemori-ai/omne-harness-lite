@@ -15,6 +15,7 @@ import {
   type Verification,
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
+import { createClaim } from './claim.ts'
 import type { WorkspaceDependencies } from './dependencies.ts'
 import {
   admitted,
@@ -127,7 +128,7 @@ async function locatedAmong<P>(
 }
 
 export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceInstances<P> {
-  return {
+  const own: Omit<WorkspaceInstances<P>, 'claim'> = {
     async associate(access, input): Promise<Answer<Readonly<{ instance: InstanceId }>>> {
       const tenant = tenantText(access)
       const workspace = workspaceText(input.workspace)
@@ -221,4 +222,5 @@ export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceIns
       return locatedAmong(deps, tenant, address)
     },
   }
+  return { ...own, claim: createClaim(deps, own) }
 }

@@ -15,6 +15,7 @@ import {
   startModelGateway,
 } from '../../harness-server/tests/fixtures/model-gateway.ts'
 import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
+import { DEFAULT_READINESS_TIMEOUT_MS } from '../../harness-server/src/local/operator-defaults.ts'
 import {
   freePort,
   newScratch,
@@ -522,7 +523,9 @@ async function startStack(
     const startupAt =
       /* wall-clock: operation-timing -- measures the test server startup duration */ performance.now()
     server = await startServer({
-      ...(startupTimeoutMs === undefined ? {} : { startupTimeoutMs }),
+      ...(startupTimeoutMs === undefined
+        ? {}
+        : { startupTimeoutMs, readinessTimeoutMs: DEFAULT_READINESS_TIMEOUT_MS }),
       stateRoot: scratch.stateRoot,
       operatorPath,
       port,

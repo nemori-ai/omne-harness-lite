@@ -155,20 +155,30 @@ describe('storage threads that run one built file', () => {
     expect(digestOf({ ...built.catalog, workerCode }, BOTH)).toBe(digestOf(built.catalog, BOTH))
   })
 
-  it('leave out what a digest cannot tell apart: a second file with the same bytes, a file told something in its address', async () => {
+  it('hold a file once for each thing it is told in its address, and leave out a second file with the same bytes and one told where others are', async () => {
     const { catalog } = (await materialsIn()).built
     const [first, ...rest] = catalog.participants
     if (first === undefined) throw new Error('no participant')
     const twin = join(await folder(), 'twin.mjs')
     await copyFile(fileURLToPath(first.moduleUrl), twin)
-    const heldWith = (...moduleUrls: string[]): boolean =>
-      workerModules({
-        ...catalog,
-        participants: [...rest, ...moduleUrls.map(moduleUrl => ({ ...first, moduleUrl }))],
-      }).has(first.codeDigest)
-    expect(heldWith(first.moduleUrl)).toBe(true)
-    expect(heldWith(first.moduleUrl, pathToFileURL(twin).href)).toBe(false)
-    expect(heldWith(`${first.moduleUrl}?phase=ready`)).toBe(false)
-    expect(heldWith(first.moduleUrl, `${first.moduleUrl}?phase=ready`)).toBe(false)
+    const heldWith = (...moduleUrls: string[]) =>
+      [
+        ...workerModules({
+          ...catalog,
+          participants: [...rest, ...moduleUrls.map(moduleUrl => ({ ...first, moduleUrl }))],
+        }),
+      ].filter(([key]) => key.startsWith(first.codeDigest))
+    const file = fileURLToPath(first.moduleUrl)
+    const plain = [first.codeDigest, file]
+    const told = [`${first.codeDigest}?phase=ready`, `${file}?phase=ready`]
+    const { href } = pathToFileURL(twin)
+    expect(heldWith(first.moduleUrl)).toEqual([plain])
+    expect(heldWith(first.moduleUrl, `${first.moduleUrl}?phase=ready`)).toEqual([plain, told])
+    expect(heldWith(first.moduleUrl, href)).toEqual([])
+    expect(heldWith(`${first.moduleUrl}?beside=${encodeURIComponent(href)}`)).toEqual([])
+    expect(heldWith(`${first.moduleUrl}?phase=ready`, href)).toEqual([
+      told,
+      [first.codeDigest, twin],
+    ])
   })
 })

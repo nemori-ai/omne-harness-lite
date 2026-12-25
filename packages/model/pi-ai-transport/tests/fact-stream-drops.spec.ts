@@ -32,7 +32,7 @@ function exchangeOf(chunks: readonly string[], closed: { body: boolean }): HttpE
             closed.body = true
           }
         })(),
-      received: () => true,
+      letGo: () => undefined,
     } as never,
   }
   return {

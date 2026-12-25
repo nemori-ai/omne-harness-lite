@@ -4,7 +4,7 @@ import { historyOf, pollUntil, toolResults, type ReleaseTree } from '../../suppo
 import { faceOf } from '../../governance/tenant-settings-support.ts'
 import { loginAccess } from '../../model/public-stream-support.ts'
 import type { ModernPeer } from '../mcp/peer.ts'
-import { drbCall, plan, type PlannedCall } from '../../support/planned-model.ts'
+import { drbCall, follow, plan, type PlannedCall } from '../../support/planned-model.ts'
 
 export async function ran(tree: ReleaseTree, args: readonly string[]): Promise<string> {
   const done = await tree.cli(args)
@@ -42,7 +42,13 @@ export async function plannedSession(tree: ReleaseTree) {
     await send(calls)
     return ended()
   }
-  return { session, send, ended, step }
+  /** What a call came to: a slow one is first told as still on its way, and is read on as Tools says. */
+  const settled = async (first: Promise<string>) => {
+    let told = await first
+    while (/^\{"state":"(?:pending|association-unknown)"/u.test(told)) told = await step(follow)
+    return told
+  }
+  return { session, send, ended, step, settled }
 }
 
 /** The endpoint mail at the peer, and a session of the general-purpose definition that made and uses a DRB of its thread t-42. */

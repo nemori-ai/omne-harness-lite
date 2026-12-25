@@ -3,11 +3,13 @@
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { describe, expect, it } from 'vitest'
 import { runOmne } from '../../r9/support.ts'
 import {
   historyOf,
   onReleaseTree,
+  pollUntil,
   toolCallsThenText,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
@@ -50,7 +52,7 @@ async function stranger(tree: ReleaseTree) {
 }
 
 const WORKSPACE_KINDS = ['session.created', 'session.workspace-changed']
-const ofKind = (entries: readonly { kind: string }[], kind: string) =>
+const ofKind = <E extends { kind: string }>(entries: readonly E[], kind: string) =>
   entries.filter(entry => entry.kind === kind)
 
 describe('a session and the workspace it works in', () => {
@@ -112,25 +114,42 @@ describe('a session and the workspace it works in', () => {
         expect(again.outcome).toBe('succeeded')
         const refused = replyOf((await select(bogus)).stdout)
         expect(refused).toMatchObject({ outcome: 'invalid', body: { reason: 'not-permitted' } })
-        // Selecting the selection it stands at commits like any other, as selecting the current model does.
         const changed = ofKind(await historyOf(tree, session), 'session.workspace-changed')
-        expect(changed).toHaveLength(2)
-        expect(JSON.stringify(changed)).toContain(shop.instance)
-        expect(JSON.stringify(changed)).not.toContain(blog.instance)
+        expect(changed).toHaveLength(1)
+        expect(changed[0]?.payload).toMatchObject({
+          workspace: shop.workspace,
+          workspaceAttachment: { instance: shop.instance },
+        })
         expect(await read()).toMatchObject({
           outcome: 'succeeded',
           body: {
             resource: { kind: 'workspace', workspace: shop.workspace, instance: shop.instance },
             state: 'attached',
             directory: join(base, 'shop'),
+            attached: [
+              { workspace: shop.workspace, instance: shop.instance, name: 'shop', state: 'usable' },
+            ],
           },
         })
+        const other = await tree.cli(['create-session', '--definition', 'coding', ...blog.at])
+        const beside = String(replyOf(other.stdout).body['session'])
+        const inList = async () => {
+          const { body } = replyOf((await tree.cli(['list-sessions'])).stdout)
+          const rows = body['sessions'] as { session: string; workspaces: { name: string }[] }[]
+          return Object.fromEntries(
+            rows.map(row => [row.session, row.workspaces.map(each => each.name)]),
+          )
+        }
+        const together = { [session]: ['shop'], [beside]: ['blog'] }
+        await pollUntil('the list to follow the change', inList, now =>
+          isDeepStrictEqual(now, together),
+        )
 
         expect(replyOf((await select(['--none'])).stdout)).toMatchObject({
           outcome: 'succeeded',
           body: { directory: null },
         })
-        expect(ofKind(await historyOf(tree, session), 'session.workspace-changed')).toHaveLength(3)
+        expect(ofKind(await historyOf(tree, session), 'session.workspace-changed')).toHaveLength(2)
         const none = await read()
         expect(none).toMatchObject({
           outcome: 'succeeded',

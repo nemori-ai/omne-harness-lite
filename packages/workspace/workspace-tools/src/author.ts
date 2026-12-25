@@ -85,15 +85,15 @@ const chosen = (choices: readonly string[] = []) =>
   choices.length === 0 ? '' : `, one of ${choices.join(', ')}`
 
 const NOT_JOINED =
-  'the current workspace cannot take it; ask the person to add it as a workspace of its own'
+  'the workspace cannot take it; ask the person to add it as a workspace of its own'
 /** What is wrong with the directory a call gave, by the word of whoever looked at it. */
 const DIRECTORY_FAULTS: Readonly<Record<string, string>> = {
-  'not-an-instance':
-    'it belongs to no workspace of yours, and this session is in none it could join; ask the person to add it',
+  'not-registered':
+    'it is an instance of no workspace of yours, and no single one could take it; only a person can register it, so ask the person to choose it for this session, or give another working copy of the repository of a workspace you can use, which needs no registering',
   'not-the-same-resource': NOT_JOINED,
   occupied: NOT_JOINED,
   'not-a-working-copy':
-    'it is no working copy of the repository of the current workspace; make one with git worktree add, or ask the person to add it',
+    'it is no working copy of the repository of that workspace; make one with git worktree add, or ask the person to add it',
   'unsupported-ref-format': 'its repository stores its refs in a format that is not supported',
   'not-found': 'there is no such directory; create it first',
   'not-a-directory': 'it is no directory',
@@ -153,6 +153,11 @@ export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
       throw new ToolCallError({
         kind: 'reported',
         text: `${NAME}: the directory now belongs to the workspace, but the session was not switched (${answer.reason}). Send the same call again to finish; that it belongs there is not done twice.`,
+      })
+    case 'association-unknown':
+      throw new ToolCallError({
+        kind: 'reported',
+        text: `${NAME}: the session was not switched. Whether the directory now belongs to a workspace is not known. Send the same call again to finish; if it already belongs there, that is found and not done twice.`,
       })
     case 'unavailable':
       throw new ToolCallError(silent(answer.diagnostic))

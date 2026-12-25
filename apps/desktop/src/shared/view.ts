@@ -15,6 +15,7 @@ export const VIEW_BOUNDS = Object.freeze({
   height: Object.freeze({ min: 240, max: 2560 }),
 })
 export const VIEW_STEP_LIMIT = 20
+export const VIEW_STEP_MS = 1_500
 
 export type ViewLook = Readonly<{ kind: 'built-in' }> | Readonly<{ kind: 'skin'; name: string }>
 export type ViewUntil = Readonly<{ part: string; text?: string; seconds: number }>

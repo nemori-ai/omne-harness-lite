@@ -23,11 +23,12 @@
     "21": "sha256:b1d04aaca58d0a956a0567c87597cd9b79203fcc5dd235ed9d13d02d4fd0fb76",
     "22": "sha256:6e9af4aaf83b2c5859d3c653b67d41bb0d885b921277fb0a7ba0887701a74310",
     "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902",
-    "24": "sha256:bf9b8389eb16e1bc2e1eb84f8e1d4cfa95a0b7dccf9a70bb9a268120a59aff70"
+    "24": "sha256:c8240606512e37f32dfbf02d4b7de2527afc4421381ef036783d0a7056f98283",
+    "25": "sha256:4c277977140e31ba905f0178bbd2b6206feb1636f4ffdd8fb6b8cf52ba400ff8"
   },
   "major": 1,
   "name": "session",
-  "revision": 24,
+  "revision": 25,
   "rules": {
     "observations": {
       "observe-session": {
@@ -994,7 +995,7 @@
                   },
                   "kind": "object"
                 },
-                "since": 24
+                "since": 25
               },
               "field": {
                 "optional": true,
@@ -1060,6 +1061,25 @@
                   "kind": "string"
                 },
                 "since": 15
+              },
+              "resource": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "reason": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "not-permitted",
+                          "instance-unavailable",
+                          "not-in-use"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 24
               }
             },
             "kind": "object"
@@ -1435,6 +1455,21 @@
                   }
                 ]
               }
+            },
+            "workspace": {
+              "optional": true,
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "text"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              },
+              "since": 24
             }
           },
           "kind": "object"
@@ -1646,6 +1681,36 @@
                             }
                           ]
                         }
+                      },
+                      "workspaces": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "name": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "workspace": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 24
                       }
                     },
                     "kind": "object"
@@ -2031,6 +2096,28 @@
               "rule": {
                 "kind": "tenant"
               }
+            },
+            "withWorkspaces": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 24
+            },
+            "workspace": {
+              "optional": true,
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "kind": "text"
+                  },
+                  {
+                    "kind": "null"
+                  }
+                ]
+              },
+              "since": 24
             }
           },
           "kind": "object"
@@ -2057,6 +2144,13 @@
                     "partial"
                   ]
                 }
+              },
+              "moreWorkspaces": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 24
               },
               "next": {
                 "rule": {
@@ -2211,12 +2305,72 @@
                             }
                           ]
                         }
+                      },
+                      "workspaces": {
+                        "optional": true,
+                        "rule": {
+                          "item": {
+                            "fields": {
+                              "name": {
+                                "rule": {
+                                  "kind": "one-of",
+                                  "rules": [
+                                    {
+                                      "kind": "text"
+                                    },
+                                    {
+                                      "kind": "null"
+                                    }
+                                  ]
+                                }
+                              },
+                              "workspace": {
+                                "rule": {
+                                  "kind": "text"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          "kind": "array"
+                        },
+                        "since": 24
                       }
                     },
                     "kind": "object"
                   },
                   "kind": "array"
                 }
+              },
+              "workspaces": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "name": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "workspace": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 24
               }
             },
             "kind": "object"
@@ -3159,6 +3313,87 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "attached": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "directory": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "instance": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "reason": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "state": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "usable",
+                            "unusable",
+                            "unread"
+                          ]
+                        }
+                      },
+                      "subdirectory": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "kind": "text"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "workspace": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "writable": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 24
+              },
               "directory": {
                 "rule": {
                   "kind": "one-of",
@@ -3171,6 +3406,13 @@
                     }
                   ]
                 }
+              },
+              "emptied": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 24
               },
               "reason": {
                 "rule": {
@@ -3265,6 +3507,28 @@
                   },
                   "kind": "array"
                 }
+              },
+              "silent": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "member": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 24
               },
               "state": {
                 "rule": {
@@ -4616,6 +4880,76 @@
                   }
                 ]
               }
+            },
+            "seen": {
+              "optional": true,
+              "rule": {
+                "fields": {
+                  "emptied": {
+                    "rule": {
+                      "kind": "boolean"
+                    }
+                  },
+                  "resource": {
+                    "rule": {
+                      "kind": "one-of",
+                      "rules": [
+                        {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "instance": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "workspace"
+                                    ]
+                                  }
+                                },
+                                "workspace": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "drb": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "drb"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        },
+                        {
+                          "kind": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              "since": 24
             },
             "session": {
               "rule": {

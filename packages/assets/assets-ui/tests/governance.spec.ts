@@ -286,6 +286,7 @@ describe('the governance port: the assets of a category, and changes made elsewh
           row: assetRow('files'),
           settings: [],
           asking: [],
+          alwaysAsking: [],
           detail: null,
           portrait: null,
           action: { kind: 'none' },

@@ -125,6 +125,36 @@ export function readMember(
   return JSON.parse(packed(row['value'])) as JsonValue
 }
 
+/** Where a session was created and where it was moved since, without the rest of its state. */
+export function readPlaceState(
+  port: Executor,
+  tenant: string,
+  session: string,
+): Pick<WorkSnapshot, 'creation' | 'changes'> | null {
+  const row = oneRow(
+    port,
+    'SELECT snapshot FROM sl_state WHERE tenant = ? AND session = ? LIMIT 1',
+    [tenant, session],
+  )
+  if (row === undefined || row['snapshot'] === null) return null
+  const creation = readMember(port, tenant, session, text(row['snapshot']), 'creation')
+  if (creation === undefined) return null
+  const held: Record<string, unknown> = { creation: decodeValue(creation), changes: [] }
+  const chunks = rowsOf(
+    port,
+    `SELECT path, value FROM sl_state_item
+      WHERE tenant = ? AND session = ? AND path IN ('changes', 'creation.attached')
+      ORDER BY path, seq LIMIT ?`,
+    [tenant, session, BigInt(MAX_STATE_CHUNKS)],
+  )
+  for (const chunk of chunks) {
+    const items = decodeValue(JSON.parse(packed(chunk['value'])) as JsonValue) as unknown[]
+    const target = arrayAt(held, text(chunk['path'])) as unknown[] | undefined
+    target?.push(...items)
+  }
+  return held as Pick<WorkSnapshot, 'creation' | 'changes'>
+}
+
 export type CompactionStoredState = Readonly<{
   head: string
   state: CompactionCommitState

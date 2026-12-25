@@ -355,7 +355,7 @@ system
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
-      session.tool-call  [keyed-one]
+      session.tool-call  [keyed-one, v1.3]
         Ask
           tool-ui#1  [effective]
         Code
@@ -384,6 +384,7 @@ system
         session.previous  [effective, session-ui#1]
         shell.reset-size  [effective, DesktopShell#1]
         session.search  [effective, session-ui#1]
+        session.workspaces  [effective, session-ui#1]
         session.focus-composer  [effective, session-ui#1]
         shell.sidebar  [effective, DesktopShell#1]
         session.start-command  [effective, session-ui#1]
@@ -755,6 +756,8 @@ system
           session-ui#1  [effective]
         session.composer.send
           session-ui#1  [effective]
+        session.composer.workspace
+          session-ui#1  [effective]
         session.header
           session-ui#1  [effective]
         session.header.model
@@ -764,8 +767,6 @@ system
         session.header.permission
           session-ui#1  [effective]
         session.header.title
-          session-ui#1  [effective]
-        session.header.workspace
           session-ui#1  [effective]
         session.list
           session-ui#1  [effective]
@@ -802,6 +803,8 @@ system
         session.transcript.tool-call
           session-ui#1  [effective]
         session.transcript.user-message
+          session-ui#1  [effective]
+        session.workspace-picker
           session-ui#1  [effective]
         shell.app
           DesktopShell#1  [effective]

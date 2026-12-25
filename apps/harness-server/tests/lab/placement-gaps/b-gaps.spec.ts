@@ -113,6 +113,8 @@ async function k311StreamAfterCrash(lab: LabDaemon, placement: Placement) {
       ended = /run\.terminal: .* ended: /u.test(history)
       return ended
     }, 'resumed model call to finish')
+    // The resumed call may end before the observation is open: what is asked is that it opens and gives the session.
+    await until(() => sawLiveProjection.length > 0, 'the observation to give the session')
     stop.abort()
     await watching.catch(() => undefined)
     return { ended, sawLiveStream: sawLiveProjection.length > 0 }

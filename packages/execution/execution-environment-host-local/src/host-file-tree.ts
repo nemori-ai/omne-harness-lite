@@ -1,3 +1,4 @@
+import type { ObjectOf } from './excluded-paths.ts'
 import { isListPosition, outsideReads, pageLimit, searchAsked } from './file-search/ask.ts'
 import { descriptorDirectory, entryNames, unreadOf } from './file-search/descriptor-directory.ts'
 import { byBytes, childPath } from './file-search/names.ts'
@@ -9,6 +10,7 @@ import { constants } from 'node:fs'
 import { link, lstat, mkdir, open, rename, rmdir, unlink } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import {
+  excludedRoots,
   fileEffects,
   type EnvironmentBinding,
   type FacilityResult,
@@ -95,6 +97,7 @@ function targetsOf(
 export type FileTreeEnvironment = Readonly<{
   paths: ScopedPaths
   scope: FilesScope
+  objectOf: ObjectOf
   limits: HostFilesLimits
   close: CloseHandle
   issue(object: ObjectToken): HandleGeneration
@@ -279,8 +282,8 @@ export function createHostFileTree(env: FileTreeEnvironment): FileTree {
       const stat = await start.stat({ bigint: true })
       if (tokenOf(stat).token !== request.named?.token) return reject(requestId, 'conflict')
       const visit = await openFileDirectory(start, unboundedVisit('read', request))
-      const { rooted } = paths('read')
-      const within = { close: env.close, rooted, device: stat.dev }
+      const unshared = paths('read').rooted || excludedRoots(env.scope, 'read').length > 0
+      const within = { close: env.close, unshared, device: stat.dev }
       const directory = descriptorDirectory(start, await entryNames(start), within)
       const value = { root: identityOf(stat), ...(await walkSearch(directory, asked)) }
       return { kind: 'done', requestId, ...visit, value }

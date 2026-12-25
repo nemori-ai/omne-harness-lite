@@ -24,6 +24,7 @@ const contract = (name: string, over: Partial<Contract> = {}): Contract => ({
   arity: 'keyed-one',
   keyFrom: null,
   key: 'the name of a source',
+  keyShape: { kind: 'pattern', pattern: '^[a-z-]+$', says: 'lower-case letters and -' },
   gives: 'nothing',
   item: { kind: 'data', fields: { url: 'string' }, shape: { kind: 'json' } },
   trial: 'Put one, then read the point: it is there.',
@@ -87,11 +88,31 @@ describe('the port points: a plugin reads the points it declared (C26, PL-I31)',
           { key: 'pier', id: '', data: { url: 'https://b.example/pier' }, from: 'pier' },
           { key: 'theme-park', id: '', data: { url: 'https://a.example/park' }, from: 'more' },
         ],
+        conflicts: [],
+        refused: [],
       },
     })
     expect(await reader(registry).read({ point: 'dream.sources', key: 'pier' })).toMatchObject({
       outcome: 'done',
       value: { items: [{ key: 'pier' }] },
+    })
+  })
+
+  it('tells a key two plugins placed different items on with both of them, and what does not count with why; neither is an item', async () => {
+    const both = registryOf(OFFICIAL, DREAM, MORE, [
+      'plugin:pier',
+      [
+        source('theme-park', 'https://b.example/park'),
+        { ...source('quay', 'https://b.example/quay'), item: 'no object' },
+      ],
+    ])
+    expect(await reader(both).read({ point: 'dream.sources' })).toEqual({
+      outcome: 'done',
+      value: {
+        items: [],
+        conflicts: [{ key: 'theme-park', id: '', from: ['more', 'pier'] }],
+        refused: [{ key: 'quay', id: '', from: 'pier', why: expect.stringMatching(/^breach: ./u) }],
+      },
     })
   })
 
@@ -193,6 +214,18 @@ describe('the guest form of dynamis.points: how a plugin declares a point (C26, 
     expect(refusal(registry, 'a contract', 'dream.sources')).toBe(
       'the data is the contract of the point, as the member to copy shows',
     )
+  })
+
+  it('refuses a point with keys that gives no shape of a key, or one that is none, and says how one is written', () => {
+    const form = declarationForm(() => registry)
+    for (const keyShape of [undefined, { kind: 'lower-case' }]) {
+      const given = { ...contract('dream.more'), keyShape }
+      expect(() => form(given, context('dream.more', 'dream'))).toThrow(
+        /^keyShape is the shape of a key/u,
+      )
+    }
+    const { keyShape: _, ...unkeyed } = contract('dream.more', { arity: 'list' })
+    expect(form(unkeyed, context('dream.more', 'dream'))).toEqual(unkeyed)
   })
 
   it('refuses while the catalog cannot be read', () => {

@@ -23,13 +23,10 @@ import {
 } from '@omne-harness/plugin-protocol'
 import { filesIn, packageOf } from './package.ts'
 
-/** A member that is a directory of the package: a definition of the category whose contract judges it. */
 export type OfficialDirectory = DirectoryMember & Readonly<{ contract: BodyContract }>
 
-/** A member the code of the plugin makes; the manifest says which export of which file makes it. */
 export type OfficialItem = ModuleMember &
   Readonly<{
-    /** The services of the plugins inside that `make` reads. */
     needs?: readonly string[]
     make(ctx: Context): Readonly<{ digest: string; item: unknown }>
     drain?: Drain
@@ -40,14 +37,11 @@ export type OfficialMember = OfficialDirectory | OfficialItem
 export type OfficialPluginDefinition = Readonly<{
   name: string
   summary: string
-  /** The directory the paths of the members start from. */
   root: URL
   members: readonly OfficialMember[]
   /** Its own services, stores and adapters. They put nothing on a point: what it puts is its members. */
   inside?: readonly Plugin[]
-  /** The services of others that it needs; it waits for them as a whole. */
   needs?: readonly string[]
-  /** The shape of its configuration, which the plugins inside are given. */
   Config?: NonNullable<Plugin.Object['Config']>
 }>
 

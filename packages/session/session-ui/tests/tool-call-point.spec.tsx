@@ -59,7 +59,7 @@ async function opened(
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page(ENTRIES, '3') })
   await settle()
-  return mounted
+  return { ...mounted, fake }
 }
 
 const lines = () =>
@@ -108,7 +108,9 @@ it('给一个工具放了画法，只有它的调用变：收到会话、调用�
       name: 'Web',
       arguments: { query: 'omne' },
       state: 'completed',
+      why: null,
       result: '三条结果',
+      say: expect.any(Function),
     },
   })
 })
@@ -134,6 +136,49 @@ it('画法抛出时这一次调用落回转写自己的那一行', async () => {
       }),
   )
   expect(lines()).toEqual(['Web', 'Files'])
+})
+
+/** The test page keeps no record of clicks and keys, which a browser does. */
+const acted = (isActive: boolean) =>
+  Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { isActive } })
+afterEach(() => void Reflect.deleteProperty(navigator, 'userActivation'))
+
+it('人没有刚点过、按过，画法就不能替人说话：什么都没发出，并说明原因', async () => {
+  const said: unknown[] = []
+  const { fake } = await opened(
+    shell =>
+      void sessionToolCall.put(shell, 'Web', ({ subject }) => (
+        <button onClick={() => void subject.say('就这个').then(end => said.push(end))}>选它</button>
+      )),
+  )
+  fireEvent.click(screen.getByRole('button', { name: '选它' }))
+  acted(false)
+  fireEvent.click(screen.getByRole('button', { name: '选它' }))
+  await settle()
+  const refused = { kind: 'failed', reason: expect.stringContaining('speaks as the person') }
+  expect(said).toEqual([refused, refused])
+  expect(fake.calls.filter(call => call.operation === 'send-input')).toEqual([])
+})
+
+it('画法替人说一句话：走页面自己的发送，字与没发出都由页面显示，画法只收到怎样了', async () => {
+  const said: unknown[] = []
+  const { fake } = await opened(
+    shell =>
+      void sessionToolCall.put(shell, 'Web', ({ subject }) => (
+        <button onClick={() => void subject.say('就这个').then(end => said.push(end))}>选它</button>
+      )),
+  )
+  acted(true)
+  fireEvent.click(screen.getByRole('button', { name: '选它' }))
+  await settle()
+  const sent = await fake.next('send-input')
+  expect(sent.body).toMatchObject({ session: 'ses_a' })
+  expect(JSON.stringify(sent.body)).toContain('就这个')
+  expect(screen.getByText('就这个')).toBeTruthy()
+  sent.answer({ outcome: 'denied' })
+  await settle()
+  expect(said).toEqual([{ kind: 'failed', reason: expect.any(String) }])
+  expect(screen.getByText('就这个')).toBeTruthy()
 })
 
 it('这一轮结束了还没有结果的调用，画法收到的状态是没有结果，结果是空', async () => {
@@ -194,7 +239,9 @@ it('一次调用转给了别的工具：按目标的名字画，交出给它的�
       name: 'dice',
       arguments: { count: 3 },
       state: 'completed',
+      why: null,
       result,
+      say: expect.any(Function),
     },
   ])
 })

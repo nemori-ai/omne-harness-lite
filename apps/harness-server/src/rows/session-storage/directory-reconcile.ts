@@ -45,6 +45,7 @@ function sameDirectory(left: DirectoryRow, right: DirectoryRow): boolean {
     left.depth === right.depth &&
     left.attendance === right.attendance &&
     left.definition === right.definition &&
+    left.attached === right.attached &&
     left.pinned_at === right.pinned_at &&
     left.background_calls === right.background_calls
   )

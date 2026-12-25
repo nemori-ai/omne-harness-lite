@@ -54,11 +54,19 @@ function tenanted(body: unknown): unknown {
   return tenant === undefined ? body : { ...body, tenant }
 }
 
-/** The same client, which tells each call it could not send and each answer that the request was refused. */
+const FOR_A_PERSON: Rejection = {
+  at: [],
+  given: '',
+  allows:
+    'only a person does this, in the application itself: a client lent to a plugin does not send it',
+}
+
+/** The same client, which does not send what only a person does, and tells each call it did not send and each answer that the request was refused. */
 export function recording(
   client: unknown,
   need: string,
   note: (target: string, rejection: Rejection) => void,
+  byPerson: () => readonly string[],
 ): unknown {
   const calls = client as Calls
   return new Proxy(calls, {
@@ -66,8 +74,12 @@ export function recording(
       const call = Reflect.get(target, name) as unknown
       if (name === 'observe' || typeof name !== 'string' || typeof call !== 'function') return call
       const sent = async (args: unknown[]): Promise<unknown> => call(...args)
-      return (...args: unknown[]) =>
-        sent(args)
+      return (...args: unknown[]) => {
+        if (byPerson().includes(name)) {
+          note(`${need}/${name}`, FOR_A_PERSON)
+          return Promise.resolve({ outcome: 'denied' })
+        }
+        return sent(args)
           .catch((error: unknown) => {
             const again = args.map(tenanted)
             const named = isRequestError(error) && error.rejection.at[0] === 'tenant'
@@ -86,6 +98,7 @@ export function recording(
               throw error
             },
           )
+      }
     },
   })
 }

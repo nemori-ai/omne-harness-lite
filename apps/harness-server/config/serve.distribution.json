@@ -267,7 +267,8 @@
                 "description": "{name} 列出的每个动作都按这一项放行。",
                 "default": "ask"
               }
-            ]
+            ],
+            "declared": { "default": "ask" }
           },
           {
             "category": "plugin",
@@ -488,7 +489,7 @@
       "id": "session-handoff",
       "plugin": "sessionHandoffRow",
       "config": {
-        "combinationVersion": "session-composite/53"
+        "combinationVersion": "session-composite/54"
       }
     },
     {
@@ -500,7 +501,7 @@
       "id": "agent-journal",
       "plugin": "agentJournalRow",
       "config": {
-        "combinationVersion": "session-composite/53"
+        "combinationVersion": "session-composite/54"
       }
     },
     {

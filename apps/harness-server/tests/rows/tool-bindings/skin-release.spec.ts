@@ -22,7 +22,7 @@ import {
   savedCredentials,
   tenantOf,
 } from '../../support/protocol-clients.ts'
-import { onReleaseTree, toolCalls, type ReleaseTree } from '../../support/release-tree.ts'
+import { onReleaseTree, toolUsage, type ReleaseTree } from '../../support/release-tree.ts'
 
 const SEA = { category: 'skin', name: 'sea' } as const
 const MARK =
@@ -223,9 +223,9 @@ describe('a skin with an image, made by an agent on the release tree', () => {
 
         watching.abort()
         await pumping.catch(() => undefined)
-        const calls = toolCalls(tree.storageRoot).filter(row => row.tool === 'OmneExtensions')
-        expect(calls.length).toBe(7)
-        expect(calls.every(row => row.phase === 'settled')).toBe(true)
+        // The ledger drops a call a minute after it settled; its usage stays.
+        const used = toolUsage(tree.storageRoot).filter(row => row.tool === 'OmneExtensions')
+        expect(used).toHaveLength(7)
       })
       expect(exitCode).toBe(0)
     },

@@ -20,9 +20,10 @@ import {
   judgeRunStart,
   openWork,
   reduce,
+  attachedWorkspaces,
+  listedWorkspaces,
   selectedResource,
   workspaceGeneration,
-  workspaceSelection,
   handedGraphProblem,
   createInputSourceRegistry,
   prepareIntakeTerms,
@@ -39,7 +40,9 @@ import {
   runCancelledBy,
   resolveOperation,
   routeInput,
+  type AttachedWorkspace,
   type CommittedBatch,
+  type DeclarationChange,
   type HistoryEntry,
   type GuardCommand,
   type SessionCommand,
@@ -265,7 +268,14 @@ function createdRows(edit: (payload: JsonValue) => JsonValue): CommittedBatch {
   return { revision: '1' as never, entries }
 }
 
-const changeWorkspace = (value: unknown, attached: unknown, drb?: unknown): SessionCommand =>
+const PERSON = { who: 'person', session: 'this' } as const
+const AGENT = { who: 'agent', session: 'this' } as const
+const changeWorkspace = (
+  value: unknown,
+  attachment: unknown,
+  drb?: unknown,
+  rest: Partial<Extract<DeclarationChange, { kind: 'workspace' }>> = {},
+): SessionCommand =>
   ({
     kind: 'change',
     input: {
@@ -274,9 +284,12 @@ const changeWorkspace = (value: unknown, attached: unknown, drb?: unknown): Sess
       declaration: {
         kind: 'workspace',
         value,
-        workspaceAttachment: attached,
+        workspaceAttachment: attachment,
         ...(drb === undefined ? {} : { drb }),
+        attached: [],
+        by: PERSON,
         basis: evidence('select'),
+        ...rest,
       },
     },
   }) as SessionCommand
@@ -780,6 +793,7 @@ describe('a graph handed in with the creation (C304)', () => {
 describe('the workspace a session stands at', () => {
   const other = () => testingWorkspace('wsp_00000000000000000000000002')
   const elsewhere = { instance: 'host-1:/srv/other', basis: 'unpinned' }
+  const NEVER = { kind: 'none', why: 'never' }
   const entriesOf = (command: SessionCommand, previous: WorkSnapshot) => {
     const decision = decisionOf(command, previous)
     if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
@@ -787,17 +801,19 @@ describe('the workspace a session stands at', () => {
   }
 
   it('is none for a session created without one', () => {
-    expect(workspaceSelection(commit(null, createCommand()))).toBeNull()
+    expect(selectedResource(commit(null, createCommand()))).toEqual(NEVER)
   })
 
   it('is what it was created with, then its last change, and none once it is taken away', () => {
     const created = commit(null, createCommand({ workspace: workspace(), workspaceAttachment }))
-    expect(workspaceSelection(created)).toEqual({
+    expect(selectedResource(created)).toEqual({
+      kind: 'workspace',
       workspace: workspace(),
       attachment: workspaceAttachment,
     })
     const moved = commit(created, changeWorkspace(other(), elsewhere))
-    expect(workspaceSelection(moved)).toEqual({ workspace: other(), attachment: elsewhere })
+    const there = { kind: 'workspace', workspace: other(), attachment: elsewhere }
+    expect(selectedResource(moved)).toEqual(there)
     expect(moved.revisions.workspace).toBe('1')
     // A later change of another kind is not a change of the workspace.
     const remodelled = commit(moved, {
@@ -809,9 +825,9 @@ describe('the workspace a session stands at', () => {
       },
     })
     expect(remodelled.changes?.at(-1)?.kind).toBe('model')
-    expect(workspaceSelection(remodelled)).toEqual({ workspace: other(), attachment: elsewhere })
+    expect(selectedResource(remodelled)).toEqual(there)
     const cleared = commit(moved, changeWorkspace(null, null))
-    expect(workspaceSelection(cleared)).toBeNull()
+    expect(selectedResource(cleared)).toEqual({ kind: 'none', why: 'opted-out' })
     expect(cleared.revisions.workspace).toBe('2')
   })
 
@@ -819,7 +835,6 @@ describe('the workspace a session stands at', () => {
     const drb = { drb: 'drb_1', basis: 'in-use@3' }
     const created = commit(null, createCommand({ drb }))
     expect(selectedResource(created)).toEqual({ kind: 'drb', ...drb })
-    expect(workspaceSelection(created)).toBeNull()
     const attached = commit(created, changeWorkspace(workspace(), workspaceAttachment))
     expect(selectedResource(attached)).toEqual({
       kind: 'workspace',
@@ -831,7 +846,8 @@ describe('the workspace a session stands at', () => {
     expect(selectedResource(reselected)).toEqual({ kind: 'drb', ...other })
     expect(reselected.revisions.workspace).toBe('2')
     expect(workspaceGeneration(reselected)).toBe('2')
-    expect(selectedResource(commit(reselected, changeWorkspace(null, null)))).toBeNull()
+    const away = commit(reselected, changeWorkspace(null, null))
+    expect(selectedResource(away)).toEqual({ kind: 'none', why: 'opted-out' })
   })
 
   it('refuses a DRB selected with a workspace, and one without its identity or its basis', () => {
@@ -868,7 +884,7 @@ describe('the workspace a session stands at', () => {
         }),
       ),
     ).toMatchObject({ kind: 'rejected', failure: { kind: 'invalid', field: 'creation.drb' } })
-    expect(selectedResource(none)).toBeNull()
+    expect(selectedResource(none)).toEqual(NEVER)
   })
 
   it('says field and reason of each refusal of a selection, in a creation and in a change', () => {
@@ -939,15 +955,260 @@ describe('the workspace a session stands at', () => {
     }
   })
 
-  it('every legal change is one entry, a change to the selection it already stands at too', () => {
-    const none = commit(null, createCommand())
-    const created = commit(null, createCommand({ workspace: workspace(), workspaceAttachment }))
-    expect(entriesOf(changeWorkspace(null, null), none)).toBe(1)
-    expect(entriesOf(changeWorkspace(workspace(), workspaceAttachment), none)).toBe(1)
-    expect(entriesOf(changeWorkspace(workspace(), workspaceAttachment), created)).toBe(1)
-    expect(entriesOf(changeWorkspace(null, null), created)).toBe(1)
-    expect(entriesOf(changeWorkspace(workspace(), elsewhere), created)).toBe(1)
-    expect(entriesOf(changeWorkspace(other(), workspaceAttachment), created)).toBe(1)
+  const EMPTIED = { emptied: true } as const
+  const named = (name: string, writable = true): AttachedWorkspace => ({
+    workspace: WORKSPACE_TEXT,
+    instance: `i-${name}`,
+    name,
+    writable,
+  })
+  const [shop, docs] = [named('shop'), named('docs')]
+  const inDrb = (attached: readonly AttachedWorkspace[], drb = 'drb_1', basis = 'in-use@1') =>
+    changeWorkspace(null, null, { drb, basis }, { attached })
+  const inShop = () =>
+    changeWorkspace(workspace(), workspaceAttachment, undefined, { attached: [shop] })
+  const changeOf = (command: SessionCommand, previous: WorkSnapshot) => {
+    const decision = decisionOf(command, previous)
+    if (decision.kind !== 'entries') throw new Error(JSON.stringify(decision))
+    const entry = decision.entries[0]
+    const decoded = entry === undefined ? undefined : decodeEntry(entry as never)
+    return decoded !== undefined && 'ok' in decoded ? decoded.ok : decoded
+  }
+
+  it('is one entry when it moves the session, and none when the session stands there already, whatever evidence comes with it', () => {
+    const start = commit(null, createCommand())
+    const again = { ...workspaceAttachment, basis: 'git:later' }
+    const places: readonly (readonly [string, readonly SessionCommand[]])[] = [
+      ['nothing', [changeWorkspace(null, null)]],
+      ['all taken away', [changeWorkspace(null, null, undefined, EMPTIED)]],
+      [
+        'a workspace',
+        [inShop(), changeWorkspace(workspace(), again, undefined, { attached: [shop] })],
+      ],
+      ['another instance of it', [changeWorkspace(workspace(), elsewhere)]],
+      ['another workspace', [changeWorkspace(other(), workspaceAttachment)]],
+      ['a DRB', [inDrb([shop, docs]), inDrb([shop, docs], 'drb_1', 'in-use@2')]],
+      ['another DRB', [inDrb([shop, docs], 'drb_2')]],
+    ]
+    for (const [from, reached] of places) {
+      const stands = from === 'nothing' ? start : commit(start, reached[0]!)
+      for (const [to, commands] of places)
+        for (const command of commands)
+          expect([from, to, entriesOf(command, stands)]).toEqual([from, to, from === to ? 0 : 1])
+    }
+    expect(entriesOf(changeWorkspace(null, null), start)).toBe(0)
+    expect(entriesOf(changeWorkspace(null, null, undefined, EMPTIED), start)).toBe(1)
+  })
+
+  it('is one entry when the DRB the session stays at brings other workspaces, another order, or one that is read only now', () => {
+    const stands = commit(commit(null, createCommand()), inDrb([shop, docs]))
+    const renamed = { ...docs, name: 'manual' }
+    const elsewhereNamed = { ...docs, workspace: other().text }
+    for (const attached of [
+      [shop],
+      [docs, shop],
+      [shop, named('docs', false)],
+      [shop, renamed],
+      [shop, elsewhereNamed],
+      [],
+    ])
+      expect(entriesOf(inDrb(attached), stands)).toBe(1)
+  })
+
+  it('stays where it is when the workspace it stands at is chosen again under another name', () => {
+    const stands = commit(commit(null, createCommand()), inShop())
+    const again = { attached: [{ ...shop, name: 'the shop' }] }
+    expect(
+      entriesOf(changeWorkspace(workspace(), workspaceAttachment, undefined, again), stands),
+    ).toBe(0)
+  })
+
+  it('lists each workspace attached once, the main one first', () => {
+    const notes = { ...named('notes'), workspace: other().text }
+    const stands = commit(commit(null, createCommand()), inDrb([shop, notes, docs]))
+    expect(listedWorkspaces(stands)).toEqual([
+      { workspace: WORKSPACE_TEXT, name: 'shop' },
+      { workspace: other().text, name: 'notes' },
+    ])
+  })
+
+  it('keeps a workspace that did not answer in its place and marks it; whether it answers does not move the session', () => {
+    const silent: AttachedWorkspace = { ...docs, name: 'the manual', unread: true }
+    const start = commit(null, createCommand())
+    expect(changeOf(inDrb([shop, silent]), start)).toMatchObject({ attached: [shop, silent] })
+    const stands = commit(start, inDrb([shop, docs]))
+    expect(entriesOf(inDrb([shop, silent]), stands)).toBe(0)
+    expect(entriesOf(inDrb([shop, docs]), commit(start, inDrb([shop, silent])))).toBe(0)
+    const below = { ...docs, subdirectory: 'drafts' }
+    for (const attached of [
+      [silent, shop],
+      [shop],
+      [shop, { ...silent, instance: 'i-other' }],
+      [shop, below],
+    ])
+      expect(entriesOf(inDrb(attached), stands)).toBe(1)
+  })
+
+  it('tells nothing selected so far, a person who works without one, and all taken away apart; only a creation or a change says which', () => {
+    const start = commit(null, createCommand())
+    expect(selectedResource(start)).toEqual(NEVER)
+    expect(selectedResource(commit(null, createCommand(EMPTIED)))).toEqual({
+      kind: 'none',
+      why: 'emptied',
+    })
+    const emptied = commit(commit(start, inShop()), changeWorkspace(null, null, undefined, EMPTIED))
+    expect(selectedResource(emptied)).toEqual({ kind: 'none', why: 'emptied' })
+    expect(selectedResource(commit(emptied, changeWorkspace(null, null)))).toEqual({
+      kind: 'none',
+      why: 'opted-out',
+    })
+    expect(selectedResource(commit(emptied, inShop()))).toMatchObject({ kind: 'workspace' })
+  })
+
+  it('keeps in its entry the workspaces before and after it, who made it and whether a Run was going', () => {
+    const start = commit(
+      null,
+      createCommand({ workspace: workspace(), workspaceAttachment, attached: [shop] }),
+    )
+    expect(attachedWorkspaces(start)).toEqual([shop])
+    const toBoth = changeOf(inDrb([shop, docs]), start)
+    expect(toBoth).toMatchObject({
+      kind: 'session.workspace-changed',
+      drb: { drb: 'drb_1' },
+      attached: [shop, docs],
+      attachedBefore: [shop],
+      by: PERSON,
+      duringRun: false,
+    })
+    expect(toBoth).not.toHaveProperty('emptied')
+    const both = commit(start, inDrb([shop, docs]))
+    expect(attachedWorkspaces(both)).toEqual([shop, docs])
+    const running = { ...both, run: { kind: 'active' } } as unknown as WorkSnapshot
+    const away = changeWorkspace(null, null, undefined, { ...EMPTIED, by: AGENT })
+    expect(changeOf(away, running)).toMatchObject({
+      workspace: null,
+      emptied: true,
+      attached: [],
+      attachedBefore: [shop, docs],
+      by: AGENT,
+      duringRun: true,
+    })
+    expect(attachedWorkspaces(commit(both, away))).toEqual([])
+    const elsewhereBy = { who: 'agent', session: 'another' } as const
+    const told = changeWorkspace(null, null, { drb: 'drb_1', basis: 'b' }, { by: elsewhereBy })
+    expect(changeOf(told, both)).toMatchObject({
+      attachedBefore: [shop, docs],
+      attached: [],
+      by: elsewhereBy,
+    })
+  })
+
+  it('that were never written down are not read as none: the workspace selected is told by its identity, the ones of a DRB are not known; the same selection made again writes them down', () => {
+    const drb = { drb: 'drb_1', basis: 'in-use@1' }
+    const inOld = commit(null, createCommand({ workspace: workspace(), workspaceAttachment }))
+    expect(listedWorkspaces(inOld)).toEqual([{ workspace: WORKSPACE_TEXT, name: null }])
+    expect(changeOf(inShop(), inOld)).toMatchObject({
+      attached: [shop],
+      attachedBefore: [
+        {
+          workspace: WORKSPACE_TEXT,
+          instance: workspaceAttachment.instance,
+          writable: true,
+          unread: true,
+        },
+      ],
+    })
+    const oldDrb = commit(null, createCommand({ drb }))
+    expect(attachedWorkspaces(oldDrb)).toBeNull()
+    expect(listedWorkspaces(oldDrb)).toBeNull()
+    expect(changeOf(inDrb([]), oldDrb)).not.toHaveProperty('attachedBefore')
+    for (const [old, again, names] of [
+      [inOld, inShop(), ['shop']],
+      [oldDrb, inDrb([shop, docs]), ['shop']],
+      [oldDrb, inDrb([]), []],
+    ] as const) {
+      const written = commit(old, again)
+      expect(listedWorkspaces(written)?.map(each => each.name)).toEqual(names)
+      expect(entriesOf(again, written)).toBe(0)
+    }
+    for (const nowhere of [createCommand(), createCommand(EMPTIED)])
+      expect(listedWorkspaces(commit(null, nowhere))).toEqual([])
+  })
+
+  it('is refused as changed when the session stands elsewhere than the one who asks saw, and nothing is written', () => {
+    const never = commit(null, createCommand())
+    const atShop = commit(never, inShop())
+    const atDrb = commit(atShop, inDrb([docs]))
+    const emptied = commit(atShop, changeWorkspace(null, null, undefined, EMPTIED))
+    const optedOut = commit(atShop, changeWorkspace(null, null))
+    const shopSeen = {
+      kind: 'workspace',
+      workspace: WORKSPACE_TEXT,
+      instance: workspaceAttachment.instance,
+    } as const
+    const views = [
+      [never, { kind: 'none', emptied: false }],
+      [atShop, shopSeen],
+      [atDrb, { kind: 'drb', drb: 'drb_1' }],
+      [emptied, { kind: 'none', emptied: true }],
+    ] as const
+    for (const [at, snapshot] of [never, atShop, atDrb, emptied].entries())
+      for (const [seenAt, [, seen]] of views.entries()) {
+        const asked = decisionOf(
+          changeWorkspace(other(), workspaceAttachment, undefined, { seen }),
+          snapshot,
+        )
+        expect(asked.kind === 'rejected' ? asked.failure : 'taken').toEqual(
+          at === seenAt ? 'taken' : { kind: 'changed', revision: snapshot.revision },
+        )
+      }
+    expect(
+      decisionOf(
+        changeWorkspace(other(), workspaceAttachment, undefined, { seen: views[0][1] }),
+        optedOut,
+      ),
+    ).toMatchObject({ kind: 'entries' })
+    for (const [snapshot, seen] of [
+      [atShop, { ...shopSeen, instance: elsewhere.instance }],
+      [atShop, { ...shopSeen, workspace: other().text }],
+      [atDrb, { kind: 'drb', drb: 'drb_2' }],
+    ] as const)
+      expect(decisionOf(changeWorkspace(null, null, undefined, { seen }), snapshot)).toEqual({
+        kind: 'rejected',
+        failure: { kind: 'changed', revision: snapshot.revision },
+      })
+  })
+
+  it('is refused when an agent would work without a workspace, when what is selected contradicts what is attached, and in an archived session', () => {
+    const start = commit(commit(null, createCommand()), inShop())
+    const invalid = (field: string, reason: string) => ({
+      kind: 'rejected',
+      failure: { kind: 'invalid', field, reason },
+    })
+    expect(decisionOf(changeWorkspace(null, null, undefined, { by: AGENT }), start)).toEqual(
+      invalid('declaration.by', 'only a person chooses to work without a workspace'),
+    )
+    const contradiction = 'what a session selected was not all taken away'
+    for (const command of [
+      changeWorkspace(other(), workspaceAttachment, undefined, EMPTIED),
+      changeWorkspace(null, null, { drb: 'drb_1', basis: 'b' }, EMPTIED),
+    ])
+      expect(decisionOf(command, start)).toEqual(invalid('declaration', contradiction))
+    expect(
+      decisionOf(createCommand({ workspace: workspace(), workspaceAttachment, ...EMPTIED })),
+    ).toEqual(invalid('creation', contradiction))
+    const loose = 'workspaces attached to a session that selects nothing'
+    expect(
+      decisionOf(changeWorkspace(null, null, undefined, { ...EMPTIED, attached: [shop] }), start),
+    ).toEqual(invalid('declaration', loose))
+    expect(decisionOf(createCommand({ attached: [shop] }))).toEqual(invalid('creation', loose))
+
+    const archived = { ...start, lifecycle: 'archived' } as WorkSnapshot
+    for (const command of [inShop(), inDrb([docs]), changeWorkspace(null, null)])
+      expect(decisionOf(command, archived)).toEqual({
+        kind: 'rejected',
+        failure: { kind: 'archived' },
+      })
   })
 })
 

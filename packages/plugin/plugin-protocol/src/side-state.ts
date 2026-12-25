@@ -58,6 +58,11 @@ type Present = readonly string[] | undefined
 
 export const UNWANTED: SideState = Object.freeze({ kind: 'unwanted' })
 
+export const pointThere = (point: string, rules?: string): string =>
+  rules === undefined ? point : `${point}@${rules}`
+export const pointsThere = (present: Present): readonly string[] =>
+  (present ?? []).map(each => each.split('@')[0] as string)
+
 export function samePresent(one: Present, other: Present): boolean {
   const a = one ?? []
   const b = other ?? []

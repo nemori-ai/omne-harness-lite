@@ -124,6 +124,11 @@ describe('an active goal in an attended session on the release tree', () => {
                 reason: 'an active goal drives without asking the person',
               },
               {
+                tool: 'Ask',
+                command: 'form',
+                reason: 'an active goal drives without asking the person',
+              },
+              {
                 tool: 'Goal',
                 command: 'brief',
                 reason: 'this session does not examine for a goal',
@@ -132,6 +137,11 @@ describe('an active goal in an attended session on the release tree', () => {
                 tool: 'Goal',
                 command: 'submit',
                 reason: 'this session does not examine for a goal',
+              },
+              {
+                tool: 'Browser',
+                command: 'handoff',
+                reason: 'an active goal drives without asking the person',
               },
             ],
           })

@@ -62,6 +62,7 @@ const entryWith = (
   settings: readonly string[] = [],
   ordinary: ReadonlySet<string> = new Set(),
   asking: readonly string[] = [],
+  alwaysAsking: readonly string[] = [],
 ): PluginEntry => ({
   row: { name: 'tool-kit', enabled, origin: 'customized', summary: null },
   settings: settings.map(key => ({
@@ -71,6 +72,7 @@ const entryWith = (
     },
   })),
   asking: asking.map(key => ({ key, title: `关口 ${key}` })),
+  alwaysAsking: alwaysAsking.map(key => ({ key, title: `关口 ${key}` })),
   detail,
   action: { kind: 'none' },
 })
@@ -100,6 +102,7 @@ function viewOf(
   declared = declaredOf({}),
   ordinary: readonly string[] = [],
   asking: readonly string[] = [],
+  alwaysAsking: readonly string[] = [],
 ) {
   const listeners = new Set<() => void>()
   let snapshot: PluginSnapshot
@@ -111,7 +114,7 @@ function viewOf(
       kind: 'read',
       assets: {
         kind: 'read',
-        entries: [entryWith(next, enabled, settings, unadopted, asking)],
+        entries: [entryWith(next, enabled, settings, unadopted, asking, alwaysAsking)],
         partial: false,
       },
     }
@@ -240,19 +243,32 @@ describe('the page of one plugin', () => {
     expect(panel).not.toContain('工具。')
   })
 
+  it('says that what it gives may be more than is listed only while not all of it can be read', () => {
+    const words = '有的来源暂时读不到，它带来的可能不全。'
+    for (const partial of [true, false]) {
+      const effect = { ...EFFECT, ...(partial && { givesCompleteness: 'partial' as const }) }
+      const fake = viewOf({ kind: 'read', asset: { effect } }, true)
+      const page = render(
+        <PluginPage governance={fake.governance} tenant="t" pointAt="tool-kit" go={() => {}} />,
+      )
+      expect(screen.queryByText(words) !== null).toBe(partial)
+      page.unmount()
+    }
+  })
+
   it('lists each tool a member gives, or a part outside the package gives, first and with how many, and each opens that tool', () => {
     const gives = [
       {
         category: 'tool',
         categoryTitle: '工具',
-        name: 'life__weather',
+        name: 'errands__weather',
         says: '查天气。结果画成卡片。',
       },
-      { category: 'tool', categoryTitle: '工具', name: 'life__route', says: '' },
+      { category: 'tool', categoryTitle: '工具', name: 'errands__route', says: '' },
     ]
     const source = {
       point: 'tool.entry-sources',
-      key: 'life__',
+      key: 'errands__',
       id: null,
       side: 'server' as const,
       category: null,
@@ -276,13 +292,13 @@ describe('the page of one plugin', () => {
     const groups = screen.getAllByRole('heading', { level: 4 }).map(each => each.textContent)
     expect(groups).toEqual(['工具 3', '技能 1'])
     expect(screen.getByText('查天气。').getAttribute('title')).toBe('查天气。结果画成卡片。')
-    fireEvent.click(screen.getByRole('button', { name: 'life__weather' }))
-    fireEvent.click(screen.getByRole('button', { name: 'life__route' }))
+    fireEvent.click(screen.getByRole('button', { name: 'errands__weather' }))
+    fireEvent.click(screen.getByRole('button', { name: 'errands__route' }))
     fireEvent.click(screen.getByRole('button', { name: 'av__library' }))
     fireEvent.click(screen.getByRole('button', { name: 'notes' }))
     expect(went).toEqual([
-      'tool/life__weather',
-      'tool/life__route',
+      'tool/errands__weather',
+      'tool/errands__route',
       'tool/av__library',
       'skill/notes',
     ])
@@ -383,7 +399,7 @@ describe('the page of one plugin', () => {
           places: EFFECT.places.map(place => ({
             ...place,
             standing: 'waiting',
-            says: 'waits for point generative-ui.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there',
+            says: 'waits for point drawing.pieces, which another plugin declares: the rest of this plugin is in effect, and this one is put by itself once that point is there',
           })),
         },
       },
@@ -392,7 +408,7 @@ describe('the page of one plugin', () => {
     expect(pill.closest('[data-status-pill]')?.getAttribute('data-tone')).toBe('neutral')
     expect(
       screen.getByText(
-        '在等拓展点 generative-ui.pieces：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。',
+        '在等拓展点 drawing.pieces：它由别的插件声明，那个插件装上后这一项自己放上；这个插件别的部分照常生效。',
       ),
     ).toBeTruthy()
     expect(screen.queryByText(/which another plugin declares/u)).toBeNull()
@@ -441,9 +457,9 @@ describe('the gates of one plugin allowed together', () => {
     places: EFFECT.places.map(place => ({ ...place, code: true })),
   }
   const GATES = ['invoke', 'read', 'rights']
-  const opened = (enabled: boolean, asking: readonly string[]) => {
+  const opened = (enabled: boolean, asking: readonly string[], always: readonly string[] = []) => {
     const read = { kind: 'read', asset: { effect: CODE } } as const
-    const fake = viewOf(read, enabled, asking, declaredOf({}), [], asking)
+    const fake = viewOf(read, enabled, [...asking, ...always], declaredOf({}), [], asking, always)
     render(
       <PluginPage
         governance={fake.governance}
@@ -485,6 +501,35 @@ describe('the gates of one plugin allowed together', () => {
     expect(allowGates).not.toHaveBeenCalled()
   })
 
+  it('a gate that always asks is named apart, with no box over it, and no yes is written for it', () => {
+    const { allowGates } = opened(false, ['read'], ['order'])
+    const panel = asked()
+    const listed = (name: string) =>
+      [...within(panel).getByRole('list', { name }).querySelectorAll('li')].map(
+        item => item.textContent,
+      )
+    expect(listed('直接用')).toEqual(['关口 read'])
+    expect(listed('每次都问')).toEqual(['关口 order'])
+    fireEvent.click(screen.getByRole('button', { name: '启用整份' }))
+    expect(allowGates.mock.calls).toEqual([['tool-kit', ['read']]])
+    cleanup()
+    opened(false, [], ['order'])
+    expect(within(asked()).queryByRole('checkbox')).toBeNull()
+    expect(screen.getByRole('list', { name: '每次都问' })).toBeTruthy()
+    cleanup()
+    opened(true, [], ['order'])
+    asked()
+    expect(screen.queryByRole('list', { name: '每次都问' })).toBeNull()
+  })
+
+  it('enabled, the menu and the line above count only the gates that can go unasked', () => {
+    const { allowGates } = opened(true, ['read', 'write'], ['order'])
+    expect(screen.getByText(/有 2 项每次先问你/u)).toBeTruthy()
+    fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
+    fireEvent.click(screen.getByRole('menuitem', { name: '把这 2 项改成自动' }))
+    expect(allowGates.mock.calls).toEqual([['tool-kit', ['read', 'write']]])
+  })
+
   it('with no gate that would ask, the panel has no box; disabling never has one', () => {
     opened(false, [])
     expect(within(asked()).queryByRole('checkbox')).toBeNull()
@@ -497,15 +542,17 @@ describe('the gates of one plugin allowed together', () => {
 
   it('enabled with more than one gate that asks, one item of the menu sets them all; one gate is set in its own row', () => {
     const { allowGates } = opened(true, GATES)
-    expect(screen.getByText(/有 3 项每次先问你。/u)).toBeTruthy()
+    expect(
+      screen.getByText('有 3 项每次先问你，可以不问：在「更多」里选「把这 3 项改成自动」。'),
+    ).toBeTruthy()
     fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
-    fireEvent.click(screen.getByRole('menuitem', { name: '都改成自动' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /改成自动/u }))
     expect(allowGates.mock.calls).toEqual([['tool-kit', GATES]])
     cleanup()
     opened(true, ['invoke'])
     expect(screen.queryByText(/每次先问你/u)).toBeNull()
     fireEvent.keyDown(screen.getByRole('button', { name: '更多' }), { key: 'Enter' })
-    expect(screen.queryByRole('menuitem', { name: '都改成自动' })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /改成自动/u })).toBeNull()
   })
 })
 

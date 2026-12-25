@@ -228,7 +228,7 @@ class ExplorerStream implements AsyncIterable<string> {
 export class ExplorerLine implements Line {
   readonly events: AsyncIterable<LineEvent>
   readonly queue = new AsyncQueue<LineEvent>()
-  readonly openGet: ((headers: Headers, signal: AbortSignal) => Promise<GetOpened>) | undefined
+  readonly openGet: Line['openGet']
   readonly streams = new Map<string, ExplorerStream>()
   private readonly desk: CallDesk
   private sse = false
@@ -322,8 +322,7 @@ export class ExplorerLine implements Line {
     this.queue.push({ kind: 'line', text: resultTextOf(id, method) })
   }
 
-  private getStream(headers: Headers, signal: AbortSignal): Promise<GetOpened> {
-    void headers
+  private getStream(_request: unknown, signal: AbortSignal): Promise<GetOpened> {
     if (this.closed || this.sse) return Promise.resolve({ kind: 'unavailable' })
     return this.desk.open<GetOpened>({
       port: 'line.openGet',

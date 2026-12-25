@@ -74,11 +74,7 @@ describe('read-session-loop, in the fixed order of an access handler (C402)', ()
   })
 
   it.each([
-    [
-      'a session of another tenant or none',
-      { kind: 'absent' } as const,
-      { outcome: 'not-found', body: {} },
-    ],
+    ['a session of another tenant or none', { kind: 'absent' } as const, { outcome: 'denied' }],
     [
       'a read that cannot be made',
       { kind: 'unavailable' } as const,

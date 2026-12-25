@@ -153,6 +153,7 @@ import { domainProtocols } from '../shared/protocols.ts'
 import {
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
+  PLACES_KEY,
   storedTenantTexts,
   type TenantTexts,
 } from './shell/tenant-text.ts'
@@ -172,6 +173,10 @@ function fileViewHost(): FileViewUiOptions {
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
+}
+function directoryPicker() {
+  const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
+  return place === undefined ? {} : { pickDirectory: place.pickDirectory }
 }
 
 function saving() {
@@ -326,6 +331,32 @@ export function pageAssembly(options: PageOptions): Assembly {
   }
 }
 
+function inspectionModule(view: ReturnType<typeof hostView>) {
+  return createInterfaceUiModule({
+    draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
+      (await view(
+        {
+          tenant,
+          page,
+          ...(subject === undefined ? {} : { subject }),
+          ...mode,
+          ...(part === undefined ? {} : { part }),
+          ...(until === undefined ? {} : { until }),
+          ...(steps === undefined ? {} : { steps }),
+        },
+        signal,
+      )) as InspectionResult,
+    see: {
+      root: () => document,
+      page: () =>
+        document.querySelector('section[data-page]:not([hidden])')?.getAttribute('data-page') ??
+        null,
+      capture: hostShot(),
+      framed: isolatedAt,
+    },
+  })
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -342,6 +373,8 @@ function pageModules(
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
+      placeTexts: storedTenantTexts(store, PLACES_KEY),
+      ...directoryPicker(),
       drbChoices: drbChoicesKey,
       drbPlace: drbTarget,
       blockReads: sessionReadsSourceKey,
@@ -445,34 +478,7 @@ function pageModules(
       reports: !viewing,
       code: guestCode(),
     }),
-    ...(viewing
-      ? []
-      : [
-          createInterfaceUiModule({
-            draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
-              (await view(
-                {
-                  tenant,
-                  page,
-                  ...(subject === undefined ? {} : { subject }),
-                  ...mode,
-                  ...(part === undefined ? {} : { part }),
-                  ...(until === undefined ? {} : { until }),
-                  ...(steps === undefined ? {} : { steps }),
-                },
-                signal,
-              )) as InspectionResult,
-            see: {
-              root: () => document,
-              page: () =>
-                document
-                  .querySelector('section[data-page]:not([hidden])')
-                  ?.getAttribute('data-page') ?? null,
-              capture: hostShot(),
-              framed: isolatedAt,
-            },
-          }),
-        ]),
+    ...(viewing ? [] : [inspectionModule(view)]),
   ]
 }
 

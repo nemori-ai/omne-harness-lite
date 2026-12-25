@@ -11,7 +11,7 @@ import {
 } from '@omne-harness/sql-contract'
 import { attachNotices, noticesOf } from './notices.ts'
 import type { ServiceStorage } from './service.ts'
-import { isUnit, keyOf, unitClaims, type LocalUnits } from './unit-claims.ts'
+import { isUnit, keyOf, unitClaims, type LeaveNow, type LocalUnits } from './unit-claims.ts'
 
 export type { LocalUnits }
 
@@ -28,10 +28,13 @@ export type UnitStorage = ServiceStorage &
     present: DomainPresence
     heldFile: HeldFile
     letGo: LetUnitGo
+    leaveNow: LeaveNow
     notices: StorageNotices
   }>
 
 export const UNIT_HELD_ELSEWHERE = 'epoch_not_current'
+export const UNIT_NOT_HELD = 'unit_not_held'
+const NOBODY = { kind: 'unavailable', diagnostic: UNIT_NOT_HELD } as const
 
 const notHeld = (requestKey: ReadResult['requestKey'], diagnostic: string): ReadResult =>
   ({ kind: 'unavailable', requestKey, reason: 'domain_unavailable', diagnostic }) as ReadResult
@@ -58,6 +61,10 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
 
   const refusal = (held: Exclude<HoldAnswer, { kind: 'opened' }>): string =>
     held.kind === 'held' ? UNIT_HELD_ELSEWHERE : held.diagnostic
+
+  /** Only a unit that was written is opened: a hold on a name never written would claim it for nothing. */
+  const openAtRest = async (domain: DomainRef): Promise<HoldAnswer | typeof NOBODY> =>
+    (await local.presence(domain.transactionDomain)) === 'present' ? claims.hold(domain) : NOBODY
 
   const storage: SqlStorage = {
     database: service.database,
@@ -108,8 +115,15 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
       if (await claims.readsHere(request.domain)) return local.storage.read(request, options)
       const owner = await service.ownerOf(keyOf(request.domain))
       if (owner === undefined) return notHeld(request.requestKey, 'storage_service_gone')
-      if (owner === null || !owner.live) return notHeld(request.requestKey, 'unit_not_held')
-      const holder = input.peer(owner.owner)
+      const at =
+        owner?.live === true
+          ? ({ kind: 'held', owner: owner.owner } as const)
+          : options?.opensAtRest === true
+            ? await openAtRest(request.domain)
+            : NOBODY
+      if (at.kind === 'opened') return local.storage.read(request, options)
+      if (at.kind === 'unavailable') return notHeld(request.requestKey, at.diagnostic)
+      const holder = input.peer(at.owner)
       if (holder === undefined) return notHeld(request.requestKey, 'unit_held_elsewhere')
       return holder.read(request, options)
     },
@@ -153,6 +167,7 @@ export function unitStorage(input: UnitStorageInput): UnitStorage {
     heldDomain,
     heldFile,
     letGo: claims.letGo,
+    leaveNow: claims.leaveNow,
     present: (domain: DomainRef) => local.presence(domain.transactionDomain),
     notices,
   })

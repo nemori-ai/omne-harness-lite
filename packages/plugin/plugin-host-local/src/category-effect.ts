@@ -4,6 +4,7 @@ import {
   MANIFEST_FILE,
   lacksText,
   memberName,
+  pointsThere,
   readManifest,
   type Failure,
   type Kept,
@@ -85,16 +86,16 @@ function serverTold(
     return {
       state: 'loaded',
       reason: null,
-      present: kept.present ?? [],
+      present: pointsThere(kept.present),
       ...(kept.aside !== undefined && { aside: kept.aside }),
     }
   if (kept.kind === 'loading' && kept.over === kept.version)
     return {
       state: 'loaded',
       reason: null,
-      present: kept.overPresent ?? [],
+      present: pointsThere(kept.overPresent),
       ...(kept.overAside !== undefined && { aside: kept.overAside }),
-      next: kept.present ?? [],
+      next: pointsThere(kept.present),
     }
   return { state: kept.kind, reason: kept.kind === 'failed' ? kept.reason : null }
 }

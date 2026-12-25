@@ -5,6 +5,7 @@ import type {
   SavedModelSelection,
   SessionCreation,
   SessionId,
+  SessionPlace,
 } from '@omne-harness/session-contract'
 import {
   commitCall,
@@ -19,6 +20,7 @@ import {
 import { createOperation, sessionIdentity, tenantTextOf } from './derivation.ts'
 import type {
   DefinitionResolver,
+  DrbTargetCheck,
   DrbTargets,
   LoopTargets,
   ModelTargets,
@@ -27,7 +29,7 @@ import type {
   SessionAccessFaces,
   WorkspaceTargets,
 } from './ports.ts'
-import { checkedDrb, checkedWorkspace } from './select-resource.ts'
+import { checkedDrb, checkedWorkspace, type CheckedWorkspace } from './select-resource.ts'
 
 export type CreateSessionPorts = Readonly<{
   admit(login: LoginIdentity, tenant: TenantId, session: string): Promise<Admitted | Refusal>
@@ -46,6 +48,10 @@ const INVALID = Object.freeze({ outcome: 'invalid' as const, body: Object.freeze
 type ModelRefusal = 'unsupported-effort' | 'effort-without-model'
 const modelInvalid = (reason: ModelRefusal) =>
   ({ outcome: 'invalid', body: { model: { reason } } }) as const
+const resourceInvalid = ({
+  reason,
+}: Extract<CheckedWorkspace | DrbTargetCheck, { kind: 'refused' }>) =>
+  ({ outcome: 'invalid', body: { resource: { reason } } }) as const
 const NO_MODEL = Object.freeze({
   outcome: 'invalid' as const,
   body: Object.freeze({
@@ -103,26 +109,26 @@ async function initialLoop(
     : { initialLoop: { name, basis: check.basis } }
 }
 
-type Attached = Pick<SessionCreation, 'workspace' | 'workspaceAttachment' | 'drb'>
-
 // The resource a session starts in is verified by its owner before anything is committed. A
 // target it refuses fails the creation: the session is not created without the resource instead.
 async function initialResource(
   ports: CreateSessionPorts,
   caller: Readonly<{ principal: Principal; tenant: TenantId }>,
   asked: Body<'create-session'>['resource'],
-): Promise<Attached | typeof INVALID | typeof UNAVAILABLE> {
+): Promise<SessionPlace | ReturnType<typeof resourceInvalid> | typeof UNAVAILABLE> {
   if (asked === undefined) return { workspace: null, workspaceAttachment: null }
   if (asked.kind === 'drb') {
     const target = await checkedDrb(ports.drbs, caller, asked.drb)
     if (target.kind === 'unavailable') return UNAVAILABLE
-    if (target.kind === 'refused') return INVALID
-    return { workspace: null, workspaceAttachment: null, drb: target.selected }
+    if (target.kind === 'refused') return resourceInvalid(target)
+    const { selected, attached } = target
+    return { workspace: null, workspaceAttachment: null, drb: selected, attached }
   }
   const target = await checkedWorkspace(ports.workspaces, caller, asked)
   if (target.kind === 'unavailable') return UNAVAILABLE
-  if (target.kind === 'refused') return INVALID
-  return { workspace: target.workspace, workspaceAttachment: target.attachment }
+  if (target.kind === 'refused') return resourceInvalid(target)
+  const { workspace, attachment, attached } = target
+  return { workspace, workspaceAttachment: attachment, attached: [attached] }
 }
 
 /** What the session starts with, each judged by its owner before anything is committed: the model, the loop, the resource. */

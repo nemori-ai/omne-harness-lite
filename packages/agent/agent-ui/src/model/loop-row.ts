@@ -11,7 +11,7 @@ export type LoopRow = Readonly<{ kind: 'reading' }> | (Said & Readonly<{ kind: '
 
 export const PROBLEM_WORDS = {
   'not-found': '这个会话不在了。',
-  denied: '没有权限看这个会话的环。',
+  denied: '这个会话不在了，或没有权限看它的环。',
   unreadable: '现在读不出这个会话的环，过一会儿再试。',
 } as const
 

@@ -8,6 +8,7 @@ import {
   useSettleCue,
   NoticeLine,
   ResourceIcon,
+  PartialNotice,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import type {
@@ -98,11 +99,6 @@ export function CategoryPageHead({
 }
 
 type Shown = Readonly<{ view: CategoryGovernance; category: string; extras: Extras }>
-
-const LIST_PARTIAL = {
-  kind: 'unavailable',
-  text: '有的来源暂时读不到，列表可能不全。',
-} as const
 
 function CategoryBody({
   view,
@@ -242,9 +238,7 @@ function AssetList({
   if (assets.kind === 'unreadable') return <NoticeLine notice={assets.notice} action={retry} />
   return (
     <>
-      {(snapshot.kind === 'read' && snapshot.partial) || assets.partial ? (
-        <NoticeLine notice={LIST_PARTIAL} />
-      ) : null}
+      {(snapshot.kind === 'read' && snapshot.partial) || assets.partial ? <PartialNotice /> : null}
       {assets.entries.length === 0 ? (
         <EmptyState
           icon={ResourceIcon}

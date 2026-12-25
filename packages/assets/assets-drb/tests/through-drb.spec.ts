@@ -81,7 +81,12 @@ it('works as members of a DRB: the capability goes into the layer, the object is
   expect(valueOf(await services.selection.of(ASKER, id))).toEqual({
     state: 'usable',
     revision: 1,
-    unread: [],
+    members: made.drb.definition.members.map(({ id: at, ref, role }, index) => ({
+      from: [at],
+      ref,
+      role,
+      gave: index === 0 ? 'something' : 'nothing',
+    })),
     roots: [],
     layer: [
       {

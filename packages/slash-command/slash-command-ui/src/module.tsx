@@ -125,14 +125,15 @@ function helping(shell: ShellService, helper: Helper): Helper {
       helper.input(next, caret)
     },
     key(key) {
-      const action = key === 'enter' ? typedAction(text, shell.items('actions')) : undefined
-      if (action === undefined) return helper.key(key)
+      const typed = key === 'enter' ? typedAction(text, shell.items('actions')) : undefined
+      if (typed === undefined) return helper.key(key)
+      const { action, words } = typed
       const can = action.available()
       if (can !== true) {
         refuse(can)
         return { kind: 'held' }
       }
-      void Promise.resolve().then(action.run)
+      void Promise.resolve().then(() => action.run(words))
       return CLEARED
     },
   }

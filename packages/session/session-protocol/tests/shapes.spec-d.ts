@@ -229,6 +229,8 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly attendance?: 'attended' | 'unattended' | null
     readonly definition?: string | null
     readonly conversations?: boolean
+    readonly workspace?: string | null
+    readonly withWorkspaces?: boolean
     readonly pinnedFirst?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
@@ -247,9 +249,18 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
       readonly depth?: number
       readonly attendance?: 'attended' | 'unattended'
       readonly definition?: string
+      readonly workspaces?: readonly {
+        readonly workspace: string
+        readonly name: string | null
+      }[]
     }[]
     readonly next: string | null
     readonly completeness: 'complete' | 'partial'
+    readonly workspaces?: readonly {
+      readonly workspace: string
+      readonly name: string | null
+    }[]
+    readonly moreWorkspaces?: boolean
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'invalid'>>().toExtend<Empty>()
   expectTypeOf<Outcomes<'list-sessions'>['denied']>().toEqualTypeOf<true>()
@@ -305,7 +316,7 @@ test('each succeeded body is the old success body', () => {
 
 type LoopRefusal = 'unknown-name' | 'disabled' | 'not-allowed' | 'unfit'
 
-test('limited carries the resource and its limit; a refused creation says which loop or what of the model it could not start with, or which field Session refuses and why; the other non-fixed outcomes are empty', () => {
+test('limited carries the resource and its limit; a refused creation says which loop, what of the model or why the resource it could not start with, or which field Session refuses and why; the other non-fixed outcomes are empty', () => {
   expectTypeOf<ResultBody<'create-session', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'send-input', 'limited'>>().toEqualTypeOf<Limited>()
   expectTypeOf<ResultBody<'create-session', 'invalid'>>().toEqualTypeOf<{
@@ -314,6 +325,9 @@ test('limited carries the resource and its limit; a refused creation says which 
     readonly model?: { readonly reason: 'unsupported-effort' | 'effort-without-model' }
     readonly field?: string
     readonly reason?: string
+    readonly resource?: {
+      readonly reason: 'not-permitted' | 'instance-unavailable' | 'not-in-use'
+    }
   }>()
   expectTypeOf<ResultBody<'send-input', 'frozen'>>().toExtend<Empty>()
   expectTypeOf<ResultBody<'query-send-input', 'not-committed'>>().toExtend<Empty>()

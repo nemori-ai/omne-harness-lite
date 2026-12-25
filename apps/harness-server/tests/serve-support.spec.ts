@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { Context, Plugin } from '@deepseek-ai/cordis'
+import { Context, type Plugin } from '@deepseek-ai/cordis'
 import { afterAll, describe, expect, it } from 'vitest'
 import { ConfigError } from '../src/config-schema.ts'
 import { releasePlugins } from './support/release-plugins.ts'
@@ -185,19 +185,21 @@ describe('the tree a serving process assembles', () => {
     ],
   })
 
-  it('is every plugin row of the tree, each as its spec, after the factory rows parsed their configs', () => {
+  it('is every plugin row of the tree, each as its spec, after the factory rows parsed their configs', async () => {
     const { parsed, bindings } = recording()
-    const assembled = assemble(optionsOf(layer), bindings)
+    const assembled = await assemble(optionsOf(layer), bindings)
     if ('code' in assembled) throw new Error(assembled.message)
     const official = pluginRows(assembled.tree.rows)
     expect(assembled.rows.map(spec => spec.row)).toEqual(official)
     expect(parsed.toSorted()).toEqual(['host', 'telemetry'])
-    expect(assembled.disclosure).toBeDefined()
+    const root = new Context()
+    assembled.prepareRoot(root)
+    expect(() => assembled.prepareRoot(root)).toThrow('already installed')
   })
 
-  it('is only the rows of the role when the process has one', () => {
-    const all = assemble(optionsOf(layer))
-    const storage = assemble(optionsOf(layer, { role: 'storage' }))
+  it('is only the rows of the role when the process has one', async () => {
+    const all = await assemble(optionsOf(layer))
+    const storage = await assemble(optionsOf(layer, { role: 'storage' }))
     if ('code' in all || 'code' in storage) throw new Error('not assembled')
     const expected = rowsOfRole('storage', pluginRows(all.tree.rows), dir, undefined)
     expect(storage.rows.map(spec => spec.row.id)).toEqual(expected.map(spec => spec.id))
@@ -205,17 +207,22 @@ describe('the tree a serving process assembles', () => {
     expect(storage.rows.length).toBeGreaterThan(0)
   })
 
-  it('answers a configuration error by its code and message instead of rows', () => {
+  it('answers a configuration error by its code and message instead of rows', async () => {
     const small = replaced('storage', config => ({
       ...config,
       maxCommandBytes: SUSPENSION_COMMAND_BYTES - 1,
     }))
-    const refused = assemble(optionsOf(small))
+    const refused = await assemble(optionsOf(small))
     expect(refused).toMatchObject({ code: 'invalid-config' })
     expect((refused as { message: string }).message).toContain('storage.maxCommandBytes')
+    // What the domains ask of each other is asked where their rows run, not by the storage process.
+    expect(await assemble(optionsOf(small, { role: 'worker', slot: 0 }))).toMatchObject({
+      code: 'invalid-config',
+    })
+    expect(await assemble(optionsOf(small, { role: 'storage' }))).toHaveProperty('rows')
   })
 
-  it('lets any other error through', () => {
+  it('lets any other error through', async () => {
     const bindings = {
       executionHost: {
         parseConfig: () => {
@@ -224,6 +231,6 @@ describe('the tree a serving process assembles', () => {
       },
       telemetry: { parseConfig: () => undefined },
     } as unknown as Parameters<typeof assembledTree>[4]
-    expect(() => assemble(optionsOf(layer), bindings)).toThrowError('boom')
+    await expect(assemble(optionsOf(layer), bindings)).rejects.toThrowError('boom')
   })
 })

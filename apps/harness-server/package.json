@@ -28,7 +28,7 @@
     "config"
   ],
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/storage-worker.mjs && node ../../tools/artifact-builder/src/identity.ts --app . --dist dist > /dev/null",
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && node scripts/storage-materials.mjs && node scripts/storage-worker.mjs && node scripts/server-bundle.mjs && node ../../tools/artifact-builder/src/identity.ts --app . --dist dist > /dev/null",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
@@ -96,6 +96,7 @@
     "@omne-harness/computer-tools": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/context-compaction": "workspace:*",
+    "@omne-harness/credential-place": "workspace:*",
     "@omne-harness/dispatch": "workspace:*",
     "@omne-harness/dispatch-contract": "workspace:*",
     "@omne-harness/dispatch-cordis-contract": "workspace:*",

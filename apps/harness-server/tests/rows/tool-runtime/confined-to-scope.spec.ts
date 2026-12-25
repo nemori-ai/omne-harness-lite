@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
-import { withinScope, type FileEffect } from '@omne-harness/execution-environment-contract'
+import {
+  withinScope,
+  type FileEffect,
+  type FilesScope,
+} from '@omne-harness/execution-environment-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { ReleaseToolIdentity } from '../../../src/rows/tool-runtime/access.ts'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
@@ -188,6 +192,38 @@ describe('a host object is named below the root of a side that admits its path',
     expect(await nameUnder(both, { path: link, role: 'object' })).toEqual({
       ok: await hostObjectToken(link),
     })
+  })
+
+  it('refuses a write to a root left out of the writes, a start in it, and the way to it through a link', async () => {
+    const t = await tree()
+    const ref = join(t.workspace, 'ref')
+    const draft = join(ref, 'draft')
+    const door = join(t.outside, 'door')
+    await mkdir(draft, { recursive: true })
+    await symlink(ref, door)
+    const except = { write: [{ root: ref, below: 'deepest' as const }] }
+    const write = (scope: FilesScope, path: string) =>
+      confinedToScope(scope, 'files', 'write', { path })
+    const start = (scope: FilesScope, cwd: string) =>
+      confinedToScope(scope, 'command', 'start', { cwd })
+    for (const scope of [{ write: t.workspace, except }, { except }]) {
+      for (const at of [ref, join(ref, 'a'), join(draft, 'a')])
+        expect(await write(scope, at), at).toBe(false)
+      expect(await confinedToScope(scope, 'files', 'read', { path: join(ref, 'a') })).toBe(true)
+      expect(await start(scope, ref)).toBe(false)
+      expect(await write(scope, join(t.workspace, 'a'))).toBe(true)
+      expect(await start(scope, t.workspace)).toBe(true)
+      const target = { path: join(ref, 'a') }
+      const move = { path: join(t.workspace, 'a'), target }
+      expect(await confinedToScope(scope, 'files', 'move', move)).toBe(false)
+      const entries = [{ path: join(t.workspace, 'a') }, { path: join(ref, 'a') }]
+      expect(await confinedToScope(scope, 'files', 'commitBatch', { entries })).toBe(false)
+    }
+    expect(await write({ write: t.workspace, except }, 'ref/a')).toBe(false)
+    expect(await write({ except }, join(door, 'a'))).toBe(false)
+    expect(await start({ except }, door)).toBe(false)
+    expect(await write({ except }, door)).toBe(true)
+    expect(await write({ write: [t.workspace, draft], except }, join(draft, 'a'))).toBe(true)
   })
 
   it('names a missing object by its nearest ancestor, and answers unavailable only when not even the root can be named', async () => {

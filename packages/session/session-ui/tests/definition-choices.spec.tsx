@@ -286,7 +286,7 @@ it('the Agent and the workspace are picked side by side, and the new session car
   const places: WorkspaceChoiceSource = {
     list: async () => ({
       kind: 'listed',
-      choices: [{ ...BLOG, label: 'blog', selectable: true, note: null }],
+      choices: [{ ...BLOG, label: 'blog', path: '/srv/blog', selectable: true, note: null }],
     }),
   }
   let withdraw: () => void = () => {}
@@ -298,12 +298,9 @@ it('the Agent and the workspace are picked side by side, and the new session car
   expect(newRow()?.children).toHaveLength(3)
   pickIn(await agentMenu(), 'av-editor')
   await settle()
-  fireEvent.pointerDown(screen.getByRole('button', { name: '新会话的工作区' }), {
-    button: 0,
-    ctrlKey: false,
-  })
+  fireEvent.click(screen.getByRole('button', { name: '新会话的工作区' }))
   await settle()
-  fireEvent.click(screen.getByRole('menuitemradio', { name: 'blog' }))
+  fireEvent.click(screen.getByRole('option', { name: /^blog/u }))
   await settle()
   create()
   expect((await fake.next('create-session')).body).toEqual({

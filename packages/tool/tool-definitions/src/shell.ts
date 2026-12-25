@@ -20,7 +20,6 @@ import {
   foregroundSettings,
 } from './foreground-settings.ts'
 import { oneProblem } from './argument-check.ts'
-import { outsideScope } from './files-failures.ts'
 import { placePath, workingDirectoryOf } from './files-paths.ts'
 import { STOPPED } from './media-failures.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
@@ -28,6 +27,7 @@ import type { Answer, Failed } from './program-side.ts'
 import { commandFailure, elsewhere, NO_TERMINALS, terminalFailure } from './shell-failures.ts'
 import { collectProcess } from './shell-output.ts'
 import { isPosixShell, precheck } from './shell-precheck.ts'
+import { scopeFailure } from './scope-refusal.ts'
 import {
   OutputStage,
   STAGING_BATCH_MS,
@@ -161,10 +161,16 @@ function outsideFiles(
 ): CallFailure | undefined {
   const { scope } = environment
   if (scope === undefined) return undefined
-  const verdict = precheck({ ...start, scope, home: start.env['HOME'] })
-  return verdict.kind === 'start'
-    ? undefined
-    : outsideScope(scope, verdict.effect, `${JSON.stringify(verdict.path)}, which this call names,`)
+  const refusal = precheck({ ...start, scope, home: start.env['HOME'] })
+  if (refusal === undefined) return undefined
+  const { path, cause } = refusal
+  const failure = scopeFailure(scope, refusal, `${JSON.stringify(path)}, which this call names,`)
+  return cause.kind === 'excluded' && path === start.cwd
+    ? {
+        ...failure,
+        change: `No command starts there: give a cwd outside it. ${failure.change ?? ''}`.trim(),
+      }
+    : failure
 }
 const shownDirectory = (environment: ShellAuthorEnvironment): string =>
   JSON.stringify(environment.directory ?? null)

@@ -317,11 +317,14 @@ describe('persistent source obligations and result identity', () => {
         ).toEqual({
           kind: 'not-ready',
         })
+      const by = { who: 'person', session: 'this' } as const
       const changes = [
-        { value: null, workspaceAttachment: null },
+        { value: null, workspaceAttachment: null, attached: [], by },
         {
           value: testingWorkspace('wsp_abcdefghjkmnpqrstvwxyz2345'),
           workspaceAttachment: { instance: 'worker-b', basis: 'revision-2' },
+          attached: [],
+          by,
         },
       ]
       for (const [index, change] of changes.entries()) {

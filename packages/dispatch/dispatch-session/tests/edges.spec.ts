@@ -260,21 +260,18 @@ describe('a report sent into the dispatching session', () => {
 })
 
 describe('the session a dispatch creates', () => {
-  const created = async (mode: 'delegate' | 'handoff', dispatcher: WorkSnapshot | null) => {
-    const { sessions, script, made } = world()
-    script.works.set(PARENT, { kind: 'read', value: dispatcher })
+  const created = async (mode: 'delegate' | 'handoff') => {
+    const { sessions, made } = world()
     const dispatch = dispatchOf({ mode })
     await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
-    const [call] = made('create') as [
-      { creation: { workspace: unknown; standing: { relation: unknown } } },
-    ]
+    const [call] = made('create') as [{ creation: { standing: { relation: unknown } } }]
     return { dispatch, creation: call.creation }
   }
 
   it.each(['delegate', 'handoff'] as const)(
     'names the dispatch as the basis of the relation of a %s',
     async mode => {
-      const { dispatch, creation } = await created(mode, work(PARENT))
+      const { dispatch, creation } = await created(mode)
       expect(creation.standing.relation).toMatchObject({
         basis: {
           owner: '@omne-harness/dispatch-session',
@@ -286,7 +283,13 @@ describe('the session a dispatch creates', () => {
     },
   )
 
-  it('creates without a workspace when the dispatching session is not there to give one', async () => {
-    expect((await created('delegate', null)).creation.workspace).toBeNull()
+  it('is there already when Session holds the creation of this dispatch, though the modes the dispatching session gave it read otherwise by now', async () => {
+    const { sessions, script } = world()
+    const create = () =>
+      sessions.create(TENANT, { session: PEER, dispatch: dispatchOf(), permission: 'never' })
+    script.create = new Error('its answer was lost')
+    expect(await create()).toEqual({ kind: 'unknown' })
+    script.create = { failure: { kind: 'conflict', operation: 'sop_the_same' as never } }
+    expect(await create()).toEqual({ kind: 'created' })
   })
 })

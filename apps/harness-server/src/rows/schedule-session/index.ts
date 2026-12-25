@@ -18,7 +18,7 @@ import { scheduleSessionSide } from '../schedule/session-side.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
 import { executorCallsOf } from './calls.ts'
 import { SESSION_PUBLICATION_CARRIER } from './publication.ts'
-import { definitionDefaultsOf, sessionDefaultsOf } from './defaults.ts'
+import { definitionDefaultsOf, sessionDefaultsOf, sessionReachOf } from './defaults.ts'
 
 /** Schedule's side that knows Session and Goal: the two executors of agent work, in a new session and in one that exists, and the session as the carrier of what such work delivers (read through the Job), put on the registry for as long as this row lives. */
 export const scheduleSessionRow = defineRow({
@@ -55,11 +55,13 @@ export const scheduleSessionRow = defineRow({
       sessionDefaultsOf(ctx, tenant, session)
     const ofDefinition: typeof side.ofDefinition = (tenant, definition) =>
       definitionDefaultsOf(ctx, tenant, definition)
-    Object.assign(side, { ofSession, ofDefinition })
+    const reach: typeof side.reach = (tenant, session) => sessionReachOf(ctx, tenant, session)
+    Object.assign(side, { ofSession, ofDefinition, reach })
     return {
       async stop() {
         if (side.ofSession === ofSession) side.ofSession = null
         if (side.ofDefinition === ofDefinition) side.ofDefinition = null
+        if (side.reach === reach) side.reach = null
         return { kind: 'settled' }
       },
     }

@@ -100,11 +100,12 @@ function cut(text: string, max: number): string {
 export type GuestSettled =
   | Readonly<{ kind: 'done'; value: unknown }>
   | Readonly<{ kind: 'ask'; questions: readonly Asked[]; state: string }>
+  | Readonly<{ kind: 'failed'; failure: unknown }>
   | Readonly<{ kind: 'breach'; reason: string }>
 
 const breach = (reason: string): GuestSettled => ({ kind: 'breach', reason })
 const SHAPE =
-  'a tool with resume returns { done: result } or { ask: { questions, state } }, and nothing else'
+  'a tool with resume returns { done: result }, { ask: { questions, state } } or { failure }, and nothing else'
 
 type Raw = Readonly<Record<string, unknown>>
 const listedOf = (given: Raw): unknown => (given['kind'] === 'choice' ? given['choices'] : [])
@@ -183,6 +184,8 @@ function soleMember(value: unknown, key: string): Readonly<{ value: unknown }> |
 }
 
 export function settledOf(value: unknown, resumable: boolean): GuestSettled {
+  const failed = soleMember(value, 'failure')
+  if (failed !== undefined) return { kind: 'failed', failure: failed.value }
   const asked = soleMember(value, 'ask')
   if (!resumable)
     return isRecord(asked?.value) && 'questions' in asked.value
