@@ -27,7 +27,6 @@ export function parseMark(text: string): Mark | null {
   return { root: drb.data, path: path.map(step => step.data!), no: no === 'bars' ? no : Number(no) }
 }
 
-/** A DRB by its identity, a deleted one too: it says yet what it keeps from being written. */
 export type Finding = (id: DrbId) => Drb | undefined
 
 /** `attached`: no agent took away a member it leads through. */
