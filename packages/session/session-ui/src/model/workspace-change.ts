@@ -56,8 +56,11 @@ function each(
 function changed(payload: Readonly<Record<string, Plain>>): string {
   const before = attachedIn(payload['attachedBefore'])
   const [main, ...others] = attachedIn(payload['attached'])
+  const frees = listOf(payload['frees'] ?? null).length
+  const freed = `放开了 ${String(frees)} 处只读`
   if (main === undefined) {
     if (payload['emptied'] === true) {
+      if (frees > 0 && before.length === 0) return freed
       const known = before.filter(({ name }) => name !== null)
       const taken = known.length === 0 ? '工作区都拿掉了' : `拿掉了 ${namesOf(known)}`
       return `${taken}，从这里起没有工作区，读写都不许`
@@ -72,8 +75,7 @@ function changed(payload: Readonly<Record<string, Plain>>): string {
   if (was === undefined || !after.some(({ key }) => kept.has(key))) return elsewhere(after)
   const said = each([was, ...rest], after)
   if (said.length > 0) return said.join('；')
-  const frees = listOf(payload['frees'] ?? null).length
-  return frees === 0 ? elsewhere(after) : `放开了 ${String(frees)} 处只读`
+  return frees === 0 ? elsewhere(after) : freed
 }
 
 function mainOf(payload: Plain, side: 'attached' | 'attachedBefore'): string | null {

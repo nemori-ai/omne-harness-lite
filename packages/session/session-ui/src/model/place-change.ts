@@ -11,6 +11,7 @@ import {
   type LinePlace,
   type PlaceChange,
 } from './attached-here.ts'
+import { placesIn, without, type LeftPlace } from './left-running.ts'
 import { Cells } from './offered-choices.ts'
 import { keptHere, keptPlace, placeKey, withPlace, type PlaceMemory } from './place-memory.ts'
 import type {
@@ -26,9 +27,10 @@ export type PickHow = 'replace' | 'attach'
 
 type Place = Extract<PlaceTarget, { kind: 'place' }>
 
+type Marked = Pick<HeldHere, 'mark' | 'name' | 'ref'>
 type Wanted =
   | Readonly<{ kind: 'whole'; place: Place }>
-  | Readonly<{ kind: 'let-go'; mark: string; name: string }>
+  | (Readonly<{ kind: 'let-go' }> & Marked)
   | Readonly<{ kind: 'change'; change: PlaceChange; name: string }>
 
 type Again = Readonly<{ label: string; run: () => void }>
@@ -58,6 +60,7 @@ export type PlaceAttempt =
   | (Readonly<{ kind: 'told' }> & PlaceTold)
 
 const IDLE = { kind: 'idle' } as const
+const NONE_LEFT: readonly LeftPlace[] = []
 const DIRECTORY = 'directory'
 
 export const targetId = (target: PlaceTarget): string =>
@@ -97,6 +100,11 @@ const NOT_KNOWN: Readonly<Record<Did, string>> = {
   'let-go': '不知道放开没有',
 }
 const didOf = (wanted: Wanted): Did => (wanted.kind === 'change' ? wanted.change.kind : wanted.kind)
+function changeOf(wanted: Wanted): PlaceChange | null {
+  if (wanted.kind !== 'let-go') return wanted.kind === 'change' ? wanted.change : null
+  const { ref, mark: key } = wanted
+  return ref === null ? null : { kind: 'set-read-only', place: { key, ref }, readonly: false }
+}
 const nameIn = (wanted: Wanted): string =>
   wanted.kind === 'whole' ? wanted.place.name : wanted.name
 
@@ -124,6 +132,8 @@ type Sent = Readonly<{
 /** Changes what a session works in, or with no session what new sessions start in, one change of each at a time. */
 export class PlaceChanges {
   private readonly attempts = new Cells<PlaceAttempt>(IDLE)
+  private readonly lefts = new Cells<readonly LeftPlace[]>(NONE_LEFT)
+  private readonly before = new Map<string, readonly LeftPlace[]>()
   private readonly store: WorkspaceSelectionStore
   private readonly memory: PlaceMemory
   private readonly newId: () => string
@@ -150,6 +160,18 @@ export class PlaceChanges {
     return this.attempts.subscribe(keyOf(where), listener)
   }
 
+  left(where: Session): readonly LeftPlace[] {
+    return this.lefts.read(keyOf(where))
+  }
+
+  subscribeLeft(where: Session, listener: () => void): () => void {
+    return this.lefts.subscribe(keyOf(where), listener)
+  }
+
+  forgetLeft(where: Session): void {
+    this.lefts.show(keyOf(where), NONE_LEFT)
+  }
+
   dismiss(where: Where): void {
     const now = this.read(where)
     if (now.kind === 'asking' || (now.kind === 'told' && now.again === null)) this.show(where, IDLE)
@@ -172,9 +194,9 @@ export class PlaceChanges {
     return this.start(where, { kind: 'change', change, name })
   }
 
-  /** Lets go of one mark that keeps this session from writing where nothing is attached any more: the session selects what it has selected, without the mark. */
-  letGo(where: Session, { mark, name }: Pick<HeldHere, 'mark' | 'name'>): Promise<boolean> {
-    return this.start(where, { kind: 'let-go', mark, name })
+  /** Lets go of one mark on what is not attached any more: whoever keeps the place says it may be written, so that it may be once it is attached again. Without a place the session selects what it has selected, without the mark. */
+  letGo(where: Session, { mark, name, ref }: Marked): Promise<boolean> {
+    return this.start(where, { kind: 'let-go', mark, name, ref })
   }
 
   private start(
@@ -184,13 +206,17 @@ export class PlaceChanges {
     registered = false,
     way: ChangeWay | null = null,
   ): Promise<boolean> {
-    if (wanted.kind !== 'change')
-      return this.send(where, { wanted, registered, asked: null, request })
+    this.before.set(
+      keyOf(where),
+      placesIn(this.store.read(where.tenant, where.session)) ?? NONE_LEFT,
+    )
+    const change = changeOf(wanted)
+    if (change === null) return this.send(where, { wanted, registered, asked: null, request })
     const view = this.store.here(where.tenant, where.session)
     if (view.kind !== 'read') return this.ended(where, ELSEWHERE_FIRST)
-    const { change } = wanted
     const { seen, held } = view.here
-    const frees = letsWrite(change) ? held.map(({ mark }) => mark) : []
+    const all = letsWrite(change) ? held.map(({ mark }) => mark) : []
+    const frees = wanted.kind === 'let-go' ? [wanted.mark] : all
     const asked = { request, seen, change, way, frees }
     return this.send(where, { wanted, registered, asked, request })
   }
@@ -329,12 +355,14 @@ export class PlaceChanges {
     if (isLetGo && view.kind !== 'read')
       return { kind: 'refused', text: '现在读不出这个会话在哪里工作' }
     const at = view.kind === 'read' ? view.resource : null
+    const isEmptied = view.kind === 'read' && view.emptied === true
     const answer = await this.store.select(
       tenant,
       session,
       wanted.kind === 'whole' ? wanted.place.resource : at,
       request,
       isLetGo ? [wanted.mark] : this.held(tenant, session).map(({ mark }) => mark),
+      isLetGo && isEmptied,
     )
     return answer.kind === 'done' ? { kind: 'done', unfinished: [], still: [] } : answer
   }
@@ -361,6 +389,7 @@ export class PlaceChanges {
 
   private done({ tenant, session }: Session, wanted: Wanted, left: string | null): PlaceAttempt {
     this.moved(tenant)
+    this.putOut({ tenant, session })
     const here = this.store.here(tenant, session)
     const picked = pickedOf(wanted)
     const kept =
@@ -373,6 +402,14 @@ export class PlaceChanges {
             : null
     if (kept !== null) this.memory.use(tenant, kept, picked)
     return left === null ? IDLE : told(left, 'neutral')
+  }
+
+  private putOut(where: Session): void {
+    const key = keyOf(where)
+    const now = placesIn(this.store.read(where.tenant, where.session))
+    if (now === null) return
+    const gone = without(this.before.get(key) ?? NONE_LEFT, now)
+    this.lefts.show(key, [...without(this.lefts.read(key), [...now, ...gone]), ...gone])
   }
 
   private ahead(

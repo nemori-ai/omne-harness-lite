@@ -34,6 +34,7 @@ export function markOn(name: string, rest: Partial<HeldHere> = {}): HeldHere {
     name,
     directories,
     attached: false,
+    ref: null,
     why: null,
     instead: null,
     ...rest,

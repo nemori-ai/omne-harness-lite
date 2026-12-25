@@ -120,6 +120,7 @@ export function createFakeClient(): FakeClient {
     string,
     unknown
   >
+  client['list-background-calls'] = async () => ({ outcome: 'succeeded', body: { calls: [] } })
   const listFrames: (() => void)[] = []
   async function* observeSessions(_open: unknown, { signal }: { signal: AbortSignal }) {
     while (!signal.aborted) {

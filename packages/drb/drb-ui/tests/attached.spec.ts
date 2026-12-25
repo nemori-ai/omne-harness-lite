@@ -62,7 +62,10 @@ describe('what is attached to a session', () => {
             writable: false,
           }),
         ],
-        held: [{ mark: 'm1', name: 'old', directories: ['/srv/old'], attached: false }],
+        held: [
+          { mark: 'm1', name: 'old', directories: ['/srv/old'], attached: false },
+          { mark: 'm2', name: 'was', directories: [], attached: false, ref: ref('was') },
+        ],
       }),
     )
     const read = await kept.read(TENANT, 'ses_a')
@@ -78,7 +81,10 @@ describe('what is attached to a session', () => {
         },
         { at: { workspace: 'wsp_docs', subdirectory: 'guide' }, readonly: true, writable: false },
       ],
-      held: [{ mark: 'm1', attached: false, why: null, instead: null }],
+      held: [
+        { mark: 'm1', attached: false, why: null, instead: null, ref: null },
+        { mark: 'm2', ref: { kind: 'workspace', identity: 'wsp_was' } },
+      ],
     })
     const unmarked = reading(
       attached({ places: [place('docs', { ref: ref('docs', { directory: 'guide' }) })] }),

@@ -104,6 +104,8 @@ describe('what the transcript says where the workspaces of a session changed', (
     expect(workspaceChangeWords(change({ attachedBefore: [shop], attached: [shop], frees }))).toBe(
       '放开了 1 处只读',
     )
+    const nothing = { attachedBefore: [], attached: [], emptied: true, frees }
+    expect(workspaceChangeWords(change(nothing))).toBe('放开了 1 处只读')
   })
 
   it('is no move when it writes down the workspace the session worked in, or when what it had is not known', () => {

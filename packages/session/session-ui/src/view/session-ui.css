@@ -523,6 +523,28 @@
     align-items: center;
     gap: var(--omne-space-inline);
   }
+  .omne-attached-ask > .omne-left-calls {
+    margin: 0 0 calc(var(--spacing) * 1.5);
+    padding: 0;
+    list-style: none;
+  }
+  .omne-left-calls > li {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    min-height: var(--omne-control-height-compact);
+  }
+  .omne-left-call {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-attached-unwritable {
+    flex: 1 0 100%;
+    overflow-wrap: anywhere;
+  }
   .omne-session-archived + .omne-attached {
     justify-content: center;
     padding-bottom: calc(var(--spacing) * 3);

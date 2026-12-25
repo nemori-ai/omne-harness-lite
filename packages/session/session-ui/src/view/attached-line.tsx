@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react'
+import type { BackgroundCallsStore } from '../model/background-calls.ts'
 import { outcomeSentence } from '../model/notices.ts'
 import {
   chipsHere,
@@ -17,6 +18,7 @@ import {
   goingChip,
   type Chip,
   type ChipAction,
+  unwritableWords,
   type Doing,
 } from '../model/line-chips.ts'
 import { standingIn } from '../model/place-actions.ts'
@@ -33,6 +35,7 @@ import type {
 import { sessionComposerWorkspace } from '../parts.ts'
 import { ChipRow } from './attached-chips.tsx'
 import { ComposerKeysContext } from './composer.tsx'
+import { LeftRunning } from './left-running.tsx'
 import { REREAD_EVERY_MS, usePaced } from './paced.ts'
 import { PlaceNotice, PlacePopover, usePlaceAttempt, type PlacePicking } from './place-picker.tsx'
 import { useOffered } from './use-offered.ts'
@@ -69,6 +72,7 @@ type LineProps = PlacePicking &
   Readonly<{
     choice: ResourceChoice
     work: SessionWorkStore
+    background: BackgroundCallsStore
     tenant: string
     session: string
     titleOf: (session: string) => string | null
@@ -284,6 +288,7 @@ export function AttachedLine(props: LineProps) {
   useLayoutEffect(() => {
     sheet.current = line.current?.closest('.omne-composer') ?? line.current
   })
+  const unwritable = view.kind === 'read' && view.emptied !== true ? view.unwritable : undefined
   const reload = (): void => void store.load(tenant, session)
   const canAttach = doing !== null && isPlaced
   return (
@@ -343,6 +348,11 @@ export function AttachedLine(props: LineProps) {
               />
             )}
             {resource.kind === 'emptied' && !going ? <span>{EMPTIED_WORDS}</span> : null}
+            {unwritable === undefined || going ? null : (
+              <span role="status" className="omne-attached-unwritable">
+                {unwritableWords(unwritable, here?.held ?? [])}
+              </span>
+            )}
             {now.kind === 'unreadable' && shut === null ? (
               <Unread words={`现在改不了：${now.reason}`} again={reload} />
             ) : null}
@@ -351,6 +361,13 @@ export function AttachedLine(props: LineProps) {
         {attempt.kind === 'asking' ? (
           <AskWay asking={attempt} title={here?.drb?.title ?? null} titleOf={titleOf} />
         ) : null}
+        <LeftRunning
+          changes={changes}
+          store={props.background}
+          now={view}
+          tenant={tenant}
+          session={session}
+        />
         <PlaceNotice attempt={attempt} onDismiss={() => changes.dismiss({ tenant, session })} />
       </div>
     </PlacePopover>

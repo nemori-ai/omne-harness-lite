@@ -16,12 +16,13 @@ export type PlaceHere = Readonly<{
   brought: Readonly<{ drb: string; title: string }> | null
   standing: AttachedPlace['standing']
 }>
-/** One mark that keeps the session from writing. `attached`: false when its place is not attached any more, and it still counts. */
+/** One mark that keeps the session from writing. `attached`: false when its place is not attached any more, and it still counts. `ref`: the place a person says may be written to let go of it; null when only its mark names it. */
 export type HeldHere = Readonly<{
   mark: string
   name: string
   directories: readonly string[]
   attached: boolean
+  ref: AttachedRef | null
   why: string | null
   instead: string | null
 }>

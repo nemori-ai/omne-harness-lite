@@ -28,7 +28,15 @@ function quoted(text: string): unknown {
   }
 }
 
-const RESOLVED = /(?:^|\s)resolved_path=("(?:[^"\\]|\\.)*")/u
+const QUOTED = /^"(?:[^"\\]|\\.)*"/u
+/** Where a path of a call is by its receipt, which says it right after the path as it was given. */
+function placeOf(result: string | null, name: 'path' | 'target', given: string): string {
+  const said = `${name}=${JSON.stringify(given)} resolved_${name}=`
+  const at = result?.indexOf(said) ?? -1
+  if (result === null || at < 0) return given
+  const resolved = quoted(QUOTED.exec(result.slice(at + said.length))?.[0] ?? '')
+  return typeof resolved === 'string' ? resolved : given
+}
 const PUBLISHED = /^confirmed published=(\[.*\])$/mu
 
 /** The files a call is on: where they are when its result says so, and else as they were written. */
@@ -43,10 +51,12 @@ export function filesOf(given: unknown, result: string | null): readonly string[
     const written = edits.flatMap(each => textIn(each, 'path'))
     return [...new Set(placed.length > 0 ? placed : written)]
   }
-  const resolved = quoted(RESOLVED.exec(result ?? '')?.[1] ?? '')
   const [path] = textIn(params, 'path')
   if (path === undefined) return []
-  return [typeof resolved === 'string' ? resolved : path, ...textIn(params, 'target')]
+  return [
+    placeOf(result, 'path', path),
+    ...textIn(params, 'target').map(target => placeOf(result, 'target', target)),
+  ]
 }
 
 const SEPARATOR = /[\\/]/u

@@ -37,6 +37,7 @@ export type AttachedMark = Readonly<{
   name: string
   directories: readonly string[]
   attached: boolean
+  ref: Ref | null
   why: string | null
   instead: string | null
 }>
@@ -149,7 +150,12 @@ const hereOf = ({ seen, drb, places, held }: DrbAttachedBody): AttachedHere => (
   seen,
   drb,
   places: places.map(placeOf),
-  held: held.map(({ why = null, instead = null, ...mark }) => ({ ...mark, why, instead })),
+  held: held.map(({ ref = null, why = null, instead = null, ...mark }) => ({
+    ...mark,
+    ref,
+    why,
+    instead,
+  })),
 })
 
 const textEntry = (key: string, value: string) =>

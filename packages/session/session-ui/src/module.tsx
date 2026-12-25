@@ -682,7 +682,7 @@ const titlesIn =
 
 function attachedLine(
   { picking, choice }: Omit<ReturnType<typeof providedPlaces>, 'place'>,
-  work: SessionWorkStore,
+  stores: Readonly<{ work: SessionWorkStore; background: BackgroundCallsStore }>,
   onOpenDrb: ((drb: string) => void) | undefined,
   titleOf: (tenant: string, session: string) => string | null,
   scope: string | undefined,
@@ -693,7 +693,7 @@ function attachedLine(
         {...picking}
         {...now}
         choice={choice}
-        work={work}
+        {...stores}
         tenant={scope}
         session={session}
         titleOf={each => titleOf(scope, each)}
@@ -848,7 +848,7 @@ const apply = (
                 waitingCalls={waitingCalls}
                 attached={attachedLine(
                   placed,
-                  held,
+                  { work: held, background },
                   drbOpenerOf(shell, options.drbPlace),
                   titlesIn(workspaces),
                   scope,

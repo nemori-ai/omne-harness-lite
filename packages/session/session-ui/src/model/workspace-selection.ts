@@ -22,6 +22,7 @@ type Read = Extract<Answer<'read-resource-selection'>, { outcome: 'succeeded' }>
 
 export type WorkspaceTarget = Readonly<{ workspace: string; instance: string }>
 export type SelectedResource = NonNullable<Read['resource']>
+export type Unwritable = NonNullable<Read['unwritable']>
 /** One instance a session may stand at: what a person reads for it, and where it is. One that could not be read has no instance. */
 export type WorkspaceChoice = Readonly<{
   workspace: string
@@ -250,6 +251,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     resource: SelectedResource | null,
     request: string,
     frees: readonly string[] = [],
+    emptied = false,
   ): Promise<SelectAnswer> {
     const owner = readTenantText(tenant)
     if (owner === undefined) return refusal(TENANT_UNREAD)
@@ -266,6 +268,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
         resource,
         ...seen,
         ...(frees.length === 0 ? {} : { frees }),
+        ...(emptied ? { emptied } : {}),
       }),
     )
     await this.load(tenant, session)

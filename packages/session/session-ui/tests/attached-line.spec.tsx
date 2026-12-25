@@ -374,6 +374,26 @@ describe('what still keeps the session from writing', () => {
     expect(chips()).toEqual(['shop', 'docs', '*gone · 已拿掉，仍不许改'])
   })
 
+  it.each([{}, { emptied: true }])(
+    'what may be named by where it is is let go of where that is kept, by its own mark alone: %j',
+    async session => {
+      const ref = { kind: 'workspace', identity: 'wsp_old' }
+      const held = [markOn('old', { ref }), markOn('gone')]
+      const w = await world(attachedHere('emptied' in session ? [] : [shop], { held }), { session })
+      w.become(
+        attachedHere('emptied' in session ? [] : [shop], { held: [markOn('gone')] }),
+        session,
+      )
+      await choose('old · 已拿掉，仍不许改', '放开，允许改')
+      expect(w.selects).toEqual([])
+      expect(w.asked).toMatchObject([
+        { change: { kind: 'set-read-only', readonly: false, place: { ref } }, frees: ['mark-old'] },
+      ])
+      expect(chips().at(-1)).toBe('*gone · 已拿掉，仍不许改')
+      expect(told()).toBeUndefined()
+    },
+  )
+
   it('what is attached and marked has its lock on its own chip, not a second one', async () => {
     await world(attachedHere([shop, reads], { held: [markOn('api', { attached: true })] }))
     expect(chips()).toEqual(['shop', '*api'])
@@ -393,13 +413,37 @@ describe('what still keeps the session from writing', () => {
     expect(told()).toBe('「docs」还是不许改：这是源，不许改。去副本里改')
   })
 
-  it('with everything taken away a mark is let go of only once something is attached again', async () => {
-    const here = attachedHere([], { held: [markOn('old')] })
+  it('with everything taken away a mark is let go of too, and still nothing is attached', async () => {
+    const here = attachedHere([], { held: [markOn('old'), markOn('gone')] })
     const w = await world(here, { session: { emptied: true } })
-    expect(await menuOf('old · 已拿掉，仍不许改')).toEqual([
-      ['放开，允许改先挂上一个工作区，再放开', true],
+    w.become(attachedHere([], { held: [markOn('gone')] }), { emptied: true })
+    await choose('old · 已拿掉，仍不许改', '放开，允许改')
+    expect(w.selects).toMatchObject([
+      {
+        resource: null,
+        emptied: true,
+        seen: { resource: null, emptied: true },
+        frees: ['mark-old'],
+      },
     ])
-    expect(w.selects).toEqual([])
+    expect(chips()).toEqual(['没有工作区', '*gone · 已拿掉，仍不许改'])
+    await choose('gone · 已拿掉，仍不许改', '放开，允许改')
+    expect(w.selects[1]).toMatchObject({ emptied: true, frees: ['mark-gone'] })
+  })
+
+  it.each([
+    [
+      { why: 'untold', name: 'old' },
+      '现在哪里都写不了：「old」不许改，却一直说不出它在哪个目录。放开它才写得进去',
+    ],
+    [
+      { why: 'too-many', kept: 258, most: 256 },
+      '现在哪里都写不了：拿掉了仍不许改的有 258 处，最多 256 处。再放开 2 处才写得进去，例如「old」「gone」',
+    ],
+  ])('why nothing can be written stands on the line: %j', async (unwritable, words) => {
+    const held = [markOn('old'), markOn('gone'), markOn('more')]
+    await world(attachedHere([shop], { held }), { session: { unwritable } })
+    expect(line().textContent).toContain(words)
   })
 
   it('choosing to work without a workspace lets go of all that was seen, and of nothing made since', async () => {
@@ -408,6 +452,119 @@ describe('what still keeps the session from writing', () => {
     fireEvent.click(option(/^不选工作区/u))
     await settle()
     expect(w.selects).toMatchObject([{ resource: null, frees: ['mark-old', 'mark-gone'] }])
+  })
+})
+
+describe('what still runs in what was taken away', () => {
+  const call = (id: string, name: string | null, more: object = {}) => ({
+    id,
+    producer: { kind: 'tool', call: `call-${id}` },
+    label: { intent: `跑 ${id}`, tool: 'Shell', command: 'execute', preview: '' },
+    source: 'launched',
+    status: 'running',
+    stop: null,
+    lastLine: null,
+    openedIn: name === null ? null : { workspace: `wsp_${name}`, instance: `wsi_${name}` },
+    ...more,
+  })
+  const left = () => within(line()).queryByRole('group', { name: '拿掉的里面还在跑的' })
+  const rows = () => [...(left()?.querySelectorAll('li') ?? [])].map(each => each.textContent ?? '')
+
+  async function running(first: AttachedHere, ...calls: readonly object[]) {
+    const w = await world(first)
+    const stops: object[] = []
+    let now = calls
+    const client = w.fake.client as unknown as Record<string, unknown>
+    client['list-background-calls'] = async () => ({ outcome: 'succeeded', body: { calls: now } })
+    client['stop-call'] = async (body: { producer: object }) => {
+      stops.push(body.producer)
+      return { outcome: 'succeeded', body: {} }
+    }
+    return { ...w, stops, runs: (...next: readonly object[]) => void (now = next) }
+  }
+
+  it('is listed, each with a way to stop it; what is not stopped is left alone, and what cannot be told has a line of its own', async () => {
+    const w = await running(
+      attachedHere([shop, docs]),
+      call('b1', 'docs'),
+      call('b2', 'shop'),
+      call('b3', 'docs'),
+      call('b4', null),
+      call('b5', 'docs', { status: 'ended-pending' }),
+    )
+    expect(left()).toBeNull()
+    w.become(attachedHere([shop]))
+    await choose('docs', '拿掉')
+    expect(left()?.querySelector('p')?.textContent).toBe(
+      '「docs」已经不挂在这里，它里面还有 2 项在跑。不停的照样跑完。',
+    )
+    expect(rows()).toEqual(['跑 b1', '跑 b3'])
+    expect(left()?.textContent).toContain('另有 1 项说不出开在哪个工作区：跑 b4')
+    expect(w.stops).toEqual([])
+    fireEvent.click(within(left()!).getByRole('button', { name: '停止 跑 b3' }))
+    w.runs(call('b1', 'docs'), call('b2', 'shop'), call('b4', null))
+    await settle()
+    expect(w.stops).toEqual([{ kind: 'tool', call: 'call-b3' }])
+    expect(rows()).toEqual(['跑 b1'])
+    fireEvent.click(within(left()!).getByRole('button', { name: '知道了' }))
+    expect(left()).toBeNull()
+    expect(w.stops).toHaveLength(1)
+  })
+
+  it('stays listed while the person takes away another, and goes when it is attached again', async () => {
+    const w = await running(
+      attachedHere([shop, docs, reads]),
+      call('b1', 'docs'),
+      call('b2', 'api'),
+    )
+    w.become(attachedHere([shop, reads]))
+    await choose('docs', '拿掉')
+    w.become(attachedHere([shop]))
+    await choose('api', '拿掉')
+    expect(rows()).toEqual(['跑 b1 · docs', '跑 b2 · api'])
+    w.become(attachedHere([shop, docs]))
+    await act(async () => w.tell())
+    await settle()
+    expect(rows()).toEqual(['跑 b2'])
+  })
+
+  it('is listed for each that a change put out, whatever took its place', async () => {
+    const w = await running(attachedHere([shop, docs]), call('b1', 'shop'), call('b2', 'docs'))
+    w.become(attachedHere([]))
+    await modO(w)
+    fireEvent.click(option(/^不选工作区/u))
+    await settle()
+    expect(rows()).toEqual(['跑 b1 · shop', '跑 b2 · docs'])
+  })
+
+  it('what cannot be told stands alone where nothing else runs, and a list that cannot be read is said to be so', async () => {
+    const w = await running(attachedHere([shop, docs]), call('b4', null))
+    w.become(attachedHere([shop]))
+    await choose('docs', '拿掉')
+    expect([...left()!.querySelectorAll('p')].map(each => each.textContent)).toEqual([
+      '「docs」已经不挂在这里。',
+      '有 1 项说不出开在哪个工作区：跑 b4。要停，到「后台」里停。',
+    ])
+    const client = w.fake.client as unknown as Record<string, unknown>
+    client['list-background-calls'] = async () => ({ outcome: 'unavailable' })
+    w.become(attachedHere([]))
+    await choose('shop', '拿掉')
+    expect(left()?.querySelector('p')?.textContent).toBe(
+      '「docs」「shop」已经不挂在这里。里面还有没有在跑的，现在读不到。',
+    )
+  })
+
+  it('is not asked about where nothing was taken away, nothing runs in it, or the change was not done', async () => {
+    const w = await running(attachedHere([shop, docs]), call('b1', 'shop'))
+    w.become(attachedHere([docs, shop]))
+    await choose('docs', '设为主工作区')
+    expect(left()).toBeNull()
+    w.answers.push({ kind: 'refused', text: '没有权限' })
+    await choose('shop', '拿掉')
+    expect(left()).toBeNull()
+    w.become(attachedHere([shop]))
+    await choose('docs', '拿掉')
+    expect(left()).toBeNull()
   })
 })
 

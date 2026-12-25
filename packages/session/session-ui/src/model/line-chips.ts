@@ -1,6 +1,7 @@
 import type { AttachedHere, HeldHere, LinePlace, PlaceHere } from './attached-here.ts'
 import { placeActions, type PlaceAct } from './place-actions.ts'
 import type { PickHow } from './place-change.ts'
+import type { Unwritable } from './workspace-selection.ts'
 import type { AttachedPlace, AttachedThrough, SessionResource } from './session-resources.ts'
 
 /** `why`: why it cannot be done now; then it stays in the menu and says so. */
@@ -22,7 +23,6 @@ const EMPTIED = '没有工作区'
 export const EMPTIED_WORDS = `读写都不许；要不限目录，选「${NOT_CHOSEN}」`
 export const GOING = '正在换过去'
 const LET_GO = '放开，允许改'
-const ATTACH_FIRST = '先挂上一个工作区，再放开'
 
 type Drawn = Pick<AttachedPlace, 'name' | 'writable' | 'standing'>
 
@@ -94,6 +94,18 @@ function heldChip(
   }
 }
 
+const NAMED_MARKS = 3
+
+/** Why nothing can be written, wherever the session works, and what to do about it. */
+export function unwritableWords(why: Unwritable, held: readonly HeldHere[]): string {
+  if (why.why === 'untold')
+    return `现在哪里都写不了：「${why.name}」不许改，却一直说不出它在哪个目录。放开它才写得进去`
+  const over = why.kept - why.most
+  const some = held.filter(({ attached }) => !attached).slice(0, Math.min(over, NAMED_MARKS))
+  const named = some.map(({ name }) => `「${name}」`).join('')
+  return `现在哪里都写不了：拿掉了仍不许改的有 ${String(why.kept)} 处，最多 ${String(why.most)} 处。再放开 ${String(over)} 处才写得进去${named === '' ? '' : `，例如${named}`}`
+}
+
 /** What can be done from the line; null while it can only be looked at. */
 export type Doing = Readonly<{
   open: (how: PickHow) => void
@@ -157,16 +169,7 @@ export function chipsHere(
   const kept = held
     .filter(({ attached }) => !attached)
     .map(mark =>
-      heldChip(
-        mark,
-        doing === null
-          ? null
-          : {
-              label: LET_GO,
-              run: () => doing.letGo(mark),
-              why: resource.kind === 'emptied' ? ATTACH_FIRST : null,
-            },
-      ),
+      heldChip(mark, doing === null ? null : { label: LET_GO, run: () => doing.letGo(mark) }),
     )
   return [...title, ...each, ...kept]
 }

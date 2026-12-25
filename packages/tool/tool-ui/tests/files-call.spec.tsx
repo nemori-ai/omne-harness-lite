@@ -32,6 +32,18 @@ describe('the files a call of Files is on', () => {
       'done Files read path="src/a.ts" resolved_path="/work/shop/src/a.ts" version="v1"\ntext resolved_path="/no"',
       ['/work/shop/src/a.ts'],
     ],
+    [
+      'where the result says it is, not where its text says another is',
+      call('read', { path: '/w/a.ts' }),
+      'done Files read path="/w/a.ts" version="v1"\nsee path="b" resolved_path="/no"',
+      ['/w/a.ts'],
+    ],
+    [
+      'both ends of a move, where they are',
+      call('move', { path: 'a', target: 'b' }),
+      'done request="r"\npath="a" resolved_path="/w/a" target="b" resolved_target="/w/b" source={}',
+      ['/w/a', '/w/b'],
+    ],
     ['both ends of a move', call('move', { path: '/a', target: '/b' }), null, ['/a', '/b']],
     [
       'each file of a patch once, where it was published',
