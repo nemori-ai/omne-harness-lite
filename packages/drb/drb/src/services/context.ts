@@ -29,5 +29,6 @@ export async function liveOf(deps: DrbDependencies, asker: Asker): Promise<Outco
   }
 }
 
+export const UNREAD = 'the DRB storage cannot be read now'
 export const NO_PORT = (name: string) => `nothing adapts the port "${name}" of DRB now`
 export type Tenanted = Readonly<{ tenant: TenantId }>

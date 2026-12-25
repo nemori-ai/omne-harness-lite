@@ -12,7 +12,7 @@ type Campaign = Awaited<ReturnType<typeof campaign>>
 /** The doubles of the ports, open to a test that makes one of them answer otherwise. */
 const portsOf = (w: Campaign) => w.ports.ports() as { subscriptions: any; consumers: any }
 const settle = (w: Campaign, kind: 'subscriptions' | 'unsubscribe-members' = 'subscriptions') =>
-  w.services.outbox.settle(TENANT, kind)
+  w.services.outbox.settle(TENANT, { kind })
 
 describe('what one pass asks of Notification, and what it counts as left', () => {
   it('asks once for what stands: a later pass writes nothing again, not what was theirs before or was refused either', async () => {

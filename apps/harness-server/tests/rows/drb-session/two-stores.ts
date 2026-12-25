@@ -5,9 +5,13 @@ import { join } from 'node:path'
 import { createDrbServices } from '@omne-harness/drb'
 import { kindsOf } from '@omne-harness/drb/testing'
 import {
+  readsOnly,
+  selectedDrb,
   type Actor,
   type Asker,
-  type DrbId,
+  type AttachInput,
+  type AttachOperation,
+  type Consumers,
   type DrbServices,
   type Instant,
   type Outcome,
@@ -19,7 +23,9 @@ import {
   drbSqlMaterials,
   mintDrbId,
 } from '@omne-harness/drb-local'
+import { workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
+import type { WorkspaceTargets } from '@omne-harness/session-access'
 import type {
   SessionCommand,
   SessionDirectory,
@@ -52,7 +58,9 @@ import {
 import { createSqliteStorage, domainFileOf } from '@omne-harness/sqlite-provider'
 import { instanceId, loadBasis } from '@omne-harness/workspace-contract'
 import { createWorkspaceKind, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
-import { sessionConsumers, workFactsOf } from '../../../src/rows/drb-session/consumers.ts'
+import { drainOutbox } from '../../../src/rows/drb-notification/outbox.ts'
+import { sessionConsumers } from '../../../src/rows/drb-session/consumers.ts'
+import { sessionSide, type SessionStands } from '../../../src/rows/drb-session/session-side.ts'
 import { drbTargetsOf, drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 import { providerConfig } from '../storage/fixtures/tree.ts'
@@ -74,24 +82,32 @@ const SESSION_DOMAIN: DomainRef = {
 }
 const COMBINATION = 'two-stores/1'
 
-const INSTANCES: Readonly<Record<string, string>> = {
-  'wsp-one': 'wsi_0123456789abcdefghjkmnpqrs',
-  'wsp-two': 'wsi_1123456789abcdefghjkmnpqrs',
-  'wsp-three': 'wsi_2123456789abcdefghjkmnpqrs',
-}
-export const workspace = (name: keyof typeof INSTANCES): ResourceRef => ({
+export type Place = 'one' | 'two' | 'three'
+const NAMES = {
+  one: `wsp_${'1'.repeat(26)}`,
+  two: `wsp_${'2'.repeat(26)}`,
+  three: `wsp_${'3'.repeat(26)}`,
+} as const satisfies Record<Place, string>
+const instanceOf = (workspace: string) => workspace.replace('wsp_', 'wsi_')
+export const workspace = (name: Place): ResourceRef => ({
   kind: WORKSPACE_KIND,
-  identity: name,
-  scope: { instance: INSTANCES[name]! },
+  identity: NAMES[name],
+  scope: { instance: instanceOf(NAMES[name]) },
 })
+const placeNamed = (text: string) =>
+  (Object.keys(NAMES) as Place[]).find(name => NAMES[name] === text)!
+function legalWorkspace(name: Place): WorkspaceId {
+  const parsed = workspaceCodec.parse(NAMES[name])
+  if (!parsed.ok) throw new Error(`no workspace ${name}`)
+  return parsed.value
+}
 
 const workspaces = createWorkspaceKind({
   async verify(_asker, at) {
-    if (INSTANCES[at.workspace] !== at.instance) return { kind: 'not-permitted' }
     const instance = instanceId(at.instance)!
     return {
       kind: 'attachable',
-      directory: `/work/${at.workspace}`,
+      directory: `/work/${placeNamed(at.workspace)}`,
       attachment: { instance, basis: loadBasis('basis') },
       evidence: evidence(at.workspace),
     }
@@ -99,6 +115,23 @@ const workspaces = createWorkspaceKind({
   reach: async (_asker, root) => ({ kind: 'read', value: { read: root, write: root } }),
   now: () => '2026-12-24T09:00:00.000Z',
 })
+
+const attachable = (name: Place) =>
+  ({
+    kind: 'attachable',
+    directory: `/work/${name}`,
+    attachment: { instance: instanceOf(NAMES[name]), basis: 'basis' },
+    attached: {
+      workspace: NAMES[name],
+      instance: instanceOf(NAMES[name]),
+      name,
+      writable: true,
+    },
+    basis: evidence(name),
+  }) as const
+const workspaceTargets: WorkspaceTargets = {
+  check: async at => attachable(placeNamed(at.workspace.text)),
+}
 
 type Held = Readonly<{ participants: readonly string[]; digest: string }>
 
@@ -130,13 +163,25 @@ function catalogOf(): Readonly<{ catalog: SqlMaterialCatalog; drb: Held; session
   }
 }
 
+export type Standing = Readonly<{
+  attached: string
+  limited: boolean
+  dangles: boolean
+  unused: number
+}>
+
 /** Where a run stopped, and the disk as a kill or a power cut leaves it: a power cut takes what the session committed after its last sync. */
 export type Stop = Readonly<{
   after: string
-  by: 'kill' | 'power cut'
+  by: Ending
   answered: readonly string[]
   root: string
 }>
+
+export type Ending = 'kill' | 'power cut'
+
+/** What is left out, for a test that shows it is needed: `todo`, nobody finds what a session is still to select; `gate`, a session answers before its log is on disk; `key`, it is asked under another key each time. */
+export type Flaw = 'todo' | 'gate' | 'key'
 
 export type TwoStores = Awaited<ReturnType<typeof openTwoStores>>
 
@@ -149,7 +194,7 @@ export function newRoot(): string {
  * provider, joined by the adapters the deployment uses. Every commit that landed since `watch` leaves
  * the disk as a kill and as a power cut would: opened again, nothing in memory is left.
  */
-export async function openTwoStores(root: string) {
+export async function openTwoStores(root: string, flaw?: Flaw) {
   const { catalog, drb, session } = catalogOf()
   const sessionFile = domainFileOf(root, SESSION_DOMAIN.transactionDomain)
   let sessionOnDisk = 0
@@ -171,10 +216,12 @@ export async function openTwoStores(root: string) {
 
   const stops: Stop[] = []
   const answered: string[] = []
-  let watching = false
+  let watched = 0
+  let watching: ((at: number, by: Ending) => boolean) | null = null
   const stopHere = (after: string) => {
-    if (!watching) return
+    if (watching === null) return
     for (const by of ['kill', 'power cut'] as const) {
+      if (!watching(watched++, by)) continue
       const copy = newRoot()
       execFileSync('cp', ['-r', `${root}/.`, copy])
       if (by === 'power cut')
@@ -234,23 +281,57 @@ export async function openTwoStores(root: string) {
     combination: { combinationVersion: COMBINATION, manifestDigest: session.digest },
   })
   const access = { principal: ASKER.principal, tenant: TENANT, session: sessionId(SESSION) }
-  const workFacts = async () => {
-    const work = await port.readWork(access)
-    return 'failure' in work ? work : succeed(workFactsOf(work.ok))
+  const onDisk = async () => {
+    if (flaw === 'gate') return true
+    const before = sessionOnDisk
+    const synced = await control.sync({ tenant: TENANT_TEXT })
+    if (sessionOnDisk !== before) stopHere('the session is on disk')
+    return synced.kind === 'synced'
   }
-
-  const management: Pick<SessionManagement<unknown>, 'change'> = {
-    async change({ principal: _principal, ...input }) {
-      const command = { kind: 'change', input } as const
-      const answer = await port.commit({ access, command, guards: [] })
-      if ('ok' in answer) await followed()
-      return answer
+  const change: SessionManagement<unknown>['change'] = async ({
+    principal: _principal,
+    ...input
+  }) => port.commit({ access, command: { kind: 'change', input }, guards: [] })
+  const side = sessionSide(
+    {
+      principalOf: async () => succeed(ASKER.principal),
+      readWork: () => port.readWork(access),
+      management: () => ({ change }),
+      queryOperation: () => input => port.queryOperation(input),
+      onDisk,
     },
-  }
+    () => undefined,
+  )
   const only = {
     session: access.session,
     lifecycle: 'dormant',
     lastActivityAt: '2026-12-24T09:00:00.000Z',
+  }
+  const adapted = sessionConsumers({
+    system: ASKER.principal,
+    directory: () =>
+      ({
+        list: async () => succeed({ items: [only], next: null, completeness: 'complete' }),
+      }) as unknown as SessionDirectory<unknown>,
+    session: side,
+    targets: drbTargetsOf(() => services),
+    workspaces: () => workspaceTargets,
+  })
+  let meanwhile: (() => Promise<unknown>) | null = null
+  let asked = 0
+  let last: AttachInput | null = null
+  const consumers: Consumers = {
+    ...adapted,
+    async select(asker, by, consumer, to, request, seen) {
+      const between = meanwhile
+      meanwhile = null
+      await between?.()
+      const key = flaw === 'key' ? `${request} ${String((asked += 1))}` : request
+      const answer = await adapted.select(asker, by, consumer, to, key, seen)
+      stopHere(`the session answers ${answer.kind}`)
+      if (answer.kind === 'done') await followed()
+      return answer
+    },
   }
   const services: DrbServices = createDrbServices({
     store: createSqlDrbStore({
@@ -263,17 +344,7 @@ export async function openTwoStores(root: string) {
     }),
     kinds: kindsOf({ [WORKSPACE_KIND]: workspaces }),
     ports: () => ({
-      consumers: sessionConsumers({
-        system: ASKER.principal,
-        directory: () =>
-          ({
-            list: async () => succeed({ items: [only], next: null, completeness: 'complete' }),
-          }) as unknown as SessionDirectory<unknown>,
-        readWork: workFacts,
-        targets: drbTargetsOf(() => services),
-        workspaces: () => undefined,
-        management: () => management,
-      }),
+      consumers,
       subscriptions: undefined,
       handoffs: undefined,
       schedules: undefined,
@@ -284,13 +355,28 @@ export async function openTwoStores(root: string) {
     kindTimeoutMs: 5000,
   })
 
+  async function stands(): Promise<Extract<SessionStands, { kind: 'there' }>> {
+    const read = await port.readWork(access)
+    if ('failure' in read) throw new Error(JSON.stringify(read.failure))
+    const stood = await sessionSide(
+      {
+        principalOf: async () => succeed(ASKER.principal),
+        readWork: async () => read,
+        management: () => undefined,
+        queryOperation: () => undefined,
+        onDisk: async () => true,
+      },
+      () => undefined,
+    ).stands(TENANT, access.session)
+    if (stood.kind !== 'read' || stood.value.kind !== 'there')
+      throw new Error(JSON.stringify(stood))
+    return stood.value
+  }
+
   /** What the session side does after a commit of the session: tells DRB what it selects now. */
   async function followed() {
-    const work = await workFacts()
-    if ('failure' in work) return
-    const { selection } = work.ok
-    const to = selection.kind === 'drb' ? (selection.drb as DrbId) : null
-    await services.use.moved(ASKER, SYSTEM, SESSION, to)
+    const { selected } = await stands()
+    await services.use.moved(ASKER, SYSTEM, SESSION, selectedDrb(selected))
   }
 
   return {
@@ -314,22 +400,74 @@ export async function openTwoStores(root: string) {
       if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
       await control.sync()
     },
-    /** From here every commit leaves two stops, and so does every answer. */
-    watch() {
-      watching = true
+    sync: () => control.sync(),
+    /** From here every commit, every time the log of the session is put on disk and every answer leaves a stop of each sort, or those of them that are asked for. */
+    watch(which: (at: number, by: Ending) => boolean = () => true) {
+      watched = 0
+      watching = which
     },
     stops: stops as readonly Stop[],
-    answer(what: string, outcome: Outcome<unknown>) {
-      answered.push(`${what}: ${outcome.kind}`)
-      stopHere(`the answer of ${what}`)
+    /** The next time the session is asked to select, this comes first. */
+    before(run: () => Promise<unknown>) {
+      meanwhile = run
     },
-    /** The passes a deployment makes when it is started again. */
-    catchUp: () => services.close.idle(ASKER, SYSTEM),
-    async standing() {
-      const work = await workFacts()
-      if ('failure' in work) throw new Error(JSON.stringify(work.failure))
-      const { selection } = work.ok
-      const selects = selection.kind === 'drb' ? selection.drb : null
+    async change(operation: AttachOperation, request: string, by: Actor = PERSON) {
+      const now = await services.attached.read(ASKER, SESSION)
+      if (now.kind !== 'done') return now
+      const input = { operation, request, seen: now.value.seen }
+      last = input
+      const answer = await services.attached.change(ASKER, by, SESSION, input)
+      answered.push(`${request}: ${answer.kind}`)
+      stopHere(`the answer to ${request}`)
+      return answer
+    },
+    /** What the last change was asked with, for asking it again where it stopped. */
+    last: () => last!,
+    again: (input: AttachInput, by: Actor = PERSON) =>
+      services.attached.change(ASKER, by, SESSION, input),
+    /** A person has the session work in one place by itself, by the session's own operation. */
+    async switchTo(name: Place, request: string): Promise<Outcome<unknown>> {
+      const { attachment, attached, basis } = attachable(name)
+      const answer = await change({
+        ...access,
+        operation: operationId(request),
+        declaration: {
+          kind: 'workspace',
+          value: legalWorkspace(name),
+          workspaceAttachment: attachment as never,
+          attached: [attached],
+          basis,
+          by: { who: 'person', session: 'this' },
+        },
+      })
+      if ('failure' in answer) throw new Error(JSON.stringify(answer.failure))
+      await onDisk()
+      await followed()
+      answered.push(`${request}: done`)
+      stopHere(`the answer to ${request}`)
+      return { kind: 'done', value: null }
+    },
+    /** What a deployment does when it is started again: what is owed is handed over, then the pass over every DRB. */
+    async recover() {
+      const seen: DrbServices['outbox'] = {
+        ...services.outbox,
+        async pending(tenant) {
+          const read = await services.outbox.pending(tenant)
+          if (read.kind !== 'read' || flaw !== 'todo') return read
+          return { ...read, value: read.value.filter(item => item.kind !== 'select') }
+        },
+      }
+      const reads = { services: () => ({ ...services, outbox: seen }), sending: () => undefined }
+      await drainOutbox(reads, TENANT_TEXT)
+      const swept = await services.close.idle(ASKER, SYSTEM)
+      if (swept.kind !== 'done') throw new Error(JSON.stringify(swept))
+      return swept.value
+    },
+    /** What the session has, whether anything limits it, and the DRBs that are in use though it does not select them. */
+    async standing(): Promise<Standing> {
+      const { selected } = await stands()
+      const now = await services.attached.read(ASKER, SESSION)
+      if (now.kind !== 'done') throw new Error(JSON.stringify(now))
       const read = await services.manage.list(ASKER, {
         state: 'open',
         text: '',
@@ -338,7 +476,15 @@ export async function openTwoStores(root: string) {
       })
       if (read.kind !== 'done') throw new Error(JSON.stringify(read))
       const open = read.value.drbs.map(each => each.id)
-      return { selects, open, unused: open.filter(id => id !== selects) }
+      const drb = selectedDrb(selected)
+      return {
+        attached: now.value.places
+          .map(({ ref }) => `${placeNamed(ref.identity)}${readsOnly(ref) ? ' (read)' : ''}`)
+          .join(', '),
+        limited: selected.kind !== 'none' || selected.emptied,
+        dangles: drb !== null && !open.includes(drb),
+        unused: open.filter(id => id !== drb).length,
+      }
     },
     async close() {
       const closed = await control.close({ initiator: 'assembly' })

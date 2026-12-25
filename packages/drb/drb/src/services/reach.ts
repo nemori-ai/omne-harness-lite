@@ -6,13 +6,12 @@ import type {
   Drb,
   DrbId,
   Outcome,
+  ResourceRef,
   TenantId,
 } from '@omne-harness/drb-contract'
 import { done, uncommitted, unread } from '../outcome.ts'
-import { NO_PORT, type DrbDependencies } from './context.ts'
+import { NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
 import { leftWith } from './guard.ts'
-
-const UNREAD = 'the DRB storage cannot be read now'
 
 /** Ends the intents of a consumer on the DRBs its selection no longer reaches: what was written for them is removed at the next reconciling. */
 export async function pruneOutOfReach(
@@ -66,7 +65,21 @@ export function serially<T>(deps: DrbDependencies, key: string, run: () => Promi
   return next
 }
 
-/** Keeps the places for reading only that a consumer left with a DRB it no longer selects, before the record says it left: told again until it does. */
+async function stillWith(
+  deps: DrbDependencies,
+  asker: Asker,
+  consumer: string,
+  to: DrbId | null,
+): Promise<ResourceRef | null> {
+  if (to !== null) return { kind: DRB_KIND, identity: to }
+  const selected = await deps.ports().consumers?.selected(asker.tenant, consumer)
+  if (selected?.kind !== 'read') return null
+  const { value } = selected
+  if (value.kind === 'resource') return value.ref
+  return value.kind === 'drb' ? { kind: DRB_KIND, identity: value.drb } : null
+}
+
+/** Keeps the places for reading only that a consumer left with a DRB it no longer selects, before the record says it left: told again until it does. One that is archived reaches nothing, and still selects what it selected. */
 async function keepLeft(
   deps: DrbDependencies,
   asker: Asker,
@@ -78,49 +91,38 @@ async function keepLeft(
   const live = await deps.store.live(asker.tenant)
   if (live.kind === 'unavailable') return unread(live)
   const tenant = new Map(live.value.map(drb => [drb.id, drb]))
-  const selected =
-    to === null ? await deps.ports().consumers?.selected(asker.tenant, consumer) : null
-  const now =
-    selected?.kind === 'read' && selected.value.kind === 'resource' ? selected.value.ref : null
-  const put = leftWith(tenant, left, to === null ? now : { kind: DRB_KIND, identity: to })
+  const put = leftWith(tenant, left, await stillWith(deps, asker, consumer, to))
   if (put.length === 0) return done(null)
   const answer = await deps.store.keep(asker.tenant, [{ consumers: [consumer], put, drop: [] }])
   return answer.kind === 'committed' ? done(null) : uncommitted(answer)
 }
 
-/** Brings the record of who uses what to what the consumer reaches now: by state, so a change told twice is marked once and one not told is marked when it next comes. */
+/** Brings the record of who uses what to what the consumer reaches now: by state, so a change told twice is marked once and one not told is marked when it next comes. Answers those it left. */
 export function reconcile(
   deps: DrbDependencies,
   asker: Asker,
   by: Actor,
   consumer: string,
   to: DrbId | null,
-): Promise<Outcome<null>> {
+): Promise<Outcome<readonly DrbId[]>> {
   return serially(deps, JSON.stringify([asker.tenant, consumer]), async () => {
     await pruneOutOfReach(deps, asker, consumer, to)
     const thought = await deps.store.usedBy(asker.tenant, consumer)
     if (thought.kind === 'unavailable') return unread(thought)
-    const kept = await keepLeft(
-      deps,
-      asker,
-      consumer,
-      thought.value.filter(drb => drb !== to),
-      to,
-    )
+    const left = thought.value.filter(drb => drb !== to)
+    const kept = await keepLeft(deps, asker, consumer, left, to)
     if (kept.kind !== 'done') return kept
-    const marks: [DrbId, Mark][] = thought.value
-      .filter(drb => drb !== to)
-      .map(drb => [drb, { kind: 'left', consumer }])
+    const marks: [DrbId, Mark][] = left.map(drb => [drb, { kind: 'left', consumer }])
     if (to !== null && !thought.value.includes(to)) marks.push([to, { kind: 'used', consumer }])
     for (const [drb, what] of marks) {
       const answer = await deps.store.note(asker.tenant, { drb, by, at: deps.clock.now(), what })
       if (answer.kind !== 'committed') return uncommitted(answer)
     }
-    return done(null)
+    return done(left)
   })
 }
 
-type Unread = Readonly<{ drb: DrbId; reason: string }>
+export type Unread = Readonly<{ drb: DrbId; reason: string }>
 
 /** Who uses which DRB in use, by the consumers port; a consumer whose selection cannot be read is left out and named. */
 async function selections(consumers: Consumers, tenant: TenantId, open: readonly DrbId[]) {

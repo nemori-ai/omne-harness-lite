@@ -18,6 +18,7 @@ import { pathOf } from './address.ts'
 import { createAttached } from './attached.ts'
 import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { reconcile } from './reach.ts'
+import { tendAround } from './tend.ts'
 import { subscribeTo, unsubscribeFrom } from './follow.ts'
 
 const ported = (answer: PortAnswer): Outcome<null> => {
@@ -95,9 +96,16 @@ export function createUse(deps: DrbDependencies) {
       return left.kind === 'done' ? done(from) : left
     },
 
-    /** What the consumer reaches now, told after the change was committed: the record is brought to it by state. */
-    moved: (asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>> =>
-      reconcile(deps, asker, by, consumer, to),
+    /** What the consumer reaches now, told after the change was committed: the record is brought to it by state, and the DRBs only for one consumer follow. */
+    async moved(
+      asker: Asker,
+      by: Actor,
+      consumer: string,
+      to: DrbId | null,
+    ): Promise<Outcome<null>> {
+      const left = await reconcile(deps, asker, by, consumer, to)
+      return left.kind === 'done' ? tendAround(deps, asker, by, consumer, left.value) : left
+    },
 
     subscribe: (asker: Asker, input: FollowInput) =>
       subscribeTo(deps, { inUse, reaches }, asker, input),

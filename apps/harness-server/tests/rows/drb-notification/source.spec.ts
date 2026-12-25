@@ -314,7 +314,9 @@ describe('the subscriptions port over Notification', () => {
     const earlier = await w.subscribeDirectly('session-1', ['drb.operation', 'drb.member'], scope)
     expect(earlier).toEqual(['done', 'done'])
     w.live.calls = false
-    expect(await w.services().outbox.settle(TENANT, 'subscriptions')).toEqual({ kind: 'done' })
+    expect(await w.services().outbox.settle(TENANT, { kind: 'subscriptions' })).toEqual({
+      kind: 'done',
+    })
     const creator = {
       kind: 'agent',
       actorRef: 'agent-of-session-1',

@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {
   Actor,
   Asker,
+  AttachInput,
   DrbId,
   DrbServices,
   FollowInput,
@@ -20,7 +21,7 @@ import {
 
 export const DRB_HELD_TOPIC = 'drb.held'
 
-type Op = 'moved' | 'subscribe' | 'unsubscribe'
+type Op = 'moved' | 'subscribe' | 'unsubscribe' | 'attach'
 type Use = DrbServices['use']
 
 const askerOf = (input: SlotAccess): Asker => {
@@ -29,8 +30,8 @@ const askerOf = (input: SlotAccess): Asker => {
   return { tenant: tenant.value as DrbTenantId, principal: input.principal }
 }
 
-/** Who uses which DRB, and how a tenant's subscriptions stand, are brought to the facts by the process that holds the
- *  tenant: there one pass at a time runs for a consumer or a tenant. A session's process asks it. */
+/** Who uses which DRB, how a tenant's subscriptions stand and what is attached are brought to the facts by the process
+ *  that holds the tenant: there one pass at a time runs for a consumer or a tenant. A session's process asks it. */
 export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
   const held: { calls: TenantCalls<Op> | undefined } = { calls: undefined }
   const ops: Readonly<Record<Op, (input: SlotAccess) => Promise<unknown>>> = {
@@ -43,6 +44,13 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
       ),
     subscribe: input => local.use.subscribe(askerOf(input), input['input'] as FollowInput),
     unsubscribe: input => local.use.unsubscribe(askerOf(input), input['input'] as FollowInput),
+    attach: input =>
+      local.attached.change(
+        askerOf(input),
+        input['by'] as Actor,
+        String(input['consumer']),
+        input['input'] as AttachInput,
+      ),
   }
   ctx.inject([localityKey], function drbAtHolder(child) {
     const locality = child.get(localityKey) as Locality
@@ -91,5 +99,12 @@ export function usesAtHolder(local: DrbServices, ctx: Context): DrbServices {
     unsubscribe: (asker, input) =>
       called('unsubscribe', asker, { input }, () => local.use.unsubscribe(asker, input)),
   }
-  return { ...local, use }
+  const attached: DrbServices['attached'] = {
+    ...local.attached,
+    change: (asker, by, consumer, input) =>
+      called('attach', asker, { by, consumer, input }, () =>
+        local.attached.change(asker, by, consumer, input),
+      ),
+  }
+  return { ...local, use, attached }
 }

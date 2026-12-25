@@ -81,6 +81,16 @@ export type OutboxItem =
       outers?: readonly DrbId[]
     }>
   | Readonly<{ id: string; kind: 'subscriptions'; at: Instant }>
+  | Readonly<{
+      id: string
+      kind: 'select'
+      drb: DrbId
+      consumer: string
+      scope: string
+      request: string
+      by: Actor
+      at: Instant
+    }>
   | Readonly<{ id: string; kind: 'unsubscribe-members'; drb: DrbId; at: Instant }>
   | Readonly<{
       id: string
@@ -93,6 +103,11 @@ export type OutboxItem =
       at: Instant
       outers?: readonly DrbId[]
     }>
+
+/** What DRB settles itself when its turn comes. `select`: a consumer that is still to select the DRB made for it. */
+export type OwnItem =
+  | Readonly<{ kind: 'subscriptions' | 'unsubscribe-members' }>
+  | Extract<OutboxItem, { kind: 'select' }>
 
 export type PendingSettle = Readonly<{
   drb: DrbId
@@ -261,6 +276,7 @@ export interface DrbClose {
 export type IdleSweep = Readonly<{
   slept: readonly DrbId[]
   woke: readonly DrbId[]
+  released: readonly DrbId[]
   unread: readonly Readonly<{ drb: DrbId; reason: string }>[]
   due?: Instant | null
   asleep?: number
@@ -286,10 +302,9 @@ export interface DrbSelections {
 export interface DrbOutbox {
   pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>
   handed(tenant: TenantId, id: string): Promise<PortAnswer>
-  settle(tenant: TenantId, kind: OutboxItem['kind']): Promise<PortAnswer>
+  settle(tenant: TenantId, item: OwnItem): Promise<PortAnswer>
 }
 
-/** The application services of DRB: the one implementation the tool, the protocol and the adapters share. */
 export type DrbServices = Readonly<{
   manage: DrbManage
   use: DrbUse

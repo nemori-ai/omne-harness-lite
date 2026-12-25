@@ -67,20 +67,33 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
     return answer.value
   }
 
+  const selectOwed = async (tenant: TenantId): Promise<number> => {
+    const { outbox } = servicesNow()
+    const pending = await outbox.pending(tenant)
+    if (pending.kind !== 'read') throw new Error(pending.reason)
+    let unanswered = 0
+    for (const item of pending.value) {
+      if (item.kind !== 'select') continue
+      if ((await outbox.settle(tenant, item)).kind !== 'done') unanswered += 1
+    }
+    return unanswered
+  }
+
   const idle = rested<TenantId>(
     time,
     tenant =>
       warned('the DRB idle pass', tenant, async () => {
         if (!ports.holds(tenant)) return 'rest'
+        const unanswered = await selectOwed(tenant)
         const { unread, due, asleep: sleeping } = await tableOf(tenant)
         if ((sleeping ?? 1) > 0) asleep.add(tenant)
         else asleep.delete(tenant)
         if (unread.length > 0) {
-          const left = unread.map(({ drb, reason }) => `${drb} (${reason})`).join(', ')
-          ports.warn(`the DRB idle pass of ${tenant} left as they were ${left}`)
+          const named = unread.map(({ drb, reason }) => `${drb} (${reason})`).join(', ')
+          ports.warn(`the DRB idle pass of ${tenant} left as they were ${named}`)
           return { after: retryMs }
         }
-        if (due === undefined) return { after: retryMs }
+        if (due === undefined || unanswered > 0) return { after: retryMs }
         return due === null ? 'rest' : { at: Date.parse(due) }
       }),
     waits,

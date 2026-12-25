@@ -3,6 +3,7 @@ import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
 import {
   allPendingOf,
+  keptForOf,
   listOf,
   onlyForOf,
   sqlTxn,
@@ -19,6 +20,7 @@ export type ReadName = keyof typeof READS
 
 /** Each read of the repository port, by its name. The arguments come from this member's own store adapter. */
 const READS = {
+  keptFor: keptForOf,
   kept: (port: SqlPort, consumer: string) => sqlTxn(port).kept(consumer),
   request: (port: SqlPort, scope: string, request: string) => sqlTxn(port).request(scope, request),
   get: (port: SqlPort, id: never) => sqlTxn(port).drb(id),

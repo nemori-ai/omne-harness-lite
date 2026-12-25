@@ -11,12 +11,13 @@ import type { DrbTargetCheck, WorkspaceTargets } from '@omne-harness/session-acc
 import { deriveSessionOperation, type SessionManagement } from '@omne-harness/session-contract'
 import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
+import { sessionConsumers, type ConsumerReads } from '../../../src/rows/drb-session/consumers.ts'
 import {
-  sessionConsumers,
+  sessionSide,
   workFactsOf,
-  type ConsumerReads,
-  type WorkFacts,
-} from '../../../src/rows/drb-session/consumers.ts'
+  type SessionSidePorts,
+  type SessionStands,
+} from '../../../src/rows/drb-session/session-side.ts'
 import { drbEvidence, drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -43,17 +44,16 @@ function item(session: string, lastActivityAt: string | null): SessionListItem {
   } as SessionListItem
 }
 
-const selecting = (drb: string | null, busy = false): WorkFacts => ({
-  selection:
-    drb === null ? { kind: 'none', why: 'never' } : { kind: 'drb', drb, basis: 'in-use@1' },
-  name: null,
+const selecting = (drb: string | null, busy = false): SessionStands => ({
+  kind: 'there',
   archived: false,
   busy,
+  selected: drb === null ? { kind: 'none', emptied: false } : { kind: 'drb', drb: drb as DrbId },
 })
 
 type World = Readonly<{
   pages: readonly SessionListPage[] | 'refused'
-  works: Readonly<Record<string, WorkFacts | 'denied'>>
+  works: Readonly<Record<string, SessionStands | 'away'>>
 }>
 
 function reads(world: World) {
@@ -69,14 +69,19 @@ function reads(world: World) {
   const port: ConsumerReads = {
     system: SYSTEM,
     directory: () => directory,
-    async readWork(_tenant, session) {
-      const work = world.works[session]
-      if (work === undefined || work === 'denied') return fail({ kind: 'denied' })
-      return succeed(work)
+    session: {
+      async stands(_tenant, session) {
+        const stands = world.works[session]
+        if (stands === undefined) return { kind: 'read', value: { kind: 'absent' } }
+        return stands === 'away'
+          ? { kind: 'unavailable', reason: `session ${session} answered unavailable` }
+          : { kind: 'read', value: stands }
+      },
+      self: async () => ({ principal: 'the-session' }),
+      select: async () => ({ kind: 'unknown' }),
     },
     targets: { check: async () => ({ kind: 'unavailable' }) },
     workspaces: () => undefined,
-    management: () => undefined,
   }
   return { port, listed }
 }
@@ -167,11 +172,11 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
       await consumers({ pages: [page([], null, 'partial')], works: {} }).using(TENANT, [DRB]),
     ).toEqual({ kind: 'unavailable', reason: 'the session directory gave a partial list' })
     expect(
-      await consumers({ pages: [page([item('ses_1', null)])], works: { ses_1: 'denied' } }).using(
+      await consumers({ pages: [page([item('ses_1', null)])], works: { ses_1: 'away' } }).using(
         TENANT,
         [DRB],
       ),
-    ).toEqual({ kind: 'unavailable', reason: 'session ses_1 answered denied' })
+    ).toEqual({ kind: 'unavailable', reason: 'session ses_1 answered unavailable' })
     expect(
       await consumers({
         pages: [page([item('ses_1', null)])],
@@ -204,7 +209,11 @@ describe('the consumers port: the sessions not archived that selected a DRB now'
     })
     expect(await consumers.selected(TENANT, 'ses_9')).toEqual({
       kind: 'unavailable',
-      reason: 'session ses_9 answered denied',
+      reason: 'there is no session ses_9',
+    })
+    expect(await consumers.stands(TENANT, 'ses_9')).toEqual({
+      kind: 'read',
+      value: { kind: 'absent' },
     })
   })
 })
@@ -213,17 +222,50 @@ const BASIS = drbEvidence(DRB, 3)
 const TO_DRB = { kind: 'drb', drb: DRB } as const
 const ASKER = { tenant: TENANT, principal: 'the-asker' }
 
-/** The port with DRB's check and Session's management as doubles that keep what they were asked. */
+type Changed = Awaited<ReturnType<SessionManagement<unknown>['change']>>
+type More = Readonly<{
+  workspaces?: WorkspaceTargets
+  /** Whether the session did the operation before. */
+  done?: boolean | 'away'
+  onDisk?: boolean
+}>
+
+/** The port with DRB's check, Session and the disk as doubles that keep what they were asked. */
 function askingTo(
   check: DrbTargetCheck | 'throws',
-  answer: Awaited<ReturnType<SessionManagement<unknown>['change']>> | 'throws' | 'absent',
-  workspaces?: WorkspaceTargets,
+  answer: Changed | 'throws' | 'absent',
+  { workspaces, done = false, onDisk = true }: More = {},
 ) {
   const changes: unknown[] = []
   const checks: unknown[] = []
+  const order: string[] = []
   const { port } = reads({ pages: [], works: {} })
+  const side: SessionSidePorts = {
+    principalOf: async () => ({ ok: 'the-session' }),
+    readWork: () => undefined,
+    management: () =>
+      answer === 'absent'
+        ? undefined
+        : {
+            async change(input) {
+              changes.push(input)
+              order.push('change')
+              if (answer === 'throws') throw new Error('lost')
+              return answer
+            },
+          },
+    queryOperation: () => async () => {
+      if (done === 'away') throw new Error('away')
+      return succeed(done ? { kind: 'committed', receipt: {} } : { kind: 'unknown' }) as never
+    },
+    async onDisk() {
+      order.push('disk')
+      return onDisk
+    },
+  }
   const consumers = sessionConsumers({
     ...port,
+    session: sessionSide(side, () => undefined),
     targets: {
       async check(input) {
         checks.push(input)
@@ -232,18 +274,8 @@ function askingTo(
       },
     },
     workspaces: () => workspaces,
-    management: () =>
-      answer === 'absent'
-        ? undefined
-        : {
-            async change(input) {
-              changes.push(input)
-              if (answer === 'throws') throw new Error('lost')
-              return answer
-            },
-          },
   })
-  return { consumers, changes, checks }
+  return { consumers, changes, checks, order }
 }
 const SHOP = { workspace: 'wsp_1', instance: 'wsi_1', name: 'shop', writable: true }
 const AGENT = { kind: 'agent', principal: 'the-agent', consumer: 'ses_1' } as const
@@ -266,34 +298,65 @@ const operationOf = (session: string, request: string) =>
   })
 
 describe('the consumers port: what a session works at now, whole', () => {
-  const standing = async (selection: WorkFacts['selection']) => {
-    const { port } = reads({
-      pages: [],
-      works: { ses_1: { selection, name: 'shop', archived: false, busy: false } },
-    })
-    return sessionConsumers(port).selected(TENANT, 'ses_1')
+  /** A session whose work was changed to this selection, read through the port. */
+  const standing = async (
+    value: object | null,
+    more: Readonly<{
+      archived?: boolean
+      onDisk?: boolean
+      issued?: 'denied' | 'unavailable'
+    }> = {},
+  ) => {
+    const { archived = false, onDisk = true, issued } = more
+    const attached = [{ workspace: 'w', instance: 'wsi_1', name: 'shop', writable: true }]
+    const none = { workspace: null, workspaceAttachment: null }
+    const work = {
+      lifecycle: archived ? 'archived' : 'dormant',
+      frozen: null,
+      run: { kind: 'none' },
+      pending: [],
+      creation: none,
+      ...(value === null
+        ? {}
+        : {
+            changes: [
+              { kind: 'workspace', value: null, workspaceAttachment: null, attached, ...value },
+            ],
+          }),
+    } as unknown as WorkSnapshot
+    const { port } = reads({ pages: [], works: {} })
+    const side: SessionSidePorts = {
+      principalOf: async () =>
+        issued === undefined ? { ok: 'the-session' } : { failure: { kind: issued } },
+      readWork: async () => succeed(work),
+      management: () => undefined,
+      queryOperation: () => undefined,
+      onDisk: async () => onDisk,
+    }
+    const consumers = sessionConsumers({ ...port, session: sessionSide(side, () => undefined) })
+    return consumers.stands(TENANT, 'ses_1')
   }
+  const works = (selected: object, archived = false) => ({
+    kind: 'read',
+    value: { kind: 'there', archived, busy: false, selected },
+  })
 
   it.each([
-    ['never', false],
-    ['opted-out', false],
-    ['emptied', true],
+    ['never selected any', null, false],
+    ['opted out', {}, false],
+    ['had it all taken away', { emptied: true }, true],
   ] as const)(
-    'says of one that selects nothing (%s) whether all it had was taken away: %s',
-    async (why, emptied) => {
-      expect(await standing({ kind: 'none', why })).toEqual({
-        kind: 'read',
-        value: { kind: 'none', emptied },
-      })
+    'says of one that %s whether nothing is within its reach',
+    async (_how, value, emptied) => {
+      expect(await standing(value)).toEqual(works({ kind: 'none', emptied }))
     },
   )
 
   it('names the instance of one that selected a workspace itself, as a member would be written, with the name it was written down with', async () => {
-    const workspace = testingWorkspace('wsp_00000000000000000000000001')
-    const attachment = { instance: 'wsi_1', basis: 'b' }
-    expect(await standing({ kind: 'workspace', workspace, attachment })).toEqual({
-      kind: 'read',
-      value: {
+    const value = testingWorkspace('wsp_00000000000000000000000001')
+    const workspaceAttachment = { instance: 'wsi_1', basis: 'b' }
+    expect(await standing({ value, workspaceAttachment })).toEqual(
+      works({
         kind: 'resource',
         ref: {
           kind: 'workspace',
@@ -301,10 +364,28 @@ describe('the consumers port: what a session works at now, whole', () => {
           scope: { instance: 'wsi_1' },
         },
         name: 'shop',
-      },
-    })
-    const forged = { kind: 'workspace', workspace: { text: 'forged' }, attachment } as never
+      }),
+    )
+    const forged = { value: { text: 'forged' }, workspaceAttachment }
     expect(await standing(forged)).toMatchObject({ kind: 'unavailable' })
+  })
+
+  it('says of an archived one what it still selects, and tells one that is not there from one that cannot be read', async () => {
+    const drb = { drb: { drb: DRB, basis: 'in-use@1' } }
+    expect(await standing(drb, { archived: true })).toEqual(works({ kind: 'drb', drb: DRB }, true))
+    expect(await standing(drb, { issued: 'denied' })).toEqual({
+      kind: 'read',
+      value: { kind: 'absent' },
+    })
+    expect(await standing(drb, { issued: 'unavailable' })).toMatchObject({ kind: 'unavailable' })
+  })
+
+  it('says nothing it could lose: what is not on disk yet is not told', async () => {
+    const drb = { drb: { drb: DRB, basis: 'in-use@1' } }
+    expect(await standing(drb, { onDisk: false })).toEqual({
+      kind: 'unavailable',
+      reason: 'what the session says is not on disk',
+    })
   })
 })
 
@@ -391,7 +472,7 @@ describe('the consumers port: asking a session to change its selection', () => {
     })
 
     it('declares the workspace as its owner answers it, only over the selection that was seen', async () => {
-      const w = askingTo('throws', ok, { check: async () => found })
+      const w = askingTo('throws', ok, { workspaces: { check: async () => found } })
       const to = { kind: 'resource', ref: member({}) } as const
       const seen = { ...to, name: 'shop' }
       expect(await w.consumers.select(ASKER, PERSON, 'ses_1', to, 'call-9', seen)).toEqual({
@@ -418,7 +499,13 @@ describe('the consumers port: asking a session to change its selection', () => {
       const to = { kind: 'resource', ref: member({}) } as const
       const gone = { check: async () => ({ kind: 'refused', reason: 'not-permitted' }) as const }
       expect(
-        await askingTo(SELECTABLE, ok, gone).consumers.select(ASKER, PERSON, 'ses_1', to, 'r'),
+        await askingTo(SELECTABLE, ok, { workspaces: gone }).consumers.select(
+          ASKER,
+          PERSON,
+          'ses_1',
+          to,
+          'r',
+        ),
       ).toEqual({ kind: 'refused', reason: 'not-permitted' })
       expect(
         await askingTo(SELECTABLE, ok).consumers.select(ASKER, PERSON, 'ses_1', to, 'r'),
@@ -427,6 +514,38 @@ describe('the consumers port: asking a session to change its selection', () => {
         reason: 'the workspace cannot tell now whether it can be used',
       })
     })
+  })
+
+  it('answers done only once it is on disk, and unknown when it does not get there', async () => {
+    const w = askingTo(SELECTABLE, ok)
+    await w.consumers.select(ASKER, PERSON, 'ses_1', TO_DRB, 'r')
+    expect(w.order).toEqual(['change', 'disk'])
+    const lost = askingTo(SELECTABLE, ok, { onDisk: false })
+    expect(await lost.consumers.select(ASKER, PERSON, 'ses_1', TO_DRB, 'r')).toEqual({
+      kind: 'unknown',
+    })
+  })
+
+  it('knows what was done under the same request before, though the DRB is another revision or not in use since', async () => {
+    const other = fail({ kind: 'conflict', operation: 'o' }) as never
+    const gone: DrbTargetCheck = { kind: 'refused', reason: 'not-in-use' }
+    const ask = async (check: DrbTargetCheck, answer: Changed, more: More) =>
+      askingTo(check, answer, more).consumers.select(ASKER, PERSON, 'ses_1', TO_DRB, 'r')
+    expect(await ask(SELECTABLE, other, { done: true })).toEqual({ kind: 'done' })
+    expect(await ask(gone, ok, { done: true })).toEqual({ kind: 'done' })
+    expect(await ask(SELECTABLE, other, { done: true, onDisk: false })).toEqual({ kind: 'unknown' })
+    expect(await ask(SELECTABLE, other, { done: false })).toEqual({ kind: 'unknown' })
+    expect(await ask(SELECTABLE, other, { done: 'away' })).toEqual({ kind: 'unknown' })
+  })
+
+  it('is asked as the session itself, in the name of who asked first, when nobody waits for it any more', async () => {
+    const w = askingTo(SELECTABLE, ok)
+    const nobody = { tenant: TENANT, principal: null }
+    expect(await w.consumers.select(nobody, PERSON, 'ses_1', TO_DRB, 'r')).toEqual({ kind: 'done' })
+    expect(w.checks).toMatchObject([{ principal: 'the-session' }])
+    expect(w.changes).toMatchObject([
+      { principal: 'the-session', declaration: { by: { who: 'person', session: 'this' } } },
+    ])
   })
 
   it('answers changed when the session selects something else since', async () => {

@@ -26,6 +26,8 @@ export type CloseCommand = Readonly<{
   seenSeq: number
   /** The calls made through it that had not ended when the impact was read. */
   unsettled: readonly string[]
+  /** The system releases it because nobody uses it: only while it is for one consumer, which is not still to select it. */
+  unused?: true
   by: Actor
   at: Instant
 }>
@@ -33,7 +35,7 @@ export type CloseResult =
   | Readonly<{ kind: 'closed'; drb: Drb; before: Drb; wasOpen: boolean; holders: readonly DrbId[] }>
   | Readonly<{ kind: 'already' }>
   | Extract<Decision, { kind: 'refused' }>
-  | Readonly<{ kind: 'refused'; refusal: Refusal<'only-for-another'>; basis?: never }>
+  | Readonly<{ kind: 'refused'; refusal: Refusal<'only-for-another' | 'in-use'>; basis?: never }>
 
 const RECORD_PAGE = 1000
 
@@ -41,12 +43,18 @@ function operationSince(txn: DrbTxn, drb: DrbId, seenSeq: number): boolean {
   return txn.records(drb, seenSeq, RECORD_PAGE).some(entry => entry.what.kind === 'operation')
 }
 
+const IN_USE = refusal('in-use', 'it is not only for one consumer, or is still to be selected', '')
+const isUnused = (txn: DrbTxn, drb: Drb | undefined): boolean =>
+  drb?.definition.onlyFor !== undefined &&
+  !txn.outbox().some(item => item.kind === 'select' && item.drb === drb.id)
+
 /** Releases or deletes a DRB in one commit: its life, the record, a snapshot of each operation that has not ended, and what is owed to those that subscribed to it and to the DRBs that hold it. An operation recorded after the impact was read makes the confirmed basis stale. / */
 export function closeDrb(txn: DrbTxn, command: CloseCommand): CloseResult {
   const { action, id, confirmed, seenSeq, by, at } = command
   const drb = txn.drb(id) ?? undefined
   const barred = barredFrom(drb, by)
   if (barred !== null) return { kind: 'refused', refusal: barred }
+  if (command.unused === true && !isUnused(txn, drb)) return { kind: 'refused', refusal: IN_USE }
   const stale = drb?.life.state === 'open' && operationSince(txn, id, seenSeq)
   const decision = decideClose(
     action,

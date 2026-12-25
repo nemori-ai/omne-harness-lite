@@ -149,12 +149,14 @@ export type SleepCommand = Readonly<{
 }>
 export type SleepResult =
   | Readonly<{ kind: 'changed' | 'already'; drb: Drb }>
-  | Readonly<{ kind: 'refused'; refusal: Refusal<'not-found' | 'released'> }>
+  | Readonly<{ kind: 'refused'; refusal: Refusal<'not-found' | 'released' | 'only-for-another'> }>
 
 export function sleepDrb(txn: DrbTxn, { id, to, by, at }: SleepCommand): SleepResult {
   const drb = txn.drb(id)
   const admission = admit(to === 'sleeping' ? 'sleep' : 'wake', standingOf(drb ?? undefined))
   if (admission.kind === 'refused') return { kind: 'refused', refusal: admission.refusal }
+  const barred = barredFrom(drb ?? undefined, by)
+  if (barred !== null) return { kind: 'refused', refusal: barred }
   if (admission.kind === 'idempotent') return { kind: 'already', drb: drb as Drb }
   const next: Drb = { ...(drb as Drb), life: { state: 'open', sleep: to }, updatedAt: at }
   txn.putDrb(next)

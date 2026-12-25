@@ -31,6 +31,7 @@
 - `CloseResult` · `release.d.ts`
 - `Closed` · `services.d.ts`
 - `Consumer` · `ports.d.ts`
+- `ConsumerStands` · `ports.d.ts`
 - `Consumers` · `ports.d.ts`
 - `Contribution` · `resource.d.ts`
 - `CreateInput` · `services.d.ts`
@@ -103,6 +104,8 @@
 - `NewMember` · `services.d.ts`
 - `NoteInput` · `services.d.ts`
 - `Noted` · `services.d.ts`
+- `OnlyForFacts` · `only-for.d.ts`
+- `OnlyForStep` · `only-for.d.ts`
 - `Opened` · `kept.d.ts`
 - `Operation` · `lifecycle.d.ts`
 - `OperationSource` · `resource.d.ts`
@@ -110,6 +113,7 @@
 - `OperationView` · `services.d.ts`
 - `OutboxItem` · `services.d.ts`
 - `Outcome` · `services.d.ts`
+- `OwnItem` · `services.d.ts`
 - `PendingSettle` · `services.d.ts`
 - `PlacedChange` · `adjust.d.ts`
 - `PlacedMember` · `adjust.d.ts`
@@ -168,6 +172,7 @@
 - `decideAdjust` · `adjust.d.ts`
 - `decideClose` · `release.d.ts`
 - `decideIdle` · `idle.d.ts`
+- `decideOnlyFor` · `only-for.d.ts`
 - `decideRequest` · `record.d.ts`
 - `definitionProblem` · `limits.d.ts`
 - `definitionSchema` · `values.d.ts`
@@ -262,6 +267,7 @@ export type Change = Readonly<{
 }>;
 type Placed<T> = T & Readonly<{
     directory?: true;
+    bars?: true;
 }>;
 export type PlacedMember = Placed<Readonly<{
     ref: ResourceRef;
@@ -427,6 +433,7 @@ export type SelectedMember = Readonly<{
     ref: ResourceRef;
     role: Role;
     directory?: true;
+    bars?: true;
     gave: Given;
 }>;
 export type Lacking = Readonly<{
@@ -550,6 +557,7 @@ export * from './kept.ts';
 export * from './lifecycle.ts';
 export * from './limits.ts';
 export * from './naming.ts';
+export * from './only-for.ts';
 export type * from './ports.ts';
 export * from './record.ts';
 export * from './release.ts';
@@ -648,6 +656,22 @@ export declare const UNNAMED_MEMBER: Readonly<{
 export declare function barredFrom(drb: Drb | undefined, by: Actor): Refusal<'only-for-another'> | null;
 ```
 
+## 声明文件 `only-for.d.ts`
+
+```ts
+import type { ConsumerStands } from './ports.ts';
+import type { DrbId } from './values.ts';
+export type OnlyForFacts = Readonly<{
+    drb: DrbId;
+    sleeping: boolean;
+    owed: boolean;
+    stands: ConsumerStands;
+    others: boolean;
+}>;
+export type OnlyForStep = 'stay' | 'sleep' | 'wake' | 'release';
+export declare function decideOnlyFor({ drb, sleeping, owed, stands, others }: OnlyForFacts): OnlyForStep;
+```
+
 ## 声明文件 `ports.d.ts`
 
 ```ts
@@ -667,6 +691,13 @@ export type Consumer = Readonly<{
     ref: string;
     idleSince: Instant | null;
 }>;
+export type ConsumerStands = Readonly<{
+    kind: 'absent';
+}> | Readonly<{
+    kind: 'there';
+    archived: boolean;
+    selected: Selected;
+}>;
 export interface Consumers {
     using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>;
     select(asker: Asker, by: Actor, consumer: string, to: Selecting, request: string, seen?: Selected): Promise<PortAnswer | Readonly<{
@@ -675,6 +706,7 @@ export interface Consumers {
     selectable(asker: Asker, ref: ResourceRef): Promise<PortRead<boolean>>;
     opens(change: WriteChange): Opened;
     selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>;
+    stands(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerStands>>;
 }
 export type PortAnswer = Readonly<{
     kind: 'done';
@@ -867,6 +899,7 @@ export type Resolved = Readonly<{
     state: 'found';
     title: string;
     describe: string;
+    bars?: true;
 }> | Readonly<{
     state: 'not-found';
 }> | Readonly<{
@@ -1044,6 +1077,15 @@ export type OutboxItem = Readonly<{
     at: Instant;
 }> | Readonly<{
     id: string;
+    kind: 'select';
+    drb: DrbId;
+    consumer: string;
+    scope: string;
+    request: string;
+    by: Actor;
+    at: Instant;
+}> | Readonly<{
+    id: string;
     kind: 'unsubscribe-members';
     drb: DrbId;
     at: Instant;
@@ -1057,6 +1099,11 @@ export type OutboxItem = Readonly<{
     words: string;
     at: Instant;
     outers?: readonly DrbId[];
+}>;
+export type OwnItem = Readonly<{
+    kind: 'subscriptions' | 'unsubscribe-members';
+}> | Extract<OutboxItem, {
+    kind: 'select';
 }>;
 export type PendingSettle = Readonly<{
     drb: DrbId;
@@ -1230,6 +1277,7 @@ export interface DrbClose {
 export type IdleSweep = Readonly<{
     slept: readonly DrbId[];
     woke: readonly DrbId[];
+    released: readonly DrbId[];
     unread: readonly Readonly<{
         drb: DrbId;
         reason: string;
@@ -1262,7 +1310,7 @@ export interface DrbSelections {
 export interface DrbOutbox {
     pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>;
     handed(tenant: TenantId, id: string): Promise<PortAnswer>;
-    settle(tenant: TenantId, kind: OutboxItem['kind']): Promise<PortAnswer>;
+    settle(tenant: TenantId, item: OwnItem): Promise<PortAnswer>;
 }
 export type DrbServices = Readonly<{
     manage: DrbManage;
@@ -1426,6 +1474,7 @@ export declare const memberSchema: z.ZodReadonly<z.ZodObject<{
         purpose: z.ZodString;
     }, z.core.$strict>>;
     directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+    bars: z.ZodExactOptional<z.ZodLiteral<true>>;
 }, z.core.$strict>>;
 export type Member = z.infer<typeof memberSchema>;
 export type MemberPath = readonly MemberId[];
@@ -1464,6 +1513,7 @@ export declare const definitionSchema: z.ZodUnion<readonly [
                 purpose: z.ZodString;
             }, z.core.$strict>>;
             directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            bars: z.ZodExactOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>>>;
         sleep: z.ZodDiscriminatedUnion<[
             z.ZodReadonly<z.ZodObject<{
@@ -1494,6 +1544,7 @@ export declare const definitionSchema: z.ZodUnion<readonly [
                 purpose: z.ZodString;
             }, z.core.$strict>>;
             directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+            bars: z.ZodExactOptional<z.ZodLiteral<true>>;
         }, z.core.$strict>>>>;
         sleep: z.ZodDiscriminatedUnion<[
             z.ZodReadonly<z.ZodObject<{
@@ -1594,6 +1645,7 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                     purpose: z.ZodString;
                 }, z.core.$strict>>;
                 directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+                bars: z.ZodExactOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>>>;
             sleep: z.ZodDiscriminatedUnion<[
                 z.ZodReadonly<z.ZodObject<{
@@ -1624,6 +1676,7 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                     purpose: z.ZodString;
                 }, z.core.$strict>>;
                 directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+                bars: z.ZodExactOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>>>;
             sleep: z.ZodDiscriminatedUnion<[
                 z.ZodReadonly<z.ZodObject<{
@@ -1654,6 +1707,7 @@ export declare const drbSchema: z.ZodReadonly<z.ZodObject<{
                     purpose: z.ZodString;
                 }, z.core.$strict>>;
                 directory: z.ZodExactOptional<z.ZodLiteral<true>>;
+                bars: z.ZodExactOptional<z.ZodLiteral<true>>;
             }, z.core.$strict>>>>;
             sleep: z.ZodDiscriminatedUnion<[
                 z.ZodReadonly<z.ZodObject<{

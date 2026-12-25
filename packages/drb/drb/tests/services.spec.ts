@@ -567,7 +567,7 @@ describe('using, handing over and ending a DRB', () => {
     expect([passes, after, await users(a), w.ports.subscribed.get(a)]).toEqual([
       [0, 1].map(() => ({
         kind: 'done',
-        value: { slept: [], woke: [], unread: [], due: null, asleep: 0 },
+        value: { slept: [], woke: [], released: [], unread: [], due: null, asleep: 0 },
       })),
       [
         [

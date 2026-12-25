@@ -15,6 +15,7 @@ import {
 import { directoryKind, storeOnlyFor } from '../src/testing/index.ts'
 import { AGENT, ASKER, codeOf, dir, inner, PERSON, role, TENANT, valueOf, world } from './world.ts'
 
+const SYSTEM: Actor = { kind: 'system', component: 'drb.idle-check' }
 const HERE = 'session-1'
 const THERE = 'session-2'
 const reads = (path: string) => markReadonly(dir(path), true)
@@ -476,20 +477,15 @@ describe('the request key of a change and the version it was asked over', () => 
     expect(await w.shown()).toEqual(['/a'])
   })
 
-  it('has a session select it again that lost it since, unless it selected something else', async () => {
-    const w = await standing('nothing')
+  it('asks the session no more once it answered: the same key says what it came to, whatever was selected since', async () => {
+    const w = await standing('resource')
     const { seen } = await w.read()
     const key = { request: 'key', seen }
     const first = valueOf(await w.change(OPERATIONS.attach, key))
-    w.ports.forget(HERE)
-    expect(await w.shown()).toEqual([])
-    expect(valueOf(await w.change(OPERATIONS.attach, key))).toEqual(first)
-    expect(await w.shown()).toEqual(['/c'])
-    w.ports.forget(HERE)
+    w.ports.selected.delete(HERE)
     w.ports.resources.set(HERE, D)
-    expect(codeOf(await w.change(OPERATIONS.attach, key))).toBe('changed-since')
-    w.ports.answers.select = { kind: 'refused', reason: 'it is archived' }
     expect(valueOf(await w.change(OPERATIONS.attach, key))).toEqual(first)
+    expect([await w.shown(), w.ports.selecting.length]).toEqual([['/d'], 1])
   })
 
   it('stays unknown while the session does not know, and comes to the one that was made when asked again', async () => {
@@ -507,6 +503,96 @@ describe('the request key of a change and the version it was asked over', () => 
       (done.stands as { drb: DrbId }).drb,
     ])
     expect(await w.shown()).toEqual(['/a', '/c'])
+  })
+
+  it('is finished without the asker once the session answers, as who asked for it', async () => {
+    const w = await standing('resource')
+    const { seen } = await w.read()
+    const key = { request: 'key', seen }
+    w.ports.answers.select = { kind: 'unknown' }
+    expect(await w.change(OPERATIONS.attach, key)).toEqual({ kind: 'unknown' })
+    await w.drain()
+    expect(await w.shown()).toEqual(['/a'])
+    w.ports.answers.select = { kind: 'done' }
+    await w.drain()
+    expect(await w.shown()).toEqual(['/a', '/c'])
+    expect(new Set(w.ports.selecting.map(each => each.by))).toEqual(new Set(['person']))
+    const asked = w.ports.selecting.length
+    await w.drain()
+    expect(valueOf(await w.change(OPERATIONS.attach, key)).changed).toBe(true)
+    expect(w.ports.selecting).toHaveLength(asked)
+  })
+
+  it('waits its turn: what one of two finishes, the other does not ask for again', async () => {
+    const w = await standing('resource')
+    const { seen } = await w.read()
+    const key = { request: 'key', seen }
+    const real = w.ports.ports().consumers!
+    let drained: Promise<unknown> | undefined
+    w.ports.over({
+      consumers: {
+        ...real,
+        async select(...asked) {
+          drained ??= w.drain()
+          await new Promise(resolve => setTimeout(resolve, 5))
+          return real.select(...asked)
+        },
+      },
+    })
+    expect(valueOf(await w.change(OPERATIONS.attach, key)).changed).toBe(true)
+    await drained
+    expect(w.ports.selecting).toHaveLength(1)
+  })
+
+  it.each([
+    ['refuses', 'refused-by-consumer'],
+    ['selects something else since', 'changed-since'],
+  ])(
+    'leaves nothing behind when the session %s: what was made for it is released',
+    async (how, code) => {
+      const w = await standing('resource')
+      const { seen } = await w.read()
+      w.ports.answers.select = { kind: 'unknown' }
+      await w.change(OPERATIONS.attach, { request: 'key', seen })
+      w.ports.answers.select =
+        how === 'refuses' ? { kind: 'refused', reason: 'it is archived' } : { kind: 'done' }
+      if (how !== 'refuses') w.ports.resources.set(HERE, D)
+      await w.drain()
+      const live = await w.store.live(TENANT)
+      const [made] = live.kind === 'read' ? live.value : []
+      expect(made?.life).toMatchObject({ state: 'released', by: { kind: 'system' } })
+      const last = valueOf(await w.services.manage.history(ASKER, made!.id, 0, 9)).at(-1)
+      expect(last).toMatchObject({ what: { kind: 'released' }, by: { kind: 'system' } })
+      expect(codeOf(await w.change(OPERATIONS.attach, { request: 'key', seen }))).toBe(code)
+    },
+  )
+
+  it('leaves what was made when others use it by then, or who does cannot be read, for the next pass', async () => {
+    for (const silent of [false, true]) {
+      const w = await standing('resource')
+      const { seen } = await w.read()
+      w.ports.answers.select = { kind: 'unknown' }
+      await w.change(OPERATIONS.attach, { request: 'key', seen })
+      const live = await w.store.live(TENANT)
+      const made = live.kind === 'read' ? live.value[0]!.id : ('' as DrbId)
+      const real = w.ports.ports().consumers!
+      if (silent)
+        w.ports.over({
+          consumers: { ...real, using: async () => ({ kind: 'unavailable', reason: 'away' }) },
+        })
+      else w.ports.selected.set(THERE, made)
+      w.ports.answers.select = { kind: 'refused', reason: 'it is archived' }
+      await w.drain()
+      const state = async () => {
+        const read = await w.store.get(TENANT, made)
+        return read.kind === 'read' ? read.value?.life.state : read.kind
+      }
+      expect(await state()).toBe('open')
+      w.ports.over({})
+      w.ports.selected.delete(THERE)
+      valueOf(await w.services.close.idle(ASKER, SYSTEM))
+      expect(await state()).toBe('released')
+    }
   })
 
   it('says the session refused, and why, and answers that again', async () => {

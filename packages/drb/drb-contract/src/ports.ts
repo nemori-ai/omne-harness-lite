@@ -18,7 +18,11 @@ export type PortRead<T> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type Consumer = Readonly<{ ref: string; idleSince: Instant | null }>
-/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change; given what the asker saw, one that changed since is left as it is. */
+/** Where one consumer stands. An archived one still selects what it selected. */
+export type ConsumerStands =
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'there'; archived: boolean; selected: Selected }>
+/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change, whatever became of the target since; given what the asker saw, one that changed since is left as it is. What it answers holds after a stop. */
 export interface Consumers {
   using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>
   select(
@@ -32,6 +36,7 @@ export interface Consumers {
   selectable(asker: Asker, ref: ResourceRef): Promise<PortRead<boolean>>
   opens(change: WriteChange): Opened
   selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>
+  stands(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerStands>>
 }
 
 export type PortAnswer =
@@ -96,7 +101,6 @@ export type KindLookup =
   | Readonly<{ kind: 'registered'; resource: ResourceKind }>
   | Readonly<{ kind: 'absent' }>
 
-/** The point `drb.resources` as a tenant reads it now. */
 export interface ResourceKinds {
   lookup(name: string, tenant: TenantId): KindLookup
   list(tenant: TenantId): readonly Readonly<{ name: string; resource: ResourceKind }>[] | undefined

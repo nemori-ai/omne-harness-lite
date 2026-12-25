@@ -1,103 +1,37 @@
 import assert from 'node:assert/strict'
 import {
   intentKey,
-  markReadonly,
-  refusal,
   wantedKey,
-  DRB_KIND,
-  type Actor,
-  type DrbId,
   type Feed,
-  type Instant,
   type Intent,
-  type Kept,
   type MemberId,
-  type Naming,
   type PendingSettle,
   type ResourceRef,
   type SettleEvent,
-  type TenantId,
   type Written,
 } from '@omne-harness/drb-contract'
-import type { DrbStore, StoreAnswer, StoreRead } from '../store.ts'
-import type { AttachRecord } from '../transactions/attach.ts'
-import type { CloseCommand } from '../transactions/close.ts'
 import type { CreateCommand } from '../transactions/manage.ts'
 import type { SubscriptionCommand } from '../transactions/subscribe.ts'
-import type { AdoptedSelection } from '../txn.ts'
-
-export type StoreCase = Readonly<{
-  name: string
-  run(create: () => Promise<DrbStore>): Promise<void>
-}>
-
-const T1 = 'tenant-1' as TenantId
-const T2 = 'tenant-2' as TenantId
-const BY: Actor = { kind: 'agent', principal: 'p1', consumer: 'session-1' }
-const PERSON: Actor = { kind: 'person', principal: 'p1' }
-const at = (minute: number) => `2026-11-30T09:${String(minute).padStart(2, '0')}:00.000Z` as Instant
-const id = (name: string) => `drb_${name.padStart(8, '0')}` as DrbId
-const m = (n: number) => `m${String(n)}` as MemberId
-const dir = (path: string): ResourceRef => ({ kind: 'workspace', identity: path })
-const inner = (name: string): ResourceRef => ({ kind: DRB_KIND, identity: id(name) })
-const ROLE = { name: 'part', purpose: '' }
-
-function committed<T>(answer: StoreAnswer<T>): T {
-  assert.equal(answer.kind, 'committed')
-  return (answer as Extract<StoreAnswer<T>, { kind: 'committed' }>).value
-}
-function value<T>(read: StoreRead<T>): T {
-  assert.equal(read.kind, 'read')
-  return (read as Extract<StoreRead<T>, { kind: 'read' }>).value
-}
-
-const creation = (
-  name: string,
-  refs: readonly ResourceRef[] = [],
-  more: Partial<Omit<CreateCommand, keyof Naming>> & Readonly<{ title?: string }> = {},
-): CreateCommand => ({
-  id: id(name),
-  tenant: T1,
-  title: `Title ${name}`,
-  purpose: `for ${name}`,
-  scope: '',
-  members: refs.map(ref => ({ ref, role: ROLE })),
-  sleep: { kind: 'never', reason: 'test' },
-  derivedFrom: null,
-  by: BY,
-  at: at(1),
-  request: `req-${name}`,
-  intent: `intent-${name}`,
-  ...more,
-})
-const closing = (name: string, more: Partial<CloseCommand> = {}): CloseCommand => ({
-  action: 'release',
-  id: id(name),
-  confirmed: 'basis',
-  current: 'basis',
-  seenSeq: 1,
-  unsettled: [],
-  by: PERSON,
-  at: at(9),
-  ...more,
-})
-const operation = (name: string, request: string | null, intent = 'i1', minute = 2) => ({
-  drb: id(name),
-  member: [m(1)],
-  operation: 'write',
-  request,
-  intent,
-  by: BY,
-  at: at(minute),
-})
-
-const adoption = (name: string, revision: number, source: string): AdoptedSelection => ({
-  drb: id(name),
-  revision,
-  roots: [{ directory: `/${source}`, name: source, writable: true, scope: null, from: [m(1)] }],
-  layer: [{ key: `workspace:${source}`, source: { kind: 'workspace', at: source }, from: [m(1)] }],
-  lacking: [{ from: [m(2), m(1)], name: 'docs', reason: 'its disk is away' }],
-})
+import {
+  T1,
+  T2,
+  BY,
+  PERSON,
+  at,
+  id,
+  m,
+  dir,
+  inner,
+  ROLE,
+  committed,
+  value,
+  creation,
+  closing,
+  operation,
+  adoption,
+  type StoreCase,
+} from './store-cases.ts'
+import { attachConformance } from './attach-conformance.ts'
 
 export const storeConformance: readonly StoreCase[] = [
   {
@@ -889,83 +823,5 @@ export const storeConformance: readonly StoreCase[] = [
       })
     },
   },
-  {
-    name: 'a change of what is attached is one commit: the DRB, what is kept and the key, or none of them; how it ended is kept once',
-    async run(create) {
-      const store = await create()
-      const {
-        request: _request,
-        intent: _intent,
-        by,
-        at: when,
-        ...drb
-      } = creation('a', [dir('/w1')])
-      const reading = markReadonly(dir('/w9'), true)
-      const kept = { ref: reading, name: 'ref', directory: '/w9' }
-      const record: AttachRecord = {
-        done: { changed: true, stands: { kind: 'drb', drb: drb.id }, unfinished: [] },
-        expected: { kind: 'none', emptied: false },
-        made: drb.id,
-        ended: { kind: 'open' },
-      }
-      const command = {
-        scope: 'attached/s1',
-        request: 'k1',
-        intent: 'one',
-        by,
-        at: when,
-        put: { kind: 'make', drb },
-        record,
-        keeps: [{ consumers: ['s1'], put: [kept], drop: [] }],
-      } as const
-      assert.deepEqual(committed(await store.attach(T1, command)), { kind: 'recorded', record })
-      const other = { ...command, put: { kind: 'make', drb: { ...drb, id: id('b') } } } as const
-      assert.deepEqual(committed(await store.attach(T1, other)), { kind: 'recalled', record })
-      const conflict = committed(await store.attach(T1, { ...command, intent: 'two' }))
-      assert.equal(conflict.kind === 'refused' && conflict.refusal.code, 'request-conflict')
-      assert.deepEqual(
-        value(await store.live(T1)).map(each => each.id),
-        [drb.id],
-      )
-
-      const stale = {
-        ...command,
-        request: 'k2',
-        put: { kind: 'adjust', id: drb.id, expected: 7, change: { remove: [m(1)] } },
-        keeps: [{ consumers: ['s1'], put: [], drop: [reading] }],
-      } as const
-      assert.deepEqual(committed(await store.attach(T1, stale)), { kind: 'stale' })
-      assert.equal(value(await store.request(T1, 'attached/s1', 'k2')), null)
-      assert.deepEqual(value(await store.kept(T1, 's1')), [kept])
-
-      const ended = { kind: 'done' } as const
-      const end = { scope: 'attached/s1', request: 'k1', ended }
-      committed(await store.attachEnd(T1, end))
-      const refused = { kind: 'refused', refusal: refusal('late', 'too late', 'nothing') } as const
-      committed(await store.attachEnd(T1, { ...end, ended: refused }))
-      const { result } = value(await store.request(T1, 'attached/s1', 'k1'))!
-      assert.deepEqual(result, { ...record, ended })
-      assert.equal(value(await store.request(T2, 'attached/s1', 'k1')), null)
-    },
-  },
-  {
-    name: 'a place for reading only that left is kept for each session, once, with where it was last told, until it is dropped',
-    async run(create) {
-      const store = await create()
-      const [one, two] = [markReadonly(dir('/w1'), true), markReadonly(dir('/w2'), true)]
-      const kept = (ref: ResourceRef, directory: string | null) => ({ ref, name: 'ref', directory })
-      const keep = async (
-        consumers: readonly string[],
-        put: readonly Kept[],
-        drop: readonly ResourceRef[] = [],
-      ) => void committed(await store.keep(T1, [{ consumers, put, drop }]))
-      await keep(['s1', 's2'], [kept(two, '/b'), kept(one, '/a')])
-      await keep(['s1'], [kept(two, null)])
-      assert.deepEqual(value(await store.kept(T1, 's1')), [kept(one, '/a'), kept(two, '/b')])
-      await keep(['s1'], [kept(two, '/moved')], [dir('/w1')])
-      assert.deepEqual(value(await store.kept(T1, 's1')), [kept(two, '/moved')])
-      assert.deepEqual(value(await store.kept(T1, 's2')), [kept(one, '/a'), kept(two, '/b')])
-      assert.deepEqual(value(await store.kept(T2, 's2')), [])
-    },
-  },
+  ...attachConformance,
 ]

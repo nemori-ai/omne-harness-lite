@@ -59,6 +59,7 @@ import { refused } from './outcome.ts'
 import { createAttached } from './services/attached.ts'
 import { createClose } from './services/close.ts'
 import type { DrbDependencies } from './services/context.ts'
+import { selectOwed } from './services/finish.ts'
 import { createManage } from './services/manage.ts'
 import { createOperate } from './services/operate.ts'
 import { createSelection } from './services/selection.ts'
@@ -112,10 +113,10 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
           ? { kind: 'unknown' }
           : { kind: 'unavailable', reason: 'the DRB storage did not commit' }
       },
-      async settle(tenant, kind): Promise<PortAnswer> {
-        if (kind !== 'subscriptions' && kind !== 'unsubscribe-members') return { kind: 'done' }
-        return settlingOf(deps).owed(tenant, kind)
-      },
+      settle: (tenant, item): Promise<PortAnswer> =>
+        item.kind === 'select'
+          ? selectOwed(deps, { tenant, principal: null }, item)
+          : settlingOf(deps).owed(tenant, item.kind),
     },
   }
 }

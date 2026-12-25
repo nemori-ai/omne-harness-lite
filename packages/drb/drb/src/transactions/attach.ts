@@ -10,6 +10,7 @@ import {
   type Selected,
 } from '@omne-harness/drb-contract'
 import type { DrbTxn } from '../txn.ts'
+import { closeDrb, type CloseCommand, type CloseResult } from './close.ts'
 import { keep } from './keep.ts'
 import {
   adjustDrb,
@@ -35,7 +36,7 @@ export type AttachResult =
   | Readonly<{ kind: 'refused'; refusal: Refusal<'request-conflict'> | AdjustRefusal | NewRefusal }>
 
 export type AttachCommand = Readonly<{
-  /** The scope of the request key: a key is one change within it. */
+  consumer: string
   scope: string
   request: string
   intent: string
@@ -49,9 +50,11 @@ export type AttachCommand = Readonly<{
   keeps: readonly Keeps[]
 }>
 
-/** Writes what a change of what is attached needs in this storage, and what it came to, in one commit: the same key with the same intent answers that and writes nothing. */
+const owedAs = (scope: string, request: string) => `select:${JSON.stringify([scope, request])}`
+
+/** Writes what a change of what is attached needs in this storage, what it came to, and that the consumer is still to select what was made, in one commit: the same key with the same intent answers that and writes nothing. */
 export function attach(txn: DrbTxn, command: AttachCommand): AttachResult {
-  const { scope, request, intent, by, at, put, record, keeps } = command
+  const { consumer, scope, request, intent, by, at, put, record, keeps } = command
   const before = txn.request(scope, request)
   if (before !== null) {
     const known = decideRequest([{ request, intent: before.intent, call: null }], request, intent)
@@ -72,6 +75,19 @@ export function attach(txn: DrbTxn, command: AttachCommand): AttachResult {
         : { kind: 'refused', refusal: result.refusal }
   }
   keep(txn, keeps)
+  if (record.made !== null) {
+    const drb = record.made
+    txn.putOutbox({
+      id: owedAs(scope, request),
+      kind: 'select',
+      drb,
+      consumer,
+      scope,
+      request,
+      by,
+      at,
+    })
+  }
   txn.putRequest(scope, request, { intent, result: record as unknown as Json })
   return { kind: 'recorded', record }
 }
@@ -80,14 +96,18 @@ export type AttachEndCommand = Readonly<{
   scope: string
   request: string
   ended: Exclude<AttachRecord['ended'], { kind: 'open' }>
+  /** The DRB made for it, when nobody uses it. */
+  release: CloseCommand | null
 }>
 
-/** Writes how the consumer answered, once: the same key answers that from here on. */
-export function endAttach(txn: DrbTxn, { scope, request, ended }: AttachEndCommand): null {
+/** Writes how the consumer answered, once: the same key answers that from here on, and what was made and not selected is released in the same commit. */
+export function endAttach(txn: DrbTxn, command: AttachEndCommand): CloseResult | null {
+  const { scope, request, ended, release } = command
   const kept = txn.request(scope, request)
   if (kept === null) return null
   const record = kept.result as unknown as AttachRecord
-  if (record.ended.kind === 'open')
-    txn.putRequest(scope, request, { ...kept, result: { ...record, ended } as unknown as Json })
-  return null
+  if (record.ended.kind !== 'open') return null
+  txn.putRequest(scope, request, { ...kept, result: { ...record, ended } as unknown as Json })
+  txn.dropOutbox(owedAs(scope, request))
+  return release === null ? null : closeDrb(txn, release)
 }

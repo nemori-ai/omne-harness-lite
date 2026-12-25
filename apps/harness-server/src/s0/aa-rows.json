@@ -667,7 +667,9 @@
       "row": "drb-session",
       "names": [
         "drbPrincipal",
-        "sessionWorkPrincipals"
+        "sessionWorkPrincipals",
+        "principalVerifier",
+        "principalIssuer"
       ]
     },
     {
@@ -3569,7 +3571,7 @@
           "scenario": "—"
         },
         {
-          "name": "SESSION_REFUSALS",
+          "name": "REFUSALS",
           "kind": "固定的",
           "scope": "进程",
           "scenario": "—"
@@ -3582,6 +3584,12 @@
         },
         {
           "name": "chains",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

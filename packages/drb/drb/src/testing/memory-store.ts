@@ -172,9 +172,11 @@ export type MemoryStore = DrbStore &
     facts(tenant: TenantId): TenantFacts
   }>
 
-/** The repository in memory: every script runs on a copy of the tenant's facts that is kept only when it returns. */
-export function createMemoryStore(): MemoryStore {
-  const tenants = new Map<TenantId, TenantFacts>()
+/** The repository in memory, empty or over facts another one had: every script runs on a copy of the tenant's facts that is kept only when it returns. */
+export function createMemoryStore(
+  from: ReadonlyMap<TenantId, TenantFacts> = new Map(),
+): MemoryStore {
+  const tenants = new Map(from)
   let failing: 'rolled-back' | 'unknown' | null = null
   let blind = false
   let commits = 0
@@ -241,6 +243,10 @@ export function createMemoryStore(): MemoryStore {
         [...facts.drbs.values()].filter(
           drb => drb.life.state === 'open' && drb.definition.onlyFor === consumer,
         ),
+      ),
+    keptFor: tenant =>
+      read(tenant, (_txn, { kept }) =>
+        [...kept].filter(([, places]) => places.length > 0).map(([consumer]) => consumer),
       ),
     kept: (tenant, consumer) => read(tenant, txn => txn.kept(consumer)),
     records: (tenant, drb, after, limit) => read(tenant, txn => txn.records(drb, after, limit)),

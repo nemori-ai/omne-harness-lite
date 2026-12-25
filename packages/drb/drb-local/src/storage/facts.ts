@@ -149,6 +149,11 @@ export function usersOfDrb(port: SqlPort, drb: string): string[] {
   return stillUsing(marks(port, sql, drb)).map(pair => pair.consumer)
 }
 
+export const keptForOf = (port: SqlPort): string[] =>
+  select(port, 'SELECT DISTINCT consumer FROM drb_kept ORDER BY consumer', []).map(([consumer]) =>
+    text.parse(consumer),
+  )
+
 const recordsSql = (where: string) =>
   `SELECT record FROM drb_records WHERE drb = ? AND ${where} ORDER BY seq`
 

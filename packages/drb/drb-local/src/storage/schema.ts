@@ -126,6 +126,16 @@ export const outboxItemSchema = z.discriminatedUnion('kind', [
   z.strictObject({ id: text, kind: z.literal('subscriptions'), at: instantSchema }),
   z.strictObject({
     id: text,
+    kind: z.literal('select'),
+    drb: drbIdSchema,
+    consumer: text,
+    scope: text,
+    request: text,
+    by: actorSchema,
+    at: instantSchema,
+  }),
+  z.strictObject({
+    id: text,
     kind: z.literal('unsubscribe-members'),
     drb: drbIdSchema,
     at: instantSchema,

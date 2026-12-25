@@ -51,7 +51,7 @@ export interface DrbStore {
   dropOutbox(tenant: TenantId, id: string): Promise<StoreAnswer<null>>
   attach(tenant: TenantId, command: AttachCommand): Promise<StoreAnswer<AttachResult>>
   keep(tenant: TenantId, keeps: readonly Keeps[]): Promise<StoreAnswer<null>>
-  attachEnd(tenant: TenantId, command: AttachEndCommand): Promise<StoreAnswer<null>>
+  attachEnd(tenant: TenantId, command: AttachEndCommand): Promise<StoreAnswer<CloseResult | null>>
   adopt(tenant: TenantId, command: AdoptCommand): Promise<StoreAnswer<AdoptResult>>
   subscription(
     tenant: TenantId,
@@ -68,6 +68,7 @@ export interface DrbStore {
   live(tenant: TenantId): Promise<StoreRead<readonly Drb[]>>
   list(tenant: TenantId, query: ListQuery): Promise<StoreRead<Listed>>
   onlyFor(tenant: TenantId, consumer: string): Promise<StoreRead<readonly Drb[]>>
+  keptFor(tenant: TenantId): Promise<StoreRead<readonly string[]>>
   kept(tenant: TenantId, consumer: string): Promise<StoreRead<readonly Kept[]>>
   records(
     tenant: TenantId,

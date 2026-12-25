@@ -58,6 +58,8 @@ export function fakeConsumers(answer: () => PortAnswer) {
   const whole = new Set<string>()
   const taken = new Map<string, PortAnswer>()
   const idle = new Map<string, Instant | null>()
+  const archived = new Set<string>()
+  const gone = new Set<string>()
   let follower: Follow | null = null
   const selectedBy = (consumer: string): Selected => {
     const drb = selected.get(consumer)
@@ -71,7 +73,8 @@ export function fakeConsumers(answer: () => PortAnswer) {
     async using(_tenant: TenantId, drbs: readonly DrbId[]) {
       const using: Consumer[] = []
       for (const [ref, at] of selected)
-        if (at !== null && drbs.includes(at)) using.push({ ref, idleSince: idle.get(ref) ?? null })
+        if (at !== null && drbs.includes(at) && !archived.has(ref) && !gone.has(ref))
+          using.push({ ref, idleSince: idle.get(ref) ?? null })
       return read(using)
     },
     async select(asker, by, consumer, to, request, seen) {
@@ -91,6 +94,16 @@ export function fakeConsumers(answer: () => PortAnswer) {
       return { kind: 'done' }
     },
     selected: async (_tenant, consumer) => read(selectedBy(consumer)),
+    stands: async (_tenant, consumer) =>
+      read(
+        gone.has(consumer)
+          ? ({ kind: 'absent' } as const)
+          : ({
+              kind: 'there',
+              archived: archived.has(consumer),
+              selected: selectedBy(consumer),
+            } as const),
+      ),
     selectable: async (_asker, ref) => read(whole.has(ref.identity)),
     opens: opensOverDirectories,
   }
@@ -101,15 +114,10 @@ export function fakeConsumers(answer: () => PortAnswer) {
     selecting,
     whole,
     idle,
+    archived,
+    gone,
     follow(next: Follow) {
       follower = next
-    },
-    /** The consumer loses what it selected and the request keys it took, as when its last writes were not on disk. */
-    forget(consumer: string) {
-      selected.delete(consumer)
-      resources.delete(consumer)
-      for (const key of taken.keys())
-        if ((JSON.parse(key) as string[])[0] === consumer) taken.delete(key)
     },
   }
 }

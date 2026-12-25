@@ -12,9 +12,8 @@ import {
   type Consumers,
   type DrbId,
   type Outcome,
-  type Refusal,
 } from '@omne-harness/drb-contract'
-import { done, refused, unavailable, uncommitted, unread, UNKNOWN } from '../outcome.ts'
+import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
 import type { AttachCommand, AttachRecord, AttachResult } from '../transactions/attach.ts'
 import { REQUEST_CONFLICT } from '../transactions/manage.ts'
 import { instead, planned, touched, unfinishedIn, type Planned } from './attach-plan.ts'
@@ -23,6 +22,7 @@ import { NO_PORT, type DrbDependencies } from './context.ts'
 import { admitChange } from './guard.ts'
 import { pruneAround } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
+import { finish, inTurn } from './finish.ts'
 
 const ANOTHERS = refused(
   refusal(
@@ -33,17 +33,6 @@ const ANOTHERS = refused(
 )
 
 type Key = Readonly<{ scope: string; request: string; intent: string }>
-
-async function ended(
-  { store }: DrbDependencies,
-  asker: Asker,
-  { scope, request }: Key,
-  how: Exclude<AttachRecord['ended'], { kind: 'open' }>,
-  answer: Outcome<AttachDone>,
-): Promise<Outcome<AttachDone>> {
-  const kept = await store.attachEnd(asker.tenant, { scope, request, ended: how })
-  return kept.kind === 'committed' ? answer : UNKNOWN
-}
 
 async function recalled({ store }: DrbDependencies, asker: Asker, { scope, request, intent }: Key) {
   const kept = await store.request(asker.tenant, scope, request)
@@ -71,44 +60,6 @@ async function written(
 }
 
 export function createAttached(deps: DrbDependencies) {
-  /** Asks the consumer to select what the change came to, under the request key of the change, and keeps how that ended. One that ended is asked again: the consumer recalls the key, or may have lost what it had not yet put on disk. */
-  async function select(
-    consumers: Consumers,
-    asker: Asker,
-    by: Actor,
-    consumer: string,
-    key: Key,
-    record: AttachRecord,
-  ): Promise<Outcome<AttachDone>> {
-    if (record.ended.kind === 'refused') return refused(record.ended.refusal)
-    const { stands } = record.done
-    if (stands === null) return done(record.done)
-    const { expected } = record
-    const before = record.ended.kind === 'done'
-    const answer = await consumers.select(asker, by, consumer, stands, key.request, expected)
-    const refuse = (why: Refusal) =>
-      ended(deps, asker, key, { kind: 'refused', refusal: why }, refused(why))
-    switch (answer.kind) {
-      case 'done':
-        return before
-          ? done(record.done)
-          : ended(deps, asker, key, { kind: 'done' }, done(record.done))
-      case 'changed': {
-        const now = await readNow(deps, consumers, asker, consumer)
-        const since = now.kind === 'done' ? changedSince(now.value) : now
-        return since.kind === 'refused' ? refuse(since.refusal) : since
-      }
-      case 'refused':
-        return before
-          ? done(record.done)
-          : refuse(refusal('refused-by-consumer', answer.reason, 'show says how it stands'))
-      case 'unavailable':
-        return record.made === null ? unavailable(answer.reason) : UNKNOWN
-      case 'unknown':
-        return UNKNOWN
-    }
-  }
-
   /** Writes a plan, judged against what may be written now, and has the consumer select what it came to. */
   async function carried(
     consumers: Consumers,
@@ -138,6 +89,7 @@ export function createAttached(deps: DrbDependencies) {
     const keeps = [keepsOf(sessions.value, by, was, after)]
     const wrote = await written(deps, asker, {
       ...key,
+      consumer: now.consumer,
       by,
       at: deps.clock.now(),
       put,
@@ -146,7 +98,13 @@ export function createAttached(deps: DrbDependencies) {
     })
     if (wrote.kind !== 'done') return wrote
     if (wrote.value.kind !== 'stale')
-      return select(consumers, asker, by, now.consumer, key, wrote.value.record)
+      return finish(
+        deps,
+        consumers,
+        asker,
+        { by, consumer: now.consumer, ...key },
+        wrote.value.record,
+      )
     const since = await readNow(deps, consumers, asker, now.consumer)
     return since.kind === 'done' ? changedSince(since.value) : since
   }
@@ -162,14 +120,17 @@ export function createAttached(deps: DrbDependencies) {
     if (by.kind === 'agent' && by.consumer !== consumer) return ANOTHERS
     const { consumers } = deps.ports()
     if (consumers === undefined) return unavailable(NO_PORT('consumers'))
-    const kept = await recalled(deps, asker, key)
-    if (kept.kind !== 'done') return kept
-    if (kept.value !== null) return select(consumers, asker, by, consumer, key, kept.value)
-    const now = await readNow(deps, consumers, asker, consumer)
-    if (now.kind !== 'done') return now
-    const made = await plan(consumers, now.value)
-    if (made.kind !== 'done') return made
-    return carried(consumers, asker, by, now.value, made.value, key)
+    return inTurn(deps, asker, consumer, async () => {
+      const kept = await recalled(deps, asker, key)
+      if (kept.kind !== 'done') return kept
+      if (kept.value !== null)
+        return finish(deps, consumers, asker, { by, consumer, ...key }, kept.value)
+      const now = await readNow(deps, consumers, asker, consumer)
+      if (now.kind !== 'done') return now
+      const made = await plan(consumers, now.value)
+      if (made.kind !== 'done') return made
+      return carried(consumers, asker, by, now.value, made.value, key)
+    })
   }
 
   return {

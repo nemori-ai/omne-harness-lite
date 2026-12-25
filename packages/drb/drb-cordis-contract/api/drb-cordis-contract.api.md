@@ -75,6 +75,7 @@ export declare const DRB_WRITES: readonly [
     'note',
     'close',
     'attach',
+    'attachEnd',
     'pending',
     'dropOutbox'
 ];

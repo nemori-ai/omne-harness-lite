@@ -546,6 +546,7 @@ export const DRB_WRITES = [
   'note',
   'close',
   'attach',
+  'attachEnd',
   'pending',
   'dropOutbox',
 ] as const

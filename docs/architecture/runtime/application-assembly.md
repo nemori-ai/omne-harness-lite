@@ -649,7 +649,7 @@ flowchart LR
 | `mcp-notification` | `mcpNotificationPrincipal`、`tenantDomainScannerPrincipal` |
 | `canvas` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration` |
 | `drb` | `storage`、`tenantDomainLookup`、`tenantDomainRegistration`、`principalVerifier`、`principalIssuer` |
-| `drb-session` | `drbPrincipal`、`sessionWorkPrincipals` |
+| `drb-session` | `drbPrincipal`、`sessionWorkPrincipals`、`principalVerifier`、`principalIssuer` |
 | `live` | `principalIssuer`、`livePrincipal` |
 | `server-entry` | `principalIssuer`、`principalVerifier`、`identityGovernance` |
 | `identity-access` | `identityGovernance` |
@@ -822,7 +822,7 @@ flowchart LR
 | `session-canvas` | 无 |
 | `media-canvas` | 无 |
 | `drb` | `asleep`（作业／租户／d-gaps）；`busyLater`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`idleLater`（进程自己的／进程／—）；`listeners`（信号／租户／d-gaps）；`pending`（进程自己的／进程／—）；`settleLater`（进程自己的／进程／—）；`settling`（作业／租户／d-gaps）；`wroteWhileSettling`（进程自己的／进程／—） |
-| `drb-session` | `OVER`（固定的／进程／—）；`SESSION_REFUSALS`（固定的／进程／—）；`WORKING`（固定的／进程／—）；`chains`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
+| `drb-session` | `OVER`（固定的／进程／—）；`REFUSALS`（固定的／进程／—）；`WORKING`（固定的／进程／—）；`chains`（进程自己的／进程／—）；`held`（进程自己的／进程／—）；`waiting`（进程自己的／进程／—） |
 | `drb-resources` | 无 |
 | `drb-notification` | `draining`（作业／租户／d-gaps）；`passed`（作业／租户／d-gaps）；`running`（作业／租户／d-gaps） |
 | `live` | `WHY`（固定的／进程／—） |

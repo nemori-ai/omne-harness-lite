@@ -18,7 +18,9 @@ import { defineRow } from '../../row.ts'
 import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
-import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
+import { sessionConsumers, type ConsumerReads } from './consumers.ts'
+import { answerDrbConsumers, sessionSide, type SessionSidePorts } from './session-side.ts'
+import { mayLeave, OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
 import { DRB_ARCHIVE, drbArchiveCarrier } from './archive.ts'
 import { archiveAuthorOf } from './archive-author.ts'
@@ -46,28 +48,37 @@ import {
 
 export const drbSessionConfig = z.strictObject({})
 
+function sessionPorts(ctx: Context): SessionSidePorts {
+  // A selection asked by DRB enters the session as a person's does: through intake.
+  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  const sessions = () => intake.get(sessionKey, false) as SessionService | undefined
+  const readWork = sessionWorkReaderOf(ctx)
+  const pass = outboundGateOf(ctx)
+  return {
+    async principalOf(tenant, session) {
+      if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return undefined
+      return coordinatorPrincipalsOf(ctx)({ tenant, session })
+    },
+    readWork,
+    management: () => sessions()?.management,
+    queryOperation: () => sessions()?.work.queryOperation,
+    onDisk: tenant => mayLeave(pass, scopeOfTenant(tenant)),
+  }
+}
+
 /** Session read the way DRB's consumers port reads it, each service taken at each read. */
 function consumerReads(ctx: Context, system: unknown): ConsumerReads {
   const reader = ctx.intercept(sessionKey, { caller: 'reader' })
-  // A selection asked by DRB enters the session as a person's does: through intake.
-  const intake = ctx.intercept(sessionKey, { caller: 'intake' })
-  const readWork = sessionWorkReaderOf(ctx)
+  const ports = sessionPorts(ctx)
   return {
     system,
+    session: sessionSide(ports, answerDrbConsumers(ctx, ports)),
     targets: drbTargets(ctx),
     workspaces: () => workspaceTargets(ctx),
-    management: () => (intake.get(sessionKey, false) as SessionService | undefined)?.management,
     directory: () =>
       (reader.get(sessionKey, false) as SessionService | undefined)?.directory as
         | SessionDirectory<unknown>
         | undefined,
-    async readWork(tenant, session) {
-      if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return undefined
-      const issued = await coordinatorPrincipalsOf(ctx)({ tenant, session })
-      if ('failure' in issued) return issued
-      const work = await readWork({ principal: issued.ok, tenant, session })
-      return work === undefined || 'failure' in work ? work : { ok: workFactsOf(work.ok) }
-    },
   }
 }
 
@@ -79,7 +90,7 @@ export const drbSessionRow = defineRow({
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [DRB_PRINCIPAL_KEY],
+    injects: [DRB_PRINCIPAL_KEY, OUTBOUND_GATE_KEY],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
@@ -100,7 +111,10 @@ export const drbSessionRow = defineRow({
       ...toolSettingReadsOf(ctx),
       arrivals,
     }
-    const calls = drbProgramCalls(() => runtime()?.queries, createPersonCalls(personPorts))
+    const calls = drbProgramCalls(() => runtime()?.queries, {
+      ...createPersonCalls(personPorts),
+      ofTenant: tenant => holder.personCalls(tenant),
+    })
     const archive = drbArchiveCarrier({
       operate: () => (ctx.get(drbKey) as DrbServices | undefined)?.operate,
       authorOf: archiveAuthorOf({
