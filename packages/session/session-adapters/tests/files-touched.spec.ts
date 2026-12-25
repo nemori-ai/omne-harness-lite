@@ -13,12 +13,22 @@ const given = (result: string) => ({
   reference: 'call-child' as ToolInvocationRef,
   result: result as ToolResultVersion,
   touches: {
-    workspace: 'wsp_1',
-    instance: 'wsi_1',
-    files: [
-      { kind: 'read', atMs: 5, path: 'a', version: null, stamp: null },
-      { kind: 'removed', atMs: 6, path: 'b', isDirectory: false, before: null },
+    instances: [
+      {
+        workspace: 'wsp_1',
+        instance: 'wsi_1',
+        files: [
+          { kind: 'read', atMs: 5, path: 'a', version: null, stamp: null },
+          { kind: 'removed', atMs: 6, path: 'b', isDirectory: false, before: null },
+        ],
+      },
+      {
+        workspace: 'wsp_1',
+        instance: 'wsi_2',
+        files: [{ kind: 'read', atMs: 7, path: 'a', version: null, stamp: null }],
+      },
     ],
+    isWhole: true,
   } as const,
 })
 
@@ -38,7 +48,7 @@ function world(over: Partial<FilesTouchedInput<string>> = {}) {
   return { tell, received, warned, answers }
 }
 
-it('gives the session one fact for each version of the result, the same when it is told again', async () => {
+it('gives the session one fact of all instances for each version of the result, the same when it is told again', async () => {
   const w = world()
   expect(await w.tell(given('result-1'))).toBe(true)
   expect(await w.tell(given('result-1'))).toBe(true)
@@ -49,14 +59,17 @@ it('gives the session one fact for each version of the result, the same when it 
     fact: {
       kind: 'files-touched',
       producer: { kind: 'tool', call: 'call-child' },
-      fileTouches: {
-        workspace: 'wsp_1',
-        instance: 'wsi_1',
-        files: [
-          { kind: 'seen', atMs: 5, path: 'a' },
-          { kind: 'gone', atMs: 6, path: 'b' },
-        ],
-      },
+      fileTouches: [
+        {
+          workspace: 'wsp_1',
+          instance: 'wsi_1',
+          files: [
+            { kind: 'seen', atMs: 5, path: 'a' },
+            { kind: 'gone', atMs: 6, path: 'b' },
+          ],
+        },
+        { instance: 'wsi_2', files: [{ kind: 'seen', atMs: 7, path: 'a' }] },
+      ],
     },
   })
   const [first, again, later] = w.received.map(({ operation }) => operation)

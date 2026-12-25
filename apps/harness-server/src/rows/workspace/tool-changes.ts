@@ -1,6 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
-import type { ToolCallId, ToolFileTouch, ToolFileTouches } from '@omne-harness/tool-contract'
+import { canonicalDigest } from '@omne-harness/tool'
+import type {
+  ToolCallId,
+  ToolFileTouch,
+  ToolFileTouches,
+  ToolInstanceTouches,
+} from '@omne-harness/tool-contract'
 import {
   instanceId,
   relativePath,
@@ -38,26 +44,41 @@ function changedFile(touch: ToolFileTouch): ChangedFile | null {
 type Told = Access<unknown> & Readonly<{ call: ToolCallId }>
 type Whole = Readonly<{ isWhole: boolean }>
 
-/** What a call changed in its workspace goes into the record there, under the session that made it. */
-export async function recordToolChange(
-  changes: Pick<WorkspaceFileChanges<unknown>, 'record' | 'missed'>,
+type Changes = Pick<WorkspaceFileChanges<unknown>, 'record' | 'missed'>
+
+async function recordIn(
+  changes: Changes,
   { principal, tenant, call }: Told,
-  touches: ToolFileTouches,
+  touched: ToolInstanceTouches,
   { isWhole }: Whole,
 ): Promise<string | null> {
-  const workspace = workspaceCodec.parse(touches.workspace)
-  const instance = instanceId(touches.instance)
+  const workspace = workspaceCodec.parse(touched.workspace)
+  const instance = instanceId(touched.instance)
   if (!workspace.ok || instance === null) return null
   const at = { workspace: workspace.value, instance }
-  const files = touches.files.map(changedFile).filter(file => file !== null)
+  const files = touched.files.map(changedFile).filter(file => file !== null)
   const session = sessionWorkOf(principal, tenant)?.session
-  const id = `call:${call}`
-  const by = { reference: session === undefined ? id : `session:${session}`, name: AGENT }
+  const id = `call:${canonicalDigest([call, instance])}`
+  const reference = session === undefined ? `call:${call}` : `session:${session}`
+  const change = { id, by: { reference, name: AGENT }, files }
   const recorded =
-    files.length === 0 ? null : await changes.record({ principal, tenant }, at, { id, by, files })
+    files.length === 0 ? null : await changes.record({ principal, tenant }, at, change)
   if (!isWhole) await changes.missed({ principal, tenant }, at)
   if (recorded === null || recorded.kind === 'recorded') return null
   return recorded.kind === 'refused' ? recorded.reason : recorded.diagnostic
+}
+
+/** What a call changed goes into the record of each instance it was done in, under the session that made it. Answers why, for what was not recorded. */
+export async function recordToolChange(
+  changes: Changes,
+  call: Told,
+  { instances }: ToolFileTouches,
+  told: Whole,
+): Promise<readonly string[]> {
+  const answers = await Promise.all(
+    instances.map(touched => recordIn(changes, call, touched, told)),
+  )
+  return answers.filter(why => why !== null)
 }
 
 export function toolChangesRecorded(
@@ -69,8 +90,8 @@ export function toolChangesRecorded(
     const changes = ctx.get(workspaceContentsKey, false)?.changes
     if (changes === undefined) return
     recordToolChange(changes, call, touches, told).then(
-      why => {
-        if (why !== null) warn(call.call, why)
+      whys => {
+        for (const why of whys) warn(call.call, why)
       },
       (error: unknown) => warn(call.call, String(error)),
     )

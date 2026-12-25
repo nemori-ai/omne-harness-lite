@@ -39,11 +39,13 @@ const touching = (call: Call, instance: string, path: string): SessionEntry => (
     kind: 'execution',
     producer: call.producer,
     source: evidence('touch'),
-    fileTouches: {
-      workspace: A,
-      instance,
-      files: [{ kind: 'seen', atMs: path.length, path, version: 'v1', stamp: null }],
-    },
+    fileTouches: [
+      {
+        workspace: A,
+        instance,
+        files: [{ kind: 'seen', atMs: path.length, path, version: 'v1', stamp: null }],
+      },
+    ],
   },
 })
 const backgrounded = (call: Call, ordinal: number): SessionEntry => ({

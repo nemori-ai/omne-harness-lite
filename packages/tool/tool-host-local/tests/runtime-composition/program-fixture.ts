@@ -280,7 +280,8 @@ export async function programWorld(options: ProgramWorldOptions) {
     if (given.reads === true) {
       const file = { path: given.text, atMs: 1, version: null, stamp: null }
       const files = [{ kind: 'read' as const, ...file }]
-      const receipt = () => ({ workspace: 'wsp_1', instance: 'wsi_1', files })
+      const instances = [{ workspace: 'wsp_1', instance: 'wsi_1', files }]
+      const receipt = () => ({ instances, isWhole: true })
       rememberFileTouches(environment, { receipt } as unknown as FileTouches)
     }
     if (given.fail === true) throw new Error(`cannot say ${given.text}`)
@@ -403,7 +404,7 @@ export async function programWorld(options: ProgramWorldOptions) {
     store,
     filesTouched: async ({ touches }) => {
       await options.telling
-      told.push(...touches.files.map(({ path }) => path))
+      told.push(...touches.instances.flatMap(({ files }) => files.map(({ path }) => path)))
       return true
     },
     programs: {

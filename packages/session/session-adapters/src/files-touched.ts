@@ -31,11 +31,12 @@ function fileTouch(touch: ToolFileTouch): FileTouch {
   }
 }
 
-export const sessionFileTouches = ({
-  workspace,
-  instance,
-  files,
-}: ToolFileTouches): SessionFileTouches => ({ workspace, instance, files: files.map(fileTouch) })
+export const sessionFileTouches = ({ instances }: ToolFileTouches): readonly SessionFileTouches[] =>
+  instances.map(({ workspace, instance, files }) => ({
+    workspace,
+    instance,
+    files: files.map(fileTouch),
+  }))
 
 const PASSING: ReadonlySet<SessionFailure['kind']> = new Set([
   'unavailable',

@@ -8,6 +8,7 @@ import {
 import type { ToolCallId, ToolFileTouch } from '@omne-harness/tool-contract'
 import type { ChangeRecorded, MadeChange } from '@omne-harness/workspace-contract'
 import { changeKeepingReader } from '../../../src/rows/workspace/change-keeping.ts'
+import { canonicalDigest } from '@omne-harness/tool'
 import { recordToolChange } from '../../../src/rows/workspace/tool-changes.ts'
 
 const organization = organizationCodec.parse(`org_${'1'.repeat(26)}`)
@@ -19,6 +20,10 @@ const DAY = 24 * 60 * 60 * 1_000
 const call = 'call-1' as ToolCallId
 const digest = `sha256:${'a'.repeat(64)}` as const
 const workspace = workspaceCodec.parse('wsp_00000000000000000000000001')
+
+const ONE = 'wsi_00000000000000000000000001'
+const TWO = 'wsi_00000000000000000000000002'
+const idIn = (instance: string) => `call:${canonicalDigest([call, instance])}`
 
 async function told(
   files: readonly ToolFileTouch[],
@@ -37,9 +42,8 @@ async function told(
     },
     { principal: 'someone', tenant: tenantA, call },
     {
-      workspace: 'wsp_00000000000000000000000001',
-      instance: 'wsi_00000000000000000000000001',
-      files,
+      instances: [{ workspace: 'wsp_00000000000000000000000001', instance: ONE, files }],
+      isWhole: true,
     },
     { isWhole },
   )
@@ -55,15 +59,15 @@ it('records what a call changed in its instance, by the call and under who made 
     { kind: 'moved', atMs: 1, from: 'a', path: 'b', isDirectory: false, stamp },
     { kind: 'removed', atMs: 1, path: 'c', isDirectory: true, before: null },
   ])
-  expect(why).toBeNull()
+  expect(why).toEqual([])
   expect(recorded).toEqual([
     {
       at: {
         workspace: workspace.ok ? workspace.value : null,
-        instance: 'wsi_00000000000000000000000001',
+        instance: ONE,
       },
       change: {
-        id: 'call:call-1',
+        id: idIn(ONE),
         by: { reference: 'call:call-1', name: 'agent' },
         files: [
           { kind: 'written', path: 'a', before: 'absent', after: digest, lines },
@@ -75,14 +79,44 @@ it('records what a call changed in its instance, by the call and under who made 
   ])
 })
 
+it('records by itself what was done in each instance', async () => {
+  const file = { kind: 'removed', atMs: 1, path: 'c', isDirectory: false, before: null } as const
+  const made: unknown[] = []
+  const why = await recordToolChange(
+    {
+      async record(_, { instance }, { id }) {
+        made.push([instance, id])
+        return { kind: 'recorded', position: 1 }
+      },
+      missed: async () => {},
+    },
+    { principal: 'someone', tenant: tenantA, call },
+    {
+      instances: [ONE, TWO].map(instance => ({
+        workspace: 'wsp_00000000000000000000000001',
+        instance,
+        files: [file],
+      })),
+      isWhole: true,
+    },
+    { isWhole: true },
+  )
+  expect(why).toEqual([])
+  expect(made).toEqual([
+    [ONE, idIn(ONE)],
+    [TWO, idIn(TWO)],
+  ])
+  expect(idIn(ONE)).not.toBe(idIn(TWO))
+})
+
 it('records nothing of a call that only read, and says why a change was not recorded', async () => {
   const read = await told([{ kind: 'read', atMs: 1, path: 'a', version: null, stamp: null }])
-  expect(read).toEqual({ recorded: [], missed: [], why: null })
+  expect(read).toEqual({ recorded: [], missed: [], why: [] })
   const removed = { kind: 'removed', atMs: 1, path: 'c', isDirectory: false, before: null } as const
   const refused = await told([removed], { kind: 'refused', reason: 'no-instance' })
-  expect(refused.why).toBe('no-instance')
+  expect(refused.why).toEqual(['no-instance'])
   const down = await told([removed], { kind: 'unavailable', diagnostic: 'store' })
-  expect(down.why).toBe('store')
+  expect(down.why).toEqual(['store'])
 })
 
 it('leaves a place empty after what it records of a call that changed more than it tells', async () => {

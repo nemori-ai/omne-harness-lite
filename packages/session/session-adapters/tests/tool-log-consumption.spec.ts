@@ -292,23 +292,21 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
     const stamp = { sizeBytes: 3, modifiedMs: 1 }
     const version = `sha256:${'a'.repeat(64)}` as const
     const place = { workspace: 'wsp_1', instance: 'wsi_1' }
-    const fileTouches = {
-      ...place,
-      files: [
-        { kind: 'read', atMs: 1, path: 'a', version, stamp },
-        {
-          kind: 'written',
-          atMs: 2,
-          path: 'b',
-          before: 'absent',
-          version,
-          stamp,
-          lines: { places: [], more: 1 },
-        },
-        { kind: 'moved', atMs: 3, from: 'b', path: 'c', isDirectory: false, stamp },
-        { kind: 'removed', atMs: 4, path: 'a', isDirectory: false, before: version },
-      ],
-    } as const
+    const files = [
+      { kind: 'read', atMs: 1, path: 'a', version, stamp },
+      {
+        kind: 'written',
+        atMs: 2,
+        path: 'b',
+        before: 'absent',
+        version,
+        stamp,
+        lines: { places: [], more: 1 },
+      },
+      { kind: 'moved', atMs: 3, from: 'b', path: 'c', isDirectory: false, stamp },
+      { kind: 'removed', atMs: 4, path: 'a', isDirectory: false, before: version },
+    ] as const
+    const fileTouches = { instances: [{ ...place, files }], isWhole: true }
     const touched = materialOf(s.access.tenant, draft, value => {
       const { delivery } = value as { delivery: { value: object } }
       return withDelivery(value, { value: { ...delivery.value, fileTouches } })
@@ -320,23 +318,25 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
 
     expect(f.commits[0]?.observation.items[0]?.interpretation[0]).toMatchObject({
       kind: 'execution',
-      fileTouches: {
-        ...place,
-        files: [
-          { kind: 'seen', atMs: 1, path: 'a', version, stamp },
-          { kind: 'seen', atMs: 2, path: 'b', version, stamp },
-          {
-            kind: 'moved',
-            atMs: 3,
-            from: 'b',
-            path: 'c',
-            isDirectory: false,
-            version: null,
-            stamp,
-          },
-          { kind: 'gone', atMs: 4, path: 'a', isDirectory: false },
-        ],
-      },
+      fileTouches: [
+        {
+          ...place,
+          files: [
+            { kind: 'seen', atMs: 1, path: 'a', version, stamp },
+            { kind: 'seen', atMs: 2, path: 'b', version, stamp },
+            {
+              kind: 'moved',
+              atMs: 3,
+              from: 'b',
+              path: 'c',
+              isDirectory: false,
+              version: null,
+              stamp,
+            },
+            { kind: 'gone', atMs: 4, path: 'a', isDirectory: false },
+          ],
+        },
+      ],
     })
     const work = ok(await s.backend.transactions.readWork(s.access))
     expect(work.touchedFiles).toEqual([

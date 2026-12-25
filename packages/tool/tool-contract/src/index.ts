@@ -47,7 +47,7 @@ export type {
   ToolReferenceFailure,
   ToolReferenceRejection,
 } from './reference.ts'
-export { pinnedFiles } from './call-directory.ts'
+export { mainRootOf, pinnedFiles } from './call-directory.ts'
 export type {
   FixedToolRequest,
   ParameterContract,
@@ -66,6 +66,7 @@ export type {
   ToolGateSelection,
   ToolDefinition,
   ToolCallDirectory,
+  ToolCallRoot,
   ToolEnvironmentDeclaration,
   ToolGate,
   ToolGateCeiling,
@@ -258,4 +259,5 @@ export type {
   FileStamp,
   ToolFileTouch,
   ToolFileTouches,
+  ToolInstanceTouches,
 } from './file-touches.ts'

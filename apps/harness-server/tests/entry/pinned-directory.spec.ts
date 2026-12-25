@@ -17,7 +17,7 @@ describe('the directory a tool call is pinned to, from the working directory of 
       files,
     } as const
     expect(pinnedDirectory(value)).toEqual({
-      ok: { kind: 'pinned', directory: { path: '/srv/notes', workspace: null, files } },
+      ok: { kind: 'pinned', directory: { path: '/srv/notes', roots: [], files } },
     })
   })
 

@@ -1,5 +1,5 @@
 import { createHash, type Hash } from 'node:crypto'
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { lineChangeEffort, lineChanges, type LineChanges } from '@omne-harness/line-changes'
 import type {
@@ -9,7 +9,8 @@ import type {
   ToolFileTouch,
   ToolFileTouches,
 } from '@omne-harness/tool-contract'
-import { FILE_TOUCH_LIMIT } from '@omne-harness/tool-contract/provider'
+import { FILE_TOUCH_LIMIT, ownerOf, type OwnedPath } from '@omne-harness/tool-contract/provider'
+import { HOST_PATHS } from './host-paths.ts'
 
 /** What a file held when this call read it to its end; `bytes` only while it is small enough to compare. */
 export type KnownContent = Readonly<{
@@ -65,18 +66,6 @@ const linesTold = (lines: LineChanges) =>
     0,
   )
 
-/** The latest first, and of the reads of one file only the last. */
-function backwards(files: readonly ToolFileTouch[]): readonly ToolFileTouch[] {
-  const read = new Set<string>()
-  const kept: ToolFileTouch[] = []
-  for (const file of files.toReversed()) {
-    if (file.kind === 'read' && read.has(file.path)) continue
-    if (file.kind === 'read') read.add(file.path)
-    kept.push(file)
-  }
-  return kept
-}
-
 /** What was read of each file, page by page, once it was read to its end. */
 function createKnownContents() {
   const readings = new Map<string, Reading>()
@@ -114,31 +103,62 @@ function createKnownContents() {
   }
 }
 
+type Touch = Readonly<{ workspace: OwnedPath['workspace']; touch: ToolFileTouch }>
+type Placed = Readonly<{ workspace: OwnedPath['workspace']; path: string }>
+
+/** The latest first, and of the reads of one file only the last. */
+function backwards(touches: readonly Touch[]): readonly Touch[] {
+  const read = new Set<string>()
+  const kept: Touch[] = []
+  for (const done of touches.toReversed()) {
+    const key = `${done.workspace.instance}/${done.touch.path}`
+    if (done.touch.kind === 'read' && read.has(key)) continue
+    if (done.touch.kind === 'read') read.add(key)
+    kept.push(done)
+  }
+  return kept
+}
+
+function byInstance(touches: readonly Touch[]): ToolFileTouches['instances'] {
+  const grouped = new Map<string, { workspace: string; instance: string; files: ToolFileTouch[] }>()
+  for (const { workspace, touch } of touches) {
+    const { id, instance } = workspace
+    const encoded = workspaceCodec.encode(id)
+    if (!encoded.ok) continue
+    const group = grouped.get(instance) ?? { workspace: encoded.value, instance, files: [] }
+    grouped.set(instance, group)
+    group.files.push(touch)
+  }
+  return [...grouped.values()]
+}
+
 type Done = Readonly<{ atMs: number; stamp: FileStamp | null }>
 
 export type FileTouches = ReturnType<typeof createFileTouches>
 
 export function createFileTouches(pinned: ToolCallDirectory | undefined) {
-  const root = pinned?.workspace == null ? undefined : pinned.path
+  const roots = pinned?.roots ?? []
   const { known, page } = createKnownContents()
-  const files: ToolFileTouch[] = []
+  const done: Touch[] = []
   const linesBetween = createLineComparison()
   let textLines = 0
 
-  /** The way down from the root, by the directory the facility says it opened; none for what is outside. */
-  function placed(path: string, opened: readonly string[]): string | undefined {
+  /** Whose the path is, by the directory the facility says it opened; none for what is outside. */
+  function placed(path: string, opened: readonly string[]): Placed | undefined {
     const directory = dirname(path)
     const real = opened.includes(directory)
       ? directory
       : opened.length === 1
         ? opened[0]
         : undefined
-    if (root === undefined || real === undefined) return undefined
-    const down = relative(root, join(real, basename(path)))
-    return down === '' || down === '..' || down.startsWith(`..${sep}`) || isAbsolute(down)
+    if (real === undefined) return undefined
+    const owner = ownerOf(roots, join(real, basename(path)), HOST_PATHS)
+    return owner === null || owner.below.length === 0
       ? undefined
-      : down.split(sep).join('/')
+      : { workspace: owner.workspace, path: owner.below.join('/') }
   }
+
+  const add = ({ workspace }: Placed, touch: ToolFileTouch) => void done.push({ workspace, touch })
 
   function bounded(lines: LineChanges | null): LineChanges | null {
     if (lines === null) return null
@@ -149,7 +169,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
   }
 
   return {
-    enabled: root !== undefined,
+    enabled: roots.some(({ workspace }) => workspace !== null),
     known: (path: string) => known.get(path),
     page,
 
@@ -161,10 +181,10 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       const at = placed(path, opened)
       if (at === undefined) return
       const content = known.get(path)
-      files.push({
+      add(at, {
         kind: 'read',
         atMs,
-        path: at,
+        path: at.path,
         version: content?.version === version ? content.digest : null,
         stamp,
       })
@@ -189,10 +209,10 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
           : typeof before === 'object' && before !== null
             ? before.bytes
             : null
-      files.push({
+      add(at, {
         kind: 'written',
         atMs,
-        path: at,
+        path: at.path,
         before: typeof before === 'object' && before !== null ? before.digest : before,
         version: bytes === null ? null : digestOf(bytes),
         stamp,
@@ -208,24 +228,21 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       const [from, to] = [placed(move.from, opened), placed(move.to, opened)]
       known.delete(move.from)
       known.delete(move.to)
-      if (from !== undefined && to !== undefined)
-        files.push({ kind: 'moved', from, path: to, ...found })
-      else if (from !== undefined)
-        files.push({
-          kind: 'removed',
-          atMs: found.atMs,
-          path: from,
-          isDirectory: found.isDirectory,
-          before: null,
-        })
-      else if (to !== undefined && !found.isDirectory)
-        files.push({
+      const { atMs, isDirectory, stamp } = found
+      if (from !== undefined && to?.workspace.instance === from.workspace.instance) {
+        add(to, { kind: 'moved', from: from.path, path: to.path, ...found })
+        return
+      }
+      if (from !== undefined)
+        add(from, { kind: 'removed', atMs, path: from.path, isDirectory, before: null })
+      if (to !== undefined && !isDirectory)
+        add(to, {
           kind: 'written',
-          atMs: found.atMs,
-          path: to,
+          atMs,
+          path: to.path,
           before: null,
           version: null,
-          stamp: found.stamp,
+          stamp,
           lines: null,
         })
     },
@@ -238,24 +255,18 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       const at = placed(path, opened)
       const before = known.get(path)?.digest ?? null
       known.delete(path)
-      if (at !== undefined) files.push({ kind: 'removed', atMs, path: at, isDirectory, before })
+      if (at !== undefined) add(at, { kind: 'removed', atMs, path: at.path, isDirectory, before })
     },
 
     leftOut: (): boolean =>
-      files.length > FILE_TOUCH_LIMIT &&
-      backwards(files)
+      done.length > FILE_TOUCH_LIMIT &&
+      backwards(done)
         .slice(FILE_TOUCH_LIMIT)
-        .some(({ kind }) => kind !== 'read'),
+        .some(({ touch }) => touch.kind !== 'read'),
 
     receipt(): ToolFileTouches | undefined {
-      if (pinned?.workspace == null || files.length === 0) return undefined
-      const workspace = workspaceCodec.encode(pinned.workspace.id)
-      if (!workspace.ok) return undefined
-      return {
-        workspace: workspace.value,
-        instance: pinned.workspace.instance,
-        files: backwards(files).slice(0, FILE_TOUCH_LIMIT).reverse(),
-      }
+      const instances = byInstance(backwards(done).slice(0, FILE_TOUCH_LIMIT).reverse())
+      return instances.length === 0 ? undefined : { instances, isWhole: true }
     },
   }
 }

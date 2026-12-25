@@ -9,7 +9,7 @@ import {
   type SessionManagement,
 } from '@omne-harness/session-contract'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
-import type { FixedToolRequest } from '@omne-harness/tool-contract'
+import { mainRootOf, type FixedToolRequest } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   operationId,
@@ -72,7 +72,8 @@ export const SWITCH_SILENT = 'a service the switch needs did not answer'
 
 /** The workspace the model was told this step, as the request pinned it. The request may be a copy, so the identity is read again from its text. */
 function currentOf(request: FixedToolRequest): WorkspaceId | null {
-  const pinned = request.directory?.workspace?.id as { text?: unknown } | undefined
+  const main = request.directory === undefined ? undefined : mainRootOf(request.directory)
+  const pinned = main?.workspace?.id as { text?: unknown } | undefined
   const parsed = workspaceCodec.parse(String(pinned?.text))
   return parsed.ok ? parsed.value : null
 }

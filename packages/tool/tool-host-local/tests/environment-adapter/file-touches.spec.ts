@@ -41,6 +41,11 @@ const workspace = (() => {
   return parsed.value
 })()
 
+const instance = (path: string, name: string) => ({
+  path,
+  workspace: { id: workspace, instance: name, root: path },
+})
+
 function call(
   scope: FilesScope = { read: root, write: root },
   isAttached = true,
@@ -54,6 +59,7 @@ function call(
     placement: { binding: { kind: 'host_machine' } },
     facility: key => facilities[key],
   } as EnvironmentLease
+  const attached = instance(root, 'wsi_1')
   return createAuthorEnvironment({
     access: { principal: principalA, tenant: tenantA, call: callId('file-touches') },
     origin: originRef('test'),
@@ -67,7 +73,7 @@ function call(
     observe: { files: true },
     directory: {
       path: root,
-      workspace: isAttached ? { id: workspace, instance: 'wsi_1' } : null,
+      roots: isAttached ? [attached] : [],
       files: scope,
     },
   })
@@ -86,7 +92,7 @@ const span = (start: number, count: number) => ({ start, count })
 function filesOf(environment: unknown) {
   const told = fileTouchesOf(environment)
   if (told !== undefined) expect(isToolFileTouches(told)).toBe(true)
-  return told?.files.map(({ atMs: _atMs, ...file }) => file)
+  return told?.instances.flatMap(({ files }) => files.map(({ atMs: _atMs, ...file }) => file))
 }
 
 it('tells what was read, with its version when all of it was, and as it was then', async () => {
@@ -98,7 +104,7 @@ it('tells what was read, with its version when all of it was, and as it was then
   await own.files.read({ ...part, offsetBytes: 0 })
   await own.files.read({ ...part, offsetBytes: 4 })
   expect(filesOf(own)).toEqual([{ ...seen, version: sha('one\ntwo\n') }])
-  expect(fileTouchesOf(own)).toMatchObject({ instance: 'wsi_1' })
+  expect(fileTouchesOf(own)).toMatchObject({ instances: [{ instance: 'wsi_1' }], isWhole: true })
 })
 
 it('tells what was written over what, and which lines, whether it was read before or not', async () => {
@@ -216,7 +222,7 @@ it('puts a read at when it began and a change at when it was done', async () => 
   )
   const path = at('src/cart.ts')
   const { files } = own
-  const last = () => fileTouchesOf(own)?.files.at(-1)?.atMs
+  const last = () => fileTouchesOf(own)?.instances[0]?.files.at(-1)?.atMs
   await files.read({ path })
   expect(last()).toBe(took['read']?.[0])
   for (const [name, request] of [
@@ -233,12 +239,15 @@ it('puts a read at when it began and a change at when it was done', async () => 
 it('says that changes were left out when there were more than it tells, and not for what was only read', () => {
   const touches = createFileTouches({
     path: root,
-    workspace: { id: workspace, instance: 'wsi_1' },
+    roots: [instance(root, 'wsi_1')],
     files: { read: root, write: root },
   })
   const environment = {}
   rememberFileTouches(environment, touches)
-  const told = () => [fileTouchesOf(environment)?.files.length, changesLeftOut(environment)]
+  const told = () => [
+    fileTouchesOf(environment)?.instances[0]?.files.length,
+    changesLeftOut(environment),
+  ]
   const gone = (name: string) => touches.removed(at(name), [root], { atMs: 1, isDirectory: false })
   touches.read(at('read'), [root], { atMs: 1, version: 'v', stamp: null })
   for (let made = 0; made < FILE_TOUCH_LIMIT; made += 1) gone(`f${made}`)
@@ -246,6 +255,42 @@ it('says that changes were left out when there were more than it tells, and not 
   gone('one-more')
   expect(told()).toEqual([FILE_TOUCH_LIMIT, true])
   expect(changesLeftOut({})).toBe(false)
+})
+
+it('tells of each instance by itself, the deepest that holds a file, and of a file that went from one to another', () => {
+  const inner = join(root, 'pkg')
+  const part = { ...instance(root, 'wsi_1'), path: at('src') }
+  const touches = createFileTouches({ path: at('src'), roots: [part, instance(inner, 'wsi_2')] })
+  const environment = {}
+  rememberFileTouches(environment, touches)
+  const made = { atMs: 1, before: 'absent', bytes: null, stamp: null } as const
+  touches.written(at('a'), [root], made)
+  touches.written(at('pkg/b'), [inner], made)
+  const found = { atMs: 2, isDirectory: false, stamp: null }
+  touches.moved({ from: at('a'), to: at('pkg/a') }, [root, inner], found)
+  touches.moved({ from: at('pkg/b'), to: at('pkg/c') }, [inner], found)
+  const told = fileTouchesOf(environment)
+  expect(isToolFileTouches(told)).toBe(true)
+  expect(told).toMatchObject({
+    instances: [
+      {
+        instance: 'wsi_1',
+        files: [
+          { kind: 'written', path: 'a' },
+          { kind: 'removed', path: 'a', isDirectory: false },
+        ],
+      },
+      {
+        instance: 'wsi_2',
+        files: [
+          { kind: 'written', path: 'b' },
+          { kind: 'written', path: 'a' },
+          { kind: 'moved', from: 'b', path: 'c' },
+        ],
+      },
+    ],
+    isWhole: true,
+  })
 })
 
 it('compares the texts of one call on one effort, and past so many bytes not at all', async () => {

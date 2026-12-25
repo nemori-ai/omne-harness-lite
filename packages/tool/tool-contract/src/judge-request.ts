@@ -5,6 +5,7 @@ import type {
   ResourceScope,
   ToolAvailability,
   ToolAvailabilityReference,
+  ToolCallRoot,
   ToolInvocation,
   ToolInvokeRequest,
 } from './definitions.ts'
@@ -151,6 +152,11 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
+const root: Check<ToolCallRoot> = record({
+  path: filled,
+  workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
+})
+
 /** The upper bound of the course a request source settles, in code points. */
 const COURSE_MAX_CHARS = 2_000
 
@@ -158,7 +164,7 @@ const pinnedFields = {
   releaseTarget: filled,
   course: within(COURSE_MAX_CHARS, filled),
   directory: record(
-    { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
+    { path: filled, roots: list(root) },
     { generation: filled, files: record({}, { read: fileRoots, write: fileRoots }) },
   ),
 } as const

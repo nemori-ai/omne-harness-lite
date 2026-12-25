@@ -925,11 +925,15 @@ describe('the files a received tool result says were touched', () => {
         more: 0,
       },
     }
-    const touches = { workspace: 'w', instance: 'i', files: [file, written] }
+    const told = (...files: object[]) => ({
+      instances: [{ workspace: 'w', instance: 'i', files }],
+      isWhole: true,
+    })
+    const touches = told(file, written)
     expect(
       decodeAgentToolDeliveryMaterial(materialWith(s.delivery, touches))?.delivery,
     ).toMatchObject({ value: { fileTouches: touches } })
-    const wrong = { ...touches, files: [{ ...file, path: '../a.ts' }] }
+    const wrong = told({ ...file, path: '../a.ts' })
     expect(decodeAgentToolDeliveryMaterial(materialWith(s.delivery, wrong))).toBeNull()
   })
 })

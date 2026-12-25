@@ -143,11 +143,11 @@ const result: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }> = {
   value: { ...ok(createLocalTextResults().text('the text')), data } as never,
   account: null,
 }
+const removed = { kind: 'removed', atMs: 1, path: 'a', isDirectory: false, before: null } as const
 const touches = {
-  workspace: 'wsp_1',
-  instance: 'wsi_1',
-  files: [{ kind: 'removed', atMs: 1, path: 'a', isDirectory: false, before: null }],
-} as const
+  instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [removed] }],
+  isWhole: true,
+}
 const touching = { ...result, value: { ...result.value, fileTouches: touches } } as typeof result
 const placeholder: ToolDelivery<ContentBlock> = {
   kind: 'placeholder',

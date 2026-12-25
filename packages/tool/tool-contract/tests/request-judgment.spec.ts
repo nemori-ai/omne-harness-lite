@@ -221,7 +221,7 @@ describe('request judgment', () => {
 
   it('a pinned directory may reach one root or several on each side, each a non-empty path', () => {
     const pinned = (files: unknown) =>
-      ({ ...request(), directory: { path: '/srv/notes', workspace: null, files } }) as never
+      ({ ...request(), directory: { path: '/srv/notes', roots: [], files } }) as never
     for (const files of [
       { read: '/srv/notes', write: '/srv/notes' },
       { read: ['/srv/notes', '/srv/blog'], write: ['/srv/notes'] },
@@ -436,14 +436,26 @@ describe('request judgment', () => {
     })
   })
 
-  it('request judgment: the pinned directory is a path with the workspace instance it belongs to, or is left out', () => {
+  it('request judgment: the pinned directory is a path with the roots that are attached, or is left out', () => {
     const workspace = testingWorkspace(WORKSPACE_TEXT)
-    const plain = { path: '/srv/default', workspace: null }
-    const attached = { path: '/srv/blog', workspace: { id: workspace, instance: 'wsi_blog' } }
+    const rootAt = (path: string, instance: string) => ({
+      path,
+      workspace: { id: workspace, instance, root: '/srv/blog' },
+    })
+    const plain = { path: '/srv/default', roots: [] }
+    const attached = { path: '/srv/blog', roots: [rootAt('/srv/blog', 'wsi_blog')] }
+    const several = {
+      path: '/srv/blog',
+      roots: [
+        ...attached.roots,
+        rootAt('/srv/blog/sub', 'wsi_other'),
+        { path: '/x', workspace: null },
+      ],
+    }
     const scoped = [{ write: '/srv/blog' }, {}, { read: '/srv/blog', write: '/srv/blog' }].map(
       files => ({ ...attached, files }),
     )
-    for (const directory of [plain, attached, ...scoped]) {
+    for (const directory of [plain, attached, several, ...scoped]) {
       const fixed = judgeFixedToolRequest({ ...request(), directory })
       if ('failure' in fixed) throw new Error(JSON.stringify(fixed.failure))
       expect(fixed.ok.directory).toEqual(directory)
@@ -454,15 +466,21 @@ describe('request judgment', () => {
       expect(toolInvokeRequestOf(fixed.ok).directory).toEqual(directory)
     }
     expect('directory' in toolInvokeRequestOf(request())).toBe(false)
+    const rootWith = (changed: object) => ({
+      path: '/srv/blog',
+      roots: [
+        {
+          path: '/srv/blog',
+          workspace: { id: workspace, instance: 'wsi_blog', root: '/srv/blog', ...changed },
+        },
+      ],
+    })
     const rebuilt = judgeFixedToolRequest({
       ...request(),
-      directory: {
-        ...attached,
-        workspace: { id: { name: 'WorkspaceId', text: WORKSPACE_TEXT }, instance: 'wsi_blog' },
-      },
+      directory: rootWith({ id: { name: 'WorkspaceId', text: WORKSPACE_TEXT } }),
     })
     if ('failure' in rebuilt) throw new Error('a directory rebuilt from stored data was rejected')
-    const pinned = rebuilt.ok.directory?.workspace
+    const pinned = rebuilt.ok.directory?.roots[0]?.workspace
     expect(pinned !== null && pinned !== undefined && workspaceEquals(pinned.id, workspace)).toBe(
       true,
     )
@@ -474,20 +492,26 @@ describe('request judgment', () => {
       ['null', null, { field: 'directory', reason: 'type' }],
       ['a bare path', '/srv/blog', { field: 'directory', reason: 'type' }],
       ['an empty path', { ...plain, path: '' }, { field: 'directory.path', reason: 'empty' }],
+      ['no roots', { path: '/srv/blog' }, { field: 'directory.roots', reason: 'missing' }],
       [
-        'no workspace member',
-        { path: '/srv/blog' },
-        { field: 'directory.workspace', reason: 'missing' },
+        'one workspace beside the path',
+        { ...attached, workspace: null },
+        { field: 'directory.workspace', reason: 'unknown-field' },
       ],
       [
         'a workspace without its instance',
-        { path: '/srv/blog', workspace: { id: workspace } },
-        { field: 'directory.workspace.instance', reason: 'missing' },
+        rootWith({ instance: undefined }),
+        { field: 'directory.roots[0].workspace.instance', reason: 'type' },
+      ],
+      [
+        'an instance without its own root',
+        rootWith({ root: '' }),
+        { field: 'directory.roots[0].workspace.root', reason: 'empty' },
       ],
       [
         'an instance without its workspace',
-        { path: '/srv/blog', workspace: { id: WORKSPACE_TEXT, instance: 'wsi_blog' } },
-        { field: 'directory.workspace.id', reason: 'type' },
+        rootWith({ id: WORKSPACE_TEXT }),
+        { field: 'directory.roots[0].workspace.id', reason: 'type' },
       ],
       [
         'an unknown member',
@@ -640,7 +664,7 @@ it.each(['self', 'ancestor'] as const)(
 )
 
 it('a call pinned to a directory reads and writes below it unless its scope was pinned too', () => {
-  const plain = { path: '/srv/blog', workspace: null }
+  const plain = { path: '/srv/blog', roots: [] }
   expect(pinnedFiles(plain)).toEqual({ read: '/srv/blog', write: '/srv/blog' })
   expect(pinnedFiles({ ...plain, files: { write: '/srv/blog' } })).toEqual({ write: '/srv/blog' })
   expect(pinnedFiles({ ...plain, files: {} })).toEqual({})

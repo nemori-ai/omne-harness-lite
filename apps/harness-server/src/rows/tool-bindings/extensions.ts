@@ -32,6 +32,7 @@ import {
   pinnedFiles,
   type FixedToolRequest,
   type ToolCallDirectory,
+  type ToolCallRoot,
 } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
@@ -160,12 +161,21 @@ function packageOfTextFiles(files: Readonly<Record<string, string>>): PackageRea
   }
 }
 
-/** The directory the request pins. The request may be a copy, so the identity of its workspace is read again from its text. */
+/** The directory the request pins. The request may be a copy, so the identity of each workspace is read again from its text. */
 function pinnedOf(request: FixedToolRequest): ToolCallDirectory | undefined | null {
   const pinned = request.directory
-  if (pinned === undefined || pinned.workspace === null) return pinned
-  const parsed = workspaceCodec.parse(String((pinned.workspace.id as { text?: unknown }).text))
-  return parsed.ok ? { ...pinned, workspace: { ...pinned.workspace, id: parsed.value } } : null
+  if (pinned === undefined) return pinned
+  const roots: ToolCallRoot[] = []
+  for (const { path, workspace } of pinned.roots) {
+    if (workspace === null) {
+      roots.push({ path, workspace })
+      continue
+    }
+    const parsed = workspaceCodec.parse(String((workspace.id as { text?: unknown }).text))
+    if (!parsed.ok) return null
+    roots.push({ path, workspace: { ...workspace, id: parsed.value } })
+  }
+  return { ...pinned, roots }
 }
 
 async function admittedIn(
@@ -279,14 +289,12 @@ export function attachReleaseExtensions(
     { principal, tenant, tenantText: encoded.value },
     async () => {
       const views = publishedViewReadsOf(ctx)
-      ;(globalThis as any).process.getBuiltinModule('node:fs')
       if (views === null) return 'unavailable'
       const read = await readHeldNeed(
         views,
         { principal, tenant, session },
         workingDirectoryCallBinding,
       )
-      ;(globalThis as any).process.getBuiltinModule('node:fs')
       if ('failure' in read) return 'unavailable'
       const placed = pinnedDirectory(read.ok)
       if ('failure' in placed) return 'unavailable'

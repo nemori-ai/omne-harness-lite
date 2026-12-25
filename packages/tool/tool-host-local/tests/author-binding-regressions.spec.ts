@@ -156,12 +156,10 @@ async function harness(
 describe('the files a call touched', () => {
   it('are told once it is over, to whoever listens and with its result, and not when it touched none', async () => {
     const fixture = await harness(authorModule(async () => 'done'))
+    const file = { kind: 'removed', atMs: 1, path: 'a.ts', isDirectory: false, before: null }
     const touches = {
-      workspace: 'wsp_1',
-      instance: 'wsi_1',
-      files: [
-        { kind: 'removed' as const, atMs: 1, path: 'a.ts', isDirectory: false, before: null },
-      ],
+      instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [file] }],
+      isWhole: true,
     }
     const observed = (isCut: boolean) => {
       const environment = {}

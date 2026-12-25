@@ -68,7 +68,8 @@ function harness(w: World, options: { current?: unknown; who?: typeof ALICE; cal
     catalog: w.catalog as ReturnType<SwitchPorts['catalog']>,
     management: true,
   }
-  const directory = { path: '/repo', workspace: { id: options.current, instance: 'wsi_x' } }
+  const workspace = { id: options.current, instance: 'wsi_x', root: '/repo' }
+  const directory = { path: '/repo', roots: [{ path: '/repo', workspace }] }
   const request = (options.current === undefined
     ? {}
     : { directory }) as unknown as FixedToolRequest

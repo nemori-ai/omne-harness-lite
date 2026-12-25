@@ -2576,7 +2576,7 @@ export type ProducerFact = Readonly<{
     producer: ProducerRef;
     source: DurableEvidence;
     directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit;
-    fileTouches?: import('./touched-files.ts').SessionFileTouches;
+    fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
     kind: 'account';
     producer: ProducerRef;
@@ -2585,7 +2585,7 @@ export type ProducerFact = Readonly<{
     kind: 'files-touched';
     producer: ProducerRef;
     source: DurableEvidence;
-    fileTouches: import('./touched-files.ts').SessionFileTouches;
+    fileTouches: readonly import('./touched-files.ts').SessionFileTouches[];
 }> | Readonly<{
     kind: 'release';
     consumption: ConsumptionId;
@@ -4878,8 +4878,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:d19b18d38b39083c7a97123d08f7832811323c60086f38a478243cf96e5ec41a";
-export declare const SESSION_RELEASE_DIGEST = "sha256:d19b18d38b39083c7a97123d08f7832811323c60086f38a478243cf96e5ec41a";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:490a32b75d5b821a4d451d2f0ba7042cd6c67f5a3d3220815b7e85d125b54d49";
+export declare const SESSION_RELEASE_DIGEST = "sha256:490a32b75d5b821a4d451d2f0ba7042cd6c67f5a3d3220815b7e85d125b54d49";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
