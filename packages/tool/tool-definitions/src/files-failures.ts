@@ -8,6 +8,7 @@ import {
   type FileEffect,
   type FileInformation,
   type FileKeptRef,
+  type FileUnsettled,
   type FileSetAsideFull,
   type FilesScope,
   type ScopedFileOperation,
@@ -307,10 +308,16 @@ const REFUSALS: Readonly<
   effectUnknown: ask => notKnown(ask),
 }
 
+function unsettledNote({ kept, leftover }: FileUnsettled): string {
+  const said = [
+    ...(kept ? [`what another program wrote to it meanwhile was set aside as ${kept.id}`] : []),
+    ...(leftover ? [`what an earlier change left beside it as ${leftover.id}`] : []),
+  ]
+  return said.length === 0 ? '' : ` (${said.join(', ')}: tell the person)`
+}
+
 export const asideNote = (refused: Undone): string =>
-  refused.kind === 'unknown' && 'kept' in refused
-    ? ` (what another program wrote to it meanwhile was set aside as ${refused.kept.id}: tell the person)`
-    : ''
+  refused.kind === 'unknown' ? unsettledNote(refused) : ''
 
 function notKnown(ask: FileAsk, aside = ''): CallFailure {
   return readsOnly(ask)

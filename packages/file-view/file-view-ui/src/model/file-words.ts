@@ -4,6 +4,7 @@ import type {
   LostLines,
   Overlaps,
   Said,
+  Leftover,
   SetAside,
   SourceFacts,
   TakenOut,
@@ -17,17 +18,37 @@ export const NOT_UTF8 = '这份文件不是 UTF-8 编码，存回去会坏'
 
 export type NoteTone = 'neutral' | 'info' | 'caution' | 'danger'
 
+export type NamedAside = Readonly<{ aside: SetAside; name: string }>
+
 /** What the one line under the head says, and what can be done about it. */
 export type FileNote = Readonly<{ text: string; tone: NoteTone }> &
   (
     | Readonly<{ act?: undefined }>
     | Readonly<{ act: 'see-overlap'; overlap: number }>
     | Readonly<{ act: 'put-back'; lost: LostLines }>
-    | Readonly<{ act: 'see-aside'; aside: SetAside; name: string }>
+    | Readonly<{ act: 'see-aside'; asides: readonly NamedAside[] }>
     | Readonly<{ act: 'give-up-unreadable' }>
   )
 
 const sentence = (text: string): string => text.replace(/[。.]$/u, '')
+
+function leftoverWords(leftovers: readonly Leftover[]): string {
+  const met = leftovers.filter(({ isMet }) => isMet).length
+  const parts = (count: number) => (count === 1 ? '那一份' : ` ${String(count)} 份`)
+  if (met === leftovers.length) return `存的那一刻别的程序正往里写，它写下的${parts(met)}另外放着`
+  return met === 0
+    ? '这个文件上一次改到一半停下过，当时留下的一份另外放着'
+    : '存的时候别的程序写下的、上一次停在半路留下的，都另外放着'
+}
+
+function namedLeftovers(leftovers: readonly Leftover[]): readonly NamedAside[] {
+  const met = leftovers.filter(({ isMet }) => isMet)
+  return leftovers.map(aside => {
+    if (!aside.isMet) return { aside, name: '当时留下的那一份' }
+    const place = met.length === 1 ? '那一份' : `第 ${String(met.indexOf(aside) + 1)} 份`
+    return { aside, name: `它写下的${place}` }
+  })
+}
 
 /** `第 2、6–8 行`. A span of no lines is where some were taken out, and is told apart. */
 export function linesWords(spans: readonly LineSpan[]): string {
@@ -143,7 +164,7 @@ export function noteOf(
   if (state.isGone) return say('这个文件不在了，可能改了名', 'caution')
   if (isTypedElsewhere)
     return say('这个文件正在另一处改着，那边存上或关掉之后，这里就能改', 'caution')
-  const { said, leftover, lost, others } = state.notes
+  const { said, leftovers, lost, others } = state.notes
   const [first] = lost
   if (first !== undefined)
     return {
@@ -155,11 +176,10 @@ export function noteOf(
     }
   if (said?.kind === 'set-aside')
     return {
-      text: `${state.kind === 'clean' ? '存上了，' : ''}${saidWords(said)}`,
+      text: `${state.kind === 'clean' ? '存上了，' : ''}${saidWords(said)}${leftovers.length === 0 ? '' : `；另外还放着 ${String(leftovers.length)} 份`}`,
       tone: 'caution',
       act: 'see-aside',
-      aside: said.aside,
-      name: '被盖掉的那一份',
+      asides: [{ aside: said.aside, name: '被盖掉的那一份' }, ...namedLeftovers(leftovers)],
     }
   if (state.kind === 'overlapping') {
     const { overlaps } = state
@@ -172,21 +192,12 @@ export function noteOf(
     return say('没有等到答复，还不知道存上没有，正在问')
   if (doubt !== undefined) return say(doubt)
   if (failure !== null) return say(`没有读到现在的内容：${sentence(failure)}。`)
-  if (leftover?.isMet === true)
+  if (leftovers.length > 0)
     return {
-      text: '存的那一刻别的程序正往里写，它写下的那一份另外放着',
+      text: leftoverWords(leftovers),
       tone: 'neutral',
       act: 'see-aside',
-      aside: leftover,
-      name: '它写下的那一份',
-    }
-  if (leftover !== null)
-    return {
-      text: '这个文件上一次改到一半停下过，当时留下的一份另外放着',
-      tone: 'neutral',
-      act: 'see-aside',
-      aside: leftover,
-      name: '当时留下的那一份',
+      asides: namedLeftovers(leftovers),
     }
   if (isEdited && others.length > 0) return say(othersWords(state.notes, state), 'info')
   if (other.kind === 'unreadable')

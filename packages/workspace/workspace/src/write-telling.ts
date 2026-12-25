@@ -142,7 +142,7 @@ export function createWriteTelling<P>(deps: WriteTellingDependencies<P>) {
     const before = await textBefore(at, write)
     const end = await contents
       .write(at, write)
-      .then(endOf, (): WriteEnd => ({ kind: 'unknown', overwritten: null }))
+      .then(endOf, (): WriteEnd => ({ kind: 'unknown', overwritten: null, leftover: null }))
     if (end.kind === 'written') await tell(told, asked, changedFile(asked, write, before), end)
     if (end.kind === 'unknown') {
       news.tell({ instance: told.at.instance, change: null })

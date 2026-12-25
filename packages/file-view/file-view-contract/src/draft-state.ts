@@ -100,7 +100,7 @@ export type DraftNotes = Readonly<{
   others: readonly OthersChange[]
   justSaved: JustSaved | null
   said: Said | null
-  leftover: Leftover | null
+  leftovers: readonly Leftover[]
   lost: readonly LostLines[]
 }>
 

@@ -129,7 +129,11 @@ export function createWriteRegister(
     },
 
     take(tenant, { key, atMs, asked }, run) {
-      const end = run().catch((): WriteEnd => ({ kind: 'unknown', overwritten: null }))
+      const end = run().catch((): WriteEnd => ({
+        kind: 'unknown',
+        overwritten: null,
+        leftover: null,
+      }))
       const taken: Taken = { asked, end, ended: false }
       const held = of(tenant)
       held.running.add(end)

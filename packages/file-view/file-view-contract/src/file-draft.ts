@@ -52,7 +52,7 @@ import type { SaveAnswer, SaveOutcome, SetAside, SettledSave } from './saving.ts
 export const openedFile = (read: FileVersion, mergesByLines: boolean): FileDraft => ({
   kind: 'clean',
   read,
-  notes: { others: [], justSaved: null, said: null, leftover: null, lost: [] },
+  notes: { others: [], justSaved: null, said: null, leftovers: [], lost: [] },
   isGone: false,
   isComposing: false,
   mergesByLines,
@@ -177,7 +177,10 @@ function pressed(state: FileDraft, run: SaveRun): DraftStep {
     case 'saving':
       return unchanged(state)
     case 'drafted':
-      return land(saying({ ...workOf(state), run }, null), state.catching)
+      return land(
+        saying({ ...workOf(state), run, notes: { ...state.notes, lost: [] } }, null),
+        state.catching,
+      )
     case 'overlapping':
       return choicesAsked(state, run)
     case 'unsure':
@@ -344,7 +347,10 @@ function outcome(state: FileDraft, id: string, came: SaveOutcome): DraftStep {
     case 'never-arrived':
       return look(heldBack(state))
     case 'forgotten':
-      return lookForLanded({ ...state, notes: withMet(state.notes, came.aside) })
+      return lookForLanded({
+        ...state,
+        notes: withLeftover(withMet(state.notes, came.aside), came.leftover),
+      })
     default:
       return settled(state, state.sent, came, state.pressedAgain)
   }
@@ -370,12 +376,16 @@ function settled(
   }
 }
 
+const withLeftover = (notes: DraftNotes, more: Leftover | undefined): DraftNotes =>
+  more === undefined ? notes : { ...notes, leftovers: [...notes.leftovers, more] }
+
 const withMet = (notes: DraftNotes, aside: SetAside | undefined): DraftNotes =>
-  aside === undefined ? notes : { ...notes, leftover: { ...aside, isMet: true } }
+  withLeftover(notes, aside && { ...aside, isMet: true })
 
 /** Told of until the next save: the writes that one press takes are one save. */
-function leftoverKept({ leftover }: DraftNotes, run: SaveRun): Leftover | null {
-  return run.aside !== null || (leftover?.isMet === true && run.writes > 1) ? leftover : null
+function leftoversKept({ kind, notes, run }: SavingFile | UnsureFile): readonly Leftover[] {
+  if (run.aside !== null) return notes.leftovers
+  return kind === 'unsure' || run.writes > 1 ? notes.leftovers.filter(({ isMet }) => isMet) : []
 }
 
 function saved(
@@ -387,14 +397,11 @@ function saved(
   const { read: before, run, draft, othersSteps } = state
   const read = { content: sent.put, version }
   // The second write for what was set aside brings in lines of others, not the person's.
-  const lost =
-    run.aside === null
-      ? []
-      : stillLost(
-          state.notes.lost.map(each => ({ ...each, now: each.draft })),
-          draft,
-          sent.put,
-        )
+  const lost = stillLost(
+    state.notes.lost.map(each => ({ ...each, now: each.draft })),
+    draft,
+    sent.put,
+  )
   const isAll = aside === undefined && lost.length === 0 && sameContent(draft, sent.put)
   const save =
     run.aside === null
@@ -412,7 +419,7 @@ function saved(
       others: [],
       justSaved: sameContent(draft, sent.put) ? { mine: save.savedLines, others } : null,
       said: isAll ? { kind: 'saved', withOthers: hasAllOfOthers(sent.put, othersSteps) } : null,
-      leftover: leftover ?? leftoverKept(state.notes, run),
+      leftovers: [...leftoversKept(state), ...(leftover === undefined ? [] : [leftover])],
       lost,
     },
   }
@@ -457,9 +464,7 @@ function compare(state: UnsureFile, incoming: SourceIncoming): DraftStep {
   const [base, { put }, now] = [state.read.content, state.sent, incoming.now.content]
   if (sameContent(put, now)) {
     const { version } = incoming.now
-    const { leftover } = state.notes
-    const met = leftover?.isMet === true ? { leftover } : {}
-    return saved(state, state.sent, { kind: 'saved', version, ...met }, state.pressedAgain)
+    return saved(state, state.sent, { kind: 'saved', version }, state.pressedAgain)
   }
   if (
     !state.mergesByLines ||

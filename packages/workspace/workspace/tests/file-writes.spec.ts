@@ -181,6 +181,7 @@ describe('a write', () => {
     expect(await broken.writes.write(ALICE, cart, name(), put())).toEqual({
       kind: 'unknown',
       overwritten: null,
+      leftover: null,
     })
     expect(broken.told).toEqual([{ instance: INSTANCE, change: null }])
     expect([broken.missed.length, refused.missed.length, broken.found]).toEqual([1, 0, []])

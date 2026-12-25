@@ -600,11 +600,11 @@ describe('a save that came upon what an earlier one, stopped midway, had left', 
     const window = saved()
     expect(window.state.kind).toBe('clean')
     expect(window.said).toEqual({ kind: 'saved', withOthers: false })
-    expect(window.state.notes.leftover).toEqual(leftover)
+    expect(window.state.notes.leftovers).toEqual([leftover])
     window.type('A\nB\nc\nd\ne\n')
-    expect(window.state.notes.leftover).toEqual(leftover)
+    expect(window.state.notes.leftovers).toEqual([leftover])
     window.press().saves()
-    expect(window.state.notes.leftover).toBeNull()
+    expect(window.state.notes.leftovers).toEqual([])
   })
 
   it('still says so once what another wrote at that moment was brought in by a second write', () => {
@@ -612,7 +612,7 @@ describe('a save that came upon what an earlier one, stopped midway, had left', 
       .readAside('a\nb\nc\nX\ne\n')
       .saves()
     expect(window.said).toEqual({ kind: 'saved', withOthers: true })
-    expect(window.state.notes.leftover).toEqual(leftover)
+    expect(window.state.notes.leftovers).toEqual([leftover])
   })
 
   it('says as much of what was written into the new content before it was taken back', () => {
@@ -620,13 +620,42 @@ describe('a save that came upon what an earlier one, stopped midway, had left', 
     window.file = 'a\nb\nc\nd\nE\n'
     window.answer({ kind: 'conflict', version: 'v:a\nb\nc\nd\nE\n', aside: { id: 'kept-1' } })
     const met = { id: 'kept-1', isMet: true }
-    expect(window.state.notes.leftover).toEqual(met)
+    expect(window.state.notes.leftovers).toEqual([met])
     expect(window.shown).toBe('a\nB\nc\nd\nE\n')
     window.saves()
-    expect(window.state.notes.leftover).toEqual(met)
+    expect(window.state.notes.leftovers).toEqual([met])
     window.type('A\nB\nc\nd\nE\n').press().saves()
-    expect(window.state.notes.leftover).toBeNull()
+    expect(window.state.notes.leftovers).toEqual([])
   })
+})
+
+it('does not say that a saved line was taken out when others changed many lines around it', () => {
+  const text = (line: (at: number) => string) =>
+    Array.from({ length: 3_000 }, (_, at) => `${line(at)}\n`).join('')
+  const mine = (at: number) => (at === 702 ? 'MINE' : `${at}`)
+  const window = new DraftWindow(text(String)).type(text(mine)).press().saves()
+  window.becomes(`first\n${text(at => (at % 10 === 0 ? `x${at}` : mine(at)))}`, 'agent')
+  expect(window.state.notes.lost).toEqual([])
+})
+
+it('says where each of them is when more than one was put aside within one save', () => {
+  const window = opened().type('a\nB\nc\nd\ne\n').press()
+  window.file = 'a\nb\nc\nd\nE\n'
+  window.answer({ kind: 'conflict', version: 'v:a\nb\nc\nd\nE\n', aside: { id: 'kept-1' } })
+  window.file = 'a\nb\nc\nd\nEE\n'
+  window.answer({ kind: 'conflict', version: 'v:a\nb\nc\nd\nEE\n', aside: { id: 'kept-2' } })
+  const [one, two] = [
+    { id: 'kept-1', isMet: true },
+    { id: 'kept-2', isMet: true },
+  ]
+  expect(window.state.notes.leftovers).toEqual([one, two])
+  const version = 'v:a\nB\nc\nd\nEE\n'
+  window.answer({ kind: 'saved', version, leftover: { id: 'left-1' } })
+  expect(window.state.notes.leftovers).toEqual([one, two, { id: 'left-1' }])
+  const unsure = opened().type('a\nB\nc\nd\ne\n').press().answer({ kind: 'unknown' })
+  const [aside, leftover] = [{ id: 'kept-1' }, { id: 'left-1' }]
+  unsure.outcome({ kind: 'forgotten', aside, leftover })
+  expect(unsure.state.notes.leftovers).toEqual([one, leftover])
 })
 
 it('a save of which nobody knows the end says where that is which another wrote meanwhile', () => {
@@ -634,7 +663,23 @@ it('a save of which nobody knows the end says where that is which another wrote 
   window.file = 'a\nB\nc\nd\ne\n'
   window.outcome({ kind: 'forgotten', aside: { id: 'kept-1' } })
   expect(window.state.kind).toBe('clean')
-  expect(window.state.notes.leftover).toEqual({ id: 'kept-1', isMet: true })
+  expect(window.state.notes.leftovers).toEqual([{ id: 'kept-1', isMet: true }])
+})
+
+it('goes on saying which lines of a save were taken out when that came up after the person had pressed again', () => {
+  const window = opened()
+    .type('a\nB\nc\nd\ne\n')
+    .press()
+    .answer({ kind: 'saved', version: 'v:a\nB\nc\nd\ne\n', aside: { id: 'kept-1' } })
+    .readAside('a\nb\nc\nX\ne\n')
+    .answer({ kind: 'unknown' })
+    .press()
+  window.file = 'a\nb\nc\nd\ne\n'
+  window.outcome({ kind: 'never-arrived' })
+  expect(window.state.notes.lost).toMatchObject([{ mine: 'B\n' }])
+  window.saves()
+  expect(window.state.kind).toBe('clean')
+  expect(window.state.notes.lost).toMatchObject([{ mine: 'B\n' }])
 })
 
 describe('a save that set aside what someone wrote at that moment', () => {

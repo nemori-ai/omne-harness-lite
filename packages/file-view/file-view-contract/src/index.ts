@@ -7,6 +7,7 @@ export type {
   FileDraft,
   FileVersion,
   JustSaved,
+  Leftover,
   LineOverlap,
   LostLines,
   OthersChange,

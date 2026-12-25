@@ -72,14 +72,20 @@ export function FileNotice({
   state,
   note,
 }: Readonly<{ file: OpenFile; state: FileDraft | null; note: FileNote }>) {
-  const [seen, see] = useState<SetAside | null>(null)
+  const [seen, see] = useState<string | null>(null)
+  const asides = note.act === 'see-aside' ? note.asides : []
+  const [first, ...more] = asides
+  const wanted = asides.map(({ aside }) => aside.id).join(' ')
   const action = (): Readonly<{ label: string; onClick: () => void }> | undefined => {
     if (note.act === 'see-overlap')
       return { label: '去选', onClick: () => file.pointTo(note.overlap) }
-    if (note.act === 'see-aside')
-      return seen?.id === note.aside.id
+    if (first !== undefined)
+      return seen === wanted
         ? { label: '收起', onClick: () => see(null) }
-        : { label: `看${note.name}`, onClick: () => see(note.aside) }
+        : {
+            label: more.length === 0 ? `看${first.name}` : `看这 ${String(asides.length)} 份`,
+            onClick: () => see(wanted),
+          }
     if (note.act === 'give-up-unreadable')
       return { label: '不要它了', onClick: () => void file.giveUpUnreadable() }
     return undefined
@@ -93,9 +99,11 @@ export function FileNotice({
       {note.act === 'put-back' && state !== null ? (
         <LostVersions file={file} state={state} lost={note.lost} />
       ) : null}
-      {note.act === 'see-aside' && seen?.id === note.aside.id ? (
-        <AsideVersion file={file} aside={seen} name={note.name} />
-      ) : null}
+      {seen === wanted
+        ? asides.map(({ aside, name }) => (
+            <AsideVersion key={aside.id} file={file} aside={aside} name={name} />
+          ))
+        : null}
     </>
   )
 }

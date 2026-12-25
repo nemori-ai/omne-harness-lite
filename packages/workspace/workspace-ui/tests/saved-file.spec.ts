@@ -115,8 +115,12 @@ describe('a file of a workspace that is saved', () => {
     const { fake, access } = await opened()
     const now = access()
     const id = `${now.newSave()}/1`
-    fake.writing.fates.set(id, { kind: 'unknown', overwritten: 'kept-1' })
-    expect(await now.outcomeOf(id)).toEqual({ kind: 'forgotten', aside: { id: 'kept-1' } })
+    fake.writing.fates.set(id, { kind: 'unknown', overwritten: 'kept-1', leftover: 'left-1' })
+    expect(await now.outcomeOf(id)).toEqual({
+      kind: 'forgotten',
+      aside: { id: 'kept-1' },
+      leftover: { id: 'left-1' },
+    })
   })
 
   it('that is not there any more met no version, and is known to be gone', async () => {

@@ -87,7 +87,7 @@ it(
       await watch.after(opened, 'the write')
       expect(watch.frames.at(-1)).toEqual({
         kind: 'changed',
-        change: { files: [path], moved: [], by: { kind: 'named', name: 'person', who: 'person' } },
+        change: { files: [path], moved: [], by: { kind: 'named', name: '你', who: 'person' } },
       })
 
       const theirs = 'A\nb\nc\nd\nE\n'

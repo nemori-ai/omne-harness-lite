@@ -257,6 +257,28 @@ it('what another wrote into a save that was turned away can be looked at once th
   expect(left.querySelector('pre')?.textContent).toBe('caught')
 })
 
+it('what two programs wrote into one save, and what was left before it, are all there to be looked at', async () => {
+  const living = await LivingFile.of('src/tax.ts', 'tax\nfree\nend\n')
+  await shown(living)
+  type('mine\nfree\nend\n')
+  await living.writeUnheard('tax\nfree\ntheirs\n')
+  living.met = 'caught\n'
+  living.left = 'older\n'
+  await act(async () => fireEvent.click(keep()))
+  await waitFor(() => expect(living.disk).toBe('mine\nfree\ntheirs\n'))
+  await waitFor(() =>
+    expect(
+      screen.getByText('存的时候别的程序写下的、上一次停在半路留下的，都另外放着'),
+    ).not.toBeNull(),
+  )
+  await act(async () => fireEvent.click(button('看这 2 份')))
+  const textIn = (name: string) =>
+    screen.getByRole('group', { name }).querySelector('pre')?.textContent
+  expect([textIn('它写下的那一份'), textIn('当时留下的那一份')]).toEqual(['caught', 'older'])
+  await act(async () => fireEvent.click(button('收起')))
+  expect(screen.queryByRole('group', { name: '它写下的那一份' })).toBeNull()
+})
+
 it('what an earlier save that was stopped midway had left is told of apart from what others wrote, and can be looked at', async () => {
   const living = await LivingFile.of('src/tax.ts', 'tax\nfree\n')
   await shown(living)

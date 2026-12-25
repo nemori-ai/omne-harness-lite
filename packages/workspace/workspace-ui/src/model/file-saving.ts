@@ -81,7 +81,11 @@ export function savingOf(
         case 'never-seen':
           return { kind: 'never-arrived' }
         case 'forgotten':
-          return { kind: fate.kind, ...(fate.overwritten && { aside: { id: fate.overwritten } }) }
+          return {
+            kind: fate.kind,
+            ...(fate.overwritten && { aside: { id: fate.overwritten } }),
+            ...(fate.leftover && { leftover: { id: fate.leftover } }),
+          }
         case 'no-word':
           return { kind: fate.kind }
         case 'unknown':

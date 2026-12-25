@@ -1,6 +1,7 @@
 import type { FrameOf, LoginIdentity } from '@omne-harness/access-cordis-contract'
 import {
   FILE_PAGES,
+  PERSON,
   type FileChange,
   type InstanceId,
   type RelativePath,
@@ -187,16 +188,21 @@ describe('observing the files of an instance', () => {
       name: 'agent',
     })
     w.tell({ files: [path('new.ts')], moved, by: by(TENANT) })
+    w.tell({ files: [path('a.ts')], moved: [], by: { tenant: tenantOf(TENANT), ...PERSON } })
     w.tell({ files: [path('b.ts')], moved: [], by: by(OTHER, 'person') })
     w.tell({ files: [path('c.ts')], moved: [], by: null })
     w.tell(null)
     w.tell(null, 'wsi_00000000000000000000000009')
     const told: Frame[] = []
-    for (let count = 0; count < 4; count++) told.push((await frames.next()).value as Frame)
+    for (let count = 0; count < 5; count++) told.push((await frames.next()).value as Frame)
     expect(told).toEqual([
       {
         kind: 'changed',
         change: { files: ['new.ts'], moved, by: { kind: 'named', name: 'agent', who: 'agent' } },
+      },
+      {
+        kind: 'changed',
+        change: { files: ['a.ts'], moved: [], by: { kind: 'named', name: '你', who: 'person' } },
       },
       {
         kind: 'changed',

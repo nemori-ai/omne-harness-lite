@@ -1541,6 +1541,7 @@ export declare const workspaceProtocol: {
                         readonly kind: "absent" | "unavailable";
                     } | {
                         readonly kind: "unknown";
+                        readonly leftover: string | null;
                         readonly overwritten: string | null;
                     } | {
                         readonly kind: "instance-unavailable";

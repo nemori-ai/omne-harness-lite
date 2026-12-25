@@ -295,7 +295,6 @@ function saidAfter(said: Said | null, was: FileVersion, now: FileVersion): Said 
     : said
 }
 
-/** The version read last becomes the one that came. */
 function follow(
   work: Work,
   {

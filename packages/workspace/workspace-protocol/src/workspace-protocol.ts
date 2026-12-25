@@ -225,7 +225,11 @@ const end = oneOf(
   object({ kind: kind('refused'), reason: { rule: text } }),
   object({ kind: kind('full'), room: { rule: noRoom } }),
   object({ kind: { rule: literal('absent', 'unavailable') } }),
-  object({ kind: kind('unknown'), overwritten: { rule: nullable(text) } }),
+  object({
+    kind: kind('unknown'),
+    overwritten: { rule: nullable(text) },
+    leftover: { rule: nullable(text) },
+  }),
   object({ kind: kind('instance-unavailable'), reason: { rule: text } }),
 )
 const span = object({ start: { rule: count }, count: { rule: count } })

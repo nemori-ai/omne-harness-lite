@@ -374,7 +374,7 @@ describe('writing a file', () => {
       { kind: 'full', room: { what: 'overwritten', freesAtMs: 7 } },
       { kind: 'absent' },
       { kind: 'unavailable' },
-      { kind: 'unknown', overwritten: 'aside' },
+      { kind: 'unknown', overwritten: 'aside', leftover: null },
       { kind: 'instance-unavailable', reason: 'replaced' },
     ])
       expectRoundTrip(outcomes.succeeded, { kind: 'ended', end })

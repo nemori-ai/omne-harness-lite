@@ -47,13 +47,12 @@ type Asked<K extends ContentsWrite['kind']> = Extract<ContentsWrite, { kind: K }
 const conflict = (path: RelativePath, present: ContentVersion | null, kept?: FileKeptRef) =>
   ({ kind: 'conflict', path, present, overwritten: kept?.id ?? null }) as const
 const CANNOT_CHECK = { kind: 'refused', reason: 'cannot-check-content' } as const
-const written = (version: ContentVersion | null, { kept, leftover }: FileSetAside = {}) =>
-  ({
-    kind: 'written',
-    version,
-    overwritten: kept?.id ?? null,
-    leftover: leftover?.id ?? null,
-  }) as const
+const putAsideOf = ({ kept, leftover }: FileSetAside | FileUnsettled) => ({
+  overwritten: kept?.id ?? null,
+  leftover: leftover?.id ?? null,
+})
+const written = (version: ContentVersion | null, aside: FileSetAside = {}) =>
+  ({ kind: 'written', version, ...putAsideOf(aside) }) as const
 
 function roomOf(result: Failed | FileSetAsideFull): NoRoom {
   if (!('full' in result)) return { what: 'disk' }
@@ -64,8 +63,7 @@ function roomOf(result: Failed | FileSetAsideFull): NoRoom {
 
 /** Nothing was changed: what can have passed by now is looked at again. */
 function undone(result: Failed | FileSetAsideFull | FileUnsettled): Tried {
-  if (result.kind === 'unknown')
-    return { kind: 'unknown', overwritten: 'kept' in result ? result.kept.id : null }
+  if (result.kind === 'unknown') return { kind: 'unknown', ...putAsideOf(result) }
   if (result.kind !== 'rejected') return failureOf(result)
   switch (result.reason) {
     case 'capacity':

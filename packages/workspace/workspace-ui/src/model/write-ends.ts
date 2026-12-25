@@ -32,7 +32,7 @@ export type NameRefused = Readonly<{ kind: 'name-refused' }>
 export type WriteFate =
   | Written
   | Readonly<{ kind: 'never-seen' }>
-  | Readonly<{ kind: 'forgotten'; overwritten?: string | null }>
+  | Readonly<{ kind: 'forgotten'; overwritten?: string | null; leftover?: string | null }>
   | Readonly<{ kind: 'no-word' }>
 
 export type NotWritten = Exclude<Written, { kind: 'written' }>
@@ -85,7 +85,7 @@ export function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): WriteFate {
       return unavailable(unusable(end.reason))
     // Whoever made it does not know what became of it, so the file has to tell.
     case 'unknown':
-      return { kind: 'forgotten', overwritten: end.overwritten }
+      return { kind: 'forgotten', overwritten: end.overwritten, leftover: end.leftover }
     case 'conflict':
       return { kind: 'conflict', version: end.present, overwritten: end.overwritten }
     case 'absent':

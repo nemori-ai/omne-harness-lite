@@ -172,12 +172,12 @@ const movedOthers = (
 
 /** The notes on the lines of the draft, after the draft became another. */
 export function movedNotes(notes: DraftNotes, from: FileContent, to: FileContent): DraftNotes {
-  const { others, justSaved, said, leftover, lost } = notes
+  const { others, justSaved, said, leftovers, lost } = notes
   const aside = said?.kind === 'set-aside' ? said : null
   const hasLines = others.length > 0 || lost.length > 0 || aside !== null || justSaved !== null
   if (!hasLines || sameContent(from, to)) return notes
   if (typeof from !== 'string' || typeof to !== 'string')
-    return { others: [], justSaved: null, said, leftover, lost: [] }
+    return { others: [], justSaved: null, said, leftovers, lost: [] }
   const changes = changesBetween(from, to)
   const spans = carried(
     lost.map(({ draft }) => draft),
@@ -190,7 +190,7 @@ export function movedNotes(notes: DraftNotes, from: FileContent, to: FileContent
       others: movedOthers(justSaved.others, changes),
     },
     said: aside === null ? said : { ...aside, lines: untouched(aside.lines, changes) },
-    leftover,
+    leftovers,
     lost: lost.flatMap((each, at) => {
       if (each.kind === 'back')
         return untouched([each.draft], changes).map(draft => ({ ...each, draft }))
