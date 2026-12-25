@@ -18,7 +18,7 @@ type Selected = Extract<Selection, { state: 'usable' }>
 type Except = NonNullable<FilesReach['except']>
 type Usable = Extract<DrbPlace, { state: 'usable' }>
 type Lacking = Exclude<DrbPlace, Usable>
-/** A place with whether its member is marked for reading only, which the definition says whether it answers or not, and whether its directory was ever told. A DRB that is gone counts as one never told: what was marked in it is not known. */
+/** A place with whether its member is marked for reading only, which the definition says whether it answers or not, and whether what it keeps from being written was ever told. A DRB that is gone counts as one never told: what was marked in it is not known. */
 export type Placed = Readonly<{ place: DrbPlace; readonly: boolean; told: boolean }>
 
 export const pathText = (path: MemberPath): string => path.join('/')
@@ -38,6 +38,8 @@ const ownDirectory = (place: DrbPlace, readonly: boolean): readonly ExcludedRoot
 const saysWhere = (place: DrbPlace): boolean =>
   place.state === 'usable' ||
   (!place.writable && leftOut(place, 'write').some(each => each.below === 'deepest'))
+const saysWhat = (place: DrbPlace): boolean =>
+  place.state === 'usable' || leftOut(place, 'write').length > 0
 
 function keptSince(last: readonly DrbPlace[], readonly: boolean): Readonly<{ except?: Except }> {
   const read = once(last.flatMap(place => leftOut(place, 'read')))
@@ -64,7 +66,7 @@ const once = (roots: readonly ExcludedRoot[]): readonly ExcludedRoot[] =>
   )
 
 function placesOf(
-  { from, ref, role, gave }: SelectedMember,
+  { from, ref, role, bars, gave }: SelectedMember,
   main: boolean,
   before: readonly DrbPlace[],
 ): readonly Placed[] {
@@ -74,7 +76,8 @@ function placesOf(
   const lacking = (state: Lacking['state'], reason: string): readonly Placed[] => {
     const last = before.filter(place => place.member === member)
     const place = { ...head, state, reason, ...keptSince(last, readonly) }
-    return [{ place, readonly, told: last.some(saysWhere) }]
+    const told = (!readonly || last.some(saysWhere)) && (bars !== true || last.some(saysWhat))
+    return [{ place, readonly, told }]
   }
   if (gave.state === 'nothing') return lacking('unread', 'it gives no directory')
   if (gave.state !== 'given') return lacking(gave.state, gave.reason)
@@ -125,7 +128,7 @@ function givingBack(excluded: readonly ExcludedRoot[], writable: readonly string
 const NOT_TOLD = ({ name, ...place }: DrbPlace): string =>
   `nothing may be written now: which directory ${name} keeps from being written cannot be told (${'reason' in place ? place.reason : 'it never answered'})`
 
-/** The reach of several places together. A side is what the places give of it, those for reading only adding nothing to the writes, and is not limited when one gives it so. What a place keeps out of a side is out of it for all, answering or not; a place for reading only that was never told where it is leaves nothing to write. No place at all reaches nothing. */
+/** The reach of several places together. A side is what the places give of it, those for reading only adding nothing to the writes, and is not limited when one gives it so. What a place keeps out of a side is out of it for all, answering or not; one that keeps something out and never told what leaves nothing to write. No place at all reaches nothing. */
 export function joinedReach(
   placed: readonly Placed[],
 ): Pick<DrbDirectories, 'files' | 'unwritable'> {
@@ -134,7 +137,7 @@ export function joinedReach(
     usable.map(({ place }) => place.files),
     'read',
   )
-  const untold = placed.find(({ readonly, told }) => readonly && !told)
+  const untold = placed.find(({ told }) => !told)
   const write =
     untold === undefined
       ? joinedSide(

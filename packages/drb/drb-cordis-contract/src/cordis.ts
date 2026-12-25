@@ -172,6 +172,10 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 }),
                 title: Object.freeze({ shape: textShape }),
                 describe: Object.freeze({ shape: textShape }),
+                bars: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: [true] }),
+                  optional: true,
+                }),
               }),
             }),
             Object.freeze({
@@ -194,7 +198,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
           ]),
         }),
       }),
-      says: '{ state: "found", title, describe } | { state: "not-found" } | { state: "basis-unavailable", reason }',
+      says: '{ state: "found", title, describe, bars? } | { state: "not-found" } | { state: "basis-unavailable", reason }; bars: true when what it gives may keep other directories from being written, so nothing may be written while that was never told',
     }),
     availability: Object.freeze({
       shape: Object.freeze({

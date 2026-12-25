@@ -47,9 +47,10 @@ async function toldBy(asking: Asking, { member, state }: Reached): Promise<Told>
 
 /** A DRB that is gone may have given directories, so it keeps the place one would have. */
 function selectedMember({ path, member, within, state }: Reached, gave: Given): SelectedMember {
-  const { ref, role, directory } = member
+  const { ref, role, directory, bars } = member
   const placed = directory === true || state === 'gone' ? { directory: true as const } : {}
-  return { from: path, within, ref, role, ...placed, gave }
+  const kept = bars === true ? { bars } : {}
+  return { from: path, within, ref, role, ...placed, ...kept, gave }
 }
 
 export type ToldMember = Reached &

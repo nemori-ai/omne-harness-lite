@@ -41,6 +41,7 @@ function member(dir: Dir, at: number, answers = true): SelectedMember {
     ref: { kind: 'dir', identity: path, ...(readonly ? { scope: { readonly: true } } : {}) },
     role: { name: `role ${path}`, purpose: '' },
     directory: true,
+    ...(source === undefined ? {} : { bars: true as const }),
     gave: answers
       ? { state: 'given', roots: [{ directory: path, name: path, writable: true, scope }] }
       : AWAY,
@@ -101,14 +102,12 @@ describe('how far file requests reach over the places of a DRB together', () => 
         const whole = directoriesOf(all(given), [])
         const once = directoriesOf(all(given, first), whole.places)
         const again = directoriesOf(all(given, second), once.places)
-        const bare = given.map(({ source: _source, ...each }) => each)
-        const unheard = directoriesOf(all(bare, first), [])
+        const unheard = directoriesOf(all(given, first), [])
         for (const effect of ['read', 'write'] as const) {
           const full = within(whole.files, effect, at)
           for (const less of [once, again])
             expect(!within(less.files, effect, at) || full).toBe(true)
-          const open = within(directoriesOf(all(bare), []).files, effect, at)
-          expect(!within(unheard.files, effect, at) || open).toBe(true)
+          expect(!within(unheard.files, effect, at) || full).toBe(true)
         }
       }),
       RUNS,
@@ -199,6 +198,38 @@ describe('a place for reading only that does not answer', () => {
     const silent = directoriesOf(all(open, [1]), directoriesOf(all(open), []).places)
     expect(within(silent.files, 'write', '/docs/a')).toBe(true)
     expect(directoriesOf(all(given, [1]), silent.places).files.write).toEqual([])
+  })
+})
+
+describe('a place that keeps another directory from being written, and does not answer', () => {
+  const given = [
+    { path: '/shop', writes: 'no limit' },
+    { path: '/copy', source: '/shop/src' },
+  ] as const
+
+  it('still keeps what it kept, step after step, and leaves nothing to write when that was never told', () => {
+    let before = directoriesOf(all(given), []).places
+    for (let step = 0; step < 3; step += 1) {
+      const now = directoriesOf(all(given, [1]), before)
+      const at = (path: string) => within(now.files, 'write', path)
+      expect([now.unwritable, at('/shop/src/a'), at('/shop/a')]).toEqual([undefined, false, true])
+      before = now.places
+    }
+    const never = directoriesOf(all(given, [1]), [])
+    expect(never.files.write).toEqual([])
+    expect(never.unwritable).toBe(
+      'nothing may be written now: which directory role /copy keeps from being written cannot be told (its owner is away)',
+    )
+    expect(directoriesOf(all(given, [1]), never.places).files.write).toEqual([])
+  })
+
+  it('takes only itself away when its kind says it keeps nothing', () => {
+    const { files, unwritable } = directoriesOf(
+      all([{ path: '/shop' }, { path: '/docs' }], [1]),
+      [],
+    )
+    expect(unwritable).toBeUndefined()
+    expect(within(files, 'write', '/shop/a')).toBe(true)
   })
 })
 

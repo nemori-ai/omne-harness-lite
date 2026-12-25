@@ -32,7 +32,7 @@ export type Change = Readonly<{
 }>
 
 /** A member as it is written down: with what its kind says of it at that moment. */
-type Placed<T> = T & Readonly<{ directory?: true }>
+type Placed<T> = T & Readonly<{ directory?: true; bars?: true }>
 export type PlacedMember = Placed<Readonly<{ ref: ResourceRef; role: Role }>>
 export type PlacedChange = Omit<Change, 'add'> &
   Readonly<{ add?: readonly Placed<NonNullable<Change['add']>[number]>[] }>

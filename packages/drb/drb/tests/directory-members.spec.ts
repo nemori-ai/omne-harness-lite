@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Contribution, DrbId, ResourceKind } from '@omne-harness/drb-contract'
+import {
+  markReadonly,
+  type Contribution,
+  type DrbId,
+  type ResourceKind,
+} from '@omne-harness/drb-contract'
 import { directoryKind } from '../src/testing/index.ts'
-import { AGENT, ASKER, dir, inner, role, valueOf, world } from './world.ts'
+import { AGENT, ASKER, dir, inner, PERSON, role, valueOf, world } from './world.ts'
 
 const plain: ResourceKind = {
   ...directoryKind(),
@@ -14,6 +19,63 @@ const directories = async (w: ReturnType<typeof world>, id: DrbId) =>
   valueOf(await w.services.manage.show(ASKER, id)).drb.definition.members.map(
     ({ role, directory }) => [role.name, directory ?? false],
   )
+
+it('what may keep other directories from being written is kept with the member as its kind says when it is added, wherever it is attached', async () => {
+  const base = directoryKind()
+  let away = false
+  const kind: ResourceKind = {
+    ...base,
+    async resolve(ref, asker) {
+      if (away) return { state: 'basis-unavailable', reason: 'away' }
+      const found = await base.resolve(ref, asker)
+      return found.state === 'found' && ref.identity.startsWith('/copy')
+        ? { ...found, bars: true }
+        : found
+    },
+  }
+  const w = world([], { kinds: { workspace: kind, note: plain } })
+  const barsIn = async (id: DrbId) =>
+    valueOf(await w.services.manage.show(ASKER, id)).drb.definition.members.map(
+      ({ bars }) => bars ?? false,
+    )
+  const id = await w.make('Site', [
+    ['copy', dir('/copy')],
+    ['site', dir('/site')],
+    ['note', NOTE],
+  ])
+  expect(await barsIn(id)).toEqual([true, false, false])
+  const selected = valueOf(await w.services.selection.of(ASKER, id))
+  expect(selected.state === 'usable' && selected.members.map(each => each.bars)).toEqual([
+    true,
+    undefined,
+    undefined,
+  ])
+
+  // A session that selected it by itself: what was selected first is written down with it, and as one that may while it cannot be told.
+  for (const [first, silent] of [
+    ['/copy/1', false],
+    ['/site', true],
+    ['/site', false],
+  ] as const) {
+    w.ports.selected.clear()
+    w.ports.resources.set('session-1', dir(first))
+    away = silent
+    const { seen } = valueOf(await w.services.attached.read(ASKER, 'session-1'))
+    const what = markReadonly(dir('/docs'), true)
+    const operation = { kind: 'set-readonly', what: dir(first), readonly: true } as const
+    const change = silent ? operation : ({ kind: 'attach', what } as const)
+    const input = { operation: change, seen, request: `${first} ${String(silent)}` }
+    const done = await w.services.attached.change(ASKER, PERSON, 'session-1', input)
+    away = false
+    if (silent) {
+      const drb = w.ports.selected.get('session-1')!
+      expect([done.kind, await barsIn(drb)]).toEqual(['done', [true]])
+      continue
+    }
+    const drb = w.ports.selected.get('session-1')!
+    expect(await barsIn(drb)).toEqual([first.startsWith('/copy'), false])
+  }
+})
 
 describe('whether a member gives a directory', () => {
   it('is kept with the member when it is made, added or taken over from another DRB, as its kind says', async () => {

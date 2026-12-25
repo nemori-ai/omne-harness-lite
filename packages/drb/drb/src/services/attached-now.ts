@@ -78,7 +78,11 @@ export async function readNow(
   const head = { consumer, selected: at, live: live.value, drb }
   if (at.kind === 'resource') {
     const role = { name: at.name.slice(-DEFINITION_LIMITS.roleName), purpose: '' }
-    const member = { ref: at.ref, role, directory: true } as const
+    const resolved = await live.value.asking.resolve(at.ref)
+    // One that cannot be told now may keep others from being written: it is written down as one that does.
+    const open = resolved.state === 'found' && resolved.bars !== true
+    const bars = open ? {} : { bars: true as const }
+    const member = { ref: at.ref, role, directory: true, ...bars } as const
     return done({ ...head, entries: [await entryOf(live.value, null, member)] })
   }
   const open = drb?.life.state === 'open'

@@ -39,6 +39,7 @@ export const resourceKindCases: readonly KindCase[] = [
       const seen = await kind.resolve(found, asker)
       assert.equal(seen.state, 'found')
       if (seen.state === 'found') assert.ok(seen.title !== '' && typeof seen.describe === 'string')
+      if (seen.state === 'found' && seen.bars === true) assert.equal(kind.directory, true)
       const none = await kind.resolve(absent, asker)
       assert.deepEqual(none, { state: 'not-found' })
       if (stranger !== undefined) assert.deepEqual(await kind.resolve(found, stranger), none)

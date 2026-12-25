@@ -15,7 +15,9 @@ export async function placed<T extends NewMember>(
   asking: Asking,
   members: readonly T[],
 ): Promise<Outcome<readonly (T & PlacedMember)[]>> {
-  for (const [index, { ref, role }] of members.entries()) {
+  const seen: (T & PlacedMember)[] = []
+  for (const [index, member] of members.entries()) {
+    const { ref, role } = member
     const what = `member ${String(index + 1)} "${role.name}" (${ref.kind})`
     const written = (asking.kinds() ?? []).find(each => each.kind === ref.kind)
     if (written === undefined && asking.kinds() !== undefined)
@@ -39,12 +41,11 @@ export async function placed<T extends NewMember>(
             : `name a resource you can see, written as ${written.reference}`,
         ),
       )
+    const bars = resolved.bars === true ? { bars: true as const } : {}
+    const directory = asking.kind(ref)?.directory === true
+    seen.push(directory ? { ...member, directory: true, ...bars } : member)
   }
-  return done(
-    members.map(member =>
-      asking.kind(member.ref)?.directory === true ? { ...member, directory: true } : member,
-    ),
-  )
+  return done(seen)
 }
 
 /** Why a member cannot be marked for reading only: its kind does not take the mark beside what it says already. One that cannot be asked now is marked all the same. */

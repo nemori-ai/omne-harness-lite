@@ -47,7 +47,12 @@ const kindOf = (facts: Facts, silent: ReadonlySet<string>): ResourceKind => ({
   title: 'Directory',
   directory: true,
   reference: 'a directory by its path',
-  resolve: async each => ({ state: 'found', title: each.identity, describe: '' }),
+  resolve: async each => ({
+    state: 'found',
+    title: each.identity,
+    describe: '',
+    ...(facts.sources.has(each.identity) ? { bars: true } : {}),
+  }),
   availability: async () => ({ state: 'ready' }),
   operations: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
@@ -251,20 +256,12 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   }),
   fc.record({ t: fc.constant('silence' as const), at: path, on: fc.boolean() }),
 )
-// What a directory that never answered keeps from being written is not known, so one that keeps something does not fall silent here.
-const worlds: fc.Arbitrary<World> = fc
-  .record({
-    drbs: fc.array(members, { minLength: 1, maxLength: 3 }),
-    unlimited: fc.array(path, { maxLength: 1 }),
-    sources: fc.array(fc.tuple(path, path), { maxLength: 1 }),
-    steps: fc.array(step, { minLength: 1, maxLength: 8 }),
-  })
-  .map(world => ({
-    ...world,
-    steps: world.steps.filter(
-      each => each.t !== 'silence' || world.sources.every(([keeper]) => keeper !== each.at),
-    ),
-  }))
+const worlds: fc.Arbitrary<World> = fc.record({
+  drbs: fc.array(members, { minLength: 1, maxLength: 3 }),
+  unlimited: fc.array(path, { maxLength: 1 }),
+  sources: fc.array(fc.tuple(path, path), { maxLength: 1 }),
+  steps: fc.array(step, { minLength: 1, maxLength: 8 }),
+})
 
 describe('a DRB that is gone, held in the one that is attached', () => {
   const held = (name: string, ref: ResourceRef, gave: SelectedMember['gave']): SelectedMember => ({

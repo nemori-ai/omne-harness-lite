@@ -73,6 +73,7 @@ export const memberSchema = z
     ref: resourceRefSchema,
     role: roleSchema,
     directory: z.literal(true).exactOptional(),
+    bars: z.literal(true).exactOptional(),
   })
   .readonly()
 export type Member = z.infer<typeof memberSchema>

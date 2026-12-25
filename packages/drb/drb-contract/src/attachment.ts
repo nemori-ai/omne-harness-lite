@@ -16,6 +16,7 @@ export type SelectedMember = Readonly<{
   ref: ResourceRef
   role: Role
   directory?: true
+  bars?: true
   gave: Given
 }>
 export type Lacking = Readonly<{ from: MemberPath; name: string; reason: string }>

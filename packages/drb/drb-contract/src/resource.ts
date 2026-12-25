@@ -4,11 +4,11 @@ import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts'
 export type Asker = Readonly<{ tenant: TenantId; principal: unknown }>
 
 export type Resolved =
-  | Readonly<{ state: 'found'; title: string; describe: string }>
+  | Readonly<{ state: 'found'; title: string; describe: string; bars?: true }>
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
-/** `unfinished`: one sentence on what is not done in it yet, whatever becomes of the member. */
+/** `unfinished`: one sentence on what is not done in it yet, whatever becomes of the member. In `Resolved`, `bars`: what it gives may keep other directories from being written, which has to be known while it does not answer. */
 export type Availability = (
   | Readonly<{ state: 'ready' }>
   | Readonly<{ state: 'missing'; condition: string; next: string }>

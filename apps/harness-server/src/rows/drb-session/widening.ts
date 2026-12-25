@@ -97,9 +97,10 @@ function unsureIn(
 ): string | undefined {
   const come = letWrite(without(after, before))
   const left = placedBy(without(before, after), [])
+  const silent = placedBy(before, []).filter(each => !each.told)
   const untold = [
-    ...(come.length > 0 ? guards : []),
-    ...(letWrite(after).length > 0 ? left.filter(each => each.readonly) : []),
+    ...(come.length > 0 ? [...guards, ...silent] : []),
+    ...(letWrite(after).length > 0 ? left.filter(each => each.readonly || !each.told) : []),
   ].find(each => directoryIn(each) === null)
   if (untold !== undefined) return named(untold)
   const opens = left.some(each => each.readonly || leftOut(each.place, 'write').length > 0)
