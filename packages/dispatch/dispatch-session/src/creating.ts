@@ -6,17 +6,21 @@ import {
   defaultTitle,
   loopGraphDigest,
   parseForkPoint,
-  workspaceSelection,
+  parsePlace,
+  placeOf,
+  placeText,
   type InputId,
   type SessionCreation,
   type SessionFailure,
+  type SessionPlace,
 } from '@omne-harness/session-contract'
 import { instructionText, reminderInput } from './inputs.ts'
 import type { CreationOfDispatch, SessionCalls } from './ports.ts'
 import { identitiesOf, legalTenantOf } from './sources.ts'
-import { UNSETTLED, called, modesOf, sessionId, workOf } from './support.ts'
+import { UNAVAILABLE, UNSETTLED, called, modesOf, read, sessionId, workOf } from './support.ts'
 
 const NO_MOMENT = 'the spawn has no moment to fork its session at'
+const NO_PLACE = 'the dispatch does not say where its session works'
 
 /** Where the session of a spawn starts from: the dispatching session at the moment its dispatch fixed.
  * Null: the dispatch is a spawn and holds no such moment. The other modes start from nothing. */
@@ -48,7 +52,7 @@ function loopOf(dispatch: SessionToCreate['dispatch']) {
   }
 }
 
-/** The operation is named by the dispatch alone, so a creation held under it is this one: only what the dispatching session gave it, its modes or its workspace, changed since. */
+/** The operation is named by the dispatch alone, so a creation held under it is this one: only the modes the dispatching session gave it changed since. */
 const madeBefore = (failure: SessionFailure): boolean => failure.kind === 'conflict'
 
 const detailOf = (failure: SessionFailure): string =>
@@ -63,17 +67,14 @@ export function sessionOfDispatch(tenant: TenantId, dispatch: DispatchId): Sessi
 
 export function createCreating(
   calls: SessionCalls,
-): Pick<DispatchSessions, 'sessionOf' | 'create'> {
+): Pick<DispatchSessions, 'sessionOf' | 'placeOf' | 'create'> {
   async function creationOf(
     tenant: LegalTenant,
     { dispatch, permission }: SessionToCreate,
     input: InputId,
-    fork: Pick<SessionCreation, 'fork'>,
+    { fork, place }: Readonly<{ fork: Pick<SessionCreation, 'fork'>; place: SessionPlace }>,
   ): Promise<CreationOfDispatch | undefined> {
     const parent = sessionId(dispatch.dispatcher)
-    const from = await workOf(calls, tenant, dispatch.dispatcher)
-    if (from.kind !== 'read') return undefined
-    const workspace = from.value === null ? null : workspaceSelection(from.value)
     const initial = reminderInput('instruction', input, instructionText(dispatch), {
       sender: parent,
     })
@@ -90,7 +91,7 @@ export function createCreating(
       const relation = { kind: 'handoff', origin: parent, basis } as const
       return {
         agent,
-        workspace,
+        place,
         modes: null,
         standing: { relation, attendance: 'attended', initial, ...loop.standing, ...chosen },
       }
@@ -100,7 +101,7 @@ export function createCreating(
     const relation = { kind: 'child', parent, basis } as const
     return {
       agent,
-      workspace,
+      place,
       modes: { ...now.value, permission: permission as typeof now.value.permission },
       standing: {
         relation,
@@ -117,13 +118,31 @@ export function createCreating(
   return {
     sessionOf: sessionOfDispatch,
 
+    async placeOf(tenant, session) {
+      const legal = legalTenantOf(tenant)
+      if (legal === undefined) return UNAVAILABLE
+      const work = await workOf(calls, legal, session)
+      if (work.kind !== 'read' || work.value === null) return UNAVAILABLE
+      const at = { tenant: legal, session: sessionId(session) }
+      const checked = await calls
+        .checkPlace({ ...at, place: placeOf(work.value) })
+        .catch(() => UNAVAILABLE)
+      if (checked.kind !== 'read') return UNAVAILABLE
+      const { value } = checked
+      return read(
+        value.kind === 'usable' ? { kind: 'usable', place: placeText(value.place) } : value,
+      )
+    },
+
     async create(tenant, creation): Promise<CreateAnswer> {
       const legal = legalTenantOf(tenant)
       if (legal === undefined) return { kind: 'failed', detail: 'not-a-tenant' }
       const identities = identitiesOf(legal, 'instruction', creation.dispatch.id)
       const fork = forkOf(creation.dispatch)
       if (fork === null) return { kind: 'failed', detail: NO_MOMENT }
-      const built = await creationOf(legal, creation, identities.input, fork)
+      const place = parsePlace(creation.dispatch.place ?? '')
+      if (place === null) return { kind: 'failed', detail: NO_PLACE }
+      const built = await creationOf(legal, creation, identities.input, { fork, place })
       if (built === undefined) return { kind: 'unknown' }
       const answer = await called(() =>
         calls.create({

@@ -5,7 +5,7 @@ import { constants } from 'node:fs'
 import { lstat, open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { dirname, isAbsolute } from 'node:path'
-import { scopeRoots } from '@omne-harness/execution-environment-contract'
+import { excludedRoots, scopeRoots } from '@omne-harness/execution-environment-contract'
 import type {
   EnvironmentBinding,
   FacilityResult,
@@ -280,9 +280,14 @@ function frozenScope(scope: FilesScope = {}): FilesScope {
     roots === undefined || typeof roots === 'string' ? roots : Object.freeze([...roots])
   const read = side(scope.read)
   const write = side(scope.write)
+  const except = (effect: FileEffect) =>
+    Object.freeze(excludedRoots(scope, effect).map(each => Object.freeze({ ...each })))
   return Object.freeze({
     ...(read === undefined ? {} : { read }),
     ...(write === undefined ? {} : { write }),
+    ...(scope.except === undefined
+      ? {}
+      : { except: Object.freeze({ read: except('read'), write: except('write') }) }),
   })
 }
 
@@ -293,8 +298,11 @@ function scopedRoots(options: HostFilesEngineOptions) {
   const verified = reads?.length === 1 ? reads[0] : undefined
   if (options.expectedReadRoot !== undefined && verified === undefined)
     throw new TypeError('a verified read root needs its absolute path')
-  for (const effect of ['read', 'write'] as const)
+  for (const effect of ['read', 'write'] as const) {
     for (const root of scopeRoots(scope, effect) ?? []) absolutePath(`scope.${effect}`, root)
+    for (const { root } of excludedRoots(scope, effect))
+      absolutePath(`scope.except.${effect}`, root)
+  }
   absolutePath('stateDirectory', options.stateDirectory)
   const expected = (root: string) => (root === verified ? options.expectedReadRoot : undefined)
   // Lazy: a root is opened only when an operation below it first asks for it.
@@ -327,7 +335,7 @@ export function createHostFilesEngine(
   limits?: Partial<HostFilesLimits>,
 ): HostFilesEngine {
   const { scope, fences, unrooted, macosRoots } = scopedRoots(options)
-  const bounds = { limits: hostFilesLimits(limits), scope }
+  const bounds = { limits: hostFilesLimits(limits), scope, objectOf: hostObjectToken }
   const macosPrerequisite = macosFilesPrerequisite(options.stateDirectory)
   const { diagnose } = options
   const generation = randomUUID()
@@ -915,7 +923,7 @@ export function createHostFilesEngine(
       operations.write = macos.write
     }
 
-    const facility = createHostFileFacade(operations, scope, () => sealed.has(owner))
+    const facility = createHostFileFacade(operations, bounds, () => sealed.has(owner))
 
     internalState.set(facility, {
       pendingCloseCount: () => [...pendingClose.values()].filter(holder => holder === owner).length,

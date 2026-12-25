@@ -62,7 +62,7 @@ const REFUSED_READS: Readonly<Record<string, string>> = {
   'protocol-rejected': '这一页与服务的版本对不上，更新之后再试',
   'not-found': '没有这个工作区',
   unavailable: '连不上服务',
-  uncertain: '连不上服务',
+  uncertain: '没有收到答复',
 }
 
 /** Why a read of the workspaces did not succeed, as a person reads it; never the outcome's own code. */

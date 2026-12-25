@@ -172,9 +172,17 @@ export type ImpactView = Readonly<{
 }>
 export type Closed = Readonly<{ drb: Drb; pending: readonly string[] }>
 
+export type SelectedMember = Readonly<{
+  from: MemberPath
+  ref: ResourceRef
+  role: Role
+  gave: 'something' | 'nothing' | 'no-answer'
+}>
+type Unusable = Readonly<{ state: 'unusable'; reason: string }>
+export type Adopted = (Derived & Readonly<{ state: 'usable'; revision: number }>) | Unusable
 export type Selection =
-  | (Derived & Readonly<{ state: 'usable'; revision: number; unread: readonly MemberPath[] }>)
-  | Readonly<{ state: 'unusable'; reason: string }>
+  | (Derived & Readonly<{ state: 'usable'; revision: number; members: readonly SelectedMember[] }>)
+  | Unusable
 
 export interface DrbManage {
   kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>
@@ -268,8 +276,8 @@ export type Unsettled = Readonly<{
 
 export interface DrbSelections {
   of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>
-  adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Selection>>
-  adopted(asker: Asker, key: string): Promise<Outcome<Selection | null>>
+  adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>>
+  adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>>
 }
 
 export interface DrbOutbox {

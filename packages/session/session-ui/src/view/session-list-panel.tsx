@@ -43,11 +43,13 @@ import type { SessionPlaces } from '../model/session-place.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { SessionsWaiting } from '../model/sessions-waiting.ts'
 import type { DefinitionChoiceStore } from '../model/definition-choice.ts'
-import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
+import type { ResourceChoice } from '../model/session-resources.ts'
+import { ListWorkspace, useNameOf, writtenName, type NameOf } from './session-list-workspace.tsx'
 import { ReadOnEnd } from './read-on-end.tsx'
 import { useNewSessionDefinition, useUsualDefinition } from './definition-choice.tsx'
 import { usePlace } from './use-place.ts'
-import { useNewSessionWorkspace } from './workspace-selection.tsx'
+import { NewSessionPlace, useNewSessionPlaceName } from './new-session-place.tsx'
+import type { PlacePicking } from './place-picker.tsx'
 import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
 import { PartDrawContext } from './part-draw.ts'
@@ -57,7 +59,8 @@ import { useRowMenu, type AskRow, type RowVerbs } from './session-row-menu.tsx'
 
 export type SessionListPanelProps = Readonly<{
   workspaces: SessionWorkspaces
-  places: WorkspaceSelectionStore
+  picking: PlacePicking
+  choice: ResourceChoice
   definitions: DefinitionChoiceStore
   belonging?: SessionPlaces
   scope: string | undefined
@@ -99,7 +102,8 @@ function useWaitingStates(
 
 export function SessionListPanel({
   workspaces,
-  places,
+  picking,
+  choice,
   definitions,
   belonging,
   scope,
@@ -114,7 +118,8 @@ export function SessionListPanel({
   return (
     <Panel
       driver={handle.driver}
-      places={places}
+      picking={picking}
+      choice={choice}
       definitions={definitions}
       belonging={belonging}
       tenant={scope}
@@ -156,7 +161,8 @@ export function SessionListRail({
 
 function Panel({
   driver,
-  places,
+  picking,
+  choice,
   definitions,
   belonging,
   tenant,
@@ -167,7 +173,8 @@ function Panel({
 }: {
   readonly verbs: RowVerbs | undefined
   readonly driver: SessionDriver
-  readonly places: WorkspaceSelectionStore
+  readonly picking: PlacePicking
+  readonly choice: ResourceChoice
   readonly definitions: DefinitionChoiceStore
   readonly belonging: SessionPlaces | undefined
   readonly tenant: string
@@ -175,16 +182,22 @@ function Panel({
   readonly shown: ConversationShown
   readonly waiting: Reader<SessionsWaiting>
 }) {
-  const { session: state, list } = useSyncExternalStore(driver.subscribe, driver.getState)
+  const {
+    session: state,
+    list,
+    narrowed,
+    inUse,
+  } = useSyncExternalStore(driver.subscribe, driver.getState)
   // The current session is the sidebar's one selection only while its page is on show (DT-42).
   const conversation = useSyncExternalStore(
     useCallback((listener: () => void) => shown.subscribe(listener), [shown]),
     () => shown.get(),
   )
   const open = state.kind === 'open' || state.kind === 'unavailable' ? state.session : null
+  const nameOf = useNameOf(picking.store, tenant)
   const belongs = usePlace(belonging, tenant, open, list.issued)
   const current = conversation ? (belongs?.conversation ?? open) : null
-  const place = useNewSessionWorkspace(places, tenant)
+  const place = useNewSessionPlaceName(picking.memory, tenant)
   const agent = useNewSessionDefinition(definitions, tenant)
   const usual = useUsualDefinition(definitions, tenant)
   const states = useWaitingStates(waiting, tenant)
@@ -204,10 +217,9 @@ function Panel({
           {...sessionListNew.props}
           disabled={state.kind === 'creating'}
           onClick={() => {
-            driver.createSession({
-              ...(agent.definition === undefined ? {} : { definition: agent.definition }),
-              ...(place.resource === undefined ? {} : { resource: place.resource }),
-            })
+            driver.createSession(
+              agent.definition === undefined ? {} : { definition: agent.definition },
+            )
             onShow()
           }}
         >
@@ -218,17 +230,25 @@ function Panel({
               {agent.name}
             </span>
           )}
-          {place.place === null ? null : (
+          {place === null ? null : (
             <span className="omne-sessions-new-place" aria-hidden="true">
-              {place.place}
+              {place}
             </span>
           )}
         </Button>
         {agent.picker}
-        {place.picker}
+        <NewSessionPlace {...picking} tenant={tenant} choice={choice} />
       </div>
+      <ListWorkspace
+        store={picking.store}
+        tenant={tenant}
+        inUse={inUse}
+        narrowed={narrowed?.workspace ?? null}
+        onNarrow={workspace => driver.narrowList(workspace)}
+      />
       <SessionListView
-        list={list}
+        list={narrowed?.list ?? list}
+        nameOf={nameOf}
         current={current}
         usual={usual}
         waiting={states}
@@ -267,10 +287,27 @@ function RowTail({
   return usual === null || with_ === undefined || with_ === usual ? null : <span>{with_}</span>
 }
 
-function RowNow({ work, age }: Readonly<{ work: ReturnType<typeof workOf>; age: string | null }>) {
-  if (work === null && age === null) return null
+type RowNoteProps = Readonly<{
+  workspace: string | undefined
+  work: ReturnType<typeof workOf>
+  age: string | null
+}>
+
+function RowNote({ workspace, work, age }: RowNoteProps) {
+  if (workspace === undefined && work === null && age === null) return null
   return (
-    <span className="omne-session-item-age">{work === null ? age : <WorkMark kind={work} />}</span>
+    <span className="omne-session-item-note">
+      {workspace === undefined ? null : (
+        <>
+          <span className="omne-session-item-workspace">{workspace}</span>{' '}
+        </>
+      )}
+      {work === null && age === null ? null : (
+        <span className="omne-session-item-age">
+          {work === null ? age : <WorkMark kind={work} />}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -283,6 +320,7 @@ type RowFaceProps = Readonly<{
   onOpen: (session: string) => void
   asked: boolean
   onAsk: AskRow | undefined
+  nameOf: NameOf
 }>
 
 const RowFace = memo(function RowFace({
@@ -294,7 +332,9 @@ const RowFace = memo(function RowFace({
   onOpen,
   asked,
   onAsk,
+  nameOf,
 }: RowFaceProps) {
+  const main = item.workspaces?.[0]
   const at = item.lastActivityAt === null ? null : encodeInstant(item.lastActivityAt)
   return (
     <button
@@ -312,7 +352,11 @@ const RowFace = memo(function RowFace({
     >
       <span className="omne-session-item-words">
         <span className="omne-session-item-title">{sessionName(item)}</span>
-        <RowNow work={waiting === undefined ? workOf(item) : null} age={age} />
+        <RowNote
+          workspace={main === undefined ? undefined : nameOf(main)}
+          work={waiting === undefined ? workOf(item) : null}
+          age={age}
+        />
       </span>
       <span className="omne-session-item-tail">
         <RowTail item={item} usual={usual} waiting={waiting} />
@@ -379,7 +423,7 @@ function ListState({
     case 'unread':
       return null
     case 'reading':
-      return list.shown === null || list.cursor !== null ? (
+      return list.shown === null || (list.cursor !== null && !('unasked' in list)) ? (
         <LoadingState label="正在读会话列表……" />
       ) : null
     case 'failed':
@@ -498,9 +542,11 @@ export function SessionListView({
   driver,
   verbs,
   tenant,
+  nameOf = writtenName,
 }: {
   readonly verbs?: RowVerbs | undefined
   readonly tenant?: string
+  readonly nameOf?: NameOf
   readonly list: SessionList
   readonly current: string | null
   readonly usual?: string | null
@@ -535,6 +581,7 @@ export function SessionListView({
         onOpen={onOpen}
         asked={menu.asked === item.session}
         onAsk={menu.ask}
+        nameOf={nameOf}
         field={menu.field(item)}
       />
       {said?.session === item.session ? receipt : null}

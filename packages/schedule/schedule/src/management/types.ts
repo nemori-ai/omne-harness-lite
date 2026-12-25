@@ -1,3 +1,4 @@
+import type { ReadScheduleSessionReach } from './reach.ts'
 import type {
   ScheduleAdoptedBasis,
   ScheduleAuthor,
@@ -298,6 +299,7 @@ export type ScheduleManagementDependencies = Readonly<{
   quota: ManagementQuotaReader
   /** The executor registered now for a work's path; it is asked whether the work stands before the work is saved. */
   executor?: (work: ScheduleWork) => ScheduleJobExecutor | undefined
+  reach: ReadScheduleSessionReach
   clock: Readonly<{ now(): ScheduleInstant }>
   ids: Readonly<{ schedule(): ScheduleId }>
   features: ScheduleFeatureSource

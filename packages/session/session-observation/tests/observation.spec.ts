@@ -195,7 +195,6 @@ describe('the locate axis', () => {
   it.each([
     'session.model-selected',
     'session.mode-changed',
-    'session.workspace-changed',
     'session.archived',
     'session.unarchived',
   ])(

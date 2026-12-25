@@ -39,18 +39,26 @@ export function entryActions(
   })
 }
 
-const SHORT = /^\/([\w-]+)$/u
+const TYPED = /^\/([\w-]+)(?:[ \t]+(.*))?$/u
 
-/** A control or an interface action typed whole runs where it is typed; one on the composer's words does not. */
-export function typedAction(text: string, actions: readonly ActionItem[]): ActionItem | undefined {
-  const name = SHORT.exec(text.trim())?.[1]
+/** A control or an interface action typed whole, with the words after it when it takes any; one on the composer's words does not run where it is typed. */
+export function typedAction(
+  text: string,
+  actions: readonly ActionItem[],
+): Readonly<{ action: ActionItem; words: string }> | undefined {
+  const typed = TYPED.exec(text.trim())
+  const name = typed?.[1]
+  const words = typed?.[2] ?? ''
   if (name === undefined) return undefined
-  return actions.find(
-    action =>
-      action.kind !== 'command' &&
-      action.id.slice(action.id.lastIndexOf('.') + 1) === name &&
-      !(action.keys ?? []).some(key => key.layer === 'composer'),
+  const action = actions.find(
+    each =>
+      each.kind !== 'command' &&
+      (each.slash === undefined
+        ? words === '' && each.id.slice(each.id.lastIndexOf('.') + 1) === name
+        : each.slash === `/${name}`) &&
+      !(each.keys ?? []).some(key => key.layer === 'composer'),
   )
+  return action === undefined ? undefined : { action, words }
 }
 
 export const CLEARED: Answer = { kind: 'edit', text: '', caret: 0 }

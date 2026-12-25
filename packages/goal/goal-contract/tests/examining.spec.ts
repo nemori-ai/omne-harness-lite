@@ -277,6 +277,13 @@ describe('the readings of a batch arriving at the goal', () => {
     })
   })
 
+  it('a batch nobody could take leaves it untold with the reason that is known', () => {
+    const untold = 'the DRB drb_1: it was released'
+    const step = arrive(waiting(), { answers: null, untold })
+    if (step.kind !== 'next') throw new Error(step.kind)
+    expect(step.record.readings.criteria.A3).toMatchObject({ value: 'cannot-tell', note: untold })
+  })
+
   it('with no round going and no coming closer for the third time, the goal is handed to the person, who is told', () => {
     const stalled = active({ stalled: STALL_LIMIT - 1, gap: { open: 1, remaining: {} } } as never)
     const NOT_DONE: Handed = { value: 'fails', note: '按右键蛇不转向', refs: [] }

@@ -37,6 +37,7 @@
 - `EnvironmentNeedProjection` · `need-schema-ref.d.ts`
 - `EnvironmentProvider` · `environment.d.ts`
 - `EnvironmentRequirement` · `requirement.d.ts`
+- `ExcludedRoot` · `files-scope.d.ts`
 - `ExecutionEnvironment` · `environment.d.ts`
 - `ExecutionHostFactsValue` · `blocks.d.ts`
 - `ExecutionPlacementEntry` · `blocks.d.ts`
@@ -151,6 +152,7 @@
 - `RetainedStreamTail` · `facilities/command.d.ts`
 - `RetainedTerminalLedger` · `ports.d.ts`
 - `Retirement` · `environment.d.ts`
+- `ScopeStanding` · `scope-standing.d.ts`
 - `ScopeTerminalRetention` · `ports.d.ts`
 - `ScopedFileOperation` · `files-scope.d.ts`
 - `ScreenFacility` · `facilities/screen.d.ts`
@@ -181,11 +183,13 @@
 - `environmentNeedAdoption` · `need-declaration.d.ts`
 - `environmentNeedSchema` · `need-declaration.d.ts`
 - `environmentNeedSchemaRef` · `need-schema-ref.d.ts`
+- `excludedBelow` · `scope-standing.d.ts`
+- `excludedRoots` · `scope-standing.d.ts`
 - `executionHostFactsBlock` · `blocks.d.ts`
 - `executionPlacementBlock` · `blocks.d.ts`
 - `fileEffects` · `files-scope.d.ts`
 - `filesFacility` · `facilities/files.d.ts`
-- `filesScopeKey` · `files-scope.d.ts`
+- `filesScopeKey` · `scope-standing.d.ts`
 - `imagePointOnScreen` · `facilities/screen.d.ts`
 - `inspectAcquisitionParamsSchema` · `operation-schemas.d.ts`
 - `inspectAcquisitionResultSchema` · `operation-schemas.d.ts`
@@ -214,14 +218,16 @@
 - `releaseScopeResultSchema` · `operation-schemas.d.ts`
 - `resolvePlacementParamsSchema` · `operation-schemas.d.ts`
 - `resolvePlacementResultSchema` · `operation-schemas.d.ts`
-- `scopeRootOf` · `files-scope.d.ts`
-- `scopeRoots` · `files-scope.d.ts`
+- `scopeRootOf` · `scope-standing.d.ts`
+- `scopeRoots` · `scope-standing.d.ts`
+- `scopeStanding` · `scope-standing.d.ts`
 - `screenFacility` · `facilities/screen.d.ts`
 - `screenPointOnDesktop` · `facilities/screen.d.ts`
 - `segmentsBelow` · `files-scope.d.ts`
+- `takesWhole` · `files-scope.d.ts`
 - `terminalFacility` · `facilities/terminal.d.ts`
 - `windowsPathSegments` · `files-scope.d.ts`
-- `withinScope` · `files-scope.d.ts`
+- `withinScope` · `scope-standing.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
@@ -1348,11 +1354,23 @@ export declare function describeFacility<K extends FacilityKey>(key: K, operatio
 ```ts
 import type { FileSystemFacility } from './facilities/files.ts';
 export type FileRoots = string | readonly string[];
+export type FileEffect = 'read' | 'write';
+export type ExcludedRoot = Readonly<{
+    root: string;
+    below: 'deepest';
+}> | Readonly<{
+    root: string;
+    below: 'all';
+    why?: string;
+    instead?: string;
+}>;
 export type FilesScope = Readonly<{
     read?: FileRoots;
     write?: FileRoots;
+    except?: Readonly<{
+        [E in FileEffect]?: readonly ExcludedRoot[];
+    }>;
 }>;
-export type FileEffect = 'read' | 'write';
 export type ScopedFileOperation = Exclude<keyof FileSystemFacility<unknown>, 'close'>;
 export declare const fileEffects: Readonly<{
     read: Readonly<{
@@ -1391,6 +1409,7 @@ export declare const fileEffects: Readonly<{
         target: 'write';
     }>;
 }>;
+export declare function takesWhole(operation: ScopedFileOperation, recursive: boolean): boolean;
 export type WindowsPathRefusal = 'form' | 'parent';
 export declare function windowsPathSegments(path: string): Readonly<{
     ok: true;
@@ -1400,16 +1419,8 @@ export declare function windowsPathSegments(path: string): Readonly<{
     ok: false;
     refusal: WindowsPathRefusal;
 }>;
+export declare function pathParts(path: string, platform: NodeJS.Platform): readonly string[] | undefined;
 export declare function segmentsBelow(root: string, path: string, platform?: NodeJS.Platform): readonly string[] | undefined;
-export declare function scopeRoots(scope: FilesScope, effect: FileEffect): readonly string[] | undefined;
-export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): string | undefined;
-export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): boolean;
-type SideKey = string | readonly string[] | null;
-export declare function filesScopeKey(scope: FilesScope | undefined): readonly [
-    SideKey,
-    SideKey
-] | null;
-export {};
 ```
 
 ## 声明文件 `identity.d.ts`
@@ -1437,8 +1448,10 @@ export type { EnvironmentRequirement, IsolationClaim, IsolationClaims } from './
 export type { HostDevice, HostPrerequisite } from './device.ts';
 export { describeFacility } from './facility.ts';
 export type { EnvironmentFacilities, FacilityDescriptor, FacilityKey, FacilityOperation, FacilityReason, FacilityRequest, FacilityResult, } from './facility.ts';
-export { fileEffects, filesScopeKey, scopeRootOf, scopeRoots, segmentsBelow, windowsPathSegments, withinScope, } from './files-scope.ts';
-export type { FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
+export { fileEffects, segmentsBelow, takesWhole, windowsPathSegments } from './files-scope.ts';
+export { excludedBelow, excludedRoots, filesScopeKey, scopeRootOf, scopeRoots, scopeStanding, withinScope, } from './scope-standing.ts';
+export type { ScopeStanding } from './scope-standing.ts';
+export type { ExcludedRoot, FileEffect, FileRoots, FilesScope, ScopedFileOperation, WindowsPathRefusal, } from './files-scope.ts';
 export { filesFacility, nameGlob } from './facilities/files.ts';
 export type { FileBatchOutcome, FileBatchRecognition, FileBatchRef, FileEntry, FileIdentity, FileInformation, FileRequest, FileSearchEnd, FileSearchHit, FileSearchPattern, FileSearchPosition, FileSearchRejection, FileSearchRequest, FileSkipReason, FileSkips, FileSystemFacility, FileTarget, FileVersion, FileWriteResult, HandleGeneration, ObjectToken, } from './facilities/files.ts';
 export { commandFacility } from './facilities/command.ts';
@@ -1870,6 +1883,36 @@ export interface EnvironmentRequirement {
     readonly facilities: readonly FacilityKey[];
     readonly isolation: readonly IsolationClaim[];
 }
+```
+
+## 声明文件 `scope-standing.d.ts`
+
+```ts
+import { type ExcludedRoot, type FileEffect, type FilesScope } from './files-scope.ts';
+export type ScopeStanding = Readonly<{
+    kind: 'inside';
+}> | Readonly<{
+    kind: 'outside';
+}> | Readonly<{
+    kind: 'excluded';
+    by: ExcludedRoot;
+}>;
+export declare function scopeRoots(scope: FilesScope, effect: FileEffect): readonly string[] | undefined;
+export declare function excludedRoots(scope: FilesScope, effect: FileEffect): readonly ExcludedRoot[];
+export declare function scopeStanding(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): ScopeStanding;
+export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): string | undefined;
+export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): boolean;
+export declare function excludedBelow(scope: FilesScope, effect: FileEffect, path: string, platform?: NodeJS.Platform): ExcludedRoot | undefined;
+type SideKey = string | readonly string[] | null;
+type ExcludedKey = Readonly<Record<ExcludedRoot['below'], readonly string[]>> | null;
+type FilesScopeKey = readonly [
+    read: SideKey,
+    write: SideKey,
+    notRead: ExcludedKey,
+    notWrite: ExcludedKey
+];
+export declare function filesScopeKey(scope: FilesScope | undefined): FilesScopeKey | null;
+export {};
 ```
 
 ## 声明文件 `testing/case.d.ts`

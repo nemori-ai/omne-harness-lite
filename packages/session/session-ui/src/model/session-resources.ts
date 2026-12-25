@@ -1,8 +1,5 @@
-import {
-  reasonText,
-  type WorkspaceSelectionStore,
-  type WorkspaceSelectionView,
-} from './workspace-selection.ts'
+import { reasonText, type WorkspaceSelectionView } from './workspace-selection.ts'
+import type { WorkspaceSelectionStore } from './workspace-selection.ts'
 
 /** One workspace attached to a session. `subdirectory`: only that directory of the instance is. A reason is words for a person. */
 export type AttachedPlace = Readonly<{
@@ -16,11 +13,12 @@ export type AttachedPlace = Readonly<{
     | Readonly<{ kind: 'unusable' | 'unread'; reason: string }>
 }>
 
-/** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. */
+/** The DRB the attached workspaces come from. `unusable`: why nothing of it can be used now; its title is null while it is not known. `silent`: what else of it did not answer, by role. */
 export type AttachedThrough = Readonly<{
   drb: string
   title: string | null
   unusable: string | null
+  silent: readonly string[]
 }>
 
 /** What a session works in now. `emptied`: all it had was taken away, so its agent reaches no file; with `none` files are not limited. In `places` the main workspace is first, and one that cannot be used now keeps its place. */
@@ -39,67 +37,68 @@ export interface SessionResources {
   /** The same value until something of it changed. */
   read(tenant: string, session: string): SessionResource
   subscribe(tenant: string, session: string, listener: () => void): () => void
-  /** Opens the choice of what the session works in; false when that session is not on show, or cannot be changed. */
-  choose(tenant: string, session: string): boolean
+  /** Opens the choice of what the session works in; or why it cannot be opened now, in words for a person. */
+  choose(tenant: string, session: string): true | string
 }
 
-const lastPart = (directory: string): string =>
-  directory
-    .split(/[\\/]/u)
-    .filter(part => part !== '')
-    .at(-1) ?? directory
+type Selected = Extract<WorkspaceSelectionView, { kind: 'read' }>
+type Attached = NonNullable<Selected['attached']>[number]
 
-const FILES_OF_DRB_UNREAD = '一份 DRB 里的文件，在这里还看不到'
+function standingOf({ state, directory, reason }: Attached): AttachedPlace['standing'] {
+  if (state === 'usable' && directory !== null) return { kind: 'usable', directory }
+  if (state === 'unread') return { kind: 'unread', reason: '现在读不出它在哪' }
+  return { kind: 'unusable', reason: reasonText(reason ?? '') }
+}
+
+const placeOf = (attached: Attached): AttachedPlace => {
+  const { workspace, instance, subdirectory, name, writable } = attached
+  return { workspace, instance, subdirectory, name, writable, standing: standingOf(attached) }
+}
 
 export function resourceOf(view: WorkspaceSelectionView, title: string | null): SessionResource {
   if (view.kind !== 'read') return view
-  const { resource, directory, roots } = view
-  if (resource === null) return { kind: 'none' }
-  const unusable = view.state === 'unusable' ? reasonText(view.reason ?? '') : null
-  if (resource.kind === 'drb')
-    return {
-      kind: 'attached',
-      through: { drb: resource.drb, title, unusable },
-      places: roots.map(root => ({
-        workspace: resource.drb,
-        instance: root.member,
-        subdirectory: null,
-        name: root.member,
-        writable: true,
-        standing: { kind: 'unread', reason: FILES_OF_DRB_UNREAD },
-      })),
-    }
-  const { workspace, instance } = resource
-  const standing =
-    directory === null || unusable !== null
-      ? ({ kind: 'unusable', reason: unusable ?? reasonText('') } as const)
-      : ({ kind: 'usable', directory } as const)
-  const name = directory === null ? '工作区' : lastPart(directory)
-  return {
-    kind: 'attached',
-    through: null,
-    places: [{ workspace, instance, subdirectory: null, name, writable: true, standing }],
-  }
+  const { resource, state, reason } = view
+  if (resource === null) return { kind: view.emptied === true ? 'emptied' : 'none' }
+  const places = (view.attached ?? []).map(placeOf)
+  if (resource.kind === 'workspace') return { kind: 'attached', through: null, places }
+  const unusable = state === 'unusable' ? reasonText(reason ?? '') : null
+  const silent = (view.silent ?? []).map(({ name }) => name)
+  return { kind: 'attached', through: { drb: resource.drb, title, unusable, silent }, places }
 }
 
-type Shown = Readonly<{ tenant: string; session: string; open: () => void }>
+type Shown = Readonly<{
+  tenant: string
+  session: string | null
+  why: string | null
+  open: (words: string) => void
+}>
 
+const NOT_SHOWN = '对话页上现在没有这个控件'
+
+/** The places on show where a person chooses what a session works in; for the null session, where new ones start. */
 export class ResourceChoice {
-  private shown: Shown | null = null
+  private shown: readonly Shown[] = []
 
-  show(tenant: string, session: string, open: () => void): () => void {
-    const mine = { tenant, session, open }
-    this.shown = mine
+  show(shown: Shown): () => void {
+    this.shown = [...this.shown, shown]
     return () => {
-      if (this.shown === mine) this.shown = null
+      this.shown = this.shown.filter(each => each !== shown)
     }
   }
 
-  ask(tenant: string, session: string): boolean {
-    const { shown } = this
-    if (shown === null || shown.tenant !== tenant || shown.session !== session) return false
-    shown.open()
-    return true
+  can(tenant: string, session: string | null): true | string {
+    const shown = this.at(tenant, session)
+    return shown === undefined ? NOT_SHOWN : (shown.why ?? true)
+  }
+
+  ask(tenant: string, session: string | null, words = ''): true | string {
+    const can = this.can(tenant, session)
+    if (can === true) this.at(tenant, session)?.open(words)
+    return can
+  }
+
+  private at(tenant: string, session: string | null): Shown | undefined {
+    return this.shown.findLast(each => each.tenant === tenant && each.session === session)
   }
 }
 

@@ -278,6 +278,81 @@ describe('a path outside the files of the session', () => {
   })
 })
 
+describe('a path the scope of the call leaves out', () => {
+  const REF = { root: '/w/ref', below: 'deepest' } as const
+  const ONLY =
+    'this workspace is attached to this session for reference only. Read it, and change nothing in it.'
+  const leftOut = (scope: FilesScope, command: string, args: object, at: keyof Files) =>
+    run(author, command, { ...args }, answering(at, 'notAuthorized', { scope }))
+  const write = (scope: FilesScope, path: string) =>
+    leftOut(scope, 'write', { path, text: 'x' }, 'write')
+
+  it('says no workspace is attached when nothing at all may be reached, whatever the setting', async () => {
+    const nothing = { read: [], write: [] }
+    const why = (path: string, effect: string) =>
+      `did not run: ${path} cannot be used: no workspace is attached that this session may ${effect}. Attach a workspace first.`
+    expect(await leftOut(nothing, 'read', { path: '/etc/passwd' }, 'read')).toBe(
+      `read ${why('"/etc/passwd"', 'read')}`,
+    )
+    expect(await write(nothing, 'a.txt')).toBe(`write ${why('"a.txt" (/w/a.txt)', 'write')}`)
+  })
+
+  it('names the workspace attached for reference only, and not the setting', async () => {
+    for (const side of [{ write: '/w' }, {}])
+      expect(await write({ ...side, except: { write: [REF] } }, 'ref/a.md')).toBe(
+        `write did not run: "ref/a.md" (/w/ref/a.md) is in "/w/ref": ${ONLY}`,
+      )
+  })
+
+  it('names it when a move or a removal would take with it a folder that holds it', async () => {
+    const scope = { except: { write: [REF] } }
+    const holds = `"/w" holds "/w/ref", which is left out of this call: ${ONLY}`
+    expect(await leftOut(scope, 'move', { path: '/w', target: '/b' }, 'move')).toBe(
+      `move did not run: ${holds}`,
+    )
+    expect(await leftOut(scope, 'delete', { path: '/w', recursive: true }, 'remove')).toBe(
+      `delete did not run: ${holds}`,
+    )
+  })
+
+  it('names the same file in the copy when the path is in the source of one', async () => {
+    const source = { root: '/w/src', below: 'all', instead: '/b/copy' } as const
+    const copy = 'In your copy it is "/b/copy/lib/a.ts": change it there.'
+    const at = '"src/lib/a.ts" (/w/src/lib/a.ts) is in "/w/src"'
+    expect(await write({ except: { write: [source] } }, 'src/lib/a.ts')).toBe(
+      `write did not run: ${at}: this is the source your copy was made from. ${copy}`,
+    )
+    const said = { ...source, why: 'Three are in it now.' }
+    expect(await write({ except: { write: [said] } }, 'src/lib/a.ts')).toBe(
+      `write did not run: ${at}: Three are in it now. ${copy}`,
+    )
+  })
+
+  it('gives the reason that goes with a root all of which is out, when no other place is named', async () => {
+    const kept = { root: '/w/kept', below: 'all', why: 'It is kept as it was' } as const
+    expect(await write({ except: { write: [kept] } }, '/w/kept/a')).toBe(
+      'write did not run: "/w/kept/a" is in "/w/kept": It is kept as it was. Read it, and change nothing in it.',
+    )
+  })
+
+  it.each([
+    ['read', { path: '/w/ref/a' }, 'read'],
+    ['list', { path: '/w/ref' }, 'list'],
+    ['find', { path: '/w/ref', pattern: 'x' }, 'search'],
+  ] as const)('does not call a root left out of the reads one to write: %s', async (...row) => {
+    const [command, args, at] = row
+    expect(await leftOut({ except: { read: [REF] } }, command, args, at)).toBe(
+      `${command} did not run: "${args.path}" is in "/w/ref": this call may not read there. Nothing in this call changes that: take another way, or tell the person.`,
+    )
+  })
+
+  it('asks for the plain path when one with `..` cannot be told', async () => {
+    expect(await write({ except: { write: [REF] } }, '/w/x/../y')).toBe(
+      'write did not run: it cannot be told whether "/w/x/../y" is a file this session may write. Name the path plainly: absolute and without "..".',
+    )
+  })
+})
+
 describe('what is wrong with the arguments of a call', () => {
   it('lists every fault at once: where, what stood there and what it takes', async () => {
     const args = { path: '', offset_bytes: '0', limit_bytes: 0, limt: 1 }

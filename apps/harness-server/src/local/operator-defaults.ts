@@ -77,6 +77,7 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'run.call-recorded',
   'intake.routed',
   'session.handed-off',
+  'session.workspace-changed',
   'message.compaction',
 ] as const
 

@@ -103,6 +103,7 @@ describe('the migration of the evidence table', () => {
       'session/021-cache-pinned',
       'session.directory/001-directory',
       'session.directory/002-directory-pinned',
+      'session.directory/003-attached',
       'session/009-compaction-index',
       'session/019-model-view-shape',
       'session/010-session-archive',

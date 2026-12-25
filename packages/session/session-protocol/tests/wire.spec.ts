@@ -421,6 +421,8 @@ describe('list-sessions', () => {
     [{ tenant, cursor: null, definition: 'coding' }],
     [{ tenant, cursor: null, conversations: true }],
     [{ tenant, cursor: null, conversations: false }],
+    [{ tenant, cursor: null, workspace: 'wsp_shop', withWorkspaces: true }],
+    [{ tenant, cursor: null, workspace: null }],
   ])('reads a body and writes it back as it was', sample => {
     expectRoundTrip(listing.body, sample)
   })
@@ -453,6 +455,15 @@ describe('list-sessions', () => {
     [{ sessions: [row], next: 'next-cursor', completeness: 'partial' }],
     [{ sessions: [{ ...row, ...CHILD }], next: null, completeness: 'complete' }],
     [{ sessions: [OLD_ROW], next: null, completeness: 'complete' }],
+    [
+      {
+        sessions: [{ ...row, workspaces: [{ workspace: 'wsp_shop', name: 'shop' }] }],
+        next: null,
+        completeness: 'complete',
+        workspaces: [{ workspace: 'wsp_shop', name: 'shop' }],
+        moreWorkspaces: true,
+      },
+    ],
     [
       {
         sessions: [{ ...row, relation: 'handoff', origin: session }],

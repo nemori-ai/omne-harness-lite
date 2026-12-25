@@ -97,8 +97,8 @@ describe('an action typed whole (C15)', () => {
   ]
 
   it('finds a control or an interface action by the last part of its name, spaces around it aside', () => {
-    expect(typedAction('  /stop  ', actions)?.id).toBe('session.stop')
-    expect(typedAction('/palette', actions)?.id).toBe('shell.palette')
+    expect(typedAction('  /stop  ', actions)?.action.id).toBe('session.stop')
+    expect(typedAction('/palette', actions)?.action.id).toBe('shell.palette')
   })
 
   it('finds nothing for words around it, a command of the list, or an action with a key on the composer', () => {
@@ -107,5 +107,17 @@ describe('an action typed whole (C15)', () => {
     expect(typedAction('/send', actions)).toBeUndefined()
     expect(typedAction('/stop', [actions[0]!])).toBeUndefined()
     expect(typedAction('stop', actions)).toBeUndefined()
+  })
+
+  it('one that says how it is typed is found by that only, and is handed what is written after it', () => {
+    const places = { ...action('session.workspaces', 'ui', ['global']), slash: '/workspace' }
+    const all = [...actions, places]
+    expect(typedAction('/workspace', all)).toEqual({ action: places, words: '' })
+    expect(typedAction('/workspace  returns admin ', all)).toEqual({
+      action: places,
+      words: 'returns admin',
+    })
+    expect(typedAction('/workspaces', all)).toBeUndefined()
+    expect(typedAction('/workspace a\nb', all)).toBeUndefined()
   })
 })

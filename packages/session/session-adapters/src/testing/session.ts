@@ -394,11 +394,9 @@ export function createSessionTransactions<P>(
       }
       return succeed(recall({ ...decision.receipt, recovered: true }))
     }
-    if (
-      decision.entries.length === 0 &&
-      command.kind === 'considerAutoArchive' &&
-      store !== undefined
-    ) {
+    const unwritten = decision.entries.length === 0
+    if (unwritten && command.kind === 'change') return succeed(null)
+    if (unwritten && command.kind === 'considerAutoArchive' && store !== undefined) {
       const snapshot = store.snapshot
       const observation = snapshot.idle?.observation
       const result =

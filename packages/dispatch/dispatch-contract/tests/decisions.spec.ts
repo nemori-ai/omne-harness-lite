@@ -20,6 +20,7 @@ const sound: AcceptFacts = {
   open: 0,
   maxOpen: 4,
   contextCopy: 'given',
+  place: 'usable',
   loop: 'none',
   model: 'none',
   graph: { kind: 'none' },
@@ -60,6 +61,11 @@ describe('a request that does not hold when it is asked for is refused with its 
       'the model or the effort it names is not one the new session may start on (C104)',
       { model: 'unfit' },
       'model-unfit',
+    ],
+    [
+      'the place the dispatching session works in cannot be used now (DP-19)',
+      { place: 'unusable' },
+      'place-unusable',
     ],
     [
       'a spawn whose session has no moment to fork at',
