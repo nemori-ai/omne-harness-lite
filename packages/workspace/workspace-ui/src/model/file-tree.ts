@@ -196,6 +196,14 @@ export class FileTree {
     this.opened.get(directory)?.directory.retry()
   }
 
+  get hasGap(): boolean {
+    return this.roots.some(({ at, shut }) => shut === null && this.fresh.hasGap(at))
+  }
+
+  putGapAway(): void {
+    for (const { at } of this.roots) this.fresh.putGapAway(at)
+  }
+
   /** The rows that stand for what others changed: a file where it is in sight, and else the nearest directory over it. */
   freshRows(): ReadonlyMap<string, FreshMark> {
     const rows = new Map<string, FreshMark>()

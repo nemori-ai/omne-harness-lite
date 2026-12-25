@@ -111,6 +111,8 @@ export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?
 /** As the service names the one person a tenant is. */
 export const SELF = '你'
 
+export const NO_RECORD = '有一段改动没有记录，可能还有别的文件变过。'
+
 export const STALE = '连接断了，看到的可能是旧的。连上后会自己更新。'
 
 /** Why what is shown may be old when nothing more will be heard by itself. */

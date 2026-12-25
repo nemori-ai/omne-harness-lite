@@ -41,7 +41,12 @@ async function shop() {
     if (recorded.kind !== 'recorded') throw new Error(recorded.kind)
   }
   const read = (after: number, tenant = TENANT) => w.call('read-changes', { ...AT, after }, tenant)
-  return { ...w, change, read }
+  const missed = () =>
+    w.recording.missed(
+      { principal: 'issued', tenant: tenant.value },
+      { workspace: workspace.value, instance: AT.instance as InstanceId },
+    )
+  return { ...w, change, missed, read }
 }
 
 it('tells which files were changed after a position and by whom, and neither the lines nor in which session', async () => {
@@ -63,13 +68,25 @@ it('tells which files were changed after a position and by whom, and neither the
       ],
       position: 2,
       isAll: true,
+      isWhole: true,
     },
   })
   expect(await w.read(1)).toMatchObject({ body: { changes: [{ position: 2 }], isAll: true } })
   expect(await w.read(2)).toEqual({
     outcome: 'succeeded',
-    body: { changes: [], position: 2, isAll: true },
+    body: { changes: [], position: 2, isAll: true, isWhole: true },
   })
+})
+
+it('says to whoever reads on over one that has no record that it is not whole, and not after it', async () => {
+  const w = await shop()
+  await w.change('src/a.ts')
+  await w.missed()
+  await w.change('src/b.ts')
+  expect(await w.read(1)).toMatchObject({
+    body: { changes: [{ position: 3 }], position: 3, isAll: true, isWhole: false },
+  })
+  expect(await w.read(2)).toMatchObject({ body: { position: 3, isWhole: true } })
 })
 
 it('changes of very many files come in several answers, each with one at least', async () => {

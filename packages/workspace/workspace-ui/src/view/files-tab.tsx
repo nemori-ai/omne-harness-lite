@@ -25,6 +25,7 @@ import type { FileOpener } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import type { WatchedInstance } from '../model/file-watch.ts'
+import { NO_RECORD } from '../model/words.ts'
 import { workspaceFiles } from '../parts.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
@@ -182,6 +183,7 @@ function Files({
     return () => stops.forEach(stop => stop())
   }, [tree, search, watch, seen, drafts, follow])
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
+  const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
   const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
   const revealed = useCallback(() => setReveal(null), [])
@@ -195,6 +197,11 @@ function Files({
       {shut === null ? (
         <>
           <StaleNotice why={behind} />
+          {hasGap ? (
+            <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
+              <p>{NO_RECORD}</p>
+            </InlineNotice>
+          ) : null}
           {said === null ? null : (
             <InlineNotice tone="caution">
               <p>{said}</p>

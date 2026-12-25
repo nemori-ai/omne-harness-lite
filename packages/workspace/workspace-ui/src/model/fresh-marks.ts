@@ -10,13 +10,13 @@ import type { TextStore } from './tree-memory.ts'
 
 type Client = Pick<ClientOf<WorkspaceProtocol>, 'read-changes'>
 
-/** How far the changes of an instance were read here, and what of them is still fresh. */
-type Read = Readonly<{ position: number; fresh: FreshFiles }>
+/** How far the changes of an instance were read here, what of them is still fresh, and whether some had no record. */
+type Read = Readonly<{ position: number; fresh: FreshFiles; hasGap: boolean }>
 
 const KEY = 'omne.workspace.fresh-files'
 const INSTANCES_KEPT = 50
 const KEPT_LENGTH = 500_000
-const NOTHING: Read = { position: 0, fresh: new Map() }
+const NOTHING: Read = { position: 0, fresh: new Map(), hasGap: false }
 
 /** One tenant is one person here, so what one has looked at says nothing of another. */
 const keyOf = ({ tenant, workspace, instance }: WatchedInstance): string =>
@@ -36,9 +36,18 @@ const filesOf = (values: readonly unknown[]): readonly [string, Fresh][] =>
 
 function readOf(value: unknown): readonly [string, Read][] {
   if (!Array.isArray(value)) return []
-  const [key, position, files] = value as readonly unknown[]
+  const [key, position, files, hasGap] = value as readonly unknown[]
   return typeof key === 'string' && isPosition(position) && Array.isArray(files)
-    ? [[key, { position, fresh: new Map(filesOf(files).slice(-FRESH_KEPT)) }]]
+    ? [
+        [
+          key,
+          {
+            position,
+            fresh: new Map(filesOf(files).slice(-FRESH_KEPT)),
+            hasGap: hasGap === true,
+          },
+        ],
+      ]
     : []
 }
 
@@ -54,11 +63,12 @@ function remembered(store: TextStore): readonly [string, Read][] {
 function textOf(reads: ReadonlyMap<string, Read>): string {
   const kept = [...reads]
     .slice(-INSTANCES_KEPT)
-    .map(([key, { position, fresh }]) =>
+    .map(([key, { position, fresh, hasGap }]) =>
       JSON.stringify([
         key,
         position,
         [...fresh].map(([path, was]) => [path, was.position, was.version]),
+        hasGap,
       ]),
     )
   while (kept.length > 1 && kept.reduce((sum, each) => sum + each.length, 0) > KEPT_LENGTH)
@@ -83,6 +93,16 @@ export class FreshMarks {
 
   of(at: WatchedInstance): FreshFiles {
     return this.#read(at).fresh
+  }
+
+  hasGap(at: WatchedInstance): boolean {
+    return this.#read(at).hasGap
+  }
+
+  putGapAway(at: WatchedInstance): void {
+    const before = this.#read(at)
+    this.#put(at, { ...before, hasGap: false })
+    this.#sayUnless(at, before)
   }
 
   isNew(file: FileAt, position: number): boolean {
@@ -145,16 +165,22 @@ export class FreshMarks {
       const { position: after } = this.#read(at)
       const answer = await this.#client['read-changes']({ ...at, after }).catch(() => null)
       if (answer?.outcome !== 'succeeded') break
-      const { changes, position } = answer.body
-      this.#put(at, { position, fresh: freshAfter(this.#read(at).fresh, changes) })
+      const { changes, position, isWhole } = answer.body
+      const { fresh, hasGap } = this.#read(at)
+      const isEmptyPlaceCrossed = !isWhole && position > after
+      this.#put(at, {
+        position,
+        fresh: freshAfter(fresh, changes),
+        hasGap: hasGap || isEmptyPlaceCrossed,
+      })
       isAll = answer.body.isAll || position <= after
     }
     this.#sayUnless(at, before)
   }
 
   #put(at: WatchedInstance, now: Read): void {
-    const { position, fresh } = this.#read(at)
-    if (now.position === position && now.fresh === fresh) return
+    const { position, fresh, hasGap } = this.#read(at)
+    if (now.position === position && now.fresh === fresh && now.hasGap === hasGap) return
     this.#reads.delete(keyOf(at))
     this.#reads.set(keyOf(at), now)
   }

@@ -521,6 +521,41 @@ describe('files an agent changed', () => {
     expect(fresh()).toEqual([])
   })
 
+  const GAP = '有一段改动没有记录，可能还有别的文件变过'
+  const gaps = () =>
+    [...document.querySelectorAll('[data-inline-notice]')].filter(each =>
+      each.textContent?.includes(GAP),
+    )
+
+  it('of which one has no record: that is said above the tree until the person puts it away', async () => {
+    const { fake } = setup({ 'src/cart.ts': 'a', 'a.md': '' })
+    fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
+    await idle()
+    expect(gaps()).toEqual([])
+    act(() => fake.miss())
+    await idle()
+    expect([gaps().length, fresh()]).toEqual([1, ['src']])
+    expect(gaps()[0]!.getAttribute('role')).toBe('status')
+    fireEvent.click(within(gaps()[0] as HTMLElement).getByRole('button', { name: '收掉' }))
+    expect(gaps()).toEqual([])
+    act(() => fake.record('agent', { kind: 'written', path: 'a.md' }))
+    await idle()
+    expect([gaps(), fresh()]).toEqual([[], ['src', 'a.md']])
+    act(() => fake.miss())
+    await idle()
+    expect(gaps()).toHaveLength(1)
+  })
+
+  it('in one of several workspaces: that is said once for all, and put away for all', async () => {
+    const both = attachedTo(place(), { ...place(), instance: 'wsi_2', name: 'docs' })
+    const { fake } = setup({ 'a.md': '' }, both)
+    fake.miss()
+    await idle()
+    expect(gaps()).toHaveLength(1)
+    fireEvent.click(within(gaps()[0] as HTMLElement).getByRole('button', { name: '收掉' }))
+    expect(gaps()).toEqual([])
+  })
+
   it('while the connection was lost say so once it is back, without the person doing anything', async () => {
     const { fake } = setup({ 'src/cart.ts': 'a', 'b.md': '' })
     await idle()

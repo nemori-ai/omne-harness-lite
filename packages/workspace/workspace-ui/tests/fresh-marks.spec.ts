@@ -155,6 +155,29 @@ it('opened anew, what was not looked at is still fresh and what was is not; to a
   }
 })
 
+it('knows that a stretch has no record until the person puts that away, also once opened anew', async () => {
+  const { store } = deviceStore()
+  const { fake, marks, now } = setup(store)
+  fake.record('agent', written('a'))
+  await now()
+  expect(marks.hasGap(SHOP)).toBe(false)
+  let told = 0
+  marks.told.subscribe(() => void (told += 1))
+  fake.miss()
+  for (const path of ['b', 'c', 'd']) fake.record('agent', written(path))
+  expect(await now()).toEqual(['a', 'b', 'c', 'd'])
+  expect([marks.hasGap(SHOP), told]).toEqual([true, 1])
+  const again = new FreshMarks(fake.client, store)
+  expect([again.hasGap(SHOP), again.hasGap({ ...SHOP, instance: 'wsi_2' })]).toEqual([true, false])
+  again.putGapAway(SHOP)
+  await again.readOn(SHOP)
+  expect(again.hasGap(SHOP)).toBe(false)
+  expect(new FreshMarks(fake.client, store).hasGap(SHOP)).toBe(false)
+  fake.miss()
+  await again.readOn(SHOP)
+  expect(again.hasGap(SHOP)).toBe(true)
+})
+
 it('a device that takes nothing: it is known as long as the page stands', async () => {
   const { fake, marks, now } = setup(() => {
     throw new DOMException('full', 'QuotaExceededError')

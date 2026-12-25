@@ -182,13 +182,15 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       }),
     'read-changes': (body: { after: number } & Record<string, unknown>) =>
       answer('read-changes', body, () => {
-        const changes = recorded.slice(body.after, body.after + CHANGES_AT_ONCE)
+        const read = recorded.slice(body.after, body.after + CHANGES_AT_ONCE)
+        const changes = read.filter(change => change !== null)
         const position = Math.max(
           body.after,
           Math.min(body.after + CHANGES_AT_ONCE, recorded.length),
         )
         const isAll = position >= recorded.length
-        return { outcome: 'succeeded', body: { changes, position, isAll } }
+        const isWhole = changes.length === read.length
+        return { outcome: 'succeeded', body: { changes, position, isAll, isWhole } }
       }),
     observe: {
       'observe-files': (_at: unknown, { signal }: { signal: AbortSignal }) => {
@@ -245,6 +247,11 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       )
       const change = { files: files.map(({ path }) => path), moved, by }
       for (const each of heard) each(undefined, change)
+    },
+    /** A change that no record tells of: it only leaves its place empty. */
+    miss() {
+      recorded.push(null)
+      for (const each of heard) each()
     },
     /** The connection is lost: what observes ends, and every read fails, until it is back. */
     offline: (now: boolean) => {

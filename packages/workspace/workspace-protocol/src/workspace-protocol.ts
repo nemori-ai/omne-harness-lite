@@ -451,6 +451,7 @@ export const workspaceProtocol = defineProtocol({
             changes: { rule: array(recorded) },
             position: { rule: count },
             isAll: { rule: { kind: 'boolean' } },
+            isWhole: { rule: { kind: 'boolean' } },
           }),
         ),
         'not-found': noFile,

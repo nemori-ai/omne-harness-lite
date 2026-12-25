@@ -428,7 +428,8 @@ describe('writing a file', () => {
       { position: 3, by: { kind: 'named', name: 'agent' }, files },
       { position: 4, by: { kind: 'another-participant' }, files: [] },
     ]
-    expectRoundTrip(outcomes.succeeded, { changes, position: 4, isAll: false })
+    expectRoundTrip(outcomes.succeeded, { changes, position: 4, isAll: false, isWhole: true })
+    expect(readSample(outcomes.succeeded, { changes, position: 4, isAll: false }).ok).toBe(false)
     expectRoundTrip(outcomes['not-found'], { what: 'instance', reason: 'replaced' })
   })
 })

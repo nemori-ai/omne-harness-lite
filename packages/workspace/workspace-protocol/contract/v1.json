@@ -2,7 +2,7 @@
   "digests": {
     "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a",
     "2": "sha256:42debe6ce600b86c8f5b3796cefa9d5ecc898f5efc04b5efee2631b0d7400188",
-    "3": "sha256:d0c9863189e90c44ec5f534ddb384117c75c20f0fa32588cc6e41874859c5dd4"
+    "3": "sha256:df4a9d307544c9e427a0b8470a1ce6df9f001fc9bf1e52c4edef0988b39816de"
   },
   "major": 1,
   "name": "workspace",
@@ -3005,6 +3005,11 @@
                 }
               },
               "isAll": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              },
+              "isWhole": {
                 "rule": {
                   "kind": "boolean"
                 }

@@ -64,6 +64,7 @@ export function createChangeHandlers(input: WorkspaceContributionInput): Handler
           })),
           position: isCut ? (changes.at(-1)?.position ?? body.after) : read.position,
           isAll: read.isAll && !isCut,
+          isWhole: read.isWhole,
         },
       }
     },

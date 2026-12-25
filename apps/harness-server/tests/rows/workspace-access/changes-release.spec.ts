@@ -141,6 +141,7 @@ it(
           changes: [on(2, 'agent', 'new.md', sha('new\n')), on(3, '你', 'src/cart.ts', sha(mine))],
           position: 3,
           isAll: true,
+          isWhole: true,
         },
       })
 
