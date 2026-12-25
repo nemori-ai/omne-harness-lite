@@ -1,7 +1,7 @@
 # 官方 Agent 与官方资产的一套规则 实施规格（revision 1）
 
 - 卡：见卡正文（交付修订 1）
-- 起点：`integration/mainline`@START_SHA
+- 起点：`integration/mainline`@4f017fd4f481b7e3153eff2ab3f1d9568f5db1ed
 - PR：未开
 - 定义期产出（本分支）：需求与不变式单 `requirements.md`；领域影响分级表 `impact.md`；复用论证单、形式化触发建议单、细化设计清单 `design.md`；落盘决定表 `landing.md`；两份提示词的定稿 `agents/general-purpose/AGENT.md`、`agents/coding/AGENT.md`
 - 工作类型：feature
