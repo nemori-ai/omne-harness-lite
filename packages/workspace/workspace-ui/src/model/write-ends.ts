@@ -27,7 +27,7 @@ export type Written =
   | Readonly<{ kind: 'refused' | 'unavailable'; reason: string }>
 
 /** The service takes no such name: what `names` gives from then on it does. */
-export type Ahead = Readonly<{ kind: 'ahead' }>
+export type NameRefused = Readonly<{ kind: 'name-refused' }>
 
 export type WriteFate =
   | Written
@@ -39,7 +39,7 @@ export type NotWritten = Exclude<Written, { kind: 'written' }>
 const refused = (reason: string) => ({ kind: 'refused', reason }) as const
 export const unavailable = (reason: string) => ({ kind: 'unavailable', reason }) as const
 export const UNKNOWN = { kind: 'unknown' } as const
-export const AHEAD = { kind: 'ahead' } as const
+export const NAME_REFUSED = { kind: 'name-refused' } as const
 
 type NotDone = Exclude<
   Answer,

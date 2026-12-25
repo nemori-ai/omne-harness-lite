@@ -119,7 +119,7 @@ export class ElsewhereAsk {
     const { names, put, fate } = this.#given.writes
     const id = names.next()
     const end = await put(file, id, content, null)
-    if (end.kind === 'ahead') return this.#putAt(file, content)
+    if (end.kind === 'name-refused') return this.#putAt(file, content)
     return end.kind === 'unknown' ? fate(file.at, id) : end
   }
 

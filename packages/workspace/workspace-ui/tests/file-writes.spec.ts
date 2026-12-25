@@ -100,14 +100,23 @@ it('a service that started anew answers from its record, or that it cannot tell,
   fake.writing.restart(5_000, false)
   // The clock here is behind the one there, and the first save finds that out.
   clock.now = 2_000
-  expect(await writes.put(cart, names.next(), 'more', versionOf('mine'))).toEqual({
-    kind: 'unavailable',
-    reason: '服务刚重新开始，这一次没有写，再存一次',
-  })
+  const refused = { kind: 'name-refused' }
+  expect(await writes.put(cart, names.next(), 'more', versionOf('mine'))).toEqual(refused)
   expect(await writes.put(cart, names.next(), 'more', versionOf('mine'))).toMatchObject({
     kind: 'written',
   })
   expect(await writes.fate(at, made)).toEqual({ kind: 'forgotten' })
+  const ends = []
+  for (let turn = 1; turn <= 3; turn += 1) {
+    fake.writing.restart(turn * 10_000)
+    ends.push(await writes.put(cart, names.next(), 'last', versionOf('more')))
+  }
+  expect(ends).toEqual([
+    refused,
+    refused,
+    { kind: 'unavailable', reason: '服务这时接不下，没有写，稍后再存' },
+  ])
+  expect(fake.held('src/cart.ts')).toBe('more')
 })
 
 it('where the clock is ahead of that of the service, nothing is written until it goes by that one', async () => {
@@ -115,7 +124,7 @@ it('where the clock is ahead of that of the service, nothing is written until it
   clock.now = 90_000
   fake.writing.nowMs = 5_000
   const early = names.next()
-  expect(await writes.put(cart, early, 'mine', over)).toEqual({ kind: 'ahead' })
+  expect(await writes.put(cart, early, 'mine', over)).toEqual({ kind: 'name-refused' })
   expect(fake.held('src/cart.ts')).toBe('a\nb\n')
   clock.now += 10
   expect(await writes.put(cart, names.next(), 'mine', over)).toMatchObject({ kind: 'written' })
@@ -127,8 +136,8 @@ it('where the clock is ahead of that of the service, nothing is written until it
     ends.push(await writes.put(cart, names.next(), 'more', versionOf('mine')))
   }
   expect(ends).toEqual([
-    { kind: 'ahead' },
-    { kind: 'ahead' },
+    { kind: 'name-refused' },
+    { kind: 'name-refused' },
     { kind: 'unavailable', reason: '这台设备的时间和服务的对不上' },
   ])
 })

@@ -139,9 +139,12 @@ describe('a file of a workspace that is saved', () => {
     expect(await now.outcomeOf(id)).toEqual({ kind: 'no-word' })
   })
 
-  it('goes again under a name the service takes, by which it is asked for later', async () => {
+  it.each([
+    ['is not that late there', { nowMs: 500 }],
+    ['the service knows nothing any more of when it was given', { forgottenMs: 9e15 }],
+  ])('goes again under another name where %s, and is asked for by that later', async (_, how) => {
     const { fake, news, access, save, tell } = await opened()
-    fake.writing.nowMs = 500
+    Object.assign(fake.writing, how)
     const renamed = await save('mine\n')
     if (renamed.kind !== 'renamed') throw new Error(renamed.kind)
     expect(fake.held(CART)).toBe('a\nb\n')
@@ -291,9 +294,12 @@ describe('putting it somewhere else', () => {
     expect(ask.read()).toBeNull()
   })
 
-  it('goes there though the clock here is ahead of that of the service', async () => {
+  it.each([
+    ['the clock here is ahead of that of the service', { nowMs: 900 }],
+    ['the service knows nothing any more of what was asked before', { forgottenMs: 9e15 }],
+  ])('goes there though %s', async (_, how) => {
     const { fake, source, ask } = await opened()
-    fake.writing.nowMs = 900
+    Object.assign(fake.writing, how)
     const answer = source.saveElsewhere!('mine\n')
     ask.change({ path: 'src/new.ts' })
     await ask.put()

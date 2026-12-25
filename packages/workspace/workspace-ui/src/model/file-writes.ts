@@ -13,13 +13,13 @@ import { writeNameOf, type SaveNames } from './save-names.ts'
 import { assembled, changeOf, placeOf } from './merged-lines.ts'
 import { givenAs, wantedOf, withParts } from './sent-parts.ts'
 import {
-  AHEAD,
   endOf,
   FULL,
+  NAME_REFUSED,
   notDone,
   unavailable,
   UNKNOWN,
-  type Ahead,
+  type NameRefused,
   type WriteFate,
   type Written,
 } from './write-ends.ts'
@@ -33,35 +33,46 @@ type Answer<K extends keyof Client> = Awaited<ReturnType<Client[K]>>
 export interface FileWrites {
   readonly names: SaveNames
   /** Writes the content over the version it was made from, or, over null, where there is no file yet. */
-  put(file: FileAt, id: string, content: FileContent, over: string | null): Promise<Written | Ahead>
+  put(
+    file: FileAt,
+    id: string,
+    content: FileContent,
+    over: string | null,
+  ): Promise<Written | NameRefused>
   /** From then on a write that did not come yet is not taken in any more. */
   fate(at: WatchedInstance, id: string): Promise<WriteFate>
   merge(at: WatchedInstance, asked: MergeRequest): Promise<MergeAnswer>
 }
 
-/** So often in a row, though each name was given by the clock of the service, it is not the clock that is wrong. */
-const MOST_AHEAD = 3
+/** So often in a row, though each name was given by what the service said of the one before, another will not do either. */
+const MOST_REFUSED = 3
 const OTHER_CLOCK = unavailable('这台设备的时间和服务的对不上')
+const NOT_TAKEN = unavailable('服务这时接不下，没有写，稍后再存')
 
 export function fileWrites(client: Client, names: SaveNames): FileWrites {
-  let aheadInARow = 0
+  let refusedInARow = 0
+  const nameRefused = (lasting: Written): Written | NameRefused => {
+    refusedInARow += 1
+    return refusedInARow < MOST_REFUSED ? NAME_REFUSED : lasting
+  }
   async function put(
     { at, path }: FileAt,
     id: string,
     content: FileContent,
     over: string | null,
-  ): Promise<Written | Ahead> {
+  ): Promise<Written | NameRefused> {
     const { bodies, parts } = await givenAs({ content: bytesOf(content) })
     const write = { kind: 'put', content: bodies.content, over } as const
     const body = { ...at, path, operation: writeNameOf(id), write }
-    return withParts<Answer<'write-file'>, Written | Ahead>(
+    return withParts<Answer<'write-file'>, Written | NameRefused>(
       client,
       { at, id, parts },
       () => client['write-file'](body),
       answer => {
-        const said = (written: Written | Ahead) => ({ kind: 'answer', answer: written }) as const
-        const isAhead = answer.outcome === 'not-committed' && answer.body.why === 'ahead'
-        if (!isAhead) aheadInARow = 0
+        const said = (written: Written | NameRefused) =>
+          ({ kind: 'answer', answer: written }) as const
+        const why = answer.outcome === 'not-committed' ? answer.body.why : null
+        if (why !== 'ahead' && why !== 'forgotten') refusedInARow = 0
         switch (answer.outcome) {
           case 'succeeded': {
             const { version, overwritten, leftover } = answer.body
@@ -79,11 +90,10 @@ export function fileWrites(client: Client, names: SaveNames): FileWrites {
                 return said(UNKNOWN)
               case 'ahead':
                 names.ahead(answer.body.nowMs)
-                aheadInARow += 1
-                return said(aheadInARow < MOST_AHEAD ? AHEAD : OTHER_CLOCK)
+                return said(nameRefused(OTHER_CLOCK))
               case 'forgotten':
                 names.forgot(answer.body.afterMs)
-                return said(unavailable('服务刚重新开始，这一次没有写，再存一次'))
+                return said(nameRefused(NOT_TAKEN))
               default:
                 return { kind: 'wanted', ...wantedOf(answer.body) }
             }
