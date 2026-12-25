@@ -219,7 +219,7 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       '# Role\n\nYou help.\n\n## Doing the work\n\nA lower heading.',
       '# Understanding the task\n\nRead first.',
       '# Understanding the code\n\nRead first.',
-      '#  Doing the work\n\n   ```sh\n# Role\n~~~\n# Role\n````\n\nA line with ``` in it.\n\nStill the work.',
+      '#  Doing the work\n\n   ```sh\n# Role\n# Role\n~~~\n# Role\n~~\n# Role\n````\n\nA line with ``` in it.\n\nStill the work.',
       '# Changing the code\n\n``\n\nEdit.',
       '# Working with tools and skills\n\nUse tools.',
       '# Evidence\n\n- Guardrail: Report only what you observed.',
@@ -231,10 +231,13 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
       { id: 'instructions', text: written.join('\n\n') },
       { id: 'work', text: '# Doing the work #\n\nAll of it goes.' },
       { id: 'tools', text: 'No heading, so it stays whatever its id.' },
+      { id: 'last', text: '\n# Role\n\nKept.\n\n# Doing the work\n\nGone.' },
     ]
     const w = await world({ definitions: async () => ({ kind: 'value', value: definition }) })
     const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
-    expect(ready.instructions).toBe(`${kept}\nNo heading, so it stays whatever its id.`)
+    expect(ready.instructions).toBe(
+      `${kept}\nNo heading, so it stays whatever its id.\n\n# Role\n\nKept.`,
+    )
 
     const nullDef = await world({ definitions: async () => ({ kind: 'value', value: null }) })
     const nullReady = readyOf(await nullDef.requests.prepareOpening(openingInput(nullDef)))

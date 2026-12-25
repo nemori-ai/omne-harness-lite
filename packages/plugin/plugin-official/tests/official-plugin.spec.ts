@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { AssetCategoriesService } from '@omne-harness/assets-cordis-contract/cordis'
 import { officialPlugin, type OfficialPluginDefinition } from '@omne-harness/plugin-official/cordis'
@@ -37,6 +38,8 @@ describe('the manifest', () => {
     const { ctx } = await world()
     await ctx.plugin(pluginCategory())
     const definition = await base()
+    await mkdir(new URL('notes/one/deep/', definition.root))
+    await writeFile(new URL('notes/one/deep/b.txt', definition.root), 'deep')
     await ctx.plugin(officialPlugin(definition).plugin)
     const official = (ctx.get('assetCategories') as AssetCategoriesService).official()
     if (official === 'unavailable') throw new Error('unavailable')
@@ -46,6 +49,7 @@ describe('the manifest', () => {
     expect(files).toMatchObject({
       ok: {
         entries: [
+          { path: 'notes/one/deep/b.txt' },
           { path: 'notes/one/note.txt' },
           { path: 'notes/two/note.txt' },
           { path: 'plugin.json' },
@@ -53,7 +57,7 @@ describe('the manifest', () => {
       },
     })
     const listed = files !== undefined && 'ok' in files ? files.ok.entries : []
-    const [one, two] = listed
+    const [, one, two] = listed
     const text = async (path: string, digest: string) => {
       const read = await own!.files!.open(path, digest)
       return 'ok' in read ? new TextDecoder().decode(read.ok) : read.failure
