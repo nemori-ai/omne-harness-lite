@@ -1,19 +1,16 @@
-import type { BrowserInput } from '@omne-harness/browser-protocol'
+import type { LiveInput } from './live-input.ts'
 
-type Batch = readonly BrowserInput[]
 export type Used = 'done' | 'refused' | 'unknown'
-export type Use = (number: number, inputs: Batch) => Promise<Used>
+type Act = Readonly<{ act: string }>
+type Wheel = Extract<LiveInput, { act: 'wheel' }>
 
-/** As many as one request carries. */
 const MOST = 64
 const TRIES = 3
 
-type Wheel = Extract<BrowserInput, { act: 'wheel' }>
 const across = (from: Wheel, to: Wheel, less: 'up' | 'left', more: 'down' | 'right') =>
   (from[more] ?? 0) - (from[less] ?? 0) + (to[more] ?? 0) - (to[less] ?? 0)
 
-/** The last input with one more, where the two say no more than one does: the last place, the whole way turned. */
-function joined(last: BrowserInput | undefined, next: BrowserInput): BrowserInput | undefined {
+function joined(last: LiveInput | undefined, next: LiveInput): LiveInput | undefined {
   if (last?.act === 'move' && next.act === 'move') return next
   if (last?.act === 'compose' && next.act === 'compose') return next
   if (last?.act !== 'wheel' || next.act !== 'wheel') return undefined
@@ -28,29 +25,26 @@ function joined(last: BrowserInput | undefined, next: BrowserInput): BrowserInpu
   }
 }
 
-/** Sends what the person does in the order they did it, one batch at a time: what comes while one is on its way goes
- *  together in the next. A batch nobody knows the fate of goes again under its number, so it is done once. */
-export class Hand {
-  #waiting: BrowserInput[] = []
+export class LiveHand<T extends Act = LiveInput> {
+  #waiting: T[] = []
   #sending = false
   #number = 0
-  readonly #use: Use
+  readonly #use: (number: number, inputs: readonly T[]) => Promise<Used>
   readonly #lost: () => void
 
-  /** `lost` hears that some of what the person did is not known to have arrived. */
-  constructor(use: Use, lost: () => void) {
+  constructor(use: (number: number, inputs: readonly T[]) => Promise<Used>, lost: () => void) {
     this.#use = use
     this.#lost = lost
   }
 
-  do(input: BrowserInput): void {
-    const both = joined(this.#waiting.at(-1), input)
+  do(input: T): void {
+    const last = this.#waiting.at(-1) as LiveInput | undefined
+    const both = joined(last, input as Act as LiveInput)
     if (both === undefined) this.#waiting.push(input)
-    else this.#waiting[this.#waiting.length - 1] = both
+    else this.#waiting[this.#waiting.length - 1] = both as Act as T
     if (!this.#sending) void this.#send()
   }
 
-  /** What waits is not sent: the page is not the person's any more. */
   drop(): void {
     this.#waiting = []
   }
@@ -68,7 +62,7 @@ export class Hand {
     this.#sending = false
   }
 
-  async #settled(number: number, batch: Batch): Promise<Used> {
+  async #settled(number: number, batch: readonly T[]): Promise<Used> {
     for (let left = TRIES; left > 0; left -= 1) {
       const used = await this.#use(number, batch).catch(() => 'unknown' as const)
       if (used !== 'unknown') return used

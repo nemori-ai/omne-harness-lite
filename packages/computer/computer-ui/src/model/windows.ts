@@ -54,3 +54,18 @@ export function turnNotice(answer: Answer): NoticeFact | null {
   const reason = (answer.body as { reason?: string } | undefined)?.reason
   return SAID[reason ?? answer.outcome] ?? NOT_KNOWN
 }
+
+const LOST: NoticeFact = {
+  kind: 'unknown',
+  text: '刚才的操作不知道到没到，请看画面再接着做。',
+}
+const USED: Readonly<Record<string, NoticeFact>> = {
+  ...SAID,
+  'not-taken': { kind: 'refused', text: '刚才的操作窗口没收下，请看画面再试一次。' },
+}
+/** What the person hears of what they did in the picture; nothing where the window itself shows why not. */
+export function usedNotice(answer: Answer): NoticeFact | null {
+  if (answer.outcome === 'not-found') return null
+  const reason = (answer.body as { reason?: string } | undefined)?.reason
+  return reason === 'not-operating' ? null : (USED[reason ?? answer.outcome] ?? LOST)
+}

@@ -129,6 +129,60 @@ it('takes nothing on the picture but points out the button that lets the person 
   expect(asked('take-window')).toEqual([])
 })
 
+it('takes the hands of the person in the picture once they have the window, sends whole words, and nothing after', async () => {
+  const { see, asked, script } = await shown([view('w1')])
+  const canvas = screen.getByRole('img')
+  vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 50, 400, 200))
+  Object.assign(canvas, { setPointerCapture: () => undefined })
+  await see(picture(1, 'avc1'), { kind: 'held', hold: mine() })
+  const keys = screen.getByRole('textbox', { name: '往窗口里打字' })
+  expect(document.activeElement).toBe(keys)
+  const place = { clientX: 200, clientY: 150, pointerId: 1 }
+  const wheel = { ...place, deltaX: 0, deltaY: 40, deltaMode: 0 }
+  fireEvent.pointerDown(canvas, { ...place, button: 0 })
+  fireEvent.pointerUp(canvas, { ...place, button: 0 })
+  // The DOM of the test keeps neither where a wheel turned nor what an input method says.
+  fireEvent(canvas, Object.assign(new Event('wheel', { bubbles: true, cancelable: true }), wheel))
+  fireEvent.keyDown(keys, { key: 's', metaKey: true })
+  const composed = (name: string, data: string) =>
+    fireEvent(keys, Object.assign(new Event(name, { bubbles: true }), { data }))
+  composed('compositionupdate', 'ni')
+  composed('compositionend', '你')
+  await settle()
+  const batches = asked('use-window')
+  expect(batches.map(({ window, number }) => [window, number])).toEqual([
+    ['w1', 1],
+    ['w1', 2],
+  ])
+  const at = { x: 2_500, y: 5_000 }
+  expect(batches.flatMap(({ inputs }) => inputs)).toEqual([
+    { act: 'down', button: 'left', clicks: 1, at },
+    { act: 'up', button: 'left', clicks: 1, at },
+    { act: 'wheel', down: 1_000, at },
+    { act: 'key', key: 'Meta+s' },
+    { act: 'text', text: '你' },
+  ])
+  expect([keys.style.left, keys.style.top]).toEqual(['25%', '50%'])
+
+  script['use-window'] = { outcome: 'conflict', body: { reason: 'not-taken' } }
+  fireEvent.keyDown(keys, { key: 'a' })
+  await settle()
+  expect(text()).toContain('窗口没收下')
+  script['use-window'] = new Error('dropped')
+  fireEvent.keyDown(keys, { key: 'b' })
+  await settle()
+  expect(text()).toContain('不知道到没到')
+  script['use-window'] = { outcome: 'conflict', body: { reason: 'not-operating' } }
+  fireEvent.keyDown(keys, { key: 'c' })
+  await settle()
+  expect(text()).not.toContain('刚才的操作')
+  const before = asked('use-window').length
+  await see({ kind: 'held', hold: mine({ locked: true }) })
+  fireEvent.keyDown(keys, { key: 'd' })
+  await settle()
+  expect(asked('use-window')).toHaveLength(before)
+})
+
 it.each([
   [{ holder: 'agent' as const, locked: false }, ['接管', '熔断']],
   [{ holder: 'agent' as const, locked: true }, ['接管', '解锁']],

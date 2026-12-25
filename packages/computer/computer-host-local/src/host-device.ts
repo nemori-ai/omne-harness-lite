@@ -1,4 +1,4 @@
-import type { Desktop } from '@omne-harness/computer'
+import { HandsLost, type Desktop } from '@omne-harness/computer'
 import {
   desktopFacility,
   type Answer,
@@ -7,6 +7,7 @@ import {
   type ElementRef,
   type HandedBack,
   type LockAt,
+  type PersonBatch,
   type PersonDesktop,
   type ScreenPart,
   type WindowRef,
@@ -37,6 +38,7 @@ export type DesktopCall =
   | Readonly<{ op: 'screens' | 'keep-out' | 'ways-off' | 'person-desktop' }>
   | Readonly<{ op: 'reopen'; way: string; app: string | null }>
   | Readonly<{ op: 'take'; window: string; returnAfterMs: number | null }>
+  | Readonly<{ op: 'use'; window: string; batch: PersonBatch }>
   | Readonly<{ op: 'lock' | 'unlock'; at: LockAt }>
   | Readonly<{ op: 'give-back'; window: string; did: HandedBack['did'] }>
   | Readonly<{ op: 'replied'; window: string; token: string; heard: boolean }>
@@ -72,7 +74,7 @@ export async function answerDesktop(
         : { kind: 'unknown' }
     return answered(await perform(desktop, tenant, call))
   } catch (error) {
-    if (error instanceof StartUnknown) return { kind: 'unknown' }
+    if (error instanceof StartUnknown || error instanceof HandsLost) return { kind: 'unknown' }
     // It went on after an application was started or handed a file, or before: from here nobody can tell.
     if (error instanceof HelperLost && call.op === 'open') return { kind: 'unknown' }
     if (error instanceof HelperLost) return answered(NO_HELPER)
@@ -121,6 +123,8 @@ async function perform(
       return personDesktop(await desktop.person.windows(tenant), tenant)
     case 'take':
       return desktop.person.take(tenant, call.window, call.returnAfterMs)
+    case 'use':
+      return desktop.person.use(tenant, call.window, call.batch)
     case 'lock':
       return desktop.person.lock(tenant, call.at)
     case 'unlock':

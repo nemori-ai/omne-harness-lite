@@ -30,6 +30,8 @@ const noEyes: Pick<DesktopEyes, 'readiness' | 'live'> = {
 const noHands: DesktopHands = {
   act: async () => ({ kind: 'refused', why: 'withheld' }),
   halt: async () => undefined,
+  use: async () => 'not-taken',
+  leaves: async () => undefined,
   touched: () => undefined,
 }
 
@@ -41,7 +43,6 @@ const noGuard: DesktopGuard = {
   mark: nothing,
   unbox: nothing,
   clear: nothing,
-  present: async () => 'not-shown',
   shows: () => undefined,
 }
 

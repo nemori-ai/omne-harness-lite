@@ -278,9 +278,11 @@ export type ScriptedHands = DesktopHands &
   Readonly<{
     did: HandStep[]
     halted: string[]
+    used: string[]
     hears: (touch: Touch) => void
     touch: (what: string) => void
   }> & {
+    takes: () => Promise<'done' | 'gone' | 'not-taken'>
     next: ((step: HandStep) => HandAnswer | 'lost' | 'late' | Promise<HandAnswer>) | undefined
   }
 export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
@@ -299,6 +301,8 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
   const hands: ScriptedHands = {
     did: [],
     halted: [],
+    used: [],
+    takes: async () => 'done',
     next: undefined,
     hears: touch => hear(touch),
     touch: what => hear({ ...last, what }),
@@ -316,6 +320,13 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
     },
     async halt(batch) {
       hands.halted.push(batch)
+    },
+    async use(window, inputs) {
+      hands.used.push([window, ...inputs.map(input => input.act)].join(' '))
+      return hands.takes()
+    },
+    async leaves(window) {
+      hands.used.push(`${window} left`)
     },
   }
   return hands
@@ -368,7 +379,6 @@ export type ScriptedGuard = DesktopGuard & {
   readonly marks: Set<string>
   readonly box: Set<string>
   shown: Readonly<{ windows: number; apps: readonly string[] }>
-  readonly presented: string[]
   press(lock: string): void
   lift(): void
   lose(): void
@@ -377,7 +387,6 @@ export type ScriptedGuard = DesktopGuard & {
 export function scriptedGuard(): ScriptedGuard {
   let hear: (event: GuardEvent) => void = () => {}
   const [marks, box] = [new Set<string>(), new Set<string>()]
-  const presented: string[] = []
   let there = false
   const come = () => {
     there = true
@@ -388,11 +397,6 @@ export function scriptedGuard(): ScriptedGuard {
     marks,
     box,
     shown: { windows: 0, apps: [] },
-    presented,
-    async present(window) {
-      presented.push(window)
-      return 'shown'
-    },
     listen: heard => void (hear = heard),
     boxed: async () => box.size > 0,
     start: async () => {

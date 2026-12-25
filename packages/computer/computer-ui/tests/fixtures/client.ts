@@ -58,6 +58,7 @@ export function fakeClient(windows: readonly ComputerWindowView[]) {
     'list-windows': { outcome: 'succeeded', body: { locked: false, windows, unplaced: 0 } },
     'read-window': { outcome: 'succeeded', body: windows[0] },
     'take-window': DONE,
+    'use-window': DONE,
     'return-window': DONE,
     'lock-window': DONE,
     'unlock-window': DONE,

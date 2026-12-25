@@ -43,11 +43,6 @@ export function helperGuard(helper: Helper, box: string): DesktopGuard {
       locks.delete(lock)
       keep()
     },
-    async present(window) {
-      const { answer } = await helper.ask('present', { window }, WAIT_MS)
-      const came = (answer as { came?: unknown } | null)?.came
-      return came === 'shown' || came === 'gone' ? came : 'not-shown'
-    },
     shows(next) {
       if (JSON.stringify(next) === JSON.stringify(use)) return
       use = next

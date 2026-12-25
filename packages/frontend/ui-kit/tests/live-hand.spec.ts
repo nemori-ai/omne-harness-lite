@@ -1,16 +1,16 @@
-import type { BrowserInput } from '@omne-harness/browser-protocol'
 import { describe, expect, it } from 'vitest'
-import { Hand, type Used } from '../src/model/hand.ts'
+import { LiveHand, type Used } from '../src/live/live-hand.ts'
+import type { LiveInput } from '../src/live/live-input.ts'
 
 const at = (x: number) => ({ at: { x, y: 0 } })
-const move = (x: number): BrowserInput => ({ act: 'move', ...at(x) })
-const wheel = (down: number, right = 0): BrowserInput => ({
+const move = (x: number): LiveInput => ({ act: 'move', ...at(x) })
+const wheel = (down: number, right = 0): LiveInput => ({
   act: 'wheel',
   ...at(1),
   ...(down < 0 ? { up: -down } : { down }),
   ...(right < 0 ? { left: -right } : { right }),
 })
-const key = (name: string): BrowserInput => ({ act: 'key', key: name })
+const key = (name: string): LiveInput => ({ act: 'key', key: name })
 
 /** Numbers that look random and are the same at every run. */
 function dice(seed: number) {
@@ -23,7 +23,7 @@ function dice(seed: number) {
 const turn = () => new Promise<void>(resolve => setTimeout(resolve, 0))
 
 /** What the page ends up with: how far it was turned between two presses, and where the pointer was at each. */
-function told(inputs: readonly BrowserInput[]) {
+function told(inputs: readonly LiveInput[]) {
   const heard: string[] = []
   let [down, right, x] = [0, 0, -1]
   const say = (what: string) => {
@@ -44,10 +44,10 @@ function told(inputs: readonly BrowserInput[]) {
 
 /** A page that takes each number once, slow by `roll`, whose answer is lost up to twice in a row. */
 function page(roll: (sides: number) => number) {
-  const took: BrowserInput[] = []
+  const took: LiveInput[] = []
   const numbers = new Set<number>()
   const seen = { under: 0, most: 0, losses: 0 }
-  const use = async (number: number, inputs: readonly BrowserInput[]): Promise<Used> => {
+  const use = async (number: number, inputs: readonly LiveInput[]): Promise<Used> => {
     seen.under += 1
     seen.most = Math.max(seen.most, seen.under)
     for (let left = roll(3); left > 0; left -= 1) await turn()
@@ -69,8 +69,8 @@ describe('the hand of the person', () => {
     for (let seed = 1; seed <= 150; seed += 1) {
       const roll = dice(seed)
       const { took, seen, use } = page(roll)
-      const hand = new Hand(use, () => expect.unreachable(`seed ${String(seed)} lost a batch`))
-      const did: BrowserInput[] = []
+      const hand = new LiveHand(use, () => expect.unreachable(`seed ${String(seed)} lost a batch`))
+      const did: LiveInput[] = []
       for (let step = 0; step < 40; step += 1) {
         const kind = roll(5)
         const input =
@@ -90,9 +90,9 @@ describe('the hand of the person', () => {
   })
 
   it('puts together what came while a batch was on its way, and sends at most sixty-four at once', async () => {
-    const sent: (readonly BrowserInput[])[] = []
+    const sent: (readonly LiveInput[])[] = []
     let answer: (used: Used) => void = () => undefined
-    const hand = new Hand(
+    const hand = new LiveHand(
       (_number, inputs) => (sent.push(inputs), new Promise(resolve => (answer = resolve))),
       () => undefined,
     )
@@ -116,7 +116,7 @@ describe('the hand of the person', () => {
   it('says so once it cannot tell whether a batch arrived, asks three times, and drops what waited behind it', async () => {
     const asked: number[] = []
     let lost = 0
-    const hand = new Hand(
+    const hand = new LiveHand(
       async number => (asked.push(number), 'unknown'),
       () => (lost += 1),
     )
@@ -128,7 +128,7 @@ describe('the hand of the person', () => {
 
   it('drops what waits when the page is not theirs any more, and says nothing of it', async () => {
     const sent: number[] = []
-    const hand = new Hand(
+    const hand = new LiveHand(
       async number => (sent.push(number), 'refused'),
       () => expect.unreachable('a refusal is known'),
     )

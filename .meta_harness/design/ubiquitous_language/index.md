@@ -576,7 +576,7 @@
 | [UL-live-intake-source](terms/interaction-and-dispatch.md#ul-live-intake-source--通话输入来源--live-intake-source) | 通话输入来源 | Live Intake Source | 往一通开着的通话里添内容的一项登记，每条有给前台的文字与零到几份给后台的原件，原件跟着人的下一次交出走；例：共享屏幕 |
 | [UL-speech-span](terms/interaction-and-dispatch.md#ul-speech-span--说话段--speech-span) | 说话段 | Speech Span | 一通通话里设备听到一方在说的一段，起止取设备自己的钟；没有字 |
 | [UL-page-handoff](terms/interaction-and-dispatch.md#ul-page-handoff--页面交接--page-handoff) | 页面交接 | Page Handoff | 把一个浏览器标签交给人操作再收回，是标签归属的两次翻转；**裸写「交接」不指它** |
-| [UL-take-over](terms/interaction-and-dispatch.md#ul-take-over--接管--take-over) | 接管 | Take Over | 人按专门的按钮把一个浏览器标签拿到自己手里操作；**在画面上点或滚不算** |
+| [UL-take-over](terms/interaction-and-dispatch.md#ul-take-over--接管--take-over) | 接管 | Take Over | 人按专门的按钮把一个浏览器标签或一个应用窗口拿到自己手里，在画面里操作；**在画面上点或滚不算** |
 | [UL-breaker](terms/interaction-and-dispatch.md#ul-breaker--熔断--breaker) | 熔断 | Breaker | 人发现 agent 在一个标签、窗口或应用里失控时按下：那里当场上锁，agent 被打断并得到说明；**不取消这一轮** |
 | [UL-window-handoff](terms/interaction-and-dispatch.md#ul-window-handoff--窗口交接--window-handoff) | 窗口交接 | Window Handoff | 把一个窗口、一个应用的全部窗口，或系统弹的框交给人操作再收回，是窗口归属的两次翻转；收回后先前看到的全部作废；**裸写「交接」不指它** |
 | [UL-form-card](terms/interaction-and-dispatch.md#ul-form-card--表单卡--form-card) | 表单卡 | Form Card | 决策卡片的一种：工具一次列出几个字段让人填，字段可以加密；答复逐字段是值、秘密引用或没填 |

@@ -1,9 +1,7 @@
-import type { PersonBatch } from './live.ts'
+/** What a person did in one go, by the name of the sender, that counts them. */
+export type HeardBatch = Readonly<{ by: string; number: number }>
 
-/** The last batch heard of a sender. */
-export type HeardBatch = Pick<PersonBatch, 'by' | 'number'>
-
-/** More windows than a person has at one tab; the one heard least lately is forgotten first. */
+/** More than the windows of omne a person has at one thing; the one heard least lately is forgotten first. */
 export const SENDERS_KEPT = 16
 
 /** What was heard, with this batch; undefined for one that was heard before. Each sender counts by itself: another

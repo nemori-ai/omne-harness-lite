@@ -114,15 +114,6 @@
   .browser-address {
     flex: 1;
   }
-  .browser-keys {
-    position: absolute;
-    width: 1px;
-    padding: 0;
-    border: 0;
-    opacity: 0;
-    resize: none;
-    pointer-events: none;
-  }
   .browser-anchor {
     position: absolute;
     pointer-events: none;

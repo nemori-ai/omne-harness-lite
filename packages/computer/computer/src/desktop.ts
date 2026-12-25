@@ -185,7 +185,7 @@ export class Desktop {
       policy,
     })
     const kept = (tenant: string) => this.kept(tenant)
-    this.person = new PersonSide({ eyes: this.eyes, guard, timers, keeper: this.keeper, kept })
+    this.person = new PersonSide({ eyes: this.eyes, hands, timers, keeper: this.keeper, kept })
   }
 
   /** Also those it was kept from: a lock is seen, and taken off, where it is in somebody's way. */

@@ -47,6 +47,7 @@ function peopleOf(ctx: Context): DesktopPeople | undefined {
     reopen: (tenant, way, app) => ask(tenant, { op: 'reopen', way, app }),
     windows: tenant => ask(tenant, { op: 'person-desktop' }),
     take: (tenant, window, returnAfterMs) => ask(tenant, { op: 'take', window, returnAfterMs }),
+    use: (tenant, window, batch) => ask(tenant, { op: 'use', window, batch }),
     lock: (tenant, at) => ask(tenant, { op: 'lock', at }),
     unlock: (tenant, at) => ask(tenant, { op: 'unlock', at }),
     giveBack: (tenant, window, did) => ask(tenant, { op: 'give-back', window, did }),

@@ -152,24 +152,28 @@ struct Hand {
     acts()
     var isAwake = false
     defer { if isAwake { aim.rests() } }
-    for _ in 0..<2 where try !hasKeyboard() {
+    try go()
+    isAwake = true
+    try gets(aim, hears: hasKeyboard)
+    // The person may have moved it, or it has scrolled, since it was aimed at.
+    try work(self.aim())
+  }
+  /// The window gets the keyboard of its application, and is left with it.
+  func gets(_ aim: Aim, hears: () throws -> Bool) throws {
+    for _ in 0..<2 where try !hears() {
       try go()
       if let other = try attribute(app, kAXFocusedWindowAttribute), let number = numberOf(other as! AXUIElement) {
         Aim(pid: aim.pid, window: number, bounds: .zero, hands: hands).rests()
         usleep(10_000)
       }
-      isAwake = true
       aim.becomesKey()
-      for _ in 0..<20 where try !hasKeyboard() { usleep(10_000) }
+      for _ in 0..<20 where try !hears() { usleep(10_000) }
     }
-    guard try hasKeyboard() else { throw Unable.notTheKeyWindow }
+    guard try hears() else { throw Unable.notTheKeyWindow }
     // Told again even where it had it: an application that rests takes a first press only for being woken.
     try go()
-    isAwake = true
     aim.becomesKey()
     usleep(40_000)
-    // The person may have moved it, or it has scrolled, since it was aimed at.
-    try work(self.aim())
   }
   /// A key names no window: it goes to the one that has the keyboard of its application, and another may come up meanwhile.
   func goes() throws {
@@ -355,9 +359,12 @@ struct Hand {
   mutating func say(_ words: String, _ aim: Aim) throws {
     for character in words {
       try goes()
-      // A line break written as a letter is taken for one by few applications.
-      if character.isNewline { strike(36, [], nil, aim) } else { strike(0, [], String(character), aim) }
+      writes(character, aim)
     }
+  }
+  /// A line break written as a letter is taken for one by few applications.
+  mutating func writes(_ letter: Character, _ aim: Aim) {
+    if letter.isNewline { strike(36, [], nil, aim) } else { strike(0, [], String(letter), aim) }
   }
   /// Where only a picture shows the field there is nothing to read back.
   private mutating func write(_ step: [String: Any], _ spot: [String: Any], _ aim: Aim) throws -> Bool {

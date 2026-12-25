@@ -43,6 +43,7 @@ function world({ login, people = {}, places, opener, card }: World = {}) {
     }
   const desktop: Partial<DesktopPeople> = {
     take: noted('take', given(null)),
+    use: noted('use', given('done')),
     lock: noted('lock', given(null)),
     unlock: noted('unlock', given(null)),
     giveBack: noted('giveBack', given(null)),
@@ -82,6 +83,40 @@ function world({ login, people = {}, places, opener, card }: World = {}) {
 
 const CHANGES = [
   ['take-window', { window: 'w' }, ['take', 'w', 60_000]],
+  [
+    'use-window',
+    {
+      window: 'w',
+      by: 'tab',
+      number: 3,
+      inputs: [
+        { act: 'key', key: 'Meta+Shift++' },
+        { act: 'key', key: 'Backspace' },
+        { act: 'key', key: 'A' },
+        { act: 'paste', text: '你' },
+        { act: 'wheel', at: { x: 1, y: 2 }, down: 5, left: 3 },
+        { act: 'move', at: { x: 1, y: 2 } },
+        { act: 'up', button: 'right', clicks: 2, at: { x: 1, y: 2 }, held: ['Alt', 'Control'] },
+      ],
+    },
+    [
+      'use',
+      'w',
+      {
+        by: 'tab',
+        number: 3,
+        inputs: [
+          { act: 'key', key: '+', held: ['cmd', 'shift'] },
+          { act: 'key', key: 'delete', held: [] },
+          { act: 'key', key: 'A', held: [] },
+          { act: 'text', text: '你' },
+          { act: 'wheel', x: 1, y: 2, dx: -3, dy: 5, held: [] },
+          { act: 'move', x: 1, y: 2, held: [] },
+          { act: 'up', button: 'right', clicks: 2, x: 1, y: 2, held: ['option', 'control'] },
+        ],
+      },
+    ],
+  ],
   ['lock-window', { window: 'w' }, ['lock', { window: 'w' }]],
   ['unlock-window', { window: 'w' }, ['unlock', { window: 'w' }]],
   ['lock-app', { app: 'notes#1' }, ['lock', { app: 'notes#1' }]],
@@ -89,6 +124,7 @@ const CHANGES = [
   ['return-window', { window: 'w', did: 'cannot' }, ['giveBack', 'w', 'cannot']],
 ] as const
 const PORTS = {
+  'use-window': 'use',
   'take-window': 'take',
   'lock-window': 'lock',
   'unlock-window': 'unlock',
@@ -135,6 +171,16 @@ describe.each(CHANGES)('%s', (operation, body, asks) => {
     expect(await ask(operation, body)).toMatchObject(outcome)
   })
 })
+
+it.each(['not-operating', 'not-taken'] as const)(
+  'says of what was done in the picture of a window that it was %s',
+  async reason => {
+    const { ask } = world({ people: { use: async () => given(reason) } })
+    const batch = { window: 'w', by: 'tab', number: 1, inputs: [{ act: 'text', text: 'a' }] }
+    const answer = { outcome: 'conflict', body: { reason } }
+    expect(await ask('use-window', batch)).toEqual(answer)
+  },
+)
 
 describe('a window given back that a card waits for', () => {
   const people = { giveBack: async () => given({ token: 'call-7', did: 'done' as const }) }

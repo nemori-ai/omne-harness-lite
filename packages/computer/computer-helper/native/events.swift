@@ -6,6 +6,7 @@ private func symbol<T>(_ name: String, _: T.Type) -> T? {
   _ = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
   return dlsym(anywhere, name).map { unsafeBitCast($0, to: T.self) }
 }
+func skyLight<T>(_ name: String) -> T? { symbol(name, T.self) }
 private let postTo = symbol("SLEventPostToPid", (@convention(c) (pid_t, CGEvent) -> Void).self)
 private let setWindowPoint = symbol("CGEventSetWindowLocation", (@convention(c) (CGEvent, Double, Double) -> Void).self)
 private let postRecord = symbol("SLPSPostEventRecordTo", (@convention(c) (UnsafeRawPointer, UnsafePointer<UInt8>) -> Int32).self)

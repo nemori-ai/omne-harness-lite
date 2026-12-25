@@ -10,14 +10,18 @@ import {
   DropdownMenuTrigger,
   HoldRow,
   IconButton,
+  LIVE_SHARE,
+  LiveKeys,
   LiveStage,
   MoreIcon,
   NoticeLine,
   operates,
+  useLivePointer,
   useLiveRoom,
   useNudge,
   type HoldTurn,
   type HoldWords,
+  type LiveHands,
   type LiveRoom,
   type NoticeFact,
   type StageWords,
@@ -29,16 +33,15 @@ import { WatchedWindow, type AgentStep } from '../model/watched-window.ts'
 import { nameOf, sent, turnNotice, type Answer } from '../model/windows.ts'
 import { computerHold, computerStage } from '../parts.ts'
 
-const SHARE = 10_000
 const LOCK = '锁住之后 agent 碰不了这扇窗，也不会自动交回，只有你能解开'
 const WORDS: HoldWords = {
   busy: 'agent 正在用这扇窗，你在旁观',
   idle: '你在旁观，agent 随时可以用这扇窗',
-  asked: 'agent 请你帮忙。按「接管」，窗口就到你面前；直接去窗口里做也行',
-  mine: '这扇窗在你手里，去窗口里动手，做完按「交还」',
+  asked: 'agent 请你帮忙，按「接管」就能在画面里动手',
+  mine: '你已接管，直接在画面里点、滚、打字，做完按「交还」',
   lockedAgent: '锁着，agent 碰不了这扇窗',
   lockedMine: '锁着，agent 碰不了，也不会自动交回',
-  take: 'agent 立刻停手，这扇窗到你面前',
+  take: 'agent 立刻停手，这扇窗归你操作',
   lock: LOCK,
   halt: `马上停住 agent。${LOCK}`,
 }
@@ -108,13 +111,13 @@ const CAME = { going: '', done: '', sent: '，没看到效果', unknown: '，不
 /** Where the agent is at work, in this picture alone: no pointer of the person's screen moves for it. */
 function StepMark({ step, at, end }: AgentStep) {
   return (
-    <AgentMark left={at.x / SHARE} top={at.y / SHARE} data-end={end}>
+    <AgentMark left={at.x / LIVE_SHARE} top={at.y / LIVE_SHARE} data-end={end}>
       {`agent ${DOES[step] ?? '操作'}${CAME[end]}`}
     </AgentMark>
   )
 }
 
-/** One window as it is now, and what the person may do with it. The picture itself takes nothing: they work in the window. */
+/** One window as it is now, and everything the person does with it: in the picture, never with the pointer of their screen. */
 export function LiveWindow({
   client,
   tenant,
@@ -130,6 +133,8 @@ export function LiveWindow({
 }>) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const keys = useRef<HTMLTextAreaElement>(null)
+  const [pressed, setPressed] = useState({ x: 0, y: 0 })
   const [told, setTold] = useState<NoticeFact | null>(null)
   const [waiting, setWaiting] = useState<WindowTurn | null>(null)
   const { button, nudge } = useNudge()
@@ -161,12 +166,30 @@ export function LiveWindow({
     setTold(turnNotice(answer))
     onTurned(which, answer)
   }
+  const mine = operates(state.hold) && link === 'live' && !state.dark && wider === undefined
+  const hands: LiveHands = {
+    mine,
+    scale: box => box.width / LIVE_SHARE,
+    onDo(input) {
+      if (input.act === 'down') {
+        setPressed(input.at)
+        setTold(null)
+      }
+      watched.do(input)
+    },
+    onBarred: nudge,
+  }
+  const pointer = useLivePointer(canvas, keys, hands)
+  useEffect(() => {
+    if (mine) keys.current?.focus({ preventScroll: true })
+  }, [mine])
   const over = link === 'closed' || link === 'refused'
   const name = nameOf({ title: state.title ?? view.title, app: view.app })
+  const said = told ?? state.notice
   const veil = !looking
     ? '点一下 omne 的窗口，就看得到 agent 正在用的这扇窗'
     : state.dark && link === 'live'
-      ? '系统还没许 omne 录屏，所以没有画面；到「系统设置 › 隐私与安全性 › 录屏与系统录音」里打开。接管与锁照样管用'
+      ? '系统还没许 omne 录屏，所以没有画面；到「系统设置 › 隐私与安全性 › 录屏与系统录音」里打开，才能在这里操作。锁照样管用'
       : !state.onScreen && link === 'live'
         ? '这扇窗收起来了，看到的是收起之前的样子'
         : null
@@ -206,12 +229,26 @@ export function LiveWindow({
         canvas={canvas}
         fits
         size={state.size}
-        tone={hold.locked || wider !== undefined ? 'locked' : operates(hold) ? 'mine' : 'watching'}
+        tone={hold.locked || wider !== undefined ? 'locked' : mine ? 'mine' : 'watching'}
         link={looking ? link : 'live'}
         label={`窗口的画面：${name}`}
         words={STAGE}
-        picture={{ ...FOR_PERSON, onPointerDown: nudge, hidden: state.dark }}
-        over={state.agent === null ? null : <StepMark {...state.agent} />}
+        picture={{ ...FOR_PERSON, hidden: state.dark, ...pointer }}
+        over={
+          <>
+            {/* Where the person pressed last, so an input method opens beside it. */}
+            <LiveKeys
+              keys={keys}
+              hands={hands}
+              label="往窗口里打字"
+              style={{
+                left: `${String((pressed.x / LIVE_SHARE) * 100)}%`,
+                top: `${String((pressed.y / LIVE_SHARE) * 100)}%`,
+              }}
+            />
+            {state.agent === null ? null : <StepMark {...state.agent} />}
+          </>
+        }
         {...computerStage.props}
       >
         {veil === null || over ? null : (
@@ -220,7 +257,7 @@ export function LiveWindow({
           </p>
         )}
       </LiveStage>
-      {told === null ? null : <NoticeLine notice={told} />}
+      {said === null ? null : <NoticeLine notice={said} />}
     </>
   )
 }

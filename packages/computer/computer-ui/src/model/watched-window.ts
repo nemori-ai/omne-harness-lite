@@ -1,15 +1,20 @@
-import type { ComputerSight } from '@omne-harness/computer-protocol'
+import type { ComputerInput, ComputerSight } from '@omne-harness/computer-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import {
   Follow,
+  LiveHand,
   LivePictures,
+  operates,
   type Draw,
   type HoldFact,
+  type LiveInput,
   type LiveLink,
   type LiveRoom,
+  type NoticeFact,
   type Schedule,
 } from '@omne-harness/ui-kit'
 import type { ComputerClient } from './client.ts'
+import { sent, usedNotice } from './windows.ts'
 
 /** One window as whoever looks at it knows it. `dark`: the system has not let omne see the screen. */
 export type WindowState = Readonly<{
@@ -21,6 +26,7 @@ export type WindowState = Readonly<{
   size: Readonly<{ width: number; height: number }> | null
   /** Where the last step of the agent landed, while it is worth showing. */
   agent: AgentStep | null
+  notice: NoticeFact | null
 }>
 export type AgentStep = Omit<Extract<ComputerSight, { kind: 'agent' }>, 'kind'>
 const SHOWN_MS = 4_000
@@ -33,15 +39,17 @@ const NOTHING_SEEN: WindowState = {
   dark: false,
   size: null,
   agent: null,
+  notice: null,
 }
 
-/** One window a person looks at: what is known of it, and its pictures as they come. It takes no input at all. */
+/** One window a person looks at: what is known of it, its pictures as they come, and what they do in it while they have it. */
 export class WatchedWindow {
   #state = NOTHING_SEEN
   #pixels: number | undefined
   readonly #listeners = new Set<() => void>()
   readonly #pictures: LivePictures
   readonly #sights: Follow<number, ComputerSight>
+  readonly #hand: LiveHand<ComputerInput>
   #fading: ReturnType<typeof setTimeout> | undefined
 
   constructor(
@@ -73,6 +81,19 @@ export class WatchedWindow {
       },
       deps.schedule,
     )
+    const by = crypto.randomUUID()
+    this.#hand = new LiveHand<ComputerInput>(
+      async (number, inputs) => {
+        const body = { tenant, window, by, number, inputs: [...inputs] }
+        const answer = await sent(() => client['use-window'](body))
+        if (answer.outcome === 'succeeded') return 'done'
+        const notice = usedNotice(answer)
+        if (notice?.kind === 'unknown') return 'unknown'
+        this.#set({ notice })
+        return 'refused'
+      },
+      () => this.#set({ notice: usedNotice({ outcome: 'unknown' }) }),
+    )
   }
 
   getState = (): WindowState => this.#state
@@ -94,6 +115,14 @@ export class WatchedWindow {
     this.#set({ link: 'reading', hold: null, title: null })
   }
 
+  /** What an input method has not finished stays with the field it is typed in: a window is sent whole words. */
+  do(input: LiveInput): void {
+    if (input.act === 'compose' || !operates(this.#state.hold)) return
+    if (this.#state.notice !== null && input.act !== 'move' && input.act !== 'up')
+      this.#set({ notice: null })
+    this.#hand.do(input as ComputerInput)
+  }
+
   #shows(agent: AgentStep | null): void {
     clearTimeout(this.#fading)
     if (agent !== null) this.#fading = setTimeout(() => this.#shows(null), SHOWN_MS)
@@ -107,6 +136,7 @@ export class WatchedWindow {
     switch (sight.kind) {
       case 'held':
         if (sight.hold.holder === 'person' || sight.hold.locked) this.#shows(null)
+        if (!operates(sight.hold)) this.#hand.drop()
         return this.#set({ hold: sight.hold })
       case 'agent': {
         const { step, at, end } = sight

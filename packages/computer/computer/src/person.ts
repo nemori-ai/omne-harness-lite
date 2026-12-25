@@ -1,17 +1,19 @@
-import { operable } from '@omne-harness/handover'
 import type {
   Answer,
   HandedBack,
   LockAt,
+  PersonBatch,
   PersonDesktop,
   PersonHoldView,
+  PersonUse,
   PersonWindow,
   Refusal,
   WindowSights,
 } from '@omne-harness/computer-contract'
 import type { DesktopEyes } from './eyes.ts'
-import type { DesktopGuard } from './guard.ts'
+import type { DesktopHands } from './hands.ts'
 import type { Keeper } from './keeper.ts'
+import { PersonHands } from './person-hands.ts'
 import { hasClosed, keyOf, runOf, seenNow } from './seen-window.ts'
 import type { Timers } from './timers.ts'
 import { Watching } from './watching.ts'
@@ -21,14 +23,13 @@ type PersonDid = Answer<null>
 type Refused = Extract<Answer<never>, { kind: 'refused' }>
 type Parts = Readonly<{
   eyes: DesktopEyes
-  guard: DesktopGuard
+  hands: DesktopHands
   timers: Timers
   keeper: Keeper
   /** Why this tenant is told and does nothing here; undefined where it may. */
   kept: (tenant: string) => Promise<Refused | undefined>
 }>
 
-const COMES_WITHIN_MS = 3_000
 const given = <T>(value: T): Answer<T> => ({ kind: 'given', value })
 const refused = (refusal: Refusal): Refused => ({ kind: 'refused', refusal })
 
@@ -42,21 +43,19 @@ function holdView(keeper: Keeper, window: string): PersonHoldView {
 /** What the person sees and does of the windows of the agents, each by the name the holder has for it. */
 export class PersonSide {
   private readonly eyes: DesktopEyes
-  private readonly guard: DesktopGuard
   private readonly keeper: Keeper
   private readonly kept: Parts['kept']
   private readonly watching: Watching
   private readonly theirs: WithPerson
+  private readonly hands: PersonHands
   private hears: () => void = () => {}
   private told = ''
-  private readonly timers: Timers
 
-  constructor({ eyes, guard, timers, keeper, kept }: Parts) {
+  constructor({ eyes, hands, timers, keeper, kept }: Parts) {
     this.eyes = eyes
-    this.timers = timers
-    this.guard = guard
     this.keeper = keeper
     this.kept = kept
+    this.hands = new PersonHands({ eyes, hands, sides: keeper.sides })
     this.watching = new Watching({
       eyes,
       timers,
@@ -74,10 +73,14 @@ export class PersonSide {
       closed: window => keeper.closed(window),
     })
     keeper.marks = { wanted: this.watching.wanted, tell: this.watching.step }
-    keeper.onClosed = window => this.watching.closed(window)
+    keeper.onClosed = window => {
+      this.watching.closed(window)
+      this.hands.closed(window)
+    }
     keeper.onChange = () => {
       this.watching.changed()
       this.theirs.changed()
+      this.hands.changed()
       const standing = this.standing()
       if (standing === this.told) return
       this.told = standing
@@ -88,9 +91,17 @@ export class PersonSide {
   async take(tenant: string, window: string, returnAfterMs: number | null): Promise<PersonDid> {
     const kept = await this.personAt(tenant, window)
     if (kept !== undefined) return kept
-    const pressedAt = this.timers.now()
     await this.keeper.take(window, returnAfterMs)
-    return this.handed(window, pressedAt)
+    return this.handed(window)
+  }
+  async use(tenant: string, window: string, batch: PersonBatch): Promise<Answer<PersonUse>> {
+    const kept = await this.personAt(tenant, window)
+    if (kept !== undefined) return kept
+    this.keeper.sides.touched(window)
+    const came = await this.hands.use(window, batch)
+    if (came !== 'gone') return given(came)
+    this.keeper.closed(window)
+    return refused({ why: 'closed' })
   }
   async lock(tenant: string, at: LockAt): Promise<PersonDid> {
     const kept = await this.personAt(tenant, 'window' in at ? at.window : undefined)
@@ -103,9 +114,8 @@ export class PersonSide {
     const kept = await this.personAt(tenant, 'window' in at ? at.window : undefined)
     if (kept !== undefined) return kept
     if ('app' in at) return (await this.keeper.apps.unlock(at.app), given(null))
-    const pressedAt = this.timers.now()
     await this.keeper.sides.unlock(at.window)
-    return this.handed(at.window, pressedAt)
+    return this.handed(at.window)
   }
   async giveBack(
     tenant: string,
@@ -205,17 +215,9 @@ export class PersonSide {
     const known = window === undefined || this.keeper.has(window)
     return known ? undefined : refused({ why: 'closed' })
   }
-  /** Where the person is to work in it now, it comes before them; one that does not say anything is theirs all the same. */
-  private async handed(window: string, pressedAt: number): Promise<PersonDid> {
-    const side = this.keeper.sides.of(window)
-    if (side === undefined || !operable(side.hold)) return given(null)
-    const seen = await seenNow(this.eyes, window)
-    if (seen === 'unsure') return given(null)
-    const mayBeElsewhere = this.timers.now() - pressedAt > COMES_WITHIN_MS
-    if (mayBeElsewhere) return given(null)
-    const came =
-      seen === 'gone' ? seen : await this.guard.present(seen.id).catch(() => 'not-shown' as const)
-    if (came !== 'gone') return given(null)
+  /** One that does not say anything is theirs all the same. */
+  private async handed(window: string): Promise<PersonDid> {
+    if ((await seenNow(this.eyes, window)) !== 'gone') return given(null)
     this.keeper.closed(window)
     return refused({ why: 'closed' })
   }

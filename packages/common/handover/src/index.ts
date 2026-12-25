@@ -1,3 +1,4 @@
+export { heardWith, SENDERS_KEPT, type HeardBatch } from './batches.ts'
 export { AGENT_HOLD, barredHold, operable, type Hold, type PersonHold } from './hold.ts'
 export {
   barred,

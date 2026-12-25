@@ -143,6 +143,9 @@ export class Sides {
     await this.settled(window)
     return well
   }
+  async rested(window: string): Promise<void> {
+    await this.all.get(window)?.over
+  }
   touched(window: string): void {
     if (this.of(window)?.hold.holder === 'person')
       this.apply(window, { kind: 'touch', now: this.now() })

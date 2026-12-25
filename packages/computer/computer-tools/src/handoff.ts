@@ -70,7 +70,7 @@ function card(reason: string, at: GivenWindow, returnAfterMs: number | null) {
     cardId: 'h1',
     kind: 'question',
     title: onCard(reason, 256, THING),
-    description: `agent 需要你在这扇窗口里做一件事：${onCard(reason, 3000, THING)}。在会话侧栏里按「接管」，窗口会到你面前，做完按「交还」；直接去窗口里做也行，做完在这里答一句。${waitsForPerson(returnAfterMs, THING)}`,
+    description: `agent 需要你在这扇窗口里做一件事：${onCard(reason, 3000, THING)}。在会话侧栏里按「接管」，直接在画面里做，做完按「交还」；在这里答一句也行。${waitsForPerson(returnAfterMs, THING)}`,
     declineConsequence: 'agent 收到你没有答复，会接着用这扇窗口。',
     detail: {
       state: 'given',

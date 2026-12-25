@@ -3,8 +3,8 @@ import type { Desktop } from '../src/index.ts'
 import { LOCKED, MINUTE, settled, sheet, WITH_PERSON, world } from './person-world.ts'
 
 describe('a window the person takes over', () => {
-  it('ends the batch between two keys, comes before them, and is refused to the agent, to look at too', async () => {
-    const { desktop, hands, guard, account, told, answers, begun, act, read } = world()
+  it('ends the batch between two keys, and is refused to the agent, to look at too', async () => {
+    const { desktop, hands, account, told, answers, begun, act, read } = world()
     const { window, key } = await begun()
     answers.heard = 'interrupted'
     let taking: unknown
@@ -19,7 +19,6 @@ describe('a window the person takes over', () => {
       change: null,
     })
     expect(await taking).toEqual({ kind: 'given', value: null })
-    expect(guard.presented).toEqual(['7'])
     expect(account.sides[key]).toMatchObject({ hold: { holder: 'person', operating: true } })
     expect([await act(window), await read(window)]).toEqual([WITH_PERSON, WITH_PERSON])
     await settled()
@@ -293,9 +292,9 @@ describe('whoever asks', () => {
   })
 
   it('for a window that closed meanwhile hears so, and nothing of it is left', async () => {
-    const { desktop, guard, account, begun } = world()
+    const { desktop, paper, account, begun } = world()
     const { key } = await begun()
-    guard.present = async () => 'gone'
+    paper.apps[0]!.windows = []
     const gone = { kind: 'refused', refusal: { why: 'closed' } }
     expect(await desktop.person.take('mine', key, null)).toEqual(gone)
     await settled()
@@ -303,11 +302,10 @@ describe('whoever asks', () => {
   })
 
   it('for a window whose application does not answer has it all the same, and it is not taken to have closed', async () => {
-    const { desktop, guard, account, paper, begun } = world()
+    const { desktop, account, paper, begun } = world()
     const { key } = await begun()
     paper.apps[0]!.hangs = true
     expect(await desktop.person.take('mine', key, null)).toEqual({ kind: 'given', value: null })
-    expect(guard.presented).toEqual([])
     expect(await desktop.person.watch('mine', key, 800)).toEqual({
       kind: 'refused',
       refusal: { why: 'not-answering' },

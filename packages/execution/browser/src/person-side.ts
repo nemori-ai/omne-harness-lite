@@ -1,16 +1,17 @@
 import {
   dueAt,
+  heardWith,
   operable,
   stepHandover,
   type Hold,
   type Handover,
   type HandoverEffect,
   type HandoverEvent,
+  type HeardBatch,
   type Reply,
 } from '@omne-harness/handover'
 import type { BrowserTabId } from '@omne-harness/browser-contract'
 import type { DriverPage, ScopeKey, Timers } from './backend.ts'
-import { heardWith, type HeardBatch } from './batches.ts'
 import type { FilePart, FileTaken, PersonBatch, QuestionAnswer } from './live.ts'
 import type { PageWatch } from './page-watch.ts'
 import { webAddress } from './outcomes.ts'

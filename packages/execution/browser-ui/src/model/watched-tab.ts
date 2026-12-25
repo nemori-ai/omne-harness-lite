@@ -2,6 +2,7 @@ import type { BrowserAnswer, BrowserInput, BrowserSight } from '@omne-harness/br
 import type { TenantId } from '@omne-harness/public-contract'
 import {
   Follow,
+  LiveHand,
   LivePictures,
   operates,
   type Draw,
@@ -9,7 +10,6 @@ import {
   type Schedule,
 } from '@omne-harness/ui-kit'
 import { sent } from './answers.ts'
-import { Hand } from './hand.ts'
 import type { BrowserClient } from './client.ts'
 import { NOTHING_SEEN, seen, type TabSightState } from './tab-sight.ts'
 
@@ -36,7 +36,7 @@ export class WatchedTab {
   readonly #screen: Screen
   readonly #pictures: LivePictures
   readonly #sights: Follow<LiveRoom, BrowserSight>
-  readonly #hand: Hand
+  readonly #hand: LiveHand<BrowserInput>
 
   constructor(
     deps: Readonly<{
@@ -63,7 +63,7 @@ export class WatchedTab {
       deps.schedule,
     )
     const by = crypto.randomUUID()
-    this.#hand = new Hand(
+    this.#hand = new LiveHand(
       async (number, inputs) => {
         const answer = await sent(() =>
           client['use-tab']({ ...this.#place, by, number, inputs: [...inputs] }),

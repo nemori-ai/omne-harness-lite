@@ -59,19 +59,20 @@ const windowView = object({
   hold: { rule: hold },
 })
 const windows = object({
-  /** The person stopped everything, from the menu bar. */
   locked: { rule: boolean },
   windows: { rule: array(windowView) },
   /** So many could not be told apart: whose they are was not known. */
   unplaced: { rule: count },
 })
+/** A place in the picture, and how far a wheel turned, in ten thousandths: of its sides, and of its width. */
+const place = object({ x: { rule: count }, y: { rule: count } })
 const sight = oneOf(
   object({ kind: { rule: literal('held') }, hold: { rule: hold } }),
   object({ kind: { rule: literal('dark') } }),
   object({
     kind: { rule: literal('agent') },
     step: { rule: text },
-    at: { rule: object({ x: { rule: count }, y: { rule: count } }) },
+    at: { rule: place },
     end: { rule: literal('going', 'done', 'sent', 'unknown') },
   }),
   object({ kind: { rule: literal('face') }, title: { rule: string }, onScreen: { rule: boolean } }),
@@ -84,6 +85,30 @@ const sight = oneOf(
     bytes: { rule: bytes },
   }),
 )
+const at = {
+  at: { rule: place },
+  held: { rule: array(literal('Shift', 'Control', 'Alt', 'Meta')), optional: true },
+} as const
+const turned = { rule: count, optional: true } as const
+const input = oneOf(
+  object({ act: { rule: literal('move') }, ...at }),
+  object({
+    act: { rule: literal('down', 'up') },
+    button: { rule: literal('left', 'right') },
+    clicks: { rule: positive },
+    ...at,
+  }),
+  object({
+    act: { rule: literal('wheel') },
+    up: turned,
+    down: turned,
+    left: turned,
+    right: turned,
+    ...at,
+  }),
+  object({ act: { rule: literal('key') }, key: { rule: text } }),
+  object({ act: { rule: literal('text', 'paste') }, text: { rule: string } }),
+)
 const none = ruleCodec(object({}))
 const refused = <const V extends readonly string[]>(...reasons: V) =>
   ruleCodec(object({ reason: { rule: literal(...reasons) } }))
@@ -91,7 +116,7 @@ const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess
 const commit = { ...read, effect: 'commit', since: 3 } as const
 const ofWindow = ruleCodec(object({ tenant, window: { rule: text } }))
 const ofApp = ruleCodec(object({ tenant, app: { rule: text } }))
-const turned = {
+const done = {
   succeeded: none,
   'not-found': none,
   conflict: refused('another-tenant'),
@@ -150,19 +175,34 @@ export const computerProtocol = defineProtocol({
       body: ofWindow,
       outcomes: { succeeded: ruleCodec(windowView), 'not-found': none },
     },
-    'take-window': { ...commit, body: ofWindow, outcomes: turned },
+    'take-window': { ...commit, body: ofWindow, outcomes: done },
+    'use-window': {
+      ...commit,
+      limit: 'input',
+      carriesCredential: true,
+      body: ruleCodec(
+        object({
+          tenant,
+          window: { rule: text },
+          by: { rule: text },
+          number: { rule: positive },
+          inputs: { rule: { kind: 'array', item: input, nonempty: true, max: 64 } },
+        }),
+      ),
+      outcomes: { ...done, conflict: refused('another-tenant', 'not-operating', 'not-taken') },
+    },
     /** Giving a window back is the answer to the card it was given with, while that card waits. */
     'return-window': {
       ...commit,
       body: ruleCodec(
         object({ tenant, window: { rule: text }, did: { rule: literal('done', 'cannot') } }),
       ),
-      outcomes: { ...turned, conflict: refused('another-tenant', 'card-waits') },
+      outcomes: { ...done, conflict: refused('another-tenant', 'card-waits') },
     },
-    'lock-window': { ...commit, body: ofWindow, outcomes: turned },
-    'unlock-window': { ...commit, body: ofWindow, outcomes: turned },
-    'lock-app': { ...commit, body: ofApp, outcomes: turned },
-    'unlock-app': { ...commit, body: ofApp, outcomes: turned },
+    'lock-window': { ...commit, body: ofWindow, outcomes: done },
+    'unlock-window': { ...commit, body: ofWindow, outcomes: done },
+    'lock-app': { ...commit, body: ofApp, outcomes: done },
+    'unlock-app': { ...commit, body: ofApp, outcomes: done },
   },
   observations: {
     'observe-desktop': {
@@ -188,6 +228,7 @@ export type ComputerWayOff = RuleValue<typeof waysOff>['ways'][number]
 export type ComputerWindowView = RuleValue<typeof windowView>
 export type ComputerHoldView = RuleValue<typeof hold>
 export type ComputerSight = RuleValue<typeof sight>
+export type ComputerInput = RuleValue<typeof input>
 export type ComputerWindows = RuleValue<typeof windows>
 
 /** How the setting of the list is told from others whose value is a list, and how many changes it holds. */

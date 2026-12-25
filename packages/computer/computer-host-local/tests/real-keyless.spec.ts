@@ -3,8 +3,7 @@
 // the window to say.
 import { createRequire } from 'node:module'
 import type { ActStep, Allowed } from '@omne-harness/computer-contract'
-import type { Running } from '@omne-harness/computer-testbed'
-import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
+import { MAY_USE_THE_SCREEN, Stage, type Running } from '@omne-harness/computer-testbed/stage'
 import { describe, expect, it } from 'vitest'
 import { APP, realDesktop } from './real-desktop.ts'
 

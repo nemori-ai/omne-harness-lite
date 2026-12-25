@@ -1,4 +1,4 @@
-import type { ActStep, Modifier } from '@omne-harness/computer-contract'
+import type { ActStep, Modifier, PersonInput } from '@omne-harness/computer-contract'
 
 /** `size`: of the window when the picture was taken, for a place in one of another size is another place. */
 export type HandSpot =
@@ -83,6 +83,8 @@ export interface DesktopHands {
   /** Answers once no key of this batch can come any more, whether it was under way or still waited. An application that is
    * started or handed a file under this name is not, unless the system was asked already. */
   halt(batch: string): Promise<void>
+  use(window: string, inputs: readonly PersonInput[]): Promise<'done' | 'gone' | 'not-taken'>
+  leaves(window: string): Promise<void>
   /** Heard while the step is done or shortly after it; what it took is given back. */
   touched(heard: (touch: Touch) => void): void
 }

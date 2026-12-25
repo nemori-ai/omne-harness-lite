@@ -6,6 +6,18 @@ const { operations, observations } = computerProtocol
 const read = operations['read-keep-out']
 const CHANGES = {
   'take-window': { window: 'w' },
+  'use-window': {
+    window: 'w',
+    by: 'tab',
+    number: 1,
+    inputs: [
+      { act: 'move', at: { x: 1, y: 2 } },
+      { act: 'down', button: 'left', clicks: 1, at: { x: 1, y: 2 }, held: ['Shift'] },
+      { act: 'wheel', at: { x: 1, y: 2 }, down: 30 },
+      { act: 'key', key: 'Meta+s' },
+      { act: 'paste', text: '' },
+    ],
+  },
   'return-window': { window: 'w', did: 'cannot' },
   'lock-window': { window: 'w' },
   'unlock-window': { window: 'w' },

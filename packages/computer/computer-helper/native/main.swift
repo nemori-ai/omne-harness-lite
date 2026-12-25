@@ -3,7 +3,7 @@
 // the person has pressed for.
 import AppKit
 
-private let protocolVersion = 7
+private let protocolVersion = 8
 private let trial = Bundle.main.bundleIdentifier == trialBundle
 private enum Exit: Int32 {
   case disconnected = 0
@@ -53,6 +53,7 @@ private struct Running {
   private let windows: WindowBook
   private let seat: SeatWatch
   private let downs: DownBox
+  private let person = PersonHands(DownBox(argument("box").map { $0 + ".person" }))
 
   init(_ channel: Channel, _ pictures: Channel, _ stops: Stops, _ box: LockBox, _ seat: SeatWatch, _ downs: DownBox) {
     (self.channel, self.pictures, self.stops, self.seat, self.downs) = (channel, pictures, stops, seat, downs)
@@ -99,6 +100,7 @@ private struct Running {
         hasTakenOver = true
         // Nobody else is at the desktop any more: what the helper before this one left is seen to first.
         downs.lifts()
+        person.lifts()
         menu.recalls()
       }
       return (told, nil)
@@ -138,7 +140,11 @@ private struct Running {
       films[word("window")]?.film.rest()
       ends(word("window"))
     case "seen": films[word("window")]?.film.seen(ask["number"] as? Int ?? 0)
-    case "present": return (["came": try await present(word("window"))], nil)
+    case "use": try await use(ask)
+    case "leaves":
+      try await windows.ask(word("window")) { [stops, seat, person, downs] window in
+        try person.leaves(Hand(window, batch: "person \(window.id)", stops: stops, seat: seat, downs: downs))
+      }
     case "act": return (try await act(ask), nil)
     case "shows": menu.shows(windows: ask["windows"] as? Int ?? 0, apps: ask["apps"] as? [String] ?? [])
     case "mark": menu.mark(word("lock"))
@@ -221,16 +227,18 @@ private struct Running {
     return ["run": run.name, "number": named(window, of: pid), "idleMs": Int(idle * 1000)]
   }
 
-  private func present(_ id: String) async throws -> String {
-    guard AXIsProcessTrusted() else { return "not-shown" }
-    let asked = ProcessInfo.processInfo.systemUptime
-    do {
-      return try await windows.ask(id) { [seat] window in
-        // Whoever pressed for it long ago is somewhere else by now, and would be dragged away from there.
-        guard ProcessInfo.processInfo.systemUptime - asked < 2 else { return "not-shown" }
-        return comesForward(window, seat) ? "shown" : "not-shown"
-      }
-    } catch Refused.gone { return "gone" } catch is Refused { return "not-shown" }
+  /// What a person does in the picture is no batch of steps, and only their lock on everything keeps it back.
+  private func use(_ ask: [String: Any]) async throws {
+    guard AXIsProcessTrusted(), Aim.works else { throw Refused.withheld }
+    let inputs = Sent(ask["inputs"] as? [[String: Any]] ?? [])
+    try await windows.ask(ask["window"] as? String ?? "") { [stops, seat, person, downs] window in
+      let batch = "person \(window.id)"
+      if let kept = Unable(stops.begins(batch)) { throw kept }
+      defer { stops.ends(batch) }
+      seat.begins(batch, 0, on: window.run.pid)
+      defer { seat.ends(on: window.run.pid) }
+      try person.use(inputs.told, Hand(window, batch: batch, stops: stops, seat: seat, downs: downs))
+    }
   }
 
   private func act(_ ask: [String: Any]) async throws -> [String: Any] {

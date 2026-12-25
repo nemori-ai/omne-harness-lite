@@ -7,6 +7,7 @@
 ## 入口 `.` · `index.d.ts`
 
 - `ComputerHoldView` · `computer-protocol.d.ts`
+- `ComputerInput` · `computer-protocol.d.ts`
 - `ComputerProtocol` · `computer-protocol.d.ts`
 - `ComputerSight` · `computer-protocol.d.ts`
 - `ComputerWayOff` · `computer-protocol.d.ts`
@@ -629,6 +630,222 @@ declare const sight: {
         }
     ];
 };
+declare const input: {
+    readonly kind: 'one-of';
+    readonly rules: readonly [
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly at: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly held: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "Shift",
+                                "Control",
+                                "Alt",
+                                "Meta"
+                            ];
+                        };
+                    };
+                    readonly optional: true;
+                };
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "move"
+                        ];
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly at: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly held: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "Shift",
+                                "Control",
+                                "Alt",
+                                "Meta"
+                            ];
+                        };
+                    };
+                    readonly optional: true;
+                };
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "down",
+                            "up"
+                        ];
+                    };
+                };
+                readonly button: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "left",
+                            "right"
+                        ];
+                    };
+                };
+                readonly clicks: {
+                    rule: {
+                        readonly kind: 'positive-integer';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly at: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly x: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly y: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                };
+                readonly held: {
+                    readonly rule: {
+                        readonly kind: 'array';
+                        readonly item: {
+                            readonly kind: 'literal';
+                            readonly values: readonly [
+                                "Shift",
+                                "Control",
+                                "Alt",
+                                "Meta"
+                            ];
+                        };
+                    };
+                    readonly optional: true;
+                };
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "wheel"
+                        ];
+                    };
+                };
+                readonly up: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly down: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly left: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+                readonly right: {
+                    readonly rule: {
+                        readonly kind: 'count';
+                    };
+                    readonly optional: true;
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "key"
+                        ];
+                    };
+                };
+                readonly key: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+            };
+        },
+        {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly act: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "text",
+                            "paste"
+                        ];
+                    };
+                };
+                readonly text: {
+                    rule: {
+                        readonly kind: 'string';
+                    };
+                };
+            };
+        }
+    ];
+};
 export declare const computerProtocol: {
     readonly operations: {
         readonly 'read-keep-out': {
@@ -814,6 +1031,65 @@ export declare const computerProtocol: {
                 readonly window: string;
             }>;
         };
+        readonly 'use-window': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: "another-tenant" | "not-operating" | "not-taken";
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 3;
+            readonly limit: "input";
+            readonly carriesCredential: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly by: string;
+                readonly inputs: readonly ({
+                    readonly act: "move";
+                    readonly at: {
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                } | {
+                    readonly act: "down" | "up";
+                    readonly at: {
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly button: "left" | "right";
+                    readonly clicks: number;
+                    readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                } | {
+                    readonly act: "wheel";
+                    readonly at: {
+                        readonly x: number;
+                        readonly y: number;
+                    };
+                    readonly down?: number;
+                    readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                    readonly left?: number;
+                    readonly right?: number;
+                    readonly up?: number;
+                } | {
+                    readonly act: "key";
+                    readonly key: string;
+                } | {
+                    readonly act: "paste" | "text";
+                    readonly text: string;
+                })[];
+                readonly number: number;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly window: string;
+            }>;
+        };
         readonly 'return-window': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
@@ -994,6 +1270,7 @@ export type ComputerWayOff = RuleValue<typeof waysOff>['ways'][number];
 export type ComputerWindowView = RuleValue<typeof windowView>;
 export type ComputerHoldView = RuleValue<typeof hold>;
 export type ComputerSight = RuleValue<typeof sight>;
+export type ComputerInput = RuleValue<typeof input>;
 export type ComputerWindows = RuleValue<typeof windows>;
 export declare const KEEP_OUT_SETTING: {
     readonly title: 'computer.list-changes';
@@ -1005,5 +1282,5 @@ export {};
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { computerProtocol, KEEP_OUT_SETTING, type ComputerHoldView, type ComputerProtocol, type ComputerSight, type ComputerWayOff, type ComputerWindows, type ComputerWindowView, type KeepOutAnswer, } from './computer-protocol.ts';
+export { computerProtocol, KEEP_OUT_SETTING, type ComputerHoldView, type ComputerInput, type ComputerProtocol, type ComputerSight, type ComputerWayOff, type ComputerWindows, type ComputerWindowView, type KeepOutAnswer, } from './computer-protocol.ts';
 ```

@@ -1,13 +1,15 @@
 import { expect, it } from 'vitest'
 import * as entry from '../src/index.ts'
 
-it('offers the hold and its one way of changing', () => {
+it('offers the hold, its one way of changing, and what was heard of a person before', () => {
   expect(Object.keys(entry).sort()).toEqual([
     'AGENT_HOLD',
+    'SENDERS_KEPT',
     'barred',
     'barredHold',
     'dueAt',
     'handoverOf',
+    'heardWith',
     'inHand',
     'operable',
     'stepHandover',

@@ -3,9 +3,10 @@ import type {
   LoginIdentity,
   Principal,
 } from '@omne-harness/access-cordis-contract'
-import type { LockAt } from '@omne-harness/computer-contract'
+import type { LockAt, PersonUse } from '@omne-harness/computer-contract'
 import type { ComputerProtocol } from '@omne-harness/computer-protocol'
 import type { TenantId } from '@omne-harness/legal-identity'
+import { inputOf } from './inputs.ts'
 import type { DesktopPeople, HandoffCards, Reach, WindowSessions } from './ports.ts'
 
 export const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
@@ -104,6 +105,16 @@ export function windowOperations(input: WindowsInput): Pick<Operations, OfWindow
       changing(call.principal, tenant, async people =>
         people.take(tenant, window, await people.returnAfterMs(tenant)),
       ),
+    async 'use-window'(call, { tenant, window, by, number, inputs }) {
+      const ready = await input.prepare(call.principal, tenant)
+      if ('outcome' in ready) return ready
+      const batch = { by, number, inputs: inputs.map(inputOf) }
+      const reach = await reached(() => ready.people.use(tenant, window, batch))
+      const not = undone(reach)
+      if (not !== undefined) return not
+      const { value } = (reach as { answer: { value: PersonUse } }).answer
+      return value === 'done' ? DONE : conflict(value)
+    },
     'lock-window': (call, { tenant, window }) => lock(call.principal, tenant, { window }),
     'unlock-window': (call, { tenant, window }) => unlock(call.principal, tenant, { window }),
     'lock-app': (call, { tenant, app }) => lock(call.principal, tenant, { app }),

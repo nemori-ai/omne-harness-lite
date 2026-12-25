@@ -76,6 +76,15 @@
   .omne-live-picture {
   filter: grayscale(0.7) opacity(0.6);
 }
+.omne-live-keys {
+  position: absolute;
+  width: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
 .omne-live-agent {
   position: absolute;
   padding: 0 var(--omne-space-inline);

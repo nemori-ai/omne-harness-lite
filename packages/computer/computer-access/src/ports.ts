@@ -4,7 +4,9 @@ import type {
   HandedBack,
   KeepOutView,
   LockAt,
+  PersonBatch,
   PersonDesktop,
+  PersonUse,
   WayOff,
   WindowSights,
 } from '@omne-harness/computer-contract'
@@ -29,6 +31,7 @@ export interface DesktopPeople {
   reopen(tenant: TenantId, way: string, app: string | null): Promise<Reach<null>>
   windows(tenant: TenantId): Promise<Reach<PersonDesktop>>
   take(tenant: TenantId, window: string, returnAfterMs: number | null): Promise<Reach<null>>
+  use(tenant: TenantId, window: string, batch: PersonBatch): Promise<Reach<PersonUse>>
   lock(tenant: TenantId, at: LockAt): Promise<Reach<null>>
   unlock(tenant: TenantId, at: LockAt): Promise<Reach<null>>
   giveBack(
