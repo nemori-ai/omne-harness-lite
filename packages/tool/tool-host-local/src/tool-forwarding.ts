@@ -3,6 +3,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import {
   encodeToolInvocationRef,
   type Access,
+  type DeliveryState,
   type Reply,
   type SearchArguments,
   type ToolCatalog,
@@ -27,7 +28,11 @@ import {
   type ToolMessageContentBlock,
 } from '@omne-harness/tool-contract/provider'
 import { invocationSourceIdentities } from './invocation-source.ts'
-import { forwardIntentOf, forwardingIntentDigest } from './invocation-forwarding.ts'
+import {
+  forwardIntentOf,
+  forwardingIntentDigest,
+  TOOL_FORWARDING_OWNER,
+} from './invocation-forwarding.ts'
 import { createLocalTextResults } from './text-results.ts'
 
 type MessageResult = ToolResult<ToolMessageContentBlock>
@@ -213,6 +218,18 @@ export function createLocalToolForwarding<P>(
       })
       const bounded = <T>(...work: Bounded<T>) =>
         boundedBy(input.attemptMs, lifetime.signal, ...work)
+      const isReceived = async (
+        target: ToolInvocationRef,
+        result: ToolResultVersion,
+        delivery: DeliveryState | null,
+      ): Promise<boolean> => {
+        if (delivery?.kind !== 'pending' || delivery.consumer.owner !== TOOL_FORWARDING_OWNER)
+          return true
+        const { consumer } = delivery
+        const { principal, tenant } = parent
+        const given = { principal, tenant, reference: target, result, consumer }
+        return (await input.forwarding()?.received(given)) ?? false
+      }
       const present = async (
         target: ToolInvocationRef,
         reason: 'waiting' | 'background' | 'commit-unknown',
@@ -240,7 +257,9 @@ export function createLocalToolForwarding<P>(
           // The target ran: without a reader its result is read later, never answered as refused.
           if (reader === undefined)
             return { kind: 'pending', reference: target, parent: recoveryParent, reason }
-          const result = current.ok.state.result
+          const { result, delivery } = current.ok.state
+          if (!(await isReceived(target, result, delivery)))
+            return { kind: 'pending', reference: target, parent: recoveryParent, reason: 'waiting' }
           return {
             kind: 'completed',
             reference: target,

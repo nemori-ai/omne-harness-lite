@@ -283,6 +283,7 @@ export function createRuntimeDependencies(
         const reserved = await reserveKnownCall(request.tenant, found.ok.binding)
         return 'kind' in reserved && reserved.kind === 'rejected' ? fail(reserved.failure) : found
       },
+      received: given => input.sources.forwarding.received(given),
     },
     programSource: {
       async resolve(request) {

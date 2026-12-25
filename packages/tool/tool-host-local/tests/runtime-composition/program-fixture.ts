@@ -83,6 +83,10 @@ export type ProgramWorldOptions = Readonly<{
   concurrency?: number
   /** `true`: no caller is qualified to move a start guard, as in the release. */
   callersMoveNoGuard?: boolean
+  /** Nothing of the files a call touched is told before then. */
+  telling?: Promise<void>
+  /** `true`: Relay waits for its target and brings back a result that says nothing of it. */
+  bringsBack?: boolean
 }>
 
 const OPEN: ToolProgramAccess = { kind: 'open', unless: [] }
@@ -95,6 +99,12 @@ const SAID_TREE: JsonValue = {
     { key: 'required', value: { kind: 'array', items: [{ kind: 'string', value: 'said' }] } },
   ],
 }
+const BROUGHT_BACK = {
+  content: [],
+  data: { kind: 'none' },
+  original: { kind: 'none' },
+  attachments: [],
+} as const
 const saidIdentity = { id: 'fixture-said', revision: '1', digest: canonicalDigest(SAID) }
 
 function jsonOf(value: unknown): JsonValue {
@@ -392,6 +402,7 @@ export async function programWorld(options: ProgramWorldOptions) {
   const sources = createLocalInvocationSource({
     store,
     filesTouched: async ({ touches }) => {
+      await options.telling
       told.push(...touches.files.map(({ path }) => path))
       return true
     },
@@ -632,8 +643,11 @@ export async function programWorld(options: ProgramWorldOptions) {
         ? fail({ kind: 'invalid', field: 'name', reason: 'unknown-tool' })
         : succeed(made)
     },
-    reader: () => undefined,
-    attemptMs: 250,
+    reader: () =>
+      options.bringsBack === true
+        ? { present: async () => BROUGHT_BACK, read: async () => BROUGHT_BACK }
+        : undefined,
+    attemptMs: options.bringsBack === true ? CONVERGES_MS : 250,
   })
   bindings = createLocalToolBindings({
     registry,

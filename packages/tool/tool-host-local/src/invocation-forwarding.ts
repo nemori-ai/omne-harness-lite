@@ -514,6 +514,13 @@ function forwardingOf<P>(
         return unavailable()
       }
     },
+    async received({ tenant, consumer, reference, result }) {
+      const key = canonicalDigest({ kind: 'result', producer: 'tool', reference, result })
+      const domain = sourceDomain(tenant, consumer)
+      const record = hostKey(receivedCopyKey(consumer, key))
+      const read = await input.store.readRecord(domain, record).catch(() => null)
+      return read?.kind === 'complete' && read.record !== null
+    },
   }
   const releaseReceivedCopies = async (
     given: Readonly<{

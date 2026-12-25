@@ -72,3 +72,36 @@ it('tells what a call read that was handed on by a tool that forwards', async ()
     await world.close()
   }
 })
+
+it('a tool that forwards does not end before what its target read is told', async () => {
+  const telling = Promise.withResolvers<void>()
+  const world = await programWorld({
+    script: async () => '',
+    telling: telling.promise,
+    bringsBack: true,
+  })
+  try {
+    const forwarded = { name: 'Echo', command: 'say', arguments: { text: 'a', reads: true } }
+    const request = world.invokeRequest('Relay', 'execute', forwarded, 'relays')
+    if (request === null) throw new Error('Relay is not loaded')
+    const made = await world.api.invoke({
+      principal: world.principal,
+      tenant: world.tenant,
+      request,
+    })
+    if (made.kind !== 'accepted') throw new Error(made.kind)
+    const phase = async () => {
+      const found = await world.api.queries.lookup(world.query(made.reference))
+      return 'ok' in found && found.ok.kind === 'found' ? found.ok.state.phase : null
+    }
+    await expect.poll(() => world.said).toEqual(['a'])
+    await new Promise(resolve => setTimeout(resolve, 300))
+    expect([await phase(), world.told]).toEqual(['running', []])
+    telling.resolve()
+    expect(await world.finished(made.reference)).toBe('{"kind":"completed","failure":null}')
+    expect(world.told).toEqual(['a'])
+  } finally {
+    telling.resolve()
+    await world.close()
+  }
+})
