@@ -94,7 +94,7 @@ function instructionsOf(rest: string): Read<readonly object[] | undefined> {
   return said(`${AGENT_FILE}: the text after the frontmatter ${detail}`)
 }
 
-/** The body every definition has, from the fields of the frontmatter and the text after it. */
+/** The body every definition has, from the fields of the frontmatter and the text after it. A field left out stays out. */
 function project(fields: Fields, rest: string): Read<JsonValue> {
   const { name, summary, type = 'non-master', permissionBounds } = fields
   const { defaultLoop, allowedLoops, defaultModel, inherit } = fields
@@ -120,12 +120,12 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
       summary,
       references: references.ok,
       attributes: attributes.ok,
-      ...(instructions.ok === undefined ? {} : { instructions: instructions.ok }),
-      ...(permissionBounds === undefined ? {} : { permissionBounds }),
-      ...(defaultLoop === undefined ? {} : { defaultLoop }),
-      ...(allowedLoops === undefined ? {} : { allowedLoops }),
-      ...(defaultModel === undefined ? {} : { defaultModel }),
-      ...(inherit === undefined ? {} : { inherit }),
+      instructions: instructions.ok,
+      permissionBounds,
+      defaultLoop,
+      allowedLoops,
+      defaultModel,
+      inherit,
     }),
     DECLARATION_LIMITS,
   )

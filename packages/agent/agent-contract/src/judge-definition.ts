@@ -153,6 +153,21 @@ function writtenDefaults(parsed: Parsed): Pick<AgentDefinition, 'defaultModel' |
   }
 }
 
+function writtenLoops({ defaultLoop, allowedLoops }: Parsed) {
+  return {
+    ...(defaultLoop === undefined ? {} : { defaultLoop }),
+    ...(allowedLoops === undefined ? {} : { allowedLoops: Object.freeze([...allowedLoops]) }),
+  }
+}
+
+/** What is wrong with what the shape alone does not say, in words. */
+const writtenProblem = (parsed: Parsed): string | undefined =>
+  summaryProblem(parsed.summary) ??
+  (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
+  definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops) ??
+  defaultModelProblem(parsed.defaultModel) ??
+  inheritProblem(parsed.inherit)
+
 function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
   const seen = new Set<string>()
   for (const referenceValue of parsed.references) {
@@ -165,12 +180,7 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
     if (items.has(declaration.item)) return refused('malformed')
     items.add(declaration.item)
   }
-  const problem =
-    summaryProblem(parsed.summary) ??
-    (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
-    definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops) ??
-    defaultModelProblem(parsed.defaultModel) ??
-    inheritProblem(parsed.inherit)
+  const problem = writtenProblem(parsed)
   if (problem !== undefined) return refused('malformed', problem)
   const bounds =
     parsed.permissionBounds === undefined
@@ -191,10 +201,7 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
       ),
       ...copyInstructions(parsed.instructions),
       ...(bounds === undefined ? {} : { permissionBounds: bounds.bounds }),
-      ...(parsed.defaultLoop === undefined ? {} : { defaultLoop: parsed.defaultLoop }),
-      ...(parsed.allowedLoops === undefined
-        ? {}
-        : { allowedLoops: Object.freeze([...parsed.allowedLoops]) }),
+      ...writtenLoops(parsed),
       ...writtenDefaults(parsed),
     }),
   }
