@@ -84,7 +84,12 @@ import { isTitle } from './title.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import { digestOf } from './operations.ts'
-import { canonicalInitializationValue, creationInput, tenantText } from './initialization-plan.ts'
+import {
+  canonicalInitializationValue,
+  creationInput,
+  tenantText,
+  withoutRead,
+} from './initialization-plan.ts'
 import { InitializationInvalid } from './initialization-parse.ts'
 
 export const PATH_MUTATIONS = Object.freeze([
@@ -730,7 +735,7 @@ function decideDerived(
   ])
 }
 
-/** A replay is compared by what its sender brought: the facts an intake adds are not part of it. */
+/** A replay is compared by what its sender brought: the facts an intake adds and what a check read are not part of it. */
 function asBrought(input: Record<string, unknown>): Record<string, unknown> {
   const out = { ...input }
   for (const key of ['value', 'urgent']) {
@@ -738,6 +743,8 @@ function asBrought(input: Record<string, unknown>): Record<string, unknown> {
     if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks))
       out[key] = { ...routed, message: originalContent(routed.message) }
   }
+  const { declaration } = out as { declaration?: DeclarationChange }
+  if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)
   return out
 }
 

@@ -52,6 +52,8 @@ const NAMES = {
     'a malformed cancelRun or stopCall is refused invalid and saves neither an answer nor an operation',
   samePlace:
     'a change to where the session stands already answers no receipt and writes no revision; one that moves it writes one',
+  readOtherwise:
+    'an operation sent again is the committed one however the attached workspaces are read this time, and the log keeps what was read first',
   modelSelection:
     'readModelSelection is not-ready before any selection and then returns the saved one with its original source',
 } as const
@@ -94,7 +96,7 @@ const variants: readonly Variant<Fixture>[] = [
   },
   {
     name: 'a recall is reported as a fresh commit',
-    fails: [NAMES.recall],
+    fails: [NAMES.recall, NAMES.readOtherwise],
     fixture: variant(real => ({
       commit: (async input => {
         const answer = await real.commit(input)
@@ -113,7 +115,7 @@ const variants: readonly Variant<Fixture>[] = [
   },
   {
     name: 'a conflict is reported as unavailable',
-    fails: [NAMES.conflict, NAMES.oneIdentity, NAMES.toolTarget],
+    fails: [NAMES.conflict, NAMES.oneIdentity, NAMES.toolTarget, NAMES.readOtherwise],
     fixture: variant(real => ({
       commit: (async input => {
         const answer = await real.commit(input)

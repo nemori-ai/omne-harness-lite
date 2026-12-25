@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { commandDigest, type SessionCommand } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
   definitionMappingsKey,
@@ -124,7 +125,7 @@ describe('the session a Job creates on the release', () => {
     })
   })
 
-  it('works in the workspace the Job saved, named as its owner names it now; without a name while the owner does not say', async () => {
+  it('works in the workspace the Job saved, named as its owner names it now; without a name while the owner does not say, and still the one command', async () => {
     const f = fixture()
     const workspaceRef = `wsp_${'1'.repeat(26)}`
     const instanceRef = `wsi_${'1'.repeat(26)}`
@@ -142,6 +143,10 @@ describe('the session a Job creates on the release', () => {
       { workspaceAttachment: attachment },
     ])
     expect(f.created[1]?.creation).not.toHaveProperty('attached')
+    const digests = f.created.map(input =>
+      commandDigest({ kind: 'create', input } as unknown as SessionCommand),
+    )
+    expect(digests[1]).toBe(digests[0])
   })
 
   it('is the child of the master session the work returns to, unattended, with the Job session as evidence', async () => {
