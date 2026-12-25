@@ -263,6 +263,12 @@
       ]
     },
     {
+      "row": "runtime-context-tenant-scope",
+      "names": [
+        "tenantScopePrincipals"
+      ]
+    },
+    {
       "row": "authorization",
       "names": [
         "principalVerifier",
@@ -3439,7 +3445,14 @@
     },
     {
       "row": "runtime-context-tenant-scope",
-      "states": []
+      "states": [
+        {
+          "name": "requests",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "session-intake-budget",

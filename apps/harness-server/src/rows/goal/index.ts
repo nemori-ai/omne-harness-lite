@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   goalCheckingKey,
   goalReconcilingKey,
+  goalStandingKey,
   goalsKey,
 } from '@omne-harness/goal-cordis-contract/cordis'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
@@ -55,6 +56,7 @@ import {
   lateLines,
   lateSessions,
 } from './ports.ts'
+import { putGoalStanding } from './standing.ts'
 import { examinationSettingsFor, releaseJudging } from './judging.ts'
 
 export const goalConfig = z.strictObject({ policy: goalPolicySchema })
@@ -76,7 +78,7 @@ export function goalRowWith(options: AuthorityOptions) {
     implementation: 'real',
     swap: 'rerun',
     manifest: {
-      provides: [goalsKey, goalCheckingKey, goalReconcilingKey],
+      provides: [goalsKey, goalCheckingKey, goalReconcilingKey, goalStandingKey],
       injects: [
         storageKey,
         tenantDomainLookupKey,
@@ -96,7 +98,6 @@ export function goalRowWith(options: AuthorityOptions) {
       const holder = goalHolder(ctx)
       const changes = createGoalChangePublisher()
       holder.changes = changes
-      holder.agentSets = options.agentSets
       // A goal of a tenant another process wrote: whoever watches one of its sessions here reads again.
       ctx.inject([localityKey], function goalElsewhere(child) {
         const locality = child.get(localityKey) as Locality
@@ -173,11 +174,11 @@ export function goalRowWith(options: AuthorityOptions) {
         { contract: agentBodyContract(), point: agentDefinitionsPoint.name },
         OFFICIAL_AGENTS,
       )
+      putGoalStanding(ctx, options.agentSets)
       return {
         async stop() {
           holder.changes = null
           holder.examination = null
-          holder.agentSets = false
           changes.close()
           await provider.dispose()
           return { kind: 'settled' }

@@ -285,7 +285,6 @@ describe('the ports the contributing rows mount', () => {
     examining: null,
     changes: null,
     examination: null,
-    agentSets: false,
   })
   it('while nothing is mounted a read is unavailable and a reminder stays owed', async () => {
     const empty = holder()

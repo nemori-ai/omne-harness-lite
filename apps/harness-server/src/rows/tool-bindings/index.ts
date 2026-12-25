@@ -34,6 +34,7 @@ import { createReleaseAvailability } from './availability.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
+import { putSessionConditions } from '../../entry/command-conditions-point.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { SEARCH_RANKING } from '../../entry/search-ranking.ts'
 import { createReleaseToolsCapability } from './tools-capability.ts'
@@ -245,6 +246,7 @@ const bindingsPlugin: Plugin.Object = {
   Config: toolBindingsConfig,
   apply(ctx: Context, raw: unknown) {
     const config = toolBindingsConfig.parse(raw)
+    putSessionConditions(ctx)
     const tools =
       config.tools === undefined ? null : createReleaseToolsCapability(ctx, config.tools)
     const holder = toolRuntimeHolder(ctx)

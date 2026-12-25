@@ -51,7 +51,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'runtime-context-tenant-scope': {
-    provides: ['runtimeContextTenantBlocks', 'runtimeContextTenantScope'],
+    provides: ['runtimeContextTenantBlocks', 'runtimeContextTenantScope', 'listedWork'],
     injects: ['runtimeContext', 'dynamis'],
   },
   'calendar-notification': {
@@ -122,7 +122,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   goal: {
-    provides: ['goals', 'goalChecking', 'goalReconciling'],
+    provides: ['goals', 'goalChecking', 'goalReconciling', 'goalStanding'],
     injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],
     phase: 'composition',
   },

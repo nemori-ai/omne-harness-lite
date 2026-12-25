@@ -6,6 +6,7 @@ import {
   type GoalCaller,
   type GoalChecking,
   type GoalReconciling,
+  type GoalStanding,
   type Goals,
 } from '@omne-harness/goal-contract'
 import { uncited } from './citing.ts'
@@ -14,6 +15,7 @@ import { decideCommand, decideWrite, describeProposal } from './decide.ts'
 import { createChoosing } from './choosing.ts'
 import { createObserving } from './observing.ts'
 import type { GoalLines } from './lines-port.ts'
+import { createStanding } from './standing.ts'
 import { createSubmitting } from './submitting.ts'
 import type {
   Clock,
@@ -58,7 +60,9 @@ const ask = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
     .then(read)
     .catch(() => ({ kind: 'unavailable' }) as const)
 
-export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & GoalReconciling {
+export function createGoals(
+  deps: GoalsDependencies,
+): Goals & GoalChecking & GoalReconciling & GoalStanding {
   const { store } = deps
   const writing = createWriting(deps)
   const { entered, settle, factsOf, written, deliver, tellClosure, hand, watch, settleOwed } =
@@ -174,6 +178,8 @@ export function createGoals(deps: GoalsDependencies): Goals & GoalChecking & Goa
 
     ...createSubmitting(deps, writing),
     ...createChoosing(deps, writing),
+
+    ...createStanding(store),
 
     async reconcile(tenant) {
       const owing = await store.owing(tenant)

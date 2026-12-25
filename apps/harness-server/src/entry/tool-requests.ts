@@ -56,8 +56,8 @@ import { toolRuntimeHolder } from '../rows/tool-runtime/holder.ts'
 import { RELEASE_REQUEST_CONTEXT, runToolScope } from '../rows/tool-runtime/scope.ts'
 import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
 import { publishedViewPortsOf, readHeldNeed } from '../rows/session-ad03/published-view.ts'
-import { judgeCallConditions, type SessionInteractionRead } from './command-conditions.ts'
-import { sessionInteractionOf } from './session-interaction.ts'
+import { judgeCallConditions, type SessionCommandReads } from './command-conditions.ts'
+import { sessionCommandReadsOf } from './session-interaction.ts'
 import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
 import { domainAnswersOf } from '../rows/tool-companions.ts'
@@ -83,7 +83,7 @@ export type ToolRequestPorts = ToolSettingReads &
     release(): ToolRelease
     /** What the tool of a release call settles of the way it will go; undefined when it settles nothing. */
     courseOf?: CallCourses
-    interaction: SessionInteractionRead
+    commands: SessionCommandReads
     workingDirectory(
       access: SessionAccess<unknown>,
     ): Promise<Outcome<WorkingDirectory | null, string>>
@@ -401,7 +401,7 @@ async function closedBySession(
   call: Readonly<{ definition: ToolDefinition; command: string | null }>,
 ): Promise<Outcome<ToolCallAnswer | null, Failure>> {
   const access = { principal: input.principal, tenant: input.tenant, session }
-  const verdict = await judgeCallConditions(ports, access, call.definition, call.command)
+  const verdict = await judgeCallConditions(ports.commands, access, call.definition, call.command)
   switch (verdict.kind) {
     case 'unreadable':
       return unavailable(verdict.diagnostic)
@@ -663,7 +663,7 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
     release: () => releaseOf(ctx),
     ...toolSettingReadsOf(ctx),
     courseOf: modelsCoursesOf(ctx),
-    interaction: sessionInteractionOf(ctx),
+    commands: sessionCommandReadsOf(ctx),
     workingDirectory: async access => {
       const ports = publishedViewPortsOf(ctx)
       if (ports === null) return fail('the Session or Runtime Context services are absent')
