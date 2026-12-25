@@ -4,13 +4,14 @@ import type {
   FileRequest,
   FilesScope,
 } from '@omne-harness/execution-environment-contract'
-import type { BasicFiles } from '../host-file-basics.ts'
-import { isHostPath, pathWithoutTrailingSlash, type CloseHandle } from '../host-paths.ts'
-import { openFileDirectory } from '../open-file-directory.ts'
-import { hold, pathOf } from './held-directory.ts'
+import type { HeldSystem } from './content-swap/held-directory.ts'
+import type { BasicFiles } from './host-file-basics.ts'
+import { isHostPath, pathWithoutTrailingSlash, type CloseHandle } from './host-paths.ts'
+import { openFileDirectory } from './open-file-directory.ts'
 
 /** Without a root a path may be led elsewhere, so an observed request goes by the directory it opened first. */
 export function observedFiles<F extends BasicFiles>(
+  { hold }: Pick<HeldSystem, 'hold'>,
   files: F,
   scope: FilesScope,
   close: CloseHandle,
@@ -45,7 +46,7 @@ export function observedFiles<F extends BasicFiles>(
         if (!directory) return await perform(request)
         const name = basename(original) || '.'
         // Keeping the final "." makes lstat of the parent name the held directory, including on create.
-        const path = `${pathOf({ parent, name: '.' })}/${name}${request.path.endsWith('/') ? '/' : ''}`
+        const path = `${parent.here}/./${name}${request.path.endsWith('/') ? '/' : ''}`
         const answer = await perform({ ...request, path })
         if (answer.kind !== 'done') return answer
         const entered =

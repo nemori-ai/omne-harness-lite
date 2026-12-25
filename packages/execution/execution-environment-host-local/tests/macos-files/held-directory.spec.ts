@@ -25,7 +25,7 @@ import { heldAs } from '../../src/macos-files/held-as.ts'
 import { fold, hold, swapWayAt } from '../../src/macos-files/held-directory.ts'
 import { filesHelper } from '../../src/macos-files/helper-program.ts'
 import { takeTurns } from '../../src/macos-files/name-turns.ts'
-import { probeMacosFilesPrerequisite } from '../../src/macos-files/probe.ts'
+import { probeMacosFilesPrerequisite } from '../../src/macos-files/prerequisite.ts'
 
 const run = (file: string, ...args: readonly string[]) =>
   execFileSync(file, args, { encoding: 'utf8' })
@@ -113,7 +113,7 @@ describe.skipIf(process.platform !== 'darwin')('a directory held open on macOS',
       expect((await held.look('b')).size).toBe(1n)
       expect(await readdir(at('moved'))).toEqual(['b'])
       expect(await readdir(inner)).toEqual([])
-      expect(await held.whereabouts()).toEqual({ path: inner, isExact: false })
+      expect(await held.whereabouts()).toEqual({ path: at('moved'), isExact: true })
     } finally {
       await held.close()
     }

@@ -68,6 +68,11 @@ async function heldDirectory(
   const done = async (call: string, ...fields: readonly string[]) => {
     await change(call, ...fields)
   }
+  /** Asked in the change under way, or of a helper of its own. */
+  const ask = (question: string) =>
+    held.helper === undefined
+      ? askOnce(helper => helper.call(question, id, here), ASK_MOST_MS)
+      : held.helper.call(question, id, here)
   const placed = ({ parent, name }: Readonly<{ parent: HeldDirectory; name: string }>) => {
     const to = heldAs(parent)
     return [to.id, to.here, name]
@@ -79,10 +84,12 @@ async function heldDirectory(
     fold,
     stat: () => directory.stat({ bigint: true }),
     async whereabouts() {
-      const now = await realpath(path).catch(() => undefined)
-      return now !== undefined && (await isAt(now, id))
-        ? { path: now, isExact: true }
-        : { path, isExact: false }
+      const named = await realpath(path).catch(() => undefined)
+      if (named !== undefined && (await isAt(named, id))) return { path: named, isExact: true }
+      const now = await ask('path').catch(() => undefined)
+      return now === undefined
+        ? { path, isExact: false }
+        : { path: now, isExact: await isAt(now, id) }
     },
     names: async () => {
       await check()
@@ -110,12 +117,7 @@ async function heldDirectory(
       return 'moved'
     },
     sync: () => syncNames(directory),
-    swapWay: async () =>
-      wayOf(
-        held.helper === undefined
-          ? await askOnce(helper => helper.call('way', id, here), ASK_MOST_MS)
-          : await change('way'),
-      ),
+    swapWay: async () => wayOf(await ask('way')),
     close: () => directory.close(),
   } as HeldDirectory
 }

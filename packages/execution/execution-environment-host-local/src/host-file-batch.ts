@@ -4,7 +4,7 @@ import { contentOf, meets } from './content-swap/file-content.ts'
 import type { Condition } from './content-swap/file-swap.ts'
 import { readFlags, type HeldDirectory, type Place } from './content-swap/held-directory.ts'
 import type { NameGuard } from './content-swap/name-guard.ts'
-import { openedAt, replacementFailure, statAt } from './content-swap/places.ts'
+import { isSame, openedAt, replacementFailure, statAt } from './content-swap/places.ts'
 import type { LeftoverDiagnostic } from './content-swap/side-clearing.ts'
 import { sideNames } from './content-swap/side-names.ts'
 import { moveInPlace, renameInPlace, unlinkOwn, writeStaged } from './content-swap/staged-file.ts'
@@ -442,6 +442,17 @@ function createBatchRecovery(env: FileBatchEnvironment): FileBatch['recoverBatch
   return recoverBatch
 }
 
+/** Looked at before anything is put in place, so that a batch that cannot be whole changes nothing. */
+async function holds(place: Place, { expected }: Condition, close: CloseHandle): Promise<boolean> {
+  const file = await openedAt(place)
+  if (file === undefined) return false
+  try {
+    return meets(await contentOf(file), expected)
+  } finally {
+    await close(file)
+  }
+}
+
 export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
   function report(diagnostic: HostFileDiagnostic): void {
     try {
@@ -481,7 +492,7 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     const condition =
       'expected' in entry ? await env.changes.conditionAt(parent, entry.expected) : undefined
     if (typeof condition === 'string') return refusedFor(requestId, condition)
-    if (condition !== undefined && !(await holds(place, condition)))
+    if (condition !== undefined && !(await holds(place, condition, env.close)))
       return reject(requestId, 'conflict')
     return {
       path: entry.path,
@@ -494,22 +505,13 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     }
   }
 
-  /** Looked at before anything is put in place, so that a batch that cannot be whole changes nothing. */
-  async function holds(place: Place, { expected }: Condition): Promise<boolean> {
-    const file = await openedAt(place)
-    if (file === undefined) return false
-    try {
-      return meets(await contentOf(file), expected)
-    } finally {
-      await env.close(file)
-    }
-  }
-
   async function checkAll(requestId: string, located: readonly Located[]) {
     const staged: Staged[] = []
     for (const place of located) {
       const checked = await check(requestId, place)
       if ('kind' in checked) return checked
+      if (staged.some(({ was }) => was && checked.was && isSame(was.stat, checked.was.stat)))
+        return reject(requestId, 'invalidInput')
       staged.push(checked)
     }
     return staged
@@ -612,6 +614,9 @@ export function createHostFileBatch(env: FileBatchEnvironment): FileBatch {
     } catch (error) {
       if (!(await discardAll(staged))) return unknown(requestId)
       await unlink(file).catch(() => undefined)
+      // The names were clear of anything of ours, so the volume takes two of the batch for one.
+      if (errorCode(error) === 'EEXIST' && staged.length > 0)
+        return reject(requestId, 'invalidInput')
       return failed(requestId, changeFailure(error))
     }
     const published = await publishAll(staged, manifest, file)

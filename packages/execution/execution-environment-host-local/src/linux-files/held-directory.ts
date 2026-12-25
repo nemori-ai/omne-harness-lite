@@ -54,7 +54,7 @@ function isExact(bytes: Buffer): boolean {
 const nothing = async () => undefined
 const sameName = (name: string) => name
 
-export const pathOf = ({ parent, name }: Place) => `${parent.here}/${name}`
+const pathOf = ({ parent, name }: Place) => `${parent.here}/${name}`
 
 /** A directory has no second name, and `rename` puts one over nothing but an empty directory. */
 async function moveDirectoryToFree(from: string, to: string): Promise<'moved'> {

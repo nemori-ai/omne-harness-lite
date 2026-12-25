@@ -26,7 +26,7 @@ vi.mock('node:fs/promises', async importOriginal => {
   }
 })
 
-it.skipIf(process.platform !== 'linux')(
+it.skipIf(process.platform === 'win32')(
   'preserves unsettled quota across explicit row unload and reclaims it after maintenance',
   async () => {
     const domain = createHostFilesDomain({ quota: () => ({ perTenant: 1, global: null }) })

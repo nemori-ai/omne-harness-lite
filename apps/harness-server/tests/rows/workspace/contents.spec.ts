@@ -110,11 +110,12 @@ describe('a place that has no answer of its own', () => {
 
   it('is not refused for the second name a stopped change of the file left beside it', async () => {
     const it = shop()
-    const tag = createHash('sha256').update('README.md').digest('hex').slice(0, 16)
-    const left = join(it.root, `.omne-held-${tag}-README.md`)
-    linkSync(join(it.root, 'README.md'), left)
-    expect(await read(it.contents.read(it.at('README.md'), ALL))).toMatchObject({
-      version: sha('# shop\n'),
+    it.put('notes.md', '# notes\n')
+    const tag = createHash('sha256').update('notes.md').digest('hex').slice(0, 16)
+    const left = join(it.root, `.omne-held-${tag}-notes.md`)
+    linkSync(join(it.root, 'notes.md'), left)
+    expect(await read(it.contents.read(it.at('notes.md'), ALL))).toMatchObject({
+      version: sha('# notes\n'),
     })
     expect(readdirSync(it.root).filter(name => name.startsWith('.omne-'))).toEqual([])
   })
@@ -150,12 +151,13 @@ describe('a place that has no answer of its own', () => {
     expect(await every(it, '.')).toEqual(Array(4).fill({ kind: 'replaced' }))
   })
 
-  it.runIf(process.platform === 'linux')(
+  it.skipIf(process.platform === 'win32')(
     'leaves no descriptor open, whatever was answered',
     async () => {
       const it = shop()
       symlinkSync('README.md', join(it.root, 'link.md'))
-      const open = () => readdirSync('/proc/self/fd').length
+      const open = () =>
+        readdirSync(process.platform === 'darwin' ? '/dev/fd' : '/proc/self/fd').length
       const round = async () => {
         for (const path of ['.', 'src', 'README.md', 'link.md', 'nope']) await every(it, path)
       }

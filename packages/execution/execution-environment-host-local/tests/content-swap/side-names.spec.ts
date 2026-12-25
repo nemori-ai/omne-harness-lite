@@ -132,7 +132,7 @@ describe.skipIf(!holdsDirectories)('what a stopped change left under the held na
     await chmod(b.dir, 0o555)
     try {
       for (let time = 0; time < 3; time++) await files().list(await at(b.dir))
-      expect(await readdir(join(b.state, 'overwritten'))).toEqual([])
+      expect(await readdir(join(b.state, 'overwritten')).catch(() => [])).toEqual([])
       expect(await readFile(held, 'utf8')).toBe('theirs')
     } finally {
       await chmod(b.dir, 0o755)

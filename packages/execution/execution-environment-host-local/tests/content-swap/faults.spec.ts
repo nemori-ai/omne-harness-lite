@@ -19,14 +19,26 @@ import {
 import { failWith } from './held-faults.ts'
 
 const faults = vi.hoisted(() => ({
-  before: undefined as ((operation: string, name: string) => Promise<unknown>) | undefined,
-  after: undefined as ((operation: string, name: string) => Promise<unknown>) | undefined,
+  before: undefined as
+    | ((operation: string, names: readonly string[]) => Promise<unknown>)
+    | undefined,
+  after: undefined as
+    | ((operation: string, names: readonly string[]) => Promise<unknown>)
+    | undefined,
 }))
 
 vi.mock('../../src/linux-files/held-directory.ts', async original => {
   const { withFaults } = await import('./held-faults.ts')
   return withFaults(
     await original<typeof import('../../src/linux-files/held-directory.ts')>(),
+    faults,
+  )
+})
+
+vi.mock('../../src/macos-files/held-directory.ts', async original => {
+  const { withFaults } = await import('./held-faults.ts')
+  return withFaults(
+    await original<typeof import('../../src/macos-files/held-directory.ts')>(),
     faults,
   )
 })
@@ -108,7 +120,7 @@ it('answers unknown, not unavailable, once part of a directory has been removed'
   await mkdir(join(inner, 'deep'), { recursive: true })
   await writeFile(join(inner, 'deep', 'one'), '1')
   await writeFile(join(inner, 'two'), '2')
-  faults.before = async (operation, name) => {
+  faults.before = async (operation, [name]) => {
     if (operation === 'remove' && name === 'two') throw failWith('ECANCELED')
   }
   const removal = { ...(await at(inner)), recursive: true }

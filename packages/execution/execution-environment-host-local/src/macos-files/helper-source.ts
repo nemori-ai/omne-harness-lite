@@ -10,6 +10,7 @@ export const filesHelperSource = String.raw`
 #include <copyfile.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -179,6 +180,12 @@ static int perform(const char *call, const char **word) {
   if (strcmp(call, "way-of-3") == 0) { *word = swap_way(3); return 0; }
   int parent = directory_field();
   if (parent < 0) return -1;
+  if (strcmp(call, "path") == 0) {
+    static char path[PATH_MAX];
+    if (fcntl(parent, F_GETPATH, path) != 0) return -1;
+    *word = path;
+    return strchr(path, '\n') ? fail(EILSEQ) : 0;
+  }
   if (strcmp(call, "way") == 0) { *word = swap_way(parent); return 0; }
   const char *name = field();
   if (strcmp(call, "remove") == 0) return unlinkat(parent, name, 0);

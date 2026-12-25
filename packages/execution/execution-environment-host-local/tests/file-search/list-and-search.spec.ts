@@ -17,7 +17,7 @@ import {
   tokenAt,
 } from './trees.ts'
 
-beforeEach(context => context.skip(process.platform !== 'linux'))
+beforeEach(context => context.skip(process.platform === 'win32'))
 
 const NAMES: FileSearchPattern = { by: 'name', glob: '*' }
 const WORD: FileSearchPattern = { by: 'text', text: 'needle' }
@@ -391,6 +391,7 @@ describe.each(Object.entries(TREES))('a directory %s', (way, tree) => {
 
   it('tells of names that are not UTF-8 where the system gives them', async context => {
     context.skip(way !== 'by descriptors', 'a native helper leaves such names out without telling')
+    context.skip(process.platform === 'darwin', 'no volume of macOS takes such a name')
     const root = await directory()
     await put(root, { a: 'needle', b: 'needle', c: 'needle' })
     execFileSync('bash', ['-c', `touch "$1"/$'bad\\xff'`, '-', root])

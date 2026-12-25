@@ -234,7 +234,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-file-batch.ts": {
         "count": 1,
-        "longest": 253
+        "longest": 247
       },
       "packages/execution/execution-environment-host-local/src/host-file-tree.ts": {
         "count": 1,

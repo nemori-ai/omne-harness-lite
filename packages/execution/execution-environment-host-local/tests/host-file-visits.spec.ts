@@ -1,5 +1,5 @@
 // @module-tag slow
-import { beforeAll, expect, it, vi } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import {
   link,
   lstat,
@@ -22,7 +22,6 @@ import {
   createHostFilesEngine,
   hostObjectToken,
 } from '../src/host-files.ts'
-import { prepareNativeHooks, spawnWithNativeHooks } from './macos-files/native-hooks.ts'
 
 const fault = vi.hoisted(() => ({
   armed: false,
@@ -60,9 +59,11 @@ async function before(fn: string, paths: readonly unknown[]) {
     throw Object.assign(new Error('injected second publication failure'), { code: 'EIO' })
   }
 }
-vi.mock('../src/macos-files/launcher.ts', () => ({
-  spawnFilesHelper: (executable: string) => spawnWithNativeHooks(executable, before),
-}))
+vi.mock('../src/macos-files/change-helper.ts', async original => {
+  const { withCalls } = await import('./macos-files/helper-calls.ts')
+  return withCalls(await original<typeof import('../src/macos-files/change-helper.ts')>(), before)
+})
+
 vi.mock('node:fs/promises', async original => {
   const actual = await original<typeof import('node:fs/promises')>()
   return {
@@ -77,9 +78,6 @@ vi.mock('node:fs/promises', async original => {
       return actual.rename(...args)
     },
   }
-})
-beforeAll(async () => {
-  if (process.platform === 'darwin') await prepareNativeHooks()
 })
 const parsed = tenantCodec.parse(
   JSON.stringify({

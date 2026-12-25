@@ -29,7 +29,7 @@ function withoutTools(tree: 'dist' | 'src') {
   const url = (file: string) =>
     pathToFileURL(join(packageAt(tree), `${file}.${tree === 'dist' ? 'js' : 'ts'}`)).href
   const script = `
-    const { probeMacosFilesPrerequisite } = await import(${JSON.stringify(url('macos-files/probe'))})
+    const { probeMacosFilesPrerequisite } = await import(${JSON.stringify(url('macos-files/prerequisite'))})
     const { sessionReader } = await import(${JSON.stringify(url('macos-execution/compile'))})
     process.stdout.write(JSON.stringify([await probeMacosFilesPrerequisite(), await sessionReader()]))`
   const node = [process.execPath, '--conditions=source', '--input-type=module', '-e', script]

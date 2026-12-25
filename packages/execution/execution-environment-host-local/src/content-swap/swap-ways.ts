@@ -239,6 +239,9 @@ async function takeBack(
 
 async function exchangeBack(ways: Ways, taking: Taking, staged: Staged): Promise<Unswapped> {
   const { place } = taking
+  const now = await statAt(place)
+  if (now === undefined) return returnHeld(ways, place)
+  if (!isSame(now, staged.stat)) return leaveToOthers(ways, place)
   try {
     await place.parent.exchange(besides(place).held.name, place.name)
   } catch (error) {

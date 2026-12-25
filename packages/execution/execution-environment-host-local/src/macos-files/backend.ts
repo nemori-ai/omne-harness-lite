@@ -1,65 +1,45 @@
 import type { FilesBackend } from '../files-backend.ts'
+import { createHeldFiles } from '../held-files.ts'
+import { heldLookup } from '../held-lookup.ts'
 import { createBasicFiles } from '../host-file-basics.ts'
 import { createOpenNamed } from '../host-file-opening.ts'
-import { failed, tokenAt } from '../host-paths.ts'
-import { closeRefusalBy, pickFences, scopeFences } from '../scope-fences.ts'
+import { tokenAt } from '../host-paths.ts'
+import { observedFiles } from '../observed-files.ts'
 import { unrootedPaths } from '../scoped-paths.ts'
-import { onVersionsOnly, withoutContentChecks } from '../windows-files/refusals.ts'
-import { createMacosBatch } from './batch.ts'
-import { createMacosFiles } from './facility.ts'
-import { macosLookup } from './lookup.ts'
-import { createMacosPaths, createMacosRootIdentity } from './paths.ts'
-import { macosFilesPrerequisite, probeMacosFilesPrerequisite } from './prerequisite.ts'
-import { lacking } from './unavailable.ts'
+import { filesHelper } from './helper-program.ts'
+import { tellingLacks } from './lacking.ts'
+import { macosHeldSystem } from './system.ts'
 
 export const macosFiles: FilesBackend = {
-  prerequisite: probeMacosFilesPrerequisite,
+  prerequisite: macosHeldSystem.prerequisite,
   objectToken: tokenAt,
-  lookup: macosLookup,
-  engine({ scope, expectedRoot, stateDirectory, limits, generation, running, diagnose }) {
-    const fences = scopeFences(
-      scope,
-      root => createMacosRootIdentity(root, expectedRoot(root)),
-      'posix',
-    )
-    const roots = pickFences(fences, identity => identity)
-    const prerequisite = macosFilesPrerequisite(stateDirectory)
+  lookup: heldLookup(macosHeldSystem),
+  engine(input) {
+    const filesOf = createHeldFiles(macosHeldSystem, input)
     return owner => {
-      const { close, issue, sealed } = owner
+      const { close } = owner
+      const held = observedFiles(macosHeldSystem, filesOf(owner), input.scope, close)
+      const files = tellingLacks(held, input)
+      if (input.scope.write !== undefined) return files
       const paths = () => unrootedPaths
       const openNamed = createOpenNamed({ paths, close, isShared: async () => true })
-      const files = createMacosFiles({
-        rootIdentity: roots,
-        unbounded: createBasicFiles({ paths, openNamed, owner }),
-        limits,
-        scope,
-        prerequisite,
-        issue,
-        diagnose,
-      })
-      const batch = createMacosBatch({
-        files,
-        prerequisite,
-        ...(roots.write && { rootIdentity: roots.write }),
-        ...(stateDirectory !== undefined && { stateDirectory }),
-        generation,
-        running,
-        sealed,
-        diagnose,
-      })
+      const plain = createBasicFiles({ paths, openNamed, owner })
       return {
-        ...withoutContentChecks(files),
-        commitBatch: onVersionsOnly(batch.commitBatch),
-        recoverBatch: batch.recoverBatch,
-        closeRefusal: closeRefusalBy(fences, async (requestId, path, effect) => {
-          const located = await createMacosPaths(roots[effect])(path)
-          if (!located.ok && located.failure === 'unavailable')
-            return lacking(diagnose, 'root', 'close', requestId)
-          if (!located.ok) return failed(requestId, located.failure)
-          return (await prerequisite())
-            ? undefined
-            : lacking(diagnose, 'prerequisite', 'close', requestId)
-        }),
+        ...files,
+        /** Without a helper no name can be changed, and nobody here changes one: a write that asks for nothing of
+         *  what is there goes straight into its file. */
+        async write(request) {
+          const taken = {
+            ...request,
+            named: request.named && { ...request.named },
+            binding: { ...request.binding },
+            bytes: Uint8Array.from(request.bytes),
+          }
+          const isPlain = request.expected === undefined && request.executable === undefined
+          return isPlain && (await filesHelper()).kind !== 'ready'
+            ? plain.write(taken)
+            : files.write(taken)
+        },
       }
     }
   },

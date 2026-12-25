@@ -6,6 +6,8 @@ import { contentOfLength, fileId, type Told } from './contention.ts'
 
 const [, , path = ''] = process.argv
 const LONG_AGO = 1_000
+/** A volume in an image takes far longer to put a change on the disk. */
+const REST_MS = process.env['OMNE_SWAP_VOLUME'] === undefined ? 60 : 600
 let isOver = false
 process.stdin.on('end', () => (isOver = true)).resume()
 
@@ -26,5 +28,5 @@ for (let round = 0; !isOver; round++) {
     ? { kind: 'heedless', wrote, over }
     : { kind: 'late', wrote, over, into, atNs }
   process.stdout.write(`${JSON.stringify(told)}\n`)
-  await delay(Math.random() * 60)
+  await delay(Math.random() * REST_MS)
 }

@@ -12,6 +12,7 @@ import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import {
   at,
   bench,
+  by,
   clear,
   common,
   filesOf,
@@ -48,11 +49,15 @@ const setAside = async () => {
   return texts.sort()
 }
 
+/** The step the two ways have between the new content and the change itself. */
+const byWay = (operation: string, kept: readonly string[]) =>
+  [[operation, by === 'link' ? 'linked' : 'named', 'before', kept]] as const
+
 /** What is at the path once the process is gone, and what is set aside once the directory has been listed. */
 const cases: readonly (readonly [string, SwapStep, string | null, readonly string[]])[] = [
   ['checked', 'created', 'before', ['']],
   ['checked', 'staged', 'before', ['after']],
-  ['checked', 'linked', 'before', ['after']],
+  ...byWay('checked', ['after']),
   ['checked', 'checked', 'before', ['after']],
   ['checked', 'swapped', 'after', ['before']],
   ['crossed', 'swapped', 'after', ['theirs']],
@@ -68,11 +73,11 @@ const cases: readonly (readonly [string, SwapStep, string | null, readonly strin
   ['new', 'created', null, ['']],
   ['new', 'staged', null, ['after']],
   ['new', 'swapped', 'after', []],
-  ['remove', 'linked', 'before', []],
+  ...(process.platform !== 'darwin' ? ([['remove', 'linked', 'before', []]] as const) : []),
   ['remove', 'checked', 'before', []],
   ['remove', 'swapped', null, ['before']],
   ['remove', 'released', null, []],
-  ['batch', 'linked', 'before', ['after']],
+  ...byWay('batch', ['after']),
   ['batch', 'checked', 'before', ['after']],
   ['batch', 'swapped', 'after', ['before']],
   ['batch', 'released', 'after', []],

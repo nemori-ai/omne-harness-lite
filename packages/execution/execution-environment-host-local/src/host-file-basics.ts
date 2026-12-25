@@ -13,6 +13,7 @@ import { isByteCount, readRange } from './file-range.ts'
 import type { FilesOwner } from './files-backend.ts'
 import { askOf, namedRefusal, type NamedAsk, type OpenNamed } from './host-file-opening.ts'
 import {
+  changeFailure,
   createCodes,
   errorCode,
   failed,
@@ -226,10 +227,14 @@ export function createBasicFiles(input: BasicInput): BasicFiles {
       const opened = await openNamed(ask, constants.O_RDONLY, 'look')
       if (opened.kind !== 'handle') return opened
 
-      const contentChecked =
-        request.contentChecked && changes
-          ? { contentChecked: await changes.offered(opened.handle) }
-          : {}
+      let contentChecked = {}
+      try {
+        if (request.contentChecked && changes)
+          contentChecked = { contentChecked: await changes.offered(opened.handle) }
+      } catch (error) {
+        await owner.close(opened.handle)
+        return failed(requestId, changeFailure(error))
+      }
       const handle = owner.issue(opened.object)
       await owner.closeIssued(opened.handle, handle)
       return {

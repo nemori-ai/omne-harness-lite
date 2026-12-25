@@ -14,12 +14,15 @@ import {
 import type { StatFsOptions } from 'node:fs'
 import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { ChangeHelper } from '../../src/macos-files/change-helper.ts'
 import type { SwapStep } from '../../src/content-swap/file-swap.ts'
 import { sideNames } from '../../src/content-swap/side-names.ts'
 import { createHostFiles, type HostFileDiagnostic } from '../../src/host-files.ts'
 import {
   at,
+  beforeCheck,
   bench,
+  by,
   clear,
   common,
   digestOf,
@@ -55,6 +58,27 @@ vi.mock('node:fs/promises', async importOriginal => {
         }) as typeof file.write
       return file
     },
+  }
+})
+
+/** What the helper answers of a volume, and only that, is put in its place. */
+vi.mock('../../src/macos-files/change-helper.ts', async original => {
+  const actual = await original<typeof import('../../src/macos-files/change-helper.ts')>()
+  const otherVolume = (helper: ChangeHelper): ChangeHelper => ({
+    ...helper,
+    call: async (...fields) =>
+      native.fileSystem !== undefined && fields[0]?.startsWith('way')
+        ? 'none'
+        : helper.call(...fields),
+  })
+  return {
+    ...actual,
+    startChangeHelper: async (...given: Parameters<typeof actual.startChangeHelper>) => {
+      const helper = await actual.startChangeHelper(...given)
+      return helper && otherVolume(helper)
+    },
+    askOnce: (...[ask, ...rest]: Parameters<typeof actual.askOnce>) =>
+      actual.askOnce(helper => ask(otherVolume(helper)), ...rest),
   }
 })
 
@@ -350,7 +374,7 @@ it('would lose it and say nothing if it went by the time and size of the file', 
 it('sees another file take the name before the swap', async () => {
   const other = join(b.dir, 'other')
   await writeFile(other, 'theirs')
-  const files = filesOf(b, { onStep: once('linked', () => rename(other, path)) })
+  const files = filesOf(b, { onStep: once(beforeCheck, () => rename(other, path)) })
   expect(await replaceOn(files, path, 'before', 'after')).toEqual(
     conflict({ digest: digestOf('theirs'), executable: false }),
   )
@@ -359,7 +383,7 @@ it('sees another file take the name before the swap', async () => {
 })
 
 it('answers a conflict with nothing there when the file went away', async () => {
-  const files = filesOf(b, { onStep: once('linked', () => rm(path)) })
+  const files = filesOf(b, { onStep: once(beforeCheck, () => rm(path)) })
   expect(await replaceOn(files, path, 'before', 'after')).toEqual(conflict(null))
   expect(await readdir(b.dir)).toEqual([])
 })
@@ -447,7 +471,7 @@ it('says what it can do here, and refuses where it cannot instead of going by ti
     const answer = await files.stat({ ...(await at(path)), contentChecked: true })
     return answer.kind === 'done' ? answer.value.contentChecked : undefined
   }
-  expect(await told(filesOf(b))).toEqual({ kind: 'offered', by: 'link' })
+  expect(await told(filesOf(b))).toEqual({ kind: 'offered', by })
   expect(await told(createHostFiles())).toEqual({ kind: 'absent', why: 'nowhereToKeep' })
   expect(await replaceOn(createHostFiles(), path, 'before', 'after')).toEqual(
     refused('unsupported'),
@@ -468,7 +492,7 @@ it('lets a file be read below a root while it is being changed', async () => {
   let reading: ReturnType<typeof reader.read> | undefined
   const writer = filesOf(b, {
     rooted: true,
-    onStep: once('linked', async () => {
+    onStep: once(beforeCheck, async () => {
       reading = reader.read(request)
       await new Promise(resolve => setTimeout(resolve, 30))
     }),
@@ -484,7 +508,7 @@ it('lets a file be read below a root while it is being changed', async () => {
 it('takes the changes of one name in turn, and gives up on a turn that does not come', async () => {
   const order: string[] = []
   const first = filesOf(b, {
-    onStep: once('linked', async () => {
+    onStep: once(beforeCheck, async () => {
       order.push('first in')
       await new Promise(resolve => setTimeout(resolve, 100))
       order.push('first out')

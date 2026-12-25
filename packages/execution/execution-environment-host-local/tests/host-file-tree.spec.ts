@@ -15,7 +15,6 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { prepareNativeHooks, spawnWithNativeHooks } from './macos-files/native-hooks.ts'
 import { apfsVolume } from './macos-files/volume.ts'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
@@ -40,15 +39,18 @@ function injected(fn: string, args: readonly unknown[]): Fault | undefined {
   )
 }
 
-vi.mock('../src/macos-files/launcher.ts', () => ({
-  spawnFilesHelper: (executable: string) =>
-    spawnWithNativeHooks(executable, async (fn, paths) => {
+vi.mock('../src/macos-files/change-helper.ts', async original => {
+  const { withCalls } = await import('./macos-files/helper-calls.ts')
+  return withCalls(
+    await original<typeof import('../src/macos-files/change-helper.ts')>(),
+    async (fn, paths) => {
       const rule = injected(fn, paths)
       if (rule === undefined) return
       rule.times--
       throw Object.assign(new Error(`injected ${rule.code}`), { code: rule.code })
-    }),
-}))
+    },
+  )
+})
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -65,7 +67,7 @@ vi.mock('node:fs/promises', async importOriginal => {
       return actual.readdir(...args)
     },
     lstat: async (...args: Parameters<typeof actual.lstat>) => {
-      counted.lstat++
+      if (ENTRY.test(String(args[0]))) counted.lstat++
       failing('lstat', args)
       return actual.lstat(...args)
     },
@@ -96,11 +98,13 @@ vi.mock('node:fs/promises', async importOriginal => {
   }
 })
 
+const HELD = process.platform === 'darwin' ? '/.vol/' : '/proc/self/fd/'
+/** A name in a directory held open. */
+const ENTRY = /^\/(?:\.vol\/\d+|proc\/self\/fd)\/\d+\/[^/]+$/u
 const roots: string[] = []
 
 beforeEach(async ({ skip }) => {
   skip(process.platform !== 'linux' && process.platform !== 'darwin')
-  if (process.platform === 'darwin') await prepareNativeHooks()
 })
 
 const volumes: Awaited<ReturnType<typeof apfsVolume>>[] = []
@@ -161,13 +165,14 @@ async function exists(path: string): Promise<boolean> {
   )
 }
 
-it('takes information of the entries of one page only, however many the directory holds', async context => {
-  context.skip(process.platform !== 'linux', 'counts the calls of this process')
+it('takes information of the entries of one page only, however many the directory holds', async () => {
   const base = await tree()
   for (let index = 0; index < 60; index++) await writeFile(join(base, `n${index}`), '')
   const asked = request(base, await hostObjectToken(base), 'p')
+  const facility = files()
+  done(await facility.list({ ...asked, limit: 1 }))
   counted.lstat = 0
-  const page = done(await files().list({ ...asked, limit: 5 }))
+  const page = done(await facility.list({ ...asked, limit: 5 }))
   expect(page.entries).toHaveLength(5)
   expect(counted.lstat).toBe(5)
 })
@@ -202,7 +207,7 @@ it('does not follow a directory that was replaced by a link', async () => {
 it('answers unknown when reading the directory fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
+  faults.rules.push({ fn: 'readdir', match: HELD, code: 'EIO', times: Infinity })
   const result = await files().list(request(base, await hostObjectToken(base), 'eio'))
   expect(result).toEqual({ kind: 'unknown', requestId: 'eio' })
 })
@@ -210,7 +215,7 @@ it('answers unknown when reading the directory fails half way', async () => {
 it('answers unknown when the search fails half way', async () => {
   const base = await tree()
   await writeFile(join(base, 'x'), 'x')
-  faults.rules.push({ fn: 'readdir', match: '/proc/self/fd/', code: 'EIO', times: Infinity })
+  faults.rules.push({ fn: 'readdir', match: HELD, code: 'EIO', times: Infinity })
   const result = await files().search({
     ...request(base, await hostObjectToken(base), 'eio'),
     pattern: { by: 'name', glob: 'x' },
@@ -219,8 +224,7 @@ it('answers unknown when the search fails half way', async () => {
   expect(result).toEqual({ kind: 'unknown', requestId: 'eio' })
 })
 
-it('goes on without an entry the file system fails on, and says which; one that went away is not told', async context => {
-  context.skip(process.platform !== 'linux', 'fails the calls of this process')
+it('goes on without an entry the file system fails on, and says which; one that went away is not told', async () => {
   const base = await tree()
   for (const name of ['a', 'b', 'c', 'd']) await writeFile(join(base, name), 'needle')
   await mkdir(join(base, 'e'))
@@ -525,7 +529,10 @@ it('answers unsupported when the move would cross devices', async ({ skip }) => 
   expect(await readdir(base)).toEqual([])
 })
 
-it('answers unknown with both names present when the old name cannot be removed after the new one exists', async () => {
+it('answers unknown with both names present when the old name cannot be removed after the new one exists', async ({
+  skip,
+}) => {
+  skip(process.platform === 'darwin', 'a name moves in one step here')
   const base = await tree()
   await writeFile(join(base, 'from'), 'x')
   faults.rules.push({ fn: 'unlink', match: 'from', code: 'EIO', times: 1 })
@@ -652,13 +659,11 @@ it('refuses copy for a directory, a link, an old version, a missing source and a
   expect(await exists(to)).toBe(false)
 })
 
-const COPIED_TO = process.platform === 'darwin' ? '.omne-copy-' : '.omne-new-'
-
 it('removes its temporary file and keeps the target when a replacing write fails', async () => {
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: COPIED_TO, code: 'ENOSPC', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'ENOSPC', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),
@@ -677,8 +682,8 @@ it('answers unknown and keeps the target when the temporary file cannot be remov
   const base = await tree()
   await writeFile(join(base, 'from'), 'new')
   await writeFile(join(base, 'to'), 'old')
-  faults.rules.push({ fn: 'write', match: COPIED_TO, code: 'EIO', times: 1 })
-  faults.rules.push({ fn: 'unlink', match: COPIED_TO, code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'write', match: '.omne-new-', code: 'EIO', times: 1 })
+  faults.rules.push({ fn: 'unlink', match: '.omne-new-', code: 'EIO', times: 1 })
   const result = await copy(
     files(),
     join(base, 'from'),

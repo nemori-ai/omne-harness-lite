@@ -34,11 +34,11 @@ function started(executable: string, file?: number): Promise<ChangeHelper> {
     child.on('close', leave)
   })
   stdin.on('error', () => undefined)
-  stdout.setEncoding('latin1').on('data', (part: string) => {
+  stdout.setEncoding('utf8').on('data', (part: string) => {
     const lines = (told + part).split('\n')
     told = lines.pop() ?? ''
     for (const line of lines) {
-      const [errno = '', word = ''] = line.split(' ')
+      const [, errno, word = ''] = /^(\d+) (.*)$/su.exec(line) ?? []
       const next = waiting.shift()
       if (errno === '0') next?.done(word)
       else next?.failed(errnoError(Number(errno), next.call))
@@ -59,8 +59,14 @@ function started(executable: string, file?: number): Promise<ChangeHelper> {
             clearTimeout(timer)
             settle(value)
           }
-        waiting.push({ call, done: settled(resolve), failed: settled(reject) })
-        stdin.write(`${fields.join('\0')}\0\0`)
+        const asked: Waiting = { call, done: settled(resolve), failed: settled(reject) }
+        waiting.push(asked)
+        stdin.write(`${fields.join('\0')}\0\0`, error => {
+          const at = error ? waiting.indexOf(asked) : -1
+          if (at < 0) return
+          waiting.splice(at, 1)
+          asked.failed(withCode('ECANCELED', `${call}: the helper took nothing more`))
+        })
       }),
     end: () => void stdin.end(),
     gone,

@@ -9,26 +9,30 @@ import type {
 import { byBytes } from '../../src/file-search/names.ts'
 import { TREES, directory, done, join, put, request, rm, searched, type Tree } from './trees.ts'
 
-beforeEach(context => context.skip(process.platform !== 'linux'))
+beforeEach(context => context.skip(process.platform === 'win32'))
 
 const runs = { numRuns: 12 }
+/** Two of these names are one where the volume does not tell their case. */
+const isCaseless = process.platform === 'darwin'
 /** Names around the places where the order of UTF-16 and of UTF-8 part. */
-const name = fc.constantFrom(
-  'a',
-  'b',
-  'B',
-  'a.b',
-  'ab',
-  'a-',
-  '中',
-  '\uE000',
-  '\uFFFD',
-  '😀',
-  '😀a',
-  '#x',
-  '!y',
-  'x y',
-)
+const name = fc
+  .constantFrom(
+    'a',
+    'b',
+    'B',
+    'a.b',
+    'ab',
+    'a-',
+    '中',
+    '\uE000',
+    '\uFFFD',
+    '😀',
+    '😀a',
+    '#x',
+    '!y',
+    'x y',
+  )
+  .filter(each => !isCaseless || each !== 'B')
 const ascii = name.filter(each => /^[ -~]+$/u.test(each))
 const words = fc.array(fc.constantFrom('foo', 'bar', 'Foo', 'foobar', ''), { maxLength: 6 })
 const filesOf = (names: fc.Arbitrary<string>) =>
@@ -250,6 +254,7 @@ it('ignores what git ignores by the same files', async () => {
       const root = await directory()
       await put(root, held)
       execFileSync('git', ['init', '-q', root])
+      execFileSync('git', ['-C', root, 'config', 'core.ignorecase', 'false'])
       const seen = execFileSync(
         'git',
         ['-C', root, 'ls-files', '-o', '-z', '--exclude-per-directory=.gitignore'],

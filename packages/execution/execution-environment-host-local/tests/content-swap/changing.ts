@@ -45,7 +45,10 @@ export const at = async (path: string, objectAt = path): Promise<FileRequest<str
 
 export type Bench = Readonly<{ base: string; dir: string; state: string }>
 
-export async function bench(within = tmpdir()): Promise<Bench> {
+/** A volume to run the same cases on, and how names are put in place there: `volumes.spec.ts` sets both. */
+const volume = process.env['OMNE_SWAP_VOLUME']
+
+export async function bench(within = volume ?? tmpdir()): Promise<Bench> {
   const base = await realpath(await mkdtemp(join(within, 'omne-swap-')))
   const [dir, state] = [join(base, 'work'), join(base, 'state')]
   await mkdir(dir)
@@ -96,7 +99,12 @@ export async function keptText(
 }
 
 /** Whether files are changed here through directories held open. */
-export const holdsDirectories = process.platform === 'linux'
+export const holdsDirectories = process.platform !== 'win32'
+
+/** How a changed name is put in place here, and what is done last before what is there is checked. */
+export const by =
+  process.platform === 'darwin' && process.env['OMNE_SWAP_BY'] !== 'link' ? 'exchange' : 'link'
+export const beforeCheck = by === 'exchange' ? 'staged' : 'linked'
 
 /** Such a user may read and write any file, whatever its permissions say. */
 export const mayAnything = process.getuid?.() === 0

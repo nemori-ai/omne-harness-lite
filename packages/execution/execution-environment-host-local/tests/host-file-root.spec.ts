@@ -18,7 +18,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { prepareNativeHooks, spawnWithNativeHooks } from './macos-files/native-hooks.ts'
 import { apfsVolume } from './macos-files/volume.ts'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import {
@@ -45,9 +44,13 @@ async function beforeNative(fn: string, args: readonly unknown[]) {
   await rule?.run()
 }
 
-vi.mock('../src/macos-files/launcher.ts', () => ({
-  spawnFilesHelper: (executable: string) => spawnWithNativeHooks(executable, beforeNative),
-}))
+vi.mock('../src/macos-files/change-helper.ts', async original => {
+  const { withCalls } = await import('./macos-files/helper-calls.ts')
+  return withCalls(
+    await original<typeof import('../src/macos-files/change-helper.ts')>(),
+    beforeNative,
+  )
+})
 
 vi.mock('node:fs/promises', async importOriginal => {
   const actual = await importOriginal<typeof import('node:fs/promises')>()
@@ -86,7 +89,6 @@ async function sudo(args: readonly string[]): Promise<boolean> {
 
 beforeEach(async ({ skip }) => {
   skip(process.platform !== 'linux' && process.platform !== 'darwin')
-  if (process.platform === 'darwin') await prepareNativeHooks()
 })
 
 const volumes: Awaited<ReturnType<typeof apfsVolume>>[] = []
@@ -672,8 +674,7 @@ it('creates, renames and makes directories in the directory it opened when that 
   }
   const outsideBefore = await snapshot(w.outside)
 
-  const made = process.platform === 'darwin' ? '/created.txt' : '-created.txt'
-  hooks.rules.push({ fn: 'open', match: made, run: swap })
+  hooks.rules.push({ fn: 'open', match: '-created.txt', run: swap })
   done(
     await w.facility.write({
       ...request(join(parentPath, 'created.txt'), parent, 'create'),

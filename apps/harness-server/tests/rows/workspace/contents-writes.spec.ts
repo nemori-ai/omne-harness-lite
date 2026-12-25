@@ -66,7 +66,7 @@ function shop() {
 
 let s: ReturnType<typeof shop>
 beforeEach(({ skip }) => {
-  skip(process.platform !== 'linux')
+  skip(process.platform === 'win32')
   s = shop()
 })
 const write = (path: string, asked: ContentsWrite, contents = s.contents) =>

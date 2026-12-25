@@ -169,7 +169,7 @@ export function createHeldPaths(
 ): HostPathsCore {
   const prerequisite = once(
     () => system.prerequisite(probeDirectory),
-    found => found !== 'unknown',
+    found => found === 'satisfied',
   )
   const isReady = async () => (await prerequisite()) === 'satisfied'
   if (root === undefined) {
