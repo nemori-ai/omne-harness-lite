@@ -1,4 +1,4 @@
-import { Button, IconButton, LoadingIndicator, StopIcon } from '@omne-harness/ui-kit'
+import { CloseIcon, IconButton, LoadingIndicator, StopIcon } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import type { BackgroundCallItem, BackgroundCallsStore } from '../model/background-calls.ts'
 import { placesIn, runningIn, without, type LeftPlace } from '../model/left-running.ts'
@@ -61,7 +61,12 @@ function LeftCalls({
   const onStop = (call: BackgroundCallItem) => store.stop(tenant, session, call)
   return (
     <div className="omne-attached-ask" role="group" aria-label="拿掉的里面还在跑的">
-      <p role="status">{`${names}已经不挂在这里${said}。`}</p>
+      <div className="omne-left-said">
+        <p role="status">{`${names}已经不挂在这里${said}。`}</p>
+        <IconButton label="关闭" size="icon-compact" onClick={onDismiss}>
+          <CloseIcon aria-hidden="true" />
+        </IconButton>
+      </div>
       {inside.length === 0 ? null : (
         <ul className="omne-left-calls">
           {inside.map(({ call, place }) => (
@@ -79,9 +84,6 @@ function LeftCalls({
           {`${inside.length === 0 ? '' : '另'}有 ${String(untold.length)} 项说不出开在哪个工作区：${untold.map(({ label }) => callTitle(label)).join('、')}。要停，到「后台」里停。`}
         </p>
       )}
-      <Button size="compact" variant="ghost" onClick={onDismiss}>
-        知道了
-      </Button>
     </div>
   )
 }

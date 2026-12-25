@@ -523,6 +523,15 @@
     align-items: center;
     gap: var(--omne-space-inline);
   }
+  .omne-left-said {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--omne-space-inline);
+  }
+  .omne-left-said > p {
+    margin: 0;
+  }
   .omne-attached-ask > .omne-left-calls {
     margin: 0 0 calc(var(--spacing) * 1.5);
     padding: 0;

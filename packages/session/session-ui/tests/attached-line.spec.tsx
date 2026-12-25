@@ -506,7 +506,7 @@ describe('what still runs in what was taken away', () => {
     await settle()
     expect(w.stops).toEqual([{ kind: 'tool', call: 'call-b3' }])
     expect(rows()).toEqual(['跑 b1'])
-    fireEvent.click(within(left()!).getByRole('button', { name: '知道了' }))
+    fireEvent.click(within(left()!).getByRole('button', { name: '关闭' }))
     expect(left()).toBeNull()
     expect(w.stops).toHaveLength(1)
   })
