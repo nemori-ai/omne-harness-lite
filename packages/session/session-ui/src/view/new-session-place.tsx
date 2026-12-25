@@ -1,6 +1,7 @@
 import { FolderIcon, IconButton } from '@omne-harness/ui-kit'
 import { useEffect, useState } from 'react'
-import { nameOf, placeKey, resourceOf } from '../model/place-memory.ts'
+import { standingNew } from '../model/place-actions.ts'
+import { nameOf } from '../model/place-memory.ts'
 import type { ResourceChoice } from '../model/session-resources.ts'
 import { PlacePopover, useLastPlace, type PlacePicking } from './place-picker.tsx'
 import { useOffered } from './use-offered.ts'
@@ -33,9 +34,9 @@ export function NewSessionPlace({
       label={LABEL}
       tenant={tenant}
       session={null}
-      at={placeKey(last === null ? null : resourceOf(last))}
+      standing={standingNew(last, store.canStartWithSeveral())}
+      how="replace"
       words={opened?.words ?? ''}
-      verb="回车：新会话从它开始"
       notes={NOTES}
       open={opened !== null}
       onClose={() => open(null)}

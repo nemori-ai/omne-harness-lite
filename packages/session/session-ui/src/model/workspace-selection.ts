@@ -1,8 +1,17 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import type {
+  AttachedHere,
+  AttachedSource,
+  ChangeAnswer,
+  ChangeAsked,
+  PlaceHere,
+  Together,
+} from './attached-here.ts'
 import { Cells, OfferedChoices, type ChoicesView, type Listing } from './offered-choices.ts'
 import { outcomeSentence, TENANT_UNREAD } from './notices.ts'
+import type { KeptItem } from './place-memory.ts'
 import { notSent } from './session-driver.ts'
 
 type Client = Pick<ClientOf<SessionProtocol>, 'read-resource-selection' | 'select-resource'>
@@ -60,13 +69,33 @@ export type WorkspaceSelectionView =
   | (Readonly<{ kind: 'read' }> & Read)
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
+export type AttachedHereView =
+  | Readonly<{ kind: 'absent' | 'unread' }>
+  | Readonly<{ kind: 'read'; here: AttachedHere }>
+  | Readonly<{ kind: 'unreadable'; reason: string }>
+
 const UNREAD = { kind: 'unread' } as const
+const ABSENT = { kind: 'absent' } as const
+
+type Attached = NonNullable<Read['attached']>[number]
+const isAt = ({ at }: PlaceHere, { workspace, instance, subdirectory }: Attached): boolean =>
+  at?.workspace === workspace && at.instance === instance && at.subdirectory === subdirectory
+
+function writtenAs(here: AttachedHere, attached: readonly Attached[]): AttachedHere {
+  const places = here.places.map(place => {
+    const said = attached.find(each => isAt(place, each))
+    return said?.writable === false ? { ...place, writable: false } : place
+  })
+  return { ...here, places }
+}
 
 const REASONS: Readonly<Record<string, string>> = {
   'not-permitted': '没有在这个工作区里工作的权限',
   'instance-unavailable': '这个实例现在用不了',
   'not-in-use': '这份 DRB 不在用',
 }
+
+const NOT_READ = { kind: 'unreadable', reason: '没有送达' } as const
 
 export const reasonText = (reason: string): string => REASONS[reason] ?? '现在用不了'
 
@@ -77,6 +106,7 @@ export type SelectAnswer =
   | Readonly<{ kind: 'unknown' }>
 
 const DONE = { kind: 'done' } as const
+const NO_SOURCE = { kind: 'refused', text: '这里只能选一个工作区' } as const
 const refusal = (text: string) => ({ kind: 'refused', text }) as const
 
 export function selectAnswer(answer: Answer<'select-resource'>): SelectAnswer {
@@ -118,6 +148,8 @@ const offeringOf = <C>(offered: OfferedChoices<C>): Offering<C> => ({
 // Session is the authority on where a session works, the attached sources on what can be picked.
 export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   private readonly selections = new Cells<WorkspaceSelectionView>(UNREAD)
+  private readonly heres = new Cells<Exclude<AttachedHereView, { kind: 'absent' }>>(UNREAD)
+  private readonly loads = new Map<string, number>()
   private readonly offered = new OfferedChoices<WorkspaceChoice>()
   private readonly drbOffered = new OfferedChoices<DrbChoice>()
   private readonly titles = new Cells<string | null>(null)
@@ -125,6 +157,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
   readonly drbs: Offering<DrbChoice> = offeringOf(this.drbOffered)
   private readonly client: Client
   private source: WorkspaceChoiceSource | null = null
+  private places: AttachedSource | null = null
 
   constructor(client: Client) {
     this.client = client
@@ -138,18 +171,77 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     return this.selections.subscribe(keyOf(tenant, session), listener)
   }
 
+  here(tenant: string, session: string): AttachedHereView {
+    return this.places === null ? ABSENT : this.heres.read(keyOf(tenant, session))
+  }
+
+  subscribeHere(tenant: string, session: string, listener: () => void): () => void {
+    return this.heres.subscribe(keyOf(tenant, session), listener)
+  }
+
   async load(tenant: string, session: string): Promise<void> {
+    const key = keyOf(tenant, session)
+    const mine = (this.loads.get(key) ?? 0) + 1
+    this.loads.set(key, mine)
+    const { places } = this
+    const reading = places?.read(tenant, session).catch(() => NOT_READ)
     const owner = readTenantText(tenant)
     const answer =
       owner === undefined
         ? ({ outcome: 'invalid' } as const)
         : await notSent(() => this.client['read-resource-selection']({ tenant: owner, session }))
+    if (this.loads.get(key) !== mine) return
+    const read = answer.outcome === 'succeeded' ? answer.body : null
     this.selections.show(
-      keyOf(tenant, session),
-      answer.outcome === 'succeeded'
-        ? { kind: 'read', ...answer.body }
-        : { kind: 'unreadable', reason: answer.outcome },
+      key,
+      read === null ? { kind: 'unreadable', reason: answer.outcome } : { kind: 'read', ...read },
     )
+    const here = await reading
+    if (here === undefined || this.loads.get(key) !== mine || this.places !== places) return
+    this.heres.show(
+      key,
+      here.kind === 'read'
+        ? { kind: 'read', here: writtenAs(here.here, read?.attached ?? []) }
+        : here,
+    )
+  }
+
+  async change(tenant: string, session: string, asked: ChangeAsked): Promise<ChangeAnswer> {
+    if (this.places === null) return NO_SOURCE
+    const answer = await this.places
+      .change(tenant, session, asked)
+      .catch((): ChangeAnswer => ({ kind: 'unknown' }))
+    await this.load(tenant, session)
+    return answer
+  }
+
+  canStartWithSeveral(): boolean {
+    return this.places?.forNew !== undefined
+  }
+
+  async together(
+    tenant: string,
+    createCallId: string,
+    items: readonly KeptItem[],
+  ): Promise<Together> {
+    const asked = this.places?.forNew?.(tenant, createCallId, items)
+    if (asked === undefined) {
+      const text = '现在开新会话只能带一个能写的工作区'
+      const others = items.map((_, at) => ({ at, reason: text, untold: false }))
+      return { kind: 'refused', places: items.length > 1 ? others.slice(1) : others, text }
+    }
+    return asked.catch(() => ({ kind: 'unknown' }) as const)
+  }
+
+  attachPlaces(source: AttachedSource): () => void {
+    this.replacePlaces(source)
+    return () => {
+      if (this.places === source) this.replacePlaces(null)
+    }
+  }
+
+  watchHere(tenant: string, listener: () => void): () => void {
+    return this.places?.watch(tenant, listener) ?? (() => undefined)
   }
 
   async select(
@@ -157,6 +249,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
     session: string,
     resource: SelectedResource | null,
     request: string,
+    frees: readonly string[] = [],
   ): Promise<SelectAnswer> {
     const owner = readTenantText(tenant)
     if (owner === undefined) return refusal(TENANT_UNREAD)
@@ -172,6 +265,7 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
         controlId: request,
         resource,
         ...seen,
+        ...(frees.length === 0 ? {} : { frees }),
       }),
     )
     await this.load(tenant, session)
@@ -235,6 +329,12 @@ export class WorkspaceSelectionStore implements WorkspaceChoiceHolder {
       this.drbSource = null
       this.retitle()
     }
+  }
+
+  private replacePlaces(source: AttachedSource | null): void {
+    this.places = source
+    for (const key of this.heres.keys()) this.heres.show(key, UNREAD)
+    this.reread()
   }
 
   private reread(): void {

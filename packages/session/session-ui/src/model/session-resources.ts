@@ -1,5 +1,9 @@
-import { reasonText, type WorkspaceSelectionView } from './workspace-selection.ts'
-import type { WorkspaceSelectionStore } from './workspace-selection.ts'
+import {
+  reasonText,
+  type AttachedHereView,
+  type WorkspaceSelectionStore,
+  type WorkspaceSelectionView,
+} from './workspace-selection.ts'
 
 /** One workspace attached to a session. `subdirectory`: only that directory of the instance is. A reason is words for a person. */
 export type AttachedPlace = Readonly<{
@@ -102,8 +106,14 @@ export class ResourceChoice {
   }
 }
 
+function withoutOwn(resource: SessionResource, here: AttachedHereView): SessionResource {
+  const isOwn = here.kind === 'read' && here.here.drb?.named === false
+  return isOwn && resource.kind === 'attached' ? { ...resource, through: null } : resource
+}
+
 type Told = Readonly<{
   view: WorkspaceSelectionView
+  here: AttachedHereView
   title: string | null
   resource: SessionResource
 }>
@@ -122,9 +132,10 @@ export function sessionResourcesOf(
       const title = drb === null ? null : store.drbTitle(tenant, drb)
       const key = JSON.stringify([tenant, session])
       const last = told.get(key)
-      if (last !== undefined && last.view === view && last.title === title) return last.resource
-      const resource = resourceOf(view, title)
-      told.set(key, { view, title, resource })
+      const here = store.here(tenant, session)
+      if (last?.view === view && last.title === title && last.here === here) return last.resource
+      const resource = withoutOwn(resourceOf(view, title), here)
+      told.set(key, { view, title, here, resource })
       return resource
     },
     subscribe(tenant, session, listener) {
@@ -141,10 +152,12 @@ export function sessionResourcesOf(
         followTitle()
         listener()
       })
+      const stopHere = store.subscribeHere(tenant, session, listener)
       followTitle()
       if (store.read(tenant, session).kind === 'unread') void store.load(tenant, session)
       return () => {
         stop()
+        stopHere()
         titled?.stop()
         titled = null
       }

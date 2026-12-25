@@ -8,6 +8,7 @@ import {
   type ServiceKey,
 } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import { createAttached, type DrbAttached } from './model/attached.ts'
 import { createDrbChoices, type DrbChoices } from './model/choices.ts'
 import type { DrbSessionPicker } from './model/sessions.ts'
 import { drbParts } from './parts.ts'
@@ -26,6 +27,8 @@ export const drbTarget = (drb: string): Readonly<{ page: string; subject: string
 
 /** The DRBs a tenant has in use, on the client tree while `drbs/v2` is mounted. */
 export const drbChoicesKey = serviceKey<DrbChoices>('drb.choices')
+/** What is attached to a session, and each change of it, on the client tree while `drbs/v2` is mounted. */
+export const drbAttachedKey = serviceKey<DrbAttached>('drb.attached')
 
 /** What the assembly hands in: where a session is picked, as the session interface provides it, without which the page
  * hands to no session; the notification page's point of pickers, without which a DRB is only subscribed to as a whole; where a session opens, at a run when one is named, without which a handoff links to none; and the places a missing condition is met at. */
@@ -66,6 +69,7 @@ export function createDrbUiModule(options: DrbUiOptions = {}) {
         return () => shell.navigate(page, subject)
       }
       provide(drbChoicesKey, choices)
+      provide(drbAttachedKey, createAttached(client))
       shell.contribute('pages', {
         id: DRB_PAGE_ID,
         title: 'DRB',

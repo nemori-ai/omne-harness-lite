@@ -8234,6 +8234,61 @@ export declare const drbProtocol: {
                 };
             }>;
         };
+        readonly 'for-new-session': {
+            readonly outcomes: {
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly reason: string;
+                }>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly drb: string;
+                }>;
+                readonly 'no-change': import("@omne-harness/public-contract").Codec<{
+                    readonly drb: string;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly code: string;
+                    readonly detail?: {
+                        readonly kind: 'object';
+                        readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
+                    };
+                    readonly next: string;
+                    readonly places?: readonly {
+                        readonly at: number;
+                        readonly code: string;
+                        readonly next: string;
+                        readonly reason: string;
+                    }[];
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: 'commit';
+            readonly since: 6;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly createCallId: string;
+                readonly places: readonly {
+                    readonly readonly: boolean;
+                    readonly what: {
+                        readonly identity: string;
+                        readonly kind: string;
+                        readonly scope?: import("@omne-harness/json-text").JsonValue;
+                    };
+                }[];
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
         readonly name: {
             readonly outcomes: {
                 readonly invalid: import("@omne-harness/public-contract").Codec<{

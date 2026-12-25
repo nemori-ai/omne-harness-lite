@@ -3,6 +3,7 @@ import {
   DoneIcon,
   FolderIcon,
   GlideMenu,
+  IconButton,
   InlineNotice,
   Input,
   LoadingIndicator,
@@ -12,6 +13,7 @@ import {
   PopoverAnchor,
   PopoverContent,
   RetryIcon,
+  SwapIcon,
   type Icon,
 } from '@omne-harness/ui-kit'
 import {
@@ -28,8 +30,9 @@ import {
   type RefObject,
 } from 'react'
 import type { ChoicesView } from '../model/offered-choices.ts'
+import type { PickedRow, PickStanding } from '../model/place-actions.ts'
 import {
-  targetId,
+  type PickHow,
   type PlaceAttempt,
   type PlaceChanges,
   type PlaceTarget,
@@ -43,6 +46,7 @@ import {
 } from '../model/place-options.ts'
 import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { sessionWorkspacePicker } from '../parts.ts'
+import { MAC } from './mac.ts'
 import { useOffered } from './use-offered.ts'
 
 export type PlacePicking = Readonly<{
@@ -59,8 +63,9 @@ type Row = Readonly<{
   name: string
   note: string | null
   why: string | null
-  current: boolean
-  take: () => void
+  at: PickedRow['at']
+  kind: PickedRow['kind']
+  take: (how: PickHow) => void
 }>
 type Section = Readonly<{ label: string | null; rows: readonly Row[] }>
 
@@ -71,6 +76,12 @@ const WRITE_PATH = '/'
 
 const ICONS = { workspace: FolderIcon, drb: MatterIcon } as const
 const STEPS: Readonly<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
+
+const ENTER = '回车'
+const MOD_ENTER = `${MAC ? '⌘' : 'Ctrl'} 回车`
+const OTHER: Readonly<Record<PickHow, PickHow>> = { replace: 'attach', attach: 'replace' }
+const HOW_ICONS = { replace: SwapIcon, attach: AddIcon } as const
+const NO_CHANGE = '已经挂着，不变'
 
 const reasonOf = (view: ChoicesView<unknown>): string | null =>
   view.kind === 'unavailable' ? view.reason : null
@@ -134,7 +145,7 @@ function useKeptHeight() {
 function firstRow(rows: readonly Row[], searching: boolean): string | undefined {
   const usable = rows.filter(row => row.why === null)
   // Opened without words, Enter goes back to the place used before this one.
-  const first = searching ? usable[0] : (usable.find(row => !row.current) ?? usable[0])
+  const first = searching ? usable[0] : (usable.find(row => row.at === null) ?? usable[0])
   return first?.id
 }
 
@@ -143,18 +154,17 @@ type PickerProps = PlacePicking &
     label: string
     tenant: string
     session: string | null
-    at: string | null
+    standing: PickStanding
+    how: PickHow
     words: string
-    verb: string
     notes: readonly string[]
     onDone: () => void
   }>
-
 function useSections(
-  { store, memory, tenant, at, pickDirectory }: PickerProps,
+  { store, memory, tenant, standing, pickDirectory }: PickerProps,
   query: string,
   setQuery: (query: string) => void,
-  pick: (target: PlaceTarget) => void,
+  pick: (target: PlaceTarget, how: PickHow) => void,
 ) {
   const workspaces = useOffered(store, tenant)
   const drbs = useOffered(store.drbs, tenant)
@@ -167,8 +177,9 @@ function useSections(
     name,
     note: path,
     why,
-    current: id === at,
-    take: () => pick({ kind: 'place', resource, name }),
+    kind,
+    at: resource === null ? null : standing.at(resource),
+    take: how => pick({ kind: 'place', resource, name }, how),
   })
   const written = writtenDirectory(query)
   const directory: Row = {
@@ -177,12 +188,13 @@ function useSections(
     name: written === null ? '选一个目录…' : '用这个目录',
     note: written ?? '没登记过的也行',
     why: null,
-    current: false,
-    take: () => {
-      if (written !== null) return pick({ kind: 'directory', directory: written })
+    kind: 'directory',
+    at: null,
+    take: how => {
+      if (written !== null) return pick({ kind: 'directory', directory: written }, how)
       if (pickDirectory === undefined) return setQuery(WRITE_PATH)
       void pickDirectory().then(chosen => {
-        if (chosen !== null) pick({ kind: 'directory', directory: chosen })
+        if (chosen !== null) pick({ kind: 'directory', directory: chosen }, how)
       })
     },
   }
@@ -192,8 +204,9 @@ function useSections(
     name: NONE,
     note: WITHOUT,
     why: null,
-    current: at === placeKey(null),
-    take: () => pick({ kind: 'place', resource: null, name: NONE }),
+    kind: 'none',
+    at: standing.at(null),
+    take: () => pick({ kind: 'place', resource: null, name: NONE }, 'replace'),
   }
   const others = [
     ...(NONE.includes(query.trim()) ? [none] : []),
@@ -206,20 +219,29 @@ function useSections(
   return { sections, workspaces, drbs, found: groups.some(group => group.options.length > 0) }
 }
 
+const AT_WORDS = { main: '现在就在这里', beside: '已经挂着' } as const
+
 function PickerRow({
   row,
   id,
   selected,
   going,
+  how,
+  other,
+  onTake,
   onOver,
 }: {
   readonly row: Row
   readonly id: string
   readonly selected: boolean
   readonly going: boolean
+  readonly how: PickHow
+  readonly other: string | null
+  readonly onTake: (how: PickHow) => void
   readonly onOver: () => void
 }) {
   const RowIcon = row.icon
+  const OtherIcon = HOW_ICONS[OTHER[how]]
   return (
     <li
       id={id}
@@ -232,7 +254,7 @@ function PickerRow({
       title={row.note ?? undefined}
       onMouseMove={onOver}
       onMouseDown={event => event.preventDefault()}
-      onClick={() => row.why === null && row.take()}
+      onClick={() => row.why === null && onTake(how)}
     >
       {going ? <LoadingIndicator size="sm" /> : <RowIcon aria-hidden="true" />}
       <span className="omne-place-name">{row.name}</span>
@@ -243,7 +265,21 @@ function PickerRow({
           <bdi>{row.note}</bdi>
         </span>
       )}
-      {row.current ? <DoneIcon aria-label="现在就在这里" /> : null}
+      {row.at === null ? null : <DoneIcon aria-label={AT_WORDS[row.at]} />}
+      {other === null || row.why !== null ? null : (
+        <IconButton
+          label={other}
+          size="icon-compact"
+          tabIndex={-1}
+          onMouseDown={event => event.preventDefault()}
+          onClick={event => {
+            event.stopPropagation()
+            onTake(OTHER[how])
+          }}
+        >
+          <OtherIcon aria-hidden="true" />
+        </IconButton>
+      )}
     </li>
   )
 }
@@ -271,7 +307,8 @@ function Unread({
 }
 
 function Picker(props: PickerProps) {
-  const { store, changes, tenant, session, label, words, verb, notes, onDone } = props
+  const { store, changes, tenant, session, label, words, how, notes, onDone } = props
+  const { effect, hasOther } = props.standing
   const [query, write] = useState(words)
   const [marked, mark] = useState<string | null>(null)
   const listId = useId()
@@ -281,15 +318,18 @@ function Picker(props: PickerProps) {
     write(next)
     mark(null)
   }
-  const pick = (target: PlaceTarget): void => {
-    if (props.at !== null && targetId(target) === props.at) return onDone()
-    const picked = changes.pick({ tenant, session }, target)
+  const pick = (target: PlaceTarget, as: PickHow): void => {
+    const picked = changes.pick({ tenant, session }, target, as)
     // The line of a session shows what comes of it, and the person writes on meanwhile. Nothing else shows it here.
     if (session !== null) onDone()
     else void picked.then(done => done && onDone())
   }
   const { sections, workspaces, drbs, found } = useSections(props, query, setQuery, pick)
   const rows = sections.flatMap(section => section.rows)
+  const take = (row: Row, as: PickHow): void => {
+    if (effect(as, row) === null) onDone()
+    else row.take(as)
+  }
   const active =
     rows.find(row => row.id === marked)?.id ?? firstRow(rows, query.trim() !== '') ?? rows[0]?.id
   const optionId = (id: string): string => `${listId}-${String(rows.findIndex(r => r.id === id))}`
@@ -311,9 +351,15 @@ function Picker(props: PickerProps) {
     } else if (event.key === 'Enter') {
       event.preventDefault()
       const row = rows.find(each => each.id === active)
-      if (row?.why === null) row.take()
+      const isOther = MAC ? event.metaKey : event.ctrlKey
+      if (row?.why === null)
+        take(row, isOther && hasOther && row.kind !== 'none' ? OTHER[how] : how)
     }
   }
+  const otherOf = (row: Row): string | null =>
+    hasOther && row.kind !== 'none' ? effect(OTHER[how], row) : null
+  const current = rows.find(row => row.id === active)
+  const otherVerb = current === undefined ? null : otherOf(current)
   const reading = workspaces.kind === 'unread' || (workspaces.kind === 'absent' && !found)
   return (
     <div className="omne-place-picker" {...sessionWorkspacePicker.props}>
@@ -355,6 +401,9 @@ function Picker(props: PickerProps) {
                     id={optionId(row.id)}
                     selected={row.id === active}
                     going={row.id === going}
+                    how={how}
+                    other={otherOf(row)}
+                    onTake={as => take(row, as)}
                     onOver={() => {
                       byKey.current = false
                       if (row.id !== active) mark(row.id)
@@ -370,7 +419,14 @@ function Picker(props: PickerProps) {
         <PlaceNotice attempt={attempt} onDismiss={() => changes.dismiss({ tenant, session })} />
       ) : null}
       <footer className="omne-place-foot">
-        <p>{verb}</p>
+        <p>
+          {current === undefined ? null : (
+            <>
+              <span>{`${ENTER}：${effect(how, current) ?? NO_CHANGE}`}</span>
+              {otherVerb === null ? null : <span>{`${MOD_ENTER}：${otherVerb}`}</span>}
+            </>
+          )}
+        </p>
         {notes.map(note => (
           <p key={note}>{note}</p>
         ))}

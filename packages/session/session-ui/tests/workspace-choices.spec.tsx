@@ -245,7 +245,7 @@ describe('the line under the composer', () => {
     expect(chips().map(chip => chip.title)).toEqual([
       '这份 DRB 带来下面这几个工作区',
       '/srv/blog',
-      '只读：/srv/shop',
+      '只读，不许改：/srv/shop',
     ])
     cleanup()
     const short = await mounted()
@@ -494,7 +494,7 @@ describe('changing where the session works', () => {
     expect(foot()).toContain('已经发出的动作在原来的目录做完')
   })
 
-  it('at a DRB the change says it goes as a whole; the DRB can be opened from any chip, and nothing opens without a place for it', async () => {
+  it('the DRB can be opened from any chip, and nothing opens without a place for it', async () => {
     const place = (drb: string) => ({ page: 'drbs', subject: drb })
     const { fake, shell } = await mounted({ drbPlace: place })
     await opened(fake, IN_DRB)
@@ -512,7 +512,6 @@ describe('changing where the session works', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '换成别的…' }))
     await settle()
     expect(document.activeElement).toBe(field())
-    expect(foot()).toContain('回车：换成它，「写论文」整份换掉')
     cleanup()
 
     const bare = await mounted()

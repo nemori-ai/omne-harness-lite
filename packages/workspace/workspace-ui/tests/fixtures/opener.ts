@@ -3,12 +3,21 @@ import type { DraftMarks } from '../../src/model/file-drafts.ts'
 import { fileReads } from '../../src/model/file-reads.ts'
 import { fileWrites } from '../../src/model/file-writes.ts'
 import { FreshMarks } from '../../src/model/fresh-marks.ts'
-import { createFileOpener } from '../../src/model/open-file.ts'
+import {
+  createFileOpener,
+  type FileOpener,
+  type OpenNow,
+  type SessionAt,
+} from '../../src/model/open-file.ts'
 import { SaveNames } from '../../src/model/save-names.ts'
 import { sharedFileWatch } from '../../src/model/shared-watch.ts'
 import type { TextStore } from '../../src/model/tree-memory.ts'
 import type { FilePlace } from '../../src/ports.ts'
-import type { fakeFiles } from './fake-files.ts'
+import { TENANT, type fakeFiles } from './fake-files.ts'
+
+const BESIDE: SessionAt = { scope: TENANT, session: 'ses_a' }
+type Opened = Parameters<FileOpener>
+type OpenArguments = [Opened[0], Opened[1], Opened[2], SessionAt?]
 
 /** The opener as the module puts it together, over a fake service and a clock that stands still until it is moved. */
 export function openerOf(
@@ -16,7 +25,7 @@ export function openerOf(
   given: Readonly<{
     place: () => FilePlace
     choices?: readonly PlaceChoice[]
-    drawBeside?: (ask: ElsewhereAsk, shown: () => void) => null
+    drawBeside?: (ask: ElsewhereAsk, shown: () => void, now: () => OpenNow) => null
     drafts?: DraftMarks
     store?: () => TextStore
   }>,
@@ -27,7 +36,7 @@ export function openerOf(
   const writes = fileWrites(client, new SaveNames(() => (clock.now += 1)))
   const watch = sharedFileWatch(client)
   const fresh = new FreshMarks(client, given.store)
-  const open = createFileOpener({
+  const opener = createFileOpener({
     reads,
     writes,
     watch,
@@ -42,6 +51,8 @@ export function openerOf(
     saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => given.drafts?.read().has(identity) ?? false,
   })
+  const open = (...[root, path, several, from = BESIDE]: OpenArguments) =>
+    opener(root, path, several, from)
   return {
     open,
     reads,

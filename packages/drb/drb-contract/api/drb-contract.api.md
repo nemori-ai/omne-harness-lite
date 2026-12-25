@@ -17,6 +17,7 @@
 - `Asker` · `resource.d.ts`
 - `AttachAdjust` · `attachment.d.ts`
 - `AttachDone` · `attachment.d.ts`
+- `AttachForNew` · `attachment.d.ts`
 - `AttachInput` · `attachment.d.ts`
 - `AttachMake` · `attachment.d.ts`
 - `AttachOperation` · `attached.d.ts`
@@ -71,6 +72,7 @@
 - `Follow` · `subscriptions.d.ts`
 - `FollowInput` · `services.d.ts`
 - `Followed` · `subscriptions.d.ts`
+- `ForNew` · `attachment.d.ts`
 - `FoundMark` · `marks.d.ts`
 - `Freed` · `ports.d.ts`
 - `Given` · `attachment.d.ts`
@@ -131,6 +133,7 @@
 - `Outcome` · `services.d.ts`
 - `OwnItem` · `services.d.ts`
 - `PendingSettle` · `services.d.ts`
+- `PlaceRefused` · `attachment.d.ts`
 - `Placed` · `change.d.ts`
 - `PlacedChange` · `change.d.ts`
 - `PlacedMember` · `change.d.ts`
@@ -533,6 +536,23 @@ export type AttachMake = Readonly<{
     derive?: Pick<DeriveInput, 'from' | 'keep' | 'reference'>;
     request: string;
 }>;
+export type AttachForNew = Readonly<{
+    places: readonly ResourceRef[];
+    request: string;
+}>;
+export type PlaceRefused = Readonly<{
+    at: number;
+    code: string;
+    reason: string;
+    next: string;
+}>;
+export type ForNew = Readonly<{
+    kind: 'made' | 'recalled';
+    drb: DrbId;
+}> | Readonly<{
+    kind: 'nothing-made';
+    places: readonly PlaceRefused[];
+}>;
 export type StillReading = Readonly<{
     place: string;
     mark: string;
@@ -553,6 +573,7 @@ export interface DrbAttached {
     change(asker: Asker, by: Actor, consumer: string, input: AttachInput): Promise<Outcome<AttachDone>>;
     adjust(asker: Asker, by: Actor, consumer: string, input: AttachAdjust): Promise<Outcome<AttachDone>>;
     make(asker: Asker, by: Actor, consumer: string, input: AttachMake): Promise<Outcome<AttachDone>>;
+    forNew(asker: Asker, by: Actor, consumer: string, input: AttachForNew): Promise<Outcome<ForNew>>;
 }
 export {};
 ```

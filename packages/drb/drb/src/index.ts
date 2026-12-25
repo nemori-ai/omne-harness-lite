@@ -96,7 +96,7 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
     use: actorChecked(createUse(deps), ['use', 'leave', 'moved', 'handoff']),
     operate: actorChecked(createOperate(deps), ['do']),
     close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake', 'idle']),
-    attached: actorChecked(createAttached(deps), ['change', 'adjust', 'make']),
+    attached: actorChecked(createAttached(deps), ['change', 'adjust', 'make', 'forNew']),
     selection: createSelection(deps),
     outbox: {
       async pending(tenant) {

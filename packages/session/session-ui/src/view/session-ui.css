@@ -477,8 +477,51 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .omne-attached > [data-inline-notice] {
+  .omne-attached > [data-inline-notice],
+  .omne-attached-ask {
     flex: 1 0 100%;
+  }
+  /* On one line until a person asks for the rest. */
+  .omne-attached-chips {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: calc(var(--spacing) * 0.5);
+    min-width: 0;
+  }
+  .omne-attached-chips[data-measuring] > * {
+    flex: none;
+  }
+  .omne-attached-chips[data-unfolded] {
+    flex-wrap: wrap;
+  }
+  .omne-attached:has(> [data-unfolded]) > .omne-attached-mark {
+    align-self: flex-start;
+    height: var(--omne-control-height-compact);
+  }
+  .omne-attached-chips > :is([data-chip], [data-end]) {
+    flex: none;
+  }
+  .omne-attached-chip > svg {
+    flex: none;
+  }
+  .omne-attached-chip[aria-busy='true'] {
+    color: var(--omne-ink-faint);
+  }
+  .omne-attached-ask {
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-attached-ask > p {
+    margin: 0 0 calc(var(--spacing) * 1.5);
+  }
+  .omne-attached-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline);
   }
   .omne-session-archived + .omne-attached {
     justify-content: center;
@@ -556,6 +599,9 @@
     font-size: var(--omne-text-caption);
     text-align: end;
   }
+  .omne-place-list [role='option'] > button {
+    margin-inline-start: auto;
+  }
   .omne-place-none {
     margin: 0;
     padding: calc(var(--spacing) * 2);
@@ -571,6 +617,18 @@
   }
   .omne-place-foot > p {
     margin: 0;
+  }
+  .omne-placeless-ways {
+    margin-block-start: var(--omne-space-inline);
+  }
+  .omne-placeless-ways > .omne-placeless-ways {
+    margin-block-start: 0;
+  }
+  .omne-place-foot > p:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--omne-space-block);
+    color: var(--omne-ink-primary);
   }
   /* A receipt is said once under the end's controls, out of their row: it never decides what folds. */
   .omne-session-receipt {

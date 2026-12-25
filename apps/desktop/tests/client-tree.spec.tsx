@@ -80,6 +80,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'connection.protocols',
     'connection.server-points',
     'desktop.session-titles',
+    'drb.attached',
     'drb.choices',
     'dynamis.points',
     'file-view.viewer',

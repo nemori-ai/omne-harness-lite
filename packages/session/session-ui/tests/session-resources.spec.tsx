@@ -7,6 +7,7 @@ import {
   type DrbChoiceSource,
   type WorkspaceChoiceSource,
 } from '../src/cordis.ts'
+import { attachedHere, attachedWorld, placed } from './fixtures/attached-world.ts'
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 
@@ -232,6 +233,27 @@ describe('what a session works in, as another module of the page reads it', () =
     act(() => changed())
     await answer(fake, { resource: null })
     expect(told).toBe(last)
+  })
+
+  it('a DRB made only to keep several together for this session is not told of: a person never named it', async () => {
+    const fake = await opened()
+    const resources = resourcesOn(fake.shell)
+    await answer(fake, { resource: DRB, state: 'drb', attached: [attached('shop')] })
+    let told = 0
+    const stop = resources.subscribe(TENANT, 'ses_a', () => void (told += 1))
+    const kept = (named: boolean) =>
+      attachedWorld(
+        attachedHere([placed('shop')], { drb: { drb: 'drb_1', title: 'shop、docs', named } }),
+      ).source
+    await act(async () => void providerOf(fake.root, TAKEN.attachedPlaces).attach(kept(false)))
+    await answer(fake, { resource: DRB, state: 'drb', attached: [attached('shop')] })
+    expect(told).toBeGreaterThan(0)
+    expect(resources.read(TENANT, 'ses_a')).toMatchObject({
+      kind: 'attached',
+      through: null,
+      places: [{ name: 'shop' }],
+    })
+    stop()
   })
 
   it('opens the choice for the session on show, and says why not for another one or while there is nothing to choose from', async () => {

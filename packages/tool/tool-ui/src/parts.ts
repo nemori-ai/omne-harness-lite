@@ -36,4 +36,19 @@ export const toolShellCall = definePart({
   when: '对话里有跑完的 Shell 调用时',
 })
 
-export const toolParts = [toolCallOutput, toolCallChildren, toolCodeCard, toolShellCall] as const
+export const toolFilesCall = definePart({
+  name: 'tool.files-call',
+  label: 'Files 的调用',
+  summary: '对话里一次 Files 调用：过程行，与它动的是哪个工作区的哪个文件',
+  within: 'session.transcript',
+  depths: ['tokens', 'style'],
+  when: '对话里有 Files 的调用时',
+})
+
+export const toolParts = [
+  toolCallOutput,
+  toolCallChildren,
+  toolCodeCard,
+  toolShellCall,
+  toolFilesCall,
+] as const
