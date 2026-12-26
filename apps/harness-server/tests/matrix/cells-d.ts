@@ -6,6 +6,7 @@ import {
   plain,
   signedIn,
   waitArrivals,
+  wentOnInANewCall,
   type Cell,
   type CellTools,
 } from './cell.ts'
@@ -163,38 +164,19 @@ export const dCells: readonly Cell[] = [
       const client = await signedIn(tools)
       const by = await bystander(tools, client)
       const session = await client.createSession()
-      const mark = tools.env.mark()
       tools.stub.push({ kind: 'cut', text: ESSAY, afterChars: 135, chunkGapMs: 20 })
+      tools.stub.push({ kind: 'reply', text: 'd2-went-on' })
       tools.check(
         'input accepted',
         (await client.send(session, 'd2 write an essay')) === 'succeeded',
       )
-      const log = await tools.waitLog(
-        session,
-        'run terminal after the cut',
-        entry => entry.terminals.length === 1,
-        TURN_MS,
-      )
-      tools.check(
-        'the run ends as failed after the cut: content was seen, so the call is not sent again',
-        log?.terminals.length === 1 && log.terminals[0] === 'failed',
-        JSON.stringify(log?.terminals),
-      )
-      tools.check(
-        'the half reply is dropped and no reply is invented',
-        log?.assistants.length === 0,
-        JSON.stringify(log?.assistants.map(text => text.slice(0, 40))),
-      )
-      const calls = await client.modelDispatches(session)
-      tools.check(
-        'one call with one dispatch',
-        calls.length === 1 && calls[0]?.length === 1,
-        JSON.stringify(calls.map(dispatches => dispatches.length)),
-      )
-      await causeInHistory(tools, client, session)
-      causeInServerLog(tools, mark)
+      await wentOnInANewCall(tools, client, session, {
+        cause: 'stream-lost',
+        kept: [ESSAY.slice(0, 135)],
+        reminder: /broke off .* The complete parts of it were kept\./,
+        reply: 'd2-went-on',
+      })
       bystanderUnchanged(tools, by)
-      await retryWorks(tools, client, session, 1)
     },
   },
   {
