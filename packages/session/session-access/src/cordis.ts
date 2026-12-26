@@ -10,10 +10,15 @@ import {
   defineAccessPlugin,
   type AccessCallsService,
 } from '@omne-harness/access-cordis-contract/cordis'
-import type { SessionDirectory, SessionManagement } from '@omne-harness/session-contract'
+import type {
+  MentionSearch,
+  SessionDirectory,
+  SessionManagement,
+} from '@omne-harness/session-contract'
 import {
   sessionInputSourcesKey,
   sessionKey,
+  sessionMentionSourcesKey,
   sessionSearchKey,
   type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
@@ -161,7 +166,8 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               loopTargets: () => input.loopTargets?.(ctx),
               loopSelections: () => input.loopSelections?.(ctx),
               openedWork: () => input.openedWork?.(ctx),
-              mentions: () => undefined,
+              mentions: () =>
+                provide(sessionMentionSourcesKey) as MentionSearch<Principal> | undefined,
               keptValues: () => input.keptValues?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),
               listChanges: () => input.listChanges?.(ctx),

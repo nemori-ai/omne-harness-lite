@@ -481,6 +481,7 @@ export const sessionExecutionLogKey = SessionExecutionLogService.provide
 
 export * from './points.ts'
 export * from './mention-sources.ts'
+export type { FoundGiven, MentionFinding, ThingGiven } from './mention-finding.ts'
 export * from './context-blocks.ts'
 export * from './listed-work.ts'
 

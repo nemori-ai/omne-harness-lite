@@ -29,7 +29,7 @@ export interface WorkspaceContents {
   ): Promise<ContentsAnswer<FilesPage>>
   look(at: ContentsAt): Promise<ContentsAnswer<FileLooked>>
   /** What is there, and no more: nothing is opened. */
-  stat(at: ContentsAt): Promise<ContentsAnswer<FileThing>>
+  stat(at: ContentsAt): Promise<ContentsAnswer<FileThing & Readonly<{ isShared?: boolean }>>>
   /** Reading stops once `signal` is aborted, and then answers unavailable. */
   read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
   find(

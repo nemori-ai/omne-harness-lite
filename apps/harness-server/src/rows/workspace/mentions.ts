@@ -1,0 +1,57 @@
+import { realpath } from 'node:fs/promises'
+import type { Context } from '@deepseek-ai/cordis'
+import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
+import type { InstanceView } from '@omne-harness/workspace-contract'
+import {
+  workspaceCatalogKey,
+  workspaceContentsKey,
+} from '@omne-harness/workspace-cordis-contract/cordis'
+import {
+  DEFAULT_MENTION_SEARCH_MS,
+  mentionSearchMsOf,
+  workspaceMentionSearchSettings,
+} from '@omne-harness/workspace-local'
+import type { Attachable, MentionPorts } from '@omne-harness/workspace-mention-source'
+import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { nameOfDirectory } from '../session-access/workspace-targets.ts'
+import { settingReader } from './setting-reader.ts'
+
+async function attachable(
+  ctx: Context,
+  access: Access<unknown>,
+): Promise<readonly Attachable[] | null> {
+  const catalog = ctx.get(workspaceCatalogKey, false)
+  const listed = await catalog?.list(access)
+  if (catalog === undefined || listed?.kind !== 'read') return null
+  const views = await Promise.all(
+    listed.value.map(async ({ workspace }) => {
+      const text = workspaceCodec.encode(workspace)
+      const view = await catalog.describe(access, workspace)
+      if (!text.ok || view.kind !== 'read') return []
+      return view.value.instances.flatMap(({ instance, availability }: InstanceView) => {
+        if (availability.kind !== 'available') return []
+        const { directory } = availability
+        return [{ workspace: text.value, instance, name: nameOfDirectory(directory), directory }]
+      })
+    }),
+  )
+  return views.flat()
+}
+
+export function mentionPorts(ctx: Context): MentionPorts<unknown> {
+  const contents = () => ctx.get(workspaceContentsKey, false)
+  const withinMs = settingReader(
+    () => ctx.get(tenantIndependentSettingsKey, false),
+    workspaceMentionSearchSettings,
+    mentionSearchMsOf,
+    DEFAULT_MENTION_SEARCH_MS,
+  )
+  return {
+    files: contents,
+    names: () => contents()?.names,
+    changes: () => contents()?.changes,
+    attachable: access => attachable(ctx, access),
+    canonical: directory => realpath(directory).catch(() => null),
+    withinMs: ({ tenant }) => withinMs(tenant),
+  }
+}

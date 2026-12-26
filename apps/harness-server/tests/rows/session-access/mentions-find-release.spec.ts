@@ -1,0 +1,216 @@
+// @module-tag slow
+// Starts the release tree and looks for things to point at: what is found is what the file tools of the session read, and nothing else.
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it, onTestFinished } from 'vitest'
+import { savedTenant } from '../../r9/support.ts'
+import { cliOk, files, plannedModel, planner } from '../../support/planned-model.ts'
+import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
+import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
+import {
+  drbOfWorkspaces,
+  registeredProject,
+  type RegisteredWorkspace,
+} from '../../support/workspaces.ts'
+
+type Asked = Parameters<ReleaseTree['clients']['session']['search-mentions']>[0]
+type Answer = Awaited<ReturnType<ReleaseTree['clients']['session']['search-mentions']>>
+type Source = Extract<Answer, { outcome: 'succeeded' }>['body']['sources'][number]
+type Found = Extract<Source['answer'], { kind: 'found' }>
+type Thing = Found['things'][number]
+
+const put = (directory: string, path: string, text = 'x\n') => {
+  mkdirSync(join(directory, path, '..'), { recursive: true })
+  writeFileSync(join(directory, path), text)
+}
+
+function finder(tree: ReleaseTree) {
+  const tenant = tenantOf(savedTenant(tree.home))
+  let openings = 0
+  const ask = async (session: string, more: Partial<Asked>): Promise<Answer> =>
+    tree.clients.session['search-mentions']({
+      tenant,
+      session: sessionRef(session),
+      opening: `o-${String(openings)}`,
+      words: '',
+      recent: [],
+      used: [],
+      ...more,
+    })
+  const from = async (session: string, more: Partial<Asked>, source = 'workspace') => {
+    const answer = await ask(session, more)
+    if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
+    const found = answer.body.sources.find(each => each.source === source)?.answer
+    if (found?.kind !== 'found') throw new Error(JSON.stringify(found))
+    return found
+  }
+  /** Every page, from a new opening of the list. */
+  const all = async (session: string, words: string): Promise<readonly Thing[]> => {
+    openings++
+    const things = new Map<string, Thing>()
+    let after: string | null = null
+    for (let page = 0; page < 50; page++) {
+      const found: Found = await from(session, { words, from: [{ source: 'workspace', after }] })
+      for (const thing of found.things) things.set(thing.identity, thing)
+      if (found.end.kind === 'all') return [...things.values()]
+      after = found.end.after
+    }
+    throw new Error('it never came to an end')
+  }
+  const locate = async (
+    session: string,
+    at: Parameters<ReleaseTree['clients']['session']['locate-mention']>[0]['at'],
+  ) => tree.clients.session['locate-mention']({ tenant, session: sessionRef(session), at })
+  return { ask, from, all, locate }
+}
+
+const identityOf = ({ workspace, instance }: RegisteredWorkspace, path?: string) =>
+  JSON.stringify(['workspace', workspace, instance, ...(path === undefined ? [] : [path])])
+
+it(
+  'finds what the file tools of the session read in its workspaces, the two changing together; and tells where a path is, or alike that it is nowhere',
+  { tags: ['slow'], timeout: 480_000 },
+  async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'mentions-find-')))
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    await onReleaseTree({ script: plannedModel, permission: 'bypass-permissions' }, async tree => {
+      const shop = await registeredProject(tree, root, 'shop')
+      const docs = await registeredProject(tree, root, 'docs')
+      const inner = await registeredProject(tree, shop.directory, 'inner')
+      const blog = await registeredProject(tree, root, 'blog')
+      put(shop.directory, '.gitignore', 'dist/\n')
+      put(shop.directory, 'src/cart.ts')
+      put(shop.directory, 'dist/cart.js')
+      put(inner.directory, 'cart-inner.ts')
+      put(docs.directory, 'cart.ts')
+      put(blog.directory, 'coupon.md')
+      put(blog.directory, 'cart-blog.ts')
+      put(root, 'cart-outside.ts')
+      put(root, 'cart-twice.ts')
+      linkSync(join(root, 'cart-twice.ts'), join(shop.directory, 'cart-twice.ts'))
+      symlinkSync(join(root, 'cart-outside.ts'), join(shop.directory, 'cart-link.ts'))
+
+      const { ask, from, all, locate } = finder(tree)
+      const created = await cliOk(tree, ['create-session', '--definition', 'coding'])
+      const session = String(created.body['session'])
+      const select = async (...of: readonly RegisteredWorkspace[]) =>
+        cliOk(tree, [
+          'select-resource',
+          '--session',
+          session,
+          '--drb',
+          await drbOfWorkspaces(tree, of),
+        ])
+      const step = planner(tree)
+      const readable = async (paths: readonly string[]) => {
+        const answers = await step(session, ...paths.map(path => [files('read', { path })]))
+        return answers
+      }
+
+      expect(await all(session, 'cart')).toEqual([])
+
+      await select(shop, inner)
+      const both = await all(session, 'cart')
+      expect(both.map(({ identity, shown, link }) => [identity, shown, link])).toEqual([
+        [identityOf(shop, 'src/cart.ts'), '@cart.ts', false],
+        [identityOf(shop, 'cart-link.ts'), '@cart-link.ts', true],
+        [identityOf(inner, 'cart-inner.ts'), '@cart-inner.ts', false],
+      ])
+
+      await select(shop, inner, docs)
+      const three = await all(session, 'cart')
+      expect(three.map(({ shown }) => shown).toSorted()).toEqual([
+        '@cart-inner.ts',
+        '@cart-link.ts',
+        '@docs/cart.ts',
+        '@shop/cart.ts',
+      ])
+      const inReach = [join(docs.directory, 'cart.ts'), join(shop.directory, 'src/cart.ts')]
+      const barred = [
+        join(blog.directory, 'cart-blog.ts'),
+        join(root, 'cart-outside.ts'),
+        join(shop.directory, 'cart-twice.ts'),
+      ]
+      const read = await readable(inReach)
+      for (const path of barred)
+        expect(await readable([path]), path).toMatch(
+          /not.*authori|outside|not allowed|other name|hard link|cannot/iu,
+        )
+      expect(read).not.toMatch(/outside|not allowed/iu)
+
+      put(docs.directory, 'fresh/cart-new.ts')
+      expect((await all(session, 'cart-new')).map(({ shown }) => shown)).toEqual(['@cart-new.ts'])
+      await step(session, [
+        files('write', { path: join(docs.directory, 'cart-made.ts'), text: 'x\n', mode: 'create' }),
+      ])
+      await pollUntil(
+        'the file the agent made to be found in the opening there is',
+        async () => (await from(session, { words: 'cart-made' })).things.length,
+        count => count === 1,
+      )
+
+      const whole = await from(session, { words: 'dist/cart.js' })
+      expect(whole.things).toMatchObject([
+        { identity: identityOf(shop, 'dist/cart.js'), ignored: true },
+      ])
+      const shelf = await from(session, {
+        recent: [{ source: 'workspace', identity: identityOf(docs, 'cart.ts'), why: 'changed' }],
+      })
+      expect(shelf.things.map(({ name, why }) => [name, why])).toEqual([
+        ['cart.ts', 'changed'],
+        ['shop', null],
+        ['src', null],
+        ['inner', null],
+        ['docs', null],
+        ['fresh', null],
+      ])
+      const inside = await from(session, {
+        within: { source: 'workspace', identity: identityOf(shop, 'src') },
+      })
+      expect(inside.things.map(({ name }) => name)).toEqual(['cart.ts'])
+
+      const used = [{ workspace: blog.workspace, instance: blog.instance }]
+      const others = await from(session, { words: 'coupon', used })
+      expect(others.things).toEqual([])
+      expect(others.unattached).toMatchObject([
+        { thing: { name: 'blog' }, attach: used[0], holds: 'coupon.md' },
+      ])
+
+      const at = await locate(session, { path: join(docs.directory, 'cart.ts') })
+      expect(at).toMatchObject({
+        outcome: 'succeeded',
+        body: { thing: { identity: identityOf(docs, 'cart.ts'), shown: '@docs/cart.ts' } },
+      })
+      const version =
+        at.outcome === 'succeeded' && at.body.thing !== null ? at.body.thing.version : null
+      expect(version).toMatch(/^sha256:/u)
+      const nowhere = await locate(session, { path: join(root, 'never.ts') })
+      expect(nowhere).toEqual({ outcome: 'succeeded', body: { thing: null } })
+      for (const path of [...barred, join(blog.directory, 'none.ts')])
+        expect(await locate(session, { path }), path).toEqual(nowhere)
+      expect(
+        await locate(session, { source: 'workspace', identity: identityOf(blog, 'coupon.md') }),
+      ).toEqual(nowhere)
+
+      await select(docs)
+      const left = (await all(session, 'cart')).map(({ identity }) => identity)
+      expect(left.toSorted()).toEqual(
+        ['cart-made.ts', 'cart.ts', 'fresh/cart-new.ts'].map(path => identityOf(docs, path)),
+      )
+      expect(await locate(session, { path: join(shop.directory, 'src/cart.ts') })).toEqual(nowhere)
+      expect(await readable([join(shop.directory, 'src/cart.ts')])).not.toContain('x\n1')
+
+      const strange = await ask('0'.repeat(64), { words: 'cart' })
+      expect(strange.outcome).not.toBe('succeeded')
+    })
+  },
+)

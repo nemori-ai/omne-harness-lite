@@ -4,7 +4,7 @@ import type { FileAt, FileRange } from '@omne-harness/workspace-contract'
 import {
   WORKSPACE_MENTION_SOURCE,
   workspaceMentionSource,
-  type MentionedFiles,
+  type MentionPorts,
 } from '@omne-harness/workspace-mention-source'
 import { expect, it } from 'vitest'
 
@@ -25,6 +25,7 @@ const given = (...roots: MentionGiven['roots'][number][]): MentionGiven => ({
   tenant: 't' as never,
   session: 's' as never,
   roots,
+  missing: [],
   signal: new AbortController().signal,
 })
 const BOTH = given(root(SHOP, 'shop'), root(DOCS, 'docs-site', { isWritable: false }))
@@ -39,10 +40,11 @@ const REFUSED_READS: Readonly<Record<string, object>> = {
 }
 const reads: string[] = []
 const asked: unknown[] = []
-const files: MentionedFiles<unknown> = {
+const files = {
   look: (async (access: unknown, { path }: FileAt) => {
     asked.push(access)
-    if (path === 'docs') return { kind: 'read', value: { kind: 'directory' } }
+    if (path === 'docs' || path === 'docs/note.md')
+      return { kind: 'read', value: { kind: 'directory' } }
     if (path === 'link') return { kind: 'read', value: { kind: 'link' } }
     if (path === 'secret') return { kind: 'refused', reason: 'no-access' }
     if (path === 'round/passwd') return { kind: 'refused', reason: 'through-link' }
@@ -65,7 +67,37 @@ const files: MentionedFiles<unknown> = {
     return { kind: 'read', value: { version: FILES[path], bytes: TEXT.byteLength, from, part } }
   }) as never,
 }
-const source = workspaceMentionSource(() => files)
+const MOVES = [
+  { kind: 'moved', from: 'old', path: 'new' },
+  { kind: 'moved', from: 'new/note.md', path: 'docs/note.md' },
+  { kind: 'moved', from: 'secret', path: 'src/cart.ts' },
+  { kind: 'moved', from: 'lost.md', path: 'lost-too.md' },
+  { kind: 'moved', from: 'again.md', path: 'src/cart.ts' },
+  { kind: 'written', path: 'again.md' },
+]
+let looksAtMoves = 0
+const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
+  files: () => held as never,
+  names: () => undefined,
+  changes: () => ({
+    since: async (_access, _at, after) => {
+      looksAtMoves++
+      const from = after ?? 0
+      const changes = MOVES.slice(from, from + 1).map(file => ({ files: [file] }))
+      return {
+        kind: 'read',
+        changes: changes as never,
+        position: from + 1,
+        isAll: from + 1 >= MOVES.length,
+        isWhole: true,
+      }
+    },
+  }),
+  attachable: async () => [],
+  canonical: async () => null,
+  withinMs: async () => 1_000,
+})
+const source = workspaceMentionSource(portsOf(files))
 
 const at = (path: string | null, over: Partial<Mention> = {}, workspace = SHOP, name = 'shop') => ({
   source: WORKSPACE_MENTION_SOURCE,
@@ -116,7 +148,6 @@ it.each<readonly [string, Mention, MentionGiven | undefined]>([
   ['that went while it was read', at('left.md'), undefined],
   ['the session may not look at', at('barred.md'), undefined],
   ['whose content the session may not see', at('shut.md'), undefined],
-  ['that is a link', at('link'), undefined],
   ['reached through a link', at('round/passwd'), undefined],
   ['above the workspace', at('../passwd'), undefined],
   ['of a workspace by the copy of another', at('src/cart.ts', {}, DOCS, 'shop'), undefined],
@@ -174,7 +205,7 @@ it('a part of a workspace has its own root on the disk', async () => {
 
 it('what cannot be told now is not told as gone', async () => {
   expect(await told(at('away'))).toMatchObject({ kind: 'unavailable' })
-  const nobody = workspaceMentionSource(() => undefined)
+  const nobody = workspaceMentionSource(portsOf(undefined))
   expect(await nobody.check(BOTH, at('src/cart.ts'))).toMatchObject({ kind: 'unavailable' })
 })
 
@@ -207,4 +238,30 @@ it.each([
   expect(await source.write(odd, at(name), found)).toBe(
     `工作区 ${quoted}，${quoted}，完整路径 "/home/x/${quoted.slice(1)}。`,
   )
+})
+
+it('a link is there, and it is not said to be a directory or to have been compared', async () => {
+  expect(await told(at('link'))).toBe(
+    '工作区 "shop"，"link"，完整路径 "/home/shop/link"。没有核它点名之后变没变过。',
+  )
+})
+
+it('one that is on record as moved is gone, with the name it has now', async () => {
+  const goneTo = async (path: string, as = BOTH) => source.check(as, at(path))
+  expect(await goneTo('old/note.md')).toEqual({
+    kind: 'gone',
+    movedTo: at('docs/note.md').identity,
+  })
+  expect(await goneTo('lost.md')).toEqual({ kind: 'gone' })
+  expect(await goneTo('again.md')).toEqual({ kind: 'gone' })
+  const part = given(root(SHOP, 'shop', { within: 'old', directory: '/home/shop/old' }))
+  expect(await goneTo('old/note.md', part)).toEqual({ kind: 'gone' })
+})
+
+it('of one that may not be seen neither the answer nor what is done for it tells that it is there', async () => {
+  const workFor = async (path: string) => {
+    looksAtMoves = 0
+    return [await source.check(BOTH, at(path)), looksAtMoves]
+  }
+  expect(await workFor('secret')).toEqual(await workFor('never.ts'))
 })

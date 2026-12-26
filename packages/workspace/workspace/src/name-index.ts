@@ -1,0 +1,137 @@
+import { unlessAborted } from '@omne-harness/time-source'
+import {
+  relativePath,
+  type FileNewsListener,
+  type InstanceId,
+  type RelativePath,
+  type WorkspaceContents,
+  type WorkspaceFileNews,
+  type WorkspaceInstances,
+  type WorkspaceNames,
+} from '@omne-harness/workspace-contract'
+import { unavailable } from './gate.ts'
+import { INSTANCE_REPLACED, rootOf, type Root } from './instance-place.ts'
+import { createNameReading, hasWork, newHeld, NotRead, type Held } from './name-reading.ts'
+import { createNameSearching } from './name-searching.ts'
+import { NameTree, parentOf } from './name-tree.ts'
+
+const OPENINGS_KNOWN = 16
+
+export type NameIndexDependencies<P> = Readonly<{
+  instances: Pick<WorkspaceInstances<P>, 'verify'>
+  contents: Pick<WorkspaceContents, 'find' | 'list' | 'stat'>
+  news: Pick<WorkspaceFileNews, 'subscribe'>
+  now: () => number
+  mostBytes: number
+}>
+
+export type NameIndex<P> = WorkspaceNames<P> &
+  Readonly<{
+    forget(instance: InstanceId): void
+    heldBytes(): number
+    close(): void
+  }>
+
+/** The names of the files of instances, held in this process: read at the first search of a root, looked over once at each opening of a list and where news tells of a change; let go of when others need the room, when the instance is no more, and at the end. */
+export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P> {
+  const held = new Map<string, Held>()
+
+  const drop = (key: string, index: Held): void => {
+    index.isDropped = true
+    index.unsubscribe()
+    if (held.get(key) === index) held.delete(key)
+  }
+  const heldBytes = (): number => [...held.values()].reduce((sum, { tree }) => sum + tree.bytes, 0)
+
+  /** Those searched together, or being read, do not put each other out: the one that finds no room is walked. */
+  const isInUse = (other: Held, index: Held): boolean =>
+    other === index || other.working !== null || other.openings.at(-1) === index.openings.at(-1)
+
+  function makeRoom(index: Held, tree: NameTree): void {
+    const isOver = () => heldBytes() + (tree === index.tree ? 0 : tree.bytes) > deps.mostBytes
+    for (const [key, other] of held) {
+      if (!isOver()) return
+      if (!isInUse(other, index)) drop(key, other)
+    }
+    if (isOver() && tree !== index.tree) {
+      index.tree = tree
+      index.isRead = false
+    }
+    if (!isOver()) return
+    index.isWalked = true
+    index.isTooLarge = tree.bytes > deps.mostBytes
+    index.tree = new NameTree(index.start)
+  }
+
+  const { readAll, lookOver, ...reading } = createNameReading({ ...deps, makeRoom })
+  const search = createNameSearching(reading)
+
+  function listenerOf(key: string, index: Held): FileNewsListener {
+    return {
+      changed(change) {
+        if (change === null) index.isStale = true
+        else for (const path of change.files) index.dirty.add(parentOf(path))
+      },
+      closed: () => drop(key, index),
+    }
+  }
+
+  function open(key: string, instance: InstanceId, start: RelativePath, root: Root): Held {
+    const index = newHeld(instance, start, root)
+    index.unsubscribe = deps.news.subscribe(instance, listenerOf(key, index))
+    return index
+  }
+
+  function begin(index: Held, opening: string): void {
+    const at = index.openings.indexOf(opening)
+    if (at < 0) index.isStale ||= index.isRead
+    else index.openings.splice(at, 1)
+    index.openings.push(opening)
+    if (index.openings.length > OPENINGS_KNOWN) index.openings.shift()
+    if (at < 0 && index.isWalked && !index.isTooLarge) index.isWalked = false
+  }
+
+  function work(index: Held): void {
+    if (index.working !== null || !hasWork(index)) return
+    index.working = (index.isRead ? lookOver(index) : readAll(index))
+      .catch((error: unknown) => {
+        index.failure = error
+      })
+      .finally(() => {
+        index.working = null
+      })
+  }
+
+  return {
+    async find(access, at, asked, signal) {
+      const start = relativePath(at.path)
+      if (start === null) return { kind: 'refused', reason: 'bad-path' }
+      const place = await rootOf(deps.instances, access, at)
+      if (place.kind !== 'root') return place
+      const { root, rootIdentity } = place.root
+      const key = JSON.stringify([at.instance, root, rootIdentity, start])
+      const index = held.get(key) ?? open(key, at.instance, start, place.root)
+      index.root = place.root
+      held.delete(key)
+      held.set(key, index)
+      try {
+        begin(index, asked.opening)
+        for (work(index); index.working !== null && !signal.aborted; work(index))
+          await unlessAborted(index.working, signal)
+        if (index.failure !== null) throw index.failure
+        return { kind: 'read', value: await search(index, asked, signal) }
+      } catch (error) {
+        drop(key, index)
+        if (!(error instanceof NotRead)) return unavailable('contents')
+        return error.answer.kind === 'replaced' ? INSTANCE_REPLACED : error.answer
+      }
+    },
+    forget(instance) {
+      for (const [key, index] of held) if (index.instance === instance) drop(key, index)
+    },
+    heldBytes,
+    close() {
+      for (const [key, index] of held) drop(key, index)
+    },
+  }
+}
