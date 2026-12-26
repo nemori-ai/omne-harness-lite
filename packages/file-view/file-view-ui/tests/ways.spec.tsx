@@ -214,6 +214,30 @@ it('a view that throws on what is no text leaves the way to keep the original', 
   expect(document.querySelector('.omne-media-code')).toBeNull()
 })
 
+it('a name that is learned only once the file is open draws it as what it is named', async () => {
+  const w = await world()
+  await w.plug('excalidraw-view', drawing('图'))
+  const { source } = w.open('附件.plain', DRAWING, { mediaType: 'text/plain' })
+  await text()
+  act(() => source.become({ name: '结算.excalidraw' }))
+  await drawn('图 21')
+  act(() => source.become({ origin: '附件' }))
+  await drawn('图 21')
+})
+
+it('with something typed the text stays under another name as well', async () => {
+  const w = await world()
+  await w.plug('excalidraw-view', drawing('图'))
+  const living = await LivingFile.of('结算.txt', 'one\n', { mediaType: 'text/plain' })
+  render(<>{w.viewer.draw({ source: living.source() })}</>)
+  await text()
+  await type(document, 'mine\n')
+  act(() => living.become({ name: '结算.excalidraw' }))
+  await waitFor(() => expect(screen.getByText('结算.excalidraw')).not.toBeNull())
+  expect(document.querySelector('.omne-media-code')?.textContent).toContain('mine')
+  expect(document.querySelector('.drawn')).toBeNull()
+})
+
 it('with something typed the text stays, and says what the file could be drawn as', async () => {
   const w = await world()
   const living = await LivingFile.of('结算.excalidraw', 'one\n', {

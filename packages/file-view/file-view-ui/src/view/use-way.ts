@@ -51,6 +51,8 @@ export type Way = Readonly<{
   turnTo: (view: ViewName) => void
 }>
 
+type Held = Readonly<{ id: number; name: string; now: Choosing<WayToDraw> }>
+
 const keyOf = ({ by, id }: ViewName): string => `${by} ${id}`
 const TEXT_TITLE = '文字与代码'
 const NONE_ASLEEP: AsleepRead = { plugins: [], rest: 'known' }
@@ -88,21 +90,21 @@ export function useWay(asked: Asked): Way {
   const keys = useMemo(() => viewKeysOf({ name, mediaType }), [name, mediaType])
   const read = useSyncExternalStore(offer.watch, () => offer.on(keys))
   const offered = useMemo(() => offeredOf(read, keys), [read, keys])
-  const [held, hold] = useState<Readonly<{ id: number; now: Choosing<WayToDraw> }> | null>(null)
-  const before = held?.id === id ? held.now : null
-  const isByParts = before?.kind === 'view' && before.view.item.reads === 'parts'
-  const toldAsText = useToldAsText(asked, isByParts)
-  const isText = toldAsText !== 'no' && bytes <= maxBytes
+  const [held, hold] = useState<Held | null>(null)
   const isDrafted =
     opened === null
       ? isKept
       : opened.state.kind !== 'clean' && typeof shownContent(opened.state) === 'string'
+  const before = held?.id === id && (held.name === name || isDrafted) ? held.now : null
+  const isByParts = before?.kind === 'view' && before.view.item.reads === 'parts'
+  const toldAsText = useToldAsText(asked, isByParts)
+  const isText = toldAsText !== 'no' && bytes <= maxBytes
   const { now, offer: instead } = goOn(before, offered.ways, {
     picked: desk.picks.of({ name }),
     isText,
     isDrafted,
   })
-  if (before === null || !sameChoosing(before, now)) hold({ id, now })
+  if (before === null || !sameChoosing(before, now)) hold({ id, name, now })
   const [readFor, setReadFor] = useState<number | null>(null)
   const sleeping = useSyncExternalStore(asleep?.watch ?? NOT_WATCHED, () =>
     offered.ways.length > 0 ? NONE_ASLEEP : (asleep?.on(fileViews.name, keys) ?? NONE_ASLEEP),
@@ -112,10 +114,11 @@ export function useWay(asked: Asked): Way {
       const found = offered.ways.find(way => sameView(way, view))
       hold({
         id,
+        name,
         now: found === undefined ? { kind: 'text', isPicked: true } : { kind: 'view', view: found },
       })
     },
-    [id, offered],
+    [id, name, offered],
   )
   const pick = useCallback(
     (view: ViewName): void => {
