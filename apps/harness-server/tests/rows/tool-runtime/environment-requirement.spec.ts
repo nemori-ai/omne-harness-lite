@@ -18,6 +18,7 @@ it.each(['Tools', 'TodoItems', 'Web'] as const)(
       const holder = toolRuntimeHolder(w.fixture.root)
       const environment = createReleaseEnvironment(holder, createReleaseToolIdentity(holder), {
         workspaces: () => undefined,
+        kinds: () => undefined,
         commitAttempts: 4,
         schemaProvider: () => null,
       })

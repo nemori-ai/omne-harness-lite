@@ -1,4 +1,5 @@
 export { createSessionContribution, type SessionContributionInput } from './contribution.ts'
+export { sessionIdentity } from './derivation.ts'
 export { MEMBER_INPUT_SOURCE } from './member-source.ts'
 export { openRequestJournal } from './request-journal.ts'
 export type { QueuedRequest } from './request-queue.ts'
@@ -39,6 +40,8 @@ export type {
   ResourceSelectionReading,
   ResourceSelections,
   SilentMember,
+  HeldReading,
+  Unwritable,
   WorkspaceTargetCheck,
   WorkspaceTargets,
 } from './ports.ts'

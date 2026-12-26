@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { directoryKind } from '@omne-harness/drb/testing'
-import type { DrbServices } from '@omne-harness/drb-contract'
-import { SESSION, caller, dir, domain, member, type Domain } from './world.ts'
+import { directoryKind, storeOnlyFor } from '@omne-harness/drb/testing'
+import type { DrbId, DrbServices } from '@omne-harness/drb-contract'
+import { SESSION, TENANT, caller, dir, domain, member, type Domain } from './world.ts'
 
 const FIRST = 'drb_00000001'
+const ONLY = 'drb_onlyforone' as DrbId
 const NOT_FOUND =
   'did not run: no such DRB. Sending it again will not help. Instead: find lists the DRBs of this tenant.'
 const away = (what: string) =>
   `broke inside: ${what}. This is a fault of the tool, not of your call. Nothing was done.`
 const NO_CONSUMERS = away('nothing adapts the port "consumers" of DRB now')
 const NONE_SELECTED =
-  'this session uses none, so name one: DRB find lists them. DRB use takes one up, DRB create with use makes one'
+  'this session uses none, so name one: DRB find lists them. DRB use takes one up, DRB create with use attaches something without one'
 const drafts = member('files', dir('/drafts'))
 
 /** A domain with one DRB of one directory, made by the caller; `use` makes its session use it. */
@@ -53,6 +54,17 @@ describe('show', () => {
       ['search', 'write', 'send'],
     ])
     expect(await a.ok('show', { drb: id })).toEqual({ head: 'done DRB show', value })
+  })
+
+  it('says of a DRB with directories that Files and Shell work in them, and says no such thing of one without', async () => {
+    const { a } = await oneDrb(true)
+    expect((await a.ok('show')).value.directories).toMatch(
+      /Files and Shell .* in the directories attached/,
+    )
+    const bare = { title: 'bare', purpose: '', scope: '', members: [], request: 'bare' }
+    const { value } = await a.ok('create', bare)
+    const shown = await a.ok('show', { drb: value.drb })
+    expect(shown.value).not.toHaveProperty('directories')
   })
 
   it('answers a DRB that is not there as a refusal the model reads', async () => {
@@ -163,6 +175,24 @@ describe('find', () => {
     })
   })
 
+  it('leaves out those only for one session and says how many, and shows them by their roles when asked', async () => {
+    const { d, a, id } = await oneDrb()
+    const part = (name: string) => ({ ref: dir(`/${name}`), role: { name, purpose: '' } })
+    const members = [part('files'), part('notes')]
+    await storeOnlyFor(d.store, TENANT, ONLY, 'session-9', members)
+    const found = async (params: object) => {
+      const { drbs, ...rest } = (await a.ok('find', params)).value as {
+        drbs: { drb: string; title: string; onlyFor?: string }[]
+      }
+      return { drbs: drbs.map(each => [each.drb, each.title, each.onlyFor]), ...rest }
+    }
+    expect(await found({})).toEqual({ drbs: [[id, 'poster', undefined]], more: false, unnamed: 1 })
+    expect(await found({ unnamed: true, text: 'notes' })).toEqual({
+      drbs: [[ONLY, 'files、notes', 'session-9']],
+      more: false,
+    })
+  })
+
   it('answers unavailable when the storage cannot be read', async () => {
     const { d, a } = await oneDrb()
     d.store.unreadable(true)
@@ -239,15 +269,23 @@ describe('use and leave', () => {
       use: true,
     })
     expect(d.ports.selecting).toEqual([
-      { by: 'agent', consumer: SESSION, drb: id, request: 'call-of-agent' },
-      { by: 'agent', consumer: SESSION, drb: null, request: 'call-of-agent' },
-      { by: 'agent', consumer: SESSION, drb: 'drb_00000002', request: 'call-2' },
+      { by: 'agent', consumer: SESSION, to: { kind: 'drb', drb: id }, request: 'call-of-agent' },
+      { by: 'agent', consumer: SESSION, to: { kind: 'emptied' }, request: 'call-of-agent' },
+      {
+        by: 'agent',
+        consumer: SESSION,
+        to: { kind: 'drb', drb: 'drb_00000002' },
+        request: 'call-2',
+      },
     ])
   })
 
   it('use makes this session use the DRB, leave stops it', async () => {
     const { d, a, id } = await oneDrb()
-    expect(await a.ok('use', { drb: id })).toEqual({ head: 'done DRB use', value: { using: id } })
+    expect(await a.ok('use', { drb: id })).toMatchObject({
+      head: 'done DRB use',
+      value: { using: id },
+    })
     expect(d.ports.selected.get(SESSION)).toBe(id)
     const left = await a.ok('leave')
     expect(left).toMatchObject({ head: 'done DRB leave', value: { left: id } })

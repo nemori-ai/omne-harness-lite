@@ -3,7 +3,10 @@ import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
 import {
   allPendingOf,
+  aroundOf,
+  inUseOf,
   listOf,
+  onlyForOf,
   sqlTxn,
   touchedOf,
   usedByOf,
@@ -18,9 +21,12 @@ export type ReadName = keyof typeof READS
 
 /** Each read of the repository port, by its name. The arguments come from this member's own store adapter. */
 const READS = {
+  request: (port: SqlPort, scope: string, request: string) => sqlTxn(port).request(scope, request),
   get: (port: SqlPort, id: never) => sqlTxn(port).drb(id),
-  live: (port: SqlPort) => sqlTxn(port).live(),
+  around: aroundOf,
+  inUse: inUseOf,
   list: listOf,
+  onlyFor: onlyForOf,
   records: (port: SqlPort, drb: never, after: number, limit: number) =>
     sqlTxn(port).records(drb, after, limit),
   touched: touchedOf,
@@ -30,7 +36,7 @@ const READS = {
   allPending: allPendingOf,
   adoption: (port: SqlPort, key: string) => sqlTxn(port).adoption(key),
   usedBy: usedByOf,
-  usersOf: usersOfDrb,
+  users: usersOfDrb,
   following(port: SqlPort) {
     const txn = sqlTxn(port)
     return { intents: txn.intents(), feeds: txn.feeds(), written: txn.written() }

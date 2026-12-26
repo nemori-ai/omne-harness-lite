@@ -117,12 +117,19 @@ describe('list-background-calls', () => {
       outcome: 'succeeded',
       body: {
         calls: [
-          expect.objectContaining({ id: 'b1', producer, status: 'running', stop: null }),
+          expect.objectContaining({
+            id: 'b1',
+            producer,
+            status: 'running',
+            stop: null,
+            openedIn: { workspace: 'wsp_a', instance: 'wsi_a' },
+          }),
           expect.objectContaining({
             id: 'b2',
             producer: { kind: 'tool', call: 'call-10' },
             label: { intent: 'build', tool: 'Shell', command: 'execute', preview: 'pnpm build' },
             stop: { initiator: 'user', reason: 'not needed', progress: 'accepted' },
+            openedIn: null,
           }),
         ],
       },

@@ -261,6 +261,14 @@ describe('creating the session of a dispatch', () => {
     ],
     ['a DRB', { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }],
     ['nothing any more: all it had was taken away', { ...NOWHERE, emptied: true }],
+    [
+      'a DRB, with a mark taken along',
+      {
+        ...NOWHERE,
+        drb: { drb: 'drb_1', basis: 'in-use@1' },
+        carried: [{ mark: 'root/api/repo#1', name: 'repo' }] as never,
+      },
+    ],
   ] as const satisfies readonly (readonly [string, SessionPlace])[]
   const MODES_OF_DISPATCH = ['spawn', 'delegate', 'handoff', 'workflow'] as const
 
@@ -304,14 +312,17 @@ describe('creating the session of a dispatch', () => {
   it('says where a session works now, with the evidence its owner gave at the check, or why no session can be made there', async () => {
     const { sessions, script, made } = world()
     const at = { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@1' } }
-    script.works.set(PARENT, { kind: 'read', value: work(PARENT, { creation: at as never }) })
-    const now = { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@2' } }
+    const parent = work(PARENT, { creation: at as never })
+    script.works.set(PARENT, { kind: 'read', value: parent })
+    const now = { ...NOWHERE, drb: { drb: 'drb_1', basis: 'in-use@2' }, carried: ['mark'] as never }
     script.place = { kind: 'read', value: { kind: 'usable', place: now } }
     expect(await sessions.placeOf(TENANT, PARENT)).toEqual({
       kind: 'read',
       value: { kind: 'usable', place: placeText(now) },
     })
-    expect(made('checkPlace')).toEqual([{ tenant: LEGAL_TENANT, session: PARENT, place: at }])
+    expect(made('checkPlace')).toEqual([
+      { tenant: LEGAL_TENANT, session: PARENT, place: at, work: parent },
+    ])
     const unusable = { kind: 'unusable', detail: 'the DRB drb_1: it was released' } as const
     script.place = { kind: 'read', value: unusable }
     expect(await sessions.placeOf(TENANT, PARENT)).toEqual({ kind: 'read', value: unusable })

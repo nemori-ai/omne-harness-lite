@@ -351,6 +351,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
               ? null
               : { initiator: 'user' as const, reason: 'not needed', progress: 'accepted' as const },
           lastLine: null,
+          ...(index === 0 ? { openedIn: { workspace: 'wsp_a', instance: 'wsi_a' } } : {}),
         })),
       )
     },

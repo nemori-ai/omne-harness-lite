@@ -68,6 +68,8 @@ export const ScheduleAgentSessionPlanSchema = z.discriminatedUnion('mode', [
       modes: ScheduleAgentModesSchema,
       workspace: ScheduleWorkspaceInputSchema.nullable(),
       drbRef: ref.optional(),
+      /** The marks for reading only the session takes along from the one whose agent arranged the work, each as its owner wrote it. */
+      carried: z.array(z.string().min(1)).optional(),
     })
     .refine(oneResource, ONE_RESOURCE),
   z.strictObject({ mode: z.literal('existing'), sessionRef: ref }),

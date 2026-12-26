@@ -53,16 +53,19 @@ async function canonicalScope(
   effect: FileEffect,
 ): Promise<FilesScope | undefined> {
   const moved = async (root: string) => (await canonicalHostPath(root, true)) ?? null
+  const really = async (named: readonly string[]) =>
+    (await Promise.all(named.map(moved))).filter(root => root !== null)
   const side = scope[effect]
-  const roots = side === undefined ? undefined : await Promise.all([side].flat().map(moved))
+  const roots = side === undefined ? undefined : await really([side].flat())
   const except: ExcludedRoot[] = []
   for (const each of excludedRoots(scope, effect)) {
     const root = await moved(each.root)
     if (root === null) return undefined
-    except.push({ ...each, root })
+    if (each.below === 'all' || each.but === undefined) except.push({ ...each, root })
+    else except.push({ ...each, root, but: await really(each.but) })
   }
   return {
-    ...(roots === undefined ? {} : { [effect]: roots.filter(root => root !== null) }),
+    ...(roots === undefined ? {} : { [effect]: roots }),
     except: { [effect]: except },
   }
 }

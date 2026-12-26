@@ -148,6 +148,9 @@
     "packages/plugin/plugin-ui/src/view/operator-section.tsx | 同意并装上": {
       "primary": 1
     },
+    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
+      "name": 1
+    },
     "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
       "commit": 1
     },
@@ -172,11 +175,32 @@
     "packages/session/session-ui/src/view/archived-line.tsx | 恢复": {
       "commit": 1
     },
+    "packages/session/session-ui/src/view/attached-chips.tsx | {label}": {
+      "name": 1
+    },
+    "packages/session/session-ui/src/view/attached-line.tsx | 先不改": {
+      "choice": 1
+    },
+    "packages/session/session-ui/src/view/attached-line.tsx | 复制一份只给这里": {
+      "choice": 1
+    },
+    "packages/session/session-ui/src/view/attached-line.tsx | 大家一起改": {
+      "choice": 1
+    },
+    "packages/session/session-ui/src/view/attached-line.tsx | 收起/列出全部": {
+      "name": 1
+    },
     "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {view.calls.length} 项在跑": {
       "name": 1
     },
     "packages/session/session-ui/src/view/composer.tsx | 按原样发送": {
       "commit": 1
+    },
+    "packages/session/session-ui/src/view/placeless-notice.tsx | 以它为主再建": {
+      "choice": 1
+    },
+    "packages/session/session-ui/src/view/placeless-notice.tsx | 再试一次": {
+      "choice": 1
     },
     "packages/session/session-ui/src/view/preview-tab-strip.tsx | {title(tab)}": {
       "name": 1
@@ -184,7 +208,7 @@
     "packages/session/session-ui/src/view/preview.tsx | 回到 {children}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place}": {
+    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place.words} ${…}": {
       "primary": 1
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {
@@ -216,9 +240,6 @@
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
       "primary": 1
-    },
-    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
-      "name": 1
     }
   }
 }

@@ -9,6 +9,7 @@ const WORK_TOOLS: readonly string[] = [
   'Agents',
   'DynamicWorkflow',
   'DRB',
+  'SwitchWorkspace',
   ...officialTools()
     .filter(({ forTheWork }) => forTheWork === true)
     .map(({ name }) => name),

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { targetKey } from '@omne-harness/drb-contract'
+import { targetKey, type Actor } from '@omne-harness/drb-contract'
 import { campaign, mailKind, SESSION, target, thread, whole } from './mail-world.ts'
 import { SESSION_SIDE } from '../src/testing/index.ts'
-import { AGENT, ASKER, follow, PERSON, TENANT, valueOf, world } from './world.ts'
+import { ASKER, follow, PERSON, TENANT, valueOf, world } from './world.ts'
 
+const NEXT: Actor = { kind: 'agent', principal: 'p', consumer: 'session-2' }
 const ALL = [target('t1'), target('t2')]
 type Campaign = Awaited<ReturnType<typeof campaign>>
 const NOT_YET = { kind: 'unavailable', reason: 'session-2 is not created yet' } as const
@@ -21,7 +22,7 @@ function goesOn(w: Campaign): void {
   for (const session of ['session-1', 'session-2'])
     w.ports.lines.set(session, { kind: 'read', value: line })
 }
-const settle = (w: Campaign) => w.services.outbox.settle(TENANT, 'subscriptions')
+const settle = (w: Campaign) => w.services.outbox.settle(TENANT, { kind: 'subscriptions' })
 const moved = (w: Campaign, session: string, to: Campaign['id'] | null) =>
   w.services.use.moved(ASKER, SESSION_SIDE, session, to)
 const followers = async (w: Campaign) =>
@@ -41,7 +42,7 @@ describe('a session that hands its work on goes on following what the work follo
 
   it('ends them when the session that goes on stops reaching the DRB', async () => {
     const w = await handedOn()
-    valueOf(await w.services.use.leave(ASKER, AGENT, 'session-2', 'l1'))
+    valueOf(await w.services.use.leave(ASKER, NEXT, 'session-2', 'l1'))
     expect([await settle(w), w.stands('session:session-1')]).toEqual([{ kind: 'done' }, []])
     expect((await w.rows()).intents).toEqual([])
   })

@@ -267,7 +267,7 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
       keys: at('global', 'Mod+Shift+F'),
       run: () => deps.show(deps.pages.search),
     }),
-    ui('session.workspaces', '换工作区', MOVING, 24, {
+    ui('session.workspaces', '换或挂工作区', MOVING, 24, {
       keys: at('global', 'Mod+O'),
       slash: '/workspace',
       ...workspaceChoice(deps),

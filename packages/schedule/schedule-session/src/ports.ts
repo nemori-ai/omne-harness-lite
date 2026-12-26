@@ -10,6 +10,7 @@ export type CreationOfJob = Readonly<{
   modes: NewSession['modes']
   workspace: NewSession['workspace']
   drb: string | null
+  carried: readonly string[]
   parent: string | null
 }>
 

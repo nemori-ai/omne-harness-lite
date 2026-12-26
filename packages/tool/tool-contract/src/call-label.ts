@@ -12,6 +12,8 @@ export type ToolCallLabel = Readonly<{
   preview: string
   /** What the tool says of the way this call goes, true however it turns out. */
   note?: string
+  /** The workspace it starts a command in; left out when it starts none, or it cannot be told which. */
+  openedIn?: Readonly<{ workspace: string; instance: string }>
 }>
 
 /** The upper bound of the action preview in code points. */
@@ -79,5 +81,8 @@ export const toolCallLabel: Check<ToolCallLabel> = record(
     command: nullable(filled),
     preview: within(PREVIEW_MAX_CHARS, text),
   },
-  { note: within(NOTE_MAX_CHARS, filled) },
+  {
+    note: within(NOTE_MAX_CHARS, filled),
+    openedIn: record({ workspace: filled, instance: filled }),
+  },
 )

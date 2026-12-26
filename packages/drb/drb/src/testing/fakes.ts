@@ -1,6 +1,4 @@
 import type {
-  Actor,
-  Consumer,
   ConsumerLine,
   Consumers,
   PortAnswer,
@@ -17,18 +15,18 @@ import type {
 } from '@omne-harness/drb-contract'
 import {
   bindDirectoryPath,
+  readsOnly,
   recipientKey,
   wantedKey,
   NO_CONTRIBUTION,
   type Asker,
   type DrbId,
-  type Instant,
   type Json,
   type OperationSpec,
   type ResourceKind,
   type ResourceRef,
-  type TenantId,
 } from '@omne-harness/drb-contract'
+import { fakeConsumers } from './fake-consumers.ts'
 
 const DONE: PortAnswer = { kind: 'done' }
 const read = <T>(value: T) => ({ kind: 'read', value }) as const
@@ -59,6 +57,7 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
   })
   return {
     title: 'Directory',
+    directory: true,
     reference:
       'a directory by its path: {"kind":"workspace","identity":"/drafts","scope":{"path":"sub"}}',
     resolve: async ref =>
@@ -79,7 +78,14 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
     }),
     changes: async () => ({ state: 'query-only', how: 'search reads it again' }),
     contributes: async ref => ({
-      roots: [{ directory: rootOf(ref), scope: { read: [rootOf(ref)], write: [rootOf(ref)] } }],
+      roots: [
+        {
+          directory: rootOf(ref),
+          name: rootOf(ref).split('/').at(-1) ?? '',
+          writable: !readsOnly(ref),
+          scope: { read: [rootOf(ref)], write: readsOnly(ref) ? [] : [rootOf(ref)] },
+        },
+      ],
       layer: [{ key: `guidance:${ref.identity}`, source: ref.identity }],
     }),
     settle: async ref =>
@@ -89,7 +95,6 @@ export function directoryKind(hidden: ReadonlySet<string> = new Set()): Resource
   }
 }
 
-/** A kind that throws on every question. */
 export const brokenKind: ResourceKind = {
   title: 'Broken',
   reference: 'anything: {"kind":"broken","identity":"x"}',
@@ -132,18 +137,8 @@ export type Call = Readonly<{
 /** Who the session side is when it tells DRB that what a consumer reaches changed. */
 export const SESSION_SIDE = Object.freeze({ kind: 'system', component: 'session' } as const)
 
-type Follow = (asker: Asker, consumer: string, to: DrbId | null) => Promise<unknown>
-
 /** Every port of DRB as a double that keeps what it was asked and answers what the test sets. */
 export function fakePorts() {
-  const selected = new Map<string, DrbId | null>()
-  const selecting: Readonly<{
-    by: Actor['kind']
-    consumer: string
-    drb: DrbId | null
-    request: string
-  }>[] = []
-  const idle = new Map<string, Instant | null>()
   const subscribed = new Map<DrbId, Set<string>>()
   const handed: Readonly<{ to: string; input: string; words: string }>[] = []
   const calls: Call[] = []
@@ -164,36 +159,17 @@ export function fakePorts() {
   const lines = new Map<string, PortRead<ConsumerLine>>()
   const lineOf = (consumer: string) =>
     lines.get(consumer) ?? read({ line: consumer, head: consumer })
+  const { consumers: withoutLines, ...sessions } = fakeConsumers(() => answers.select)
+  const consumers: Consumers = {
+    ...withoutLines,
+    lineOf: async (_tenant, consumer) => lineOf(consumer),
+  }
   /** What the session side answers for a handoff, by `<to>/<request key>`; one not set is absent. */
   const fates = new Map<string, PortRead<HandoffStanding>>()
   type Accepted = ((call: string) => Promise<void>) | undefined
-  // What the session adapter does after the session commits a selection: tell DRB what the consumer reaches now.
-  let follower: Follow | null = null
   let nextCall:
     | ((call: Call, id: string, accepted: Accepted) => CallOutcome | Promise<CallOutcome>)
     | null = null
-  const consumers: Consumers = {
-    async using(_tenant: TenantId, drbs: readonly DrbId[]) {
-      const using: Consumer[] = []
-      for (const [ref, at] of selected)
-        if (at !== null && drbs.includes(at)) using.push({ ref, idleSince: idle.get(ref) ?? null })
-      return read(using)
-    },
-    async select(asker, by, consumer, drb, request) {
-      selecting.push({ by: by.kind, consumer, drb, request })
-      if (answers.select.kind !== 'done') return answers.select
-      selected.set(consumer, drb)
-      await follower?.(asker, consumer, drb)
-      return answers.select
-    },
-    selected: async (_tenant, consumer) => {
-      const drb = selected.get(consumer) ?? null
-      return read(
-        drb === null ? { kind: 'none', emptied: selected.has(consumer) } : { kind: 'drb', drb },
-      )
-    },
-    lineOf: async (_tenant, consumer) => lineOf(consumer),
-  }
   const subscriptions: Subscriptions = {
     of: async (_tenant, drb) => read([...(subscribed.get(drb) ?? [])]),
     standing: async (_tenant, drb) => read(legacy.get(drb) ?? []),
@@ -248,14 +224,15 @@ export function fakePorts() {
   const all: DrbPorts = { consumers, subscriptions, handoffs, schedules, programCalls }
   let given: DrbPorts = all
   return {
+    ...sessions,
     ports: () => given,
+    over(ports: Partial<DrbPorts>) {
+      given = { ...all, ...ports }
+    },
     without(...names: readonly (keyof DrbPorts)[]) {
       given = { ...all, ...Object.fromEntries(names.map(name => [name, undefined])) }
     },
-    selected,
     lines,
-    selecting,
-    idle,
     subscribed,
     notified,
     writes,
@@ -268,9 +245,6 @@ export function fakePorts() {
     answers,
     answerCalls(next: typeof nextCall) {
       nextCall = next
-    },
-    follow(next: Follow) {
-      follower = next
     },
   }
 }

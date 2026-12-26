@@ -17,6 +17,7 @@ import {
   ScheduleCreateRequestSchema,
   ScheduleSubscribeRequestSchema,
 } from './commands.ts'
+import { commandAsAsked, definitionCarrying } from './carried.ts'
 export const ScheduleOperationNameSchema = z.enum([
   'schedule.create',
   'schedule.update',
@@ -98,7 +99,10 @@ export function createScheduleOperationIntent(input: ScheduleOperationIntentInpu
       aggregateRef: null,
       payload:
         parsed.kind === 'create'
-          ? { definition: parsed.input.definition, initial: parsed.input.initial }
+          ? {
+              definition: definitionCarrying(parsed.input.definition, []),
+              initial: parsed.input.initial,
+            }
           : { feature: parsed.input.feature, parameters: parsed.input.parameters },
       expectedRevision: meta.expectedRevision,
     }
@@ -112,7 +116,11 @@ export function createScheduleOperationIntent(input: ScheduleOperationIntentInpu
       intent,
     }
   }
-  const { scheduleId, meta: _meta, ...payload } = parsed.input
+  const {
+    scheduleId,
+    meta: _meta,
+    ...payload
+  } = parsed.kind === 'execute' ? commandAsAsked(parsed.input) : parsed.input
   const operation = entityOperation.parse(
     'action' in payload ? `schedule.${payload.action}` : 'schedule.changeSubscription',
   )

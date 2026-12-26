@@ -100,7 +100,10 @@ const decodeRoots: Decoder<string | readonly string[]> = (value, path) =>
   Array.isArray(value) ? decodeArray(decodeNonEmpty)(value, path) : decodeNonEmpty(value, path)
 const decodeExcluded = decodeArray(
   variants('below', {
-    deepest: record({ root: decodeNonEmpty, below: literal('deepest') }),
+    deepest: record(
+      { root: decodeNonEmpty, below: literal('deepest') },
+      { but: decodeArray(decodeNonEmpty), why: decodeNonEmpty },
+    ),
     all: record(
       { root: decodeNonEmpty, below: literal('all') },
       { why: decodeNonEmpty, instead: decodeNonEmpty },

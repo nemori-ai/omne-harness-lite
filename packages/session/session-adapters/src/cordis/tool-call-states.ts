@@ -74,12 +74,13 @@ export function createToolCallStates<P>(input: ToolCallControlInput<P>): Session
       const lastLine =
         'ok' in output && output.ok.kind !== 'none' ? lastLineOf(output.ok.text) : null
       const { state } = looked.ok
-      const { note } = state.label
+      const { note, openedIn } = state.label
       return succeed({
         phase: phaseOf(state),
         stop: stopOf(state),
         lastLine,
         ...(note === undefined ? {} : { note }),
+        ...(openedIn === undefined ? {} : { openedIn }),
       })
     },
   }

@@ -136,7 +136,7 @@ export const goalHost: GoalHost = {
     return 'failure' in read ? undefined : read.ok.modes.collaboration === 'auto-drive'
   },
   initialization: input => contextInitialization(input).initialization,
-  checkedPlace: (ctx, asking, place) => checkedPlace(ctx, asking, place),
+  checkedPlace: (ctx, asking, place, work) => checkedPlace(ctx, asking, place, work),
   async directoryOf(ctx, { principal, tenant }, work) {
     const directories = ctx.get(sessionWorkingDirectoryKey, false)
     const held = await directories?.inForce({ principal, tenant, snapshot: work })
@@ -144,7 +144,7 @@ export const goalHost: GoalHost = {
     const selected = selectedResource(work)
     const nowhere =
       held.state === 'unusable' || (selected.kind === 'none' && selected.why === 'emptied')
-    return { kind: 'read', value: nowhere ? null : held.directory }
+    return { kind: 'read', value: nowhere ? null : (held.directory ?? null) }
   },
 
   async decidedCards(ctx, access) {

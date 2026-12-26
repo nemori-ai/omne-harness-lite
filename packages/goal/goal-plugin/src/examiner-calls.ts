@@ -85,10 +85,10 @@ export function examinerCallsOf(
 
   return {
     reminderWith,
-    async checkPlace({ tenant, session, place }) {
+    async checkPlace({ tenant, session, place, work }) {
       const worker = await asSession(tenant, session)
       if (worker === undefined) return { kind: 'unavailable' }
-      return ports.host.checkedPlace(ctx, worker.at, place)
+      return ports.host.checkedPlace(ctx, worker.at, place, work)
     },
     async create(input) {
       const service = intake()

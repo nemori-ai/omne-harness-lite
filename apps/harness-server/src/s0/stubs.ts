@@ -146,7 +146,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['storage', 'dynamis', 'tenantDomainLookup'],
     phase: 'composition',
   },
-  'drb-session': { provides: [], injects: ['drbPrincipal'], phase: 'composition' },
+  'drb-session': {
+    provides: [],
+    injects: ['drbPrincipal', 'storageSync'],
+    phase: 'composition',
+  },
   'drb-notification': { provides: [], injects: [], phase: 'composition' },
   live: {
     provides: ['liveLegs', 'modelLiveHandshake'],

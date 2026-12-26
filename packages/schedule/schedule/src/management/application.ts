@@ -38,6 +38,7 @@ import {
 import { createScheduleManagementOperationRef, managementValueEqual } from './references.ts'
 import { managementError } from './errors.ts'
 import { decideScheduleManagement } from './decision.ts'
+import { requestCarrying } from './carried.ts'
 import { requestedDefinition, requestedWork, workLetRun } from './definition.ts'
 import { withinReach } from './reach.ts'
 import { workAcceptance } from '../dispatch/carriers.ts'
@@ -186,23 +187,32 @@ async function workRefusal(
 async function prepare(
   dependencies: ScheduleManagementDependencies,
   context: ScheduleCallContext,
-  request: ManagementRequest,
+  asked: ManagementRequest,
   operation: OperationIdentity,
 ): Promise<ManagementDecisionInput | ScheduleDomainError> {
   let current: ScheduleRecord | null = null
-  if (request.kind === 'execute') {
+  if (asked.kind === 'execute') {
     const read = await dependencies.store.readSchedule({
       owner: context.owner,
-      scheduleId: request.input.scheduleId,
+      scheduleId: asked.input.scheduleId,
     })
     if (read.kind !== 'ok') return readError(read, context.requestId, 'not_found')
     current = read.value.value
     if (
       !managementValueEqual(current.view.owner, context.owner) ||
-      current.view.scheduleId !== request.input.scheduleId
+      current.view.scheduleId !== asked.input.scheduleId
     )
       return managementError(context.requestId, 'not_found', 'Schedule was not found in this scope')
   }
+  const before = current?.view.definition ?? null
+  const request = await requestCarrying(dependencies.marks, context, asked, before)
+  if (request === 'unknown')
+    return managementError(
+      context.requestId,
+      'dependency_blocked',
+      'What the session of the caller keeps for reading only cannot be read now',
+      true,
+    )
   const authorized = await dependencies.authorizer.authorize({
     context,
     request,

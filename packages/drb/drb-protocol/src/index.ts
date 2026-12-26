@@ -1,6 +1,7 @@
 export {
   drbProtocol,
   type DrbActorBody,
+  type DrbAttachedBody,
   type DrbAvailabilityBody,
   type DrbBody,
   type DrbEntryBody,
@@ -10,7 +11,9 @@ export {
   type DrbImpactBody,
   type DrbMemberViewBody,
   type DrbOperationBody,
+  type DrbPlaceBody,
   type DrbProtocol,
   type DrbRefusalBody,
+  type DrbSeenBody,
   type DrbViewBody,
 } from './drb-protocol.ts'

@@ -58,6 +58,7 @@ export function actorText(actor: DrbActorBody, say: SessionNaming = sessionById)
 }
 
 const HAN = /[一-鿿]/u
+export const unended = (sentence: string): string => sentence.replace(/。$/u, '')
 
 /** What a person reads of an availability besides its state word; a condition, a next step or a reason written for the model is not shown. */
 export function availabilityText(availability: DrbAvailabilityBody): string | null {

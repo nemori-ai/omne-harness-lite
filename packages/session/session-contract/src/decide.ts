@@ -529,7 +529,7 @@ function decideWorkspaceChange(
     )
   )
     return invalid('declaration.value', 'the original workspace-load item is not ready')
-  const { value, workspaceAttachment, drb, emptied, attached, by, basis } = declaration
+  const { value, workspaceAttachment, drb, emptied, attached, frees = [], by, basis } = declaration
   const refused = judgeSelected({ ...declaration, workspace: value }, workspaceAttachment, {
     workspace: 'declaration.value',
     attachment: 'declaration.workspaceAttachment',
@@ -540,6 +540,8 @@ function decideWorkspaceChange(
   const optsOut = value === null && drb === undefined && emptied === undefined
   if (optsOut && by.who !== 'person')
     return invalid('declaration.by', 'only a person chooses to work without a workspace')
+  if (frees.length > 0 && by.who !== 'person')
+    return invalid('declaration.frees', 'only a person lets go of a mark for reading only')
   if (standsAlready(snapshot, declaration)) return entries([])
   const attachedBefore = attachedWorkspaces(snapshot)
   const entry = {
@@ -550,6 +552,7 @@ function decideWorkspaceChange(
     ...(emptied === undefined ? {} : { emptied }),
     attached,
     ...(attachedBefore === null ? {} : { attachedBefore }),
+    ...(frees.length === 0 ? {} : { frees }),
     by,
     duringRun: snapshot.run.kind === 'active',
     basis,

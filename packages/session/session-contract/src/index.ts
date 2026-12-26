@@ -78,6 +78,7 @@ export type {
   WorkSnapshot,
   AttachedWorkspace,
   SelectedDrb,
+  FreedMark,
   WorkspaceChanger,
   WorkspaceAttachment,
 } from './values.ts'
@@ -290,6 +291,7 @@ export {
   foldTitle,
   isTitle,
 } from './title.ts'
+export { attachedChangeOperation } from './attached-change.ts'
 export { parsePlace, placeOf, placeText, samePlace, type SessionPlace } from './session-place.ts'
 export {
   attachedWorkspaces,
@@ -297,11 +299,11 @@ export {
   type ListedWorkspace,
   writtenAttached,
   selectedResource,
-  workspaceGeneration,
   type NothingSelected,
   type SeenSelection,
   type SelectedResource,
 } from './workspace-selection.ts'
+export { workspaceVisitsNow } from './workspace-visit.ts'
 export {
   handedGraphProblem,
   LOOP_SELECTION_BLOCK,
@@ -544,6 +546,7 @@ export type {
   BackgroundCallStatus,
   BackgroundCallStop,
   BackgroundCallView,
+  OpenedIn,
   StopInitiator,
   StopView,
 } from './background-calls.ts'

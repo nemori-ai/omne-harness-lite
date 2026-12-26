@@ -32,6 +32,7 @@ it('exports on the root only the names members outside the Tool group import, an
     'decodeToolOperationId',
     'describeCall',
     'describeCommandCallRejection',
+    'directoryVisitsOf',
     'encodeResidentKey',
     'encodeToolInvocationRef',
     'encodeToolOperationRef',

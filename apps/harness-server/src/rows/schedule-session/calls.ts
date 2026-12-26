@@ -196,6 +196,9 @@ async function creationOf(
     workspace: placed?.workspace ?? null,
     workspaceAttachment: placed?.attachment ?? null,
     ...(chosen === null ? {} : chosen.place),
+    ...(creation.carried.length === 0
+      ? {}
+      : { carried: creation.carried.map(each => JSON.parse(each) as JsonValue) }),
     modes:
       fixed === undefined
         ? { kind: 'tenant-default', source: tenantDefaults }

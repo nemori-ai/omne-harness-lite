@@ -34,6 +34,7 @@ export {
   type SessionDirectoryProjector,
 } from './committed.ts'
 export {
+  DRB_UNKNOWN,
   SESSION_DIRECTORY,
   SESSION_DIRECTORY_FACT,
   SESSION_DIRECTORY_MIGRATION,

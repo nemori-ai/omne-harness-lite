@@ -38,9 +38,11 @@ describe('the materials', () => {
       { owner: 'session', id: '007-scope-index' },
     ])
     const read = materials.readHandlers.find(item => item.handler === 'session.list')
-    expect(read?.readTables).toEqual(['sl_session_list'])
-    expect(read?.requiresMigrations).toEqual([{ owner: 'session.directory', id: '003-attached' }])
-    expect(read?.maxRowsRead).toBe(1204)
+    expect(read?.readTables).toEqual(['sl_session_list', 'sl_pending_idx'])
+    expect(read?.requiresMigrations).toEqual([
+      { owner: 'session.directory', id: '004-selected-drb' },
+    ])
+    expect(read?.maxRowsRead).toBe(2204)
   })
 })
 

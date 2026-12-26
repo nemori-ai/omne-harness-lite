@@ -34,7 +34,7 @@ import { sessionSideBackgroundCall } from '../parts.ts'
 
 export const BACKGROUND_CALLS = 'background-calls'
 
-function useBackgroundCalls(store: BackgroundCallsStore, tenant: string, session: string) {
+export function useBackgroundCalls(store: BackgroundCallsStore, tenant: string, session: string) {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, session, listener),
     [store, tenant, session],
@@ -49,7 +49,7 @@ const STOPPING = (
 )
 
 /** Running is what this list holds and says nothing; a stop under way says so until the call leaves the list. */
-function stateWord(call: BackgroundCallItem): ReactNode {
+export function stateWord(call: BackgroundCallItem): ReactNode {
   if (call.stop !== null && call.stop.progress !== 'proven') return STOPPING
   switch (call.status) {
     case 'running':
@@ -76,11 +76,29 @@ function stoppedBy(stop: NonNullable<BackgroundCallItem['stop']>): string | null
   return stop.reason === null ? who : `${who}：${stop.reason}`
 }
 
-const titleOf = ({ tool, command, intent }: BackgroundCallItem['label']): string =>
+export const callTitle = ({ tool, command, intent }: BackgroundCallItem['label']): string =>
   intent ?? (command === null ? tool : `${tool} ${command}`)
 
 const drawn = (detail: ReactNode): boolean =>
   Array.isArray(detail) ? detail.length > 0 : detail !== null && detail !== undefined
+
+export function useCallStop(
+  call: BackgroundCallItem,
+  onStop: (call: BackgroundCallItem) => Promise<string | null>,
+) {
+  const [stopping, setStopping] = useState(false)
+  const [said, setSaid] = useState<string | null>(null)
+  const stoppable = call.stop === null && call.status !== 'ended-pending'
+  const stop = (): void => {
+    if (stopping) return
+    setStopping(true)
+    void onStop(call).then(text => {
+      setSaid(text)
+      setStopping(false)
+    })
+  }
+  return { stoppable, stopping, said, stop }
+}
 
 /** One call: a process row that unfolds in place; 停止 is the one action at its end. */
 function CallRow({
@@ -93,19 +111,9 @@ function CallRow({
   readonly detail: ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const [stopping, setStopping] = useState(false)
-  const [said, setSaid] = useState<string | null>(null)
+  const { stoppable, stopping, said, stop } = useCallStop(call, onStop)
   const region = useId()
   const { tool, command, preview } = call.label
-  const stoppable = call.stop === null && call.status !== 'ended-pending'
-  const stop = (): void => {
-    if (stopping) return
-    setStopping(true)
-    void onStop(call).then(text => {
-      setSaid(text)
-      setStopping(false)
-    })
-  }
   return (
     <li
       className="omne-background-call"
@@ -120,7 +128,7 @@ function CallRow({
           onToggle={() => setOpen(was => !was)}
           className="omne-background-call-trigger"
         >
-          <span className="omne-background-call-intent">{titleOf(call.label)}</span>
+          <span className="omne-background-call-intent">{callTitle(call.label)}</span>
           {stateWord(call)}
         </DisclosureTrigger>
         {stoppable ? (

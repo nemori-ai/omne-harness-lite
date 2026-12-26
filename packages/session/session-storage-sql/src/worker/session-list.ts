@@ -1,5 +1,6 @@
 import {
   listedWorkspaces,
+  selectedResource,
   spokenTitle,
   standingOf,
   type HistoryEntry,
@@ -11,6 +12,7 @@ import type { Message } from '@omne-harness/message'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { decodeValue, plainOf } from '../codec.ts'
 import {
+  DRB_UNKNOWN,
   SessionDirectoryExpectedSchema,
   sessionDirectoryExpectedText,
   type SessionDirectoryOperation,
@@ -117,7 +119,7 @@ export function standingColumns(
 }
 
 type Carried = Readonly<{
-  directory?: Readonly<{ attached: string | null }>
+  directory?: Readonly<{ attached: string | null; selected_drb: string }>
   pending: readonly string[]
   scopes: readonly Readonly<{ scope: string; generation: string }>[]
 }>
@@ -188,9 +190,17 @@ function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): str
   return listed === null ? null : JSON.stringify(listed)
 }
 
-export function attachedInState(port: Executor, tenant: string, session: string): string | null {
+function placeColumns(standing: Pick<WorkSnapshot, 'creation' | 'changes'>) {
+  const selected = selectedResource(standing)
+  return {
+    attached: attachedText(standing),
+    selected_drb: selected.kind === 'drb' ? selected.drb : '',
+  }
+}
+
+export function placeInState(port: Executor, tenant: string, session: string) {
   const standing = readPlaceState(port, tenant, session)
-  return standing === null ? null : attachedText(standing)
+  return standing === null ? null : placeColumns(standing)
 }
 
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
@@ -259,10 +269,12 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
-      attached:
-        creation === undefined
-          ? (carried.directory?.attached ?? null)
-          : attachedText({ creation, ...(changes === undefined ? {} : { changes }) }),
+      ...(creation === undefined
+        ? {
+            attached: carried.directory?.attached ?? null,
+            selected_drb: carried.directory?.selected_drb ?? DRB_UNKNOWN,
+          }
+        : placeColumns({ creation, ...(changes === undefined ? {} : { changes }) })),
       pinned_at: pinned,
       background_calls: openCalls(snapshot),
     },

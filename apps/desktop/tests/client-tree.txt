@@ -32,6 +32,8 @@ system
           served:connection.server-points#1  [effective]
         desktop.session-titles
           desktop-session-titles#1  [effective]
+        drb.attached
+          drb-ui#1  [effective]
         drb.choices
           drb-ui#1  [effective]
         file-view.viewer
@@ -243,6 +245,8 @@ system
       desktop.session-titles  [one, closed: grants-itself]
         desktop-session-titles#1  [effective]
     drb
+      drb.attached  [one, closed: grants-itself]
+        drb-ui#1  [effective]
       drb.choices  [one, closed: grants-itself]
         drb-ui#1  [effective]
     file-view
@@ -359,6 +363,8 @@ system
         Ask
           tool-ui#1  [effective]
         Code
+          tool-ui#1  [effective]
+        Files
           tool-ui#1  [effective]
         Shell
           tool-ui#1  [effective]
@@ -856,6 +862,8 @@ system
         tool.call-output
           tool-ui#1  [effective]
         tool.code-card
+          tool-ui#1  [effective]
+        tool.files-call
           tool-ui#1  [effective]
         tool.shell-call
           tool-ui#1  [effective]

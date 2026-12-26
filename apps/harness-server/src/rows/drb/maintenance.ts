@@ -26,7 +26,7 @@ export type DrbMaintenance = Readonly<{
 }>
 
 /** The writes after which a DRB may have to sleep or wake sooner than the last pass said. An operation or a note only moves the instant later. */
-const MOVES_IDLE: readonly DrbWrite[] = ['create', 'adjust', 'sleep', 'close']
+const MOVES_IDLE: readonly DrbWrite[] = ['create', 'adjust', 'sleep', 'close', 'attach']
 
 /** The two loops that keep the DRBs of each tenant this process holds: the idle table, and the settles not finished. A tenant is passed when it is opened, one wait after something that may have made work, and at the instant its last pass named; a tenant with nothing left, or no longer held, is not passed again. Of a tenant another process holds only one thing is done here: the idle table is passed once, one wait after a user of it turned busy in this process, because the holder cannot hear that. */
 export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts): DrbMaintenance {
@@ -67,20 +67,33 @@ export function createDrbMaintenance(time: TimeSource, ports: MaintenancePorts):
     return answer.value
   }
 
+  const selectOwed = async (tenant: TenantId): Promise<number> => {
+    const { outbox } = servicesNow()
+    const pending = await outbox.pending(tenant)
+    if (pending.kind !== 'read') throw new Error(pending.reason)
+    let unanswered = 0
+    for (const item of pending.value) {
+      if (item.kind !== 'select') continue
+      if ((await outbox.settle(tenant, item)).kind !== 'done') unanswered += 1
+    }
+    return unanswered
+  }
+
   const idle = rested<TenantId>(
     time,
     tenant =>
       warned('the DRB idle pass', tenant, async () => {
         if (!ports.holds(tenant)) return 'rest'
+        const unanswered = await selectOwed(tenant)
         const { unread, due, asleep: sleeping } = await tableOf(tenant)
         if ((sleeping ?? 1) > 0) asleep.add(tenant)
         else asleep.delete(tenant)
         if (unread.length > 0) {
-          const left = unread.map(({ drb, reason }) => `${drb} (${reason})`).join(', ')
-          ports.warn(`the DRB idle pass of ${tenant} left as they were ${left}`)
+          const named = unread.map(({ drb, reason }) => `${drb} (${reason})`).join(', ')
+          ports.warn(`the DRB idle pass of ${tenant} left as they were ${named}`)
           return { after: retryMs }
         }
-        if (due === undefined) return { after: retryMs }
+        if (due === undefined || unanswered > 0) return { after: retryMs }
         return due === null ? 'rest' : { at: Date.parse(due) }
       }),
     waits,

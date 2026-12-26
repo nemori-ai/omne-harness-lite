@@ -28,6 +28,7 @@ const oneOf = <const R extends readonly Rule[]>(...rules: R) => ({ kind: 'one-of
 const is = <const K extends string>(value: K) => ({ rule: literal(value) })
 
 const MEMBERS = 64
+const MARKS = 512
 
 const actor = oneOf(
   object({ kind: is('person'), principal: { rule: text } }),
@@ -53,16 +54,18 @@ const life = oneOf(
     by: { rule: actor },
   }),
 )
-/** A deleted DRB keeps its identity with an emptied definition, so its title may be empty. */
+/** What it is shown as: a title, or for one only for a session the roles of its members; empty when it is deleted. */
 const drb = object({
   id: { rule: text },
   definition: {
     rule: object({
       revision: { rule: positive },
       title: { rule: string },
+      onlyFor: { rule: text, optional: true, since: 6 },
       purpose: { rule: string },
       scope: { rule: string },
       members: { rule: atMost(MEMBERS, member) },
+      kept: { rule: atMost(MEMBERS, member), optional: true, since: 6 },
       sleep: { rule: sleep },
     }),
   },
@@ -294,6 +297,76 @@ const impact = object({
 })
 const closed = ruleCodec(object({ drb: { rule: drb }, pending: { rule: array(string) } }))
 
+const seen = oneOf(
+  object({ kind: is('none'), emptied: { rule: boolean } }),
+  object({ kind: is('resource'), ref: { rule: ref } }),
+  object({ kind: is('drb'), drb: { rule: text }, revision: { rule: count } }),
+)
+const titled = { drb: { rule: text }, title: { rule: string } } as const
+/** One workspace attached to a session. `name` is the one its kind gives, or its role while it gives none. `readonly`: a member marks it so; `writable`: something in it may be written. `brought`: the DRB inside that alone changes it. */
+const place = object({
+  ref: { rule: ref },
+  name: { rule: string },
+  role: { rule: role },
+  main: { rule: boolean },
+  readonly: { rule: boolean },
+  writable: { rule: boolean },
+  brought: { rule: nullable(object(titled)) },
+  standing: {
+    rule: oneOf(
+      object({ state: is('usable'), directory: { rule: string } }),
+      object({
+        state: { rule: literal('missing', 'unavailable', 'unread') },
+        reason: { rule: string },
+      }),
+    ),
+  },
+})
+/** What keeps the session from writing. `attached`: false when the place is not attached any more, and keeps being for reading only. A person lets go of it by its `mark`, and says with `set-read-only` that `ref` may be written: without a `ref`, only the session lets go of it. */
+const held = object({
+  mark: { rule: text },
+  name: { rule: string },
+  directories: { rule: array(string) },
+  attached: { rule: boolean },
+  ref: { rule: ref, optional: true },
+  why: { rule: string, optional: true },
+  instead: { rule: string, optional: true },
+})
+const attached = object({
+  seen: { rule: seen },
+  drb: { rule: nullable(object({ ...titled, named: { rule: boolean } })) },
+  places: { rule: array(place) },
+  held: { rule: array(held) },
+})
+const stillReading = object({
+  place: { rule: string },
+  mark: { rule: text },
+  marked: { rule: string },
+  why: { rule: string, optional: true },
+  instead: { rule: string, optional: true },
+})
+/** What every operation on what is attached answers. `along`: the other sessions it changed for. `freed`: the places let go of. `attached`: how it stands since, null when it cannot be read now: read it again. */
+const standing = {
+  changed: { rule: boolean },
+  along: { rule: array(text) },
+  unfinished: { rule: array(string) },
+  freed: { rule: array(string) },
+  still: { rule: array(stillReading) },
+  attached: { rule: nullable(attached) },
+} as const
+const attachment = ruleCodec(object(standing))
+/** Nothing was done. `changed`: something else is attached than what was seen. `shared`: these sessions work with the same DRB, and the person says which `way`. */
+const notYet = ruleCodec(
+  oneOf(
+    object({ kind: is('changed'), attached: { rule: nullable(attached) } }),
+    object({
+      kind: is('shared'),
+      sessions: { rule: array(text) },
+      attached: { rule: nullable(attached) },
+    }),
+  ),
+)
+
 const refusalRule = object({
   code: { rule: text },
   reason: { rule: string },
@@ -301,6 +374,23 @@ const refusalRule = object({
   detail: { rule: parameters, optional: true },
 })
 const refusal = ruleCodec(refusalRule)
+const refusedPlaces = ruleCodec(
+  object({
+    ...refusalRule.fields,
+    places: {
+      rule: atMost(
+        MEMBERS,
+        object({
+          at: { rule: count },
+          code: { rule: text },
+          reason: { rule: string },
+          next: { rule: string },
+        }),
+      ),
+      optional: true,
+    },
+  }),
+)
 const none = ruleCodec(object({}))
 
 const ofTenant = { tenant: { rule: tenant } } as const
@@ -315,8 +405,18 @@ const followed = ruleCodec(
     waiting: { rule: array(string), optional: true, since: 3 },
   }),
 )
-/** `invalid` is a refusal of DRB other than not found; `not-found` is the same answer for absent, deleted and unseen. */
 const refusals = { invalid: refusal, 'not-found': refusal } as const
+
+const ofAttached = { ...ofTenant, session: { rule: text } } as const
+const changing = {
+  ...ofAttached,
+  controlId: { rule: text },
+  seen: { rule: seen },
+  way: { rule: literal('together', 'copy'), optional: true },
+  frees: { rule: atMost(MARKS, text), optional: true },
+} as const
+const onPlace = { ...changing, what: { rule: ref } } as const
+const attachingOutcomes = { succeeded: attachment, conflict: notYet, ...refusals } as const
 
 /** The commands of the tool DRB on the same services. After `unknown` the same body again recalls what became of it. */
 export const drbProtocol = defineProtocol({
@@ -331,6 +431,7 @@ export const drbProtocol = defineProtocol({
           state: { rule: literal('open', 'released') },
           text: { rule: string },
           limit: { rule: pageLimit },
+          unnamed: { rule: boolean, optional: true, since: 6 },
         }),
       ),
       outcomes: {
@@ -338,6 +439,7 @@ export const drbProtocol = defineProtocol({
           object({
             drbs: { rule: array(drb) },
             more: { rule: boolean, optional: true, since: 3 },
+            unnamed: { rule: count, optional: true, since: 6 },
           }),
         ),
         invalid: refusal,
@@ -409,6 +511,7 @@ export const drbProtocol = defineProtocol({
     adjust: {
       ...commit,
       limit: 'input',
+      byPerson: true,
       body: ruleCodec(
         object({
           ...ofDrb,
@@ -439,6 +542,11 @@ export const drbProtocol = defineProtocol({
                 rule: atMost(MEMBERS, object({ id: { rule: text }, role: { rule: role } })),
                 optional: true,
               },
+              readonly: {
+                rule: atMost(MEMBERS, object({ id: { rule: text }, readonly: { rule: boolean } })),
+                optional: true,
+                since: 6,
+              },
             }),
           },
         }),
@@ -450,12 +558,28 @@ export const drbProtocol = defineProtocol({
     },
     use: {
       ...commit,
-      body: ruleCodec(object({ ...ofDrb, session: { rule: text }, controlId: { rule: text } })),
+      byPerson: true,
+      body: ruleCodec(
+        object({
+          ...ofDrb,
+          session: { rule: text },
+          controlId: { rule: text },
+          frees: { rule: atMost(MARKS, text), optional: true, since: 6 },
+        }),
+      ),
       outcomes: { succeeded: none, ...refusals },
     },
     leave: {
       ...commit,
-      body: ruleCodec(object({ ...ofTenant, session: { rule: text }, controlId: { rule: text } })),
+      byPerson: true,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          session: { rule: text },
+          controlId: { rule: text },
+          frees: { rule: atMost(MARKS, text), optional: true, since: 6 },
+        }),
+      ),
       outcomes: { succeeded: ruleCodec(object({ left: { rule: nullable(text) } })), ...refusals },
     },
     subscribe: {
@@ -515,7 +639,6 @@ export const drbProtocol = defineProtocol({
       ),
       outcomes: { succeeded: noted, 'no-change': noted, ...refusals },
     },
-    /** One operation of a member, `<member>.<operation>`; `call` names the call of the target tool. */
     do: {
       ...commit,
       limit: 'input',
@@ -534,12 +657,84 @@ export const drbProtocol = defineProtocol({
         ...refusals,
       },
     },
+    attached: {
+      ...read,
+      since: 6,
+      body: ruleCodec(object(ofAttached)),
+      outcomes: { succeeded: attachment, ...refusals },
+    },
+    attach: {
+      ...commit,
+      since: 6,
+      byPerson: true,
+      body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
+      outcomes: attachingOutcomes,
+    },
+    detach: {
+      ...commit,
+      since: 6,
+      byPerson: true,
+      body: ruleCodec(object(onPlace)),
+      outcomes: attachingOutcomes,
+    },
+    'make-main': {
+      ...commit,
+      since: 6,
+      byPerson: true,
+      body: ruleCodec(object(onPlace)),
+      outcomes: attachingOutcomes,
+    },
+    replace: {
+      ...commit,
+      since: 6,
+      byPerson: true,
+      body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
+      outcomes: attachingOutcomes,
+    },
+    'set-read-only': {
+      ...commit,
+      since: 6,
+      byPerson: true,
+      body: ruleCodec(object({ ...onPlace, readonly: { rule: boolean } })),
+      outcomes: attachingOutcomes,
+    },
+    'for-new-session': {
+      ...commit,
+      since: 6,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          createCallId: { rule: text },
+          places: {
+            rule: atMost(MEMBERS, object({ what: { rule: ref }, readonly: { rule: boolean } })),
+          },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(object({ drb: { rule: text } })),
+        'no-change': ruleCodec(object({ drb: { rule: text } })),
+        ...refusals,
+        invalid: refusedPlaces,
+      },
+    },
+    name: {
+      ...commit,
+      since: 6,
+      body: ruleCodec(
+        object({
+          ...ofAttached,
+          controlId: { rule: text },
+          revision: { rule: positive },
+          title: { rule: text },
+        }),
+      ),
+      outcomes: attachingOutcomes,
+    },
     impact: {
       ...read,
       body: ruleCodec(object({ ...ofDrb, action: { rule: literal('release', 'delete') } })),
       outcomes: { succeeded: ruleCodec(impact), ...refusals },
     },
-    /** Takes effect only on the basis of the impact now; otherwise `invalid` with `impact-changed` and the new basis. */
     release: {
       ...commit,
       body: ruleCodec(object({ ...ofDrb, basis: { rule: text } })),
@@ -574,4 +769,7 @@ export type DrbRemarkBody = RuleValue<typeof remark>
 export type DrbWakingBody = RuleValue<typeof waking>
 export type DrbFateBody = RuleValue<typeof fate>
 export type DrbImpactBody = RuleValue<typeof impact>
+export type DrbSeenBody = RuleValue<typeof seen>
+export type DrbPlaceBody = RuleValue<typeof place>
+export type DrbAttachedBody = RuleValue<typeof attached>
 export type DrbRefusalBody = RuleValue<typeof refusalRule>

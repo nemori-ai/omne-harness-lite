@@ -9,14 +9,25 @@ export {
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
 } from './mode-publication-schema.ts'
-export { SESSION_WORKSPACE_GUIDANCE, type WorkspaceGuidance } from './workspace-guidance.ts'
+export {
+  EARLIER_SESSION_WORKSPACE_GUIDANCES,
+  SESSION_WORKSPACE_GUIDANCE,
+  type GuidedWorkspace,
+  type WorkspaceGuidance,
+} from './workspace-guidance.ts'
 export {
   EARLIER_SESSION_WORKING_DIRECTORIES,
   SESSION_WORKING_DIRECTORY,
   filesReachSchema,
   workingDirectorySchema,
 } from './working-directory-schema.ts'
-export type { DrbRoot, FilesReach, WorkingDirectory } from './working-directory-schema.ts'
+export type {
+  CarriedMark,
+  DrbPlace,
+  FilesReach,
+  Unanswered,
+  WorkingDirectory,
+} from './working-directory-schema.ts'
 export type {
   ClosedCommand,
   SessionModesPublication,

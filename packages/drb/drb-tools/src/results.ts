@@ -29,6 +29,8 @@ const APART: Readonly<Record<string, (refusal: Refusal) => CallFailure>> = {
     now: factsOf(detail) || null,
     read: 'DRB impact',
   }),
+  'changed-since': ({ reason }) => ({ kind: 'stale', why: reason, now: null, read: 'DRB show' }),
+  'only-a-person': ({ reason, next }) => ({ kind: 'denied', why: reason, change: next }),
   'out-of-reach': ({ reason, next }) => ({ kind: 'needs', why: reason, first: next }),
   'refused-by-tool': ({ reason, next }) => ({
     kind: 'refused',

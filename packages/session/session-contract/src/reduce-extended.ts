@@ -129,6 +129,7 @@ function applyWorkspaceChanged(
       ...(entry.drb === undefined ? {} : { drb: entry.drb }),
       ...(entry.emptied === undefined ? {} : { emptied: entry.emptied }),
       attached: entry.attached,
+      ...(entry.frees === undefined ? {} : { frees: entry.frees }),
       by: entry.by,
       basis: entry.basis,
     },

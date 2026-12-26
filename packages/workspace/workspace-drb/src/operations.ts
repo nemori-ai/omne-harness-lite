@@ -29,7 +29,7 @@ type Shape = Readonly<{
   name: string
   summary: string
   command: string
-  /** True: it creates or changes a file in place, so a member that only keeps does not have it. */
+  /** True: it creates or changes a file in place, so only a member to edit has it. */
   changes?: true
   /** False: a path left out means the directory of the member itself. */
   pathRequired: boolean
@@ -220,9 +220,10 @@ function bindVersions(root: string, input: Json): Bound {
   return { ok: true, arguments: { ...page, path: stem.slice(0, slash), pattern, match: 'name' } }
 }
 
+const KEEP = 'keep'
 const versioning = (root: string, now: () => string): readonly OperationSpec[] => [
   {
-    name: 'keep',
+    name: KEEP,
     summary:
       'Keep one version: a new file named by name with the time before its extension; nothing kept is replaced. Give text, or from {member, path} to take a file of another member of this DRB.',
     parameters: {
@@ -262,11 +263,13 @@ const versioning = (root: string, now: () => string): readonly OperationSpec[] =
   },
 ]
 
-export type FileOptions = Readonly<{ keeps: boolean; now(): string }>
+export type MemberUse = 'edits' | 'keeps' | 'reads'
+export type FileOptions = Readonly<{ use: MemberUse; now(): string }>
 
-/** The operations of one workspace member, each handed to the file tool with paths bound under `root`. A member that only keeps has none that creates or changes a file in place. */
+/** The operations of one workspace member, each handed to the file tool with paths bound under `root`. */
 export function fileOperations(root: string, options: FileOptions): readonly OperationSpec[] {
-  const shapes = SHAPES.filter(shape => !(options.keeps && shape.changes === true))
+  const { use, now } = options
+  const shapes = SHAPES.filter(shape => use === 'edits' || shape.changes !== true)
   const plain = shapes.map<OperationSpec>(shape => ({
     name: shape.name,
     summary: shape.summary,
@@ -281,5 +284,6 @@ export function fileOperations(root: string, options: FileOptions): readonly Ope
     effect: 'internal',
     ...(shape.conditions === undefined ? {} : { conditions: shape.conditions }),
   }))
-  return [...plain, ...versioning(root, options.now)]
+  const versions = versioning(root, now).filter(each => use !== 'reads' || each.name !== KEEP)
+  return [...plain, ...versions]
 }

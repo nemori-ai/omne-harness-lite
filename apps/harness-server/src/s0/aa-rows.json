@@ -303,6 +303,7 @@
         "continuityHandoffPrincipal",
         "definitionMappings",
         "sessionModesInstallation",
+        "sessionWorkingDirectory",
         "principalVerifier",
         "principalIssuer"
       ]
@@ -591,6 +592,7 @@
       "names": [
         "definitionMappings",
         "sessionModesInstallation",
+        "sessionWorkingDirectory",
         "dispatchPrincipal"
       ]
     },
@@ -607,7 +609,8 @@
       "names": [
         "definitionMappings",
         "schedulePrincipal",
-        "sessionModesInstallation"
+        "sessionModesInstallation",
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -652,7 +655,10 @@
       "row": "drb-session",
       "names": [
         "drbPrincipal",
-        "sessionWorkPrincipals"
+        "sessionWorkPrincipals",
+        "principalVerifier",
+        "principalIssuer",
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -2425,6 +2431,12 @@
           "scenario": "—"
         },
         {
+          "name": "admitted",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "adoptions",
           "kind": "进程自己的",
           "scope": "进程",
@@ -2492,12 +2504,6 @@
         },
         {
           "name": "places",
-          "kind": "进程自己的",
-          "scope": "进程",
-          "scenario": "—"
-        },
-        {
-          "name": "scopes",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3570,7 +3576,7 @@
           "scenario": "—"
         },
         {
-          "name": "SESSION_REFUSALS",
+          "name": "REFUSALS",
           "kind": "固定的",
           "scope": "进程",
           "scenario": "—"
@@ -3583,6 +3589,12 @@
         },
         {
           "name": "chains",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "held",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"

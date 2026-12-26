@@ -1,14 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import type { WorkFacts } from '../../../src/rows/drb-session/consumers.ts'
+import type { DrbId } from '@omne-harness/drb-contract'
+import type { SessionStands } from '../../../src/rows/drb-session/session-side.ts'
 import { followReach, reachOf } from '../../../src/rows/drb-session/reach.ts'
 
-const facts = (selection: string | null, archived = false): WorkFacts => ({
-  selection:
-    selection === null
-      ? { kind: 'none', why: 'opted-out' }
-      : { kind: 'drb', drb: selection, basis: `${selection}@1` },
+const facts = (drb: string | null, archived = false): SessionStands => ({
+  kind: 'there',
   archived,
   busy: false,
+  selected: drb === null ? { kind: 'none', emptied: false } : { kind: 'drb', drb: drb as DrbId },
 })
 
 describe('what a session reaches when a committed batch may have changed it', () => {
@@ -20,6 +19,7 @@ describe('what a session reaches when a committed batch may have changed it', ()
       [['session.unarchived'], facts('drb_b'), 'drb_b'],
       [['session.archived'], facts('drb_b', true), null],
       [['session.workspace-changed'], facts('drb_b', true), null],
+      [['session.archived'], { kind: 'absent' }, null],
       [['run.terminal'], facts('drb_b'), undefined],
     ] as const
     expect(cases.map(([kinds, work]) => reachOf(kinds, work))).toEqual(cases.map(each => each[2]))
@@ -38,9 +38,11 @@ describe('following what sessions reach', () => {
     const read: string[] = []
     const reads = {
       system: 'drb',
-      readWork: async (_tenant: unknown, session: string) => {
-        read.push(session)
-        return undefined
+      session: {
+        stands: async (_tenant: unknown, session: string) => {
+          read.push(session)
+          return { kind: 'unavailable', reason: 'away' }
+        },
       },
     } as unknown as Parameters<typeof followReach>[1]
     followReach(ctx, reads, { kind: 'system', component: 'drb' })

@@ -31,6 +31,7 @@ import type {
   RunStanding,
   RunTerminal,
   AttachedWorkspace,
+  FreedMark,
   WorkspaceChanger,
   SessionCreation,
   ResidentAdoption,
@@ -256,6 +257,7 @@ export type SessionEntry =
       emptied?: true
       attached: readonly AttachedWorkspace[]
       attachedBefore?: readonly AttachedWorkspace[]
+      frees?: readonly FreedMark[]
       by: WorkspaceChanger
       duringRun: boolean
       basis: DurableEvidence

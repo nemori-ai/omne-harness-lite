@@ -268,6 +268,7 @@ describe('start', () => {
           },
           workspace: null,
           drb: null,
+          carried: [],
           parent: null,
         },
       },
@@ -308,6 +309,18 @@ describe('start', () => {
     const job = jobOf({ work: workOf({ session: WITH_DRB }) })
     expect(await w.executor.start(job)).toMatchObject({ kind: 'started' })
     expect(w.made).toMatchObject([{ creation: { workspace: null, drb: 'drb_1' } }])
+  })
+
+  it('hands the marks the work carries to the session', async () => {
+    const w = world()
+    const session = {
+      ...(workOf() as { session: object }).session,
+      carried: ['root/api/repo#2'],
+    }
+    expect(await w.executor.start(jobOf({ work: workOf({ session }) }))).toMatchObject({
+      kind: 'started',
+    })
+    expect(w.made).toMatchObject([{ creation: { carried: ['root/api/repo#2'] } }])
   })
 
   it('is blocked, saying why, when Session refuses the DRB at the start, and creates nothing else', async () => {

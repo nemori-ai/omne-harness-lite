@@ -538,6 +538,7 @@ function directoryReconcilerOf(
       combinationVersion: input.combinationVersion,
       manifestDigest: input.manifestDigest,
     },
+    leave: unitsOf(input.storage).leaveNow,
     warn: message => ctx.logger('session-storage').warn(message),
   })
 }
@@ -647,8 +648,8 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     listed: listChanges.tell,
     dropped: (tenant, session) => behind.set(`${tenant}\u0000${session}`, [tenant, session]),
   })
-  const unproject = registerSessionProjector(storage, projector.project)
-  ctx.effect(() => unproject, 'session-storage.projection')
+  const project = () => registerSessionProjector(storage, projector.project)
+  ctx.effect(project, 'session-storage.projection')
   const base = storageOptionsOf(ctx, config, {
     storage,
     accessCheck,
@@ -656,7 +657,8 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     owners,
     combination,
   })
-  const reconciling: { current: DirectoryReconciler | undefined } = { current: undefined }
+  const reconciling: { current?: DirectoryReconciler } = {}
+  const swept = Promise.withResolvers<void>()
   const port = tenantLists(
     registeringOnCreate(
       createSessionStorage(base),
@@ -673,8 +675,8 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
     ),
     directory,
     projector.shown,
+    swept.promise,
   )
-  const swept = Promise.withResolvers<void>()
   new SessionTransactionsImpl(ctx, {
     ...port,
     pending: afterFirstSweep(swept.promise, tellingUnheld(storage, port.pending)),
@@ -707,11 +709,8 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new PrincipalBindingsImpl(ctx, bindings)
   const scopeOwners = createSessionScopeOwners({ storage, domains: directory.access })
   new ScopeOwnersImpl(ctx, input => scopeOwners.lookup(input))
-  const searchLog = createSessionSearchLog({
-    storage,
-    domains: directory.access,
-    sessions: sessionDomains,
-  })
+  const reached = { storage, domains: directory.access, sessions: sessionDomains }
+  const searchLog = createSessionSearchLog(reached)
   new HistoryLogImpl(ctx, {
     ...searchLog,
     settle: settleOnSlots(ctx, () => projector.flushHeld()),

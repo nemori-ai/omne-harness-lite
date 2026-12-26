@@ -5,8 +5,11 @@ import type { Message } from '@omne-harness/message'
 import {
   workspaceGuidanceBodySchema,
   WORKSPACE_GUIDANCE_PROVENANCE,
+  scopesListed,
   workspaceGuidanceManifestSchema,
+  type GuidedWorkspace,
   type WorkspaceGuidance,
+  type WorkspaceGuidanceManifest,
   type WorkspaceGuidanceScope,
 } from '../workspace-guidance.ts'
 
@@ -33,7 +36,8 @@ export type GuidanceIndex = Readonly<{
   manifest: BlockId | null
   sources: ReadonlySet<BlockId>
   scopes: readonly WorkspaceGuidanceScope[]
-  sourceScopes: ReadonlyMap<BlockId, WorkspaceGuidanceScope>
+  /** A list of several workspaces belongs to each of them. */
+  sourceScopes: ReadonlyMap<BlockId, readonly WorkspaceGuidanceScope[]>
 }>
 export const emptyGuidanceIndex = (): GuidanceIndex => ({
   manifest: null,
@@ -47,18 +51,18 @@ export function extendGuidanceIndex(
   previous: GuidanceIndex,
   messages: readonly Message[],
   partition: string,
-  authored?: ReadonlyMap<string, WorkspaceGuidanceScope>,
+  authored?: ReadonlyMap<string, readonly WorkspaceGuidanceScope[]>,
 ): GuidanceIndex {
   let manifest = previous.manifest
   let sources: Set<BlockId> | undefined
   let scopes: Map<string, WorkspaceGuidanceScope> | undefined
-  let sourceScopes: Map<BlockId, WorkspaceGuidanceScope> | undefined
-  const remember = (id: BlockId, scope: WorkspaceGuidanceScope) => {
-    if (previous.sourceScopes.has(id)) return
+  let sourceScopes: Map<BlockId, readonly WorkspaceGuidanceScope[]> | undefined
+  const remember = (id: BlockId, whose: readonly WorkspaceGuidanceScope[]) => {
+    if (whose.length === 0 || previous.sourceScopes.has(id)) return
     sourceScopes ??= new Map(previous.sourceScopes)
     scopes ??= new Map(previous.scopes.map(scope => [JSON.stringify(scope), scope]))
-    scopes.set(JSON.stringify(scope), scope)
-    sourceScopes.set(id, scope)
+    for (const scope of whose) scopes.set(JSON.stringify(scope), scope)
+    sourceScopes.set(id, whose)
   }
   for (const message of messages) {
     if (message.role !== 'system_reminder') continue
@@ -72,7 +76,7 @@ export function extendGuidanceIndex(
         if (valid && !previous.sourceScopes.has(part.id)) {
           try {
             const parsed = workspaceGuidanceManifestSchema.safeParse(JSON.parse(part.text))
-            if (parsed.success && parsed.data.scope !== null) remember(part.id, parsed.data.scope)
+            if (parsed.success) remember(part.id, scopesListed(parsed.data))
           } catch {}
         }
       }
@@ -85,7 +89,7 @@ export function extendGuidanceIndex(
         sources.add(part.id)
         try {
           const body = workspaceGuidanceBodySchema.safeParse(JSON.parse(part.text))
-          if (body.success) remember(part.id, body.data.scope)
+          if (body.success) remember(part.id, [body.data.scope])
         } catch {}
       }
     }
@@ -99,38 +103,57 @@ export function extendGuidanceIndex(
 }
 
 export function guidanceBlocks(
-  scope: Exclude<WorkspaceGuidance, { state: 'unavailable' }>,
+  guidance: WorkspaceGuidance,
   history: readonly Message[],
   partition: string,
 ): TextContentBlock[] {
   return missingGuidanceBlocks(
-    scope,
+    guidance,
     extendGuidanceIndex(emptyGuidanceIndex(), history, partition),
     partition,
   )
 }
 
+const key = 'session.workspace-guidance'
+const RULE =
+  'Each AGENTS.md holds for the files below its own directory. The first workspace is the main one: what its AGENTS.md says about no file in particular holds, whatever another one says of that.'
+type Attached = Extract<GuidedWorkspace, { state: 'attached' }>
+const scopeOf = ({ workspace, instance, root }: Attached) => ({ workspace, instance, root })
+const listedIn = ({ sources }: Attached) => sources.map(({ path, digest }) => ({ path, digest }))
+
+function manifestOf({ workspaces }: WorkspaceGuidance): WorkspaceGuidanceManifest {
+  const [only] = workspaces
+  if (only === undefined) return { key, scope: null, sources: [] }
+  if (workspaces.length === 1 && only.state === 'attached' && only.unread === undefined)
+    return { key, scope: scopeOf(only), sources: listedIn(only) }
+  return {
+    key,
+    rule: RULE,
+    workspaces: workspaces.map(each => {
+      const { name } = each
+      if (each.state === 'lacking') return { name, lacking: each.reason }
+      const unread = each.unread?.map(({ path, reason }) => ({ path, reason }))
+      const told = { name, scope: scopeOf(each), sources: listedIn(each) }
+      return unread === undefined ? told : { ...told, unread }
+    }),
+  }
+}
+
 export function missingGuidanceBlocks(
-  scope: Exclude<WorkspaceGuidance, { state: 'unavailable' }>,
+  guidance: WorkspaceGuidance,
   index: GuidanceIndex,
   partition: string,
 ): TextContentBlock[] {
-  const scopeKey = 'session.workspace-guidance'
-  const basis =
-    scope.state === 'attached'
-      ? { workspace: scope.workspace, instance: scope.instance, root: scope.root }
-      : null
-  const sources = scope.state === 'attached' ? scope.sources : []
-  const manifest = block(manifestPrefix, partition, {
-    key: scopeKey,
-    scope: basis,
-    sources: sources.map(({ path, digest }) => ({ path, digest })),
-  })
+  const manifest = block(manifestPrefix, partition, manifestOf(guidance))
   const pending: TextContentBlock[] = []
   if (index.manifest !== manifest.id) pending.push(manifest)
-  for (const source of sources) {
-    const body = block(sourcePrefix, partition, { key: scopeKey, scope: basis, source })
-    if (!index.sources.has(body.id)) pending.push(body)
+  for (const each of guidance.workspaces) {
+    if (each.state === 'lacking') continue
+    const scope = scopeOf(each)
+    for (const source of each.sources) {
+      const body = block(sourcePrefix, partition, { key, scope, source })
+      if (!index.sources.has(body.id)) pending.push(body)
+    }
   }
   return pending
 }
@@ -142,12 +165,13 @@ export function guidanceProvenance(
 ): NonNullable<ModelViewRow['provenance']> {
   const index = extendGuidanceIndex(emptyGuidanceIndex(), [message], partition)
   const grouped = new Map<string, string[]>()
-  for (const [id, scope] of index.sourceScopes) {
-    const key = JSON.stringify(scope)
-    const blocks = grouped.get(key) ?? []
-    blocks.push(id)
-    grouped.set(key, blocks)
-  }
+  for (const [id, whose] of index.sourceScopes)
+    for (const scope of whose) {
+      const key = JSON.stringify(scope)
+      const blocks = grouped.get(key) ?? []
+      blocks.push(id)
+      grouped.set(key, blocks)
+    }
   return [...grouped].map(([key, blocks]) => ({
     owner: WORKSPACE_GUIDANCE_PROVENANCE,
     key,

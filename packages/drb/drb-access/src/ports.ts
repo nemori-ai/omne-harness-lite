@@ -11,8 +11,13 @@ export interface DrbPrincipals {
   callerOf(principal: Principal, tenant: string): Readonly<{ asker: Asker; person: string }>
 }
 
+/** The session a create call makes, told before it is made: the same call names the same one. */
+export interface NewSessions {
+  identityOf(tenant: string, createCallId: string): string
+}
+
 /** The application services of DRB, taken at each call; absent while the DRB row is not there. */
-export type DrbFaces = Pick<DrbServices, 'manage' | 'use' | 'operate' | 'close'>
+export type DrbFaces = Pick<DrbServices, 'manage' | 'use' | 'attached' | 'operate' | 'close'>
 
 /** Tells that the DRBs of a tenant may have changed, with no content. */
 export interface DrbChangeFeed {

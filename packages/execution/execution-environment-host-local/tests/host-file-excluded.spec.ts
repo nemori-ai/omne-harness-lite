@@ -257,6 +257,17 @@ describe('a root allowed below a root left out', () => {
     })
 })
 
+describe('a directory named back below a root left out of writes that are not limited', () => {
+  for (const [name, operation] of Object.entries(writes))
+    it(`gives ${name} back in it, and not beside it below that root`, async () => {
+      const w = await world(at => ({
+        except: { write: [{ ...nested(at.ref), but: [at.draft] }] },
+      }))
+      expect(await operation(w.files, w.draft, w.draft)).toMatchObject(done)
+      expect(await operation(w.files, w.ref, w.ref)).toEqual(refused(name))
+    })
+})
+
 const search = async (f: Files, dir: string, pattern: FileSearchPattern) =>
   f.search({ ...request(dir, await token(dir), 'search'), pattern, recursive: true })
 const INNER = { by: 'text', text: 'inner' } as const

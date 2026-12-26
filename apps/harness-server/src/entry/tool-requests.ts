@@ -49,7 +49,9 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
+import { openedIn } from './opened-in.ts'
 import { sourcedEntriesOf, type SourcedEntries } from './tool-entry-sources.ts'
+import { rootsInDrb } from '../rows/drb-session/call-roots.ts'
 import { currentHeldTool, type CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS, ownLayer } from '../rows/tool-host/held-tools.ts'
 import { toolRuntimeHolder } from '../rows/tool-runtime/holder.ts'
@@ -327,7 +329,10 @@ async function answeredElsewhere(
   return succeed(text == null ? null : { kind: 'answered', text })
 }
 
-function actionOf({ definition, input }: CommandQuestion, command: string | null) {
+function actionOf(
+  { definition, input }: Pick<CommandQuestion, 'definition' | 'input'>,
+  command: string | null,
+) {
   const effective = input.effectiveArguments
   if (definition.name === 'Tools' && command === 'execute') {
     const call = { original: effective, effective, complete: true }
@@ -481,6 +486,30 @@ const pinned = (directory: ToolCallDirectory | undefined): Pinned =>
 type Placed = Readonly<{ kind: 'pinned' }> & Pinned
 const pinnedTo = (directory: ToolCallDirectory): Placed => ({ kind: 'pinned', directory })
 
+export function directoryInDrb({
+  places,
+  directory,
+  files,
+  selections,
+}: Pick<
+  Extract<WorkingDirectory, { state: 'drb' }>,
+  'places' | 'directory' | 'files' | 'selections'
+>): ToolCallDirectory {
+  const roots = rootsInDrb(places)
+  const generation = selections === undefined ? {} : { generation: selections }
+  if (directory !== undefined) return { path: directory, roots, ...generation, files }
+  const main = places.find(place => place.main)
+  const why = main !== undefined && 'reason' in main ? main.reason : 'it gives no directory'
+  const which = main === undefined ? '' : ` ${main.name}`
+  return {
+    path: null,
+    why: `the main workspace${which} cannot be used now (${why}), and no other one takes its place`,
+    roots,
+    ...generation,
+    files,
+  }
+}
+
 export function pinnedDirectory(
   value: WorkingDirectory | null,
 ): Outcome<Placed | ToolCallAnswer, Failure> {
@@ -489,7 +518,8 @@ export function pinnedDirectory(
     const selected = 'drb' in value ? 'DRB' : 'workspace'
     return succeed({ kind: 'answered', text: unusableDirectory(value.reason, selected) })
   }
-  if (value.state === 'default' || value.state === 'drb')
+  if (value.state === 'drb') return succeed(pinnedTo(directoryInDrb(value)))
+  if (value.state === 'default')
     return succeed(pinnedTo({ path: value.directory, roots: [], files: value.files }))
   const id = workspaceCodec.parse(value.workspace)
   if (!id.ok) return unavailable('the working directory names a workspace that is not one')
@@ -498,7 +528,7 @@ export function pinnedDirectory(
     pinnedTo({
       path: directory,
       roots: [{ path: directory, workspace: { id: id.value, instance, root: directory } }],
-      ...(value.generation === undefined ? {} : { generation: value.generation }),
+      ...(value.selections === undefined ? {} : { generation: value.selections }),
       files: value.files,
     }),
   )
@@ -563,6 +593,19 @@ async function targetOf(
   return { definition: target.ok.definition, command: intent.command }
 }
 
+async function openedInOf(
+  ports: Pick<ToolRequestPorts, 'catalog'>,
+  release: Trusted,
+  input: DescribeInput,
+  call: Call,
+  directory: ToolCallDirectory | undefined,
+): Promise<ToolCallLabel['openedIn']> {
+  const action = directory === undefined ? null : actionOf({ ...call, input }, call.command)
+  if (action?.params.kind !== 'object') return undefined
+  const target = await targetOf(ports, release, input, call)
+  return target === null ? undefined : openedIn(target.definition, action.params, directory)
+}
+
 export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolRequests {
   const trusted = (): Outcome<Trusted, Failure> => {
     const release = ports.release()
@@ -624,12 +667,17 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       entry === undefined
         ? undefined
         : await ports.courseOf?.({ definition, effectiveArguments, settings }, access)
+    const started = await openedInOf(ports, release.ok, input, { definition, command }, directory)
     const request: ToolInvokeRequest = {
       ...(input.releaseTarget === undefined ? {} : { releaseTarget: input.releaseTarget }),
       availability: toolAvailabilityReference(availability),
       command,
       arguments: args,
-      label: course === undefined ? label : { ...label, note: course.note },
+      label: {
+        ...label,
+        ...(course === undefined ? {} : { note: course.note }),
+        ...(started === undefined ? {} : { openedIn: started }),
+      },
       ...(course?.course === undefined ? {} : { course: course.course }),
       settings: entry?.settings ?? HELD_TOOL_SETTINGS,
       context: RELEASE_REQUEST_CONTEXT,

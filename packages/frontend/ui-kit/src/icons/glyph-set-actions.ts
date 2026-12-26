@@ -92,6 +92,24 @@ export const ACTION_GLYPHS = {
     ],
     motion: 'turn',
   },
+  swap: {
+    still: [],
+    moving: [
+      brush([
+        [4.6, 9],
+        [12, 8.6],
+        [19, 9],
+        [15, 5],
+      ]),
+      brush([
+        [19.4, 15],
+        [12, 15.4],
+        [5, 15],
+        [9, 19],
+      ]),
+    ],
+    motion: 'turn',
+  },
   send: {
     still: [],
     moving: [

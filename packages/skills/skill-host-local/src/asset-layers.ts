@@ -57,5 +57,6 @@ async function skillLayer(layer: AssetLayerInput, body: VersionBody): Promise<Sk
     if (skill === undefined) return { layer: layer.layer, state: 'unavailable' }
     candidates.push(skill)
   }
-  return { layer: layer.layer, state: 'read', candidates }
+  const lacking = layer.lacking === true ? { lacking: true as const } : {}
+  return { layer: layer.layer, state: 'read', candidates, ...lacking }
 }

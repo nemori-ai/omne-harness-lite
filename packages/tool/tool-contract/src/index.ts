@@ -47,6 +47,7 @@ export type {
   ToolReferenceFailure,
   ToolReferenceRejection,
 } from './reference.ts'
+export { directoryVisitsOf } from './results.ts'
 export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts'
 export type {
   FixedToolRequest,

@@ -125,6 +125,28 @@ describe('select-resource of a workspace, row by row', () => {
     ])
   })
 
+  it('letting go of a mark where nothing is attached keeps it so, and only as long as nothing is', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const answer = await ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+      tenant: ALICE.tenant,
+      session,
+      controlId: 'control-1',
+      resource: null,
+      emptied: true,
+      frees: ['drb_1/m1#1'],
+    })
+    expect(answer).toMatchObject({ outcome: 'succeeded', body: { directory: null } })
+    expect(calls(world, 'change').map(call => call.input)).toEqual([
+      expect.objectContaining({
+        value: null,
+        emptied: true,
+        seen: { kind: 'none', emptied: true },
+        frees: [{ mark: 'drb_1/m1#1', allows: null }],
+      }),
+    ])
+  })
+
   it.each(['not-permitted', 'instance-unavailable'] as const)(
     'a target Workspace refuses (%s) is invalid with its reason and nothing is committed',
     async reason => {
@@ -215,6 +237,57 @@ describe('select-resource of a workspace, row by row', () => {
     )
     world.session.controls.failNext({ kind: 'changed', revision: '9' } as never)
     expect(await select(world, session)).toEqual({ outcome: 'conflict', body: {} })
+  })
+
+  it('selecting the same DRB again lets go of nothing that is attached in it, and of nothing at all while that cannot be told', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const held = ['drb_1/m1#1', 'drb_1/m2#1'].map((mark, at) => ({
+      mark,
+      name: mark,
+      directories: [],
+      attached: at === 0,
+    }))
+    const at = (drb: string) =>
+      world.holdSelection({
+        kind: 'read',
+        selection: { kind: 'drb', drb, basis: 'b' },
+        directory: { state: 'default', directory: '/srv' },
+        attached: [],
+        held,
+        revision: '1',
+      })
+    const again = (controlId: string) =>
+      ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+        tenant: ALICE.tenant,
+        session,
+        controlId,
+        resource: { kind: 'drb', drb: 'drb_1' },
+        frees: held.map(({ mark }) => mark),
+      })
+    const frees = () =>
+      calls(world, 'change').map(call =>
+        ((call.input as { frees?: { mark: string }[] }).frees ?? []).map(({ mark }) => mark),
+      )
+    at('drb_1')
+    await again('a')
+    at('drb_2')
+    await again('b')
+    expect(frees()).toEqual([['drb_1/m2#1'], ['drb_1/m1#1', 'drb_1/m2#1']])
+    world.holdSelection('throw')
+    expect(await again('c')).toEqual({ outcome: 'basis-unavailable' })
+    expect(frees()).toHaveLength(2)
+  })
+
+  it('the marks the person lets go of go with the change, all of what each keeps', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const asked = { tenant: ALICE.tenant, session, resource: TARGET, controlId: 'let-go' }
+    const frees = ['drb_1/m1#1', 'drb_1/m2#bars']
+    await ops(world)['select-resource'](as(loginIdentity(ALICE)), { ...asked, frees })
+    await select(world, session)
+    const told = calls(world, 'change').map(call => (call.input as { frees?: unknown }).frees)
+    expect(told).toEqual([frees.map(mark => ({ mark, allows: null })), undefined])
   })
 
   it('an unconfirmed commit answers unknown; the same control identity is the same operation', async () => {

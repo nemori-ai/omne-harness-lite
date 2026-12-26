@@ -18,7 +18,6 @@ import {
 } from '@omne-harness/tool-host-local/cordis'
 import { admitMaintainer } from '../../entry/execution-authorities.ts'
 import { sourcedEntriesOf, sourceListsName } from '../../entry/tool-entry-sources.ts'
-import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { releaseCurrentDefinitions, releaseOf } from '../../entry/tool-release.ts'
 import { isReleaseToolRequest, isReleaseToolsRequest } from '../../entry/tool-forward-requests.ts'
 import {
@@ -35,6 +34,7 @@ import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
 import { toolChangesKept } from '../workspace/tool-changes.ts'
+import { standingSourcesOf } from './call-standing.ts'
 import { createReleaseEnvironment } from './environment.ts'
 import { createVideoReader } from '@omne-harness/media-adapters'
 import { releaseVideoReader } from '../video-decoder.ts'
@@ -151,7 +151,7 @@ function inputFor(
   const recoveryAccess = createRecoveryAccess()
   admitMaintainer(root, recoveryAccess)
   const environment = createReleaseEnvironment(holder, identity, {
-    workspaces: () => root.get(workspaceInstancesKey, false),
+    ...standingSourcesOf(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
     schemaProvider: () => holder.schemaProvider,
     warn: text => root.logger('tool-runtime').warn(text),

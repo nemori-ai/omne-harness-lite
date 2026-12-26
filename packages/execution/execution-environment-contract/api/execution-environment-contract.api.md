@@ -17,6 +17,7 @@
 - `AcquisitionState` · `lease.d.ts`
 - `AllocationCleanup` · `lease.d.ts`
 - `AllocationFailed` · `lease.d.ts`
+- `AttachedTerminal` · `facilities/terminal.d.ts`
 - `BetweenSegments` · `facilities/command.d.ts`
 - `BindingKind` · `binding.d.ts`
 - `CommandFacility` · `facilities/command.d.ts`
@@ -1354,12 +1355,16 @@ export type TerminalInformation = {
     readonly state: 'idle' | 'running' | 'invalid' | 'closed';
     readonly observedCwd: string;
 };
+export type AttachedTerminal = {
+    readonly terminal: TerminalRef;
+    readonly startedIn: string;
+    readonly observedCwd: string;
+    readonly openedWith?: string;
+};
 export interface TerminalRetention<P> {
     attach(request: FacilityRequest<P> & {
         readonly terminal: TerminalRef;
-    }): Promise<FacilityResult<{
-        readonly terminal: TerminalRef;
-    }>>;
+    }): Promise<FacilityResult<AttachedTerminal>>;
     detach(request: FacilityRequest<P> & {
         readonly terminal: TerminalRef;
     }): Promise<FacilityResult<{
@@ -1377,6 +1382,7 @@ export interface TerminalFacility<P> {
             readonly rows: number;
         };
         readonly retain?: 'scope';
+        readonly openedWith?: string;
     }): Promise<FacilityResult<{
         readonly terminal: TerminalRef;
     }>>;
@@ -1451,6 +1457,8 @@ export type PathStyle = 'posix' | 'windows';
 export type ExcludedRoot = Readonly<{
     root: string;
     below: 'deepest';
+    but?: readonly string[];
+    why?: string;
 }> | Readonly<{
     root: string;
     below: 'all';
@@ -1553,7 +1561,7 @@ export type { ContentCheckedChanges, ExpectedContent, FileBatchOutcome, FileBatc
 export { commandFacility } from './facilities/command.ts';
 export type { BetweenSegments, CommandFacility, CommandOutcome, CommandRetention, CommandRetentionOperation, Containment, OutputChunk, OutputCount, OutputPolicy, OutputSummary, ProcessHandle, ResidueReport, ResidueStopReason, RetainedOutput, RetainedOutputFrom, RetainedProcessInformation, RetainedProcessRef, RetainedStreamTail, } from './facilities/command.ts';
 export { terminalFacility } from './facilities/terminal.ts';
-export type { TerminalFacility, TerminalInformation, TerminalRef, TerminalRetention, TerminalRetentionOperation, } from './facilities/terminal.ts';
+export type { AttachedTerminal, TerminalFacility, TerminalInformation, TerminalRef, TerminalRetention, TerminalRetentionOperation, } from './facilities/terminal.ts';
 export { imagePointOnScreen, screenFacility, screenPointOnDesktop } from './facilities/screen.ts';
 export type { ScreenFacility, ScreenFrame, ScreenId, ScreenInfo, ScreenPoint, ScreenRegion, ScreenSize, } from './facilities/screen.ts';
 export { isProgramEntry, isProgramFailureName, programFacility } from './facilities/program.ts';
@@ -2000,7 +2008,7 @@ export declare function scopeRootOf(scope: FilesScope, effect: FileEffect, path:
 export declare function withinScope(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): boolean;
 export declare function excludedBelow(scope: FilesScope, effect: FileEffect, path: string, style: PathStyle): ExcludedRoot | undefined;
 type SideKey = string | readonly string[] | null;
-type ExcludedKey = Readonly<Record<ExcludedRoot['below'], readonly string[]>> | null;
+type ExcludedKey = Readonly<Record<ExcludedRoot['below'] | 'but', readonly string[]>> | null;
 type FilesScopeKey = readonly [
     read: SideKey,
     write: SideKey,

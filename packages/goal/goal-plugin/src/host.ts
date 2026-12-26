@@ -95,6 +95,7 @@ export type GoalHost = Readonly<{
     ctx: Context,
     asking: Readonly<{ principal: unknown; tenant: TenantId }>,
     place: SessionPlace,
+    work: WorkSnapshot,
   ): Promise<
     | Readonly<{
         kind: 'read'

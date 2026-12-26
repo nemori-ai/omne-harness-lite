@@ -152,7 +152,7 @@ async function opened(fake: FakeClient, answer: object): Promise<void> {
 const line = () => document.querySelector<HTMLElement>('.omne-attached')!
 const chips = () => within(line()).queryAllByRole('button')
 const composer = () => screen.getByRole('textbox', { name: '输入消息' })
-const field = () => screen.getByRole('combobox', { name: '换工作区' })
+const field = () => screen.getByRole('combobox', { name: '换或挂工作区' })
 const rows = () => screen.getAllByRole('option').map(option => option.textContent)
 const active = () => {
   const id = document.activeElement?.getAttribute('aria-activedescendant')
@@ -182,7 +182,7 @@ describe('the line under the composer', () => {
     ['nothing chosen so far, or chosen to work without one', NOWHERE, ['不选工作区'], ''],
     ['all taken away', EMPTIED, ['没有工作区'], '读写都不许；要不限目录，选「不选工作区」'],
     ['one workspace', IN_BLOG, ['blog'], ''],
-    ['a DRB: its title first, then what it brings', IN_DRB, ['写论文', 'blog', 'shop'], ''],
+    ['a DRB: its title first, then what it brings', IN_DRB, ['写论文', 'blog', 'shop 只读'], ''],
     [
       'one that cannot be used',
       selection({
@@ -245,7 +245,7 @@ describe('the line under the composer', () => {
     expect(chips().map(chip => chip.title)).toEqual([
       '这份 DRB 带来下面这几个工作区',
       '/srv/blog',
-      '只读：/srv/shop',
+      '只读，不许改：/srv/shop。命令跑起来之后自己写到哪里，核不到',
     ])
     cleanup()
     const short = await mounted()
@@ -494,7 +494,7 @@ describe('changing where the session works', () => {
     expect(foot()).toContain('已经发出的动作在原来的目录做完')
   })
 
-  it('at a DRB the change says it goes as a whole; the DRB can be opened from any chip, and nothing opens without a place for it', async () => {
+  it('the DRB can be opened from any chip, and nothing opens without a place for it', async () => {
     const place = (drb: string) => ({ page: 'drbs', subject: drb })
     const { fake, shell } = await mounted({ drbPlace: place })
     await opened(fake, IN_DRB)
@@ -512,7 +512,6 @@ describe('changing where the session works', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '换成别的…' }))
     await settle()
     expect(document.activeElement).toBe(field())
-    expect(foot()).toContain('回车：换成它，「写论文」整份换掉')
     cleanup()
 
     const bare = await mounted()

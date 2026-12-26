@@ -4,7 +4,6 @@ import {
   type CapabilityId,
   type Candidate,
   type Evaluation,
-  type Filtered,
   type JsonValue,
 } from '@omne-harness/assets'
 import type { Access } from '@omne-harness/legal-identity'
@@ -44,7 +43,12 @@ export type SkillCandidate = Candidate &
 
 export type SkillLayerInput =
   | Readonly<{ layer: SourceLayer; state: 'not-applicable' | 'unavailable' }>
-  | Readonly<{ layer: SourceLayer; state: 'read'; candidates: readonly SkillCandidate[] }>
+  | Readonly<{
+      layer: SourceLayer
+      state: 'read'
+      candidates: readonly SkillCandidate[]
+      lacking?: true
+    }>
 
 export type Eligibility = 'yes' | 'no' | 'unknown'
 
@@ -149,7 +153,7 @@ function translate(
     case 'unavailable':
       return UNKNOWN
     case 'none':
-      return noWinner(capability, result.filtered, judged)
+      return noWinner(capability, result, judged)
     case 'winner': {
       const winner = judged.get(result.candidate)
       if (winner === undefined) throw new Error('unreachable: the winner is a judged candidate')
@@ -165,7 +169,7 @@ function translate(
 
 function noWinner(
   capability: CapabilityId,
-  filtered: readonly Filtered[],
+  { filtered, lacking }: Extract<Evaluation, { kind: 'none' }>,
   judged: ReadonlyMap<Candidate, Judged>,
 ): Resolution {
   const disabled = filtered.flatMap(out => {
@@ -174,7 +178,8 @@ function noWinner(
   })
   const shown = disabled.findLast(one => one.verdict === 'yes')
   if (shown !== undefined) return standIn(capability, shown.candidate.declared)
-  return disabled.some(one => one.verdict === 'unknown') ? UNKNOWN : NONE
+  const unsure = lacking === true || disabled.some(one => one.verdict === 'unknown')
+  return unsure ? UNKNOWN : NONE
 }
 
 function isLawfulBasis(basis: SkillMaterialBasis, winner: Judged): boolean {

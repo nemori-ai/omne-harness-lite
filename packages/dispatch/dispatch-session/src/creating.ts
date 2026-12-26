@@ -125,7 +125,7 @@ export function createCreating(
       if (work.kind !== 'read' || work.value === null) return UNAVAILABLE
       const at = { tenant: legal, session: sessionId(session) }
       const checked = await calls
-        .checkPlace({ ...at, place: placeOf(work.value) })
+        .checkPlace({ ...at, place: placeOf(work.value), work: work.value })
         .catch(() => UNAVAILABLE)
       if (checked.kind !== 'read') return UNAVAILABLE
       const { value } = checked

@@ -1,5 +1,6 @@
 import type { Aggregate } from './aggregate.ts'
-import type { Change } from './adjust.ts'
+import type { NamedChange } from './change.ts'
+import type { DrbAttached, Given, Lacking, SelectedMember } from './attachment.ts'
 import type { Derived } from './derive.ts'
 import type { Standing } from './lifecycle.ts'
 import type { Calling, Consumer, PortAnswer, PortRead } from './ports.ts'
@@ -15,6 +16,7 @@ import type {
 } from './resource.ts'
 import type {
   Actor,
+  Changed,
   Drb,
   DrbId,
   Instant,
@@ -80,6 +82,16 @@ export type OutboxItem =
       outers?: readonly DrbId[]
     }>
   | Readonly<{ id: string; kind: 'subscriptions'; at: Instant }>
+  | Readonly<{
+      id: string
+      kind: 'select'
+      drb: DrbId
+      consumer: string
+      scope: string
+      request: string
+      by: Actor
+      at: Instant
+    }>
   | Readonly<{ id: string; kind: 'unsubscribe-members'; drb: DrbId; at: Instant }>
   | Readonly<{
       id: string
@@ -92,6 +104,11 @@ export type OutboxItem =
       at: Instant
       outers?: readonly DrbId[]
     }>
+
+/** What DRB settles itself when its turn comes. `select`: a consumer that is still to select the DRB made for it. */
+export type OwnItem =
+  | Readonly<{ kind: 'subscriptions' | 'unsubscribe-members' }>
+  | Extract<OutboxItem, { kind: 'select' }>
 
 export type PendingSettle = Readonly<{
   drb: DrbId
@@ -120,10 +137,9 @@ export type MemberView = Readonly<{
 export type DrbView = Readonly<{
   drb: Drb
   standing: Standing
-  /** Null for a released DRB: its members are listed by its definition and not asked. */
   members: readonly MemberView[] | null
   aggregate: Aggregate | null
-  users: PortRead<readonly Consumer[]>
+  users: PortRead<readonly Omit<Consumer, 'drb'>[]>
   subscribers: PortRead<readonly string[]>
   follows: readonly Follow[]
   recorded: number
@@ -145,12 +161,17 @@ export type DeriveInput = Omit<CreateInput, 'members'> &
   Readonly<{
     from: DrbId
     keep: readonly Readonly<{ member: MemberId; ref?: ResourceRef; role?: Role }>[]
-    /** Holds the source itself as a member; it must be in use. */
     reference: boolean
     add: readonly NewMember[]
   }>
 export type Created = Readonly<{ drb: Drb; recalled: boolean; members: readonly MemberView[] }>
-export type ListQuery = Readonly<{ state: 'open' | 'released'; text: string; limit: number }>
+export type ListQuery = Readonly<{
+  state: 'open' | 'released'
+  text: string
+  limit: number
+  unnamed?: true
+}>
+export type Listed = Readonly<{ drbs: readonly Drb[]; unnamed: number }>
 
 export type DoInput = Readonly<{
   drb: DrbId
@@ -172,14 +193,10 @@ export type ImpactView = Readonly<{
 }>
 export type Closed = Readonly<{ drb: Drb; pending: readonly string[] }>
 
-export type SelectedMember = Readonly<{
-  from: MemberPath
-  ref: ResourceRef
-  role: Role
-  gave: 'something' | 'nothing' | 'no-answer'
-}>
 type Unusable = Readonly<{ state: 'unusable'; reason: string }>
-export type Adopted = (Derived & Readonly<{ state: 'usable'; revision: number }>) | Unusable
+export type Adopted =
+  | (Derived & Readonly<{ state: 'usable'; revision: number; lacking: readonly Lacking[] }>)
+  | Unusable
 export type Selection =
   | (Derived & Readonly<{ state: 'usable'; revision: number; members: readonly SelectedMember[] }>)
   | Unusable
@@ -187,7 +204,7 @@ export type Selection =
 export interface DrbManage {
   kinds(asker: Asker): Promise<Outcome<readonly KindView[]>>
   show(asker: Asker, id: DrbId): Promise<Outcome<DrbView>>
-  list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>>
+  list(asker: Asker, query: ListQuery): Promise<Outcome<Listed>>
   create(asker: Asker, by: Actor, input: CreateInput): Promise<Outcome<Created>>
   derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>>
   adjust(
@@ -195,7 +212,7 @@ export interface DrbManage {
     by: Actor,
     id: DrbId,
     expected: number,
-    change: Change,
+    change: NamedChange,
   ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>>
   history(
     asker: Asker,
@@ -213,6 +230,9 @@ export type FollowInput = Readonly<{
   level?: Level
 }>
 
+/** `left`: the DRB it selected; null when it selected something else, or nothing. */
+export type Left = Readonly<{ changed: boolean; left: DrbId | null }>
+
 export interface DrbUse {
   use(
     asker: Asker,
@@ -220,12 +240,20 @@ export interface DrbUse {
     consumer: string,
     drb: DrbId,
     request: string,
+    frees?: readonly string[],
   ): Promise<Outcome<null>>
-  leave(asker: Asker, by: Actor, consumer: string, request: string): Promise<Outcome<DrbId | null>>
+  leave(
+    asker: Asker,
+    by: Actor,
+    consumer: string,
+    request: string,
+    frees?: readonly string[],
+  ): Promise<Outcome<Left>>
   moved(asker: Asker, by: Actor, consumer: string, to: DrbId | null): Promise<Outcome<null>>
   subscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
   unsubscribe(asker: Asker, input: FollowInput): Promise<Outcome<Followed>>
   standing(asker: Asker, drb: DrbId): Promise<Outcome<Standing>>
+  usersOf(asker: Asker, drb: DrbId): Promise<Outcome<readonly string[]>>
   handoff(
     asker: Asker,
     by: Actor,
@@ -274,8 +302,24 @@ export type Unsettled = Readonly<{
   since: Instant
 }>
 
+export type GivenMark = Readonly<{
+  mark: string
+  ref: ResourceRef
+  name: string
+  attached: boolean
+  gave: Given
+  lets: readonly Given[]
+}>
+
 export interface DrbSelections {
   of(asker: Asker, id: DrbId): Promise<Outcome<Selection>>
+  /** The marks of these DRBs, and those of the ones carried so far that still stand; one that a person took off is not among them. */
+  marks(
+    asker: Asker,
+    drbs: readonly DrbId[],
+    carried: readonly string[],
+  ): Promise<Outcome<readonly GivenMark[]>>
+  changed(asker: Asker, id: DrbId): Promise<Outcome<Changed | null>>
   adopt(asker: Asker, id: DrbId, key: string): Promise<Outcome<Adopted>>
   adopted(asker: Asker, key: string): Promise<Outcome<Adopted | null>>
 }
@@ -283,15 +327,15 @@ export interface DrbSelections {
 export interface DrbOutbox {
   pending(tenant: TenantId): Promise<PortRead<readonly OutboxItem[]>>
   handed(tenant: TenantId, id: string): Promise<PortAnswer>
-  settle(tenant: TenantId, kind: OutboxItem['kind']): Promise<PortAnswer>
+  settle(tenant: TenantId, item: OwnItem): Promise<PortAnswer>
 }
 
-/** The application services of DRB: the one implementation the tool, the protocol and the adapters share. */
 export type DrbServices = Readonly<{
   manage: DrbManage
   use: DrbUse
   operate: DrbOperate
   close: DrbClose
+  attached: DrbAttached
   selection: DrbSelections
   outbox: DrbOutbox
 }>

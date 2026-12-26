@@ -65,6 +65,7 @@ const ICONS = [
   'SendIcon',
   'SettingsIcon',
   'StopIcon',
+  'SwapIcon',
   'TimeIcon',
   'TopicsIcon',
   'TurnIcon',

@@ -2,6 +2,7 @@ import { Service, type Context } from '@deepseek-ai/cordis'
 import {
   DRB_RESOURCES_POINT,
   kindNameSchema,
+  type DrbId,
   type DrbPorts,
   type DrbServices,
   type KindLookup,
@@ -32,6 +33,7 @@ export abstract class DrbService extends Service implements DrbServices {
   abstract readonly use: DrbServices['use']
   abstract readonly operate: DrbServices['operate']
   abstract readonly close: DrbServices['close']
+  abstract readonly attached: DrbServices['attached']
   abstract readonly selection: DrbServices['selection']
   abstract readonly outbox: DrbServices['outbox']
 }
@@ -155,6 +157,10 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 }),
                 title: Object.freeze({ shape: textShape }),
                 describe: Object.freeze({ shape: textShape }),
+                bars: Object.freeze({
+                  shape: Object.freeze({ kind: 'literal', values: [true] }),
+                  optional: true,
+                }),
               }),
             }),
             Object.freeze({
@@ -177,7 +183,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
           ]),
         }),
       }),
-      says: '{ state: "found", title, describe } | { state: "not-found" } | { state: "basis-unavailable", reason }',
+      says: '{ state: "found", title, describe, bars? } | { state: "not-found" } | { state: "basis-unavailable", reason }; bars: true when what it gives may keep other directories from being written, so nothing may be written while that was never told',
     }),
     availability: Object.freeze({
       shape: Object.freeze({
@@ -192,6 +198,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 state: Object.freeze({
                   shape: Object.freeze({ kind: 'literal', values: ['ready'] }),
                 }),
+                unfinished: Object.freeze({ shape: textShape, optional: true }),
               }),
             }),
             Object.freeze({
@@ -202,6 +209,7 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 }),
                 condition: Object.freeze({ shape: textShape }),
                 next: Object.freeze({ shape: textShape }),
+                unfinished: Object.freeze({ shape: textShape, optional: true }),
               }),
             }),
             Object.freeze({
@@ -215,12 +223,13 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
                 }),
                 reason: Object.freeze({ shape: textShape }),
                 lastKnown: Object.freeze({ shape: jsonShape, optional: true }),
+                unfinished: Object.freeze({ shape: textShape, optional: true }),
               }),
             }),
           ]),
         }),
       }),
-      says: '{ state: "ready" } | { state: "missing", condition, next } | { state: "unavailable" | "basis-unavailable", reason }',
+      says: '{ state: "ready" } | { state: "missing", condition, next } | { state: "unavailable" | "basis-unavailable", reason }; unfinished on any of them: one sentence on what is not done in it yet',
     }),
     operations: Object.freeze({
       shape: Object.freeze({
@@ -307,12 +316,14 @@ const RESOURCE_KIND_SHAPE = Object.freeze({
         gives: Object.freeze({
           kind: 'object',
           fields: Object.freeze({
-            roots: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
+            roots: Object.freeze({
+              shape: Object.freeze({ kind: 'array', item: jsonShape }),
+            }),
             layer: Object.freeze({ shape: Object.freeze({ kind: 'array', item: jsonShape }) }),
           }),
         }),
       }),
-      says: '{ roots: { directory, scope }[], layer: { key, source }[] }',
+      says: '{ roots: [], layer: { key, source }[] }; a kind put here gives no directories: register the directory as a workspace and add that',
     }),
     settle: Object.freeze({
       shape: Object.freeze({
@@ -386,7 +397,7 @@ const resourcesContract: Contract = Object.freeze({
   onError:
     'a kind that throws, runs out of time or gives no answer leaves only its member with a basis that is unavailable; a name with two kinds is absent, and so is a kind that does not hold',
   version: 1,
-  revision: 3,
+  revision: 5,
   keys: 'public',
   conformance: 'resourceKindCases in @omne-harness/drb-contract/testing',
   summary:
@@ -402,6 +413,8 @@ export function resourceKindProblem(item: unknown): string | null {
   if (typeof kind['title'] !== 'string') return 'not a resource kind: title is no text'
   if (typeof kind['reference'] !== 'string' || kind['reference'] === '')
     return 'not a resource kind: reference is no text'
+  if (![undefined, true].includes(kind['directory'] as true | undefined))
+    return 'not a resource kind: directory is true or left out'
   const missing = FUNCTIONS.find(name => typeof kind[name] !== 'function')
   return missing === undefined ? null : `not a resource kind: ${missing} is no function`
 }
@@ -414,6 +427,12 @@ function holds(item: unknown): item is ResourceKind {
   if (!checked.has(item)) checked.set(item, resourceKindProblem(item))
   return checked.get(item) === null
 }
+
+/** Which directories an agent may read and write is for the deployment to say: a kind from a layer inside it gives none. */
+const heldIn = ({ item, scope }: Entry): ResourceKind | undefined =>
+  holds(item) && (item.directory === undefined || scope.length === deployment.length)
+    ? item
+    : undefined
 
 /** The point as a tenant reads it now: a key with two kinds, or with a kind that does not hold, is absent. */
 export function resourcesOn(
@@ -429,8 +448,9 @@ export function resourcesOn(
         scopeOf(tenant),
       )
       if (listing.kind !== 'read' || listing.conflicts.length > 0) return { kind: 'absent' }
-      const item = listing.items[0]?.entry.item
-      return holds(item) ? { kind: 'registered', resource: item } : { kind: 'absent' }
+      const entry = listing.items[0]?.entry
+      const resource = entry === undefined ? undefined : heldIn(entry)
+      return resource === undefined ? { kind: 'absent' } : { kind: 'registered', resource }
     },
     list(tenant: TenantId) {
       const listing = list<ResourceKind>(
@@ -440,9 +460,10 @@ export function resourcesOn(
         scopeOf(tenant),
       )
       if (listing.kind !== 'read') return undefined
-      return listing.items.flatMap(({ entry }) =>
-        holds(entry.item) ? [{ name: entry.key, resource: entry.item }] : [],
-      )
+      return listing.items.flatMap(({ entry }) => {
+        const resource = heldIn(entry)
+        return resource === undefined ? [] : [{ name: entry.key, resource }]
+      })
     },
   }
 }
@@ -499,7 +520,6 @@ export abstract class DrbPortsService extends Service {
     this.ctx.effect(() => this.hold(name, port), `drbPorts.attach.${name}`)
   }
 
-  /** Holds a port until the function it returns is called. Two adapters of one port: the later one answers. */
   protected abstract hold<K extends keyof DrbPorts>(
     name: K,
     port: NonNullable<DrbPorts[K]>,
@@ -517,12 +537,14 @@ export const DRB_WRITES = [
   'operation',
   'note',
   'close',
+  'attach',
+  'attachEnd',
   'pending',
   'dropOutbox',
 ] as const
 export type DrbWrite = (typeof DRB_WRITES)[number]
 
-export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite) => void
+export type DrbChangeListener = (tenant: TenantId, write?: DrbWrite, drb?: DrbId) => void
 
 /** Tells that the DRBs of a tenant may have changed, and by which kind of write. It carries no content: who hears it reads again. */
 export abstract class DrbChangesService extends Service {

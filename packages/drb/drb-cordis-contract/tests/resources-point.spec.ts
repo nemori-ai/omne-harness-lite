@@ -149,6 +149,9 @@ describe('the point drb.resources', () => {
     await expect(
       registering('no-reference', 'notes', { ...kind('x'), reference: '' }).await(),
     ).rejects.toThrow('not a resource kind: reference is no text')
+    await expect(
+      registering('directory-no', 'notes', { ...kind('x'), directory: 'no' }).await(),
+    ).rejects.toThrow('not a resource kind: directory is true or left out')
     expect(() => putResourceKind(new Context(), 'notes', null as never)).toThrow(
       'not a resource kind: no object',
     )
@@ -176,5 +179,18 @@ describe('the point drb.resources', () => {
     expect(kinds.lookup('notes', T1)).toEqual({ kind: 'registered', resource: notes })
     expect(kinds.lookup('notes', T2)).toEqual({ kind: 'absent' })
     expect(kinds.lookup('broken', T1)).toEqual({ kind: 'absent' })
+  })
+
+  it('a kind a tenant put gives no directories: the form has no word for it, and one that says so is absent', async () => {
+    const { root, tenantPuts, registering, kinds } = await world()
+    const declared = list<Contract>(root.dynamis.registry(), CATALOG, null, [])
+    if (declared.kind !== 'read') throw new Error('the catalog is not read')
+    const point = declared.items.find(({ entry }) => entry.key === DRB_RESOURCES_POINT)?.entry.item
+    expect(JSON.stringify(point?.item)).not.toContain('"directory"')
+    const gives = { ...kind('Folders'), directory: true as const }
+    await tenantPuts('plugin folders', 'folders', gives, T1).await()
+    await registering('official', 'workspace', gives).await()
+    expect(kinds.lookup('folders', T1)).toEqual({ kind: 'absent' })
+    expect(kinds.list(T1)).toEqual([{ name: 'workspace', resource: gives }])
   })
 })

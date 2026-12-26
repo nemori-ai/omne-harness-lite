@@ -150,10 +150,10 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       const read = await installation.readModes({ principal: as.principal, tenant, session })
       return read.kind === 'read' ? { kind: 'read', value: read.modes } : UNAVAILABLE
     },
-    async checkPlace({ tenant, session, place }) {
+    async checkPlace({ tenant, session, place, work }) {
       const as = await asSession(tenant, session)
       if (typeof as === 'string') return UNAVAILABLE
-      return checkedPlace(ctx, { principal: as.principal, tenant }, place)
+      return checkedPlace(ctx, { principal: as.principal, tenant }, place, work)
     },
     async cancelRun({ tenant, session, operation, run }) {
       const as = await asSession(tenant, session)
