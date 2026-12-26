@@ -667,7 +667,11 @@ describe('agent work in a session that exists, on the release tree', () => {
     'when the round of the Job fails before it says a word, the goal of the Job ends aborted and the Job fails: the input given back to the person does not keep it running',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const refuses: GatewayScript = () => 'refuse'
+      const refuses: GatewayScript = () => ({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { message: 'the scripted model refuses', code: 400 } }),
+      })
       await onReleaseTreeRuns(
         {
           ...TREE,

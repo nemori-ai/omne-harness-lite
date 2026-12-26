@@ -1,8 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type {
+  AttachedWorkspaces,
   ContextCopies,
+  CopyPermissions,
   DispatchReports,
   DispatchSessions,
+  IsolatedCopies,
+  IsolationPorts,
   ReportWaits,
 } from '@omne-harness/dispatch'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -18,6 +22,16 @@ export type DispatchHolder = {
   /** The turn a dispatching session reads its workspace by; undefined when the session cannot be read. */
   turns: DispatcherTurns | null
   defaultModels: DefaultModels | null
+  /** What work in copies of its own needs. The copies and the gates come from their own rows; without them no work is given copies. */
+  workspaces: AttachedWorkspaces | null
+  isolatedCopies: IsolatedCopies | null
+  copyPermissions: CopyPermissions | null
+}
+
+export function isolationOf(holder: DispatchHolder): IsolationPorts | null {
+  const { workspaces, isolatedCopies: copies, copyPermissions: permissions } = holder
+  if (workspaces === null || copies === null || permissions === null) return null
+  return { workspaces, copies, permissions }
 }
 
 /** The route a definition starts its sessions on by default, as a dispatching session sees it: null when it names none, undefined when it cannot be read now. */
@@ -45,6 +59,9 @@ export function dispatchHolder(ctx: Context): DispatchHolder {
     reports: null,
     turns: null,
     defaultModels: null,
+    workspaces: null,
+    isolatedCopies: null,
+    copyPermissions: null,
   }
   holders.set(root, created)
   return created
