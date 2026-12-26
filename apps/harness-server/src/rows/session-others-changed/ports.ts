@@ -20,7 +20,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { workspaceContentsKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { runTimeOf } from '../../entry/time.ts'
-import { sessionFileReadingKey } from '../authorization/file-reading.ts'
+import { sessionFileReadingKey, type ReadingNow } from '../authorization/file-reading.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
@@ -79,7 +79,7 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
       const running = decodeAgentExecutionId(execution)
       if (changes === undefined || !workspace.ok || instance === null) return null
       if (acting === undefined || 'failure' in running) return null
-      let gate: Promise<boolean | 'unavailable'> | undefined
+      let gate: Promise<ReadingNow> | undefined
       const answer = await changes.unheard(
         { principal, tenant },
         { workspace: workspace.value, instance },
@@ -99,7 +99,7 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
             const may = (await gate) ?? 'unavailable'
             if (may === 'unavailable')
               throw new Error('whether it may read files cannot be told now')
-            return may
+            return may === true
           },
         },
       )

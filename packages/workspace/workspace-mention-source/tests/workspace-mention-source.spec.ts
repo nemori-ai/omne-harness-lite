@@ -325,6 +325,15 @@ it('of a session that may not read files now every file is gone, and its workspa
   expect(await untold.check(BOTH, at(null))).toMatchObject({ kind: 'here' })
 })
 
+it('of a session that reads a file only once a person allows it, what a person points at is there, and what the interface adds is not', async () => {
+  const asking = workspaceMentionSource({ ...portsOf(files), mayRead: async () => 'asks-first' })
+  const message = { ...BOTH }
+  const by = (who: Mention['by']) => at('src/cart.ts', { by: who })
+  expect(await asking.check(message, by('interface'))).toEqual({ kind: 'gone' })
+  expect(await asking.check(message, by('person'))).toMatchObject({ kind: 'here' })
+  expect(await source.check(message, by('interface'))).toMatchObject({ kind: 'here' })
+})
+
 it('of one that may not be seen neither the answer nor what is done for it tells that it is there', async () => {
   const workFor = async (path: string) => {
     looksAtMoves = 0

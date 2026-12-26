@@ -470,7 +470,7 @@ describe('a session that may not read files now', () => {
     'i-blog': { files: files('cart.md') },
   }
   const blog = { workspace: wsp(4), instance: 'i-blog', name: 'blog', directory: '/home/blog' }
-  const looking = (mayRead: boolean | 'unavailable') => {
+  const looking = (mayRead: boolean | 'asks-first' | 'unavailable') => {
     const ports = { ...world(instances, [blog]), mayRead: async () => mayRead }
     const source = workspaceMentionSource(ports)
     return (over: Partial<MentionFinding>) => source.find!(given([SHOP, DOCS]), asking(over))
@@ -493,6 +493,11 @@ describe('a session that may not read files now', () => {
     expect(await names({ words: 'shop' })).toEqual(['shop'])
     expect(await names({ within: identity(1, 'shop') })).toEqual([])
     expect((await find({ words: 'blog' })).unattached).toMatchObject([{ holds: null }])
+  })
+
+  it('finds them where reading one is only asked about first', async () => {
+    const { things } = await looking('asks-first')({ words: 'cart' })
+    expect(things.map(({ name }) => name)).toEqual(['cart.ts'])
   })
 
   it('that cannot be told fails, and does not say that there is nothing', async () => {

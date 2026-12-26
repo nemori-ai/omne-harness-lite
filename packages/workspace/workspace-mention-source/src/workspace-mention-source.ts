@@ -151,6 +151,7 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     const at = { workspace: parsed.value, instance: instance as InstanceId, path }
     const reach = await reachFor(given)
     if (reach === null) return UNREAD
+    if (reach.asksFirst && mention.by === 'interface') return GONE
     const looked = await reach.files.look(access, at)
     if (looked.kind !== 'read') {
       const answer = missed(looked)

@@ -79,6 +79,10 @@ it(
           expect(there.stderr.replaceAll('cart.ts', 'never.ts')).toBe(never.stderr)
         }
 
+        await setGate(tree, FILES, 'read', 'ask', 'reading-asked')
+        for (const session of [fresh, used])
+          expect(await found(tree, session, 'cart')).toEqual(['@cart.ts'])
+
         await setGate(tree, FILES, 'read', 'auto', 'reading-again')
         expect(await found(tree, fresh, 'cart')).toEqual(['@cart.ts'])
         const sent = await pointing(tree, fresh, cart())

@@ -62,10 +62,13 @@ async function readOf(
   return { capability, definition, effectiveArguments: READ, gate }
 }
 
-/** Whether the file tool of a session would read for it now without asking anybody, by the same judgement a call of it gets. */
+/** `asks-first` where a person is asked at each read. */
+export type ReadingNow = boolean | 'asks-first' | 'unavailable'
+
+/** Whether the file tool of a session would read for it now, by the same judgement a call of it gets. */
 export function fileReadingOf(ports: FileReadingPorts): SessionFileReading['mayRead'] {
   const { rules, admission, permission } = ports
-  return async (asked: Asked): Promise<boolean | 'unavailable'> => {
+  return async (asked: Asked): Promise<ReadingNow> => {
     if (rules === undefined) return false
     const gate = await readOf(ports, asked)
     if (gate === null || gate === 'unavailable') return gate ?? false
@@ -89,7 +92,7 @@ export function fileReadingOf(ports: FileReadingPorts): SessionFileReading['mayR
     )
     if (judged.kind === 'unavailable') return 'unavailable'
     if (judged.kind === 'undecidable' && judged.passing === true) return 'unavailable'
-    return judged.kind === 'allow'
+    return judged.kind === 'ask' ? 'asks-first' : judged.kind === 'allow'
   }
 }
 
@@ -100,7 +103,7 @@ export const sessionFileReadingKey = 'sessionFileReading'
  * @owner apps/harness-server/src/rows/authorization
  */
 export class SessionFileReading extends Service {
-  readonly mayRead: (asked: Asked) => Promise<boolean | 'unavailable'>
+  readonly mayRead: (asked: Asked) => Promise<ReadingNow>
 
   constructor(ctx: Context, mayRead: SessionFileReading['mayRead']) {
     super(ctx, sessionFileReadingKey)

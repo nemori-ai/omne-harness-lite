@@ -13,7 +13,7 @@ import {
 } from '@omne-harness/workspace-local'
 import type { Attachable, MentionPorts } from '@omne-harness/workspace-mention-source'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
-import { sessionFileReadingKey } from '../authorization/file-reading.ts'
+import { sessionFileReadingKey, type ReadingNow } from '../authorization/file-reading.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { nameOfDirectory } from '../session-access/workspace-targets.ts'
 import { settingReader } from './setting-reader.ts'
@@ -72,10 +72,7 @@ async function addressOf(
   return view.value.instances.find(each => each.instance === instance)?.address ?? null
 }
 
-async function mayRead(
-  ctx: Context,
-  { principal, tenant }: Access<unknown>,
-): Promise<boolean | 'unavailable'> {
+async function mayRead(ctx: Context, { principal, tenant }: Access<unknown>): Promise<ReadingNow> {
   const acting = sessionWorkOf(principal, tenant)?.principal
   if (acting === undefined) return false
   const reading = ctx.get(sessionFileReadingKey, false)

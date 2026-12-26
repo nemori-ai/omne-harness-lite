@@ -5,6 +5,7 @@ import type { MentionPorts } from './ports.ts'
 export type Reach<P> = Readonly<{
   files: NonNullable<ReturnType<MentionPorts<P>['files']>>
   names: WorkspaceNames<P>
+  asksFirst: boolean
 }>
 
 const ABSENT = Object.freeze({ kind: 'absent' as const })
@@ -29,6 +30,7 @@ const NOTHING: Reach<unknown> = Object.freeze({
     known: async () => read(new Set<string>()),
     readable: async () => read(new Set<never>()),
   },
+  asksFirst: false,
 })
 
 /** What the session reaches by its file tools now. Null: it cannot be told. */
@@ -40,5 +42,5 @@ export async function reachOf<P>(
   const may =
     files === undefined || names === undefined ? 'unavailable' : await ports.mayRead(access)
   if (may === 'unavailable' || files === undefined || names === undefined) return null
-  return may ? { files, names } : (NOTHING as Reach<P>)
+  return may === false ? (NOTHING as Reach<P>) : { files, names, asksFirst: may === 'asks-first' }
 }
