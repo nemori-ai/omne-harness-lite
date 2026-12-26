@@ -27,6 +27,7 @@
     "verify:release": "node scripts/verify-release.ts",
     "test:e2e": "playwright test",
     "test:stock": "playwright test --config playwright.stock.config.ts",
+    "test:stock:ready": "node e2e/stock/chrome.ts",
     "typecheck": "tsc -p tsconfig.test.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",

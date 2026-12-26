@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { dirname, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -38,6 +39,18 @@ const STOCK: Alongside = {
   to: 'stock',
 }
 
+const DESKTOP = '@omne-harness/desktop'
+
+/** Whoever installs one of them from the page sees it draw: walked through on the very stock that is packed. */
+const CHECKED_STOCK: Alongside = {
+  ...STOCK,
+  build: [
+    ...STOCK.build,
+    ['exec', 'turbo', 'run', 'build', `--filter=${DESKTOP}`, '--output-logs=errors-only'],
+    ['--filter', DESKTOP, 'run', 'test:stock'],
+  ],
+}
+
 /** The native programs, on the one system that has them. */
 const NATIVE_PROGRAMS: readonly Alongside[] =
   process.platform === 'darwin'
@@ -66,10 +79,34 @@ export const SERVER_ARTIFACT: ArtifactDefinition = {
   alongside: [STOCK, ...NATIVE_PROGRAMS],
 }
 
+/** The one that is released: a plugin in stock that does not do what it is there for stops it. */
+export const RELEASED_ARTIFACT: ArtifactDefinition = {
+  ...SERVER_ARTIFACT,
+  alongside: [CHECKED_STOCK, ...NATIVE_PROGRAMS],
+}
+
+const UNCHECKED = '--unchecked-stock'
+const USAGE = `usage: package-server.sh [${UNCHECKED}] /absolute/new/omne-server.tar.gz
+The plugins in stock are walked through in a Chrome first; ${UNCHECKED} leaves that out, for a server that is not released.
+`
+
+const canCheck = (): boolean =>
+  spawnSync('pnpm', ['--silent', '--filter', DESKTOP, 'run', 'test:stock:ready'], {
+    cwd: repoRoot,
+    stdio: ['ignore', 'ignore', 'inherit'],
+  }).status === 0
+
 if (import.meta.main) {
-  const target = process.argv[2]
-  if (target === undefined || !isAbsolute(target) || !target.endsWith('.tar.gz')) {
-    process.stderr.write('usage: package-server.sh /absolute/new/omne-server.tar.gz\n')
+  const [first, ...rest] = process.argv.slice(2)
+  const isChecked = first !== UNCHECKED
+  const [target, ...more] = isChecked ? [first, ...rest] : rest
+  if (
+    target === undefined ||
+    more.length > 0 ||
+    !isAbsolute(target) ||
+    !target.endsWith('.tar.gz')
+  ) {
+    process.stderr.write(USAGE)
     process.exitCode = 2
   } else if (
     existsSync(target) ||
@@ -78,11 +115,18 @@ if (import.meta.main) {
   ) {
     process.stderr.write('omne-package: the target exists, or its directory does not\n')
     process.exitCode = 1
+  } else if (isChecked && !canCheck()) {
+    process.stderr.write(
+      `omne-package: nothing was packed: the plugins in stock cannot be checked on this machine. A server that is not released can go without: ${UNCHECKED}\n`,
+    )
+    process.exitCode = 1
   } else
-    await packageArtifact(repoRoot, target, SERVER_ARTIFACT).catch((error: unknown) => {
-      process.stderr.write(
-        `omne-package: ${error instanceof Error ? error.message : String(error)}\n`,
-      )
-      process.exitCode = 1
-    })
+    await packageArtifact(repoRoot, target, isChecked ? RELEASED_ARTIFACT : SERVER_ARTIFACT).catch(
+      (error: unknown) => {
+        process.stderr.write(
+          `omne-package: ${error instanceof Error ? error.message : String(error)}\n`,
+        )
+        process.exitCode = 1
+      },
+    )
 }

@@ -155,7 +155,7 @@ test('excalidraw-view：说一句就装上，图当场画出来，画的时候�
     await expect(drawn(page)).toContainText('客户申请退货')
     await expect(drawn(page)).toContainText('Hand drawn')
     await expect(shownFile(page).getByRole('button', { name: '保存' })).toHaveCount(0)
-    expect(told).toContain(`在看  工作区 shop，${FLOW}，完整路径 ${join(shop, FLOW)}。`)
+    expect(told).toContain(`在看  工作区 "shop"，"${FLOW}"，完整路径 "${join(shop, FLOW)}"。`)
     const asked = page.locator('.omne-message[data-role=user]').filter({ hasText: '装一个' })
     await expect(asked).toContainText(`在看 ${FLOW}`)
     await expect(asked).not.toContainText('完整路径')

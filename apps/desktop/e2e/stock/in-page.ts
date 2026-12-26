@@ -1,6 +1,5 @@
 // The page of the app in a browser without a window, on a real server of two workers.
 import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium, type BrowserContext, type Page } from '@playwright/test'
 import type { Asked } from '../../../harness-server/src/lab/model-gateway/asked.ts'
@@ -10,13 +9,10 @@ import {
   tenantOf,
 } from '../../../harness-server/tests/support/protocol-clients.ts'
 import { startLiveStack, streamed } from '../live-stack.ts'
+import { chromeHere, NO_CHROME } from './chrome.ts'
 
 const PAGE = fileURLToPath(new URL('../../dist/standalone/bin.js', import.meta.url))
-const CHROME = [
-  process.env['OMNE_WALK_CHROME'],
-  chromium.executablePath(),
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find(at => at !== undefined && existsSync(at))
+const CHROME = chromeHere()
 
 export const saying = (model: string, content: string) =>
   streamed([
@@ -47,10 +43,7 @@ export const calling = (model: string, id: string, name: string, args: object) =
   ])
 
 export async function pageStand(scripted: (asked: Asked) => ReturnType<typeof streamed>) {
-  if (CHROME === undefined)
-    throw new Error(
-      'not run: no Chrome here; run playwright install chromium, or name one in OMNE_WALK_CHROME',
-    )
+  if (CHROME === undefined) throw new Error(`not run: ${NO_CHROME}`)
   const stack = await startLiveStack(scripted, offer => offer)
   const port = await freePort()
   const host = spawn(process.execPath, [PAGE, '--server', stack.origin, '--port', String(port)], {

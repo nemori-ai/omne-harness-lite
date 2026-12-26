@@ -1,4 +1,7 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -23,7 +26,8 @@ import {
 interface Script {
   stock(given: {
     app: string
-    from: string
+    from?: string
+    cache?: string
     stockItemIn: typeof stockItemIn
     stockEntryOf: typeof stockEntryOf
   }): Promise<readonly string[]>
@@ -151,10 +155,100 @@ describe('making the stock of a release', () => {
     ])
   })
 
+  describe.skipIf(process.platform === 'win32')('what a repository released', () => {
+    const cache = () => join(base, 'cache')
+    const asked = () =>
+      existsSync(join(base, 'asked')) ? readFileSync(join(base, 'asked'), 'utf8').split('\n') : []
+    const told = { path: process.env['PATH'] }
+    afterEach(() => void (process.env['PATH'] = told.path))
+
+    /** A gh that writes down what it is asked, and then does what `does` says. */
+    function gh(does: string): void {
+      mkdirSync(join(base, 'bin'), { recursive: true })
+      writeFileSync(
+        join(base, 'bin', 'gh'),
+        `#!/bin/sh\necho "$1 $2" >> '${base}/asked'\nfor each; do case "$each" in --dir=*) dir="\${each#--dir=}";; esac; done\n${does}\n`,
+        { mode: 0o755 },
+      )
+      process.env['PATH'] = `${join(base, 'bin')}:${told.path ?? ''}`
+    }
+    async function released(): Promise<Readonly<{ archive: string; hex: string }>> {
+      const at = plugin('built', 'good-view')
+      const { version: digest } = await stockItemIn(at)
+      const file = join(base, 'good-view-1.2.0.tar.gz')
+      execFileSync('tar', ['-czf', file, '-C', at, '.'])
+      const hex = createHash('sha256').update(readFileSync(file)).digest('hex')
+      const archive = `sha256:${hex}`
+      agreed([{ name: 'good-view', repository: 'o/r', version: '1.2.0', digest, archive }])
+      gh(`cp '${file}' "$dir/"`)
+      return { archive, hex }
+    }
+    const fetching = () =>
+      stock({ app: join(base, 'app'), cache: cache(), stockItemIn, stockEntryOf })
+
+    it('is fetched once and kept by its digest; what is kept and is another is thrown away and fetched again', async () => {
+      const { hex } = await released()
+      expect(await fetching()).toEqual(['good-view 1.2.0'])
+      expect(await fetching()).toEqual(['good-view 1.2.0'])
+      expect(asked().filter(Boolean)).toEqual(['release download'])
+      const kept = join(cache(), `${hex}.tar.gz`)
+      writeFileSync(kept, 'something else')
+      expect(await fetching()).toEqual(['good-view 1.2.0'])
+      expect(asked().filter(Boolean)).toEqual(['release download', 'release download'])
+      expect(createHash('sha256').update(readFileSync(kept)).digest('hex')).toBe(hex)
+    })
+
+    it('that is not the one agreed on is neither used nor kept', async () => {
+      await released()
+      gh('echo other > "$dir/good-view-1.2.0.tar.gz"')
+      await expect(fetching()).rejects.toThrow(
+        /good-view-1\.2\.0\.tar\.gz is sha256:.*, not sha256:/u,
+      )
+      expect(existsSync(cache())).toBe(false)
+    })
+
+    it.each([
+      [
+        'nobody is logged in',
+        'echo "HTTP 401: Bad credentials (https://api.github.com/x)" >&2; exit 1',
+        'gh is not logged in, or its login has no permission',
+      ],
+      [
+        'there is no network',
+        'echo \'Post "https://api.github.com/graphql": dial tcp: lookup api.github.com: no such host\' >&2; exit 1',
+        'there is no network, or GitHub does not answer',
+      ],
+      [
+        'the version was never released',
+        '[ "$1" = repo ] && exit 0; echo "release not found" >&2; exit 1',
+        'there is no release v1.2.0 of it',
+      ],
+      [
+        'the repository is not to be seen',
+        '[ "$1" = repo ] && { echo "GraphQL: Could not resolve to a Repository" >&2; exit 1; }; echo "release not found" >&2; exit 1',
+        'this login has no permission to see that repository, or there is none of that name',
+      ],
+      [
+        'the release has no such file',
+        'echo "no assets match the file pattern" >&2; exit 1',
+        'the release v1.2.0 carries no good-view-1.2.0.tar.gz',
+      ],
+    ])('says why it cannot be had and what else does: %s', async (_, does, why) => {
+      await released()
+      gh(does)
+      const failure = await fetching().then(
+        () => '',
+        (error: Error) => error.message,
+      )
+      expect(failure).toContain(`good-view-1.2.0.tar.gz of o/r cannot be fetched: ${why}.`)
+      expect(failure).toContain('OMNE_STOCK_FROM=')
+    })
+  })
+
   it('a plugin no release of its repository was agreed on for cannot be fetched', async () => {
     agreed([{ name: 'x', repository: 'o/r', version: '1', digest: 'd', archive: null }])
-    await expect(
-      stock({ app: join(base, 'app'), stockItemIn, stockEntryOf } as never),
-    ).rejects.toThrow('no release of o/r is agreed on yet')
+    await expect(stock({ app: join(base, 'app'), stockItemIn, stockEntryOf })).rejects.toThrow(
+      'no release of o/r is agreed on yet',
+    )
   })
 })
