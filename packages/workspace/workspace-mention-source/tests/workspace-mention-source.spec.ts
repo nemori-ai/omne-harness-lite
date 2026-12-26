@@ -313,6 +313,13 @@ it('of a session that may not read files now every file is gone, and its workspa
   for (const path of ['src/cart.ts', 'docs', 'old/note.md', 'never.ts'])
     expect(await shut.check(BOTH, at(path))).toEqual({ kind: 'gone' })
   expect(await shut.check(BOTH, at(null))).toMatchObject({ kind: 'here' })
+  let judged = 0
+  const once = barred(async () => ++judged > 0)
+  const message = { ...BOTH }
+  await Promise.all(['src/cart.ts', 'docs', 'link'].map(path => once.check(message, at(path))))
+  expect(judged).toBe(1)
+  await once.check({ ...BOTH }, at('docs'))
+  expect(judged).toBe(2)
   const untold = barred(async () => 'unavailable')
   expect(await untold.check(BOTH, at('src/cart.ts'))).toMatchObject({ kind: 'unavailable' })
   expect(await untold.check(BOTH, at(null))).toMatchObject({ kind: 'here' })

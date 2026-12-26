@@ -129,11 +129,19 @@ function placedAnew(given: Pick<MentionGiven, 'roots'>, asked: MentionFinding) {
 
 /** What is in the workspaces of a session, to point at. It looks as the session, in the roots the session gives and nowhere else. */
 export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource<P> {
+  const ofMessage = new WeakMap<MentionGiven<P>, ReturnType<typeof reachOf<P>>>()
+  const reachFor = (given: MentionGiven<P>): ReturnType<typeof reachOf<P>> => {
+    const reach = ofMessage.get(given) ?? reachOf(ports, given)
+    ofMessage.set(given, reach)
+    return reach
+  }
+
   async function look(
-    { principal, tenant, roots, signal }: MentionGiven<P>,
+    given: MentionGiven<P>,
     named: Named,
     mention: Mention,
   ): Promise<FoundMention> {
+    const { principal, tenant, roots, signal } = given
     const { lines } = mention
     const { workspace, instance } = named
     const path = named.path === null ? null : relativePath(named.path)
@@ -141,7 +149,7 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     if (!parsed.ok || path === null) return GONE
     const access = { principal, tenant }
     const at = { workspace: parsed.value, instance: instance as InstanceId, path }
-    const reach = await reachOf(ports, access)
+    const reach = await reachFor(given)
     if (reach === null) return UNREAD
     const looked = await reach.files.look(access, at)
     if (looked.kind !== 'read') {
