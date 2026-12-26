@@ -43,3 +43,12 @@ it('keeps the latest finished records, and every one with something left to do',
   expect(ledger.read({ tenant: HOME, call: callOf(6) })).toBeUndefined()
   expect(ledger.read({ tenant: HOME, call: callOf(7) })).toMatchObject(FINISHED)
 })
+
+it('counts a record written again among the latest', () => {
+  const ledger = createMemoryResultPushLedger()
+  for (let at = 0; at < RECORDS_KEPT; at += 1) ledger.write(recordOf(at, FINISHED))
+  ledger.write(recordOf(0, FINISHED))
+  ledger.write(recordOf(RECORDS_KEPT, FINISHED))
+  expect(ledger.read({ tenant: HOME, call: callOf(0) })).toMatchObject(FINISHED)
+  expect(ledger.read({ tenant: HOME, call: callOf(1) })).toBeUndefined()
+})
