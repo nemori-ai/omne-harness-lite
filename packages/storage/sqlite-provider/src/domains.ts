@@ -520,13 +520,10 @@ export class Domains {
     // A settle already on its way may have been sent before the last answered commit.
     if (writeSet.flight !== null && (await writeSet.flight) !== null) return WRITE_SET_LOST
     if (!writeSet.open) return null
+    const leftUnsaid = (): string | null => (writeSet.open ? WRITE_SET_LOST : null)
     writeSet.flight ??= client
       .request<SettleReply>({ kind: 'settle' })
-      .then(
-        reply => (reply.kind === 'lost' ? reply.diagnostic : null),
-        // A writer asked to leave settles the set and says how before it goes: only one that said nothing lost it.
-        () => (writeSet.open ? WRITE_SET_LOST : null),
-      )
+      .then(reply => (reply.kind === 'lost' ? reply.diagnostic : null), leftUnsaid)
       .finally(() => {
         writeSet.flight = null
       })
