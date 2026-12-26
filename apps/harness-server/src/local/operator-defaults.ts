@@ -12,6 +12,7 @@ import {
   type StorageLimits,
 } from './settings.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../assembly/compaction-provider.ts'
+import { HANDOFF, MAX_LOOP_CALLS } from '../assembly/run-length.ts'
 import { SEARCH_RANKING } from '../entry/search-ranking.ts'
 import { mediaConfig, publishMaxBytesOf } from '../rows/media/config.ts'
 
@@ -537,7 +538,7 @@ const AGENT_HOST = {
   loopGuardPolicy: { ...ADOPTION, name: 'local-single-user/loop-guard' },
   instanceIdleMs: 60_000,
   haltLimit: 3,
-  maxLoopCalls: 2000,
+  maxLoopCalls: MAX_LOOP_CALLS,
 } as const
 
 const LOCAL_NODE = 'local'
@@ -898,6 +899,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ],
     ['request-context', {}],
     ['agent-context', {}],
+    ['context-compaction', { handoff: HANDOFF }],
     ['agent-host', AGENT_HOST],
     [
       'session-ad03',

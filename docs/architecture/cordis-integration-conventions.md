@@ -94,7 +94,7 @@ Tool 的绑定登记表采用目录写法，但不使用后继登记的原子取
 
 ## IC-17
 
-运行中按会话为 agent 装上的 Cordis 插件**不进**插件树。按工具资产动态装载的作者插件 fiber 也不进插件树。工具换代协调者 `toolGenerations` 持有它的句柄并负责撤除，见 [tool-host-local 的 Cordis 集成](../../packages/tool/SPEC.md#装载登记与换代)。进程保留少量长期 Cordis 根，服务受理、控制和短推进。一个会话不是一根 Context，也不是一个 isolate。会话作用域是会话身份，加上挂在调用方 fiber 上的登记。事件按这个身份过滤。撤除只撤这些登记。故障和登记不漏到别的会话。
+运行中按会话为 agent 装上的 Cordis 插件**不进**插件树。按工具资产动态装载的作者插件 fiber 也不进插件树。工具换代协调者 `toolGenerations` 持有它的句柄并负责撤除，见 [tool-host-local 的 Cordis 集成](../../packages/tool/SPEC.md#装载登记与换代)。进程保留少量长期 Cordis 根，服务受理、控制和短推进。一个会话不是一根 Context，也不是一个 isolate。这里的会话作用域只是 Cordis 登记的归属：工作线的标识，加上挂在调用方 fiber 上的登记。事件按这个标识过滤，换会话不撤这些登记。它不是 Runtime Context 与执行环境用的[那个作用域](../../packages/session/docs/specs/work-thread.md#作用域与占着的资源)。撤除只撤这些登记。故障和登记不漏到别的会话。
 
 模型和工具不挂成 Agent 的子 Fiber。它们在各自的执行器上运行。执行器只有自己需要 Cordis 时才另建根。跨线程只传业务身份和任务，不传 Context、Fiber 或闭包。租户是操作参数，不从 Context 推断。
 
@@ -103,7 +103,7 @@ flowchart TB
   tree[插件树]
   root[长期 Cordis 根]
   scope[会话作用域]
-  ident[会话身份]
+  ident[工作线的标识]
   reg[调用方 fiber 上的登记]
   model[模型执行器]
   tool[工具执行器]
