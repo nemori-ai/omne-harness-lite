@@ -8,7 +8,7 @@ import {
   dispatchIdSchema,
   loopNameSchema,
   sessionRefSchema,
-  SHORT_NAME_CEILING,
+  SHORT_NAME_SAYS,
   shortNameSchema,
   TEXT_CEILING,
 } from '@omne-harness/dispatch-contract'
@@ -99,12 +99,12 @@ const shapes = {
         .boolean()
         .optional()
         .describe(
-          'true: the agent changes files in a copy of its own, and the system takes them into yours when it is done. Give it to every one of several works that change files at the same time.',
+          'true: the agent changes files in a copy of its own, and the system takes them into yours when it is done. Give it to every one of several works that change files at the same time, also when each changes files of its own.',
         ),
       name: shortNameSchema
         .optional()
         .describe(
-          `What this work does, for the person who watches it, as 运费: at most ${String(SHORT_NAME_CEILING)} characters. Needed with isolated: true, and different for each.`,
+          `What this work does, for the person who watches it, as 运费: at most ${SHORT_NAME_SAYS}. Needed with isolated: true, and different for each.`,
         ),
     })
     .refine(({ mode, agent }) => mode === 'spawn' || agent !== undefined, {
@@ -113,7 +113,7 @@ const shapes = {
     })
     .refine(({ isolated, name }) => isolated !== true || name !== undefined, {
       path: ['name'],
-      message: `with isolated: true, what this work does, in at most ${String(SHORT_NAME_CEILING)} characters`,
+      message: `with isolated: true, what this work does, in at most ${SHORT_NAME_SAYS}`,
     })
     .refine(({ mode, isolated }) => mode !== 'handoff' || isolated === undefined, {
       path: ['isolated'],
@@ -151,7 +151,7 @@ export const agentsSummaries: Readonly<Record<AgentsCommandName, string>> = {
   help: 'Read command usage.',
   targets: 'List agent definitions you can dispatch to now with their types and descriptions.',
   dispatch:
-    'Start work in a new background session: delegate (instruction alone; the subagent reads files and inspects context in its own session) and spawn (forked prior conversation plus instruction) wake you with a report reminder when done (do not poll); handoff transfers to an attended session with no report. agent is from targets (optional only for spawn); shape is an optional strict JSON Schema object constraining a JSON report.',
+    'Start work in a new background session: delegate (instruction alone; the subagent reads files and inspects context in its own session) and spawn (forked prior conversation plus instruction) wake you with a report reminder when done (do not poll); handoff transfers to an attended session with no report. Works that change files side by side each get isolated: true and a name, also when each has files of its own: each then works in a copy, and the system takes it into yours. agent is from targets (optional only for spawn); shape is an optional strict JSON Schema object constraining a JSON report.',
   show: 'Read one dispatch: state, report, destination, and stop progress.',
   withdraw: 'Stop a dispatch you made before its report returns.',
   report: 'Submit the single report of work dispatched to this session.',

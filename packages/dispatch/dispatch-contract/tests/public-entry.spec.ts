@@ -10,7 +10,7 @@ it('exports the values, the table of transitions, the pure decisions and the req
     'MESSAGE_MEDIA_CEILING',
     'OPEN_STATES',
     'REASONING_EFFORTS',
-    'SHORT_NAME_CEILING',
+    'SHORT_NAME_SAYS',
     'TEXT_CEILING',
     'cameIn',
     'contentReferenceSchema',
