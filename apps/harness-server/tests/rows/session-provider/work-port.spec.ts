@@ -2,19 +2,22 @@ import { Context } from '@deepseek-ai/cordis'
 import type { SessionId, WorkStanding } from '@omne-harness/session-contract'
 import {
   SessionService,
+  sessionWorkPrincipalsKey,
   SessionWorkPrincipalsService,
   type SessionWorkPrincipalsService as Principals,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
+import { SessionWorkPortProvider } from '../../../src/rows/session-provider/work-port-provider.ts'
 import { standingIn } from '../../../src/rows/session-provider/work-port.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const AT = { tenant: fixtureTenant('a'), session: 'ses_1' as SessionId }
 const WORK = { lifecycle: 'active', run: { kind: 'none' }, pending: [], frozen: null }
 
-/** What a row that declares nothing of Session is told of some work. */
-async function told(...provided: readonly ('principals' | 'session')[]): Promise<WorkStanding> {
+/** What a domain is told of some work, in a scope where nobody issues principals, as every row that is not trusted with them runs. */
+async function told(...there: readonly ('principals' | 'session' | 'port')[]) {
   const root = new Context()
+  const trusted = root.isolate(sessionWorkPrincipalsKey)
   const asked: string[] = []
   class Issued extends SessionWorkPrincipalsService {
     readonly forSession = (async ({ actor }: { actor: string }) => {
@@ -28,25 +31,38 @@ async function told(...provided: readonly ('principals' | 'session')[]): Promise
     readonly history = {} as never
     readonly reconciliation = {} as never
   }
-  // Every row is a plugin beside the others: what one provides is no ancestor's to the rest.
-  const row = (name: string, apply: (ctx: Context) => void) => root.plugin({ name, apply })
-  if (provided.includes('principals')) await row('principals', ctx => void new Issued(ctx))
-  if (provided.includes('session')) await row('session', ctx => void new Sessions(ctx as never))
-  const answer = new Promise<WorkStanding>((resolve, reject) => {
-    row('asks', ctx => void standingIn(ctx)(AT).then(resolve, reject))
+  const row = (of: Context, name: string, apply: (ctx: Context) => void) =>
+    of.plugin({ name, apply })
+  if (there.includes('principals')) await row(trusted, 'issuer', ctx => void new Issued(ctx))
+  if (there.includes('session')) await row(root, 'session', ctx => void new Sessions(ctx as never))
+  if (there.includes('port'))
+    await trusted.plugin({
+      name: 'provider',
+      inject: { [sessionWorkPrincipalsKey]: { required: false } },
+      apply: ctx => void ctx.plugin(SessionWorkPortProvider),
+    })
+  const standing = await new Promise<WorkStanding>((resolve, reject) => {
+    row(root, 'asks', ctx => {
+      expect(ctx.get(sessionWorkPrincipalsKey, false)).toBeUndefined()
+      standingIn(ctx)(AT).then(resolve, reject)
+    })
   })
-  const standing = await answer
-  if (provided.includes('principals')) expect(asked).toEqual(['coordinator'])
-  return standing
+  return { standing, asked }
 }
 
-describe('some work as a row that declares nothing of Session asks for it', () => {
-  it('is told as it stands', async () => {
-    expect(await told('principals', 'session')).toMatchObject({ kind: 'work', stands: 'quiet' })
+describe('some work as a domain that holds no principal of a session asks for it', () => {
+  it('is told as it stands, read by the one who provides the port', async () => {
+    const { standing, asked } = await told('principals', 'session', 'port')
+    expect(standing).toMatchObject({ kind: 'work', stands: 'quiet' })
+    expect(asked).toEqual(['coordinator'])
   })
 
-  it('cannot be told while Session, or who may read it, is away', async () => {
-    expect(await told('principals')).toEqual({ kind: 'unavailable' })
-    expect(await told('session')).toEqual({ kind: 'unavailable' })
+  it('cannot be told while the port, Session or who may read it is away', async () => {
+    for (const there of [
+      ['principals', 'session'],
+      ['principals', 'port'],
+      ['session', 'port'],
+    ] as const)
+      expect((await told(...there)).standing).toEqual({ kind: 'unavailable' })
   })
 })

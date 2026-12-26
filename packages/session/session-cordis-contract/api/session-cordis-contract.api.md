@@ -678,6 +678,7 @@
 - `SessionTenantSourceService` · `cordis.d.ts`
 - `SessionTransactionPortService` · `cordis.d.ts`
 - `SessionUtteranceResolverService` · `points.d.ts`
+- `SessionWorkPortService` · `cordis.d.ts`
 - `SessionWorkPrincipalsService` · `cordis.d.ts`
 - `StandingSessionBlock` · `context-blocks.d.ts`
 - `listedWorkContribution` · `listed-work.d.ts`
@@ -719,6 +720,7 @@
 - `sessionTenantsKey` · `cordis.d.ts`
 - `sessionTransactionsKey` · `cordis.d.ts`
 - `sessionUtteranceResolverKey` · `points.d.ts`
+- `sessionWorkPortKey` · `cordis.d.ts`
 - `sessionWorkPrincipalsKey` · `cordis.d.ts`
 
 ## 入口 `./testing` · `testing.d.ts`
@@ -884,7 +886,7 @@ export interface SessionScopeLookup {
 ```ts
 import { type Context, Service } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
+import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs, WorkPort } from '@omne-harness/session-contract';
 import type { AgentDrivePort, SessionAdoptionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
 import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts';
 import type { SessionExecutionLog } from './execution-log.ts';
@@ -952,6 +954,12 @@ export declare abstract class SessionWorkPrincipalsService<P = unknown> extends 
     abstract readonly forSession: SessionWorkPrincipals<P>['forSession'];
 }
 export declare const sessionWorkPrincipalsKey = "sessionWorkPrincipals";
+export declare abstract class SessionWorkPortService extends Service {
+    static readonly provide = "sessionWorkPort";
+    constructor(ctx: Context);
+    abstract of(principal: unknown): WorkPort;
+}
+export declare const sessionWorkPortKey = "sessionWorkPort";
 export declare abstract class SessionPrincipalBindingsService extends Service implements SessionPrincipalBindingSource {
     static readonly provide = "sessionPrincipalBindings";
     constructor(ctx: Context);
@@ -1123,6 +1131,7 @@ declare module '@deepseek-ai/cordis' {
         sessionPrincipals: SessionInternalPrincipalsService<unknown>;
         sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>;
         sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>;
+        sessionWorkPort: SessionWorkPortService;
         sessionPrincipalBindings: SessionPrincipalBindingsService;
         sessionScopeOwners: SessionScopeOwnersService;
         sessionIdentity: SessionIdentityBridgeService<unknown>;

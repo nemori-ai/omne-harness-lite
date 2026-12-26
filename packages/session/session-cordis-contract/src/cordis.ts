@@ -4,6 +4,7 @@ import type {
   DerivedAdmission,
   DerivedInputKind,
   SessionDerivedInputs,
+  WorkPort,
 } from '@omne-harness/session-contract'
 import type {
   AgentDrivePort,
@@ -152,6 +153,22 @@ export abstract class SessionWorkPrincipalsService<P = unknown>
   abstract readonly forSession: SessionWorkPrincipals<P>['forSession']
 }
 export const sessionWorkPrincipalsKey = SessionWorkPrincipalsService.provide
+
+/**
+ * The work of threads for the domains that keep something for it, ask of it, send to it or stop it. Who asks holds no
+ * principal of a session: the `session-provider` row provides this and reads with its own.
+ *
+ * @owner packages/session/session-contract
+ */
+export abstract class SessionWorkPortService extends Service {
+  static readonly provide = 'sessionWorkPort'
+  constructor(ctx: Context) {
+    super(ctx, SessionWorkPortService.provide)
+  }
+  /** What is sent and asked after is so on behalf of `principal`. */
+  abstract of(principal: unknown): WorkPort
+}
+export const sessionWorkPortKey = SessionWorkPortService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -476,6 +493,7 @@ declare module '@deepseek-ai/cordis' {
     sessionPrincipals: SessionInternalPrincipalsService<unknown>
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
+    sessionWorkPort: SessionWorkPortService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>

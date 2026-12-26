@@ -10,8 +10,7 @@ import {
   type SessionId,
 } from '@omne-harness/session-contract'
 import type { SessionScopeOwnershipSource } from '../../entry/session-scope-source.ts'
-import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
+import { standingIn } from '../session-provider/work-port.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { interruptOf, sessionsPortDeps } from './port.ts'
 
@@ -87,13 +86,11 @@ export function systemWords(deps: SystemWordDeps) {
 }
 
 function runOf(ctx: Context): SystemWordDeps['running'] {
-  const readWork = sessionWorkReaderOf(ctx)
-  return async at => {
-    const issued = await coordinatorPrincipalsOf(ctx)(at)
-    if ('failure' in issued) return undefined
-    const work = await readWork({ principal: issued.ok, ...at, opensAtRest: true })
-    if (work === undefined || 'failure' in work) return undefined
-    const { run, goingOn } = work.ok
+  const standing = standingIn(ctx)
+  return async where => {
+    const at = await standing(where)
+    if (at.kind !== 'work') return undefined
+    const { run, goingOn } = at.work
     return run.kind === 'active' ? run.run : (goingOn?.runs.at(-1) ?? null)
   }
 }

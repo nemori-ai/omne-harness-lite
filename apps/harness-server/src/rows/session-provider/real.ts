@@ -14,6 +14,7 @@ import {
   sessionKey,
   sessionPrincipalsKey,
   sessionTenantsKey,
+  sessionWorkPortKey,
   sessionWorkPrincipalsKey,
   type SessionTenantSource,
 } from '@omne-harness/session-cordis-contract/cordis'
@@ -27,6 +28,7 @@ import { processInstance } from '../telemetry/instance.ts'
 import { UNIT_OPEN_RUN_KEY, UNIT_PAUSE_KEY } from '../../unit-gate.ts'
 import { answerCascadeControls, cascadeRelayOver } from './cascade-relay.ts'
 import { openRunReaderOf, pausedRunEndOf } from './paused-run.ts'
+import { SessionWorkPortProvider } from './work-port-provider.ts'
 
 type Registered = Pick<LifecycleHandle, 'phase' | 'row' | 'start' | 'stop'>
 
@@ -75,7 +77,7 @@ export const sessionProviderRealRow = defineRow({
   implementation: 'real',
   swap: { way: 'restart', why: "the one writer of each session's log" },
   manifest: {
-    provides: [sessionKey],
+    provides: [sessionKey, sessionWorkPortKey],
     injects: [
       sessionAccessCheckKey,
       sessionDelegatedTransactionsKey,
@@ -106,6 +108,7 @@ export const sessionProviderRealRow = defineRow({
     await scope.plugin(Plugin, config as SessionProviderConfig | undefined)
     if (sink.handle === undefined)
       throw new Error('the session provider registered no shutdown handle')
+    ctx.plugin(SessionWorkPortProvider)
     ctx.provide(UNIT_PAUSE_KEY, pausedRunEndOf(ctx))
     ctx.provide(UNIT_OPEN_RUN_KEY, openRunReaderOf(ctx))
     return {

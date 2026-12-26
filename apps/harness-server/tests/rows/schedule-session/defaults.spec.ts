@@ -1,5 +1,5 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
+import { sessionWorkPortKey } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { placedIn } from '../../../src/rows/schedule-session/calls.ts'
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../../src/rows/schedule-session/defaults.ts'
 import { scheduleSessionSide } from '../../../src/rows/schedule/session-side.ts'
 import { tenantText } from '../../../src/entry/tenant-scope.ts'
+import { workPortReading } from '../../support/work-port.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const environment = { owner: 'o', name: 'local', revision: '3', digest: 'sha256:e' }
@@ -82,23 +83,14 @@ it('a session reaches every file only while it selects nothing: one whose worksp
 })
 
 it('what a schedule leaves to a session reaches what that session does; where it cannot be read, that is not known', async () => {
-  const works: Record<string, unknown> = {
-    narrow: {
-      ok: { ...(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }) as object), ...AT_REST },
-    },
-    wide: { ok: { ...(created(null, null) as object), ...AT_REST } },
-    away: { failure: { kind: 'unavailable' } },
-    never: { failure: { kind: 'denied' } },
+  const works: Record<string, object | 'none' | 'unavailable'> = {
+    narrow: { ...(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }) as object), ...AT_REST },
+    wide: { ...(created(null, null) as object), ...AT_REST },
+    away: 'unavailable',
+    never: 'none',
   }
-  const forSession = async ({ session }: { session: string }) =>
-    session === 'never' ? works[session] : { ok: session }
-  const readWork = async ({ session }: { session: string }) => works[session]
-  const principals = { forSession }
-  const ctx = {
-    [sessionWorkPrincipalsKey]: principals,
-    get: (key: unknown) => (key === sessionWorkPrincipalsKey ? principals : undefined),
-    intercept: () => ({ get: () => ({ work: { readWork } }) }),
-  } as never
+  const port = workPortReading(session => works[session] ?? 'none')
+  const ctx = { get: (key: unknown) => (key === sessionWorkPortKey ? port : undefined) } as never
   const reached = async (session: string) => [
     session,
     await sessionReachOf(ctx, tenantText(fixtureTenant('a')), session),

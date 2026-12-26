@@ -1,54 +1,25 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import {
-  createWorkPort,
-  type SessionFailure,
-  type SessionId,
-  type WorkAt,
-  type WorkPort,
-  type WorkRead,
-  type WorkStanding,
-} from '@omne-harness/session-contract'
-import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
-import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
-import { cancelRunOf, inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
+import type { SessionId, WorkPort, WorkStanding } from '@omne-harness/session-contract'
+import { sessionWorkPortKey } from '@omne-harness/session-cordis-contract/cordis'
 
-const AWAY: Readonly<{ failure: SessionFailure }> = Object.freeze({
-  failure: {
-    kind: 'unavailable',
-    owner: '@omne-harness/session-provider',
-    diagnostic: 'Session is not here now',
-  },
-})
+const AWAY = { kind: 'unavailable' } as const
+const DIAGNOSTIC = 'Session is not here now'
 
-/** The record of some work as its coordinator reads it, wherever the work is held. */
-async function recordOf(ctx: Context, at: WorkAt): Promise<WorkRead> {
-  const issued = await coordinatorPrincipalsOf(ctx)(at)
-  if ('failure' in issued) return issued.failure.kind === 'denied' ? 'none' : 'unavailable'
-  const work = await sessionWorkReaderOf(ctx)({ principal: issued.ok, ...at, opensAtRest: true })
-  return work === undefined || 'failure' in work ? 'unavailable' : work.ok
-}
-
-/** The work of threads as one part of the system has it, read at each call: what it sends and asks after, it does as `principal`. */
+/** The work of threads as one part of the system has it, asked for at each call: what it sends and asks after, it does as `principal`. */
 export function workPortOf(ctx: Context, principal: unknown): WorkPort {
-  return createWorkPort({
-    read: at => recordOf(ctx, at),
-    accept: async input => sessionsPortDeps(ctx).accept()?.({ principal, ...input }) ?? AWAY,
-    fate: async input => inputFateRead(ctx)()?.({ principal, ...input }) ?? AWAY,
-    cancelRun: async input => {
-      const { tenant, session } = input
-      const issued = await ctx
-        .get(sessionWorkPrincipalsKey, false)
-        ?.forSession({ actor: 'maintainer', tenant, session })
-      if (issued === undefined || 'failure' in issued) return AWAY
-      return cancelRunOf(ctx)()?.({ principal: issued.ok, ...input }) ?? AWAY
-    },
-  })
+  const port = () => ctx.get(sessionWorkPortKey, false)?.of(principal)
+  return {
+    standing: async at => port()?.standing(at) ?? AWAY,
+    send: async input => port()?.send(input) ?? { kind: 'unknown' },
+    fate: async input => port()?.fate(input) ?? { ...AWAY, diagnostic: DIAGNOSTIC },
+    stop: async input => port()?.stop(input) ?? 'later',
+  }
 }
 
 /** How some work stands, for who sends nothing to it. */
-export const standingIn = (ctx: Context): WorkPort['standing'] => workPortOf(ctx, undefined).standing
+export const standingIn = (ctx: Context): WorkPort['standing'] =>
+  workPortOf(ctx, undefined).standing
 
 /** The same for a domain that has the tenant and the session as texts: a text that names no tenant has no work. */
 export const standingByName =

@@ -8,8 +8,9 @@ import {
   definitionMappingsKey,
   type DefinitionMappingEntry,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
-import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
+import { sessionWorkPortKey } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
+import { workPortReading } from '../../support/work-port.ts'
 import { executorCallsOf } from '../../../src/rows/schedule-session/calls.ts'
 
 const adoption = (name: string, revision = '1') => ({
@@ -77,7 +78,6 @@ function fixture() {
     typeof state.work === 'string' ? { failure: { kind: state.work } } : { ok: 'principal' }
   const principals = { forSession }
   const service = {
-    work: { readWork: async () => ({ ok: state.work }) },
     history: {
       begin: async () => ({ ok: { entries: state.history, next: null, exhausted: true } }),
     },
@@ -97,9 +97,9 @@ function fixture() {
     },
   }
   const ctx = {
-    [sessionWorkPrincipalsKey]: principals,
     get(key: unknown) {
-      if (key === sessionWorkPrincipalsKey) return principals
+      if (key === sessionWorkPortKey)
+        return workPortReading(() => (state.work === 'denied' ? 'none' : state.work))
       if (key === workspaceInstancesKey) return instances
       return key === definitionMappingsKey && state.mounted ? mappings : undefined
     },

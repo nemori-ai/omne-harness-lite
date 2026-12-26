@@ -1,4 +1,3 @@
-import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import {
   inputSourceName,
   sourceRequestIdentities,
@@ -13,6 +12,7 @@ import {
   type SystemWord,
   type SystemWordDeps,
 } from '../../../src/rows/session-input-sources/system-words.ts'
+import { workPortReading } from '../../support/work-port.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const tenant = fixtureTenant('a')
@@ -78,11 +78,7 @@ describe('a word of the system to the session of a scope', () => {
 
 describe('the Run a word names', () => {
   const at = async (work: object) => {
-    const service = { work: { readWork: async () => ({ ok: work }) } }
-    const principals = { forSession: async () => ({ ok: 'coordinator' }) }
-    const scope = {
-      get: (key: unknown) => (key === sessionWorkPrincipalsKey ? principals : service),
-    }
+    const scope = { get: () => workPortReading(() => work) }
     const ctx = Object.assign(scope, { root: scope, intercept: () => scope })
     return systemWordDepsOf(ctx as never, 'system').running({
       tenant,
