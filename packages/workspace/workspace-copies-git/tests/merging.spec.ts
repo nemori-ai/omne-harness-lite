@@ -123,6 +123,32 @@ describe('merging whole directories', () => {
     expect(answer).toMatchObject({ clashes: [{ path: 'old', kind: 'gone-and-changed' }] })
   })
 
+  it('takes what was moved for a file that is gone and one that came, whatever is in its directory now', async () => {
+    const base = { 'src/old': five('a', 'e'), 'src/other': 'o\n' }
+    const left = { 'lib/old': five('a', 'e'), 'lib/other': 'o\n' }
+    const right = { ...base, 'src/new': 'n\n' }
+    expect(await merged(await merge(base, left, right))).toEqual({
+      'lib/old': 'a|b|c|d|e|',
+      'lib/other': 'o|',
+      'src/new': 'n|',
+    })
+    const changed = { ...right, 'src/old': five('a', 'E') }
+    for (const sides of [
+      [left, changed],
+      [changed, left],
+    ] as const) {
+      const answer = await merge(base, ...sides)
+      expect(answer).toMatchObject({
+        clashes: [{ path: 'src/old', kind: 'gone-and-changed', lines: null }],
+      })
+      if (answer.kind !== 'clashing') continue
+      const kept = sides[0] === changed ? { 'src/old': 'a|b|c|d|E|' } : {}
+      const all = { 'lib/old': 'a|b|c|d|e|', 'lib/other': 'o|', 'src/new': 'n|', ...kept }
+      expect(await show(answer.clean)).toEqual(all)
+      expect(await show(answer.marked)).toEqual(all)
+    }
+  })
+
   it('takes a file both added with the same content, and shows both when it differs', async () => {
     expect(await merged(await merge({}, { f: 'x\n' }, { f: 'x\n' }))).toEqual({ f: 'x|' })
     const answer = await merge({}, { f: 'x\n' }, { f: 'y\n' })

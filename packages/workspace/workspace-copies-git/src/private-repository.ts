@@ -173,15 +173,20 @@ export function textOf(bytes: Buffer): string {
   throw unsupported(`a file name is not UTF-8 text: ${at ?? '?'}`)
 }
 
-/** A checkpoint is a commit without parents: only a commit can be the base of a merge in every git that will do. */
+/** Without parents: only a commit can be the base of a merge in every git that will do. */
+export async function commitOf(repository: PrivateRepository, tree: string): Promise<CheckpointId> {
+  const args = ['commit-tree', '--no-gpg-sign', '-m', 'checkpoint', tree]
+  const made = checkpointId((await repository.git(args)).stdout.toString('utf8').trim())
+  if (made === null) throw new Error('git commit-tree named no commit')
+  return made
+}
+
 export async function checkpointOf(
   repository: PrivateRepository,
   tree: string,
   line: string,
 ): Promise<CheckpointId> {
-  const args = ['commit-tree', '--no-gpg-sign', '-m', 'checkpoint', tree]
-  const made = checkpointId((await repository.git(args)).stdout.toString('utf8').trim())
-  if (made === null) throw new Error('git commit-tree named no commit')
+  const made = await commitOf(repository, tree)
   await hold(repository, line, [made])
   return made
 }

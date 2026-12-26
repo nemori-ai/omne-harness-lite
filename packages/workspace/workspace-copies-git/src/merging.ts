@@ -18,6 +18,7 @@ import {
   withFiles,
 } from './index-entries.ts'
 import { takingTurns } from './taking-turns.ts'
+import { withoutGone } from './without-gone.ts'
 import {
   checkpointOf,
   expectKept,
@@ -146,15 +147,19 @@ export async function merge(
 ): Promise<CheckpointMerge> {
   const { base, left, right, line } = asked
   await expectKept(repository, [base, left, right])
-  const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${base}`, left, right]
+  const given = await withoutGone(repository, asked)
+  const of = given.sides
+  const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${of.base}`, of.left, of.right]
   const run = await repository.ask(args)
   if (run.code !== MERGED && run.code !== CLASHED) throw new Error(run.stderr.trim())
   const { tree, stages, conflicts } = toldOf(run.stdout)
-  if (run.code === MERGED)
+  if (run.code === MERGED && given.clashing.length === 0)
     return { kind: 'merged', checkpoint: await checkpointOf(repository, tree, line) }
 
   // Where a file met a directory, or a link, git gives one of them another name: that name is of nobody.
-  const named = [...new Set([...stages.keys(), ...conflicts.flatMap(({ paths }) => paths)])]
+  const named = [
+    ...new Set([...given.clashing, ...stages.keys(), ...conflicts.flatMap(({ paths }) => paths)]),
+  ]
   const known = new Map<string, Record<'base' | 'left' | 'right', string | undefined>>()
   const sides = await Promise.all(
     [base, left, right].map(async side => {
@@ -185,7 +190,7 @@ export async function merge(
   const told =
     asked.names === undefined
       ? marked
-      : await withSidesNamed(repository, marked, clashes, asked, asked.names)
+      : await withSidesNamed(repository, marked, clashes, of, asked.names)
   return {
     kind: 'clashing',
     clashes,
