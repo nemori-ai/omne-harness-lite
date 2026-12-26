@@ -12,7 +12,7 @@ Live 是接在核心外面的一块。去掉它，文字的会话照旧，Model 
 | 一通通话的受理、事件、命令、收场、用量与密钥 | [模型调用](../model-invocation/README.md) |
 | 通话的前台怎样走、许不许开通话 | [Agent 推进](../agent-progression/README.md)：官方环 `live` |
 | 办通话里交出来的事 | 一个后台会话，由 `live` 环经[派发](../agent-dispatch/README.md)分叉出去，是这个会话的子会话 |
-| 会话此刻选的环；通话说的话怎样进会话日志 | [会话与工作](../sessions-and-work/README.md) |
+| 会话此刻选的环；通话说的话怎样进这段对话的日志 | [会话与工作](../sessions-and-work/README.md) |
 | 通话的输入来源交来的原件 | [媒体](../media/README.md) |
 | 接通时给模型的那份历史 | [Runtime Context 与 Request Context](../runtime-context/README.md) |
 | 主体能不能为一个租户行事 | [身份与授权](../identity-and-authorization/README.md) |

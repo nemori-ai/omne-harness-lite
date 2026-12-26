@@ -53,6 +53,6 @@ flowchart TB
 
 一份媒体有三级表示：原件、另一种模态的表示、文字兜底。后两级由转换件做出来，挂在原件上，原件不动。每次请求用哪一级由 Context 按型号的能力选，媒体不参与这个选择。
 
-组合保证：会话日志里引用的媒体一定读得出。它由两处合起来成立：会话的受理流水线让处理件先于提交运行；媒体让持有先于清扫生效。承担者是媒体适配里的受理前处理件。有限模型见[媒体保管](../../architecture/verification/media-custody/MediaCustody.tla)。
+组合保证：工作线日志与会话日志里引用的媒体一定读得出。它由两处合起来成立：会话的受理流水线让处理件先于提交运行；媒体让持有先于清扫生效。承担者是媒体适配里的受理前处理件。有限模型见[媒体保管](../../architecture/verification/media-custody/MediaCustody.tla)。
 
 精确规则见[包组规格](../../../packages/media/SPEC.md)与[产品正文](../../../.meta_harness/design/product/media/design.md)。
