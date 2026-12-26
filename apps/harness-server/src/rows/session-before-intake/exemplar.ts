@@ -5,7 +5,7 @@ const MANIFEST = JSON.stringify(
     schema: 1,
     name: 'session-relay',
     summary:
-      'Queues inputs into a session from a protocol through the sessions port, screens incoming messages, and customizes conversation views.',
+      'Queues inputs into a session from a protocol through the sessions port, screens incoming messages, lets a person point the agent at a relayed note, and customizes conversation views.',
     client: {
       members: [
         {
@@ -109,6 +109,13 @@ const MANIFEST = JSON.stringify(
           export: 'beforeIntake',
         },
         {
+          point: 'session.mention-sources',
+          key: 'session-relay.note',
+          title: '转述过的话',
+          module: 'server.js',
+          export: 'mentions',
+        },
+        {
           point: 'access.protocols',
           key: 'session-relay/v1',
           title: '转述的读写',
@@ -126,6 +133,16 @@ const SERVER_JS = [
   'export function beforeIntake() {',
   '  return { name: "session-relay.pass", run: async () => ({ kind: "pass" }) }',
   '}',
+  '',
+  'export const mentions = () => ({',
+  '  title: "转述过的话",',
+  '  icon: "chat",',
+  '  check: async (_given, mention) =>',
+  '    mention.identity.startsWith("relay-")',
+  '      ? { kind: "here", version: null, isChanged: false }',
+  '      : { kind: "gone" },',
+  '  write: async (_given, mention) => "一句转述过的话，标识是 " + JSON.stringify(mention.identity) + "。",',
+  '})',
   '',
   'export function protocol() {',
   '  return {',
@@ -191,7 +208,7 @@ const VIEWS_JS = [
 export const sessionRelayExemplar = exemplarEntry('session-relay', 'session-before-intake', {
   title: 'Session input relay + conversation cards & panels',
   summary:
-    'Declares a session input source, sends messages into a session through ports.sessions.send, screens intake, and customizes conversation cards and panels.',
+    'Declares a session input source, sends messages into a session through ports.sessions.send, screens intake, lets a person point the agent at a relayed note, and customizes conversation cards and panels.',
   files: {
     'plugin.json': MANIFEST,
     'server.js': SERVER_JS,
