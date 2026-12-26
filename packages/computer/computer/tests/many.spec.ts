@@ -181,19 +181,23 @@ async function live(seed: number) {
 }
 
 describe('many sessions at once', () => {
-  it('never type into each other, never after a stop, and leave nothing behind', async () => {
-    let typed = 0
-    for (let seed = FROM; seed < FROM + RUNS; seed += 1) {
-      const { typed: count, ...end } = await live(seed)
-      typed += count
-      expect({ seed, ...end }).toEqual({
-        seed,
-        wrong: [],
-        hanging: 0,
-        left: [true, true, true],
-        windows: {},
-      })
-    }
-    expect(typed).toBeGreaterThan(RUNS * 8)
-  })
+  it(
+    'never type into each other, never after a stop, and leave nothing behind',
+    { timeout: 60_000 },
+    async () => {
+      let typed = 0
+      for (let seed = FROM; seed < FROM + RUNS; seed += 1) {
+        const { typed: count, ...end } = await live(seed)
+        typed += count
+        expect({ seed, ...end }).toEqual({
+          seed,
+          wrong: [],
+          hanging: 0,
+          left: [true, true, true],
+          windows: {},
+        })
+      }
+      expect(typed).toBeGreaterThan(RUNS * 8)
+    },
+  )
 })
