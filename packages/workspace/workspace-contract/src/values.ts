@@ -99,6 +99,8 @@ export type Verification =
       kind: 'attachable'
       directory: string
       rootIdentity?: string
+      /** The directories a copy comes from, its source first, then what that is a copy of. A session at the copy writes none of them. Absent: the instance is no copy. */
+      copiedFrom?: readonly string[]
       attachment: Attachment
       evidence: DurableEvidence
     }>

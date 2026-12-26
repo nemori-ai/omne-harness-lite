@@ -1,4 +1,4 @@
-import type { Relation } from '@omne-harness/workspace-contract'
+import type { InstanceId, Relation } from '@omne-harness/workspace-contract'
 import type { CopyRecords } from './copy-store.ts'
 import type {
   DestroyCommand,
@@ -32,8 +32,12 @@ export type StoreRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kin
 
 export type Membership = Readonly<{ workspace: WorkspaceRecord; relation: Relation }>
 
-/** A membership with the workspace's active instances, read at one moment. */
-export type WorkspaceState = Membership & Readonly<{ instances: readonly InstanceRecord[] }>
+/** A copy with the directories it comes from, its source first, whether or not they are instances still. */
+export type CopySources = Readonly<{ copy: InstanceId; directories: readonly string[] }>
+
+/** A membership with the workspace's active instances, and those of them that are copies, read at one moment. */
+export type WorkspaceState = Membership &
+  Readonly<{ instances: readonly InstanceRecord[]; copies: readonly CopySources[] }>
 
 export type ChangesQuery = Readonly<{
   instance: string

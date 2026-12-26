@@ -1,8 +1,10 @@
 export {
   createWorkspaceKind,
+  sourcesKept,
   WORKSPACE_KIND,
   workspaceMemberTarget,
   type FileReach,
+  type SourcesKept,
   type WorkspaceMemberPorts,
   type WorkspaceMemberTarget,
 } from './kind.ts'

@@ -27,6 +27,18 @@ export type FileReach = Readonly<{
   write?: string | readonly string[]
 }>
 
+/** What a session at a copy may not write: each directory it comes from, with all below it, and the same place in the copy instead. */
+export type SourcesKept = Readonly<{
+  except?: Readonly<{ write: readonly Readonly<{ root: string; below: 'all'; instead: string }>[] }>
+}>
+
+export function sourcesKept(copy: string, copiedFrom: readonly string[] = []): SourcesKept {
+  if (copiedFrom.length === 0) return {}
+  return {
+    except: { write: copiedFrom.map(root => ({ root, below: 'all' as const, instead: copy })) },
+  }
+}
+
 export type PlaceAnswer =
   | Read<Readonly<{ directory: string; files: FileReach }>>
   | Readonly<{ kind: 'linked'; leads: string | null }>
@@ -51,7 +63,13 @@ export type WorkspaceMemberTarget = Readonly<{
 }>
 
 type Look =
-  | Readonly<{ state: 'ready'; target: WorkspaceMemberTarget; root: string; instance: string }>
+  | Readonly<{
+      state: 'ready'
+      target: WorkspaceMemberTarget
+      root: string
+      instance: string
+      kept: SourcesKept
+    }>
   | Readonly<{ state: 'missing'; target: WorkspaceMemberTarget; reason: string }>
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
@@ -92,8 +110,9 @@ function rootFor(
   use: MemberUse,
   directory: string,
   { read, write }: FileReach,
+  kept: SourcesKept,
 ): DirectoryRoot {
-  const reads = read === undefined ? {} : { read }
+  const reads = { ...(read === undefined ? {} : { read }), ...kept }
   const head = { directory, name: basename(written) || written }
   if (use === 'reads') return { ...head, writable: false, scope: { ...reads, write: [] } }
   if (write === undefined) return { ...head, writable: true, scope: reads }
@@ -121,6 +140,7 @@ async function lookAt(ports: WorkspaceMemberPorts, ref: ResourceRef, asker: Aske
         target,
         root: rootOf(verified.directory, target.directory),
         instance: verified.directory,
+        kept: sourcesKept(verified.directory, verified.copiedFrom),
       }
     case 'instance-unavailable':
       return { state: 'missing', target, reason: verified.reason }
@@ -139,6 +159,7 @@ function resolved(look: Look): Resolved {
     state: 'found',
     title: `${look.target.workspace} (${look.target.instance})`,
     describe: look.state === 'ready' ? `目录 ${look.root}` : '这个实例现在不在',
+    ...(look.state === 'ready' && look.kept.except !== undefined ? { bars: true } : {}),
   }
 }
 
@@ -206,7 +227,7 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
       return {
         roots: [
           {
-            ...rootFor(look.root, look.target.use, directory, files),
+            ...rootFor(look.root, look.target.use, directory, files, look.kept),
             ...(directory === look.instance ? {} : { within: look.instance }),
           },
         ],
