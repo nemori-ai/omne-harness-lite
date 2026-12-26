@@ -1,0 +1,143 @@
+import { Service, type Context } from '@deepseek-ai/cordis'
+import {
+  canonicalText,
+  effectiveArgumentsOf,
+  type AdmissionCheck,
+  type GateRef,
+} from '@omne-harness/authorization'
+import type { ActingForTenantPrincipal } from '@omne-harness/identity'
+import type { TenantId } from '@omne-harness/legal-identity'
+import type { ToolActionResolution } from '@omne-harness/tool-contract'
+import { toolCapability, type PermissionDeclaration } from '../../entry/permission-declarations.ts'
+import { releaseToolConsumer, type ForwardRequestPorts } from '../../entry/tool-forward-requests.ts'
+import { identityOf, judgeStanding, type Judged } from './action-admission.ts'
+import type { ActionRules } from './action-rules.ts'
+import {
+  declaredPermission,
+  readingPermissionOperation,
+  type ReadingExecution,
+  type ToolPermissionCheck,
+} from './current-tool-permission.ts'
+
+export type Asked = Readonly<{
+  principal: ActingForTenantPrincipal
+  tenant: TenantId
+  /** What it runs, or null for the session itself: the Agent definition may take less than the tenant allows. */
+  execution: ReadingExecution
+}>
+
+export type ToolCallAsked = Readonly<{
+  tool: string
+  command: string
+  /** Why it is made, where the command takes that. */
+  intent?: string
+  params: unknown
+}>
+
+export type ActionStandingPorts = Pick<ForwardRequestPorts, 'release' | 'catalog'> &
+  Readonly<{
+    rules: ActionRules | undefined
+    admission: AdmissionCheck
+    permission: ToolPermissionCheck
+    resolution: ToolActionResolution<unknown>
+    declarations(tenant: TenantId): readonly PermissionDeclaration[]
+  }>
+
+/** The action a call of the tool would do now. */
+async function actionOf(
+  { release: releaseNow, catalog: catalogNow, resolution }: ActionStandingPorts,
+  { principal, tenant }: Asked,
+  { tool: name, ...said }: ToolCallAsked,
+): Promise<Judged | 'unavailable' | null> {
+  const release = releaseNow()
+  const catalog = catalogNow()
+  if (catalog === undefined || release.kind !== 'trusted') return 'unavailable'
+  const access = { principal, tenant }
+  const { command } = said
+  const consumer = releaseToolConsumer(release)
+  const inspected = await catalog.inspect({ ...access, name, command, consumer })
+  if ('failure' in inspected) return 'unavailable'
+  if (inspected.ok.kind !== 'available') return null
+  const definition = inspected.ok.definition.adoption
+  const effectiveArguments = JSON.stringify(said)
+  const resolved = await resolution.resolve({ ...access, name, definition, effectiveArguments })
+  if ('failure' in resolved) return 'unavailable'
+  if (resolved.ok.kind !== 'own') return null
+  const { gate, capability = toolCapability(name) } = resolved.ok
+  return { capability, definition, effectiveArguments, gate }
+}
+
+/** `asks`: a person is asked at each call. */
+export type ActionStands = 'allowed' | 'asks' | 'denied' | 'unavailable'
+/** `gate`: the one it comes to; null where none is declared for it. */
+export type ActionStanding = Readonly<{ stands: ActionStands; gate: GateRef | null }>
+
+function gateOf({ declarations }: ActionStandingPorts, { tenant }: Asked, judged: Judged) {
+  const { gate: action, capability, definition } = judged
+  if (action.kind === 'ungated') return null
+  const found = declaredPermission(declarations(tenant), {
+    capability,
+    definition,
+    gate: action.gate,
+  })
+  if (found === undefined) return null
+  const { capabilityId, enforcementKey } = found.interpretation.binding
+  return { capability: capabilityId, key: enforcementKey }
+}
+
+/** Whether a tool of a session would do this for it now, by the same judgement a call of it gets. Nothing is done, and nobody is asked. */
+export const actionStandingOf =
+  (ports: ActionStandingPorts) =>
+  async (asked: Asked, call: ToolCallAsked): Promise<ActionStanding> => {
+    const { rules, admission, permission } = ports
+    if (rules === undefined) return { stands: 'denied', gate: null }
+    const judged = await actionOf(ports, asked, call)
+    if (judged === null) return { stands: 'denied', gate: null }
+    if (judged === 'unavailable') return { stands: 'unavailable', gate: null }
+    const { principal, tenant, execution } = asked
+    const { effectiveArguments } = judged
+    const target = { owner: 'agent', kind: 'reading', key: canonicalText([execution]) }
+    const argumentsDigest = effectiveArgumentsOf(effectiveArguments)
+    const identity = await identityOf(admission, { principal, tenant }, target, argumentsDigest)
+    const answer = await judgeStanding(
+      { rules, identity, target, argumentsDigest, permission },
+      judged,
+      of => ({
+        principal,
+        tenant,
+        operation: readingPermissionOperation(execution),
+        capability: { ...judged.capability },
+        definition: { ...judged.definition },
+        effectiveArguments,
+        gate: { ...of },
+        origin: { kind: 'session-reading', execution },
+      }),
+    )
+    const gate = gateOf(ports, asked, judged)
+    if (answer.kind === 'allow') return { stands: 'allowed', gate }
+    if (answer.kind === 'ask') return { stands: 'asks', gate }
+    const isForNow =
+      answer.kind === 'unavailable' || (answer.kind === 'undecidable' && answer.passing === true)
+    return { stands: isForNow ? 'unavailable' : 'denied', gate }
+  }
+
+export const sessionActionStandingKey = 'sessionActionStanding'
+
+/**
+ * Whether a tool of a session would do something for it now, for whoever does it in its place or plans it.
+ * @owner apps/harness-server/src/rows/authorization
+ */
+export class SessionActionStanding extends Service {
+  readonly of: (asked: Asked, call: ToolCallAsked) => Promise<ActionStanding>
+
+  constructor(ctx: Context, of: SessionActionStanding['of']) {
+    super(ctx, sessionActionStandingKey)
+    this.of = of
+  }
+}
+
+declare module '@deepseek-ai/cordis' {
+  interface Context {
+    sessionActionStanding: SessionActionStanding
+  }
+}

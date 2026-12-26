@@ -46,6 +46,11 @@ import { sessionAuthorizationWriter } from './session-authorization-writer.ts'
 import { createTenantPicks } from './tenant-picks.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
+import {
+  actionStandingOf,
+  SessionActionStanding,
+  sessionActionStandingKey,
+} from './action-standing.ts'
 import { fileReadingOf, SessionFileReading, sessionFileReadingKey } from './file-reading.ts'
 import { currentPermissionOf } from './current-permission.ts'
 import { toolCatalogKey, toolReleaseDetailsKey } from '@omne-harness/tool-cordis-contract/cordis'
@@ -159,16 +164,16 @@ const plugin: Plugin.Object = {
     })
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
-    new SessionFileReading(
-      ctx,
-      fileReadingOf({
-        ...forwarding,
-        rules: actionRules,
-        admission: ports.admission,
-        permission,
-        resolution,
-      }),
-    )
+    const standing = actionStandingOf({
+      ...forwarding,
+      rules: actionRules,
+      admission: ports.admission,
+      permission,
+      resolution,
+      declarations: tenant => tenantPermissionDeclarations(ctx, tenant),
+    })
+    new SessionActionStanding(ctx, standing)
+    new SessionFileReading(ctx, fileReadingOf(standing))
     new SessionAccessCheckImpl(ctx, createSessionAccessCheck(ports))
     new AgentAccessCheckImpl(ctx, createAgentAccessCheck(ports))
     new ActionAdmissionImpl(
@@ -200,6 +205,7 @@ export const authorization = defineRow({
       agentActionAdmissionKey,
       systemActionAuthorizationKey,
       sessionFileReadingKey,
+      sessionActionStandingKey,
     ],
     injects: [tenantStandingKey, principalVerifierKey, identityClockKey, identityGovernanceKey],
     sameProviderGroup: null,
