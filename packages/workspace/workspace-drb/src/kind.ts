@@ -27,7 +27,6 @@ export type FileReach = Readonly<{
   write?: string | readonly string[]
 }>
 
-/** What a session at a copy may not write: each directory it comes from, with all below it, and the same place in the copy instead. */
 export type SourcesKept = Readonly<{
   except?: Readonly<{ write: readonly Readonly<{ root: string; below: 'all'; instead: string }>[] }>
 }>

@@ -93,13 +93,12 @@ export type RegisteredWorkspace = Readonly<{
   type: TypeName
 }>
 
-/** `attachable` is not a permit: every later use of the instance verifies again. */
+/** `attachable` is not a permit: every later use of the instance verifies again. `copiedFrom`: the directories a copy comes from, its source first, then what that is a copy of; a session at the copy writes none of them. */
 export type Verification =
   | Readonly<{
       kind: 'attachable'
       directory: string
       rootIdentity?: string
-      /** The directories a copy comes from, its source first, then what that is a copy of. A session at the copy writes none of them. Absent: the instance is no copy. */
       copiedFrom?: readonly string[]
       attachment: Attachment
       evidence: DurableEvidence
