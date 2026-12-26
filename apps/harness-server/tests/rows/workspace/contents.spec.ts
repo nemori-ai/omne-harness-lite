@@ -79,6 +79,16 @@ describe('a place that has no answer of its own', () => {
       expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
   })
 
+  it('is not there any more once its directory is gone, or has become a file', async () => {
+    const it = shop()
+    const path = 'src/cart.ts'
+    expect((await every(it, path))[2]).toMatchObject({ kind: 'read' })
+    rmSync(join(it.root, 'src'), { recursive: true })
+    expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
+    writeFileSync(join(it.root, 'src'), 'a file now')
+    expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
+  })
+
   it('is refused behind a link, and does not say whether something is there', async () => {
     const it = shop()
     writeFileSync(join(it.base, 'secret.txt'), 'secret')

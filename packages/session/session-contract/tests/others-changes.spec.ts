@@ -185,6 +185,33 @@ describe('a touched file', () => {
     expect(file && touchedSince(file)).toBe(2)
   })
 
+  it('goes on counting as touched where others moved it: it is known there as it was told, and gone where it was', () => {
+    const before = after([seen(1), { ...seen(3), path: 'other.ts' }])
+    const gone = { ...mark('v4', 40), version: null, stamp: null, isGone: true }
+    const files = toldFilesAfter(before, [
+      gone,
+      { ...mark('v4', 40), path: 'shop.ts', from: 'cart.ts' },
+      { ...mark('v4', 40), path: 'far.ts', from: 'never-touched.ts' },
+    ])
+    expect(files.map(file => [file.path, touchedSince(file), lastKnownOf(file)])).toMatchObject([
+      ['cart.ts', 1, { isGone: true }],
+      ['other.ts', 3, { version: 'v3' }],
+      ['shop.ts', 1, { isGone: false, version: 'v4' }],
+    ])
+    const again = toldFilesAfter(files, [
+      { ...gone, path: 'shop.ts', atMs: 50 },
+      { ...mark('v5', 50), from: 'shop.ts' },
+    ])
+    expect(again.map(file => [file.path, lastKnownOf(file).version])).toEqual([
+      ['cart.ts', 'v5'],
+      ['other.ts', 'v3'],
+      ['shop.ts', null],
+    ])
+    const many = after(Array.from({ length: 1_000 }, (_, n) => ({ ...seen(n + 1), path: `${n}` })))
+    const moved = toldFilesAfter(many, [{ ...mark('v4', 2_000), path: 'to', from: '5' }])
+    expect([moved.length, moved.at(-1)?.path, moved[0]?.path]).toEqual([1_000, 'to', '1'])
+  })
+
   it('is known as it was told until it is touched again', () => {
     const files = toldFilesAfter(after([seen(1)]), [mark('v4', 40)])
     expect(files.map(lastKnownOf)).toMatchObject([{ version: 'v4', isGone: false }])

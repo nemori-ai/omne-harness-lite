@@ -5,8 +5,9 @@ import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
 
 export type NewsFile = Readonly<{
   path: string
-  how: 'changed' | 'moved' | 'removed'
+  how: 'changed' | 'moved' | 'removed' | 'returned'
   from: string | null
+  version: string | null
   lines: readonly LineChange[] | null
 }>
 
@@ -80,6 +81,8 @@ function fileWords(place: string, file: NewsFile, who: string, room: Room): read
       return [`- ${where}, removed by ${who}.`]
     case 'moved':
       return [`- ${place}${file.from ?? ''}, moved to ${where} by ${who}.`]
+    case 'returned':
+      return [`- ${where}, which was gone, was put there again by ${who}: read it again.`]
     case 'changed':
       return file.lines === null || file.lines.length === 0
         ? [`- ${where}, changed by ${who}. Which lines cannot be told: read it again.`]

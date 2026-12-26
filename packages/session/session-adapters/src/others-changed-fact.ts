@@ -25,8 +25,10 @@ export type NewsOfInstance = Readonly<{
   changes: readonly NewsChange[]
   found: readonly Readonly<{
     path: string
+    from: string | null
     version: string | null
     stamp: ToldMark['stamp']
+    isGone: boolean
     isCompared: boolean
   }>[]
 }>
@@ -48,9 +50,14 @@ const byOf = (by: NewsAuthor): HeardChange['by'] => {
   }
 }
 
-export type Read = Readonly<{ at: InstancePlace; news: NewsOfInstance; after: number | null }>
-export type Told = Read &
-  Readonly<{ at: AttachedInstance; news: NewsOfInstance; after: number | null }>
+export type Read = Readonly<{
+  at: InstancePlace
+  news: NewsOfInstance
+  /** As they were asked about. */
+  files: readonly Readonly<{ path: string; knownMs: number }>[]
+  after: number | null
+}>
+export type Told = Read & Readonly<{ at: AttachedInstance }>
 
 function heardOf(told: readonly Told[], isSeveral: boolean): readonly HeardChange[] {
   return told.flatMap(({ at: { workspace, instance, name }, news }) =>
@@ -60,15 +67,35 @@ function heardOf(told: readonly Told[], isSeveral: boolean): readonly HeardChang
       workspace,
       instance,
       name: isSeveral ? name : null,
-      files: change.files.map(({ path, how, from, lines }) => ({
+      files: change.files.map(({ path, how, from, version, lines }) => ({
         path,
         how,
         ...(from === null ? {} : { from }),
+        ...(version === null ? {} : { version }),
         lines: lines === null ? null : lines.map(({ after }) => ({ ...after })),
       })),
     })),
   )
 }
+
+/** Later than the file was known before, whatever the clock says: what is told next follows this. */
+const marksOf =
+  (atMs: number) =>
+  ({ at: { workspace, instance }, files, news }: Told): OthersChanges['marks'] =>
+    news.found.map(({ path, from, version, stamp, isGone, isCompared }) => {
+      const known = files.find(file => file.path === (from ?? path))
+      return {
+        workspace,
+        instance,
+        path,
+        ...(from === null ? {} : { from }),
+        atMs: known === undefined ? atMs : Math.max(atMs, known.knownMs + 1),
+        version,
+        stamp,
+        isGone,
+        isCompared,
+      }
+    })
 
 /** Everything told at once: the reminder, how far was read, and how each file was found. */
 export function othersChangedFact(
@@ -85,18 +112,7 @@ export function othersChangedFact(
   const value: OthersChanges = {
     from: places(one => one.after),
     heard: places(one => one.news.position),
-    marks: told.flatMap(({ at: { workspace, instance }, news }) =>
-      news.found.map(({ path, version, stamp, isCompared }) => ({
-        workspace,
-        instance,
-        path,
-        atMs,
-        version,
-        stamp,
-        isGone: stamp === null,
-        isCompared,
-      })),
-    ),
+    marks: told.flatMap(marksOf(atMs)),
     changes: heardOf(told, isSeveral),
   }
   const digest = createHash('sha256').update(canonical(value)).digest('hex')

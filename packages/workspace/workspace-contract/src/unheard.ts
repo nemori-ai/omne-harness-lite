@@ -4,7 +4,7 @@ import type { ContentVersion, RelativePath } from './files.ts'
 import type { NotReached } from './file-writes.ts'
 
 // What others changed in files a reader touched and has not heard of, whether a record tells of it or not.
-/** A file one reader touched, as it last knew it. */
+/** A file one reader touched, as it last knew it. `isTold`: by being told, and not from a look of its own. `onlyRecorded`: what no record tells of it is left for later. */
 export type TouchedHere = Readonly<{
   path: RelativePath
   sinceMs: number
@@ -12,7 +12,9 @@ export type TouchedHere = Readonly<{
   version: ContentVersion | null
   stamp: FileStamp | null
   isGone: boolean
+  isTold: boolean
   isCompared: boolean
+  onlyRecorded?: boolean
 }>
 
 export type FileStamp = Readonly<{ sizeBytes: number; modifiedMs: number }>
@@ -27,11 +29,12 @@ export type UnheardAsked = Readonly<{
   signal: AbortSignal
 }>
 
+/** `returned`: it was gone, and is there again. `version`: of the whole file after this change. `lines` as the file is now. Null where they cannot be told. */
 export type UnheardFile = Readonly<{
   path: RelativePath
-  how: 'changed' | 'moved' | 'removed'
+  how: 'changed' | 'moved' | 'removed' | 'returned'
   from: RelativePath | null
-  /** As the file is now; null where that cannot be told. */
+  version: ContentVersion | null
   lines: readonly LineChange[] | null
 }>
 
@@ -42,9 +45,11 @@ export type UnheardChange = Readonly<{
   besides: Readonly<{ count: number; first: readonly RelativePath[] }>
 }>
 
-/** How a touched file was found, where that is not how the reader knew it. */
+/** How a touched file was found, where that is not how the reader knew it. One that was moved is found at both places, here with the one before as `from`. */
 export type FileFound = Readonly<{
   path: RelativePath
+  from: RelativePath | null
+  isGone: boolean
   version: ContentVersion | null
   stamp: FileStamp | null
   isCompared: boolean

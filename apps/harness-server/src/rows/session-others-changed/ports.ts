@@ -2,7 +2,9 @@ import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { withinScope } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
+import { decodeAgentExecutionId } from '@omne-harness/agent-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
+import { sleep, type TimeSource } from '@omne-harness/time-source'
 import type {
   AttachedInstance,
   FilesReach,
@@ -47,6 +49,10 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
   const coordinator = ctx.intercept(sessionKey, { caller: 'coordinator' })
   const session = () => coordinator.get(sessionKey, false)
   const time = runTimeOf(ctx)
+  const waits: TimeSource = {
+    ...time,
+    after: (ms, fire) => time.after(ms, fire, { background: true }),
+  }
   const limitMs = beforeStepLimitReader(() => ctx.get(tenantIndependentSettingsKey, false))
 
   return {
@@ -65,13 +71,14 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
       return value === undefined || 'unavailable' in value ? null : instancesOf(value)
     },
 
-    async news({ principal, tenant }, place, { here, ...asked }) {
+    async news({ principal, tenant }, place, { here, execution, ...asked }) {
       const changes = ctx.get(workspaceContentsKey, false)?.changes
       const workspace = workspaceCodec.parse(place.workspace)
       const instance = instanceId(place.instance)
       const acting = sessionWorkOf(principal, tenant)?.principal
-      if (changes === undefined || !workspace.ok || instance === null || acting === undefined)
-        return null
+      const running = decodeAgentExecutionId(execution)
+      if (changes === undefined || !workspace.ok || instance === null) return null
+      if (acting === undefined || 'failure' in running) return null
       let gate: Promise<boolean | 'unavailable'> | undefined
       const answer = await changes.unheard(
         { principal, tenant },
@@ -87,7 +94,7 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
             const { root, files } = (await here()) ?? {}
             if (!root || !files || !withinScope(files, 'read', join(root, path), hostPathStyle()))
               return false
-            const asked = { principal: acting, tenant }
+            const asked = { principal: acting, tenant, execution: running.ok }
             gate ??= ctx.get(sessionFileReadingKey, false)?.mayRead(asked)
             const may = (await gate) ?? 'unavailable'
             if (may === 'unavailable')
@@ -108,11 +115,7 @@ export function othersChangedPorts(ctx: Context): OthersChangedPorts<unknown, At
 
     limitMs,
     now: () => time.now(),
-    pause: (ms, signal) =>
-      new Promise(resolve => {
-        const cancel = time.after(ms, resolve, { background: true })
-        signal.addEventListener('abort', () => (cancel(), resolve()), { once: true })
-      }),
+    pause: async (ms, signal) => void (await sleep(waits, ms, signal)),
     warn: line => ctx.logger('session-others-changed').warn(line),
   }
 }

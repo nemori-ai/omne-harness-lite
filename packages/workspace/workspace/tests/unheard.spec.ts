@@ -49,6 +49,8 @@ async function world() {
   const clock = { now: 10_000 }
   const disk = new Map<string, { content: string; modifiedMs: number }>()
   const cost = { looks: 0, reads: 0, pages: 0 }
+  /** What a look at a file comes to instead, by its path. */
+  const troubles = new Map<string, () => Promise<{ kind: 'unavailable'; diagnostic: string }>>()
   let verification: Verification = {
     kind: 'attachable',
     directory: '/a',
@@ -57,6 +59,8 @@ async function world() {
   const contents: Pick<WorkspaceContents, 'stat' | 'read'> = {
     async stat({ path }) {
       cost.looks += 1
+      const trouble = troubles.get(path)
+      if (trouble !== undefined) return trouble()
       const file = disk.get(path)
       if (file === undefined) return { kind: 'absent' }
       const { content, modifiedMs } = file
@@ -121,6 +125,18 @@ async function world() {
     await changes.record(tenant, AT, change)
     return id
   }
+  const move = async (by: ChangeAuthor, from: string, to: string) => {
+    clock.now += 10
+    for (const [path, file] of Array.from(disk))
+      if (path === from || path.startsWith(`${from}/`)) {
+        disk.delete(path)
+        disk.set(`${to}${path.slice(from.length)}`, file)
+      }
+    const files = [{ kind: 'moved', from: at(from), path: at(to) } as const]
+    const id = `change-${(made += 1)}`
+    await changes.record(ALICE.tenant, AT, { id, atMs: clock.now, by, files })
+    return id
+  }
   /** What a session that saw the file as it is now knows of it. */
   const seen = (path: string, over: Partial<TouchedHere> = {}): TouchedHere => {
     const file = disk.get(path)
@@ -133,9 +149,23 @@ async function world() {
       version: sha(content),
       stamp: { sizeBytes: content.length, modifiedMs },
       isGone: false,
+      isTold: false,
       isCompared: false,
       ...over,
     }
+  }
+  /** What it knows after it was told: each file as it was found then. */
+  const knownAfter = (
+    files: readonly TouchedHere[],
+    { found }: Extract<Unheard, { kind: 'read' }>,
+  ): readonly TouchedHere[] => {
+    const marked = new Map(files.map(file => [file.path, file]))
+    for (const { path, from, ...state } of found) {
+      const known = marked.get(from ?? path) ?? marked.get(path)
+      if (known === undefined) throw new Error(path)
+      marked.set(path, { ...known, path, ...state, isTold: true, knownMs: clock.now })
+    }
+    return [...marked.values()]
   }
   const ask = async (files: readonly TouchedHere[], over: Partial<UnheardAsked> = {}) => {
     const answer = await changes.unheard(ALICE, AT, {
@@ -155,8 +185,11 @@ async function world() {
     clock,
     cost,
     disk,
+    knownAfter,
+    move,
     put,
     seen,
+    troubles,
     whileWaiting,
     write,
     verifies: (next: Verification) => void (verification = next),
@@ -190,6 +223,7 @@ describe('what others changed in files a session touched', () => {
             path: 'cart.ts',
             how: 'changed',
             from: null,
+            version: sha('A\nb\nc\nD\ne\n'),
             lines: [
               {
                 before: { start: 3, count: 1 },
@@ -226,6 +260,11 @@ describe('what others changed in files a session touched', () => {
     await w.write(PERSON, 'cart.ts', 'A\n')
     w.clock.now += 10
     expect((await w.ask([w.seen('cart.ts')])).changes).toEqual([])
+    w.put('first.ts', CART)
+    const first = w.seen('first.ts')
+    await w.write(PERSON, 'cart.ts', 'B\n')
+    w.clock.now += 10
+    expect((await w.ask([first, w.seen('cart.ts')])).changes).toEqual([])
   })
 
   it('counts the lines as the file is now, whoever changed it since', async () => {
@@ -412,9 +451,18 @@ describe('what others changed in files a session touched', () => {
       { files: [{ path: 'shop/cart.ts', how: 'changed', lines: [{ after: { start: 4 } }] }] },
       { files: [{ path: 'old', how: 'removed' }] },
     ])
+    const gone = { from: null, version: null, stamp: null, isGone: true, isCompared: false }
     expect(answer.found).toEqual([
-      { path: 'cart.ts', version: null, stamp: null, isCompared: false },
-      { path: 'old/a.ts', version: null, stamp: null, isCompared: false },
+      { path: 'cart.ts', ...gone },
+      { path: 'old/a.ts', ...gone },
+      {
+        path: 'shop/cart.ts',
+        from: 'cart.ts',
+        version: sha('a\nb\nc\nd\nE\n'),
+        stamp: expect.anything(),
+        isGone: false,
+        isCompared: false,
+      },
     ])
   })
 
@@ -484,8 +532,279 @@ describe('what others changed in files a session touched', () => {
   })
 })
 
+const other = agent('session:other')
+
+describe('a file others moved', () => {
+  it('goes on counting as touched where it is now, one below a moved directory too', async () => {
+    const w = await world()
+    for (const path of ['cart.ts', 'old/a.ts', 'old/b.ts']) w.put(path, CART)
+    const files = ['cart.ts', 'old/a.ts'].map(path => w.seen(path))
+    await w.move(PERSON, 'cart.ts', 'shop.ts')
+    await w.move(PERSON, 'old', 'new')
+    const first = await w.ask(files)
+    expect(first.changes.map(({ files: [file] }) => [file?.from, file?.path])).toEqual([
+      ['cart.ts', 'shop.ts'],
+      ['old', 'new'],
+    ])
+    const known = w.knownAfter(files, first)
+    expect(known.map(({ path }) => path).sort()).toEqual([
+      'cart.ts',
+      'new/a.ts',
+      'old/a.ts',
+      'shop.ts',
+    ])
+    expect((await w.ask(known, { after: first.position })).changes).toEqual([])
+    await w.write(PERSON, 'shop.ts', 'A\nb\nc\nd\ne\n')
+    await w.write(other, 'new/a.ts', 'a\nb\nc\nd\nE\n')
+    const second = await w.ask(known, { after: first.position })
+    expect(linesOfAll(second)).toEqual([[['shop.ts', [[0, 1]]]], [['new/a.ts', [[4, 1]]]]])
+  })
+
+  it('is told of at both its names: changed by a program after the move, and the old name taken again', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    const files = [w.seen('cart.ts')]
+    await w.move(PERSON, 'cart.ts', 'shop.ts')
+    await w.write(other, 'cart.ts', 'new here\n')
+    w.clock.now += 5_000
+    w.put('shop.ts', 'x\n')
+    w.clock.now += 5_000
+    const first = await w.ask(files)
+    expect(first.changes).toMatchObject([
+      { files: [{ path: 'shop.ts', how: 'moved' }] },
+      { by: other, files: [{ path: 'cart.ts', how: 'returned', version: sha('new here\n') }] },
+      { by: { kind: 'unknown' }, files: [{ path: 'shop.ts', how: 'changed' }] },
+    ])
+    const known = w.knownAfter(files, first)
+    expect((await w.ask(known, { after: first.position })).changes).toEqual([])
+  })
+
+  it('is followed through several moves, and back to where it was', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    const files = [w.seen('cart.ts')]
+    await w.move(PERSON, 'cart.ts', 'b.ts')
+    await w.move(PERSON, 'b.ts', 'c.ts')
+    const away = await w.ask(files)
+    expect(w.knownAfter(files, away).map(({ path }) => path)).toEqual(['cart.ts', 'c.ts'])
+    await w.move(PERSON, 'c.ts', 'cart.ts')
+    const back = await w.ask(files)
+    const known = w.knownAfter(files, back)
+    expect(known).toMatchObject([{ path: 'cart.ts', isGone: false, version: sha(CART) }])
+  })
+})
+
+describe('a file no record tells of', () => {
+  it('is told each time it changes, though it comes back to what it was before', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    let known: readonly TouchedHere[] = [w.seen('cart.ts')]
+    const ids = new Set<string>()
+    for (const content of ['b\n', CART, 'b\n', CART]) {
+      w.clock.now += 5_000
+      w.put('cart.ts', content)
+      w.clock.now += 5_000
+      const answer = await w.ask(known)
+      expect((await w.ask(known)).changes).toEqual(answer.changes)
+      expect(answer.changes).toMatchObject([{ files: [{ version: sha(content) }] }])
+      ids.add(answer.changes[0]!.id)
+      known = w.knownAfter(known, answer)
+    }
+    expect(ids.size).toBe(4)
+  })
+
+  it('is told of when it is there again after it was told gone, whoever put it back; one the session removed itself is not', async () => {
+    const w = await world()
+    for (const path of ['cart.ts', 'mine.ts', 'theirs.ts']) w.put(path, CART)
+    const [cart, mine, theirs] = ['cart.ts', 'mine.ts', 'theirs.ts'].map(path => w.seen(path))
+    for (const path of ['cart.ts', 'mine.ts', 'theirs.ts']) w.disk.delete(path)
+    w.clock.now += 5_000
+    const gone = await w.ask([cart!, theirs!])
+    const known = w.knownAfter([cart!, theirs!], gone)
+    expect((await w.ask(known, { after: gone.position })).changes).toEqual([])
+    for (const path of ['cart.ts', 'mine.ts']) w.put(path, CART)
+    await w.write(other, 'theirs.ts', CART)
+    w.clock.now += 5_000
+    const own = { ...mine!, version: null, stamp: null, isGone: true }
+    const answer = await w.ask([...known, own], { after: gone.position })
+    expect(answer.changes).toMatchObject([
+      { by: other, files: [{ path: 'theirs.ts', how: 'returned' }] },
+      { by: { kind: 'unknown' }, files: [{ path: 'cart.ts', how: 'returned' }] },
+    ])
+    expect(answer.changes).toHaveLength(2)
+    const after = w.knownAfter(known, answer)
+    expect((await w.ask(after, { after: answer.position })).changes).toEqual([])
+  })
+
+  it('is not waited for again where it was changing when it was last told of and still is', async () => {
+    const w = await world()
+    w.put('dev.log', '')
+    const files = [w.seen('dev.log')]
+    const waited: number[] = []
+    let known: readonly TouchedHere[] = files
+    const writes = () => {
+      w.put('dev.log', `${w.clock.now}\n`)
+      w.whileWaiting.push(...Array.from({ length: 12 }, () => writes1))
+    }
+    const writes1 = () => w.put('dev.log', `${w.clock.now}\n`)
+    for (let step = 0; step < 3; step += 1) {
+      writes()
+      const from = w.clock.now
+      const answer = await w.ask(known)
+      expect(answer.changes).toHaveLength(1)
+      waited.push(w.clock.now - from)
+      known = w.knownAfter(known, answer)
+      w.whileWaiting.length = 0
+      w.clock.now += 200
+    }
+    expect(waited).toEqual([1_000, 0, 0])
+    w.clock.now += 60_000
+    w.put('dev.log', 'rested\n')
+    w.clock.now += 5_000
+    known = w.knownAfter(known, await w.ask(known))
+    w.clock.now += 5_000
+    w.put('dev.log', 'one more\n')
+    const from = w.clock.now
+    await w.ask(known)
+    expect(w.clock.now - from).toBe(1_000)
+  })
+
+  it('is left for later where only what is on record is asked for, and none of it is lost', async () => {
+    const w = await world()
+    for (const path of ['log.txt', 'both.txt']) w.put(path, CART)
+    const files = ['log.txt', 'both.txt'].map(path => w.seen(path, { onlyRecorded: true }))
+    await w.write(PERSON, 'both.txt', 'A\nb\nc\nd\ne\n')
+    w.clock.now += 10
+    for (const path of ['log.txt', 'both.txt']) w.put(path, 'x\n')
+    const from = w.clock.now
+    const now = await w.ask(files)
+    expect(w.clock.now).toBe(from)
+    expect(now.changes).toMatchObject([{ by: PERSON, files: [{ path: 'both.txt' }] }])
+    expect(now.changes).toHaveLength(1)
+    w.clock.now += 5_000
+    const later = await w.ask(
+      w.knownAfter(files, now).map(file => ({ ...file, onlyRecorded: false })),
+      { after: now.position },
+    )
+    expect(later.changes.map(({ by, files: [file] }) => [by.kind, file?.path])).toEqual([
+      ['unknown', 'log.txt'],
+      ['unknown', 'both.txt'],
+    ])
+  })
+})
+
+describe('a file that cannot be read now', () => {
+  it('is passed over alone, and told of once it can be, by who changed it', async () => {
+    for (const trouble of [
+      async () => ({ kind: 'unavailable' as const, diagnostic: 'changing' }),
+      () => Promise.reject(new Error('broken')),
+    ]) {
+      const w = await world()
+      for (const path of ['busy.ts', 'cart.ts', 'moved.ts']) w.put(path, CART)
+      const files = ['busy.ts', 'cart.ts', 'moved.ts'].map(path => w.seen(path))
+      await w.write(PERSON, 'busy.ts', 'A\nb\nc\nd\ne\n')
+      await w.write(PERSON, 'cart.ts', 'A\nb\nc\nd\ne\n')
+      await w.move(PERSON, 'moved.ts', 'away.ts')
+      for (const path of ['busy.ts', 'away.ts']) w.troubles.set(path, trouble)
+      const first = await w.ask(files)
+      expect(first.changes).toMatchObject([{ files: [{ path: 'cart.ts' }] }])
+      expect(first.found.map(({ path }) => path)).toEqual(['cart.ts'])
+      const known = w.knownAfter(files, first)
+      w.troubles.clear()
+      const second = await w.ask(known, { after: first.position })
+      expect(second.changes).toMatchObject([
+        { by: PERSON, files: [{ path: 'busy.ts', lines: [{ after: { start: 0, count: 1 } }] }] },
+        { by: PERSON, files: [{ path: 'away.ts', from: 'moved.ts' }] },
+      ])
+      const after = w.knownAfter(known, second)
+      expect((await w.ask(after, { after: second.position })).changes).toEqual([])
+    }
+  })
+})
+
+it('waits with a file that was moved to where it cannot be read now, though another took its old name', async () => {
+  const w = await world()
+  for (const path of ['cart.ts', 'other.ts']) w.put(path, CART)
+  const files = ['cart.ts', 'other.ts'].map(path => w.seen(path))
+  await w.move(PERSON, 'cart.ts', 'shop.ts')
+  w.clock.now += 5_000
+  for (const path of ['cart.ts', 'other.ts']) w.put(path, 'x\n')
+  w.clock.now += 5_000
+  w.troubles.set('shop.ts', async () => ({ kind: 'unavailable', diagnostic: 'changing' }))
+  const first = await w.ask(files)
+  expect(first.changes).toMatchObject([{ files: [{ path: 'other.ts' }] }])
+  w.troubles.clear()
+  const second = await w.ask(w.knownAfter(files, first), { after: first.position })
+  expect(second.changes).toMatchObject([
+    { files: [{ path: 'shop.ts', how: 'moved' }] },
+    { files: [{ path: 'cart.ts', how: 'returned' }] },
+  ])
+})
+
+describe('a file that may not be read now', () => {
+  it('is told of once it may be: every change since it last knew it, those before its place too', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    const files = [w.seen('cart.ts')]
+    await w.write(PERSON, 'cart.ts', 'A\nb\nc\nd\ne\n')
+    w.clock.now += 60_000
+    await w.write(other, 'cart.ts', 'A\nB\nc\nd\ne\n')
+    const denied = await w.ask(files, { mayRead: async () => false })
+    expect(denied.changes).toEqual([])
+    const last = await w.ask(files, { after: denied.position })
+    expect(last.changes.map(({ by }) => by)).toMatchObject([PERSON, other])
+    w.clock.now += 60_000
+    await w.write(PERSON, 'cart.ts', 'A\nB\nC\nd\ne\n')
+    const all = await w.ask(files, { after: denied.position })
+    expect(linesOfAll(all)).toEqual([
+      [['cart.ts', [[0, 1]]]],
+      [['cart.ts', [[1, 1]]]],
+      [['cart.ts', [[2, 1]]]],
+    ])
+  })
+
+  it('is not waited for, though it is gone or just changed', async () => {
+    const w = await world()
+    for (const path of ['gone.ts', 'young.ts']) w.put(path, CART)
+    const files = ['gone.ts', 'young.ts'].map(path => w.seen(path))
+    w.clock.now += 5_000
+    w.disk.delete('gone.ts')
+    w.put('young.ts', 'x\n')
+    const from = w.clock.now
+    const denied = await w.ask(files, { mayRead: async () => false })
+    expect(denied.changes).toEqual([])
+    expect(w.clock.now).toBe(from)
+  })
+})
+
+it('leaves no listener on the signal of the ask once it was waited for', async () => {
+  const w = await world()
+  w.put('cart.ts', CART)
+  const files = [w.seen('cart.ts')]
+  w.clock.now += 5_000
+  w.put('cart.ts', 'x\n')
+  const { signal } = new AbortController()
+  const on = new Set<unknown>()
+  const [add, remove] = [signal.addEventListener, signal.removeEventListener]
+  let added = 0
+  Object.assign(signal, {
+    addEventListener: (...args: Parameters<typeof add>) => {
+      added += 1
+      on.add(args[1])
+      add.apply(signal, args)
+    },
+    removeEventListener: (...args: Parameters<typeof remove>) => {
+      on.delete(args[1])
+      remove.apply(signal, args)
+    },
+  })
+  await w.ask(files, { signal })
+  expect(added).toBeGreaterThan(1)
+  expect(on.size).toBe(0)
+})
+
 it('tells of every change of others once, and each line it shows is there now, in whatever order they come', async () => {
-  const actor = constantFrom('person', 'other', 'own', 'program', 'ask')
+  const actor = constantFrom('person', 'other', 'own', 'program', 'move', 'ask', 'denied', 'busy')
   const edit = record({
     actor,
     line: integer({ min: 0, max: 8 }),
@@ -494,16 +813,20 @@ it('tells of every change of others once, and each line it shows is there now, i
   await property(
     asyncProperty(array(edit, { maxLength: 14 }), async steps => {
       const w = await world()
-      w.put('cart.ts', CART)
-      let known = w.seen('cart.ts')
-      const { sinceMs } = known
+      let path = 'cart.ts'
+      w.put(path, CART)
+      let known: readonly TouchedHere[] = [w.seen(path)]
+      const { sinceMs } = known[0]!
       let after: number | null = null
       const made: string[] = []
       const told: string[] = []
-      const ask = async () => {
+      const ask = async (as: 'ask' | 'denied' | 'busy' = 'ask') => {
         w.clock.now += 5_000
-        const answer = await w.ask([known], { after })
-        const now = linesOf(w.disk.get('cart.ts')!.content)
+        if (as === 'busy')
+          w.troubles.set(path, async () => ({ kind: 'unavailable', diagnostic: 'changing' }))
+        const answer = await w.ask(known, { after, mayRead: async () => as !== 'denied' })
+        w.troubles.clear()
+        const now = linesOf(w.disk.get(path)!.content)
         for (const { by, id, files } of answer.changes) {
           if (by.kind !== 'unknown') told.push(id)
           for (const { lines } of files)
@@ -515,33 +838,47 @@ it('tells of every change of others once, and each line it shows is there now, i
               }
         }
         after = answer.position
-        const [found] = answer.found
-        if (found !== undefined)
-          known = { ...known, ...found, knownMs: w.clock.now, isGone: false } as TouchedHere
+        known = w.knownAfter(known, answer)
       }
       for (const [n, { actor: who, line, size }] of steps.entries()) {
-        if (who === 'ask') {
-          await ask()
+        if (who === 'ask' || who === 'denied' || who === 'busy') {
+          await ask(who)
           continue
         }
         w.clock.now += 5_000
-        const lines = linesOf(w.disk.get('cart.ts')!.content)
+        if (who === 'move') {
+          const to = ['cart.ts', 'b.ts', 'c.ts'][size % 3]!
+          if (to !== path) made.push(await w.move(PERSON, path, to))
+          path = to
+          continue
+        }
+        const lines = linesOf(w.disk.get(path)!.content)
         lines.splice(line, size, ...Array.from({ length: 3 - size }, (_, k) => `${n}.${k}\n`))
         const next = lines.join('')
-        if (who === 'program') w.put('cart.ts', next)
+        if (who === 'program') w.put(path, next)
         else {
           const by = who === 'person' ? PERSON : agent(who === 'own' ? OWN : 'session:other')
-          const id = await w.write(by, 'cart.ts', next)
-          if (who === 'own') known = w.seen('cart.ts', { sinceMs })
-          else made.push(id)
+          const id = await w.write(by, path, next)
+          if (who === 'own') {
+            const others = known.filter(file => file.path !== path)
+            known = [...others, w.seen(path, { sinceMs })]
+          } else made.push(id)
         }
       }
       await ask()
-      expect(told).toEqual(made)
       const before = told.length
       await ask()
       expect(told).toHaveLength(before)
+      expect(new Set(told).size).toBe(told.length)
+      expect(made.filter(id => told.includes(id))).toEqual(told)
+      // What could not be read then and is as it was known again is not worth a word, nor is what it wrote over.
+      const passes: readonly string[] = ['own', 'denied', 'busy']
+      if (!steps.some(({ actor: who }) => passes.includes(who))) expect(told).toEqual(made)
+      expect(known.find(file => file.path === path)).toMatchObject({
+        isGone: false,
+        version: sha(w.disk.get(path)!.content),
+      })
     }),
-    { numRuns: 300 },
+    { numRuns: 2000 },
   )
 })

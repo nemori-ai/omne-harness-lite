@@ -59,6 +59,7 @@ export { createFilesTouched, type FilesTouchedInput } from './files-touched.ts'
 export {
   createOthersChanged,
   type AttachedInstance,
+  type AskedBefore,
   type BroughtIn,
   type KnownFile,
   type NewsOfInstance,

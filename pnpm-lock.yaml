@@ -9733,6 +9733,9 @@ importers:
       '@omne-harness/sql-contract':
         specifier: workspace:*
         version: link:../../storage/sql-contract
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract

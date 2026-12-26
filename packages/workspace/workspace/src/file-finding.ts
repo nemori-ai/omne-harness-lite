@@ -29,8 +29,12 @@ export type Now =
   | Readonly<{ kind: 'file'; stamp: FileStamp; version: ContentVersion | null }>
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'untold' }>
+  /** It cannot be read at the moment, as while it is being written. */
+  | Readonly<{ kind: 'passing' }>
 
 type Read = Readonly<{ changes: readonly ChangeRecord[]; position: number; isAll: boolean }>
+type Look = (path: RelativePath) => Promise<Now>
+type Differing = readonly Readonly<{ file: TouchedHere; now: Now }>[]
 
 export class NotRead extends Error {}
 export class Replaced extends Error {}
@@ -68,28 +72,55 @@ function valueOf<T>(answer: ContentsAnswer<T>): T | 'absent' | 'untold' {
 const leavesIt = (file: ChangedFile, path: string, version: ContentVersion | null): boolean =>
   file.kind === 'written' ? file.path === path && file.after === version : version === null
 
-/** The files of the reader that changes it passed over changed, as when it might not read them then. */
-type Late = Readonly<{ files: readonly TouchedHere[]; changes: readonly ChangeRecord[] }>
-const NOT_LATE: Late = { files: [], changes: [] }
-
 type Asking = Readonly<{
   instance: string
   start: number
   files: readonly TouchedHere[]
   root: Root
+  mayRead(path: RelativePath): Promise<boolean>
   signal: AbortSignal
 }>
 
-const changedAtLeast = ({ file, now }: Readonly<{ file: TouchedHere; now: Now }>): number =>
-  now.kind === 'file' ? now.stamp.modifiedMs - SETTLE_MS : file.knownMs
+/** What is found of the files that are not as the reader knew them. `changes`: with those before the start, for the `late` ones. `strange`: no record tells of these; `left`: nor of these, and whoever asks next is told. */
+export type Settled = Readonly<{
+  look: Look
+  position: number
+  changes: readonly ChangeRecord[]
+  late: ReadonlySet<RelativePath>
+  strange: Differing
+  left: ReadonlySet<RelativePath>
+}>
 
-/** Finds how the touched files of an instance are now, what is on record of them, and what no record tells of. */
+const pathsOf = (found: Differing): ReadonlySet<RelativePath> =>
+  new Set(found.map(({ file }) => file.path))
+
+/** Told of last while it was being written: that it still is, no record will explain. */
+const wasChanging = ({ isCompared, knownMs, stamp }: TouchedHere): boolean =>
+  isCompared && stamp !== null && knownMs - stamp.modifiedMs < SETTLE_MS
+
+function unexplained(found: Differing, changes: readonly ChangeRecord[]): Differing {
+  const files = changes.flatMap(change => change.files)
+  return found.filter(({ file, now: is }) => {
+    const version = is.kind === 'file' ? is.version : null
+    if (is.kind === 'file' && version === null) return true
+    const last = files.findLast(each =>
+      isIn(file.path, each.kind === 'moved' ? each.from : each.path),
+    )
+    return last === undefined || !leavesIt(last, file.path, version)
+  })
+}
+
 export function createFileFinding(deps: FileFindingDependencies) {
   const { store, contents, now } = deps
   const pause = (ms: number, signal: AbortSignal) =>
     new Promise<void>(resolve => {
-      const cancel = deps.after(ms, resolve)
-      signal.addEventListener('abort', () => (cancel(), resolve()), { once: true })
+      const ended = (): void => {
+        cancel()
+        signal.removeEventListener('abort', ended)
+        resolve()
+      }
+      const cancel = deps.after(ms, ended)
+      signal.addEventListener('abort', ended, { once: true })
     })
 
   async function startOf(instance: string, atMs: number): Promise<number> {
@@ -116,13 +147,13 @@ export function createFileFinding(deps: FileFindingDependencies) {
     return { changes, position, isAll: false }
   }
 
-  const lookAt = (root: Root, known: ReadonlyMap<RelativePath, TouchedHere>) => {
+  const lookAt = (root: Root, known: ReadonlyMap<RelativePath, TouchedHere>): Look => {
     const looked = new Map<RelativePath, Promise<Now>>()
-    const look = async (path: RelativePath): Promise<Now> => {
-      const found = valueOf(await contents.stat({ ...root, path }))
-      if (found === 'absent') return { kind: 'absent' }
-      if (found === 'untold' || found.kind !== 'file') return { kind: 'untold' }
-      const stamp = { sizeBytes: found.bytes, modifiedMs: found.modifiedMs }
+    const found = async (path: RelativePath): Promise<Now> => {
+      const thing = valueOf(await contents.stat({ ...root, path }))
+      if (thing === 'absent') return { kind: 'absent' }
+      if (thing === 'untold' || thing.kind !== 'file') return { kind: 'untold' }
+      const stamp = { sizeBytes: thing.bytes, modifiedMs: thing.modifiedMs }
       const before = known.get(path)
       if (before !== undefined && !before.isGone && isSame(before.stamp, stamp))
         return { kind: 'file', stamp, version: before.version }
@@ -130,77 +161,72 @@ export function createFileFinding(deps: FileFindingDependencies) {
       if (read === 'absent') return { kind: 'absent' }
       return { kind: 'file', stamp, version: read === 'untold' ? null : read.version }
     }
-    return (path: RelativePath): Promise<Now> => {
+    const look = (path: RelativePath) =>
+      found(path).catch((error: unknown): Now => {
+        if (error instanceof Replaced) throw error
+        return { kind: 'passing' }
+      })
+    return path => {
       const held = looked.get(path) ?? look(path)
       looked.set(path, held)
       return held
     }
   }
 
-  async function differing(
-    files: readonly TouchedHere[],
-    look: (path: RelativePath) => Promise<Now>,
-  ) {
+  async function differing(files: readonly TouchedHere[], look: Look): Promise<Differing> {
     const found = await inBatches(files, async file => ({ file, now: await look(file.path) }))
     return found.filter(({ file, now: is }) => {
-      if (file.isGone || is.kind === 'untold') return false
+      if (is.kind === 'untold' || is.kind === 'passing') return false
+      if (file.isGone) return file.isTold && is.kind === 'file'
       if (is.kind === 'absent') return true
       return !isSame(file.stamp, is.stamp) && (is.version === null || is.version !== file.version)
     })
   }
-  type Differing = Awaited<ReturnType<typeof differing>>
 
-  const unexplained = (found: Differing, changes: readonly ChangeRecord[]): Differing =>
-    found.filter(({ file, now: is }) => {
-      const version = is.kind === 'file' ? is.version : null
-      if (is.kind === 'file' && version === null) return true
-      const last = changes
-        .flatMap(({ files }) => files)
-        .findLast(each => isIn(file.path, each.kind === 'moved' ? each.from : each.path))
-      return last === undefined || !leavesIt(last, file.path, version)
-    })
+  /** What the reader was not told of when its place went past it, as while it might not read the file. */
+  async function passedOver(instance: string, start: number, found: Differing) {
+    const from = await startOf(instance, Math.min(...found.map(({ file }) => file.knownMs)))
+    if (from >= start) return []
+    const { changes } = await readFrom(instance, from)
+    return changes.filter(({ position }) => position <= start)
+  }
 
-  /** Those no record tells of, once it had time to; `read` is as far as that was waited for. `late`: those a record passed over tells of. */
-  async function settled({
-    instance,
-    start,
-    files,
-    root,
-    signal,
-  }: Asking): Promise<
-    Readonly<{ read: Read; look: ReturnType<typeof lookAt>; strange: Differing; late: Late }>
-  > {
+  /** Waits a while for the record of what was changed just now. */
+  async function settled(asking: Asking): Promise<Settled> {
+    const { instance, start, files, root, signal } = asking
     const known = new Map(files.map(file => [file.path, file]))
+    const allowed = new Map<RelativePath, Promise<boolean>>()
+    const mayRead = (path: RelativePath) => {
+      const held = allowed.get(path) ?? asking.mayRead(path)
+      allowed.set(path, held)
+      return held
+    }
     const waitedFrom = now()
     for (;;) {
       const look = lookAt(root, known)
       const read = await readFrom(instance, start)
-      if (!read.isAll) return { read, look, strange: [], late: NOT_LATE }
-      let late = NOT_LATE
-      let strange = unexplained(await differing(files, look), read.changes)
-      if (strange.length > 0) {
-        const from = await startOf(instance, Math.min(...strange.map(changedAtLeast)))
-        if (from < start) {
-          const { changes } = await readFrom(instance, from)
-          const all = strange
-          strange = unexplained(all, changes)
-          late = {
-            files: all
-              .filter(each => !strange.includes(each))
-              .map(({ file }) => ({ ...file, sinceMs: file.knownMs + 1 })),
-            changes: changes.filter(({ position }) => position <= start),
-          }
-        }
-      }
-      const isYoung = ({ now: is }: Differing[number]) =>
-        is.kind === 'file'
+      const { position } = read
+      const none = { look, position, changes: read.changes, late: new Set<never>() }
+      if (!read.isAll) return { ...none, strange: [], left: new Set() }
+      const found: Differing[number][] = []
+      for (const each of await differing(files, look))
+        if (await mayRead(each.file.path)) found.push(each)
+      if (found.length === 0) return { ...none, strange: [], left: new Set() }
+      const before = await passedOver(instance, start, found)
+      const changes = [...before, ...read.changes]
+      const open = unexplained(found, changes)
+      const isYoung = ({ file, now: is }: Differing[number]) =>
+        !wasChanging(file) &&
+        (is.kind === 'file'
           ? Math.abs(now() - is.stamp.modifiedMs) < SETTLE_MS
-          : now() - waitedFrom < SETTLE_MS
-      if (now() - waitedFrom >= SETTLE_MS || !strange.some(isYoung))
-        return { read, look, strange, late }
-      // It was not waited for: whoever asks next is told of these.
-      if (signal.aborted)
-        return { read, look, late, strange: strange.filter(found => !isYoung(found)) }
+          : now() - waitedFrom < SETTLE_MS)
+      const toTell = open.filter(({ file }) => file.onlyRecorded !== true)
+      const isWaited = now() - waitedFrom >= SETTLE_MS || !toTell.some(isYoung)
+      if (isWaited || signal.aborted) {
+        const strange = isWaited ? toTell : toTell.filter(each => !isYoung(each))
+        const left = pathsOf(open.filter(each => !strange.includes(each)))
+        return { look, position, changes, late: pathsOf(found), strange, left }
+      }
       await pause(LOOK_AGAIN_MS, signal)
     }
   }

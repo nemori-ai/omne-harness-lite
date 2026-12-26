@@ -1,11 +1,17 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { BroughtIn } from '@omne-harness/session-adapters'
+import type { AskedBefore, BroughtIn } from '@omne-harness/session-adapters'
 
 export const sessionOthersChangedKey = 'sessionOthersChanged'
 
 type BringIn = (
-  input: Readonly<{ principal: unknown; tenant: TenantId; signal: AbortSignal }>,
+  input: Readonly<{
+    principal: unknown
+    tenant: TenantId
+    signal: AbortSignal
+    /** A step, unless it says so: the end of a round does not wait twice for a file no record tells of. */
+    before?: AskedBefore
+  }>,
 ) => Promise<BroughtIn>
 
 /**

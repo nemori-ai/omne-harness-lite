@@ -5,7 +5,7 @@ import type { ProducerFact } from './faces.ts'
 import { admitDerivedOf, type IntakeTerms } from './input-sources.ts'
 import type { Decision } from './judgments.ts'
 import { othersChangedInput } from './others-changed-input.ts'
-import { toldFilesAfter, type ToldMark } from './told-files.ts'
+import { toldFilesAfter, type FileMarked } from './told-files.ts'
 import type { InInstance, TouchedFile } from './touched-files.ts'
 import type { RoutedInput, WorkSnapshot } from './values.ts'
 
@@ -18,11 +18,12 @@ export type ChangedBy =
   | Readonly<{ kind: 'participant' }>
   | Readonly<{ kind: 'unknown' }>
 
-/** `lines` as the file is now, after the first `start` of them; null where they cannot be told. */
+/** `returned`: it was gone, and is there again. `version`: of the whole file after this change. `lines` as the file is now, after the first `start` of them; null where they cannot be told. */
 export type HeardFile = Readonly<{
   path: string
-  how: 'changed' | 'moved' | 'removed'
+  how: 'changed' | 'moved' | 'removed' | 'returned'
   from?: string
+  version?: string
   lines: readonly Readonly<{ start: number; count: number }>[] | null
 }>
 
@@ -34,7 +35,7 @@ export type OthersChanges = Readonly<{
   /** The places it was asked from: the session is at these still, or nothing is told. */
   from: readonly HeardPlace[]
   heard: readonly HeardPlace[]
-  marks: readonly (InInstance & Readonly<{ path: string }> & ToldMark)[]
+  marks: readonly FileMarked[]
   changes: readonly HeardChange[]
 }>
 

@@ -107,7 +107,9 @@ const line = (start: number, removed: string[], added: string[]): LineChange => 
 const change = (id: string, over: Partial<NewsChange> = {}): NewsChange => ({
   id,
   by: { kind: 'named', reference: 'person', name: 'person' },
-  files: [{ path: 'cart.ts', how: 'changed', from: null, lines: [line(9, ['a'], ['b'])] }],
+  files: [
+    { path: 'cart.ts', how: 'changed', from: null, version: null, lines: [line(9, ['a'], ['b'])] },
+  ],
   besides: { count: 0, first: [] },
   ...over,
 })
@@ -120,8 +122,10 @@ const news = (position: number, changes: readonly NewsChange[]): NewsOfInstance 
       : [
           {
             path: 'cart.ts',
+            from: null,
             version: `v${position}`,
             stamp: { sizeBytes: 1, modifiedMs: position },
+            isGone: false,
             isCompared: false,
           },
         ],
@@ -161,7 +165,10 @@ describe('what others changed, brought into a session before a step', () => {
     const { bringIn } = createOthersChanged(
       portsOf(w, {
         news: async (_at, place, { signal: _signal, here: _here, ...given }) => {
-          asked.push({ ...place, ...given })
+          const { execution, ...rest } = given
+          const { run } = await w.read()
+          expect(run).toMatchObject({ execution: { execution } })
+          asked.push({ ...place, ...rest })
           return given.after === null ? news(4, [change('c3'), change('c4')]) : news(4, [])
         },
       }),
@@ -175,14 +182,22 @@ describe('what others changed, brought into a session before a step', () => {
         instance: SHOP.instance,
         reader: `session:${w.access.session}`,
         after: null,
-        files: [{ ...known, knownMs: 1, version: 'v0', stamp: null }],
+        files: [{ ...known, isTold: false, knownMs: 1, version: 'v0', stamp: null }],
       },
       {
         workspace: SHOP.workspace,
         instance: SHOP.instance,
         reader: `session:${w.access.session}`,
         after: 4,
-        files: [{ ...known, knownMs: 100, version: 'v4', stamp: { sizeBytes: 1, modifiedMs: 4 } }],
+        files: [
+          {
+            ...known,
+            isTold: true,
+            knownMs: 100,
+            version: 'v4',
+            stamp: { sizeBytes: 1, modifiedMs: 4 },
+          },
+        ],
       },
     ])
     const work = await w.read()
@@ -376,6 +391,215 @@ describe('what others changed, brought into a session before a step', () => {
     }
     expect(after).toEqual([null, 4, 100, 300])
     expect(places).toEqual([4, 4, 300, 300])
+  })
+})
+
+/** A file a program writes to at every ask, and no record tells of it. */
+const written = (version: string, { knownMs }: Readonly<{ knownMs: number }>): NewsOfInstance => ({
+  position: 0,
+  changes: [
+    change(`found:cart.ts:${knownMs}:${version}`, {
+      by: { kind: 'unknown' },
+      files: [{ path: 'cart.ts', how: 'changed', from: null, version, lines: null }],
+    }),
+  ],
+  found: [
+    {
+      path: 'cart.ts',
+      from: null,
+      version,
+      stamp: { sizeBytes: 1, modifiedMs: 1 },
+      isGone: false,
+      isCompared: true,
+    },
+  ],
+})
+
+describe('a file that changes and no record tells of it', () => {
+  it('is told of each time, though it comes back to what it was before and the clock stands still', async () => {
+    const w = await working()
+    const lines: string[] = []
+    let version = ''
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        news: async (_at, _place, { files: [file] }) =>
+          file!.version === version ? news(0, []) : written(version, file!),
+        warn: line => void lines.push(line),
+      }),
+    )
+    for (version of ['B', 'A', 'B', 'A', 'B']) {
+      expect(await bringIn(w.access, running())).toBe('told')
+      expect(await bringIn(w.access, running())).toBe('nothing')
+    }
+    expect((await w.read()).pending.filter(input => input.startsWith('oc_'))).toHaveLength(5)
+    expect(lines).toEqual([])
+  })
+
+  it('makes the end of a round wait once; what comes after goes with the next round, and what is on record always counts', async () => {
+    const w = await working()
+    let run = 'run-1'
+    let made = 0
+    let isRecorded = false
+    const asked: boolean[] = []
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        async readWork() {
+          const work = await w.read()
+          if (work.run.kind !== 'active') throw new Error('no run')
+          return { ok: { ...work, handed: work.pending, run: { ...work.run, run: run as never } } }
+        },
+        async news(_at, _place, { files: [file] }) {
+          asked.push(file!.onlyRecorded === true)
+          made += 1
+          const { position, changes, found } = written(`v${made}`, file!)
+          const recorded = isRecorded ? [change(`c${made}`)] : []
+          return file!.onlyRecorded === true
+            ? { ...news(position, recorded), position }
+            : { position, found, changes: [...recorded, ...changes] }
+        },
+      }),
+    )
+    const end = () => bringIn(w.access, running(), 'end')
+    expect(await end()).toBe('told')
+    expect(await bringIn(w.access, running())).toBe('told')
+    expect(await end()).toBe('nothing')
+    isRecorded = true
+    expect(await end()).toBe('told')
+    isRecorded = false
+    expect(await end()).toBe('nothing')
+    run = 'run-2'
+    expect(await end()).toBe('told')
+    expect(asked).toEqual([false, false, true, true, true, false])
+  })
+
+  it('does not make it wait again when the end joins an ask that was under way before a step', async () => {
+    const w = await working()
+    const came: PromiseWithResolvers<NewsOfInstance>[] = []
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        news: (_at, _place, { files: [file] }) => {
+          const next = Promise.withResolvers<NewsOfInstance>()
+          came.push(next)
+          return next.promise.then(({ changes }) => written(changes[0]!.id, file!))
+        },
+      }),
+    )
+    for (const [version, answer] of [
+      ['B', 'told'],
+      ['C', 'nothing'],
+    ] as const) {
+      const step = bringIn(w.access, running())
+      const end = bringIn(w.access, running(), 'end')
+      await expect.poll(() => came.length).toBe(1)
+      came.pop()!.resolve(news(0, [change(version)]))
+      expect([await step, await end]).toEqual(['told', answer])
+    }
+  })
+})
+
+it('goes on asking about a file that was moved, by its new name, and says of one put back that it is there again', async () => {
+  const w = await working()
+  const facts: Extract<ProducerFact, { kind: 'others-changed' }>[] = []
+  const asked: string[][] = []
+  const stamp = { sizeBytes: 1, modifiedMs: 1 }
+  const moved = {
+    path: 'shop.ts',
+    how: 'moved',
+    from: 'cart.ts',
+    version: null,
+    lines: null,
+  } as const
+  const returned = {
+    ...moved,
+    path: 'cart.ts',
+    how: 'returned',
+    from: null,
+    version: 'v2',
+  } as const
+  const { bringIn } = createOthersChanged(
+    portsOf(w, {
+      news: async (_at, _place, { files }) => {
+        asked.push(files.map(({ path }) => path))
+        return {
+          position: 4,
+          changes: files.length > 1 ? [] : [change('c4', { files: [moved, returned] })],
+          found: [
+            { path: 'cart.ts', from: null, version: 'v2', stamp, isGone: false, isCompared: false },
+            {
+              path: 'shop.ts',
+              from: 'cart.ts',
+              version: 'v0',
+              stamp,
+              isGone: false,
+              isCompared: false,
+            },
+          ],
+        }
+      },
+      receive:
+        async () =>
+        ({ fact }) => {
+          if (fact.kind === 'others-changed') facts.push(fact)
+          return w.receive(fact)
+        },
+    }),
+  )
+  expect(await bringIn(w.access, running())).toBe('told')
+  expect(await bringIn(w.access, running())).toBe('nothing')
+  expect(asked).toEqual([['cart.ts'], ['cart.ts', 'shop.ts']])
+  expect(facts[0]?.changes[0]?.files).toEqual([
+    { path: 'shop.ts', how: 'moved', from: 'cart.ts', lines: null },
+    { path: 'cart.ts', how: 'returned', version: 'v2', lines: null },
+  ])
+  expect(JSON.stringify(facts[0]?.reminder)).toContain(
+    '- cart.ts, which was gone, was put there again by the person you work for: read it again.',
+  )
+})
+
+describe('an ask that never comes back', () => {
+  it('is waited for by one more ask and then no longer', async () => {
+    const w = await working()
+    let asks = 0
+    let isInTime = false
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        news: async () =>
+          (asks += 1) === 1 ? new Promise(() => undefined) : news(4, [change('c4')]),
+        pause: async (ms, signal) => {
+          if (isInTime) await new Promise(resolve => signal.addEventListener('abort', resolve))
+        },
+      }),
+    )
+    expect(await bringIn(w.access, running())).toBe('not-asked')
+    expect(await bringIn(w.access, running())).toBe('not-asked')
+    expect(asks).toBe(1)
+    isInTime = true
+    expect(await bringIn(w.access, running())).toBe('told')
+  })
+
+  it('holds up nobody who is told to stop, and leaves nothing on the signal it was given', async () => {
+    const w = await working()
+    const cancel = new AbortController()
+    const on = new Set<unknown>()
+    const { signal } = cancel
+    const [add, remove] = [signal.addEventListener, signal.removeEventListener]
+    Object.assign(signal, {
+      addEventListener: (...args: Parameters<typeof add>) => {
+        on.add(args[1])
+        add.apply(signal, args)
+      },
+      removeEventListener: (...args: Parameters<typeof remove>) => {
+        on.delete(args[1])
+        remove.apply(signal, args)
+      },
+    })
+    const quick = createOthersChanged(portsOf(w))
+    expect(await quick.bringIn(w.access, signal)).toBe('nothing')
+    expect(on.size).toBe(0)
+    const never = createOthersChanged(portsOf(w, { news: () => new Promise(() => undefined) }))
+    const asked = never.bringIn(w.access, signal)
+    cancel.abort()
+    expect(await asked).toBe('not-asked')
   })
 })
 

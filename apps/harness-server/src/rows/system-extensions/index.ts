@@ -35,6 +35,7 @@ export type SystemExtensionProvider = Readonly<{
     access: Readonly<{ principal: unknown; tenant: TenantId }>,
     member: EnabledExtension<ExtensionPosition>,
     input: ExtensionInput | LoopPointInput,
+    signal: AbortSignal,
   ): Promise<ExtensionInvocationResult>
 }>
 
@@ -200,7 +201,7 @@ export function systemExtensionsOf(ctx: Context): SystemExtensions<unknown> {
       if (provider === undefined) return unavailable(`no system extension is ${declaration.name}`)
       return succeed({
         implementation,
-        invoke: input => provider.invoke({ principal, tenant }, member, input),
+        invoke: (input, signal) => provider.invoke({ principal, tenant }, member, input, signal),
       })
     },
   }

@@ -15,14 +15,15 @@ import {
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import { carriedLines } from './carried-lines.ts'
+import { metIn, newsFrom, readable, type Followed, type Met } from './followed-files.ts'
 import { tenantText, unavailable } from './gate.ts'
 import {
   createFileFinding,
-  isIn,
   NotRead,
   Replaced,
   type FileFindingDependencies,
   type Now,
+  type Settled,
 } from './file-finding.ts'
 import { INSTANCE_REPLACED, rootOf } from './instance-place.ts'
 import type { ChangeRecord } from './txn.ts'
@@ -31,29 +32,6 @@ export type UnheardDependencies<P> = FileFindingDependencies &
   Readonly<{ instances: Pick<WorkspaceInstances<P>, 'verify'> }>
 
 const NAMED_BESIDES = 3
-
-/** The change of a record that touches what the reader knows, with the name each such file had before it. */
-type Met = Readonly<{ file: ChangedFile; known: TouchedHere }>
-
-function metIn(change: ChangeRecord, tracked: Map<RelativePath, TouchedHere>): readonly Met[] {
-  const isLater = ({ sinceMs }: TouchedHere) => change.atMs >= Math.floor(sinceMs)
-  return change.files.flatMap((file): Met[] => {
-    const place = file.kind === 'moved' ? file.from : file.path
-    const of = [...tracked].filter(([path]) =>
-      file.kind === 'written' ? path === place : isIn(path, place),
-    )
-    if (file.kind === 'moved')
-      for (const [path, known] of of) {
-        const to = `${file.path}${path.slice(place.length)}` as RelativePath
-        // The reader knows of its own move already, and how the file was after it.
-        if (tracked.has(to)) continue
-        tracked.delete(path)
-        tracked.set(to, known)
-      }
-    const known = of.map(([, each]) => each).find(isLater)
-    return known === undefined ? [] : [{ file, known }]
-  })
-}
 
 /** It was told already, when the file was found so and no record said who did it. */
 const isToldAlready = ({ file, known }: Met, { atMs }: ChangeRecord): boolean =>
@@ -80,67 +58,88 @@ function linesNow(
   return version === null || version !== now ? null : carriedLines(lines.places, steps)
 }
 
-const compared = (path: RelativePath, now: Now): UnheardChange => ({
-  id: `found:${path}:${now.kind === 'file' ? (now.version ?? now.stamp.modifiedMs) : 'absent'}`,
-  by: { kind: 'unknown' },
-  files: [{ path, how: now.kind === 'absent' ? 'removed' : 'changed', from: null, lines: null }],
-  besides: { count: 0, first: [] },
-})
+const versionOf = (now: Now): ContentVersion | null => (now.kind === 'file' ? now.version : null)
+
+/** The id says after what it is told: the same change told again has the same, the next one like it has another. */
+function compared(path: RelativePath, { knownMs }: TouchedHere, now: Now, isBack: boolean) {
+  const as = now.kind === 'file' ? (now.version ?? now.stamp.modifiedMs) : 'absent'
+  const how = now.kind === 'absent' ? 'removed' : isBack ? 'returned' : 'changed'
+  return {
+    id: `found:${path}:${knownMs}:${as}`,
+    by: { kind: 'unknown' },
+    files: [{ path, how, from: null, version: versionOf(now), lines: null }],
+    besides: { count: 0, first: [] },
+  } satisfies UnheardChange
+}
+
+/** One changed file as it is told; null where it may not be, or cannot be now. */
+async function toldOf(
+  { file }: Met,
+  later: readonly ChangeRecord[],
+  { look, mayRead }: Pick<Settled, 'look'> & Pick<UnheardAsked, 'mayRead'>,
+): Promise<UnheardFile | null> {
+  const from = file.kind === 'moved' ? file.from : null
+  if (!(await mayRead(file.path)) || (from !== null && !(await mayRead(from)))) return null
+  const { path } = file
+  if (file.kind !== 'written') return { path, how: file.kind, from, version: null, lines: null }
+  const version = file.after
+  if (file.before === 'absent') return { path, how: 'returned', from, version, lines: null }
+  const lines = linesNow(file, later, versionOf(await look(path)))
+  return { path, how: 'changed', from, version, lines }
+}
+
+async function besidesOf(
+  change: ChangeRecord,
+  met: readonly Met[],
+  mayRead: UnheardAsked['mayRead'],
+): Promise<UnheardChange['besides']> {
+  const others = change.files.filter(file => !met.some(each => each.file === file))
+  const first: RelativePath[] = []
+  for (const { path } of others.slice(0, CHANGE_BOUNDS.page))
+    if (first.length < NAMED_BESIDES && (await mayRead(path))) first.push(path)
+  return { count: first.length === 0 ? 0 : others.length, first }
+}
+
+/** What is on record, told; `followed` then holds where the files are, and which of them it was. */
+async function onRecord(
+  { reader, mayRead, start }: UnheardAsked & Readonly<{ start: number }>,
+  tenant: string,
+  settled: Settled,
+  followed: Followed,
+): Promise<readonly UnheardChange[]> {
+  const said: UnheardChange[] = []
+  const { look, changes } = settled
+  const isNews = newsFrom(start, settled)
+  for (const [at, change] of changes.entries()) {
+    if (change.tenant === tenant && change.by.reference === reader) continue
+    const met = metIn(change, followed, isNews(change)).filter(each => !isToldAlready(each, change))
+    const files: UnheardFile[] = []
+    for (const each of met) {
+      const file = await toldOf(each, changes.slice(at + 1), { look, mayRead })
+      if (file === null) continue
+      files.push(file)
+      for (const path of [...each.at, ...each.now]) followed.told.add(path)
+    }
+    if (files.length === 0) continue
+    const by: UnheardChange['by'] =
+      change.tenant === tenant ? { kind: 'named', ...change.by } : { kind: 'another-participant' }
+    said.push({ id: change.id, by, files, besides: await besidesOf(change, met, mayRead) })
+  }
+  return said
+}
+
+const recordedAs = (changes: readonly ChangeRecord[]): ReadonlyMap<RelativePath, ContentVersion> =>
+  new Map(
+    changes
+      .flatMap(({ files }) => files)
+      .flatMap(file =>
+        file.kind === 'written' && file.after !== null ? [[file.path, file.after] as const] : [],
+      ),
+  )
 
 export function createUnheard<P>(deps: UnheardDependencies<P>) {
   const { instances } = deps
   const { startOf, settled } = createFileFinding(deps)
-
-  async function changesFor(
-    { reader, mayRead }: UnheardAsked,
-    tenant: string,
-    {
-      files,
-      changes,
-      later = [],
-    }: Readonly<{
-      files: readonly TouchedHere[]
-      changes: readonly ChangeRecord[]
-      later?: readonly ChangeRecord[]
-    }>,
-    look: (path: RelativePath) => Promise<Now>,
-  ): Promise<readonly UnheardChange[]> {
-    const tracked = new Map(files.map(file => [file.path, file]))
-    const told: UnheardChange[] = []
-    for (const [at, change] of changes.entries()) {
-      const isOwn = change.tenant === tenant && change.by.reference === reader
-      const met = metIn(change, tracked).filter(each => !isToldAlready(each, change))
-      if (isOwn || met.length === 0) continue
-      const of: UnheardFile[] = []
-      for (const { file } of met) {
-        const from = file.kind === 'moved' ? file.from : null
-        if (!(await mayRead(file.path)) || (from !== null && !(await mayRead(from)))) continue
-        if (file.kind !== 'written') {
-          of.push({ path: file.path, how: file.kind, from, lines: null })
-          continue
-        }
-        const is = await look(file.path)
-        const version = is.kind === 'file' ? is.version : null
-        const lines = linesNow(file, [...changes.slice(at + 1), ...later], version)
-        of.push({ path: file.path, how: 'changed', from, lines })
-      }
-      if (of.length === 0) continue
-      const others = change.files.filter(file => !met.some(each => each.file === file))
-      const first: RelativePath[] = []
-      for (const { path } of others.slice(0, CHANGE_BOUNDS.page))
-        if (first.length < NAMED_BESIDES && (await mayRead(path))) first.push(path)
-      told.push({
-        id: change.id,
-        by:
-          change.tenant === tenant
-            ? { kind: 'named', ...change.by }
-            : { kind: 'another-participant' },
-        files: of,
-        besides: { count: first.length === 0 ? 0 : others.length, first },
-      })
-    }
-    return told
-  }
 
   async function ask(access: Access<P>, at: InstanceAt, asked: UnheardAsked): Promise<Unheard> {
     const place = await rootOf(instances, access, at)
@@ -151,34 +150,43 @@ export function createUnheard<P>(deps: UnheardDependencies<P>) {
     const { instance } = at
     const start =
       asked.after ?? (await startOf(instance, Math.min(...files.map(({ sinceMs }) => sinceMs))))
-    const { read, look, strange, late } = await settled({
-      instance,
-      start,
-      files,
-      root: place.root,
-      signal,
-    })
-    const changes = [
-      ...(await changesFor(asked, tenant, { ...late, later: read.changes }, look)),
-      ...(await changesFor(asked, tenant, { files, changes: read.changes }, look)),
-    ]
-    const isCompared = new Set<RelativePath>()
-    for (const { file, now: is } of strange)
-      if (await mayRead(file.path)) {
-        changes.push(compared(file.path, is))
-        isCompared.add(file.path)
-      }
-    const told = new Set(
-      changes.flatMap(change => change.files.flatMap(({ path, from }) => [path, from ?? path])),
-    )
-    const found: FileFound[] = []
-    for (const { path } of files.filter(file => [...told].some(each => isIn(file.path, each)))) {
+    const found = await settled({ instance, start, files, root: place.root, mayRead, signal })
+    const { look, position } = found
+    const followed = await readable(files, start, found)
+    const { tracked, told } = followed
+    const changes = [...(await onRecord({ ...asked, start }, tenant, found, followed))]
+    const recorded = recordedAs(found.changes)
+    const strange = found.strange.map(({ file }) => file.path).filter(path => tracked.has(path))
+    const left = new Set(found.left)
+    for (const [path, { file, from }] of tracked) {
+      const as = recorded.get(path) ?? file.version
+      if (from === null || !told.has(path) || as === null) continue
       const is = await look(path)
-      if (is.kind === 'untold') continue
-      const [version, stamp] = is.kind === 'file' ? [is.version, is.stamp] : [null, null]
-      found.push({ path, version, stamp, isCompared: isCompared.has(path) })
+      if (is.kind !== 'file' || is.version === as) continue
+      if (file.onlyRecorded === true) left.add(path)
+      else strange.push(path)
     }
-    return { kind: 'read', position: read.position, changes, found }
+    for (const path of strange) {
+      const { file, isGone } = tracked.get(path)!
+      changes.push(compared(path, file, await look(path), isGone))
+      told.add(path)
+    }
+    const marks: FileFound[] = []
+    for (const [path, { file, from }] of tracked) {
+      if (!told.has(path)) continue
+      const is = await look(path)
+      if (is.kind === 'untold' && from === null) continue
+      const isLeft = left.has(path)
+      marks.push({
+        path,
+        from,
+        isGone: is.kind === 'absent',
+        version: isLeft ? (recorded.get(path) ?? file.version) : versionOf(is),
+        stamp: is.kind === 'file' && !isLeft ? is.stamp : null,
+        isCompared: strange.includes(path),
+      })
+    }
+    return { kind: 'read', position, changes, found: marks }
   }
 
   return async (access: Access<P>, at: InstanceAt, asked: UnheardAsked): Promise<Unheard> => {

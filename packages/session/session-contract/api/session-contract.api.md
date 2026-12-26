@@ -4516,7 +4516,7 @@ export declare function othersChangedInput(session: string, { from, heard, chang
 import type { ProducerFact } from './faces.ts';
 import { type IntakeTerms } from './input-sources.ts';
 import type { Decision } from './judgments.ts';
-import { type ToldMark } from './told-files.ts';
+import { type FileMarked } from './told-files.ts';
 import type { InInstance, TouchedFile } from './touched-files.ts';
 import type { WorkSnapshot } from './values.ts';
 export type HeardPlace = InInstance & Readonly<{
@@ -4534,8 +4534,9 @@ export type ChangedBy = Readonly<{
 }>;
 export type HeardFile = Readonly<{
     path: string;
-    how: 'changed' | 'moved' | 'removed';
+    how: 'changed' | 'moved' | 'removed' | 'returned';
     from?: string;
+    version?: string;
     lines: readonly Readonly<{
         start: number;
         count: number;
@@ -4550,9 +4551,7 @@ export type HeardChange = InInstance & Readonly<{
 export type OthersChanges = Readonly<{
     from: readonly HeardPlace[];
     heard: readonly HeardPlace[];
-    marks: readonly (InInstance & Readonly<{
-        path: string;
-    }> & ToldMark)[];
+    marks: readonly FileMarked[];
     changes: readonly HeardChange[];
 }>;
 type Fact = Extract<ProducerFact, {
@@ -5177,8 +5176,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:52c6a6ba3c734eba9a802bce14a8bebfa0fd1e6aa7453f984734a009d612b5f7";
-export declare const SESSION_RELEASE_DIGEST = "sha256:52c6a6ba3c734eba9a802bce14a8bebfa0fd1e6aa7453f984734a009d612b5f7";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:451b061a78b2ff0ac6dc2b0a45ac4ae496976fa0b520c3aca591ea59770fc325";
+export declare const SESSION_RELEASE_DIGEST = "sha256:451b061a78b2ff0ac6dc2b0a45ac4ae496976fa0b520c3aca591ea59770fc325";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6376,9 +6375,11 @@ export type ToldMark = Readonly<{
     isCompared: boolean;
 }> & FileMark;
 export declare function lastKnownOf(file: TouchedFile): Omit<ToldMark, 'atMs'>;
-export declare function toldFilesAfter(before: readonly TouchedFile[], marks: readonly (InInstance & Readonly<{
+export type FileMarked = InInstance & Readonly<{
     path: string;
-}> & ToldMark)[]): readonly TouchedFile[];
+    from?: string;
+}> & ToldMark;
+export declare function toldFilesAfter(before: readonly TouchedFile[], marks: readonly FileMarked[]): readonly TouchedFile[];
 ```
 
 ## 声明文件 `touched-files.d.ts`
