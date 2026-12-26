@@ -362,6 +362,20 @@ describe('failure classification (SPEC 7.6)', () => {
   })
 })
 
+it('hands a participant its facts whole, a member named __proto__ too', async () => {
+  const { storage } = await ready()
+  const text = '{"__proto__":{"a":1},"b":{"__proto__":2}}'
+  const free = JSON.parse(text) as FactCommandV2['facts']
+  const result = await storage.commit(
+    commitRequest(built, {
+      commands: [command('ledger', { mode: 'told', free }), command('auditor')],
+    }),
+  )
+  expect(result.kind === 'committed' && result.responses[0]?.reply).toMatchObject({
+    response: { told: text },
+  })
+})
+
 describe('the fact cell lives for one operation', () => {
   it('a fact provided by an earlier operation is not readable in the next one', async () => {
     const { storage } = await ready()

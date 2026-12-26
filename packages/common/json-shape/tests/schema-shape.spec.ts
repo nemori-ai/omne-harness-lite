@@ -78,3 +78,14 @@ it('anything outside the subset is no shape, rather than a shape of the wrong ki
   ])
     expect(shapeOfSchema(outside), JSON.stringify(outside)).toBeNull()
 })
+
+it('a property named __proto__ is a field of the shape', () => {
+  const properties = JSON.parse('{"__proto__":{"type":"string"}}') as object
+  const shape = shapeOfSchema({
+    type: 'object',
+    additionalProperties: false,
+    required: ['__proto__'],
+    properties,
+  })
+  expect(shape?.kind === 'object' ? Object.keys(shape.fields) : null).toEqual(['__proto__'])
+})

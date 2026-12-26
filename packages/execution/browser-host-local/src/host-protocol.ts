@@ -303,14 +303,14 @@ function readStorageItems(value: unknown): BrowserStorage | undefined {
   const entries = Object.entries(fields)
   if (entries.length > HOST_LIMITS.storageKeys) return undefined
   let bytes = 0
-  const items: Record<string, string> = {}
+  const items: [string, string][] = []
   for (const [key, kept] of entries) {
     if (typeof kept !== 'string') return undefined
     bytes += key.length + kept.length
     if (bytes > HOST_LIMITS.storageText) return undefined
-    items[key] = kept
+    items.push([key, kept])
   }
-  return items
+  return Object.fromEntries(items)
 }
 
 function readStorageOrigins(value: unknown): readonly BrowserStorageOrigin[] | undefined {
