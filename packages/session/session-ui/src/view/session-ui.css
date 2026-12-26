@@ -1762,6 +1762,16 @@
   .omne-composer-menu p {
     margin: var(--omne-space-inline) calc(var(--spacing) * 2) 0;
   }
+  .omne-mention-menu li > span[data-where] {
+    flex: 1 1 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-mention-menu li > span[data-hint] {
+    flex: none;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   /* The hard stop says under its name, in weak ink, what it costs that the plain stop does not. */
   .omne-send-ways-force {
     flex-direction: column;

@@ -5,7 +5,7 @@ import {
   isolateHistory,
   standardKeymap,
 } from '@codemirror/commands'
-import { EditorState, Prec, type Extension } from '@codemirror/state'
+import { EditorState, Prec, Transaction, type Extension } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import {
   APART,
@@ -25,7 +25,7 @@ import { carriedOver, chipsField, chipsUndone, putChips } from './pointed-chips.
 import { dress, dressing, LOOK, type Dressing } from './words-dress.ts'
 
 export type WordsHooks = Readonly<{
-  changed: (words: Words, caret: number) => void
+  changed: (words: Words, caret: number, isTyped: boolean) => void
   composing: (on: boolean) => void
   /** Whether somebody took the key: then it writes nothing. Not asked while an input method composes. */
   pressed: (event: KeyboardEvent) => boolean
@@ -63,7 +63,10 @@ export class WordsEditor {
         const isPointed = transactions.some(({ effects }) =>
           effects.some(each => each.is(putChips)),
         )
-        if (docChanged || selectionSet || isPointed) this.#tell()
+        const isTyped = transactions.some(
+          each => each.isUserEvent('input.type') || each.isUserEvent('delete'),
+        )
+        if (docChanged || selectionSet || isPointed) this.#tell(isTyped)
       }),
       Prec.highest(EditorView.domEventHandlers(this.#onKeys())),
       EditorView.domEventHandlers(this.#onCarrying()),
@@ -147,6 +150,30 @@ export class WordsEditor {
     return [0, start, isAlone ? words : joined(words, APART)]
   }
 
+  /** In the place of what was typed there to find it; at the caret when that is there no more. */
+  pointAt(from: number, was: string, pointed: Pointed): void {
+    const { text } = this.read()
+    if (!text.startsWith(was, from)) return this.point([pointed])
+    const to = from + was.length
+    this.replace(from, to, chipsBetween(text.slice(0, from), [pointed], text.slice(to)))
+  }
+
+  rewriteAt(from: number, to: number, text: string): void {
+    this.replace(from, to, wordsOf(text))
+  }
+
+  version({ source, identity }: Pick<Pointed, 'source' | 'identity'>, version: string): void {
+    const chips = this.read().chips.map(chip => {
+      const { pointed } = chip
+      const isIt = pointed.source === source && pointed.identity === identity
+      return isIt && pointed.version === null ? { ...chip, pointed: { ...pointed, version } } : chip
+    })
+    this.#view.dispatch({
+      effects: putChips.of(chips),
+      annotations: Transaction.addToHistory.of(false),
+    })
+  }
+
   point(pointed: readonly Pointed[]): void {
     const { state } = this.#view
     const { from, to } = state.selection.main
@@ -174,8 +201,8 @@ export class WordsEditor {
     this.#view.destroy()
   }
 
-  #tell(): void {
-    this.#hooks.changed(this.read(), this.caret)
+  #tell(isTyped = false): void {
+    this.#hooks.changed(this.read(), this.caret, isTyped)
   }
 
   #stateOf({ text, chips }: Words): EditorState {

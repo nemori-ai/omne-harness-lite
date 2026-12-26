@@ -19,6 +19,7 @@ const CART: Pointed = {
   version: 'sha256:1',
   shown: '@cart.ts:9-12',
   kind: 'file',
+  icon: 'file',
   name: 'cart.ts',
   within: 'shop',
   lines: { from: 9, to: 12 },
@@ -153,6 +154,95 @@ it('words that come back while others are being composed stand before them, and 
   expect(await written(page)).toBe('没发出去的\n\n接着写一句')
 })
 
+const rows = (page: Page) =>
+  page.getByRole('option').evaluateAll(all => all.map(row => (row as HTMLElement).innerText))
+const standsOn = async (page: Page) => {
+  const row = await box(page).getAttribute('aria-activedescendant')
+  return row === null ? null : page.locator(`[id="${row}"] .omne-mention-name`).innerText()
+}
+
+it('an @ lists what is at hand with the focus still in the words; letters and Enter make it one thing', async () => {
+  const page = await opened()
+  await page.keyboard.type('折扣不对，看 @')
+  await expect.poll(() => standsOn(page)).toBe('cart.ts')
+  expect((await rows(page)).slice(0, 2).map(row => row.split('\n').at(-1))).toEqual([
+    '正开着',
+    'agent 刚改的',
+  ])
+  expect(await box(page).evaluate(field => field === document.activeElement)).toBe(true)
+  await page.keyboard.type('cou')
+  await expect.poll(() => standsOn(page)).toBe('coupon.ts')
+  await page.keyboard.press('Enter')
+  expect([await written(page), await chips(page)]).toEqual([
+    '折扣不对，看 @coupon.ts ',
+    ['@coupon.ts'],
+  ])
+  expect(await sent(page)).toEqual([])
+  await page.keyboard.type('这里')
+  await page.keyboard.press('Enter')
+  await expect
+    .poll(() => page.evaluate(() => window.lab.pointedAt()))
+    .toEqual([['src/coupon.ts sha256:9']])
+})
+
+it('an input method at work in the list keeps every key, and what it wrote is looked for', async () => {
+  const page = await opened()
+  const method = await inputMethod(page)
+  await method.write('kan', '看')
+  await page.keyboard.type('@')
+  await expect.poll(() => standsOn(page)).toBe('cart.ts')
+  await method.compose('c')
+  await method.press('ArrowDown')
+  await method.press('Enter')
+  await method.compose('co')
+  await method.commit('cou')
+  await expect.poll(() => standsOn(page)).toBe('coupon.ts')
+  expect([await written(page), await sent(page)]).toEqual(['看@cou', []])
+  await page.keyboard.press('Enter')
+  expect(await chips(page)).toEqual(['@coupon.ts'])
+})
+
+it('Enter pressed before anything is found neither sends nor chooses', async () => {
+  const page = await opened()
+  await page.evaluate(() => window.lab.holdFinding())
+  await page.keyboard.type('@cou')
+  await page.keyboard.press('Enter')
+  await page.evaluate(() => (Reflect.get(window, 'release') as () => void)())
+  await expect.poll(() => standsOn(page)).toBe('coupon.ts')
+  expect([await written(page), await sent(page)]).toEqual(['@cou', []])
+})
+
+it('an address and what is not chosen go as the words they are', async () => {
+  const page = await opened()
+  await page.keyboard.type('写给 user@example.com')
+  expect(await rows(page)).toEqual([])
+  await page.keyboard.type(' 抄送 @nobody')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Enter')
+  await expect.poll(() => sent(page)).toEqual(['写给 user@example.com 抄送 @nobody'])
+  expect(await page.evaluate(() => window.lab.pointedAt())).toEqual([[]])
+})
+
+it('goes into a directory and out again, and what was chosen there comes back with one undo', async () => {
+  const page = await opened()
+  await page.keyboard.type('@docs')
+  await expect.poll(() => standsOn(page)).toBe('docs')
+  await page.keyboard.press('Tab')
+  await expect.poll(() => standsOn(page)).toBe('coupons.md')
+  expect(await written(page)).toBe('@docs/')
+  await page.keyboard.press('Backspace')
+  await expect.poll(() => written(page)).toBe('@')
+  await page.keyboard.type('docs')
+  await expect.poll(() => standsOn(page)).toBe('docs')
+  await page.keyboard.press('/')
+  await expect.poll(() => standsOn(page)).toBe('coupons.md')
+  await page.keyboard.press('Enter')
+  expect(await chips(page)).toEqual(['@coupons.md'])
+  await page.waitForTimeout(50)
+  await page.keyboard.press(`${MOD}+z`)
+  expect([await written(page), await chips(page)]).toEqual(['@docs/', []])
+})
+
 it('copied and put back here it is still one; elsewhere it is the words it shows', async () => {
   const page = await opened()
   await page.keyboard.type('看')
@@ -241,5 +331,11 @@ it.runIf(shots !== undefined)('looks as it should, by day and by night', async (
     await page.keyboard.type('这几行，再对照')
     await point(page, { ...CART, shown: '@docs', kind: 'directory', name: 'docs' })
     await page.screenshot({ path: `${String(shots)}/written-${theme}.png` })
+    await page.keyboard.type('，还有 @')
+    await page.getByRole('option').first().waitFor()
+    await page.screenshot({ path: `${String(shots)}/finding-${theme}.png` })
+    await page.keyboard.type('docs')
+    await page.getByText('选它会挂上').waitFor()
+    await page.screenshot({ path: `${String(shots)}/outside-${theme}.png` })
   }
 })

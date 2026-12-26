@@ -19,6 +19,7 @@ const CART: Pointed = {
   version: 'v1',
   shown: '@cart.ts',
   kind: 'file',
+  icon: 'file',
   name: 'cart.ts',
   within: 'shop',
 }

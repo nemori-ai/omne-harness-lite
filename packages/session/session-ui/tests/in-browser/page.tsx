@@ -15,10 +15,77 @@ document.documentElement.dataset['theme'] = asked.get('theme') ?? 'light'
 const { state } = step(INITIAL, { kind: 'open-session', session: 'ses_a' })
 if (state.kind !== 'open') throw new Error('no session is open')
 
+const FILES = [
+  ['src/cart.ts', 'file', 'open'],
+  ['src/coupon.ts', 'file', 'changed'],
+  ['docs', 'folder', null],
+  ['docs/coupons.md', 'file', null],
+  ['src/shipping.ts', 'file', null],
+] as const
+type Asked = Parameters<SessionDriver['findMentions']>[1]
+
+function thingsFor({ words, within }: Asked) {
+  const inside = within === undefined ? '' : `${within.identity}/`
+  const sought = words.toLowerCase()
+  return FILES.flatMap(([path, icon, why]) => {
+    const name = path.slice(path.lastIndexOf('/') + 1)
+    if (!path.startsWith(inside) || !path.slice(inside.length).toLowerCase().includes(sought))
+      return []
+    return [
+      {
+        source: 'workspace',
+        identity: path,
+        version: null,
+        shown: `@${name}`,
+        name,
+        kind: icon === 'folder' ? 'directory' : 'file',
+        icon,
+        directory: path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '',
+        workspace: 'shop',
+        match: sought === '' ? null : name.startsWith(sought) ? 'name-start' : 'path',
+        why: sought === '' ? why : null,
+        opens: icon === 'folder',
+        ignored: false,
+        link: false,
+      } as const,
+    ]
+  })
+}
+const OUTSIDE = {
+  thing: { ...thingsFor({ words: 'docs' } as Asked)[0]!, identity: 'site', name: 'docs-site' },
+  attach: { workspace: 'ws_2', instance: 'in_2' },
+  holds: null,
+}
+
 const sent: string[] = []
+const pointedAt: (readonly string[])[] = []
+let answersAfter: Promise<void> = Promise.resolve()
 class Recorded extends SessionDriver {
-  override async send({ words }: Outgoing): Promise<void> {
+  override async send({ words, mentions = [] }: Outgoing): Promise<void> {
     sent.push(words.text)
+    pointedAt.push(mentions.map(({ identity, version }) => `${identity} ${String(version)}`))
+  }
+  override async findMentions(_session: string, asked: Asked) {
+    await answersAfter
+    const answer = {
+      kind: 'found',
+      things: thingsFor(asked),
+      unattached: asked.words === 'docs' ? [OUTSIDE] : [],
+      missing: [],
+      end: { kind: 'all' },
+    } as const
+    const sources = [{ source: 'workspace', title: '工作区', icon: 'folder', answer }]
+    return { outcome: 'succeeded', body: { sources } } as const
+  }
+  override async locateMention(
+    _session: string,
+    at: Parameters<SessionDriver['locateMention']>[1],
+  ) {
+    const thing = thingsFor({ words: '' } as Asked).find(
+      ({ identity }) => 'identity' in at && identity === at.identity,
+    )
+    const found = thing === undefined ? null : { ...thing, version: 'sha256:9' }
+    return { outcome: 'succeeded', body: { thing: found } } as const
   }
 }
 const driver = new Recorded({ client: {} as never, tenant: 'tenant' as never })
@@ -58,6 +125,13 @@ const attachments = () => null
 
 const lab = {
   sent: () => sent,
+  pointedAt: () => pointedAt,
+  /** Nothing is found until the returned function is called. */
+  holdFinding: () => {
+    let release: () => void = () => undefined
+    answersAfter = new Promise(resolve => (release = resolve))
+    Object.assign(window, { release })
+  },
   point: (...pointed: Pointed[]) => handles.current()?.point(pointed),
   /** A message sent before is not taken after all. */
   giveBack: (text: string) => {

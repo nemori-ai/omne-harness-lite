@@ -152,6 +152,7 @@ import {
   createWorkspaceUiModule,
   WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
+  workspaceChangedFilesKey,
   workspaceChoicesKey,
   workspaceFileOpenerKey,
 } from '@omne-harness/workspace-ui/cordis'
@@ -411,6 +412,7 @@ function pageModules(
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
       toldFiles: workspaceFileOpenerKey,
+      changedFiles: workspaceChangedFilesKey,
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),

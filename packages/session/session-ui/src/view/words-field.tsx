@@ -22,7 +22,7 @@ export function WordsField({ field, start, marks, ghost, attributes, ...hooks }:
     const editor = new WordsEditor(
       place.current,
       {
-        changed: (words, caret) => latest.current.changed(words, caret),
+        changed: (...told) => latest.current.changed(...told),
         composing: on => latest.current.composing(on),
         pressed: event => latest.current.pressed(event),
       },

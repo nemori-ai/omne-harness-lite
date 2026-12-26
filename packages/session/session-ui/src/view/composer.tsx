@@ -35,7 +35,15 @@ import { LookingChip, useLookingAt } from './looking-chip.tsx'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
 import { isBlank, mentionsIn, NO_WORDS, rewritten, wordsOf, type Words } from '../model/words.ts'
+import type { MentionMenu } from '../model/mention-finder.ts'
 import { Blocked, Menu, optionId } from './composer-menu.tsx'
+import {
+  MentionList,
+  mentionKeyOf,
+  selectedRow,
+  useMentionFinder,
+  useRowInSight,
+} from './mention-picker.tsx'
 import { DraftNotes, useKeptDraft } from './kept-draft.tsx'
 import type { WordsEditor } from './words-editor.ts'
 import { isReachable, WordsField } from './words-field.tsx'
@@ -180,9 +188,12 @@ function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefin
   return { helper, assist }
 }
 
-function useAlongside(assist: Assist) {
+function useAlongside(assist: Assist, { chips }: Words) {
   const { desk, now } = useLookingAt()
-  const looking = isForTheSystem(assist.seen?.command) ? null : now
+  const isPointedAt = chips.some(
+    ({ pointed }) => pointed.source === now?.source && pointed.identity === now.identity,
+  )
+  const looking = isPointedAt || isForTheSystem(assist.seen?.command) ? null : now
   return {
     chip: looking === null ? null : <LookingChip now={looking} leaveOut={() => desk?.leaveOut()} />,
     isDrafted: (identity: string) => desk?.isDrafted(identity) ?? false,
@@ -194,15 +205,22 @@ function useAlongside(assist: Assist) {
 }
 
 /** What a screen reader hears of the field, and of the row the menu stands on. */
-function fieldAttributes({ menu }: Assist, menuId: string, placeholder: string) {
-  const row = menu === null || menu.items.length === 0 ? null : optionId(menuId, menu.selected)
+function fieldAttributes(
+  { menu }: Assist,
+  found: MentionMenu | null,
+  menuId: string,
+  placeholder: string,
+) {
+  const isOpen = menu !== null || found !== null
+  const inMenu = menu === null || menu.items.length === 0 ? null : optionId(menuId, menu.selected)
+  const row = found === null ? inMenu : (selectedRow(menuId, found) ?? null)
   return {
     ...sessionComposerInput.props,
     'aria-label': '输入消息',
     'aria-placeholder': placeholder,
-    'aria-expanded': String(menu !== null),
+    'aria-expanded': String(isOpen),
     'data-control': 'field',
-    ...(menu === null ? {} : { 'aria-controls': menuId }),
+    ...(isOpen ? { 'aria-controls': menuId } : {}),
     ...(row === null ? {} : { 'aria-activedescendant': row }),
   }
 }
@@ -230,7 +248,17 @@ export function Composer({
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
   const says = useKeptDraft(drafts, scope, session, field)
   const { helper, assist } = useHelped(assistant, scope, state)
-  const alongside = useAlongside(assist)
+  const alongside = useAlongside(assist, words)
+  const { entries } = state.content
+  const { finder, menu: found } = useMentionFinder({
+    field,
+    driver,
+    scope,
+    session,
+    words,
+    entries,
+  })
+  const shown = found === null ? assist : { ...assist, menu: null, ghost: '' }
   const canSend =
     draft.ready && assist.blocked === null && (!isBlank(words) || draft.attachments.length > 0)
   const send = (written: Words, seen = assist.seen, way: SendWay = 'send') => {
@@ -267,6 +295,8 @@ export function Composer({
     return true
   }
   const pressed = (event: KeyboardEvent): boolean => {
+    const key = mentionKeyOf(event)
+    if (key !== undefined && finder?.key(key)) return true
     const isPlainEnter = event.key === 'Enter' && !event.shiftKey
     if (helped(event, isPlainEnter)) return true
     const way = keys === null ? (isPlainEnter ? 'send' : null) : keys.wayOf(event)
@@ -274,6 +304,7 @@ export function Composer({
     void sendAs(way)
     return true
   }
+  useRowInSight(found === null ? undefined : selectedRow(menuId, found))
   const keyOf = (action: string): string | null => keys?.keyOf(action) ?? null
   const builtIn = () => (
     <form
@@ -285,20 +316,27 @@ export function Composer({
         submit()
       }}
     >
-      <Menu assist={assist} id={menuId} onTake={at => helper !== null && follow(helper.take(at))} />
+      {found === null ? null : (
+        <MentionList menu={found} id={menuId} onTake={option => finder?.take(option)} />
+      )}
+      <Menu assist={shown} id={menuId} onTake={at => helper !== null && follow(helper.take(at))} />
       <div className="omne-composer-field">
         <WordsField
           field={field}
           start={NO_WORDS}
           marks={assist.marks}
-          ghost={assist.ghost}
-          attributes={fieldAttributes(assist, menuId, placeholderOf(waiting))}
-          changed={(next, caret) => {
+          ghost={shown.ghost}
+          attributes={fieldAttributes(shown, found, menuId, placeholderOf(waiting))}
+          changed={(next, caret, isTyped) => {
+            finder?.input(next, caret, isTyped)
             setWords(next)
             if (scope !== undefined) drafts.desk.write(scope, session, next)
             helper?.input(next.text, caret)
           }}
-          composing={on => helper?.composing(on)}
+          composing={on => {
+            finder?.composing(on)
+            helper?.composing(on)
+          }}
           pressed={pressed}
         />
       </div>
@@ -325,7 +363,7 @@ export function Composer({
           face={stopFace(state.run)}
           canSend={canSend}
           onStop={() => driver.cancel()}
-          inCall={useCallOpen(state.content.entries)}
+          inCall={useCallOpen(entries)}
         />
       </div>
       {workspaces}

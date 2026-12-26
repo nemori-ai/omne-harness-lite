@@ -124,6 +124,8 @@ import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
 import { LookingChoiceContext } from './view/looking-chip.tsx'
+import { pointingPorts, type ChangedFiles, type PointingPorts } from './model/pointing-ports.ts'
+import { PointingContext } from './view/mention-picker.tsx'
 import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
@@ -181,6 +183,7 @@ export type SessionUiOptions = Readonly<{
   /** Where the settings page takes what a person sets for themselves alone. */
   personalSettings?: PointSink<Readonly<Record<string, never>>>
   preferences?: ServiceKey<AccountPreferences>
+  changedFiles?: ServiceKey<ChangedFiles>
   drafts?: DeviceDrafts
   leaving?: (allKept: () => Promise<boolean>) => () => void
 }>
@@ -574,6 +577,7 @@ const needsOf = (options: SessionUiOptions) => ({
   fileViewer: needPoint(options.fileViewer, { optional: true }),
   toldFiles: needPoint(options.toldFiles, { optional: true }),
   preferences: needPoint(options.preferences, { optional: true }),
+  changedFiles: needPoint(options.changedFiles, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -804,10 +808,14 @@ function lookingChoiceOf(
   return choice
 }
 
-const withLooking =
-  (choice: LookingChoice | null, around: (page: ReactNode) => ReactNode) =>
+const withPointing =
+  (choice: LookingChoice | null, ports: PointingPorts, around: (page: ReactNode) => ReactNode) =>
   (page: ReactNode): ReactNode =>
-    around(<LookingChoiceContext.Provider value={choice}>{page}</LookingChoiceContext.Provider>)
+    around(
+      <LookingChoiceContext.Provider value={choice}>
+        <PointingContext.Provider value={ports}>{page}</PointingContext.Provider>
+      </LookingChoiceContext.Provider>,
+    )
 
 const apply = (
   options: SessionUiOptions,
@@ -875,7 +883,9 @@ const apply = (
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   hintBackground(shell, background)
-  const around = withLooking(lookingChoiceOf(shell, options, listReads, taken), keys.around)
+  const looking = lookingChoiceOf(shell, options, listReads, taken)
+  const ports = pointingPorts(placed.picking, listReads.changedFiles)
+  const around = withPointing(looking, ports, keys.around)
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)

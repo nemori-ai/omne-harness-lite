@@ -45,6 +45,12 @@ export class LookingDesk {
   readonly read = (): LookingAt | null =>
     this.#now === null || this.#now.identity === this.#leftOut ? null : this.#now
 
+  open(): Pick<LookingAt, 'source' | 'identity'> | null {
+    if (this.#now === null) return null
+    const { source, identity } = this.#now
+    return { source, identity }
+  }
+
   /** `file` is the one of the tab on show, whether or not the preview is. */
   show(file: PreviewFile | null, viewer: Pick<FileViewer, 'front' | 'drafts'> | undefined): void {
     const front = viewer?.front

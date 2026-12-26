@@ -7,6 +7,7 @@ import type { SenderSeen } from './composer-assistant.ts'
 import type { Outbox, UnderWay } from './draft-desk.ts'
 import type { SentMention } from './looking-at.ts'
 import { mentionRefusal, NOT_COMMITTED, sendRefusal } from './notices.ts'
+import type { MentionQuery } from './mention-list.ts'
 import type { Words as Written } from './words.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
@@ -57,6 +58,14 @@ export type Outgoing = Readonly<{
   seen?: SenderSeen
   how?: SendHow
 }>
+
+type NotLeft = Readonly<{ outcome: 'unavailable' }>
+type LocateQuery = Parameters<ClientOf<SessionProtocol>['locate-mention']>[0]
+type AnswerOf<K extends 'search-mentions' | 'locate-mention'> =
+  | Awaited<ReturnType<ClientOf<SessionProtocol>[K]>>
+  | NotLeft
+export type MentionsAnswer = AnswerOf<'search-mentions'>
+export type LocatedAnswer = AnswerOf<'locate-mention'>
 
 type NewSession = Omit<CreateChoice, keyof CreatePlace> &
   Readonly<{ place?: CreatePlace | null; first?: Words | null }>
@@ -472,6 +481,19 @@ export class SessionDriver {
   readInputFate(session: string, inputId: string): Promise<FateAnswer> {
     const { client, tenant } = this.#deps
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
+  }
+
+  findMentions(
+    session: string,
+    asked: Omit<MentionQuery, 'tenant' | 'session'>,
+  ): Promise<MentionsAnswer> {
+    const { client, tenant } = this.#deps
+    return notSent(() => client['search-mentions']({ tenant, session, ...asked }))
+  }
+
+  locateMention(session: string, at: LocateQuery['at']): Promise<LocatedAnswer> {
+    const { client, tenant } = this.#deps
+    return notSent(() => client['locate-mention']({ tenant, session, at }))
   }
 
   async touchedFile(

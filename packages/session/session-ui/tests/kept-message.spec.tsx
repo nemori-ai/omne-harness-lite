@@ -30,6 +30,7 @@ const CART: Pointed = {
   version: 'sha256:1',
   shown: '@cart.ts',
   kind: 'file',
+  icon: 'file',
   name: 'cart.ts',
   within: 'shop',
 }

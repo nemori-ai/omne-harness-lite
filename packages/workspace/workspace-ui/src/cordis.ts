@@ -4,6 +4,7 @@ export {
   WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
   WORKSPACES_PAGE_ORDER,
+  workspaceChangedFilesKey,
   workspaceChoicesKey,
   workspaceFileOpenerKey,
   type SessionFiles,

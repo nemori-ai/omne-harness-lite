@@ -1,12 +1,10 @@
 import type { SentMention } from './looking-at.ts'
 
-export type PointedKind = 'file' | 'directory' | 'workspace' | 'passage' | 'change'
-
 /** One thing pointed at: a pointer, and what a person reads of it. `within`: the name of the workspace it is in. */
 export type Pointed = Readonly<
   Pick<SentMention, 'source' | 'identity' | 'version' | 'shown' | 'lines' | 'place' | 'quote'>
 > &
-  Readonly<{ kind: PointedKind; name: string; within: string | null }>
+  Readonly<{ kind: string; icon: string; name: string; within: string | null }>
 
 /** Why it was not taken, as it was sent last; `movedTo`: where it went, when its source knows. */
 export type Refusal = Readonly<{ text: string; movedTo?: string }>
@@ -104,6 +102,6 @@ export const mentionsIn = (
   isDrafted: (identity: string) => boolean,
 ): readonly SentMention[] =>
   chips.map(({ from, to, pointed }) => {
-    const { kind: _kind, name: _name, within: _within, ...pointer } = pointed
+    const { kind: _kind, icon: _icon, name: _name, within: _within, ...pointer } = pointed
     return { ...pointer, by: 'person', at: { from, to }, drafted: isDrafted(pointer.identity) }
   })

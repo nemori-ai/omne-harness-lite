@@ -1,15 +1,5 @@
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
-import type { Chip, Pointed, PointedKind, Words } from './words.ts'
-
-const KINDS: Readonly<Record<PointedKind, true>> = {
-  file: true,
-  directory: true,
-  workspace: true,
-  passage: true,
-  change: true,
-}
-const isKind = (value: string | undefined): value is PointedKind =>
-  value !== undefined && Object.hasOwn(KINDS, value)
+import type { Chip, Pointed, Words } from './words.ts'
 
 function spanOf(value: Plain | undefined): Readonly<{ from: number; to: number }> | undefined {
   if (!isRecord(value)) return undefined
@@ -32,7 +22,7 @@ export function pointedOf(value: Plain | undefined): Pointed | undefined {
   const [source, identity, shown, name, kind] = ['source', 'identity', 'shown', 'name', 'kind'].map(
     field => textOf(value[field]),
   )
-  if (!source || !identity || !shown || name === undefined || !isKind(kind)) return undefined
+  if (!source || !identity || !shown || name === undefined || kind === undefined) return undefined
   const lines = spanOf(value['lines'])
   const place = textOf(value['place'])
   const quote = quoteOf(value['quote'])
@@ -42,6 +32,7 @@ export function pointedOf(value: Plain | undefined): Pointed | undefined {
     version: textOf(value['version']) ?? null,
     shown,
     kind,
+    icon: textOf(value['icon']) ?? '',
     name,
     within: textOf(value['within']) ?? null,
     ...(lines === undefined ? {} : { lines }),

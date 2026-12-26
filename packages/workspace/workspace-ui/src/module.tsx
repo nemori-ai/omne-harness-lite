@@ -12,6 +12,7 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { useMemo, useSyncExternalStore } from 'react'
+import { changedFiles, type ChangedFiles } from './model/changed-files.ts'
 import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
 import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
@@ -40,6 +41,7 @@ const WORKSPACE_FILES_ORDER = 0
 
 /** The instances a tenant can work in, on the client tree while `workspace/v1` is mounted. */
 export const workspaceFileOpenerKey = serviceKey<WorkspaceFileOpener>('workspace.file-opener')
+export const workspaceChangedFilesKey = serviceKey<ChangedFiles>('workspace.changed-files')
 export const workspaceChoicesKey = serviceKey<WorkspaceChoices>('workspace.choices')
 
 /** Where the files beside a session go, who tells what it works in and who shows a file: the assembly says. */
@@ -99,7 +101,7 @@ function filesBesideSession(
     hearing: Reader<SaveHearing>
     store: WorkspaceUiOptions['store']
   }>,
-): Readonly<{ open: FileOpener; stop: () => void }> {
+): Readonly<{ open: FileOpener; changed: ChangedFiles; stop: () => void }> {
   const reads = fileReads(client)
   const names = new SaveNames(now)
   const writes = fileWrites(client, names)
@@ -152,7 +154,7 @@ function filesBesideSession(
         />
       ),
   })
-  return { open, stop }
+  return { open, changed: changedFiles(given.attached, fresh), stop }
 }
 
 /** The workspaces page, placed always; the list of instances only while `workspace/v1` is served; the files beside
@@ -193,6 +195,7 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
               store,
             })
       if (beside === null) return undefined
+      provide(workspaceChangedFilesKey, beside.changed)
       provide(workspaceFileOpenerKey, {
         async open(from, { workspace, instance, name, path }) {
           const tenant = readTenantText(from.scope)
