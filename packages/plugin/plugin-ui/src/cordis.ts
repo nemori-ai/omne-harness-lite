@@ -184,6 +184,17 @@ const runningOf = (code: Code | undefined, shell: ShellService) => ({
   runtime: runtimeText(code),
 })
 
+function dropUnwanted(
+  known: Set<string>,
+  wanted: ReadonlySet<string>,
+  unwant: (fiber: string) => void,
+): void {
+  for (const fiber of Array.from(known).filter(each => !wanted.has(each))) {
+    known.delete(fiber)
+    unwant(fiber)
+  }
+}
+
 function loadFor(
   shell: ShellService,
   client: ClientOf<PluginProtocol>,
@@ -243,11 +254,7 @@ function loadFor(
   /** Brings the floor and the marks on the shell to what the loader holds now. */
   const settle = (): void => {
     const standing = standingOf(loader.states())
-    for (const fiber of known) {
-      if (standing.wanted.has(fiber)) continue
-      known.delete(fiber)
-      floor.unwant(text, fiber)
-    }
+    dropUnwanted(known, standing.wanted, fiber => floor.unwant(text, fiber))
     mark(standing.held)
     if (!standing.loading) floor.settle(text)
     settleWear()
@@ -277,7 +284,7 @@ function loadFor(
     : createReporter(telling, reported =>
         sendDown(reported, told => client['report-loaded']({ tenant, client: id, ...told })),
       )
-  let listed = false
+  let [listed, hasFailed] = [false, false]
   /** The tree changed: a waiting plugin whose lacks are all declared now is loaded again in the same version; one up that lost what it stands on waits again. */
   const recheck = (): void => recheckOn(shell, loader, membersOf, scopeOfName)
   let fellSeen = '[]'
@@ -299,7 +306,7 @@ function loadFor(
   asleep.follow(text, {
     states: loader.states,
     membersOf: name => membersOf.get(name) ?? [],
-    isListed: () => listed,
+    listing: () => (listed ? 'known' : hasFailed ? 'unread' : 'reading'),
   })
   const stopFollowing = followWanted({
     client,
@@ -313,6 +320,10 @@ function loadFor(
       listed = true
       settle()
       asleep.changed(true)
+    },
+    onUnread() {
+      hasFailed = true
+      asleep.changed()
     },
     ...pace,
   })

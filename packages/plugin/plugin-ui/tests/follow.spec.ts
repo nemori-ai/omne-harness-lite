@@ -41,6 +41,7 @@ type Answer =
 function world(...answers: Answer[]) {
   const lists: (readonly Listed[])[] = []
   const renewals: boolean[] = []
+  let unread = 0
   const slept: number[] = []
   const asked: unknown[] = []
   const opens: unknown[] = []
@@ -93,6 +94,7 @@ function world(...answers: Answer[]) {
       lists.push(list)
       renewals.push(renewed)
     },
+    onUnread: () => void (unread += 1),
     sleep: (ms, signal) =>
       new Promise(resolve => {
         slept.push(ms)
@@ -104,6 +106,7 @@ function world(...answers: Answer[]) {
     answers,
     lists,
     renewals,
+    unread: () => unread,
     slept,
     asked,
     stop,
@@ -125,6 +128,43 @@ function world(...answers: Answer[]) {
     },
   }
 }
+
+it.each(['unavailable', 'throws', 'denied'] as const)(
+  'a list that cannot be read is told as that, each time it is tried: %s',
+  async answer => {
+    const w = world(answer, answer, [given('notes', 'v1')])
+    await tick()
+    expect([w.unread(), w.lists.length]).toEqual([1, 0])
+    await w.wake()
+    expect(w.unread()).toBe(2)
+    await w.wake()
+    expect([w.unread(), w.lists.length]).toEqual([2, 1])
+    await w.stop()
+    expect(w.unread()).toBe(2)
+  },
+)
+
+it('an observation that is refused before anything is read is told as that too', async () => {
+  let unread = 0
+  const stop = followWanted({
+    client: {
+      observe: {
+        // eslint-disable-next-line require-yield
+        'observe-wanted': async function* () {
+          return { kind: 'refused' as const, outcome: 'denied' }
+        },
+      },
+    } as unknown as ClientOf<PluginProtocol>,
+    tenant,
+    id: 'desktop-1',
+    onList: () => undefined,
+    onUnread: () => void (unread += 1),
+    sleep: (_, signal) => new Promise(resolve => signal.addEventListener('abort', () => resolve())),
+  })
+  await tick()
+  expect(unread).toBe(1)
+  await stop()
+})
 
 describe('what one side is to load of what the source gave', () => {
   it('is each plugin with the members of this side, by name', () => {

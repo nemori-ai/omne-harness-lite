@@ -59,28 +59,16 @@ export function StockSection({
     installed()
     void look()
   }
-  if (read === null) return null
-  if (read.kind === 'unavailable')
-    return (
-      <Framed>
-        <InlineNotice
-          tone="caution"
-          role="status"
-          action={{ label: '重试', onClick: () => void look() }}
-        >
-          <p>现在读不出有哪些可以装上</p>
-        </InlineNotice>
-      </Framed>
-    )
   const backTo = (): HTMLElement | null => {
     if (line.current !== null || pressed.current === null) return line.current
     const { by, name } = pressed.current
     return by.isConnected ? by : rowOf(name)
   }
-  const offered = read.plugins.filter(
+  const isUnread = read?.kind === 'unavailable'
+  const offered = (read?.kind === 'read' ? read.plugins : []).filter(
     ({ standing }) => standing === 'absent' || standing === 'other',
   )
-  if (offered.length === 0 && sent.kind === 'idle') return null
+  if (offered.length === 0 && !isUnread && sent.kind === 'idle') return null
   return (
     <Framed>
       {sent.kind === 'idle' ? null : (
@@ -94,6 +82,15 @@ export function StockSection({
           />
         </div>
       )}
+      {isUnread ? (
+        <InlineNotice
+          tone="caution"
+          role="status"
+          action={{ label: '重试', onClick: () => void look() }}
+        >
+          <p>现在读不出有哪些可以装上</p>
+        </InlineNotice>
+      ) : null}
       {offered.length === 0 ? null : (
         <ul className="plugin-stock-list" aria-label={TITLE}>
           {offered.map(plugin => (

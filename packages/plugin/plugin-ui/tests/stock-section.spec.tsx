@@ -158,6 +158,34 @@ it('what is not simply installed and enabled is told, and stays there', async ()
   expect(screen.getByText(text)).not.toBeNull()
 })
 
+it.each<readonly [StockInstalled, string]>([
+  [
+    { kind: 'done', told: '装上了这一版。它仍停用着，启用之后才生效。' },
+    '装上了这一版。它仍停用着，启用之后才生效。',
+  ],
+  [{ kind: 'unknown' }, '没有等到答复，不知道装上没有'],
+])(
+  'what became of %o stays, and so does whoever is on it, while the list cannot be read again',
+  async (answer, said) => {
+    const w = world([VIEW])
+    w.answer(answer, { kind: 'refused', text: '现在装不了，过一会儿再试。' })
+    fireEvent.click(await button('装上「Excalidraw 画布」'))
+    fireEvent.click(await button('装上'))
+    await screen.findByText(said)
+    const line = document.querySelector<HTMLElement>('.plugin-stock-sent')!
+    await waitFor(() => expect(document.activeElement).toBe(line))
+    w.reads({ kind: 'unavailable' })
+    w.held('changed')
+    await screen.findByText('现在读不出有哪些可以装上')
+    expect(screen.getByText(said)).not.toBeNull()
+    expect(document.activeElement).toBe(line)
+    if (answer.kind !== 'unknown') return
+    fireEvent.click(await button('再问一次'))
+    await screen.findByText('现在装不了，过一会儿再试。')
+    expect(w.asked[1]).toEqual(w.asked[0])
+  },
+)
+
 it('a refusal says why and leaves it there to be pressed again', async () => {
   const w = world([VIEW])
   w.answer({ kind: 'refused', text: '现在装不了，过一会儿再试。' })
@@ -180,6 +208,7 @@ it.each([
     { kind: 'done', told: '装上了。现在读不出它启用着没有。' },
   ],
   [{ outcome: 'unknown' }, { kind: 'unknown' }],
+  [{ outcome: 'uncertain' }, { kind: 'unknown' }],
   [
     { outcome: 'conflict', body: { reason: 'held-other', held: 'a', stocked: 'b' } },
     { kind: 'refused', text: '你手上的那一份和它不是同一版，没有动它。' },

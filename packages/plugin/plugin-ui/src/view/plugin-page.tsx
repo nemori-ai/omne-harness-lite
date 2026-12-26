@@ -125,6 +125,8 @@ type BodyProps = Readonly<{
   stock?: StockFace | undefined
 }>
 
+const NO_ENTRIES: readonly PluginEntry[] = []
+
 const heldWord = (entries: readonly PluginEntry[]): string =>
   entries.map(({ row }) => `${row.name} ${String(row.enabled)}`).join('\n')
 
@@ -167,22 +169,27 @@ function PluginBody({
     setShown(null)
     list.current?.querySelector<HTMLElement>('[data-plugin-row]')?.focus()
   }, [gone])
-  if (listed.kind === 'reading') return <LoadingState label={`正在读取${PLUGIN_TITLE}……`} />
-  if (listed.kind === 'unreadable') return <Notice notice={listed.notice} retry={view.read} />
-  const entry = shown === null ? undefined : listed.entries.find(each => each.row.name === shown)
+  const entries = listed.kind === 'read' ? listed.entries : NO_ENTRIES
+  const entry = shown === null ? undefined : entries.find(each => each.row.name === shown)
+  const wasRead = useRef(false)
+  if (listed.kind !== 'reading') wasRead.current = true
   const leave = (): void => {
     returnTo.current = shown
     setShown(null)
   }
   return (
     <>
-      {listed.entries.length === 0 ? (
+      {listed.kind === 'reading' ? (
+        <LoadingState label={`正在读取${PLUGIN_TITLE}……`} />
+      ) : listed.kind === 'unreadable' ? (
+        <Notice notice={listed.notice} retry={view.read} />
+      ) : entries.length === 0 ? (
         <EmptyState icon={ResourceIcon} title={NO_PLUGIN} hint={NO_PLUGIN_HINT} />
       ) : (
         <div hidden={entry !== undefined}>
           <GlideMenu>
             <ul ref={list} className="plugin-view-list" aria-label={PLUGIN_TITLE}>
-              {listed.entries.map(({ row }) => (
+              {entries.map(({ row }) => (
                 <li key={row.name}>
                   <ListReadingRow
                     data-plugin-row={row.name}
@@ -203,13 +210,8 @@ function PluginBody({
           </GlideMenu>
         </div>
       )}
-      {entry !== undefined || stock === undefined ? null : (
-        <StockSection
-          stock={stock}
-          held={heldWord(listed.entries)}
-          installed={view.read}
-          rowOf={rowOf}
-        />
+      {entry !== undefined || stock === undefined || !wasRead.current ? null : (
+        <StockSection stock={stock} held={heldWord(entries)} installed={view.read} rowOf={rowOf} />
       )}
       {entry !== undefined && (
         <PluginReading

@@ -68,7 +68,7 @@ function source(name: string, text: string): FileSource & { become: (text: strin
   }
 }
 
-async function world() {
+async function world(startsDown = false) {
   const root = new Context()
   const state = createShellState(login)
   await root.plugin(DynamisService)
@@ -83,9 +83,10 @@ async function world() {
   let held: readonly Held[] = []
   let wake: () => void = () => undefined
   const reports: Record<string, unknown>[] = []
+  let isDown = startsDown
   await serveProtocol(root, pluginProtocol, {
     'list-wanted': async () => ({
-      outcome: 'succeeded' as const,
+      outcome: isDown ? ('basis-unavailable' as const) : ('succeeded' as const),
       body: {
         plugins: held.map(({ name, version, key = '.excalidraw' }) => ({
           name,
@@ -153,7 +154,8 @@ async function world() {
       wake()
       await new Promise(resolve => setTimeout(resolve, 20))
     })
-  return { root, shell, hold, reports, store, viewer: providedOn(shell, fileViewerKey)! }
+  const down = (is: boolean) => void (isDown = is)
+  return { root, shell, hold, down, reports, store, viewer: providedOn(shell, fileViewerKey)! }
 }
 
 const drawing =
@@ -392,6 +394,14 @@ it('one that is held and fails to load is told by name; another file of another 
   cleanup()
   render(<>{w.viewer.draw({ source: source('一.other', '{}') })}</>)
   await screen.findByText('还没有能画这种文件的 Plugin，先按文字显示')
+})
+
+it('while what is to be loaded cannot be read it is told so, and not that there is none', async () => {
+  const w = await world(true)
+  render(<>{w.viewer.draw({ source: source('一.excalidraw', '{}') })}</>)
+  await screen.findByText('现在读不出有没有停用的 Plugin 能画它，先按文字显示')
+  w.down(false)
+  await screen.findByText('还没有能画这种文件的 Plugin，先按文字显示', {}, { timeout: 5000 })
 })
 
 it('what a person picked is kept on the device by the ending of the name', async () => {

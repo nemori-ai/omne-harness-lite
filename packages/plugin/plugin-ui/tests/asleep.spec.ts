@@ -13,14 +13,17 @@ const drawing = (name: string) => ({
   export: 'v',
 })
 
-function loading(states: Readonly<Record<string, SideState>>, isListed = true) {
+function loading(
+  states: Readonly<Record<string, SideState>>,
+  listing: 'known' | 'reading' | 'unread' = 'known',
+) {
   const now = new Map(Object.entries(states))
   return {
     states: () => now,
     membersOf: (name: string) =>
       name === 'elsewhere' ? [{ ...drawing(name), key: '.ini' }] : [drawing(name)],
     now,
-    isListed: () => isListed,
+    listing: () => listing,
   }
 }
 
@@ -161,6 +164,11 @@ it.each<readonly [string, PluginSnapshot, 'known' | 'reading' | 'unread']>([
     listing([withDetail({ kind: 'failed', notice: NOTICE })]),
     'unread',
   ],
+  [
+    'one of them is read and what it brings cannot be told',
+    listing([withDetail({ kind: 'read', asset: { item: null } })]),
+    'unread',
+  ],
   ['one of them is gone', listing([withDetail({ kind: 'absent' })]), 'known'],
   ['all are read', listing([withDetail(entry('', false, '.ini').detail)]), 'known'],
 ])('whether there is another is told as far as it is known: %s', (_, snapshot, rest) => {
@@ -174,8 +182,15 @@ it.each<readonly [string, PluginSnapshot, 'known' | 'reading' | 'unread']>([
 it('before it is told what to load it is being read, and with nobody to ask it cannot be', () => {
   const { governance } = assets([])
   const asleep = new AsleepPlugins(() => governance)
-  asleep.follow('alice', loading({}, false))
+  asleep.follow('alice', loading({}, 'reading'))
   expect(asleep.on(POINT, KEYS).rest).toBe('reading')
+  asleep.follow('alice', loading({}, 'unread'))
+  expect(asleep.on(POINT, KEYS).rest).toBe('unread')
+  const { view, governance: down } = assets([])
+  view.getSnapshot = () => ({ kind: 'unreadable', notice: NOTICE })
+  const both = new AsleepPlugins(() => down)
+  both.follow('alice', loading({}, 'reading'))
+  expect(both.on(POINT, KEYS).rest).toBe('unread')
   const alone = new AsleepPlugins(() => undefined)
   alone.follow('alice', loading({}))
   expect(alone.on(POINT, KEYS).rest).toBe('unread')

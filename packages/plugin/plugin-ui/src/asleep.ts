@@ -13,7 +13,7 @@ export type AsleepPlugin = Readonly<{ name: string }> &
 export type Loading = Readonly<{
   states: () => ReadonlyMap<string, SideState>
   membersOf: (name: string) => readonly Member[]
-  isListed: () => boolean
+  listing: () => AsleepRead['rest']
 }>
 
 /** `rest`: whether these are all, or some of what the tenant holds is still being read, or cannot be. */
@@ -51,8 +51,15 @@ function stands(name: string, state: SideState): AsleepPlugin | null {
 
 type Disabled = Readonly<{ entries: readonly PluginEntry[]; rest: AsleepRead['rest'] }>
 
+/** One that was read without its effect is one the server could not tell of. */
+const isUntold = ({ detail }: PluginEntry): boolean =>
+  detail?.kind === 'failed' || (detail?.kind === 'read' && detail.asset.effect === undefined)
+
+const together = (one: AsleepRead['rest'], other: AsleepRead['rest']): AsleepRead['rest'] =>
+  (['unread', 'reading'] as const).find(rest => one === rest || other === rest) ?? 'known'
+
 function restOf(entries: readonly PluginEntry[], isPartial: boolean): AsleepRead['rest'] {
-  if (isPartial || entries.some(({ detail }) => detail?.kind === 'failed')) return 'unread'
+  if (isPartial || entries.some(isUntold)) return 'unread'
   const isRead = (entry: PluginEntry): boolean =>
     entry.detail?.kind === 'absent' || placesOf(entry) !== undefined
   return entries.every(isRead) ? 'known' : 'reading'
@@ -60,12 +67,11 @@ function restOf(entries: readonly PluginEntry[], isPartial: boolean): AsleepRead
 
 const placesOf = ({ detail }: PluginEntry) =>
   detail?.kind === 'read'
-    ? (detail.asset.effect?.places ?? [])
+    ? detail.asset.effect?.places
     : detail?.kind === 'reading'
       ? detail.shown?.effect?.places
       : undefined
 
-/** The disabled ones are not among what a client is to load: they are asked of the assets, once someone wants to know. */
 export class AsleepPlugins implements Asleep {
   readonly #governance: (() => PluginGovernance | undefined) | null
   readonly #listeners = new Set<() => void>()
@@ -124,7 +130,7 @@ export class AsleepPlugins implements Asleep {
     const plugins = [...kept, ...disabled].toSorted((one, other) =>
       one.name < other.name ? -1 : 1,
     )
-    return { plugins, rest: loading.isListed() ? rest : 'reading' }
+    return { plugins, rest: together(loading.listing(), rest) }
   }
 
   #disabled(): Disabled {

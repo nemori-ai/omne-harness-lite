@@ -63,6 +63,7 @@ export function stockOf(client: ClientOf<PluginProtocol>, text: string): StockFa
         case 'succeeded':
           return { kind: 'done', told: TOLD[answer.body.now] }
         case undefined:
+        case 'uncertain':
         case 'unknown':
           return { kind: 'unknown' }
         case 'conflict':
