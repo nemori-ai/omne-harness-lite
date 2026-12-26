@@ -139,6 +139,9 @@ function refused({ id, name }: Params, outcome: StockInstalled): Answer {
   }
 }
 
+const SEEN_AT_ONCE =
+  'A file of its kind that is open now is drawn at once, in the same place: tell the person to look, not to open it again. Where they have typed something not saved yet, the text stays, and a button there changes to the new view.'
+
 const HELD_NOW = {
   enabled: ['It was held already, in this very version.'],
   disabled: ['It is held already and disabled. It was not enabled: enable does that.'],
@@ -184,7 +187,7 @@ export const install: Handler<'install'> = async (ready, params) => {
   }
   return done(
     'install',
-    [JSON.stringify(receipt), ...first, ...(now === 'enabled' ? [NEXT_STEP] : [])],
+    [JSON.stringify(receipt), ...first, ...(now === 'enabled' ? [SEEN_AT_ONCE, NEXT_STEP] : [])],
     revisionOf(ready),
   )
 }

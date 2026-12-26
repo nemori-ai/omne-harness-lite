@@ -62,6 +62,8 @@ function stock(
   }
   return { asked, stock: face }
 }
+const SEEN_AT_ONCE =
+  'A file of its kind that is open now is drawn at once, in the same place: tell the person to look, not to open it again. Where they have typed something not saved yet, the text stays, and a button there changes to the new view.'
 const NEXT =
   'Before you tell the person it is done, ask OmneExtensions show: each place in effect, and nothing that went wrong. While a client has not told yet it is not known; ask again in a moment.'
 
@@ -223,6 +225,7 @@ describe('installing one', () => {
     expect(text.split('\n')).toEqual([
       'done OmneExtensions install',
       '{"id":"i1","category":"plugin","name":"excalidraw-view","version":"sha256:carried","changed":true,"recalled":false,"now":"enabled"}',
+      SEEN_AT_ONCE,
       NEXT,
       'tree rev 7c1f.41',
     ])
