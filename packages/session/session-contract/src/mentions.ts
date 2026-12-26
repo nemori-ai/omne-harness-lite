@@ -1,4 +1,5 @@
 import { ON_SCREEN_LAYER, type Message } from '@omne-harness/message'
+import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import type { SessionAccess } from './identity.ts'
 import { digestOf } from './operations.ts'
 
@@ -144,6 +145,8 @@ function toCheck(brought: readonly Mention[]): readonly Placed[] {
     : [...byPerson, seen]
 }
 
+const LATE: MentionCheck = { kind: 'unavailable', diagnostic: 'it did not answer in time' }
+
 /** Runs the checks some at a time, in one time for all: past it each left is one that could not be made. */
 async function checkedAll(
   asked: readonly Placed[],
@@ -152,21 +155,18 @@ async function checkedAll(
 ): Promise<readonly MentionCheck[]> {
   const over = new AbortController()
   const timer = setTimeout(() => over.abort(), withinMs)
-  const late = new Promise<MentionCheck>(resolve => {
-    over.signal.addEventListener('abort', () =>
-      resolve({ kind: 'unavailable', diagnostic: 'it did not answer in time' }),
-    )
-  })
   const answers: MentionCheck[] = []
   const left = [...asked.entries()]
   const work = async (check: CheckMention): Promise<void> => {
     for (let next = left.shift(); next !== undefined; next = left.shift()) {
       const [at, { mention }] = next
-      const made = over.signal.aborted ? late : check(mention)
-      answers[at] = await Promise.race([made, late]).catch((error: unknown) => ({
-        kind: 'unavailable' as const,
-        diagnostic: String(error),
-      }))
+      const made = over.signal.aborted
+        ? LATE
+        : await unlessAborted(check(mention), over.signal).catch((error: unknown) => ({
+            kind: 'unavailable' as const,
+            diagnostic: String(error),
+          }))
+      answers[at] = made === ABORTED ? LATE : made
     }
   }
   try {

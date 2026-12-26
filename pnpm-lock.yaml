@@ -9952,6 +9952,9 @@ importers:
       '@omne-harness/permissions':
         specifier: workspace:*
         version: link:../../assets/permissions
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
