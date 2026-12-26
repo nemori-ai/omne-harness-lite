@@ -55,6 +55,13 @@ it('leaves what the copy has already as it is', async () => {
   expect(await textAt('to/config/b')).toBe('theirs')
 })
 
+it('tells whether a directory is there', async () => {
+  await put('from/a', 'a')
+  expect(await localCopyDirectories.isThere(join(base, 'from'))).toBe(true)
+  for (const path of ['from/a', 'gone', 'from/a/b'])
+    expect(await localCopyDirectories.isThere(join(base, path))).toBe(false)
+})
+
 it('tells how much room is left', async () => {
   expect(await localCopyDirectories.freeBytes(base)).toBeGreaterThan(0)
   await expect(localCopyDirectories.freeBytes(join(base, 'gone'))).rejects.toThrow('ENOENT')

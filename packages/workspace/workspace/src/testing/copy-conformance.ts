@@ -83,6 +83,7 @@ async function shop(make: () => Promise<WorkspaceStore>) {
       },
       branch: 'main',
       directory: `/copies/${copy}`,
+      as: 'plain',
       most: 2,
       atMs: 1,
       ...over,
@@ -489,18 +490,23 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.equal((await close(changedAtMs)).kind, 'closed')
   },
 
-  async 'the directory of a copy is owed until it is cleared'({ store, act, lay, close }) {
+  async 'the directory of a copy is owed until it is cleared'({ store, act, lay, close, copy }) {
     await lay(A)
     await lay(B)
     const clear = () => act('copy-cleared', { copy: A, atMs: 30 })
     const laidOut = async (limit = 5) =>
       taken(await store.copiesLaidOut(limit)).map(each => each.copy)
     assert.deepEqual(await clear(), { kind: 'not-closed' })
+    const last = () => act('copy-last', { copy: A, last: point('8'), atMs: 29 })
+    assert.deepEqual(await last(), { kind: 'not-closed' })
     await close(A)
+    assert.deepEqual(await last(), { kind: 'noted' })
+    assert.equal((await copy(A)).last, point('8'))
     assert.deepEqual(await laidOut(), [A, B])
     assert.deepEqual(await laidOut(1), [A])
     assert.deepEqual(await clear(), { kind: 'cleared' })
     assert.deepEqual(await clear(), { kind: 'cleared' })
+    assert.deepEqual(await last(), { kind: 'cleared' })
     assert.deepEqual(await laidOut(), [B])
   },
 

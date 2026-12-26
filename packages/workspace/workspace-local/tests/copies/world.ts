@@ -117,6 +117,7 @@ export async function world({ permits, checks, ...over }: Over = {}) {
   const directory = join(base, 'copies')
   await mkdir(directory)
   const copies = createGitCheckpoints({
+    person: null,
     scratchDirectory: join(base, 'merging'),
     repositoriesDirectory: join(base, 'kept'),
     copiesDirectory: directory,

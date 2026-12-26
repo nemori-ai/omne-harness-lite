@@ -24,6 +24,7 @@ async function watched() {
   )
   await chmod(path, 0o755)
   const store = createGitCheckpoints({
+    person: null,
     git: path,
     scratchDirectory: join(place.base, 'merging'),
     repositoriesDirectory: join(place.base, 'kept'),

@@ -3,6 +3,7 @@ import type {
   CopyOrigin,
   CopyState,
   CopyWhy,
+  DirectoryKind,
   FilesNamed,
   InstanceId,
   LandingId,
@@ -21,6 +22,7 @@ export type CopyRecord = Readonly<{
   origin: CopyOrigin
   branch: string | null
   directory: string
+  as: DirectoryKind
   state: CopyState
   why: CopyWhy | null
   last: CheckpointId | null

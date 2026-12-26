@@ -1,8 +1,8 @@
 import type { CheckpointId, LandingEnd } from '@omne-harness/workspace-contract'
-import { MARKS, SIDES } from '../copies/dependencies.ts'
+import { MARKS } from '../copies/dependencies.ts'
 import type { Place, Places } from '../copies/places.ts'
 import { kept } from '../copies/trouble.ts'
-import type { CheckedBy, CopyRecord, Taking, WorkInHand } from '../copy-txn.ts'
+import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
 import { createChecking } from './checking.ts'
 import type { Commits } from './commits.ts'
 import {
@@ -15,7 +15,8 @@ import {
 } from './dependencies.ts'
 import { expectBranch, expectWritable } from './expecting.ts'
 import { peopleIn } from './people-files.ts'
-import { asked, broughtIn, clashing, named, withWhatWasRemoved, type Asked } from './rework.ts'
+import { asked, broughtIn, named, type Asked } from './rework.ts'
+import { mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { takeIn } from './taking-in.ts'
 import { between } from './trees.ts'
 import { stopComing } from './coming-again.ts'
@@ -28,15 +29,9 @@ export type Looked =
   | Readonly<{ kind: 'waiting'; untilMs: number }>
   | Readonly<{ kind: 'on-record'; landing: Landing & Readonly<{ work: WorkInHand }> }>
 
-type Sides = Readonly<{ from: CheckpointId; people: CheckpointId; into: CheckpointId }>
-
 /** Longer than the check, so that how the check ended is heard of first. */
 const CHECK_GRACE_MS = 60_000
 const MOST_CHANGED = 2
-const namesIn = ({ origin }: CopyRecord) => ({
-  left: `${SIDES.copy} (${origin.name})`,
-  right: SIDES.source,
-})
 const MORE: Looked = { kind: 'more' }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
@@ -63,28 +58,6 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     await noteBase(landing, base)
     await commits.takenIn(landing, base)
     return MORE
-  }
-
-  async function merged(landing: WithCopy) {
-    const { copy, source, inCopy, checkpoints, line } = landing
-    const aside = landing.work?.aside ?? []
-    const { checkpoint: from } = kept(await recordSide(landing, source, line))
-    const { checkpoint: people, apart } = await peopleIn(landing, from, aside)
-    const { checkpoint: left } = kept(await recordSide(landing, inCopy, line))
-    const { base } = copy.origin
-    const names = namesIn(copy)
-    const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
-    if (merge.kind === 'merged' && apart.length === 0)
-      return { sides: { from, people, into: merge.checkpoint }, left, rework: null, apart }
-    const clashes = merge.kind === 'merged' ? [] : merge.clashes
-    const both = { left, people }
-    const into =
-      merge.kind === 'merged'
-        ? merge.checkpoint
-        : await withWhatWasRemoved(landing, merge.marked, both, clashes)
-    const met = { clashes, aside, apart }
-    const rework = await clashing(deps.store, checkpoints, copy.origin, both, met)
-    return { sides: { from, people, into }, left, rework, apart }
   }
 
   async function record(landing: WithCopy, sides: Sides, checked: CheckedBy): Promise<Looked> {
@@ -126,7 +99,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { base } = copy.origin
     if (work === null || work.aside.length === 0 || base !== work.people) return
     const { checkpoint: people } = await peopleIn(landing, work.into, work.aside)
-    const { checkpoint: left } = kept(await recordSide(landing, inCopy, line))
+    const { checkpoint: left } = kept(await recordSide(landing, inCopy, line, base))
     const names = namesIn(copy)
     const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
     const into = merge.kind === 'merged' ? merge.checkpoint : merge.marked
@@ -142,7 +115,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { ask, checkpoints } = landing
     if (ask.taking !== null) return take(landing, ask.taking)
     expectBranch(landing)
-    const { sides, left, rework, apart } = await merged(landing)
+    const { sides, left, intoCopy, rework, apart } = await mergedNow(deps.store, landing)
     const { people, into } = sides
     let { work } = landing
     if (work !== null && apart.length > 0) {
@@ -150,13 +123,13 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       work = await commits.noteWork(landing, work, { aside })
     }
     const bring = async (why: Taking['rework']) => {
-      const taking = { left, into, base: people, rework: why }
+      const taking = { left, into: intoCopy, base: people, rework: why }
       await commits.noteTaking(landing, taking)
       return take({ ...landing, work }, taking)
     }
     if (rework !== null) return bring(rework)
     const settings = await checking.settings(landing, into)
-    const brought = await between(checkpoints, left, into)
+    const brought = await between(checkpoints, left, intoCopy)
     if (brought.length > 0) {
       const stop = await stopComing(deps, landing, brought, counted)
       if (stop !== null) throw new Stop(stop)

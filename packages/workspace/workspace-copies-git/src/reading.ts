@@ -74,10 +74,11 @@ function batchOf(said: Buffer, count: number): readonly Uint8Array[] {
   })
 }
 
-async function sizesOf(
+export async function sizesOf(
   repository: PrivateRepository,
   states: readonly string[],
 ): Promise<readonly number[]> {
+  if (states.length === 0) return []
   const input = Buffer.from(states.map(state => `${partsOf(state).object}\n`).join(''))
   const { stdout } = await repository.git(['cat-file', '--batch-check=%(objectsize)'], { input })
   const told = stdout.toString('utf8').split('\n').slice(0, states.length)

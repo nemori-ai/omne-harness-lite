@@ -12,7 +12,7 @@ import { Hindered, kept } from '../copies/trouble.ts'
 import type { Root } from '../instance-place.ts'
 import { Stop, type Landing, type LandingDeps } from './dependencies.ts'
 import { whyRefused } from './file-writing.ts'
-import type { FileBetween } from './trees.ts'
+import { MOST_BYTES, type FileBetween } from './trees.ts'
 
 const FILES_TOLD = 20
 /** What a directory and the names in it take beside the contents. */
@@ -106,8 +106,14 @@ export async function expectWritable(
   const { root } = source
   const linked = files.filter(({ from, to }) => from?.isLink === true || to?.isLink === true)
   const plain = files.filter(file => !linked.includes(file))
+  const states = plain.flatMap(({ path, from, to }) =>
+    [from, to].flatMap(side => (side === null ? [] : [{ path, state: side.state }])),
+  )
+  const { sizes } = kept(await checkpoints.sizes(states.map(({ state }) => state)))
+  const large = new Set(states.filter((_, at) => sizes[at]! > MOST_BYTES).map(({ path }) => path))
   const not: FileNotWritten[] = [
     ...linked.map(({ path }) => ({ path, why: 'link' as const })),
+    ...[...large].map(path => ({ path, why: 'too-large' as const })),
     ...(await notWritable(deps.contents, root, plain)),
   ]
   const paths = files.map(({ path }) => path)

@@ -86,6 +86,7 @@ it('lands what a line did in its copy through the files of this host', async () 
     node: 'node-1',
     contents,
     copies: createGitCheckpoints({
+      person: null,
       scratchDirectory: join(base, 'merging'),
       repositoriesDirectory: join(base, 'kept'),
       copiesDirectory: join(base, 'copies'),

@@ -15,6 +15,7 @@ export type CopyScripts = Readonly<{
   'begin-copy': [copies.BeginCopyCommand, copies.BeginCopyResult]
   'copy-built': [copies.CopyBuiltCommand, copies.CopyBuiltResult]
   'close-copy': [copies.CloseCopyCommand, copies.CloseCopyResult]
+  'copy-last': [copies.LastOfCopyCommand, copies.CopyClearedResult]
   'copy-cleared': [copies.CopyClearedCommand, copies.CopyClearedResult]
   'change-base': [copies.ChangeBaseCommand, copies.ChangeBaseResult]
   'ask-to-land': [landing.AskToLandCommand, landing.AskToLandResult]

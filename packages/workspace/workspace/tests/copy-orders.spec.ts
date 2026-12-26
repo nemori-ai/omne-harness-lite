@@ -73,6 +73,7 @@ it('no order of commits leaves a copy, its turn and its work telling different t
           origin,
           branch: null,
           directory: `/${copy}`,
+          as: 'plain',
           most: 9,
           atMs: 0,
         })

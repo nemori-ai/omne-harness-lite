@@ -304,16 +304,36 @@ describe('nothing of the source changes when it can be told before', () => {
   })
 
   it('that something nobody was told of is where a new file is to be', async () => {
-    await put(root, { '.gitignore': 'node_modules\n.env\n.omne.local\nsrc/a.ts\n' })
-    await put(root, { 'src/a.ts': 'ignored, and somebody still needs it\n' })
-    reworkOf(await lines.land('fee', at))
-    expect(await untouched()).toEqual(cannot('src/a.ts', 'in-the-way'))
+    await put(fee.directory, { '.gitignore': 'node_modules\n.omne.local\n', '.env': 'KEY=2\n' })
+    expect(await untouched()).toEqual(cannot('.env', 'in-the-way'))
   })
 
   it('that a link would have to be written', async () => {
     await put(fee.directory, { 'src/a.ts': null })
     await symlink('cart.ts', join(fee.directory, 'src/a.ts'))
     expect(await untouched()).toEqual(cannot('src/a.ts', 'link'))
+  })
+
+  it('that a file is larger than any that is written', async () => {
+    const landings = here.landings({
+      copies: {
+        ...here.copies,
+        checkpointsOf: workspace => ({
+          ...here.copies.checkpointsOf(workspace),
+          sizes: async states => ({
+            kind: 'sized',
+            sizes: states.map((_, index) => (index === 0 ? 1e12 : 1)),
+          }),
+        }),
+      },
+    })
+    const before = await filesOf(root)
+    expect(stopOf(await lines.land('fee', at, landings))).toMatchObject({
+      kind: 'cannot-write',
+      files: [{ why: 'too-large' }],
+      count: 1,
+    })
+    expect(await filesOf(root)).toEqual(before)
   })
 
   it('that the line may not write it, or that there is no room', async () => {

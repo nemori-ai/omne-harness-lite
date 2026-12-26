@@ -136,6 +136,7 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
       origin: { source, start, base: start, line: asked.line, name: askedName(asked.name) },
       branch: isCopy ? null : (place.checkout?.branch ?? place.checkout?.detachedAt ?? null),
       directory: join(deps.copiesDirectory, copy, basename(place.root.root) || 'copy'),
+      as: place.as,
       most: terms.most,
       atMs: now(),
     })

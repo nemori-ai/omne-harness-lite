@@ -52,7 +52,7 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there any more')
     const { root, as } = found.place
     const checkpoints = copies.checkpointsOf(workspace)
-    const asked = { directory: root.root, as, line: lineOf.copy(copy) }
+    const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
     const { checkpoint } = kept(await checkpoints.record(asked))
     if (checkpoint === origin.base) return { hasChanges: false, marked: [] }
     const { changes } = kept(await checkpoints.compare(origin.base, checkpoint))

@@ -43,7 +43,7 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
   const { store, copies } = deps
   const places = createPlaces(deps)
   const instances = createInstances(deps)
-  const closing = createClosing(deps, places)
+  const closing = createClosing(deps)
   const build = createBuilding(deps, places, closing)
   const finishing = createFinishing(deps, places)
   const underWay = new Map<string, Promise<CopiesBuilt>>()
@@ -115,6 +115,7 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
                   directory: found.place.root.root,
                   as: found.place.as,
                   line: lineOf.copy(copy),
+                  beside: origin.base,
                 }),
               ).checkpoint
         const changes =

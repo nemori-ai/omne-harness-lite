@@ -22,7 +22,7 @@ async function recorded(person: object | null = { home: home() }, names: readonl
     repositoriesDirectory: join(here.base, 'kept'),
     copiesDirectory: join(here.base, 'copies'),
     namesLeftOut: names,
-    ...(person !== null && { person: person as { home: string } }),
+    person: person as { home: string } | null,
   })
   const checkpoints = store.checkpointsOf(`shop-${Math.random()}`)
   const as = 'working-copy'

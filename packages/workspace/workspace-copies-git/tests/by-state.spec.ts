@@ -23,6 +23,7 @@ it('reads many contents at once by what a comparison calls them, and says which 
   const all = await states(before, (await here.record()).checkpoint)
   const { contents } = done(await here.checkpoints.contents(all, 50))
   expect(contents).toEqual([bytes, new Uint8Array(), null, bytes])
+  expect(done(await here.checkpoints.sizes(all)).sizes).toEqual([5, 0, 100, 5])
   expect(await here.checkpoints.contents([], 50)).toEqual({ kind: 'contents', contents: [] })
   expect(await here.checkpoints.contents([`100644:${'0'.repeat(40)}`], 50)).toMatchObject({
     kind: 'unavailable',

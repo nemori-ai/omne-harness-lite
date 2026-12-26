@@ -1,4 +1,5 @@
 import type {
+  CheckpointId,
   Checkpoints,
   CopyChecks,
   LandingPermits,
@@ -44,4 +45,5 @@ export const recordSide = (
   { checkpoints }: Pick<Landing, 'checkpoints'>,
   { root, as }: Place,
   line: string,
-) => checkpoints.record({ directory: root.root, as, line })
+  beside?: CheckpointId,
+) => checkpoints.record({ directory: root.root, as, line, ...(beside && { beside }) })
