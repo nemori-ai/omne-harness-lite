@@ -208,6 +208,35 @@ describe('merging whole directories', () => {
     },
   )
 
+  it.each<[string, Files, Files, Files]>([
+    ['both added it', {}, { f: 'mine\n' }, { f: ['program', 'theirs\n'] }],
+    ['both added it, the other way', {}, { f: ['program', 'mine\n'] }, { f: 'theirs\n' }],
+    ['both changed it', { f: 'was\n' }, { f: 'mine\n' }, { f: ['program', 'theirs\n'] }],
+    [
+      'it cannot be merged by lines',
+      { f: '\0was' },
+      { f: '\0mine' },
+      { f: ['program', '\0theirs'] },
+    ],
+  ])(
+    'keeps that one side made it a program, though the contents clash: %s',
+    async (_, ...sides) => {
+      const answer = await merge(...sides)
+      if (answer.kind !== 'clashing') throw new Error(answer.kind)
+      expect((await show(answer.marked))['f']).toMatch(/^program .*mine/u)
+    },
+  )
+
+  it('keeps that one side made it none, and what both added alike but for that', async () => {
+    const was = { f: ['program', 'was\n'] } as const
+    const answer = await merge(was, { f: ['program', 'mine\n'] }, { f: 'theirs\n' })
+    if (answer.kind !== 'clashing') throw new Error(answer.kind)
+    expect((await show(answer.marked))['f']).not.toContain('program')
+    const alike = await merge({}, { f: 'x\n' }, { f: ['program', 'x\n'] })
+    const checkpoint = alike.kind === 'merged' ? alike.checkpoint : alike.marked
+    expect(await show(checkpoint)).toEqual({ f: 'program x|' })
+  })
+
   it('undoes what one landing brought and nothing else', async () => {
     const source = { f: five('a', 'M1'), g: 'g\n' }
     const landed = { f: five('A1', 'M1') }

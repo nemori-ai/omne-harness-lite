@@ -18,6 +18,7 @@ import type {
 } from '@omne-harness/workspace-contract'
 import { entriesAt, indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
 import {
+  missing,
   expectKept,
   isThere,
   lines,
@@ -25,6 +26,7 @@ import {
   unsupported,
   type PrivateRepository,
 } from './private-repository.ts'
+import { forgetLeftOut } from './left-out.ts'
 import { indexOf, namingHere, foldsCase } from './recording.ts'
 import { takingTurnsBy } from './taking-turns.ts'
 
@@ -38,11 +40,6 @@ const registering = takingTurnsBy()
 
 const noteOf = ({ place }: PrivateRepository, directory: string): string =>
   join(place, 'registrations', nameOf(directory))
-
-export const missing = (error: unknown): null => {
-  if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-  throw error
-}
 
 /** Only below the directory the copies are in: nothing else is ever made or removed here. */
 async function expectOurs(copiesDirectory: string, directory: string): Promise<void> {
@@ -197,6 +194,7 @@ export async function takeDown(
   await rm(directory, { recursive: true, force: true, maxRetries: 3 })
   if (dirname(directory) !== copiesDirectory) await rmdir(dirname(directory)).catch(() => undefined)
   await rm(indexOf(repository, directory), { force: true })
+  await forgetLeftOut(repository, directory)
   const note = noteOf(repository, directory)
   const text = await readFile(note, 'utf8').catch(missing)
   if (text === null) return { kind: 'taken-down', registration: 'none' }

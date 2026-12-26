@@ -25,9 +25,12 @@ export function createLandings(deps: LandingDeps): CopyLandings {
   const places = createPlaces(deps)
   const commits = createCommits(deps)
   const { look, keepAside } = createLooking(deps, places, commits)
-  const write = createRoundWriting(deps, commits)
+  const { write, see } = createRoundWriting(deps, commits)
   const remembered = createRemembered()
-  const { end, instead } = createEnding(deps, places, commits, remembered, keepAside)
+  const { end, instead } = createEnding(deps, places, commits, remembered, {
+    keepAside,
+    see,
+  })
 
   const ended = (landing: InPlace, how: LandingEnd): LandingStep => ({
     kind: 'ended',
@@ -102,6 +105,8 @@ export function createLandings(deps: LandingDeps): CopyLandings {
         const turn = committed(await store.onCopies('next-turn', { source, atMs: now() }))
         await letGoOf(source, turn.over)
         if (turn.acting === null) return { kind: 'idle' }
+        // Whoever has the place only now may not be waited for any more, and that is asked first.
+        if (turn.isNew) return MORE
         if (turn.acting.kind === 'undoing')
           return { kind: 'hindered', reason: 'nobody undoes a landing here yet' }
         const { ask, copy } = turn.acting

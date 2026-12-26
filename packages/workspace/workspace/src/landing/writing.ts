@@ -4,6 +4,7 @@ import {
   lookedAfterStop,
   startRound,
   type CheckpointId,
+  type FileState,
   type FileWriteCame,
   type LandingStop,
   type LandingWork,
@@ -14,7 +15,7 @@ import type { AsideKept, WorkInHand } from '../copy-txn.ts'
 import { recordSide, type Landing, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { asideSince, theirsAside } from './put-aside.ts'
-import { composed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
+import { composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
 import { between, eachContent, stateOf } from './trees.ts'
 
 export type Writing = Landing & Readonly<{ work: WorkInHand }>
@@ -117,7 +118,7 @@ export function createRound(
 
   return {
     /** After a stop: what each file holds tells how far it came. */
-    async goOn(): Promise<void> {
+    async goOn(untold?: (error: unknown) => void): Promise<void> {
       const known = work.aside.filter(
         ({ path, written: by }) =>
           files.has(path) &&
@@ -137,7 +138,8 @@ export function createRound(
       const holds = (path: RelativePath) =>
         stateOf(present.has(path) ? present.get(path)! : (files.get(path)?.from ?? null))
       const met = leftNow().filter(({ path, now }) => holds(path) !== now)
-      await asideUntold(met.map(({ path }) => path))
+      const looking = asideUntold(met.map(({ path }) => path))
+      await (untold === undefined ? looking : looking.catch(untold))
       doing = lookedAfterStop(doing, holds)
     },
 
@@ -164,4 +166,17 @@ export async function baseWithout(
   if (aside.length === 0) return null
   const paths = aside.map(({ path }) => path)
   return composed(trees, people, await statesIn(trees, there, paths))
+}
+
+/** What came into the source by then is in both, so it is not left in the copy: whatever becomes of it there comes from there. */
+export async function baseWithWritten(
+  trees: Trees,
+  base: CheckpointId,
+  rounds: WorkInHand['rounds'],
+): Promise<CheckpointId> {
+  const written = new Map<RelativePath, FileState>()
+  for (const { before, after } of rounds)
+    for (const { path, to } of await between(trees.checkpoints, before, after))
+      written.set(path, stateOf(to))
+  return (await placed(trees, base, written)).checkpoint
 }

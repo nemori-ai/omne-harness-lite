@@ -208,15 +208,20 @@ export function letGo(
   return { kind: 'acted' }
 }
 
-export type LastOfCopyCommand = Readonly<{ copy: InstanceId; last: CheckpointId; atMs: number }>
+export type LastOfCopyCommand = Readonly<{
+  copy: InstanceId
+  last: CheckpointId
+  why: CopyWhy | null
+  atMs: number
+}>
 
 export function lastOfCopy(
   txn: WorkspaceTxn,
-  { copy, last }: LastOfCopyCommand,
+  { copy, last, why }: LastOfCopyCommand,
 ): CopyClearedResult {
   const record = txn.copy(copy)
   if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
   if (record.isCleared) return { kind: 'cleared' }
-  txn.updateCopy({ ...record, last })
+  txn.updateCopy({ ...record, last, why })
   return { kind: 'noted' }
 }

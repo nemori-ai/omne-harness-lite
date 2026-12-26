@@ -1,7 +1,8 @@
-import { chmod, writeFile } from 'node:fs/promises'
+import { chmod, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt } from '@omne-harness/workspace-contract'
+import { dyingAt } from './lines.ts'
 import { smallShop, withLine, type SmallShop } from './small-shop.ts'
 import { ALICE, filesOf, put, TERMS, type World } from './world.ts'
 
@@ -94,7 +95,8 @@ describe('a landing with a part in the source ends', () => {
     await lines.finish('fee', 'one')
     await untilNothingIsLeft()
     expect(await finishedOf('one')).toMatchObject({ end: { stop: { kind: 'source-away' } } })
-    expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'unfinished' })
+    expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })
+    expect(await shop.landings()).toEqual([])
     delete here.disk.hooks.before
     await expectOthersLand()
     await lines.land('fee', at)
@@ -139,6 +141,101 @@ describe('a landing with a part in the source ends', () => {
       expect(await here.service.discard(ALICE, fee.copy)).toMatchObject({ kind: 'closed' })
     },
   )
+})
+
+describe('a landing whose writes are not answered any more', () => {
+  const FILES = { 'src/cart.ts': withLine(2, 'fee'), 'src/fee.ts': 'fee\n', 'src/one.ts': '1\n' }
+  const away = { kind: 'unavailable', diagnostic: 'asleep' } as const
+
+  /** From then on nothing answers but the directory itself. */
+  let isAway = false
+  const engine = () => {
+    const { contents } = here.disk
+    return here.landings({
+      contents: {
+        ...contents,
+        write: async (...asked) => (isAway ? away : contents.write(...asked)),
+        overwrittenSince: async (...asked) => (isAway ? away : contents.overwrittenSince(...asked)),
+      },
+    })
+  }
+  async function ended() {
+    const landings = engine()
+    await put(fee.directory, FILES)
+    await lines.finish('fee', 'one')
+    expect((await lines.work(at, landings)).at(-1)?.kind).toBe('hindered')
+    here.clock.now += TERMS.awayMs
+    await lines.work(at, landings)
+    return finishedOf('one')
+  }
+  const awayBefore = (path: string) => {
+    isAway = false
+    here.disk.hooks.before = async instant => {
+      if (instant.path !== path) return
+      isAway = true
+      return away
+    }
+  }
+  const stands = async () => {
+    const answer = await here.service.stands(ALICE, 'fee' as never)
+    return answer.kind === 'read' ? answer.copies[0] : answer.kind
+  }
+
+  it('says that nothing was written where nothing was', async () => {
+    awayBefore('src/cart.ts')
+    expect(await ended()).toMatchObject({
+      end: { kind: 'stopped', stop: { kind: 'source-away', reason: 'asleep' }, landing: null },
+    })
+    expect(await shop.landings()).toEqual([])
+    expect(await stands()).toMatchObject({
+      copy: { state: { kind: 'open' } },
+      landed: { files: { count: 0 }, isUnseen: false },
+      left: { count: 3 },
+    })
+    delete here.disk.hooks.before
+    expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
+    expect(await filesOf(root)).toMatchObject(FILES)
+  })
+
+  it('tells those that were written, though what others wrote cannot be asked about', async () => {
+    awayBefore('src/fee.ts')
+    await ended()
+    expect(await shop.landings()).toMatchObject([
+      { isPartly: true, files: { count: 1, first: ['src/cart.ts'] } },
+    ])
+    expect(await stands()).toMatchObject({
+      copy: { state: { kind: 'unfinished' } },
+      landed: { files: { count: 1 }, isUnseen: false },
+      left: { count: 2, first: ['src/fee.ts', 'src/one.ts'] },
+    })
+    isAway = false
+    delete here.disk.hooks.before
+    await put(root, { 'src/cart.ts': withLine(2, 'back to what it was') })
+    await lines.land('fee', at)
+    expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
+    expect((await filesOf(root))['src/cart.ts']).toBe(withLine(2, 'back to what it was'))
+  })
+
+  it('has landed where only the last answer was missing', async () => {
+    isAway = false
+    here.disk.hooks.after = async ({ path }) => {
+      if (path !== 'src/one.ts') return
+      isAway = true
+      throw new Error('lost')
+    }
+    expect(await ended()).toMatchObject({ end: { kind: 'landed' } })
+    expect(await filesOf(root)).toMatchObject(FILES)
+  })
+
+  it('says that nobody could see how far it came, where the source is gone as well', async () => {
+    await put(fee.directory, FILES)
+    await lines.finish('fee', 'one')
+    await lines.work(at, dyingAt(here, 4, true).landings)
+    await rename(root, `${root}-away`)
+    await lines.work(at)
+    expect(await shop.landings()).toMatchObject([{ isPartly: true, files: { count: 3 } }])
+    expect(await stands()).toMatchObject({ landed: { isUnseen: true } })
+  })
 })
 
 describe('what comes with the source does not come for ever', () => {

@@ -20,7 +20,7 @@ export type CopyTermsReader = (tenant: TenantId) => Promise<CopyTerms | null>
 /** What is neither in a checkpoint nor in a repository goes from one directory to the other here. */
 export interface CopyDirectories {
   freeBytes(directory: string): Promise<number>
-  isThere(directory: string): Promise<boolean>
+  isThere(path: string): Promise<boolean>
   /** A directory is taken with what is below it, a link never. Answers those that were not taken. */
   bring(
     asked: Readonly<{ from: string; to: string; paths: readonly RelativePath[] }>,

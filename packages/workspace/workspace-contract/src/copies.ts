@@ -14,7 +14,6 @@ export type FileMerge =
       content: Uint8Array
       changes: readonly (ChangedLines & Readonly<{ by: ChangeSide; merged: LineSpan }>)[]
     }>
-  /** Both sides changed the same lines, or lines with none between them, each in its own way. */
   | Readonly<{
       kind: 'overlapping'
       overlaps: readonly ChangedLines[]
@@ -111,6 +110,8 @@ export interface Checkpoints {
       as: DirectoryKind
       line: HoldingLine
       beside?: CheckpointId
+      leavesRepositoriesOut?: true
+      leftOutLike?: string
     }>,
     signal?: AbortSignal,
   ): Promise<Recorded | CopyTrouble>
@@ -121,6 +122,15 @@ export interface Checkpoints {
       of: string | null
     }>,
   ): Promise<CopyLaid | CopyTrouble>
+  /** From then on no checkpoint of that directory has these paths, whatever is ignored there, but for the files of `besides`. Nor has one that is recorded `leftOutLike` it. */
+  leaveOut(
+    asked: Readonly<{
+      directory: string
+      as: DirectoryKind
+      paths: readonly RelativePath[]
+      besides: CheckpointId
+    }>,
+  ): Promise<Readonly<{ kind: 'left-out' }> | CopyTrouble>
   /** Taking down what is not there, or only half, is done as well. Asked again, it tries the registration again. */
   takeDown(directory: string): Promise<CopyTakenDown | CopyTrouble>
   compare(

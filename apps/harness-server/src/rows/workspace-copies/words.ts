@@ -71,8 +71,9 @@ export const recordText = (landing: string): string =>
 
 function stopText(stop: LandingStop): string {
   switch (stop.kind) {
-    case 'source-gone':
     case 'source-away':
+      return `the source cannot be read or written now: ${stop.reason}`
+    case 'source-gone':
       return `the source is not there: ${stop.reason}`
     case 'copy-gone':
       return `the copy is not there: ${stop.reason}`
@@ -105,7 +106,9 @@ function stopText(stop: LandingStop): string {
 export function whyText(why: CopyWhy): string {
   switch (why.kind) {
     case 'discarded':
-      return 'the copy was discarded'
+      return why.repositoriesNotKept === undefined
+        ? 'the copy was discarded'
+        : `the copy was discarded, and the repositories in it were not kept: ${filesText(why.repositoriesNotKept)}`
     case 'all-landed':
       return 'all of it landed'
     case 'not-built':

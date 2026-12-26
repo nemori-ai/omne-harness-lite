@@ -26,7 +26,7 @@ export function linesOf(here: World) {
     return answer
   }
 
-  /** Everything that can be done for the source now. */
+  /** Everything that can be done for the source now, by what came of it. */
   async function work(
     { instance }: Readonly<{ instance: InstanceId }>,
     landings: CopyLandings = here.landings(),
@@ -34,7 +34,7 @@ export function linesOf(here: World) {
     const steps: LandingStep[] = []
     for (let at = 0; at < 60; at += 1) {
       const step = await landings.step(instance)
-      steps.push(step)
+      if (step.kind !== 'more') steps.push(step)
       if (step.kind === 'idle' || step.kind === 'hindered' || step.kind === 'waiting') return steps
     }
     throw new Error(`no end: ${JSON.stringify(steps.slice(-3))}`)

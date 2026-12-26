@@ -102,6 +102,7 @@ export function createStanding(deps: CopyDeps, places: Places) {
         landed: {
           files: together(landings.map(({ files }) => files)),
           checked: landings[0]?.checked ?? null,
+          isUnseen: landings[0]?.isUnseen === true,
         },
         left: await leftIn(record),
         putAside: asideOf(landings[0]),

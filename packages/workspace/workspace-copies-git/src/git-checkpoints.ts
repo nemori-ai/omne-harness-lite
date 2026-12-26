@@ -2,7 +2,8 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Checkpoints, CopyStore, CopyTrouble } from '@omne-harness/workspace-contract'
 import { createGitCopies, type GitCopiesOptions } from './git-copies.ts'
-import { lay, layFiles, missing, takeDown } from './laying.ts'
+import { leaveOut } from './left-out.ts'
+import { lay, layFiles, takeDown } from './laying.ts'
 import { compose, merge } from './merging.ts'
 import {
   answering,
@@ -10,6 +11,7 @@ import {
   gitFinder,
   heldRefs,
   hold,
+  missing,
   nameOf,
   openRepository,
   type PrivateRepository,
@@ -107,6 +109,7 @@ export function createGitCheckpoints(options: GitCheckpointsOptions): CopyStore 
     return {
       record: (asked, signal) => inIt(repository => record(repository, leaving, asked, signal)),
       lay: asked => inIt(repository => lay(repository, copiesDirectory, asked)),
+      leaveOut: asked => inIt(repository => leaveOut(repository, options.person, asked)),
       takeDown: directory => inIt(repository => takeDown(repository, copiesDirectory, directory)),
       compare: (from, to) => inIt(repository => compare(repository, from, to)),
       merge: asked => inIt(repository => merge(repository, merger, asked)),

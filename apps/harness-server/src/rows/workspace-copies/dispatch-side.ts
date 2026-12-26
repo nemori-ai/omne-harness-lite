@@ -195,12 +195,15 @@ export function landingNow(copies: readonly CopyStands[]): LandingNow {
     const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
     const unread = 'unread' in held.left ? `the copy cannot be read: ${held.left.unread}` : null
     const said = why === null ? unread : whyText(why)
-    const reason = said === null ? null : `${said}${told}`.slice(0, REASON_MOST)
+    const unseen = held.landed.isUnseen ? UNSEEN : ''
+    const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST)
     return { kind: heldBy(held)!, reason, parts }
   }
   const isLanded = parts.some(({ landed }) => landed.count > 0)
   return { kind: isLanded ? 'landed' : 'no-changes', reason: null, parts }
 }
+
+const UNSEEN = '. How far the writing came could not be seen, so some of its files may not be there'
 
 type Foreseen = Readonly<{ use: ForeseenGate['use']; call: ToolCallAsked; about: string }>
 

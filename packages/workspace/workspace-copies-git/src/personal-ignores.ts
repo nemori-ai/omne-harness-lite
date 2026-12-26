@@ -1,11 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import type { PrivateRepository } from './private-repository.ts'
 
 /** Where the person whose git it is keeps what is theirs: the home, and the directory of settings when it is another. */
 export type PersonalPlaces = Readonly<{ home: string; settingsDirectory?: string }>
-
-type Asked = Readonly<{ directory: string; excludes: string }>
 
 /** No list, or one git would not read either, is none. One that only cannot be read now is not: without it, what is ignored would come in. */
 const NONE = new Set(['ENOENT', 'ENOTDIR', 'EISDIR', 'EACCES', 'EPERM', 'ELOOP'])
@@ -32,16 +30,14 @@ async function personalList(
 }
 
 /** Git takes one such file, and there are two: the one of the repository comes last, for it has the last word. */
-export async function withIgnores<T>(
+export async function ignoresOf(
   repository: PrivateRepository,
-  { directory, excludes }: Asked,
+  directory: string,
   person: PersonalPlaces | null,
-  work: (file: string) => Promise<T>,
-): Promise<T> {
-  if (person === null) return work(excludes)
-  const lists = await Promise.all([personalList(repository, directory, person), textIn(excludes)])
-  return repository.scratch(async file => {
-    await writeFile(file, lists.join('\n'))
-    return work(file)
-  })
+): Promise<string> {
+  const args = ['rev-parse', '--path-format=absolute', '--git-path', 'info/exclude']
+  const said = (await repository.theirs(directory, args)).stdout.toString('utf8')
+  const excludes = said.replace(/\n$/u, '')
+  const theirs = person === null ? '' : await personalList(repository, directory, person)
+  return `${theirs}\n${await textIn(excludes)}`
 }

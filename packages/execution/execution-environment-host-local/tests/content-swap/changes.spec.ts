@@ -341,6 +341,28 @@ it('gives the new content the permissions the file was given meanwhile', async (
   expect((await stat(path)).mode & 0o777).toBe(0o755)
 })
 
+it.each([
+  [0o644, 0o755, false],
+  [0o755, 0o644, true],
+  [0o644, 0o755, undefined],
+  [0o644, 0o640, true],
+])(
+  'keeps whether the file may be run as it was given at that instant: %o, then %o, asked for %s',
+  async (was, given, executable) => {
+    await chmod(path, was)
+    const files = filesOf(b, { onStep: once('checked', () => chmod(path, given)) })
+    const answer = await files.write({
+      ...(await at(path)),
+      mode: 'replace',
+      bytes: text('after'),
+      expected: { digest: digestOf('before'), executable: was === 0o755 },
+      ...(executable !== undefined && { executable }),
+    })
+    expect(answer).toMatchObject({ kind: 'done' })
+    expect((await stat(path)).mode & 0o777).toBe(given === 0o640 ? 0o750 : given)
+  },
+)
+
 it('never puts in place what a change elsewhere has under the name, nor takes it away', async () => {
   const { staged } = sides(path)
   const takeOver = once('checked', async () => {

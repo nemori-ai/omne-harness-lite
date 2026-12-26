@@ -64,8 +64,9 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       came: Partial<WorkInHand>,
     ): Promise<WorkInHand> {
       const next = { ...work, ...came }
-      const { at, aside, lookedAt, rounds, hasWritten, files, baseIfStopped } = next
-      const noted = { at, aside, lookedAt, rounds, hasWritten, files, baseIfStopped }
+      const { at, aside, lookedAt, rounds, hasWritten, isUnseen, files, baseIfStopped } = next
+      const seen = isUnseen === true ? { isUnseen } : {}
+      const noted = { at, aside, lookedAt, rounds, hasWritten, ...seen, files, baseIfStopped }
       // Its time may be up without anybody here: then the copy is counted from there at once.
       if (baseIfStopped !== null)
         kept(await landing.checkpoints.hold(lineOf.copy(landing.copy.copy), [baseIfStopped]))

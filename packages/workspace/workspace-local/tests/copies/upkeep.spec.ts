@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { createUpkeep } from '@omne-harness/workspace'
 import type { InstanceAt } from '@omne-harness/workspace-contract'
 import { smallShop, withLine, DONE, type SmallShop } from './small-shop.ts'
-import { ALICE, BOB, line, put, TERMS, type World } from './world.ts'
+import { ALICE, BOB, filesOf, line, put, TERMS, type World } from './world.ts'
 
 let shop: SmallShop
 let here: World
@@ -59,6 +59,25 @@ it('tells who waits for the landing that is next, until it is on record or calle
   expect(await standing('fee')).toMatchObject([{ state: 'open', left: expect.any(Array) }])
   await shop.lines.land('fee', at)
   expect(await attemptAt(at.instance)).toBeNull()
+})
+
+it('asks whoever is given the place only now whether it is waited for, before anything is done for it', async () => {
+  here.terms.set('all', { ...TERMS, holdAfter: 1 })
+  const coupon = await here.copyOf('coupon', at)
+  await put(shop.root, { 'src/new.ts': 'by a person\n' })
+  await put(shop.fee.directory, DONE)
+  await put(coupon.directory, { 'src/coupon.ts': 'coupon\n' })
+  await shop.lines.land('fee', at)
+  await shop.lines.finish('coupon', 'one')
+  const { attemptAt, step } = upkeep()
+  expect(await step(at.instance)).toEqual({ kind: 'idle' })
+  expect(await attemptAt(at.instance)).toBeNull()
+  here.clock.now += TERMS.holdMs
+  expect(await step(at.instance)).toEqual({ kind: 'more' })
+  expect(await attemptAt(at.instance)).toMatchObject({ line: 'coupon' })
+  await here.service.callAway(ALICE, line('coupon'), null)
+  expect(await step(at.instance)).toEqual({ kind: 'idle' })
+  expect(await filesOf(shop.root)).not.toHaveProperty(['src/coupon.ts'])
 })
 
 it('lets go of what was kept when its time is over, and gives the room back', async () => {

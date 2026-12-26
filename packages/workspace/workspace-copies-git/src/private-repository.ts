@@ -75,6 +75,11 @@ export type PrivateRepository = Readonly<{
   scratch<T>(work: (file: string) => Promise<T>): Promise<T>
 }>
 
+export const missing = (error: unknown): null => {
+  if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+  throw error
+}
+
 export const isThere = (path: string): Promise<boolean> =>
   lstat(path).then(
     () => true,

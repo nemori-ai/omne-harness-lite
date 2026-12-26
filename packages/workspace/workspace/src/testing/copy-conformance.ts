@@ -369,7 +369,8 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await due(), { sources: [SOURCE], nextMs: null })
     const turn = await next()
     assert.equal(turn.acting?.kind === 'landing' && turn.acting.copy.copy, A)
-    assert.deepEqual(await next(), turn)
+    assert.equal(turn.isNew, true)
+    assert.deepEqual(await next(), { ...turn, isNew: false })
 
     const notHis = await act('record-work', { work: work('landing-2'), base: null, atMs: 11 })
     assert.deepEqual(notHis, { kind: 'not-in-place' })
@@ -529,11 +530,16 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     const laidOut = async (limit = 5) =>
       taken(await store.copiesLaidOut(limit)).map(each => each.copy)
     assert.deepEqual(await clear(), { kind: 'not-closed' })
-    const last = () => act('copy-last', { copy: A, last: point('8'), atMs: 29 })
+    const why = {
+      kind: 'discarded',
+      repositoriesNotKept: { count: 1, first: ['sub' as never] },
+    } as const
+    const last = () => act('copy-last', { copy: A, last: point('8'), why, atMs: 29 })
     assert.deepEqual(await last(), { kind: 'not-closed' })
     await close(A)
     assert.deepEqual(await last(), { kind: 'noted' })
     assert.equal((await copy(A)).last, point('8'))
+    assert.deepEqual((await copy(A)).why, why)
     assert.deepEqual(await laidOut(), [A, B])
     assert.deepEqual(await laidOut(1), [A])
     assert.deepEqual(await clear(), { kind: 'cleared' })

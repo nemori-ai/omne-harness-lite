@@ -35,12 +35,13 @@ const stands = (
     left = files(),
     why = null as object | null,
     putAside = null as object | null,
+    isUnseen = false,
   } = {},
 ): CopyStands =>
   ({
     copy: { copy: COPY, source: SOURCE, name: 'fee', state, why },
     sourceAt: '/shop',
-    landed: { files: landed, checked: landed.count === 0 ? null : { kind: 'no-check' } },
+    landed: { files: landed, checked: landed.count === 0 ? null : { kind: 'no-check' }, isUnseen },
     left,
     putAside,
   }) as never
@@ -99,6 +100,17 @@ it('names what keeps a line from being landed by the first copy that has somethi
   expect(landingNow([stands(closed, { left, why: { kind: 'discarded' } })])).toMatchObject({
     kind: 'open',
     reason: 'the copy was discarded',
+  })
+})
+
+it('says that how far the writing came is not known, where nobody could see that', () => {
+  const why = { kind: 'source-gone', reason: 'absent' }
+  const state = { kind: 'unfinished' }
+  const over = { landed: files('a'), left: files('a'), why, isUnseen: true }
+  expect(landingNow([stands(state, over)])).toMatchObject({
+    kind: 'stopped',
+    reason:
+      'the source is not there: absent. How far the writing came could not be seen, so some of its files may not be there',
   })
 })
 

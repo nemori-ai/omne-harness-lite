@@ -68,6 +68,13 @@ describe('a copy of a repository', () => {
     expect(listed.match(/^worktree .*$/gmu)).toEqual([`worktree ${root}`, `worktree ${directory}`])
     expect(listed).toContain('locked')
     expect(await git(directory, 'status', '--porcelain')).toContain('M src/price.ts')
+
+    await put(directory, { '.gitignore': '', 'new.ts': 'new\n' })
+    const looked = await here.service.look(ALICE, copy as InstanceId)
+    expect('changes' in looked && looked.changes.map(({ path }) => path)).toEqual([
+      '.gitignore',
+      'new.ts',
+    ])
   })
 
   it('is an instance like any other, and only a repository tells its branch', async () => {

@@ -93,6 +93,15 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
     told.building?.({ source: origin.source, at: 'bringing' })
     const paths = [LOCAL, ...settings.bring.filter(path => path !== LOCAL)]
     const left = await directories.bring({ from: source, to: directory, paths })
+    const brought = paths.filter(path => !left.includes(path))
+    kept(
+      await checkpoints.leaveOut({
+        directory,
+        as: place.as,
+        paths: brought,
+        besides: origin.start,
+      }),
+    )
     const recognised = await recognise(place.type, directory)
     if ('unavailable' in recognised) throw new Hindered('now', recognised.unavailable)
     if ('refused' in recognised) throw new Hindered('never', recognised.refused)

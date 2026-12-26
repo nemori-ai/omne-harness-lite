@@ -94,6 +94,7 @@ export type WorkInHand = Readonly<{
   lookedAt: readonly string[]
   rounds: readonly RoundCheckpoints[]
   hasWritten: boolean
+  isUnseen?: true
   /** What the copy is counted from if it ends here, half done: with what was put aside not in it, so that it still comes. */
   baseIfStopped: CheckpointId | null
   files: FilesNamed
@@ -115,6 +116,7 @@ export type LandingRecord = Readonly<{
   checked: CheckedBy
   rounds: readonly RoundCheckpoints[]
   files: FilesNamed
+  isUnseen?: true
   putAside: readonly Readonly<{ path: RelativePath; kept: string }>[]
   timesSentBack: number
   askedAtMs: number

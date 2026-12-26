@@ -65,6 +65,6 @@ export type LandingStop =
 export type CopyWhy =
   | LandingStop
   | Rework
-  | Readonly<{ kind: 'discarded' }>
+  | Readonly<{ kind: 'discarded'; repositoriesNotKept?: FilesNamed }>
   | Readonly<{ kind: 'all-landed' }>
   | Readonly<{ kind: 'not-built'; reason: string }>

@@ -17,26 +17,31 @@ import { createRound, type Writing } from './writing.ts'
 
 export type RoundOver = Readonly<{ work: WorkInHand; end: 'done' | 'again' | LandingStop }>
 
-/** What is on record is written, and what came of it is on record before anything is made of it. */
-export const createRoundWriting =
-  (deps: LandingDeps, commits: Commits) =>
-  async (landing: Writing, isBegunHere: boolean, signal?: AbortSignal): Promise<RoundOver> => {
-    const { work, checkpoints, ask } = landing
-    const ahead = await roundAhead(landing, work)
+export type Seen = Readonly<{ work: WorkInHand; isDone: boolean }>
+
+export function createRoundWriting(deps: LandingDeps, commits: Commits) {
+  async function begin(landing: Writing) {
+    const ahead = await roundAhead(landing, landing.work)
     const round = createRound(deps, landing, ahead, async noted => {
-      await commits.noteWork(landing, work, { ...noted, hasWritten: true })
+      await commits.noteWork(landing, landing.work, { ...noted, hasWritten: true })
     })
-    if (!isBegunHere) await round.goOn()
-    const stopBefore = isBegunHere ? null : await stopForBranch(landing)
-    if (stopBefore === null) await round.write(signal)
-    const { work: done, aside, lookedAt, stop: stopped } = round.done()
+    return { ahead, round }
+  }
+
+  /** What came of it is on record before anything is made of it. */
+  async function noteDone(
+    landing: Writing,
+    { ahead, round }: Awaited<ReturnType<typeof begin>>,
+  ): Promise<WorkInHand> {
+    const { work, checkpoints, ask } = landing
+    const { work: done, aside, lookedAt } = round.done()
 
     const rounds = await roundsKept(landing, work, ahead.earlier, done)
     const all = rounds.flatMap(({ before, after }) => [before, after])
     if (all.length > 0) kept(await checkpoints.hold(lineOf.landed(ask.landing), all))
     await tellOfRound(deps, landing, done, ahead.files)
     const paths = roundsOf(done).flatMap(each => each.map(({ path }) => path))
-    const next = await commits.noteWork(landing, work, {
+    return commits.noteWork(landing, work, {
       at: 'between',
       rounds,
       aside,
@@ -45,6 +50,29 @@ export const createRoundWriting =
       files: named([...new Set(paths)]),
       baseIfStopped: null,
     })
-    const end = endOfRound(done).kind === 'done' ? 'done' : 'again'
-    return { work: next, end: stopBefore ?? stopped ?? end }
   }
+
+  return {
+    async write(landing: Writing, isBegunHere: boolean, signal?: AbortSignal): Promise<RoundOver> {
+      const begun = await begin(landing)
+      if (!isBegunHere) await begun.round.goOn()
+      const stopBefore = isBegunHere ? null : await stopForBranch(landing)
+      if (stopBefore === null) await begun.round.write(signal)
+      const { work: done, stop } = begun.round.done()
+      const work = await noteDone(landing, begun)
+      const end = endOfRound(done).kind === 'done' ? 'done' : 'again'
+      return { work, end: stopBefore ?? stop ?? end }
+    },
+
+    /** No more is written: only how far it came. */
+    async see(landing: Writing): Promise<Seen> {
+      const begun = await begin(landing)
+      await begun.round.goOn(error =>
+        deps.diagnose(`what others wrote meanwhile may be put aside and untold: ${String(error)}`),
+      )
+      const isAll = endOfRound(begun.round.done().work).kind === 'done'
+      const isDone = isAll && (await stopForBranch(landing)) === null
+      return { work: await noteDone(landing, begun), isDone }
+    },
+  }
+}

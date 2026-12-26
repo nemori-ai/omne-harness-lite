@@ -146,6 +146,7 @@ function insertRecord(
     checked: work.checked,
     rounds: work.rounds,
     files: work.files,
+    ...(work.isUnseen === true && { isUnseen: true as const }),
     putAside: work.aside.map(({ path, kept }) => ({ path, kept })),
     recordedAtMs: work.recordedAtMs,
     endedAtMs: atMs,
@@ -239,9 +240,10 @@ export type NextTurnResult = Readonly<{
     | null
   work: WorkInHand | null
   over: SourceStanding['over']
+  isNew: boolean
 }>
 
-/** Takes the place back when its time is up, and hands it to the next. Asked again it answers the same. */
+/** Takes the place back when its time is up, and hands it to the next. */
 export function nextTurn(txn: WorkspaceTxn, { source, atMs }: NextTurnCommand): NextTurnResult {
   expireAt(txn, source, atMs)
   const standing = standingAt(txn, source)
@@ -250,10 +252,11 @@ export function nextTurn(txn: WorkspaceTxn, { source, atMs }: NextTurnCommand): 
   if (queue !== standing.queue) putStandingOf(txn, { ...standing, queue })
   const acting = actingIn(queue)
   const work = txn.workInHand(source)
-  if (acting === null) return { acting: null, work: null, over }
+  const isNew = queue !== standing.queue
+  if (acting === null) return { acting: null, work: null, over, isNew }
   if (acting.kind === 'undoing') {
     const ask = standing.undoings.find(({ operation }) => operation === acting.operation)
-    return { acting: ask === undefined ? null : { kind: 'undoing', ask }, work, over }
+    return { acting: ask === undefined ? null : { kind: 'undoing', ask }, work, over, isNew }
   }
   const ask = standing.asks.find(each => each.copy === acting.copy)
   const copy = txn.copy(acting.copy)
@@ -261,6 +264,7 @@ export function nextTurn(txn: WorkspaceTxn, { source, atMs }: NextTurnCommand): 
     acting: ask === undefined || copy === null ? null : { kind: 'landing', ask, copy },
     work,
     over,
+    isNew,
   }
 }
 
@@ -368,7 +372,7 @@ export function recordWork(
 export type NoteWorkCommand = Readonly<{ source: InstanceId; landing: LandingId }> &
   Pick<
     WorkInHand,
-    'at' | 'aside' | 'lookedAt' | 'rounds' | 'hasWritten' | 'files' | 'baseIfStopped'
+    'at' | 'aside' | 'lookedAt' | 'rounds' | 'hasWritten' | 'isUnseen' | 'files' | 'baseIfStopped'
   >
 
 export function noteWork(
