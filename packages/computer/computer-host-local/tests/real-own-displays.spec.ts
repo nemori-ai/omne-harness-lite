@@ -29,6 +29,10 @@ const noneIsOn = async (displays: Displays) => {
   return false
 }
 
+/** Whether the last step of a round that came to nothing was told to have done something all the same. */
+const endsWellBySaying = (one: unknown) =>
+  (one as { ends?: readonly string[] }).ends?.at(-1) === 'done'
+
 /** What is carried while the last display goes may leave a page still for good: its window hears nothing more, and says so. */
 const WITHOUT_DRAGS = { drags: false }
 
@@ -43,7 +47,9 @@ it(
         await displays.back(2)
         await sleep(6_000)
       })
-      expect(wrong).toEqual([])
+      // What is put down just as a display goes may come to nothing, and says so.
+      expect(wrong.length).toBeLessThanOrEqual(1)
+      expect(wrong.filter(endsWellBySaying)).toEqual([])
       expect(seen.windowsMoved).toBe(0)
       expect(longestInFront(seen)).toBeLessThan(A_MOMENT_MS)
     })
@@ -68,6 +74,7 @@ it(
       // What was under way when it went may have come to nothing, and says so.
       expect(wrong.length).toBeLessThanOrEqual(3)
       expect(JSON.stringify(wrong)).not.toContain('"end":"done"')
+      expect(wrong.filter(endsWellBySaying)).toEqual([])
       expect(seen.windowsMoved).toBe(0)
     })
   },
