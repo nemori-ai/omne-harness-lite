@@ -3,9 +3,9 @@
     {
       "name": "excalidraw-view",
       "repository": "nemori-ai/omne-excalidraw-view-plugin",
-      "version": "0.1.0",
-      "digest": "sha256:646ce5bff13285620cc317e0b206502e0ceb002f27a2254cfff80140a0f784ee",
-      "archive": "sha256:d227e041ebef832b4d70521b1ade20bb0be669dfd21ebe89873b99c88d000cfe"
+      "version": "0.1.1",
+      "digest": "sha256:8ed487e7db7a1bdfc4ae978caa4ae6eddf798471c05497afd2e3e1b423029c95",
+      "archive": null
     }
   ]
 }
