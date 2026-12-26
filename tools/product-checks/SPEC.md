@@ -123,6 +123,14 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：引号或反引号里恰好是一个类别名的字符串。类别名的清单在规则源码里：本仓库贡献的类别，加上服务端的测试加的两个测试类别。
 - 不覆盖：运行时拼出来的类别名；注释里的；清单之外的类别，加一个类别时把它的名字加进清单；命令行里资产命令以外的文件，那里的 `'tool'` 指调用的种类，不是资产类别。
 
+### 归属只有一份规则
+
+`one-handover` 登记在 `REPOSITORY_RULES`，守[共用包组的归属与锁](../../packages/common/SPEC.md#归属与锁)：一样东西归 agent 还是归人怎样变，只写在共用的状态机里。
+
+- 扫描 `packages/execution/` 与 `packages/computer/` 各成员的 `src/`。协议契约、接入插件、界面模块三类成员只是说出归属，不扫；测试、测试支撑也不扫。
+- 报出：展开一份归属再改它的 `holder`、`locked` 或 `operating` 的对象字面量；同一个文件里既造归 agent 的归属、又造归人的归属。
+- 不覆盖：改了名字的变量、经函数拼出来的归属；另起一套字段名的归属。
+
 ### 官方 Plugin 只在一处列出
 
 `official-plugin-named-once` 登记在 `REPOSITORY_RULES`，守[官方 Plugin](../../packages/plugin/docs/specs/official-plugins.md#一份官方-plugin-的定义)里「应用只在一处列出」的一条。

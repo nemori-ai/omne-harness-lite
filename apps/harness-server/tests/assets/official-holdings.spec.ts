@@ -45,6 +45,7 @@ describe('officialHolding', () => {
       'Ask: declared',
       'Browser: declared',
       'Code: declared',
+      'Computer: declared',
       'Models: declared',
       'Shell: declared',
       'Web: declared',

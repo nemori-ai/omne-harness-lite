@@ -1,4 +1,10 @@
-import type { ActStep, Proof, StepRefusal, StepReport } from '@omne-harness/computer-contract'
+import type {
+  ActStep,
+  AgentStep,
+  Proof,
+  StepRefusal,
+  StepReport,
+} from '@omne-harness/computer-contract'
 import {
   batchOf,
   stepBatch,
@@ -15,6 +21,7 @@ import {
   type HandAnswer,
   type HandRefusal,
   type HandSpot,
+  type StepPlace,
 } from './hands.ts'
 import { cellOf, type Cell, type Tried, type WaysOff } from './seat.ts'
 import type { Timers } from './timers.ts'
@@ -61,6 +68,7 @@ const NEEDS: Readonly<Record<ActStep['do'], StepNeed>> = {
   select: HARMLESS,
   scroll: HARMLESS,
   window: HARMLESS,
+  hover: HARMLESS,
   pick: { onUnseen: true, unseenIsFine: false },
   click: COUNTS,
   press: COUNTS,
@@ -81,6 +89,7 @@ const REFUSED: Readonly<Record<Exclude<HandRefusal, 'halted' | 'locked'>, StepRe
   'for-the-person': 'for-the-person',
   'out-of-view': 'out-of-view',
   'opens-menu': 'opens-menu',
+  'one-at-a-time': 'one-at-a-time',
   'no-such-choice': 'no-such-choice',
 }
 const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>): StepReport => ({
@@ -91,7 +100,13 @@ const refusedBy = ({ why, has, more }: Extract<HandAnswer, { kind: 'refused' }>)
 })
 const LOOK_EVERY_MS = 100
 
+export type StepMarks = Readonly<{
+  wanted: (window: string) => boolean
+  tell: (window: string, step: AgentStep) => void
+}>
+
 type Tools = Readonly<{
+  marks: StepMarks
   off: WaysOff
   hands: DesktopHands
   timers: Timers
@@ -116,6 +131,7 @@ export class Run {
   private restless: ReadonlySet<string> = new Set()
   private shifting = false
   private unseen: StepRefusal = 'not-answering'
+  private place: StepPlace | undefined
 
   constructor(order: Order, name: string, tools: Tools) {
     this.order = order
@@ -140,7 +156,8 @@ export class Run {
   /** Nothing is looked at once the person stopped it, nor asked of a helper that took the answers with it. */
   private async look(): Promise<Sight | 'gone' | 'unread'> {
     const { cut } = this.state
-    return this.lost || cut === 'locked' || cut === 'helper' ? 'unread' : this.order.look()
+    const kept = cut === 'locked' || cut === 'taken' || cut === 'helper'
+    return this.lost || kept ? 'unread' : this.order.look()
   }
   touched(number: number, what: string): void {
     const cell = this.cells[number]
@@ -211,6 +228,7 @@ export class Run {
       if (ask === undefined) return this.state.cut
       const report = await this.step(ask.step)
       this.reports[ask.step] = report
+      this.mark(ask.step, report.end)
       if (report.end === 'not-done') return this.state.cut
       effects = this.apply({
         kind: 'answered',
@@ -220,7 +238,14 @@ export class Run {
     }
   }
 
+  private mark(number: number, end: StepReport['end'] | 'going'): void {
+    if (this.place === undefined || end === 'refused' || end === 'not-done') return
+    const [x, y] = this.place
+    const { window, steps } = this.order
+    this.tools.marks.tell(window, { step: steps[number]!.do, at: { x, y }, end })
+  }
   private async step(number: number): Promise<StepReport> {
+    this.place = undefined
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
     const way = wayOf(this.order.steps[number]!, this.order.spots[number]!, before.elements)
@@ -229,6 +254,8 @@ export class Run {
     if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }
     this.cells[number] = cell
     const answer = await this.sent(number, way)
+    this.place = 'at' in answer ? answer.at : undefined
+    this.mark(number, 'going')
     if (answer.kind === 'sent') return this.came(before, way, answer.kept)
     if (answer.kind === 'already') return { end: 'done', proof: 'already' }
     if (answer.why === 'locked') this.cut('locked')
@@ -243,8 +270,15 @@ export class Run {
 
   private async sent(number: number, way: Way): Promise<HandAnswer> {
     const { id: window } = this.order
+    const marks = this.tools.marks.wanted(this.order.window) && { marks: true as const }
     try {
-      return await this.tools.hands.act({ window, batch: this.name, number, step: way.step })
+      return await this.tools.hands.act({
+        window,
+        batch: this.name,
+        number,
+        step: way.step,
+        ...marks,
+      })
     } catch (error) {
       this.lost = error instanceof HandsLost && error.gone
       // One that only did not answer in time may still do it: it is stopped before anybody else has the window.

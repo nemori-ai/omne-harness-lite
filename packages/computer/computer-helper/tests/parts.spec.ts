@@ -19,7 +19,11 @@ function said(program: string): string {
       .map(name => join(NATIVE, name))
     const made = join(place, 'asked')
     const sources = [...native, join(import.meta.dirname, program)]
-    execFileSync('xcrun', ['swiftc', ...sources, '-o', made], { stdio: 'pipe' })
+    execFileSync(
+      'xcrun',
+      ['swiftc', '-import-objc-header', join(NATIVE, 'display.h'), ...sources, '-o', made],
+      { stdio: 'pipe' },
+    )
     return execFileSync(made, { encoding: 'utf8' }).trim()
   } finally {
     rmSync(place, { recursive: true, force: true })
@@ -35,6 +39,48 @@ it(
       'here',
       'here',
       'locked',
+    ])
+  },
+)
+
+it(
+  'a window that hides more of any other is seen, one that stays in front is told of, and each has hands of its own',
+  DARWIN,
+  () => {
+    expect(said('order.swift').split('\n')).toEqual([
+      'over the front: true',
+      'over one beside: true',
+      'behind both: false',
+      'where nothing is: false',
+      'over what the front hides: false',
+      'moved over: true',
+      'moved up beside: false',
+      'stays as it lay: false',
+      'grows over it: true',
+      'in front for a moment: false',
+      'for a moment, and their keys go to it: true',
+      'stays in front: true',
+      'stays while nobody could look: true',
+      'comes again and again: true',
+      'comes now and then: false',
+      'hands apart: true',
+      'wheel holds nothing: true',
+    ])
+  },
+)
+
+it(
+  'windows lie side by side on the screen of the agents, then where they hide least, however many there were before',
+  DARWIN,
+  () => {
+    expect(said('slots.swift').split('\n')).toEqual([
+      '1020 40 800 600',
+      '2280 40 800 600',
+      '1020 800 800 600',
+      '2280 800 800 600',
+      '1380 400 800 600',
+      'larger than the screen: 1020 40 2520 1520',
+      'after a thousand: inside true, hidden 0',
     ])
   },
 )

@@ -52,7 +52,7 @@ import { liveScreenHelperExemplar } from './exemplar.ts'
 import { answerGives, crossingGive } from './intake-crossing.ts'
 import { intakePortEntry } from './intake-port.ts'
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
-import { principalFacts } from '../session-access/index.ts'
+import { principalFacts } from '../session-access/principal-facts.ts'
 import { loopSelections, loopTargets } from '../session-access/loops.ts'
 import { inputFateRead } from '../session-input-sources/port.ts'
 

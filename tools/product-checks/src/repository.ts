@@ -17,6 +17,7 @@ import { assetCategoryNames } from './rules/asset-category-names.ts'
 import { officialPluginNamedOnce } from './rules/official-plugin-named-once.ts'
 import { onePlatformTable } from './rules/one-platform-table.ts'
 import { evaluationNotProductSource } from './rules/evaluation-not-product-source.ts'
+import { oneHandover } from './rules/one-handover.ts'
 import { outputLimitOwner } from './rules/output-limit-owner.ts'
 import { rowStateRegistered } from './rules/row-state-registered.ts'
 import { heldLimitsRegistered } from './rules/held-limits-registered.ts'
@@ -40,6 +41,7 @@ export const REPOSITORY_RULES = [
   rowStateRegistered,
   heldLimitsRegistered,
   modelRequestReadOnce,
+  oneHandover,
   toolTextStandsAlone,
   officialPluginNamedOnce,
 ] as const

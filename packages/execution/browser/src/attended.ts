@@ -1,11 +1,12 @@
-import type { BrowserIdentity, TabHold } from '@omne-harness/browser-contract'
+import type { BrowserIdentity } from '@omne-harness/browser-contract'
+import type { Handover } from '@omne-harness/handover'
 import type { DriverPage } from './backend.ts'
 
 /** A page a secret was typed into, and when. */
 export type Typed = Readonly<{ page: string; at: number }>
 type AttendedTab = Readonly<{
   identity: BrowserIdentity
-  hold: TabHold
+  side: Pick<Handover, 'hold'>
   typed: Typed | undefined
   page: Pick<DriverPage, 'facts'>
 }>
@@ -15,7 +16,7 @@ const now = () =>
   /* wall-clock: operation-timing -- How long ago a secret was typed. */ performance.now()
 export const typedOn = (page: string): Typed => ({ page, at: now() })
 
-async function attended({ hold, typed, page }: AttendedTab): Promise<string | undefined> {
+async function attended({ side: { hold }, typed, page }: AttendedTab): Promise<string | undefined> {
   if (hold.holder === 'person') return (await page.facts()).url
   return typed !== undefined && now() - typed.at < TYPED_MS ? typed.page : undefined
 }

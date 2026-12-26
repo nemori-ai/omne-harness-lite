@@ -3705,6 +3705,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "landing",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3878,7 +3884,20 @@
     },
     {
       "row": "computer-access",
-      "states": []
+      "states": [
+        {
+          "name": "listening",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "watched",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "agent-access",

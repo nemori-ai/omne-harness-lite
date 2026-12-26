@@ -21,6 +21,14 @@ private final class Tile: NSView {
   }
 }
 
+/// Says that it moves by itself, and leaves what comes to it to be told of.
+private final class Strip: NSView {
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .slider }
+  override func mouseDown(with _: NSEvent) {}
+  override func mouseDragged(with _: NSEvent) {}
+}
+
 /// Shows how often it changed as a row of squares, a black one for each bit set, so a picture of it tells how old it is.
 final class Ticks: NSView {
   private var n = 0
@@ -82,6 +90,7 @@ final class Composing: NSTextView {
   private var shown: [String: NSView] = [:]
   private var informed: [String: Int] = [:]
   private var named = ""
+  private var carried: [String] = []
 
   override init() {
     super.init()
@@ -109,14 +118,17 @@ final class Composing: NSTextView {
     acts("button", NSButton(title: "Press", target: nil, action: nil), (20, 50, 100, 28))
     add("tile", tile, (130, 50, 90, 28))
     acts("popup", popup, (20, 232, 140, 26))
+    popup.toolTip = "Size"
     popup.addItems(withTitles: ["One", "Two", "Three", "New York", "New Jersey"])
     dyes.addItems(withTitles: ["Plain", "Red"])
     (dyes.target, dyes.action, area.dyes) = (self, #selector(dyes(_:)), dyes)
     add("dyes", dyes, (164, 232, 72, 26))
     acts("check", check, (240, 262, 90, 22))
+    add("card", Card { [weak self] in self?.carried.append($0) }, (340, 262, 50, 22))
     acts("stepper", stepper, (400, 258, 20, 28))
     acts("radio-a", radios[0], (240, 290, 90, 22))
     acts("radio-b", radios[1], (340, 290, 90, 22))
+    add("strip", Strip(), (232, 320, 208, 24))
   }
   private func texts() {
     field.delegate = self
@@ -183,7 +195,7 @@ final class Composing: NSTextView {
       "field": typing?.string ?? field.stringValue, "named": named, "area": area.string, "dyed": area.dyed,
       "words-selected": chosen(words), "area-selected": chosen(area),
       "field-selected": typing.map { ($0.string as NSString).substring(with: $0.selectedRange) } ?? "",
-      "informed": informed,
+      "informed": informed, "carried": carried,
     ]
   }
   private func chosen(_ text: NSTextView) -> String { (text.string as NSString).substring(with: text.selectedRange()) }
@@ -205,7 +217,7 @@ final class Composing: NSTextView {
     field.currentEditor()?.string = ""
     field.stringValue = order["field"] as? String ?? ""
     named = ""
-    informed = [:]
+    (informed, carried) = ([:], [])
   }
 
   /// Where each of them is, from the top left corner of the window; the slider also tells where its knob is at 0 and 1.
@@ -216,13 +228,11 @@ final class Composing: NSTextView {
     }
     var places = shown.mapValues { box($0.bounds, of: $0) }
     for row in 0..<5 { places["row-\(row)"] = box(rows.rect(ofRow: row), of: rows) }
-    let kept = slider.doubleValue
-    let ends = [0.0, 1.0].map { value -> Double in
-      slider.doubleValue = value
-      let knob = (slider.cell as? NSSliderCell)?.knobRect(flipped: slider.isFlipped) ?? .zero
-      return slider.convert(NSPoint(x: knob.midX, y: 0), to: nil).x
+    // Counted from the track: from macOS 27 on the cell says where the knob was when it was last drawn.
+    let track = (slider.cell as? NSSliderCell)?.barRect(flipped: slider.isFlipped) ?? .zero
+    let ends = [track.minX + slider.knobThickness / 2, track.maxX - slider.knobThickness / 2].map {
+      Double(slider.convert(NSPoint(x: $0, y: 0), to: nil).x)
     }
-    slider.doubleValue = kept
     return ["places": places, "track": ends, "window": window.windowNumber]
   }
 }

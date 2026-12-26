@@ -176,6 +176,11 @@ describe('the commands a session is given do not follow the conditions they decl
             reason: 'no person can be asked for an answer in this session now',
           },
           {
+            tool: 'Computer',
+            command: 'handoff',
+            reason: 'no person can be asked for an answer in this session now',
+          },
+          {
             tool: 'Goal',
             command: 'propose',
             reason: 'no person attends this session to confirm a goal',

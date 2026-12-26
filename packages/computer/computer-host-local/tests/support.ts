@@ -30,6 +30,7 @@ export function played(
   }> = {},
 ) {
   const starts: Socket[] = []
+  const films: Socket[] = []
   const lines: string[] = []
   const helper = new Helper({
     readyMs: 300,
@@ -62,10 +63,19 @@ export function played(
           }
         }
       })
+      const film = connect(path)
+      films.push(film)
+      film.on('error', () => undefined)
+      film.write(`${JSON.stringify({ event: 'pictures', protocol, token: named ?? token })}\n`)
       say({ event: 'ready', protocol, token: named ?? token, ...(boxed && { boxed }) })
     },
   })
   /** What it says of its own accord. */
   const says = (line: object) => starts.at(-1)!.write(`${JSON.stringify(line)}\n`)
-  return { helper, starts, lines, says }
+  /** A picture of a window, or that no more of it comes. */
+  const shows = (line: object, bytes?: Uint8Array) => {
+    films.at(-1)!.write(`${JSON.stringify({ ...line, ...(bytes && { bytes: bytes.length }) })}\n`)
+    if (bytes !== undefined) films.at(-1)!.write(bytes)
+  }
+  return { helper, starts, films, lines, says, shows }
 }

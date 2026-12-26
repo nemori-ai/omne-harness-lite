@@ -16,6 +16,9 @@ const PLACES = {
   'radio-a': [240, 290, 20, 20],
   'radio-b': [340, 290, 20, 20],
   choice: [20, 310, 140, 26],
+  line: [20, 340, 120, 22],
+  bare: [150, 340, 80, 22],
+  rich: [240, 316, 200, 44],
 }
 const at = name => {
   const [x, y, width, height] = PLACES[name]
@@ -33,10 +36,12 @@ const BENCH = `<body style="margin:0;font:13px system-ui">
 <div role=tablist ${at('tabs')}>${tab('First')}${tab('Second')}</div>
 <input type=checkbox aria-label=Express ${at('check')}><input type=radio name=r aria-label=Morning ${at('radio-a')}>
 <input type=radio name=r aria-label=Evening ${at('radio-b')}>
-<select aria-label=Size ${at('choice')}><option>One<option>Two<option>Three</select><script>
+<select aria-label=Size ${at('choice')}><option>One<option>Two<option>Three</select>
+<input aria-label=Line ${at('line')}><div contenteditable role=textbox aria-label=Bare ${at('bare')}></div>
+<div contenteditable role=textbox aria-label=Rich ${at('rich')}><p><b>kept</b> text</p></div><script>
 const el = id => document.getElementById(id)
 let own
-const fresh = () => ({ pressed: 0, rows: [], doubled: 0, tab: 'First', composed: 0, informed: {} })
+const fresh = () => ({ pressed: 0, rows: [], doubled: 0, tab: 'First', composed: 0, informed: {}, line: '', bare: '', rich: '' })
 own = fresh()
 const told = id => { own.informed[id] = (own.informed[id] ?? 0) + 1; tell() }
 const holds = () => ({ ...own, slider: Number(el('slider').value), scrolled: el('inner').scrollTop, area: el('area').value,
@@ -56,6 +61,7 @@ const back = order => { own = fresh(); el('slider').value = 0.05; el('inner').sc
 el('slider').oninput = () => told('slider')
 el('button').onclick = () => { own.pressed += 1; told('button') }
 el('inner').onscroll = tell
+for (const id of ['line', 'bare', 'rich']) el(id).oninput = () => { own[id] = el(id).value ?? el(id).innerHTML; told(id) }
 el('area').oninput = () => { say('handled'); told('area') }
 el('area').addEventListener('compositionstart', () => { own.composed += 1; say('marked') })
 el('area').onselect = () => told('area-selected')

@@ -7,6 +7,7 @@ import {
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { ActReport, ActStep } from './acting.ts'
 import type { AppClass, AppIdentity, AppInfo } from './apps.ts'
+import type { GivenWindow } from './person.ts'
 import type { Answer, Permission } from './refusal.ts'
 import type {
   ElementInfo,
@@ -22,7 +23,6 @@ type Asked<P, Input = unknown> = FacilityRequest<P> & Readonly<Input>
 type Told<T> = Promise<FacilityResult<Answer<T>>>
 export type Allowed = Readonly<{ app: string; class: AppClass; site: string | null }>
 
-/** What can be seen of the applications of this machine, and done in them without disturbing the person. */
 export interface DesktopFacility<P> {
   apps(request: Asked<P>): Told<readonly AppInfo[]>
   open(
@@ -56,6 +56,12 @@ export interface DesktopFacility<P> {
       { allowed: Allowed; window: WindowRef; steps: readonly ActStep[]; look: boolean }
     >,
   ): Told<ActReport>
+  /** With a card that asks them; `token` is that of its call. Taken back not `answered`: nobody waits for it any more. */
+  give(
+    request: Asked<P, { window: WindowRef; token: string; returnAfterMs: number | null }>,
+  ): Told<GivenWindow>
+  /** `name`: the window as `give` named it. */
+  takeBack(request: Asked<P, { token: string; answered: boolean; name?: string }>): Told<null>
   /** Stops what this scope has under way, between two keys, and answers once no more of it comes. */
   stop(request: Asked<P>): Told<Readonly<{ stopped: number }>>
   /** Brings up what the system asks before it gives a permission. Only a person's own click leads here. */
@@ -78,6 +84,8 @@ export const desktopFacility: FacilityDescriptor<'desktop'> = describeFacility('
   read: 'guarded',
   shot: 'guarded',
   act: 'guarded',
+  give: 'guarded',
+  takeBack: 'guarded',
   stop: 'guarded',
   guide: 'guarded',
   done: 'guarded',
@@ -90,7 +98,6 @@ export interface AppDirectory {
     app: string,
     window: WindowRef | null,
   ): Promise<Answer<AppIdentity & AppPlace>>
-  /** What a window and elements of it are called now, for a person to read; null for one that is not there. */
   names(
     tenant: TenantId,
     window: WindowRef,

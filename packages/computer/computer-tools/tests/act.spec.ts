@@ -297,6 +297,7 @@ describe('the card of an act', () => {
       { do: 'select', on: 'W:b', text: 'Lis' },
       { do: 'select', on: 'W:b' },
       { do: 'menu', path: ['File', 'Save'] },
+      { do: 'menu', path: ['Rename'], on: 'W:c' },
       { do: 'scroll', by: 'up', pages: 2 },
       { do: 'scroll', on: 'W:b' },
       { do: 'action', on: 'W:c', name: 'Flag' },
@@ -313,6 +314,7 @@ describe('the card of an act', () => {
       '选中 text field "City" 里的 "Lis"',
       '选中 text field "City" 里的全部文字',
       '走菜单 "File" → "Save"',
+      '在 button "Save" 的菜单里选 "Rename"',
       '往上滚 2 页',
       '滚到看得见 text field "City"',
       '对 button "Save" 做 "Flag"',
@@ -351,7 +353,7 @@ describe('the card of an act', () => {
   })
 
   it('says of steps that are none what is wrong with them', async () => {
-    expect(await cardOf([{ do: 'hover' }])).toContainEqual([
+    expect(await cardOf([{ do: 'wave' }])).toContainEqual([
       '步骤',
       expect.stringMatching(/^step 1: do is one of click, fill, press, pick/u),
     ])
