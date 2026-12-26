@@ -249,18 +249,20 @@ describe('what is sent and not known to be taken', () => {
 
   it('stays where it was said while nobody knows, for the person to ask again', async () => {
     const one = await application()
-    type('说不准的')
+    type('说不准的 ')
+    point(CART)
     await one.send()
     await one.close()
     const two = await application(one.kept)
     ;(await two.fake.next('query-send-input')).answer({ outcome: 'unknown' })
     await settle()
-    expect(bubbles().join()).toContain('说不准的')
+    expect(bubbles().join()).toContain('说不准的 @cart.ts')
+    expect(screen.getByRole('button', { name: '打开 cart.ts' })).toBeTruthy()
     expect(written()).toBe('')
     fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
     ;(await two.fake.next('query-send-input')).answer({ outcome: 'not-committed', body: {} })
     await settle()
-    expect(written()).toBe('说不准的')
+    expect([written(), chips()]).toEqual(['说不准的 @cart.ts ', ['@cart.ts']])
   })
 
   it('is taken when the history holds it', async () => {

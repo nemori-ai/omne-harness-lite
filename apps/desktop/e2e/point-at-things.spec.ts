@@ -123,6 +123,30 @@ test('一两下就指给 agent：打字找、选中几行、从树上拖；发�
     await said.click()
     await expect(shownFile(page).locator('.omne-code-lit')).toHaveCount(2)
     await expect(code(page).locator('.cm-line', { hasText: 'line8 ' })).toBeInViewport()
+    await bubbles(page).last().getByRole('button', { name: '打开 docs' }).click()
+    await expect(rowOf(page, 'docs')).toBeFocused()
+    await expect(rowOf(page, 'coupon.md')).toBeVisible()
+  })
+
+  await test.step('4 点名换成附件，撤销一次整个换回来，再换过去、再换回点名', async () => {
+    await typeAndTake(page, '看 @cart', '@cart.ts')
+    const attached = page.locator('.omne-media-chip')
+    const swap = async () => {
+      await chips(page).click()
+      await page.getByRole('menuitem', { name: '换成附件' }).click()
+      await expect(attached).toHaveCount(1, { timeout: 30_000 })
+      await expect(chips(page)).toHaveCount(0)
+    }
+    await swap()
+    await field(page).click()
+    await page.keyboard.press('ControlOrMeta+z')
+    await expect(chips(page)).toHaveText(['@cart.ts'])
+    await expect(attached).toHaveCount(0)
+    await swap()
+    await page.getByRole('button', { name: '把 cart.ts 换成点名' }).click()
+    await expect(chips(page)).toHaveText(['@cart.ts'])
+    await expect(attached).toHaveCount(0)
+    await field(page).fill('')
   })
 
   await test.step('8 发之前没了：整句不收，字与别的枚都在，那一枚标红；换掉再发就成', async () => {

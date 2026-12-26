@@ -8,7 +8,7 @@ import type { Outbox, UnderWay } from './draft-desk.ts'
 import type { SentMention } from './looking-at.ts'
 import { mentionRefusal, NOT_COMMITTED, sendRefusal } from './notices.ts'
 import type { MentionQuery } from './mention-list.ts'
-import type { Words as Written } from './words.ts'
+import { mentionsIn, type Words as Written } from './words.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
@@ -316,14 +316,15 @@ const NO_OUTBOX: Outbox = {
 }
 
 function shownUnderWay(held: UnderWay, messageId: string): PendingInput {
-  const { acceptId, inputId, words, attachments, mentions, why, isOut, isFromBefore } = held
+  const { acceptId, inputId, words, attachments, why, isOut, isFromBefore } = held
+  const mentions = held.mentions ?? mentionsIn(words, () => false)
   return {
     acceptId,
     inputId,
     messageId,
     text: words.text,
     attachments,
-    ...(mentions === undefined ? {} : { mentions }),
+    ...(mentions.length === 0 ? {} : { mentions }),
     status: why !== undefined ? 'refused' : isOut ? 'sending' : 'confirming',
     notice: why === undefined ? null : { kind: 'refused', text: why },
     ...(isFromBefore ? { isFromBefore } : {}),
