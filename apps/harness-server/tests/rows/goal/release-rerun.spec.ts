@@ -19,10 +19,14 @@ import { treeOf } from '../media-intake/support.ts'
 import { goalsOf, reminders } from './journey.ts'
 
 const workspaceOf = (tree: ReleaseTree) => join(dirname(tree.storageRoot), 'workspace')
-const write = (id: string, path: string, text: string, mode = 'create') => ({
+const write = (id: string, path: string, text: string) => ({
   id,
   tool: 'Files',
-  arguments: JSON.stringify({ command: 'write', intent: 'write', params: { path, mode, text } }),
+  arguments: JSON.stringify({
+    command: 'write',
+    intent: 'write',
+    params: { path, mode: 'create', text },
+  }),
 })
 /** The acceptance command the person gives. It leaves a mark where it ran, and may wait for a gate outside the workspace. */
 const acceptance = (gate: string | null) => `
@@ -41,7 +45,15 @@ console.log('accept: ok')
 `
 const HOLLOW = write('call-hollow', 'snake.js', 'exports.turn = (from, to) => from\n')
 const OWN_TEST = write('call-own-test', 'snake.test.js', "console.log('1 passed')\n")
-const RIGHT = write('call-right', 'snake.js', 'exports.turn = (from, to) => to\n', 'replace')
+const RIGHT = {
+  id: 'call-right',
+  tool: 'Files',
+  arguments: JSON.stringify({
+    command: 'edit',
+    intent: 'turn right',
+    params: { path: 'snake.js', old_text: '=> from', new_text: '=> to' },
+  }),
+}
 const FIRST_RIGHT = write('call-first-right', 'snake.js', 'exports.turn = (from, to) => to\n')
 const README = write('call-readme', 'README.md', '# 贪吃蛇\n')
 const SNAKE = {
