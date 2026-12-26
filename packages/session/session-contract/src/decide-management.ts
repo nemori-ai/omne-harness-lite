@@ -25,7 +25,6 @@ import { completeEvidence } from './identity.ts'
 import type { SessionOperationId } from './identity.ts'
 import { bornRegistrations } from './scope-registrations.ts'
 import { standingOf } from './standing.ts'
-import { NO_CHANGEOVER, NO_SOURCE } from './changeover.ts'
 import { workOf } from './segment.ts'
 
 export function scopeBinding(
@@ -112,7 +111,6 @@ export function decideControl(
   ]
   if (scope.drops !== undefined)
     out.push(encodeEntry({ kind: 'intake.dropped', input: scope.drops }, originOf(source)))
-  let next = NO_CHANGEOVER
   if (scope.cancelsRun !== null) {
     const terminal = { run: scope.cancelsRun, outcome: 'cancelled', evidence: source } as const
     const ended = endRun(
@@ -127,9 +125,9 @@ export function decideControl(
       },
       undefined,
     )
-    if (ended.next === NO_SOURCE) return withChangeover([], ended.next)
-    out.push(...ended.entries)
-    next = ended.next
+    const closed = withChangeover(ended.entries, ended.next)
+    if (closed.kind !== 'entries') return closed
+    out.push(...closed.entries)
   }
   if (archive) {
     const current = snapshot.contextScopes?.at(-1) ?? scopeBinding(snapshot, operation)
@@ -156,7 +154,6 @@ export function decideControl(
         : task,
     )
     out.push(
-      ...next.entries,
       encodeEntry(
         {
           kind: 'session.archived',
@@ -168,7 +165,6 @@ export function decideControl(
       ),
     )
   }
-  if (archive) return entries(out)
   if (unarchive) {
     const scope = scopeBinding(snapshot, operation)
     out.push(
@@ -180,7 +176,7 @@ export function decideControl(
       ),
     )
   }
-  return withChangeover(out, next)
+  return entries(out)
 }
 
 const COMMAND_ARGS_LIMIT = 4096

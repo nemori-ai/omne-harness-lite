@@ -19,7 +19,7 @@ const AT = { tenant, session }
 const ASKED = { ...AT, source: inputSourceName('test.notice'), request: 'notice-1' }
 const MINE = sourceRequestIdentities(ASKED).input
 const RUNNING = { kind: 'active', run: 'run-1' }
-const GOES_ON = { pending: ['in-g'], goingOn: { input: 'in-g', runs: ['run-0', 'run-1'] } }
+const GOES_ON = { pending: ['in-g'], goingOn: { input: 'in-g', runs: ['run-0', 'run-x', 'run-1'] } }
 
 const record = (more: object = {}): WorkSnapshot =>
   ({
@@ -98,7 +98,10 @@ describe('what is sent to some work', () => {
     const fate: InputFate = { kind: 'pending', returnedFrom: null }
     const asked = async (answer: WorkPorts['fate']) =>
       (await portOver(record(), { fate: answer }).port.fate(ASKED)) as unknown
-    expect(await asked(async () => ({ ok: fate }))).toEqual({ kind: 'known', fate })
+    const of: unknown[] = []
+    const known = async (input: unknown) => (of.push(input), { ok: fate })
+    expect(await asked(known)).toEqual({ kind: 'known', fate })
+    expect(of).toEqual([{ ...AT, input: MINE }])
     expect(await asked(refuses({ kind: 'denied', action: 'x' }))).toEqual({ kind: 'absent' })
     expect(await asked(refuses({ kind: 'quarantined', diagnostic: 'aside' }))).toEqual({
       kind: 'unavailable',
@@ -132,7 +135,28 @@ describe('stopping some work', () => {
     expect(await stop(read)).toEqual({ told, stopped: [] })
   })
 
-  it('is asked again when the answer did not come', async () => {
-    expect((await stop(record({ run: RUNNING }), { cancelRun: throws })).told).toBe('later')
+  it('is asked again when the answer did not come, or was a refusal', async () => {
+    const going = record({ run: RUNNING })
+    expect((await stop(going, { cancelRun: throws })).told).toBe('later')
+    const cancelRun = refuses({ kind: 'not-ready' })
+    expect((await stop(going, { cancelRun })).told).toBe('later')
+  })
+
+  it('reads the work it stops, and is one operation for one request about one Run', async () => {
+    const reads: unknown[] = []
+    const { port, stopped } = portOver('none', {
+      read: async at => (
+        reads.push(at),
+        record({ run: { kind: 'active', run: reads.length < 3 ? 'run-1' : 'run-2' } })
+      ),
+    })
+    for (const request of ['r', 'r', 'r', 'other'])
+      await port.stop({ ...AT, request, urgency: 'graceful' })
+    expect(reads).toEqual([AT, AT, AT, AT])
+    const [first, again, ofAnother, another] = stopped.map(
+      item => (item as { operation: string }).operation,
+    )
+    expect(again).toBe(first)
+    expect(new Set([first, ofAnother, another]).size).toBe(3)
   })
 })

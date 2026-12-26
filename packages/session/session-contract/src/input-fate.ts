@@ -110,6 +110,15 @@ function carrierAfter(input: InputId, entry: SessionEntry, active: RunId | null)
 
 const FRESH: InputFate = Object.freeze({ kind: 'pending', returnedFrom: null })
 
+type Followed = Readonly<{ input: InputId; fate: InputFate; wentWith: RunId | null }>
+/** An input that a Run took and handed off is where the input is that goes on for it. */
+function handedOn(at: Followed, { after, goesOn }: Entry<'session.opened'>): Followed {
+  if (at.fate.kind !== 'taken') return at
+  return goesOn === null
+    ? { ...at, wentWith: after, fate: { kind: 'answered', run: after, terminal: 'failed' } }
+    : { input: goesOn.input, wentWith: after, fate: FRESH }
+}
+
 /** Where one input is now, from the entries of its session in log order. Null: never accepted. */
 export function foldInputFate(
   asked: InputId,
@@ -132,14 +141,8 @@ export function foldInputFate(
     }
     carrier = carrierAfter(input, entry, active) ?? carrier
     if (fate === null) continue
-    if (entry.kind === 'session.opened') {
-      const { after, goesOn } = entry
-      if (fate.kind !== 'taken') continue
-      wentWith = after
-      fate = goesOn === null ? { kind: 'answered', run: after, terminal: 'failed' } : FRESH
-      input = goesOn?.input ?? input
-      continue
-    }
+    if (entry.kind === 'session.opened')
+      ({ input, fate, wentWith } = handedOn({ input, fate, wentWith }, entry))
     const lapses = attendance === 'unattended' ? carrier : null
     const step = STEPS[entry.kind] as Step<SessionEntryKind> | undefined
     if (step !== undefined) fate = step(input, { fate, frozen, begun, lapses }, entry)
