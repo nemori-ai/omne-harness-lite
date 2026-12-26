@@ -8,7 +8,7 @@ import {
   readRequest,
   readyProvider,
 } from './read-support.ts'
-import { Readings } from '../src/readings.ts'
+import { DOMAINS_APART, EARLIER, Readings } from '../src/readings.ts'
 import { DOMAIN, identity, makeWorkspace, type Built, type Workspace } from './support.ts'
 
 let workspace: Workspace
@@ -46,6 +46,33 @@ describe('the tally of the readings', () => {
   const outcome = (kind: string, recalled = false) => ({ kind, recalled }) as never
   const by = (...participants: string[]) =>
     participants.map(participant => ({ participant, bytes: 4 }))
+
+  it('keeps rows apart for the domains used last, and every total however many came before', () => {
+    const readings = new Readings()
+    const name = (at: number): string => `d${String(at).padStart(5, '0')}`
+    const count = DOMAINS_APART + 40
+    for (let at = 0; at < count; at += 1) {
+      readings.read(name(at), 'one', 'read')
+      readings.commit(name(at), by('p'), 8, outcome('committed'))
+      readings.query(name(at), 'unknown')
+      readings.read(name(0), 'busy', 'kept')
+    }
+    const { reads, commits, participants, queries } = readings.snapshot()
+    const domains = new Set(reads.map(item => item.domain))
+    expect(domains.size).toBe(DOMAINS_APART + 1)
+    expect([...domains]).toEqual(expect.arrayContaining([EARLIER, name(0), name(count - 1)]))
+    expect(domains).not.toContain(name(1))
+    const sum = (values: readonly number[]): number => values.reduce((all, value) => all + value, 0)
+    expect(sum(reads.map(item => item.read))).toBe(count)
+    expect(reads.find(item => item.handler === 'busy')).toMatchObject({
+      domain: name(0),
+      kept: count,
+    })
+    expect(sum(commits.map(item => item.committed))).toBe(count)
+    expect(sum(commits.map(item => item.bytes ?? 0))).toBe(8 * count)
+    expect(sum(participants.map(item => item.bytes ?? 0))).toBe(4 * count)
+    expect(sum(queries.map(item => item.unknown))).toBe(count)
+  })
 
   it('puts each outcome of a commit in its own column, and bytes and participants only under what was committed', () => {
     const readings = new Readings()
