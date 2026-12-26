@@ -13,6 +13,7 @@ import type {
   CheckpointId,
   CopyState,
   CopyWhy,
+  DirectoryKind,
   InstanceId,
   LineOfWork,
 } from '@omne-harness/workspace-contract'
@@ -24,7 +25,7 @@ type Row = QueryRows['rows'][number]
 const orNull = (cell: unknown): string | null => (cell === null ? null : text(cell))
 
 const COPY =
-  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared FROM ws_copies'
+  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared, laid_as FROM ws_copies'
 const copyOf = (row: Row): CopyRecord => ({
   copy: text(row[0]) as InstanceId,
   workspace: text(row[1]),
@@ -43,6 +44,7 @@ const copyOf = (row: Row): CopyRecord => ({
   last: orNull(row[12]) as CheckpointId | null,
   changedAtMs: count(row[13]),
   isCleared: count(row[14]) === 1,
+  as: text(row[15]) as DirectoryKind,
 })
 
 /** The rest is looked at once some of these are gone. */
@@ -71,6 +73,7 @@ export function copyFacts(port: SqlPort): CopyTxn {
       origin,
       branch,
       directory,
+      as,
       state,
       why,
       last,
@@ -78,7 +81,7 @@ export function copyFacts(port: SqlPort): CopyTxn {
       isCleared,
     }) =>
       run(
-        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           copy,
           workspace,
@@ -96,6 +99,7 @@ export function copyFacts(port: SqlPort): CopyTxn {
           last,
           changedAtMs,
           isCleared ? 1 : 0,
+          as,
         ],
       ),
     updateCopy: ({ copy, origin, state, why, last, changedAtMs, isCleared }) =>

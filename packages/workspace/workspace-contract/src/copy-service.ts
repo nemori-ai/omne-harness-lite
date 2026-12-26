@@ -117,6 +117,8 @@ export type CopyStands = Readonly<{
   sourceAt: string
   landed: Readonly<{ files: FilesNamed; checked: LandedChecked | null }>
   left: FilesNamed
+  /** What others wrote while the last landing did, and that one stopped: its record tells where each is kept. */
+  putAside: Readonly<{ landing: LandingId; files: FilesNamed }> | null
 }>
 export type LineStands =
   | Readonly<{ kind: 'read'; copies: readonly CopyStands[] }>
@@ -141,7 +143,6 @@ export type CopiesListed =
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export interface WorkspaceCopies<P> {
-  /** One name of an operation is one group: all of it is built, or none stays. */
   build(
     access: Access<P>,
     asked: Readonly<{

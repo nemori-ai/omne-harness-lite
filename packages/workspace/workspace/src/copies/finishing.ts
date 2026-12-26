@@ -14,7 +14,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord, LandingTerms } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
-import { lineOf, MARKS, type CopyDeps } from './dependencies.ts'
+import { lineOf, type CopyDeps } from './dependencies.ts'
+import { marksLeft } from './marks-left.ts'
 import type { Places } from './places.ts'
 import { committed, Hindered, kept, readIn } from './trouble.ts'
 
@@ -52,16 +53,13 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there any more')
     const { root, as } = found.place
     const checkpoints = copies.checkpointsOf(workspace)
-    const asked = { directory: root.root, as, line: lineOf.copy(copy) }
+    const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
     const { checkpoint } = kept(await checkpoints.record(asked))
     if (checkpoint === origin.base) return { hasChanges: false, marked: [] }
     const { changes } = kept(await checkpoints.compare(origin.base, checkpoint))
     const paths = changes.flatMap(change => (change.kind === 'removed' ? [] : [change.path]))
-    const marked = new Set<RelativePath>()
-    for (const mark of MARKS)
-      for (const path of kept(await checkpoints.withLine(checkpoint, mark, paths)).paths)
-        marked.add(path)
-    return { hasChanges: true, marked: [...marked].toSorted() }
+    const sides = { base: origin.base, now: checkpoint }
+    return { hasChanges: true, marked: await marksLeft(checkpoints, sides, record.why, paths) }
   }
 
   async function finishOne(

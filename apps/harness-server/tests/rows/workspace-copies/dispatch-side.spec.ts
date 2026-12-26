@@ -30,13 +30,19 @@ const files = (...paths: string[]) => ({
 })
 const stands = (
   state: object,
-  { landed = files(), left = files(), why = null as object | null } = {},
+  {
+    landed = files(),
+    left = files(),
+    why = null as object | null,
+    putAside = null as object | null,
+  } = {},
 ): CopyStands =>
   ({
     copy: { copy: COPY, source: SOURCE, name: 'fee', state, why },
     sourceAt: '/shop',
     landed: { files: landed, checked: landed.count === 0 ? null : { kind: 'no-check' } },
     left,
+    putAside,
   }) as never
 const OPEN = { kind: 'open' }
 
@@ -57,9 +63,7 @@ it('says of a line that it lands, that all is in, or that nothing changed', () =
 it('names what keeps a line from being landed by the first copy that has something left, with its reason', () => {
   const clashing = {
     kind: 'clashing',
-    clashes: [
-      { path: 'fee.ts', kind: 'whole-file', lines: null, with: [], putAside: '.omne-held-1' },
-    ],
+    clashes: [{ path: 'fee.ts', kind: 'whole-file', lines: null, with: [], putAside: 'kept-1' }],
     count: 1,
   }
   const left = files('fee.ts')
@@ -69,14 +73,27 @@ it('names what keeps a line from being landed by the first copy that has somethi
   ])
   expect(back).toMatchObject({ kind: 'sent-back', parts: [{ left: { count: 0 } }, { left }] })
   expect(JSON.stringify(back)).toContain(
-    'fee.ts (both sides changed it, and it cannot be merged by lines; the other side is by a person or a program, and is kept beside it as .omne-held-1)',
+    'fee.ts (both sides changed it, and it cannot be merged by lines; the other side is by a person or a program, and is kept apart as kept-1)',
   )
   const cannot = { kind: 'cannot-write', files: [{ path: 'fee.ts', why: 'read-only' }], count: 1 }
   expect(landingNow([stands(OPEN, { left, why: cannot })])).toMatchObject({
     kind: 'stopped',
     reason: 'these cannot be written in the source: fee.ts (read-only)',
   })
-  expect(landingNow([stands({ kind: 'unfinished' }, { left })])).toMatchObject({ kind: 'stopped' })
+  const brought = { ...cannot, kind: 'copy-cannot-take', files: [{ path: 'a', why: 'changing' }] }
+  const putAside = { landing: 'l1', files: left }
+  expect(
+    landingNow([stands({ kind: 'unfinished' }, { left, why: brought, putAside })]),
+  ).toMatchObject({
+    kind: 'stopped',
+    reason:
+      'what others changed in the source cannot be written in the copy: a (changing). The record of landing l1 tells what it wrote, and where what others wrote meanwhile is kept.',
+  })
+  const was = 'a'.repeat(40)
+  const other = { kind: 'other-branch', now: 'main', was }
+  expect(landingNow([stands(OPEN, { left, why: other })])).toMatchObject({
+    reason: `the source is on main now, and the copy is from the commit ${was.slice(0, 12)}`,
+  })
   expect(landingNow([stands(OPEN, { left })])).toMatchObject({ kind: 'open', reason: null })
   const closed = { kind: 'closed', keptUntilMs: 1 }
   expect(landingNow([stands(closed, { left, why: { kind: 'discarded' } })])).toMatchObject({

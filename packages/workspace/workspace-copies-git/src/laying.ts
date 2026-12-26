@@ -16,7 +16,7 @@ import type {
   CopyTakenDown,
   RelativePath,
 } from '@omne-harness/workspace-contract'
-import { indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
+import { entriesAt, indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
 import {
   expectKept,
   isThere,
@@ -165,7 +165,7 @@ export async function layFiles(
   await expectKept(repository, [checkpoint])
   const [settings, entries] = await Promise.all([
     namingHere(dirname(directory)),
-    treeEntries(repository, checkpoint, paths),
+    entriesAt(repository, checkpoint, paths),
   ])
   const there = new Set(entries.map(({ path }) => path))
   await Promise.all(

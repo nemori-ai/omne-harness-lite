@@ -62,6 +62,11 @@ export type PrivateRepository = Readonly<{
   place: string
   git(args: readonly string[], asked?: Asked): Promise<GitRun>
   ask(args: readonly string[], asked?: Asked): Promise<GitRun>
+  askTheirs(
+    directory: string,
+    args: readonly string[],
+    asked?: Pick<GitRequest, 'input' | 'variables'>,
+  ): Promise<GitRun>
   theirs(
     directory: string,
     args: readonly string[],
@@ -121,6 +126,9 @@ export async function openRepository(
       },
     })
 
+  const askTheirs: PrivateRepository['askTheirs'] = (at, args, asked) =>
+    runGit(git, { settings: THEIR_SETTINGS, args, directory, at, timeoutMs, ...asked })
+
   if (!(await isThere(repository))) {
     // Made aside and moved in whole: another process may make it at the same time, and a stop leaves no half of it.
     await mkdir(place, { recursive: true, mode: 0o700 })
@@ -139,11 +147,8 @@ export async function openRepository(
     place,
     ask,
     git: async (args, asked) => succeeded(await ask(args, asked), args),
-    theirs: async (at, args, asked) =>
-      succeeded(
-        await runGit(git, { settings: THEIR_SETTINGS, args, directory, at, timeoutMs, ...asked }),
-        args,
-      ),
+    askTheirs,
+    theirs: async (at, args, asked) => succeeded(await askTheirs(at, args, asked), args),
     async scratch(work) {
       const file = join(place, `scratch-${randomUUID()}`)
       try {

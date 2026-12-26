@@ -60,7 +60,7 @@ export function laidCopy(
     'INSERT INTO ws_instances (instance, workspace, node, occupancy, address, material, active) SELECT ?, workspace, node, ?, ?, ?, 1 FROM ws_instances WHERE instance = ?',
   ).run(copy, directory, directory, JSON.stringify(material), source.instance)
   db.prepare(
-    'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, NULL, NULL, 1, 0)',
+    'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared, laid_as) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, NULL, NULL, 1, 0, ?)',
   ).run(
     copy,
     workspace,
@@ -72,6 +72,7 @@ export function laidCopy(
     name,
     directory,
     '{"kind":"open"}',
+    'plain',
   )
   db.exec('COMMIT')
   db.close()

@@ -91,6 +91,7 @@ async function shopWithCopy() {
     node: 'node-1',
     contents,
     copies: createGitCheckpoints({
+      person: null,
       scratchDirectory: join(base, 'merging'),
       repositoriesDirectory: join(base, 'kept'),
       copiesDirectory: join(base, 'copies'),

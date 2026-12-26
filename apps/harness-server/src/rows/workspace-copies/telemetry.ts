@@ -19,6 +19,7 @@ const WHY = [
   'other-branch',
   'under-way',
   'cannot-write',
+  'copy-cannot-take',
   'no-room',
   'unsupported',
   'source-keeps-changing',

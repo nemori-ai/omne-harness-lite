@@ -5,7 +5,9 @@ import type { RelativePath } from './files.ts'
 export type FilesNamed = Readonly<{ count: number; first: readonly RelativePath[] }>
 
 /** A landing that left the file as it now is in the source, or as one after it found it. */
-export type LandedThere = Readonly<{ landing: LandingId; name: string }>
+export type LandedThere =
+  | Readonly<{ kind: 'named'; landing: LandingId; name: string }>
+  | Readonly<{ kind: 'another-participant' }>
 
 export type ClashMet = Readonly<{
   path: RelativePath
@@ -40,6 +42,7 @@ export type CannotWrite =
   | 'shared'
   | 'file-system'
   | 'not-allowed'
+  | 'changing'
 
 export type FileNotWritten = Readonly<{ path: RelativePath; why: CannotWrite }>
 
@@ -50,6 +53,7 @@ export type LandingStop =
   | Readonly<{ kind: 'other-branch'; now: string | null; was: string | null }>
   | Readonly<{ kind: 'under-way'; what: string }>
   | Readonly<{ kind: 'cannot-write'; files: readonly FileNotWritten[]; count: number }>
+  | Readonly<{ kind: 'copy-cannot-take'; files: readonly FileNotWritten[]; count: number }>
   | Readonly<{ kind: 'no-room'; missingBytes: number | null }>
   | Readonly<{ kind: 'unsupported'; reason: string }>
   | Readonly<{ kind: 'source-keeps-changing' }>

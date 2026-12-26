@@ -17,15 +17,18 @@ export function filesText({ count, first }: FilesNamed): string {
 
 type Clash = Extract<Rework, { kind: 'clashing' }>['clashes'][number]
 
+const whomText = (by: Clash['with'][number]): string =>
+  by.kind === 'named' ? `"${by.name}"` : 'another participant'
+
 function clashText({ path, kind, with: others, putAside }: Clash) {
   const [latest] = others
-  const whom = latest === undefined ? 'a person or a program' : `"${latest.name}"`
+  const whom = latest === undefined ? 'a person or a program' : whomText(latest)
   const how = {
     'same-lines': 'changed the same lines',
     'gone-and-changed': 'one side removed it and the other changed it',
     'whole-file': 'both sides changed it, and it cannot be merged by lines',
   }[kind]
-  const at = putAside === null ? '' : `, and is kept beside it as ${putAside}`
+  const at = putAside === null ? '' : `, and is kept apart as ${putAside}`
   return `${path} (${how}; the other side is by ${whom}${at})`
 }
 
@@ -51,7 +54,19 @@ function reworkText(rework: Rework): string {
   }
 }
 
-const branch = (name: string | null) => name ?? 'no branch'
+const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
+const branch = (name: string | null) =>
+  name === null ? 'no branch' : COMMIT.test(name) ? `the commit ${name.slice(0, 12)}` : name
+
+const notTaken = (files: Extract<LandingStop, { kind: 'cannot-write' }>['files']) =>
+  files
+    .slice(0, NAMED)
+    .map(({ path, why }) => `${path} (${why})`)
+    .join(', ')
+
+/** For whoever reads of a landing that wrote a part: where to find the rest of it told. */
+export const recordText = (landing: string): string =>
+  ` The record of landing ${landing} tells what it wrote, and where what others wrote meanwhile is kept.`
 
 function stopText(stop: LandingStop): string {
   switch (stop.kind) {
@@ -67,10 +82,9 @@ function stopText(stop: LandingStop): string {
     case 'under-way':
       return `a ${stop.what} is under way in the source`
     case 'cannot-write':
-      return `these cannot be written in the source: ${stop.files
-        .slice(0, NAMED)
-        .map(({ path, why }) => `${path} (${why})`)
-        .join(', ')}`
+      return `these cannot be written in the source: ${notTaken(stop.files)}`
+    case 'copy-cannot-take':
+      return `what others changed in the source cannot be written in the copy: ${notTaken(stop.files)}`
     case 'no-room':
       return 'there is no room left on the disk of the source'
     case 'unsupported':
@@ -119,15 +133,17 @@ export const broughtInText = (files: FilesNamed): string =>
 
 const BOTH_SIDES = '; both sides are in the file in your copy now, between marks'
 
-function unlanded(finished: CopyFinished): Readonly<{ why: string; isPartly: boolean }> | null {
+function unlanded(
+  finished: CopyFinished,
+): Readonly<{ why: string; landing: string | null }> | null {
   if (finished.kind === 'ended') {
     const { end } = finished
-    if (end.kind === 'stopped') return { why: stopText(end.stop), isPartly: end.landing !== null }
+    if (end.kind === 'stopped') return { why: stopText(end.stop), landing: end.landing }
     if (end.kind === 'sent-back') {
       const isMarked = end.rework.kind === 'clashing' && end.isInPlace
-      return { why: `${reworkText(end.rework)}${isMarked ? BOTH_SIDES : ''}`, isPartly: false }
+      return { why: `${reworkText(end.rework)}${isMarked ? BOTH_SIDES : ''}`, landing: null }
     }
-    return end.kind === 'called-away' ? { why: 'the round went on', isPartly: false } : null
+    return end.kind === 'called-away' ? { why: 'the round went on', landing: null } : null
   }
   if (finished.kind !== 'refused') return null
   const files = { count: finished.files.length, first: finished.files }
@@ -135,15 +151,16 @@ function unlanded(finished: CopyFinished): Readonly<{ why: string; isPartly: boo
     finished.reason === 'markers-left'
       ? reworkText({ kind: 'markers-left', files })
       : `the copy is ${finished.reason}`
-  return { why, isPartly: false }
+  return { why, landing: null }
 }
 
 /** Null where all of it came to its sources, or there was nothing to bring. */
 export function notLandedText({ copies }: LineFinished): string | null {
   const found = copies.flatMap(({ finished }) => unlanded(finished) ?? [])
   if (found.length === 0) return null
-  const partly = found.some(({ isPartly }) => isPartly)
-    ? ' Some of its files are in the source already.'
-    : ''
+  const partly = found
+    .flatMap(({ landing }) => landing ?? [])
+    .map(landing => ` Some of its files are in the source already.${recordText(landing)}`)
+    .join('')
   return `${NOT_LANDED_HEAD}${found.map(({ why }) => why).join('; ')}.${partly} ${KEPT}`
 }

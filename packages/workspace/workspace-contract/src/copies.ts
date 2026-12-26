@@ -8,7 +8,6 @@ export type ChangedLines = Readonly<{ base: LineSpan; left: LineSpan; right: Lin
 
 export type ChangeSide = 'left' | 'right' | 'both'
 
-/** `changes` come in the order of the lines. What stands in no change is the same in every content. */
 export type FileMerge =
   | Readonly<{
       kind: 'merged'
@@ -43,6 +42,8 @@ export type Recorded = Readonly<{
   kind: 'recorded'
   checkpoint: CheckpointId
   repositoriesLeftOut: readonly RelativePath[]
+  /** Files of `beside` that are there and ignored now. To ignore one is not to remove it, so each is as it is in that one. */
+  ignoredSince: readonly RelativePath[]
 }>
 
 export type CopyLaid =
@@ -105,7 +106,12 @@ export type CheckpointRead =
 /** The checkpoints of one workspace. Nothing here changes a repository of the user, but for the list of its working copies. */
 export interface Checkpoints {
   record(
-    asked: Readonly<{ directory: string; as: DirectoryKind; line: HoldingLine }>,
+    asked: Readonly<{
+      directory: string
+      as: DirectoryKind
+      line: HoldingLine
+      beside?: CheckpointId
+    }>,
     signal?: AbortSignal,
   ): Promise<Recorded | CopyTrouble>
   lay(
@@ -138,6 +144,11 @@ export interface Checkpoints {
     path: RelativePath,
     mostBytes: number,
   ): Promise<CheckpointRead | CopyTrouble>
+  sizes(
+    states: readonly string[],
+  ): Promise<
+    Readonly<{ kind: 'sized'; sizes: readonly number[] }> | Exclude<CopyTrouble, { kind: 'gone' }>
+  >
   contents(
     states: readonly string[],
     mostBytes: number,
@@ -162,6 +173,10 @@ export interface Checkpoints {
       paths: readonly RelativePath[]
     }>,
   ): Promise<Readonly<{ kind: 'laid' }> | CopyTrouble>
+  isAfter(
+    directory: string,
+    commits: Readonly<{ earlier: string; later: string }>,
+  ): Promise<Readonly<{ kind: 'told'; isAfter: boolean }> | Exclude<CopyTrouble, { kind: 'gone' }>>
   hold(
     line: HoldingLine,
     checkpoints: readonly CheckpointId[],

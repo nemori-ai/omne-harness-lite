@@ -212,7 +212,11 @@ describe('a copy is not built', () => {
     const { at } = await here.shop()
     await here.clear()
     here = await world({
-      directories: { freeBytes: async () => 1_000, bring: async () => [] },
+      directories: {
+        freeBytes: async () => 1_000,
+        isThere: async () => true,
+        bring: async () => [],
+      },
     })
     const shop = await here.shop()
     expect(at.instance).toBe(shop.at.instance)
@@ -319,8 +323,12 @@ describe('what is left of a copy', () => {
     expect(await here.service.tidy()).toEqual({ owed: 1, open: 0 })
     here.busy.clear()
     await rename(root, `${root}-away`)
+    await put(directory, { 'src/late.ts': 'written while it was away\n' })
     expect(await here.service.tidy()).toEqual({ owed: 1, open: 0 })
     expect(existsSync(directory)).toBe(false)
+    expect(await here.service.look(ALICE, copy)).toMatchObject({
+      changes: [{ path: 'src/late.ts' }],
+    })
     await rename(`${root}-away`, root)
     expect(await here.service.tidy()).toEqual({ owed: 0, open: 0 })
     expect(await git(root, 'worktree', 'list')).not.toContain('/copies/')

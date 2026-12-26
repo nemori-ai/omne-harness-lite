@@ -49,6 +49,8 @@ export const localCopyDirectories: CopyDirectories = {
     return Number(bavail * bsize)
   },
 
+  isThere: async directory => (await look(directory))?.isDirectory() === true,
+
   async bring({ from, to, paths }) {
     const left: RelativePath[] = []
     for (const path of paths)

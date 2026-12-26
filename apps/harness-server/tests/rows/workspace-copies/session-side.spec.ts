@@ -106,7 +106,7 @@ it('ends the round of a line that clashed, with the file and whose it is in its 
     path: 'src/fee.ts',
     kind: 'same-lines',
     lines: null,
-    with: [{ landing: 'l0', name: 'tax' }],
+    with: [{ kind: 'named', landing: 'l0', name: 'tax' }],
     putAside: null,
   }
   const rework = { kind: 'clashing', clashes: [clash], count: 1, source: 'c' }

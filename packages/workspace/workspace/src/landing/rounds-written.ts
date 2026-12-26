@@ -8,24 +8,14 @@ import { lineOf } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
 import type { WorkInHand } from '../copy-txn.ts'
 import type { Commits } from './commits.ts'
-import { Stop, type LandingDeps } from './dependencies.ts'
-import { expectBranch } from './expecting.ts'
+import type { LandingDeps } from './dependencies.ts'
+import { stopForBranch } from './expecting.ts'
 import { named } from './rework.ts'
 import { roundAhead, roundsKept } from './rounds.ts'
 import { tellOfRound } from './telling.ts'
 import { createRound, type Writing } from './writing.ts'
 
 export type RoundOver = Readonly<{ work: WorkInHand; end: 'done' | 'again' | LandingStop }>
-
-function branchStop(landing: Writing): LandingStop | null {
-  try {
-    expectBranch(landing)
-    return null
-  } catch (error) {
-    if (error instanceof Stop) return error.stop
-    throw error
-  }
-}
 
 /** What is on record is written, and what came of it is on record before anything is made of it. */
 export const createRoundWriting =
@@ -37,7 +27,7 @@ export const createRoundWriting =
       await commits.noteWork(landing, work, { ...noted, hasWritten: true })
     })
     if (!isBegunHere) await round.goOn()
-    const stopBefore = isBegunHere ? null : branchStop(landing)
+    const stopBefore = isBegunHere ? null : await stopForBranch(landing)
     if (stopBefore === null) await round.write(signal)
     const { work: done, aside, lookedAt, stop: stopped } = round.done()
 

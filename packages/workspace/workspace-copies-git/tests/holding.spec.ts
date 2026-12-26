@@ -69,6 +69,7 @@ it('has the checkpoints of each workspace for itself, and those of the last proc
   await put(here.source, { a: '1\n' })
   const { checkpoint } = await here.record()
   const again = createGitCheckpoints({
+    person: null,
     scratchDirectory: join(here.base, 'merging'),
     repositoriesDirectory: join(here.base, 'kept'),
     copiesDirectory: join(here.base, 'copies'),
@@ -81,6 +82,7 @@ it('has the checkpoints of each workspace for itself, and those of the last proc
 
 it('says that it cannot keep copies, and why, where there is no git', async () => {
   const none = createGitCheckpoints({
+    person: null,
     scratchDirectory: join(here.base, 'merging'),
     repositoriesDirectory: join(here.base, 'kept'),
     copiesDirectory: join(here.base, 'copies'),

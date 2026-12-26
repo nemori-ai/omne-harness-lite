@@ -58,6 +58,7 @@ export function done<T extends { kind: string }>(answer: T): Exclude<T, CopyTrou
 export async function world(options: Partial<GitCheckpointsOptions> = {}) {
   const place = await scratch()
   const store = createGitCheckpoints({
+    person: null,
     ...options,
     scratchDirectory: join(place.base, 'merging'),
     repositoriesDirectory: join(place.base, 'kept'),

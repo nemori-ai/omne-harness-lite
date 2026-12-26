@@ -34,7 +34,7 @@ import {
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import type { ActionStanding, ToolCallAsked } from '../authorization/action-standing.ts'
-import { whyText } from './words.ts'
+import { recordText, whyText } from './words.ts'
 
 const FILES_NAMED = 10
 const REASON_MOST = 4_000
@@ -44,7 +44,6 @@ const UNAVAILABLE = { kind: 'unavailable' } as const
 export type DispatchSidePorts = Readonly<{
   copies(): WorkspaceCopies<unknown> | undefined
   instances(): Pick<WorkspaceInstances<unknown>, 'verify'> | undefined
-  /** The dispatching session, as the principal that works in it. Null: it cannot be told now. */
   asSession(tenant: TenantId, session: string): Promise<unknown>
 }>
 
@@ -171,7 +170,6 @@ const partOf = ({ copy, sourceAt, landed, left }: CopyStands): LandedPart => ({
   checked: landed.checked,
 })
 
-/** How one copy keeps its line from being landed, or null when nothing of it is left. */
 function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
   switch (copy.state.kind) {
     case 'rework':
@@ -184,14 +182,15 @@ function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
   }
 }
 
-/** Told from the copies and the records of landing, and from nothing the agent says. */
 export function landingNow(copies: readonly CopyStands[]): LandingNow {
   if (copies.some(({ copy }) => copy.state.kind === 'landing')) return { kind: 'landing' }
   const parts = copies.map(partOf)
   const held = copies.find(each => heldBy(each) !== null)
   if (held !== undefined) {
     const { why } = held.copy
-    const reason = why === null ? null : whyText(why).slice(0, REASON_MOST)
+    const { putAside } = held
+    const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
+    const reason = why === null ? null : `${whyText(why)}${told}`.slice(0, REASON_MOST)
     return { kind: heldBy(held)!, reason, parts }
   }
   const isLanded = parts.some(({ landed }) => landed.count > 0)

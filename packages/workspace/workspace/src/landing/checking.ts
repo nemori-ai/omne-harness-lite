@@ -51,7 +51,7 @@ export const createChecking = (
         return sentBack(asked(rework, rework))
       }
       case 'passed': {
-        const { checkpoint } = kept(await recordSide(landing, inCopy, line))
+        const { checkpoint } = kept(await recordSide(landing, inCopy, line, into))
         if (checkpoint === into) return { kind: 'checked', by: { kind: 'passed', command } }
         const files = await between(checkpoints, into, checkpoint)
         const paths = files.map(({ path }) => path)

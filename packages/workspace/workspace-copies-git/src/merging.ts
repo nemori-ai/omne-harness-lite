@@ -9,6 +9,7 @@ import type {
   RelativePath,
 } from '@omne-harness/workspace-contract'
 import {
+  entriesAt,
   isRegular,
   partsOf,
   programState,
@@ -16,6 +17,7 @@ import {
   treeEntries,
   withFiles,
 } from './index-entries.ts'
+import { takingTurns } from './taking-turns.ts'
 import {
   checkpointOf,
   expectKept,
@@ -71,6 +73,13 @@ async function writeObject(repository: PrivateRepository, input: Buffer): Promis
   return stdout.toString('utf8').trim()
 }
 
+/** The contents of a file are held while it is worked on, so it is not for all of them at once. */
+const FEW = 4
+async function fewAtOnce<T, R>(all: readonly T[], work: (one: T) => Promise<R>): Promise<R[]> {
+  const inTurn = takingTurns(FEW)
+  return Promise.all(all.map(one => inTurn(() => work(one))))
+}
+
 /** Told by the same engine that merges the drafts of a person, so that the same lines clash everywhere. */
 async function linesOfClash(
   repository: PrivateRepository,
@@ -109,20 +118,18 @@ async function withSidesNamed(
   names: Readonly<{ left: string; right: string }>,
 ): Promise<string> {
   const paths = clashes.filter(({ kind }) => kind === 'same-lines').map(({ path }) => path)
-  const entries = await treeEntries(repository, tree, paths)
+  const entries = await entriesAt(repository, tree, paths)
   const one = (name: string) => name.replace(/[\0\r\n]+/gu, ' ')
-  const files = await Promise.all(
-    entries.map(async ({ path, state }) => {
-      const text = (await bytesOf(repository, state)).toString('latin1')
-      const said = (mark: string, name: string) =>
-        `${mark} ${Buffer.from(one(name)).toString('latin1')}`
-      const renamed = text
-        .replaceAll(`<<<<<<< ${sides.left}`, () => said('<<<<<<<', names.left))
-        .replaceAll(`>>>>>>> ${sides.right}`, () => said('>>>>>>>', names.right))
-      const object = await writeObject(repository, Buffer.from(renamed, 'latin1'))
-      return { path, state: stateOf(partsOf(state).mode, object) }
-    }),
-  )
+  const files = await fewAtOnce(entries, async ({ path, state }) => {
+    const text = (await bytesOf(repository, state)).toString('latin1')
+    const said = (mark: string, name: string) =>
+      `${mark} ${Buffer.from(one(name)).toString('latin1')}`
+    const renamed = text
+      .replaceAll(`<<<<<<< ${sides.left}`, () => said('<<<<<<<', names.left))
+      .replaceAll(`>>>>>>> ${sides.right}`, () => said('>>>>>>>', names.right))
+    const object = await writeObject(repository, Buffer.from(renamed, 'latin1'))
+    return { path, state: stateOf(partsOf(state).mode, object) }
+  })
   return withFiles(repository, tree, files)
 }
 
@@ -162,11 +169,8 @@ export async function merge(
   const isOfSomebody = (path: RelativePath) =>
     Object.values(known.get(path)!).some(state => state !== undefined)
   const invented = named.filter(path => !isOfSomebody(path))
-  const clashes = await Promise.all(
-    named
-      .filter(isOfSomebody)
-      .toSorted()
-      .map(path => clashOf(repository, merger, path, known.get(path)! as Stages)),
+  const clashes = await fewAtOnce(named.filter(isOfSomebody).toSorted(), path =>
+    clashOf(repository, merger, path, known.get(path)! as Stages),
   )
   const asLeft = (all: readonly FileClash[]) => [
     ...invented.map(path => ({ path, state: null })),
@@ -202,20 +206,18 @@ export async function compose(
     const paths = files.flatMap(file =>
       file.kind === 'as-in' && file.checkpoint === checkpoint ? [file.path] : [],
     )
-    const entries = await treeEntries(repository, checkpoint, paths)
+    const entries = await entriesAt(repository, checkpoint, paths)
     states.set(checkpoint, new Map(entries.map(({ path, state }) => [path, state])))
   }
-  const put = await Promise.all(
-    files.map(async file => {
-      if (file.path.split('/').some(part => part === '..' || part.toLowerCase() === '.git'))
-        throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
-      if (file.kind === 'as-in')
-        return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
-      if (file.kind === 'state') return { path: file.path, state: file.state }
-      const object = await writeObject(repository, Buffer.from(file.bytes))
-      return { path: file.path, state: programState(object, file.isExecutable) }
-    }),
-  )
+  const put = await fewAtOnce(files, async file => {
+    if (file.path.split('/').some(part => part === '..' || part.toLowerCase() === '.git'))
+      throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
+    if (file.kind === 'as-in')
+      return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
+    if (file.kind === 'state') return { path: file.path, state: file.state }
+    const object = await writeObject(repository, Buffer.from(file.bytes))
+    return { path: file.path, state: programState(object, file.isExecutable) }
+  })
   const tree = await withFiles(repository, into, put)
   return { kind: 'composed', checkpoint: await checkpointOf(repository, tree, line) }
 }

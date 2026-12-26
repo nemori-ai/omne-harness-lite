@@ -10,18 +10,24 @@ import {
   utimes,
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
-import type { DirectoryKind, Recorded, RelativePath } from '@omne-harness/workspace-contract'
-import { indexEntries, isOtherRepository, treeOf } from './index-entries.ts'
+import type {
+  CheckpointId,
+  Checkpoints,
+  Recorded,
+  RelativePath,
+} from '@omne-harness/workspace-contract'
+import { entriesAt, indexEntries, isOtherRepository, treeOf, withFiles } from './index-entries.ts'
 import { withIgnores, type PersonalPlaces } from './personal-ignores.ts'
 import {
   checkpointOf,
+  expectKept,
   isThere,
+  lines,
   nameOf,
   unsupported,
   type PrivateRepository,
 } from './private-repository.ts'
 
-/** What belongs to this machine alone is never recorded, whether it is ignored or not. */
 const LOCAL = '.omne.local'
 /** Patterns and not the name: git takes a name that is ignored for one that was to be added, and fails. */
 const NOT_LOCAL = ['.omne.loca[l]', '.omne.loca[l]/**'].map(each => `:(top,exclude,glob)${each}`)
@@ -142,20 +148,61 @@ async function addAll(
   return unborn
 }
 
+/** What is kept of the last time may have files that came to be ignored since. A checkpoint never tells of the ones before it. */
+async function dropIgnored(
+  repository: PrivateRepository,
+  directory: string,
+  index: string,
+  tracked: OfTheirs['tracked'],
+  settings: readonly string[],
+): Promise<void> {
+  const args = ['ls-files', '-z', '--cached', '--ignored', '--exclude-standard']
+  const { stdout } = await repository.git(args, { index, settings, worksOn: directory })
+  const theirs = new Set<string>(tracked.map(({ path }) => path))
+  const ignored = lines(stdout).filter(path => !theirs.has(path))
+  if (ignored.length === 0) return
+  const input = Buffer.from(ignored.map(path => `${path}\0`).join(''))
+  const remove = ['update-index', '--force-remove', '-z', '--stdin']
+  await repository.git(remove, { index, worksOn: directory, input })
+}
+
+async function withIgnoredSince(
+  repository: PrivateRepository,
+  directory: string,
+  tree: string,
+  beside: CheckpointId | undefined,
+): Promise<Readonly<{ tree: string; ignoredSince: readonly RelativePath[] }>> {
+  if (beside === undefined) return { tree, ignoredSince: [] }
+  await expectKept(repository, [beside])
+  const args = ['diff-tree', '-r', '-z', '--name-only', '--no-renames', '--diff-filter=D']
+  const { stdout } = await repository.git([...args, beside, tree])
+  const gone = lines(stdout) as RelativePath[]
+  const root = await realpath(directory)
+  const there = await Promise.all(gone.map(path => isOwnFile(root, path)))
+  const ignoredSince = gone.filter((_, at) => there[at])
+  if (ignoredSince.length === 0) return { tree, ignoredSince }
+  const files = await entriesAt(repository, beside, ignoredSince)
+  return { tree: await withFiles(repository, tree, files), ignoredSince }
+}
+
 export type LeavingOut = Readonly<{ person: PersonalPlaces | null; names: readonly string[] }>
 
 async function recordWith(
   repository: PrivateRepository,
   leaving: LeavingOut,
   index: string,
-  { directory, as, line }: RecordAsked,
+  { directory, as, line, beside }: RecordAsked,
   signal: AbortSignal | undefined,
 ): Promise<Recorded> {
   const isFirst = !(await isThere(index))
   const theirs = as === 'working-copy' ? await ofTheirs(repository, directory) : null
   const settings = [...(await namingHere(directory)), ...(isFirst ? INTO_ONE_PACK : [])]
-  const add = (given: readonly string[]) =>
-    addAll(repository, directory, index, [...settings, ...given], leaving.names, signal)
+  const add = async (given: readonly string[]) => {
+    const all = [...settings, ...given]
+    const unborn = await addAll(repository, directory, index, all, leaving.names, signal)
+    await dropIgnored(repository, directory, index, theirs?.tracked ?? [], all)
+    return unborn
+  }
   const unborn = await (theirs === null
     ? add([])
     : withIgnores(repository, { directory, excludes: theirs.excludes }, leaving.person, file =>
@@ -176,16 +223,22 @@ async function recordWith(
     })
   if (theirs !== null)
     await takeIgnoredTracked(repository, directory, index, theirs.tracked, found, settings)
-  const tree = await treeOf(repository, index)
+  const { tree, ignoredSince } = await withIgnoredSince(
+    repository,
+    directory,
+    await treeOf(repository, index),
+    beside,
+  )
   const theirOthers = theirs?.tracked.filter(isOtherRepository).map(({ path }) => path) ?? []
   return {
     kind: 'recorded',
     checkpoint: await checkpointOf(repository, tree, line),
     repositoriesLeftOut: [...new Set([...nested, ...theirOthers])].toSorted() as RelativePath[],
+    ignoredSince,
   }
 }
 
-export type RecordAsked = Readonly<{ directory: string; as: DirectoryKind; line: string }>
+export type RecordAsked = Parameters<Checkpoints['record']>[0]
 
 /** Each works on an index of its own and puts it back whole, so that neither another process nor a stop leaves one locked. */
 export async function record(

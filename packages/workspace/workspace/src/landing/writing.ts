@@ -134,7 +134,7 @@ export function createRound(
           ? alsoAside(doing, path, theirs)
           : fileCame(doing, path, { kind: 'written', theirs })
 
-      const { checkpoint } = kept(await recordSide(writing, source, line))
+      const { checkpoint } = kept(await recordSide(writing, source, line, work.seen))
       const changed = await between(checkpoints, work.seen, checkpoint)
       const present = new Map(changed.map(file => [file.path, file.to]))
       const holds = (path: RelativePath) =>

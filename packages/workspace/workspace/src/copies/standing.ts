@@ -21,6 +21,12 @@ function together(all: readonly FilesNamed[]): FilesNamed {
   return { count: names.size + Math.max(0, ...unnamed), first: [...names].slice(0, NAMED) }
 }
 
+function asideOf(last: LandingRecord | undefined): CopyStands['putAside'] {
+  if (last?.isPartly !== true || last.putAside.length === 0) return null
+  const paths = [...new Set(last.putAside.map(({ path }) => path))]
+  return { landing: last.landing, files: { count: paths.length, first: paths.slice(0, NAMED) } }
+}
+
 export function createStanding(deps: CopyDeps, places: Places) {
   const { store, copies } = deps
 
@@ -31,7 +37,7 @@ export function createStanding(deps: CopyDeps, places: Places) {
     let now = last
     if (found?.kind === 'place') {
       const { root, as } = found.place
-      const asked = { directory: root.root, as, line: lineOf.copy(copy) }
+      const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
       now = kept(await checkpoints.record(asked)).checkpoint
     }
     if (now === null || now === origin.base) return NOTHING
@@ -65,6 +71,7 @@ export function createStanding(deps: CopyDeps, places: Places) {
           checked: landings[0]?.checked ?? null,
         },
         left: await leftIn(record),
+        putAside: asideOf(landings[0]),
       })
     }
     return found

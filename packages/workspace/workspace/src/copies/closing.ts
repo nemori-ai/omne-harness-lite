@@ -1,8 +1,8 @@
-import type { CopyWhy, InstanceId } from '@omne-harness/workspace-contract'
+import type { CheckpointId, CopyWhy, InstanceId } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import type { CloseCopyResult } from '../transactions/copies.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
-import { tenantOf, type Places } from './places.ts'
+import { tenantOf } from './places.ts'
 import { committed, kept, readIn } from './trouble.ts'
 
 /** Longer than building one may take: whoever began it and has not ended it by then is gone. */
@@ -28,14 +28,13 @@ export type CopyClosing = Readonly<{
       asOf: CopyRecord | null
     }>,
   ): Promise<CloseCopyResult>
-  /** Takes the directory of a closed copy away unless something runs in it. Asked again, it goes on where it was. */
   clear(record: CopyRecord): Promise<'cleared' | 'owed'>
   closeDone(tenant: string | null): Promise<number>
   openOf(tenant: string): Promise<readonly CopyRecord[]>
   tidy(): Promise<Tidied>
 }>
 
-export function createClosing(deps: CopyDeps, places: Places): CopyClosing {
+export function createClosing(deps: CopyDeps): CopyClosing {
   const { store, copies, now } = deps
   const laidOut = async () => readIn(await store.copiesLaidOut(MOST_LOOKED_AT))
   const isOpen = ({ state }: CopyRecord) => state.kind !== 'closed'
@@ -58,31 +57,41 @@ export function createClosing(deps: CopyDeps, places: Places): CopyClosing {
         tenant,
         why,
         keepMs,
-        last: record.state.kind === 'closed' ? null : await lastOf(record),
+        last: record.state.kind === 'closed' ? null : await lastIfItCan(record),
         asOfMs: asOf?.changedAtMs ?? null,
         atMs: now(),
       }),
     )
-    if (answer.kind === 'closed' && ask !== undefined) {
-      await copies.checkpointsOf(record.workspace).release(lineOf.landing(ask.landing))
-      deps.landingAsked?.(source)
-    }
+    if (answer.kind === 'closed' && ask !== undefined) deps.landingAsked?.(source)
     return answer
   }
 
-  /** The copy as it is now; null when its directory is gone or not whole. */
-  async function lastOf(record: CopyRecord) {
-    if (record.state.kind === 'building') return null
-    const { tenant } = record.origin
-    const found = await places.find(tenant, record.workspace, record.copy)
-    if (found.kind !== 'place') return null
-    const { root, as } = found.place
-    const asked = { directory: root.root, as, line: lineOf.copy(record.copy) }
-    return kept(await copies.checkpointsOf(record.workspace).record(asked)).checkpoint
+  /** Before its directory goes it is recorded again, and it does not go unless that can be done. */
+  const lastIfItCan = (record: CopyRecord) =>
+    lastOf(record).catch(error => {
+      deps.diagnose(`what the copy ${record.copy} had last is only in its directory: ${error}`)
+      return null
+    })
+
+  /** By its directory, which is this group's own: it does not matter whether its tenant is still here. Null when it is gone. */
+  async function lastOf(record: CopyRecord): Promise<CheckpointId | null> {
+    const { directory, as, workspace, copy, origin } = record
+    if (record.why?.kind === 'not-built' || record.state.kind === 'building') return null
+    if (!(await deps.directories.isThere(directory))) return null
+    const checkpoints = copies.checkpointsOf(workspace)
+    const asked = { directory, line: lineOf.copy(copy), beside: origin.base }
+    const recorded = await checkpoints.record({ ...asked, as })
+    if (recorded.kind === 'recorded' || as === 'plain') return kept(recorded).checkpoint
+    // Its repository may be away for good. What is there is kept by its files alone, and by rather too many than too few.
+    return kept(await checkpoints.record({ ...asked, as: 'plain' })).checkpoint
   }
 
-  async function clear({ copy, workspace, directory }: CopyRecord): Promise<'cleared' | 'owed'> {
+  async function clear(record: CopyRecord): Promise<'cleared' | 'owed'> {
+    const { copy, workspace, directory } = record
     if ((await deps.processes.anyBelow(directory)) !== 'none') return 'owed'
+    const last = await lastOf(record)
+    if (last !== null && last !== record.last)
+      committed(await store.onCopies('copy-last', { copy, last, atMs: now() }))
     const { registration } = kept(await copies.checkpointsOf(workspace).takeDown(directory))
     if (registration === 'held') return 'owed'
     committed(await store.onCopies('copy-cleared', { copy, atMs: now() }))
@@ -95,7 +104,6 @@ export function createClosing(deps: CopyDeps, places: Places): CopyClosing {
       return 'owed' as const
     })
 
-  /** All it changed has come to its source, and nobody of its line is at work. */
   async function isDone(record: CopyRecord): Promise<boolean> {
     const { origin, state, copy, changedAtMs } = record
     if (state.kind !== 'open') return false

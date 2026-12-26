@@ -3,6 +3,7 @@ import type {
   CopyOrigin,
   CopyState,
   CopyWhy,
+  DirectoryKind,
   FilesNamed,
   InstanceId,
   LandedChecked,
@@ -11,6 +12,7 @@ import type {
   LandingQueue,
   LineOfWork,
   OperationId,
+  RelativePath,
   Rework,
   SetAside,
 } from '@omne-harness/workspace-contract'
@@ -21,6 +23,7 @@ export type CopyRecord = Readonly<{
   origin: CopyOrigin
   branch: string | null
   directory: string
+  as: DirectoryKind
   state: CopyState
   why: CopyWhy | null
   last: CheckpointId | null
@@ -61,11 +64,15 @@ export type UndoAsk = Readonly<{
   askedAtMs: number
 }>
 
+/** What a landing worked out is held in the store of the checkpoints until whoever does the landings has let go of it. */
+export type LandingOver = Readonly<{ landing: LandingId; workspace: string }>
+
 export type SourceStanding = Readonly<{
   source: InstanceId
   queue: LandingQueue
   asks: readonly LandingAsk[]
   undoings: readonly UndoAsk[]
+  over: readonly LandingOver[]
 }>
 
 export type CheckedBy = LandedChecked
@@ -108,12 +115,12 @@ export type LandingRecord = Readonly<{
   checked: CheckedBy
   rounds: readonly RoundCheckpoints[]
   files: FilesNamed
+  putAside: readonly Readonly<{ path: RelativePath; kept: string }>[]
   timesSentBack: number
   askedAtMs: number
   recordedAtMs: number
   endedAtMs: number
   keptUntilMs: number
-  /** Its checkpoints were let go of: it is told of for as long again, and then it is gone. */
   isLetGo?: true
 }>
 

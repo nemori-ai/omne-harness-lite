@@ -85,7 +85,7 @@ export async function takeIn(
 
   if (taking.sinceMs !== undefined) await giveBackUntold(taking.sinceMs)
   for (let tries = 1; ; tries += 1) {
-    const { checkpoint: now } = kept(await recordSide(landing, inCopy, line))
+    const { checkpoint: now } = kept(await recordSide(landing, inCopy, line, taking.left))
     const target = await targetFrom(now)
     const files = (await between(checkpoints, now, target)).filter(({ path }) => !left.has(path))
     if (files.length === 0) break
