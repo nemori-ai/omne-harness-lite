@@ -132,7 +132,7 @@ final class SeatWatch: @unchecked Sendable {
     fileprivate(set) var isPersons = false
     fileprivate var stay = Stay()
   }
-  private enum Stranger { case persons, opened(URL), brought }
+  private enum Stranger { case persons, opened(URL), brought, unknown }
 
   private let lock = NSCondition()
   private var all: [pid_t: Watched] = [:]
@@ -148,6 +148,7 @@ final class SeatWatch: @unchecked Sendable {
   /// When the person last went through the applications by the keyboard, or chose what they had searched for.
   private var (switched, sought) = (-Double.infinity, -Double.infinity)
   private var gaveBack = 0.0
+  private var unknown = (pid: pid_t(0), since: 0.0)
   private var keyboard: pid_t?
   private var (copies, copiesSeen) = (0, 0)
   /// The windows a person has before them, as they were told of last, and when the front was looked at last.
@@ -285,7 +286,12 @@ final class SeatWatch: @unchecked Sendable {
   }
   /// One that is in front and that nobody acts in: the person's, unless they did nothing that could have brought it.
   private func judged(_ front: pid_t, _ gone: Bool, _ now: Double) -> Stranger {
-    guard !gone, let app = NSRunningApplication(processIdentifier: front) else { return .persons }
+    if gone { return .persons }
+    guard let app = NSRunningApplication(processIdentifier: front) else {
+      // Known to the system in a moment, or never.
+      if front != unknown.pid { unknown = (front, now) }
+      return isRunning(front) && now - unknown.since < 0.3 ? .unknown : .persons
+    }
     let path = app.bundleURL?.resolvingSymlinksInPath()
     let born = app.launchDate.map { now + $0.timeIntervalSinceNow } ?? 0
     return lock.withLock {
@@ -307,7 +313,7 @@ final class SeatWatch: @unchecked Sendable {
     let (front, now) = (frontPid(), uptime())
     let ((home, order), safe) = (lock.withLock { (person, self.order) }, guarded())
     // Where their application ended, the system puts another in front, and nobody took it.
-    let isOver = front != home && NSRunningApplication(processIdentifier: home) == nil
+    let isOver = front != home && !isRunning(home)
     let gone = mayHaveGone(now) || isOver
     let chosen = safe.contains(front) ? hasChosen(front, now) || isOver : false
     let wentTo = { (pid: pid_t) in safe.contains(pid) ? chosen && front == pid : gone }
@@ -338,7 +344,7 @@ final class SeatWatch: @unchecked Sendable {
   }
   private func comes(_ stranger: Stranger?, _ front: pid_t, _ now: Double, _ taken: inout Taken) {
     switch stranger {
-    case nil: return
+    case nil, .unknown: return
     case .opened(let path): opening[path]?.pid = front
     case .brought:
       // Without a step just before it, it is no doing of ours.

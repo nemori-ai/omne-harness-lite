@@ -81,7 +81,10 @@ import Carbon
       let since = { CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: $0) }
       let isOurs = since(.leftMouseDown) + 0.02 > ProcessInfo.processInfo.systemUptime - ownClick
       guard [getpid(), agent].contains(frontPid()), since(.scrollWheel) > 1, since(.leftMouseDown) > 1 || isOurs else { return false }
-      CGEvent(keyboardEventSource: hands, virtualKey: code, keyDown: down)?.post(tap: .cghidEventTap)
+      let event = CGEvent(keyboardEventSource: hands, virtualKey: code, keyDown: down)
+      // Made while the system still takes the shift key for down, it would be a capital.
+      event?.flags = []
+      event?.post(tap: .cghidEventTap)
       usleep(3_000)
     }
     return true

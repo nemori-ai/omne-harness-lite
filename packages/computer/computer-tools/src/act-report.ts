@@ -37,7 +37,7 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   'opens-menu':
     'it opens a menu. Use pick for a choice, or menu with on and the path in it. Where that is refused too, a window of this application is before the person, and a menu would take their keyboard: use menu from the menu bar, or action',
   'one-at-a-time':
-    'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off. Wait a little, then do this step again',
+    'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
   withheld: 'the system does not let omne act in applications now; tell the person',
 }

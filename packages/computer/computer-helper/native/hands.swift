@@ -263,7 +263,7 @@ struct Hand {
     }
     try go()
     try reveal(spot, in: aim)
-    try Turn.menu.take(window.run.pid, go) { _ in try turned(step, aim) { aim in
+    try Turn.menu.take(window.run.pid, keepsKeys: false, go) { _ in try turned(step, aim) { aim in
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)

@@ -178,6 +178,9 @@ struct Run {
   }
 }
 
+/// Asked of the system itself: what keeps the list of applications says for some moments that it knows none, while another
+/// comes to the front.
+func isRunning(_ pid: pid_t) -> Bool { beginning(of: pid) != nil }
 private func beginning(of pid: pid_t) -> UInt64? {
   var info = proc_bsdinfo()
   let size = Int32(MemoryLayout<proc_bsdinfo>.size)

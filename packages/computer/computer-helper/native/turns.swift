@@ -2,10 +2,14 @@
 // anybody else, in whatever application. One thing can be dragged at a time: what is carried lies in one place for all, and
 // the pointer of the person may be carrying something just now. An agent has either only while nobody else does.
 import AppKit
+import Carbon
 
 final class Turn: @unchecked Sendable {
   /// A page that is pressed while another application has a menu open hears no pointer any more, so a press waits as well.
   static let menu = Turn { pid in isUp(.popUpMenuWindow) { $0 != pid } || isPressed(within: answer) }
+  /// Where the person writes a password the system lets nobody hear the keys: what takes the keyboard would have them, and no
+  /// guard could bring them back.
+  private static var isDeaf: Bool { IsSecureEventInputEnabled() }
   static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) || isWriting() }
   /// What an application let go of is put down only a while after: until then the system has a window up for it.
   static func isCarrying(_ pid: pid_t) -> Bool { isUp(.draggingWindow) { $0 == pid } }
@@ -42,14 +46,15 @@ final class Turn: @unchecked Sendable {
   private init(_ isTaken: @escaping (pid_t) -> Bool) { self.isTaken = isTaken }
 
   /// Does what takes it once nobody else has it; `go` is asked all the while whether it is still wanted.
-  func take(_ pid: pid_t, within seconds: Double = 5, _ go: () throws -> Void, _ work: (_ isFree: () -> Bool) throws -> Void) throws {
+  /// `keepsKeys`: it takes the keyboard for a while.
+  func take(_ pid: pid_t, within seconds: Double = 5, keepsKeys: Bool = true, _ go: () throws -> Void, _ work: (_ isFree: () -> Bool) throws -> Void) throws {
     let until = ProcessInfo.processInfo.systemUptime + seconds
     while one.wait(timeout: .now() + .milliseconds(50)) != .success {
       try go()
       if ProcessInfo.processInfo.systemUptime > until { throw Unable.oneAtATime }
     }
     defer { one.signal() }
-    let isFree = { [self] in !isTaken(pid) }
+    let isFree = { [self] in !(keepsKeys && Self.isDeaf) && !isTaken(pid) }
     while !isFree() {
       try go()
       if ProcessInfo.processInfo.systemUptime > until { throw Unable.oneAtATime }
