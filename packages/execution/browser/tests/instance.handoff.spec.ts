@@ -200,12 +200,12 @@ async function world(rules: Rules) {
       case 'giveBack': {
         if (at === undefined) return
         personLock = false
-        const back = instance.person.giveBack(at, null)
-        if (typeof back !== 'object' || back.kind !== 'ask') return
-        if (back.token === state.token && state.card === 'pending' && state.work === 'running')
-          state.card = 'back'
-        else if (back.token !== state.token || !cardLive())
-          instance.person.giveBack(at, { token: back.token, waits: 'no' })
+        const back = instance.person.giveBack(at, 'done')
+        if (typeof back !== 'object' || back.reply === null) return
+        const { token } = back.reply
+        const waits = token === state.token && state.card === 'pending' && state.work === 'running'
+        if (waits) state.card = 'back'
+        instance.person.replied(at, token, waits)
         return
       }
       case 'cannot':

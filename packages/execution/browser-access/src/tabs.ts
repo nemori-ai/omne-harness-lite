@@ -193,27 +193,26 @@ export function tabOperations(input: TabsInput): Pick<Operations, OfTab> {
     async 'return-tab'(call, { tenant, tab, did }) {
       const ready = await input.prepare(call.principal, tenant)
       if ('outcome' in ready) return ready
-      const first = await reached(() => ready.people.giveBack(tenant, tab, null))
-      if (first.kind !== 'answered') return unreached(first)
-      let back = first.value
-      if (typeof back === 'object' && back.kind === 'ask') {
-        const { token } = back
-        const card = await reached(async () => ({
-          kind: 'answered' as const,
-          value: await input.cards()?.answer(ready.principal, tenant, token, did),
-        }))
-        // The call that gave the tab takes it back with the answer, and its result tells the agent.
-        if (card.kind === 'answered' && card.value === 'answered') return said('told')
-        if (card.kind !== 'answered' || card.value === undefined || card.value === 'unknown')
-          return UNKNOWN
-        if (card.value === 'waits') return conflict('card-waits')
-        const then = await reached(() => ready.people.giveBack(tenant, tab, { token, waits: 'no' }))
-        if (then.kind !== 'answered') return unreached(then)
-        back = then.value
-      }
+      const reach = await reached(() => ready.people.giveBack(tenant, tab, did))
+      if (reach.kind !== 'answered') return unreached(reach)
+      const back = reach.value
       if (back === 'not-found') return NOT_FOUND
-      if (back.kind !== 'returned') return conflict('card-waits')
-      return tell(ready.people, tenant, tab, 'returned', back)
+      if (back.reply === null) return tell(ready.people, tenant, tab, 'returned', back)
+      // The tab is back already; asked for again, the same card is answered again.
+      const { token, did: answer } = back.reply
+      const card = await reached(async () => ({
+        kind: 'answered' as const,
+        value: await input.cards()?.answer(ready.principal, tenant, token, answer),
+      }))
+      if (card.kind !== 'answered' || card.value === undefined || card.value === 'unknown')
+        return UNKNOWN
+      if (card.value === 'waits') return conflict('card-waits')
+      // The call that gave the tab wakes with the answer, and its result tells the agent.
+      const heard = card.value === 'answered'
+      const then = await reached(() => ready.people.replied(tenant, tab, token, heard))
+      if (then.kind !== 'answered') return unreached(then)
+      if (then.value === 'not-found') return NOT_FOUND
+      return heard ? said('told') : tell(ready.people, tenant, tab, 'returned', then.value)
     },
   }
 }

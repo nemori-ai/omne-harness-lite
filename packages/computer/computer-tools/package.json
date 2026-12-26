@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The Computer tool: its commands, what each answers in words, the card that asks for the permissions of the system, and what is answered before anybody is asked to allow a call",
+  "description": "The Computer tool: its commands, what each answers in words, the card that asks for the permissions of the system, what is answered before anybody is asked to allow a call, and the official computer-use Skill",
   "engines": {
     "node": ">=24"
   },
@@ -15,7 +15,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "skills"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

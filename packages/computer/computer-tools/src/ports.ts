@@ -6,14 +6,22 @@ import type {
 } from '@omne-harness/tool-contract/provider'
 import {
   contextPort,
+  type CardWaits,
   type DeviceAuthorEnvironment,
   type PersonStanding,
 } from '@omne-harness/tool-definitions/authoring'
 
 export type ComputerAuthorEnvironment = DeviceAuthorEnvironment
 
-/** Where a call of Computer runs: whether a person can be asked in its session now. */
-export type ComputerCallPort = Readonly<{ personAnswers(): Promise<PersonStanding> }>
+/** Where a call of Computer runs. `token`: what a window handed to the person has of this call; absent where nobody can be
+ * asked by a card. */
+export type ComputerCallPort = Readonly<{
+  personAnswers(): Promise<PersonStanding>
+  token?: string
+  cardWaits(token: string): Promise<CardWaits>
+  /** How long a window may stay with a person who does nothing in it, as the tenant set it; null: for good. */
+  returnAfterMs(): Promise<number | null>
+}>
 
 const calls = contextPort<ComputerCallPort>()
 

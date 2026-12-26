@@ -21,15 +21,16 @@ export type HoldState = Readonly<{
 type OfWindow<K extends string> = Readonly<{ kind: K; window: string }>
 export type HoldEvent =
   | Readonly<{ kind: 'read'; rows: Readonly<Record<string, string>>; now: number }>
-  | (OfWindow<'open'> & Readonly<{ scope: string; now: number }>)
+  | (OfWindow<'open'> & Readonly<{ scope: string; now: number; pastTheLimit: boolean }>)
   | OfWindow<'written' | 'not-written' | 'begun' | 'looked' | 'closed'>
   /** No key of the batch comes any more, or the helper is `lost` and nobody can say so. `unsure`: something was sent of
    * which nobody knows what became. */
   | (OfWindow<'ended'> & Readonly<{ how: 'sure' | 'unsure' | 'lost'; now: number }>)
   | Readonly<{ kind: 'leave'; scope: string }>
   | Readonly<{ kind: 'let-go'; scope: string; window: string }>
-  | Readonly<{ kind: 'idle'; before: number }>
+  | Readonly<{ kind: 'idle'; before: number; but: readonly string[] }>
   | Readonly<{ kind: 'helper-lost' | 'orphan-gone' | 'stopped' }>
+  | Readonly<{ kind: 'unseen'; windows: readonly string[] }>
 
 export type NoWindow = 'unread' | 'held' | 'full' | 'closed'
 export type HoldEffect =
@@ -96,13 +97,16 @@ function leavers(from: Step): Step {
   return step
 }
 
-function open(state: HoldState, window: string, scope: string, now: number): Step {
+function open(
+  state: HoldState,
+  { window, scope, now, pastTheLimit }: Extract<HoldEvent, { kind: 'open' }>,
+): Step {
   if (!state.read) return refuse(state, window, 'unread')
   if (state.leaving.includes(scope)) return refuse(state, window, 'closed')
   const hold = state.windows[window]
   if (hold !== undefined && hold.owner !== null && hold.owner !== scope)
     return refuse(state, window, 'held')
-  if (hold?.owner !== scope && of(state, scope).length >= WINDOWS_A_SCOPE)
+  if (!pastTheLimit && hold?.owner !== scope && of(state, scope).length >= WINDOWS_A_SCOPE)
     return refuse(state, window, 'full')
   const { state: next, effects } = kept(state, window, {
     ...(hold ?? { ...FREE, disk: null }),
@@ -144,7 +148,7 @@ function ofWindow(state: HoldState, hold: Hold, event: Extract<HoldEvent, { wind
         hold.owner === event.scope ? put(state, window, { ...hold, going: true }) : state,
       )
     case 'open':
-      return open(state, window, event.scope, event.now)
+      return open(state, event)
   }
 }
 
@@ -157,16 +161,18 @@ function read(state: HoldState, rows: Readonly<Record<string, string>>, now: num
   return leavers(still({ ...state, read: true, windows: Object.fromEntries(windows) }))
 }
 
-const unseen = (state: HoldState): HoldState['windows'] =>
+const unseen = (state: HoldState, only?: readonly string[]): HoldState['windows'] =>
   Object.fromEntries(
-    Object.entries(state.windows).map(([window, hold]) => [window, { ...hold, seen: false }]),
+    Object.entries(state.windows)
+      .filter(([window]) => only === undefined || only.includes(window))
+      .map(([window, hold]) => [window, { ...hold, seen: false }]),
   )
 
-function idle(state: HoldState, before: number): Step {
+function idle(state: HoldState, before: number, but: readonly string[]): Step {
   if (state.orphan) return still(state)
   const old = Object.entries(state.windows).filter(
-    ([, { owner, busy, wire, usedAt }]) =>
-      owner !== null && !busy && wire === null && usedAt <= before,
+    ([window, { owner, busy, wire, usedAt }]) =>
+      owner !== null && !busy && wire === null && usedAt <= before && !but.includes(window),
   )
   return each(
     state,
@@ -186,11 +192,13 @@ export function stepHold(state: HoldState, event: HoldEvent): Step {
       return state.read ? leavers(still({ ...state, leaving })) : still({ ...state, leaving })
     }
     case 'idle':
-      return idle(state, event.before)
+      return idle(state, event.before, event.but)
     case 'orphan-gone':
       return leavers(still({ ...state, orphan: false }))
     case 'stopped':
       return still({ ...state, windows: unseen(state) })
+    case 'unseen':
+      return still({ ...state, windows: { ...state.windows, ...unseen(state, event.windows) } })
     case 'helper-lost': {
       const resting = Object.entries(unseen(state)).map(
         ([window, hold]) => [window, { ...hold, busy: false }] as const,
@@ -198,7 +206,7 @@ export function stepHold(state: HoldState, event: HoldEvent): Step {
       return still({ ...state, orphan: true, windows: Object.fromEntries(resting) })
     }
     case 'open':
-      return open(state, event.window, event.scope, event.now)
+      return open(state, event)
     default: {
       const hold = state.windows[event.window]
       return hold === undefined ? still(state) : leavers(ofWindow(state, hold, event))

@@ -6,8 +6,10 @@ import type {
   PictureKept,
   Readiness,
   ShownWindow,
+  Whereabouts,
 } from '@omne-harness/computer'
 import type { DesktopScreen, Permission } from '@omne-harness/computer-contract'
+import { helperLive } from './live.ts'
 import { HelperLate, HelperLost, type Heard, type Helper } from './helper.ts'
 
 /** Starting an application was asked for and no answer came: whether it started is not known. */
@@ -50,6 +52,7 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
     }
   }
   return {
+    live: helperLive(helper),
     async readiness() {
       try {
         return await ask<Readiness>('readiness', {}, waits.briefMs)
@@ -64,6 +67,8 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       (await askApp('windows', { run }, waits.briefMs)).answer as Awaited<
         ReturnType<DesktopEyes['windows']>
       >,
+    mayBeThere: (run, number) => ask<boolean>('there', { run, number }, waits.briefMs),
+    whereabouts: () => ask<Whereabouts>('whereabouts', {}, waits.briefMs),
     async site(window) {
       const { answer } = await askApp('site', { window }, waits.lookMs)
       return answer === 'no-answer' ? null : (answer as string | null)
@@ -90,6 +95,10 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       return { width, height, png: bytes }
     },
     start: (app, batch, waitMs) => start({ app, batch }, waitMs),
+    stage: async (run, asksForWindow) =>
+      (await askApp('stage', { run, window: asksForWindow }, waits.briefMs)).answer as Awaited<
+        ReturnType<DesktopEyes['stage']>
+      >,
     file: path => ask('file', { path }, waits.briefMs),
     openFile: (app, { path, id }, batch, waitMs) =>
       start({ app, batch, file: { path, id } }, waitMs),

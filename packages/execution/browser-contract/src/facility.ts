@@ -1,4 +1,4 @@
-import type { TabHold } from './hold.ts'
+import type { Hold as TabHold } from '@omne-harness/handover'
 import {
   describeFacility,
   type FacilityDescriptor,

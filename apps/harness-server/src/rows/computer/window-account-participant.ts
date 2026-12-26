@@ -1,8 +1,10 @@
+import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
 import type { z } from 'zod'
 import {
   LOCK_TABLE,
   MOST_WINDOWS,
+  SIDE_TABLE,
   TERM_TABLE,
   WAY_TABLE,
   WINDOW_ACCOUNT,
@@ -15,6 +17,8 @@ function rowOf(asked: Written): readonly [string, string, string, string, string
   switch (asked.do) {
     case 'keep':
       return [WINDOW_TABLE, 'window', asked.window, 'owner', asked.owner]
+    case 'side':
+      return [SIDE_TABLE, 'window', asked.window, 'side', asked.side && JSON.stringify(asked.side)]
     case 'lock':
       return [LOCK_TABLE, 'lock', asked.lock, 'owed', asked.owed && JSON.stringify(asked.owed)]
     case 'way':
@@ -40,6 +44,13 @@ export default {
       if (rows.length > MOST_WINDOWS)
         return { kind: 'failed', diagnostic: 'computer_windows_too_many' }
       const windows = rows.map(([window, owner]) => [String(window), String(owner)])
+      // Fewer than there are windows: a side goes with its window.
+      const sides = port
+        .execute(
+          `SELECT window, side FROM ${SIDE_TABLE} ORDER BY window LIMIT ${String(MOST_WINDOWS)}`,
+          [],
+        )
+        .rows.map(([window, side]) => [String(window), JSON.parse(String(side)) as JsonValue])
       const locks = port
         .execute(
           `SELECT lock, owed FROM ${LOCK_TABLE} ORDER BY lock LIMIT ${String(MOST_WINDOWS)}`,
@@ -49,7 +60,7 @@ export default {
       const ways = port
         .execute(`SELECT way FROM ${WAY_TABLE} ORDER BY way LIMIT ${String(MOST_WINDOWS)}`, [])
         .rows.map(([way]) => String(way))
-      return { kind: 'participated', response: { term: term + 1, windows, locks, ways } }
+      return { kind: 'participated', response: { term: term + 1, windows, sides, locks, ways } }
     }
     if (asked.term !== term) return { kind: 'participated', response: { kept: false } }
     const [table, name, key, value, told] = rowOf(asked)

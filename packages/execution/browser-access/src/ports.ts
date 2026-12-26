@@ -3,7 +3,6 @@ import type {
   FilePart,
   FileTaken,
   GivenBack,
-  HoldCard,
   InstanceAnswer,
   PersonBatch,
   PersonUse,
@@ -70,7 +69,17 @@ export interface BrowserPeople {
   lock(tenant: TenantId, tab: string): Promise<Reach<Turned | 'not-found'>>
   close(tenant: TenantId, tab: string): Promise<Reach<Turned | 'not-found'>>
   unlock(tenant: TenantId, tab: string): Promise<Reach<'unlocked' | 'not-found'>>
-  giveBack(tenant: TenantId, tab: string, card: HoldCard | null): Promise<Reach<GivenBack>>
+  giveBack(
+    tenant: TenantId,
+    tab: string,
+    did: 'done' | 'cannot',
+  ): Promise<Reach<GivenBack | 'not-found'>>
+  replied(
+    tenant: TenantId,
+    tab: string,
+    token: string,
+    heard: boolean,
+  ): Promise<Reach<Turned | 'not-found'>>
   heard(
     tenant: TenantId,
     tab: string,

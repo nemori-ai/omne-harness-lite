@@ -685,23 +685,13 @@
 > **EN**: The collective name for what exists once on a machine and belongs to the person who sits at it: the mouse pointer, the keyboard focus and input method, the system clipboard, which application is frontmost and how the windows the person can see are stacked, the system's list of applications and its switcher, and the windows the person is using at this moment: the one with the keyboard focus in the frontmost application, and those the person touched a moment ago. An agent action that changes none of them does not take the seat. An action that changes any of them takes the seat, even when it is put back at once.
 
 - **形态**：总称
-- **出处**：[执行环境：人的座位与借用](../../product/execution-environments/design.md#人的座位与借用)（rev 11）
+- **出处**：[执行环境：人的座位与各自的键鼠](../../product/execution-environments/design.md#人的座位与各自的键鼠)（rev 11）
 - **别混**：不是[落点](#ul-placement--落点--placement)。落点说一个动作跑在哪个环境里；人的座位说那台机器上哪些东西归人。占不占座也不是 agent 等不等一次工具调用：那是工具执行的前台与后台。也不是[形座位](interaction-and-dispatch.md#ul-figure-seat--形座位--figure-seat)，那是界面里给 Agent 形留的位置
 - **注意 ①**：磁盘上的文件、网站服务端的记录不在其中。它们常常正是任务要改的对象，人与 agent 都会碰到
 - **注意 ②**：人自己请出来的窗口不算占座：标签或窗口归人时由人这一侧的动作显示的那个窗口，是人在用自己的座位
 - **注意 ③**：人开着但此刻没在用的应用，经人允许后 agent 可以操作
-- **注意 ④**：起动一个经人允许的应用使应用列表多出一项，agent 新开的窗口排在人的窗口后面，都不算占座
-- **弃用**：~~「前台模式」「后台模式」~~。说占座、不占座。~~「首试」~~：做法不分头一回与用惯了的，每一步都盯着座位，碰到就停用
-
-### UL-seat-loan · 座位借用 · Seat Loan
-
-> **中**：人把[座位](#ul-human-seat--人的座位--human-seat)借给一个会话的一轮[运行](agent-runtime-loop.md#ul-run--运行--run)的那一次许可。它写明借给哪一轮运行、到什么时候为止；借用期里能操作的是那个会话已经获准的应用。一台机器上同一时刻至多有一份。人动键鼠时借用方让开；人收回、到期、这一轮运行收场，或[别的终止原因](../../product/execution-environments/design.md#人的座位与借用)出现时，它进入归还，按着的键都松开、剪贴板与前台都放回之后才算归还。核对不了有没有放回的，不算归还。它由这台机器与借出的那一刻确定。
->
-> **EN**: One permission by which the person lends the seat to one run of one session. It names the run and the time it ends. While it lasts, the run may act on the applications already allowed to that session. A machine has at most one at a time. The borrower gives way whenever the person moves the mouse or types. When the person takes it back, when it expires, when the run ends, or when another listed cause ends it, it is being returned. It counts as returned only after every pressed key is released and the clipboard and the frontmost application are put back. What cannot be confirmed is not counted as returned. It is identified by the machine and the moment it was lent.
-
-- **形态**：对象
-- **出处**：[执行环境：人的座位与借用](../../product/execution-environments/design.md#人的座位与借用)（rev 11）
-- **别混**：不是[租约](#ul-environment-lease--租约--environment-lease)，那是一次调用用一个执行环境的凭据；也不是放行一个应用，应用许不许用另判；也不是人答应「这个会话需要时都能借」，那是一笔授权，凭它每次仍各有一份借用；也不是[观测出借](reach-and-availability.md#ul-observation-lend--观测出借--observation-lend)，那只许看
+- **注意 ④**：起动一个经人允许的应用使应用列表多出一项，agent 新开的窗口排在人看得见的窗口全部后面，都不算占座；盖住了人看得见的任何一扇窗就算
+- **弃用**：~~「前台模式」「后台模式」~~。说占座、不占座。~~「首试」~~：做法不分头一回与用惯了的，每一步都盯着座位，碰到就停用。~~「座位借用」「借座位」~~：座位不借；人与每个 agent 各用各的键盘和鼠标
 
 ### UL-window-holder · 窗口归属 · Window Holder
 
@@ -729,9 +719,9 @@
 
 ### UL-agent-display · agent 屏 · Agent Display
 
-> **中**：在人的登录会话里为 agent 多接的一块虚拟显示器，只放 agent 自己开的窗口，几个 agent 合用一块。人点头之后才有，点头之前与撤掉之后都没有。它不另有一份指针、键盘焦点与剪贴板，所以窗口在上面不等于不占[座](#ul-human-seat--人的座位--human-seat)。它由这台机器确定。
+> **中**：在人的登录会话里为 agent 多接的一块虚拟显示器，放 agent 正在用、又没有窗口露在人的屏幕上的应用，几个 agent 合用一块。有 agent 用到时才有，都用完了就撤。它不另有一份指针、键盘焦点与剪贴板，所以窗口在上面不等于不占[座](#ul-human-seat--人的座位--human-seat)。它由这台机器确定。
 >
-> **EN**: An extra virtual monitor attached to the person's login session for the agent. It holds only windows the agent opened, and several agents share the one. It exists only after the person agrees to it. It has no pointer, keyboard focus or clipboard of its own, so a window on it can still take the seat. It is identified by the machine.
+> **EN**: An extra virtual monitor attached to the person's login session for the agents. It holds the applications that agents are using and that show no window on the person's displays, and several agents share the one. It exists while an agent needs it. It has no pointer, keyboard focus or clipboard of its own, so a window on it can still take the seat. It is identified by the machine.
 
 - **形态**：对象
 - **出处**：[执行环境：agent 屏](../../product/execution-environments/design.md#agent-屏)（rev 11）
@@ -791,5 +781,15 @@
 - **形态**：属性
 - **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 11）
 - **别混**：不是[标签归属](#ul-tab-holder--标签归属--tab-holder)：归属说归谁，锁说此刻谁都不能动。也不是并发控制里的锁
+
+### UL-desktop-lock · 桌面锁 · Desktop Lock
+
+> **中**：人加在这台机器的应用上的一把锁，有三档：一个应用窗口，一个应用这一次运行的全部窗口，或全部应用。锁着时 agent 在锁住的范围里看与动都被拒绝；人照常用自己的应用。只有人能上锁、能解锁。窗口归 agent 时上锁就是[熔断](interaction-and-dispatch.md#ul-breaker--熔断--breaker)；归人时锁住那个窗口，是人离开之前让它留在自己手里，不会到时自动归还。
+>
+> **EN**: A lock the person puts on the applications of this machine, at one of three widths: one application window, all windows of one run of an application, or every application. Within the locked range the agent can neither look nor act, and the person uses their applications as usual. Only the person puts it on and takes it off. Locking while the agent holds the window is the breaker. Locking a window the person holds keeps it with them while they are away, so that it does not go back by itself.
+
+- **形态**：属性
+- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **别混**：不是[窗口归属](#ul-window-holder--窗口归属--window-holder)：归属说归谁，锁说 agent 此刻不能碰；也不是[标签锁](#ul-tab-lock--标签锁--tab-lock)，标签锁上之后人也不能操作它；也不是操作系统的锁屏
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

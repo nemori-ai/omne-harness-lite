@@ -35,7 +35,9 @@ const REFUSED: Readonly<Record<StepRefusal, string>> = {
   closed: 'the window is gone',
   'not-answering': 'the application does not answer now; wait a little, then look',
   'opens-menu':
-    'it opens a menu, which would take the keyboard of the person; use pick for a choice, or menu or action for a command',
+    'it opens a menu. Use pick for a choice, or menu with on and the path in it. Where that is refused too, a window of this application is before the person, and a menu would take their keyboard: use menu from the menu bar, or action',
+  'one-at-a-time':
+    'somebody has a menu open or drags something now, the person or another agent, and there is one of each on this machine; or the person is writing with an input method, which a drag would break off, or enters a password. Wait a little, then do this step again',
   'no-such-choice': 'there is no such option, command, text or action, or not in this range',
   withheld: 'the system does not let omne act in applications now; tell the person',
 }
@@ -45,6 +47,7 @@ const STOPPED: Readonly<Record<Exclude<Stopped, 'refused'>, string>> = {
   unseen:
     'nothing showed that it had an effect, and the next step counts on one: look, then go on from there',
   locked: 'the person stopped it; only they can let it go on. Do something else',
+  taken: 'the person took this window over; you are told when they give it back',
   person: 'the person went to this window; look again once they are done',
   cancelled: 'it was cancelled',
   overdue: 'it took too long; look, then go on from there',

@@ -611,6 +611,10 @@ html[data-face='back'] .booting {
 .shell-view *,
 .shell-view *::before,
 .shell-view *::after,
+/* This page is drawn for an agent to see. */
+.shell-viewing [data-omne-for-person] {
+  visibility: hidden;
+}
 .shell-viewing *,
 .shell-viewing *::before,
 .shell-viewing *::after {

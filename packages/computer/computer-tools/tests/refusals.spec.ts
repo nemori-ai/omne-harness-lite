@@ -81,7 +81,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'needs-permission': [
     { why: 'needs-permission', missing: ['accessibility', 'screen-recording'] },
-    'did not run: the system has not given omne Accessibility and Screen Recording yet. First ask the person to give it in System Settings, under Privacy & Security. Then send the same call again.',
+    'did not run: the system has not given omne System & App Protection Override (Accessibility before macOS 27) and Screen Recording yet. First ask the person to give it in System Settings, under Privacy & Security. Then send the same call again.',
   ],
   'app-withheld': [
     { why: 'app-withheld' },
@@ -137,8 +137,20 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'cut-off': [{ why: 'cut-off' }, 'Computer was stopped before it began. Nothing was done.'],
   locked: [
-    { why: 'locked' },
-    'did not run: the person stopped everything on this desktop from the menu bar, and only they can take that off. Do not try again and do not work around it: go on with something else, or say what is left and stop.',
+    { why: 'locked', what: 'all' },
+    'did not run: the person stopped everything on this desktop, and only they can take that off. Do not try again and do not work around it: go on with something else, or say what is left and stop.',
+  ],
+  'locked app': [
+    { why: 'locked', what: 'app' },
+    'did not run: the person stopped you in this application, and only they can take that off. Do not try again and do not work around it: go on with something else, or say what is left and stop.',
+  ],
+  'locked window': [
+    { why: 'locked', what: 'window' },
+    'did not run: the person stopped you in this window and locked it, and only they can take that off. Do not try again and do not work around it: go on with something else, or say what is left and stop.',
+  ],
+  'with-person': [
+    { why: 'with-person', token: null, window: 'w3' },
+    'did not run: the person has this window now, and nothing works on it, not even looking, until they give it back. First call Computer handoff on window=w3 to wait for them; or go on with something else, and say in the end that this is left. Then send the same call again.',
   ],
   'away locked': [
     away('locked'),

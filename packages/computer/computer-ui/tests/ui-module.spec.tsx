@@ -4,9 +4,18 @@ import { useState } from 'react'
 import { afterEach, beforeAll, expect, it } from 'vitest'
 import { computerProtocol } from '@omne-harness/computer-protocol'
 import type { JsonValue } from '@omne-harness/json-text'
-import { defineRenderPoint, partsOn } from '@omne-harness/shell-contract'
+import {
+  definePoint,
+  defineRenderPoint,
+  partsOn,
+  serviceKey,
+  SPEAKS_AS_SYSTEM,
+} from '@omne-harness/shell-contract'
+import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { serveProtocol } from '@omne-harness/shell-contract/testing'
 import { createComputerUiModule } from '../src/cordis.ts'
+import { COMPUTER_WINDOW_KIND, type SideOpener } from '../src/module.tsx'
+import { fakeClient, SESSION, view } from './fixtures/client.ts'
 import { changesIn } from '../src/model/keep-out.ts'
 import type { KeepOutSubject } from '../src/index.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -23,6 +32,19 @@ const control = defineRenderPoint<Subject>({
   key: 'test',
   example: '{}',
 })
+const side = definePoint<{ readonly session: string }>({
+  title: 'test',
+  name: 'session.side',
+  subject: { encode: value => value.session, decode: text => ({ session: text }) },
+})
+const detail = defineRenderPoint<string>({
+  name: 'human-intervention.release-detail',
+  title: 'test',
+  summary: 'test',
+  key: 'test',
+  scopes: SPEAKS_AS_SYSTEM,
+})
+const sideOpener = serviceKey<SideOpener>('test.side-opener')
 const titled = (title: string): JsonValue => ({
   kind: 'object',
   entries: [{ key: 'title', value: { kind: 'string', value: title } }],
@@ -95,7 +117,63 @@ it('declares its parts, and draws every other list as the row would', async () =
     ['computer.keep-out', 'assets.setting.control'],
     ['computer.keep-out.denied', 'computer.keep-out'],
     ['computer.keep-out.row', 'computer.keep-out'],
+    ['computer.session', 'session.side'],
+    ['computer.session.hold', 'computer.session'],
+    ['computer.session.stage', 'computer.session'],
+    ['computer.session.window', 'computer.session'],
+    ['computer.ways-off', 'computer.keep-out'],
+    ['computer.window-card', 'human-intervention.paper.card.detail'],
   ])
+})
+
+it('puts one tab beside the open session, and leads a hand-off card to its window there', async () => {
+  const { root, shell } = await startShell()
+  control.declare(shell)
+  side.declare(shell)
+  detail.declare(shell)
+  const fake = fakeClient([view('w1')])
+  await serveProtocol(root, computerProtocol, fake.client)
+  const opened: (readonly string[])[] = []
+  await root.plugin(
+    defineUiModule({
+      name: 'side-opener',
+      needs: {},
+      apply(_shell, _needs, provide) {
+        provide(sideOpener, { open: (...to) => void opened.push(to) })
+      },
+    }),
+  )
+  await root.plugin(
+    createComputerUiModule({
+      settingControl: control,
+      releaseDetail: { name: detail.name, put: detail.put },
+      sessionSide: side,
+      sideOpener,
+    }),
+  )
+  shell.tenant = TENANT
+  expect(
+    shell.items('attached').map(item => [item.anchor, item.id, item.label, item.order, item.fills]),
+  ).toEqual([['session.side', 'computer', '电脑', 22, true]])
+  const card = (subject: string) =>
+    render(
+      <>
+        {detail.draw(
+          shell,
+          COMPUTER_WINDOW_KIND,
+          subject,
+          () => 'generic',
+          node => node,
+        )}
+      </>,
+    )
+  expect(card('nonsense').container.textContent).toBe('generic')
+  cleanup()
+  const drawn = card(JSON.stringify({ window: 'w1' }))
+  await settle()
+  expect(drawn.container.textContent).toContain('Plan w1')
+  fireEvent.click(drawn.getByRole('button', { name: '去看这扇窗' }))
+  expect(opened).toEqual([[SESSION, 'computer']])
 })
 
 it('adds an application by its name, takes it off again, and lets in and puts back what the assembly gave', async () => {

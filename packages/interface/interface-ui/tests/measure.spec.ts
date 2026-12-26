@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import type { InspectionNow, SeenResult } from '@omne-harness/interface-protocol'
-import { afterEach, describe, expect, it } from 'vitest'
-import { answerNow } from '../src/answer.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { answerNow, type Picture } from '../src/answer.ts'
 import { measure, waitFor } from '../src/measure.ts'
 
 const page = `
@@ -54,6 +54,22 @@ describe('what is drawn now, read without changing anything', () => {
     expect(names('weather.card')).toEqual(['weather.card'])
   })
 
+  it('says nothing of what is for the person alone, nor of what it is called', () => {
+    document.body.innerHTML = `
+      <main data-omne-part="app">Tabs
+        <div data-omne-part="browser.question" data-omne-for-person="" role="alertdialog" aria-label="Pay 40?">
+          <p data-omne-part="browser.said">Pay 40?</p>
+        </div>
+      </main>`
+    const { parts, layers } = measure(document)
+    expect(parts.map(({ part, text }) => [part, text])).toEqual([
+      ['app', 'Tabs'],
+      ['browser.question', ''],
+      ['browser.said', ''],
+    ])
+    expect(layers).toEqual([])
+  })
+
   it('lists at most 300 parts and counts the rest', () => {
     document.body.innerHTML = Array.from(
       { length: 310 },
@@ -99,7 +115,7 @@ describe('waiting for a part before answering', () => {
 })
 
 describe('a question of now, answered with what the person sees', () => {
-  const ask = async (frame: InspectionNow, capture?: () => Promise<undefined>) => {
+  const ask = async (frame: InspectionNow, capture?: () => Promise<Picture | undefined>) => {
     const delivered: [string, SeenResult, boolean][] = []
     const frames = [frame]
     await answerNow(
@@ -126,6 +142,37 @@ describe('a question of now, answered with what the person sees', () => {
     expect(told?.[0]).toBe('n-1')
     expect(told?.[1]).toMatchObject({ kind: 'structure', structure: { page: 'weather' } })
     expect(told?.[2]).toBe(false)
+  })
+
+  it('leaves nothing of what is for the person alone, where it was and where it is after, and gives no picture where it cannot', async () => {
+    document.body.innerHTML = '<p>Bill</p><canvas data-omne-for-person=""></canvas>'
+    const live = document.querySelector('canvas')!
+    const at = (x: number) => (live.getBoundingClientRect = () => new DOMRect(x, 10, 100, 50))
+    const [emptied, bytes] = [[] as number[][], new Uint8Array([7])]
+    const picture = { bytes: new Uint8Array([1]), width: 800, height: 400 }
+    const shot = (request: string) => {
+      at(20)
+      return ask({ request, want: 'image' }, async () => (at(200), picture))
+    }
+    const { innerWidth, innerHeight } = window
+    const size = { width: innerWidth * 2, height: innerHeight * 2 }
+    vi.stubGlobal('createImageBitmap', async () => size)
+    expect((await shot('n-4'))[0]?.[1]).toEqual({ kind: 'cannot', reason: 'not-settled' })
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        getContext = () => ({ drawImage() {}, clearRect: (...box: number[]) => emptied.push(box) })
+        convertToBlob = async () => new Blob([bytes])
+      },
+    )
+    expect((await shot('n-5'))[0]?.[1]).toMatchObject({ kind: 'image', bytes, width: 800 })
+    expect(emptied).toEqual([
+      [39, 19, 202, 102],
+      [399, 19, 202, 102],
+    ])
+    live.remove()
+    expect((await shot('n-6'))[0]?.[1]).toMatchObject({ kind: 'image', bytes: picture.bytes })
+    vi.unstubAllGlobals()
   })
 
   it('a picture without a way to take one is unsupported; one the host could not take is not settled', async () => {

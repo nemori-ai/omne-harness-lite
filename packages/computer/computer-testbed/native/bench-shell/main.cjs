@@ -39,7 +39,9 @@ const holds = () => {
 const state = () => say('state', { holds: holds() })
 
 function open(html, title, box) {
-  const window = new BrowserWindow({ ...box, show: false, title })
+  const quiet = given('quiet') === 'yes'
+  const window = new BrowserWindow({ ...box, show: false, title, opacity: quiet ? 0 : 1 })
+  window.setIgnoreMouseEvents(quiet)
   const number = numberOf(window)
   window.on('page-title-updated', event => event.preventDefault())
   window.webContents.on('console-message', event => {
@@ -91,6 +93,7 @@ async function obey() {
 }
 process.on('SIGUSR2', () => void obey().catch(error => say('refused', { why: String(error) })))
 
+if (given('quiet') === 'yes') app.setActivationPolicy('accessory')
 app.whenReady().then(async () => {
   const mark = { label: 'Mark', click: () => ((marked += 1), state()) }
   Menu.setApplicationMenu(
@@ -101,6 +104,7 @@ app.whenReady().then(async () => {
     ]),
   )
   await openBench()
+  if (given('quiet') === 'yes') app.setActivationPolicy('regular')
   if (given('work') === 'yes') {
     work = await open(WORK, 'Testbed person', wanted())
     work.show()

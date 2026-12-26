@@ -78,7 +78,7 @@ describe('looking at a window', () => {
       ['heading', 'Plan', null],
       ['field', 'City', 'Lisbon'],
     ])
-    expect(paper.asked).toEqual(['look 7'])
+    expect(paper.asked).toEqual(['stage notes#1', 'look 7'])
   })
 
   it('brings a picture along when the structure tells nothing, unless the system keeps pictures back', async () => {
@@ -339,7 +339,7 @@ describe('who may look', () => {
     it('looks at the site only after the content is taken', async () => {
       const { paper, open } = browsing(A)
       await open(surf(A))
-      expect(paper.asked).toEqual(['look 0', 'site 0'])
+      expect(paper.asked).toEqual(['stage notes#1', 'look 0', 'site 0'])
     })
 
     it('tells the site of the window a call names, else of the first, and reads neither', async () => {
@@ -354,7 +354,7 @@ describe('who may look', () => {
         B,
         null,
       ])
-      expect(paper.asked).toEqual(['site 0', 'site 1'])
+      expect(paper.asked).toEqual(['stage notes#1', 'site 0', 'site 1'])
       expect(whyOf(await open(surf(B), second!.window))).toBe('given')
     })
   })
@@ -458,6 +458,13 @@ describe('starting an application', () => {
       expect(paper.asked).toEqual([])
     },
   )
+
+  it('leaves the windows of one that may only be looked at where they are', async () => {
+    const running = { ...resting(appFacts('Notes', { runsScripts: true })), run: 'notes#1' }
+    const { paper, open } = world([running])
+    expect(whyOf(await open())).toBe('given')
+    expect(paper.asked.filter(each => each.startsWith('stage'))).toEqual([])
+  })
 })
 
 describe('why nobody can look now', () => {

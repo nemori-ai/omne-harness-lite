@@ -117,6 +117,7 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
         },
       },
       peers: () => peers,
+      slots: () => all.map((_, slot) => String(slot)),
       after(_, run) {
         run()
         return () => undefined
@@ -158,10 +159,11 @@ async function workers(count: number, { tenant, registered = [], deadlineMs = 50
             }
           },
           account: () => account,
-          tell: async (scope, lock) => {
-            told.push(`${scope} ${lock}`)
-            return true
+          tell: async (scope, { name }) => {
+            told.push(`${scope} ${name}`)
+            return 'heard'
           },
+          close: async () => true,
           tenant,
           given: [],
           says: { changes: async tenant => said.get(tenant) ?? [], denied: async () => [] },
@@ -216,6 +218,18 @@ describe('the desktop of a machine', () => {
       expect(image.bytes).toBeInstanceOf(Uint8Array)
     }
     expect(all.map(({ eyes }) => eyes)).toEqual([1, 0, 0])
+  })
+
+  it('is heard to have changed by whoever looks on, whichever worker serves them', async () => {
+    const { all, facility } = await workers(3, { tenant: textOf(MINE) })
+    const heard = [0, 0, 0]
+    for (const [at, { root }] of all.entries())
+      desktopHolderOf(root)!.subscribe(textOf(MINE), () => (heard[at]! += 1))
+    let others = 0
+    desktopHolderOf(all[1]!.root)!.subscribe(textOf(OTHERS), () => (others += 1))
+    await facility(1).open({ ...request, allowed: ALLOWED, window: null })
+    await expect.poll(() => heard.every(count => count > 0)).toBe(true)
+    expect(others).toBe(0)
   })
 
   it('is let go of by who has it no more, though nobody asks that one anything', async () => {
