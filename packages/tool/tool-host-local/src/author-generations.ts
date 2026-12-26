@@ -25,6 +25,7 @@ import {
   type ToolAuthorContext,
 } from './contribute-tool.ts'
 import type { LocalToolContributionVerifier } from './bindings.ts'
+import { orElse } from './or-else.ts'
 
 export interface LocalToolAuthorSource<P, E, B extends ContentBlock> {
   resolve(authority: ToolAuthority): Promise<
@@ -59,12 +60,12 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
       dependency: 'toolGenerations',
       diagnostic: 'author host retired',
     })
-  const stopped = new Promise<ReturnType<typeof unavailable>>(resolve => {
-    input.host.effect(() => () => {
-      retired = true
-      resolve(unavailable())
-    })
+  const retirement = new AbortController()
+  input.host.effect(() => () => {
+    retired = true
+    retirement.abort()
   })
+  const unlessRetired = <T>(work: Promise<T>) => orElse(work, retirement.signal, unavailable())
   const handles = new Map<string, Awaited<ReturnType<Context['plugin']>>>()
   const flights = new Map<string, ReturnType<ToolGenerations<P, E, B>['ensureLoaded']>>()
   const unloadFlights = new Map<string, ReturnType<ToolGenerations<P, E, B>['unload']>>()
@@ -149,7 +150,7 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
     loaderFor: authority => ({
       load: async request => {
         if (!live()) return unavailable()
-        const answer = await Promise.race([input.loaderFor(authority).load(request), stopped])
+        const answer = await unlessRetired(input.loaderFor(authority).load(request))
         return live() ? answer : unavailable()
       },
     }),
@@ -245,10 +246,9 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
       const id = keyOf(request.key)
       const existing = unloadFlights.get(id)
       if (existing !== undefined) return existing
-      const flight: ReturnType<typeof service.unload> = Promise.race([
+      const flight: ReturnType<typeof service.unload> = unlessRetired(
         Promise.resolve().then(() => unloadKey(request)),
-        stopped,
-      ])
+      )
       unloadFlights.set(id, flight)
       try {
         return await flight
@@ -265,7 +265,7 @@ export function createLocalToolGenerations<P, E, B extends ContentBlock>(
   }
   return {
     ...service,
-    ensureLoaded: request => Promise.race([service.ensureLoaded(request), stopped]),
-    unload: request => Promise.race([service.unload(request), stopped]),
+    ensureLoaded: request => unlessRetired(service.ensureLoaded(request)),
+    unload: request => unlessRetired(service.unload(request)),
   }
 }

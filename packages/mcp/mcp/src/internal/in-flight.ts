@@ -24,6 +24,9 @@ type Place =
 
 type Cell = { place: Place }
 
+/** A call that ended is told from one that never was until this many others ended after it. */
+export const ENDED_KEPT = 1024
+
 const ENDED: Place = { phase: 'ended' }
 
 function textOf(key: InFlightKey): string {
@@ -32,11 +35,17 @@ function textOf(key: InFlightKey): string {
 
 export class InFlightCalls {
   readonly #cells = new Map<string, Cell>()
+  readonly #ended = new Set<string>()
+
+  #end(text: string): void {
+    this.#ended.add(text)
+    if (this.#ended.size > ENDED_KEPT) this.#ended.delete(this.#ended.values().next().value!)
+  }
 
   reserve(key: InFlightKey, signal: AbortSignal): Reservation | 'in-use' {
     const text = textOf(key)
-    const existing = this.#cells.get(text)
-    if (existing !== undefined && existing.place.phase !== 'ended') return 'in-use'
+    if (this.#cells.has(text)) return 'in-use'
+    this.#ended.delete(text)
     const cancel = new AbortController()
     const stop = AbortSignal.any([signal, cancel.signal])
     const cell: Cell = { place: { phase: 'reserved', stop, cancel } }
@@ -48,17 +57,19 @@ export class InFlightCalls {
         cell.place = { phase: 'sent', generation, connection, stop, cancel }
       },
       conclude: () => {
-        if (cell.place.phase === 'ended') return
-        if (cell.place.phase === 'reserved' && !stop.aborted) this.#cells.delete(text)
+        const { phase } = cell.place
+        if (phase === 'ended') return
         cell.place = ENDED
+        this.#cells.delete(text)
+        if (phase === 'sent' || stop.aborted) this.#end(text)
       },
     }
   }
 
   cancel(key: InFlightKey): CancelAnswer {
-    const cell = this.#cells.get(textOf(key))
-    if (cell === undefined) return 'unknown'
-    const { place } = cell
+    const text = textOf(key)
+    const place = this.#cells.get(text)?.place
+    if (place === undefined) return this.#ended.has(text) ? 'no-call-in-flight' : 'unknown'
     switch (place.phase) {
       case 'ended':
         return 'no-call-in-flight'

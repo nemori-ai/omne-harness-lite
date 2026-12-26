@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads'
 import type { WorkerCode } from '@omne-harness/sql-contract'
 import { threadEntry } from './worker-code.ts'
+import { THREAD_HEAP } from './thread-heap.ts'
 import type {
   ReaderEnv,
   ReaderEnvelope,
@@ -35,7 +36,11 @@ export class ReaderClient {
   ) {
     this.generation = env.generation
     const { url, argv } = threadEntry('reader', workerCode)
-    this.worker = new Worker(url, { workerData: env, argv: [...argv] })
+    this.worker = new Worker(url, {
+      workerData: env,
+      argv: [...argv],
+      resourceLimits: THREAD_HEAP,
+    })
     this.worker.on('message', (envelope: ReaderEnvelope) => {
       if (envelope.statements !== undefined) onStatements(envelope.statements)
       this.receive(envelope)
