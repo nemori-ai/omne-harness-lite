@@ -13,6 +13,8 @@ import {
 } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
+import { fakeFiles, place as placeOf, TENANT } from './fixtures/fake-files.ts'
+import { stubSight } from './fixtures/in-sight.ts'
 import { startShell } from './fixtures/reference-shell.ts'
 
 const workspaceUiModule = createWorkspaceUiModule()
@@ -116,6 +118,50 @@ it('the files beside a session: a tab that fills its place, drawn once it is tol
   })
   expect(screen.getByText('这个会话没有挂工作区。')).toBeTruthy()
   expect(read).toHaveBeenCalledWith(tenant, 'ses_a')
+})
+
+it.each([
+  [3, 1],
+  [2, 0],
+  [undefined, 0],
+])('of a server at revision %s the tree has %i ways to change it', async (peerRevision, count) => {
+  stubSight()
+  const { root, shell } = await startShell()
+  const attached = serviceKey<AttachedReader>('test.attached')
+  const side = definePoint<{ session: string }>({
+    name: 'test.side',
+    title: '旁边',
+    subject: { encode: value => value.session, decode: session => ({ session }) },
+  })
+  await root.plugin({
+    name: 'host',
+    inject: ['shell'],
+    apply: (ctx: typeof root) => side.declare(ctx.shell),
+  })
+  const { client } = fakeFiles({ 'a.md': 'a' })
+  await serveProtocol(root, workspaceProtocol, client)
+  const place = serviceKey<FilePlace>('test.place')
+  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place } }))
+  const shop = { kind: 'attached', through: null, places: [placeOf()] } as const
+  await provideOn(root, attached, {
+    read: () => shop,
+    subscribe: () => () => undefined,
+    choose: () => true,
+  })
+  const [tab] = shell.items('attached')
+  const now = shell.registry()
+  const told = now.placed.map(each =>
+    each.key === 'workspace/v1'
+      ? { ...each, item: { ...(each.item as object), peerRevision } }
+      : each,
+  )
+  vi.spyOn(shell, 'registry').mockReturnValue({ ...now, placed: told })
+  render(<>{tab!.render({ scope: TENANT, subject: 'ses_a' })}</>)
+  await screen.findByRole('treeitem', { name: 'a.md' })
+  expect(screen.queryAllByRole('button', { name: '新建目录' })).toHaveLength(count)
+  expect(screen.queryAllByRole('button', { name: 'a.md 能做的操作' })).toHaveLength(count)
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 it('declares its nine parts', async () => {

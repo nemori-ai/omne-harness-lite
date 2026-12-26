@@ -12,6 +12,7 @@ import {
 import { SaveNames } from '../../src/model/save-names.ts'
 import { sharedFileWatch } from '../../src/model/shared-watch.ts'
 import type { TextStore } from '../../src/model/tree-memory.ts'
+import { treeWrites } from '../../src/model/tree-writes.ts'
 import type { FilePlace } from '../../src/ports.ts'
 import { TENANT, type fakeFiles } from './fake-files.ts'
 
@@ -28,12 +29,16 @@ export function openerOf(
     drawBeside?: (ask: ElsewhereAsk, shown: () => void, now: () => OpenNow) => null
     drafts?: DraftMarks
     store?: () => TextStore
+    /** An older service, that changes nothing in the tree. */
+    isOld?: boolean
   }>,
 ) {
   const clock = { now: 1_000 }
   const waiting = new Set<() => void>()
   const reads = fileReads(client)
-  const writes = fileWrites(client, new SaveNames(() => (clock.now += 1)))
+  const names = new SaveNames(() => (clock.now += 1))
+  const writes = fileWrites(client, names)
+  const changes = treeWrites(client, names, () => given.isOld !== true)
   const watch = sharedFileWatch(client)
   const fresh = new FreshMarks(client, given.store)
   const opener = createFileOpener({
@@ -57,6 +62,7 @@ export function openerOf(
     open,
     reads,
     writes,
+    changes,
     watch,
     fresh,
     clock,

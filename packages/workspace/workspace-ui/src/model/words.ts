@@ -40,6 +40,16 @@ const WRITE_REASONS: Readonly<Partial<Record<string, string>>> = {
 export const writeRefusal = (reason: string): string =>
   WRITE_REASONS[reason] ?? REASONS[reason] ?? '服务没有收下'
 
+const TREE_REASONS: Readonly<Partial<Record<string, string>>> = {
+  shared: '它还有别的名字（硬链接），这里不动它',
+  'bad-path': '这个名字用不了',
+  'not-a-directory': '上面那一级不是目录',
+  'other-volume': '那里在另一个磁盘上，移不过去',
+  'cannot-check-content': '服务所在的地方做不到先核内容再改',
+}
+
+export const treeRefusal = (reason: string): string => TREE_REASONS[reason] ?? writeRefusal(reason)
+
 export const unusable = (reason: string): string => {
   const known = REASONS[reason]
   return known === undefined ? '这个工作区现在用不了' : `这个工作区现在用不了：${known}`

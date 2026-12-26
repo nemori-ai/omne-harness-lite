@@ -15,7 +15,8 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
-import { movedTo, type Move } from '../model/change-names.ts'
+import { isIn, movedTo, type Move } from '../model/change-names.ts'
+import { directoryOf, ROOT } from '../model/file-identity.ts'
 import { moveDrafts, type DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
@@ -23,13 +24,17 @@ import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
 import type { FreshMarks } from '../model/fresh-marks.ts'
 import type { FileOpener, OpenedFile } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
+import { TreeActs, type Acted, type Asked } from '../model/tree-acts.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
+import type { TreeWrites } from '../model/tree-writes.ts'
 import type { WatchedInstance } from '../model/file-watch.ts'
 import { NO_RECORD } from '../model/words.ts'
 import { workspaceFiles } from '../parts.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
-import { FileTreeView, type OpenedAt } from './file-tree-view.tsx'
+import { FileTreeView, type OpenedAt, type Revealed } from './file-tree-view.tsx'
+import { MovePanel } from './move-panel.tsx'
+import { MakeButton, SAID_ID, type RowDoing } from './row-acts.tsx'
 import { StaleNotice } from './stale-notice.tsx'
 import { useSeen } from './use-seen.ts'
 
@@ -37,6 +42,7 @@ const SEARCH_AFTER_MS = 200
 
 export type FilesKit = Readonly<{
   reads: FileReads
+  changes: TreeWrites
   watch: WatchInstance
   open: FileOpener
   drafts: DraftMarks
@@ -159,7 +165,8 @@ function AttachedFiles({
 function WorkspaceLine({
   roots,
   through,
-}: Readonly<{ roots: readonly FileRoot[]; through: string | null }>) {
+  doing,
+}: Readonly<{ roots: readonly FileRoot[]; through: string | null; doing: RowDoing }>) {
   const [only, ...others] = roots
   const several = only === undefined || others.length > 0
   const name = several ? through : only.name
@@ -172,8 +179,84 @@ function WorkspaceLine({
       <FolderIcon aria-hidden />
       <strong>{name}</strong>
       <span className="workspace-file-aside">{said.join(' · ')}</span>
+      {!several && doing.acts.isOffered(only) ? (
+        <MakeButton root={only} path={only.path} doing={doing} />
+      ) : null}
     </p>
   )
+}
+
+/** Why the rows of a workspace that can only be read have nothing to do on them. */
+function OnlyRead({ roots }: Readonly<{ roots: readonly FileRoot[] }>) {
+  const read = roots.filter(({ writable, shut }) => !writable && shut === null)
+  if (read.length === 0) return null
+  const which = roots.length === 1 ? '它' : ` ${read.map(({ name }) => name).join('、')}`
+  return (
+    <p className="workspace-file-of">
+      {`这个会话只能读${which}，不能在里面新建、改名、移动和删除。`}
+    </p>
+  )
+}
+
+/** What a person does in the tree, and where the tree stands after it. */
+function useDoing(
+  { changes, reads }: Pick<Kit, 'changes' | 'reads'>,
+  tree: FileTree,
+  show: Readonly<{
+    reveal: (to: Revealed) => void
+    select: (at: OpenedAt) => void
+    moved: (root: FileRoot, move: Move) => void
+  }>,
+): RowDoing & Readonly<{ askAgain: () => Promise<void> }> {
+  const [acts] = useState(() => new TreeActs(changes, reads))
+  useSyncExternalStore(acts.told.subscribe, acts.told.count)
+  const goTo = (id: string) =>
+    show.reveal({ id: id === tree.top ? null : id, near: true, takesFocus: true })
+  function leave({ root, path }: Asked): void {
+    tree.makeNowhere()
+    goTo(tree.idOf(root, path))
+  }
+
+  async function settled(work: () => Promise<Acted | null>): Promise<void> {
+    const { asked } = acts
+    const next = asked?.kind === 'remove' ? tree.nextWithout(asked.root, asked.path) : null
+    const acted = await work()
+    if (acted === null) {
+      if (asked === null) return
+      tree.readAgain(asked.root)
+      if (acts.asked === null) leave(asked)
+      return
+    }
+    tree.makeNowhere()
+    const { kind, root, path, move } = acted
+    if (move !== null) {
+      tree.follow(root, move)
+      show.moved(root, move)
+    }
+    tree.readAgain(root)
+    if (kind === 'remove') {
+      if (next !== null) goTo(next)
+    } else if (root.path === ROOT || isIn(path, root.path)) {
+      show.select({ root: root.key, path })
+      tree.reveal(root, directoryOf(path))
+      goTo(tree.idOf(root, path))
+    }
+  }
+  return {
+    acts,
+    ask(kind, root, path, entry) {
+      acts.ask(kind, root, path, entry)
+      if (kind === 'make') show.reveal({ id: tree.makeIn(root, path), near: true })
+      else tree.makeNowhere()
+    },
+    go: () => settled(acts.go),
+    cancel() {
+      const { asked } = acts
+      acts.cancel()
+      if (asked !== null && acts.asked === null) leave(asked)
+    },
+    askAgain: () => settled(acts.askAgain),
+  }
 }
 
 function Files({
@@ -185,18 +268,30 @@ function Files({
   const [tree] = useState(() => new FileTree(kit, roots))
   const [search] = useState(() => new FileSearch(reads, roots))
   const [asked, setAsked] = useState('')
-  const [reveal, setReveal] = useState<string | null>(null)
-  const { press: open, opening, selected, said, follow } = useOpening(kit.open, roots.length > 1)
+  const [reveal, setReveal] = useState<Revealed | null>(null)
+  const {
+    press: open,
+    opening,
+    selected,
+    select,
+    said,
+    follow,
+  } = useOpening(kit.open, roots.length > 1)
   const [element, seen] = useSeen()
-  useEffect(() => {
-    if (!seen) return undefined
-    const moved = (root: FileRoot, move: Move): void => {
+  const moved = useCallback(
+    (root: FileRoot, move: Move): void => {
       follow(root, move)
       moveDrafts(drafts, root.at, move)
-    }
+    },
+    [follow, drafts],
+  )
+  const doing = useDoing(kit, tree, { reveal: setReveal, select, moved })
+  const { acts } = doing
+  useEffect(() => {
+    if (!seen) return undefined
     const stops = [tree.watch(watch, moved), search.watch(watch)]
     return () => stops.forEach(stop => stop())
-  }, [tree, search, watch, seen, drafts, follow])
+  }, [tree, search, watch, seen, moved])
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
   const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
@@ -204,13 +299,14 @@ function Files({
   const revealed = useCallback(() => setReveal(null), [])
   const show = (root: FileRoot, path: string): void => {
     setAsked('')
-    setReveal(tree.reveal(root, path))
+    setReveal({ id: tree.reveal(root, path) })
   }
   return (
     <div ref={element} className="workspace-files-of-session">
-      <WorkspaceLine roots={roots} through={through} />
+      <WorkspaceLine roots={roots} through={through} doing={doing} />
       {shut === null ? (
         <>
+          <OnlyRead roots={roots} />
           <StaleNotice why={behind} />
           {hasGap ? (
             <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
@@ -220,6 +316,17 @@ function Files({
           {said === null ? null : (
             <InlineNotice tone="caution">
               <p>{said}</p>
+            </InlineNotice>
+          )}
+          {acts.asked?.kind === 'move' ? <MovePanel asked={acts.asked} doing={doing} /> : null}
+          {acts.said === null ? null : (
+            <InlineNotice
+              tone={acts.said.again ? 'unknown' : 'caution'}
+              {...(acts.said.again && {
+                action: { label: '再问一次', onClick: () => void doing.askAgain() },
+              })}
+            >
+              <p id={SAID_ID}>{acts.said.text}</p>
             </InlineNotice>
           )}
           <Finding
@@ -240,6 +347,7 @@ function Files({
               reveal={reveal}
               onRevealed={revealed}
               onOpen={open}
+              doing={doing}
             />
           ) : null}
         </>
@@ -276,7 +384,7 @@ function useOpening(opener: Kit['open'], several: boolean) {
       return to === null ? at : { root: root.key, path: to }
     })
   }, [])
-  return { press, opening, selected, said, follow }
+  return { press, opening, selected, select: setSelected, said, follow }
 }
 
 /** The field above the tree. The focus stays in it: the arrows move through what was found, Enter opens it. */

@@ -5,6 +5,10 @@ export const ROOT = '.'
 export const pathBelow = (directory: string, name: string): string =>
   directory === ROOT ? name : `${directory}/${name}`
 
+/** The directory a path is in. */
+export const directoryOf = (path: string): string =>
+  path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ROOT
+
 /** The path one step below a directory on the way down to another. */
 export function stepTo(path: string, directory: string): string {
   const end = path.indexOf('/', pathBelow(directory, '').length)

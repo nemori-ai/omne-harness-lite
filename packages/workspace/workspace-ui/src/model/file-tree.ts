@@ -3,7 +3,7 @@ import type { AttachedPlace } from '../ports.ts'
 import { Directory } from './directory.ts'
 import { movedTo, type Move } from './change-names.ts'
 import { draftedPaths, NO_DRAFTS, type DraftMarks } from './file-drafts.ts'
-import { pathBelow, ROOT, stepTo } from './file-identity.ts'
+import { directoryOf, pathBelow, ROOT, stepTo } from './file-identity.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import type { FreshMarks } from './fresh-marks.ts'
 import { letGoneGo } from './gone-files.ts'
@@ -51,6 +51,7 @@ export type TreeRow =
   | Readonly<{ kind: 'entry'; root: FileRoot; path: string; entry: WorkspaceFileEntryBody }>
   /** The file is gone, and a draft of it is left. `name`: from the directory the row is in. */
   | Readonly<{ kind: 'left'; root: FileRoot; path: string; name: string }>
+  | Readonly<{ kind: 'making'; root: FileRoot; path: string }>
   | Readonly<{ kind: 'note'; directory: string; note: DirectoryNote }>
   | Readonly<{ kind: 'gone' }>
 
@@ -58,6 +59,7 @@ const GONE: TreeRow = { kind: 'gone' }
 const APART = '\0'
 const idOf = (root: Pick<FileRoot, 'key'>, path: string): string => root.key + APART + path
 const noteId = (directory: string): string => directory + APART
+const makingId = (directory: string): string => directory + APART + APART
 
 const TOP = ''
 const nothing = (): void => undefined
@@ -92,6 +94,7 @@ export class FileTree {
   private readonly children = new Map<string, readonly string[]>()
   private open: ReadonlySet<string> = new Set()
   expanded: string[] = []
+  private making: string | null = null
   private readonly behindOf = new Map<string, string>()
   private readonly reads: FileReads
   private readonly memory: TreeMemory
@@ -170,6 +173,31 @@ export class FileTree {
     const way = parts.map((_, index) => idOf(root, parts.slice(0, index + 1).join('/')))
     this.expand([...new Set([...this.open, ...way])])
     return idOf(root, path)
+  }
+
+  makeIn(root: FileRoot, path: string): string {
+    this.makeNowhere()
+    const id = idOf(root, path)
+    this.making = id
+    this.expand([...new Set([...this.open, id])])
+    this.show(id)
+    this.told.tell()
+    return makingId(id)
+  }
+
+  makeNowhere(): void {
+    const was = this.making
+    if (was === null) return
+    this.making = null
+    this.show(was)
+    this.told.tell()
+  }
+
+  nextWithout(root: FileRoot, path: string): string {
+    const above = idOf(root, directoryOf(path))
+    const among = this.below(above).filter(id => this.row(id).kind === 'entry')
+    const at = among.indexOf(idOf(root, path))
+    return among[at + 1] ?? among[at - 1] ?? above
   }
 
   idOf(root: FileRoot, path: string): string {
@@ -260,7 +288,7 @@ export class FileTree {
     this.told.tell()
   }
 
-  private follow(root: FileRoot, move: Move): void {
+  follow(root: FileRoot, move: Move): void {
     const start = idOf(root, '')
     this.stand(
       this.expanded.map(id => {
@@ -276,7 +304,7 @@ export class FileTree {
   }
 
   /** What is out of sight is not read again: it is read anew when it is seen. */
-  private readAgain(root: FileRoot): void {
+  readAgain(root: FileRoot): void {
     void this.fresh.readOn(root.at)
     const seen = new Set(this.inSight())
     for (const [id, opened] of this.opened)
@@ -326,13 +354,18 @@ export class FileTree {
     const opened = this.opened.get(id)
     if (opened === undefined) return
     const { root, path, directory } = opened
-    const now = directory.view.entries.map(entry => {
+    const entries = directory.view.entries.map(entry => {
       const below = pathBelow(path, entry.name)
       const child = idOf(root, below)
       this.rows.set(child, { kind: 'entry', root, path: below, entry })
       return child
     })
-    now.push(...this.left(id, opened))
+    if (this.making === id) this.rows.set(makingId(id), { kind: 'making', root, path })
+    const now = [
+      ...(this.making === id ? [makingId(id)] : []),
+      ...entries,
+      ...this.left(id, opened),
+    ]
     const kept = new Set(now)
     const lost = this.below(id).filter(child => !kept.has(child))
     for (const child of lost) this.leave(child)

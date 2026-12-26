@@ -16,7 +16,7 @@ type Hit = Readonly<{
   kind: 'file' | 'directory'
   line: Readonly<{ number: number; excerpt: string }> | null
 }>
-type Special = Readonly<{ kind: 'link' }> | Readonly<{ refused: string }>
+type Special = Readonly<{ kind: 'link' | 'directory' }> | Readonly<{ refused: string }>
 
 export type RecordedFile =
   | Readonly<{ kind: 'written'; path: string; version?: string }>
@@ -47,7 +47,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     for (const [at, content] of held) {
       if (!at.startsWith(start)) continue
       const [name = '', ...rest] = at.slice(start.length).split('/')
-      const kind = typeof content === 'object' && 'kind' in content ? 'link' : 'file'
+      const kind = typeof content === 'object' && 'kind' in content ? content.kind : 'file'
       if (name !== '') names.set(name, rest.length > 0 ? 'directory' : kind)
     }
     return [...names].sort(([a], [b]) => (a < b ? -1 : 1))
@@ -72,14 +72,14 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
         if (typeof refused === 'object' && 'refused' in refused)
           return { outcome: 'invalid', body: { reason: refused.refused } }
         const all = namesIn(path)
-        if (all.length === 0 && path !== '.') return absent
+        if (all.length === 0 && path !== '.' && !held.has(path)) return absent
         const { after } = body
         const left = after === undefined ? all : all.filter(([name]) => name > after)
         const entries = left.slice(0, page).map(([name, kind]) => ({
           name,
           kind,
           ignored: name === 'node_modules',
-          ...(kind === 'link' ? {} : { modifiedMs: 1 }),
+          ...(kind === 'link' ? {} : { modifiedMs: writing.times.get(inside(path) + name) ?? 1 }),
           ...(kind === 'file' ? { bytes: 1 } : {}),
         }))
         const next = left.length > page ? (entries.at(-1)?.name ?? null) : null
@@ -108,10 +108,15 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     'look-at-file': (body: Record<string, unknown>) =>
       answer('look-at-file', body, path => {
         const content = held.get(path)
+        const saving = writing.saving === null ? {} : { saving: writing.saving }
+        if (content === undefined && namesIn(path).length > 0)
+          return {
+            outcome: 'succeeded',
+            body: { kind: 'directory', modifiedMs: 1, ignored: false, ...saving },
+          }
         if (content === undefined) return absent
         if (typeof content === 'object' && 'refused' in content)
           return { outcome: 'invalid', body: { reason: content.refused } }
-        const saving = writing.saving === null ? {} : { saving: writing.saving }
         const look = { kind: 'file', bytes: 1, modifiedMs: 1, ignored: false, ...saving }
         return { outcome: 'succeeded', body: look }
       }),

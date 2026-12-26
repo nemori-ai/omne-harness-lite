@@ -3,6 +3,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   needPoint,
   needProtocol,
+  PROTOCOLS_POINT,
   serviceKey,
   type PointSink,
   type Reader,
@@ -20,6 +21,7 @@ import { createFileOpener } from './model/open-file.ts'
 import { SaveNames } from './model/save-names.ts'
 import { sharedFileWatch } from './model/shared-watch.ts'
 import { treeMemory, type TextStore } from './model/tree-memory.ts'
+import { treeWrites } from './model/tree-writes.ts'
 import { workspaceParts } from './parts.ts'
 import type { AttachedReader, FilePlace } from './ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
@@ -70,6 +72,17 @@ function FilesOf({
   )
 }
 
+const WORKSPACE_PROTOCOL = `${workspaceProtocol.name}/v${String(workspaceProtocol.major)}`
+
+/** Whether the server the connection is to now changes files; one that tells no revision has the first. */
+function writesFiles(shell: Pick<ShellService, 'registry'>): boolean {
+  const served = shell
+    .registry()
+    .placed.find(({ point, key }) => point === PROTOCOLS_POINT && key === WORKSPACE_PROTOCOL)
+  const { peerRevision = 1 } = (served?.item ?? {}) as Readonly<{ peerRevision?: number }>
+  return peerRevision >= workspaceProtocol.operations['write-file'].since
+}
+
 function filesBesideSession(
   shell: ShellService,
   client: ClientOf<WorkspaceProtocol>,
@@ -84,7 +97,9 @@ function filesBesideSession(
 ): void {
   const reads = fileReads(client)
   const watch = sharedFileWatch(client)
-  const writes = fileWrites(client, new SaveNames(now))
+  const names = new SaveNames(now)
+  const writes = fileWrites(client, names)
+  const changes = treeWrites(client, names, () => writesFiles(shell))
   const drafts = draftsOf(given.viewer)
   const fresh = new FreshMarks(client, given.store)
   const open = createFileOpener({
@@ -105,7 +120,7 @@ function filesBesideSession(
     saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => drafts.read().has(identity),
   })
-  const kit = { reads, watch, open, drafts, fresh, memory: treeMemory(given.store) }
+  const kit = { reads, changes, watch, open, drafts, fresh, memory: treeMemory(given.store) }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,

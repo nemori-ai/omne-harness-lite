@@ -232,6 +232,12 @@
     "packages/workspace/workspace-ui/src/view/files-tab.tsx | 选工作区": {
       "primary": 1
     },
+    "packages/workspace/workspace-ui/src/view/move-panel.tsx | 不移了": {
+      "commit": 1
+    },
+    "packages/workspace/workspace-ui/src/view/move-panel.tsx | 在移/移到这里": {
+      "commit": 1
+    },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 授予参与": {
       "commit": 1
     },

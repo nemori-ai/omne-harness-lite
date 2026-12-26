@@ -182,6 +182,33 @@
   .workspace-file-aside + .workspace-file-fresh {
     margin-inline-start: 0;
   }
+  .workspace-file-field {
+    flex: 1 1 0;
+    min-width: 0;
+    font-weight: var(--omne-weight-regular);
+  }
+  .workspace-file-acts {
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .workspace-file-acts .omne-inline-confirm {
+    flex-wrap: nowrap;
+  }
+  .workspace-file-aside + .workspace-file-acts,
+  .workspace-file-fresh + .workspace-file-acts,
+  .workspace-files-of > button {
+    margin-inline-start: 0;
+  }
+  @media (hover: hover) {
+    .workspace-file:not(:hover, :focus-within)
+      > .workspace-file-acts:not(:has([data-state='open'], [data-armed='true'])) {
+      opacity: 0;
+    }
+  }
+  .workspace-file:has([data-armed='true']) > :is(.workspace-file-aside, .workspace-file-fresh) {
+    display: none;
+  }
   .workspace-file-of {
     margin: 0;
     color: var(--omne-ink-muted);

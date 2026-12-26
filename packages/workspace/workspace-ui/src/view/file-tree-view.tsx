@@ -1,6 +1,7 @@
 import {
   hotkeysCoreFeature,
   syncDataLoaderFeature,
+  type FeatureImplementation,
   type HotkeyConfig,
   type ItemInstance,
 } from '@headless-tree/core'
@@ -24,6 +25,7 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import type { DraftMarks } from '../model/file-drafts.ts'
@@ -38,11 +40,14 @@ import {
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
+import { actedOf, isAsked, NameField, RowActs, type RowDoing } from './row-acts.tsx'
 import { useRowHeight } from './row-height.ts'
 
 const OVERSCAN = 8
 
 export type OpenedAt = Readonly<{ root: string; path: string }>
+
+export type Revealed = Readonly<{ id: string | null; near?: boolean; takesFocus?: boolean }>
 
 const isFolder = (row: TreeRow): boolean =>
   row.kind === 'root'
@@ -59,6 +64,8 @@ function textOf(row: TreeRow): string {
       return nameOf(row.path)
     case 'left':
       return row.name
+    case 'making':
+      return '新目录'
     case 'note':
       return row.note.kind === 'not-read'
         ? `没有读到：${row.note.reason}。点一下再读`
@@ -151,6 +158,30 @@ function useRememberedTop(tree: FileTree, memory: TreeMemory) {
   return { remembered, remember }
 }
 
+const isOnRow = (): boolean => document.activeElement?.closest('button, input') == null
+
+/** What stands within a row has keys of its own: the tree takes only those pressed on a row. */
+const keysOnRows: FeatureImplementation<TreeRow> = {
+  key: 'keys-on-rows',
+  onTreeMount(tree) {
+    const keys = tree.getHotkeyPresets()
+    for (const [name, key] of Object.entries(keys))
+      Object.assign(keys, {
+        [name]: { ...key, isEnabled: () => isOnRow() && key.isEnabled?.(tree) !== false },
+      })
+  },
+}
+
+const isPressOnRow = ({ target, currentTarget }: MouseEvent<Element>): boolean =>
+  target instanceof Element &&
+  currentTarget.contains(target) &&
+  target.closest('.workspace-file-acts, .workspace-file-field') === null
+
+const isFocusElsewhere = (tree: Element | null): boolean => {
+  const { activeElement } = document
+  return activeElement !== document.body && tree?.contains(activeElement) !== true
+}
+
 /** The tree: only the rows in sight are drawn. */
 export function FileTreeView({
   tree,
@@ -161,6 +192,7 @@ export function FileTreeView({
   reveal,
   onRevealed,
   onOpen,
+  doing,
 }: Readonly<{
   tree: FileTree
   drafts: DraftMarks
@@ -168,14 +200,15 @@ export function FileTreeView({
   /** The file opened last, and the one on its way. */
   selected: OpenedAt | null
   opening: OpenedAt | null
-  /** A row to bring in sight and to the focus. */
-  reveal: string | null
+  reveal: Revealed | null
   onRevealed: () => void
   onOpen: (root: FileRoot, path: string) => void
+  doing: RowDoing
 }>) {
   const version = useSyncExternalStore(tree.told.subscribe, tree.told.count)
   const fresh = useMemo(() => tree.freshRows(), [tree, version])
   const drafted = useSyncExternalStore(drafts.watch, drafts.read)
+  useSyncExternalStore(doing.acts.told.subscribe, doing.acts.told.count)
   const scroller = useRef<HTMLDivElement>(null)
   const rowHeight = useRowHeight()
   const [focused, setFocused] = useState<string | null>(null)
@@ -189,6 +222,7 @@ export function FileTreeView({
   const open: HotkeyConfig<TreeRow> = {
     hotkey: 'Enter',
     preventDefault: true,
+    isEnabled: isOnRow,
     handler: (_event, instance) => {
       const item = instance.getFocusedItem()
       if (!item.isFolder()) press(item.getItemData())
@@ -207,7 +241,7 @@ export function FileTreeView({
     setExpandedItems: next => tree.expand(typeof next === 'function' ? next(tree.expanded) : next),
     setFocusedItem: setFocused,
     hotkeys: { customOpen: open },
-    features: [syncDataLoaderFeature, hotkeysCoreFeature],
+    features: [syncDataLoaderFeature, hotkeysCoreFeature, keysOnRows],
   })
   useLayoutEffect(() => instance.rebuildTree(), [instance, version])
 
@@ -240,12 +274,23 @@ export function FileTreeView({
   const start = reveal === null ? remembered : null
   const onScroll = useKeptPlace({ scroller, ids, rowHeight, remembered: start, remember })
   useLayoutEffect(() => {
-    const at = reveal === null ? -1 : ids.indexOf(reveal)
+    if (reveal === null) return
+    const at = reveal.id === null ? 0 : ids.indexOf(reveal.id)
     if (at === -1) return
-    setFocused(reveal)
-    virtual.scrollToIndex(at, { align: 'center' })
+    setFocused(reveal.id)
+    virtual.scrollToIndex(at, { align: reveal.near === true ? 'auto' : 'center' })
+    if (reveal.takesFocus === true && !isFocusElsewhere(scroller.current)) instance.updateDomFocus()
     onRevealed()
-  }, [reveal, ids, virtual, onRevealed])
+  }, [reveal, ids, virtual, instance, onRevealed])
+
+  useEffect(() => {
+    const view = scroller.current
+    for (const move of ['wheel', 'pointerdown'])
+      view?.addEventListener(move, onRevealed, { passive: true })
+    return () => {
+      for (const move of ['wheel', 'pointerdown']) view?.removeEventListener(move, onRevealed)
+    }
+  }, [onRevealed])
 
   const drawn = virtual.getVirtualItems()
   const wanting = drawn.flatMap(({ index }) => {
@@ -276,6 +321,7 @@ export function FileTreeView({
               drafted={hasDraft(item.getItemData(), drafted)}
               tree={tree}
               fresh={fresh.get(item.getId())}
+              doing={doing}
             />
           )
         })}
@@ -308,6 +354,7 @@ function Row({
   drafted,
   tree,
   fresh,
+  doing,
 }: Readonly<{
   item: ItemInstance<TreeRow>
   style: CSSProperties
@@ -316,12 +363,17 @@ function Row({
   drafted: boolean
   tree: FileTree
   fresh: FreshMark | undefined
+  doing: RowDoing
 }>) {
   const row = item.getItemData()
   const text = textOf(row)
+  const given = item.getProps() as Readonly<{ onClick: (event: MouseEvent) => void }>
+  const acted = actedOf(row, doing)
+  const { asked } = doing.acts
+  const field = asked !== null && isAsked(row, asked) ? asked : null
   return (
     <div
-      {...item.getProps()}
+      {...given}
       {...workspaceFile.props}
       aria-selected={selected}
       data-control={row.kind === 'note' && row.note.kind !== 'not-read' ? undefined : 'row'}
@@ -330,15 +382,26 @@ function Row({
       className="workspace-file"
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
       title={titleOf(row, fresh !== undefined)}
+      onClick={event => (isPressOnRow(event) ? given.onClick(event) : undefined)}
+      onFocus={() => item.setFocused()}
     >
       <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
       {isComing(row) ? (
         <LoadingState label="正在读…" />
+      ) : field !== null ? (
+        <NameField
+          asked={field}
+          isFile={row.kind === 'entry' && row.entry.kind === 'file'}
+          doing={doing}
+        />
       ) : (
         <span className="workspace-file-name">{text}</span>
       )}
-      <Aside row={row} busy={busy} drafted={drafted} />
+      <Aside row={row} busy={busy || field?.isBusy === true} drafted={drafted} />
       {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
+      {acted === null || field !== null ? null : (
+        <RowActs acted={acted} tabIndex={item.isFocused() ? 0 : -1} doing={doing} />
+      )}
     </div>
   )
 }
