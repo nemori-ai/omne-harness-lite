@@ -13,7 +13,7 @@ DRB 不认识任何一种具体的资源。它声明拓展点 `drb.resources`；
 | 一份 DRB 的说明、成员、睡眠策略、生命周期、只为哪个会话、经手记录 | DRB，唯一的写入者 |
 | 一个会话挂着哪几个工作区 | 不另存：从会话的选择与那份 DRB 的定义现算，规则归 DRB |
 | 成员指向的东西在不在、是什么、谁能看、能做什么、能不能观察 | 那一种资源的拥有者，例如[工作区](../workspaces/README.md)、[资产与规则](../assets-and-rules/README.md)、[画布](../canvas/README.md)、[MCP](../mcp/README.md)、[派发](../agent-dispatch/README.md)、[媒体](../media/README.md) |
-| 一个会话的[所选资源](../../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource) | [会话与工作](../sessions-and-work/README.md)，记在会话日志里；没有所选资源时，是没选还是挂过的都拿掉了，也记在那里 |
+| 一条[工作线](../../../packages/session/docs/specs/work-thread.md#归属)的[所选资源](../../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource) | [会话与工作](../sessions-and-work/README.md)，记在工作线日志里；没有所选资源时，是没选还是挂过的都拿掉了，也记在那里 |
 | [所选资源层](../../../.meta_harness/design/ubiquitous_language/terms/scope-and-resolution.md#ul-selected-resource-layer--所选资源层--selected-resource-layer)里谁胜出 | [资产与规则](../assets-and-rules/README.md)的求值；DRB 只给出有次序的候选来源 |
 | 订阅、送达与「这个来源已关」 | [通知](../notifications/README.md)；DRB 是它的一个来源 |
 | 经 DRB 的一次操作的执行、结果与「不知道」 | [工具执行](../tool-execution/README.md)；DRB 的经手记录只指向那次调用 |
@@ -59,7 +59,7 @@ flowchart LR
 ## 主路径与交接
 
 1. agent 调 DRB 工具建一份 DRB，人在面板上建也是同一个应用服务。DRB 问每样成员的那一种资源认不认得出它，看不见的拒绝并写明是哪一样；一次提交写下 DRB 与一条经手。
-2. 会话选它。选择写进会话日志。下一步开始之前，会话的适配向 DRB 要每样目录类成员此刻的根，连同少了哪几样与原因；下一轮开始时要所选资源层的候选，发布出去。
+2. 会话选它。选择写进工作线日志。下一步开始之前，会话的适配向 DRB 要每样目录类成员此刻的根，连同少了哪几样与原因；下一轮开始时要所选资源层的候选，发布出去。
 3. agent 做一样成员的语义操作。DRB 先记经手，再以这个会话的名义调原来的工具；许不许照那个工具的关口判。结果原样交回。
 4. 会话再挂一个工作区时不用先建：DRB 建一份只为这个会话的，请会话选上它。会话不再用它，它自己收掉；人起了名，它就留下来。
 5. 人或 agent 释放它。agent 发起时由放行判断问人；DRB 提交时用确认时的影响再核一次。提交之后，通知给那一刻的订阅者各送一次释放通知，并结束这些订阅。
