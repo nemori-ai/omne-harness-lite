@@ -1,13 +1,20 @@
 /** @module-tag slow */
 // Slow, and only by `pnpm run own-screen` in computer-testbed: two, four and eight agents at once, beside somebody who writes on.
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
+import { DESKS } from '@omne-harness/computer-testbed/apps'
+import { MAY_ADD_A_SCREEN, TRIAL_APPS } from '@omne-harness/computer-testbed/outside'
 import { describe, expect, it } from 'vitest'
 import { cell, paceOf, type Cell, type Part } from './many.ts'
 import { A_MOMENT_MS, longestInFront, UNSEEN } from './own.ts'
 
 const ROUNDS = 4
+/** Seconds of the clock that the programs of the trials tell by. */
+const uptime = () => Number(process.hrtime.bigint()) / 1e9
+const all = (agents: number, value: unknown) =>
+  Object.fromEntries(Array.from({ length: agents }, (_, at) => [`part-${'abcdefgh'[at]!}`, value]))
 type Copied = Readonly<Record<string, readonly [boolean, string, boolean]>>
 /** Pressed until it goes: others may have a question of theirs up just then. */
 async function asked(own: Part['own'], on: string) {
@@ -20,6 +27,16 @@ async function asked(own: Part['own'], on: string) {
 }
 const counted = ({ heard }: Cell, name: string) =>
   heard.filter(({ kind, window }) => kind === 'count' && window === name).length
+
+/** All but the first, whom something befalls. */
+const others = (agents: number, value: unknown) => {
+  const { 'part-a': _, ...rest } = all(agents, value)
+  return rest
+}
+const restOf = ({ came }: Cell) => {
+  const { 'part-a': first, ...rest } = came
+  return { first, rest }
+}
 
 /** The person has everything they had, and nothing came to a window but what its own agent did. */
 function keepsApart(which: string, agents: number, got: Cell) {
@@ -42,8 +59,6 @@ const works = async ({ writes, does, ref }: Part) => {
   return right
 }
 
-const all = (agents: number, value: unknown) =>
-  Object.fromEntries(Array.from({ length: agents }, (_, at) => [`part-${'abcdefgh'[at]!}`, value]))
 const kindsOf = ({ heard }: Cell, name: string, kind: string) =>
   heard.filter(one => one.kind === kind && one.window === name).map(({ what }) => what)
 const SIZES = [2, 4, 8]
@@ -80,7 +95,7 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
     expect(last, 'each saved once').toBe(agents)
   })
   it.each(SIZES)('%i that slide, each with a pointer of its own', LONG, async agents => {
-    const got = await cell(agents, 'nothing', async ({ name, ref, own, does }, nth) => {
+    const got = await cell(agents, 'nothing', async ({ ref, own, does }, nth) => {
       const said = []
       for (const to of [20, 80, 10 + nth * 10]) {
         const on = await ref(/slider "Slide".*?ref=(\S+)/u)
@@ -88,7 +103,7 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
       }
       const from = await own.ref(/text area "Page".*?ref=(\S+)/u)
       said.push(...(await does({ do: 'hover', on: from })))
-      return [name, ...new Set(said)].length > 1 ? 'moved' : said
+      return said.every(end => end === 'done' || end === 'sent') ? 'moved' : said
     })
     keepsApart('pointers', agents, got)
     expect(got.came).toEqual(all(agents, 'moved'))
@@ -140,5 +155,140 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
     keepsApart('menus', agents, got)
     for (const name of Object.keys(got.came))
       expect(kindsOf(got, name, 'pick')).toEqual(['Two', 'Three', 'One'])
+  })
+  it.each(SIZES)('%i, and one falls with a key held down', LONG, async agents => {
+    const got = await cell(agents, 'nothing', async (part, nth) => {
+      if (nth > 0) return works(part)
+      const { letter, own, falls, follows, hears } = part
+      const keys = Array.from(
+        { length: 40 },
+        () => ({ do: 'press', key: letter, held: ['shift'] }) as const,
+      )
+      const under = own.act(...keys).then(({ steps }) => steps.length, String)
+      await hears('key', 5)
+      const from = performance.now()
+      const isLetGo = await falls()
+      const isSoon = performance.now() - from < 2_000
+      await under
+      const next = await follows()
+      await next.act({ do: 'press', key: letter, held: [] })
+      return { isLetGo, isSoon }
+    })
+    keepsApart('falls-with-a-key', agents, got)
+    const { first, rest } = restOf(got)
+    expect(first).toEqual({ isLetGo: true, isSoon: true })
+    const keys = kindsOf(got, 'part-a', 'key')
+    expect([keys.length > 5, keys.length < 41], 'it fell on the way').toEqual([true, true])
+    expect(new Set(keys.slice(0, -1)), 'with the key held').toEqual(new Set(['131072:A']))
+    expect(keys.at(-1), 'and the next one there is as it was sent').toBe('0:a')
+    expect(rest).toEqual(others(agents, ROUNDS))
+  })
+  it.each(SIZES)('%i, and one is broken off while it drags', LONG, async agents => {
+    const got = await cell(
+      agents,
+      'nothing',
+      async (part, nth) => {
+        if (nth > 0) return works(part)
+        const { ref, stops, does, hears } = part
+        const [from, to] = [
+          await ref(/slider "Slide".*?ref=(\S+)/u),
+          await ref(/text area "Page".*?ref=(\S+)/u),
+        ]
+        // Beside somebody who writes on nothing is dragged: it goes when they rest.
+        const under = does({ do: 'drag', from, to })
+        await hears('press')
+        await stops()
+        const ends = await under
+        // It has let go of the button where the next press comes through.
+        const on = await ref(/button "Count" .*?ref=(\S+)/u)
+        return { ends, then: await does({ do: 'click', on, times: 1, held: [] }) }
+      },
+      { isBusy: true },
+    )
+    keepsApart('broken-off-dragging', agents, got)
+    const { first, rest } = restOf(got)
+    expect(first).toEqual({
+      ends: [expect.stringMatching(/^(?:unknown|not-done)$/u)],
+      then: ['sent'],
+    })
+    expect(
+      kindsOf(got, 'part-a', 'slide').filter(at => at !== '10'),
+      'it is put back',
+    ).toEqual([])
+    expect(counted(got, 'part-a')).toBe(1)
+    expect(rest).toEqual(others(agents, ROUNDS))
+  })
+  it.each(SIZES)('%i who want the same paper, and the one who has it falls', LONG, async agents => {
+    const got = await cell(
+      agents,
+      'paper',
+      async ({ letter, file, does, ref, lets, falls }, nth) => {
+        const on = await ref(/text area "Page".*?ref=(\S+)/u)
+        if (nth === 0) {
+          await does({ do: 'fill', on, text: 'a', where: 'end', finish: 'stay' })
+          return falls()
+        }
+        const text = `${letter.repeat(6)};`
+        await does(
+          { do: 'fill', on, text, where: 'end', finish: 'stay' },
+          { do: 'press', key: 's', held: ['cmd'] },
+        )
+        await expect.poll(() => readFileSync(file, 'utf8'), { timeout: 3_000 }).toContain(text)
+        await lets()
+        return 'written'
+      },
+    )
+    keepsApart('falls-with-the-paper', agents, got)
+    expect(restOf(got)).toEqual({ first: true, rest: others(agents, 'written') })
+  })
+  it.each(SIZES)('%i, and the person goes to where one works', LONG, async agents => {
+    const [desk] = DESKS
+    const got = await cell(
+      agents,
+      'nothing',
+      async (part, nth) => {
+        if (nth > 0) return works(part)
+        const { letter, own, hears, personPresses } = part
+        const keys = Array.from(
+          { length: 60 },
+          () => ({ do: 'press', key: letter, held: [] }) as const,
+        )
+        const under = own.act(...keys).then(({ steps }) => steps.at(-1)?.end, String)
+        await hears('key', 5)
+        await personPresses()
+        execFileSync('/usr/bin/open', ['-a', join(TRIAL_APPS, `${desk!.name}.app`)])
+        const cameAt = uptime()
+        const ends = await under
+        await sleep(1_000)
+        return { cameAt, ends }
+      },
+      { typist: false },
+    )
+    const { first, rest } = restOf(got) as {
+      first: { cameAt: number; ends: string }
+      rest: unknown
+    }
+    const late = got.heard.filter(
+      ({ kind, window, at }) => kind === 'key' && window === 'part-a' && at > first.cameAt + 1,
+    )
+    const shown = got.seen.shown.filter(({ name }) => name !== desk!.name)
+    process.stdout.write(
+      `CELL ${JSON.stringify({ which: 'person-comes', agents, came: got.came, astray: got.astray.length, ...paceOf(got.took), putOff: got.putOff, lost: 0, shown })}\n`,
+    )
+    expect(late, 'no key comes where the person is').toEqual([])
+    expect(got.astray).toEqual([])
+    expect(shown).toEqual([])
+    expect(first.ends, 'it was at work, and gave way').toMatch(/^(?:refused|unknown|not-done)$/u)
+    expect(
+      got.seen.shown.map(({ name }) => name),
+      'the person has it',
+    ).toContain(desk!.name)
+    expect(rest).toEqual(others(agents, ROUNDS))
+  })
+  it('tells a key that nobody at that window has', LONG, async () => {
+    const got = await cell(2, 'nothing', async ({ does }, nth) =>
+      nth === 0 ? does({ do: 'press', key: 'b', held: [] }) : 'rests',
+    )
+    expect(got.astray.map(({ window, what }) => [window, what])).toEqual([['part-a', '0:b']])
   })
 })

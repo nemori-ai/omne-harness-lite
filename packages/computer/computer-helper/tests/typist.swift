@@ -71,6 +71,10 @@ import Carbon
     }
     Thread {
       usleep(isFull ? 3_000_000 : 1_200_000)
+      if isBusy, !bothStand() {
+        print("the other application never came")
+        exit(1)
+      }
       print("ready")
       fflush(stdout)
       let letters = Array("abcdefghijklmnopqrstuvwxyz")
@@ -209,6 +213,19 @@ import Carbon
     presses(CGPoint(x: own.midX, y: CGDisplayBounds(CGMainDisplayID()).height - own.minY - 14))
     guard arrives(getpid()) else { return (0, "not back: \(frontPid())") }
     return (meant.count, written == meant ? nil : written)
+  }
+  /// The other application takes the keyboard when it comes, which may be seconds after it was begun: nothing is written before.
+  static func bothStand() -> Bool {
+    let there = AXUIElementCreateApplication(second)
+    for _ in 0..<150 {
+      if let all = try? attribute(there, kAXWindowsAttribute) as? [AXUIElement], !all.isEmpty {
+        usleep(700_000)
+        DispatchQueue.main.async { app.activate(ignoringOtherApps: true) }
+        return arrives(getpid())
+      }
+      usleep(100_000)
+    }
+    return false
   }
   static func arrives(_ pid: pid_t) -> Bool {
     for _ in 0..<200 where frontPid() != pid { usleep(10_000) }

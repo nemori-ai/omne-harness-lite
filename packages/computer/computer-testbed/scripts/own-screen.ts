@@ -1,4 +1,4 @@
-// pnpm run own-screen [-- --calm <seconds>] [--displays 2560x1440,1920x1080] [--only real-own-work]: the trials that add the screen of the agents to this machine. It waits until
+// pnpm run own-screen [-- --calm <seconds>] [--displays 2560x1440,1920x1080] [--only real-own-work] [--named 'a menu']: the trials that add the screen of the agents to this machine. It waits until
 // nobody touched the keyboard or the pointer for that long, takes about three minutes, and ends at once when somebody does.
 // Where the machine has no display on, or others are named, such as no wire goes to stand for those of the person.
 // Before the first: `node scripts/build.ts --own-screen` here, `node scripts/build.ts --trial` in computer-helper.
@@ -34,6 +34,7 @@ const { values } = parseArgs({
     calm: { type: 'string', default: '180' },
     displays: { type: 'string' },
     only: { type: 'string' },
+    named: { type: 'string' },
   },
 })
 const say = (what: string) => process.stdout.write(`${what}\n`)
@@ -107,7 +108,8 @@ try {
     const hasOwn = name === 'real-own-displays'
     if (hasOwn) await displays?.end()
     const run = ['exec', 'vitest', 'run', '--mode', 'slow', '--typecheck.enabled=false']
-    const { status } = spawnSync('pnpm', [...run, `tests/${name}.spec.ts`], {
+    const those = values.named === undefined ? [] : ['-t', values.named]
+    const { status } = spawnSync('pnpm', [...run, `tests/${name}.spec.ts`, ...those], {
       cwd: resolve(import.meta.dirname, '../../computer-host-local'),
       env: { ...process.env, OMNE_OWN_SCREEN: '1' },
       stdio: 'inherit',
