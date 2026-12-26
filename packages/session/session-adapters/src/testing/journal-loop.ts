@@ -125,7 +125,7 @@ function parsedEntries(append: readonly unknown[]): Outcome<readonly LoopRecordE
   for (const [at, value] of append.entries()) {
     const read = decodeLoopRecordEntry(value)
     if (!('ok' in read)) return fail(invalid('append', `entry ${at}: ${read.failure}`))
-    entries.push(read.ok)
+    entries.push(lastingCopy(read.ok))
   }
   return succeed(entries)
 }
@@ -585,7 +585,7 @@ function batched<P>(
       const last = judge.takes.at(-1)
       execution.loop = {
         ...execution.loop,
-        entries: [...execution.loop.entries, ...judge.entries.map(lastingCopy)],
+        entries: [...execution.loop.entries, ...judge.entries],
         revisions: [...execution.loop.revisions, ...judge.entries.map(() => revision)],
         view: judge.extended,
         ...(last === undefined ? {} : { step: last.step, inputBatch: copy(last.batch) }),

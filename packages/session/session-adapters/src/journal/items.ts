@@ -40,6 +40,7 @@ type List = Readonly<{
   put(view: ExecutionView, list: readonly Entry[]): ExecutionView
   key(entry: never): string
   order(entry: never): readonly number[]
+  appendOnlyWithUniqueKeys?: true
 }>
 
 type ItemFamily = Readonly<{
@@ -247,7 +248,10 @@ const ITEM_FAMILIES: readonly ItemFamily[] = [
   { family: 'voided', holder: list(at('voided'), keyOf, byPubOrd), open: always },
   {
     family: 'loop',
-    holder: list(at('loop'), item => String(item.index), byPubOrd),
+    holder: {
+      ...list(at('loop'), item => String(item.index), byPubOrd),
+      appendOnlyWithUniqueKeys: true,
+    },
     open: always,
   },
   {
@@ -491,6 +495,11 @@ function entriesOf(family: ItemFamily, view: ExecutionView): (readonly [string, 
   return holder.of(view).map(entry => [key(entry), entry] as const)
 }
 
+function sharedLength(before: readonly Entry[], after: readonly Entry[]): number {
+  const differs = before.findIndex((entry, at) => entry !== after[at])
+  return differs < 0 ? before.length : differs
+}
+
 export function itemChanges(before: ExecutionView | undefined, after: ExecutionView): ItemChange[] {
   const changes: ItemChange[] = []
   if (before === undefined || execChanged(before, after))
@@ -526,8 +535,9 @@ export function itemChanges(before: ExecutionView | undefined, after: ExecutionV
     const now = holder.of(after)
     if (prior === now) continue
     const key = holder.key as (entry: Entry) => string
-    const held = new Map(prior.map(entry => [key(entry), entry]))
-    for (const entry of now) {
+    const from = holder.appendOnlyWithUniqueKeys === true ? sharedLength(prior, now) : 0
+    const held = new Map(prior.slice(from).map(entry => [key(entry), entry]))
+    for (const entry of now.slice(from)) {
       const item = key(entry)
       const was = held.get(item)
       if (was === entry) continue

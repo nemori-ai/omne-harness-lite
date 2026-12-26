@@ -46,7 +46,7 @@ async function readKinds(a: App, kinds: readonly string[]) {
 }
 
 function pagePlan(a: App, from: number): string {
-  const statement = a.provider.readSql.slice(from).find(sql => /\bkind IN\b/.test(sql))
+  const statement = a.provider.readSql.slice(from).find(sql => /\bkind = \?/.test(sql))
   if (statement === undefined) throw new Error('no page statement')
   const params = Array.from(statement.matchAll(/\?/g), () => 'x')
   const db = new DatabaseSync(':memory:')
@@ -90,7 +90,7 @@ describe('the scope read of one kind', () => {
       const page = await readKinds(a, [kind])
       expect(page.exhausted).toBe(true)
       entries.push(...page.entries)
-      expect(pagePlan(a, before)).toContain('USING INDEX sl_kind_idx')
+      expect(pagePlan(a, before)).toContain('sl_kind_idx')
     }
     const handlers = a.provider.calls
       .slice(calls)
@@ -110,10 +110,10 @@ describe('the scope read of one kind', () => {
     })
   })
 
-  it('a read of the two kinds together is not served from the kind index', async () => {
+  it('a read of the two kinds together asks the kind index for each of them', async () => {
     const a = await cycled()
     const sql = a.provider.readSql.length
     await readKinds(a, CONTEXT_SCOPE_KINDS)
-    expect(pagePlan(a, sql)).not.toContain('sl_kind_idx')
+    expect(pagePlan(a, sql).match(/sl_kind_idx/g)).toHaveLength(CONTEXT_SCOPE_KINDS.length)
   })
 })
