@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   GOES_ON_SOURCE,
+  inSegment,
   originalModelRows,
   requiredWorkEntries,
   residentsNow,
@@ -22,8 +23,9 @@ import { REAL, committed, type Session } from './changeover-session.ts'
 const EMPTY = { epoch: 'epoch:0', rows: [] } as const
 
 /** The Run that took the words of a person, then these operations. */
-function after(...names: string[]): Session {
-  let node: Node = origin({ core: REAL })
+const after = (...names: string[]): Session => afterFor(undefined, ...names)
+function afterFor(attendance: 'unattended' | undefined, ...names: string[]): Session {
+  let node: Node = origin({ core: REAL, ...(attendance === undefined ? {} : { attendance }) })
   for (const name of names) {
     const operation = OPERATIONS.find(item => item.name === name)!
     node = { ...node, session: committed(operation.act(node, name)!) }
@@ -92,6 +94,53 @@ describe('what a handoff leaves as it is', () => {
   })
 })
 
+describe('what goes on with the work', () => {
+  it('waits by itself after a handoff that ran to its end', () => {
+    const { goingOn, pending, awaitingPerson } = after('handoff', 'completed').snapshot
+    expect(pending).toContain(goingOn?.input)
+    expect(awaitingPerson).toBeUndefined()
+  })
+
+  it('is nothing where the Run was stopped: the session follows all the same', () => {
+    const { goingOn, segment } = after('handoff', 'stop').snapshot
+    expect(segment?.ordinal).toBe(2)
+    expect(goingOn).toBeUndefined()
+  })
+
+  it('waits for the person where the unit was paused, and is nothing where nobody is there', () => {
+    const attended = after('handoff', 'paused').snapshot
+    expect(attended.goingOn).toBeDefined()
+    expect(attended.awaitingPerson).toBe(true)
+    const alone = afterFor('unattended', 'handoff', 'paused').snapshot
+    expect(alone.segment?.ordinal).toBe(2)
+    expect(alone.goingOn).toBeUndefined()
+    expect(alone.awaitingPerson).toBeUndefined()
+  })
+
+  it('is the same input again while no Run took it, and a new one after that', () => {
+    const first = after('handoff', 'completed').snapshot
+    const again = after('handoff', 'completed', 'start', 'handoff', 'completed').snapshot
+    expect(again.segment?.ordinal).toBe(3)
+    expect(again.goingOn?.input).toBe(first.goingOn!.input)
+    expect(again.pending).toEqual(first.pending)
+    const took = ['handoff', 'completed', 'start', 'hand', 'take', 'handoff', 'completed']
+    const next = after(...took).snapshot.goingOn!
+    expect(next.input).not.toBe(first.goingOn!.input)
+    expect(next.runs).toHaveLength(2)
+  })
+
+  it('is for the model alone, where the baton is for the person as well', () => {
+    const { rows } = after('handoff', 'completed')
+    const said = rows.slice(rows.findIndex(row => row.kind === 'session.opened') + 1, -1)
+    const toHuman = said.map(row => {
+      const decoded = decodeEntry(row)
+      if (!('ok' in decoded) || decoded.ok.kind !== 'message.system_reminder') return null
+      return decoded.ok.message.blocks.map(block => block.visibility.toHuman)
+    })
+    expect(toHuman).toEqual([[true], [false]])
+  })
+})
+
 describe('a stop that names the Run that handed off', () => {
   it('drops what goes on with the work while no Run has begun it', () => {
     const { goingOn, pending } = after('handoff', 'completed').snapshot
@@ -109,6 +158,19 @@ describe('a stop that names the Run that handed off', () => {
       kind: 'terminal',
       terminal: { run: begun.kind === 'active' && begun.run, outcome: 'cancelled' },
     })
+  })
+})
+
+describe('the session half as the next session begins with it', () => {
+  it('holds nothing the Run before it was given, and owns the entries from its first one on', () => {
+    const session = after('person', 'hand', 'handoff', 'completed')
+    const { handed, taken, waiting, callWaits, residents, residentKeys } = session.snapshot
+    expect([handed, taken, waiting, callWaits, residents, residentKeys]).toEqual(
+      Array.from({ length: 6 }, () => []),
+    )
+    const from = opened(session).id
+    expect(inSegment(session.snapshot, from)).toBe(true)
+    expect(inSegment(session.snapshot, String(BigInt(from) - 1n))).toBe(false)
   })
 })
 
@@ -141,10 +203,13 @@ describe('the residents of the session that follows', () => {
     segments: [{ key: 'skills', text: 'one', sources: [] }],
   }
   const { candidate } = creation().definition
-  const { snapshot } = after('handoff', 'completed')
-  const following: WorkSnapshot = { ...snapshot, inherited: held }
+  const opening = (): WorkSnapshot => ({
+    ...after('handoff', 'completed').snapshot,
+    inherited: held,
+  })
   const kinds = (given: Parameters<typeof adoptionEntries>[1]): readonly SessionEntry['kind'][] => {
-    const { adopted } = snapshot.definition
+    const following = opening()
+    const { adopted } = following.definition
     const decided = adoptionEntries(following, given, candidate, adopted, evidence('start'))
     if (decided.kind !== 'entries') throw new Error(JSON.stringify(decided))
     return decided.entries.map(entry => {
@@ -155,6 +220,7 @@ describe('the residents of the session that follows', () => {
   }
 
   it('are those of the session before until it adopts its own', () => {
+    const following = opening()
     expect(residentsNow(following)).toEqual(held)
     expect(following.residents).toEqual([])
     const { inherited: _gone, ...own } = following

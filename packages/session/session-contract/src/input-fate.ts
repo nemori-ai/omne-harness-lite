@@ -135,7 +135,7 @@ export function foldInputFate(
     if (fate === null) continue
     if (entry.kind === 'session.opened') {
       const { after, goesOn } = entry
-      if (fate.kind !== 'taken' || fate.run !== after) continue
+      if (fate.kind !== 'taken') continue
       // What the Run took goes on with the work. With nobody to go on for, that Run was the end of it.
       wentWith = after
       fate = goesOn === null ? { kind: 'answered', run: after, terminal: 'failed' } : FRESH

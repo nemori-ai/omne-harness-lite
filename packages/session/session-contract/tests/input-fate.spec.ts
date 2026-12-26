@@ -205,7 +205,9 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
     it('ends with the input that goes on, whatever ends that one', () => {
       const took = [routed(), started(R1, I), taken(R1, I), ...over]
       const dropped = entry({ kind: 'intake.dropped', input: GOES })
+      const other = entry({ kind: 'intake.dropped', input: I })
       expect(fate(...took, dropped)).toMatchObject({ kind: 'settled', by: 'cancelled' })
+      expect(fate(...took, other)).toEqual({ kind: 'taken', run: R1 })
       expect(fate(...took, archived())).toMatchObject({ kind: 'settled', by: 'archived' })
     })
 

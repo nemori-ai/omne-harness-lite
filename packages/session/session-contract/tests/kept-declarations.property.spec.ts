@@ -11,7 +11,7 @@ const change: fc.Arbitrary<DeclarationChange> = fc.oneof(
   fc.record({ kind: fc.constant('loop'), name, authorization: fc.constant(basis) }),
   fc.record({ kind: fc.constant('title'), value: name, authorization: fc.constant(basis) }),
   fc.record({ kind: fc.constant('workspace'), value: name, basis: fc.constant(basis) }),
-  fc.record({ kind: fc.constant('declaration'), item: name, value: name }),
+  fc.record({ kind: fc.constantFrom('declaration', 'recovery-input'), item: name, value: name }),
   fc.record({ kind: fc.constant('context-registration'), registration: fc.constant(basis) }),
   fc.uniqueArray(name, { minLength: 1 }).chain(blocks =>
     fc.nat().map(value => ({
@@ -24,6 +24,10 @@ const changes = fc.array(change, { maxLength: 30 })
 
 const last = (all: readonly DeclarationChange[], kind: DeclarationChange['kind']) =>
   all.findLast(item => item.kind === kind)
+const isNamed = (
+  item: DeclarationChange,
+): item is Extract<DeclarationChange, { kind: 'declaration' | 'recovery-input' }> =>
+  item.kind === 'declaration' || item.kind === 'recovery-input'
 const blockIn = (all: readonly DeclarationChange[], block: string) => {
   for (const item of all.toReversed())
     if (item.kind === 'context-step-commit')
@@ -46,6 +50,12 @@ describe('what a thread keeps of its changes when a session follows another', ()
             all.filter(item => item.kind === kind),
           )
         for (const block of ['a', 'b', 'c']) expect(blockIn(kept, block)).toBe(blockIn(all, block))
+        const named = Map.groupBy(all.filter(isNamed), ({ kind, item }) => `${kind} ${item}`)
+        expect(new Set(kept.filter(isNamed))).toEqual(
+          new Set([...named.values()].map(items => items.at(-1))),
+        )
+        expect(kept.filter(({ kind }) => kind === 'title').length).toBeLessThanOrEqual(1)
+        expect(kept.filter(({ kind }) => kind === 'loop').length).toBeLessThanOrEqual(2)
         expect(all.filter(item => kept.includes(item))).toEqual(kept)
         expect(keptChanges(kept)).toEqual(kept)
       }),
