@@ -23,7 +23,7 @@ export type Listed = Readonly<{
   unattached: readonly Option[]
   on: ReadonlyMap<string, string | null>
   late: ReadonlySet<string>
-  gaps: readonly string[]
+  gaps: ReadonlyMap<string, readonly string[]>
 }>
 
 export const NOTHING_FOUND: Listed = {
@@ -31,7 +31,7 @@ export const NOTHING_FOUND: Listed = {
   unattached: [],
   on: new Map(),
   late: new Set(),
-  gaps: [],
+  gaps: new Map(),
 }
 
 const MATCH = ['name-start', 'name', 'path'] as const
@@ -82,18 +82,22 @@ export function listedWith(before: Listed, { sources }: Answer, recent: readonly
   const asked = new Set(sources.map(({ source }) => source))
   const on = new Map([...before.on].filter(([source]) => !asked.has(source)))
   const late = new Set([...before.late].filter(source => !asked.has(source)))
-  const gaps = [...before.gaps]
+  const gaps = new Map([...before.gaps].filter(([source]) => !asked.has(source)))
   const things: Thing[] = []
   const unattached: Unattached[] = []
   for (const { source, title, answer } of sources) {
     if (answer.kind === 'unavailable') {
       if (answer.why === 'late') late.add(source)
-      gaps.push(`${title}${UNAVAILABLE[answer.why]}`)
+      gaps.set(source, [`${title}${UNAVAILABLE[answer.why]}`])
       continue
     }
     things.push(...answer.things)
     unattached.push(...answer.unattached)
-    gaps.push(...answer.missing.map(({ name, reason }) => `「${name}」搜不了：${reason}`))
+    if (answer.missing.length > 0)
+      gaps.set(
+        source,
+        answer.missing.map(({ name, reason }) => `「${name}」搜不了：${reason}`),
+      )
     if (answer.end.kind === 'more') on.set(source, answer.end.after)
   }
   return {
@@ -101,7 +105,7 @@ export function listedWith(before: Listed, { sources }: Answer, recent: readonly
     unattached: [...before.unattached, ...without(unattached.map(unattachedOf), before.unattached)],
     on,
     late,
-    gaps: [...new Set(gaps)],
+    gaps,
   }
 }
 

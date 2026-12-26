@@ -43,8 +43,7 @@ type Shown = Readonly<{
   within: readonly Level[]
   listed: Listed
   asking: 'first' | 'on' | null
-  /** How often it went on by itself, with nothing found yet. */
-  rounds: number
+  roundsAlone: number
   selected: string | null
   isMoved: boolean
   trouble: string | null
@@ -60,7 +59,7 @@ const soughtIn = ({ fragment, within }: Shown): string =>
   fragment.words.slice(prefixOf(within).length)
 const rowsOf = ({ listed }: Shown): readonly Option[] => [...listed.options, ...listed.unattached]
 const isUnfinished = ({ listed: { on, late, gaps }, trouble }: Shown): boolean =>
-  trouble !== null || on.size > 0 || late.size > 0 || gaps.length > 0
+  trouble !== null || on.size > 0 || late.size > 0 || gaps.size > 0
 
 const NOT_CHOSEN = '还没有指给它：先用上下键移到要的那一个，不然发出去的只是这几个字'
 
@@ -75,7 +74,7 @@ function noteOf(shown: Shown): string | null {
   const said = [
     ...(isOnlyUnattached && shown.selected === null ? [NOT_CHOSEN] : []),
     ...(listed.on.size > 0 ? [MORE] : []),
-    ...listed.gaps,
+    ...new Set([...listed.gaps.values()].flat()),
   ]
   if (said.length > 0) return said.join('；')
   return isEmpty ? '没有找到' : null
@@ -93,6 +92,7 @@ export class MentionFinder {
   #shown: Shown | null = null
   #menu: MentionMenu | null = null
   #asked = 0
+  #sought = 0
   #whenComposed: (() => void) | null = null
 
   constructor(around: MentionAround, hands: MentionHands) {
@@ -172,7 +172,7 @@ export class MentionFinder {
       within: [],
       listed: NOTHING_FOUND,
       asking: null,
-      rounds: 0,
+      roundsAlone: 0,
       selected: null,
       isMoved: false,
       trouble: null,
@@ -186,55 +186,86 @@ export class MentionFinder {
     const within = before.within.filter((_, at, all) =>
       fragment.words.startsWith(prefixOf(all.slice(0, at + 1))),
     )
-    const next = { ...before, fragment, within, isMoved: false }
+    const next = { ...before, fragment, within, isMoved: false, roundsAlone: 0 }
     const isNarrower =
       within.length === before.within.length && soughtIn(next).startsWith(soughtIn(before))
     const listed = isNarrower ? narrowed(before.listed, soughtIn(next)) : NOTHING_FOUND
-    if (/\s/u.test(fragment.words) && listed.options.length === 0 && before.asking === null)
+    if (
+      /\s/u.test(fragment.words) &&
+      listed.options.length === 0 &&
+      before.asking === null &&
+      before.listed.late.size === 0
+    )
       return this.#put(null)
     void this.#ask({ ...next, listed, selected: listed.options[0]?.id ?? null }, 'first')
   }
 
   async #ask(shown: Shown, asking: 'first' | 'on'): Promise<void> {
     this.#asked += 1
-    const mine = this.#asked
+    if (asking === 'first') this.#sought += 1
+    const [mine, sought] = [this.#asked, this.#sought]
     this.#put({ ...shown, asking, trouble: null })
-    const { opening, within, listed } = shown
-    const words = soughtIn(shown)
-    const level = within.at(-1)
-    const recent = this.#around.recent()
-    const from = [
-      ...[...listed.on].map(([source, after]) => ({ source, after })),
-      ...[...listed.late].map(source => ({ source, after: null })),
-    ]
-    const answer = await this.#around.find({
-      opening,
-      words,
-      ...(level === undefined
-        ? {}
-        : { within: { source: level.source, identity: level.identity } }),
-      ...(asking === 'on' ? { from } : {}),
-      recent,
-      used: this.#around.used(),
-    })
+    const on = [...shown.listed.on].map(([source, after]) => ({ source, after }))
+    const { answer, recent } = await this.#find(shown, asking === 'on' ? on : null)
     const now = this.#shown
     if (mine !== this.#asked || now === null) return
     if (answer.outcome !== 'succeeded') return this.#settle({ ...now, trouble: TROUBLE })
-    const before = asking === 'on' ? { ...now.listed, gaps: [] } : NOTHING_FOUND
+    const before = asking === 'on' ? now.listed : NOTHING_FOUND
     this.#settle({ ...now, listed: listedWith(before, answer.body, recent) })
+    if (asking === 'first') void this.#awaitLate(sought)
+  }
+
+  async #find(shown: Shown, from: MentionQuery['from'] | null) {
+    const { opening, within } = shown
+    const level = within.at(-1)
+    const recent = this.#around.recent()
+    const answer = await this.#around.find({
+      opening,
+      words: soughtIn(shown),
+      ...(level === undefined
+        ? {}
+        : { within: { source: level.source, identity: level.identity } }),
+      ...(from == null ? {} : { from }),
+      recent,
+      used: this.#around.used(),
+    })
+    return { answer, recent }
+  }
+
+  /** A slow source is asked beside the others, for as long as this is what is looked for. */
+  async #awaitLate(sought: number): Promise<void> {
+    for (;;) {
+      const shown = this.#shown
+      if (sought !== this.#sought || shown === null || shown.listed.late.size === 0) return
+      const late = [...shown.listed.late].map(source => ({ source, after: null }))
+      const { answer, recent } = await this.#find(shown, late)
+      const now = this.#shown
+      if (sought !== this.#sought || now === null) return
+      if (answer.outcome !== 'succeeded') return this.#put({ ...now, trouble: TROUBLE })
+      this.#choice({ ...now, listed: listedWith(now.listed, answer.body, recent) })
+    }
   }
 
   /** Nothing is chosen for the person but the first row of what is attached, until they move. */
   #settle(shown: Shown): void {
-    const { options, on, late } = shown.listed
-    const isStill = shown.isMoved && rowsOf(shown).some(({ id }) => id === shown.selected)
-    const selected = isStill ? shown.selected : (options[0]?.id ?? null)
-    const next = { ...shown, asking: null, selected, rounds: shown.rounds + 1 }
-    const isMoreToCome = late.size > 0 || (options.length === 0 && on.size > 0)
-    if (next.trouble === null && isMoreToCome && next.rounds < MOST_ROUNDS)
+    const { options, on } = shown.listed
+    const next = { ...shown, asking: null, roundsAlone: shown.roundsAlone + 1 }
+    const isMoreToCome = options.length === 0 && on.size > 0
+    if (next.trouble === null && isMoreToCome && next.roundsAlone < MOST_ROUNDS)
       return void this.#ask(next, 'on')
-    const isForgone = /\s/u.test(shown.fragment.words) && options.length === 0
-    this.#put(isForgone ? null : next)
+    this.#choice(next)
+  }
+
+  #choice(shown: Shown): void {
+    const { options, late } = shown.listed
+    const isStill = shown.isMoved && rowsOf(shown).some(({ id }) => id === shown.selected)
+    const isDone = shown.asking === null && late.size === 0
+    const isForgone = /\s/u.test(shown.fragment.words) && options.length === 0 && isDone
+    this.#put(
+      isForgone
+        ? null
+        : { ...shown, selected: isStill ? shown.selected : (options[0]?.id ?? null) },
+    )
   }
 
   #dismiss(shown: Shown): true {
@@ -245,13 +276,13 @@ export class MentionFinder {
 
   #move(shown: Shown, by: 1 | -1): boolean {
     const rows = rowsOf(shown)
-    if (rows.length === 0) return false
     const at = rows.findIndex(({ id }) => id === shown.selected)
     const isAtEnd = by === 1 && at === rows.length - 1
     if (isAtEnd && shown.listed.on.size > 0) {
-      if (shown.asking === null) void this.#ask({ ...shown, isMoved: true }, 'on')
+      if (shown.asking === null) void this.#ask({ ...shown, isMoved: rows.length > 0 }, 'on')
       return true
     }
+    if (rows.length === 0) return shown.asking !== null || shown.listed.late.size > 0
     const next = at === -1 && by === -1 ? rows.length - 1 : (at + by + rows.length) % rows.length
     this.#put({ ...shown, selected: rows[next]?.id ?? null, isMoved: true })
     return true
@@ -300,7 +331,7 @@ export class MentionFinder {
     const words = prefixOf(within)
     const fragment = { from, to: from + 1 + words.length, words }
     const next = { ...shown, fragment, within, listed: NOTHING_FOUND, selected: null }
-    void this.#ask({ ...next, isMoved: false, rounds: 0 }, 'first')
+    void this.#ask({ ...next, isMoved: false, roundsAlone: 0 }, 'first')
     this.#hands.rewrite(from + 1, to, words)
   }
 
@@ -346,7 +377,10 @@ export class MentionFinder {
   }
 
   #put(shown: Shown | null): void {
-    if (shown === null) this.#asked += 1
+    if (shown === null) {
+      this.#asked += 1
+      this.#sought += 1
+    }
     if (shown === null && this.#shown === null) return
     this.#shown = shown
     this.#menu =
@@ -356,7 +390,7 @@ export class MentionFinder {
             options: rowsOf(shown),
             selected: shown.selected,
             note: noteOf(shown),
-            isBusy: shown.asking !== null,
+            isBusy: shown.asking !== null || shown.listed.late.size > 0,
           }
     for (const listener of Array.from(this.#listeners)) listener()
   }

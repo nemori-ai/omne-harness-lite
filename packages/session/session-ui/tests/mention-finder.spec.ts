@@ -202,6 +202,62 @@ describe('what is found', () => {
     expect([w.names(), w.note()]).toEqual([['c1.ts', 'c3.ts'], null])
   })
 
+  it('goes on by itself afresh at every letter, and down goes on where nothing is found yet', async () => {
+    const w = writing()
+    const more = answered(found([], { end: { kind: 'more', after: 'p', stopped: 'time' } }))
+    const rounds = async (words: string) => {
+      const before = w.asked.length
+      w.type(words)
+      for (let round = 0; round < 9; round += 1) await w.answer(more)
+      return w.asked.length - before
+    }
+    expect([await rounds('@c'), await rounds('@ca')]).toEqual([5, 5])
+    expect(w.note()).toBe('还有更多，往下走接着找')
+    expect(w.finder.key('down')).toBe(true)
+    expect(w.asked).toHaveLength(11)
+    await w.answer(answered(found([thing('cart.ts')])))
+    expect(w.names()).toEqual(['cart.ts'])
+  })
+
+  it('asks a slow source on its own until it answers, however often it takes, or until the person stops', async () => {
+    const w = writing()
+    const late = { kind: 'unavailable', why: 'late' } as const
+    w.type('@c')
+    await w.answer(
+      answered(
+        found([thing('c1.ts')], { end: { kind: 'more', after: 'p1', stopped: 'page' } }),
+        late,
+      ),
+    )
+    for (let round = 0; round < 8; round += 1)
+      await w.answer({
+        outcome: 'succeeded',
+        body: { sources: [{ source: 'source-1', title: '便签', icon: 'note', answer: late }] },
+      })
+    expect(w.asked).toHaveLength(10)
+    expect(w.asked.at(-1)?.from).toEqual([{ source: 'source-1', after: null }])
+    expect(w.note()).toBe('还有更多，往下走接着找；便签还没答上来')
+    w.finder.key('down')
+    expect(w.asked.at(-1)?.from).toEqual([{ source: 'source-0', after: 'p1' }])
+    await w.answer({
+      outcome: 'succeeded',
+      body: {
+        sources: [
+          { source: 'source-1', title: '便签', icon: 'note', answer: found([thing('c9.ts')]) },
+        ],
+      },
+    })
+    expect(w.names()).toEqual(['c1.ts', 'c9.ts'])
+    await w.answer(answered(found([thing('c2.ts')])))
+    expect([w.names(), w.note()]).toEqual([['c1.ts', 'c9.ts', 'c2.ts'], null])
+    const stopped = writing()
+    stopped.type('@c')
+    await stopped.answer(answered(late))
+    stopped.finder.key('escape')
+    await stopped.answer(answered(late))
+    expect(stopped.asked).toHaveLength(2)
+  })
+
   it('names the place that could not be looked through, and why; it is not said that nothing was found', async () => {
     const w = writing()
     w.type('@c')
