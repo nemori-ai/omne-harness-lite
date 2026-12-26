@@ -6,6 +6,7 @@ import {
 } from '../src/main/app-protocol.ts'
 import { APP_ORIGIN, INTERNAL_ORIGIN } from '../src/main/app-url.ts'
 import { COOKIE_JAR_ORIGIN, createCookieJar } from '../src/main/cookie-jar.ts'
+import { WINDOW_STAMP } from '../src/shared/window-stamp.ts'
 import type { Logger } from '../src/main/log.ts'
 import { REQUEST_STAMP } from '../src/main/mapping.ts'
 import { PortClosedError } from '@electron-webhost/port-fetch'
@@ -46,11 +47,22 @@ function fakeElectron() {
     filter: () => filter,
     direct: (request: Request) => handler(request),
     /** Sends a request through the stamp, then to the handler. `cancelFirst` gives it up before dispatch. */
-    send(url: string, init: RequestInit = {}, cancelFirst = false, resourceType = 'xhr') {
+    send(
+      url: string,
+      init: RequestInit = {},
+      cancelFirst = false,
+      resourceType = 'xhr',
+      webContentsId?: number,
+    ) {
       const id = nextId++
       let stamped: Record<string, string> = {}
       stamp(
-        { id, resourceType, requestHeaders: Object.fromEntries(new Headers(init.headers)) },
+        {
+          id,
+          resourceType,
+          requestHeaders: Object.fromEntries(new Headers(init.headers)),
+          ...(webContentsId !== undefined && { webContentsId }),
+        },
         out => {
           stamped = out.requestHeaders
         },
@@ -100,6 +112,14 @@ const POST = { method: 'POST', headers: { 'content-type': 'application/json' }, 
 describe('应用协议：映射与来源', () => {
   it('只盯应用自己的地址', () => {
     expect(serve().filter()).toEqual({ urls: [`${APP_ORIGIN}/*`] })
+  })
+
+  it('写上是哪个窗口发的；页面自己写的那一个不算', async () => {
+    const { send, seen } = serve()
+    const forged = { headers: { [WINDOW_STAMP]: '7' } }
+    await send(`${APP_ORIGIN}/bridge/media/p/id`, forged, false, 'media', 3).answer
+    await send(`${APP_ORIGIN}/bridge/media/p/id`, forged).answer
+    expect(seen.map(({ headers }) => headers.get(WINDOW_STAMP))).toEqual(['3', null])
   })
 
   it('请求映射到内部的源，路径与查询原样', async () => {

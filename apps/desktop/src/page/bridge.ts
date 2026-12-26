@@ -17,6 +17,8 @@ import {
   readLoginStanding,
   readObserveEvent,
   readPageEvent,
+  readPartAsk,
+  readPlaysParts,
   readReport,
   readResult,
   writeAttach,
@@ -25,6 +27,8 @@ import {
   writeDetach,
   writeObserve,
 } from '../shared/wire.ts'
+import { partAnswerPath, type PartAnswer, type PartAsk } from '../shared/media-path.ts'
+import type { PlayedParts } from './played-parts.ts'
 import { sseData } from './sse.ts'
 
 export type PageBridge = ForwardingBridge & {
@@ -50,7 +54,7 @@ const retryDelayMs = (attempt: number): number => Math.min(200 * 2 ** attempt, 5
 const refusedBeforeForwarding = (response: Response): boolean =>
   response.status >= 400 && response.status < 500
 
-function pageStream(address: string, page: string) {
+function pageStream(address: string, page: string, asked: (ask: PartAsk) => void) {
   const queues = new Map<string, EventQueue>()
   const reconnected = new Set<() => void>()
   let opened: Promise<void> | undefined
@@ -60,8 +64,13 @@ function pageStream(address: string, page: string) {
     try {
       for await (const data of sseData(response)) {
         const event = readPageEvent(data)
-        const queue = event === undefined ? undefined : queues.get(event.id)
-        if (event === undefined || queue === undefined) continue
+        if (event === undefined) {
+          const ask = readPartAsk(data)
+          if (ask !== undefined) asked(ask)
+          continue
+        }
+        const queue = queues.get(event.id)
+        if (queue === undefined) continue
         if (event.last) queues.delete(event.id)
         queue.push(event.event)
       }
@@ -82,14 +91,19 @@ function pageStream(address: string, page: string) {
     broke = false
   }
 
+  function ready(): Promise<void> {
+    opened ??= open().catch((error: unknown) => {
+      opened = undefined
+      throw error
+    })
+    return opened
+  }
+
   return {
     page,
+    ready,
     async attach(id: string, queue: EventQueue): Promise<void> {
-      opened ??= open().catch((error: unknown) => {
-        opened = undefined
-        throw error
-      })
-      await opened
+      await ready()
       queues.set(id, queue)
     },
     detach: (id: string): boolean => queues.delete(id),
@@ -103,6 +117,7 @@ function pageStream(address: string, page: string) {
 export function httpChannel(
   origin: string,
   newId: () => string = () => crypto.randomUUID(),
+  parts?: PlayedParts,
 ): ForwardingChannel {
   const url = (path: string): string => new URL(path, origin).toString()
 
@@ -123,7 +138,27 @@ export function httpChannel(
     throw new Error('the forwarding layer failed')
   }
 
-  const stream = pageStream(url(BRIDGE.events), newId())
+  async function answerPart(ask: PartAsk): Promise<void> {
+    const answered: PartAnswer = (await parts?.answer(ask)) ?? { kind: 'none' }
+    await fetch(url(partAnswerPath(stream.page, ask, answered)), {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream' },
+      body: answered.kind === 'part' ? new Uint8Array(answered.bytes) : null,
+      cache: 'no-store',
+    }).catch(() => undefined)
+  }
+
+  let playsParts = false
+  const stream = pageStream(url(BRIDGE.events), newId(), ask => void answerPart(ask))
+  parts?.follow({
+    page: stream.page,
+    playsParts: () => playsParts,
+    open: () =>
+      stream.ready().then(
+        () => true,
+        () => false,
+      ),
+  })
 
   return {
     call: (request, signal) => answer(BRIDGE.call, request, signal),
@@ -151,7 +186,11 @@ export function httpChannel(
     },
     login: credentials => answer(BRIDGE.login, credentials),
     logout: () => answer(BRIDGE.logout, '{}'),
-    loginStanding: () => answer(BRIDGE.loginStanding, '{}'),
+    async loginStanding() {
+      const answered = await answer(BRIDGE.loginStanding, '{}')
+      if ('text' in answered) playsParts = readPlaysParts(answered.text)
+      return answered
+    },
     onReconnect: listener => stream.onReconnect(listener),
   }
 }

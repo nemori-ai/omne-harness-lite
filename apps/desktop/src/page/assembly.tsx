@@ -157,6 +157,7 @@ import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
+import { playedParts } from './played-parts.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
 import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
@@ -192,6 +193,7 @@ function fileViewHost(store: PageOptions['store'], viewing: boolean): FileViewUi
     pdfData: PDF_DATA,
     asleep: asleepPluginsKey,
     picks: storedText(store, FILE_VIEWS_KEY),
+    addressOf: playedParts.addressOf,
     ...(viewing || typeof indexedDB === 'undefined'
       ? {}
       : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),

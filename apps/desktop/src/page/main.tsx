@@ -8,6 +8,7 @@ import { VIEW_MARK, viewOfQuery, type ViewAsked } from '../shared/view.ts'
 import { missingAtForwarding } from '../shared/wire.ts'
 import { assembly, ownerName, pageAssembly } from './assembly.tsx'
 import { connectPageBridge, httpChannel } from './bridge.ts'
+import { playedParts } from './played-parts.ts'
 import { givenUpOver, watchConnectivity } from './connectivity.ts'
 import { keepBootTokens } from './shell/boot-tokens.ts'
 import { storedFacePreference } from './shell/face.ts'
@@ -43,7 +44,9 @@ async function viewMain(element: HTMLElement, view: ViewAsked): Promise<void> {
     frame: run => void setTimeout(run, 0),
   }).start()
   const size = createSizeController({ read: () => view.size, write: () => undefined })
-  const bridge = await connectPageBridge(httpChannel(window.location.origin))
+  const bridge = await connectPageBridge(
+    httpChannel(window.location.origin, undefined, playedParts),
+  )
   const stopPreviewLogout = bridge.loginState.subscribe(() => {
     if (['signed-out', 'signing-out'].includes(bridge.loginState.state()))
       void window.omneDesktop?.webPreview?.({ action: 'reset', id: 'logout' })
@@ -125,7 +128,9 @@ async function main(): Promise<void> {
     read: () => visual.getSnapshot().effective.size,
     write: tier => visual.actions.setSize(tier),
   })
-  const bridge = await connectPageBridge(httpChannel(window.location.origin))
+  const bridge = await connectPageBridge(
+    httpChannel(window.location.origin, undefined, playedParts),
+  )
   const stopPreviewLogout = bridge.loginState.subscribe(() => {
     if (['signed-out', 'signing-out'].includes(bridge.loginState.state()))
       void window.omneDesktop?.webPreview?.({ action: 'reset', id: 'logout' })

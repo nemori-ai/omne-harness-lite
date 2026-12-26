@@ -1,6 +1,7 @@
 import { InlineNotice, LoadingState } from '@omne-harness/ui-kit'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react'
 import type { SourceRead } from '@omne-harness/file-view-contract'
+import type { AddressOf } from '../host.ts'
 import type { FileViewGiven } from '../view-point.ts'
 import { sizeWords } from '../model/size-words.ts'
 import { useKeepWords } from './fallback-preview.tsx'
@@ -17,9 +18,17 @@ const LOST: Readonly<Record<Lost['kind'], string>> = {
   unreadable: '读不到这个文件',
 }
 
-type PlayerProps = Readonly<{ kind: 'audio' | 'video'; name: string; url: string }>
+type PlayerProps = Readonly<{
+  kind: 'audio' | 'video'
+  name: string
+  url: string
+  /** Told that no more of it came, which says nothing of what it holds. */
+  cutOff?: () => void
+}>
 
-function Player({ kind, name, url }: PlayerProps) {
+const NOT_THERE = { kind: 'unreadable', reason: '连不上' } as const
+
+function Player({ kind, name, url, cutOff }: PlayerProps) {
   const [isUnplayable, setUnplayable] = useState(false)
   const keep = useKeepWords()
   if (isUnplayable) return <p role="status">{`这里放不出这个文件${keep}`}</p>
@@ -28,7 +37,10 @@ function Player({ kind, name, url }: PlayerProps) {
     preload: 'metadata',
     'aria-label': name,
     src: url,
-    onError: () => setUnplayable(true),
+    onError: ({ currentTarget }: SyntheticEvent<HTMLMediaElement>) => {
+      if (cutOff !== undefined && currentTarget.error?.code === 2) cutOff()
+      else setUnplayable(true)
+    },
   } as const
   return kind === 'audio' ? (
     <audio className="omne-media-audio" {...given} />
@@ -50,40 +62,57 @@ function StoppedAt({ lost, again }: Readonly<{ lost: Lost; again: () => void }>)
   )
 }
 
-/** Plays from an address of the host that reads the file a part at a time. */
+type Address = ReturnType<AddressOf>
+type Way =
+  | Readonly<{ kind: 'asking' }>
+  | Readonly<{ kind: 'none' }>
+  | Readonly<{ kind: 'address'; url: string }>
+const ASKING: Way = { kind: 'asking' }
+
+/** Plays from an address of the host that reads the file a part at a time; from all of it where the host has none. */
 function FromAddress({
   kind,
   given,
-}: Readonly<{ kind: PlayerProps['kind']; given: FileViewGiven }>) {
-  const { file, read, host } = given
+  addressOf,
+}: Readonly<{ kind: PlayerProps['kind']; given: FileViewGiven; addressOf: AddressOf }>) {
+  const { file, read } = given
   const { identity, version, name, mediaType, bytes } = file
   const [lost, setLost] = useState<Lost | null>(null)
-  const [url, setUrl] = useState<string | null>(null)
+  const [way, setWay] = useState<Way>(ASKING)
   const [tries, setTries] = useState(0)
-  const { addressOf } = host
   useEffect(() => {
-    if (addressOf === undefined) return undefined
+    let live = true
     setLost(null)
-    const address = addressOf({
+    const address: Address = addressOf({
       mediaType,
       bytes,
       read: async range => {
-        const answer = await read(range).catch(
-          () => ({ kind: 'unreadable', reason: '连不上' }) as const,
-        )
+        const answer = await read(range).catch(() => NOT_THERE)
         if (answer.kind === 'read') return answer.bytes
-        setLost(answer)
+        if (live) setLost(answer)
         return null
       },
     })
-    setUrl(address.url)
+    if (address === null) {
+      setWay({ kind: 'none' })
+      return undefined
+    }
+    void address.ready.then(isReady => {
+      if (!live) return
+      if (isReady) setWay({ kind: 'address', url: address.url })
+      else setLost(NOT_THERE)
+    })
     return () => {
+      live = false
       address.close()
-      setUrl(null)
+      setWay(ASKING)
     }
   }, [addressOf, identity, version, mediaType, bytes, tries])
   if (lost !== null) return <StoppedAt lost={lost} again={() => setTries(tries + 1)} />
-  return url === null ? null : <Player kind={kind} name={name} url={url} />
+  if (way.kind === 'none') return <FromAllOfIt kind={kind} given={given} />
+  return way.kind === 'asking' ? null : (
+    <Player kind={kind} name={name} url={way.url} cutOff={() => setLost(NOT_THERE)} />
+  )
 }
 
 function FromAllOfIt({
@@ -92,21 +121,26 @@ function FromAllOfIt({
 }: Readonly<{ kind: PlayerProps['kind']; given: FileViewGiven }>) {
   const { file, read } = given
   const { name, mediaType, bytes: size, identity, version } = file
+  const isTooLarge = size > PLAYED_WHOLE
+  const keep = useKeepWords()
   const [answer, setAnswer] = useState<SourceRead | null>(null)
   const [tries, setTries] = useState(0)
   useEffect(() => {
+    if (isTooLarge) return undefined
     let live = true
     setAnswer(null)
     void read({ from: 0, to: size })
-      .catch(() => ({ kind: 'unreadable', reason: '连不上' }) as const)
+      .catch(() => NOT_THERE)
       .then(got => {
         if (live) setAnswer(got)
       })
     return () => {
       live = false
     }
-  }, [identity, version, size, tries])
+  }, [identity, version, size, isTooLarge, tries])
   const again = useCallback(() => setTries(count => count + 1), [])
+  if (isTooLarge)
+    return <p role="status">{`这个文件有 ${sizeWords(size)}，在这里放不了这么大的${keep}`}</p>
   if (answer === null) return <LoadingState label="正在读文件…" />
   if (answer.kind !== 'read') return <StoppedAt lost={answer} again={again} />
   return <OfBytes kind={kind} name={name} bytes={answer.bytes} mediaType={mediaType} />
@@ -126,13 +160,10 @@ export function PlayedFile({
   kind,
   given,
 }: Readonly<{ kind: PlayerProps['kind']; given: FileViewGiven }>) {
-  const { file, host } = given
-  const keep = useKeepWords()
-  const isTooLarge = useMemo(() => file.bytes > PLAYED_WHOLE, [file.bytes])
-  if (host.addressOf !== undefined) return <FromAddress kind={kind} given={given} />
-  return isTooLarge ? (
-    <p role="status">{`这个文件有 ${sizeWords(file.bytes)}，在这里放不了这么大的${keep}`}</p>
-  ) : (
+  const { addressOf } = given.host
+  return addressOf === undefined ? (
     <FromAllOfIt kind={kind} given={given} />
+  ) : (
+    <FromAddress kind={kind} given={given} addressOf={addressOf} />
   )
 }

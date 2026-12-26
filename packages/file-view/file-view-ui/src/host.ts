@@ -16,14 +16,15 @@ export type RunDocument = (
 /** Where the host serves pdf.js's character maps and standard fonts, for PDFs that do not embed their fonts. */
 export type PdfData = Readonly<{ cMapUrl: string; standardFontDataUrl: string }>
 
-/** An address of this window alone that reads a part of a file when a part of it is asked for. */
+/** An address of this window alone that reads a part of a file when a part of it is asked for; null where there is none
+ * to be had now. `ready` tells once it can be played from, or that it cannot. */
 export type AddressOf = (
   played: Readonly<{
     mediaType: string
     bytes: number
     read: (range: FileRange) => Promise<Uint8Array | null>
   }>,
-) => Readonly<{ url: string; close: () => void }>
+) => Readonly<{ url: string; ready: Promise<boolean>; close: () => void }> | null
 
 /** What the host can do for a view. An ability it lacks is a control that is not drawn. */
 export type FileViewHost = Readonly<{
@@ -33,7 +34,6 @@ export type FileViewHost = Readonly<{
   addressOf?: AddressOf
 }>
 
-/** A plugin the tenant holds that would draw this kind of file, and why it does not now. */
 export type AsleepPlugin = Readonly<{ name: string }> &
   (
     | Readonly<{ kind: 'loading' }>
@@ -41,7 +41,6 @@ export type AsleepPlugin = Readonly<{ name: string }> &
     | Readonly<{ kind: 'failed'; reason: string | null }>
   )
 
-/** `rest`: whether these are all there are, or that is still being read, or cannot be. */
 export type AsleepRead = Readonly<{
   plugins: readonly AsleepPlugin[]
   rest: 'known' | 'reading' | 'unread'
