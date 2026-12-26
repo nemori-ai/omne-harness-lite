@@ -160,6 +160,9 @@ describe('a mark', () => {
     expect(lets()).toEqual(['s'])
     world.change('d', PERSON, adds(workspace('let')))
     expect(lets()).toEqual(['s', 'let'])
+    // An agent may say of what it attached that it can be written, and opens nothing in the marked place by that.
+    expect(world.change('d', AGENT, { readonly: [{ id: m(3), readonly: false }] })).toBe('done')
+    expect(lets()).toEqual(['s', 'let'])
     // Attached already, and said again by a person to be written.
     world.change('d', PERSON, { readonly: [{ id: m(3), readonly: false }] })
     expect(lets()).toEqual(['s', 'let', 'later'])

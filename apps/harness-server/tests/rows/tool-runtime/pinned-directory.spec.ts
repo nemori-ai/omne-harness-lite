@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import { workingDirectorySchema } from '@omne-harness/session-adapters'
@@ -13,6 +13,7 @@ import type { Contribution, ResourceKind } from '@omne-harness/drb-contract'
 import { withinScope, type FilesScope } from '@omne-harness/execution-environment-contract'
 import { pinnedFiles, type ToolCallRoot } from '@omne-harness/tool-contract'
 import { directoryInDrb } from '../../../src/entry/tool-requests.ts'
+import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { admittedDirectory } from '../../../src/rows/tool-runtime/call-standing.ts'
 import { createReleaseEnvironment } from '../../../src/rows/tool-runtime/environment.ts'
 import { callKeyOf, toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
@@ -247,8 +248,8 @@ describe('a call with several roots', () => {
                 : {
                     kind: 'registered',
                     resource: {
-                      contributes: async (ref: unknown) => {
-                        asked.push([name, ref])
+                      contributes: async (ref: unknown, asker: unknown) => {
+                        asked.push([name, ref, asker])
                         return contributes()
                       },
                     } as unknown as ResourceKind,
@@ -258,7 +259,13 @@ describe('a call with several roots', () => {
         { principal: 'work', tenant: TENANT, request: { directory: pinned } },
       )
     expect(await admitted(async () => gives(SHOP))).toEqual(into(pinned))
-    expect(asked).toEqual([['test.page', { kind: 'test.page', identity: 'p1' }]])
+    expect(asked).toEqual([
+      [
+        'test.page',
+        { kind: 'test.page', identity: 'p1' },
+        { tenant: drbTenantOf(TENANT), principal: 'work' },
+      ],
+    ])
     for (const answer of [
       async () => gives(join(base, 'elsewhere')),
       async () => ({ roots: [], layer: [] }),
@@ -269,6 +276,15 @@ describe('a call with several roots', () => {
         standing: [BLOG],
         writes: [BLOG],
       })
+    // One that never answers is not waited for, nor taken to have said yes.
+    vi.useFakeTimers()
+    try {
+      const late = admitted(() => new Promise(() => {}))
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(reachOf(await late, BLOG, SHOP)).toEqual({ standing: [BLOG], writes: [BLOG] })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('is never let into a directory of a block written before a place said what it is: nobody can be asked, whatever the owners would say', async () => {

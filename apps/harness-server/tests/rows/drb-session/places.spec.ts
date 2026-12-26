@@ -306,6 +306,27 @@ describe('the marks a session keeps from elsewhere', () => {
     expect(writable([{ ...mark, freed: true }])).toEqual([true, true])
   })
 
+  it('keep every directory they are of from being written, also one that another of them lets be', () => {
+    const at = { files: { write: '/app' }, places: [], writes: ['/app'] }
+    const outer = {
+      mark: `${DRB}/m1#1`,
+      name: 'ref',
+      roots: [{ root: '/app/ref' }],
+      lets: ['/app/ref/in/deep', '/app/ref/free'],
+    }
+    const two = {
+      mark: `${DRB}/m2#1`,
+      name: 'two',
+      roots: [{ root: '/app/ref/in' }, { root: '/app/more' }],
+    }
+    const { files } = withheld(at, [outer, two], DRB)
+    const writes = ['/app/x', '/app/ref/free/x', '/app/ref/x', '/app/ref/in/deep/x', '/app/more/x']
+    expect(writes.filter(path => withinScope(files, 'write', path, 'posix'))).toEqual([
+      '/app/x',
+      '/app/ref/free/x',
+    ])
+  })
+
   it('say which directory, why it is and what to change instead, as long as nothing in it may be written', () => {
     const why = { why: 'its work is in a copy', instead: '/copy' }
     const marks = [{ ...from(1), roots: [{ root: '/src', ...why }] }]
