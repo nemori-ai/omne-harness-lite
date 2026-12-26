@@ -233,7 +233,8 @@ function Panel({
           )}
           {place === null ? null : (
             <span className="omne-sessions-new-place" aria-hidden="true">
-              {place.words}
+              <span>{place.words}</span>
+              {place.others === undefined ? null : ` ${place.others}`}
             </span>
           )}
         </Button>

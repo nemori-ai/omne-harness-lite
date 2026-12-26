@@ -66,7 +66,7 @@ describe('what new sessions start with', () => {
     const device = texts()
     await attachedAll(device)
     const w = await world(attachedHere([shop]), { texts: device, open: false })
-    expect(document.querySelector('.omne-sessions-new-place')?.textContent).toBe('shop 等 3 个')
+    expect(document.querySelector('.omne-sessions-new-place')?.textContent).toBe('shop +2')
     expect(screen.getByRole('button', { name: /^新建会话/u }).title).toBe(
       '新会话会带上：shop（主工作区）、docs、api（只读）',
     )

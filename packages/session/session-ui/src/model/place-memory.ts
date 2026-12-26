@@ -104,7 +104,9 @@ export function startOfOne(place: KeptPlace): CreatePlace {
 
 const isRead = (item: KeptItem): boolean => 'readonly' in item && item.readonly === true
 
-export function placeSaid(place: KeptPlace): Readonly<{ words: string; hint: string }> | null {
+export function placeSaid(
+  place: KeptPlace,
+): Readonly<{ words: string; others?: string; hint: string }> | null {
   const items = itemsOf(place)
   const [main, ...others] = items
   if (main === undefined) return null
@@ -115,7 +117,8 @@ export function placeSaid(place: KeptPlace): Readonly<{ words: string; hint: str
     return said.length === 0 ? item.name : `${item.name}（${said.join('，')}）`
   })
   return {
-    words: `${main.name} 等 ${String(items.length)} 个`,
+    words: main.name,
+    others: `+${String(others.length)}`,
     hint: `新会话会带上：${each.join('、')}`,
   }
 }

@@ -208,7 +208,7 @@
     "packages/session/session-ui/src/view/preview.tsx | 回到 {children}": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place.words}": {
+    "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place.words} ${…}": {
       "primary": 1
     },
     "packages/session/session-ui/src/view/side-frame.tsx | {seat} {name}": {

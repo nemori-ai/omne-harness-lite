@@ -37,11 +37,15 @@
     min-width: 0;
   }
   .omne-sessions-new-place {
+    display: flex;
     min-width: 0;
-    overflow: hidden;
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
-    text-overflow: ellipsis;
+    white-space: pre;
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
   .omne-sessions-new-place-choice,
   .omne-sessions-new-agent-choice {
