@@ -271,13 +271,6 @@
   .omne-code-signs {
     width: var(--omne-space-inline);
   }
-  .omne-file-pointing {
-    position: fixed;
-    z-index: var(--omne-layer-menu);
-    border-radius: var(--omne-radius-control);
-    background: var(--omne-surface-overlay);
-    box-shadow: var(--omne-elevation-overlay);
-  }
   .omne-code-signs .cm-gutterElement {
     display: flex;
     justify-content: center;

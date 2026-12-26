@@ -1,5 +1,5 @@
+import { linesOfReading } from '@omne-harness/ui-kit'
 import { useCallback, useMemo } from 'react'
-import { linesOfReading } from '../model/lines-of-reading.ts'
 import { jsonLayout } from '../model/json-layout.ts'
 import type { Chosen } from '../view-point.ts'
 import { CodeView } from './code-view.tsx'

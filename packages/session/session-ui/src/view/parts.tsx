@@ -19,7 +19,7 @@ import {
   Prose,
   StateWord,
 } from '@omne-harness/ui-kit'
-import { memo, useContext, useState, type ReactNode } from 'react'
+import { memo, useContext, useMemo, useState, type ReactNode } from 'react'
 import type { CallSaid } from '../model/call-controls.ts'
 import { OthersChanged } from './others-changed.tsx'
 import { callPreview } from '../model/call-preview.ts'
@@ -35,6 +35,8 @@ import {
 import { CallTranscript } from './call-transcript.tsx'
 import { PreviewContext } from './preview.tsx'
 import { SawLine } from './looking-chip.tsx'
+import type { SaidBy } from '../model/said-passages.ts'
+import { SaidMessageContext, SaidPassage } from './said-passage.tsx'
 import { NO_MENTIONS, SaidMentionsContext, SaidWords } from './said-words.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
@@ -392,7 +394,11 @@ function BubblePart({
   const onLink = linked ? preview?.openLink : undefined
   switch (part.kind) {
     case 'text':
-      return <SaidWords text={part.text} live={live} onLink={onLink} />
+      return (
+        <SaidPassage block={part.block} text={part.text}>
+          <SaidWords text={part.text} live={live} onLink={onLink} />
+        </SaidPassage>
+      )
     case 'named':
       return (
         <Disclosure label={`引用了 ${part.name}`}>
@@ -579,11 +585,16 @@ function Message({
 }) {
   const drawer = useContext(PartDrawContext)
   const part = messagePart(item.role)
+  const id = item.live || sending !== undefined ? undefined : item.message
+  const by: SaidBy = item.role === 'user' ? 'user' : 'assistant'
+  const said = useMemo(() => (id === undefined ? null : { id, by }), [id, by])
   const content = (
     <>
-      <SaidMentionsContext.Provider value={item.mentions ?? NO_MENTIONS}>
-        <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
-      </SaidMentionsContext.Provider>
+      <SaidMessageContext.Provider value={said}>
+        <SaidMentionsContext.Provider value={item.mentions ?? NO_MENTIONS}>
+          <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
+        </SaidMentionsContext.Provider>
+      </SaidMessageContext.Provider>
       <SawLine saw={item.saw} />
       {sending?.note}
     </>

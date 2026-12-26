@@ -269,15 +269,18 @@ export function saySelectionAsBrowsersDo(page: Page): void {
   const say = page.dispatchEvent.bind(page)
   let told = chosen()
   let isTelling = false
+  let isSaying = false
   const tell = (event: Event) => (): void => {
     isTelling = false
     const now = chosen()
     if (now.every((each, at) => each === told[at])) return
     told = now
+    isSaying = true
     say(event)
+    isSaying = false
   }
   page.dispatchEvent = event => {
-    if (event.type !== 'selectionchange') return say(event)
+    if (isSaying || event.type !== 'selectionchange') return say(event)
     if (!isTelling) setTimeout(tell(new Event(event.type)))
     isTelling = true
     return true

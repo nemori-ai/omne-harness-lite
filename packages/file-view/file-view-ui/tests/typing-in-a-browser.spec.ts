@@ -578,7 +578,7 @@ describe('typing in a file while others change it', () => {
 
 describe('what is chosen in a file, for an agent to be pointed at (FV-11)', () => {
   const pointed = (page: Page) => page.evaluate(() => window.lab.pointed())
-  const beside = (page: Page) => page.locator('.omne-file-pointing button')
+  const beside = (page: Page) => page.locator('.omne-beside-chosen button')
 
   it('a press on the number of a line takes it, and a drag the lines it passes; the button stands beside them', async () => {
     const page = await opened()

@@ -99,6 +99,7 @@ import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
+import { PointAtSaid } from './said-passage.tsx'
 import { useShownEntry, useShownSide } from './shown-entry.ts'
 import { sessionBackdrop, sessionHeader, sessionHeaderTitle, sessionTranscript } from '../parts.ts'
 
@@ -845,10 +846,9 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const found = useShownEntry(epoch, scroller, entries, loaded, startOf, {
-    further,
-    load: loadOlder,
-  })
+  const back = { further, load: loadOlder }
+  const rowSaying = useCallback((message: string) => rowOfMessage(committed, message), [committed])
+  const found = useShownEntry(epoch, scroller, entries, loaded, startOf, back, rowSaying)
   const shown = useShownOnce(loaded)
   const notice = noticeOf(waiting, driver, shown, retried, queue, failure)
   const earlier = useContext(EarlierSessionContext)
@@ -914,10 +914,14 @@ function Conversation({
   return (
     <>
       {transcript}
+      <PointAtSaid within={scroller} />
       <WayToEnd away={follow.away} toEnd={follow.toEnd} />
     </>
   )
 }
+
+const rowOfMessage = (items: readonly Item[], message: string): string | null =>
+  items.find(item => item.kind === 'message' && item.message === message)?.key ?? null
 
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 

@@ -74,6 +74,7 @@ export { StatusPill } from './patterns/ai/status-pill.tsx'
 export { FACT_INK, FACT_TONE, type Fact, type Tone } from './patterns/ai/tone.ts'
 export { TraceRow, TraceRows, type TraceState, type TraceStatus } from './patterns/ai/trace.tsx'
 export { ValuePill } from './patterns/ai/value-pill.tsx'
+export { BesideChosen } from './patterns/beside-chosen.tsx'
 export { ChoiceList, ChoiceRow } from './patterns/choice-list.tsx'
 export { CommandPalette, type PaletteItem } from './patterns/command-palette.tsx'
 export { CodeSurface } from './patterns/code-surface.tsx'
@@ -134,6 +135,7 @@ export {
 } from './patterns/time.ts'
 
 export { Diagram } from './prose/diagram.tsx'
+export { linesChosen, linesOfReading, type LineRange } from './prose/chosen-lines.ts'
 export { pieceMark, Prose, type ProseProps } from './prose/prose.tsx'
 export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 

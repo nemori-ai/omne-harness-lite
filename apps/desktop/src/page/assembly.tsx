@@ -442,6 +442,7 @@ function pageModules(
       personalSettings: assetsPersonalSettings,
       preferences: accountPreferencesKey,
       sessionsWaiting: sessionsWaitingKey,
+      passages: 'session.passages',
       ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, MESSAGE_DRAFTS_DATABASE) } : {}),
       ...leaving,
     }),

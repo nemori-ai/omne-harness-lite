@@ -1,5 +1,5 @@
+import { linesChosen } from '@omne-harness/ui-kit'
 import { useEffect, type RefObject } from 'react'
-import { linesOfReading } from '../model/lines-of-reading.ts'
 import type { Chosen } from '../view-point.ts'
 
 const HEADINGS = 'h1, h2, h3, h4, h5, h6'
@@ -38,7 +38,7 @@ export function useChosenReading(
         return
       }
       hasChosen = true
-      const lines = linesOfReading(source, text)
+      const lines = linesChosen(source, range.getRangeAt(0))
       const place = lines === null ? headingOver(current, range.getRangeAt(0).startContainer) : null
       choose({
         text,

@@ -4,13 +4,16 @@ import type { Pointed } from './words.ts'
 const MOST_LINES = 200
 const MOST_CHARACTERS = 8000
 
-const linesShown = ({ from, to }: Readonly<{ from: number; to: number }>): string =>
+export const linesShown = ({ from, to }: Readonly<{ from: number; to: number }>): string =>
   from === to ? `:${String(from)}` : `:${String(from)}-${String(to)}`
 
-const isQuoted = (text: string): boolean =>
+/** What was chosen, as it goes along; what is too long is told by where it is. */
+export const quoteOf = (text: string, drafted: boolean): Pick<Pointed, 'quote' | 'isTooLong'> =>
   text.length <= MOST_CHARACTERS && text.split('\n').length <= MOST_LINES
+    ? { quote: { text, drafted } }
+    : { isTooLong: true }
 
-/** A file on show, or what is chosen in it, as a thing to point at: what is too long to quote is told by where it is. */
+/** A file on show, or what is chosen in it, as a thing to point at. */
 export function pointedFile(
   { source, identity, shown, within = null }: FileMention,
   { version, chosen }: Pick<SeenFile, 'version' | 'chosen'>,
@@ -23,6 +26,6 @@ export function pointedFile(
     shown: `@${shown}${lines === undefined ? '' : linesShown(lines)}`,
     ...(lines === undefined ? {} : { lines }),
     ...(place === undefined ? {} : { place }),
-    ...(isQuoted(text) ? { quote: { text, drafted: isDrafted } } : { isTooLong: true }),
+    ...quoteOf(text, isDrafted),
   }
 }

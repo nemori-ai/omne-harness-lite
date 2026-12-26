@@ -126,7 +126,7 @@ import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
 import type { ChangedFiles } from './model/pointing-ports.ts'
-import { providedPointing, withPointing } from './pointing-module.tsx'
+import { providedPointing } from './pointing-module.tsx'
 import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
@@ -186,6 +186,7 @@ export type SessionUiOptions = Readonly<{
   preferences?: ServiceKey<AccountPreferences>
   changedFiles?: ServiceKey<ChangedFiles>
   drafts?: DeviceDrafts
+  passages?: string
   leaving?: (allKept: () => Promise<boolean>) => () => void
 }>
 
@@ -882,8 +883,8 @@ const apply = (
   const modelAsk = providedModelChoiceAsk(provide)
   hintBackground(shell, background)
   const looking = lookingChoiceOf(shell, options, listReads, taken)
-  const ports = providedPointing(shell, provide, placed.picking, listReads.changedFiles, keys)
-  const around = withPointing(looking, ports, keys.around)
+  const said = { ...keys, looking, focus, passages: options.passages }
+  const around = providedPointing(shell, provide, placed.picking, listReads.changedFiles, said)
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)

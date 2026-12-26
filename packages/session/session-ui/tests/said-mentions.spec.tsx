@@ -136,8 +136,8 @@ describe('what a person pointed at, in the conversation', () => {
 
   it.each([
     ['gone', async () => 'gone' as const, '已不在'],
-    ['none that can', async () => 'cannot' as const, '现在打不开这一种'],
-    ['an opener that breaks', async () => Promise.reject(new Error('broken')), '现在打不开这一种'],
+    ['one that cannot now', async () => 'cannot' as const, '现在打不开'],
+    ['an opener that breaks', async () => Promise.reject(new Error('broken')), '现在打不开'],
     ['no opener for its source', undefined, '现在打不开这一种'],
   ])('%s: it still stands there, and pressing it says so', async (_, opener, words) => {
     const w = await said(opener)

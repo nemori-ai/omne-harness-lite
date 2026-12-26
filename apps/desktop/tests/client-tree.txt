@@ -1017,6 +1017,8 @@ system
       session.mention-open  [keyed-one]
         media.delivered
           media-ui#1  [effective]
+        session.passages
+          session-ui#1  [effective]
         workspace
           workspace-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]

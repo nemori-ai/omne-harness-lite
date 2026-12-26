@@ -247,6 +247,7 @@ export async function mountModule(
     readonly personalSettings?: SessionUiOptions['personalSettings']
     readonly drafts?: SessionUiOptions['drafts']
     readonly leaving?: SessionUiOptions['leaving']
+    readonly passages?: string
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -267,6 +268,7 @@ export async function mountModule(
         : { personalSettings: options.personalSettings }),
       ...(options.drafts === undefined ? {} : { drafts: options.drafts }),
       ...(options.leaving === undefined ? {} : { leaving: options.leaving }),
+      ...(options.passages === undefined ? {} : { passages: options.passages }),
       ...(options.passedOnCall === undefined ? {} : { passedOnCall: options.passedOnCall }),
     }),
   )

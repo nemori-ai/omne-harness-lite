@@ -1,6 +1,5 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { linesOfReading } from '../src/model/lines-of-reading.ts'
 import { storedLines } from '../src/model/stored-lines.ts'
 
 const text = (...lines: string[]) => lines.map(line => `${line}\n`).join('')
@@ -72,16 +71,4 @@ describe('the lines of what is chosen are those of the version its source keeps 
       ),
     )
   })
-})
-
-describe('what is read finds its lines in the source only when it stands there once', () => {
-  const SOURCE = '# 折扣\n\n满 **100** 减 [20](a.md)，\n每单一次。\n\n- 满 50 不减\n- 每单一次\n'
-  it.each([
-    ['满 100 减', { from: 3, to: 3 }],
-    ['折扣\n满 100', { from: 1, to: 3 }],
-    ['满 50 不减', { from: 6, to: 6 }],
-    ['每单一次', null],
-    ['没有这句', null],
-    ['。', null],
-  ])('%j', (words, lines) => expect(linesOfReading(SOURCE, words)).toEqual(lines))
 })

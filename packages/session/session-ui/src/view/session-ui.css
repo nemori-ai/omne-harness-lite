@@ -1706,6 +1706,9 @@
   .omne-message-body[data-role='user'] .omne-pointed {
     background: var(--omne-surface-overlay);
   }
+  .omne-said-passage {
+    display: contents;
+  }
   .omne-pointed-said {
     margin-inline-start: var(--spacing);
     color: var(--omne-ink-muted);

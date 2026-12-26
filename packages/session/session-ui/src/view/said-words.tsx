@@ -9,7 +9,7 @@ export const NO_MENTIONS: readonly SaidMention[] = []
 /** The things the person pointed at in the message these words are of. */
 export const SaidMentionsContext = createContext(NO_MENTIONS)
 
-const SAID = { gone: '已不在', cannot: '现在打不开这一种' } as const
+const SAID = { gone: '已不在', cannot: '现在打不开', nobody: '现在打不开这一种' } as const
 
 /** Opens what was pointed at as it is now, at the lines that were pointed at. */
 function SaidChip({ mention }: Readonly<{ mention: SaidMention }>) {
@@ -19,7 +19,7 @@ function SaidChip({ mention }: Readonly<{ mention: SaidMention }>) {
   const { shown, lines, quote } = mention
   const open = async (): Promise<void> => {
     say(null)
-    const answer = (await pointing?.open(mention)) ?? 'cannot'
+    const answer = (await pointing?.open(mention)) ?? 'nobody'
     if (answer !== 'opened') return say(SAID[answer])
     preview?.showPointed(mention)
   }

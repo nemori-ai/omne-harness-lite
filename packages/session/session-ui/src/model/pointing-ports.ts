@@ -23,9 +23,12 @@ export type PointingPorts = Readonly<{
   /** Points at it, and tells the person when it could not be. */
   point: (things: readonly Pointed[]) => void
   open: OpenMention
+  /** What the source of what was said here is called; none where there is none. */
+  passages?: string | undefined
 }>
 
-export type OpenMention = (mention: SaidMention) => Promise<MentionOpened>
+/** `nobody`: there is none who opens this kind now. */
+export type OpenMention = (mention: SaidMention) => Promise<MentionOpened | 'nobody'>
 
 const MOST_USED = 5
 
@@ -82,8 +85,10 @@ export const pointingPorts = (
   desk: PointingDesk,
   tell: (why: string) => void,
   open: OpenMention,
+  passages?: string,
 ): PointingPorts => ({
   open,
+  passages,
   desk,
   point: things => {
     const done = desk.point(things)
