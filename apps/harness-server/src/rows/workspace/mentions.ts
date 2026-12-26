@@ -28,24 +28,23 @@ async function attachable(
   const catalog = ctx.get(workspaceCatalogKey, false)
   const listed = await catalog?.list(access)
   if (catalog === undefined || listed?.kind !== 'read') return null
-  const found: Attachable[] = []
-  const left = listed.value.values()
+  const found: (readonly Attachable[])[] = listed.value.map(() => [])
+  const left = listed.value.entries()
   const work = async (): Promise<void> => {
-    for (const { workspace } of left) {
+    for (const [at, { workspace }] of left) {
       if (signal.aborted) return
       const text = workspaceCodec.encode(workspace)
       const view = await catalog.describe(access, workspace)
       if (!text.ok || view.kind !== 'read') continue
-      for (const { instance, availability } of view.value.instances) {
-        if (availability.kind !== 'available') continue
+      found[at] = view.value.instances.flatMap(({ instance, availability }) => {
+        if (availability.kind !== 'available') return []
         const { directory } = availability
-        const name = nameOfDirectory(directory)
-        found.push({ workspace: text.value, instance, name, directory })
-      }
+        return [{ workspace: text.value, instance, name: nameOfDirectory(directory), directory }]
+      })
     }
   }
   await Promise.all(Array.from({ length: DESCRIBED_AT_ONCE }, work))
-  return signal.aborted ? null : found
+  return signal.aborted ? null : found.flat()
 }
 
 async function canAttach(
