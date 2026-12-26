@@ -30,22 +30,23 @@ async function recordOf(ctx: Context, at: WorkAt): Promise<WorkRead> {
   return work === undefined || 'failure' in work ? 'unavailable' : work.ok
 }
 
+const portOf = (ctx: Context, principal: unknown): WorkPort =>
+  createWorkPort({
+    read: at => recordOf(ctx, at),
+    accept: async input => sessionsPortDeps(ctx).accept()?.({ principal, ...input }) ?? AWAY,
+    fate: async input => inputFateRead(ctx)()?.({ principal, ...input }) ?? AWAY,
+    cancelRun: async input => {
+      const { tenant, session } = input
+      const issued = await ctx
+        .get(sessionWorkPrincipalsKey, false)
+        ?.forSession({ actor: 'maintainer', tenant, session })
+      if (issued === undefined || 'failure' in issued) return AWAY
+      return cancelRunOf(ctx)()?.({ principal: issued.ok, ...input }) ?? AWAY
+    },
+  })
+
 /** The provider of `sessionWorkPort`, over the sessions wherever they are held. */
 export class SessionWorkPortProvider extends SessionWorkPortService {
-  of(principal: unknown): WorkPort {
-    const { ctx } = this
-    return createWorkPort({
-      read: at => recordOf(ctx, at),
-      accept: async input => sessionsPortDeps(ctx).accept()?.({ principal, ...input }) ?? AWAY,
-      fate: async input => inputFateRead(ctx)()?.({ principal, ...input }) ?? AWAY,
-      cancelRun: async input => {
-        const { tenant, session } = input
-        const issued = await ctx
-          .get(sessionWorkPrincipalsKey, false)
-          ?.forSession({ actor: 'maintainer', tenant, session })
-        if (issued === undefined || 'failure' in issued) return AWAY
-        return cancelRunOf(ctx)()?.({ principal: issued.ok, ...input }) ?? AWAY
-      },
-    })
-  }
+  // Not a method: `this.ctx` of a method is the scope of whoever calls it, and only this one has the principals.
+  readonly of = (principal: unknown): WorkPort => portOf(this.ctx, principal)
 }

@@ -166,7 +166,7 @@ export abstract class SessionWorkPortService extends Service {
     super(ctx, SessionWorkPortService.provide)
   }
   /** What is sent and asked after is so on behalf of `principal`. */
-  abstract of(principal: unknown): WorkPort
+  abstract readonly of: (principal: unknown) => WorkPort
 }
 export const sessionWorkPortKey = SessionWorkPortService.provide
 

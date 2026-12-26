@@ -957,7 +957,7 @@ export declare const sessionWorkPrincipalsKey = "sessionWorkPrincipals";
 export declare abstract class SessionWorkPortService extends Service {
     static readonly provide = "sessionWorkPort";
     constructor(ctx: Context);
-    abstract of(principal: unknown): WorkPort;
+    abstract readonly of: (principal: unknown) => WorkPort;
 }
 export declare const sessionWorkPortKey = "sessionWorkPort";
 export declare abstract class SessionPrincipalBindingsService extends Service implements SessionPrincipalBindingSource {
