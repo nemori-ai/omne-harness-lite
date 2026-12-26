@@ -135,7 +135,7 @@ export {
 } from './patterns/time.ts'
 
 export { Diagram } from './prose/diagram.tsx'
-export { linesChosen, linesOfReading, type LineRange } from './prose/chosen-lines.ts'
+export { linesChosen, linesOfReading, rangeWithin, type LineRange } from './prose/chosen-lines.ts'
 export { pieceMark, Prose, type ProseProps } from './prose/prose.tsx'
 export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 

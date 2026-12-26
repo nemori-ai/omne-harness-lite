@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { linesChosen, linesOfReading, Prose } from '../src/index.ts'
+import { linesChosen, linesOfReading, Prose, rangeWithin } from '../src/index.ts'
 
 afterEach(cleanup)
 
@@ -69,6 +69,24 @@ describe('what is chosen in what is drawn is from these lines of its source', ()
     expect(lines(0, text.indexOf('  go'))).toEqual({ from: 4, to: 4 })
     expect(lines(text.lastIndexOf('if'), text.length)).toEqual({ from: 7, to: 7 })
     expect(lines(0, 5, second!)).toEqual({ from: 13, to: 13 })
+  })
+
+  it('a last paragraph chosen whole ends, as browsers have it, before what comes next: that is still within', () => {
+    document.body.innerHTML =
+      '<div id="a"><p>one</p><p>two</p></div><p hidden>not seen</p><div id="b"><p>three</p></div>'
+    const [a, b] = [document.getElementById('a')!, document.getElementById('b')!]
+    const range = document.createRange()
+    range.setStart(a.lastChild!.firstChild!, 0)
+    /** The browser tells the words a person sees; the range has all of them. */
+    const within = (root: Element, words: string) =>
+      rangeWithin(root, { getRangeAt: () => range, toString: () => words } as unknown as Selection)
+    range.setEnd(b.firstChild!, 0)
+    expect(within(a, 'two\n\n')?.toString()).toBe('two')
+    range.setEnd(b.firstChild!.firstChild!, 2)
+    expect(within(a, 'two\n\nth')).toBeNull()
+    expect(within(b, 'two\n\nth')).toBeNull()
+    range.setEnd(a.lastChild!.firstChild!, 1)
+    expect(within(a, 't')).toBe(range)
   })
 
   it('in words by the words, and across a block as well', async () => {

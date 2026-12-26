@@ -17,6 +17,15 @@ export function linesOfReading(source: string, words: string): LineRange | null 
   return { from: lineOf(start), to: lineOf(start + sought.length - 1) }
 }
 
+export function rangeWithin(root: Element, chosen: Selection): Range | null {
+  const range = chosen.getRangeAt(0)
+  if (!root.contains(range.startContainer)) return null
+  if (root.contains(range.endContainer)) return range
+  const inside = range.cloneRange()
+  inside.setEnd(root, root.childNodes.length)
+  return letters(inside.toString()) === letters(chosen.toString()) ? inside : null
+}
+
 const FENCE = /(?:`{3}|~{3})/u
 
 const codeAround = (node: Node): Element | null =>

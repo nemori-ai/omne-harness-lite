@@ -1,4 +1,4 @@
-import { linesChosen } from '@omne-harness/ui-kit'
+import { linesChosen, rangeWithin } from '@omne-harness/ui-kit'
 import { useEffect, type RefObject } from 'react'
 import type { Chosen } from '../view-point.ts'
 
@@ -24,22 +24,21 @@ export function useChosenReading(
     if (source === null) return undefined
     let hasChosen = false
     const look = (): void => {
-      const range = document.getSelection()
-      const text = range === null || range.isCollapsed ? '' : range.toString()
+      const chosen = document.getSelection()
+      const text = chosen === null || chosen.isCollapsed ? '' : chosen.toString().trimEnd()
       const { current } = root
-      const isHere =
-        range?.anchorNode != null &&
-        range.focusNode !== null &&
-        current?.contains(range.anchorNode) === true &&
-        current.contains(range.focusNode)
-      if (!isHere || text.trim() === '' || current === null) {
+      const range =
+        text === '' || chosen === null || current === null
+          ? null
+          : rangeWithin(current, chosen)
+      if (range === null || current === null) {
         if (hasChosen) choose(null)
         hasChosen = false
         return
       }
       hasChosen = true
-      const lines = linesChosen(source, range.getRangeAt(0))
-      const place = lines === null ? headingOver(current, range.getRangeAt(0).startContainer) : null
+      const lines = linesChosen(source, range)
+      const place = lines === null ? headingOver(current, range.startContainer) : null
       choose({
         text,
         ...(lines === null ? {} : { lines }),

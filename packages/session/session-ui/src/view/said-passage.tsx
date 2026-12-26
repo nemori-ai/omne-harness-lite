@@ -1,4 +1,10 @@
-import { BesideChosen, IconButton, linesChosen, MentionIcon } from '@omne-harness/ui-kit'
+import {
+  BesideChosen,
+  IconButton,
+  linesChosen,
+  MentionIcon,
+  rangeWithin,
+} from '@omne-harness/ui-kit'
 import {
   createContext,
   useContext,
@@ -44,13 +50,12 @@ const passageAround = (node: Node | null): Element | null =>
 
 function chosenNow(source: string, within: Element | null): Pointed | null {
   const chosen = document.getSelection()
-  const text = chosen === null || chosen.isCollapsed ? '' : chosen.toString()
-  if (chosen === null || text.trim() === '') return null
-  const range = chosen.getRangeAt(0)
-  const place = passageAround(range.startContainer)
+  const text = chosen === null || chosen.isCollapsed ? '' : chosen.toString().trimEnd()
+  if (chosen === null || text === '') return null
+  const place = passageAround(chosen.getRangeAt(0).startContainer)
+  const range = place === null ? null : rangeWithin(place, chosen)
   const said = place === null ? undefined : saidIn.get(place)
-  if (said === undefined || within?.contains(place) !== true) return null
-  if (place !== passageAround(range.endContainer)) return null
+  if (said === undefined || range === null || within?.contains(place) !== true) return null
   return pointedPassage(source, said, text, linesChosen(said.text, range))
 }
 

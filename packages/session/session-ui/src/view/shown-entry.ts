@@ -62,7 +62,11 @@ export function useShownSide(
   }, [focus, target, session, present, reveal])
 }
 
-export type FurtherBack = Readonly<{ further: boolean; load: (() => void) | null }>
+export type FurtherBack = Readonly<{
+  further: boolean
+  load: (() => void) | null
+  leaveEnd?: () => void
+}>
 const NOWHERE = () => null
 
 // Shows what was asked for once its row is on the page (reading further back toward it while there is
@@ -79,7 +83,7 @@ export function useShownEntry(
   const focus = useContext(EntryFocusContext)
   const target = useSyncExternalStore(focus?.subscribe ?? NEVER, focus?.read ?? NOTHING)
   const [found, setFound] = useState<string | null>(null)
-  const { further, load } = back
+  const { further, load, leaveEnd } = back
   useEffect(() => {
     if (focus === null || target === null || target.session !== session || !loaded) return
     if ('side' in target) return
@@ -91,9 +95,10 @@ export function useShownEntry(
     focus.take(row !== null)
     setFound(row)
     if (row === null) return
+    leaveEnd?.()
     const node = scroller.current?.querySelector(`[data-entry="${row}"]`)
     const place = node != null && 'message' in target ? saidIn(node, target) : node
     place?.scrollIntoView({ block: blockOf(target) })
-  }, [focus, target, session, loaded, rows, scroller, startOf, rowSaying, further, load])
+  }, [focus, target, session, loaded, rows, scroller, startOf, rowSaying, further, load, leaveEnd])
   return found
 }

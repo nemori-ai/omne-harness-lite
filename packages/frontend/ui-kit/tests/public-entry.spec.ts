@@ -277,6 +277,7 @@ const REST = [
   'linesChosen',
   'linesOfReading',
   'pieceMark',
+  'rangeWithin',
   'resolveTheme',
   'stepSize',
   'useAgeClock',

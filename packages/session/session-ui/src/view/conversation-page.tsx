@@ -846,7 +846,7 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const back = { further, load: loadOlder }
+  const back = { further, load: loadOlder, leaveEnd: follow.leaveEnd }
   const rowSaying = useCallback((message: string) => rowOfMessage(committed, message), [committed])
   const found = useShownEntry(epoch, scroller, entries, loaded, startOf, back, rowSaying)
   const shown = useShownOnce(loaded)

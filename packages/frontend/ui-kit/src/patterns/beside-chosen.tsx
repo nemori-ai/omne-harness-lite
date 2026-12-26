@@ -1,13 +1,15 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { rangeWithin } from '../prose/chosen-lines.ts'
 
 type Beside = Readonly<{ left: number; top: number }>
 const ROOM_PX = 8
 
 function besideChosen(root: Element | null): Beside | null {
   const chosen = document.getSelection()
-  if (chosen === null || chosen.rangeCount === 0 || chosen.isCollapsed) return null
-  const range = chosen.getRangeAt(0)
-  if (root?.contains(range.commonAncestorContainer) !== true) return null
+  if (root === null || chosen === null || chosen.rangeCount === 0 || chosen.isCollapsed) return null
+  const range = rangeWithin(root, chosen)
+  if (range === null) return null
   const last = [...range.getClientRects()].findLast(({ width }) => width > 0)
   return last === undefined ? null : { left: last.right + ROOM_PX, top: last.top }
 }
@@ -35,9 +37,11 @@ export function BesideChosen({
       document.removeEventListener('selectionchange', look)
     }
   }, [chosen])
-  return at === null ? null : (
+  if (at === null) return null
+  return createPortal(
     <div className="omne-beside-chosen" style={{ left: at.left, top: at.top }}>
       {children}
-    </div>
+    </div>,
+    document.body,
   )
 }
