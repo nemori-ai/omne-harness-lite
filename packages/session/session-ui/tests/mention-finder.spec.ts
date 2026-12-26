@@ -462,6 +462,13 @@ describe('a workspace that is not attached', () => {
     expect(w.note()).toBeNull()
   })
 
+  it('that is listed for a file of it says which', async () => {
+    const w = writing()
+    w.type('@coupon')
+    await w.answer(answered(found([], { unattached: [{ ...OUTSIDE, holds: 'coupon.md' }] })))
+    expect(w.finder.read()?.options.map(whyHere)).toEqual(['里面有 coupon.md，选它会挂上'])
+  })
+
   it('is attached and pointed at in one go once it is moved to', async () => {
     const w = writing()
     w.type('@docs')

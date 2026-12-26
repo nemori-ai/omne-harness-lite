@@ -15,7 +15,13 @@ export type Unattached = Found['unattached'][number]
 export type AtHand = MentionQuery['recent'][number]
 
 /** One row. `attach`: what is attached first when it is chosen. */
-export type Option = Readonly<{ id: string; thing: Thing; attach: Unattached['attach'] | null }>
+export type Option = Readonly<{
+  id: string
+  thing: Thing
+  attach: Unattached['attach'] | null
+  /** The name of a file of it that answers the words. */
+  holds?: string
+}>
 
 /** What is found so far. `on`: where each source goes on from. `gaps`: what could not be looked through, and why. */
 export type Listed = Readonly<{
@@ -43,10 +49,11 @@ const idOf = ({ source, identity }: Pick<Thing, 'source' | 'identity'>): string 
   JSON.stringify([source, identity])
 
 const optionOf = (thing: Thing): Option => ({ id: idOf(thing), thing, attach: null })
-const unattachedOf = ({ thing, attach }: Unattached): Option => ({
+const unattachedOf = ({ thing, attach, holds }: Unattached): Option => ({
   id: JSON.stringify(['attach', idOf(thing)]),
   thing,
   attach,
+  ...(holds !== null && { holds }),
 })
 
 /** With words, how well it answers them and then how recent it is; with none, by why it is at hand. */
@@ -146,7 +153,7 @@ export function groupOf({ thing, attach }: Option): string | null {
 
 const AT_HAND: Readonly<Record<string, string>> = { open: '正开着', changed: 'agent 刚改的' }
 
-export function whyHere({ thing, attach }: Option): string | null {
-  if (attach !== null) return '选它会挂上'
+export function whyHere({ thing, attach, holds }: Option): string | null {
+  if (attach !== null) return holds === undefined ? '选它会挂上' : `里面有 ${holds}，选它会挂上`
   return thing.match !== null || thing.why === null ? null : (AT_HAND[thing.why] ?? null)
 }

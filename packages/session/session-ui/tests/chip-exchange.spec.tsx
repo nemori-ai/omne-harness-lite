@@ -36,7 +36,7 @@ const DOCS: Pointed = { ...CART, identity: 'docs', shown: '@docs', name: 'docs',
 
 type Answer = Awaited<ReturnType<FileHolder['attach']>>
 
-async function writing() {
+async function writing(told: Promise<void> = Promise.resolve()) {
   const fake = createFakeClient()
   const mounted = await mountModule(fake.client, TENANT)
   ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
@@ -62,10 +62,12 @@ async function writing() {
     async () =>
       void sessionMentionOpen.put(mounted.shell, 'workspace', {
         open: async () => 'opened',
-        copy: async ({ mention: { identity } }) =>
-          identity === 'docs'
+        copy: async ({ mention: { identity } }) => {
+          await told
+          return identity === 'docs'
             ? null
-            : { name: 'cart.ts', bytes: 1, read: async () => new Uint8Array(1) },
+            : { name: 'cart.ts', bytes: 1, read: async () => new Uint8Array(1) }
+        },
       }),
   )
   const pointing = providedOn(mounted.shell, sessionPointingKey)!
@@ -101,8 +103,8 @@ const notes = () =>
     .map(note => note.textContent)
     .filter(note => note.includes('换成'))
 
-async function halfWritten() {
-  const w = await writing()
+async function halfWritten(told?: Promise<void>) {
+  const w = await writing(told)
   type('看')
   point(CART)
   typeAtEnd('这里')
@@ -185,6 +187,17 @@ describe('a thing in the words, and a copy of it beside them (step 4 of mention)
     w.letGo()
     await w.answered({ id: 'a1' })
     expect([chips(), w.kept]).toEqual([['@cart.ts'], [['a1', false]]])
+  })
+
+  it('told late what can be done with it, a person who writes on is not stopped by a menu', async () => {
+    const late = Promise.withResolvers<void>()
+    await halfWritten(late.promise)
+    await press('@cart.ts')
+    typeAtEnd('，接着写')
+    late.resolve()
+    await settle()
+    expect(screen.queryByRole('menu')).toBeNull()
+    expect(written()).toBe('看 @cart.ts 这里，接着写')
   })
 
   it('the menu is there by the key beside it as well; a directory, or with nobody to attach to, has none', async () => {
