@@ -35,9 +35,16 @@ import { PartDrawContext } from './part-draw.ts'
 import { LookingChip, useLookingAt } from './looking-chip.tsx'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
-import { isBlank, mentionsIn, NO_WORDS, rewritten, wordsOf, type Words } from '../model/words.ts'
+import {
+  isBlank,
+  mentionsIn,
+  NO_WORDS,
+  rewritten,
+  TOO_MANY,
+  wordsOf,
+  type Words,
+} from '../model/words.ts'
 import type { MentionMenu } from '../model/mention-finder.ts'
-import { TOO_MANY } from '../model/pointing-desk.ts'
 import { Blocked, Menu, optionId } from './composer-menu.tsx'
 import {
   MentionList,
@@ -146,8 +153,8 @@ function useComposerHandle(
         reachable: () => isReachable(field),
         focus: () => field.current?.focus(),
         insert: words => field.current?.insert(wordsOf(words)),
-        point: pointed => {
-          field.current?.focus()
+        point: (pointed, isLate = false) => {
+          if (!isLate) field.current?.focus()
           return field.current?.point(pointed) === true ? true : TOO_MANY
         },
         exchange: (attached, pointed) => {
@@ -278,7 +285,7 @@ export function Composer({
     field.current?.start(NO_WORDS)
   }
   const sendAs = (way: SendWay): true | string => {
-    if (!canSend) return assist.blocked ?? '没有要发的内容'
+    if (!canSend) return assist.blocked ?? (draft.ready ? '没有要发的内容' : '有附件还没好')
     send(words, assist.seen, way)
     return true
   }
@@ -336,7 +343,7 @@ export function Composer({
           changed={(next, caret, isTyped) => {
             finder?.input(next, caret, isTyped)
             setWords(next)
-            if (scope !== undefined) drafts.desk.write(scope, session, next)
+            if (scope !== undefined) drafts.desk.write(scope, session, field.current?.all() ?? next)
             helper?.input(next.text, caret)
           }}
           composing={on => {

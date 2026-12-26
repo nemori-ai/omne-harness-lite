@@ -15,9 +15,9 @@ import {
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import {
-  found,
-  sorted,
-  type Sorted,
+  known,
+  type At,
+  type Known,
   type Dropped,
   type OutsideDirectory,
   type Pointing,
@@ -44,6 +44,8 @@ import {
 export type AttachmentTrayProps = Readonly<{
   client: MediaClient
   tenant: TenantId
+  /** The tenant as the page names it. */
+  scope: string
   session: string
   draft: string
   drafts: () => Drafts | null
@@ -59,6 +61,7 @@ const idle = () => () => undefined
 /** The words a chip says: why it failed, that no words came out of it, or the few words a voice was made into. */
 export function statusOf(item: Attachment): string | null {
   const { state } = item
+  if (state.kind === 'locating') return '正在认'
   if (state.kind === 'failed') return state.reason
   if (state.kind !== 'ready') return null
   if (state.outcome === 'converted') return state.text
@@ -89,7 +92,14 @@ export function ChipStatus({ item }: Readonly<{ item: Attachment }>) {
       </span>
     )
   const said = statusOf(item)
-  return said === null ? null : <span className="omne-media-chip-status">{said}</span>
+  return said === null ? null : (
+    <span
+      className="omne-media-chip-status"
+      {...(state.kind === 'locating' ? { role: 'status' } : {})}
+    >
+      {said}
+    </span>
+  )
 }
 
 function useTray(props: AttachmentTrayProps): AttachmentTray | null {
@@ -164,34 +174,59 @@ function droppedIn(data: DataTransfer | null): readonly Dropped<File>[] {
   }))
 }
 
-/** What the session works with is pointed at; the rest is attached; a directory it does not work in can be neither. */
-function useDrops(tray: AttachmentTray | null, { pointing, pathOf }: AttachmentTrayProps) {
-  const [outside, setOutside] = useState<readonly OutsideDirectory[]>([])
-  const [said, say] = useState<string | null>(null)
-  const pointAt = (things: readonly unknown[]): void => {
-    const done = things.length === 0 ? true : pointing?.()?.point(things as readonly never[])
-    say(typeof done === 'string' ? done : null)
+type Said = Readonly<{ outside: readonly OutsideDirectory[]; said: string | null }>
+const NOTHING_SAID: Said = { outside: [], said: null }
+
+function useDrops(tray: AttachmentTray | null, props: AttachmentTrayProps) {
+  const { scope, session, pointing, pathOf } = props
+  const here = { tenant: scope, session }
+  const [saidIn, setSaid] = useState<ReadonlyMap<string, Said>>(new Map())
+  const say = (to: string, next: (now: Said) => Partial<Said>): void =>
+    setSaid(all => {
+      const now = all.get(to) ?? NOTHING_SAID
+      return new Map([...all, [to, { ...now, ...next(now) }]])
+    })
+  const pointAt = (at: At, things: readonly unknown[], names: readonly string[] = []): void => {
+    const late = { ...at, names }
+    const done = things.length === 0 ? true : pointing?.()?.point(things as readonly never[], late)
+    say(at.session, () => ({ said: typeof done === 'string' ? done : null }))
   }
-  const take = ({ things, files, directories }: Sorted<File>): void => {
-    setOutside(directories)
-    pointAt(things)
-    attach(tray, files, pathOf)
+  const pick = ({ file, path }: Dropped<File>): PickedFile => pickedOf(file, path)
+  const take = (all: readonly Known<File>[], at: At): void => {
+    const outside = all.filter(({ kind }) => kind === 'outside')
+    say(at.session, () => ({ outside: outside.map(({ name, path }) => ({ name, path })) }))
+    const things = all.flatMap(each => (each.kind === 'thing' ? [each] : []))
+    const names = things.map(({ name }) => name)
+    pointAt(
+      at,
+      things.map(({ thing }) => thing),
+      names,
+    )
   }
   const drop = (dropped: readonly Dropped<File>[]): void => {
+    if (tray === null) return
+    const at = here
     const placed = dropped.map(each => ({ ...each, path: pathOf?.(each.file) ?? null }))
-    const known = pointing?.() ?? null
-    const isUnplaced = known === null || placed.every(({ path }) => path === null)
-    if (isUnplaced) take(sorted(placed, []))
-    else void found(placed, known).then(things => take(sorted(placed, things)))
+    const now = pointing?.() ?? null
+    const ids = tray.hold(placed.map(pick))
+    void Promise.all(placed.map(each => known(each, at, now))).then(all =>
+      take(
+        all.filter((each, which) =>
+          tray.letGo(ids[which] ?? '', each.kind === 'file' ? pick(each) : null),
+        ),
+        at,
+      ),
+    )
   }
   const attachDirectory = async (path: string): Promise<void> => {
+    const at = here
     const now = pointing?.() ?? null
     if (now === null || !(await now.attach(path))) return
-    setOutside(left => left.filter(each => each.path !== path))
-    const thing = await now.locate(path)
-    if (thing != null) pointAt([thing])
+    say(session, ({ outside }) => ({ outside: outside.filter(each => each.path !== path) }))
+    const thing = await now.locate(path, at)
+    if (thing != null) pointAt(at, [thing])
   }
-  return { drop, outside, said, attachDirectory }
+  return { drop, attachDirectory, ...(saidIn.get(session) ?? NOTHING_SAID) }
 }
 
 const DROP_MARK = 'data-media-drop'
@@ -388,7 +423,7 @@ type ChipProps = Readonly<{
 }>
 
 const isUnderWay = ({ kind }: Attachment['state']): boolean =>
-  kind === 'uploading' || kind === 'preparing'
+  kind === 'locating' || kind === 'uploading' || kind === 'preparing'
 
 function PointInstead({
   item: { id, name, from },

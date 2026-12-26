@@ -21,7 +21,10 @@ export type Chip = Readonly<{ from: number; to: number; pointed: Pointed; refusa
 export type Words = Readonly<{ text: string; chips: readonly Chip[] }>
 
 export const NO_WORDS: Words = Object.freeze({ text: '', chips: Object.freeze([]) })
-export const MOST_POINTED = 64
+const MOST_POINTED = 64
+export const TOO_MANY = `一句话最多指 ${String(MOST_POINTED)} 样`
+export const hasRoomFor = (chips: readonly Chip[], more: number): boolean =>
+  chips.length + more <= MOST_POINTED
 
 export const wordsOf = (text: string): Words =>
   text === '' ? NO_WORDS : { text: text.replaceAll(/\r\n?/gu, '\n'), chips: [] }

@@ -59,7 +59,11 @@ const OUTSIDE = {
 const settle = () => new Promise(resolve => setTimeout(resolve))
 
 /** One field as the person types in it: every request waits for the case to answer it. */
-function writing({ recent = [] as readonly AtHand[], attaches = true, version = 'sha256:9' } = {}) {
+function writing({
+  recent = [] as readonly AtHand[],
+  attaches = true as boolean | Promise<boolean>,
+  version = 'sha256:9',
+} = {}) {
   const asked: Omit<MentionQuery, 'tenant' | 'session'>[] = []
   const waiting: ((answer: MentionsAnswer) => void)[] = []
   const done: unknown[] = []
@@ -73,7 +77,10 @@ function writing({ recent = [] as readonly AtHand[], attaches = true, version = 
       locate: async () => ({ outcome: 'succeeded', body: { thing: thing('any', { version }) } }),
       recent: () => recent,
       used: () => [{ workspace: 'ws_1', instance: 'in_1' }],
-      attach: async (target, name) => (done.push(['attach', target.workspace, name]), attaches),
+      attach: async (target, name) => {
+        done.push(['attach', target.workspace, name])
+        return attaches
+      },
     },
     {
       point: (from, was, { shown, within }) => done.push(['point', from, was, shown, within]),
@@ -321,6 +328,62 @@ describe('when it opens and goes', () => {
     expect(w.names()).toEqual(['cart.ts'])
     await w.answer(answered(found([])))
     expect(w.finder.read()).toBeNull()
+  })
+})
+
+describe('what comes late', () => {
+  const attaching = async () => {
+    let answerWith: (isAttached: boolean) => void = () => undefined
+    const w = writing({ attaches: new Promise(resolve => (answerWith = resolve)) })
+    w.type('看 @doc')
+    await w.answer(answered(found([], { unattached: [OUTSIDE] })))
+    w.finder.key('down')
+    w.finder.key('enter')
+    const attached = async () => {
+      answerWith(true)
+      await settle()
+    }
+    return { ...w, attached, points: () => w.done.slice(1) }
+  }
+
+  it('is taken back by Escape: nothing is pointed at once the workspace is attached', async () => {
+    const w = await attaching()
+    expect(w.finder.key('escape')).toBe(true)
+    await w.attached()
+    expect(w.points()).toEqual([])
+  })
+
+  it('is taken back by sending what is written, and does not go into what is written next', async () => {
+    const w = await attaching()
+    w.finder.input(wordsOf(''), 0, false)
+    expect(w.finder.read()).toBeNull()
+    w.type('下一句')
+    await w.attached()
+    expect(w.points()).toEqual([])
+  })
+
+  it.each([
+    ['its name typed on', '看 @docs-si', 2, '@docs-si'],
+    ['words written after it', '看 @doc，讲讲', 2, '@doc'],
+    ['words written before it', '先看看 @doc', 4, '@doc'],
+  ])('stands in the place it has by then: %s', async (_what, text, from, was) => {
+    const w = await attaching()
+    if (text.startsWith('先')) w.finder.input(wordsOf(text), 1, true)
+    else w.type(text)
+    await w.attached()
+    expect(w.points()[0]).toEqual(['point', from, was, '@docs-site', null])
+  })
+
+  it('waits for an input method to be done', async () => {
+    const w = await attaching()
+    w.finder.composing(true)
+    w.type('看 @doc讲')
+    await w.attached()
+    expect(w.points()).toEqual([])
+    w.type('看 @doc讲讲')
+    w.finder.composing(false)
+    await settle()
+    expect(w.points()[0]).toEqual(['point', 2, '@doc', '@docs-site', null])
   })
 })
 

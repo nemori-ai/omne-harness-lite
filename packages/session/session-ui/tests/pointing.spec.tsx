@@ -194,8 +194,47 @@ describe('pointing the agent at something from elsewhere', () => {
     act(() => void pointing.point([{ ...cart, identity: 'one' }]))
     act(() => void pointing.point([{ ...cart, identity: 'two', within: 'blog' }]))
     expect(written()).toBe('@cart.ts:1 @blog/cart.ts:1 ')
-    const many = Array.from({ length: 62 }, () => FILE)
+    const many = Array.from({ length: 63 }, () => FILE)
     act(() => void expect(pointing.point(many)).toBe('一句话最多指 64 样'))
     expect(written()).toBe('@cart.ts:1 @blog/cart.ts:1 ')
+    act(() => void expect(pointing.point(many.slice(1))).toBe(true))
+    expect(written().match(/@/gu)).toHaveLength(64)
+  })
+})
+
+describe('what it takes a while to know', () => {
+  const HERE = { tenant: TENANT, session: 'ses_a', names: ['docs'] }
+
+  it('goes where the caret stands in the session it was meant for, and takes nobody the caret', async () => {
+    const { pointing } = await opened()
+    type('看')
+    act(() => (document.activeElement as HTMLElement | null)?.blur())
+    act(() => void expect(pointing.point([FILE], HERE)).toBe(true))
+    expect(written()).toBe('看 @docs ')
+    expect(document.activeElement).not.toBe(field())
+  })
+
+  it('goes into the draft of that session when another is on show, and stands there when it is opened again', async () => {
+    const { pointing, fake } = await opened()
+    type('看')
+    act(() => void expect(pointing.point([FILE], { ...HERE, session: 'ses_other' })).toBe(true))
+    expect(written()).toBe('看')
+    const located = pointing.locate('/srv/docs', { tenant: TENANT, session: 'ses_other' })
+    const asked = await fake.next('locate-mention')
+    expect(asked.body).toMatchObject({ session: 'ses_other', at: { path: '/srv/docs' } })
+    asked.answer({ outcome: 'succeeded', body: { thing: null } })
+    expect(await located).toBeNull()
+  })
+
+  it('leaves what an input method is writing alone, and goes in once it is done', async () => {
+    const { pointing } = await opened()
+    type('看')
+    fireEvent.compositionStart(field())
+    act(() => void expect(pointing.point([FILE])).toBe(true))
+    expect(written()).toBe('看')
+    type('看看')
+    fireEvent.compositionEnd(field())
+    await settle()
+    expect(written()).toBe('看看 @docs ')
   })
 })

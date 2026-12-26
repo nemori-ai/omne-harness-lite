@@ -110,3 +110,50 @@ describe('what is kept on the device', () => {
     expect([other.says().isKept, full.size()]).toEqual([true, 2])
   })
 })
+
+describe('what is pointed at in a session that is not on show', () => {
+  const DOCS = {
+    source: 'workspace',
+    identity: 'docs',
+    version: null,
+    shown: '@docs',
+    kind: '目录',
+    icon: 'folder',
+    name: 'docs',
+    within: 'shop',
+  }
+
+  it('is at the end of its draft, on the device too, and what stood for it as a file is not asked for again', async () => {
+    const kept = memoryDrafts()
+    const first = windowOn(kept)
+    await wait()
+    first.write('看')
+    await wait()
+    const desk = new DraftDesk(kept.device, PATIENCE)
+    const leave = desk.show('me', 's', FIELD)
+    await wait()
+    desk.attach('me', 's', { attachments: [], unfinished: ['docs', 'notes.txt'] })
+    leave()
+    desk.landed('me', 's', ['docs'])
+    expect(desk.point('me', 's', [DOCS])).toBe(true)
+    await wait()
+    expect(first.draft()).toBe('看 @docs ')
+    let shown = ''
+    desk.show('me', 's', { ...FIELD, restore: ({ words }) => void (shown = words.text) })
+    expect([shown, desk.says('me', 's').lost]).toEqual(['看 @docs ', ['notes.txt']])
+  })
+
+  it('is refused past the most one message points at, and nothing is written', async () => {
+    const { desk, draft } = windowOn(memoryDrafts())
+    await wait()
+    expect(
+      desk.point(
+        'me',
+        's',
+        Array.from({ length: 65 }, () => DOCS),
+      ),
+    ).toBe('一句话最多指 64 样')
+    await wait()
+    expect(draft()).toBeUndefined()
+  })
+})

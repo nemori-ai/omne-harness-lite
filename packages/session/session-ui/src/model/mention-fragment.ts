@@ -41,3 +41,32 @@ export function placesAfter(places: readonly number[], text: string, next: strin
     return place >= to ? [place - to + from + insert.length] : []
   })
 }
+
+const NAME = /^[\w./-]*/u
+
+/** Where it is once the text around it changed; what goes on with the name at its end is a part of it. */
+export function fragmentAfter(
+  { from, to }: Fragment,
+  text: string,
+  next: string,
+  name: string,
+): Fragment | null {
+  const change = changeBetween(text, next)
+  const by = next.length - text.length
+  const written = (start: number, end: number): Fragment => ({
+    from: start,
+    to: end,
+    words: next.slice(start + 1, end),
+  })
+  if (change.to <= from) return written(from + by, to + by)
+  if (change.from <= from) return null
+  if (change.from > to) return written(from, to)
+  if (change.to < to) return written(from, to + by)
+  return written(from, change.from + goesOn(change.insert, name.slice(change.from - from - 1)))
+}
+
+function goesOn(typed: string, name: string): number {
+  let same = 0
+  while (same < Math.min(typed.length, name.length) && typed[same] === name[same]) same += 1
+  return Math.max(same, NAME.exec(typed)?.[0].length ?? 0)
+}

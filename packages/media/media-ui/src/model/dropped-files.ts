@@ -1,9 +1,15 @@
+export type At = Readonly<{ tenant: string; session: string }>
+
 /** Whoever knows sessions points an agent at what is where the session works; the shape of a thing is its own. */
 export type Pointing = Readonly<{
   /** Null when it is nowhere the session works, or that is not known. */
-  locate: (at: string) => Promise<unknown>
+  locate: (at: string, within?: At) => Promise<unknown>
   exchange: (attached: string, thing: never) => true | string
-  point: (things: readonly never[]) => true | string
+  /** Into the words of the session they were let go of in. `names`: what stood among its files for them meanwhile. */
+  point: (
+    things: readonly never[],
+    late: At & Readonly<{ names: readonly string[] }>,
+  ) => true | string
   attach: (directory: string) => Promise<boolean>
 }>
 
@@ -16,27 +22,18 @@ export type Dropped<F> = Readonly<{
 }>
 export type OutsideDirectory = Readonly<{ name: string; path: string | null }>
 
-export type Sorted<F> = Readonly<{
-  things: readonly unknown[]
-  files: readonly F[]
-  directories: readonly OutsideDirectory[]
-}>
+/** What the session works with is pointed at, and is not copied; any other file is attached; a directory it does not
+ * work in can be neither. */
+export type Known<F> = Dropped<F> &
+  Readonly<{ kind: 'thing'; thing: unknown } | { kind: 'file' } | { kind: 'outside' }>
 
-export const found = <F>(
-  dropped: readonly Dropped<F>[],
-  { locate }: Pick<Pointing, 'locate'>,
-): Promise<readonly unknown[]> =>
-  Promise.all(dropped.map(({ path }) => (path === null ? null : locate(path).catch(() => null))))
-
-/** What the session works with is pointed at, and is not copied; any other file is attached. `things`: what was found
- * for each of them, if anything was. */
-export function sorted<F>(dropped: readonly Dropped<F>[], things: readonly unknown[]): Sorted<F> {
-  const outside = dropped.filter((_, at) => things[at] == null)
-  return {
-    things: things.filter(thing => thing != null),
-    files: outside.flatMap(({ file, isDirectory }) => (isDirectory ? [] : [file])),
-    directories: outside.flatMap(({ name, path, isDirectory }) =>
-      isDirectory ? [{ name, path }] : [],
-    ),
-  }
+export async function known<F>(
+  dropped: Dropped<F>,
+  at: At,
+  pointing: Pick<Pointing, 'locate'> | null,
+): Promise<Known<F>> {
+  const { path } = dropped
+  const thing = path === null ? null : await pointing?.locate(path, at).catch(() => null)
+  if (thing != null) return { ...dropped, kind: 'thing', thing }
+  return { ...dropped, kind: dropped.isDirectory ? 'outside' : 'file' }
 }

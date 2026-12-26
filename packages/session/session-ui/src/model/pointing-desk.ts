@@ -1,18 +1,22 @@
 import type { ComposerHandles } from './composer-handles.ts'
+import type { DraftDesk } from './draft-desk.ts'
 import { pointedOfThing } from './mention-list.ts'
 import type { SessionDriver } from './session-driver.ts'
-import { MOST_POINTED, pointedAnew, type Pointed } from './words.ts'
+import { pointedAnew, type Pointed } from './words.ts'
 
 type AttachDirectory = (session: string, directory: string) => Promise<boolean>
 type Give = () => readonly Pointed[]
+type At = Readonly<{ tenant: string; session: string }>
 
-/** Points the agent of the session that is open at things, from wherever a person finds them. */
+export type LateTo = At & Readonly<{ names: readonly string[] }>
+
 export type SessionPointing = Readonly<{
-  /** Puts them where the caret stands and gives the person the caret; or answers why not. */
-  point: (things: readonly Pointed[]) => true | string
+  /** Puts them where the caret stands and gives the person the caret; or answers why not. Late ones go into the words of
+   * the session they were meant for, on show or not, and take nobody's caret. */
+  point: (things: readonly Pointed[], late?: LateTo) => true | string
   can: () => true | string
   /** What a file of this device, or what was pointed at, is where the session works; null when it is not known there. */
-  locate: (at: string | Pointed) => Promise<Pointed | null>
+  locate: (at: string | Pointed, within?: At) => Promise<Pointed | null>
   exchange: (attached: string, thing: Pointed) => true | string
   /** Has the session work in a directory of this device too; asks which way where others work there. */
   attach: (directory: string) => Promise<boolean>
@@ -26,13 +30,13 @@ export const POINTED_DRAG = 'application/x-omne-pointed'
 
 export const NOTHING_TO_POINT_AT = '没有可以指的东西'
 const NO_FIELD = '没有打开的会话，或这个会话现在不收话'
-export const TOO_MANY = `一句话最多指 ${String(MOST_POINTED)} 样`
 
 export class PointingDesk implements SessionPointing {
   readonly #handles: ComposerHandles
   readonly #driver: () => SessionDriver | undefined
   readonly #attach: AttachDirectory
   readonly #scope: () => string | undefined
+  readonly #drafts: DraftDesk
   #offered: Give | null = null
   #inFront: Give | null = null
 
@@ -41,7 +45,9 @@ export class PointingDesk implements SessionPointing {
     driver: () => SessionDriver | undefined,
     attach: AttachDirectory,
     scope: () => string | undefined,
+    drafts: DraftDesk,
   ) {
+    this.#drafts = drafts
     this.#scope = scope
     this.#attach = attach
     this.#handles = handles
@@ -52,17 +58,21 @@ export class PointingDesk implements SessionPointing {
 
   readonly can = (): true | string => (this.#handles.current() === undefined ? NO_FIELD : true)
 
-  readonly point = (things: readonly Pointed[]): true | string => {
-    const handle = this.#handles.current()
-    if (handle === undefined) return NO_FIELD
+  readonly point = (things: readonly Pointed[], late?: LateTo): true | string => {
+    const shown = this.#handles.current()
+    const isElsewhere =
+      late !== undefined && (shown?.session !== late.session || this.#scope() !== late.tenant)
     if (things.length === 0) return NOTHING_TO_POINT_AT
-    const done = handle.point(things)
+    if (late !== undefined) this.#drafts.landed(late.tenant, late.session, late.names)
+    if (isElsewhere) return this.#drafts.point(late.tenant, late.session, things)
+    if (shown === undefined) return NO_FIELD
+    const done = shown.point(things, late !== undefined)
     if (done === true) void this.#versions(things)
     return done
   }
 
-  readonly locate = async (at: string | Pointed): Promise<Pointed | null> => {
-    const session = this.#session()
+  readonly locate = async (at: string | Pointed, within?: At): Promise<Pointed | null> => {
+    const session = within?.session ?? this.#session()
     const named =
       typeof at === 'string' ? { path: at } : { source: at.source, identity: at.identity }
     const answer = session === null ? null : await this.#driver()?.locateMention(session, named)
@@ -113,7 +123,7 @@ export class PointingDesk implements SessionPointing {
     }
   }
 
-  at(): Readonly<{ tenant: string; session: string }> | null {
+  at(): At | null {
     const session = this.#session()
     const tenant = this.#scope()
     return session === null || tenant === undefined ? null : { tenant, session }

@@ -1,4 +1,4 @@
-import { fragmentAt, placesAfter, type Fragment } from './mention-fragment.ts'
+import { fragmentAfter, fragmentAt, placesAfter, type Fragment } from './mention-fragment.ts'
 import {
   listedWith,
   narrowed,
@@ -48,7 +48,7 @@ type Shown = Readonly<{
   selected: string | null
   isMoved: boolean
   trouble: string | null
-  attaching: string | null
+  attaching: Option | null
 }>
 
 const MOST_ROUNDS = 5
@@ -66,7 +66,7 @@ const NOT_CHOSEN = '还没有指给它：先用上下键移到要的那一个，
 
 function noteOf(shown: Shown): string | null {
   const { listed, asking, attaching, trouble } = shown
-  if (attaching !== null) return `正在挂上「${attaching}」…`
+  if (attaching !== null) return `正在挂上「${attaching.thing.name}」…`
   if (trouble !== null) return trouble
   const isEmpty = rowsOf(shown).length === 0
   if (isEmpty && asking !== null) return '正在找…'
@@ -93,6 +93,7 @@ export class MentionFinder {
   #shown: Shown | null = null
   #menu: MentionMenu | null = null
   #asked = 0
+  #whenComposed: (() => void) | null = null
 
   constructor(around: MentionAround, hands: MentionHands) {
     this.#around = around
@@ -107,16 +108,22 @@ export class MentionFinder {
   }
 
   input(words: Words, caret: number, isTyped: boolean): void {
-    this.#dismissed = placesAfter(this.#dismissed, this.#words.text, words.text)
+    const before = this.#words.text
+    this.#dismissed = placesAfter(this.#dismissed, before, words.text)
     this.#words = words
     this.#caret = caret
-    if (!this.#isComposing) this.#look(isTyped)
+    if (this.#shown?.attaching != null) this.#follow(this.#shown, before)
+    else if (!this.#isComposing) this.#look(isTyped)
   }
 
   composing(on: boolean): void {
     const wasOn = this.#isComposing
     this.#isComposing = on
-    if (wasOn && !on) this.#look(true)
+    if (!wasOn || on) return
+    const late = this.#whenComposed
+    this.#whenComposed = null
+    if (late !== null) late()
+    else if (this.#shown?.attaching == null) this.#look(true)
   }
 
   /** Whether the key was for the list; then it does nothing else. */
@@ -154,7 +161,6 @@ export class MentionFinder {
 
   #look(isTyped: boolean): void {
     const before = this.#shown
-    if (before?.attaching != null) return
     const fragment = fragmentAt(this.#words, this.#caret)
     if (fragment === null || this.#dismissed.includes(fragment.from)) return this.#put(null)
     if (before !== null && before.fragment.from === fragment.from)
@@ -299,26 +305,35 @@ export class MentionFinder {
   }
 
   #choose(shown: Shown, option: Option): true {
-    const { from, to } = shown.fragment
-    const was = this.#words.text.slice(from, to)
-    if (option.attach === null) this.#point(from, was, option)
-    else void this.#attach({ ...shown, attaching: option.thing.name }, option, option.attach, was)
+    if (option.attach === null) this.#point(shown.fragment, option)
+    else void this.#attach({ ...shown, attaching: option }, option.attach)
     return true
   }
 
-  async #attach(
-    shown: Shown,
-    option: Option,
-    target: Unattached['attach'],
-    was: string,
-  ): Promise<void> {
-    this.#put(shown)
-    const isAttached = await this.#around.attach(target, option.thing.name)
-    if (this.#shown === shown) this.#put(null)
-    if (isAttached) this.#point(shown.fragment.from, was, option)
+  /** What is being attached goes where its `@` stands by then; with the `@` gone, the person thought better of it. */
+  #follow(shown: Shown, before: string): void {
+    const name = shown.attaching?.thing.name ?? ''
+    const fragment = fragmentAfter(shown.fragment, before, this.#words.text, name)
+    this.#put(fragment === null ? null : { ...shown, fragment })
   }
 
-  #point(from: number, was: string, { thing }: Option): void {
+  async #attach(shown: Shown, target: Unattached['attach']): Promise<void> {
+    const { attaching } = shown
+    if (attaching === null) return
+    this.#put(shown)
+    const isAttached = await this.#around.attach(target, attaching.thing.name)
+    const land = (): void => {
+      const now = this.#shown
+      if (now === null || now.attaching !== attaching || now.opening !== shown.opening) return
+      if (isAttached) this.#point(now.fragment, attaching)
+      else this.#put(null)
+    }
+    if (this.#isComposing) this.#whenComposed = land
+    else land()
+  }
+
+  #point({ from, to }: Fragment, { thing }: Option): void {
+    const was = this.#words.text.slice(from, to)
     this.#put(null)
     this.#hands.point(from, was, pointedOfThing(thing))
     if (thing.version === null && !thing.opens) void this.#version(thing)

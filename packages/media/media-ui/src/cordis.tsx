@@ -142,6 +142,7 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
               <AttachmentTrayView
                 client={client}
                 tenant={tenant}
+                scope={scope ?? ''}
                 session={subject.session}
                 draft={subject.draft}
                 drafts={drafts}

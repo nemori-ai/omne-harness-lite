@@ -15,7 +15,8 @@ import {
   cutOf,
   isBlank,
   joined,
-  MOST_POINTED,
+  hasRoomFor,
+  inFront,
   pointedAnew,
   toldApart,
   NO_WORDS,
@@ -44,6 +45,8 @@ export type WordsDress = Dressing & Readonly<{ attributes: Readonly<Record<strin
 
 type Handlers = Parameters<typeof EditorView.domEventHandlers>[0]
 
+type Late = Readonly<{ change: () => void; givenBack: Words }>
+
 const isBare = (state: EditorState): boolean => state.doc.length === 0
 
 export class WordsEditor {
@@ -52,6 +55,8 @@ export class WordsEditor {
   readonly #extensions: readonly Extension[]
   #attributes: WordsDress['attributes'] = {}
   #composing: ReturnType<typeof setTimeout> | undefined
+  #isComposing = false
+  #late: Late[] = []
   #dragged = false
   #worn = ''
 
@@ -152,10 +157,20 @@ export class WordsEditor {
     this.replace(...this.#apart(words), words.text.length)
   }
 
-  /** As putting back does, for whoever is writing on: the caret, and what is composed at it, stay. */
   giveBack(words: Words): void {
-    if (isBlank(this.read())) this.start(words)
-    else this.replace(...this.#apart(words), null)
+    this.#onceComposed(() => {
+      if (isBlank(this.read())) this.start(words)
+      else this.replace(...this.#apart(words), null)
+    }, words)
+  }
+
+  readonly all = (): Words =>
+    this.#late.reduce((words, { givenBack }) => inFront(givenBack, words), this.read())
+
+  /** What an input method is writing is left alone until it is done. */
+  #onceComposed(change: () => void, givenBack = NO_WORDS): void {
+    if (this.#isComposing) this.#late.push({ change, givenBack })
+    else change()
   }
 
   #apart(words: Words): [from: number, to: number, put: Words] {
@@ -176,7 +191,11 @@ export class WordsEditor {
     this.replace(from, to, wordsOf(text))
   }
 
-  exchange({ source, identity }: Pick<Pointed, 'source' | 'identity'>, now: Pointed): void {
+  exchange(was: Pick<Pointed, 'source' | 'identity'>, now: Pointed): void {
+    this.#onceComposed(() => this.#exchange(was, now))
+  }
+
+  #exchange({ source, identity }: Pick<Pointed, 'source' | 'identity'>, now: Pointed): void {
     for (const { from, to, pointed, refusal } of this.read().chips.toReversed()) {
       if (refusal === undefined || pointed.source !== source || pointed.identity !== identity)
         continue
@@ -199,29 +218,40 @@ export class WordsEditor {
   }
 
   point(pointed: readonly Pointed[]): boolean {
-    const { state } = this.#view
-    const { from, to } = state.selection.main
-    return this.#pointOver(from, to, pointed)
+    if (!hasRoomFor(this.read().chips, pointed.length)) return false
+    this.#onceComposed(() => {
+      const { from, to } = this.#view.state.selection.main
+      this.#pointOver(from, to, pointed)
+    })
+    return true
   }
 
   #pointOver(from: number, to: number, pointed: readonly Pointed[]): boolean {
     const { text, chips } = this.read()
-    if (chips.length + pointed.length >= MOST_POINTED) return false
+    if (!hasRoomFor(chips, pointed.length)) return false
     const told = pointed.map(each => toldApart(each, chips))
     this.replace(from, to, chipsBetween(text.slice(0, from), told, text.slice(to)))
     return true
   }
 
-  leaveFor(id: string, { pointed, from: stood }: Chip): boolean {
-    const { text, chips } = this.read()
-    const [chip] = chips
-      .filter(({ pointed: { source, identity, shown } }) =>
+  leaveFor(id: string, chip: Chip): void {
+    this.#onceComposed(() => this.#leaveFor(id, chip))
+  }
+
+  #nearest({ pointed, from: stood }: Chip): Chip | undefined {
+    return this.read()
+      .chips.filter(({ pointed: { source, identity, shown } }) =>
         [source, identity, shown].every(
           (each, at) => each === [pointed.source, pointed.identity, pointed.shown][at],
         ),
       )
-      .toSorted((one, other) => Math.abs(one.from - stood) - Math.abs(other.from - stood))
-    if (chip === undefined) return false
+      .toSorted((one, other) => Math.abs(one.from - stood) - Math.abs(other.from - stood))[0]
+  }
+
+  #leaveFor(id: string, left: Chip): void {
+    const chip = this.#nearest(left)
+    if (chip === undefined) return this.#hooks.exchanged?.({ id, isAttached: false })
+    const { text } = this.read()
     const { from, to } = chip
     const isApart = /^(?:|.*\s)$/su.test(text.slice(0, from)) && text[to] === ' '
     this.replace(
@@ -231,16 +261,19 @@ export class WordsEditor {
       null,
       exchanged.of({ id, isAttached: true }),
     )
-    return true
   }
 
   pointInstead(id: string, pointed: Pointed): boolean {
+    if (!hasRoomFor(this.read().chips, 1)) return false
+    this.#onceComposed(() => this.#pointInstead(id, pointed))
+    return true
+  }
+
+  #pointInstead(id: string, pointed: Pointed): void {
     const { text, chips } = this.read()
-    if (chips.length + 1 >= MOST_POINTED) return false
     const at = this.#view.state.field(stoodAt).get(id) ?? this.caret
     const put = chipsBetween(text.slice(0, at), [toldApart(pointed, chips)], text.slice(at))
     this.replace(at, at, put, at + put.text.length, exchanged.of({ id, isAttached: false }))
-    return true
   }
 
   /** Other words altogether: nothing written before can be undone into them. */
@@ -259,6 +292,7 @@ export class WordsEditor {
   }
 
   close(): void {
+    this.#late = []
     clearTimeout(this.#composing)
     this.#view.destroy()
   }
@@ -280,7 +314,9 @@ export class WordsEditor {
     if (this.#composing === undefined) return
     clearTimeout(this.#composing)
     this.#composing = undefined
+    this.#isComposing = false
     this.#hooks.composing(false)
+    for (const { change } of this.#late.splice(0)) change()
   }
 
   #askBeside(): boolean {
@@ -312,6 +348,7 @@ export class WordsEditor {
       },
       compositionstart: () => {
         this.#composed()
+        this.#isComposing = true
         this.#hooks.composing(true)
       },
       compositionend: () => {

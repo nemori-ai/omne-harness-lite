@@ -159,9 +159,11 @@ describe('界面模块', () => {
 })
 
 describe('输入框的附件区', () => {
-  const tray = (shell: Awaited<ReturnType<typeof mounted>>['shell'], draft = 'draft-1') => (
-    <form aria-label="composer">{attachments.slot(shell, { session: 'ses_a', draft }, all)}</form>
-  )
+  const tray = (
+    shell: Awaited<ReturnType<typeof mounted>>['shell'],
+    draft = 'draft-1',
+    session = 'ses_a',
+  ) => <form aria-label="composer">{attachments.slot(shell, { session, draft }, all)}</form>
 
   it('选文件：图片立刻显示名字与预览，传完不写字，并把引用交回这份草稿', async () => {
     const media = fakeMedia(2)
@@ -445,6 +447,7 @@ describe('输入框的附件区', () => {
       hasPaths = true,
       point = true as true | string,
       attaches = true,
+      isSlow = false,
     } = {}) {
       const media = fakeMedia(2)
       const { root, shell, offers, holders } = await mounted(media, undefined, undefined, {
@@ -456,14 +459,19 @@ describe('输入框的附件区', () => {
       const exchanged: unknown[][] = []
       const attached = new Set<string>()
       let isDown = false
+      let release: () => void = () => undefined
+      const known = isSlow ? new Promise<void>(resolve => (release = resolve)) : Promise.resolve()
+      const places: unknown[] = []
       await provideOn(root, pointingKey, {
         locate: async at => {
           const path = typeof at === 'string' ? at : (at as { path: string }).path
           asked.push(path)
+          await known
           if (isDown) throw new Error('down')
           return path.startsWith('/srv/shop/') || attached.has(path) ? { path } : null
         },
-        point: things => {
+        point: (things, late) => {
+          places.push(late)
           if (point === true) pointed.push(...things.map(({ path }: { path: string }) => path))
           return point
         },
@@ -473,7 +481,7 @@ describe('输入框的附件区', () => {
           return attaches
         },
       })
-      render(tray(shell))
+      const view = render(tray(shell))
       await settle()
       const drop = async (...names: string[]) => {
         fireEvent.drop(screen.getByRole('form', { name: 'composer' }), {
@@ -495,7 +503,17 @@ describe('输入框的附件区', () => {
       const outside = () =>
         [...document.querySelectorAll('.omne-media-outside')].map(each => each.textContent)
       const lose = () => (isDown = true)
-      return { drop, pointed, asked, exchanged, chips, outside, offers, holders, lose }
+      const answer = async () => {
+        release()
+        await settle()
+        await settle()
+      }
+      const turnTo = async (draft: string, session: string) => {
+        view.rerender(tray(shell, draft, session))
+        await settle()
+      }
+      const seen = { pointed, asked, exchanged, places, offers, holders }
+      return { ...seen, drop, chips, outside, lose, answer, turnTo }
     }
     const NOT_ATTACHED = '「docs-site」这个目录没挂上挂上它'
 
@@ -533,6 +551,38 @@ describe('输入框的附件区', () => {
       w.lose()
       await w.drop('cart.ts')
       expect([w.pointed, w.chips()]).toEqual([[], ['cart.ts']])
+    })
+
+    it('还没分清时看得见「正在认」，这一句还不能发；分清之后各归各的', async () => {
+      const w = await world({ isSlow: true })
+      await w.drop('cart.ts', 'notes.txt', 'docs-site')
+      expect(w.chips()).toEqual(['cart.ts', 'notes.txt', 'docs-site'])
+      expect(screen.getAllByText('正在认')).toHaveLength(3)
+      expect(w.offers.at(-1)).toMatchObject({
+        ready: false,
+        unfinished: ['cart.ts', 'notes.txt', 'docs-site'],
+      })
+      await w.answer()
+      expect([w.pointed, w.chips(), w.outside()]).toEqual([
+        ['/srv/shop/cart.ts'],
+        ['notes.txt'],
+        [NOT_ATTACHED],
+      ])
+      expect(w.offers.at(-1)).toMatchObject({ ready: true, unfinished: [] })
+    })
+
+    it('分清之前换了会话：点名仍归它当初那个会话，别的不落进眼前这个；去掉了的不再指', async () => {
+      const w = await world({ isSlow: true })
+      await w.drop('cart.ts', 'docs', 'notes.txt', 'docs-site')
+      fireEvent.click(screen.getByRole('button', { name: '去掉 docs' }))
+      await w.turnTo('draft-2', 'ses_b')
+      expect(w.chips()).toEqual([])
+      await w.answer()
+      expect(w.pointed).toEqual(['/srv/shop/cart.ts'])
+      expect(w.places).toEqual([{ tenant: TENANT_TEXT, session: 'ses_a', names: ['cart.ts'] }])
+      expect([w.chips(), w.outside()]).toEqual([[], []])
+      await w.turnTo('draft-3', 'ses_a')
+      expect(w.outside()).toEqual([NOT_ATTACHED])
     })
 
     it('指不成的写明原因', async () => {

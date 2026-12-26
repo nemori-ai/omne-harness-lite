@@ -10,7 +10,17 @@ import {
   type SentWords,
 } from './kept-draft.ts'
 import type { MentionRefusal } from './notices.ts'
-import { inFront, joined, type Refusal, type Words } from './words.ts'
+import {
+  chipsBetween,
+  hasRoomFor,
+  inFront,
+  joined,
+  toldApart,
+  TOO_MANY,
+  type Pointed,
+  type Refusal,
+  type Words,
+} from './words.ts'
 
 type Given = Readonly<{ words: Words; attachments: readonly UserAttachment[] }>
 
@@ -21,7 +31,6 @@ export type DraftField = Readonly<{
   putBack: (given: Given) => void
 }>
 
-/** What is said beside the field. `lost`: files whose upload did not end, to be attached again. */
 export type DraftSays = Readonly<{ note: string | null; lost: readonly string[]; isKept: boolean }>
 
 export type NotTaken = Readonly<{ why: string | null; mention?: MentionRefusal; isUnsure?: true }>
@@ -55,6 +64,12 @@ const isBare = ({ words, attachments, unfinished }: KeptDraft): boolean =>
 const keyOf = (account: string, session: string): string => JSON.stringify([account, session])
 const sentKeyOf = (account: string, session: string, acceptId: string): string =>
   JSON.stringify([account, session, acceptId])
+
+const without = (all: readonly string[], names: readonly string[]): readonly string[] =>
+  names.reduce((left, name) => {
+    const at = left.indexOf(name)
+    return at === -1 ? left : left.toSpliced(at, 1)
+  }, all)
 
 const within = (ms: number, done: Promise<unknown>): Promise<boolean> =>
   new Promise(resolve => {
@@ -118,7 +133,6 @@ export class DraftDesk {
   readonly says = (account: string, session: string): DraftSays =>
     this.#held.get(keyOf(account, session))?.says ?? QUIET
 
-  /** Shows the draft in a field: as soon as it is read, and before what was typed meanwhile. */
   show(account: string, session: string, field: DraftField): () => void {
     const held = this.#of(account, session)
     held.field = field
@@ -149,14 +163,25 @@ export class DraftDesk {
     this.#put(account, session, { ...draft, attachments, unfinished })
   }
 
-  /** Puts something at the end of a draft that no field shows. */
-  addTo(account: string, session: string, { words, attachments }: Given): void {
-    const { draft } = this.#of(account, session)
-    this.#put(account, session, {
-      ...draft,
-      words: joined(draft.words, words),
-      attachments: [...draft.attachments, ...attachments],
-    })
+  point(account: string, session: string, things: readonly Pointed[]): true | string {
+    const { draft, field } = this.#of(account, session)
+    const { text, chips } = draft.words
+    if (!hasRoomFor(chips, things.length)) return TOO_MANY
+    const told = things.map(each => toldApart(each, chips))
+    if (field !== null) field.putBack({ words: chipsBetween('', told, ''), attachments: [] })
+    else {
+      const words = joined(draft.words, chipsBetween(text, told, ''))
+      this.#put(account, session, { ...draft, words })
+    }
+    return true
+  }
+
+  landed(account: string, session: string, names: readonly string[]): void {
+    const held = this.#of(account, session)
+    const unfinished = without(held.draft.unfinished, names)
+    if (unfinished.length < held.draft.unfinished.length)
+      this.#put(account, session, { ...held.draft, unfinished })
+    this.#say(held, { lost: without(held.says.lost, names) })
   }
 
   sent(account: string, session: string, sent: SentWords): void {
@@ -254,7 +279,6 @@ export class DraftDesk {
     }))
   }
 
-  /** Whether this device has all of it, once it has said so or takes too long. */
   readonly allKept = async (): Promise<boolean> => {
     const all = [...this.#held.values()]
     const isInTime = await within(

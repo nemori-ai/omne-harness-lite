@@ -878,7 +878,7 @@ const apply = (
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
-  const keys = sessionKeys(shell, workspaces, client, PAGES, placed)
+  const keys = sessionKeys(shell, workspaces, client, PAGES, placed, drafts.desk)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   hintBackground(shell, background)

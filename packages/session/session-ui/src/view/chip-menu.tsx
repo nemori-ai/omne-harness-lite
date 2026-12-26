@@ -25,8 +25,8 @@ export function useChipMenu(
     say(null)
     const done = await drafts.holderOf(session)?.attach(file, pointed)
     if (done !== undefined && 'id' in done) {
-      if (field.current?.leaveFor(done.id, chip) !== true)
-        drafts.holderOf(session)?.keep(done.id, false)
+      if (field.current === null) drafts.holderOf(session)?.keep(done.id, false)
+      else field.current.leaveFor(done.id, chip)
     } else if (done?.reason !== null)
       say(`${pointed.shown} 没有换成附件：${done?.reason ?? '现在加不了附件'}`)
   }
