@@ -9,6 +9,7 @@ import {
 import type { HandoffEvidenceInput } from '@omne-harness/model/commands'
 import { expect, it } from 'vitest'
 import { createModelEvidence } from '../../src/model/evidence.ts'
+import { officialModelConsumers } from '../../src/official-declared.ts'
 import type { ModelCommandsEvidence } from '@omne-harness/model/commands'
 import { createDefaultRetryPolicy } from '@omne-harness/model'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
@@ -170,6 +171,16 @@ it.each([
     expect(asked).toEqual([])
   },
 )
+
+it('leaves the ACK of a consumer an official Plugin declares to that declaration: what is not its proof is refused, and the Agent adapter is never asked', async () => {
+  for (const { owner } of officialModelConsumers()) {
+    const asked: AgentCustodyQuestion<unknown>[] = []
+    expect(await evidenceWith(asked).handoff(ackOf(owner))).toEqual({
+      failure: { kind: 'handoff-invalid', reason: `not the proof of this call of ${owner}` },
+    })
+    expect(asked).toEqual([])
+  }
+})
 
 it('answers unavailable for the ACK of another owner and does not ask the Agent adapter', async () => {
   const asked: AgentCustodyQuestion<unknown>[] = []

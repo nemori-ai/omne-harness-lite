@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { OfficialDeclares, OfficialPlugin } from '@omne-harness/plugin-official/cordis'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   officialGrants,
   officialModelConsumers,
@@ -10,7 +10,9 @@ import {
   officialVisibility,
 } from '../src/official-declared.ts'
 import { listingAmong, officialRow, withOfficialConfig } from '../src/official-rows.ts'
+import { S0_ASSEMBLY_LIFECYCLE_KEY } from '../src/row.ts'
 import { rowGrantInstalled } from '../src/rows/authorization/row-grants.ts'
+import type { LifecycleHandle } from '../src/types.ts'
 
 const declares: OfficialDeclares = {
   package: '@x/thing',
@@ -47,6 +49,15 @@ describe('what the component of an official Plugin may do', () => {
   it('is of one plugin: two that act as the same component are refused', () => {
     const listed = { config: {}, declares, ...written('session-input') }
     expect(() => officialGrants({ thing: listed, other: listed })).toThrow(/act as thing/u)
+    const another: OfficialDeclares = {
+      package: '@x/other',
+      actors: [{ component: 'other', purposes: ['input-fate'] }],
+    }
+    const other = { config: {}, declares: another, grants: { other: ['input-fate' as const] } }
+    expect(officialGrants({ thing: listed, other })).toEqual({
+      thing: ['session-input'],
+      other: ['input-fate'],
+    })
   })
 
   it('keeps the plugin from starting while one is not written, and says which', async () => {
@@ -56,6 +67,9 @@ describe('what the component of an official Plugin may do', () => {
       'the official plugin thing is not granted session-input for thing',
     )
     expect(rowGrantInstalled(ctx, 'thing')).toBe(false)
+    await expect(ctx.plugin(officialRow(plugin()), {}).await()).rejects.toThrow(
+      'is not granted session-create for thing, session-input for thing',
+    )
   })
 
   it('is revoked when the row goes', async () => {
@@ -66,6 +80,67 @@ describe('what the component of an official Plugin may do', () => {
     await fiber.dispose()
     expect(rowGrantInstalled(ctx, 'thing')).toBe(false)
   })
+})
+
+describe('an official Plugin as a row', () => {
+  const granted = written('session-create', 'session-input')
+  const running = (works: boolean) => {
+    const told: unknown[] = []
+    const official = plugin({
+      works,
+      needs: ['needed'],
+      plugin: {
+        name: 'thing',
+        apply(ctx: Context, config: unknown) {
+          told.push(config)
+          ctx.effect(() => () => void told.push('gone'), 'thing')
+        },
+      },
+    })
+    return { told, row: officialRow(official, granted) }
+  }
+
+  it('waits for what the plugin needs, starts it with its configuration, and takes it down with the row', async () => {
+    const { told, row } = running(false)
+    const ctx = new Context()
+    const fiber = ctx.plugin(row, { every: 5 })
+    await new Promise(resolve => setImmediate(resolve))
+    expect(told).toEqual([])
+    ctx.provide('needed', {})
+    await vi.waitFor(() => expect(told).toEqual([{ every: 5 }]))
+    await fiber.dispose()
+    expect(told).toEqual([{ every: 5 }, 'gone'])
+    expect(rowGrantInstalled(ctx, 'thing')).toBe(false)
+  })
+
+  it('of a plugin that does work is stopped by the assembly with the rows of its phase: settled is said once the plugin is down', async () => {
+    const { told, row } = running(true)
+    const ctx = new Context()
+    const handles: LifecycleHandle[] = []
+    ctx.provide(S0_ASSEMBLY_LIFECYCLE_KEY, {
+      register: (handle: LifecycleHandle) => void handles.push(handle),
+    })
+    ctx.provide('needed', {})
+    await ctx.plugin(row, { every: 5 }).await()
+    expect(told).toEqual([{ every: 5 }])
+    expect(handles).toMatchObject([{ row: 'thing', phase: 'composition' }])
+    expect(await handles[0]!.stop(1_000)).toEqual({ kind: 'settled' })
+    expect(told).toEqual([{ every: 5 }, 'gone'])
+  })
+
+  it.each([false, true])(
+    'has not come up while the plugin did not, and says why: works %s',
+    async works => {
+      const ctx = new Context()
+      ctx.provide(S0_ASSEMBLY_LIFECYCLE_KEY, { register: () => undefined })
+      const apply = async () => {
+        await Promise.resolve()
+        throw new Error('no ground to stand on')
+      }
+      const row = officialRow(plugin({ works, plugin: { name: 'thing', apply } }), granted)
+      await expect(ctx.plugin(row, {}).await()).rejects.toThrow('no ground to stand on')
+    },
+  )
 })
 
 describe('what the deployment lists', () => {
