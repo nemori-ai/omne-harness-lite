@@ -12,6 +12,7 @@ import type { CookieLogin } from './login-cookie.ts'
 
 export const MEDIA_ASKS_AT_ONCE = 16
 export const MEDIA_ANSWER_MS = 20_000
+const FATES_KEPT = 64
 
 type Env = { Variables: { login: CookieLogin | undefined } }
 
@@ -20,6 +21,8 @@ type Asker = Readonly<{ proof: string; window: string | undefined }>
 type Outcome = PartAnswer | Readonly<{ kind: 'busy' | 'late' | 'gone' }>
 type Waiting = PartAsk &
   Readonly<{ page: string; asker: Asker; settle: (outcome: Outcome) => void }>
+
+type Fate = Readonly<{ asked: number; proof: string; last: Outcome['kind'] }>
 
 export type MediaPages = Readonly<{
   /** Puts an ask on the event stream of a page; false while the page has none. */
@@ -108,15 +111,33 @@ export function mediaRoutes(
   answerMs = MEDIA_ANSWER_MS,
 ): MediaRoutes {
   const waiting = new Map<string, Waiting>()
+  const fates = new Map<string, Map<string, Fate>>()
+  let asks = 0
+
+  /** Of the part asked for last: the player is told no more than that it has none. */
+  function note(page: string, id: string, fate: Fate): void {
+    const own = fates.get(page) ?? new Map<string, Fate>()
+    if ((own.get(id)?.asked ?? 0) > fate.asked) return
+    own.delete(id)
+    own.set(id, fate)
+    for (const oldest of own.keys()) if (own.size > FATES_KEPT) own.delete(oldest)
+    fates.set(page, own)
+  }
 
   function asked(page: string, part: PartAsk, asker: Asker, signal: AbortSignal): Promise<Outcome> {
+    const fate = { asked: (asks += 1), proof: asker.proof }
     return new Promise(resolve => {
       const mine = [...waiting.values()].filter(each => each.page === page)
-      if (mine.length >= MEDIA_ASKS_AT_ONCE) return resolve({ kind: 'busy' })
+      if (mine.length >= MEDIA_ASKS_AT_ONCE) {
+        note(page, part.id, { ...fate, last: 'busy' })
+        return resolve({ kind: 'busy' })
+      }
       const settle = (outcome: Outcome): void => {
         clearTimeout(timer)
         signal.removeEventListener('abort', left)
-        if (waiting.delete(part.ask)) resolve(outcome)
+        if (!waiting.delete(part.ask)) return
+        if (outcome.kind !== 'gone') note(page, part.id, { ...fate, last: outcome.kind })
+        resolve(outcome)
       }
       const left = (): void => settle({ kind: 'gone' })
       const timer = setTimeout(() => settle({ kind: 'late' }), answerMs)
@@ -137,6 +158,13 @@ export function mediaRoutes(
     return responseOf(await asked(page, part, asker, c.req.raw.signal), part)
   })
 
+  app.post(`${MEDIA}:page/:id`, c => {
+    const { page, id } = c.req.param()
+    const fate = fates.get(page)?.get(id)
+    const isTheirs = fate !== undefined && fate.proof === askerOf(c)?.proof
+    return c.json({ last: isTheirs ? fate.last : null }, 200, { 'cache-control': 'no-store' })
+  })
+
   app.post(`${MEDIA}:page/:id/:ask`, async c => {
     const { page, id, ask } = c.req.param()
     const held = waiting.get(ask)
@@ -154,6 +182,7 @@ export function mediaRoutes(
 
   return {
     pageLeft(page) {
+      fates.delete(page)
       for (const each of Array.from(waiting.values()))
         if (each.page === page) each.settle({ kind: 'gone' })
     },

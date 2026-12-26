@@ -208,6 +208,12 @@ function routes(answerMs?: number) {
   return {
     asks,
     get,
+    fate: async (id: string) =>
+      (
+        (await (await app.request(mediaAddress('page', id), { method: 'POST' })).json()) as {
+          last: unknown
+        }
+      ).last,
     answer,
     part,
     media,
@@ -219,6 +225,59 @@ const asked = async (asks: readonly unknown[], count: number) => {
   for (let round = 0; asks.length < count && round < 100; round += 1)
     await new Promise(resolve => setTimeout(resolve, 1))
 }
+
+describe('what became of the last part asked for, as the player cannot tell why it has none', () => {
+  it.each<readonly [string, (made: { close: () => void; url: string }) => void, boolean, boolean]>([
+    ['it came', () => undefined, false, true],
+    ['the page could not read it', () => undefined, true, false],
+  ])('%s', async (_, before, fails, arrived) => {
+    const { play, get } = await signedIn()
+    const made = await play(recording(100), { fails })
+    expect(await made.arrived()).toBe(false)
+    before(made)
+    await get(made.url, 'bytes=0-9')
+    expect(await made.arrived()).toBe(arrived)
+  })
+
+  it('it was turned away for want of room, it came too late, and it did come after that', async () => {
+    const w = routes(30)
+    const many = Array.from({ length: MEDIA_ASKS_AT_ONCE }, () => w.get('other'))
+    await asked(w.asks, MEDIA_ASKS_AT_ONCE)
+    expect((await w.get('rec')).status).toBe(503)
+    expect(await w.fate('rec')).toBe('busy')
+    await Promise.all(many)
+    expect(await w.fate('other')).toBe('late')
+    const next = w.get('rec')
+    await asked(w.asks, MEDIA_ASKS_AT_ONCE + 1)
+    await w.answer(w.asks.at(-1)!, w.part())
+    await next
+    expect(await w.fate('rec')).toBe('part')
+  })
+
+  it('one the player gave up says nothing of the line, an earlier one nothing over a later one, and another login is told nothing', async () => {
+    const w = routes()
+    const first = w.get()
+    await asked(w.asks, 1)
+    const second = w.get()
+    await asked(w.asks, 2)
+    await w.answer(w.asks[1]!, w.part())
+    await second
+    await w.answer(w.asks[0]!, { kind: 'none' })
+    await first
+    expect(await w.fate('rec')).toBe('part')
+    const player = new AbortController()
+    const left = Promise.resolve(w.get('rec', undefined, player.signal))
+    await asked(w.asks, 3)
+    player.abort()
+    await left.catch(() => undefined)
+    expect(await w.fate('rec')).toBe('part')
+    w.as('theirs')
+    expect(await w.fate('rec')).toBeNull()
+    w.as('mine')
+    w.media.pageLeft('page')
+    expect(await w.fate('rec')).toBeNull()
+  })
+})
 
 describe('what is on its way', () => {
   it('is only so much at once for a page, and there is room again once one is answered', async () => {
@@ -291,8 +350,18 @@ it('where the forwarding layer has no addresses there is none, and one that is t
   const parts = new PlayedParts(() => 'id')
   const played = { mediaType: 'audio/wav', bytes: 1, read: async () => null }
   expect(parts.addressOf(played)).toBeNull()
-  parts.follow({ page: 'p', playsParts: () => false, open: async () => true })
+  parts.follow({
+    page: 'p',
+    playsParts: () => false,
+    open: async () => true,
+    arrived: async () => true,
+  })
   expect(parts.addressOf(played)).toBeNull()
-  parts.follow({ page: 'p', playsParts: () => true, open: async () => true })
+  parts.follow({
+    page: 'p',
+    playsParts: () => true,
+    open: async () => true,
+    arrived: async () => true,
+  })
   expect(parts.addressOf(played)?.url).toBe('/bridge/media/p/id')
 })

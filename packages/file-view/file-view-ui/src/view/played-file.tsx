@@ -1,5 +1,5 @@
 import { InlineNotice, LoadingState } from '@omne-harness/ui-kit'
-import { useCallback, useEffect, useState, type SyntheticEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { SourceRead } from '@omne-harness/file-view-contract'
 import type { AddressOf } from '../host.ts'
 import type { FileViewGiven } from '../view-point.ts'
@@ -22,13 +22,14 @@ type PlayerProps = Readonly<{
   kind: 'audio' | 'video'
   name: string
   url: string
-  /** Told that no more of it came, which says nothing of what it holds. */
-  cutOff?: () => void
+  /** Whether what it stopped at had come to it; without it all of it is there. */
+  hadCome?: () => Promise<boolean>
 }>
 
 const NOT_THERE = { kind: 'unreadable', reason: '连不上' } as const
+const isThere = async (): Promise<boolean> => true
 
-function Player({ kind, name, url, cutOff }: PlayerProps) {
+function Player({ kind, name, url, hadCome = isThere }: PlayerProps) {
   const [isUnplayable, setUnplayable] = useState(false)
   const keep = useKeepWords()
   if (isUnplayable) return <p role="status">{`这里放不出这个文件${keep}`}</p>
@@ -37,10 +38,7 @@ function Player({ kind, name, url, cutOff }: PlayerProps) {
     preload: 'metadata',
     'aria-label': name,
     src: url,
-    onError: ({ currentTarget }: SyntheticEvent<HTMLMediaElement>) => {
-      if (cutOff !== undefined && currentTarget.error?.code === 2) cutOff()
-      else setUnplayable(true)
-    },
+    onError: () => void hadCome().then(setUnplayable),
   } as const
   return kind === 'audio' ? (
     <audio className="omne-media-audio" {...given} />
@@ -66,7 +64,7 @@ type Address = ReturnType<AddressOf>
 type Way =
   | Readonly<{ kind: 'asking' }>
   | Readonly<{ kind: 'none' }>
-  | Readonly<{ kind: 'address'; url: string }>
+  | Readonly<{ kind: 'address'; url: string; hadCome: () => Promise<boolean> }>
 const ASKING: Way = { kind: 'asking' }
 
 /** Plays from an address of the host that reads the file a part at a time; from all of it where the host has none. */
@@ -97,9 +95,14 @@ function FromAddress({
       setWay({ kind: 'none' })
       return undefined
     }
+    const hadCome = async (): Promise<boolean> => {
+      const has = await address.arrived()
+      if (live && !has) setLost(known => known ?? NOT_THERE)
+      return has
+    }
     void address.ready.then(isReady => {
       if (!live) return
-      if (isReady) setWay({ kind: 'address', url: address.url })
+      if (isReady) setWay({ kind: 'address', url: address.url, hadCome })
       else setLost(NOT_THERE)
     })
     return () => {
@@ -111,7 +114,7 @@ function FromAddress({
   if (lost !== null) return <StoppedAt lost={lost} again={() => setTries(tries + 1)} />
   if (way.kind === 'none') return <FromAllOfIt kind={kind} given={given} />
   return way.kind === 'asking' ? null : (
-    <Player kind={kind} name={name} url={way.url} cutOff={() => setLost(NOT_THERE)} />
+    <Player kind={kind} name={name} url={way.url} hadCome={way.hadCome} />
   )
 }
 

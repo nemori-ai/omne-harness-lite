@@ -19,11 +19,20 @@ type Played = Parameters<AddressOf>[0]
 
 /** A host that gives addresses: what each was made for, and whether it is still open. */
 function addresses(ready: () => Promise<boolean> = async () => true) {
-  const made: { played: Played; url: string; isOpen: boolean }[] = []
+  const made: { played: Played; url: string; isOpen: boolean; isCut?: boolean }[] = []
   const addressOf: AddressOf = played => {
-    const one = { played, url: `/media/${String(made.length)}`, isOpen: true }
+    const one: (typeof made)[number] = {
+      played,
+      url: `/media/${String(made.length)}`,
+      isOpen: true,
+    }
     made.push(one)
-    return { url: one.url, ready: ready(), close: () => void (one.isOpen = false) }
+    return {
+      url: one.url,
+      ready: ready(),
+      arrived: async () => one.isCut !== true,
+      close: () => void (one.isOpen = false),
+    }
   }
   return { made, addressOf }
 }
@@ -109,13 +118,15 @@ it('where no address can be had now all of it is read, and one too large for tha
 
 it('a line that is down is told as that and can be tried again; what the player cannot play is told as that', async () => {
   let isUp = false
-  const { addressOf } = addresses(async () => isUp)
+  const { made, addressOf } = addresses(async () => isUp)
   open('a.wav', { addressOf })
   await screen.findByText('读不到这个文件：连不上')
   isUp = true
   fireEvent.click(screen.getByRole('button', { name: '再试一次' }))
   const at = await playing()
-  Object.defineProperty(at, 'error', { value: { code: 2 } })
+  // Chromium says the same of what never came and of what it cannot read.
+  Object.defineProperty(at, 'error', { value: { code: 4 } })
+  made.at(-1)!.isCut = true
   fireEvent.error(at)
   await screen.findByText('读不到这个文件：连不上')
   fireEvent.click(screen.getByRole('button', { name: '再试一次' }))

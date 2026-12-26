@@ -138,14 +138,27 @@ export function httpChannel(
     throw new Error('the forwarding layer failed')
   }
 
-  async function answerPart(ask: PartAsk): Promise<void> {
-    const answered: PartAnswer = (await parts?.answer(ask)) ?? { kind: 'none' }
-    await fetch(url(partAnswerPath(stream.page, ask, answered)), {
+  const postMedia = (path: string, body: Uint8Array<ArrayBuffer> | null): Promise<Response> =>
+    fetch(url(path), {
       method: 'POST',
       headers: { 'content-type': 'application/octet-stream' },
-      body: answered.kind === 'part' ? new Uint8Array(answered.bytes) : null,
+      body,
       cache: 'no-store',
-    }).catch(() => undefined)
+    })
+
+  async function arrived(path: string): Promise<boolean> {
+    try {
+      const { last } = (await (await postMedia(path, null)).json()) as Readonly<{ last?: unknown }>
+      return last === 'part' || last === 'past'
+    } catch {
+      return false
+    }
+  }
+
+  async function answerPart(ask: PartAsk): Promise<void> {
+    const answered: PartAnswer = (await parts?.answer(ask)) ?? { kind: 'none' }
+    const body = answered.kind === 'part' ? new Uint8Array(answered.bytes) : null
+    await postMedia(partAnswerPath(stream.page, ask, answered), body).catch(() => undefined)
   }
 
   let playsParts = false
@@ -158,6 +171,7 @@ export function httpChannel(
         () => true,
         () => false,
       ),
+    arrived,
   })
 
   return {
