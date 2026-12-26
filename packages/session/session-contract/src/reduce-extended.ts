@@ -2,6 +2,7 @@ import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
 import { nextSession, segmentOf } from './segment.ts'
+import { keptChanges, keptRecords } from './kept-declarations.ts'
 import type { RecoveryTask, WorkSnapshot } from './values.ts'
 import type { DurableEvidence, EntryId } from './identity.ts'
 import type { SessionEntriesProgress } from './interpretation-values.ts'
@@ -337,6 +338,8 @@ export function applyOpened(
   if (goesOn === null) releaseWaiting(draft)
   else draft.goingOn = { ...goesOn, runs }
   if (entry.waits === true) draft.awaitingPerson = true
+  if (draft.changes !== undefined) draft.changes = keptChanges(draft.changes)
+  if (draft.contextRecords !== undefined) draft.contextRecords = keptRecords(draft.contextRecords)
   return null
 }
 
