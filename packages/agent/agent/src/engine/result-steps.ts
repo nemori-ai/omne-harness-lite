@@ -103,7 +103,12 @@ export class ResultSteps<P, B extends ContentBlock> {
       answer:
         cut === undefined
           ? { kind: 'received', consumption }
-          : { kind: 'truncated', consumption, ...cut },
+          : {
+              kind: 'truncated',
+              consumption,
+              ...cut,
+              ...(message === null ? { nothingKept: true } : {}),
+            },
     }
     const at = { call, index: slot?.index }
     const processing = this.processing(at, consumption, result)

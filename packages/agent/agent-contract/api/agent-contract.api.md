@@ -3897,6 +3897,7 @@ export type LoopAnswer = Readonly<{
     consumption: ConsumptionId;
     source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
+    nothingKept?: true;
 }> | Readonly<{
     kind: 'rejected';
     consumption: ConsumptionId;
@@ -4202,6 +4203,7 @@ export type LoopCut = Readonly<{
     call: CallNo;
     source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
+    nothingKept?: true;
     reminded: boolean;
 }>;
 export type LoopCompaction = Readonly<{

@@ -70,6 +70,8 @@ export type LoopAnswer =
       consumption: ConsumptionId
       source: LoopCutSource
       dropped: readonly LoopDroppedBlock[]
+      /** Written only when no part of the reply entered the history. */
+      nothingKept?: true
     }>
   /** A model reply received whose admission rejected it: the result stays, the reply is not in the history. */
   | Readonly<{ kind: 'rejected'; consumption: ConsumptionId; reason: string }>
@@ -309,6 +311,7 @@ export type LoopCut = Readonly<{
   call: CallNo
   source: LoopCutSource
   dropped: readonly LoopDroppedBlock[]
+  nothingKept?: true
   reminded: boolean
 }>
 

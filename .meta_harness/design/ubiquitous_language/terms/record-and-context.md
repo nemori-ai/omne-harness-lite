@@ -176,15 +176,15 @@
 > **中**：**一次模型调用的回复流断在半路之后，系统补给 agent 的那条 `SystemReminderMessage`，告诉它「刚才发生了一次中断」。**
 > 不分情形都补——用户叫停的、出错断的，**哪怕什么内容都没留下**；它说清刚才是怎么断的。
 > 首 token 之后因故障断流时，**它本身就充当那一跳交给 agent 的上交条目**，不另立一条；
-> 它说清封好的部分留下了、哪些工具调用因为只到了半截而没有执行。
+> 它说清封好的部分留下了，或一点都没留下、哪些工具调用因为只到了半截而没有执行。
 >
 > **EN**: **The `SystemReminderMessage` the system adds for the agent after a model call's reply
 > stream breaks off, telling it "an interruption just happened".** It is added in every case —
 > stopped by the user or broken by an error — **even when no content was left behind**, and says
 > how the stream ended. When a fault breaks the stream after the first
 > token, **it serves as the escalation entry for that hop to the agent**; no separate entry is made.
-> It then states that the complete parts were kept and which tool calls were not executed because
-> they were partial.
+> It then states that the complete parts were kept, or that nothing was, and which tool calls were
+> not executed because they were partial.
 
 - **形态**：变体（父：[消息](#ul-message--消息--message)）
 - **出处**：[PF-009 §5.6 中断这件事本身，要让 agent 知道](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-009-context-message-types/design.md#中断这件事本身要让-agent-知道) ·
@@ -198,13 +198,13 @@
 ### UL-truncation-reminder · 截断提醒 · Truncation Reminder
 
 > **中**：**一次模型回复成为[截断的回复](execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply)之后，Agent 写进会话历史、给模型看的那条 `SystemReminderMessage`。**
-> 它说清上一次回复停在了上限处、哪些工具调用因为半截而没有执行，并建议把长内容分几次写进文件。
+> 它说清上一次回复停在了上限处、封好的部分留没留下、哪些工具调用因为半截而没有执行，并建议把长内容分几次写进文件。
 > Agent 在记下「被截断」这件事之后、这一轮的下一次主模型调用之前写它，位置在这次回复封好的块与这一批工具调用的结果之后。
 >
 > **EN**: **The `SystemReminderMessage` that Agent writes into the session history for the model
 > after a model reply becomes a truncated reply.** It states that the previous reply stopped at a
-> limit and which tool calls were not executed because they were partial, and it suggests writing
-> long content to a file in parts. Agent writes it after it records the truncation and before the
+> limit, whether its complete parts were kept, and which tool calls were not executed because they
+> were partial, and it suggests writing long content to a file in parts. Agent writes it after it records the truncation and before the
 > next main model call of the Run. Its position is after the sealed blocks of that reply and after
 > the results of the tool calls of that reply.
 

@@ -787,8 +787,9 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
     if (answer.kind === 'truncated') {
-      const { source, dropped } = answer
-      draft.cuts.push({ call, source, dropped, reminded: false })
+      const { source, dropped, nothingKept } = answer
+      const lost = nothingKept === undefined ? {} : { nothingKept }
+      draft.cuts.push({ call, source, dropped, ...lost, reminded: false })
     }
     draft.fed.push(call)
     return { ...found, fed: true }
