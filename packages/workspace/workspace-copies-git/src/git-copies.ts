@@ -2,8 +2,8 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
   ChangeSide,
-  CopyStore,
   FileMerge,
+  FileMerger,
   FileVersions,
 } from '@omne-harness/workspace-contract'
 import type { LineSpan } from '@omne-harness/line-changes'
@@ -117,7 +117,7 @@ async function merge(repository: Repository, versions: FileVersions): Promise<Fi
   return { kind: 'merged', content: Uint8Array.from(content), changes }
 }
 
-export function createGitCopies(options: GitCopiesOptions): CopyStore {
+export function createGitCopies(options: GitCopiesOptions): FileMerger {
   const { scratchDirectory, timeoutMs = TIMEOUT_MS } = options
   let known: Git | undefined
 

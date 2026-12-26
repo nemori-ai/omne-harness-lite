@@ -28,9 +28,12 @@ export type GitRequest = Readonly<{
   settings?: readonly string[]
   args: readonly string[]
   input?: Buffer
-  /** Where the command runs and what it takes for the home of the user: a directory with nothing else in it. */
+  /** What it takes for the home of the user, and where it runs unless `at` says so: a directory with nothing else in it. */
   directory: string
+  at?: string
+  variables?: Readonly<Record<string, string>>
   timeoutMs: number
+  signal?: AbortSignal
 }>
 
 /** Every variable git is given. Whatever the server was started with, `GIT_*` among it, does not get through. */
@@ -50,14 +53,15 @@ function environmentOf(directory: string): NodeJS.ProcessEnv {
 }
 
 export function runGit(git: Git, request: GitRequest): Promise<GitRun> {
-  const { settings = [], args, input, directory, timeoutMs } = request
+  const { settings = [], args, input, directory, at = directory, timeoutMs, signal } = request
   return new Promise((resolve, reject) => {
     const child = execFile(
       git.path,
       [...settings, ...args],
       {
-        cwd: directory,
-        env: environmentOf(directory),
+        cwd: at,
+        env: { ...environmentOf(directory), ...request.variables },
+        ...(signal !== undefined && { signal }),
         encoding: 'buffer',
         maxBuffer: Number.POSITIVE_INFINITY,
         timeout: timeoutMs,
@@ -92,7 +96,7 @@ async function placeOf(given: string | undefined): Promise<string | undefined> {
   return undefined
 }
 
-const needed = `Merging needs git ${OLDEST.join('.')} or newer`
+const needed = `This needs git ${OLDEST.join('.')} or newer`
 
 export async function findGit(
   given: string | undefined,

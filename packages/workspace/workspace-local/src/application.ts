@@ -15,15 +15,15 @@ import {
   type WorkspaceAuthority,
 } from '@omne-harness/workspace'
 import type {
-  CopyStore,
+  FileMerger,
   InstanceId,
   SourceDigests,
   SourceFiles,
   WorkspaceCatalog,
   WorkspaceContents,
   WorkspaceFileChanges,
-  WorkspaceFiles,
   WorkspaceFileWrites,
+  WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
   WorkspaceSources,
@@ -39,7 +39,7 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   node: string
   sources: Readonly<{ files: SourceFiles; digests: SourceDigests }>
   contents: WorkspaceContents
-  copies: CopyStore
+  copies: FileMerger
   clock: Pick<FileWritesDependencies<P>, 'now'> & Pick<FileWritesDependencies<P>['parts'], 'after'>
   keepChangesMs: FileChangesDependencies<P>['keepMs']
   /** The parts of contents still being sent, held in this process. */
