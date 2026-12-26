@@ -13,13 +13,22 @@ export type WorkspaceSqlOptions = Readonly<{
   bind(): Promise<WorkspaceBinding | null>
 }>
 
+/** Work on a source is done for whoever lands there, so it waits in the share of the source. */
+const shareOf = (command: object): string =>
+  'tenant' in command
+    ? String(command.tenant)
+    : 'source' in command
+      ? String(command.source)
+      : 'landings'
+
 const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as JsonValue
 
 /** The repository over SQL. The storage does not recall a commit: each script is idempotent on its own operation records. */
 export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): WorkspaceStore {
   async function commit<T>(
     script: ScriptName,
-    command: Readonly<{ tenant: string }>,
+    command: object,
+    share: string,
   ): Promise<StoreAnswer<T>> {
     try {
       const binding = await options.bind()
@@ -36,7 +45,7 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
           ...binding,
           commands: [{ participant: PARTICIPANT, facts: { script, command: json(command) } }],
         },
-        { share: command.tenant },
+        { share },
       )
       if (result.kind === 'unknown') return { kind: 'unknown' }
       if (result.kind !== 'committed') return { kind: 'rolled-back' }
@@ -47,7 +56,14 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
   }
 
   /** `of` is what it is asked about, and whose share of the queue it waits in: a tenant, or an instance. */
-  async function read<T>(name: ReadName, of: string, ...rest: string[]): Promise<StoreRead<T>> {
+  const read = <T>(name: ReadName, of: string, ...rest: string[]) => ask<T>(name, of, [of, ...rest])
+  const ofAll = <T>(name: ReadName, ...args: string[]) => ask<T>(name, name, args)
+
+  async function ask<T>(
+    name: ReadName,
+    share: string,
+    args: readonly string[],
+  ): Promise<StoreRead<T>> {
     try {
       if ((await options.bind()) === null) return { kind: 'unavailable' }
       const requestKey = randomUUID()
@@ -57,9 +73,9 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
           handler: HANDLER,
           protocol: PROTOCOL,
           requestKey,
-          input: { read: name, args: [of, ...rest] },
+          input: { read: name, args },
         },
-        { share: of },
+        { share },
       )
       if (result.kind !== 'read' || result.requestKey !== requestKey) return { kind: 'unavailable' }
       return { kind: 'read', value: result.output as T }
@@ -69,14 +85,15 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
   }
 
   return {
-    register: command => commit('register', command),
-    associate: command => commit('associate', command),
-    dissociate: command => commit('dissociate', command),
-    govern: command => commit('govern', command),
-    destroy: command => commit('destroy', command),
-    adopt: command => commit('adopt', command),
-    recordChange: command => commit('record-change', command),
-    noteUnrecorded: command => commit('note-unrecorded', command),
+    register: command => commit('register', command, command.tenant),
+    associate: command => commit('associate', command, command.tenant),
+    dissociate: command => commit('dissociate', command, command.tenant),
+    govern: command => commit('govern', command, command.tenant),
+    destroy: command => commit('destroy', command, command.tenant),
+    adopt: command => commit('adopt', command, command.tenant),
+    recordChange: command => commit('record-change', command, command.tenant),
+    noteUnrecorded: command => commit('note-unrecorded', command, command.tenant),
+    onCopies: (script, command) => commit(script, command, shareOf(command)),
     state: (tenant, workspace) => read('state', tenant, workspace),
     memberships: tenant => read('memberships', tenant),
     operation: (tenant, operation) => read('operation', tenant, operation),
@@ -86,5 +103,14 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     changes: ({ instance, after, limit, atMs }) =>
       read('changes', instance, String(after), String(limit), String(atMs)),
     changesFrom: (instance, atMs) => read('changes-from', instance, String(atMs)),
+    copy: copy => read('copy', copy),
+    copiesIn: workspace => read('copies-in', workspace),
+    copiesFor: (tenant, line) => read('copies-for', tenant, line),
+    sourceAt: source => read('source-at', source),
+    landings: (source, before, limit) =>
+      read('landings', source, String(before ?? Number.MAX_SAFE_INTEGER), String(limit)),
+    landing: landing => read('landing', landing),
+    landingsDue: (atMs, limit) => ofAll('landings-due', String(atMs), String(limit)),
+    tellingsOwed: limit => ofAll('tellings-owed', String(limit)),
   }
 }

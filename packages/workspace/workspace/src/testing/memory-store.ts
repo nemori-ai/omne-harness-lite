@@ -5,6 +5,8 @@ import { associateInstance, dissociateInstance } from '../transactions/instances
 import { registerWorkspace } from '../transactions/register.ts'
 import { noteUnrecorded, recordChange } from '../transactions/changes.ts'
 import { adoptSources } from '../transactions/sources.ts'
+import { COPY_SCRIPTS } from '../transactions/copy-scripts.ts'
+import { copyFactsIn, copyReads, noCopyFacts, type CopyFactsHeld } from './memory-copies.ts'
 import type {
   AdoptionRecord,
   ChangeHead,
@@ -27,6 +29,7 @@ export type WorkspaceFacts = {
   adoptions: Map<string, AdoptionRecord>
   changes: Map<string, ChangeRecord>
   changeHeads: Map<string, ChangeHead>
+  copies: CopyFactsHeld
 }
 
 export const emptyFacts = (): WorkspaceFacts => ({
@@ -39,6 +42,7 @@ export const emptyFacts = (): WorkspaceFacts => ({
   adoptions: new Map(),
   changes: new Map(),
   changeHeads: new Map(),
+  copies: noCopyFacts(),
 })
 
 const pair = (left: string, right: string) => JSON.stringify([left, right])
@@ -55,6 +59,9 @@ export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
     [...facts.relations.keys()].filter(key => (JSON.parse(key) as string[])[0] === workspace)
   const bump = (key: string) => void facts.sources.set(key, (facts.sources.get(key) ?? 0) + 1)
   return {
+    ...copyFactsIn(facts.copies, (workspace, tenant) =>
+      facts.relations.has(pair(workspace, tenant)),
+    ),
     operation: (tenant, operation) => facts.operations.get(pair(tenant, operation)) ?? null,
     insertOperation(record) {
       facts.operations.set(pair(record.tenant, record.operation), record)
@@ -159,6 +166,7 @@ export function createMemoryStore(): MemoryStore {
     adoptions: new Map(facts.adoptions),
     changes: new Map(facts.changes),
     changeHeads: new Map(facts.changeHeads),
+    copies: noCopyFacts(facts.copies),
   })
 
   async function commit<C, R>(
@@ -203,6 +211,9 @@ export function createMemoryStore(): MemoryStore {
     adopt: command => commit(adoptSources, command),
     recordChange: command => commit(recordChange, command),
     noteUnrecorded: command => commit(noteUnrecorded, command),
+    onCopies: (script, command) =>
+      commit(COPY_SCRIPTS[script] as (txn: WorkspaceTxn, asked: typeof command) => never, command),
+    ...copyReads(() => facts.copies, read),
     change: async (tenant, id, atMs) =>
       read(() => {
         const found = memoryTxn(facts).change(tenant, id)

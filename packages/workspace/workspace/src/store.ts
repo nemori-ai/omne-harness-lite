@@ -1,4 +1,5 @@
 import type { Relation } from '@omne-harness/workspace-contract'
+import type { CopyRecords } from './copy-store.ts'
 import type {
   DestroyCommand,
   DestroyResult,
@@ -50,7 +51,7 @@ export type StoredChanges = Readonly<{
 }>
 
 /** The repository, in the words of the domain. */
-export interface WorkspaceStore {
+export interface WorkspaceStore extends CopyRecords {
   register(command: RegisterCommand): Promise<StoreAnswer<RegisterResult>>
   associate(command: AssociateCommand): Promise<StoreAnswer<AssociateResult>>
   dissociate(command: DissociateCommand): Promise<StoreAnswer<DissociateResult>>

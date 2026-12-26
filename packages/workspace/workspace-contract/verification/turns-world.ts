@@ -96,7 +96,13 @@ export function turnsModel(plan: TurnsPlan) {
       }
     }
     const times = turnOf(queue, copy(line))!.timesSentBack
-    const back = sendBack(queue, copy(line), `cause ${times}`, 0, limits)
+    const back = sendBack(
+      queue,
+      copy(line),
+      { cause: `cause ${times}`, isPartly: queue.place?.isRecorded === true },
+      0,
+      limits,
+    )
     return {
       ...turns,
       queue:

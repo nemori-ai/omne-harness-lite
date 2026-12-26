@@ -15,6 +15,8 @@ const SENT: Holds =
 const ASKED: Holds =
   'session: the session that took a DRB over, or whose attached workspaces were changed; the same request finds it again'
 const CONSUMER: Holds = 'session: the call belongs to the session that made it'
+const ATTEMPT: Holds =
+  'session: one attempt of a run to come to its end, answered the same when it asks again; whose copy it lands is kept by the line'
 const MADE_IN: Holds = 'session: provenance, the session it was made in'
 
 /** The tables of the session log and of its executions, and the receipts of single writes: every row is of one session, whichever column names it. */
@@ -103,7 +105,12 @@ export const SESSION_COLUMNS: Readonly<Record<string, Holds>> = {
   'sc_schedules.author': 'line',
   'sc_schedules.record': 'line',
   'tl_record.record': CONSUMER,
+  'ws_copies.line': 'line',
   'ws_file_changes.reference': MADE_IN,
+  'ws_landing_sources.standing': ATTEMPT,
+  'ws_landing_tellings.record': 'line',
+  'ws_landings.record': 'line',
+  'ws_operations.operation': ATTEMPT,
 }
 
 /** The tables that name no session. */
@@ -128,7 +135,7 @@ export const NO_SESSION: ReadonlySet<string> = new Set(
   st_intent_source_plan st_intent_standing st_operations st_source_gate st_source_reservation
   st_states st_targets st_terminals tl_body_chunk tl_body_manifest tl_definition
   tl_definition_chunk tl_definition_use tl_domain tl_due tl_pending tl_usage
-  ws_file_change_heads ws_instances ws_operations ws_relations ws_source_adoptions ws_source_readings
+  ws_file_change_heads ws_instances ws_landing_works ws_relations ws_source_adoptions ws_source_readings
   ws_source_revisions ws_workspaces
 `
     .trim()

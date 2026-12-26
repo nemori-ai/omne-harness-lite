@@ -126,7 +126,7 @@ export type SentBack = Readonly<{
 export function sendBack(
   queue: LandingQueue,
   copy: InstanceId,
-  cause: string,
+  { cause, isPartly }: Readonly<{ cause: string; isPartly: boolean }>,
   nowMs: number,
   limits: LandingLimits,
 ): SentBack {
@@ -137,10 +137,10 @@ export function sendBack(
   if (timesSentBack >= limits.giveUpAfter || turn.lastCause === cause)
     return { queue: leaveQueue(queue, copy), outcome: 'given-up' }
   const after = withTurn(queue, copy, { at: 'with-agent', timesSentBack, lastCause: cause })
-  if (!place.isRecorded && timesSentBack < limits.holdAfter)
+  if (!isPartly && timesSentBack < limits.holdAfter)
     return { queue: letGo(after, copy), outcome: 'rework' }
   return {
-    queue: { ...after, place: { ...place, untilMs: nowMs + limits.holdMs } },
+    queue: { ...after, place: { ...place, untilMs: nowMs + limits.holdMs, isRecorded: isPartly } },
     outcome: 'rework-in-place',
   }
 }

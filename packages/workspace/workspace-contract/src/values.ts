@@ -123,7 +123,15 @@ export type OperationView =
   | NotPermitted
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-export type OperationKind = 'register' | 'associate' | 'dissociate' | RelationOperation | 'destroy'
+export type OperationKind =
+  | 'register'
+  | 'associate'
+  | 'dissociate'
+  | RelationOperation
+  | 'destroy'
+  | 'copy'
+  | 'land'
+  | 'undo'
 
 export type Json =
   | null

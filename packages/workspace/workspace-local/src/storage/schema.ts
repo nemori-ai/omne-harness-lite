@@ -1,3 +1,5 @@
+import type { CopyScriptName } from '@omne-harness/workspace'
+
 export const PARTICIPANT = 'workspace.persistence'
 export const PROTOCOL = 'workspace-persistence/1'
 export const HANDLER = 'workspace.repository'
@@ -11,6 +13,14 @@ export const ADOPTIONS_TABLE = 'ws_source_adoptions'
 export const CHANGES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-4' }
 export const CHANGES_TABLE = 'ws_file_changes'
 export const CHANGE_HEADS_TABLE = 'ws_file_change_heads'
+export const COPIES_MIGRATION = { owner: PARTICIPANT, id: 'workspace-5' }
+export const COPY_TABLES = [
+  'ws_copies',
+  'ws_landing_sources',
+  'ws_landing_works',
+  'ws_landings',
+  'ws_landing_tellings',
+]
 export const ALL_TABLES = [
   ...TABLES,
   SOURCES_TABLE,
@@ -18,6 +28,7 @@ export const ALL_TABLES = [
   ADOPTIONS_TABLE,
   CHANGES_TABLE,
   CHANGE_HEADS_TABLE,
+  ...COPY_TABLES,
 ]
 
 /** Workspaces belong to no single tenant, so their facts live in one domain of the system scope. */
@@ -29,14 +40,13 @@ export const DOMAIN = {
 /** The most rows one statement may return. More is a failure, never a shorter answer. */
 export const ROW_LIMIT = 20_000
 
-export const SCRIPTS = [
-  'register',
-  'associate',
-  'dissociate',
-  'govern',
-  'destroy',
-  'adopt',
-  'record-change',
-  'note-unrecorded',
-] as const
-export type ScriptName = (typeof SCRIPTS)[number]
+export type ScriptName =
+  | 'register'
+  | 'associate'
+  | 'dissociate'
+  | 'govern'
+  | 'destroy'
+  | 'adopt'
+  | 'record-change'
+  | 'note-unrecorded'
+  | CopyScriptName

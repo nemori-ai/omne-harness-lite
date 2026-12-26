@@ -1,0 +1,112 @@
+import type { InstanceId } from '@omne-harness/workspace-contract'
+import type { CopyRecords } from '../copy-store.ts'
+import type {
+  CopyRecord,
+  CopyTxn,
+  LandingRecord,
+  OwedTelling,
+  SourceStanding,
+  WorkInHand,
+} from '../copy-txn.ts'
+import type { StoreRead } from '../store.ts'
+
+export type CopyFactsHeld = Readonly<{
+  copies: Map<string, CopyRecord>
+  standings: Map<string, Readonly<{ standing: SourceStanding; dueMs: number | null }>>
+  works: Map<string, WorkInHand>
+  landings: Map<string, LandingRecord>
+  tellings: Map<string, OwedTelling>
+}>
+
+export const noCopyFacts = (like?: CopyFactsHeld): CopyFactsHeld => ({
+  copies: new Map(like?.copies),
+  standings: new Map(like?.standings),
+  works: new Map(like?.works),
+  landings: new Map(like?.landings),
+  tellings: new Map(like?.tellings),
+})
+
+const landingsOf = (facts: CopyFactsHeld, source: string) =>
+  [...facts.landings.values()]
+    .filter(record => record.source === source)
+    .toSorted((one, other) => other.position - one.position)
+
+export function copyFactsIn(
+  facts: CopyFactsHeld,
+  isRelated: (workspace: string, tenant: string) => boolean,
+): CopyTxn {
+  const open = () => [...facts.copies.values()].filter(({ state }) => state.kind !== 'closed')
+  const put = (record: CopyRecord) => void facts.copies.set(record.copy, record)
+  return {
+    copy: copy => facts.copies.get(copy) ?? null,
+    insertCopy: put,
+    updateCopy: put,
+    openCopiesOf: tenant =>
+      open().filter(
+        ({ origin, workspace }) => origin.tenant === tenant && isRelated(workspace, tenant),
+      ).length,
+    openCopiesIn: workspace => open().filter(record => record.workspace === workspace).length,
+    standing: source => facts.standings.get(source)?.standing ?? null,
+    putStanding: (standing, dueMs) =>
+      void facts.standings.set(standing.source, { standing, dueMs }),
+    workInHand: source => facts.works.get(source) ?? null,
+    putWork: work => void facts.works.set(work.source, work),
+    endWork: source => void facts.works.delete(source),
+    landing: landing => facts.landings.get(landing) ?? null,
+    undoingOf: landing =>
+      [...facts.landings.values()].find(({ undoes }) => undoes === landing) ?? null,
+    latestLanding: source => landingsOf(facts, source)[0]?.position ?? 0,
+    insertLanding: record => void facts.landings.set(record.landing, record),
+    insertTelling: telling => void facts.tellings.set(telling.telling, telling),
+    endTelling: telling => void facts.tellings.delete(telling),
+  }
+}
+
+export function copyReads(
+  now: () => CopyFactsHeld,
+  read: <T>(value: () => T) => StoreRead<T>,
+): Omit<CopyRecords, 'onCopies'> {
+  const records = (isWanted: (record: CopyRecord) => boolean) =>
+    [...now().copies.values()].filter(isWanted)
+  return {
+    copy: async copy => read(() => now().copies.get(copy) ?? null),
+    copiesIn: async workspace => read(() => records(record => record.workspace === workspace)),
+    copiesFor: async (tenant, line) =>
+      read(() => records(({ origin }) => origin.tenant === tenant && origin.line === line)),
+    sourceAt: async source =>
+      read(() => ({
+        standing: now().standings.get(source)?.standing ?? null,
+        work: now().works.get(source) ?? null,
+      })),
+    landings: async (source, before, limit) =>
+      read(() =>
+        landingsOf(now(), source)
+          .filter(({ position }) => before === null || position < before)
+          .slice(0, limit),
+      ),
+    landing: async landing => read(() => now().landings.get(landing) ?? null),
+    landingsDue: async (atMs, limit) =>
+      read(() => {
+        const all = [...now().standings]
+          .flatMap(([source, { dueMs }]) =>
+            dueMs === null ? [] : [{ source: source as InstanceId, dueMs }],
+          )
+          .toSorted((one, other) => one.dueMs - other.dueMs || (one.source < other.source ? -1 : 1))
+        return {
+          sources: all
+            .filter(({ dueMs }) => dueMs <= atMs)
+            .slice(0, limit)
+            .map(({ source }) => source),
+          nextMs: all.find(({ dueMs }) => dueMs > atMs)?.dueMs ?? null,
+        }
+      }),
+    tellingsOwed: async limit =>
+      read(() =>
+        [...now().tellings.values()]
+          .toSorted(
+            (one, other) => one.sinceMs - other.sinceMs || (one.telling < other.telling ? -1 : 1),
+          )
+          .slice(0, limit),
+      ),
+  }
+}

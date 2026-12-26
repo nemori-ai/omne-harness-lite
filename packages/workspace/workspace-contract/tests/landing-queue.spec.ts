@@ -31,7 +31,7 @@ const inPlace = (queue: LandingQueue) => {
   return acting?.kind === 'landing' ? acting.copy : acting
 }
 const back = (queue: LandingQueue, copy: InstanceId, cause: string, nowMs = 0) =>
-  sendBack(queue, copy, cause, nowMs, LIMITS)
+  sendBack(queue, copy, { cause, isPartly: queue.place?.isRecorded === true }, nowMs, LIMITS)
 
 it('lets one in at a time, the one that asked first, and says how many go before', () => {
   const queue = giveTurn(asked(a, b, c))
@@ -91,6 +91,18 @@ it.each([
   }
   expect(outcome).toBe(last)
   expect(turnOf(queue, a) === undefined).toBe(last === 'given-up')
+})
+
+it('undoes before a line that settles in place, when nothing of it came to the source', () => {
+  const recorded = recordInPlace(
+    giveTurn(askToLand(back(giveTurn(asked(a)), a, 'one').queue, a)),
+    a,
+  )
+  const nothing = { cause: 'two', isPartly: false }
+  const { queue, outcome } = sendBack(recorded, a, nothing, 0, LIMITS)
+  expect(outcome).toBe('rework-in-place')
+  expect(actingIn(giveTurn(askToUndo(queue, undo)))).toEqual({ kind: 'undoing', operation: undo })
+  expect(expirePlace(queue, 100).expired).toEqual({ copy: a, isPartly: false })
 })
 
 it('lets the next one in when an agent is called away, unless what it writes is on record', () => {
