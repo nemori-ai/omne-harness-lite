@@ -19,7 +19,7 @@ const CEILING = Math.floor(
   (WINDOW * DEFAULT_COMPACTION_CONFIGURATION.postCompactionMaxPercent) / 100,
 )
 const ORIGIN = 'ref_origin_0' as never
-const DUE = '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]'
+const DUE = '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2 steps=0]'
 const REQUEST = `Move the report to the new layout. ${'Keep every figure as it is. '.repeat(90)}Then send it.`
 
 type Step = Readonly<{ name: string; args: object; result: string; says?: string }>

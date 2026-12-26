@@ -246,7 +246,7 @@
 | [UL-primary-session](terms/agent-runtime-loop.md#ul-primary-session--主会话--primary-session) | 主会话 | Primary Session | 不是任何会话之子会话的那个；**彼此生命周期独立** |
 | [UL-child-session](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session) | 子会话 | Child Session | `delegate`/`spawn` 出的子 agent 所在的会话；**`spawn` 的从父会话分叉而来，`delegate` 的不带父的对话** |
 | [UL-session-fork](terms/agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork) | 会话分叉 | Session Fork | 新会话从另一个会话的某一刻接着走；**之前的对话按引用共享，不复制**；现在只有 `spawn` 产生 |
-| [UL-continuity-handoff](terms/agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff) | 接续交接 | Continuity Handoff | 主会话多次压缩逼近保真上限且无未结屏障时，由会话治理建 `handoff` 后继主会话带交接棒与待取输入继续原工作 |
+| [UL-continuity-handoff](terms/agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff) | 接续交接 | Continuity Handoff | 主会话多次压缩逼近保真上限或走满配置的步数、且无未结屏障时，由会话治理建 `handoff` 后继主会话带交接棒与待取输入继续原工作 |
 | [UL-work-line](terms/agent-runtime-loop.md#ul-work-line--工作线--line-of-work) | 工作线 | Line of Work | 一个会话加上经接续交接依次接过它工作的每一个会话；**一刻只有最后那一个接着做** |
 | [UL-session-attendance](terms/agent-runtime-loop.md#ul-session-attendance--会话值守--session-attendance) | 会话值守 | Session Attendance | 随创建固定：另一头有没有人可以沟通、交互、接收通知；**不是协作模式** |
 | [UL-session-archival](terms/agent-runtime-loop.md#ul-session-archival--会话归档--session-archival) | 会话归档 | Session Archival | **唯一那个「协作到此为止」的锚点**；**租户手动或到期自动**；**本身可撤销，连带的三件事不可逆**；冻结过的会话撤销归档后回到冻结 |

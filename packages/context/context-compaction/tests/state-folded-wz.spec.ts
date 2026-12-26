@@ -271,7 +271,7 @@ describe('state-folded-wz encoding', () => {
       genre: 'dialogue',
       configuration: DEFAULT_COMPACTION_CONFIGURATION,
       budgetTokens: 6000,
-      meta: { epoch: 1, inv: 100, mut: 0, dup: 0 },
+      meta: { epoch: 1, inv: 100, mut: 0, dup: 0, steps: 0 },
     })
     const map = text.slice(text.indexOf('## Whole-Timeline'))
     for (const term of terms) expect(map).toContain(term)
@@ -336,7 +336,7 @@ describe('state-folded-wz encoding', () => {
         genre: 'trajectory',
         configuration: DEFAULT_COMPACTION_CONFIGURATION,
         budgetTokens: budget,
-        meta: { epoch: 1, inv: 100, mut: 0, dup: 0 },
+        meta: { epoch: 1, inv: 100, mut: 0, dup: 0, steps: 0 },
       })
     const compacted = encode()
     const receipts = spineReceiptTokens(compacted)
@@ -378,7 +378,7 @@ describe('state-folded-wz encoding', () => {
       genre: 'trajectory',
       configuration: DEFAULT_COMPACTION_CONFIGURATION,
       budgetTokens: 20000,
-      meta: { epoch: 1, inv: 100, mut: 0, dup: 0 },
+      meta: { epoch: 1, inv: 100, mut: 0, dup: 0, steps: 0 },
     })
     const lines = mapLines(text)
     expect(lines.length).toBeGreaterThanOrEqual(10)
@@ -743,7 +743,7 @@ describe('state-folded-wz adaptive handoff', () => {
     for (const mode of ['protected', 'barrier', 'first'] as const) {
       const priorText = [
         '[OMNE_WZ_SPINE_V3]',
-        '[OMNE_FOLD_META epoch=12 inv=90000 mut=1500 dup=2]',
+        '[OMNE_FOLD_META epoch=12 inv=90000 mut=1500 dup=2 steps=0]',
         '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
         '### session="ses_g"',
         'e1: keep guard_state intact.',
