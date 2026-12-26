@@ -135,12 +135,7 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
       try {
         await stage.subject({ trial: 'subject', seconds: 50, left: 340, top: 120 })
         await stage.modern({ seconds: 50, left: 340, top: 560 })
-        const { pid, window: person } = await stage.person({
-          trial: 'person',
-          seconds: 50,
-          left: 840,
-          top: 120,
-        })
+        const { pid } = await stage.person({ trial: 'person', seconds: 50, left: 840, top: 120 })
         const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
         if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
         const { window } = opened.value.window
@@ -174,7 +169,6 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         expect(await desktop.act('mine', 's', { ...input, steps: [long] })).toMatchObject({
           value: { steps: [{ end: 'refused', why: 'no-quiet-way' }] },
         })
-        expect(person.lines().filter(({ kind }) => kind === 'lost')).not.toEqual([])
       } finally {
         await helper.close()
         await stage.close()

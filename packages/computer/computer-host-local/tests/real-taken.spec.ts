@@ -137,8 +137,17 @@ describe('the menu bar of an application', { skip: !MAY_USE_THE_SCREEN }, () => 
 
 describe('a drag that is stopped half way', { skip: !MAY_USE_THE_SCREEN }, () => {
   const [DOWN, UP, DRAGGED] = [1, 2, 6]
-  /** Along the strip of the window, in a picture as wide as it is asked for here. */
-  const ALONG = { from: [60, 630], to: [700, 630] } as const
+  /** Along the strip of the window, by a picture of it that is just taken. */
+  const along = async (
+    desktop: ReturnType<typeof realDesktop>['desktop'],
+    window: string,
+  ): Promise<ActStep> => {
+    const input = { allowed: APP, window, scope: null, longSide: 800 }
+    const shot = await desktop.shot('mine', 's', input)
+    if (shot.kind === 'refused') throw new Error(JSON.stringify(shot.refusal))
+    const dense = shot.value.image.width / 460
+    return { do: 'drag', from: [250 * dense, 362 * dense], to: [430 * dense, 362 * dense] }
+  }
   it.each([
     ['by the person', 'SIGUSR1'],
     ['with the helper', 'SIGTERM'],
@@ -146,10 +155,10 @@ describe('a drag that is stopped half way', { skip: !MAY_USE_THE_SCREEN }, () =>
     const { desktop, subject, act, end } = await world('nothing')
     try {
       const { window } = (await opened(desktop)).value.window
-      await desktop.shot('mine', 's', { allowed: APP, window, scope: null, longSide: 800 })
+      const drag = await along(desktop, window)
       const pid = helperPid()
       const came = () => subject.window.lines().filter(({ kind }) => kind === 'came')
-      const acting = act([{ do: 'drag', ...ALONG }])
+      const acting = act([drag])
       while (!came().some(line => line['type'] === DRAGGED)) {
         const said = await Promise.race([acting, sleep(5)])
         if (said !== undefined) throw new Error(JSON.stringify(said))
@@ -175,9 +184,9 @@ describe('a drag that is stopped half way', { skip: !MAY_USE_THE_SCREEN }, () =>
       let next: ReturnType<typeof realDesktop> | undefined
       try {
         const { window } = (await opened(desktop)).value.window
-        await desktop.shot('mine', 's', { allowed: APP, window, scope: null, longSide: 800 })
+        const drag = await along(desktop, window)
         const came = () => subject.window.lines().filter(({ kind }) => kind === 'came')
-        const acting = act([{ do: 'drag', ...ALONG }])
+        const acting = act([drag])
         while (!came().some(line => line['type'] === DRAGGED)) {
           const said = await Promise.race([acting, sleep(5)])
           if (said !== undefined) throw new Error(JSON.stringify(said))

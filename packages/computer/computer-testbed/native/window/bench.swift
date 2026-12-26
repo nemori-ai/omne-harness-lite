@@ -128,7 +128,7 @@ final class Composing: NSTextView {
     acts("stepper", stepper, (400, 258, 20, 28))
     acts("radio-a", radios[0], (240, 290, 90, 22))
     acts("radio-b", radios[1], (340, 290, 90, 22))
-    add("strip", Strip(), (20, 320, 420, 24))
+    add("strip", Strip(), (232, 320, 208, 24))
   }
   private func texts() {
     field.delegate = self

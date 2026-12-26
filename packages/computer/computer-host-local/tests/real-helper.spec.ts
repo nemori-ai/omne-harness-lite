@@ -261,6 +261,19 @@ it(
   },
 )
 
+/** Whether the system lets whoever runs the tests take pictures, which the helper has a permission of its own for. */
+const mayPicture = () =>
+  execFileSync(
+    '/usr/bin/osascript',
+    [
+      '-l',
+      'JavaScript',
+      '-e',
+      "ObjC.import('CoreGraphics'); ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]); $.CGPreflightScreenCaptureAccess()",
+    ],
+    { encoding: 'utf8' },
+  ).trim() === 'true'
+
 describe('the screens of this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
   /** The place of the test window on its screen, and the picture of that place with some windows named. */
   async function placeOf(eyes: DesktopEyes, run: string) {
@@ -303,7 +316,8 @@ describe('the screens of this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
     expect(unlike(await picture(others), without)).toBeLessThan(0.01)
   })
 
-  it('are pictured as the system itself pictures them, and about as fast', async () => {
+  it('are pictured as the system itself pictures them, and about as fast', async context => {
+    if (!mayPicture()) return context.skip('whoever runs this may not take pictures of the screen')
     const { eyes, app } = await subject({ show: 'controls' })
     const { shown, screen, part, picture } = await placeOf(eyes, app.run!)
     const library = (await screenBackendFor(process.platform))!

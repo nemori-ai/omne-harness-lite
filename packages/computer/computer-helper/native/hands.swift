@@ -374,8 +374,22 @@ struct Hand {
     // Without the keyboard in it, a field shows what is put there and tells its application nothing.
     // An application that takes itself for active gives it only to its window in front, and another agent may have had one.
     if staysAwake { try gets(aim(), hears: hasKeyboard) }
-    try put(kCFBooleanTrue, kAXFocusedAttribute, on: field)
-    guard try until(300, { try focused(field) }) else { throw Unable.unfit }
+    if try hasFocus(field) { return try fills(field, words, over: part) }
+    guard !staysAwake else { throw Unable.unfit }
+    // One in a window behind another of its application gets it only while that window has the keyboard.
+    try turned(["turn": true], aim()) { _ in
+      guard try hasFocus(field) else { throw Unable.unfit }
+      try fills(field, words, over: part)
+    }
+  }
+  /// Nothing is written yet: that it was asked for is no step that somebody could be in doubt about.
+  private func hasFocus(_ field: AXUIElement) throws -> Bool {
+    try go()
+    acts()
+    AXUIElementSetAttributeValue(field, kAXFocusedAttribute as CFString, kCFBooleanTrue)
+    return try until(300) { try focused(field) }
+  }
+  private mutating func fills(_ field: AXUIElement, _ words: String, over part: NSRange?) throws {
     if let part { try choose(field, part) }
     try put(words as CFString, part == nil ? kAXValueAttribute : kAXSelectedTextAttribute, on: field)
   }
