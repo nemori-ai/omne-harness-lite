@@ -69,6 +69,10 @@ async function setup() {
             ? DENIED
             : ({ kind: 'attachable', directory: '/a' } as Verification),
       },
+      contents: {
+        look: async () => ({ kind: 'absent' }),
+        read: async () => ({ kind: 'absent' }),
+      },
       news: { recorded: instance => void heard.push(instance) },
       now: () => clock.now,
       keepMs: keeping,

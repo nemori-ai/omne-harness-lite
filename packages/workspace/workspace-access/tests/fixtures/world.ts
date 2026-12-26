@@ -95,9 +95,11 @@ export function world() {
   const news = createFileNews((instance, after) =>
     store.changes({ instance, after: after ?? Number.MAX_SAFE_INTEGER, limit: 10, atMs: 0 }),
   )
+  const nothing = async () => ({ kind: 'absent' }) as const
   const recording = createFileChanges({
     instances,
     store,
+    contents: { look: nothing, read: nothing },
     news,
     now: () => 0,
     keepMs: async () => 1,

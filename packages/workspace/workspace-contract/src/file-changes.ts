@@ -1,4 +1,4 @@
-import type { LineChanges } from '@omne-harness/line-changes'
+import type { LineChange, LineChanges } from '@omne-harness/line-changes'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ContentVersion, RelativePath } from './files.ts'
 import type { InstanceAt, NotReached, PutAside } from './file-writes.ts'
@@ -64,6 +64,64 @@ export type ChangeFound =
   | Readonly<{ kind: 'not-recorded' }>
   | NotReached
 
+/** A file one reader touched, as it last knew it. */
+export type TouchedHere = Readonly<{
+  path: RelativePath
+  sinceMs: number
+  knownMs: number
+  version: ContentVersion | null
+  stamp: FileStamp | null
+  isGone: boolean
+  /** It was found so by looking at the file, with no record of who did it. */
+  isCompared: boolean
+}>
+
+export type FileStamp = Readonly<{ sizeBytes: number; modifiedMs: number }>
+
+export type UnheardAsked = Readonly<{
+  /** The author whose own changes it need not hear of. */
+  reader: string
+  /** Null where it has not heard of any in this instance yet. */
+  after: ChangePosition | null
+  files: readonly TouchedHere[]
+  /** Of a file that may not be read neither what changed nor its name is told. */
+  mayRead(path: RelativePath): Promise<boolean>
+  signal: AbortSignal
+}>
+
+export type UnheardFile = Readonly<{
+  path: RelativePath
+  how: 'changed' | 'moved' | 'removed'
+  from: RelativePath | null
+  /** As the file is now; null where that cannot be told. */
+  lines: readonly LineChange[] | null
+}>
+
+export type UnheardChange = Readonly<{
+  id: string
+  by: RecordedChange['by'] | Readonly<{ kind: 'unknown' }>
+  files: readonly UnheardFile[]
+  /** Files of the same change that the reader never touched. */
+  besides: Readonly<{ count: number; first: readonly RelativePath[] }>
+}>
+
+/** How a touched file was found, where that is not how the reader knew it. */
+export type FileFound = Readonly<{
+  path: RelativePath
+  version: ContentVersion | null
+  stamp: FileStamp | null
+  isCompared: boolean
+}>
+
+export type Unheard =
+  | Readonly<{
+      kind: 'read'
+      position: ChangePosition
+      changes: readonly UnheardChange[]
+      found: readonly FileFound[]
+    }>
+  | NotReached
+
 export interface WorkspaceFileChanges<P> {
   /** For whoever made the change, once it is made. It asks for no permission. One that is not recorded is told again, or `missed`. */
   record(tenant: TenantId, at: InstanceAt, change: MadeChange): Promise<ChangeRecorded>
@@ -77,4 +135,6 @@ export interface WorkspaceFileChanges<P> {
     after: ChangePosition | null,
     limit?: number,
   ): Promise<ChangesSince>
+  /** What others changed in the files a reader touched and has not heard of, whether a record tells of it or not. */
+  unheard(access: Access<P>, at: InstanceAt, asked: UnheardAsked): Promise<Unheard>
 }
