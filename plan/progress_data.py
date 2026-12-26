@@ -8,7 +8,7 @@ HAND = {
  '并': dict(state='handed', active='2026-12-26T12:28:00Z', doing='「看」「换」「改」「挂几个」「装上就能看」「互相知道」都在主线了；下一个送审的是「指给它」'),
  '甲': dict(state='working', active='2026-12-26T12:28:00Z', doing='「互相知道」进主线了；下一段「合得进来」：一句话分三路做，做完自己合进来，正在备料开工'),
  '稿': dict(state='handed', active='2026-12-25T07:25:00Z', doing='Mac 后端的规则写进规格了，形式模型补齐并跑过；等代码那边划好后端就并过去'),
- '乙': dict(state='working', active='2026-12-26T12:28:00Z', doing='「指给它」：找、核、输入框、选择器、不丢字都写完了；两位没写过它的各核了一半，查出的正在修'),
+ '乙': dict(state='working', active='2026-12-26T13:55:00Z', doing='「指给它」：两半合成一处了，查出的四十来处都改完；正在跑全部检查，另一位在核界面这一轮，之后上真应用走一遍'),
 }
 BRANCH = {'并': 'panqiwei/workspace-attach', '甲': 'panqiwei/workspace-aware', '稿': 'panqiwei/workspace-mac-spec', '乙': 'panqiwei/workspace-mention'}
 # 一次运行里有两位写者时，按标签分给各自的一格。
