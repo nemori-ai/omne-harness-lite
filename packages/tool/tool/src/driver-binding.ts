@@ -1,6 +1,11 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import type { ResponseRecord, ToolFailure, ToolStartRecord } from '@omne-harness/tool-contract'
+import type {
+  ResponseRecord,
+  ToolFailure,
+  ToolOperationId,
+  ToolStartRecord,
+} from '@omne-harness/tool-contract'
 import type { CallAccess } from '@omne-harness/tool-contract/provider'
 import type {
   PreparationRecord,
@@ -52,9 +57,16 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
     preparation: PreparationRecord,
   ) => Promise<Outcome<E, ToolFailure>>,
 ) {
-  const lives = new Map<string, ToolLiveExecution>()
-  const startKey = (access: CallAccess<P>, start: ToolStartRecord) =>
-    JSON.stringify([tenantKey(access.tenant), access.call, start.operation])
+  type OfCall = Pick<CallAccess<P>, 'tenant' | 'call'>
+  const lives = new Map<string, Map<ToolOperationId, ToolLiveExecution>>()
+  const callKey = (access: OfCall) => JSON.stringify([tenantKey(access.tenant), access.call])
+  const liveOf = (access: OfCall, start: ToolStartRecord) =>
+    lives.get(callKey(access))?.get(start.operation)
+  const keepLive = (access: OfCall, start: ToolStartRecord, live: ToolLiveExecution) => {
+    const key = callKey(access)
+    const ofCall = lives.get(key) ?? new Map<ToolOperationId, ToolLiveExecution>()
+    lives.set(key, ofCall.set(start.operation, live))
+  }
   const invoke = async (
     step: CallAccess<P>,
     recovery: ToolRecovery,
@@ -95,7 +107,7 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
             : null
       if (live === null) return { kind: 'binding-failed' }
       if ('failure' in live) return failedStart(live.failure)
-      lives.set(startKey(step, start), live.ok)
+      keepLive(step, start, live.ok)
       return { kind: 'live' }
     } catch {
       return { kind: 'binding-threw' }
@@ -111,17 +123,20 @@ export function createBindingInvoker<P, B extends ContentBlock, E>(
     const binding = await bindings.resolve({ ...access, request: recovery.request })
     if ('failure' in binding) return binding
     const found = await binding.ok.inspectStart({ ...access, start })
-    if ('ok' in found && found.ok.kind === 'live')
-      lives.set(startKey(step, start), found.ok.execution)
+    if ('ok' in found && found.ok.kind === 'live') keepLive(step, start, found.ok.execution)
     return found
   }
 
   return {
     invoke,
     inspect: inspectBinding,
-    live: (access: CallAccess<P>, start: ToolStartRecord) => lives.get(startKey(access, start)),
+    live: liveOf,
     recover: (access: CallAccess<P>, start: ToolStartRecord) =>
       bindings.recover({ ...access, start }),
-    hasLive: (access: CallAccess<P>, start: ToolStartRecord) => lives.has(startKey(access, start)),
+    hasLive: (access: CallAccess<P>, start: ToolStartRecord) => liveOf(access, start) !== undefined,
+    forget: ({ tenant, call }: CallAccess<P>): void => {
+      lives.delete(callKey({ tenant, call }))
+      bindings.forget({ tenant, call })
+    },
   }
 }

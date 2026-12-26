@@ -43,7 +43,6 @@ import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
-import { goalExaminingSessionBlock } from '../goal/examining-block.ts'
 import { recentToolCallsSessionBlock } from './recent-tool-calls-block.ts'
 import { outputTokenBudgetSessionBlock } from '../model-profiles/output-token-budget-block.ts'
 import { browserLiveSessionBlock } from '../browser/live-block.ts'
@@ -77,7 +76,6 @@ const plugin: Plugin.Object = {
     const coordinator = coordinatorPrincipalsOf(ctx)
     const points = new SessionContextBlocksService(ctx, tenantScope)
     for (const block of [
-      goalExaminingSessionBlock(ctx),
       recentToolCallsSessionBlock(ctx),
       outputTokenBudgetSessionBlock(ctx),
       browserLiveSessionBlock(ctx),

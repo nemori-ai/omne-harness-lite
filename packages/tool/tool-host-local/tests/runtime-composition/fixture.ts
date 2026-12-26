@@ -266,6 +266,7 @@ export async function fixture(
     },
   })
   let bindings: ToolBindings<unknown, ToolEnvironmentValue> | undefined
+  let authorsStay = false
   const authority = authorityFor({ kind: 'official' }, 'read_file')
   const toolsAuthority = authorityFor({ kind: 'official' }, 'Tools')
   const verifier = {
@@ -591,13 +592,14 @@ export async function fixture(
     reader: () => undefined,
     attemptMs: 250,
   })
-  bindings = createLocalToolBindings({
+  const made = createLocalToolBindings({
     registry,
     catalog,
     authority: root.toolStartAuthority,
     ...plugins.authorExecution,
     ...(enableForwarding ? { capability: forwarding.bind } : {}),
   })
+  bindings = { ...made, forget: call => (authorsStay ? undefined : made.forget(call)) }
   authorFiber = root.plugin({
     name: 'runtime-test-author',
     apply(ctx: Context) {
@@ -805,6 +807,10 @@ export async function fixture(
     snapshot,
     settled,
     settledState,
+    /** What an author holds can be looked at after its call settled: nothing lets it go. */
+    keepAuthors: () => {
+      authorsStay = true
+    },
     async authorLookup(reference: ToolInvocationRef) {
       const { call } = unbox(resolveToolInvocationRef(reference, tenantA))
       const access = { tenant: tenantA, principal: principal(tenantA), call }

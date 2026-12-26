@@ -26,10 +26,12 @@ type Verdict = Awaited<ReturnType<PrincipalVerifier['verify']>>
 function canonicalText(value: unknown): string {
   return JSON.stringify(value, (_key, member: unknown) => {
     if (typeof member !== 'object' || member === null || Array.isArray(member)) return member
-    const sorted: Record<string, unknown> = {}
-    for (const key of Object.keys(member).sort())
-      sorted[key] = (member as Readonly<Record<string, unknown>>)[key]
-    return sorted
+    const fields = member as Readonly<Record<string, unknown>>
+    return Object.fromEntries(
+      Object.keys(fields)
+        .sort()
+        .map(key => [key, fields[key]]),
+    )
   })
 }
 

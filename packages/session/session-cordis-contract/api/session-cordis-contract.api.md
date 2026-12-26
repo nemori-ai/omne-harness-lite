@@ -619,7 +619,10 @@
 
 - `AgentDrivePortService` · `cordis.d.ts`
 - `BornSessionBlock` · `context-blocks.d.ts`
+- `DRIVEN_WORK_NEED` · `listed-work.d.ts`
 - `FoundMention` · `mention-sources.d.ts`
+- `ListedWork` · `listed-work.d.ts`
+- `ListedWorkSource` · `listed-work.d.ts`
 - `MentionGiven` · `mention-sources.d.ts`
 - `MentionHost` · `mention-sources.d.ts`
 - `MentionRoot` · `mention-sources.d.ts`
@@ -676,6 +679,8 @@
 - `SessionWorkPrincipalsService` · `cordis.d.ts`
 - `StandingSessionBlock` · `context-blocks.d.ts`
 - `WorkLinesService` · `cordis.d.ts`
+- `listedWorkContribution` · `listed-work.d.ts`
+- `listedWorkSchema` · `listed-work.d.ts`
 - `sessionAccessCheckKey` · `cordis.d.ts`
 - `sessionAdoptedRequestsKey` · `cordis.d.ts`
 - `sessionAdoptionSourceKey` · `cordis.d.ts`
@@ -818,7 +823,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'line'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'line' | 'creation'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;
@@ -1115,6 +1120,7 @@ export declare const sessionExecutionLogKey = "sessionExecutionLog";
 export * from './points.ts';
 export * from './mention-sources.ts';
 export * from './context-blocks.ts';
+export * from './listed-work.ts';
 export declare abstract class SessionDerivedInputsService extends Service implements SessionDerivedInputs {
     static readonly provide = "sessionDerivedInputs";
     constructor(ctx: Context);
@@ -1263,6 +1269,27 @@ export type * from './cursor-signing.ts';
 export type * from './context-facts.ts';
 export type * from './adopted-request.ts';
 export type * from './execution-log.ts';
+```
+
+## 声明文件 `listed-work.d.ts`
+
+```ts
+import type { ContextBlockKey, StaticContribution, SupplyAnswer } from '@omne-harness/runtime-context-contract';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { z } from 'zod';
+export declare const listedWorkSchema: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+    line: z.ZodString;
+    says: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>>>>;
+export type ListedWork = z.infer<typeof listedWorkSchema>;
+export declare const DRIVEN_WORK_NEED = "session.driven-work";
+export type ListedWorkSource = Readonly<{
+    key: ContextBlockKey;
+    need: string;
+    purpose: string;
+    read(tenant: TenantId): Promise<SupplyAnswer<ListedWork>>;
+}>;
+export declare function listedWorkContribution(source: ListedWorkSource): StaticContribution;
 ```
 
 ## 声明文件 `mention-sources.d.ts`

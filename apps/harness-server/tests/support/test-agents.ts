@@ -6,7 +6,7 @@ import { agentBodyContract } from '@omne-harness/agent-contract'
 import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
 import { officialPlugin } from '@omne-harness/plugin-official/cordis'
 import { onTestFinished } from 'vitest'
-import { officialRow } from '../../src/official-plugins.ts'
+import { officialRow } from '../../src/official-rows.ts'
 import type { AddedRow } from './release-tree.ts'
 
 type Head = Readonly<{ summary?: string; [field: string]: unknown }>

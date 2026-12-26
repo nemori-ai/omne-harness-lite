@@ -108,6 +108,9 @@ describe('the ./cordis entry', () => {
         'SESSION_CONTEXT_BLOCKS_EXAMPLE',
         'SESSION_CONTEXT_BLOCKS_TRIAL',
         'SESSION_UTTERANCE_RESOLVER_POINT',
+        'DRIVEN_WORK_NEED',
+        'listedWorkContribution',
+        'listedWorkSchema',
       ].sort(),
     )
   })

@@ -124,12 +124,14 @@ function encodeRecord(value: Record<string, unknown>): JsonValue {
     if (!text.ok) throw new RowError('value', minted.reason)
     return { [minted.mark]: text.value }
   }
-  const out: Record<string, JsonValue> = {}
-  for (const [key, member] of Object.entries(value)) {
+  // Spread first: every key is then the copy's own, so writing `__proto__` does not reach the prototype.
+  const out: Record<string, unknown> = { ...value }
+  for (const key of Object.keys(out)) {
     if (key === TENANT || key === WORKSPACE) throw new RowError('value', 'reserved-member')
-    if (member !== undefined) out[key] = encodeValue(member)
+    if (out[key] === undefined) delete out[key]
+    else out[key] = encodeValue(out[key])
   }
-  return out
+  return out as Record<string, JsonValue>
 }
 
 function encodeValue(value: unknown): JsonValue {
@@ -154,8 +156,8 @@ function decodeValue(value: unknown): unknown {
     if (!parsed.ok) throw new RowError('value', 'workspace-text')
     return parsed.value
   }
-  const out: Record<string, unknown> = {}
-  for (const [key, member] of Object.entries(value)) out[key] = decodeValue(member)
+  const out: Record<string, unknown> = { ...value }
+  for (const key of Object.keys(out)) out[key] = decodeValue(out[key])
   return out
 }
 

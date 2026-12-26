@@ -2,7 +2,7 @@ import type { GoalKey } from '@omne-harness/goal-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadHandlerModule } from '@omne-harness/sql-contract/worker'
 import { z } from 'zod'
-import { chosenBy, examinedBy, owingGoals, sqlTxn, type SqlPort } from './facts.ts'
+import { chosenBy, examinedBy, liveGoals, owingGoals, sqlTxn, type SqlPort } from './facts.ts'
 import { HANDLER, PROTOCOL } from './schema.ts'
 
 /** One request per read of the registry. `args` are the arguments of that read, in order. */
@@ -12,6 +12,7 @@ export type ReadName = keyof typeof READS
 const READS = {
   latest: (port: SqlPort, key: GoalKey) => sqlTxn(port).latest(key),
   owing: owingGoals,
+  live: liveGoals,
   examinedBy,
   chosen: chosenBy,
 } as const

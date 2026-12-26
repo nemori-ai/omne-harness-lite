@@ -9,6 +9,8 @@ import {
   type ServeRole,
 } from '../local/serve-command.ts'
 import { endProcess } from '../process-end.ts'
+import { withOfficialConfig } from '../official-rows.ts'
+import { evalGoalConfig } from './goal.ts'
 import { evalServeInputs } from './rows.ts'
 
 const USAGE =
@@ -18,16 +20,12 @@ const USAGE =
 /** The rows that take the place of the release's in this process; the storage process assembles none of them. */
 async function pluginsOf(role: ServeRole | undefined): Promise<Record<string, unknown>> {
   if (role === 'storage') return {}
-  const [{ evalSessionAccessRow }, { evalGoalRow, evalGoalCommandRow }, { evalModelToolsRow }] =
-    await Promise.all([
-      import('./session-access.ts'),
-      import('./goal.ts'),
-      import('./model-tools.ts'),
-    ])
+  const [{ evalSessionAccessRow }, { evalModelToolsRow }] = await Promise.all([
+    import('./session-access.ts'),
+    import('./model-tools.ts'),
+  ])
   return {
     sessionAccessRow: evalSessionAccessRow,
-    goalRow: evalGoalRow,
-    goalCommandRow: evalGoalCommandRow,
     modelToolsRow: evalModelToolsRow,
   }
 }
@@ -41,7 +39,11 @@ async function serve(argv: readonly string[]): Promise<number> {
     options: EVAL_SERVE_OPTIONS,
   })
   if (positionals.length > 0) throw new UsageError(`unexpected ${positionals.join(' ')}`)
-  const inputs = evalServeInputs(await serveInputs(values))
+  const kept = evalServeInputs(await serveInputs(values))
+  const inputs =
+    kept.role === undefined
+      ? { ...kept, operator: withOfficialConfig(kept.operator, 'goal', evalGoalConfig) }
+      : kept
   return serveUntilStopped(inputs, values['stop-on-stdin-close'] === true, {
     extraPlugins: await pluginsOf(inputs.role),
   })

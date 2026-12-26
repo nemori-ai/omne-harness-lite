@@ -482,6 +482,7 @@ export const sessionExecutionLogKey = SessionExecutionLogService.provide
 export * from './points.ts'
 export * from './mention-sources.ts'
 export * from './context-blocks.ts'
+export * from './listed-work.ts'
 
 /**
  * The admissions of the inputs Session derives from a fact of its own log. The adapter that

@@ -80,6 +80,7 @@ async function assemble(
       fail({ kind: 'unavailable', dependency: 'test', diagnostic: 'unused' })
     readonly resolve: ToolBindingsService<string, ContentBlock, unknown>['resolve'] = async () =>
       fail({ kind: 'unavailable', dependency: 'test', diagnostic: 'unused' })
+    readonly forget = (): void => undefined
     readonly recover: ToolBindingsService<string, ContentBlock, unknown>['recover'] = async () =>
       fail({ kind: 'unavailable', dependency: 'test', diagnostic: 'unused' })
   }

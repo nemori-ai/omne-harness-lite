@@ -1,5 +1,5 @@
 import type { Plugin } from '@deepseek-ai/cordis'
-import { OFFICIAL_PLUGIN_LOADERS } from './official-plugins.ts'
+import { OFFICIAL_PLUGIN_LOADERS } from './official-rows.ts'
 
 export const RELEASE_PLUGIN_LOADERS = {
   ...OFFICIAL_PLUGIN_LOADERS,
@@ -28,8 +28,6 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/calendar-notification/index.ts').then(m => m.calendarNotificationRow),
   scheduleNotificationRow: () =>
     import('./rows/schedule-notification/index.ts').then(m => m.scheduleNotificationRow),
-  goalNotificationRow: () =>
-    import('./rows/goal-notification/index.ts').then(m => m.goalNotificationRow),
   dispatchNotificationRow: () =>
     import('./rows/dispatch-notification/index.ts').then(m => m.dispatchNotificationRow),
   canvasNotificationRow: () =>
@@ -97,16 +95,10 @@ export const RELEASE_PLUGIN_LOADERS = {
   modelToolsRow: () => import('./rows/model-tools/index.ts').then(m => m.modelToolsRow),
   modelToolsSessionRow: () =>
     import('./rows/model-tools-session/index.ts').then(m => m.modelToolsSessionRow),
-  goalRow: () => import('./rows/goal/index.ts').then(m => m.goalRow),
-  goalSessionRow: () => import('./rows/goal-session/index.ts').then(m => m.goalSessionRow),
   notificationSessionRow: () =>
     import('./rows/notification-session/index.ts').then(m => m.notificationSessionRow),
   scheduleSessionRow: () =>
     import('./rows/schedule-session/index.ts').then(m => m.scheduleSessionRow),
-  goalCommandRow: () => import('./rows/goal-command/index.ts').then(m => m.goalCommandRow),
-  goalAccessRow: () => import('./rows/goal-access/index.ts').then(m => m.goalAccessRow),
-  goalCheckRow: () => import('./rows/goal-check/index.ts').then(m => m.goalCheckRow),
-  goalDecisionsRow: () => import('./rows/goal-decisions/index.ts').then(m => m.goalDecisionsRow),
   systemExtensionsRow: () =>
     import('./rows/system-extensions/index.ts').then(m => m.systemExtensionsRow),
   workspaceRow: () => import('./rows/workspace/index.ts').then(m => m.workspaceRow),

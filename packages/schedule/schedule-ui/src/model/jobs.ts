@@ -116,6 +116,7 @@ export const ORIGIN_WORDS: Readonly<Record<'human' | 'agent' | 'system', string>
 export function blockedText(reasons: readonly string[]): string {
   const said = reasons.map(reason => {
     if (reason === 'carrier-missing:notification') return '它要发通知，通知现在用不了'
+    if (reason === 'carrier-missing:aims') return '现在没有能给它设目的的能力'
     const program = /^carrier-missing:program:(.+)$/.exec(reason)
     if (program !== null) return `它要跑的程序「${program[1]}」现在不在`
     if (reason.startsWith('carrier-missing:')) return '现在没有能做这件事的地方'

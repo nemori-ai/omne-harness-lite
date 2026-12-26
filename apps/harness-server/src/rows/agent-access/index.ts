@@ -34,7 +34,7 @@ import { residentToolsProblem } from '../adoption-sources/residents.ts'
 import { HELD_DEFINITION_OWNER } from '../agent-adoptions/held-definitions.ts'
 import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
-import { goalStandingOf } from '../goal/examines.ts'
+import { attendanceOf, listedWorkOf } from '../../entry/listed-work.ts'
 import { jsonOf, standingKept } from './loop-shapes.ts'
 import { createSessionLoops, type LoopsPorts } from './loops.ts'
 
@@ -189,9 +189,9 @@ function sessionLoopsOf(ctx: Context): SessionLoops | undefined {
     adoptions,
     instances,
     async loopAttendance(at, standing) {
-      if (standing === 'unattended') return 'unattended'
-      const goal = await goalStandingOf(ctx, at, at.session)
-      return 'failure' in goal ? 'unavailable' : goal.ok.goalActive ? 'unattended' : standing
+      const session = at.session as SessionId
+      const read = await attendanceOf(listedWorkOf(ctx), { ...at, session }, standing)
+      return 'failure' in read ? 'unavailable' : read.ok
     },
   })
 }

@@ -3,7 +3,7 @@ import type { GuestContext } from '@omne-harness/plugin-host-local'
 import type { DataAnswer, PluginData } from '@omne-harness/plugin-storage-sql'
 import type { StaticBlock, SupplyAnswer } from '@omne-harness/runtime-context-contract'
 import type { SessionContextBlock } from '@omne-harness/session-cordis-contract/cordis'
-import type { SessionLineId } from '@omne-harness/session-contract'
+import type { WorkSnapshot, SessionLineId } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
   sessionBlockForm,
@@ -45,6 +45,8 @@ function refusal(given: unknown, key?: string): string {
   }
   throw new Error('the form took it')
 }
+
+const WORK = { residents: [], creation: {} as WorkSnapshot['creation'] }
 
 describe('the guest form of runtime-context.tenant-blocks (C21)', () => {
   it('makes data { summary, from } a required block read at each read from the plugin that placed it', async () => {
@@ -160,13 +162,13 @@ describe('the guest form of session.context-blocks (SE-58)', () => {
       asked.push(where)
       return answer
     })
-    expect(await block.read(access, { residents: [] })).toBe('tea')
+    expect(await block.read(access, WORK)).toBe('tea')
     expect(asked).toEqual([[text.value, 'remember', 'focus/ses-1']])
     answer = NONE
-    expect(await block.read(access, { residents: [] })).toBeNull()
+    expect(await block.read(access, WORK)).toBeNull()
     for (const kind of ['unavailable', 'unknown'] as const) {
       answer = { kind }
-      expect(await block.read(access, { residents: [] })).toBeUndefined()
+      expect(await block.read(access, WORK)).toBeUndefined()
     }
   })
 
@@ -177,8 +179,8 @@ describe('the guest form of session.context-blocks (SE-58)', () => {
       return NONE
     })
     const line = 'ses-1' as SessionLineId
-    await block.read({ ...access, session: 'ses-2' as never }, { residents: [], line })
-    await block.read({ ...access, session: 'ses-3' as never }, { residents: [], line })
+    await block.read({ ...access, session: 'ses-2' as never }, { ...WORK, line })
+    await block.read({ ...access, session: 'ses-3' as never }, { ...WORK, line })
     expect(asked).toEqual(['focus/ses-1', 'focus/ses-1'])
   })
 
@@ -190,9 +192,7 @@ describe('the guest form of session.context-blocks (SE-58)', () => {
     const block = formed({ says }, 'remember.about', read)
     expect(Object.keys(block)).toEqual(['read'])
     for (const session of ['ses-1', 'ses-2'])
-      expect(await block.read({ ...access, session: session as never }, { residents: [] })).toBe(
-        says,
-      )
+      expect(await block.read({ ...access, session: session as never }, WORK)).toBe(says)
     expect(() => formed({ says: '词'.repeat(500) })).not.toThrow()
   })
 

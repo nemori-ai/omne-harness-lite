@@ -13,9 +13,12 @@ import { createEnvironmentRegistry, RetirementPending } from '@omne-harness/exec
 import {
   accessA,
   accessB,
+  acquireInput,
+  allow,
   deferred,
   host,
   leased,
+  ledger,
   placed,
   recovery,
   registryWith,
@@ -29,6 +32,7 @@ import {
   stateOf,
   openPorts,
 } from './doubles.ts'
+import { collectGarbage } from './garbage.ts'
 
 it('offers a key declared twice by neither; withdrawing one, the other is offered, and a stale removal removes nothing', async () => {
   const registry = createEnvironmentRegistry<string>({ ...openPorts(), recovery })
@@ -65,6 +69,46 @@ it('places on no provider registered twice with one name and generation; withdra
     kind: 'placement',
   })
   expect(() => registry.registerProvider(scriptedProvider({ generation: '2' }))).not.toThrow()
+})
+
+it('lets the ports of a released acquisition go, while its slot still answers what became of it', async () => {
+  // A provider that, like the host's, holds nothing of a lease it released.
+  const provider = scriptedProvider({
+    acquire: async ({ placement }) => ({
+      kind: 'acquired',
+      evidence: { kind: 'string', value: 'light' },
+      lease: {
+        placement,
+        instance: { id: 'light', generation: '1' },
+        continuity: placement.continuity,
+        invalidated: new Promise(() => undefined),
+        facility: () => ({}) as never,
+        release: async () => ({ kind: 'released' }),
+      },
+    }),
+  })
+  const registry = registryWith([provider])
+  const placement = await placed(registry, requirement([host]))
+  const asked: WeakRef<object>[] = []
+  const once = async (key: string) => {
+    const guard = { ...allow }
+    const own = { ...ledger }
+    asked.push(new WeakRef(guard), new WeakRef(own))
+    const input = acquireInput(placement, key, guard, undefined, own)
+    const acquired = await registry.acquire(accessA, input)
+    if (acquired.kind !== 'acquired') throw new Error(acquired.kind)
+    expect(await registry.acquire(accessA, input)).toMatchObject({ kind: 'acquired' })
+    expect(await acquired.lease.release()).toEqual({ kind: 'released' })
+    expect(await registry.acquire(accessA, input)).toMatchObject({ kind: 'pending' })
+  }
+  for (let n = 0; n < 8; n += 1) await once(`light-${String(n)}`)
+  await collectGarbage()
+  expect(asked.filter(port => port.deref() !== undefined).length).toBeLessThanOrEqual(2)
+  expect(await stateOf(registry, accessA, 'light-0')).toMatchObject({ kind: 'released' })
+  expect(await registry.acquire(accessA, acquireInput(placement, 'light-0'))).toEqual({
+    kind: 'rejected',
+    reason: 'acquisitionConflict',
+  })
 })
 
 it('invalidates only the leases of the provider being removed', async () => {

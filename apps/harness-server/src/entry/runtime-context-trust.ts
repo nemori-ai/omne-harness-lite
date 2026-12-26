@@ -250,19 +250,22 @@ export function entryReplayFacts(
 
 type Generation = { retired: boolean }
 
+/** Keyed by the fiber: every access through a service comes with a context of its own. */
+type Readers = WeakMap<Context['fiber'], () => boolean>
+
 type TrustState = Readonly<{
   verifier: PrincipalVerifier
   scopes: SessionScopeSource | undefined
   sessionWork: SessionModesAuthoritySources['sessionWork']
   replayFacts: SessionReplayFacts
-  currents: WeakMap<Context, () => boolean>
-  byReader: WeakMap<Context, RuntimeContextTrust<unknown>>
+  currents: Readers
+  byReader: WeakMap<() => boolean, RuntimeContextTrust<unknown>>
 }>
 
 function trustFor(state: TrustState, reader: Context): RuntimeContextTrust<unknown> {
-  const made = state.byReader.get(reader)
-  if (made !== undefined) return made
   const current = currentForReader(state.currents, reader)
+  const made = state.byReader.get(current)
+  if (made !== undefined) return made
   const trust = createSessionRuntimeContextTrust<unknown>({
     authority: createRuntimeContextAuthority({
       verifier: state.verifier,
@@ -273,7 +276,7 @@ function trustFor(state: TrustState, reader: Context): RuntimeContextTrust<unkno
     current: { capture: () => ({ current }) },
     replayFacts: withTenantScopeFacts(state.replayFacts),
   })
-  state.byReader.set(reader, trust)
+  state.byReader.set(current, trust)
   return trust
 }
 
@@ -336,21 +339,20 @@ export function createRuntimeContextTrustModule(
 
 export const runtimeContextTrust = createRuntimeContextTrustModule()
 
-/** Captures a caller fiber before the first await; retirement is irreversible. */
-export function currentForReader(
-  readers: WeakMap<Context, () => boolean>,
-  reader: Context,
-): () => boolean {
-  const found = readers.get(reader)
+/** Captures a caller fiber before the first await; retirement is irreversible, and a fiber that starts again is captured anew. */
+export function currentForReader(readers: Readers, reader: Context): () => boolean {
+  const { fiber } = reader
+  const found = readers.get(fiber)
   if (found !== undefined) return found
   const generation: Generation = { retired: false }
   reader.effect(
     () => () => {
       generation.retired = true
+      readers.delete(fiber)
     },
     'entryAuthority.generation',
   )
   const current = () => !generation.retired
-  readers.set(reader, current)
+  readers.set(fiber, current)
   return current
 }

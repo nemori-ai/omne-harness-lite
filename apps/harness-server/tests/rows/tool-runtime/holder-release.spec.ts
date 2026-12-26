@@ -59,6 +59,12 @@ const isWitnessed = (holder: ToolRuntimeHolder, call: string) =>
   witnessed(holder, execution, source, [TENANT, call])
 
 describe('per-call tables release on the settled state', () => {
+  it('is one store for a holder: a closure told through it reaches every part of the runtime', () => {
+    const { holder, store } = world()
+    expect(lateStore(holder)).toBe(store)
+    expect(lateStore(world().holder)).not.toBe(store)
+  })
+
   it('a call read as running is witnessed, and stays so: no timeout releases an unsettled call', async () => {
     const { holder, state, store, forgotten, domain } = world()
     state.rows = [row('c1', 'running')]

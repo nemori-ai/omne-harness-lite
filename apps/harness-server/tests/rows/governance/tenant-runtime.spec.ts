@@ -1,10 +1,7 @@
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
-import {
-  ordinarySettingsOf,
-  type ReleaseToolName,
-} from '../../../src/entry/tool-release-manifest.ts'
+import { ordinarySettingsOf } from '../../../src/entry/tool-release-manifest.ts'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   installToolAsset,
@@ -1244,12 +1241,12 @@ type TrustedRelease = Extract<
 function releaseBeforeChange(
   release: TrustedRelease,
   pkg: string,
-  retitled: ReleaseToolName | null,
+  retitled: string | null,
 ): TrustedRelease {
   const manifest = structuredClone(release.manifest)
   manifest.entries = manifest.entries.map(entry => {
     if (entry.module.package !== pkg) return entry
-    const name = entry.asset.name as ReleaseToolName
+    const name = entry.asset.name
     const module = { ...entry.module, artifacts: `sha256:${'0'.repeat(64)}` }
     const adoption = { ...entry.asset.adoption, digest: canonicalDigest({ name, module }) }
     const gates =

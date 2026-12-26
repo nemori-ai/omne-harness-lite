@@ -51,7 +51,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     ],
   },
   'runtime-context-tenant-scope': {
-    provides: ['runtimeContextTenantBlocks', 'runtimeContextTenantScope'],
+    provides: ['runtimeContextTenantBlocks', 'runtimeContextTenantScope', 'listedWork'],
     injects: ['runtimeContext', 'dynamis'],
   },
   'calendar-notification': {
@@ -60,11 +60,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'schedule-notification': {
-    provides: [],
-    injects: [],
-    phase: 'composition',
-  },
-  'goal-notification': {
     provides: [],
     injects: [],
     phase: 'composition',
@@ -121,22 +116,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['modelToolsPrincipal'],
     phase: 'composition',
   },
-  goal: {
-    provides: ['goals', 'goalChecking', 'goalReconciling'],
-    injects: ['storage', 'tenantDomainLookup', 'tenantDomains', 'tenantDomainScannerPrincipal'],
-    phase: 'composition',
-  },
-  'goal-session': {
-    provides: [],
-    injects: [
-      'session',
-      'sessionInputSources',
-      'definitionMappings',
-      'goalPrincipal',
-      'storageSync',
-    ],
-    phase: 'composition',
-  },
   'schedule-session': {
     provides: [],
     injects: [
@@ -154,14 +133,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['notificationPrincipal'],
     phase: 'composition',
   },
-  'goal-command': { provides: [], injects: ['commandEntrySources'] },
-  'goal-decisions': {
-    provides: [],
-    injects: ['modelRuntime', 'modelDecisionPreparation'],
-    phase: 'composition',
-  },
   'system-extensions': { provides: ['harnessSystemExtensions'], injects: ['dynamis'] },
-  'goal-check': { provides: [], injects: ['harnessSystemExtensions'] },
   canvas: {
     provides: ['canvas', 'canvasChanges', 'canvasPileEvents'],
     injects: ['storage', 'dynamis', 'tenantDomainLookup'],
@@ -262,6 +234,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'independentSettings',
       'tenantIndependentSettings',
       'loopExtensionSources',
+      'officialTools',
       'governanceUnits',
     ],
     injects: [
@@ -295,6 +268,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'scheduleJobs',
       'schedulePrograms',
       'scheduleExecutors',
+      'scheduleAims',
       'scheduleCarriers',
     ],
     injects: [
@@ -762,7 +736,6 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'session-access': { injects: ['accessRegistry', 'principalIssuer', 'storageSync'] },
   'assets-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'human-intervention-access': { injects: ['accessRegistry', 'principalIssuer'] },
-  'goal-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'session-diagnostics-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'slash-command-access': { injects: ['accessRegistry', 'principalIssuer'] },
   'mcp-access': { injects: ['accessRegistry', 'principalIssuer'] },

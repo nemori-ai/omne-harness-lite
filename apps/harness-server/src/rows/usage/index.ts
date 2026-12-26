@@ -4,7 +4,6 @@ import type { Context } from '@deepseek-ai/cordis'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
 import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
-import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { createUsageAdaptersPlugin } from '@omne-harness/usage-adapters/cordis'
@@ -15,6 +14,7 @@ import {
   usageSourcesKey,
 } from '@omne-harness/usage-cordis-contract/cordis'
 import { createUsagePlugin } from '@omne-harness/usage/cordis'
+import { officialModelConsumers } from '../../official-declared.ts'
 import { defineRow } from '../../row.ts'
 import { toolAccountsOnSlots } from '../tool-runtime/slot-reads.ts'
 
@@ -60,9 +60,11 @@ export const usageAdaptersRow = defineRow({
       compaction: DEFAULT_COMPACTION_CONSUMER,
       sessionWork: [
         MODELS_CONSUMER,
-        GOAL_DECISIONS_CONSUMER,
         BROWSER_DECISIONS_CONSUMER,
         TRANSCRIPTION_CONSUMER,
+        ...officialModelConsumers()
+          .filter(({ ofSession }) => ofSession)
+          .map(({ owner }) => owner),
       ],
     },
     limits: { model: { page: 200, works: 100 }, tool: { page: 500, works: 64 } },

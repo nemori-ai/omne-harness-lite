@@ -25,7 +25,6 @@ import {
   COMPUTER_COMPONENT,
   DISPATCH_COMPONENT,
   DRB_COMPONENT,
-  GOAL_COMPONENT,
   LIVE_COMPONENT,
   MODEL_TOOLS_COMPONENT,
   NOTIFICATION_COMPONENT,
@@ -55,7 +54,6 @@ export const ENTRY_COMPONENTS = Object.freeze({
   tenantScope: 'tenantScopePrincipals',
   transcription: TRANSCRIPTION_COMPONENT,
   dispatch: DISPATCH_COMPONENT,
-  goal: GOAL_COMPONENT,
   schedule: SCHEDULE_COMPONENT,
   notification: NOTIFICATION_COMPONENT,
   drb: DRB_COMPONENT,
@@ -80,7 +78,6 @@ type EntryPrincipals = Readonly<{
   tenantScopeActor: SystemPrincipal
   transcriptionActor: SystemPrincipal
   dispatchActor: SystemPrincipal
-  goalActor: SystemPrincipal
   scheduleActor: SystemPrincipal
   notificationActor: SystemPrincipal
   drbActor: SystemPrincipal
@@ -116,7 +113,6 @@ function createEntryPrincipals(): EntryPrincipals {
     tenantScopeActor: issueSystem(issuer, ENTRY_COMPONENTS.tenantScope),
     transcriptionActor: issueSystem(issuer, ENTRY_COMPONENTS.transcription),
     dispatchActor: issueSystem(issuer, ENTRY_COMPONENTS.dispatch),
-    goalActor: issueSystem(issuer, ENTRY_COMPONENTS.goal),
     scheduleActor: issueSystem(issuer, ENTRY_COMPONENTS.schedule),
     notificationActor: issueSystem(issuer, ENTRY_COMPONENTS.notification),
     drbActor: issueSystem(issuer, ENTRY_COMPONENTS.drb),
@@ -224,11 +220,6 @@ export function toolDecisionsIssuerOf(env: EntryEnv) {
 /** The system principal dispatch works as: it holds the three purposes of a part of another domain. */
 export function dispatchPrincipalOf(env: EntryEnv): SystemPrincipal {
   return principalsOf(env).dispatchActor
-}
-
-/** The system principal goals work as: it sends a session the reminders its goal owes it, and nothing else. */
-export function goalPrincipalOf(env: EntryEnv): SystemPrincipal {
-  return principalsOf(env).goalActor
 }
 
 /** The system principal Jobs work as: it creates the session of a Job and is the owner of the goal it sets there. */

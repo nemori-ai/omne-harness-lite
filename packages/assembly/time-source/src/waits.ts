@@ -16,7 +16,7 @@ function waited(
       signal?.removeEventListener('abort', onAbort)
       resolve('elapsed')
     })
-    signal?.addEventListener('abort', onAbort)
+    signal?.addEventListener('abort', onAbort, { once: true })
   })
 }
 
@@ -28,6 +28,23 @@ export const waitUntil = (
   epochMs: number,
   signal?: AbortSignal,
 ): Promise<Waited> => waited(fire => time.at(epochMs, fire), signal)
+
+export const ABORTED = Symbol('aborted')
+
+// A signal outlives any number of these waits, so each takes its listener off when it ends.
+/** What the work comes to, or `ABORTED` once the signal aborts. */
+export function unlessAborted<T>(
+  work: Promise<T>,
+  signal: AbortSignal,
+): Promise<T | typeof ABORTED> {
+  if (signal.aborted) return Promise.race([work, Promise.resolve<typeof ABORTED>(ABORTED)])
+  return new Promise((resolve, reject) => {
+    const onAbort = (): void => resolve(ABORTED)
+    const ended = (): void => signal.removeEventListener('abort', onAbort)
+    signal.addEventListener('abort', onAbort, { once: true })
+    work.then(resolve, reject).finally(ended)
+  })
+}
 
 export function every(
   time: TimeSource,
