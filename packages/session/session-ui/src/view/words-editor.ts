@@ -5,13 +5,7 @@ import {
   isolateHistory,
   standardKeymap,
 } from '@codemirror/commands'
-import {
-  EditorState,
-  Prec,
-  Transaction,
-  type Extension,
-  type StateEffect,
-} from '@codemirror/state'
+import { EditorState, Prec, Transaction, type Extension, type StateEffect } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import type { MenuPoint } from '@omne-harness/ui-kit'
 import {

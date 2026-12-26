@@ -28,9 +28,7 @@ export function useChosenReading(
       const text = chosen === null || chosen.isCollapsed ? '' : chosen.toString().trimEnd()
       const { current } = root
       const range =
-        text === '' || chosen === null || current === null
-          ? null
-          : rangeWithin(current, chosen)
+        text === '' || chosen === null || current === null ? null : rangeWithin(current, chosen)
       if (range === null || current === null) {
         if (hasChosen) choose(null)
         hasChosen = false
