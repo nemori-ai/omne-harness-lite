@@ -29,6 +29,34 @@ describe('the instructions a call takes', () => {
     ])
   })
 
+  it('a fence ends only at a mark of its own kind and at least its length: until then a heading is text', () => {
+    const fenced = (open: string, inside: string, close: string) =>
+      `# Role\n\n${open}\n${inside}\n# Doing the work\n${close}\n\n# Safety\n\nStay safe.`
+    for (const [open, inside, close] of [
+      ['````', '```', '````'],
+      ['~~~', '```', '~~~'],
+      ['```', '~~~', '````'],
+    ] as const) {
+      const text = fenced(open, inside, close)
+      expect(inCall(text, 'Safety')).toEqual([
+        { id: 'instructions', text: text.slice(0, text.indexOf('\n\n# Safety')) },
+      ])
+      expect(inCall(text, 'Doing the work')).toEqual([{ id: 'instructions', text }])
+    }
+  })
+
+  it('one or two marks open no fence', () => {
+    for (const mark of ['`a` is code', '~a~ is struck'])
+      expect(inCall(`# Role\n\n${mark}\n\n# Doing the work\n\nRead.`, 'Doing the work')).toEqual([
+        { id: 'instructions', text: `# Role\n\n${mark}` },
+      ])
+  })
+
+  it('keep a section that says nothing of calls as it was written, down to its last line end', () => {
+    const section = { id: 'instructions', text: '# Role\n\nYou help.\n' }
+    expect(instructionsInCalls([section])).toEqual([section])
+  })
+
   it('are gone when nothing of a section is left', () => {
     expect(inCall('# 动手\n\n先读。', '动手')).toEqual([])
   })

@@ -163,6 +163,10 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     expect(await refusal(written('Doing it'))).toBe(
       'AGENT.md: notInCalls names "Doing it", and the instructions have no first-level heading of that text',
     )
+    for (const wrong of ['Doing the work, 7', '7'])
+      expect(await refusal(written(wrong))).toBe(
+        'AGENT.md: notInCalls is not a list of first-level headings of the instructions',
+      )
   })
 
   it('keeps a definition that writes type non-master, as one that leaves type out', async () => {

@@ -1,0 +1,206 @@
+import { describe, expect, it } from 'vitest'
+import { HANDED_OFF, type SessionCalls } from '@omne-harness/goal-session'
+import { readJsonText } from '@omne-harness/json-text'
+import { sessionCallsOf, type SessionCallPorts } from '../src/session-calls.ts'
+
+type Entry = Readonly<{ id: string; kind: string; payload: unknown }>
+type Read = Readonly<{
+  principal: unknown
+  kinds: readonly string[]
+  pageBytes: number
+  from: null
+  after: string
+  cursor: string
+  direction: 'forward' | 'backward'
+}>
+const AT = { tenant: 'tenant-1', session: 'session-1' } as unknown as Parameters<
+  SessionCalls['head']
+>[0]
+const UNAVAILABLE = { kind: 'unavailable' }
+const read = (value: unknown) => ({ kind: 'read', value })
+const text = (words: string) => ({ message: { blocks: [{ kind: 'text', text: words }] } })
+const LIMITS = {
+  maxBytes: 65_536,
+  maxDepth: 16,
+  maxItems: 64,
+  maxMembers: 64,
+  maxStringLength: 4_096,
+  maxNumberLength: 32,
+}
+/** An entry as the log hands it out: its payload is a tree of JSON text. */
+function written({ id, kind, payload }: Entry) {
+  const tree = readJsonText(JSON.stringify(payload), LIMITS)
+  if (tree.kind !== 'ok') throw new Error(tree.kind)
+  return { id, kind, payload: tree.value }
+}
+const entry = (id: string, kind: string, words = ''): Entry => ({ id, kind, payload: text(words) })
+
+/** The calls over a session whose log holds these entries, `size` of them to a page. */
+function calls(
+  log: readonly Entry[],
+  { size = 2, broken = Infinity, issued = true, up = true } = {},
+) {
+  const asked: Read[] = []
+  const pageOf = (left: readonly Entry[]) => {
+    if (asked.length > broken) return { failure: { kind: 'unavailable' } }
+    const rest = left.slice(size)
+    cursors.set(`c${asked.length}`, rest)
+    const next = rest.length === 0 ? null : `c${asked.length}`
+    return { ok: { entries: left.slice(0, size).map(written), next, exhausted: next === null } }
+  }
+  const cursors = new Map<string, readonly Entry[]>()
+  const history = {
+    async begin(input: Read) {
+      asked.push(input)
+      const kept = log.filter(({ kind }) => input.kinds.includes(kind))
+      return pageOf(input.direction === 'backward' ? kept.toReversed() : kept)
+    },
+    async since(input: Read) {
+      asked.push(input)
+      const after = log.slice(log.findIndex(({ id }) => id === input.after) + 1)
+      return pageOf(after.filter(({ kind }) => input.kinds.includes(kind)))
+    },
+    async next(input: Read) {
+      asked.push(input)
+      return pageOf(cursors.get(input.cursor) ?? [])
+    },
+  }
+  const callers: unknown[] = []
+  const ctx = {
+    intercept: (_: string, as: unknown) => (
+      callers.push(as),
+      { get: () => (up ? { history } : undefined) }
+    ),
+  }
+  const issues: unknown[] = []
+  const ports = {
+    system: 'goals',
+    workPrincipals: () => ({
+      async forSession(input: unknown) {
+        issues.push(input)
+        return issued ? { ok: 'the session itself' } : { failure: { kind: 'unavailable' } }
+      },
+    }),
+    host: {
+      work: (_: unknown, system: unknown) => `lines as ${String(system)}`,
+      drivesByDefault: async () => true,
+      directoryOf: async (_: unknown, as: unknown, work: unknown) => read({ as, work }),
+    },
+  } as unknown as SessionCallPorts
+  return { of: sessionCallsOf(ctx as never, ports), asked, callers, issues }
+}
+
+const USER = 'message.user'
+const REMINDER = 'message.system_reminder'
+const START = 'run.started'
+const FAR = Array.from({ length: 20 }, (_, n) => entry(`far-${n}`, REMINDER, 'another line'))
+
+describe('what goals ask of the history of a session', () => {
+  it('is read as the session itself, by a reader', async () => {
+    const w = calls([entry('e1', USER)])
+    expect(await w.of.head(AT)).toEqual(read('e1'))
+    expect(w.callers).toEqual([{ caller: 'reader' }])
+    expect(w.issues).toEqual([{ actor: 'maintainer', ...AT }])
+    expect(w.asked).toMatchObject([{ principal: 'the session itself', ...AT }])
+  })
+
+  it('the head is the newest message, not an entry that says nothing; the first run is the oldest', async () => {
+    const log = [
+      entry('r1', START),
+      entry('e1', USER),
+      entry('r2', START),
+      entry('x', 'model.call'),
+    ]
+    const { of } = calls(log)
+    expect(await of.head(AT)).toEqual(read('e1'))
+    expect(await of.firstRun(AT)).toEqual(read('r1'))
+    expect(await calls([]).of.head(AT)).toEqual(read(null))
+    expect(await calls([]).of.firstRun(AT)).toEqual(read(null))
+  })
+
+  it('goes back page after page to what it looks for, and stops there', async () => {
+    const log = [entry('e1', USER, 'do it'), entry('r1', START), ...FAR.slice(0, 5)]
+    const w = calls(log)
+    expect(await w.of.opened({ ...AT, closed: false })).toEqual(
+      read({ since: 'e1', text: 'do it', run: 'r1' }),
+    )
+    expect(w.asked.slice(1)).toMatchObject([{ cursor: 'c1' }, { cursor: 'c2' }, { cursor: 'c3' }])
+  })
+
+  it('goes back eight pages at most: a beginning further off is told as none', async () => {
+    const log = [entry('e1', USER, 'do it'), entry('r1', START), ...FAR]
+    const w = calls(log)
+    expect(await w.of.opened({ ...AT, closed: false })).toEqual(read(null))
+    expect(w.asked.length).toBeLessThanOrEqual(9)
+    const shorter = calls([...log.slice(0, 2), ...FAR.slice(0, 14)])
+    expect(await shorter.of.opened({ ...AT, closed: false })).toMatchObject(read({ run: 'r1' }))
+  })
+
+  it('of a session that handed its work on, only what stood before that is of the work', async () => {
+    const log = [entry('e1', USER, 'the first'), entry('h', HANDED_OFF), entry('e2', USER, 'later')]
+    expect(await calls(log).of.asked({ ...AT, closed: true })).toEqual(
+      read({ at: 'e1', text: 'the first' }),
+    )
+    expect(await calls(log).of.asked({ ...AT, closed: false })).toEqual(
+      read({ at: 'e2', text: 'later' }),
+    )
+  })
+
+  it('finds the latest reminder that begins with a line', async () => {
+    const log = [
+      entry('m1', REMINDER, 'goal\nfirst'),
+      entry('m2', REMINDER, 'goal\nagain'),
+      entry('m3', REMINDER, 'goals\nother'),
+      entry('e1', USER, 'goal'),
+    ]
+    expect(await calls(log).of.reminderWith({ ...AT, line: 'goal' })).toEqual(read('m2'))
+    expect(await calls(log).of.reminderWith({ ...AT, line: 'none' })).toEqual(read(null))
+  })
+
+  it('pages the results and the calls after an entry, oldest first, up to the last', async () => {
+    const log = [
+      entry('t0', 'message.tool'),
+      entry('a1', 'message.assistant', 'call'),
+      entry('t1', 'message.tool', 'one'),
+      entry('t2', 'message.tool'),
+      entry('h', HANDED_OFF),
+    ]
+    const { of } = calls(log)
+    const ids = (page: unknown) =>
+      (page as { value: { entries: Entry[] } }).value.entries.map(({ id }) => id)
+    const first = await of.resultsAfter({ ...AT, after: 't0', cursor: null })
+    expect(first).toEqual(read({ entries: [log[2], log[3]], next: 'c1' }))
+    const last = await of.resultsAfter({ ...AT, after: 't0', cursor: 'c1' })
+    expect([ids(last), last]).toMatchObject([['h'], read({ next: null })])
+    expect(ids(await of.resultsAfter({ ...AT, after: null, cursor: null }))).toEqual(['t0', 't1'])
+    expect(ids(await of.callsAfter({ ...AT, after: 't0', cursor: null }))).toEqual(['a1', 't1'])
+  })
+
+  it('that cannot be read is unavailable, never empty: no service, no principal, or a page that fails', async () => {
+    const log = [entry('e1', USER, 'do it'), entry('r1', START), ...FAR.slice(0, 5)]
+    for (const w of [
+      calls(log, { up: false }),
+      calls(log, { issued: false }),
+      calls(log, { broken: 0 }),
+    ])
+      for (const answer of [
+        w.of.head(AT),
+        w.of.firstRun(AT),
+        w.of.opened({ ...AT, closed: false }),
+        w.of.resultsAfter({ ...AT, after: null, cursor: null }),
+      ])
+        expect(await answer).toEqual(UNAVAILABLE)
+    expect(await calls(log, { broken: 2 }).of.opened({ ...AT, closed: false })).toEqual(UNAVAILABLE)
+  })
+
+  it('asks the host where a session works as the session itself, and hands it the works of a tenant as goals', async () => {
+    const work = { creation: {} } as never
+    expect(await calls([]).of.where({ ...AT, work })).toEqual(
+      read({ as: { principal: 'the session itself', tenant: 'tenant-1' }, work }),
+    )
+    expect(await calls([], { issued: false }).of.where({ ...AT, work })).toEqual(UNAVAILABLE)
+    expect(calls([]).of.lines).toBe('lines as goals')
+    const modes = { creation: { modes: { kind: 'default', source: 's' } }, changes: [] } as never
+    expect(await calls([]).of.drives({ ...AT, work: modes })).toEqual(read(true))
+  })
+})

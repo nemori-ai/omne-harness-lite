@@ -193,3 +193,100 @@ describe('a session that exists', () => {
     expect(w.sent('opened')).toEqual([])
   })
 })
+
+describe.each(PATHS)('work a session never carries out (%s)', path => {
+  const other = path === 'new' ? 'existing' : 'new'
+  const saying = (reason: string) => ({ kind: 'notStarted', recoverable: false, reason })
+
+  it.each([
+    ['for the other kind of session', jobOf(other).work, 'this executor carries out agent work in'],
+    ['with materials', { ...jobOf(path).work, materials: ['m-1'] }, 'materials are not carried'],
+    [
+      'that is no agent work',
+      { ...jobOf(path).work, kind: 'program' },
+      'this executor carries out',
+    ],
+  ])('%s is refused, unsupported and never started', async (_, work, why) => {
+    const w = world()
+    const job = { ...jobOf(path), work } as unknown as ReturnType<typeof jobOf>
+    const reason = expect.stringContaining(why) as unknown as string
+    expect(await w.of[path].accepts?.(job.work, OWNER)).toEqual({ kind: 'refused', reason })
+    expect(await w.of[path].check(job)).toEqual({ kind: 'unsupported', reason })
+    expect(await w.of[path].start(job)).toEqual(saying(reason))
+    expect(w.created).toEqual([])
+    expect(w.sent('set')).toEqual([])
+  })
+
+  it('of no tenant is judged as written only, and a Job of it runs in no session', async () => {
+    const w = world()
+    const nobody = { kind: 'platform' } as never
+    expect(await w.of[path].accepts?.(jobOf(path).work, nobody)).toEqual({ kind: 'accepted' })
+    expect(w.sent('check').map(each => each.input)).toEqual([
+      { tenant: null, instruction: 'as it was written' },
+    ])
+    const job = { ...jobOf(path), owner: nobody }
+    expect(await w.of[path].start(job)).toEqual(saying('a Job of no tenant runs in no session'))
+  })
+
+  it('is not known while what the tenant allows cannot be read', async () => {
+    const reason = 'the settings of goals cannot be read now'
+    const w = world({
+      check: async ({ tenant }) =>
+        tenant === null ? { kind: 'valid' } : { kind: 'unavailable', reason },
+    })
+    expect(await w.of[path].accepts?.(jobOf(path).work, OWNER)).toEqual({ kind: 'unknown', reason })
+  })
+})
+
+describe('a Job started again in a session that exists', () => {
+  const again = jobOf('existing')
+
+  it.each([
+    ['while its aim goes on', own({})],
+    ['once its aim has ended', own({ end: { report: 'succeeded', reason: 'achieved' } })],
+  ])('is ready and started already %s: nothing is set twice', async (_, there) => {
+    const w = world(found(there))
+    expect(await w.of.existing.check(again)).toEqual({ kind: 'ready' })
+    expect(await w.of.existing.start(again)).toEqual({
+      kind: 'started',
+      executionRef: 'session-9',
+      running: false,
+    })
+    expect(w.sent('set')).toEqual([])
+  })
+})
+
+describe('what cannot be told of a Job', () => {
+  it('whether a stop aborted its aim: it is asked after again, never told to have ended', async () => {
+    const running = jobOf('existing', 'session-9')
+    for (const stop of [
+      async () => ({ kind: 'done', end: null }) as const,
+      async () => ({ kind: 'unknown' }) as const,
+    ])
+      expect(await world({ ...found(own({})), stop }).of.existing.inspect(running)).toEqual({
+        kind: 'unknown',
+        reason: 'whether the goal was aborted is not known',
+      })
+  })
+
+  it('the session of its own that another aim has taken never carries it', async () => {
+    const w = world({ set: async () => ({ kind: 'taken' }) })
+    expect(await w.of.new.start(jobOf('new'))).toEqual({
+      kind: 'notStarted',
+      recoverable: false,
+      reason: 'the session of the Job has the aim of another',
+    })
+  })
+
+  it('where its work began, before a round of it: the session is named and nothing else', async () => {
+    const w = world(found(own({})))
+    expect(await w.of.existing.describe?.(jobOf('existing', 'session-9'))).toEqual({
+      adopted: { name: 'coding', version: 'v7' },
+      outcome: null,
+      deliverables: [],
+      session: 'session-9',
+      since: null,
+      run: null,
+    })
+  })
+})
