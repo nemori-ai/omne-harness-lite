@@ -439,7 +439,8 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
   }
   const journals = createSessionLogJournal<string>(journalOptions)
   const view = journals.forSession(access)
-  const fresh = () => createSessionLogJournal<string>(journalOptions).forSession(access)
+  const freshJournals = () => createSessionLogJournal<string>(journalOptions)
+  const fresh = () => freshJournals().forSession(access)
 
   const source = options.forked === true ? await forkSource(port, access) : null
   const value = creation({ initial: ordinaryInput('input-1'), ...source?.standing })
@@ -538,6 +539,7 @@ export async function sqlScene(name = 'sql-session', options: SqlSceneOptions = 
     journals,
     view,
     fresh,
+    freshJournals,
     rewriteReads,
     execution,
     grant: started.receipt.source,

@@ -40,7 +40,8 @@ export type LocalScheduledEnvironmentInput<P, E> = Readonly<{
 type Entry<E> = {
   readonly digest: string
   readonly preparation: EnvironmentPreparationInput<unknown>['preparation']
-  readonly request: EnvironmentPreparationInput<unknown>['request']
+  /** Null once the environment is released: a repeat is answered from the state alone. */
+  request: EnvironmentPreparationInput<unknown>['request'] | null
   readonly queue: DrrQueue
   occupied: boolean
   sent: boolean
@@ -50,6 +51,11 @@ type Entry<E> = {
   waiting: { readonly key: string; dispatch(): void; cancel(): void } | null
 }
 
+const RELEASED = { kind: 'pending', diagnostic: 'the preparation is released' } as const
+const letGo = (entry: Entry<unknown>): void => {
+  entry.request = null
+  if (entry.progress.kind !== 'rejected') entry.progress = RELEASED
+}
 const pending = (diagnostic: string) => succeed({ kind: 'pending' as const, diagnostic })
 
 function operationKey(tenant: TenantId, call: string, operation: string): string {
@@ -75,8 +81,6 @@ export function createLocalScheduledEnvironment<P, E>(
   const popOf = (queue: DrrQueue): string | undefined => popFrom(queue, rotations.get(queue))
   const queueSession = (entry: Entry<E>, request: EnvironmentPreparationInput<P>, key: string) =>
     enqueueSession(rotations.get(entry.queue), request.request.consumer, key)
-  const skipSession = (entry: Entry<E>, key: string) =>
-    dropSession(rotations.get(entry.queue), entry.request.consumer, key)
 
   const matches = (adoption: ToolEnvironment<P, E>['adoption']) =>
     matchingEnvironment(environment, adoption)
@@ -117,13 +121,15 @@ export function createLocalScheduledEnvironment<P, E>(
       const index = entry.queue.pending.indexOf(waiting.key)
       if (index < 0) throw new Error('queued preparation missing')
       entry.queue.pending.splice(index, 1)
-      skipSession(entry, waiting.key)
+      if (entry.request !== null)
+        dropSession(rotations.get(entry.queue), entry.request.consumer, waiting.key)
       queued -= 1
       entry.waiting = null
       entry.running = null
       waiting.cancel()
     }
     vacate(entry)
+    letGo(entry)
   }
   const observe = (entry: Entry<E>, progress: PreparationProgress<E>) => {
     if (entry.retired) return
@@ -469,7 +475,7 @@ export function createLocalScheduledEnvironment<P, E>(
     const entry = entries.get(
       operationKey(request.tenant, request.call, request.release.preparation),
     )
-    if (entry !== undefined) {
+    if (entry !== undefined && entry.request !== null) {
       const checked = await check(
         {
           principal: request.principal,

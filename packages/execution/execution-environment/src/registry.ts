@@ -6,6 +6,7 @@ import {
   type AcquisitionInspection,
   type AcquisitionQuery,
   type AcquisitionSettlement,
+  type AcquisitionState,
   type Acquired,
   type AllocationFailed,
   type EnvironmentAdoption,
@@ -35,19 +36,6 @@ import {
   type Retirement,
   type UnknownAcquisition,
 } from '@omne-harness/execution-environment-contract'
-import {
-  adoptionOf,
-  failed,
-  identitiesOf,
-  pendingProvisional,
-  rejected,
-  replayAnswer,
-  transition,
-  unknownAcquisition,
-  type AcquisitionRecord,
-  type ProviderEntry,
-  type ProviderReceipt,
-} from './acquisition-record.ts'
 import { checkAccess, mintedTenant, type AccessFailure } from './access.ts'
 import {
   copyOriginal,
@@ -59,6 +47,20 @@ import {
   sameScope,
   tenantText,
 } from './compare.ts'
+import {
+  asksTheSame,
+  failed,
+  isOver,
+  pendingProvisional,
+  recordOf,
+  rejected,
+  replayAnswer,
+  unknownAcquisition,
+  type AcquisitionRecord,
+  type ProviderEntry,
+  type ProviderReceipt,
+  type Work,
+} from './record.ts'
 import { createLeaseView, type StoredDescriptor } from './lease-view.ts'
 import {
   queryOriginal,
@@ -100,6 +102,10 @@ export class RetirementPending extends Error {
 
 function byRegistry(reason: Extract<LeaseInvalidation, { source: 'registry' }>['reason']) {
   return Object.freeze({ source: 'registry', reason } satisfies LeaseInvalidation)
+}
+
+function adoptionOf(state: AcquisitionState): EnvironmentAdoption | null {
+  return 'adoption' in state ? state.adoption : null
 }
 
 function fitsScope(binding: EnvironmentBinding, scope: ScopeRef): boolean {
@@ -191,6 +197,12 @@ export function createEnvironmentRegistry<P>(
     isolation: entry.provider.isolation,
   })
 
+  const transition = (record: AcquisitionRecord<P>, state: AcquisitionState) => {
+    record.state = state
+    record.version++
+    if (isOver(state)) record.work = null
+  }
+
   /** Seals the adoption in the same synchronous step that records the failure, then cleans up through
    *  the original receipt; a late answer still updates the cleanup state, never the reason. */
   const failAdoption = async (
@@ -198,7 +210,7 @@ export function createEnvironmentRegistry<P>(
     receipt: ProviderReceipt,
     reason: RejectReason,
   ): Promise<AllocationFailed> => {
-    record.receipt = null
+    if (record.work !== null) record.work.receipt = null
     transition(record, { kind: 'allocationFailed', reason, cleanup: { kind: 'pending' } })
     const cleanup = releaseLeaseCleanup(receipt.lease).then(result => {
       if (record.state.kind === 'allocationFailed' && record.state.cleanup.kind !== 'settled')
@@ -228,8 +240,9 @@ export function createEnvironmentRegistry<P>(
   }
 
   const failProvisional = (record: AcquisitionRecord<P>, reason: RejectReason) => {
-    if (record.state.kind !== 'provisional' || record.adopting || record.receipt === null) return
-    void failAdoption(record, record.receipt, reason)
+    const receipt = record.work?.receipt ?? null
+    if (record.state.kind !== 'provisional' || record.adopting || receipt === null) return
+    void failAdoption(record, receipt, reason)
   }
 
   const retireEntry = (entry: ProviderEntry): Promise<Retirement> => {
@@ -237,7 +250,7 @@ export function createEnvironmentRegistry<P>(
     held.withdrawProvider(entry)
     for (const record of records.values())
       if (record.entry === entry) {
-        record.invalidate(byRegistry('providerRetired'))
+        record.work?.invalidate(byRegistry('providerRetired'))
         failProvisional(record, 'providerUnavailable')
       }
     entry.retiring ??= (async (): Promise<Retirement> => {
@@ -301,8 +314,9 @@ export function createEnvironmentRegistry<P>(
   }
 
   const adopt = (record: AcquisitionRecord<P>, receipt: ProviderReceipt): Acquired => {
-    const { entry, original, ports } = record
-    if (entry === null || ports === null) throw new Error('nothing of it is open to be adopted')
+    const { entry, work } = record
+    if (entry === null || work === null) throw new Error('adoption of an acquisition that is over')
+    const original = record.original
     const adoption: EnvironmentAdoption = Object.freeze({
       acquisition: original.acquisition,
       origin: original.origin,
@@ -312,16 +326,15 @@ export function createEnvironmentRegistry<P>(
       continuity: receipt.lease.continuity,
       evidence: receipt.evidence,
     })
-    const { ledger, guard, retention } = ports
-    const view = createLeaseView(receipt.lease, guard, {
+    const view = createLeaseView(receipt.lease, work.guard, {
       guardThrew: detail =>
         diagnose({ event: 'guardThrew', acquisition: original.acquisition, detail }),
       tenant: original.tenant,
       origin: original.origin,
       placement: original.placement,
-      ledgerClosed: ledger.closed,
-      retentionEnabled: retention !== undefined,
-      processRetentionEnabled: retention?.processes !== undefined,
+      ledgerClosed: work.ledger.closed,
+      retentionEnabled: work.retention !== undefined,
+      processRetentionEnabled: work.retention?.processes !== undefined,
       descriptor: key => facility<StoredDescriptor>(key),
       invalidated: invalidation => {
         if (record.state.kind === 'acquired')
@@ -338,9 +351,9 @@ export function createEnvironmentRegistry<P>(
             : { kind: 'pendingRelease', adoption, resources: release.resources },
         ),
     })
-    record.invalidate = view.invalidate
-    record.lease = view.lease
-    record.receipt = null
+    work.invalidate = view.invalidate
+    work.lease = view.lease
+    work.receipt = null
     transition(record, { kind: 'acquired', adoption })
     return Object.freeze({ kind: 'acquired', lease: view.lease, adoption })
   }
@@ -349,20 +362,19 @@ export function createEnvironmentRegistry<P>(
     record: AcquisitionRecord<P>,
     current: () => boolean,
   ): Promise<Acquired | AllocationFailed | Pending | UnknownAcquisition> => {
-    const receipt = record.receipt
+    const receipt = record.work?.receipt ?? null
     if (record.adopting) return record.adopting
     if (receipt === null || record.state.kind !== 'provisional')
       return Promise.resolve(replayFor(record))
-    record.adopting = (async () => {
-      try {
-        const failure = verify(record, receipt, current)
-        if (failure !== undefined) return await failAdoption(record, receipt, failure)
-        return adopt(record, receipt)
-      } finally {
-        record.adopting = undefined
-      }
+    const adopting = (async () => {
+      const failure = verify(record, receipt, current)
+      return failure === undefined ? adopt(record, receipt) : failAdoption(record, receipt, failure)
     })()
-    return record.adopting
+    record.adopting = adopting
+    // An adoption that succeeds is over before the line above: it is taken off here, not from inside.
+    const over = () => void (record.adopting = undefined)
+    adopting.then(over, over)
+    return adopting
   }
 
   const replayFor = (record: AcquisitionRecord<P>) => {
@@ -372,12 +384,11 @@ export function createEnvironmentRegistry<P>(
 
   const allocate = async (
     record: AcquisitionRecord<P>,
+    work: Work<P>,
     entry: ProviderEntry,
     current: () => boolean,
   ): Promise<Acquired | Rejected | AllocationFailed | Pending | UnknownAcquisition> => {
     const original = record.original
-    if (record.ports === null) return rejected('allocationNotPerformed')
-    const { ledger, retention } = record.ports
     let result: ProviderAcquisition
     try {
       result = await entry.provider.acquire({
@@ -386,8 +397,8 @@ export function createEnvironmentRegistry<P>(
         scope: original.scope,
         placement: original.placement,
         tenant: original.tenant,
-        ledger,
-        ...(retention === undefined ? {} : { retention }),
+        ledger: work.ledger,
+        ...(work.retention === undefined ? {} : { retention: work.retention }),
       })
     } catch {
       diagnose({ event: 'providerThrew', acquisition: original.acquisition })
@@ -405,7 +416,7 @@ export function createEnvironmentRegistry<P>(
         return rejected(result.reason)
       case 'acquired':
         record.inFlight = false
-        record.receipt = Object.freeze({ lease: result.lease, evidence: result.evidence })
+        work.receipt = Object.freeze({ lease: result.lease, evidence: result.evidence })
         transition(record, { kind: 'provisional' })
         return adoptOnce(record, current)
       default:
@@ -436,8 +447,8 @@ export function createEnvironmentRegistry<P>(
     const adoption = adoptionOf(state)
     switch (status.kind) {
       case 'acquired':
-        if (failedReason === undefined && adoption === null && state.kind !== 'rejected') {
-          record.receipt = Object.freeze({ lease: status.lease, evidence: status.evidence })
+        if (failedReason === undefined && adoption === null && record.work !== null) {
+          record.work.receipt = Object.freeze({ lease: status.lease, evidence: status.evidence })
           if (state.kind !== 'provisional') transition(record, { kind: 'provisional' })
         }
         break
@@ -493,7 +504,7 @@ export function createEnvironmentRegistry<P>(
     return (
       state.kind === 'allocationUnknown' ||
       state.kind === 'acquiring' ||
-      (state.kind === 'provisional' && record.receipt === null) ||
+      (state.kind === 'provisional' && record.work?.receipt === null) ||
       (state.kind === 'allocationFailed' && state.cleanup.kind !== 'settled')
     )
   }
@@ -639,7 +650,7 @@ export function createEnvironmentRegistry<P>(
       retentionScopes.get(target.ref)?.abort()
       for (const record of records.values())
         if (ownsScope(record.original, target)) {
-          record.invalidate(byRegistry('scopeReleased'))
+          record.work?.invalidate(byRegistry('scopeReleased'))
           failProvisional(record, 'referenceExpired')
         }
     }
@@ -679,9 +690,12 @@ export function createEnvironmentRegistry<P>(
           ? {}
           : { retentionScope: copyScope(input.retention.scope) }),
       })
-      const { ledger, guard } = input
-      const retentionLedger = input.retention?.ledger
-      const processLedger = input.retention?.processes
+      const { ledger, guard, retention } = input
+      const asked = {
+        ledger,
+        guard,
+        retention: retention === undefined ? undefined : { ...retention },
+      }
       if (!fitsScope(original.placement.binding, original.scope)) return rejected('invalidInput')
       const checked = await checkAccess(
         ports,
@@ -694,16 +708,10 @@ export function createEnvironmentRegistry<P>(
           ? unknownAcquisition(original.acquisition, 'preflight')
           : accessRefusal(checked)
       const key = slotKey(access.tenant, original.acquisition)
-      const print = fingerprint(original)
       const existing = records.get(key)
       if (existing !== undefined) {
-        const brought = [ledger, guard, retentionLedger, processLedger]
-        if (
-          existing.fingerprint !== print ||
-          existing.given.some((port, at) => port?.deref() !== brought[at])
-        )
-          return rejected('acquisitionConflict')
-        if (existing.state.kind === 'provisional' && existing.receipt !== null)
+        if (!asksTheSame(existing, original, asked)) return rejected('acquisitionConflict')
+        if (existing.state.kind === 'provisional' && existing.work?.receipt != null)
           return adoptOnce(existing, checked.current)
         return replayAnswer(existing)
       }
@@ -711,33 +719,8 @@ export function createEnvironmentRegistry<P>(
       if (foreignTenantBinding(original.placement.binding, access.tenant))
         return rejected('notAuthorized')
       const entry = findEntry(original.placement)
-      // The record is written before the next await, so a concurrent repeat sees `acquiring`.
-      const record: AcquisitionRecord<P> = {
-        original,
-        fingerprint: print,
-        given: identitiesOf(ledger, guard, retentionLedger, processLedger),
-        ports: {
-          ledger,
-          guard,
-          retention:
-            original.retentionScope === undefined || retentionLedger === undefined
-              ? undefined
-              : Object.freeze({
-                  scope: original.retentionScope,
-                  ledger: retentionLedger,
-                  ...(processLedger === undefined ? {} : { processes: processLedger }),
-                  released: retentionSignal(original.retentionScope),
-                }),
-        },
-        entry: entry ?? null,
-        state: { kind: 'acquiring' },
-        version: 0,
-        inFlight: true,
-        receipt: null,
-        adopting: undefined,
-        lease: null,
-        invalidate: () => undefined,
-      }
+      const record = recordOf(original, asked, entry ?? null, retentionSignal)
+      const { work } = record
       records.set(key, record)
       const placed = recheckPlacement(entry, original)
       if (typeof placed === 'string') {
@@ -767,7 +750,7 @@ export function createEnvironmentRegistry<P>(
         transition(record, { kind: 'rejected', reason: lateFailure })
         return rejected(lateFailure)
       }
-      return allocate(record, placed, checked.current)
+      return allocate(record, work, placed, checked.current)
     },
 
     async inspectAcquisition(access, query: AcquisitionQuery) {
@@ -907,7 +890,7 @@ export function createEnvironmentRegistry<P>(
       closing ??= (async (): Promise<Retirement> => {
         closed = true
         for (const record of records.values()) {
-          record.invalidate(byRegistry('registryClosed'))
+          record.work?.invalidate(byRegistry('registryClosed'))
           failProvisional(record, 'ownerStopped')
         }
         const results = await Promise.all([...providers].map(retireEntry))

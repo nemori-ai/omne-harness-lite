@@ -4275,6 +4275,9 @@ importers:
       '@omne-harness/runtime-context-contract':
         specifier: workspace:*
         version: link:../runtime-context-contract
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0

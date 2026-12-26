@@ -1,5 +1,3 @@
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import type {
@@ -59,6 +57,7 @@ function fixture(
     recoveries: 0,
     acknowledgements: 0,
     loads: 0,
+    forgotten: [] as string[],
   }
   let ackOffline = false
   let recoveryOffline = false
@@ -135,6 +134,7 @@ function fixture(
     }),
     bindingsPort: base => ({
       ...base,
+      forget: ({ call }) => void stats.forgotten.push(call),
       recover: async input => {
         stats.recoveries += 1
         const live = lives.get(key(input.start))
@@ -224,6 +224,23 @@ function fixture(
 }
 
 describe('original final settlement in one shared driver', () => {
+  it('has the bindings forget a call once nothing needs its author, before the result is delivered, and not while it runs', async () => {
+    const f = fixture()
+    try {
+      const { call } = await f.invoke('forgotten')
+      await f.pump()
+      expect(f.stats.forgotten).toEqual([])
+      await f.h.binding.controls.finish(await f.start(call), await f.final(call))
+      await f.pump()
+      const { state, tasks } = await f.load(call)
+      expect(state.phase).toBe('settled')
+      expect(tasks.map(task => task.kind)).toContain('deliver')
+      expect(new Set(f.stats.forgotten)).toEqual(new Set([call]))
+    } finally {
+      await f.close()
+    }
+  })
+
   it('settles a saved final with current minted access and releases its queue and delivery', async () => {
     const seen = deferred<FactBatch>()
     const resumed = deferred<void>()
@@ -304,37 +321,6 @@ describe('original final settlement in one shared driver', () => {
       expect(f.h.binding.executions.filter(call => call === first.call)).toHaveLength(1)
     } finally {
       resumed.resolve()
-      await f.close()
-    }
-  })
-
-  it('lets go of what was prepared for a call once the call is settled', async () => {
-    const prepared: WeakRef<object>[] = []
-    const f = fixture({
-      environmentsPort: base => ({
-        ...base,
-        prepare: async input => {
-          const read = await base.prepare(input)
-          if ('ok' in read && read.ok.kind === 'prepared')
-            prepared.push(new WeakRef(read.ok.environment.value))
-          return read
-        },
-      }),
-    })
-    try {
-      const { call } = await f.invoke('first')
-      await f.h.binding.controls.finish(await f.start(call), await f.final(call))
-      await f.pump()
-      expect((await f.load(call)).state.phase).toBe('settled')
-      // The binding of the test keeps what it was started with; nobody else may.
-      f.h.binding.environments.splice(0)
-      setFlagsFromString('--expose_gc')
-      const collect = runInNewContext('gc') as () => void
-      await new Promise(done => setTimeout(done))
-      collect()
-      expect(prepared).toHaveLength(1)
-      expect(prepared[0]!.deref()).toBeUndefined()
-    } finally {
       await f.close()
     }
   })

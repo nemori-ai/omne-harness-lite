@@ -161,6 +161,7 @@ function composition() {
     bindingsFor: executor => ({
       inspect: catalog.inspect,
       resolve: () => Promise.resolve(succeed(executor)),
+      forget: () => undefined,
       recover: () =>
         Promise.resolve(
           fail({ kind: 'unavailable', dependency: 'test-binding', diagnostic: 'none' }),

@@ -22,6 +22,7 @@ import type {
   UnknownCause,
   ScopeRef,
 } from '@omne-harness/runtime-context-contract'
+import { createCursors } from './cursors.js'
 import { validate } from './validation.js'
 import {
   isFailure,
@@ -354,10 +355,12 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
     const boundScope = initial.scope
     const boundConsumer = initial.consumer
     let ended = false
-    const cursors = new Map<
-      string,
-      { view: number; epoch: number; eligibility: string; snapshot: Snapshot }
-    >()
+    const cursors = createCursors(world.config.retention, () => `cursor-${++world.serial}`)
+    const standing = ({ e, s }: Checked<P>) => ({
+      view: s.view,
+      epoch: s.epoch,
+      eligibility: e.id.eligibility,
+    })
     function end() {
       ended = true
       cursors.clear()
@@ -434,23 +437,16 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
               : { key, revision, scope: found?.s.scope ?? e.scope, generation: null },
         })
       }
-      const cursor = { cursor: 'cursor-' + ++world.serial }
       const value: Snapshot = {
         scope: e.scope,
         viewRevision: s.view,
-        cursor,
+        cursor: cursors.cut(standing(checked), blocks),
         blocks,
         missing,
         perRead: perReadEntries,
       }
       const result = disclose(checked, value)
       if ('kind' in result) return result
-      cursors.set(cursor.cursor, {
-        view: s.view,
-        epoch: s.epoch,
-        eligibility: e.id.eligibility,
-        snapshot: value,
-      })
       return {
         kind: 'success',
         value,
@@ -539,18 +535,10 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
     async function changes(cursor: { cursor: string }): Promise<ChangesResult> {
       const checked = await eligible()
       if (checked.kind !== 'checked') return checked
-      const previous = cursors.get(cursor.cursor),
-        s = checked.s
-      if (
-        !previous ||
-        previous.epoch !== s.epoch ||
-        previous.eligibility !== checked.e.id.eligibility ||
-        s.view - previous.view > world.config.retention
-      )
-        return { kind: 'cursor-invalidated' }
+      const previous = cursors.at(cursor, standing(checked))
+      if (previous === undefined) return { kind: 'cursor-invalidated' }
       const next = await snapshot()
       if (next.kind !== 'success') return next
-      const prior = new Map(previous.snapshot.blocks.map(b => [b.key, b]))
       return {
         kind: 'success',
         registration: next.registration,
@@ -559,7 +547,7 @@ export function createReaders<P>(world: World<P>, supplier: Supplier<P>) {
           from: previous.view,
           to: next.value.viewRevision,
           cursor: next.value.cursor,
-          entries: next.value.blocks.filter(b => prior.get(b.key)?.revision !== b.revision),
+          entries: next.value.blocks.filter(b => previous.revisions.get(b.key) !== b.revision),
           missing: next.value.missing,
           perRead: next.value.perRead,
         },

@@ -70,7 +70,7 @@ function assembly<P>(input: {
     catalog: { inspect: missing, inspectEach: missing, usage: missing, search: missing },
     operationIdentities: ids.operationIdentities,
     sourceIssuer: source.issuer,
-    bindingsFor: () => ({ inspect: missing, resolve: missing, recover: missing }),
+    bindingsFor: () => ({ inspect: missing, resolve: missing, recover: missing, forget: missing }),
   })
   const runtime = createToolRuntime(dependencies.dependencies, config).runtime
   return {

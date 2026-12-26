@@ -59,16 +59,31 @@ const defaultPerTenant = 64
 
 export type RecordState = 'open' | 'releasing' | 'settled'
 
+/** What an acquisition works with until it is settled. */
+export type DomainWork = Readonly<{
+  engine: HostFilesEngine
+  facade: TrackedFacade
+  commands: HostCommands
+  terminals: HostTerminals
+}>
+
+const partsOf = ({ facade, commands, terminals }: DomainWork) => [facade, commands, terminals]
+export const sealWork = (work: DomainWork | null): void =>
+  work === null ? undefined : partsOf(work).forEach(part => part.seal())
+export const inFlightOf = (work: DomainWork | null): number =>
+  work === null ? 0 : partsOf(work).reduce((sum, part) => sum + part.inFlight(), 0)
+
+/** Written here, not where a record is let go: a closure made there would hold the lease with all it reaches. */
+export const nobodyListens = (): void => undefined
+
 export type DomainRecord = {
   readonly owner: string
   readonly tenant: string
   readonly original: OriginalAcquisition
   readonly fingerprint: string
   readonly generation: string
-  readonly engine: HostFilesEngine
-  readonly facade: TrackedFacade
-  readonly commands: HostCommands
-  readonly terminals: HostTerminals
+  /** Null once settled: the slot still answers from the state. */
+  work: DomainWork | null
   state: RecordState
   lease: EnvironmentLease | null
   invalidate: (value: LeaseInvalidation) => void
@@ -338,31 +353,28 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
 
   const drain = async (record: DomainRecord, boundMs: number): Promise<DrainResult> => {
     const settled: DrainResult = { kind: 'settled' }
-    if (record.state === 'settled') return settled
-    record.facade.seal()
-    record.commands.seal()
-    record.terminals.seal()
+    const { work } = record
+    if (record.state === 'settled' || work === null) return settled
+    sealWork(work)
     record.invalidate({ source: 'provider', reason: 'released' })
     if (record.state === 'open') record.state = 'releasing'
     const quiet = await within(
-      Promise.all([
-        record.facade.settled(),
-        record.commands.settled(),
-        record.terminals.settled(),
-      ]).then(() => undefined),
+      Promise.all(partsOf(work).map(part => part.settled())).then(() => undefined),
       boundMs,
     )
-    const open = await record.engine.closeOwned(record.owner)
+    const open = await work.engine.closeOwned(record.owner)
     // A process still running is stopped by force: draining never leaves it to a later generation.
     const resources = (
-      await Promise.all([record.commands.stopAll(), record.terminals.stopAll()])
+      await Promise.all([work.commands.stopAll(), work.terminals.stopAll()])
     ).flat()
-    const busy = record.facade.inFlight() + record.commands.inFlight() + record.terminals.inFlight()
+    const busy = inFlightOf(work)
     const pending: DrainResult = { kind: 'pending', resources }
     if (!quiet || open > 0 || busy > 0 || resources.length > 0) return pending
     if (record.state !== 'releasing') return record.state === 'settled' ? settled : pending
     record.state = 'settled'
     record.lease = null
+    record.work = null
+    record.invalidate = nobodyListens
     return settled
   }
 
@@ -432,13 +444,17 @@ export function createHostFilesDomain(options: HostFilesDomainOptions = {}): Hos
         original,
         fingerprint,
         generation,
-        engine,
-        facade: trackedFacade(engine.facilityFor(owner, original.tenant), () => engine.seal(owner)),
-        commands: commands(),
-        terminals: terminals(),
+        work: {
+          engine,
+          facade: trackedFacade(engine.facilityFor(owner, original.tenant), () =>
+            engine.seal(owner),
+          ),
+          commands: commands(),
+          terminals: terminals(),
+        },
         state: 'open',
         lease: null,
-        invalidate: () => undefined,
+        invalidate: nobodyListens,
       }
       records.set(key, record)
       return { kind: 'admitted', record }

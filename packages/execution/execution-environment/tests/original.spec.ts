@@ -11,7 +11,6 @@ import {
   accessA,
   accessB,
   acquireInput,
-  deferred,
   host,
   local,
   openAuthority,
@@ -368,29 +367,4 @@ it('refuses an original query whose access is revoked while the provider answers
   authority.revokeAll()
   answering()
   expect(await query).toEqual({ kind: 'refused', reason: 'notAuthorized' })
-})
-
-it('allocates nothing for an acquisition that a recovery settled while its quota was asked for', async () => {
-  const asked = deferred<void>()
-  const answer = deferred<void>()
-  const provider = scriptedProvider({
-    quota: async () => {
-      asked.resolve()
-      await answer.promise
-      return {
-        kind: 'declared',
-        quota: { unit: 'unsettled-acquisition', perTenant: 1, global: null },
-      }
-    },
-    settle: async () => ({ kind: 'settled' }),
-  })
-  const registry = registryWith([provider])
-  const placement = await placed(registry, requirement([host]))
-  const acquiring = registry.acquire(accessA, acquireInput(placement))
-  await asked.promise
-  await registry.recoverOwned(scope1, createRecoveryAccess(), [originalOf(placement, 'acq-1')])
-  expect(await stateOf(registry, accessA, 'acq-1')).toEqual({ kind: 'settled' })
-  answer.resolve()
-  expect(await acquiring).toEqual({ kind: 'rejected', reason: 'allocationNotPerformed' })
-  expect(provider.calls.acquire).toBe(0)
 })

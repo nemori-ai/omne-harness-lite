@@ -168,6 +168,7 @@ export function createRuntimeStages(
       inspect: request => input.bindings()?.inspect(request) ?? runtimeUnavailable('toolBindings'),
       resolve: request => input.bindings()?.resolve(request) ?? runtimeUnavailable('toolBindings'),
       recover: request => input.bindings()?.recover(request) ?? runtimeUnavailable('toolBindings'),
+      forget: call => input.bindings()?.forget(call),
     },
     environments: {
       adoption: input.environment.adoption,

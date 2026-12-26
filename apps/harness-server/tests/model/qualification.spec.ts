@@ -730,7 +730,7 @@ describe('the synchronous bridges: execution and current', () => {
     const s = scene()
     const principal = s.host()
     const root = new Context()
-    const readers = new WeakMap<Context, () => boolean>()
+    const readers: Parameters<typeof currentForReader>[0] = new WeakMap()
     let current: (() => boolean) | undefined
     const fiber = root.plugin({
       name: 'host-stand-in',

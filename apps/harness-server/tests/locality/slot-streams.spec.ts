@@ -124,6 +124,25 @@ describe('a stream is observed on the slot that has it', () => {
     ])
   })
 
+  it('a stream of this slot is let go when its reader leaves, at the last frame as before it', async () => {
+    const bus: Bus = new Map()
+    let open = 0
+    const counted = () =>
+      (async function* () {
+        open += 1
+        try {
+          yield* frames(1, 2)()
+        } finally {
+          open -= 1
+        }
+      })()
+    const one = worker(bus, 'worker-1', { r: counted })
+    for (const read of [1, 3]) {
+      await collect(one.relay.observe(one.access('r'), new AbortController().signal), read)
+      expect(open).toBe(0)
+    }
+  })
+
   it('a stream of another slot comes through in order, and that slot lets it go at the end', async () => {
     const bus: Bus = new Map()
     const one = worker(bus, 'worker-1', {})

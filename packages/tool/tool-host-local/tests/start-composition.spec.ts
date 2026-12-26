@@ -233,6 +233,7 @@ function assembly(
         inspect: () => Promise.reject(new Error('catalog')),
         resolve: () => Promise.resolve(succeed(binding)),
         recover: () => Promise.reject(new Error('recovery')),
+        forget: () => undefined,
       },
       environments: {
         adoption: adoption('environment'),

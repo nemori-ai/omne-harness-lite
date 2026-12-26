@@ -37,7 +37,7 @@ import { createResumptionDriver } from './driver-resumption.ts'
 import { createSuspensionDriver } from './driver-suspension.ts'
 import { isExcludedFailure } from './ledger-exclusion.ts'
 import { resumePreparationOperation } from './ledger-resumption.ts'
-import { awaitsFinal } from './ledger-ending.ts'
+import { awaitsFinal, needsNoExecution } from './ledger-ending.ts'
 import { LEDGER_REJECTED_DIAGNOSTIC, queueKeyOf } from './ledger-start.ts'
 import type { TenantId } from './ledger-store.ts'
 
@@ -152,6 +152,15 @@ const programDuty = <P>(children: ToolChildren<P>, step: CallAccess<P>, recovery
     ? [{ key: 'program-fence', run: async () => after(await children.dispose(step)) }]
     : []
 
+/** The last step of a call in this process: what holds it here lets go once nothing will ask for it. */
+const lettingGo =
+  <P>(holders: readonly Readonly<{ forget(access: CallAccess<P>): void }>[]) =>
+  async (step: Step<P>, recovery: ToolRecovery): Promise<StepResult> => {
+    if (needsNoExecution(recovery.state, recovery.tasks))
+      for (const holder of holders) holder.forget(step)
+    return IDLE
+  }
+
 const REFUSED = 'the start was refused before it began'
 const owesQueue = (recovery: ToolRecovery) => recovery.tasks.some(task => task.kind === 'queue')
 
@@ -160,11 +169,8 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   policy: DriverPolicy,
 ): ToolDriverHandle<P> {
   const { commands, queues, rejections, environments, authority, instances } = dependencies
-  const environmentsPrepared = new Map<string, E>()
-  const preparedEnvironments = createPreparedEnvironments(
-    dependencies.environments,
-    environmentsPrepared,
-    access => callKey(access.tenant, access.call),
+  const preparedEnvironments = createPreparedEnvironments(dependencies.environments, access =>
+    callKey(access.tenant, access.call),
   )
   const environmentsAsked = new Set<string>()
   const unconfirmedBindingFailures = new Set<string>()
@@ -437,7 +443,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     recovery: ToolRecovery,
     lost: PreparationRecord,
   ): Promise<StepResult> => {
-    environmentsPrepared.delete(callKey(step.tenant, step.call))
+    preparedEnvironments.forget(step)
     const accepted = recovery.waits.find(wait => wait.phase === 'responding')
     if (accepted === undefined)
       return blocked('the lost environment of the resume segment has no accepted decision')
@@ -486,7 +492,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     const prepared = progress.ok
     switch (prepared.kind) {
       case 'prepared': {
-        environmentsPrepared.set(callKey(step.tenant, step.call), prepared.environment.value)
+        preparedEnvironments.keep(step, prepared.environment.value)
         const base = task.preparation.purpose === 'resume' ? task.preparation.operation : undefined
         const write = context(step, recovery, 'prepared', base)
         if ('failure' in write) return { kind: 'failed', failure: write.failure }
@@ -795,6 +801,7 @@ export function createToolDriver<P, B extends ContentBlock, E>(
     queued: owing(prepareStart),
     starting: preparingFirst(startStep),
     suspended: preparingFirst(resumeOrDecide),
+    settled: lettingGo([preparedEnvironments, binding]),
   }
 
   type Duty = Readonly<{ key: string; run: () => Promise<StepResult> }>
@@ -889,10 +896,12 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   ): Promise<DriverStop> => {
     for (let steps = 0; steps < policy.stepsPerRun; steps += 1) {
       if (cancelled()) return blocked('the run was aborted')
-      const recovery = await commands.loadRecovery(step)
+      const recovery = await commands.loadRecovery({
+        principal: step.principal,
+        tenant: step.tenant,
+        call: step.call,
+      })
       if ('failure' in recovery) return { kind: 'failed', failure: recovery.failure }
-      if (recovery.ok.state.phase === 'settled')
-        environmentsPrepared.delete(callKey(step.tenant, step.call))
       const result = await afterRejected(
         step,
         recovery.ok,

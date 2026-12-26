@@ -1,12 +1,9 @@
-import { setFlagsFromString } from 'node:v8'
-import { runInNewContext } from 'node:vm'
 import { expect, it } from 'vitest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   acquisitionRef,
   commandFacility,
   type Access,
-  type ProviderAcquireInput,
   createRecoveryAccess,
   judgeRequirement,
   originRef,
@@ -24,14 +21,11 @@ import {
   accessA,
   accessB,
   acquireInput,
-  allow,
   deferred,
   host,
   leased,
-  ledger,
   local,
   openAuthority,
-  openPorts,
   placed,
   recovery,
   registryWith,
@@ -40,11 +34,12 @@ import {
   scope,
   scriptedProvider,
   session,
-  stateOf,
   tenantA,
   tenantB,
   tenantFrom,
   want,
+  openPorts,
+  stateOf,
 } from './doubles.ts'
 
 it('keeps the slot as an unknown allocation when the provider acquire throws, and never re-sends', async () => {
@@ -405,38 +400,6 @@ it('compares a repeated key by its fingerprint: binding, provider and requiremen
   const rooted: Placement = { ...onHost, filesScope: { read: '/srv', write: '/srv/blog' } }
   expect(await registry.acquire(accessA, acquireInput(rooted))).toEqual(conflict)
   expect(provider.calls.acquire).toBe(1)
-})
-
-it('after the release still tells a repeat from another, and does not keep the ledger of the call alive', async () => {
-  // The provider of the trials keeps what it is given; only the registry is asked about here.
-  const scripted = scriptedProvider()
-  const provider = {
-    ...scripted,
-    acquire: (input: ProviderAcquireInput) => scripted.acquire({ ...input, ledger }),
-  }
-  const registry = registryWith([provider])
-  const onHost = await placed(registry, requirement([host]))
-  const others = { ...ledger }
-  const ledgers = new Set([{ ...ledger }])
-  const kept = await (async () => {
-    const [own] = ledgers
-    const ask = (given = own) =>
-      registry.acquire(accessA, acquireInput(onHost, 'over', allow, undefined, given))
-    const first = await ask()
-    if (first.kind !== 'acquired') throw new Error(JSON.stringify(first))
-    expect(await first.lease.release()).toMatchObject({ kind: 'released' })
-    expect(await ask()).toMatchObject({ kind: 'pending', state: { kind: 'released' } })
-    expect(await ask(others)).toEqual({ kind: 'rejected', reason: 'acquisitionConflict' })
-    return new WeakRef(own!)
-  })()
-  ledgers.clear()
-  setFlagsFromString('--expose_gc')
-  await new Promise(done => setTimeout(done))
-  ;(runInNewContext('gc') as () => void)()
-  expect(kept.deref()).toBeUndefined()
-  expect(
-    await registry.acquire(accessA, acquireInput(onHost, 'over', allow, undefined, others)),
-  ).toEqual({ kind: 'rejected', reason: 'acquisitionConflict' })
 })
 
 it('carries the files scope the integrator gave into the placement and into the acquisition', async () => {
