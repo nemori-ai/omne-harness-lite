@@ -1,7 +1,11 @@
 import { ROOT_PATH, relativePath, type RelativePath } from './files.ts'
-
-export const SHARED_SETTINGS = '.omne/workspace.json' as RelativePath
-export const LOCAL_SETTINGS = '.omne.local/workspace.json' as RelativePath
+import {
+  NotSettings,
+  readBoth,
+  sectionIn,
+  type SettingsTexts,
+  type UnreadableSettings,
+} from './workspace-settings.ts'
 
 /** What a project writes under `copies`. A command that is null is not written. */
 export type CopySettings = Readonly<{
@@ -14,19 +18,7 @@ export type CopySettings = Readonly<{
 export type CopySettingsRead =
   /** `unknown`: names written there that mean nothing here, so that a misspelled one is seen. */
   | Readonly<{ kind: 'read'; settings: CopySettings; unknown: readonly string[] }>
-  | Readonly<{ kind: 'unreadable'; file: RelativePath; reason: string }>
-
-type Written = Readonly<Record<string, unknown>>
-class Unreadable extends Error {}
-
-const isObject = (value: unknown): value is Written =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function objectAt(holder: Written, name: string): Written {
-  const value = holder[name] ?? {}
-  if (!isObject(value)) throw new Unreadable(`${name} is not an object`)
-  return value
-}
+  | UnreadableSettings
 
 const isPlace = (path: RelativePath | null): path is RelativePath =>
   path !== null && path !== ROOT_PATH
@@ -35,7 +27,7 @@ const READ: { readonly [K in keyof CopySettings]: (value: unknown) => CopySettin
   bring(value) {
     const paths = Array.isArray(value) ? value.map(relativePath) : [null]
     if (!paths.every(isPlace))
-      throw new Unreadable('copies.bring is not a list of paths below the workspace')
+      throw new NotSettings('copies.bring is not a list of paths below the workspace')
     return paths
   },
   prepare: value => commandOf('prepare', value),
@@ -44,7 +36,7 @@ const READ: { readonly [K in keyof CopySettings]: (value: unknown) => CopySettin
 
 function commandOf(name: string, value: unknown): string {
   if (typeof value !== 'string' || value.trim() === '')
-    throw new Unreadable(`copies.${name} is not a command`)
+    throw new NotSettings(`copies.${name} is not a command`)
   return value
 }
 
@@ -52,9 +44,7 @@ function commandOf(name: string, value: unknown): string {
 function writtenIn(
   text: string,
 ): Readonly<{ settings: Partial<CopySettings>; unknown: readonly string[] }> {
-  const parsed: unknown = JSON.parse(text)
-  if (!isObject(parsed)) throw new Unreadable('it is not an object')
-  const copies = objectAt(parsed, 'copies')
+  const copies = sectionIn(text, 'copies')
   const known = Object.entries(READ).flatMap(([name, read]) =>
     name in copies ? [[name, copies[name] === null ? null : read(copies[name])] as const] : [],
   )
@@ -64,25 +54,15 @@ function writtenIn(
   }
 }
 
-/** Each is the text of a file, null when there is none. What is written locally goes before what is shared, name by name. */
-export function readCopySettings(
-  files: Readonly<{ shared: string | null; local: string | null }>,
-): CopySettingsRead {
-  const unknown: string[] = []
-  let found: Partial<CopySettings> = {}
-  for (const [file, text] of [
-    [SHARED_SETTINGS, files.shared],
-    [LOCAL_SETTINGS, files.local],
-  ] as const) {
-    if (text === null) continue
-    try {
-      const written = writtenIn(text)
-      unknown.push(...written.unknown)
-      found = { ...found, ...written.settings }
-    } catch (error) {
-      return { kind: 'unreadable', file, reason: (error as Error).message }
-    }
+/** What is written locally goes before what is shared, name by name. */
+export function readCopySettings(files: SettingsTexts): CopySettingsRead {
+  const read = readBoth(files, writtenIn)
+  if (read.kind === 'unreadable') return read
+  const { shared, local } = read
+  const { bring, prepare = null, check = null } = { ...shared?.settings, ...local?.settings }
+  return {
+    kind: 'read',
+    settings: { bring: bring ?? [], prepare, check },
+    unknown: [...(shared?.unknown ?? []), ...(local?.unknown ?? [])],
   }
-  const { bring, prepare = null, check = null } = found
-  return { kind: 'read', settings: { bring: bring ?? [], prepare, check }, unknown }
 }

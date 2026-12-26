@@ -11,7 +11,15 @@ export * from './file-changes.ts'
 export * from './unheard.ts'
 export * from './copies.ts'
 export * from './copy-values.ts'
+export {
+  LOCAL_SETTINGS,
+  SHARED_SETTINGS,
+  type SettingsTexts,
+  type UnreadableSettings,
+} from './workspace-settings.ts'
 export * from './copy-settings.ts'
+export * from './conventions.ts'
+export * from './declaring.ts'
 export * from './copy-states.ts'
 export type * from './copy-ports.ts'
 export type * from './copy-service.ts'

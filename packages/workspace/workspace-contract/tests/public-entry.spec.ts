@@ -2,10 +2,12 @@ import { expect, it } from 'vitest'
 
 const rootEntry = await import('@omne-harness/workspace-contract')
 
-it('the public entry exports the value parsers, the paths of files, who made a change, the standing of a relation and the policy', () => {
+it('the public entry exports the value parsers, the paths of files, who made a change, the conventions of directories, the standing of a relation and the policy', () => {
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'CHANGE_BOUNDS',
+    'CODE_CONVENTION',
+    'CONVENTION_NAME',
     'EMPTY_QUEUE',
     'FILE_PAGES',
     'LOCAL_SETTINGS',
@@ -21,8 +23,12 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'askToUndo',
     'authorKind',
     'checkpointId',
+    'conventionName',
+    'conventionStanding',
+    'conventionsIn',
     'copyAfterLanding',
     'decide',
+    'declarationOver',
     'endOfRound',
     'endUndoing',
     'expirePlace',
@@ -32,17 +38,20 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'hasWritten',
     'inLandingOrder',
     'instanceId',
+    'isNotSettings',
     'landingId',
     'leaveQueue',
     'lineOfWork',
     'loadBasis',
     'lookedAfterStop',
+    'offerOf',
     'onCopy',
     'operationId',
     'pathBelow',
     'pathSegments',
     'peopleHave',
     'readCopySettings',
+    'readDeclarations',
     'reason',
     'recordInPlace',
     'relativePath',
@@ -55,5 +64,6 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'typeName',
     'undoingOf',
     'waitInPlace',
+    'withConvention',
   ])
 })
