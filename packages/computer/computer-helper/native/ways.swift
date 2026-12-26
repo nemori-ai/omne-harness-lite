@@ -434,6 +434,7 @@ extension Hand {
         _ = shows(1_000) { !Turn.isCarrying(pid) }
       }
       defer { isDown() }
+      isDown()
       for last in [false, false, true] {
         do {
           return try turned(step, aim) { try drags(from: place(step["from"], in: $0), to: place(step["to"], in: $0), $0) }
@@ -446,39 +447,50 @@ extension Hand {
     } }
   }
   private mutating func drags(from: CGPoint, to: CGPoint, _ aim: Aim) throws {
+    let pid = window.run.pid
+    let isLifted = try !moving.contains(text(under(from, in: aim), kAXRoleAttribute) ?? "")
     let way = CGRect(x: min(from.x, to.x), y: min(from.y, to.y), width: abs(to.x - from.x), height: abs(to.y - from.y))
     try comesUp(way, of: aim, orMoves: from)
     try go()
     downs.put(Down(run: window.run.name, window: window.number, at: from, bounds: aim.bounds))
     sent = true
+    Turn.lifts(pid)
     aim.mouse(.leftMouseDown, at: from, count: 1, flags: [])
     var (last, isThere) = (from, false)
     // The button goes up again whatever happens on the way. What the system carries is given up then, and anything else is put
     // back where it was: it would be dropped on whatever lies there.
     defer {
-      if !isThere, Turn.isCarrying(window.run.pid) {
+      if !isThere, Turn.isCarrying(pid) {
         for down in [true, false] { aim.key(53, down: down) }
       } else if !isThere {
         aim.mouse(.leftMouseDragged, at: from, count: 1, flags: [])
       }
+      let isLate = isLifted && !Turn.isCarrying(pid)
       aim.mouse(.leftMouseUp, at: isThere ? last : from, count: 1, flags: [])
       downs.empty()
+      if isLate { Turn.givesUp(pid, liftedWithin: 10) { aim.key(53, down: $0) } }
     }
     /// What the system carries is put down in whatever window is in front at that place, whosesoever it is.
     func staysHere() throws {
-      guard Turn.isCarrying(window.run.pid), !isBare(way, of: aim) else { return }
+      guard Turn.isCarrying(pid), !isBare(way, of: aim) else { return }
       sent = false
       throw Unable.notTheKeyWindow
     }
     usleep(30_000)
-    for part in 1...12 {
-      try go()
-      let share = Double(part) / 12
-      last = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
-      aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
-      usleep(12_000)
-      try staysHere()
+    func goesThere() throws {
+      for part in 1...12 {
+        try go()
+        let share = Double(part) / 12
+        last = CGPoint(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share)
+        aim.mouse(.leftMouseDragged, at: last, count: 1, flags: [])
+        usleep(12_000)
+        try staysHere()
+      }
     }
+    try goesThere()
+    // An application lifts a thing only when it comes to it. Let go of before, it hangs there for good, and the window hears
+    // no press after that. What is lifted late has heard nothing of the way.
+    if isLifted, !Turn.isCarrying(pid), try until(1_000, { try go(); return Turn.isCarrying(pid) }) { try goesThere() }
     usleep(60_000)
     try staysHere()
     isThere = true

@@ -17,6 +17,7 @@ const page = `<title>Trial Shell</title>
 <span id="knob" style="display:inline-block;width:40px;background:#88f">knob</span>
 <span id="card" draggable="true" style="display:inline-block;width:60px;margin-left:80px;background:#8f8">card</span>
 <span id="shelf" style="display:inline-block;width:90px;margin-left:80px;background:#fc8">shelf</span>
+<span id="heavy" draggable="true" style="display:inline-block;width:60px;margin-left:40px;background:#8f8">heavy</span>
 <div style="height:3000px">long</div>
 <script>
 const { ipcRenderer } = require('electron')
@@ -35,7 +36,15 @@ by('knob').onmousedown = down => {
   addEventListener('mouseup', onUp)
 }
 by('card').ondragstart = event => { event.dataTransfer.setData('text/plain', 'card'); says('drag') }
-by('card').ondragend = event => says('drag ends ' + event.dataTransfer.dropEffect)
+// It takes a while to be lifted, and every other time longer than anybody waits.
+let slowness = 1_800
+by('heavy').ondragstart = event => {
+  event.dataTransfer.setData('text/plain', 'heavy')
+  says('drag')
+  slowness = 2_400 - slowness
+  for (const from = performance.now(); performance.now() - from < slowness;);
+}
+for (const id of ['card', 'heavy']) by(id).ondragend = event => says('drag ends ' + event.dataTransfer.dropEffect)
 by('shelf').ondragover = event => event.preventDefault()
 by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
@@ -43,7 +52,7 @@ by('few').onchange = () => says('few ' + by('few').value)
 let bar = 0
 const tells = () => {
   const middle = id => { const { x, y, width, height } = by(id).getBoundingClientRect(); return [x + width / 2, bar + y + height / 2] }
-  says(JSON.stringify(Object.fromEntries(['menu', 'few', 'line', 'area', 'ask', 'row', 'keep', 'knob', 'card', 'shelf'].map(id => [id, middle(id)]))))
+  says(JSON.stringify(Object.fromEntries(['menu', 'few', 'line', 'area', 'ask', 'row', 'keep', 'knob', 'card', 'heavy', 'shelf'].map(id => [id, middle(id)]))))
 }
 onload = () => { bar = outerHeight - innerHeight; tells() }
 let moved

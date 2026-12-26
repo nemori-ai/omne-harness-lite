@@ -41,6 +41,7 @@ it(
           app: string,
           own: string,
           card: string,
+          slow: string,
           shelf: string,
         ) => {
           const at = await pointing(desktop, await agent(scope, app), scope, logs[scope])
@@ -48,7 +49,7 @@ it(
             // The slide stands at its left end first, and goes to and fro from there.
             const [from, to] = scope === 'shell' ? [0, 60] : round % 2 === 0 ? [-80, 20] : [20, -80]
             await at.drag(at.part(own, from), at.part(own, to))
-            await at.drag(at.part(card), at.part(shelf))
+            await at.drag(at.part(round % 2 === 0 ? slow : card), at.part(shelf))
             await sleep(400)
           }
           const lines = logs[scope].lines()
@@ -71,8 +72,8 @@ it(
         }
         const ends = await presses.begins([])
         const others = [
-          noted('boxes', () => works('boxes', 'Trial Boxes', 'Slide', 'Card', 'Shelf')),
-          noted('shell', () => works('shell', 'Trial Shell', 'knob', 'card', 'shelf')),
+          noted('boxes', () => works('boxes', 'Trial Boxes', 'Slide', 'Card', 'Card', 'Shelf')),
+          noted('shell', () => works('shell', 'Trial Shell', 'knob', 'card', 'heavy', 'shelf')),
         ]
         await noted('text', () => text(others))
         pressed = await ends()
@@ -83,7 +84,8 @@ it(
     process.stdout.write(
       `${JSON.stringify({ pressed, boxes: logs.boxes.lines(), shell: logs.shell.lines() })}\n`,
     )
-    expect(came).toEqual({ boxes: [ROUNDS, ROUNDS], shell: [ROUNDS, ROUNDS], text: true })
+    // One was lifted too late: it was given up, and those after it are dragged as before.
+    expect(came).toEqual({ boxes: [ROUNDS, ROUNDS], shell: [ROUNDS, ROUNDS - 1], text: true })
     const told = JSON.parse(pressed) as Record<'pressed' | 'heard' | 'up', number>
     expect(told.pressed).toBeGreaterThan(100)
     expect(told).toEqual({ pressed: told.pressed, heard: told.pressed, up: told.pressed })

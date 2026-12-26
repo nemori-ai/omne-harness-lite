@@ -34,6 +34,28 @@ final class Turn: @unchecked Sendable {
   static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) || isWriting() }
   /// What an application let go of is put down only a while after: until then the system has a window up for it.
   static func isCarrying(_ pid: pid_t) -> Bool { isUp(.draggingWindow) { $0 == pid } }
+  /// The last thing let go of in each application before it was lifted.
+  nonisolated(unsafe) private static var late: [pid_t: NSObject] = [:]
+  private static let lateLock = NSLock()
+  /// What is lifted so long after it was let go of is given up, for nobody puts it down any more. No turn is waited for: those
+  /// who have one wait for this to be over.
+  static func givesUp(_ pid: pid_t, liftedWithin seconds: Double, _ escape: @escaping @Sendable (_ down: Bool) -> Void) {
+    nonisolated(unsafe) let mine = NSObject()
+    let isLast = { @Sendable in lateLock.withLock { late[pid] === mine } }
+    lateLock.withLock { late[pid] = mine }
+    let end = ProcessInfo.processInfo.systemUptime + seconds
+    Thread.detachNewThread {
+      while isLast(), ProcessInfo.processInfo.systemUptime < end {
+        usleep(100_000)
+        // The person may drag there themselves.
+        guard isCarrying(pid), !isPressed(within: 0), isLast() else { continue }
+        for down in [true, false] { escape(down) }
+      }
+      lateLock.withLock { if late[pid] === mine { late[pid] = nil } }
+    }
+  }
+  /// From here on what the application carries is what is pressed now.
+  static func lifts(_ pid: pid_t) { lateLock.withLock { late[pid] = nil } }
   /// A press takes the application of the person a moment to answer with a menu.
   private static let answer = 0.35
 
