@@ -1202,7 +1202,7 @@ async function serveOnce(
     }
     if (started?.['accepting'] !== true)
       throw new Error(
-        `the server did not start accepting: ${JSON.stringify(started ?? null)}${stderrTail(serverErrors)}`,
+        `the server did not start accepting: ${JSON.stringify(started ?? null)}${stderrTail(serverErrors)}${warnings(records)}`,
       )
     if (
       env === undefined ||

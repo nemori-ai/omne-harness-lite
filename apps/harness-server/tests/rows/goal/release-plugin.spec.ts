@@ -1,7 +1,10 @@
 // @module-tag slow
 // Goals as one official Plugin of the release: what it brings is what its manifest lists, and the release runs without it.
+import { writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import type { Context, Fiber } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
+import { conditionsOf } from '../../../src/entry/command-conditions-point.ts'
 import { attendanceOf, listedWorkOf } from '../../../src/entry/listed-work.ts'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { OFFICIAL_PLUGINS } from '../../../src/official-plugins.ts'
@@ -23,7 +26,9 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { testAgents } from '../../support/test-agents.ts'
 import { treeOf } from '../media-intake/support.ts'
+import { everyMinute, PUBLICATION } from '../schedule-session/agent-work.ts'
 import { DRAFT } from './journey.ts'
 
 const GATE = 'testGate'
@@ -116,6 +121,19 @@ function gatedGoals() {
   }
 }
 
+/** The slash commands of a session, and the agents a tenant can name. */
+const commandsIn = async (tree: ReleaseTree, session: string) => {
+  const at = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }
+  const read = await tree.clients.slashCommand['read-catalog'](at)
+  if (read.outcome !== 'succeeded') throw new Error(read.outcome)
+  return read.body.entries.map(({ full }) => full)
+}
+const agentsIn = async (tree: ReleaseTree) => {
+  const listed = await tree.cli(['asset', 'list', 'AgentDefinition', '--json'])
+  expect(listed.status, listed.stderr + listed.stdout).toBe(0)
+  return listed.stdout
+}
+
 const statusOf = async (tree: ReleaseTree, session: string) => {
   const answer = await goalIn(tree, session).read()
   return answer.outcome === 'succeeded' ? answer.body.goal?.state.status : answer.outcome
@@ -152,7 +170,7 @@ describe('goals as an official Plugin', () => {
   )
 
   it(
-    'taken out, sessions with a goal, with none and with the tool at hand go on, and the goal is there again when it is put back (C1, C2, C6)',
+    'taken out, sessions with a goal, with none, and with the tool at hand or not go on, and the goal is there again when it is put back (C1, C2, C6)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const { requests, script } = reading()
@@ -161,14 +179,28 @@ describe('goals as an official Plugin', () => {
       const withoutRows = (run: number) => (run === 1 ? ['goal'] : [])
       let aimed = ''
       let plain = ''
+      let toolless = ''
       const toolsOf = (from: number) =>
         requests.slice(from).map(asked => asked.tools.map(tool => tool.name))
       const exits = await onReleaseTreeRuns(
-        { script: judged, withoutRows, permission: 'bypass-permissions' },
+        {
+          script: judged,
+          withoutRows,
+          permission: 'bypass-permissions',
+          addedRows: [testAgents({ toolless: {} })],
+        },
         [
           async tree => {
             plain = await settledSession(tree, 'hello')
             expect((await turn(tree, plain, ASK_BRIEF)).join()).not.toBe('')
+            const made = await tree.cli(['create-session', '--definition', 'toolless'])
+            expect(made.status, made.stderr + made.stdout).toBe(0)
+            toolless = String(bodyOf(made)['session'])
+            const before = requests.length
+            await turn(tree, toolless, 'hi')
+            expect(toolsOf(before)[0]).not.toContain('Goal')
+            expect(await agentsIn(tree)).toContain('examiner')
+            expect(await commandsIn(tree, plain)).toContain('goal:goal')
             aimed = await settledSession(tree, 'hello again')
             expect(await goalIn(tree, aimed).set()).toMatchObject({ outcome: 'succeeded' })
             await pollUntil(
@@ -184,13 +216,16 @@ describe('goals as an official Plugin', () => {
               expect(toolsOf(from)[0]).toContain('Goal')
               expect(answer).toMatch(/not (?:here|available)|unavailable/u)
             }
+            await turn(tree, toolless, 'hi again')
+            expect(await commandsIn(tree, plain)).not.toContain('goal:goal')
             const from = requests.length
             const fresh = await tree.cli(['create-session', '--definition', 'general-purpose'])
             expect(fresh.status, fresh.stderr + fresh.stdout).toBe(0)
             await turn(tree, String(bodyOf(fresh)['session']), 'hi')
             expect(toolsOf(from)[0]).not.toContain('Goal')
-            const examiners = await tree.cli(['asset', 'list', 'AgentDefinition', '--json'])
-            expect(examiners.stdout).not.toContain('examiner')
+            const agents = await agentsIn(tree)
+            expect(agents).toContain('general-purpose')
+            expect(agents).not.toContain('examiner')
             expect(await statusOf(tree, aimed)).toBe('unavailable')
           },
           async tree => {
@@ -214,7 +249,7 @@ describe('goals as an official Plugin', () => {
   )
 
   it(
-    'listed and not up, a round of an attended session has no basis and waits, and goes on once goals are back (C12)',
+    'listed and not up, a round of an attended session has no basis and waits, its conditions and the aims of work are not known, and it goes on once goals are back (C12)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const { script } = reading()
@@ -226,7 +261,12 @@ describe('goals as an official Plugin', () => {
       })
       const { addedRows, plugins } = gate
       const exit = await onReleaseTree(
-        { script: judged, addedRows, plugins, permission: 'bypass-permissions' },
+        {
+          script: judged,
+          addedRows: [...addedRows, PUBLICATION],
+          plugins,
+          permission: 'bypass-permissions',
+        },
         async tree => {
           const session = await settledSession(tree, 'hello')
           expect(await goalIn(tree, session).set()).toMatchObject({ outcome: 'succeeded' })
@@ -249,6 +289,14 @@ describe('goals as an official Plugin', () => {
             'attended',
           )
           expect(read).toMatchObject({ failure: expect.any(String) })
+          const { tenant } = tree.registrar()
+          expect(conditionsOf(tree.scope)(tenant, 'examining')).toMatchObject({
+            kind: 'unavailable',
+          })
+          const file = join(dirname(tree.home), 'every-minute.json')
+          writeFileSync(file, JSON.stringify(everyMinute()))
+          const made = await tree.cli(['schedule', 'create', '--definition-file', file])
+          expect(made.result, made.stdout).toMatchObject({ outcome: 'basis-unavailable' })
           await new Promise(resolve => setTimeout(resolve, 1_500))
           expect(await ended()).toBe(runs)
 
@@ -272,7 +320,7 @@ describe('goals as an official Plugin', () => {
       const short = () => ({ goal: officialRow(goal, granted(['session-create'])) })
       await expect(
         onReleaseTree({ script: silent(), plugins: short }, async () => undefined),
-      ).rejects.toThrow(/did not start accepting/u)
+      ).rejects.toThrow(/not granted session-input for goal/u)
 
       const mayAct = async (tree: ReleaseTree) => rowGrantInstalled(tree.scope, 'goal')
       const seen: boolean[] = []

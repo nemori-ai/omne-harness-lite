@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import type { SourceFile } from '@omne-harness/repo-toolchain'
 import { REPOSITORY_RULES } from '../src/repository.ts'
@@ -74,5 +75,29 @@ describe('official-plugin-named-once (PL-I62)', () => {
     expect(officialPluginNamedOnce.check([...goals, named])).toEqual([])
     const plugin = file('packages/schedule/x/src/cordis.ts', "officialPlugin({ name: 'schedule' })")
     expect(officialPluginNamedOnce.check([plugin, named])).toHaveLength(1)
+  })
+})
+
+describe('the dependency rule one-place-lists-official-plugins', () => {
+  type Side = Readonly<{ path: string; pathNot: string }>
+  const { forbidden } = createRequire(import.meta.url)('../../../.dependency-cruiser.cjs') as {
+    forbidden: readonly Readonly<{ name: string; from: Side; to: Side }>[]
+  }
+  const rule = forbidden.find(({ name }) => name === 'one-place-lists-official-plugins')!
+  /** As the tool reads a rule: a group of `from` stands in `to` as $1, $2. */
+  const refused = (from: string, to: string): boolean => {
+    const at = new RegExp(rule.from.path, 'u').exec(from)
+    if (at === null || new RegExp(rule.from.pathNot, 'u').test(from)) return false
+    const own = rule.to.pathNot.replace(/\$(\d)/gu, (_, group: string) => at[Number(group)] ?? '')
+    return new RegExp(rule.to.path, 'u').test(to) && !new RegExp(own, 'u').test(to)
+  }
+  const PLUGIN = 'packages/goal/goal-plugin/dist/cordis.js'
+
+  it('refuses the package of an official Plugin anywhere but in the places that list it', () => {
+    expect(refused(`${APP}/rows/usage/index.ts`, PLUGIN)).toBe(true)
+    expect(refused('packages/schedule/schedule-session/src/calls.ts', PLUGIN)).toBe(true)
+    expect(refused(`${APP}/official-plugins.ts`, PLUGIN)).toBe(false)
+    expect(refused(`${APP}/official-plugins/goal.ts`, PLUGIN)).toBe(false)
+    expect(refused('packages/goal/goal-plugin/src/a.ts', PLUGIN)).toBe(false)
   })
 })
