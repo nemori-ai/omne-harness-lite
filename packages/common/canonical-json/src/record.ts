@@ -1,6 +1,7 @@
 import { objectText } from './keys-in-order.ts'
 import { textOnce } from './kept-text.ts'
 
+export { HeldOnce } from './held-once.ts'
 export { keepText } from './kept-text.ts'
 export { keysInOrder, objectText } from './keys-in-order.ts'
 export { isLasting, lastingCopy, oncePerLasting } from './lasting.ts'

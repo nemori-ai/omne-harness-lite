@@ -20,6 +20,7 @@ import { readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
 import type { HistoryBasis } from './worker/history-index.ts'
 import { EXECUTIONS_NEEDED } from './worker/settled-executions.ts'
 import { indexDigest, indexInput, settledOf, unindexed } from './work-input.ts'
+import { SharedDecoding } from './shared-decode.ts'
 import { PROTOCOL } from './worker/schema.ts'
 
 export const WORK_CACHE_SESSIONS = 256
@@ -68,6 +69,7 @@ export type WorkCache = Readonly<{
   readonly writers: Map<string, Writer>
   readonly landingWaitMs: number
   readonly counts: WorkFoldCounts
+  readonly decoding: SharedDecoding
   readonly size: number
   readonly bytes: number
 }>
@@ -142,6 +144,7 @@ export function createWorkCache(bounds: WorkCacheBounds = {}): WorkCache {
     folds: new Map(),
     writers: new Map(),
     landingWaitMs,
+    decoding: new SharedDecoding(),
     counts: { folded: 0, indexed: 0, skipped: 0, quarantined: 0, stale: 0, republished: 0 },
     get size() {
       return entries.size
@@ -408,7 +411,7 @@ async function readWhole(
   }
   let snapshot: WorkSnapshot
   try {
-    snapshot = frozen(decodeValue(whole['snapshot'] as JsonValue) as WorkSnapshot)
+    snapshot = cache.decoding.decode(whole['snapshot'] as JsonValue) as WorkSnapshot
   } catch (error) {
     cache.delete(key)
     return {

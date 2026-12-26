@@ -592,6 +592,7 @@ describe('the lab assembly under the daemon profile', () => {
         'schedule',
         'schedule-notification',
         'upload-sweep',
+        'workspace.file-writes',
       ]
       // A beat that comes after the tenant exists, on every worker at once.
       serving.child.stdin?.write('skip 10m\n')

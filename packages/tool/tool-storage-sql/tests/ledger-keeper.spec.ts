@@ -7,12 +7,14 @@ import {
   type LedgerRecord,
   type ToolLedgerStore,
 } from '@omne-harness/tool'
+import { isLasting } from '@omne-harness/canonical-json/record'
 import { createMemoryToolLedgerStore } from '@omne-harness/tool/testing'
 import { decodeToolRevision } from '@omne-harness/tool-contract/provider'
 import { createSqlToolLedgerStore } from '../src/index.ts'
 import { DUE_KEPT } from '../src/due-index.ts'
 import { judged, keeping, LedgerKeeper, snapshotOf } from '../src/ledger-keeper.ts'
 import { openApp, TENANT_A } from './fixtures/app.ts'
+import { fixedRequest } from './fixtures/ledger.ts'
 
 function revision(text: string) {
   const decoded = decodeToolRevision(text)
@@ -33,6 +35,43 @@ function frozen<T>(value: T): T {
   return value
 }
 const keyOf = (name: string) => recordKey(host(name))
+
+describe('the tool a record names', () => {
+  const asked = (key: string, change: object = {}): LedgerRecord => {
+    const request = structuredClone(fixedRequest())
+    const { availability } = request
+    const definition = { ...availability.definition, ...change }
+    return {
+      kind: 'host',
+      host: {
+        key,
+        value: key,
+        request: { ...request, availability: { ...availability, definition } },
+      },
+    } as LedgerRecord
+  }
+  const toolOf = (record: LedgerRecord) =>
+    record.kind === 'host' ? record.host.request?.availability.definition : undefined
+
+  it('is one object for every record of that tool, and another for a tool that differs', () => {
+    const keeper = new LedgerKeeper()
+    const [a, b, other] = [asked('a'), asked('b'), asked('c', { name: 'Another' })].map(
+      keeper.stored,
+    ) as [LedgerRecord, LedgerRecord, LedgerRecord]
+    expect(toolOf(a)).toBeDefined()
+    expect(toolOf(a)).toBe(toolOf(b))
+    expect(toolOf(other)).not.toBe(toolOf(a))
+    expect(b).toEqual(JSON.parse(JSON.stringify(asked('b'))))
+    expect(Object.isFrozen(b) && isLasting(b)).toBe(true)
+  })
+
+  it('leaves a record that names none, or names the one held, as it is', () => {
+    const keeper = new LedgerKeeper()
+    const [plain, first] = [keeper.stored(host('a')), keeper.stored(asked('a'))]
+    expect(keeper.stored(plain)).toBe(plain)
+    expect(keeper.stored(first)).toBe(first)
+  })
+})
 
 function scene() {
   const memory = createMemoryToolLedgerStore()

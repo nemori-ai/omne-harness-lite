@@ -62,7 +62,7 @@ type Sent = Readonly<{ act: LoopAct; effect: EffectIntent; index: number }>
 
 export class BatchSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
-  private readonly replies = new Map<string, ModelResult>()
+  private lastReply: Readonly<{ key: string; reply: ModelResult }> | null = null
 
   private readonly judging: BatchJudging<P, B>
 
@@ -104,10 +104,9 @@ export class BatchSteps<P, B extends ContentBlock> {
 
   private async replyOf(asked: AskedIndex): Promise<Outcome<ModelResult | null, Failure>> {
     const key = `${asked.model}/${asked.attempt}`
-    const known = this.replies.get(key)
-    if (known !== undefined) return succeed(known)
+    if (this.lastReply?.key === key) return succeed(this.lastReply.reply)
     const read = await askedReply(this.host.deps, this.host.at(), asked)
-    if ('ok' in read && read.ok !== null) this.replies.set(key, read.ok)
+    if ('ok' in read && read.ok !== null) this.lastReply = { key, reply: read.ok }
     return read
   }
 
