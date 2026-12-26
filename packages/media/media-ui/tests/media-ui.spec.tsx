@@ -151,9 +151,7 @@ describe('输入框的附件区', () => {
     render(tray(shell))
     await settle()
     const input = screen.getByLabelText('选择附件') as HTMLInputElement
-    expect(input.accept).toBe(
-      'image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/flac,audio/aac,video/mp4,text/plain,text/markdown,text/html,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    )
+    expect(input.accept).toBe('')
     const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
     expect(on('media.tray')[0]?.classList.contains('omne-media-tray')).toBe(true)
     expect(on('media.tray.attach')[0]?.getAttribute('aria-label')).toBe('选择会话附件')
@@ -441,7 +439,7 @@ describe('输入框的附件区', () => {
       target: { files: [png('big.png', [1, 2, 3])] },
     })
     await settle()
-    expect(screen.getByText('超过大小上限')).not.toBeNull()
+    expect(screen.getByText('超过大小上限（最多 2 B）')).not.toBeNull()
     view.rerender(tray(shell, 'draft-2'))
     await settle()
     expect(screen.queryByText('big.png')).toBeNull()

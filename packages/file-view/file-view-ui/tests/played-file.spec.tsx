@@ -1,9 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import type { FileRange, SourceRead } from '@omne-harness/file-view-contract'
+import { SNIFFED_BYTES, type FileRange, type SourceRead } from '@omne-harness/file-view-contract'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AddressOf, FileViewHost } from '../src/host.ts'
-import { SNIFFED_BYTES } from '../src/model/told-as-text.ts'
 import { FileView } from '../src/view/file-view.tsx'
 import { PLAYED_WHOLE } from '../src/view/played-file.tsx'
 import { memorySource } from './fixtures/memory-source.ts'
