@@ -7,7 +7,12 @@ import { provideOn, providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionPreviewKey } from '../src/cordis.ts'
 import type { AccountPreferences } from '../src/model/looking-choice.ts'
 import type { ComposerHelper } from '../src/model/composer-assistant.ts'
-import type { FileViewer, PreviewFile } from '../src/model/preview-files.ts'
+import type {
+  FileViewer,
+  PreviewFile,
+  PreviewSurface,
+  SurfaceSeen,
+} from '../src/model/preview-files.ts'
 import { toTree } from '../src/model/plain.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
@@ -207,6 +212,57 @@ it('left out it does not go this once; it is back after sending, and at another 
   leaveOut()
   await w.show(fileOf('b.md'))
   expect(chip()).toBe('在看 b.md')
+  await w.show(fileOf('a.md'))
+  expect(chip()).toBe('在看 a.md')
+})
+
+/** A surface as whoever draws a directory opens it: `see` says what is in front of the person there. */
+function surfaceOf(identity: string, title: string, origin = identity) {
+  const listeners = new Set<() => void>()
+  let now: SurfaceSeen | null = null
+  const surface: PreviewSurface = {
+    identity,
+    title,
+    origin,
+    draw: () => <p>{`${title} 画在这里`}</p>,
+    seen: {
+      read: () => now,
+      watch: listener => (listeners.add(listener), () => void listeners.delete(listener)),
+    },
+  }
+  const see = (path: string | null, chosen: SurfaceSeen['chosen'] = null) =>
+    act(() => {
+      const mention = { source: 'workspace', identity: path ?? '', shown: path ?? '' }
+      now = path === null ? null : { mention, version: 'sha256:1', chosen }
+      for (const listener of [...listeners]) listener()
+    })
+  return { surface, see, listeners }
+}
+
+it('a surface has a tab of its own, once, and what is in front there goes along as a file does', async () => {
+  const w = await opened()
+  const show = async (surface: PreviewSurface) => {
+    act(() => void providedOn(w.shell, sessionPreviewKey)?.here()?.(surface))
+    await settle()
+  }
+  const tabs = () => screen.getAllByRole('tab').map(({ textContent }) => textContent)
+  const docs = surfaceOf('docs', 'Obsidian 库')
+  await show(docs.surface)
+  await show(docs.surface)
+  expect(tabs()).toContain('Obsidian 库')
+  expect(tabs().filter(text => text === 'Obsidian 库')).toHaveLength(1)
+  expect(screen.getByText('Obsidian 库 画在这里')).toBeTruthy()
+  expect(chip()).toBeNull()
+  docs.see('定价规则.md')
+  expect(chip()).toBe('在看 定价规则.md')
+  docs.see('退货流程.md')
+  expect((await w.say('改它')).body).toMatchObject({
+    mentions: [{ identity: '退货流程.md', version: 'sha256:1', by: 'interface' }],
+  })
+  await show(surfaceOf('notes', 'Obsidian 库').surface)
+  expect(tabs()).toEqual(expect.arrayContaining(['Obsidian 库 docs', 'Obsidian 库 notes']))
+  expect(chip()).toBeNull()
+  expect(docs.listeners.size).toBe(0)
   await w.show(fileOf('a.md'))
   expect(chip()).toBe('在看 a.md')
 })
