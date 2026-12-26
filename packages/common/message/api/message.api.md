@@ -225,7 +225,7 @@ type ClosedOver<Roles extends string, Map extends Record<Roles, unknown> & {
     readonly [Extra in Exclude<keyof Map, Roles>]: never;
 }> = Map;
 export type Message = ClosedOver<LogMessageRole, MessageRoleMap>[keyof MessageRoleMap];
-export type MessageRejection = 'shape' | 'missing' | 'null' | 'empty' | 'unknown' | 'extra' | 'prefix' | 'body' | 'callId' | 'group' | 'outcome' | 'readOnly' | 'name' | 'arguments' | 'partial' | 'raw' | 'json' | 'misplaced-part' | 'model-invisible' | 'duplicate-id' | 'payload' | 'pairs' | 'replay' | CompactionKeyRejection | ContentBlockRejection;
+export type MessageRejection = 'shape' | 'missing' | 'null' | 'empty' | 'unknown' | 'extra' | 'prefix' | 'body' | 'callId' | 'group' | 'outcome' | 'readOnly' | 'brief' | 'name' | 'arguments' | 'partial' | 'raw' | 'json' | 'misplaced-part' | 'model-invisible' | 'duplicate-id' | 'payload' | 'pairs' | 'replay' | CompactionKeyRejection | ContentBlockRejection;
 export type MessageJudgment = {
     readonly ok: Message;
 } | {
@@ -281,12 +281,13 @@ export type ToolResultPart = Readonly<{
     group?: string;
     outcome?: ToolResultOutcome;
     readOnly?: true;
+    brief?: string;
 }>;
 export type MessageContentBlock = Exclude<ContentBlock, ThinkingContentBlock>;
 export type CallPart = ToolCallPart | IncompleteToolCallPart | UnparsedToolCallPart;
 export type ToolPart = CallPart | ToolResultPart;
 export type MessagePart = ContentBlock | ToolPart | ReasoningStatePart;
-type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw' | 'group' | 'outcome' | 'readOnly';
+type ToolField = 'id' | 'visibility' | 'callId' | 'name' | 'arguments' | 'partial' | 'raw' | 'group' | 'outcome' | 'readOnly' | 'brief';
 export type PartRejection = 'extra' | 'unknown' | 'json' | 'payload' | 'pairs' | ToolField | ContentBlockRejection;
 export type PartJudgment = {
     readonly ok: MessagePart;

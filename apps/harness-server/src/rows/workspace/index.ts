@@ -27,6 +27,7 @@ import {
 import { SettingDefinitionsSchema } from '@omne-harness/settings'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import {
+  workspaceBeforeStepSettings,
   workspaceChangeKeepingSettings,
   workspaceOutsideFilesSettings,
 } from '@omne-harness/workspace-local'
@@ -130,6 +131,9 @@ export const workspaceRow = defineRow({
         'workspace-change-keeping-settings',
         workspaceChangeKeepingSettings,
       ),
+    )
+    ctx.plugin(
+      independentSettingsPlugin('workspace-before-step-settings', workspaceBeforeStepSettings),
     )
     ctx.plugin(
       independentSettingsPlugin(

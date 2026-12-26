@@ -24,6 +24,7 @@ import {
   decodeToolInvocationRef,
   decodeToolResultVersion,
   decodeToolWaitId,
+  isToolBrief,
   isToolFileTouches,
   judgeConsumerRef,
   toolBackgroundSource,
@@ -176,6 +177,7 @@ function result(value: unknown): value is ToolResult<ContentBlock> {
   if (visits !== undefined && !(Array.isArray(visits) && visits.every(directoryVisit))) return false
   if (visit !== undefined && !directoryVisit(visit)) return false
   if (value.fileTouches !== undefined && !isToolFileTouches(value.fileTouches)) return false
+  if (value.brief !== undefined && !isToolBrief(value.brief)) return false
   const group = value.ephemeralGroup
   if (group !== undefined && !validGroup(group)) return false
   const data = value.data,

@@ -48,6 +48,7 @@
 - `CarriedChild` · 包 `@omne-harness/session-contract`
 - `CarriedState` · 包 `@omne-harness/session-contract`
 - `CarriedTodo` · 包 `@omne-harness/session-contract`
+- `ChangedBy` · 包 `@omne-harness/session-contract`
 - `ChildRecord` · 包 `@omne-harness/session-contract`
 - `ClockSample` · 包 `@omne-harness/session-contract`
 - `ClosingDisposition` · 包 `@omne-harness/session-contract`
@@ -113,6 +114,9 @@
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
+- `HeardChange` · 包 `@omne-harness/session-contract`
+- `HeardFile` · 包 `@omne-harness/session-contract`
+- `HeardPlace` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`
 - `HistoryEntry` · 包 `@omne-harness/session-contract`
 - `HistoryPage` · 包 `@omne-harness/session-contract`
@@ -178,6 +182,7 @@
 - `MutationName` · 包 `@omne-harness/session-contract`
 - `NotedStart` · 包 `@omne-harness/session-contract`
 - `NothingSelected` · 包 `@omne-harness/session-contract`
+- `OTHERS_CHANGED_EVIDENCE_OWNER` · 包 `@omne-harness/session-contract`
 - `OnceAuthorization` · 包 `@omne-harness/session-contract`
 - `OpenWork` · 包 `@omne-harness/session-contract`
 - `OpenedIn` · 包 `@omne-harness/session-contract`
@@ -186,6 +191,7 @@
 - `OperationRecord` · 包 `@omne-harness/session-contract`
 - `OperationRequest` · 包 `@omne-harness/session-contract`
 - `OperationResolution` · 包 `@omne-harness/session-contract`
+- `OthersChanges` · 包 `@omne-harness/session-contract`
 - `PENDING_PAGE_LIMIT` · 包 `@omne-harness/session-contract`
 - `PENDING_PREVIEW_CHARS` · 包 `@omne-harness/session-contract`
 - `Participation` · 包 `@omne-harness/session-contract`
@@ -394,6 +400,7 @@
 - `TodoPage` · 包 `@omne-harness/session-contract`
 - `TodoPageCursor` · 包 `@omne-harness/session-contract`
 - `TodosLeft` · 包 `@omne-harness/session-contract`
+- `ToldMark` · 包 `@omne-harness/session-contract`
 - `TouchedFile` · 包 `@omne-harness/session-contract`
 - `UNKNOWN_MODEL_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `UnarchivedLifecycle` · 包 `@omne-harness/session-contract`
@@ -491,6 +498,7 @@
 - `forkRowOf` · 包 `@omne-harness/session-contract`
 - `forwardOperation` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
+- `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -519,6 +527,7 @@
 - `judgeStanding` · 包 `@omne-harness/session-contract`
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`
+- `lastKnownOf` · 包 `@omne-harness/session-contract`
 - `lendCalls` · 包 `@omne-harness/session-contract`
 - `lineOf` · 包 `@omne-harness/session-contract`
 - `listedWorkspaces` · 包 `@omne-harness/session-contract`
@@ -533,6 +542,7 @@
 - `openWork` · 包 `@omne-harness/session-contract`
 - `originalContent` · 包 `@omne-harness/session-contract`
 - `originalModelRows` · 包 `@omne-harness/session-contract`
+- `othersChangedInput` · 包 `@omne-harness/session-contract`
 - `ownLine` · 包 `@omne-harness/session-contract`
 - `ownPositionAfter` · 包 `@omne-harness/session-contract`
 - `parseForkPoint` · 包 `@omne-harness/session-contract`
@@ -592,6 +602,7 @@
 - `summarizeModelProvenance` · 包 `@omne-harness/session-contract`
 - `takeBackFacts` · 包 `@omne-harness/session-contract`
 - `takeBackOf` · 包 `@omne-harness/session-contract`
+- `touchedSince` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`

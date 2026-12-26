@@ -1,0 +1,197 @@
+import type { SystemReminderMessage } from '@omne-harness/message'
+import {
+  deriveSessionOperation,
+  openWork,
+  wakingInputs,
+  type HeardPlace,
+  type ProducerFact,
+} from '@omne-harness/session-contract'
+import { evidence, operationId, succeeded } from '@omne-harness/session-contract/testing'
+import { describe, expect, it } from 'vitest'
+import { othersChangedInput } from '../src/others-changed-input.ts'
+import { lastKnownOf, toldFilesAfter } from '../src/told-files.ts'
+import {
+  touchedFilesAfter,
+  touchedSince,
+  type FileTouch,
+  type TouchedFile,
+} from '../src/touched-files.ts'
+import { scene } from './scene.ts'
+
+const at = { workspace: 'wsp_1', instance: 'wsi_1' }
+const place = (position: number): HeardPlace => ({ ...at, position })
+const mark = (version: string, atMs: number) => ({
+  ...at,
+  path: 'cart.ts',
+  atMs,
+  version,
+  stamp: { sizeBytes: 3, modifiedMs: atMs },
+  isGone: false,
+  isCompared: false,
+})
+const change = (id: string) => ({
+  ...at,
+  id,
+  by: { kind: 'person' } as const,
+  name: null,
+  files: [{ path: 'cart.ts', how: 'changed' as const, lines: [{ start: 9, count: 1 }] }],
+})
+const reminder = {
+  id: 'msg_1',
+  role: 'system_reminder',
+  blocks: [
+    {
+      kind: 'text',
+      id: 'blk_1',
+      visibility: { toHuman: true, toModel: true },
+      text: 'cart.ts changed.',
+    },
+  ],
+} as unknown as SystemReminderMessage
+
+type Told = Extract<ProducerFact, { kind: 'others-changed' }>
+const told = (name: string, value: Partial<Told> = {}): Told => ({
+  kind: 'others-changed',
+  source: evidence(name),
+  reminder,
+  from: [],
+  heard: [place(4)],
+  marks: [mark('v4', 40)],
+  changes: [change('c4')],
+  ...value,
+})
+
+async function resting() {
+  const s = scene()
+  await s.create()
+  const receive = (fact: ProducerFact) =>
+    s.commit({
+      kind: 'receive',
+      input: { ...s.base, operation: deriveSessionOperation({ kind: 'fact', fact }), fact },
+    })
+  const seen = { kind: 'seen', atMs: 1, path: 'cart.ts', version: 'v1', stamp: null } as const
+  succeeded(
+    await receive({
+      kind: 'files-touched',
+      producer: { kind: 'tool', call: 'call-1' },
+      source: evidence('touched'),
+      fileTouches: [{ ...at, files: [seen] }],
+    }),
+    'the read',
+  )
+  return { s, receive }
+}
+
+async function working() {
+  const made = await resting()
+  await made.s.accept('begin')
+  await made.s.start()
+  return made
+}
+
+describe('what others changed, told to a session', () => {
+  it('is one quiet input whose changes, marks and place are in the same commit, and is told once', async () => {
+    const { s, receive } = await working()
+    const fact = told('first')
+    const receipt = succeeded(await receive(fact), 'told')
+    const work = await s.read()
+    const input = othersChangedInput(work.session, fact)
+    expect(work.pending).toContain(input)
+    expect(wakingInputs(work)).not.toContain(input)
+    expect(work.heardPlaces).toEqual([place(4)])
+    expect(work.touchedFiles).toMatchObject([
+      { path: 'cart.ts', version: 'v1', told: { version: 'v4', atMs: 40 } },
+    ])
+    expect(succeeded(await receive(fact), 'the same again')).toEqual({
+      ...(receipt as object),
+      recovered: true,
+    })
+    expect(await receive(told('another', { changes: [change('c5')] }))).toMatchObject({
+      failure: { kind: 'changed' },
+    })
+    expect((await s.read()).pending.filter(each => each.startsWith('oc_'))).toEqual([input])
+  })
+
+  it('is no open work of a session whose Run ended before it was taken', async () => {
+    const { s, receive } = await working()
+    const fact = told('first')
+    succeeded(await receive(fact), 'told')
+    const work = await s.read()
+    const input = othersChangedInput(work.session, fact)
+    expect(openWork(work).pending).toContain(input)
+    expect(openWork({ ...work, run: { kind: 'idle' } as never }).pending).not.toContain(input)
+  })
+
+  it('moves the place on without an input when there is nothing to tell', async () => {
+    const { s, receive } = await working()
+    const before = (await s.read()).pending
+    succeeded(await receive(told('first', { changes: [], marks: [], reminder: null })), 'moved on')
+    const work = await s.read()
+    expect(work.pending).toEqual(before)
+    expect(work.heardPlaces).toEqual([place(4)])
+  })
+
+  it('is not taken by a session that does not work, nor by an archived one', async () => {
+    const { s, receive } = await resting()
+    expect(await receive(told('first'))).toMatchObject({ failure: { kind: 'invalid' } })
+    succeeded(
+      await s.commit({
+        kind: 'control',
+        input: { ...s.base, operation: operationId('archive'), intent: { kind: 'archive' } },
+      }),
+      'archive',
+    )
+    expect(await receive(told('second'))).toMatchObject({ failure: { kind: 'archived' } })
+    expect((await s.read()).heardPlaces).toBeUndefined()
+  })
+})
+
+describe('a touched file', () => {
+  const seen = (atMs: number, version = `v${atMs}`): FileTouch => ({
+    kind: 'seen',
+    atMs,
+    path: 'cart.ts',
+    version,
+    stamp: null,
+  })
+  const after = (touches: readonly FileTouch[], before: readonly TouchedFile[] = []) =>
+    touches.reduce<readonly TouchedFile[]>(
+      (files, touch) => touchedFilesAfter(files, { ...at, files: [touch] }),
+      before,
+    )
+
+  it('keeps when it was touched first, in whatever order the calls tell', () => {
+    for (const order of [
+      [1, 2, 3],
+      [3, 2, 1],
+      [2, 3, 1],
+    ]) {
+      const [file] = after(order.map(atMs => seen(atMs)))
+      expect(file && [file.atMs, touchedSince(file)]).toEqual([3, 1])
+    }
+  })
+
+  it('takes the time it was first touched along when it is moved', () => {
+    const moved: FileTouch = {
+      kind: 'moved',
+      atMs: 5,
+      from: 'cart.ts',
+      path: 'shop/cart.ts',
+      isDirectory: false,
+      version: null,
+      stamp: null,
+    }
+    const file = after([seen(2), moved]).find(({ path }) => path === 'shop/cart.ts')
+    expect(file && touchedSince(file)).toBe(2)
+  })
+
+  it('is known as it was told until it is touched again', () => {
+    const files = toldFilesAfter(after([seen(1)]), [mark('v4', 40)])
+    expect(files.map(lastKnownOf)).toMatchObject([{ version: 'v4', isGone: false }])
+    expect(after([seen(30)], files).map(lastKnownOf)).toMatchObject([{ version: 'v4' }])
+    expect(after([seen(50)], files).map(lastKnownOf)).toMatchObject([{ version: 'v50' }])
+    expect(toldFilesAfter(after([seen(50)]), [mark('v4', 40)]).map(lastKnownOf)).toMatchObject([
+      { version: 'v50' },
+    ])
+  })
+})

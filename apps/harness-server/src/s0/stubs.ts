@@ -28,6 +28,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionAccessCheck',
       'agentActionAdmission',
       'systemActionAuthorization',
+      'sessionFileReading',
     ],
     injects: ['tenantStanding', 'principalVerifier', 'identityClock', 'identityGovernance'],
   },
@@ -161,6 +162,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'system-extensions': { provides: ['harnessSystemExtensions'], injects: ['dynamis'] },
+  'session-others-changed': {
+    provides: ['sessionOthersChanged'],
+    injects: ['harnessSystemExtensions'],
+  },
   'goal-check': { provides: [], injects: ['harnessSystemExtensions'] },
   canvas: {
     provides: ['canvas', 'canvasChanges', 'canvasPileEvents'],

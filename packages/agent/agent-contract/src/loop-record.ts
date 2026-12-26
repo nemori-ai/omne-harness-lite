@@ -486,7 +486,6 @@ function agentSettled(
   return null
 }
 
-/** A pass before the end is over once its end was answered with a veto, whatever its members had concluded. */
 const passOpenAtEnd = (draft: Draft, { call, point, outcome }: AgentPass): boolean =>
   outcome === null &&
   point !== 'after_terminal' &&

@@ -114,6 +114,7 @@
     "model-tools-session",
     "goal-decisions",
     "system-extensions",
+    "session-others-changed",
     "goal-check",
     "canvas",
     "session-canvas",
@@ -612,6 +613,12 @@
         "tenantDomainLookup",
         "tenantDomainRegistration",
         "tenantDomainScannerPrincipal"
+      ]
+    },
+    {
+      "row": "session-others-changed",
+      "names": [
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -3587,6 +3594,10 @@
     },
     {
       "row": "system-extensions",
+      "states": []
+    },
+    {
+      "row": "session-others-changed",
       "states": []
     },
     {

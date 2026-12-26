@@ -54,14 +54,13 @@ async function world() {
     directory: '/a',
     rootIdentity: '1:1',
   } as Verification
-  const contents: Pick<WorkspaceContents, 'look' | 'read'> = {
-    async look({ path }) {
+  const contents: Pick<WorkspaceContents, 'stat' | 'read'> = {
+    async stat({ path }) {
       cost.looks += 1
       const file = disk.get(path)
       if (file === undefined) return { kind: 'absent' }
       const { content, modifiedMs } = file
-      const value = { kind: 'file', bytes: content.length, modifiedMs, ignored: false } as const
-      return { kind: 'read', value: { ...value, saving: null } }
+      return { kind: 'read', value: { kind: 'file', bytes: content.length, modifiedMs } }
     },
     async read({ path }) {
       cost.reads += 1
@@ -438,6 +437,39 @@ describe('what others changed in files a session touched', () => {
     })
   })
 
+  it('tells of what it might not read then, once it may: who, and which lines', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    w.put('mine.ts', CART)
+    const seen = [w.seen('cart.ts'), w.seen('mine.ts')]
+    await w.write(PERSON, 'cart.ts', 'A\nb\nc\nd\ne\n')
+    const first = await w.ask(seen)
+    const files = [{ ...seen[0]!, ...first.found[0]!, knownMs: w.clock.now }, seen[1]!]
+    await w.write(PERSON, 'cart.ts', 'A\nB\nc\nd\ne\n')
+    await w.write(agent(OWN), 'mine.ts', 'x\n')
+    const denied = await w.ask(files, { mayRead: async () => false, after: first.position })
+    expect(denied).toMatchObject({ changes: [], found: [] })
+    await w.write(PERSON, 'other.ts', 'x\n')
+    const allowed = await w.ask(files, { after: denied.position })
+    expect(allowed.changes).toMatchObject([
+      { by: PERSON, files: [{ path: 'cart.ts', lines: [{ after: { start: 1, count: 1 } }] }] },
+    ])
+    const after = [{ ...files[0]!, ...allowed.found[0]!, knownMs: w.clock.now }, files[1]!]
+    expect((await w.ask(after, { after: allowed.position })).changes).toEqual([])
+  })
+
+  it('takes a time between two milliseconds for the one it is in', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    w.clock.now += 0.6
+    const files = [w.seen('cart.ts')]
+    w.clock.now -= 9.9
+    await w.write(PERSON, 'cart.ts', 'a\nB\nc\nd\ne\n')
+    expect((await w.changes.since(ALICE, AT, 0)).kind).toBe('read')
+    const [told] = (await w.ask(files)).changes
+    expect(told).toMatchObject({ by: PERSON, files: [{ path: 'cart.ts' }] })
+  })
+
   it('costs a look at each file it touched and one page of the record, however many others were changed', async () => {
     const w = await world()
     const paths = Array.from({ length: 5 }, (_, n) => `f${n}.ts`)
@@ -454,7 +486,11 @@ describe('what others changed in files a session touched', () => {
 
 it('tells of every change of others once, and each line it shows is there now, in whatever order they come', async () => {
   const actor = constantFrom('person', 'other', 'own', 'program', 'ask')
-  const edit = record({ actor, line: integer({ min: 0, max: 8 }), size: integer({ min: 0, max: 3 }) })
+  const edit = record({
+    actor,
+    line: integer({ min: 0, max: 8 }),
+    size: integer({ min: 0, max: 3 }),
+  })
   await property(
     asyncProperty(array(edit, { maxLength: 14 }), async steps => {
       const w = await world()

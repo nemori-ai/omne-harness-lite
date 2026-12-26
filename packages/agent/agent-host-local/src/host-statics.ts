@@ -17,6 +17,7 @@ export type HostSupplied = Partial<
     | 'liveCalls'
     | 'enabledExtensions'
     | 'systemExtensions'
+    | 'inputArrivals'
   >
 >
 

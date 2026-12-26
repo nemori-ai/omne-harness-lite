@@ -48,6 +48,7 @@
 - `CarriedChild` · `values.d.ts`
 - `CarriedState` · `values.d.ts`
 - `CarriedTodo` · `todos.d.ts`
+- `ChangedBy` · `others-changes.d.ts`
 - `ChildRecord` · `standing.d.ts`
 - `ClockSample` · `values.d.ts`
 - `ClosingDisposition` · `values.d.ts`
@@ -113,6 +114,9 @@
 - `FreezeVerdict` · `values.d.ts`
 - `GuardCommand` · `ports.d.ts`
 - `HandoffBaton` · `values.d.ts`
+- `HeardChange` · `others-changes.d.ts`
+- `HeardFile` · `others-changes.d.ts`
+- `HeardPlace` · `others-changes.d.ts`
 - `HeldOperation` · `decide-withdrawal.d.ts`
 - `HistoryEntry` · `faces.d.ts`
 - `HistoryPage` · `faces.d.ts`
@@ -178,6 +182,7 @@
 - `MutationName` · `ports.d.ts`
 - `NotedStart` · `faces.d.ts`
 - `NothingSelected` · `workspace-selection.d.ts`
+- `OTHERS_CHANGED_EVIDENCE_OWNER` · `others-changes.d.ts`
 - `OnceAuthorization` · `authorizations.d.ts`
 - `OpenWork` · `judgments.d.ts`
 - `OpenedIn` · `background-calls.d.ts`
@@ -186,6 +191,7 @@
 - `OperationRecord` · `judgments.d.ts`
 - `OperationRequest` · `utterance-resolver.d.ts`
 - `OperationResolution` · `faces.d.ts`
+- `OthersChanges` · `others-changes.d.ts`
 - `PENDING_PAGE_LIMIT` · `intake-reads.d.ts`
 - `PENDING_PREVIEW_CHARS` · `intake-reads.d.ts`
 - `Participation` · `values.d.ts`
@@ -376,6 +382,7 @@
 - `TodoPage` · `todos.d.ts`
 - `TodoPageCursor` · `todos.d.ts`
 - `TodosLeft` · `todos.d.ts`
+- `ToldMark` · `told-files.d.ts`
 - `TouchedFile` · `touched-files.d.ts`
 - `UNKNOWN_MODEL_PROVENANCE` · `model-provenance.d.ts`
 - `UnarchivedLifecycle` · `faces.d.ts`
@@ -473,6 +480,7 @@
 - `forkRowOf` · `fork-settled.d.ts`
 - `forwardOperation` · `continued.d.ts`
 - `handedGraphProblem` · `loop-selection.d.ts`
+- `heardPlaceOf` · `others-changes.d.ts`
 - `heldBack` · `intake.d.ts`
 - `incompleteAuthorization` · `authorizations.d.ts`
 - `ingressFacts` · `decide-withdrawal.d.ts`
@@ -501,6 +509,7 @@
 - `judgeStanding` · `standing.d.ts`
 - `judgeWaiting` · `judgments.d.ts`
 - `keepsTheWords` · `before-intake.d.ts`
+- `lastKnownOf` · `told-files.d.ts`
 - `lendCalls` · `call-settlement.d.ts`
 - `lineOf` · `line.d.ts`
 - `listedWorkspaces` · `workspace-selection.d.ts`
@@ -515,6 +524,7 @@
 - `openWork` · `judgments.d.ts`
 - `originalContent` · `before-intake.d.ts`
 - `originalModelRows` · `model-originals.d.ts`
+- `othersChangedInput` · `others-changed-input.d.ts`
 - `ownLine` · `line.d.ts`
 - `ownPositionAfter` · `fork.d.ts`
 - `parseForkPoint` · `fork.d.ts`
@@ -574,6 +584,7 @@
 - `summarizeModelProvenance` · `model-provenance.d.ts`
 - `takeBackFacts` · `take-back.d.ts`
 - `takeBackOf` · `take-back.d.ts`
+- `touchedSince` · `touched-files.d.ts`
 - `uninterpretedCalls` · `uninterpreted-calls.d.ts`
 - `waitingCalls` · `intake-reads.d.ts`
 - `wakingInputs` · `intake.d.ts`
@@ -925,6 +936,7 @@ import type { ConsumptionId, InputId } from './identity.ts';
 import type { SessionEntriesInterpretation } from './interpretation-values.ts';
 import { type Decision, type EncodedEntry } from './judgments.ts';
 import type { LiveFrameFact } from './live-fold.ts';
+import type { HeardChange } from './others-changes.ts';
 import type { BackgroundDisposition, ControlProgress, ProducerRef, RoutedInput, WorkSnapshot } from './values.ts';
 import { type AdmittedSource, type IntakeTerms } from './input-sources.ts';
 export declare const BACKGROUND_OUTCOME_EVIDENCE_OWNER = "background-tool-execution";
@@ -976,7 +988,9 @@ export type CameOutcome = Readonly<{
 export declare function judgeBackgroundOutcome(snapshot: WorkSnapshot, consumption: ConsumptionId, came?: CameOutcome): BackgroundOutcomeJudgment;
 export declare function reminderEntries(snapshot: WorkSnapshot, input: Ordinary, source: AdmittedSource, origin: HistoryEntry['origin'], carried?: Readonly<{
     said?: unknown;
+    brief?: string;
     frame?: LiveFrameFact;
+    othersChanged?: readonly HeardChange[];
 }>): readonly EncodedEntry[];
 export declare const noTerms: (what: string) => Extract<SessionFailure, {
     kind: 'unavailable';
@@ -1939,6 +1953,7 @@ import type { SessionEntriesChannel } from './interpretation-values.ts';
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts';
 import type { AuthorizationExpression } from './authorizations.ts';
 import type { LiveFrameFact } from './live-fold.ts';
+import type { HeardChange } from './others-changes.ts';
 export declare const SESSION_INTERPRETER: Adoption;
 export declare function readsSessionInterpreter(schema: Adoption): boolean;
 export type InitializationItem = Omit<Extract<RecoveryTask, {
@@ -2029,7 +2044,9 @@ export type SessionEntry = Readonly<{
     source: AdmittedSource;
     verdict?: IntakeAccessVerdict;
     said?: unknown;
+    brief?: string;
     frame?: LiveFrameFact;
+    othersChanged?: readonly HeardChange[];
     after?: true;
     stays?: true;
 }> | Readonly<{
@@ -2731,7 +2748,11 @@ export type ProducerFact = Readonly<{
     producer: ProducerRef;
     source: DurableEvidence;
     fileTouches: readonly import('./touched-files.ts').SessionFileTouches[];
-}> | Readonly<{
+}> | (Readonly<{
+    kind: 'others-changed';
+    source: DurableEvidence;
+    reminder: import('@omne-harness/message').SystemReminderMessage | null;
+}> & import('./others-changes.ts').OthersChanges) | Readonly<{
     kind: 'release';
     consumption: ConsumptionId;
     result: ProducedResult;
@@ -3345,7 +3366,10 @@ export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
-export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts';
+export { heardPlaceOf, OTHERS_CHANGED_EVIDENCE_OWNER, type ChangedBy, type HeardChange, type HeardFile, type HeardPlace, type OthersChanges, } from './others-changes.ts';
+export { othersChangedInput } from './others-changed-input.ts';
+export { lastKnownOf, type ToldMark } from './told-files.ts';
+export { touchedSince, type FileMark, type FileTouch, type SessionFileTouches, type TouchedFile, } from './touched-files.ts';
 ```
 
 ## 声明文件 `initialization-parse.d.ts`
@@ -3571,7 +3595,7 @@ export type InputSourceRegistry = InputSources & Readonly<{
 }>;
 export declare function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration;
 export declare function createInputSourceRegistry(): InputSourceRegistry;
-export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace' | 'compaction-request';
+export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace' | 'compaction-request' | 'others-changed';
 export type DerivedAdmission = Readonly<{
     declaration: InputSourceDeclaration;
     subject: IntakeSubject;
@@ -3749,6 +3773,7 @@ export type SessionEntriesInterpretation = Extract<ProducerFact, {
     result: string;
     ended: string;
     reminder: Message;
+    brief?: string;
     source: DurableEvidence;
     awaitedBy?: string;
 }> | Readonly<{
@@ -4476,6 +4501,74 @@ export declare function ingressOperations(tenantText: string, sessionText: strin
 export declare function withdrawalOf(message: SessionOperationId): SessionOperationId;
 ```
 
+## 声明文件 `others-changed-input.d.ts`
+
+```ts
+import type { InputId } from './identity.ts';
+import type { OthersChanges } from './others-changes.ts';
+export declare const isOthersChangedInput: (input: string) => boolean;
+export declare function othersChangedInput(session: string, { from, heard, changes }: Pick<OthersChanges, 'from' | 'heard' | 'changes'>): InputId;
+```
+
+## 声明文件 `others-changes.d.ts`
+
+```ts
+import type { ProducerFact } from './faces.ts';
+import { type IntakeTerms } from './input-sources.ts';
+import type { Decision } from './judgments.ts';
+import { type ToldMark } from './told-files.ts';
+import type { InInstance, TouchedFile } from './touched-files.ts';
+import type { WorkSnapshot } from './values.ts';
+export type HeardPlace = InInstance & Readonly<{
+    position: number;
+}>;
+export type ChangedBy = Readonly<{
+    kind: 'person';
+}> | Readonly<{
+    kind: 'agent';
+    session: string | null;
+}> | Readonly<{
+    kind: 'participant';
+}> | Readonly<{
+    kind: 'unknown';
+}>;
+export type HeardFile = Readonly<{
+    path: string;
+    how: 'changed' | 'moved' | 'removed';
+    from?: string;
+    lines: readonly Readonly<{
+        start: number;
+        count: number;
+    }>[] | null;
+}>;
+export type HeardChange = InInstance & Readonly<{
+    id: string;
+    by: ChangedBy;
+    name: string | null;
+    files: readonly HeardFile[];
+}>;
+export type OthersChanges = Readonly<{
+    from: readonly HeardPlace[];
+    heard: readonly HeardPlace[];
+    marks: readonly (InInstance & Readonly<{
+        path: string;
+    }> & ToldMark)[];
+    changes: readonly HeardChange[];
+}>;
+type Fact = Extract<ProducerFact, {
+    kind: 'others-changed';
+}>;
+export declare const heardPlaceOf: ({ heardPlaces }: Pick<WorkSnapshot, 'heardPlaces'>, at: InInstance) => number | null;
+export declare function heardPlacesAfter(before: readonly HeardPlace[], heard: readonly HeardPlace[], files: readonly TouchedFile[]): readonly HeardPlace[];
+export declare function applyOthersChanged(draft: {
+    touchedFiles?: readonly TouchedFile[];
+    heardPlaces?: readonly HeardPlace[];
+}, { heard, marks }: OthersChanges): void;
+export declare const OTHERS_CHANGED_EVIDENCE_OWNER = "session-others-changed";
+export declare function decideOthersChanged(snapshot: WorkSnapshot, fact: Fact, terms: IntakeTerms | undefined): Decision;
+export {};
+```
+
 ## 声明文件 `payload-members.d.ts`
 
 ```ts
@@ -5084,8 +5177,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:cea77b025e251481a828a779cf058306ccfb3f7773898e3251e690da22ac3743";
-export declare const SESSION_RELEASE_DIGEST = "sha256:cea77b025e251481a828a779cf058306ccfb3f7773898e3251e690da22ac3743";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:52c6a6ba3c734eba9a802bce14a8bebfa0fd1e6aa7453f984734a009d612b5f7";
+export declare const SESSION_RELEASE_DIGEST = "sha256:52c6a6ba3c734eba9a802bce14a8bebfa0fd1e6aa7453f984734a009d612b5f7";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5831,6 +5924,7 @@ export declare const TESTING_SOURCES: Readonly<{
     compaction: InputSourceName;
     live: InputSourceName;
     trace: InputSourceName;
+    others: InputSourceName;
 }>;
 export declare const TESTING_DECLARATIONS: readonly InputSourceDeclaration[];
 export declare function testingInputSources(): InputSourceRegistry;
@@ -6135,6 +6229,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
             declaration: import("./values.ts").DeclarationChange;
         }>[];
         touchedFiles?: readonly import("./touched-files.ts").TouchedFile[];
+        heardPlaces?: readonly import("./others-changes.ts").HeardPlace[];
         workspaceVisits?: readonly import("./values.ts").WorkspaceDirectoryVisit[];
         workspaceVisit?: import("./values.ts").WorkspaceDirectoryVisit;
         workspaceBackgroundVisits?: readonly Readonly<{
@@ -6271,9 +6366,25 @@ export declare const validTodoId: (id: unknown) => id is TodoItemId;
 export declare function validTodoText(text: unknown): text is string;
 ```
 
+## 声明文件 `told-files.d.ts`
+
+```ts
+import { type FileMark, type InInstance, type TouchedFile } from './touched-files.ts';
+export type ToldMark = Readonly<{
+    atMs: number;
+    isGone: boolean;
+    isCompared: boolean;
+}> & FileMark;
+export declare function lastKnownOf(file: TouchedFile): Omit<ToldMark, 'atMs'>;
+export declare function toldFilesAfter(before: readonly TouchedFile[], marks: readonly (InInstance & Readonly<{
+    path: string;
+}> & ToldMark)[]): readonly TouchedFile[];
+```
+
 ## 声明文件 `touched-files.d.ts`
 
 ```ts
+import type { ToldMark } from './told-files.ts';
 export type FileMark = Readonly<{
     version: string | null;
     stamp: Readonly<{
@@ -6294,7 +6405,7 @@ export type FileTouch = Readonly<{
     kind: 'gone';
     isDirectory: boolean;
 }>);
-type InInstance = Readonly<{
+export type InInstance = Readonly<{
     workspace: string;
     instance: string;
 }>;
@@ -6304,6 +6415,8 @@ export type SessionFileTouches = InInstance & Readonly<{
 export type TouchedFile = InInstance & Readonly<{
     path: string;
     atMs: number;
+    sinceMs?: number;
+    told?: ToldMark;
 }> & (Readonly<{
     kind: 'seen';
 } & FileMark> | Readonly<{
@@ -6311,8 +6424,9 @@ export type TouchedFile = InInstance & Readonly<{
     isDirectory: boolean;
 }>);
 export declare const TOUCHED_FILES = 1000;
+export declare const isDirectoryGone: (file: TouchedFile) => boolean;
+export declare const touchedSince: ({ sinceMs, atMs }: TouchedFile) => number;
 export declare function touchedFilesAfter(before: readonly TouchedFile[], { files, ...place }: SessionFileTouches): readonly TouchedFile[];
-export {};
 ```
 
 ## 声明文件 `uninterpreted-calls.d.ts`
@@ -6408,6 +6522,7 @@ import type { SessionEntriesProgress } from './interpretation-values.ts';
 import type { Adoption, AdvanceRef, AttemptId, ConsumerRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, BatchId, RunId, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
 import type { LiveFrameFact } from './live-fold.ts';
+import type { HeardPlace } from './others-changes.ts';
 import type { TouchedFile } from './touched-files.ts';
 export type ResidentTool = Readonly<{
     capability: string;
@@ -7101,6 +7216,7 @@ export type WorkSnapshot = Readonly<{
         declaration: DeclarationChange;
     }>[];
     touchedFiles?: readonly TouchedFile[];
+    heardPlaces?: readonly HeardPlace[];
     workspaceVisits?: readonly WorkspaceDirectoryVisit[];
     workspaceVisit?: WorkspaceDirectoryVisit;
     workspaceBackgroundVisits?: readonly Readonly<{

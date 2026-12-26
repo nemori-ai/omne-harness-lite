@@ -65,6 +65,24 @@ const answer = (effect: 'allow' | 'deny') => ({
   source,
 })
 
+describe('what the gate does for no action in particular', () => {
+  it.each([
+    [{ own: null, default: 'ask' }, 'need-decision'],
+    [{ own: 'auto', default: 'ask' }, 'allow'],
+    [{ own: null, default: 'auto' }, 'allow'],
+    [{ own: 'deny', default: 'auto' }, 'deny'],
+    [{ own: 'auto', default: 'ask', bound: ['deny', 'ask'] }, 'need-decision'],
+  ])('with %j it is %s', async (set, standing) => {
+    expect(await world(view(set)).picks.standing(gate)).toBe(standing)
+  })
+
+  it('cannot be told while the settings cannot be read, or no declaration answers it', async () => {
+    expect(await world({ kind: 'denied' } as Described).picks.standing(gate)).toBe('unavailable')
+    const other = { ...gate, definition: { ...gate.definition, name: 'Unknown' } }
+    expect(await world(view()).picks.standing(other)).toBe('unavailable')
+  })
+})
+
 describe('which lasting picks the tenant setting of a gate can take', () => {
   it('reads the item of the gate as the work of the session, and offers both when it is editable and unbound', async () => {
     const w = world(view())

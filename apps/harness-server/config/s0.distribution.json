@@ -566,6 +566,11 @@
       "config": {}
     },
     {
+      "id": "session-others-changed",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "goal-check",
       "plugin": "stubPlugin",
       "config": {}

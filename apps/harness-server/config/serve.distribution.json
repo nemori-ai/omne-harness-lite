@@ -875,9 +875,16 @@
       "plugin": "systemExtensionsRow",
       "config": {
         "declared": [
-          "goal-check"
+          "others-changed-first",
+          "goal-check",
+          "others-changed-last"
         ]
       }
+    },
+    {
+      "id": "session-others-changed",
+      "plugin": "sessionOthersChangedRow",
+      "config": {}
     },
     {
       "id": "goal-check",

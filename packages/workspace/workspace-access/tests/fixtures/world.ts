@@ -99,7 +99,7 @@ export function world() {
   const recording = createFileChanges({
     instances,
     store,
-    contents: { look: nothing, read: nothing },
+    contents: { stat: nothing, read: nothing },
     news,
     now: () => 0,
     keepMs: async () => 1,
@@ -116,6 +116,7 @@ export function world() {
   const contents: WorkspaceContents = {
     list: reading('list'),
     look: reading('look'),
+    stat: nothing,
     read: reading('read'),
     find: reading('find'),
     readOverwritten: reading('readOverwritten'),

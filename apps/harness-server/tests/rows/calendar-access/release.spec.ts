@@ -78,6 +78,7 @@ describe('calendar and calendar-access rows', () => {
           'goal/judge',
           'media/converters',
           'session/intake',
+          'workspace/before-step',
           'workspace/change-keeping',
           'workspace/outside-files',
         ])

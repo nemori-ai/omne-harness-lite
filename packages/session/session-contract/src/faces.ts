@@ -387,6 +387,12 @@ export type ProducerFact =
       source: DurableEvidence
       fileTouches: readonly import('./touched-files.ts').SessionFileTouches[]
     }>
+  | (Readonly<{
+      kind: 'others-changed'
+      source: DurableEvidence
+      reminder: import('@omne-harness/message').SystemReminderMessage | null
+    }> &
+      import('./others-changes.ts').OthersChanges)
   | Readonly<{
       kind: 'release'
       consumption: ConsumptionId

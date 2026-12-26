@@ -12,6 +12,8 @@ import type { CardStanding } from './settings-access.ts'
 
 /** What a lasting answer makes of the gate for the whole tenant. */
 export type LastingEffect = 'allow' | 'deny'
+export type GateStanding = 'allow' | 'deny' | 'need-decision' | 'unavailable'
+export type GateStandings = Readonly<{ standing(gate: Gate): Promise<GateStanding> }>
 type Gate = Pick<
   ToolPermissionAction,
   'principal' | 'tenant' | 'capability' | 'definition' | 'gate'
@@ -62,10 +64,11 @@ function itemOf(declarations: readonly PermissionDeclaration[], gate: Gate) {
     item,
     binding: found.interpretation.binding,
     picks: { allow: pickOf('allow'), deny: pickOf('deny') },
+    effects: new Map(found.interpretation.effects.map(({ value, effect }) => [value, effect])),
   }
 }
 
-export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
+export function createTenantPicks(ports: TenantPickPorts): TenantPicks & GateStandings {
   async function described(gate: Gate) {
     const settings = ports.settings()
     const located = itemOf(ports.declarations(gate.tenant), gate)
@@ -84,6 +87,14 @@ export function createTenantPicks(ports: TenantPickPorts): TenantPicks {
       : undefined
   }
   return Object.freeze({
+    async standing(gate) {
+      const found = await described(gate)
+      if (found === 'unavailable' || found === undefined) return 'unavailable'
+      const { own, default: usual, bound } = found.view
+      const pick = own ?? usual
+      const effect = found.located.effects.get(pick) ?? 'deny'
+      return bound === null || bound.includes(pick) ? effect : 'need-decision'
+    },
     async writable(gate) {
       const found = await described(gate)
       if (found === 'unavailable') return found

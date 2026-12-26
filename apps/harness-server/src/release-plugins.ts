@@ -105,6 +105,8 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/schedule-session/index.ts').then(m => m.scheduleSessionRow),
   goalCommandRow: () => import('./rows/goal-command/index.ts').then(m => m.goalCommandRow),
   goalAccessRow: () => import('./rows/goal-access/index.ts').then(m => m.goalAccessRow),
+  sessionOthersChangedRow: () =>
+    import('./rows/session-others-changed/index.ts').then(m => m.sessionOthersChangedRow),
   goalCheckRow: () => import('./rows/goal-check/index.ts').then(m => m.goalCheckRow),
   goalDecisionsRow: () => import('./rows/goal-decisions/index.ts').then(m => m.goalDecisionsRow),
   systemExtensionsRow: () =>

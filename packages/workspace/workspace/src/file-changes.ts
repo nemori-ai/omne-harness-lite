@@ -21,7 +21,9 @@ import { createUnheard, type UnheardDependencies } from './unheard.ts'
 
 export type FileChangesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  store: Pick<WorkspaceStore, 'recordChange' | 'noteUnrecorded' | 'change' | 'changes' | 'changesFrom'
+  store: Pick<
+    WorkspaceStore,
+    'recordChange' | 'noteUnrecorded' | 'change' | 'changes' | 'changesFrom'
   >
   news: Pick<FileNewsFeed, 'recorded'>
   now: () => number
@@ -123,7 +125,8 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
     if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
     const keepMs = await deps.keepMs(tenant).catch(() => null)
     if (keepMs === null) return unavailable('how long the changes are kept')
-    const kept = { atMs: change.atMs, expiresAtMs: now() + keepMs }
+    // A clock may tell a time between two milliseconds; the record holds whole ones.
+    const kept = { atMs: Math.floor(change.atMs), expiresAtMs: Math.ceil(now() + keepMs) }
     let last: ChangeRecorded = NO_INSTANCE
     for (const each of recordsOf(change)) {
       last = await keep(place, { ...place, ...each, ...kept })

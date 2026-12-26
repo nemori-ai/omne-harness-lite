@@ -7,6 +7,7 @@ import type { ConsumptionId, InputId } from './identity.ts'
 import type { SessionEntriesInterpretation } from './interpretation-values.ts'
 import { cancelEstablished, type Decision, type EncodedEntry } from './judgments.ts'
 import type { LiveFrameFact } from './live-fold.ts'
+import type { HeardChange } from './others-changes.ts'
 import { digestOf } from './operations.ts'
 import type {
   BackgroundDisposition,
@@ -193,9 +194,14 @@ export function reminderEntries(
   input: Ordinary,
   source: AdmittedSource,
   origin: HistoryEntry['origin'],
-  carried: Readonly<{ said?: unknown; frame?: LiveFrameFact }> = {},
+  carried: Readonly<{
+    said?: unknown
+    brief?: string
+    frame?: LiveFrameFact
+    othersChanged?: readonly HeardChange[]
+  }> = {},
 ): readonly EncodedEntry[] {
-  const { said, frame } = carried
+  const { said, brief, frame, othersChanged } = carried
   const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
   return [
     encodeEntry(
@@ -219,7 +225,9 @@ export function reminderEntries(
         origin: input.origin,
         source,
         ...(said === undefined ? {} : { said }),
+        ...(brief === undefined ? {} : { brief }),
         ...(frame === undefined ? {} : { frame }),
+        ...(othersChanged === undefined ? {} : { othersChanged }),
       },
       origin,
     ),
@@ -313,7 +321,13 @@ function decideOutcome(
     kind: 'entries',
     entries: [
       ...settled({ kind: 'input', input: input.input }),
-      ...reminderEntries(snapshot, input, source, origin),
+      ...reminderEntries(
+        snapshot,
+        input,
+        source,
+        origin,
+        fact.brief === undefined ? {} : { brief: fact.brief },
+      ),
     ],
     admitted: [input],
     placeholders,
