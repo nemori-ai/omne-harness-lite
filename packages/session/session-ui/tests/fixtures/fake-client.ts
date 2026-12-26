@@ -97,6 +97,7 @@ export function createFakeClient(): FakeClient {
     'take-back-input',
     'read-waiting-calls',
     'list-delivered-files',
+    'read-touched-file',
     'list-sessions',
     'cancel-run',
     'retry-run',

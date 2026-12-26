@@ -2,7 +2,7 @@ import type { FileSetAsideFull } from '@omne-harness/execution-environment-contr
 import { expect, it } from 'vitest'
 import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
-import { digestOf, filesConstruction, filesFixture } from './fixtures/files.ts'
+import { asRead, digestOf, filesConstruction, filesFixture } from './fixtures/files.ts'
 import { failureOf, run, runForProgram, value } from './run-author.ts'
 
 it('fails the entire list when an older provider omits one entry name', async () => {
@@ -61,7 +61,12 @@ it.each(['write', 'edit'] as const)(
       command === 'write'
         ? { path: '/a', text: 'after', mode: 'replace' }
         : { path: '/a', old_text: 'before', new_text: 'after' }
-    const text = await run(value(createFilesAuthor(fixture.config)), command, args, environment)
+    const text = await run(
+      value(createFilesAuthor(fixture.config)),
+      command,
+      args,
+      asRead(environment),
+    )
     expect(text).toContain('write_effect=replaced')
     expect(fixture.text('/a')).toBe('after')
   },
@@ -313,7 +318,7 @@ it('says that nothing guards the very moment of the write where the disk cannot 
   expect(guarded.text).not.toContain('unguarded')
 })
 
-it('does not write over a file that changed after an edit read it', async () => {
+it('judges an edit anew when the file changed after it was read, and does not write over it', async () => {
   const fixture = filesFixture({ '/a': 'before' })
   const author = value(createFilesAuthor(fixture.config))
   const { files } = fixture.environment
@@ -334,7 +339,7 @@ it('does not write over a file that changed after an edit read it', async () => 
     },
   )
   expect(answer).toBe(
-    'edit changed nothing: "/a" changed meanwhile. Now: a file of 6 bytes is there, version "1". Read it again with Files info, then decide.',
+    'edit did not run: one thing to correct. old_text: it does not stand in "/a", letter for letter; you gave "before".',
   )
   expect(fixture.text('/a')).toBe('theirs')
 })
@@ -383,14 +388,14 @@ it.each([
       author,
       command,
       { path: '/a', ...args },
-      {
+      asRead({
         ...fixture.environment,
         files: {
           ...files,
           write: async request => cameUpon(await files.write(request)),
           remove: async request => cameUpon(await files.remove(request)),
         },
-      },
+      }),
     )
     expect(answer.text).toContain('leftover="left-1" an earlier change of this file was stopped')
     expect(answer.text).not.toMatch(/set_aside|another program|person/u)
@@ -434,7 +439,7 @@ it('says of each way a read or a change can fail what stands now, for a program 
     [
       'effectUnknown',
       'read broke inside: the file system gave no clear answer for "/a". This is a fault of the tool, not of your call. Nothing was done.',
-      'write: whether "/a" was written is not known. Look with Files info before you send it again.',
+      'write broke inside: the file system gave no clear answer for "/a". This is a fault of the tool, not of your call. Nothing was done.',
     ],
   ] as const) {
     const refusing = filesWith({
@@ -477,10 +482,10 @@ it('says of each way a read or a change can fail what stands now, for a program 
   const refusing = filesWith({ commitBatch: async () => conflict, write: async () => conflict })
   const next = { path: '/a', old_text: 'after', new_text: 'next' }
   expect(await failed('patch', { edits: [next] }, refusing)).toBe(
-    'patch changed nothing: "/a" changed meanwhile. Now: a file of 5 bytes is there, version "2". Read it again with Files info, then decide.',
+    'patch did not run: something else is writing to "/a" at this moment: in 3 tries it changed each time before it could be written. Nothing was done; send the same call again in a minute.',
   )
   expect(await failed('edit', next, refusing)).toBe(
-    'edit changed nothing: "/a" changed meanwhile. Now: a file of 5 bytes is there, version "2". Read it again with Files info, then decide.',
+    'edit did not run: something else is writing to "/a" at this moment: in 3 tries it changed each time before it could be written. Nothing was done; send the same call again in a minute.',
   )
   expect(await failed('edit', change, fixture.environment)).toBe(
     'edit did not run: one thing to correct. old_text: it does not stand in "/a", letter for letter; you gave "before".',
@@ -633,7 +638,7 @@ it('passes file mutations through the facade and preserves refusal and unknown c
       fixture.environment,
     ),
   ).toBe(
-    'write changed nothing: "/a" is not at version "stale" any more. Now: a file of 5 bytes is there, version "1". Read it again with Files info, then decide.',
+    'write changed nothing: "/a" is not at version "stale" any more, and writing all of it anew would lose what changed. Now: it has 1 line; version "1". Which lines changed is not known here. Its first lines, each after its number:\n1\t新\nThat is all of it.\nTo replace all of it knowingly, send the call again with expected_version="1". Decide from what is shown here: there is no need to read it again.',
   )
   for (const command of ['copy', 'move'])
     expect(await run(author, command, { path: '/a', target: '/b' }, fixture.environment)).toContain(
@@ -730,7 +735,7 @@ it('reads edit pages across new handle generations and split UTF-8 while rejecti
   expect(
     await run(author, 'edit', { path: '/a', old_text: 'new', new_text: 'wrong' }, environment),
   ).toBe(
-    'edit did not run: "/a" changed while it was read. Nothing was done; send the same call again.',
+    'edit did not run: something else is writing to "/a" at this moment: in 3 tries it changed each time before it could be written. Nothing was done; send the same call again in a minute.',
   )
   expect(fixture.writes).toHaveLength(1)
 })

@@ -74,6 +74,7 @@ import type { SessionEntriesChannel } from './interpretation-values.ts'
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts'
 import type { AuthorizationExpression } from './authorizations.ts'
 import type { LiveFrameFact } from './live-fold.ts'
+import type { HeardChange } from './others-changes.ts'
 
 export const SESSION_INTERPRETER: Adoption = Object.freeze({
   owner: '@omne-harness/session-contract',
@@ -184,8 +185,10 @@ export type SessionEntry =
       source: AdmittedSource
       verdict?: IntakeAccessVerdict
       said?: unknown
+      brief?: string
       /** The frame of a live call this input is; a take folds it. */
       frame?: LiveFrameFact
+      othersChanged?: readonly HeardChange[]
       /** Held back until `run` ends. */
       after?: true
       stays?: true

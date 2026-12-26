@@ -2,6 +2,7 @@ import type { LineChanges } from '@omne-harness/line-changes'
 import type { Access, TenantId } from '@omne-harness/legal-identity'
 import type { ContentVersion, RelativePath } from './files.ts'
 import type { InstanceAt, NotReached, PutAside } from './file-writes.ts'
+import type { Unheard, UnheardAsked } from './unheard.ts'
 
 export type ChangedFile =
   | Readonly<{
@@ -77,4 +78,5 @@ export interface WorkspaceFileChanges<P> {
     after: ChangePosition | null,
     limit?: number,
   ): Promise<ChangesSince>
+  unheard(access: Access<P>, at: InstanceAt, asked: UnheardAsked): Promise<Unheard>
 }

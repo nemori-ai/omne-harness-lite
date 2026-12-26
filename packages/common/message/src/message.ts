@@ -125,6 +125,7 @@ export type MessageRejection =
   | 'group'
   | 'outcome'
   | 'readOnly'
+  | 'brief'
   | 'name'
   | 'arguments'
   | 'partial'

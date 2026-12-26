@@ -61,11 +61,11 @@ import {
   type EncodedEntry,
   type OperationRecord,
 } from './judgments.ts'
-import type { SessionHistoryReads } from './history-values.ts'
 import { decideCompactionCommit } from './compaction-commit.ts'
 import { decideManagement, decideControl } from './decide-management.ts'
 import { closeControlFailure, decideNamedControl } from './decide-control.ts'
 import { decideResults } from './decide-results.ts'
+import { decideOthersChanged } from './others-changes.ts'
 import { decideProducerFact } from './decide-receive.ts'
 import { admitInput, intakeAccessVerdictOf, readsWithTerms } from './decide-intake.ts'
 import {
@@ -421,12 +421,14 @@ function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): Bou
 function decideReceive(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'receive' }>,
-  history: SessionHistoryReads | undefined,
+  { history, intake }: DecideReads,
 ): Decision {
   const { fact } = command.input
   switch (fact.kind) {
     case 'input-handover':
       return decideHandover(snapshot, fact)
+    case 'others-changed':
+      return decideOthersChanged(snapshot, fact, intake)
     default:
       return decideProducerFact(snapshot, command, undefined, history)
   }
@@ -913,7 +915,7 @@ function decideCommand(
     case 'recordMessage':
       return decideRecordMessage(previous, command, reads)
     case 'receive':
-      return decideReceive(previous, command, reads.history)
+      return decideReceive(previous, command, reads)
     case 'finishRun':
       return decideFinishRun(previous, command)
     case 'change':

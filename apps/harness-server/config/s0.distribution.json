@@ -541,6 +541,11 @@
       "config": {}
     },
     {
+      "id": "session-others-changed",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "canvas",
       "plugin": "stubPlugin",
       "config": {}

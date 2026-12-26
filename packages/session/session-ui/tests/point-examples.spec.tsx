@@ -22,6 +22,7 @@ describe('the examples of the points the session draws by key', () => {
       arguments: { query: 'omne' },
       state: 'completed' as const,
       why: null,
+      brief: null,
       result: '三条结果',
       say: async () => ({ kind: 'sent' as const }),
     }

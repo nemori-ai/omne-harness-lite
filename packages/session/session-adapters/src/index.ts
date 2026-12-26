@@ -56,6 +56,16 @@ export type {
   StepCommittedBlocks,
 } from './runtime-context-trust.ts'
 export { createFilesTouched, type FilesTouchedInput } from './files-touched.ts'
+export {
+  createOthersChanged,
+  type AttachedInstance,
+  type AskedBefore,
+  type BroughtIn,
+  type KnownFile,
+  type NewsOfInstance,
+  type OthersChanged,
+  type OthersChangedPorts,
+} from './others-changed.ts'
 export { historySessionOf } from './history-session.ts'
 export { decodeSessionSlotRef, encodeSessionSlotRef } from './slot-ref.ts'
 export type { SessionSlot, SessionSlotRefFailure } from './slot-ref.ts'

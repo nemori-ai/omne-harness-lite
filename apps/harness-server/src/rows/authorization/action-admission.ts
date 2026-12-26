@@ -62,7 +62,7 @@ const undecidedNow = (diagnostic: string): AdmissionDecision => ({
   passing: true,
 })
 
-type Judged = Readonly<{
+export type Judged = Readonly<{
   capability: ToolPermissionAction['capability']
   definition: ToolPermissionAction['definition']
   effectiveArguments: string
@@ -182,8 +182,18 @@ function lastingOf(judging: Judging, gate: Judged, of: ToolGate) {
   })
 }
 
+export type Standing = Pick<
+  Judging,
+  'rules' | 'identity' | 'target' | 'argumentsDigest' | 'permission'
+>
+type Asks = Extract<Awaited<ReturnType<ToolPermissionCheck['check']>>, { kind: 'ask' }>
+
 // One gate passes its action rule (a carrier with no rule passes it) and then its current permission.
-async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecision> {
+export async function judgeStanding(
+  judging: Standing,
+  gate: Judged,
+  actionOf: (of: ToolGate) => ToolPermissionAction,
+): Promise<AdmissionDecision | Asks> {
   const { rules } = judging
   const rule = toolActionRule(rules, gate.definition, gate.capability)
   const decision = actionDecision(
@@ -207,26 +217,7 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
   const of = gate.gate.gate
   if (judging.permission === undefined)
     return unavailable('the current permission dependency is unavailable')
-  const current = await judging.permission.check(permissionAction(judging, gate, of))
-  if (current.kind === 'ask') {
-    const lasting = await lastingOf(judging, gate, of)
-    if (lasting === 'unavailable')
-      return unavailable('the tenant setting of the gate could not be read now')
-    return askedDecision(judging.labeling, {
-      input: judging.input,
-      principal: judging.principal,
-      session: judging.session,
-      definition: gate.definition,
-      effectiveArguments: gate.effectiveArguments,
-      gateTitle: of.title,
-      ...(judging.releaseTarget === undefined ? {} : { target: judging.releaseTarget }),
-      targeted: of.targeted === true,
-      evidence: current.evidence,
-      gate: current.gate,
-      lasting,
-      alwaysAsks: of.ceiling === 'ask',
-    })
-  }
+  const current = await judging.permission.check(actionOf(of))
   if (current.kind !== 'allow') return current
   const { by, grant } = current.release
   return {
@@ -237,6 +228,30 @@ async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecis
       { rule: ruled, permission: current.evidence, release: current.release },
     ),
   }
+}
+
+async function judgeGate(judging: Judging, gate: Judged): Promise<AdmissionDecision> {
+  const current = await judgeStanding(judging, gate, of => permissionAction(judging, gate, of))
+  if (current.kind !== 'ask') return current
+  if (gate.gate.kind === 'ungated') return undecidable('an action without a gate was asked about')
+  const of = gate.gate.gate
+  const lasting = await lastingOf(judging, gate, of)
+  if (lasting === 'unavailable')
+    return unavailable('the tenant setting of the gate could not be read now')
+  return askedDecision(judging.labeling, {
+    input: judging.input,
+    principal: judging.principal,
+    session: judging.session,
+    definition: gate.definition,
+    effectiveArguments: gate.effectiveArguments,
+    gateTitle: of.title,
+    ...(judging.releaseTarget === undefined ? {} : { target: judging.releaseTarget }),
+    targeted: of.targeted === true,
+    evidence: current.evidence,
+    gate: current.gate,
+    lasting,
+    alwaysAsks: of.ceiling === 'ask',
+  })
 }
 
 async function landingOf(
@@ -269,6 +284,21 @@ type Admitting = Readonly<{
   effect: Exclude<AnswerEffect, { kind: 'decided' }> | null
 }>
 
+export const identityOf = (
+  admission: AdmissionCheck,
+  access: AdmissionInput['access'],
+  target: AdmissionInput['target'],
+  argumentsDigest: AdmissionInput['arguments'],
+) =>
+  admission.check({
+    access,
+    operation: { owner: 'agent', name: 'admit-action' },
+    target,
+    arguments: argumentsDigest,
+    requires: [],
+    permit: null,
+  })
+
 async function judgeAdmitted(
   input: Request,
   rules: ActionRules,
@@ -278,14 +308,8 @@ async function judgeAdmitted(
   const { who, target, argumentsDigest, effect } = admitting
   const admission = readers.readAdmission()
   if (admission === undefined) return unavailable('the action admission dependency is unavailable')
-  const identity = await admission.check({
-    access: { principal: who.principal, tenant: input.tenant },
-    operation: { owner: 'agent', name: 'admit-action' },
-    target,
-    arguments: argumentsDigest,
-    requires: [],
-    permit: null,
-  })
+  const access = { principal: who.principal, tenant: input.tenant }
+  const identity = await identityOf(admission, access, target, argumentsDigest)
   const gates = await judgedOf(input, who.principal, readers.readResolution, readers.carried)
   if ('kind' in gates) return gates
   const performed = gates[gates.length - 1]!

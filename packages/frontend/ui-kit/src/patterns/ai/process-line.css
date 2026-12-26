@@ -12,6 +12,7 @@
   align-items: baseline;
   gap: 0 var(--omne-space-inline);
   min-width: 0;
+  max-width: 100%;
 }
 .omne-process[data-weight='light'] .omne-process-label {
   font-size: var(--omne-text-caption);

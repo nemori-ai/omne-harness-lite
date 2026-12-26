@@ -196,6 +196,8 @@ function factElements(fact: ProducerFact): unknown {
         record: fact.source.record,
         revision: fact.source.revision,
       }
+    case 'others-changed':
+      return { kind: fact.kind, record: fact.source.record, revision: fact.source.revision }
     case 'release':
       return { kind: fact.kind, consumption: fact.consumption, version: fact.result.version }
     case 'control-refused':

@@ -34,6 +34,7 @@ import type {
 import type { InputSourceName } from './input-sources.ts'
 import type { HeldMention } from './mentions.ts'
 import type { LiveFrameFact } from './live-fold.ts'
+import type { HeardPlace } from './others-changes.ts'
 import type { TouchedFile } from './touched-files.ts'
 export type ResidentTool = Readonly<{
   capability: string
@@ -610,6 +611,7 @@ export type WorkSnapshot = Readonly<{
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]
   touchedFiles?: readonly TouchedFile[]
+  heardPlaces?: readonly HeardPlace[]
   workspaceVisits?: readonly WorkspaceDirectoryVisit[]
   workspaceVisit?: WorkspaceDirectoryVisit
   workspaceBackgroundVisits?: readonly Readonly<{

@@ -331,6 +331,7 @@
 - `StartProgress` · `records.d.ts`
 - `SuspensionProgress` · `records.d.ts`
 - `SuspensionRecord` · `records.d.ts`
+- `TOOL_BRIEF_MAX` · `brief.d.ts`
 - `TOOL_ENTRY_SOURCES_POINT` · `entry-source.d.ts`
 - `TOOL_IDENTITY_MAX_LENGTH` · `identity.d.ts`
 - `TOOL_REFERENCE_MAX_LENGTH` · `reference.d.ts`
@@ -536,6 +537,7 @@
 - `isProgramCall` · `program-call.d.ts`
 - `isProgramName` · `program-signature.d.ts`
 - `isProgramSettled` · `program.d.ts`
+- `isToolBrief` · `brief.d.ts`
 - `isToolFileTouches` · `file-touches.d.ts`
 - `isToolSourcePrefix` · `entry-source.d.ts`
 - `isToolSourceSuspension` · `entry-source.d.ts`
@@ -1090,6 +1092,7 @@ export type ToolAuthor<A, R, E, B extends ContentBlock> = Readonly<{
     output: ToolReturnValidator<A, R>;
     renderer: TextRenderer<R>;
     ephemeralGroup?: (value: R) => string | undefined;
+    brief?: (value: R) => string | undefined;
     program: ToolProgramOutput<R>;
 }> | Readonly<{
     kind: 'structured';
@@ -1603,6 +1606,16 @@ export interface ToolBodyWrites<P> {
 }
 ```
 
+## 声明文件 `brief.d.ts`
+
+```ts
+import { type Check } from './shape.ts';
+export declare const TOOL_BRIEF_MAX = 40;
+export declare const isToolBrief: (value: unknown) => value is string;
+export declare const briefly: <T>(check: Check<T>) => Check<T>;
+export declare const brief: Check<string>;
+```
+
 ## 声明文件 `call-description.d.ts`
 
 ```ts
@@ -1679,7 +1692,7 @@ export type CallFailure = Readonly<{
     kind: 'stale';
     why: string;
     now: string | null;
-    read: string;
+    read: string | null;
 }> | Readonly<{
     kind: 'denied';
     why: string;
@@ -2840,6 +2853,7 @@ export type ToolFileTouch = Readonly<{
     version: FileContentDigest | null;
     stamp: FileStamp | null;
     lines: LineChanges | null;
+    isPartlySeen?: true;
 }> | Readonly<{
     kind: 'moved';
     from: string;
@@ -4007,6 +4021,7 @@ export { defineCommandTool, defineFunctionTool, defineToolOperation } from './re
 export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES, } from './wait-contract.ts';
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts';
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts';
+export { isToolBrief, TOOL_BRIEF_MAX } from './brief.ts';
 export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts';
 export { ownerOf, type AdmittedDirectory, type OwnedPath } from './call-directory.ts';
 export { renderToolResult } from './result-rendering.ts';
@@ -4960,6 +4975,7 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     directoryVisit?: ToolDirectoryVisit;
     fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
+    brief?: string;
     data: ToolResultData;
     original: Readonly<{
         kind: 'none';

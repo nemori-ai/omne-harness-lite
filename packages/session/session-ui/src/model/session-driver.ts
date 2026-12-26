@@ -431,6 +431,15 @@ export class SessionDriver {
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
   }
 
+  async touchedFile(
+    session: string,
+    file: Readonly<{ workspace: string; instance: string; path: string }>,
+  ): Promise<boolean> {
+    const { client, tenant } = this.#deps
+    const answer = await notSent(() => client['read-touched-file']({ tenant, session, ...file }))
+    return answer.outcome === 'succeeded' && answer.body.touched
+  }
+
   async deliveredFiles(session: string): Promise<ListedFiles> {
     const { client, tenant } = this.#deps
     const answer = await notSent(() => client['list-delivered-files']({ tenant, session }))

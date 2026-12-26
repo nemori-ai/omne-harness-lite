@@ -552,6 +552,10 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         read(await store.changes({ instance: instance('1'), after: 0, limit: 1, atMs: 1_000 })),
         { changes: [{ ...kept, position: 1 }], position: 1, latest: 2, forgotten: 0 },
       )
+      const from = async (atMs: number, of = '1') =>
+        read(await store.changesFrom(instance(of), atMs))
+      assert.deepEqual([await from(0), await from(1_000), await from(1_001)], [0, 0, 1])
+      assert.deepEqual([await from(1_002), await from(0, '2'), await from(0, '9')], [2, 0, 0])
       const none = { position: 2, latest: 2, forgotten: 0 }
       assert.deepEqual(await changesOf(store, { after: 1 }), { ids: ['c@2'], ...none })
       assert.deepEqual(await changesOf(store, { after: 2 }), { ids: [], ...none })

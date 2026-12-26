@@ -1,6 +1,6 @@
 # 只读标记：性质、模型与设计的对应
 
-本页说明这个目录里的四份模型守住什么，每个量与动作对应 [DRB 的规格](../../../../packages/drb/SPEC.md#文件范围与只读)、[会话的规格](../../../../packages/session/SPEC.md)与[工作线](../../../../packages/session/docs/specs/work-line.md)里的哪一句，每份配置预期得到什么。运行：`./run-tlc.sh [日志目录] [配置名…]`，读数由它给出。
+本页说明这个目录里的四份模型守住什么，每个量与动作对应 [DRB 的规格](../../../../packages/drb/SPEC.md#文件范围与只读)、[会话的规格](../../../../packages/session/SPEC.md)与[工作线](../../../../packages/session/docs/specs/work-thread.md)里的哪一句，每份配置预期得到什么。运行：`./run-tlc.sh [日志目录] [配置名…]`，读数由它给出。
 
 模型只说明有限范围内的设计性质，不证明源码精化。源码这一侧由[性质测试](../../../../apps/harness-server/tests/rows/drb-session/readonly.property.spec.ts)守：它对着真的步前动作、真的 DRB 服务，按同样三句判，判据只按时间记账，不看实现用的字段。
 
@@ -54,7 +54,7 @@
 | `FreedIsFree` | 答了放开，下一步就写得了 | 人点了放开还写不了 | DRB-31 |
 | `NeverTooStrict` | 多挡的只有换走之后、下一步之前标上的 | 写不了又说不清为什么 | DRB-31 |
 | `NeverPastTheCopy`、`NamingIsEnough` | 挂着副本或拿掉之后没人点名源，写不进源；点名了就写得了 | 绕过副本直接改源 | DRB-31 |
-| `FirstOneStands`、`GetsThere` | 后继建成一个，重试认得回 | 交接卡住，工作停在那里 | [工作线](../../../../packages/session/docs/specs/work-line.md) |
+| `FirstOneStands`、`GetsThere` | 后继建成一个，重试认得回 | 交接卡住，工作停在那里 | [工作线](../../../../packages/session/docs/specs/work-thread.md) |
 | `NothingDangles`、`AwakeWhenUsed`、`ListedWhenUsed`、`HiddenWhenUnused` | 选着的那一份还在、有人用就醒着、选着就列得出，没人用就不列 | 会话指着一份没有了的；或列表越积越长 | DRB-33 |
 
 ## 配置

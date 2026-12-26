@@ -504,6 +504,20 @@ describe('a tool of a plugin gives back blocks: words and content references (TL
     ])
   })
 
+  it('its brief beside the blocks goes with the result, one that is none is dropped, and the model reads the same', async () => {
+    const content = [{ kind: 'text', text: 'Sales by month.' }]
+    const given = async (value: unknown) =>
+      resultOf(await sourceOf(() => value).execute(call('weather__chart', {})))
+    const plain = await given({ content })
+    expect(plain).not.toHaveProperty('brief')
+    expect(await given({ content, brief: '12 个月' })).toEqual({ ...plain, brief: '12 个月' })
+    expect(await given({ content, brief: 'x'.repeat(41) })).toEqual(plain)
+    const data = { content: 'words', brief: 'of the data' }
+    expect((await given(data)).content).toMatchObject([
+      { text: `done weather__chart\n${JSON.stringify(data)}` },
+    ])
+  })
+
   it('refuses bytes given inline, by the rule every tool result is judged by, naming the block', async () => {
     const inline = { kind: 'image', mediaType: 'image/png', inline: 'aGk=' }
     expect(await failed(() => ({ content: [{ kind: 'text', text: 'a' }, inline] }))).toMatchObject([

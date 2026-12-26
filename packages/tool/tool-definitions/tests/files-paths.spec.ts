@@ -1,7 +1,7 @@
 import type { FacilityResult } from '@omne-harness/execution-environment-contract'
 import { expect, it } from 'vitest'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
-import { filesConstruction, filesFixture } from './fixtures/files.ts'
+import { asRead, filesConstruction, filesFixture } from './fixtures/files.ts'
 import { run, value } from './run-author.ts'
 
 type Path = { readonly path: string }
@@ -209,7 +209,7 @@ it.each(RELATIVE)(
     const given = Object.fromEntries(
       Object.entries({ path: 'sub/a.txt', ...params }).filter(([, each]) => each !== undefined),
     )
-    const text = await run(author, command, given, host.environment)
+    const text = await run(author, command, given, asRead(host.environment))
     const { path, target } = given
     if (path !== undefined)
       expect(text).toContain(

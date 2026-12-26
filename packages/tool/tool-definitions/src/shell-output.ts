@@ -7,6 +7,8 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import type { Answer } from './program-side.ts'
 import type { OutputStage } from './shell-staging.ts'
+import { testsBrief, TestTotalsReader } from './test-totals.ts'
+import type { TestRunner } from './tests-run.ts'
 import { bounded, TextWindow, utf8Length } from './text.ts'
 
 type Stream = OutputChunk['stream']
@@ -16,6 +18,7 @@ type StreamState = {
   next: number
   gaps: TextWindow
   discarded: number
+  totals: TestTotalsReader
 }
 function streamHeader(stream: Stream, state: StreamState, budget: number): string {
   return `${stream} facility_gaps=${state.gaps.render(Math.floor(budget / 3)) || 'none'} discarded_observed_bytes=${state.discarded}\n`
@@ -65,8 +68,10 @@ type Collected = Readonly<{
 function processAnswer({ outcome, known, text, streams, program }: Collected): Answer {
   if (!known) return { failure: { kind: 'reported', text: `${NOT_KNOWN}\n${text}` } }
   const data = valueOf(outcome, streams)
-  if (data !== undefined) return { text, data }
-  if (!program) return { text }
+  const brief = briefOf(outcome, streams)
+  const told = brief === undefined ? { text } : { text, brief }
+  if (data !== undefined) return { ...told, data }
+  if (!program) return told
   const seen = [...streams.values()].reduce((sum, { next }) => sum + next, 0)
   const why = `the command ended, and wrote ${String(seen)} bytes, more than a program is given; have it write them to a file, and read the part you need`
   return { failure: { kind: 'ungiven', why, read: null } }
@@ -79,7 +84,13 @@ export async function collectProcess(
   {
     stage = null,
     program = false,
-  }: Readonly<{ stage?: OutputStage | null; program?: boolean }> = {},
+    tests = new Set(),
+  }: Readonly<{
+    stage?: OutputStage | null
+    program?: boolean
+    /** The test programs the command runs: of no others it says what the tests came to. */
+    tests?: ReadonlySet<TestRunner>
+  }> = {},
 ): Promise<Answer> {
   const result = handle.result.catch(() => undefined)
   const streams = new Map<Stream, StreamState>()
@@ -90,7 +101,7 @@ export async function collectProcess(
   signal.addEventListener('abort', cancel, { once: true })
   if (signal.aborted) cancel()
   try {
-    const readFailure = await drainOutput(handle, streams, maximum, stage)
+    const readFailure = await drainOutput(handle, streams, { maximum, stage, tests })
     const outcome = await result
     const stopped = stop === undefined ? 'not-requested' : await stop
     const staged = stage === null ? '' : await stage.finish()
@@ -119,6 +130,20 @@ export async function collectProcess(
     signal.removeEventListener('abort', cancel)
   }
 }
+/** What the tests a command ran came to, when all it wrote was seen and one stream alone tells of tests. */
+function briefOf(
+  outcome: CommandOutcome | undefined,
+  streams: ReadonlyMap<Stream, StreamState>,
+): string | undefined {
+  if (outcome?.kind !== 'completed' || outcome.exit.kind !== 'code') return undefined
+  const { output } = outcome
+  const counts = output.mode === 'terminal' ? [output.terminal] : [output.stdout, output.stderr]
+  const states = [...streams.values()]
+  if (counts.some(count => count.discardedBytes > 0) || states.some(state => state.discarded > 0))
+    return undefined
+  const told = states.map(({ totals }) => totals.over()).filter(totals => totals !== undefined)
+  return told.length === 1 ? testsBrief(told[0], outcome.exit.code) : undefined
+}
 /** What a one-shot run gives a program: its exit and both streams, only when every byte was kept. */
 function valueOf(outcome: CommandOutcome | undefined, streams: ReadonlyMap<Stream, StreamState>) {
   if (outcome?.kind !== 'completed' || outcome.output.mode !== 'separate') return undefined
@@ -140,17 +165,18 @@ function valueOf(outcome: CommandOutcome | undefined, streams: ReadonlyMap<Strea
     duration_ms: outcome.durationMs,
   }
 }
+type Kept = Readonly<{ maximum: number; tests: ReadonlySet<TestRunner> }>
 async function drainOutput(
   handle: ProcessHandle,
   streams: Map<Stream, StreamState>,
-  maximum: number,
-  stage: OutputStage | null,
+  { stage, ...kept }: Kept & Readonly<{ stage: OutputStage | null }>,
 ): Promise<boolean> {
   try {
-    for await (const chunk of handle.output) stage?.observe(appendChunk(streams, chunk, maximum))
+    for await (const chunk of handle.output) stage?.observe(appendChunk(streams, chunk, kept))
     for (const state of streams.values()) {
       const rest = state.decoder.decode()
       state.text.append(rest)
+      state.totals.read(rest)
       stage?.observe(rest)
     }
     return false
@@ -162,7 +188,7 @@ async function drainOutput(
 function appendChunk(
   streams: Map<Stream, StreamState>,
   chunk: OutputChunk,
-  maximum: number,
+  { maximum, tests }: Kept,
 ): string {
   let state = streams.get(chunk.stream)
   if (state === undefined) {
@@ -172,6 +198,7 @@ function appendChunk(
       next: 0,
       gaps: new TextWindow(maximum),
       discarded: 0,
+      totals: new TestTotalsReader(tests),
     }
     streams.set(chunk.stream, state)
   }
@@ -182,6 +209,7 @@ function appendChunk(
   }
   const text = state.decoder.decode(chunk.data, { stream: true })
   state.text.append(text)
+  state.totals.read(text)
   state.next = chunk.observedOffset + chunk.data.byteLength
   return text
 }

@@ -110,6 +110,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 64 }, source: 'default' },
         ],
         [
+          'workspace/before-step/seconds',
+          '每一步之前看一眼工作区',
+          { value: { kind: 'set', value: 3 }, source: 'default' },
+        ],
+        [
           'workspace/change-keeping/days',
           '工作区的改动记录',
           { value: { kind: 'set', value: 14 }, source: 'default' },

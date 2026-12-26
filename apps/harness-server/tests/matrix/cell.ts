@@ -154,12 +154,64 @@ export function eachInputTakenOnce(tools: CellTools, log: SessionLog | null): vo
   )
 }
 
-export function interruptedCallNotSentAgain(tools: CellTools, before: number): void {
-  const later = tools.stub.arrivals().slice(before)
+export function settled(log: SessionLog): boolean {
+  return log.started > 0 && log.started === log.terminals.length
+}
+
+/** Waits until the first content of the only model call of the session is on its record: an interruption before that ends another way. */
+export async function firstContentSeen(
+  tools: CellTools,
+  client: ProtocolDriver,
+  session: string,
+): Promise<void> {
+  const until = Date.now() + TURN_MS
+  let seen = false
+  while (!seen && Date.now() < until) {
+    const [call] = await client.modelDispatches(session)
+    seen = call?.[0]?.firstContent === 'observed'
+    if (!seen) await tools.sleep(100)
+  }
+  tools.check('the first content of the call is on its record before the interruption', seen)
+}
+
+/** Agent SPEC「一次主模型调用怎样收场」: a reply that broke off after its first content is not sent again; the Run goes on in a new call that is told what is left of it. */
+export async function wentOnInANewCall(
+  tools: CellTools,
+  client: ProtocolDriver,
+  session: string,
+  told: Readonly<{ cause: string; kept: readonly string[]; reminder: RegExp; reply: string }>,
+): Promise<void> {
+  const log = await tools.waitLog(session, 'the Run to go on and end', settled, TURN_MS)
   tools.check(
-    'o6 the interrupted call was not sent again: no request after the restart',
-    later.length === 0,
-    `${String(before)} before, [${later.map(arrival => arrival.step).join(',')}] after`,
+    'o3 the run goes on after the interrupted reply and completes',
+    JSON.stringify(log?.terminals) === '["completed"]',
+    JSON.stringify(log?.terminals),
+  )
+  tools.check(
+    'the history holds what was kept of the interrupted reply, then the new reply, and no more',
+    JSON.stringify(log?.assistants) === JSON.stringify([...told.kept, told.reply]),
+    JSON.stringify(log?.assistants.map(text => text.slice(0, 40))),
+  )
+  const reminders = (log?.entries ?? [])
+    .filter(entry => entry.kind === 'message.system_reminder')
+    .map(entry => blocksText(entry.body))
+    .filter(text => told.reminder.test(text))
+  tools.check(
+    'the model is told once what is left of the interrupted reply',
+    reminders.length === 1,
+    JSON.stringify(reminders),
+  )
+  const calls = await client.modelDispatches(session)
+  tools.check(
+    'o6 the interrupted call was not sent again: two calls, one dispatch each',
+    JSON.stringify(calls.map(dispatches => dispatches.length)) === '[1,1]',
+    JSON.stringify(calls.map(dispatches => dispatches.length)),
+  )
+  const outcome = JSON.stringify(calls[0]?.[0]?.outcome ?? null)
+  tools.check(
+    'the diagnostics say why the interrupted call ended',
+    outcome.includes(`"cause":"${told.cause}"`),
+    outcome,
   )
 }
 

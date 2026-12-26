@@ -627,7 +627,30 @@ describe('how the official loop ends', () => {
       .filter(message => message.role !== 'system_reminder' || message.id.endsWith('_truncated'))
     expect(reminder).toMatchObject({ role: 'system_reminder' })
     expect(JSON.stringify(reminder)).not.toContain('were not run')
+    expect(JSON.stringify(reminder)).toContain('Nothing of it was kept.')
     expect(reply).toMatchObject({ role: 'assistant' })
+  })
+
+  it('says nothing was kept after a reply that broke off before any block arrived whole, and asks again', async () => {
+    const model = counted(input =>
+      input.index === 0
+        ? { parts: [], reason: 'stop', fault: BROKEN_OFF, cut: 'only half' }
+        : { parts: [replyText('whole', 'a whole reply')], reason: 'stop' },
+    )
+    const w = await openOfficial({
+      model,
+      tool: () => ({ content: [] }),
+      brokenReplyDelaysMs: [50],
+    })
+    await w.createSession('official-broken-empty')
+    await w.runRound(1, 'say something', 30_000)
+    expect(await w.lastOutcome()).toBe('completed')
+    expect(await assistantTexts(w)).toEqual(['a whole reply'])
+    const reminders = (await w.modelView()).filter(message => message.id.endsWith('_truncated'))
+    expect(reminders).toHaveLength(1)
+    expect(JSON.stringify(reminders)).toContain('broke off')
+    expect(JSON.stringify(reminders)).toContain('Nothing of it was kept.')
+    expect(JSON.stringify(reminders)).not.toContain('were kept')
   })
 
   it('acts the calls a truncated reply sealed, never the one cut half-way, then asks again', async () => {

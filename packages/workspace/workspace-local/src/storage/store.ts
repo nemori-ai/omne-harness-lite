@@ -85,5 +85,6 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     change: (tenant, id, atMs) => read('change', tenant, id, String(atMs)),
     changes: ({ instance, after, limit, atMs }) =>
       read('changes', instance, String(after), String(limit), String(atMs)),
+    changesFrom: (instance, atMs) => read('changes-from', instance, String(atMs)),
   }
 }

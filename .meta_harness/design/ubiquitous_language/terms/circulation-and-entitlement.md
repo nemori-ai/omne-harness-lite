@@ -130,7 +130,7 @@
 - **出处**：[PF-002 §5.2「谁可以使用它」是各类资产共用的一项权限](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#谁可以使用它是各类资产共用的一项权限) ·
   [§4 Slash Command](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#slash-command) ·
   [§5.6 第 1 步](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#56-四步资产求值--组装--投影--层级计算)（rev 32） ·
-  [资产与规则：配置资产的行为，同时守住权限上界](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 15）
+  [资产与规则：配置资产的行为，同时守住权限上界](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 16）
 - **别混**：**不是[使用权](#ul-usage-right--使用权--usage-right)**——使用权说的是**一个范围**对一份资产有没有使用的权利（定义者直接有、被分享方确认后有）；
   这一项是那份持有上配的「**这个范围里哪些人**能用」
 - **注意 ①**：**「自己」在组织、租户持有的资产上指作者本人**；在工作区自带的资产上，指挂上那份工作区的租户本人
@@ -171,7 +171,7 @@
 > capability identifier cannot replace it**, in any category.
 
 - **形态**：变体（父：[资产](capabilities-and-composition.md#ul-asset--资产--asset)）
-- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
+- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 16）
 - **别混**：它**不是**「一批可以申请使用的官方资源」：每个租户都视为已持有它
 - **注意**：资产求值的**下界**：每个 official 能力标识下都必须有东西，**任何层都不能把它清空**
 
@@ -185,7 +185,7 @@
 > effect**: use another name, and name it where it is used. It **requires authorization** and **can be disabled**.
 
 - **形态**：变体（父：[资产](capabilities-and-composition.md#ul-asset--资产--asset)）
-- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 15）
+- **出处**：[PF-001 §4 来源](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-001-identity-scope-and-agent-constraints/design.md#来源official-与-customized)（rev 26） · [官方提供的资产](../../product/assets-and-rules/design.md#官方提供的资产)（rev 16）
 - **注意**：自定义来源**不会**因为被 agent 使用就给作者或该 agent 额外的行动权限——**资产决定组装，权限决定行动，两者不互相转化**
 
 ## 两个动作
