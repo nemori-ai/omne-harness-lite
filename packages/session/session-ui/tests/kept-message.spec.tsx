@@ -290,6 +290,30 @@ describe('what is sent and not known to be taken', () => {
     expect(notes()).toEqual(['这一句没有发出去：没有发出：超过了服务端的限额。'])
   })
 
+  it('refused, and something else was written before the application was closed: it is in front of that, and both are there', async () => {
+    const one = await application()
+    type('被拒的 ')
+    point(CART)
+    ;(await one.send()).answer({ outcome: 'limited', body: {} })
+    await settle()
+    type('后来写的 ')
+    point(OLD)
+    await settle()
+    expect([written(), bubbles()[0]]).toEqual([
+      '后来写的 @old.ts ',
+      expect.stringContaining('被拒的 @cart.ts'),
+    ])
+    await one.close()
+    const two = await application(one.kept)
+    expect([written(), chips()]).toEqual([
+      '被拒的 @cart.ts \n\n后来写的 @old.ts ',
+      ['@cart.ts', '@old.ts'],
+    ])
+    await two.close()
+    await application(one.kept)
+    expect(written()).toBe('被拒的 @cart.ts \n\n后来写的 @old.ts ')
+  })
+
   it('answered while another session is open, it is taken', async () => {
     const { fake, send, kept } = await application()
     type('慢慢来')

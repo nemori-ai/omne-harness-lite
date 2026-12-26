@@ -335,7 +335,10 @@ describe('a workspace that is not attached', () => {
     expect(options.map(each => [groupOf(each), whyHere(each)])).toEqual([
       ['没挂上的工作区', '选它会挂上'],
     ])
+    expect(w.note()).toBe('还没有指给它：先用上下键移到要的那一个，不然发出去的只是这几个字')
     expect([w.selected(), w.finder.key('enter'), w.done]).toEqual([undefined, false, []])
+    w.finder.key('down')
+    expect(w.note()).toBeNull()
   })
 
   it('is attached and pointed at in one go once it is moved to', async () => {

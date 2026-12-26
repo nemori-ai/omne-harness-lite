@@ -62,13 +62,21 @@ const rowsOf = ({ listed }: Shown): readonly Option[] => [...listed.options, ...
 const isUnfinished = ({ listed: { on, late, gaps }, trouble }: Shown): boolean =>
   trouble !== null || on.size > 0 || late.size > 0 || gaps.length > 0
 
+const NOT_CHOSEN = '还没有指给它：先用上下键移到要的那一个，不然发出去的只是这几个字'
+
 function noteOf(shown: Shown): string | null {
   const { listed, asking, attaching, trouble } = shown
   if (attaching !== null) return `正在挂上「${attaching}」…`
   if (trouble !== null) return trouble
   const isEmpty = rowsOf(shown).length === 0
   if (isEmpty && asking !== null) return '正在找…'
-  const said = [...(listed.on.size > 0 ? [MORE] : []), ...listed.gaps]
+  const isOnlyUnattached =
+    asking === null && listed.options.length === 0 && listed.unattached.length > 0
+  const said = [
+    ...(isOnlyUnattached && shown.selected === null ? [NOT_CHOSEN] : []),
+    ...(listed.on.size > 0 ? [MORE] : []),
+    ...listed.gaps,
+  ]
   if (said.length > 0) return said.join('；')
   return isEmpty ? '没有找到' : null
 }
