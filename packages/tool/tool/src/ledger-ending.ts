@@ -4,6 +4,7 @@ import type {
   ToolState,
   ToolTerminal,
 } from '@omne-harness/tool-contract'
+import type { ToolTask } from '@omne-harness/tool-contract/provider'
 import type { Snapshot } from './ledger-decider.ts'
 import type { ReleaseBasis, ResultRecord } from './ledger-store.ts'
 
@@ -22,6 +23,23 @@ export function lateVersionOf(state: ToolState): Readonly<{ logical: ToolTermina
 
 export function awaitsFinal(state: ToolState): boolean {
   return state.phase !== 'settled' || lateVersionOf(state) !== null
+}
+
+const FROM_THE_LEDGER: ReadonlySet<ToolTask['kind']> = new Set([
+  'deliver',
+  'placeholder',
+  'account',
+  'clock',
+])
+
+/** Nothing of the call still runs, and what it owes is done from the ledger alone: no process needs to hold it. */
+export function needsNoExecution(state: ToolState, tasks: readonly ToolTask[]): boolean {
+  return (
+    !awaitsFinal(state) &&
+    tasks.every(
+      task => FROM_THE_LEDGER.has(task.kind) || (task.kind === 'facts' && task.state === 'blocked'),
+    )
+  )
 }
 
 // The result that holds the execution's own final: its late version when a withdraw ended the

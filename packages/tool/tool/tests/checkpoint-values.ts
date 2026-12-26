@@ -331,6 +331,7 @@ export function checkpointBinding(
     bindings: {
       inspect: () => Promise.reject(new Error("inspect is the Catalog's")),
       resolve: () => Promise.resolve(succeed(binding)),
+      forget: () => undefined,
       recover: input => {
         const execution = recovered(input.start)
         if (execution === null) return Promise.resolve(fail(refused('recover')))

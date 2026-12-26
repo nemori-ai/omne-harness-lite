@@ -367,7 +367,7 @@ it('takes one set of roots in another order as the same placement and the same e
       origin: input.origin,
       scope: input.scope,
       placement: input.placement,
-    })?.engine
+    })?.work?.engine
   const provider = providerOf()
   const first = inputOf(provider, 'same', { read: [a.dir, b.dir], write: [b.dir, a.dir] })
   const acquired = await provider.acquire(first)

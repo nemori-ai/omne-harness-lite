@@ -351,6 +351,7 @@ export class RequestContextProvider extends RequestContextService<unknown> {
     this.targets.set(result.handle.ref, target)
     const handle = result.handle
     const dispose = this.ctx.effect(() => () => {
+      this.targets.delete(handle.ref)
       handle.withdraw()
     })
     return {

@@ -39,9 +39,7 @@ function settledStop(current: ResourceStop, status: 'confirmed' | 'unconfirmed')
 export async function createEnvironmentResourceLedger(
   input: EnvironmentResourceLedgerInput,
 ): Promise<EnvironmentResourceLedger> {
-  const controller = new AbortController()
-  const unsubscribe = input.state.onClosed(input.address, () => controller.abort())
-  controller.signal.addEventListener('abort', unsubscribe, { once: true })
+  const controller = input.state.closure(input.address)
   async function inspectState() {
     const result = await input.state.read(input.address)
     if ('ok' in result && result.ok?.closed) controller.abort()
@@ -232,9 +230,7 @@ function takeDecision(
 export async function createRetainedTerminalLedger(
   input: RetainedTerminalLedgerInput,
 ): Promise<RetainedTerminalLedgerView> {
-  const controller = new AbortController()
-  const unsubscribe = input.state.onClosed(input.address, () => controller.abort(), input.scope)
-  controller.signal.addEventListener('abort', unsubscribe, { once: true })
+  const controller = input.state.closure(input.address, input.scope)
   let boundOriginal: EnvironmentState | null = null
   async function binding() {
     const original = await input.state.read(input.address)

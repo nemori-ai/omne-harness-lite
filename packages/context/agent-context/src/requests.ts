@@ -36,6 +36,7 @@ import { createContextMeasurer, type ContextMeasure } from './measure.ts'
 import type { ModelRequestPreparation } from './translate.ts'
 import { placeOf, type ContextMaterials, type Place } from './materials.ts'
 import { canonical, digest, tenantText } from './records.ts'
+import { createRegistrations } from './registrations.ts'
 import { createStaging, type StagedGroups, type Staging } from './staging.ts'
 import { createCompactionAssessment, freezeNeeded } from './compaction.ts'
 import { createOpeningPreparation, OPENING_ENDS, openingDefinitionSections } from './opening.ts'
@@ -82,13 +83,6 @@ let generations = 0
 
 const invalid = (field: string, reason: string): Failure => ({ kind: 'invalid', field, reason })
 const denied = (action: string): Failure => ({ kind: 'denied', action })
-const settledAll = (settlements: readonly SourceSettlement[]): SourceSettlement => {
-  const outstanding = settlements.flatMap(item =>
-    item.kind === 'unavailable' ? item.outstanding : [],
-  )
-  return outstanding.length === 0 ? { kind: 'settled' } : { kind: 'unavailable', outstanding }
-}
-
 const askedOf = (conditions: RuntimeConditions) =>
   conditions.compactionRequested === true ? { compactionRequested: true as const } : {}
 type Asked = Readonly<{ alterations: unknown; beforeModelCall: unknown }>
@@ -231,43 +225,14 @@ async function register<P>(
   }
 }
 
-async function registeredWith<P>(
-  options: AgentRequestsOptions<P>,
-  staging: ReturnType<typeof createStaging<P>>,
-  registrations: Map<string, Promise<Answer<ContextRegistration>>>,
-  isClosed: () => boolean,
-  access: Access<P>,
-  target: ContextTarget,
-): Promise<Failure | null> {
-  if (isClosed()) return unavailable('agent-context-closed')
-  const name = `${tenantText(target.tenant)}|${target.scope.ref}`
-  let pending = registrations.get(name)
-  if (pending === undefined) {
-    pending = register(options, staging, access, target)
-    registrations.set(name, pending)
-  }
-  const result = await pending
-  if ('ok' in result) {
-    if (!isClosed()) return null
-    if (registrations.get(name) === pending) registrations.delete(name)
-    await result.ok.withdraw().settled
-    return unavailable('agent-context-closed')
-  }
-  if (registrations.get(name) === pending) registrations.delete(name)
-  return result.failure
-}
-
 export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentRequests<P> {
   const { materials, parts, requestContext, model } = options
   const definitions: DefinitionSource<P> = options.definitions ?? absentDefinitions
   const measurer = createContextMeasurer(options.measure)
   const owner: Adoption = materials.owner
   const staging = createStaging<P>()
-  const registrations = new Map<string, Promise<Answer<ContextRegistration>>>()
+  const registrations = createRegistrations()
   let closed = false
-
-  const registered = (access: Access<P>, target: ContextTarget): Promise<Failure | null> =>
-    registeredWith(options, staging, registrations, () => closed, access, target)
 
   async function staged<T>(
     tenant: string,
@@ -280,9 +245,11 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     const release = staging.stage(tenant, call, groups)
     if (release === null) return { failure: unavailable('call-input-busy') }
     try {
-      const refused = await registered(access, target)
-      if (refused !== null) return { failure: refused }
-      return await run(requestContext.assembly(target))
+      return await registrations.using(
+        `${tenantText(target.tenant)}|${target.scope.ref}`,
+        () => register(options, staging, access, target),
+        () => run(requestContext.assembly(target)),
+      )
     } catch {
       return { failure: unavailable('request-context-failed', 'request-context') }
     } finally {
@@ -623,12 +590,7 @@ export function createAgentRequests<P>(options: AgentRequestsOptions<P>): AgentR
     prepareOpening,
     async close() {
       closed = true
-      const pending = [...registrations.values()]
-      registrations.clear()
-      const handles = (await Promise.all(pending)).flatMap(result =>
-        'ok' in result ? [result.ok] : [],
-      )
-      return settledAll(await Promise.all(handles.map(handle => handle.withdraw().settled)))
+      return registrations.close()
     },
   }
 }

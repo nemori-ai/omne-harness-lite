@@ -29,6 +29,7 @@ function resolvingAssembly() {
     bindingsFor: executor => ({
       inspect: () => Promise.resolve(succeed(fixedRequestForNamedSourceGuard().availability)),
       resolve: () => Promise.resolve(succeed(executor)),
+      forget: () => undefined,
       recover: () => {
         throw new Error('not on this path')
       },
@@ -70,6 +71,7 @@ describe('18 testing dependency assembly', () => {
       inspect: () => Promise.resolve(succeed(fixedRequestForNamedSourceGuard().availability)),
       resolve: () => Promise.reject(new Error('unused')),
       recover: () => Promise.reject(new Error('unused')),
+      forget: () => undefined,
     }
     const assembly = testAssembly({
       bindingsFor: () => {

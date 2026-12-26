@@ -328,6 +328,7 @@ function testBinding(
       inspect: () => Promise.reject(new Error("inspect is the Catalog's")),
       resolve: () => Promise.resolve(succeed(binding)),
       recover: () => Promise.reject(new Error('recover belongs to recovery')),
+      forget: () => undefined,
     },
   }
 }

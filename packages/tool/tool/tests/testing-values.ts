@@ -34,7 +34,7 @@ export function testAssembly(overrides: Partial<TestToolDependenciesInput<Princi
     catalog: { inspect: missing, inspectEach: missing, usage: missing, search: missing },
     operationIdentities: identities.operationIdentities,
     sourceIssuer: source.issuer,
-    bindingsFor: () => ({ inspect: missing, resolve: missing, recover: missing }),
+    bindingsFor: () => ({ inspect: missing, resolve: missing, recover: missing, forget: missing }),
     ...overrides,
   }
   return {

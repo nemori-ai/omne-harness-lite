@@ -207,6 +207,7 @@ export declare abstract class ToolBindingsService<P, B extends ContentBlock, E> 
     abstract readonly inspect: ToolBindings<P, E>['inspect'];
     abstract readonly resolve: ToolBindings<P, E>['resolve'];
     abstract readonly recover: ToolBindings<P, E>['recover'];
+    abstract readonly forget: ToolBindings<P, E>['forget'];
     abstract readonly register: ToolBindingRegistry<P, E, B>['register'];
     abstract readonly snapshot: ToolBindingRegistry<P, E, B>['snapshot'];
     abstract readonly pins: ToolBindingRegistry<P, E, B>['pins'];

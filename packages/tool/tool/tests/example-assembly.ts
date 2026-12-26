@@ -225,6 +225,7 @@ export function createDemo() {
           adoption: adoption('binding'),
           reason: 'Fixed registrations only',
         }),
+      forget: () => undefined,
       recover: async input => {
         const inspected = await executor.inspectStart(input)
         if ('failure' in inspected) return inspected

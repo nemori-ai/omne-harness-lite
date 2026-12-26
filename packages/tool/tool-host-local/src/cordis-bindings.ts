@@ -139,6 +139,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
     readonly inspect: ToolBindingsService<P, B, E>['inspect']
     readonly resolve: ToolBindingsService<P, B, E>['resolve']
     readonly recover: ToolBindingsService<P, B, E>['recover']
+    readonly forget: ToolBindingsService<P, B, E>['forget']
     readonly programArguments: LocalProgramCallsInput<P>['checkArguments']
     readonly sourcedEntry: LocalToolSourcedEntries<P>['entry']
     private readonly changed: (key: ToolBindingKey, change: Change) => void
@@ -233,6 +234,7 @@ export function createLocalToolBindingsPlugin<P, E, B extends ContentBlock>(
         live() ? bindings.resolve(request) : Promise.resolve(unavailable())
       this.recover = request =>
         live() ? bindings.recover(request) : Promise.resolve(unavailable())
+      this.forget = bindings.forget
     }
 
     readonly register: ToolBindingsService<P, B, E>['register'] = function (

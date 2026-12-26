@@ -70,11 +70,10 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1014,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1443,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1442,
       "packages/session/session-adapters/src/cordis/context-holder.ts": 1142,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
@@ -162,7 +161,7 @@
       },
       "packages/context/agent-context/src/requests.ts": {
         "count": 1,
-        "longest": 375
+        "longest": 369
       },
       "packages/context/request-context-contract/src/testing/history-source.ts": {
         "count": 1,
@@ -202,7 +201,7 @@
       },
       "packages/context/runtime-context/src/reader.ts": {
         "count": 2,
-        "longest": 457
+        "longest": 444
       },
       "packages/context/runtime-context/src/replay.ts": {
         "count": 1,
@@ -210,7 +209,7 @@
       },
       "packages/context/runtime-context/src/world.ts": {
         "count": 1,
-        "longest": 194
+        "longest": 191
       },
       "packages/execution/execution-environment-contract/src/testing/doubles.ts": {
         "count": 1,
@@ -242,7 +241,7 @@
       },
       "packages/execution/execution-environment-host-local/src/host-provider.ts": {
         "count": 1,
-        "longest": 345
+        "longest": 342
       },
       "packages/execution/execution-environment-host-local/src/host-retained-processes.ts": {
         "count": 1,
@@ -290,7 +289,7 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 781
+        "longest": 756
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
@@ -430,7 +429,7 @@
       },
       "packages/session/session-adapters/src/cordis/agent-journal.ts": {
         "count": 1,
-        "longest": 908
+        "longest": 907
       },
       "packages/session/session-adapters/src/cordis/context-holder.ts": {
         "count": 1,
@@ -562,7 +561,7 @@
       },
       "packages/tool/tool-host-local/src/environment-state.ts": {
         "count": 1,
-        "longest": 426
+        "longest": 419
       },
       "packages/tool/tool-host-local/src/execution-environment.ts": {
         "count": 1,
@@ -570,7 +569,7 @@
       },
       "packages/tool/tool-host-local/src/executor-binding.ts": {
         "count": 2,
-        "longest": 420
+        "longest": 419
       },
       "packages/tool/tool-host-local/src/invocation-forwarding.ts": {
         "count": 1,
@@ -626,7 +625,7 @@
       },
       "packages/tool/tool/src/driver.ts": {
         "count": 1,
-        "longest": 790
+        "longest": 788
       },
       "packages/tool/tool/src/ledger-body-reads.ts": {
         "count": 1,

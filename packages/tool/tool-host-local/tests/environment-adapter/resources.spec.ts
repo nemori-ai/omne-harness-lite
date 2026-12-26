@@ -345,6 +345,14 @@ it('orders retained permit against the original call and independently closes th
   expect((await f.retention()).closed.aborted).toBe(true)
 })
 
+it('gives every view of one scope the same closure, however many calls ask for it', async () => {
+  const f = await fixture(true)
+  const [one, other] = [await f.retention(), await f.retention()]
+  expect(other.closed).toBe(one.closed)
+  expect((await f.build()).closed).toBe(f.ledger.closed)
+  expect(f.ledger.closed).not.toBe(one.closed)
+})
+
 it('does not substitute the ordinary acquisition scope for an absent retained binding', async () => {
   const f = await fixture()
   const retained = await f.retention()

@@ -1,6 +1,6 @@
 import { getEventListeners } from 'node:events'
 import { describe, expect, it } from 'vitest'
-import { every, sleep, waitUntil } from '../src/index.ts'
+import { ABORTED, every, sleep, unlessAborted, waitUntil } from '../src/index.ts'
 import { simulatedTime } from '../src/simulated.ts'
 
 describe('sleep and waitUntil', () => {
@@ -47,6 +47,48 @@ describe('sleep and waitUntil', () => {
     time.advance(10)
     await slept
     expect(getEventListeners(abort.signal, 'abort')).toHaveLength(0)
+  })
+
+  it('take their listener off the signal once it aborted: one left on is kept, with all it holds, by a signal made of others', async () => {
+    const time = simulatedTime()
+    const abort = new AbortController()
+    const both = AbortSignal.any([abort.signal, new AbortController().signal])
+    const slept = sleep(time.source, 10, both)
+    abort.abort()
+    expect(await slept).toBe('cancelled')
+    expect(getEventListeners(both, 'abort')).toHaveLength(0)
+  })
+})
+
+describe('unlessAborted', () => {
+  it('gives what the work comes to, and throws what it throws', async () => {
+    const { signal } = new AbortController()
+    expect(await unlessAborted(Promise.resolve(7), signal)).toBe(7)
+    await expect(unlessAborted(Promise.reject(new Error('no')), signal)).rejects.toThrow('no')
+  })
+
+  it('leaves nothing on the signal once the work ended, however it ended', async () => {
+    const { signal } = new AbortController()
+    await unlessAborted(Promise.resolve(), signal)
+    await unlessAborted(Promise.reject(new Error('no')), signal).catch(() => undefined)
+    expect(getEventListeners(signal, 'abort')).toHaveLength(0)
+  })
+
+  it('gives ABORTED when the signal aborts first, and a failure of the work after it troubles no one', async () => {
+    const abort = new AbortController()
+    const work = Promise.withResolvers<number>()
+    const waited = unlessAborted(work.promise, abort.signal)
+    abort.abort()
+    expect(await waited).toBe(ABORTED)
+    work.reject(new Error('late'))
+    await new Promise(done => setImmediate(done))
+    expect(getEventListeners(abort.signal, 'abort')).toHaveLength(0)
+  })
+
+  it('with a signal that is already aborted, still gives work that is already done', async () => {
+    const aborted = AbortSignal.abort()
+    expect(await unlessAborted(Promise.resolve(7), aborted)).toBe(7)
+    expect(await unlessAborted(new Promise(() => {}), aborted)).toBe(ABORTED)
   })
 })
 

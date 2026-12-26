@@ -125,7 +125,7 @@ function scanAccessOf(
 
 export function createModelRunComposition(): ModelRunComposition {
   const grants = new Map<string, number>()
-  const readers = new WeakMap<Context, () => boolean>()
+  const readers: Parameters<typeof currentForReader>[0] = new WeakMap()
   const ledger = createMemoryResultPushLedger()
   let attached: Attached | undefined
   let hostCurrent: (() => boolean) | undefined
