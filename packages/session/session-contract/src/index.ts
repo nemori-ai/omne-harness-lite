@@ -136,6 +136,7 @@ export {
   deriveDriveOperation,
   deriveIngressOperation,
   deriveSessionOperation,
+  commandControlOf,
   ingressOperations,
   withdrawalOf,
   type DriveOperationElements,
@@ -631,6 +632,18 @@ export {
   settleMentions,
   type SettledMentions,
 } from './mentions.ts'
+export type {
+  AtHand,
+  MentionName,
+  MentionPlace,
+  MentionsAsked,
+  MentionSearch,
+  MentionThing,
+  SourceAnswer,
+  ThingsFound,
+  UnattachedThing,
+  WorkspaceNamed,
+} from './mention-search.ts'
 
 export {
   checkedResolver,

@@ -14,7 +14,7 @@ export const shownFile = (page: Page) => side(page).locator('.omne-preview-pane:
 export const code = (page: Page) => shownFile(page).locator('.cm-content')
 
 export async function say(page: Page, words: string): Promise<void> {
-  await page.getByRole('textbox', { name: '输入消息' }).fill(words)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(words)
   await page.getByRole('button', { name: '发送' }).click()
 }
 

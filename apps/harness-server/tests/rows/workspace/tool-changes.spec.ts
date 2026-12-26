@@ -8,8 +8,13 @@ import {
 } from '@omne-harness/legal-identity'
 import type { ToolCallId, ToolFileTouch } from '@omne-harness/tool-contract'
 import type { ChangeRecorded, MadeChange } from '@omne-harness/workspace-contract'
+import {
+  changeKeepMsOf,
+  DEFAULT_CHANGE_KEEP_MS,
+  workspaceChangeKeepingSettings,
+} from '@omne-harness/workspace-local'
 import type { SessionScopeOwnershipSource } from '../../../src/entry/session-scope-source.ts'
-import { changeKeepingReader } from '../../../src/rows/workspace/change-keeping.ts'
+import { settingReader } from '../../../src/rows/workspace/setting-reader.ts'
 import { canonicalDigest, type OwedFileChanges } from '@omne-harness/tool'
 import { keepToolChanges } from '../../../src/rows/workspace/tool-changes.ts'
 
@@ -186,7 +191,10 @@ it('says so of what names no instance, and does not hold the call for it', async
 })
 
 it('keeps the changes for as long as by default where the setting cannot be read', async () => {
-  expect(await changeKeepingReader(() => undefined)(tenantA)).toBe(14 * DAY)
+  type Settings = Parameters<typeof settingReader>[0]
+  const reader = (settings: Settings) =>
+    settingReader(settings, workspaceChangeKeepingSettings, changeKeepMsOf, DEFAULT_CHANGE_KEEP_MS)
+  expect(await reader(() => undefined)(tenantA)).toBe(14 * DAY)
   const broken = { bindingOf: () => ({}), read: () => Promise.reject(new Error('down')) }
-  expect(await changeKeepingReader(() => broken as never)(tenantA)).toBe(14 * DAY)
+  expect(await reader(() => broken as never)(tenantA)).toBe(14 * DAY)
 })

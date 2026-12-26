@@ -89,6 +89,8 @@ export const previewed = (
     place: { was: null, keep: () => undefined },
     ownsSave: () => undefined,
     follow: () => undefined,
+    choose: () => undefined,
+    goTo: null,
     host: {},
     ...rest,
   }

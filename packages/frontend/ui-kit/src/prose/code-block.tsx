@@ -183,7 +183,11 @@ export function ProseCodeBlock({ node, children, ...props }: ProseCodeBlockProps
     )
   const named = language !== '' && language !== 'text'
   return (
-    <figure className="omne-code" data-language={named ? language : 'text'}>
+    <figure
+      className="omne-code"
+      data-language={named ? language : 'text'}
+      data-line={node?.position?.start.line}
+    >
       <figcaption className="omne-code-header">
         {writing ? <WritingMark /> : null}
         <span>{named ? language : ''}</span>

@@ -44,6 +44,7 @@ it('exports the toast store, the figure store, the assembly error, the slot tabl
     'createFigureStore',
     'createToastStore',
     'defineChoicePoint',
+    'defineFunctionPoint',
     'defineKeyedPoint',
     'definePart',
     'definePoint',

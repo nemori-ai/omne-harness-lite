@@ -88,9 +88,13 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
+        session.mention-open
+          session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
         session.picker
+          session-ui#1  [effective]
+        session.pointing
           session-ui#1  [effective]
         session.preview
           session-ui#1  [effective]
@@ -150,6 +154,8 @@ system
           usage-ui#1  [effective]
         usage.widget
           usage-ui#1  [effective]
+        workspace.changed-files
+          workspace-ui#1  [effective]
         workspace.choices
           workspace-ui#1  [effective]
         workspace.file-opener
@@ -960,6 +966,8 @@ system
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
         session.agent-side
           session-ui#1  [effective]
+        session.mention-open
+          session-ui#1  [effective]
         shell.keymap
           DesktopShell#1  [effective]
         shell.layout
@@ -1006,9 +1014,18 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+      session.mention-open  [keyed-one]
+        media.delivered
+          media-ui#1  [effective]
+        session.passages
+          session-ui#1  [effective]
+        workspace
+          workspace-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
+        session-ui#1  [effective]
+      session.pointing  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.preview  [one, closed: grants-itself]
         session-ui#1  [effective]
@@ -1072,6 +1089,7 @@ system
         session.pick-model  [effective, session-ui#1]
         session.pick-permission  [effective, session-ui#1]
         session.side-panel  [effective, session-ui#1]
+        session.point  [effective, session-ui#1]
         shell.palette  [effective, DesktopShell#1]
         shell.shortcuts  [effective, DesktopShell#1]
       shell.back  [one, v1.3]
@@ -1629,6 +1647,8 @@ system
           usage.latency  [effective, usage-ui#1]
           usage.tools  [effective, usage-ui#1]
     workspace
+      workspace.changed-files  [one, closed: grants-itself]
+        workspace-ui#1  [effective]
       workspace.choices  [one, closed: grants-itself]
         workspace-ui#1  [effective]
       workspace.file-opener  [one, closed: grants-itself]

@@ -28,6 +28,11 @@ export {
 } from './change-keeping.ts'
 export { copyTermsIn, workspaceCopiesSettings } from './copy-terms.ts'
 export {
+  DEFAULT_MENTION_SEARCH_MS,
+  mentionSearchMsOf,
+  workspaceMentionSearchSettings,
+} from './mention-search.ts'
+export {
   outsideFilesIn,
   workspaceOutsideFilesItems,
   workspaceOutsideFilesSettings,

@@ -234,7 +234,7 @@ export async function shown(page, read, { ms = 45_000, open = async () => undefi
 /** Opens a new conversation in the app and answers its message box, once it is there. */
 export async function newConversation(page) {
   await page.getByRole('button', { name: '新建会话' }).first().click()
-  const input = page.getByRole('textbox', { name: '输入消息' })
+  const input = page.getByRole('combobox', { name: '输入消息' })
   await input.waitFor({ state: 'visible', timeout: 30_000 })
   return input
 }

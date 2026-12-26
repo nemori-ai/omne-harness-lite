@@ -401,6 +401,28 @@ function handedOffAnswer(value: Plain): Read<LoopAnswer> {
     : fail('the diagnostic is not text')
 }
 
+function truncatedAnswer(value: Plain): Read<LoopAnswer> {
+  const keys = ['kind', 'consumption', 'source', 'dropped', 'nothingKept']
+  const read = fields(value, keys, 'the answer')
+  if (!('ok' in read)) return read
+  const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
+  if (!('ok' in consumption)) return consumption
+  const source = oneOf(value['source'], CUT_SOURCES, 'the truncation')
+  if (!('ok' in source)) return source
+  const dropped = each(value['dropped'], droppedBlock, 'the list of dropped blocks')
+  if (!('ok' in dropped)) return dropped
+  const nothingKept = value['nothingKept']
+  if (nothingKept !== undefined && nothingKept !== true)
+    return fail('that nothing was kept is said by true alone')
+  return succeed({
+    kind: 'truncated',
+    consumption: consumption.ok,
+    source: source.ok,
+    dropped: dropped.ok,
+    ...(nothingKept === undefined ? {} : { nothingKept }),
+  })
+}
+
 function answer(value: unknown): Read<LoopAnswer> {
   if (!isPlain(value)) return fail('the answer is not an object')
   if (value['kind'] === 'slots') {
@@ -430,22 +452,7 @@ function answer(value: unknown): Read<LoopAnswer> {
     if (!('ok' in caused)) return caused
     return succeed({ kind: 'failed', consumption: consumption.ok, cause: caused.ok, diagnostic })
   }
-  if (value['kind'] === 'truncated') {
-    const read = fields(value, ['kind', 'consumption', 'source', 'dropped'], 'the answer')
-    if (!('ok' in read)) return read
-    const consumption = identity(decodeConsumptionId, value['consumption'], 'the consumption')
-    if (!('ok' in consumption)) return consumption
-    const source = oneOf(value['source'], CUT_SOURCES, 'the truncation')
-    if (!('ok' in source)) return source
-    const dropped = each(value['dropped'], droppedBlock, 'the list of dropped blocks')
-    if (!('ok' in dropped)) return dropped
-    return succeed({
-      kind: 'truncated',
-      consumption: consumption.ok,
-      source: source.ok,
-      dropped: dropped.ok,
-    })
-  }
+  if (value['kind'] === 'truncated') return truncatedAnswer(value)
   if (value['kind'] === 'handed-off') return handedOffAnswer(value)
   if (value['kind'] === 'rejected') {
     const read = fields(value, ['kind', 'consumption', 'reason'], 'the answer')

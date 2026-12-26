@@ -16,7 +16,10 @@ import {
 } from '../../support/release-tree.ts'
 import { lastSpelledAt } from '../../support/tools-flow.ts'
 import { savedClients, sessionRef } from '../../support/protocol-clients.ts'
+import { referenceText } from '@omne-harness/media-protocol'
+import { userMessageId } from '@omne-harness/session-protocol'
 import { digestOf, mediaClientOf } from '../media-access/support.ts'
+import { treeOf } from '../media-intake/support.ts'
 
 type Tree = Readonly<
   | { kind: 'null' }
@@ -201,6 +204,93 @@ it(
           (await strange.session['list-delivered-files']({ tenant, session: sessionRef(session) }))
             .outcome,
         ).toBe('denied')
+
+        const pointing = (name: string, over: object = {}) => ({
+          source: 'media.delivered',
+          identity: referenceText(refs.get(name)!),
+          version: null,
+          shown: `@${name}`,
+          by: 'person',
+          at: null,
+          drafted: false,
+          ...over,
+        })
+        const refs = new Map(
+          listed.body.files.map(({ content }) => {
+            const { name, ref } = toPlain(content) as {
+              name: string
+              ref: Parameters<typeof referenceText>[0]
+            }
+            return [name, ref] as const
+          }),
+        )
+        const asked = { tenant, opening: 'o', recent: [], used: [] }
+        const found = await sessions['search-mentions']({
+          ...asked,
+          session: sessionRef(session),
+          words: 'report',
+        })
+        if (found.outcome !== 'succeeded') throw new Error(JSON.stringify(found))
+        const delivered = found.body.sources.find(({ source }) => source === 'media.delivered')
+        if (delivered?.answer.kind !== 'found') throw new Error(JSON.stringify(found.body))
+        expect(delivered.answer.things).toMatchObject([
+          { name: 'report.html', identity: pointing('report.html').identity, match: 'name-start' },
+          { name: 'report.md', identity: pointing('report.md').identity, match: 'name-start' },
+        ])
+
+        const send = async (to: string, input: string, mention: object) =>
+          sessions['send-input']({
+            tenant,
+            session: sessionRef(to),
+            acceptId: `accept-${input}`,
+            inputId: input,
+            message: treeOf({
+              id: await userMessageId(input),
+              role: 'user',
+              blocks: [
+                {
+                  kind: 'text',
+                  id: 'b1',
+                  visibility: { toHuman: true, toModel: true },
+                  text: `about ${input}`,
+                },
+              ],
+            }),
+            mentions: [mention],
+          } as unknown as Parameters<(typeof sessions)['send-input']>[0])
+        expect(await send(session, 'point-1', pointing('report.md'))).toMatchObject({
+          outcome: 'succeeded',
+        })
+        const said = JSON.stringify(
+          (await historyOf(tree, session)).findLast(({ kind }) => kind === 'message.user')?.payload,
+        )
+        expect(said).toContain('这次对话交付的文件')
+        expect(said).not.toContain('Version one.')
+
+        const second = await tree.cli(['create-session', '--definition', 'coding'])
+        const beside = String(bodyOf(second)['session'])
+        const never = pointing('report.md', {
+          identity: JSON.stringify({
+            storage: 'local',
+            key: 'never',
+            mediaType: 'text/markdown',
+            bytes: '1',
+            digest: `sha256:${'0'.repeat(64)}`,
+          }),
+        })
+        const refused = await send(session, 'point-2', never)
+        expect(refused).toMatchObject({
+          outcome: 'invalid',
+          body: { refused: { code: 'mention-refused', mention: 0, why: 'gone' } },
+        })
+        expect(await send(beside, 'point-3', pointing('report.md'))).toEqual(refused)
+        const theirs = savedClients(tree.port, join(dirname(tree.home), 'other-publisher-reader'))
+        const strangers = await theirs.session['search-mentions']({
+          ...asked,
+          session: sessionRef(session),
+          words: 'report',
+        })
+        expect(strangers.outcome).toBe('denied')
       },
     )
     expect(exit).toBe(0)

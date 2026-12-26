@@ -62,7 +62,7 @@ it('会话打开后，放进来的项按次序排在输入框字段下面那一�
   const first = screen.getByTestId('first')
   expect(first.textContent).toBe(`ses_a|${TENANT}`)
   const row = first.closest('.omne-session-status')
-  const composer = screen.getByRole('textbox', { name: '输入消息' }).closest('form')
+  const composer = screen.getByRole('combobox', { name: '输入消息' }).closest('form')
   expect(row?.closest('form')).toBe(composer)
   expect(row?.nextElementSibling?.getAttribute('data-action')).toBe('none')
   expect([...(row?.children ?? [])].map(child => child.getAttribute('data-testid'))).toEqual([

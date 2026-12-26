@@ -1258,6 +1258,30 @@ describe('a batch of actions on a loop execution record', () => {
     expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(none)))).toEqual({ ok: none })
   })
 
+  it('keeps with a cut that nothing of the reply was kept, and says nothing of it otherwise', () => {
+    const lost: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: {
+        kind: 'truncated',
+        consumption: 'c-1' as ConsumptionId,
+        source: 'stream-broken',
+        dropped: [{ kind: 'text' }],
+        nothingKept: true,
+      },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(lost)))).toEqual({ ok: lost })
+    expect(view([ADOPTED, ...model(1), lost]).cuts).toEqual([
+      {
+        call: 1,
+        source: 'stream-broken',
+        dropped: [{ kind: 'text' }],
+        nothingKept: true,
+        reminded: false,
+      },
+    ])
+  })
+
   it('owes a truncation reminder for each truncated answer until the record says it was written, once', () => {
     const dropped = [{ kind: 'tool-call', name: 'Files' }] as const
     const fed = (call: number, kind: 'truncated' | 'received'): LoopRecordEntry => ({
@@ -1299,6 +1323,7 @@ describe('a batch of actions on a loop execution record', () => {
       { dropped: [{ kind: 'text', name: 'Files' }] },
     ],
     ['dropped blocks that are no list', { dropped: 'thinking' }],
+    ['a claim that something was kept', { nothingKept: false }],
   ])('refuses a truncated answer with %s', (_, wrong) => {
     const answer = { kind: 'truncated', consumption: 'c-1', source: 'output-budget', dropped: [] }
     const entry = { kind: 'fed', call: 1, answer: { ...answer, ...wrong } }

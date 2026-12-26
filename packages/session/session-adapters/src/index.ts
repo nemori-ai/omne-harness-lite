@@ -66,6 +66,7 @@ export {
   type OthersChanged,
   type OthersChangedPorts,
 } from './others-changed.ts'
+export { createPassagesSource, PASSAGES_MENTION_SOURCE } from './passages-source.ts'
 export { historySessionOf } from './history-session.ts'
 export { decodeSessionSlotRef, encodeSessionSlotRef } from './slot-ref.ts'
 export type { SessionSlot, SessionSlotRefFailure } from './slot-ref.ts'

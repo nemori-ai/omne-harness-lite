@@ -23,9 +23,12 @@ const ALLOWED = new Set([
   '@omne-harness/session-diagnostics-protocol',
   '@omne-harness/json-text',
   '@omne-harness/utc-instant',
+  '@codemirror/commands',
+  '@codemirror/state',
+  '@codemirror/view',
 ])
 
-it('只导入客户端装配、外壳契约、共用界面件、SDK 的客户端核心、公开契约、会话的两份协议契约、文件来源的接口与共用纯定义', () => {
+it('只导入客户端装配、外壳契约、共用界面件、SDK 的客户端核心、公开契约、会话的两份协议契约、文件来源的接口、共用纯定义与输入框的编辑器', () => {
   const outside = sources()
     .flatMap(({ text }) => [...text.matchAll(/from '([^']+)'/g)].map(match => match[1] ?? ''))
     .filter(name => !name.startsWith('.'))

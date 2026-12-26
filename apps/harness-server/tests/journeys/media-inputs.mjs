@@ -82,7 +82,7 @@ async function say(d, page, shots, name, text, files = []) {
     await page.locator('input[type=file][aria-label=选择附件]').setInputFiles(files)
     await sleep(2500)
   }
-  await page.getByRole('textbox', { name: '输入消息' }).fill(text)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(text)
   await shots.take(files.length > 0 ? '人带上附件，说出要什么' : '人说出要什么')
   await page.getByRole('button', { name: '发送' }).click()
   await expect(page.getByRole('button', { name: '停止', exact: true })).toBeVisible({

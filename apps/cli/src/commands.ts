@@ -29,7 +29,7 @@ import { hitlCommands } from './hitl-commands.ts'
 import { runReadHistory } from './history-command.ts'
 import { runSearch } from './search-command.ts'
 import { writeLoginState } from './login-state.ts'
-import { openLink, type CallResult, type Link } from './link.ts'
+import { openLink, type CallResult } from './link.ts'
 import { readOptions } from './options.ts'
 import {
   resourceOption,
@@ -44,6 +44,15 @@ import { readSessionOwners, writeSessionOwners } from './session-owners.ts'
 import { seenOf } from './sender-view.ts'
 import { usageCommands } from './usage-command.ts'
 import { attachUploads, readUpload } from './media-command.ts'
+import { mentionsOf, refusedMention } from './mention-option.ts'
+import type {
+  Built,
+  CreatingCommand,
+  ExistingCommand,
+  SessionCommand,
+  Stop,
+  TenantCommand,
+} from './session-command.ts'
 import { tenantCommands } from './tenant-commands.ts'
 import { callsCommand } from './calls-command.ts'
 
@@ -113,55 +122,6 @@ async function runAccount(
   return code
 }
 
-interface SessionContext {
-  readonly newId: () => string
-}
-
-type Stop = Readonly<{ usage: string }> | Readonly<{ local: string }>
-
-type Built = {
-  readonly send: (link: Link) => Promise<CallResult | Stop | undefined>
-  readonly echo: RequestEcho
-  readonly note?: (result: CallResult) => string | null
-}
-
-interface SessionCommandBase<Parsed> {
-  readonly name: string
-  readonly accepted: readonly string[]
-  readonly required: readonly string[]
-  readonly switches?: readonly string[]
-  readonly repeatable?: readonly string[]
-  readonly parse: (
-    values: Option,
-    lists: ReadonlyMap<string, readonly string[]>,
-  ) => Parsed | undefined
-}
-
-interface CreatingCommand<Parsed> extends SessionCommandBase<Parsed> {
-  readonly kind: 'creating'
-  readonly build: (parsed: Parsed, context: SessionContext & { loginTenant: TenantId }) => Built
-}
-
-interface ExistingCommand<Parsed> extends SessionCommandBase<Parsed> {
-  readonly kind: 'existing'
-  readonly target: (parsed: Parsed) => {
-    readonly session: string
-    readonly tenant: TenantId | undefined
-  }
-  readonly build: (parsed: Parsed, context: SessionContext & { owner: TenantId }) => Built
-}
-
-interface TenantCommand<Parsed> extends SessionCommandBase<Parsed> {
-  readonly kind: 'tenant'
-  readonly tenant: (parsed: Parsed) => TenantId | undefined
-  readonly build: (parsed: Parsed, context: SessionContext & { tenant: TenantId }) => Built
-}
-
-type SessionCommand<Parsed> =
-  | CreatingCommand<Parsed>
-  | ExistingCommand<Parsed>
-  | TenantCommand<Parsed>
-
 type Login = Exclude<ReturnType<typeof loadLogin>, { kind: 'exit' }>
 type Prepared =
   | Readonly<{ built: Built; owners: ReadonlyMap<string, string> }>
@@ -213,8 +173,18 @@ function recordCreated(
 const sent = (result: CallResult | Stop | undefined): result is CallResult =>
   result !== undefined && 'kind' in result
 
-function stopped(name: string, stop: Stop | undefined, output: CliOutput): ExitCode {
+function stopped(
+  name: string,
+  stop: Stop | undefined,
+  echo: RequestEcho,
+  output: CliOutput,
+): ExitCode {
   if (stop === undefined) return usageError(output, unrecognized(name))
+  if ('refused' in stop) {
+    const code = report(name, stop.answer, echo, output)
+    output.stderr(`omne ${name}: ${stop.refused}\n`)
+    return code === 0 ? 3 : code
+  }
   if ('usage' in stop) return usageError(output, `omne ${name}: ${stop.usage}\n`)
   return localFailure(output, `omne ${name}: ${stop.local}\n`)
 }
@@ -239,7 +209,7 @@ async function runSession<Parsed>(
   if ('exit' in prepared) return prepared.exit
   const { built, owners } = prepared
   const result = await built.send(loaded.link)
-  if (!sent(result)) return stopped(name, result, output)
+  if (!sent(result)) return stopped(name, result, built.echo, output)
   const code = report(name, result, built.echo, output)
   const note = built.note?.(result) ?? null
   if (note !== null) output.stderr(`omne ${name}: ${note}\n`)
@@ -326,6 +296,7 @@ type InputCommand = ExistingCommand<
   Omit<Targeted, 'controlId'> & {
     text: string
     attach: readonly string[]
+    refs: readonly string[]
     model: string | undefined
     acceptId: string | undefined
     inputId: string | undefined
@@ -341,6 +312,7 @@ const inputCommand = (name: 'send-input' | 'interrupt-input'): InputCommand => (
     '--session',
     '--text',
     '--attach',
+    '--ref',
     '--model',
     '--tenant',
     '--accept-id',
@@ -348,7 +320,7 @@ const inputCommand = (name: 'send-input' | 'interrupt-input'): InputCommand => (
     serverOption,
   ],
   required: ['--session'],
-  repeatable: ['--attach'],
+  repeatable: ['--attach', '--ref'],
   ...(name === 'send-input' ? { switches: ['--after-run'] } : {}),
   parse: (values, lists) => {
     const target = targeted(values)
@@ -362,6 +334,7 @@ const inputCommand = (name: 'send-input' | 'interrupt-input'): InputCommand => (
       tenant: target.tenant,
       text,
       attach,
+      refs: lists.get('--ref') ?? [],
       model,
       acceptId: values.get('--accept-id'),
       inputId: values.get('--input-id'),
@@ -383,8 +356,8 @@ const inputCommand = (name: 'send-input' | 'interrupt-input'): InputCommand => (
       tenant: encodeTenantText(tenant),
     }
     return {
-      // Every file is read before anything is sent; then each is uploaded, a model is selected
-      // under a control identity the accept identity gives, and the message goes last.
+      // Every file is read before anything is sent; then what is pointed at is asked for, each file is
+      // uploaded, a model is selected under a control identity the accept identity gives, and the message goes last.
       send: async link => {
         const files = []
         for (const file of parsed.attach) {
@@ -392,6 +365,9 @@ const inputCommand = (name: 'send-input' | 'interrupt-input'): InputCommand => (
           if (!('file' in read)) return read
           files.push(read)
         }
+        const pointed = await mentionsOf(link, { tenant, session }, parsed.refs, newId)
+        if (!('mentions' in pointed)) return pointed
+        const { mentions } = pointed
         const attached = await attachUploads({ link, tenant, newId }, files)
         if ('stop' in attached) {
           refused = attached.refused
@@ -417,16 +393,18 @@ const inputCommand = (name: 'send-input' | 'interrupt-input'): InputCommand => (
             inputId,
             message,
             ...(seen === null ? {} : { seen }),
+            ...(mentions.length === 0 ? {} : { mentions }),
             ...(parsed.afterRun ? { afterRun: 'yes' as const } : {}),
           },
           messageId,
         )
       },
       echo,
-      note: () => {
+      note: result => {
         if (refused !== null)
           return `the attachment ${refused} was not taken; the input was not sent`
-        return unselected ? 'the model was not selected; the input was not sent' : null
+        if (unselected) return 'the model was not selected; the input was not sent'
+        return refusedMention(result, parsed.refs)
       },
     }
   },
@@ -856,14 +834,16 @@ export const productionCommands: readonly CommandSpec[] = [
   },
   {
     name: 'send-input',
-    usage: '--session <id> [--text <text>] [--attach <file>]... [--model <route>]',
+    usage:
+      '--session <id> [--text <text>] [--attach <file>]... [--ref <path>[:from-to]]... [--model <route>]',
     summary:
-      'Send a user message to a session: words, files (each --attach is uploaded first), or both.',
+      'Send a user message to a session: words, files (each --attach is uploaded first), or both; --ref points at a file or a directory of its workspaces.',
     run: (args, output, environment) => runSession(sendInput, args, output, environment),
   },
   {
     name: 'interrupt-input',
-    usage: '--session <id> [--text <text>] [--attach <file>]... [--model <route>]',
+    usage:
+      '--session <id> [--text <text>] [--attach <file>]... [--ref <path>[:from-to]]... [--model <route>]',
     summary: 'Send an urgent user message: it releases what the run waits for, or is ordinary.',
     run: (args, output, environment) => runSession(interruptInput, args, output, environment),
   },

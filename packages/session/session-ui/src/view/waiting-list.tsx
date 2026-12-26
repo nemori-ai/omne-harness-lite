@@ -22,11 +22,11 @@ function usePutBack({ session, attach }: Pick<LineOf, 'session' | 'attach'>) {
   }
   return {
     ready: () => holder() !== undefined,
-    put({ text, attachments }: Words): boolean {
+    put({ words, attachments }: Words): boolean {
       const shown = holder()
       if (shown === undefined) return false
-      if (attachments.length > 0) attach(session, attachments)
-      shown.putBack(text)
+      attach(session, attachments)
+      shown.putBack(words)
       return true
     },
   }

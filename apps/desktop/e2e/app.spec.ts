@@ -23,7 +23,7 @@ test('注册、发一条消息、看到回复；页面读不到登录 cookie，�
   ])
   await signUp(page)
   await page.getByRole('button', { name: '新建会话' }).click()
-  await page.getByRole('textbox', { name: '输入消息' }).fill('say hello')
+  await page.getByRole('combobox', { name: '输入消息' }).fill('say hello')
   await page.getByRole('button', { name: '发送' }).click()
   await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
     timeout: 30_000,
@@ -147,7 +147,7 @@ test('一轮没收场时退出再打开：这个会话显示在跑、有停止�
   const first = await launchApp()
   await signUp(first.page)
   await first.page.getByRole('button', { name: '新建会话' }).click()
-  await first.page.getByRole('textbox', { name: '输入消息' }).fill(`${HOLD_MARKER} 先别回答`)
+  await first.page.getByRole('combobox', { name: '输入消息' }).fill(`${HOLD_MARKER} 先别回答`)
   await first.page.getByRole('button', { name: '发送' }).click()
   await expect(first.page.getByRole('button', { name: '停止', exact: true })).toBeVisible({
     timeout: 30_000,
@@ -169,7 +169,7 @@ const [THROTTLED, DOWN, REFUSED] = Object.keys(UPSTREAM_FAILURES) as [string, st
 async function failedWith(page: Page, marker: string) {
   await signUp(page)
   await page.getByRole('button', { name: '新建会话' }).click()
-  await page.getByRole('textbox', { name: '输入消息' }).fill(`${marker} 你好`)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(`${marker} 你好`)
   await page.getByRole('button', { name: '发送' }).click()
   const block = page.getByRole('status', { name: '这一轮失败了' })
   await expect(block).toContainText('模型调用没有成功，这一轮没有得到回复。', { timeout: 60_000 })

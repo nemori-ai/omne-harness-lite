@@ -55,3 +55,30 @@ it('waits without asking again while a read further back is under way', () => {
   shown(focus, ['100', '120'], { further: true, load: null })
   expect(focus.read()).toEqual({ session: S, entry: '50' })
 })
+
+it('goes there though the end is being kept in view: that is left before it is shown', () => {
+  const focus = new EntryFocus()
+  focus.set({ session: S, entry: '100' })
+  const steps: string[] = []
+  const Told = () => {
+    const scroller = useRef<HTMLDivElement | null>(null)
+    useShownEntry(S, scroller, ['100'], true, noRun, {
+      further: false,
+      load: null,
+      leaveEnd: () => void steps.push('left'),
+    })
+    return (
+      <div ref={scroller}>
+        <p data-entry="100" />
+      </div>
+    )
+  }
+  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => void steps.push('shown'))
+  render(
+    <EntryFocusContext.Provider value={focus}>
+      <Told />
+    </EntryFocusContext.Provider>,
+  )
+  expect(steps).toEqual(['left', 'shown'])
+  vi.restoreAllMocks()
+})

@@ -13,6 +13,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'PERSON',
     'ROOT_PATH',
     'SHARED_SETTINGS',
+    'STILL_CHANGING',
     'WRITE_BOUNDS',
     'actingIn',
     'aheadOf',

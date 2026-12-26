@@ -5,12 +5,13 @@ import {
   TURN_MS,
   plain,
   sameHistory,
+  settled,
   signedIn,
   waitArrivals,
   type Cell,
   type CellTools,
 } from './cell.ts'
-import { chatAgain, historyMatches, lines, settled, toolRunning } from './cells-g.ts'
+import { chatAgain, historyMatches, lines, toolRunning } from './cells-g.ts'
 
 const DIGITS = Array.from({ length: 400 }, (_, index) => String(index % 10)).join('')
 

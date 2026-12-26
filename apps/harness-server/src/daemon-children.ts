@@ -215,5 +215,6 @@ export async function stopChild(child: Child, deadlineMs: number): Promise<Child
     }
   }
   const report = await withDeadline(child.shutdown, 0)
-  return report === undefined ? { overall: 'incomplete' } : { overall: 'settled', report }
+  if (report === undefined) return { overall: 'incomplete' }
+  return { overall: report['overall'] === 'settled' ? 'settled' : 'incomplete', report }
 }

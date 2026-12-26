@@ -607,3 +607,42 @@ it('of the files out of sight only the last few stay read; one with something ty
   inSight.mockRestore()
   vi.unstubAllGlobals()
 })
+
+it.each([
+  ['a document', 'a.md', '# one\n\ntwo\n\nthree\n', '.omne-prose'],
+  ['what a plugin draws', 'a.excalidraw', '{\n"a": 1\n}\n', '.drawn'],
+  ['a table', 'a.csv', 'a,b\n1,2\n3,4\n', 'table'],
+])(
+  'taken to its lines, %s is turned to the text and stops there; that is not kept, and the person can turn it back',
+  async (_what, name, content, drawn) => {
+    const { viewer, kept, plug } = await world()
+    await plug('art', drawing('drawn'))
+    const source = memorySource(name, '', encode(content))
+    const at = (goTo?: object) => (
+      <>{viewer.draw({ source, actions: <i />, ...(goTo && { goTo: goTo as never }) })}</>
+    )
+    const page = render(at())
+    await waitFor(() => expect(document.querySelector(drawn)).not.toBeNull())
+    page.rerender(at({ from: 2, to: 3, turn: {} }))
+    await waitFor(() => expect(document.querySelectorAll('.omne-code-lit')).toHaveLength(2))
+    expect(document.querySelector(drawn)).toBeNull()
+    expect(kept()).toBeNull()
+    fireEvent.keyDown(screen.getByRole('button', { name: '用别的打开' }), { key: 'Enter' })
+    const [other] = (await screen.findAllByRole('menuitemradio')).filter(
+      item => item.getAttribute('aria-checked') === 'false',
+    )
+    fireEvent.click(other!)
+    await waitFor(() => expect(document.querySelector(drawn)).not.toBeNull())
+    page.rerender(at({ from: 3, to: 3, turn: {} }))
+    await waitFor(() => expect(document.querySelectorAll('.omne-code-lit')).toHaveLength(1))
+  },
+)
+
+it('what is no text is not turned, whatever lines are asked for', async () => {
+  const { viewer } = await world()
+  const source = memorySource('a.png', '', new Uint8Array([137, 80, 0, 1]))
+  render(<>{viewer.draw({ source, goTo: { from: 1, to: 1, turn: {} } })}</>)
+  await act(() => new Promise(done => setTimeout(done, 40)))
+  expect(document.body.textContent).toContain('a.png')
+  expect(document.querySelector('.omne-media-code')).toBeNull()
+})

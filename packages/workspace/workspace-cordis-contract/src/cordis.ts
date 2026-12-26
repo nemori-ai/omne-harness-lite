@@ -9,6 +9,7 @@ import type {
   WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
+  WorkspaceNames,
   WorkspaceSources,
 } from '@omne-harness/workspace-contract'
 
@@ -100,6 +101,7 @@ export abstract class WorkspaceContentsService extends Service implements Worksp
   /** What is told here is heard in this process only; the assembly carries it to the others. */
   abstract readonly news: WorkspaceFileNews
   abstract readonly changes: WorkspaceFileChanges<unknown>
+  abstract readonly names: WorkspaceNames<unknown>
 }
 export const workspaceContentsKey = WorkspaceContentsService.provide
 

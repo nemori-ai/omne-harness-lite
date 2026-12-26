@@ -1,13 +1,16 @@
 import {
+  defineFunctionPoint,
   defineKeyedPoint,
   definePoint,
   defineRenderPoint,
   type ClientGuestForm,
+  type FunctionPoint,
   type KeyedPoint,
   type Point,
   type PointCodec,
   type RenderPoint,
 } from '@omne-harness/shell-contract'
+import type { SaidMention } from './model/said-mentions.ts'
 import type { BlockRead } from './model/block-reads.ts'
 
 export type SessionSubject = Readonly<{ session: string }>
@@ -107,6 +110,96 @@ export const sessionAgentSideForm: ClientGuestForm = {
     if (declared !== undefined && declared !== anchor)
       throw new Error('The agent tab does not match the declared definition.')
     return { id, order, label, render, anchor }
+  },
+}
+
+export const SESSION_MENTION_OPEN = 'session.mention-open'
+
+export type MentionOpened = 'opened' | 'gone' | 'cannot'
+type MentionGiven = Readonly<{ tenant: string; session: string; mention: SaidMention }>
+export type FileCopy = Readonly<{
+  name: string
+  bytes: number
+  read: (to?: number) => Promise<Uint8Array>
+}>
+export type MentionOpener = Readonly<{
+  open: (given: MentionGiven) => Promise<MentionOpened>
+  copy?: (given: MentionGiven) => Promise<FileCopy | null>
+}>
+
+const saidAs = (says: string) => ({ shape: { kind: 'text' }, says }) as const
+const MENTION_GIVEN = [
+  {
+    name: 'given',
+    shape: {
+      kind: 'object',
+      fields: {
+        tenant: saidAs('the tenant now shown'),
+        session: saidAs('the session the message is in'),
+        mention: {
+          shape: { kind: 'json' },
+          says: 'what was pointed at: source, identity, version, shown, at, lines',
+        },
+      },
+    },
+  },
+] as const
+
+export const sessionMentionOpen: FunctionPoint<MentionOpener> = defineFunctionPoint({
+  name: SESSION_MENTION_OPEN,
+  title: '打开点名的东西',
+  summary:
+    'Opens what a person pointed at in a message, when they press it there: one opener for each source of such things.',
+  key: 'the name of the source, as it is on session.mention-sources of the server',
+  gives: 'the tenant, the session and the mention: source, identity, version, shown, lines',
+  onError: 'the person is told that this kind cannot be opened now',
+  trial:
+    'Publish it, point at something of that source in a message and send it, then press it in the conversation: it opens.',
+  example: [
+    '{"point":"session.mention-open","key":"<plugin>.notes","module":"open.js","export":"opener"}',
+    'open.js:',
+    'export const opener = () => ({',
+    "  open: async ({ mention }) => (mention.identity === '' ? 'gone' : 'opened') })",
+  ].join('\n'),
+  functions: {
+    open: {
+      shape: {
+        kind: 'function',
+        takes: MENTION_GIVEN,
+        gives: {
+          kind: 'opaque',
+          name: "a Promise of 'opened', 'gone' or 'cannot'",
+          says: "'gone' also when it may not be seen",
+        },
+      },
+      says: 'opens it as it is now',
+    },
+    copy: {
+      optional: true,
+      shape: {
+        kind: 'function',
+        takes: MENTION_GIVEN,
+        gives: {
+          kind: 'opaque',
+          name: 'a Promise of { name, bytes, read }, or of null',
+          says: 'read(to?) answers a Uint8Array of what is in it now, and throws when that cannot be read; null for what is no one file',
+        },
+      },
+      says: 'what a file has in it now, so that the person can send a copy of it instead of pointing at it',
+    },
+  },
+})
+
+export const sessionMentionOpenForm: ClientGuestForm = {
+  takes: sessionMentionOpen.contract.item.shape,
+  example: sessionMentionOpen.contract.example,
+  trial: sessionMentionOpen.contract.trial,
+  form(given) {
+    const { open, copy } = (given ?? {}) as Readonly<Record<string, unknown>>
+    if (typeof open !== 'function') throw new Error('An opener needs a function open.')
+    if (copy !== undefined && typeof copy !== 'function')
+      throw new Error('What an opener copies with is a function.')
+    return { open, ...(copy === undefined ? {} : { copy }) }
   },
 }
 

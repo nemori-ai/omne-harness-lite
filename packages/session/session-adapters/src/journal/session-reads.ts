@@ -18,8 +18,8 @@ import {
 export type ReachQuestion = Readonly<{
   execution: AgentExecutionId
   sources: readonly string[]
-  /** The entries of the execution as the journal holds them: Session consumes those Tool delivered. */
-  entries: readonly AgentJournalEntry[]
+  /** The entries of the execution past a position, the closed ones read back; null when one does not read. */
+  entriesAfter(position: number): readonly AgentJournalEntry[] | null
 }>
 
 /** What the journal asks of Session's log: where its inputs came from, and whether named sources can still bring one. */
@@ -76,14 +76,24 @@ export function provenanceOf(
   return succeed(provenance)
 }
 
-// A closed entry is a hole in the list: it was consumed before it closed.
-const through = (entries: ReachQuestion['entries'], producer: 'tool' | 'model'): string =>
-  String(
-    entries.findLastIndex(
-      (entry: AgentJournalEntry | undefined) =>
-        entry?.kind === 'received' && entry.delivery.producer === producer,
-    ) + 1,
+type Producer = 'tool' | 'model'
+const CHANNEL = { tool: 'tool-received', model: 'model-received' } as const
+
+// Agent may be done with an entry, and close it, before Session consumed it: only the position tells.
+function through(
+  snapshot: WorkSnapshot,
+  { execution, entriesAfter }: ReachQuestion,
+  producer: Producer,
+): string | null {
+  const consumed = snapshot.entriesProgress?.find(
+    item => item.execution === String(execution) && item.channel === CHANNEL[producer],
   )
+  const from = Number(consumed?.position ?? 0)
+  const last = entriesAfter(from)?.findLastIndex(
+    entry => entry.kind === 'received' && entry.delivery.producer === producer,
+  )
+  return last === undefined ? null : String(last < 0 ? 0 : from + last + 1)
+}
 
 export function reachOf(
   snapshot: WorkSnapshot | null,
@@ -91,11 +101,16 @@ export function reachOf(
   sources: Readonly<{ background: InputSourceName; live: readonly InputSourceName[] }>,
 ): Outcome<SourceReachAnswer, Failure> {
   if (snapshot === null) return fail(unreadable('the session holds no work state'))
+  const named = (source: InputSourceName) => question.sources.includes(source)
+  const tool = named(sources.background) ? through(snapshot, question, 'tool') : '0'
+  const model = sources.live.some(named) ? through(snapshot, question, 'model') : '0'
+  if (tool === null || model === null)
+    return fail(unreadable('an entry of the execution is not readable'))
   const judged = judgeSourceReach({
     snapshot,
     execution: String(question.execution),
-    toolEntriesThrough: through(question.entries, 'tool'),
-    modelEntriesThrough: through(question.entries, 'model'),
+    toolEntriesThrough: tool,
+    modelEntriesThrough: model,
     named: question.sources,
     ...sources,
   })

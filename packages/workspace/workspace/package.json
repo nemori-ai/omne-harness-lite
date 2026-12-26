@@ -32,6 +32,8 @@
   "dependencies": {
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/line-changes": "workspace:*",
+    "@omne-harness/text-search": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
     "@omne-harness/workspace-contract": "workspace:*"
   },
   "devDependencies": {

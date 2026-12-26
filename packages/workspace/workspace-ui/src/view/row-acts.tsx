@@ -9,8 +9,10 @@ import {
   InlineConfirm,
   Input,
   MoreIcon,
+  PointMenu,
+  type MenuPoint,
 } from '@omne-harness/ui-kit'
-import { useRef, useState, type FocusEvent } from 'react'
+import { useRef, useState, type FocusEvent, type ReactNode } from 'react'
 import { nameOf, type FileRoot, type TreeRow } from '../model/file-tree.ts'
 import type { ActedEntry, ActKind, Asked, TreeActs } from '../model/tree-acts.ts'
 
@@ -105,23 +107,116 @@ export function MakeButton({
   )
 }
 
-export function RowActs({
+export function MenuAt({
+  at,
+  name,
+  onShut,
+  children,
+}: Readonly<{
+  at: MenuPoint
+  name: string
+  onShut: () => void
+  children: (begin: (chosen: () => void) => () => void) => ReactNode
+}>) {
+  const chosen = useRef<(() => void) | null>(null)
+  const [isOpen, setOpen] = useState(true)
+  return (
+    <PointMenu
+      open={isOpen}
+      at={at}
+      label={`「${name}」能做的`}
+      onClose={() => setOpen(false)}
+      onClosed={() => {
+        onShut()
+        chosen.current?.()
+      }}
+    >
+      {children(begin => () => {
+        chosen.current = begin
+      })}
+    </PointMenu>
+  )
+}
+
+function ActItems({
   acted: { root, path, entry },
+  begin,
+  ask,
+  arm,
+}: Readonly<{
+  acted: Acted
+  begin: (chosen: () => void) => () => void
+  ask: RowDoing['ask']
+  arm: () => void
+}>) {
+  const choose = (kind: ActKind) => begin(() => ask(kind, root, path, entry))
+  return (
+    <>
+      {entry === null || entry.kind === 'directory' ? (
+        <DropdownMenuItem onSelect={choose('make')}>新建目录</DropdownMenuItem>
+      ) : null}
+      {entry === null ? null : (
+        <>
+          <DropdownMenuItem onSelect={choose('rename')}>改名</DropdownMenuItem>
+          <DropdownMenuItem onSelect={choose('move')}>移动到…</DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={begin(() => {
+              ask('remove', root, path, entry)
+              arm()
+            })}
+          >
+            删除
+          </DropdownMenuItem>
+        </>
+      )}
+    </>
+  )
+}
+
+export type AskedAt = Readonly<{
+  at: MenuPoint
+  first: ((begin: (chosen: () => void) => () => void) => ReactNode) | null
+  shut: () => void
+}>
+
+export function RowActs({
+  acted,
   tabIndex,
   doing,
-}: Readonly<{ acted: Acted; tabIndex: number; doing: RowDoing }>) {
+  askedAt,
+}: Readonly<{ acted: Acted; tabIndex: number; doing: RowDoing; askedAt: AskedAt | null }>) {
+  const { root, path, entry } = acted
   const { acts, ask, go } = doing
   const more = useRef<HTMLButtonElement>(null)
   // The menu holds the focus until it has shut: what was chosen in it begins only then.
   const chosen = useRef<(() => void) | null>(null)
   const [round, setRound] = useState(0)
   const name = nameOf(path)
-  const choose = (kind: ActKind) => () => {
-    chosen.current = () => ask(kind, root, path, entry)
+  const begin = (next: () => void) => () => {
+    chosen.current = next
   }
   const { asked } = acts
   const isRemoving =
     asked?.kind === 'remove' && asked.isBusy && asked.root === root && asked.path === path
+  const isBusy = asked?.isBusy === true
+  const menuAt = (arm: () => void): ReactNode =>
+    askedAt === null ? null : (
+      <MenuAt
+        key={`${String(askedAt.at.x)} ${String(askedAt.at.y)}`}
+        at={askedAt.at}
+        name={entry === null ? root.name : name}
+        onShut={askedAt.shut}
+      >
+        {next => (
+          <>
+            {askedAt.first?.(next)}
+            {isBusy ? null : <ActItems acted={acted} begin={next} ask={ask} arm={arm} />}
+          </>
+        )}
+      </MenuAt>
+    )
   return (
     <span
       className="workspace-file-acts"
@@ -129,7 +224,10 @@ export function RowActs({
       aria-label={`「${entry === null ? root.name : name}」能做的`}
     >
       {entry === null ? (
-        <MakeButton root={root} path={path} tabIndex={tabIndex} doing={doing} />
+        <>
+          <MakeButton root={root} path={path} tabIndex={tabIndex} doing={doing} />
+          {menuAt(() => undefined)}
+        </>
       ) : (
         <InlineConfirm
           key={round}
@@ -141,46 +239,33 @@ export function RowActs({
           onConfirm={() => void go().then(() => setRound(round + 1))}
           restFocus={more}
           rest={arm => (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton
-                  ref={more}
-                  label={`${name} 能做的操作`}
-                  size="icon-compact"
-                  tabIndex={tabIndex}
-                  disabled={asked?.isBusy === true}
-                >
-                  <MoreIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                onCloseAutoFocus={event => {
-                  if (chosen.current === null) return
-                  event.preventDefault()
-                  chosen.current()
-                  chosen.current = null
-                }}
-              >
-                {entry.kind === 'directory' ? (
-                  <DropdownMenuItem onSelect={choose('make')}>新建目录</DropdownMenuItem>
-                ) : null}
-                <DropdownMenuItem onSelect={choose('rename')}>改名</DropdownMenuItem>
-                <DropdownMenuItem onSelect={choose('move')}>移动到…</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onSelect={() => {
-                    chosen.current = () => {
-                      ask('remove', root, path, entry)
-                      arm()
-                    }
+            <>
+              {menuAt(arm)}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <IconButton
+                    ref={more}
+                    label={`${name} 能做的操作`}
+                    size="icon-compact"
+                    tabIndex={tabIndex}
+                    disabled={isBusy}
+                  >
+                    <MoreIcon aria-hidden="true" />
+                  </IconButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  onCloseAutoFocus={event => {
+                    if (chosen.current === null) return
+                    event.preventDefault()
+                    chosen.current()
+                    chosen.current = null
                   }}
                 >
-                  删除
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                  <ActItems acted={acted} begin={begin} ask={ask} arm={arm} />
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </>
           )}
         />
       )}

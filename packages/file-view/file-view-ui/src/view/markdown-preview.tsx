@@ -1,9 +1,10 @@
 import { PreviewTools } from './preview-tools.tsx'
 import { Prose } from '@omne-harness/ui-kit'
-import { useMemo } from 'react'
+import { useMemo, useRef } from 'react'
 import { isFileLink, readingCopy } from '../model/preview-document.ts'
 import { decodedText } from './decoded.ts'
 import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
+import { useChosenReading } from './use-chosen-reading.ts'
 import type { WholeViewProps } from './whole-view.ts'
 
 const WEB = /^https?:\/\//i
@@ -27,8 +28,10 @@ function printCopy(bytes: Uint8Array): string {
 }
 
 /** A Markdown file drawn as a reply is: headings, code, tables, diagrams and pictures, from the web or embedded. */
-export function MarkdownPreview({ bytes, file: { name }, follow, host }: WholeViewProps) {
+export function MarkdownPreview({ bytes, file: { name }, follow, choose, host }: WholeViewProps) {
   const text = useMemo(() => decodedText(bytes), [bytes])
+  const article = useRef<HTMLElement>(null)
+  useChosenReading(article, text, choose)
   const exporting = usePdfExport(host.printDocument)
   const onLink = useMemo(
     () =>
@@ -52,7 +55,7 @@ export function MarkdownPreview({ bytes, file: { name }, follow, host }: WholeVi
         </PreviewTools>
       )}
       {exporting.receipt}
-      <article aria-label={name} className="omne-media-markdown">
+      <article ref={article} aria-label={name} className="omne-media-markdown">
         <Prose text={text} embeddedImages codeWhole onLink={onLink} />
       </article>
     </>

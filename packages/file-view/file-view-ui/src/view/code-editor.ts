@@ -29,8 +29,9 @@ import {
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { indentOf, type Splice } from '../model/file-text.ts'
+import type { Chosen } from '../view-point.ts'
 import { drawNow, heldPlace, hold } from './held-place.ts'
-import { codeMarks, freshLines, markLines, type CodeMarks } from './code-marks.ts'
+import { codeMarks, freshLines, lightUpLines, markLines, type CodeMarks } from './code-marks.ts'
 
 const KEYWORD = 'var(--omne-code-keyword)'
 const LITERAL = 'var(--omne-code-literal)'
@@ -72,7 +73,8 @@ const LOOK = EditorView.theme({
     backgroundColor: 'transparent',
     border: 'none',
   },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
+  '.cm-selectionBackground': { backgroundColor: 'var(--omne-hover)' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
     backgroundColor: 'var(--omne-selection)',
   },
   '.cm-selectionMatch, .cm-searchMatch': { backgroundColor: 'var(--omne-hover)' },
@@ -82,8 +84,11 @@ const LOOK = EditorView.theme({
     backgroundColor: 'var(--omne-surface-overlay)',
     borderColor: 'var(--omne-line-subtle)',
   },
-  '.cm-activeLine': { backgroundColor: 'transparent' },
-  '&.cm-focused .cm-activeLine': { backgroundColor: 'var(--omne-surface-panel-soft)' },
+  '.cm-activeLine:not(.omne-code-lit)': { backgroundColor: 'transparent' },
+  '.cm-activeLine.omne-code-lit': { backgroundColor: 'var(--omne-good-fill)' },
+  '&.cm-focused:not(.omne-code-chosen) .cm-activeLine:not(.omne-code-lit)': {
+    backgroundColor: 'var(--omne-surface-panel-soft)',
+  },
   '.cm-cursor': {
     borderLeftColor: 'var(--omne-accent)',
     borderLeftWidth: 'var(--omne-rule-width)',
@@ -139,6 +144,8 @@ export type EditorHands = Readonly<{
   openOverlap: (id: number) => void
 }>
 
+export type ChooseLines = (chosen: Chosen | null) => void
+
 export type TextPlace = Readonly<{
   text: () => string
   /** Puts in what others did. The person's caret stays with its text, and the line they look at stays where it is. */
@@ -156,6 +163,7 @@ export type CodeEditor = TextPlace &
      * were on the screen, with room over the first one if need be. Only the top, when just read, is pushed down. */
     lowered: (by: number) => void
     bringIntoSight: (at: number) => void
+    stopAt: (lines: Readonly<{ from: number; to: number }>) => void
     focus: () => void
     destroy: () => void
   }>
@@ -202,6 +210,48 @@ function handed({ typed, composing }: EditorHands): Extension {
     }),
   ]
 }
+
+const choosing = (choose: ChooseLines): Extension =>
+  EditorView.updateListener.of(({ docChanged, selectionSet, state, startState }) => {
+    if (!docChanged && !selectionSet) return
+    const { from, to, empty } = state.selection.main
+    if (empty) return startState.selection.main.empty ? undefined : choose(null)
+    const [first, last] = [state.doc.lineAt(from), state.doc.lineAt(to)]
+    const end = to === last.from && last.number > first.number ? last.number - 1 : last.number
+    choose({ text: state.sliceDoc(from, to), lines: { from: first.number, to: end } })
+  })
+
+function chooseLines(view: EditorView, from: number, to: number): void {
+  const [first, last] = [view.lineBlockAt(from), view.lineBlockAt(to)]
+  const isDown = first.from <= last.from
+  const after = (at: number): number => Math.min(view.state.doc.length, at + 1)
+  view.dispatch({
+    selection: isDown
+      ? { anchor: first.from, head: after(last.to) }
+      : { anchor: after(first.to), head: last.from },
+  })
+}
+
+const numbers = lineNumbers({
+  domEventHandlers: {
+    mousedown: (view, line, event) => {
+      if ((event as MouseEvent).button !== 0) return false
+      const { from } = line
+      chooseLines(view, from, from)
+      view.focus()
+      const move = ({ clientY }: MouseEvent): void =>
+        chooseLines(view, from, view.lineBlockAtHeight(clientY - view.documentTop).from)
+      const leave = (): void => {
+        window.removeEventListener('mousemove', move)
+        window.removeEventListener('mouseup', leave)
+      }
+      window.addEventListener('mousemove', move)
+      window.addEventListener('mouseup', leave)
+      event.preventDefault()
+      return true
+    },
+  },
+})
 
 const following =
   (changes: ChangeSet, splices: readonly Splice[]) =>
@@ -258,12 +308,17 @@ const PADDING_PX = 4
 const roomOver = (height: number): Extension =>
   EditorView.contentAttributes.of({ style: `padding-top: ${String(PADDING_PX + height)}px` })
 
+const chosenHere = EditorView.editorAttributes.of(({ state }) =>
+  state.selection.main.empty ? null : { class: 'omne-code-chosen' },
+)
+
 const labelled = (name: string): Extension =>
   EditorView.contentAttributes.of({ 'aria-label': name })
 
 const BASE: Extension = [
-  lineNumbers(),
+  numbers,
   drawSelection(),
+  chosenHere,
   codeFolding(),
   foldGutter(),
   search({ top: true }),
@@ -278,6 +333,7 @@ export function openCode(
   parent: HTMLElement,
   code: OpenedCode,
   hands: EditorHands | null = null,
+  choose: ChooseLines = () => undefined,
 ): CodeEditor {
   const [language, label] = [new Compartment(), new Compartment()]
   const [wrapping, access] = [new Compartment(), new Compartment()]
@@ -292,6 +348,7 @@ export function openCode(
       extensions: [
         BASE,
         label.of(labelled(name)),
+        choosing(choose),
         ...(hands === null
           ? []
           : [
@@ -355,6 +412,17 @@ export function openCode(
     bringIntoSight: at => {
       const { height } = view.scrollDOM.getBoundingClientRect()
       view.dispatch({ effects: EditorView.scrollIntoView(at, { yMargin: height / 3 }) })
+    },
+    stopAt: ({ from, to }) => {
+      const { doc } = view.state
+      const [first, last] = [from, to].map(line => doc.line(Math.min(Math.max(1, line), doc.lines)))
+      if (first === undefined || last === undefined) return
+      view.dispatch({
+        effects: [
+          EditorView.scrollIntoView(first.from, { y: 'center' }),
+          lightUpLines(first.from, last.to),
+        ],
+      })
     },
     focus: () => view.focus(),
     destroy: () => {

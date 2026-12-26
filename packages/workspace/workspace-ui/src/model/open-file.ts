@@ -21,7 +21,7 @@ import type { WatchInstance } from './shared-watch.ts'
 export type OpenedFile =
   | Readonly<{ kind: 'opened' }>
   | Readonly<{ kind: 'overtaken' }>
-  | Readonly<{ kind: 'not-opened'; reason: string }>
+  | Readonly<{ kind: 'not-opened'; reason: string; isGone?: true }>
 
 /** Opens a file of a root in the place where files are shown. `apart`: what is left of an earlier one there. */
 export type FileOpener = (
@@ -191,7 +191,9 @@ export function createFileOpener(
     if (mine !== latest) return { kind: 'overtaken' }
     const isLeft = answer.kind === 'gone' && hasDraft(identityOf(file, apart))
     if (answer.kind !== 'read' && !isLeft)
-      return notOpened(answer.kind === 'gone' ? '它已经不在了' : answer.reason)
+      return answer.kind === 'gone'
+        ? { kind: 'not-opened', reason: '它已经不在了', isGone: true }
+        : notOpened(answer.reason)
     const tab = tabFor(within, path)
     const first = answer.kind === 'read' ? answer.value : 'gone'
     const source =
@@ -201,7 +203,7 @@ export function createFileOpener(
       () => (tab.apart === null ? given.seen(tab.file) : undefined),
       () => ({ within: tab.within, path: tab.file.path }),
     )
-    const mention = () => (tab.apart === null ? mentionedFile(tab.file) : null)
+    const mention = () => (tab.apart === null ? mentionedFile(tab.file, tab.within.name) : null)
     const isShown = open({ source, ask, mention }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }

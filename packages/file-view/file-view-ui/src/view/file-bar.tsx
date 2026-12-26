@@ -66,6 +66,7 @@ export function FileBar({
   setTools,
   openWith,
   actions,
+  point,
   keeping,
 }: Readonly<{
   bar: RefObject<HTMLDivElement | null>
@@ -74,6 +75,7 @@ export function FileBar({
   setTools: (place: HTMLElement | null) => void
   openWith: ReactNode
   actions: ReactNode
+  point: ReactNode
   keeping: ReactNode
 }>) {
   const isNarrow = useNarrow(bar, keeping !== null)
@@ -96,6 +98,7 @@ export function FileBar({
           {facts.remark}
         </span>
       )}
+      {point}
       {isNarrow ? <Folded>{tools}</Folded> : tools}
       {keeping}
     </div>

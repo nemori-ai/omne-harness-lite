@@ -4,6 +4,7 @@ import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { Mention } from '@omne-harness/session-contract'
 import {
   MENTION_SAYS_MOST,
+  mentionSourceName,
   SESSION_MENTION_SOURCES_POINT,
   SessionMentionSourcesService,
   type MentionGiven,
@@ -41,6 +42,7 @@ const given: MentionHost['given'] = async ({ tenant, session }, signal) => ({
   tenant,
   session,
   roots,
+  missing: [],
   signal,
 })
 
@@ -110,7 +112,7 @@ it('asks the source that knows the thing, as the session and not as the person w
     inject: ['sessionMentionSources'],
     apply: (ctx: Context) =>
       ctx.sessionMentionSources.register(
-        'notes',
+        mentionSourceName('notes'),
         source({ check: asked, write: async () => '便签 1。\n  第二行\r\u2028第三行' }),
       ),
   })
@@ -121,6 +123,7 @@ it('asks the source that knows the thing, as the session and not as the person w
       tenant: T1,
       session: 's',
       roots,
+      missing: [],
       signal: expect.any(AbortSignal) as AbortSignal,
     },
     mention,
@@ -216,4 +219,8 @@ it('its example is a source that works', async () => {
   }
   await put('notes', made.source())
   expect(await check()).toEqual({ kind: 'here', version: null, says: '便签 1。' })
+})
+
+it.each(['', 'Notes', 'notes.', 'a.b.c', 'a b'])('%j is no name of a source', name => {
+  expect(() => mentionSourceName(name)).toThrow(TypeError)
 })

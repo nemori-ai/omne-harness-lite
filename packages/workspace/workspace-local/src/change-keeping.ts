@@ -1,9 +1,5 @@
-import {
-  evaluateSettings,
-  SettingDefinitionsSchema,
-  type SettingDefinitions,
-} from '@omne-harness/settings'
-import { onlyView } from './setting-view.ts'
+import { SettingDefinitionsSchema, type SettingDefinitions } from '@omne-harness/settings'
+import { numberIn } from './setting-view.ts'
 
 const DAY_MS = 24 * 60 * 60 * 1_000
 const DAYS = 14
@@ -48,11 +44,6 @@ export const workspaceChangeKeepingSettings: SettingDefinitions = SettingDefinit
 
 /** How long the changes are kept as a settings read says. Null: the read does not carry a value of it. */
 export function changeKeepMsOf(basis: unknown): number | null {
-  const view = onlyView(basis)
-  if (view === null) return null
-  const evaluated = evaluateSettings({ definition: view.definition, sources: view.state?.sources })
-  if (evaluated.kind !== 'complete') return null
-  const entry = evaluated.entries.find(item => item.itemId === ITEM)
-  const days = entry?.value.kind === 'value' ? entry.value.value : undefined
-  return typeof days === 'number' ? days * DAY_MS : null
+  const days = numberIn(basis, ITEM)
+  return days === null ? null : days * DAY_MS
 }

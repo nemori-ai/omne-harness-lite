@@ -79,7 +79,7 @@ export function ComposerActionSlot({
     focused.current = false
     const active = document.activeElement
     if (active === element || active === document.body || active === null)
-      element.form?.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.focus()
+      element.form?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus()
   }, [sending, disabled])
   return (
     <>

@@ -1,6 +1,7 @@
 import { OFFICIAL_LOOP_NAME, OFFICIAL_LOOP_NAMES } from '@omne-harness/agent-contract'
 import { REASONING_EFFORTS } from '@omne-harness/model-contract'
 import { fail, type Outcome, succeed } from '@omne-harness/operation-result'
+import { commandControlOf } from '@omne-harness/session-contract'
 import {
   type Asker,
   type Candidate,
@@ -162,7 +163,7 @@ function operation<P>(
 }
 
 /** The control identity of the operation a command asks for: the same accepted input asks it again, and is recalled. */
-const controlOf = (naming: Naming): string => `command:${naming.request}`
+const controlOf = (naming: Naming): string => commandControlOf(naming.request)
 
 function takers<P>(ports: SessionCommandPorts<P>): Readonly<Record<string, Take<P>>> {
   return {

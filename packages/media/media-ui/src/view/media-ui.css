@@ -48,6 +48,10 @@
   .omne-media-chip-status {
     color: var(--omne-ink-muted);
   }
+  .omne-media-outside {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   .omne-media-chip[data-state='failed'] .omne-media-chip-status {
     color: var(--omne-danger-ink);
   }

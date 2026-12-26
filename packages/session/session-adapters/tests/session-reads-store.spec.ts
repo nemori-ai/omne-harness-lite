@@ -123,7 +123,11 @@ describe('the sources of a batch, read from the store (AG-61)', () => {
 
 describe('whether named sources still reach, read from the store (SE-46)', () => {
   const at = ok(decodeAgentExecutionId('execution-1'))
-  const question = (sources: readonly string[]) => ({ execution: at, sources, entries: [] })
+  const question = (sources: readonly string[]) => ({
+    execution: at,
+    sources,
+    entriesAfter: () => [],
+  })
 
   it('judges the background and the live source by the names registered now', async () => {
     const { storage } = storeAnswering(null)

@@ -1,17 +1,13 @@
 import type { KeyPress, Reader } from '@omne-harness/shell-contract'
-import { Button, GlideMenu, reachable, Textarea } from '@omne-harness/ui-kit'
 import {
   createContext,
-  Fragment,
   useContext,
   useEffect,
-  useLayoutEffect,
   useId,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
   type RefObject,
@@ -34,10 +30,36 @@ import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
 import { Attached } from './given-back.tsx'
 import { callOpen } from '../model/live-call.ts'
+import { useThingDrops } from './thing-drops.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { LookingChip, useLookingAt } from './looking-chip.tsx'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
+import {
+  isBlank,
+  isFull,
+  mentionsIn,
+  NO_WORDS,
+  rewritten,
+  TOO_MANY,
+  wordsOf,
+  type Words,
+} from '../model/words.ts'
+import type { MentionMenu } from '../model/mention-finder.ts'
+import { Blocked, Menu, optionId } from './composer-menu.tsx'
+import {
+  MentionList,
+  mentionKeyOf,
+  selectedRow,
+  useMentionFinder,
+  useRowInSight,
+} from './mention-picker.tsx'
+import { useChipChecks, type CheckChips } from './chip-checks.ts'
+import { useChipMenu } from './chip-menu.tsx'
+import { DraftNotes, useKeptDraft } from './kept-draft.tsx'
+import type { WordsEditor } from './words-editor.ts'
+import { MovedThings } from './moved-things.tsx'
+import { isReachable, WordsField } from './words-field.tsx'
 
 const KEYS: Readonly<Record<string, AssistKey>> = {
   ArrowUp: 'up',
@@ -85,99 +107,6 @@ function useRefusals(state: Open, helper: ComposerHelper | null): void {
   }, [state.inputs, helper])
 }
 
-function Marks({ text, assist }: { readonly text: string; readonly assist: Assist }) {
-  const parts: ReactNode[] = []
-  let at = 0
-  for (const mark of assist.marks) {
-    if (mark.from < at) continue
-    parts.push(text.slice(at, mark.from))
-    parts.push(
-      <mark key={mark.from} data-tone={mark.tone} title={mark.label}>
-        {text.slice(mark.from, mark.to)}
-      </mark>,
-    )
-    at = mark.to
-  }
-  parts.push(text.slice(at))
-  return (
-    <>
-      {parts.map((part, n) => (
-        <Fragment key={n}>{part}</Fragment>
-      ))}
-      {assist.ghost === '' ? null : <span data-ghost="">{assist.ghost}</span>}
-      {'​'}
-    </>
-  )
-}
-
-const optionId = (menu: string, at: number): string => `${menu}-${String(at)}`
-
-function Menu({
-  assist,
-  id,
-  onTake,
-}: {
-  readonly assist: Assist
-  readonly id: string
-  readonly onTake: (at: number) => void
-}) {
-  const menu = assist.menu
-  if (menu === null) return null
-  return (
-    <div className="omne-composer-menu">
-      <GlideMenu activeId={menu.items.length === 0 ? undefined : optionId(id, menu.selected)}>
-        <ul id={id} role="listbox" aria-label="能点名的">
-          {menu.items.map((item, n) => (
-            <Fragment key={item.id}>
-              {item.kind === menu.items[n - 1]?.kind ? null : (
-                <li role="presentation" data-group="">
-                  {item.kind}
-                </li>
-              )}
-              <li
-                id={optionId(id, n)}
-                role="option"
-                aria-selected={n === menu.selected}
-                aria-disabled={item.unavailable !== null}
-                data-glide-row=""
-                data-selected={n === menu.selected}
-                onMouseDown={event => {
-                  event.preventDefault()
-                  onTake(n)
-                }}
-              >
-                <code>{item.label}</code>
-                <span title={item.title}>{item.title}</span>
-                {item.unavailable === null ? null : <span data-why="">{item.unavailable}</span>}
-              </li>
-            </Fragment>
-          ))}
-        </ul>
-      </GlideMenu>
-      <p>{menu.note}</p>
-    </div>
-  )
-}
-
-/** Why the words cannot go as they are, with the way to send them as plain words; hidden while the menu is open. */
-function Blocked({
-  assist,
-  onLiteral,
-}: {
-  readonly assist: Assist
-  readonly onLiteral: () => void
-}) {
-  if (assist.blocked === null || assist.menu !== null) return null
-  return (
-    <p className="omne-composer-blocked" role="status">
-      {assist.blocked}
-      <Button type="button" variant="link" size="compact" onClick={onLiteral}>
-        按原样发送
-      </Button>
-    </p>
-  )
-}
-
 const CONTROLS =
   'button, a, input, textarea, select, label, [role], [tabindex], .omne-composer-menu'
 
@@ -207,30 +136,15 @@ export const ComposerKeysContext = createContext<ComposerKeys | null>(null)
 
 type Latest = Readonly<{
   sendAs: (way: SendWay) => true | string
-  write: (next: string, caret: number) => void
   say: (words: string) => void
-  text: string
 }>
-
-/** Puts the caret where a write asked once that write is drawn, in the same task, so no keystroke comes between. */
-function useCaret(field: RefObject<HTMLTextAreaElement | null>) {
-  const pending = useRef<Readonly<{ text: string; caret: number }> | null>(null)
-  useLayoutEffect(() => {
-    const want = pending.current
-    pending.current = null
-    if (want !== null && field.current?.value === want.text)
-      field.current.setSelectionRange(want.caret, want.caret)
-  })
-  return (text: string, caret: number): void => {
-    if (field.current?.value !== text) pending.current = { text, caret }
-    else field.current.setSelectionRange(caret, caret)
-  }
-}
+type Field = RefObject<WordsEditor | null>
 
 function useComposerHandle(
   keys: ComposerKeys | null,
   session: string,
-  field: RefObject<HTMLTextAreaElement | null>,
+  field: Field,
+  check: CheckChips,
   now: Latest,
 ): void {
   const latest = useRef(now)
@@ -239,44 +153,47 @@ function useComposerHandle(
     () =>
       keys?.handles.show({
         session,
-        reachable: () => reachable(field.current),
+        reachable: () => isReachable(field),
         focus: () => field.current?.focus(),
-        insert: words => {
-          const { text, write } = latest.current
-          const at = field.current?.selectionStart ?? text.length
-          write(text.slice(0, at) + words + text.slice(at), at + words.length)
+        insert: words => field.current?.insert(wordsOf(words)),
+        point: (pointed, isLate = false) => {
+          if (!isLate) field.current?.focus()
+          return field.current?.point(pointed) === true ? true : TOO_MANY
         },
+        exchange: (attached, pointed) => {
+          field.current?.focus()
+          return field.current?.pointInstead(attached, pointed) === true ? true : TOO_MANY
+        },
+        version: (pointed, version) => field.current?.version(pointed, version),
         send: way => latest.current.sendAs(way),
         write: words => {
-          const { text, write } = latest.current
-          const next = `${words}${text.trimStart()}`
           field.current?.focus()
-          write(next, next.length)
+          field.current?.begin(wordsOf(words))
         },
         putBack: words => {
-          const { text, write } = latest.current
-          const rest =
-            text.trim() === '' || words === '' ? text.trimStart() : `\n\n${text.trimStart()}`
           field.current?.focus()
-          write(words + rest, words.length)
+          field.current?.putBack(words)
+          check(
+            words.chips.map(({ pointed }) => pointed),
+            true,
+          )
         },
+        check,
         say: words => latest.current.say(words),
       }),
-    [keys, session, field],
+    [keys, session, field, check],
   )
 }
 
-function useClaim(field: RefObject<HTMLTextAreaElement | null>, claim: boolean): void {
+function useClaim(field: Field, claim: boolean): void {
   useEffect(() => {
     const active = document.activeElement
-    if (claim && (active === null || active.contains(field.current))) field.current?.focus()
+    if (claim && (active === null || active.contains(field.current?.element ?? null)))
+      field.current?.focus()
   }, [field, claim])
 }
 
-function focusFromCard(
-  event: MouseEvent<HTMLFormElement>,
-  field: HTMLTextAreaElement | null,
-): void {
+function focusFromCard(event: MouseEvent<HTMLFormElement>, field: WordsEditor | null): void {
   const control = event.target instanceof Element ? event.target.closest(CONTROLS) : null
   if (!(event.target instanceof Element) || event.currentTarget.contains(control)) return
   event.preventDefault()
@@ -295,16 +212,65 @@ function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefin
   return { helper, assist }
 }
 
-function useAlongside(assist: Assist) {
+function useAlongside(assist: Assist, words: Words) {
+  const { chips } = words
   const { desk, now } = useLookingAt()
-  const looking = isForTheSystem(assist.seen?.command) ? null : now
+  const isPointedAt = chips.some(
+    ({ pointed }) => pointed.source === now?.source && pointed.identity === now.identity,
+  )
+  const looking = isPointedAt || isForTheSystem(assist.seen?.command) ? null : now
   return {
-    chip: looking === null ? null : <LookingChip now={looking} leaveOut={() => desk?.leaveOut()} />,
+    chip:
+      looking === null ? null : (
+        <LookingChip now={looking} isFull={isFull(words)} leaveOut={() => desk?.leaveOut()} />
+      ),
+    isDrafted: (identity: string) => desk?.isDrafted(identity) ?? false,
     take() {
       desk?.sent()
-      return looking === null ? undefined : [mentionOf(looking)]
+      return looking === null || isFull(words) ? [] : [mentionOf(looking)]
     },
   }
+}
+
+/** What a screen reader hears of the field, and of the row the menu stands on. */
+function fieldAttributes(
+  { menu }: Assist,
+  found: MentionMenu | null,
+  menuId: string,
+  placeholder: string,
+) {
+  const isOpen = menu !== null || found !== null
+  const inMenu = menu === null || menu.items.length === 0 ? null : optionId(menuId, menu.selected)
+  const row = found === null ? inMenu : (selectedRow(menuId, found) ?? null)
+  return {
+    ...sessionComposerInput.props,
+    role: 'combobox',
+    'aria-haspopup': 'listbox',
+    'aria-autocomplete': 'list',
+    'aria-label': '输入消息',
+    'aria-placeholder': placeholder,
+    'aria-expanded': String(isOpen),
+    'data-control': 'field',
+    ...(isOpen ? { 'aria-controls': menuId } : {}),
+    ...(row === null ? {} : { 'aria-activedescendant': row }),
+  }
+}
+
+function helperKeys(helper: ComposerHelper | null, field: Field, submit: () => void) {
+  const follow = (answer: AssistAnswer) => {
+    if (answer.kind === 'edit') field.current?.rewrite(answer.text, answer.caret)
+    if (answer.kind === 'send') submit()
+  }
+  const helped = (event: KeyboardEvent, isPlainEnter: boolean): boolean => {
+    const key = KEYS[event.key]
+    if (key === undefined || helper === null || (event.key === 'Enter' && !isPlainEnter))
+      return false
+    const answer = helper.key(key)
+    if (answer.kind === 'pass') return false
+    follow(answer)
+    return true
+  }
+  return { follow, helped }
 }
 
 export function Composer({
@@ -321,115 +287,108 @@ export function Composer({
   workspaces = null,
 }: ComposerProps) {
   const keys = useContext(ComposerKeysContext)
+  const drops = useThingDrops()
   const drawer = useContext(PartDrawContext)
   const { session } = state
   const running = underWay(state.run)
-  const [text, setText] = useState('')
-  const field = useRef<HTMLTextAreaElement>(null)
-  const place = useCaret(field)
-  const layer = useRef<HTMLDivElement>(null)
+  const [words, setWords] = useState(NO_WORDS)
+  const [full, sayFull] = useState<string | null>(null)
+  const field = useRef<WordsEditor>(null)
   const menuId = useId()
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
-  useEffect(() => () => drafts.drop(session), [drafts, session])
+  const says = useKeptDraft(drafts, scope, session, field)
   const { helper, assist } = useHelped(assistant, scope, state)
-  const alongside = useAlongside(assist)
+  const alongside = useAlongside(assist, words)
+  const check = useChipChecks(field, driver, state)
+  const chipMenu = useChipMenu(field, drafts, session)
+  const { entries } = state.content
+  const finding = { field, driver, scope, session, words, entries }
+  const { finder, menu: found } = useMentionFinder(finding)
+  const shown = found === null ? assist : { ...assist, menu: null, ghost: '' }
   const canSend =
-    draft.ready &&
-    assist.blocked === null &&
-    (text.trim().length > 0 || draft.attachments.length > 0)
-  const write = (next: string, caret: number) => {
-    setText(next)
-    helper?.input(next, caret)
-    place(next, caret)
-  }
-  const send = (words: string, seen = assist.seen, how?: SendWay) => {
-    const way = how === 'send' ? undefined : how
-    void driver.send(words, drafts.take(session), seen ?? undefined, way, alongside.take())
-    setText('')
-    helper?.input('', 0)
+    draft.ready && assist.blocked === null && (!isBlank(words) || draft.attachments.length > 0)
+  const send = (written: Words, seen = assist.seen, way: SendWay = 'send') => {
+    const mentions = [...mentionsIn(written, alongside.isDrafted), ...alongside.take()]
+    void driver.send({
+      words: written,
+      attachments: drafts.take(session),
+      ...(mentions.length === 0 ? {} : { mentions }),
+      ...(seen === null ? {} : { seen }),
+      ...(way === 'send' ? {} : { how: way }),
+    })
+    field.current?.start(NO_WORDS)
   }
   const sendAs = (way: SendWay): true | string => {
-    if (!canSend) return assist.blocked ?? '没有要发的内容'
-    send(text, assist.seen, way)
+    if (!canSend) return assist.blocked ?? (draft.ready ? '没有要发的内容' : '有附件还没好')
+    send(words, assist.seen, way)
     return true
   }
   const submit = () => void sendAs('send')
-  const say = (words: string) => void driver.send(words, [], undefined)
-  useComposerHandle(keys, session, field, { sendAs, write, say, text })
+  const say = (text: string) => void driver.send({ words: wordsOf(text) })
+  useComposerHandle(keys, session, field, check, { sendAs, say })
   useClaim(field, claim)
-  const follow = (answer: AssistAnswer) => {
-    if (answer.kind === 'edit') write(answer.text, answer.caret)
-    if (answer.kind === 'send') submit()
-  }
-  const helped = (event: KeyboardEvent<HTMLTextAreaElement>, plainEnter: boolean): boolean => {
-    const key = KEYS[event.key]
-    if (key === undefined || helper === null || (event.key === 'Enter' && !plainEnter)) return false
-    const answer = helper.key(key)
-    if (answer.kind === 'pass') return false
-    event.preventDefault()
-    follow(answer)
+  const { follow, helped } = helperKeys(helper, field, submit)
+  const pressed = (event: KeyboardEvent): boolean => {
+    const key = mentionKeyOf(event)
+    if (key !== undefined && finder?.key(key)) return true
+    const isPlainEnter = event.key === 'Enter' && !event.shiftKey
+    if (helped(event, isPlainEnter)) return true
+    const way = keys === null ? (isPlainEnter ? 'send' : null) : keys.wayOf(event)
+    if (way === null) return false
+    void sendAs(way)
     return true
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.nativeEvent.isComposing) return
-    const plainEnter = event.key === 'Enter' && !event.shiftKey
-    if (helped(event, plainEnter)) return
-    const way = keys === null ? (plainEnter ? 'send' : null) : keys.wayOf(event.nativeEvent)
-    if (way === null) return
-    event.preventDefault()
-    void sendAs(way)
-  }
+  useRowInSight(found === null ? undefined : selectedRow(menuId, found))
   const keyOf = (action: string): string | null => keys?.keyOf(action) ?? null
   const builtIn = () => (
     <form
       className="omne-composer"
       {...sessionComposer.props}
       onMouseDown={event => focusFromCard(event, field.current)}
+      {...drops}
       onSubmit={event => {
         event.preventDefault()
         submit()
       }}
     >
-      <Menu assist={assist} id={menuId} onTake={at => helper !== null && follow(helper.take(at))} />
+      {found === null ? null : (
+        <MentionList menu={found} id={menuId} onTake={option => finder?.take(option)} />
+      )}
+      <Menu assist={shown} id={menuId} onTake={at => helper !== null && follow(helper.take(at))} />
       <div className="omne-composer-field">
-        <div className="omne-composer-marks" aria-hidden="true">
-          <div ref={layer}>
-            <Marks text={text} assist={assist} />
-          </div>
-        </div>
-        <Textarea
-          {...sessionComposerInput.props}
-          ref={field}
-          aria-label="输入消息"
-          aria-controls={assist.menu === null ? undefined : menuId}
-          aria-expanded={assist.menu !== null}
-          aria-activedescendant={
-            assist.menu === null || assist.menu.items.length === 0
-              ? undefined
-              : optionId(menuId, assist.menu.selected)
-          }
-          placeholder={placeholderOf(waiting)}
-          rows={1}
-          value={text}
-          onChange={event => {
-            setText(event.target.value)
-            helper?.input(event.target.value, event.target.selectionStart)
+        <WordsField
+          field={field}
+          start={NO_WORDS}
+          marks={assist.marks}
+          ghost={shown.ghost}
+          attributes={fieldAttributes(shown, found, menuId, placeholderOf(waiting))}
+          changed={(next, caret, isTyped) => {
+            finder?.input(next, caret, isTyped)
+            setWords(next)
+            if (scope !== undefined) drafts.desk.write(scope, session, field.current?.all() ?? next)
+            helper?.input(next.text, caret)
           }}
-          onSelect={() => helper?.input(text, field.current?.selectionStart ?? text.length)}
-          onScroll={event => {
-            const top = event.currentTarget.scrollTop
-            if (layer.current !== null)
-              layer.current.style.transform = `translateY(${String(-top)}px)`
+          composing={on => {
+            finder?.composing(on)
+            helper?.composing(on)
           }}
-          onCompositionStart={() => helper?.composing(true)}
-          onCompositionEnd={event => {
-            helper?.input(event.currentTarget.value, event.currentTarget.selectionStart)
-            helper?.composing(false)
-          }}
-          onKeyDown={onKeyDown}
+          pressed={pressed}
+          carried={check}
+          full={sayFull}
+          {...chipMenu.hooks}
         />
       </div>
-      <Blocked assist={assist} onLiteral={() => send(helper?.literal(text) ?? text, null)} />
+      <Blocked
+        assist={assist}
+        isReady={draft.ready}
+        onLiteral={() => send(rewritten(words, helper?.literal(words.text) ?? words.text), null)}
+      />
+      {chipMenu.menu}
+      <DraftNotes
+        says={says}
+        also={[isBlank(words) ? null : chipMenu.said, isFull(words) ? full : null]}
+      />
+      <MovedThings {...{ words, driver, session, field }} />
       <div className="omne-composer-actions">
         {alongside.chip}
         <Attached drafts={drafts} session={session} picked={attachments(session, draft.draft)} />
@@ -448,12 +407,12 @@ export function Composer({
           face={stopFace(state.run)}
           canSend={canSend}
           onStop={() => driver.cancel()}
-          inCall={useCallOpen(state.content.entries)}
+          inCall={useCallOpen(entries)}
         />
       </div>
       {workspaces}
     </form>
   )
   if (drawer === null) return builtIn()
-  return sessionComposer.draw(drawer, builtIn, { running, empty: text.trim().length === 0 })
+  return sessionComposer.draw(drawer, builtIn, { running, empty: isBlank(words) })
 }

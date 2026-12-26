@@ -7,3 +7,4 @@ export {
   type SearchDocument,
 } from './rank.ts'
 export { tokenize } from './tokenize.ts'
+export { foldName, nameMatching, nameTerms, type NameMatched } from './name-matching.ts'

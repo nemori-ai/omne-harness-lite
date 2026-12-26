@@ -56,7 +56,7 @@ const mayRead = (
 
 const allow = { kind: 'allow', evidence, release: VERDICT_RELEASE } as const
 
-it('reads as the file tool of the session would: what would first be asked about is not read', async () => {
+it('reads as the file tool of the session would, and tells what would first be asked about from what it may not', async () => {
   expect(await mayRead(allow)).toBe(true)
   expect(asked).toMatchObject([
     {
@@ -67,7 +67,7 @@ it('reads as the file tool of the session would: what would first be asked about
       origin: { kind: 'session-reading', execution: 'exec_1' },
     },
   ])
-  expect(await mayRead({ kind: 'ask', evidence })).toBe(false)
+  expect(await mayRead({ kind: 'ask', evidence })).toBe('asks-first')
   const denied = { kind: 'deny', category: 'rule', reason: 'permission-policy', evidence } as const
   expect(await mayRead(denied)).toBe(false)
   expect(await mayRead({ kind: 'undecidable', diagnostic: 'no declaration' })).toBe(false)

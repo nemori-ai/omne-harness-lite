@@ -23,7 +23,7 @@ import type { Lifecycle } from './lifecycle.ts'
 import { terminalOf, type SessionMeasurer } from './measure.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { qualify, readSnapshot } from './qualify.ts'
-import { screenCommand, withoutLooking } from './screening.ts'
+import { asBrought, screenCommand, withoutLooking } from './screening.ts'
 
 const OPTIMISTIC: ReadonlySet<MutationName> = new Set([
   'claim',
@@ -347,11 +347,11 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     const answer = await commit(view, access, screened.ok, guards.ok)
     if ('failure' in answer) {
       const lighter = lighterFor(command, answer.failure)
-      if (lighter !== null) return run(view, access, lighter, retries)
+      if (lighter !== null) return asBrought(command, await run(view, access, lighter, retries))
       const isAgain = retries < policy.command.retriesOnChanged
       if (isAgain && isRedoable(command, answer.failure))
         return run(view, access, command, retries + 1)
-      return answer
+      return asBrought(command, answer)
     }
     return settle(view, access, screened.ok, answer)
   }

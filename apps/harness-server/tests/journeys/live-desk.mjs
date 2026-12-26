@@ -118,7 +118,7 @@ export const loopOf = async (d, session) =>
 
 /** The person types `text` in the open session and sends it. */
 export async function type(page, text) {
-  const box = page.getByRole('textbox', { name: '输入消息' })
+  const box = page.getByRole('combobox', { name: '输入消息' })
   await box.fill(text)
   await box.press('Enter')
 }

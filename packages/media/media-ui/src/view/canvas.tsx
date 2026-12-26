@@ -121,7 +121,7 @@ export function CanvasFiles({ client, tenant, files, place, done }: CanvasFilesP
       done: () => ports.current.done(),
     })
     setIntake(made)
-    made.take(files.map(pickedOf))
+    made.take(files.map(file => pickedOf(file)))
     return () => made.dispose()
   }, [client, tenant, files])
   const items = useSyncExternalStore(

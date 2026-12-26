@@ -1,5 +1,6 @@
 import { isLasting } from '@omne-harness/canonical-json/record'
 import type { LedgerRecord } from '@omne-harness/tool'
+import type { FixedToolRequest } from '@omne-harness/tool-contract'
 
 const OMIT = Symbol('omit')
 
@@ -53,9 +54,36 @@ export const stored = (record: LedgerRecord): LedgerRecord => {
   return deepFreeze(cloned as LedgerRecord)
 }
 
+type Tool = FixedToolRequest['availability']['definition']
+
+function requestWith(request: FixedToolRequest, once: (tool: Tool) => Tool): FixedToolRequest {
+  const { availability } = request
+  const definition = once(availability.definition)
+  if (definition === availability.definition) return request
+  return Object.freeze({
+    ...request,
+    availability: Object.freeze({ ...availability, definition }),
+  })
+}
+
+/** The stored record with the tool its request names given by `once`. */
+export function withTool(record: LedgerRecord, once: (tool: Tool) => Tool): LedgerRecord {
+  if (record.kind === 'call') {
+    const request = requestWith(record.call.request, once)
+    if (request === record.call.request) return record
+    return Object.freeze({ ...record, call: Object.freeze({ ...record.call, request }) })
+  }
+  if (record.kind !== 'host' || record.host.request === undefined) return record
+  const request = requestWith(record.host.request, once)
+  if (request === record.host.request) return record
+  return Object.freeze({ ...record, host: Object.freeze({ ...record.host, request }) })
+}
+
 const textBytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value), 'utf8')
 
 const partBytes = new WeakMap<object, number>()
+/** Counting a smaller part again costs less than keeping its count. */
+const WORTH_KEEPING = 512
 
 const joinedBytes = (members: readonly number[]): number =>
   members.reduce((sum, each) => sum + each, 2 + Math.max(0, members.length - 1))
@@ -69,7 +97,7 @@ function lastingBytes(value: unknown): number {
       ? value.map(lastingBytes)
       : Object.entries(value).map(([key, held]) => textBytes(key) + 1 + lastingBytes(held)),
   )
-  partBytes.set(value, bytes)
+  if (bytes >= WORTH_KEEPING) partBytes.set(value, bytes)
   return bytes
 }
 

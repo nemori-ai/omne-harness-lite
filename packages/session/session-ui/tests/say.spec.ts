@@ -378,7 +378,7 @@ describe('结局是对状态的一次读', () => {
     expect(sayFate(still, SAID_S)).toEqual({ kind: 'unknown' })
   })
 
-  it('已打开，被拒、连不上、已确认没有受理：没发出，原因是这条输入上的那一句', () => {
+  it('已打开，被拒、连不上：没发出，原因是这条输入上的那一句；问过而没有这一次：不知道', () => {
     expect(sayFate(answered('frozen'), SAID_S)).toEqual({
       kind: 'failed',
       reason: '没有发出：这个会话已冻结，不能再发消息。',
@@ -387,28 +387,19 @@ describe('结局是对状态的一次读', () => {
       kind: 'failed',
       reason: '连不上服务，这条消息没有发出去。',
     })
-    const notCommitted = step(answered('unknown'), {
+    const notFound = step(answered('unknown'), {
       kind: 'send-confirmed',
       session: S,
       acceptId: 'a1',
       answer: { outcome: 'not-committed' } as never,
     }).state
-    expect(sayFate(notCommitted, SAID_S)).toEqual({
-      kind: 'failed',
-      reason: '确认过了：这条消息没有发出。',
-    })
+    expect(sayFate(notFound, SAID_S)).toEqual({ kind: 'unknown' })
   })
 
   it('已打开，这条输入上没有那一句：没发出，原因是这句话没有发出', () => {
-    const bare = (status: 'refused' | 'not-committed'): State => {
-      const open = asOpen(answered('frozen'))
-      return { ...open, inputs: open.inputs.map(input => ({ ...input, status, notice: null })) }
-    }
-    expect(sayFate(bare('refused'), SAID_S)).toEqual({ kind: 'failed', reason: '这句话没有发出。' })
-    expect(sayFate(bare('not-committed'), SAID_S)).toEqual({
-      kind: 'failed',
-      reason: '这句话没有发出。',
-    })
+    const open = asOpen(answered('frozen'))
+    const bare = { ...open, inputs: open.inputs.map(input => ({ ...input, notice: null })) }
+    expect(sayFate(bare, SAID_S)).toEqual({ kind: 'failed', reason: '这句话没有发出。' })
   })
 
   it('已打开，待定的输入不止一条：各按自己的受理标识认回', () => {

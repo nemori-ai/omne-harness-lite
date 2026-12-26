@@ -2,6 +2,12 @@ import type { Custody, Preprocess, Representations } from '@omne-harness/media-c
 import type { IntakeProcessor, IntakeVerdict } from '@omne-harness/session-contract'
 import { written } from './written.ts'
 
+export {
+  createDeliveredSource,
+  DELIVERED_MENTION_SOURCE,
+  type DeliveredFile,
+  type DeliveredPorts,
+} from './delivered-source.ts'
 export { createModelMediaSource } from './model-source.ts'
 export { createLoopMedia, type LoopMediaReads } from './loop-media.ts'
 export { createToolMediaStore } from './tool-store.ts'
