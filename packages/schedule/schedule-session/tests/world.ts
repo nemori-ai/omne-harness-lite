@@ -33,7 +33,13 @@ export const jobOf = (mode: 'new' | 'existing', executionRef: string | null = nu
 
 type Asked = Readonly<{ what: string; input: unknown }>
 /** Two executors over sessions that are always there and at rest, and whoever sets aims as a test has them. */
-export function world(there: Partial<ScheduleAims> | 'absent' | 'away' = {}) {
+export function world(
+  there: Partial<ScheduleAims> | 'absent' | 'away' = {},
+  prior: ExecutorCalls['prior'] = async () => ({
+    kind: 'read',
+    value: { jobId: 'job-0', session: 'session-0' },
+  }),
+) {
   const asked: Asked[] = []
   const created: unknown[] = []
   const none: AimFound = { kind: 'none' }
@@ -74,7 +80,7 @@ export function world(there: Partial<ScheduleAims> | 'absent' | 'away' = {}) {
       roundGoing: async ({ session }) => ({ kind: 'read', value: { session, inputs: ['in-1'] } }),
     },
     aims: () => (typeof there === 'string' ? there : noted),
-    prior: async () => ({ kind: 'read', value: { jobId: 'job-0', session: 'session-0' } }),
+    ...(prior !== undefined && { prior }),
   }
   const of = {
     new: createNewSessionExecutor(calls),

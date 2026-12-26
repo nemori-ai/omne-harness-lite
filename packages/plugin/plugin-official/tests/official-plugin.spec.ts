@@ -34,6 +34,12 @@ describe('the manifest', () => {
     ])
   })
 
+  it('writes the id, rank and title of a member that has them', async () => {
+    const more = { id: 'a', rank: 2, title: 'Made' }
+    const { manifest } = officialPlugin(await base({ members: [made('made', more)] }))
+    expect(manifest.server?.members).toMatchObject([{ key: 'made', ...more }])
+  })
+
   it('holds the name to the rule of every plugin', async () => {
     const wrong = await base({ name: 'Not A Name' })
     expect(() => officialPlugin(wrong)).toThrow(/the official plugin Not A Name/u)
@@ -145,6 +151,21 @@ describe('installing and taking back', () => {
     expect(placed?.item).toBe(true)
   })
 
+  it('puts no member before what is inside stands', async () => {
+    const { ctx, registry } = await world()
+    const seen: (readonly string[])[] = []
+    const inside = {
+      name: 'thing-store',
+      apply: async () => {
+        await settled()
+        seen.push(held(registry()))
+      },
+    }
+    const definition = await base({ inside: [inside] })
+    await ctx.plugin(officialPlugin(definition).plugin)
+    expect([seen, held(registry())]).toEqual([[[]], listedBy(definition)])
+  })
+
   it('gives its configuration to the plugins inside', async () => {
     const { ctx } = await world()
     const given: unknown[] = []
@@ -207,16 +228,24 @@ describe('what is read before it runs', () => {
   it('refuses to declare a tool it puts none for', async () => {
     const bare = await base({ declares })
     expect(() => officialPlugin(bare)).toThrow(/declares the tool Thing and puts none/u)
-    const member = made('Thing', { point: OFFICIAL_TOOLS_POINT })
-    expect(officialPlugin(await base({ declares, members: [member] })).declares).toBe(declares)
+    const near = [made('Thing'), made('Other', { point: OFFICIAL_TOOLS_POINT })]
+    const other = await base({ declares, members: near })
+    expect(() => officialPlugin(other)).toThrow(/declares the tool Thing and puts none/u)
+    const members = [...near, made('Thing', { point: OFFICIAL_TOOLS_POINT })]
+    expect(officialPlugin(await base({ declares, members })).declares).toBe(declares)
+    const without = { package: '@x/thing' }
+    expect(officialPlugin(await base({ declares: without })).declares).toBe(without)
   })
 
   it('refuses an interface over a protocol it does not serve', async () => {
     const ui = { module: '@x/thing-ui', protocol: 'thing/v1' }
     const bare = await base({ ui })
     expect(() => officialPlugin(bare)).toThrow(/an interface over thing\/v1 and serves none/u)
-    const served = made('thing/v1', { point: 'access.protocols' })
-    expect(officialPlugin(await base({ ui, members: [served] })).manifest.name).toBe('thing')
+    const near = [made('thing/v1'), made('other/v1', { point: 'access.protocols' })]
+    const other = await base({ ui, members: near })
+    expect(() => officialPlugin(other)).toThrow(/an interface over thing\/v1 and serves none/u)
+    const members = [...near, made('thing/v1', { point: 'access.protocols' })]
+    expect(officialPlugin(await base({ ui, members })).manifest.name).toBe('thing')
   })
 
   it('tells which needs its members answer, and whether it has work of its own to end', async () => {

@@ -68,6 +68,25 @@ describe.each(PATHS)('the aim of a Job in a session (%s)', path => {
     ])
   })
 
+  it.each([
+    ['there was none', async () => ({ kind: 'read', value: null }) as const],
+    ['it cannot be read', async () => ({ kind: 'unavailable' }) as const],
+    ['the read fails', () => Promise.reject(new Error('no store'))],
+  ])('is set without the Job of the period before when %s', async (_, prior) => {
+    const w = world({}, prior)
+    expect(await w.of[path].start(jobOf(path))).toMatchObject({ kind: 'started' })
+    expect(w.sent('set')).toMatchObject([{ input: { prior: null } }])
+  })
+
+  it('of a Job of no schedule asks for none before it', async () => {
+    const asked: unknown[] = []
+    const w = world({}, async input => (asked.push(input), { kind: 'read', value: null }))
+    await w.of[path].start({ ...jobOf(path), scheduleId: null })
+    expect(asked).toEqual([])
+    await w.of[path].start(jobOf(path))
+    expect(asked).toEqual([{ tenant: TENANT, scheduleId: 'sched-1', jobId: 'job-1' }])
+  })
+
   it('is judged as written and then by the tenant, and a refusal of either is the answer', async () => {
     const work = jobOf(path).work
     const w = world()
