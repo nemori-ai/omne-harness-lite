@@ -715,13 +715,26 @@ function laterRevision(held: string | null, seen: string): string {
   return held === null || compareDecimal(held, seen) < 0 ? seen : held
 }
 
+type Attempts = FrameOf<'state'>['attempts']
+
+function askedAgain(content: Content, attempts: Attempts): Content {
+  const last = attempts?.last
+  if (!attempts || !last || attempts.notBefore === null)
+    return content.liveStatus?.kind === 'asking-again' ? { ...content, liveStatus: null } : content
+  const { upstreamStatus } = last
+  const why =
+    upstreamStatus === null ? 'unreachable' : upstreamStatus === '429' ? 'limited' : 'failing'
+  return { ...content, liveStatus: { kind: 'asking-again', nth: attempts.made + 1, why } }
+}
+
 const FRAME: FrameHandlers = {
   state: (live, frame) => {
     if (live.revision !== null && compareDecimal(frame.revision, live.revision) < 0)
       return same(live)
     const run = runAfter(live.run, frame.run)
     const revision = laterRevision(live.revision, frame.revision)
-    const content = run.kind === 'idle' ? settleLive(live.content, revision) : live.content
+    const kept = run.kind === 'idle' ? settleLive(live.content, revision) : live.content
+    const content = askedAgain(kept, run.kind === 'idle' ? undefined : frame.attempts)
     const next: Open = { ...live, run, revision, content }
     return behind(next, revision) ? startHistoryRead(next) : same(next)
   },

@@ -1,3 +1,4 @@
+import type { LiveStatus } from '../model/content.ts'
 import type { Placeless } from '../model/session-start.ts'
 import {
   BackIcon,
@@ -903,9 +904,7 @@ function Conversation({
       {holding ? null : (
         <CallFoldsContext.Provider value={folds}>
           {rows}
-          {content.liveStatus?.kind === 'gap' ? (
-            <p className="omne-live-status">回复有一段没收到，正在重新取……</p>
-          ) : null}
+          <LiveStatusLine status={content.liveStatus} />
         </CallFoldsContext.Provider>
       )}
       {dock === undefined ? null : <div className="omne-session-dock">{dock}</div>}
@@ -918,6 +917,28 @@ function Conversation({
     </>
   )
 }
+
+function LiveStatusLine({ status }: { readonly status: LiveStatus }) {
+  if (status === null || status.kind === 'refreshing') return null
+  return (
+    <p className="omne-live-status" role="status">
+      {liveStatusText(status)}
+    </p>
+  )
+}
+
+const WHY_AGAIN = {
+  limited: '模型服务正在限流',
+  unreachable: '连不上模型服务',
+  failing: '模型服务暂时答不了',
+} as const
+
+const liveStatusText = (
+  status: Exclude<LiveStatus, null | Readonly<{ kind: 'refreshing' }>>,
+): string =>
+  status.kind === 'gap'
+    ? '回复有一段没收到，正在重新取……'
+    : `${WHY_AGAIN[status.why]}，过一会儿自动再试第 ${status.nth} 次……`
 
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 

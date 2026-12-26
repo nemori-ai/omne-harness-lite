@@ -1468,12 +1468,24 @@ describe('in-band error', () => {
     }
   })
 
-  it('an error without a numeric code is unclassified', async () => {
-    const facts = await replay(bind(), { error: { code: 'server_error', message: 'm' } })
+  it.each([
+    [{ code: 'server_error' }, { cause: 'upstream-unavailable' }],
+    [{ code: 'something_new' }, { cause: 'unclassified' }],
+    [{ metadata: { error_type: 'provider_overloaded' } }, { cause: 'upstream-unavailable' }],
+    [
+      { metadata: { error_type: 'rate_limit_exceeded' } },
+      { cause: 'upstream-unavailable', throttled: true },
+    ],
+    [
+      { metadata: { error_type: 'payment_required' } },
+      { cause: 'input-rejected', exhausted: true },
+    ],
+  ])('an error without a numeric code is what its name says: %j', async (error, fault) => {
+    const facts = await replay(bind(), { error: { ...error, message: 'm' } })
     expect(faultOf(facts)).toEqual({
-      cause: 'unclassified',
       diagnostic: 'in-band-error: m',
       upstreamStatus: null,
+      ...fault,
     })
   })
 })

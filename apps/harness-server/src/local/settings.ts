@@ -48,6 +48,15 @@ const storageLimitsSchema = z.strictObject({
 
 export type StorageLimits = z.infer<typeof storageLimitsSchema>
 
+const modelRequestsSchema = z.strictObject({
+  /** The most bytes of one request to a model, never above what the model takes; `per-model`: what the model takes. */
+  maxBytes: z.union([z.literal('per-model'), z.number().int().min(1)]).optional(),
+  /** The bytes of media from earlier that ride along with each request. */
+  carriedMediaBytes: z.number().int().min(1).optional(),
+})
+
+export type ModelRequestSettings = z.infer<typeof modelRequestsSchema>
+
 const externalRowSchema = z.strictObject({
   id: z.string().min(1),
   directory: z.string().refine(isAbsolute, 'expected an absolute path'),
@@ -67,6 +76,7 @@ const settingsSchema = z.strictObject({
       message: 'names a variable that looks like a secret',
     }),
   storage: storageLimitsSchema.optional(),
+  modelRequests: modelRequestsSchema.optional(),
   externalRows: z.array(externalRowSchema).optional(),
   /** The host program of the agent's browser; absent: the server offers no browser. */
   browserHost: z.string().refine(isAbsolute, 'expected an absolute path').optional(),

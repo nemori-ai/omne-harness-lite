@@ -8,6 +8,7 @@ import { pathsOf, type ServerLocations } from './locations.ts'
 import {
   isSecretName,
   type ExternalRowSetting,
+  type ModelRequestSettings,
   type ServerSettings,
   type StorageLimits,
 } from './settings.ts'
@@ -22,14 +23,20 @@ export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
+/** Least worst case of resending against rewriting the cache, over home uplinks of 20 to 100 Mbps. */
+const CARRIED_MEDIA_BYTES = 8_000_000
+const STREAM_STALL_MS = 300_000
+
 export const MODEL_TRANSPORT_LIMITS = {
   connectTimeoutMs: 10_000,
   connectRetry: { backoffMs: [500, 1000] },
   maxDecisionBytes: 524_288,
   maxProductBytes: 20_971_520,
   maxDownloadBytes: 268_435_456,
-  maxRequestBytes: 33_554_432,
-  maxErrorBodyBytes: 4096,
+  maxRequestBytes: 'per-model',
+  carriedMediaBytes: CARRIED_MEDIA_BYTES,
+  streamStallTimeoutMs: STREAM_STALL_MS,
+  maxErrorBodyBytes: 65_536,
   json: {
     maxBytes: 1_048_576,
     maxDepth: 64,
@@ -217,6 +224,13 @@ export const LOCAL_MAX_RESPONSE_BYTES = 1_048_576
 
 const TOOL_ORPHAN_GRACE_MS = 60_000
 
+const SEND_AGAIN = {
+  maxAttempts: 8,
+  maxElapsedMs: 600_000,
+  delaysMs: [1_000, 5_000, 15_000, 30_000, 60_000, 120_000],
+  jitter: 0.5,
+} as const
+
 const MODEL_HOST = {
   host: {
     concurrencyLimit: LOCAL_CONCURRENT_MODEL_CALLS,
@@ -234,8 +248,9 @@ const MODEL_HOST = {
   },
   retry: {
     adoption: PROFILES.retryPolicy,
-    policy: { maxAttempts: 2, maxElapsedMs: 30_000, delaysMs: [1_000], jitter: 0.2 },
+    policy: SEND_AGAIN,
     replayResend: { max: 1 },
+    sizeResend: { max: 4 },
   },
   results: {
     maxConcurrentCalls: LOCAL_CONCURRENT_MODEL_CALLS,
@@ -253,7 +268,7 @@ const MODEL_HOST = {
 
 const MAX_COMMAND_BYTES = 1_048_576
 
-function modelRecords(combinationVersion: string) {
+function modelRecords(combinationVersion: string, requests: ModelRequestSettings = {}) {
   return {
     owners: [
       {
@@ -293,6 +308,7 @@ function modelRecords(combinationVersion: string) {
       resultPageTargetBytes: MODEL_HOST.runtime.resultPageTargetBytes,
       readIdleMs: MODEL_HOST.runtime.readIdleMs,
       unacknowledgedResults: LOCAL_CONCURRENT_MODEL_CALLS,
+      sends: SEND_AGAIN.maxAttempts,
     },
     requestChunkBytes: MAX_COMMAND_BYTES / 4,
     combinationVersion,
@@ -327,7 +343,11 @@ function modelRecords(combinationVersion: string) {
       preparation: PREPARATION,
       network: { maxConnections: LOCAL_CONCURRENT_MODEL_CALLS, idleConnectionTimeoutMs: 60_000 },
       endpoints: {},
-      transportLimits: MODEL_TRANSPORT_LIMITS,
+      transportLimits: {
+        ...MODEL_TRANSPORT_LIMITS,
+        maxRequestBytes: requests.maxBytes ?? MODEL_TRANSPORT_LIMITS.maxRequestBytes,
+        carriedMediaBytes: requests.carriedMediaBytes ?? CARRIED_MEDIA_BYTES,
+      },
     },
   }
 }
@@ -816,7 +836,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ['model-profiles', PROFILES],
     ['model-request-preparation', PREPARATION],
     ['model-host', MODEL_HOST],
-    ['model-records', modelRecords(combinationVersion)],
+    ['model-records', modelRecords(combinationVersion, settings.modelRequests)],
     [
       'tool-host',
       {

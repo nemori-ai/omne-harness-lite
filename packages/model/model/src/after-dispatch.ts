@@ -35,8 +35,8 @@ function decidedDispatch(recovery: RetryRecord, now: () => string): AfterDispatc
   const { retry } = recovery
   const decision = recovery.retrySource ?? null
   if (retry === null || retry.kind === 'stop' || decision === null) return null
-  // The resend after a refusal of reasoning state goes out at once.
-  if (retry.kind === 'resend-unaccepted')
+  // The resend after a refusal of reasoning state, or of the size, goes out at once.
+  if (retry.kind === 'resend-unaccepted' || retry.kind === 'resend-smaller')
     return { kind: 'redispatch', supplier: retry.supplier, decision }
   return Date.parse(now()) < Date.parse(retry.notBefore)
     ? { kind: 'wait', until: retry.notBefore }

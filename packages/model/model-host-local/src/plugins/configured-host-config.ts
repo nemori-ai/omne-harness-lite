@@ -1,4 +1,9 @@
-import type { LiveDeadlines, ModelConfiguration, ReplayResend } from '@omne-harness/model'
+import type {
+  LiveDeadlines,
+  ModelConfiguration,
+  ReplayResend,
+  SizeResend,
+} from '@omne-harness/model'
 import type { Adoption } from '@omne-harness/model-contract'
 import { parseRetryPolicy, type RetryPolicy } from '@omne-harness/retry'
 import { fieldOf, isRecord } from '../fields.ts'
@@ -10,7 +15,12 @@ export type ConfiguredModelHostSettings = Readonly<{
   host: ModelHostSettings
   runtime: ModelConfiguration
   results: ResultPushLimits
-  retry: Readonly<{ adoption: Adoption; policy: RetryPolicy; replayResend: ReplayResend }>
+  retry: Readonly<{
+    adoption: Adoption
+    policy: RetryPolicy
+    replayResend: ReplayResend
+    sizeResend: SizeResend
+  }>
   /** How many events a live call holds, and its deadlines. */
   live: Readonly<{ capacity: number; deadlines: LiveDeadlines }>
 }>
@@ -108,6 +118,12 @@ function parseRetry(value: unknown): Parsed<ConfiguredModelHostSettings['retry']
     REPLAY_RESEND_BOUNDS,
   )
   if ('issues' in replayResend) return replayResend
+  const sizeResend = parseNumbers(
+    fieldOf(value, 'sizeResend'),
+    'retry.sizeResend',
+    REPLAY_RESEND_BOUNDS,
+  )
+  if ('issues' in sizeResend) return sizeResend
   try {
     const policy = parseRetryPolicy(fieldOf(value, 'policy'))
     return {
@@ -115,6 +131,7 @@ function parseRetry(value: unknown): Parsed<ConfiguredModelHostSettings['retry']
         adoption: { owner, name, revision, digest },
         policy,
         replayResend: replayResend.value,
+        sizeResend: sizeResend.value,
       },
     }
   } catch (error) {

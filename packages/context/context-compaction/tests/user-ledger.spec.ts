@@ -1,13 +1,14 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { FoldEntry } from '../src/folded-entries.ts'
-import { genreOf } from '../src/folded-entries.ts'
+import { foldEntryOf, genreOf } from '../src/folded-entries.ts'
 import { parsePriorArtifacts } from '../src/folded-encoder.ts'
 import { estimateTokens } from '../src/folded-text.ts'
 import {
   NOTHING_LEFT_OUT,
   SENT_MARK,
   buildUserLedger,
+  collectLedger,
   type LeftOut,
   type LedgerItem,
 } from '../src/folded-ledger.ts'
@@ -169,4 +170,40 @@ it('reads what a session is made of from its messages, not from an earlier fold'
   const of = (role: string, tokens: number) => ({ role, tokens, text: '', calls: [] })
   const entries = [of('compaction', 90_000), of('tool', 3000), of('user', 1000)]
   expect(genreOf(entries as unknown as FoldEntry[])).toBe('trajectory')
+})
+
+describe('the media a person sent', () => {
+  const ref = { storage: 'media', key: 'k1', mediaType: 'application/pdf', bytes: '9000' }
+  const said = (text: string, visibility = { toHuman: true, toModel: true }) =>
+    foldEntryOf(
+      {
+        ref: 'e1',
+        sequence: '1',
+        message: {
+          role: 'user',
+          blocks: [
+            ...(text === '' ? [] : [{ kind: 'text', text, visibility }]),
+            { kind: 'file', ref: { ...ref, digest: 'd'.repeat(64) }, visibility },
+          ],
+        },
+      } as never,
+      7,
+    )
+  const ledgerOf = (entry: FoldEntry, before = new Map<number, LedgerItem>()) =>
+    collectLedger(before, [entry], 'ses_1', 'trajectory', new Map())
+
+  it('stays findable by its reference, however long the words beside it, through later folds too', () => {
+    const items = ledgerOf(said('看看这份合同。'.repeat(400)))
+    expect(items[0]?.text).toContain(`"key":"k1"`)
+    const again = readBack(buildUserLedger(items, NOTHING_LEFT_OUT, 3000)).ledger
+    expect(ledgerOf(said('还有这份'), again).map(each => each.text.includes('"key":"k1"'))).toEqual(
+      [true],
+    )
+    expect(again.get(7)?.text).toContain(`"digest":"${'d'.repeat(64)}"`)
+  })
+
+  it('sent without a word is kept as well, and one the model may not read is not', () => {
+    expect(ledgerOf(said(''))[0]?.text).toMatch(/^\[file \{/u)
+    expect(ledgerOf(said('', { toHuman: true, toModel: false }))).toEqual([])
+  })
 })
