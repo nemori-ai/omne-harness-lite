@@ -10,7 +10,7 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { defineRow } from '../../row.ts'
-import { sessionRelayExemplar } from './exemplar.ts'
+import { pointedNotesExemplar, sessionRelayExemplar } from './exemplar.ts'
 
 export const sessionBeforeIntakeRow = defineRow({
   row: 'session-before-intake',
@@ -29,7 +29,7 @@ export const sessionBeforeIntakeRow = defineRow({
       new SessionBeforeIntakeService(ctx, tenantScope)
       new SessionUtteranceResolverService(ctx, tenantScope)
       new SessionMentionSourcesService(ctx, tenantScope)
-      ;(ctx.get(dynamisKey) as DynamisService).put([sessionRelayExemplar])
+      ;(ctx.get(dynamisKey) as DynamisService).put([pointedNotesExemplar, sessionRelayExemplar])
     },
   },
 })
