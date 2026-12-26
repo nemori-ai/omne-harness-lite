@@ -12,10 +12,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { userMessageId } from '@omne-harness/session-protocol'
 import { expect, it, onTestFinished } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { cliOk, command, files, plannedModel, planner } from '../../support/planned-model.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
+import { treeOf } from '../media-intake/support.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -303,6 +305,48 @@ it(
       expect(text).not.toContain(shop.instance)
       expect(text).not.toContain('of the docs')
       expect(text.length).toBeLessThan(6_000)
+
+      if (kept === undefined) throw new Error('the words are not in the log')
+      const { message } = kept.payload as { message: { id: string; blocks: { id: string }[] } }
+      const said = JSON.stringify([message.id, message.blocks[0]!.id])
+      const send = async (input: string, identity: string) =>
+        tree.clients.session['send-input']({
+          tenant: tenantOf(savedTenant(tree.home)),
+          session: sessionRef(session),
+          acceptId: `accept-${input}`,
+          inputId: input,
+          message: treeOf({
+            id: await userMessageId(input),
+            role: 'user',
+            blocks: [
+              {
+                kind: 'text',
+                id: 'b1',
+                visibility: { toHuman: true, toModel: true },
+                text: `PASSAGE-${input}`,
+              },
+            ],
+          }),
+          mentions: [
+            {
+              source: 'session.passages',
+              identity,
+              version: null,
+              shown: '@passage',
+              by: 'person',
+              at: null,
+              drafted: false,
+              lines: { from: 1, to: 1 },
+            },
+          ],
+        } as unknown as Parameters<(typeof tree.clients.session)['send-input']>[0])
+      expect(await send('passage', said)).toMatchObject({ outcome: 'succeeded' })
+      const last = (await historyOf(tree, session)).findLast(({ kind }) => kind === 'message.user')
+      expect(JSON.stringify(last?.payload)).toContain('这次对话里人说过的一段')
+      expect(await send('no-passage', '["never","b1"]')).toMatchObject({
+        outcome: 'invalid',
+        body: { refused: { why: 'gone' } },
+      })
     })
   },
 )
