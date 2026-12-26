@@ -11,8 +11,10 @@ import { providedOn, servePoint, serveProtocol } from '@omne-harness/shell-contr
 import * as ui from '@omne-harness/ui-kit'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { createHash } from 'node:crypto'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { handedReact } from '../src/page/handed-react.ts'
+import { Item } from '../src/page/shell/item.tsx'
 import { DesktopShell, shellPlugin } from '../src/page/shell/service.ts'
 import { createShellState } from '../src/page/shell/state.ts'
 import { storedText } from '../src/page/shell/tenant-text.ts'
@@ -31,7 +33,12 @@ Object.assign(Element.prototype, {
 })
 afterEach(cleanup)
 
-type Held = Readonly<{ name: string; version: string; view: () => object; key?: string }>
+type Held = Readonly<{
+  name: string
+  version: string
+  view: (handed?: Readonly<{ React: typeof React }>) => object
+  key?: string
+}>
 
 function source(name: string, text: string): FileSource & { become: (text: string) => void } {
   const listeners = new Set<(news: SourceNews) => void>()
@@ -135,7 +142,7 @@ async function world() {
     createPluginUiModule({
       backoff: { delayMs: () => 5 },
       code: {
-        given: { React, ui },
+        given: { React: handedReact, ui },
         load: async name => ({ view: held.find(each => each.name === name)!.view }),
       },
     }),
@@ -241,6 +248,132 @@ it('a drawing that throws stops nothing but itself: another file goes on, the wa
   quiet.mockRestore()
 })
 
+it('the way to keep the original is back once a view that saved by itself throws', async () => {
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  const w = await world()
+  let fail: () => void = () => undefined
+  await w.hold([
+    {
+      name: 'saves',
+      version: '1',
+      view: () => ({
+        id: 'excalidraw',
+        render: ({ subject }: { subject: { ownsSave: (owns: boolean) => void } }) =>
+          React.createElement(function Saving() {
+            const [isBroken, become] = useState(false)
+            fail = () => become(true)
+            useEffect(() => subject.ownsSave(true), [subject])
+            if (isBroken) throw new Error('坏了')
+            return '自己存'
+          }),
+      }),
+    },
+  ])
+  const picture = source('一.excalidraw', '{"type":"excalidraw"}')
+  render(<>{w.viewer.draw({ source: picture, actions: <button type="button">取回</button> })}</>)
+  await screen.findByText('自己存')
+  expect(screen.queryByRole('button', { name: '取回' })).toBeNull()
+  await act(async () => fail())
+  await screen.findByRole('button', { name: '取回' })
+  quiet.mockRestore()
+})
+
+type Handed = Readonly<{ React: typeof React }>
+type Leaving = (handed: Handed) => () => React.ReactNode
+
+const boom = (): never => {
+  throw new Error('没有收拾好')
+}
+const LEAVING: Readonly<Record<string, Leaving>> = {
+  'an effect': ({ React: { useEffect } }) =>
+    function Drawing() {
+      useEffect(() => boom, [])
+      return '画着'
+    },
+  'a layout effect': ({ React: { useLayoutEffect } }) =>
+    function Drawing() {
+      useLayoutEffect(() => boom, [])
+      return '画着'
+    },
+  'a store it follows': ({ React: { useSyncExternalStore } }) =>
+    function Drawing() {
+      return useSyncExternalStore(
+        () => boom,
+        () => '画着',
+      )
+    },
+  'a ref': ({ React: { createElement } }) =>
+    function Drawing() {
+      return createElement('i', { ref: at => (at === null ? boom() : undefined) }, '画着')
+    },
+  'a class': ({ React: { Component } }) =>
+    class Drawing extends Component {
+      override componentWillUnmount(): void {
+        boom()
+      }
+      override render() {
+        return '画着'
+      }
+    } as unknown as () => React.ReactNode,
+}
+const WAYS_OUT = ['picked another way', 'the tab closed', 'another version', 'disabled'] as const
+
+it.each(Object.keys(LEAVING).flatMap(what => WAYS_OUT.map(out => [what, out] as const)))(
+  'a drawing whose %s throws as it goes (%s) takes nothing with it',
+  async (what, out) => {
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const w = await world()
+    const told: unknown[] = []
+    const picture = source('一.excalidraw', '{"type":"excalidraw"}')
+    const page = (isOpen: boolean) => (
+      <Item
+        told={error => told.push(error)}
+        render={() => (
+          <>
+            <Typing />
+            {isOpen ? <section>{w.viewer.draw({ source: picture })}</section> : null}
+          </>
+        )}
+      />
+    )
+    const held = (version: string, made: Leaving): Held => ({
+      name: 'untidy',
+      version,
+      view: (handed?: Handed) => {
+        const Drawing = made(handed!)
+        return { id: 'excalidraw', render: () => handed!.React.createElement(Drawing) }
+      },
+    })
+    const drawn = render(page(true))
+    await w.hold([held('1', LEAVING[what]!)])
+    await screen.findByText('画着')
+    const input = screen.getByLabelText('输入消息') as HTMLInputElement
+    fireEvent.change(input, { target: { value: '写到一半' } })
+    if (out === 'picked another way') {
+      fireEvent.keyDown(screen.getByRole('button', { name: '用别的打开' }), { key: 'Enter' })
+      fireEvent.click(await screen.findByRole('menuitemradio', { name: '文字与代码' }))
+    } else if (out === 'the tab closed') drawn.rerender(page(false))
+    else await w.hold(out === 'disabled' ? [] : [held('2', () => () => '新的一版')])
+    await waitFor(() => expect(screen.queryByText('画着')).toBeNull())
+    expect(told).toEqual([])
+    expect([input.isConnected, input.value]).toEqual([true, '写到一半'])
+    if (out === 'disabled') expect(w.reports.at(-1)?.['plugins']).toEqual([])
+    else if (what !== 'a ref' && what !== 'a class')
+      await waitFor(() =>
+        expect(w.reports.flatMap(({ plugins }) => plugins)).toContainEqual(
+          expect.objectContaining({
+            name: 'untidy',
+            failures: [expect.objectContaining({ says: 'Error: 没有收拾好' })],
+          }),
+        ),
+      )
+    if (out === 'another version') await screen.findByText('新的一版')
+    else if (out !== 'the tab closed')
+      await waitFor(() => expect(document.querySelector('.omne-media-code')).not.toBeNull())
+    quiet.mockRestore()
+  },
+)
+
 it('one that is held and fails to load is told by name; another file of another kind says nothing of it', async () => {
   const w = await world()
   await w.hold([
@@ -254,7 +387,7 @@ it('one that is held and fails to load is told by name; another file of another 
   ])
   render(<>{w.viewer.draw({ source: source('一.excalidraw', '{}') })}</>)
   await screen.findByText(
-    '能画它的 Plugin「broken-view」没有装成，原因在「资产」里它那一页。先按文字显示',
+    '能画它的 Plugin「broken-view」没有装成，原因在「资产」里它那一页，先按文字显示',
   )
   cleanup()
   render(<>{w.viewer.draw({ source: source('一.other', '{}') })}</>)

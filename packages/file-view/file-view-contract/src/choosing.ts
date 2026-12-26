@@ -53,21 +53,32 @@ export function chooseView<V extends OfferedView>(
 
 export type Going<V extends OfferedView> = Readonly<{ now: Choosing<V>; offer: V | null }>
 
-/** Nobody's file changes under their hands: what is still there stays, and so does the text with a draft in it. */
+/** Nobody's file changes under their hands: what is still there stays, and so does the text with a draft in it, whatever
+ * the file itself became. */
 export function goOn<V extends OfferedView>(
   before: Choosing<V> | null,
   candidates: readonly V[],
-  given: Readonly<{ picked: ViewName | null; isText: boolean; isDrafted: boolean }>,
+  {
+    picked,
+    isText: isTextNow,
+    isDrafted,
+  }: Readonly<{
+    picked: ViewName | null
+    isText: boolean
+    /** Something is typed in the text and not saved. */
+    isDrafted: boolean
+  }>,
 ): Going<V> {
-  const fresh = chooseView(candidates, given)
+  const isText = isTextNow || isDrafted
+  const fresh = chooseView(candidates, { picked, isText })
   if (before?.kind === 'view') {
     const { view } = before
     const still = candidates.find(each => sameView(each, view))
     return { now: still === undefined ? fresh : { kind: 'view', view: still }, offer: null }
   }
-  if (before?.kind !== 'text' || !given.isText) return { now: fresh, offer: null }
+  if (before?.kind !== 'text' || !isText) return { now: fresh, offer: null }
   if (before.isPicked) return { now: before, offer: null }
-  if (!given.isDrafted || fresh.kind === 'text' || fresh.kind === 'none')
+  if (!isDrafted || fresh.kind === 'text' || fresh.kind === 'none')
     return { now: fresh, offer: null }
   const offer = fresh.kind === 'view' ? fresh.view : fresh.among[0]!
   return { now: before, offer }

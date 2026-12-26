@@ -3,6 +3,7 @@ import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-pro
 import {
   attachWhile,
   needPoint,
+  type PointSink,
   needProtocol,
   serviceKey,
   type AttachedEntry,
@@ -120,6 +121,9 @@ import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
+import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
+import { LookingChoiceContext } from './view/looking-chip.tsx'
+import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
@@ -170,6 +174,9 @@ export type SessionUiOptions = Readonly<{
   fileSources?: ServiceKey<FileSources>
   fileViewer?: ServiceKey<FileViewer>
   passedOnCall?: PassedOnReader
+  /** Where the settings page takes what a person sets for themselves alone. */
+  personalSettings?: PointSink<Readonly<Record<string, never>>>
+  preferences?: ServiceKey<AccountPreferences>
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -557,6 +564,7 @@ const needsOf = (options: SessionUiOptions) => ({
   waiting: needPoint(options.sessionsWaiting, { optional: true }),
   fileSources: needPoint(options.fileSources, { optional: true }),
   fileViewer: needPoint(options.fileViewer, { optional: true }),
+  preferences: needPoint(options.preferences, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -739,6 +747,27 @@ const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => 
   },
 })
 
+/** Null where the account keeps nothing: then there is nothing to set, and it is on. */
+function lookingChoiceOf(
+  shell: Given[0],
+  { personalSettings, preferences: isKept }: SessionUiOptions,
+  { preferences }: Pick<Given[1], 'preferences'>,
+  taken: (() => void)[],
+): LookingChoice | null {
+  if (isKept === undefined) return null
+  const choice = new LookingChoice()
+  const follow = (): void =>
+    choice.follow(shell.login.state() === 'signed-in' ? (preferences.get() ?? null) : null)
+  taken.push(shell.login.subscribe(follow), preferences.subscribe(follow), () => choice.close())
+  follow()
+  personalSettings?.contribute(shell, {
+    id: 'session.looking-at',
+    order: 10,
+    render: () => <LookingSetting choice={choice} />,
+  })
+  return choice
+}
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -801,6 +830,7 @@ const apply = (
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
+  const looking = lookingChoiceOf(shell, options, listReads, taken)
   sessionDock.contribute(shell, {
     id: BACKGROUND_HINT,
     order: 10,
@@ -829,51 +859,57 @@ const apply = (
         <EntryFocusContext.Provider value={focus}>
           <PartDrawContext.Provider value={shell}>
             <ModelChoiceAskContext.Provider value={modelAsk}>
-              <SubjectOpener
-                workspaces={workspaces}
-                scope={scope}
-                subject={subject}
-                focus={focus}
-              />
-              <FigureReport
-                workspaces={workspaces}
-                scope={scope}
-                background={background}
-                figure={figure}
-              />
-              <ConversationPage
-                workspaces={workspaces}
-                scope={scope}
-                {...listed.page}
-                {...workOf(held, scope, drafts.giveBack)}
-                heading={session =>
-                  scope === undefined ? null : (
-                    <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
-                  )
-                }
-                more={verbsDrawer(verbs, workspaces, scope)}
-                waitingCalls={waitingCalls}
-                attached={attachedLine(
-                  placed,
-                  { work: held, background },
-                  drbOpenerOf(shell, options.drbPlace),
-                  titlesIn(workspaces),
-                  scope,
-                )}
-                placeless={placelessNotice(placed.picking.memory, scope)}
-                call={call}
-                archived={standing}
-                {...placesOf(shell)}
-                drafts={drafts}
-                assistant={assistant}
-                block={blockDrawer(shell, reads, scope)}
-                preview={{ sources, viewer, door }}
-                {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
-                reply={replyDrawer(reads, scope)}
-                toolCall={toolCallDrawer(shell, sayingIn(workspaces, scope), options.passedOnCall)}
-                side={sideDrawer(shell, background, loopTab, place, scope)}
-                main={mainDrawer(loopTab, scope)}
-              />
+              <LookingChoiceContext.Provider value={looking}>
+                <SubjectOpener
+                  workspaces={workspaces}
+                  scope={scope}
+                  subject={subject}
+                  focus={focus}
+                />
+                <FigureReport
+                  workspaces={workspaces}
+                  scope={scope}
+                  background={background}
+                  figure={figure}
+                />
+                <ConversationPage
+                  workspaces={workspaces}
+                  scope={scope}
+                  {...listed.page}
+                  {...workOf(held, scope, drafts.giveBack)}
+                  heading={session =>
+                    scope === undefined ? null : (
+                      <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
+                    )
+                  }
+                  more={verbsDrawer(verbs, workspaces, scope)}
+                  waitingCalls={waitingCalls}
+                  attached={attachedLine(
+                    placed,
+                    { work: held, background },
+                    drbOpenerOf(shell, options.drbPlace),
+                    titlesIn(workspaces),
+                    scope,
+                  )}
+                  placeless={placelessNotice(placed.picking.memory, scope)}
+                  call={call}
+                  archived={standing}
+                  {...placesOf(shell)}
+                  drafts={drafts}
+                  assistant={assistant}
+                  block={blockDrawer(shell, reads, scope)}
+                  preview={{ sources, viewer, door }}
+                  {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
+                  reply={replyDrawer(reads, scope)}
+                  toolCall={toolCallDrawer(
+                    shell,
+                    sayingIn(workspaces, scope),
+                    options.passedOnCall,
+                  )}
+                  side={sideDrawer(shell, background, loopTab, place, scope)}
+                  main={mainDrawer(loopTab, scope)}
+                />
+              </LookingChoiceContext.Provider>
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>
         </EntryFocusContext.Provider>,

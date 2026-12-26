@@ -1,6 +1,6 @@
-import * as React from 'react'
 import { createRoot } from 'react-dom/client'
 import * as ui from '@omne-harness/ui-kit'
+import { handedReact } from '../handed-react.ts'
 import { createLookHost } from '../surface/look-host.ts'
 import { DeskPage, type DeskDeps } from './desk.tsx'
 import { wearOn } from './look.tsx'
@@ -10,7 +10,7 @@ import './desk.css'
 const channel = new BroadcastChannel(FIGURE_CHANNEL)
 const look = createLookHost({
   load: module => import(/* @vite-ignore */ module),
-  given: { React, ui },
+  given: { React: handedReact, ui },
   later: (ms, run) => {
     const timer = setTimeout(run, ms)
     return () => clearTimeout(timer)

@@ -3,6 +3,7 @@ import {
   goOn,
   hasEnding,
   sameView,
+  shownContent,
   viewKeysOf,
   type Choosing,
   type FileSource,
@@ -10,7 +11,7 @@ import {
   type ViewName,
 } from '@omne-harness/file-view-contract'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import type { AsleepPlugin, AsleepPlugins } from '../host.ts'
+import type { AsleepPlugins, AsleepRead } from '../host.ts'
 import type { FileDesk } from '../model/file-desk.ts'
 import type { OpenedFile } from '../model/open-file.ts'
 import { contentIsText, sniffed, type ToldAsText } from '../model/told-as-text.ts'
@@ -27,6 +28,8 @@ type Asked = Readonly<{
   facts: SourceFacts
   opened: OpenedFile | null
   desk: FileDesk
+  /** Something typed here is kept, whether it was read again or not. */
+  isKept: boolean
   offer: ViewOffer
   maxBytes: number
   asleep: AsleepPlugins | undefined
@@ -39,17 +42,20 @@ export type Way = Readonly<{
   toldAsText: ToldAsText
   /** The text stands in for want of anything else, and is too much to read unasked. */
   isHeldBack: boolean
+  /** Something typed in the text is not saved. */
+  isDrafted: boolean
   readUnasked: () => void
   offered: Offered
-  asleep: readonly AsleepPlugin[]
+  asleep: AsleepRead
   ways: readonly WayOffered[]
   nowKey: string | null
-  pick: (view: ViewName) => void
+  /** Opens it that way this once: only what the person picks among the ways is kept for files of its kind. */
+  turnTo: (view: ViewName) => void
 }>
 
 const keyOf = ({ by, id }: ViewName): string => `${by} ${id}`
 const TEXT_TITLE = '文字与代码'
-const NONE_ASLEEP: readonly AsleepPlugin[] = []
+const NONE_ASLEEP: AsleepRead = { plugins: [], rest: 'known' }
 const NOT_WATCHED = () => () => undefined
 
 const sameChoosing = (one: Choosing<WayToDraw>, other: Choosing<WayToDraw>): boolean => {
@@ -80,7 +86,7 @@ function useToldAsText({ source, facts, opened, id }: Asked, isReadByParts: bool
 
 /** What a file is opened in, for as long as it is open: what comes and goes meanwhile changes it by the rules alone. */
 export function useWay(asked: Asked): Way {
-  const { id, facts, opened, desk, offer, maxBytes, asleep } = asked
+  const { id, facts, opened, desk, isKept, offer, maxBytes, asleep } = asked
   const { name, mediaType, bytes } = facts
   const keys = useMemo(() => viewKeysOf({ name, mediaType }), [name, mediaType])
   const read = useSyncExternalStore(offer.watch, () => offer.on(keys))
@@ -90,26 +96,36 @@ export function useWay(asked: Asked): Way {
   const isByParts = before?.kind === 'view' && before.view.item.reads === 'parts'
   const toldAsText = useToldAsText(asked, isByParts)
   const isText = toldAsText !== 'no' && bytes <= maxBytes
+  const isDrafted =
+    opened === null
+      ? isKept
+      : opened.state.kind !== 'clean' && typeof shownContent(opened.state) === 'string'
   const { now, offer: instead } = goOn(before, offered.ways, {
     picked: desk.picks.of({ name }),
     isText,
-    isDrafted: opened !== null && opened.state.kind !== 'clean',
+    isDrafted,
   })
   if (before === null || !sameChoosing(before, now)) hold({ id, now })
   const [readFor, setReadFor] = useState<number | null>(null)
   const sleeping = useSyncExternalStore(asleep?.watch ?? NOT_WATCHED, () =>
     offered.ways.length > 0 ? NONE_ASLEEP : (asleep?.on(fileViews.name, keys) ?? NONE_ASLEEP),
   )
-  const pick = useCallback(
+  const turnTo = useCallback(
     (view: ViewName): void => {
-      desk.picks.keep({ name }, new Set(offered.ways.map(way => way.key)), view)
       const found = offered.ways.find(way => sameView(way, view))
       hold({
         id,
         now: found === undefined ? { kind: 'text', isPicked: true } : { kind: 'view', view: found },
       })
     },
-    [desk, id, name, offered],
+    [id, offered],
+  )
+  const pick = useCallback(
+    (view: ViewName): void => {
+      desk.picks.keep({ name }, new Set(offered.ways.map(way => way.key)), view)
+      turnTo(view)
+    },
+    [desk, name, offered, turnTo],
   )
   const ways = useMemo((): readonly WayOffered[] => {
     const titles = offered.ways.map(way => way.title)
@@ -135,13 +151,15 @@ export function useWay(asked: Asked): Way {
       !now.isPicked &&
       bytes > FALLBACK_LIMIT &&
       readFor !== id &&
-      opened === null,
+      opened === null &&
+      !isDrafted,
+    isDrafted,
     readUnasked: () => setReadFor(id),
     offered,
     asleep: sleeping,
     ways,
     nowKey: now.kind === 'view' ? keyOf(now.view) : now.kind === 'text' ? keyOf(AS_TEXT) : null,
-    pick,
+    turnTo,
   }
 }
 

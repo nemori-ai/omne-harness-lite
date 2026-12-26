@@ -30,6 +30,9 @@ const EVENT_NAMES = [
   'submit',
 ] as const
 
+/** Whom a drawing of a plugin tells of what it throws while it is taken away. */
+export const LeavingTold = createContext<((error: unknown) => void) | undefined>(undefined)
+
 export function TenantSpotFrame(props: {
   plugin: string
   spot: string
@@ -76,7 +79,7 @@ export function TenantSpotFrame(props: {
       className="contents"
       {...{ [DRAWN_BY_ATTRIBUTE]: props.plugin, [SPOT_ATTRIBUTE]: props.spot }}
     >
-      {props.children}
+      <LeavingTold.Provider value={onEventFailure}>{props.children}</LeavingTold.Provider>
     </div>
   )
 }

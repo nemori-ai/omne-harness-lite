@@ -8,6 +8,7 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import { watchInkLook } from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from './handed.ts'
+import { handedReact } from './handed-react.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import {
   agentDefinitionChoicesKey,
@@ -21,6 +22,7 @@ import {
   assetsCategoryPage,
   assetsControl,
   assetsCreateForm,
+  assetsPersonalSettings,
   createAssetReferenceUiModule,
   assetsHolding,
   assetsPageTarget,
@@ -102,7 +104,6 @@ import {
 } from '@omne-harness/plugin-ui/cordis'
 import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
-import * as React from 'react'
 import '@omne-harness/schedule-ui/schedule-ui.css'
 import {
   createScheduleUiModule,
@@ -322,7 +323,7 @@ function pageDrawn(): boolean {
 }
 
 const guestCode = () => ({
-  given: { React, ui },
+  given: { React: handedReact, ui },
   entries: GIVEN_ENTRIES,
   load: (name: string, version: string, path: string) =>
     import(/* @vite-ignore */ pluginFilePath(name, version, path)),
@@ -418,6 +419,8 @@ function pageModules(
       sessionLoop: sessionLoopViewKey,
       callFace: liveCallFaceKey,
       passedOnCall,
+      personalSettings: assetsPersonalSettings,
+      preferences: accountPreferencesKey,
       sessionsWaiting: sessionsWaitingKey,
     }),
     createAgentUiModule(),

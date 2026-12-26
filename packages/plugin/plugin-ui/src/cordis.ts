@@ -299,6 +299,7 @@ function loadFor(
   asleep.follow(text, {
     states: loader.states,
     membersOf: name => membersOf.get(name) ?? [],
+    isListed: () => listed,
   })
   const stopFollowing = followWanted({
     client,
@@ -341,7 +342,9 @@ export function createPluginUiModule(options: PluginUiOptions = {}): Plugin.Obje
       governance: needPoint(options.governance, { optional: true }),
     },
     apply(shell, { plugin: client, governance }, provide) {
-      const asleep = new AsleepPlugins(() => governance.get())
+      const asleep = new AsleepPlugins(
+        options.governance === undefined ? null : () => governance.get(),
+      )
       provide(asleepPluginsKey, asleep)
       const wear = createWear({
         wear: look => shell.wear(look),

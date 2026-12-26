@@ -4,8 +4,7 @@ import { InlineNotice } from '@omne-harness/ui-kit'
 import { Fragment, useCallback, useEffect, useState } from 'react'
 import type { ViewOffer, WayToDraw } from '../model/view-offer.ts'
 import {
-  asleepWords,
-  NOT_YET,
+  lackWords,
   notDrawnWords,
   tooLargeWords,
   tornWords,
@@ -23,12 +22,24 @@ function InItsPlace({
   given,
   isText,
   retry,
-}: Readonly<{ why: NotDrawn; given: FileViewGiven; isText: boolean; retry: () => void }>) {
+  needText,
+}: Readonly<{
+  why: NotDrawn
+  given: FileViewGiven
+  isText: boolean
+  retry: () => void
+  needText: () => void
+}>) {
   const [version] = useState(given.file.version)
   const keep = useKeepWords()
   useEffect(() => {
     if (given.file.version !== version) retry()
   }, [given.file.version, version, retry])
+  const { ownsSave } = given
+  useEffect(() => {
+    ownsSave(false)
+    needText()
+  }, [ownsSave, needText])
   const isBroken = why.kind === 'threw'
   return (
     <>
@@ -46,11 +57,14 @@ export function DrawnView({
   offer,
   given,
   readOnly,
+  needText,
 }: Readonly<{
   view: WayToDraw
   offer: ViewOffer
   given: FileViewGiven
   readOnly: FileDraftPort | null
+  /** Told that the view did not draw it: the file as it is written is to stand there. */
+  needText: () => void
 }>) {
   const [tries, setTries] = useState(0)
   const retry = useCallback(() => setTries(count => count + 1), [])
@@ -66,6 +80,7 @@ export function DrawnView({
             given={{ ...given, draft: readOnly }}
             isText={isText}
             retry={retry}
+            needText={needText}
           />
         ),
       )}
@@ -78,19 +93,19 @@ export function wayNoteOf(
   way: Way,
   { name, isDrafted, isEdited }: Readonly<{ name: string; isDrafted: boolean; isEdited: boolean }>,
 ): (WayNote & Readonly<{ isAhead: boolean }>) | null {
-  const { instead, offered, asleep, pick } = way
+  const { instead, offered, asleep, turnTo } = way
   if (instead !== null)
     return {
       text: '现在能画成图了',
       tone: 'info',
-      action: { label: `换成「${instead.title}」`, onClick: () => pick(instead) },
+      action: { label: `换成「${instead.title}」`, onClick: () => turnTo(instead) },
       isAhead: true,
     }
   if (isDrafted && !isEdited)
     return {
       text: '画的是存着的那一版，你有没存的改动',
       tone: 'info',
-      action: { label: '回到「文字与代码」', onClick: () => pick(AS_TEXT) },
+      action: { label: '回到「文字与代码」', onClick: () => turnTo(AS_TEXT) },
       isAhead: true,
     }
   if (offered.unread !== null)
@@ -98,10 +113,9 @@ export function wayNoteOf(
   if (way.toldAsText !== 'yes' || !lacksWay(way, name)) return null
   const [torn] = offered.conflicts
   if (torn !== undefined) return { text: tornWords(torn.by), tone: 'neutral', isAhead: false }
-  const sleeping = asleepWords(asleep)
-  if (sleeping !== null)
-    return { text: `${sleeping}。先按文字显示`, tone: 'neutral', isAhead: false }
-  return { text: `${NOT_YET}，先按文字显示`, tone: 'neutral', isAhead: false }
+  // The text is there already: nothing is said until it is known what to say.
+  if (asleep.plugins.length === 0 && asleep.rest === 'reading') return null
+  return { text: `${lackWords(asleep)}，先按文字显示`, tone: 'neutral', isAhead: false }
 }
 
 /** Nothing draws it, or nothing yet that was asked for: which it is, and what can still be done. */
@@ -118,7 +132,7 @@ export function NotOpened({
       ? unreadWords(offered.unread)
       : torn !== undefined
         ? tornWords(torn.by)
-        : (asleepWords(asleep) ?? NOT_YET)
+        : lackWords(asleep)
   const isLarge = isHeldBack || facts.bytes > maxBytes
   const said = `${why}${isLarge ? `。${tooLargeWords(facts.bytes)}` : ''}${keep}`
   return isHeldBack ? (

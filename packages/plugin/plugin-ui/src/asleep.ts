@@ -14,16 +14,26 @@ export type AsleepPlugin = Readonly<{ name: string }> &
 export type Loading = Readonly<{
   states: () => ReadonlyMap<string, SideState>
   membersOf: (name: string) => readonly Member[]
+  /** Whether what the tenant is to load has been told at all. */
+  isListed: () => boolean
+}>
+
+/** `rest`: whether these are all, or some of what the tenant holds is still being read, or cannot be. */
+export type AsleepRead = Readonly<{
+  plugins: readonly AsleepPlugin[]
+  rest: 'known' | 'reading' | 'unread'
 }>
 
 export type Asleep = Readonly<{
   watch: (listener: () => void) => () => void
   /** Of those that put something on one of the keys of a point. The same answer until something in it changes. */
-  on: (point: string, keys: readonly string[]) => readonly AsleepPlugin[]
+  on: (point: string, keys: readonly string[]) => AsleepRead
 }>
 
 const PLUGIN = 'plugin'
-const NONE: readonly AsleepPlugin[] = Object.freeze([])
+const NONE: AsleepRead = Object.freeze({ plugins: [], rest: 'known' })
+const READING = { entries: [], rest: 'reading' } as const
+const UNREAD = { entries: [], rest: 'unread' } as const
 const HAN = /\p{Script=Han}/u
 
 function stands(name: string, state: SideState): AsleepPlugin | null {
@@ -41,6 +51,15 @@ function stands(name: string, state: SideState): AsleepPlugin | null {
   }
 }
 
+type Disabled = Readonly<{ entries: readonly PluginEntry[]; rest: AsleepRead['rest'] }>
+
+function restOf(entries: readonly PluginEntry[], isPartial: boolean): AsleepRead['rest'] {
+  if (isPartial || entries.some(({ detail }) => detail?.kind === 'failed')) return 'unread'
+  const isRead = (entry: PluginEntry): boolean =>
+    entry.detail?.kind === 'absent' || placesOf(entry) !== undefined
+  return entries.every(isRead) ? 'known' : 'reading'
+}
+
 const placesOf = ({ detail }: PluginEntry) =>
   detail?.kind === 'read'
     ? (detail.asset.effect?.places ?? [])
@@ -50,15 +69,16 @@ const placesOf = ({ detail }: PluginEntry) =>
 
 /** The disabled ones are not among what a client is to load: they are asked of the assets, once someone wants to know. */
 export class AsleepPlugins implements Asleep {
-  readonly #governance: () => PluginGovernance | undefined
+  readonly #governance: (() => PluginGovernance | undefined) | null
   readonly #listeners = new Set<() => void>()
-  readonly #told = new Map<string, readonly AsleepPlugin[]>()
+  readonly #told = new Map<string, AsleepRead>()
   #loading: Loading | null = null
   #tenant: string | null = null
   #view: PluginView | null = null
   #unwatch: () => void = () => undefined
 
-  constructor(governance: () => PluginGovernance | undefined) {
+  /** Null where plugins are not governed at all: then none is disabled. */
+  constructor(governance: (() => PluginGovernance | undefined) | null) {
     this.#governance = governance
   }
 
@@ -89,7 +109,7 @@ export class AsleepPlugins implements Asleep {
     return now
   }
 
-  #read(point: string, keys: ReadonlySet<string>): readonly AsleepPlugin[] {
+  #read(point: string, keys: ReadonlySet<string>): AsleepRead {
     const loading = this.#loading
     if (loading === null) return NONE
     const isThere = (place: Readonly<{ point: string; key: string }>): boolean =>
@@ -99,30 +119,36 @@ export class AsleepPlugins implements Asleep {
       const asleep = loading.membersOf(name).some(isThere) ? stands(name, state) : null
       return asleep === null ? [] : [asleep]
     })
-    const disabled = this.#disabled()
+    const { entries, rest } = this.#disabled()
+    const disabled = entries
       .filter(({ row }) => (states.get(row.name)?.kind ?? 'unwanted') === 'unwanted')
       .filter(entry => placesOf(entry)?.some(isThere) === true)
       .map(({ row: { name } }) => ({ name, kind: 'disabled' as const }))
-    const all = [...kept, ...disabled]
-    return all.length === 0 ? NONE : all.toSorted((one, other) => (one.name < other.name ? -1 : 1))
+    const plugins = [...kept, ...disabled].toSorted((one, other) =>
+      one.name < other.name ? -1 : 1,
+    )
+    return { plugins, rest: loading.isListed() ? rest : 'reading' }
   }
 
-  #disabled(): readonly PluginEntry[] {
+  #disabled(): Disabled {
+    if (this.#governance === null) return { entries: [], rest: 'known' }
     const view = this.#opened()
-    const read = view?.getSnapshot()
-    if (view === null || read?.kind !== 'read' || read.assets.kind !== 'read') return []
-    const entries = read.assets.entries.filter(({ row }) => !row.enabled)
+    if (view === null) return UNREAD
+    const read = view.getSnapshot()
+    const listed = read.kind === 'read' ? read.assets : read
+    if (listed.kind !== 'read') return listed.kind === 'reading' ? READING : UNREAD
+    const entries = listed.entries.filter(({ row }) => !row.enabled)
     const unread = entries.filter(({ detail }) => detail === null)
     if (unread.length > 0)
       queueMicrotask(() => {
         for (const { row } of unread) view.openAsset(row.name)
       })
-    return entries
+    return { entries, rest: restOf(entries, listed.partial) }
   }
 
   #opened(): PluginView | null {
     if (this.#view !== null || this.#tenant === null) return this.#view
-    const view = this.#governance()?.open(this.#tenant, PLUGIN) ?? null
+    const view = this.#governance?.()?.open(this.#tenant, PLUGIN) ?? null
     if (view === null) return null
     this.#view = view
     this.#unwatch = view.subscribe(() => this.changed())

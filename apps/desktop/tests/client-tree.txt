@@ -18,6 +18,8 @@ system
           assets-ui#1  [effective]
         assets.holding
           assets-ui#1  [effective]
+        assets.personal-settings
+          assets-ui#1  [effective]
         canvas.app-render
           canvas-ui#1  [effective]
         canvas.element
@@ -177,6 +179,8 @@ system
         model-provider
           model-provider-access  [effective, model-ui#1]
           model-provider-models  [effective, model-ui#1]
+      assets.personal-settings  [list, v1.2]
+        session.looking-at  [effective, session-ui#1]
       assets.category  [keyed-list, v1.2]
     canvas
       canvas.element  [keyed-one]

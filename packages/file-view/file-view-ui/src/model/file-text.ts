@@ -80,6 +80,19 @@ function lineStarts(text: string): readonly number[] {
   return starts
 }
 
+/** Laid out by the browser as one, a line of megabytes holds the whole page for seconds. */
+const LONG_LINE = 100_000
+
+export function hasLongLine(text: string): boolean {
+  let from = 0
+  while (text.length - from > LONG_LINE) {
+    const end = text.indexOf('\n', from)
+    if (end === -1 || end - from > LONG_LINE) return true
+    from = end + 1
+  }
+  return false
+}
+
 export function lineOffsets(file: string): readonly number[] {
   const { toDrawn } = drawnText(file)
   return lineStarts(file).map(toDrawn)

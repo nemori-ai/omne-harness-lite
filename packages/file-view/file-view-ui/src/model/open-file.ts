@@ -56,6 +56,8 @@ export type OpenFileGiven = Readonly<{
   source: FileSource
   shelf: DraftShelf
   mostWrites: () => number
+  /** What came to a file with a draft is read up to here. */
+  maxBytes: number
   moved: (to: FileSource) => void
 }>
 
@@ -73,6 +75,7 @@ export class OpenFile {
   readonly #shelf: DraftShelf
   readonly #mostWrites: OpenFileGiven['mostWrites']
   readonly #moved: OpenFileGiven['moved']
+  readonly #maxBytes: number
   readonly #listeners = new Set<() => void>()
   #shown: FileOnShow
   #surface: Surface | null = null
@@ -89,11 +92,12 @@ export class OpenFile {
   #lastAsk: object | null = null
   #asking: ReturnType<typeof setTimeout> | undefined
 
-  constructor({ source, shelf, mostWrites, moved }: OpenFileGiven) {
+  constructor({ source, shelf, mostWrites, maxBytes, moved }: OpenFileGiven) {
     this.#shown = { source, content: OPENING }
     this.#shelf = shelf
     this.#mostWrites = mostWrites
     this.#moved = moved
+    this.#maxBytes = maxBytes
   }
 
   readonly read = (): FileOnShow => this.#shown
@@ -485,11 +489,13 @@ export class OpenFile {
   async #lookAt(source: FileSource): Promise<LookAnswer> {
     const { content } = this.#shown
     if (content.kind !== 'open' || content.other.kind === 'here') return { kind: 'gone' }
-    const { version, doubt } = source.facts()
+    const { version, doubt, bytes } = source.facts()
     if (version === content.state.read.version) {
       const isThere = doubt === undefined || (await isFound(source))
       return isThere ? { kind: 'found', now: content.state.read } : { kind: 'gone' }
     }
+    if (bytes > this.#maxBytes)
+      return { kind: 'found', now: { content: new Uint8Array(), version, isTooLarge: true } }
     const answer = await wholeOf(source, version)
     return answer.kind === 'read'
       ? { kind: 'found', now: versionRead(answer.bytes, version) }

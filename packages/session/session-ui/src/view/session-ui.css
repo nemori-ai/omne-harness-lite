@@ -1271,7 +1271,6 @@
     display: inline-flex;
     vertical-align: middle;
   }
-  .omne-taken-back,
   .omne-looking {
     display: inline-flex;
     flex: 0 1 auto;
@@ -1286,6 +1285,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .omne-looking-setting {
+    display: flex;
+    gap: var(--omne-space-page);
+    align-items: start;
+    justify-content: space-between;
+  }
+  .omne-looking-setting p {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-taken-back,
   .omne-given-back {
     display: flex;
     align-items: center;

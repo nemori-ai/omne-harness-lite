@@ -13,16 +13,18 @@ const drawing = (name: string) => ({
   export: 'v',
 })
 
-function loading(states: Readonly<Record<string, SideState>>) {
+function loading(states: Readonly<Record<string, SideState>>, isListed = true) {
   const now = new Map(Object.entries(states))
   return {
     states: () => now,
     membersOf: (name: string) =>
       name === 'elsewhere' ? [{ ...drawing(name), key: '.ini' }] : [drawing(name)],
     now,
+    isListed: () => isListed,
   }
 }
 
+const known = (plugins: readonly object[]) => ({ plugins, rest: 'known' })
 const settled = () => new Promise(resolve => setTimeout(resolve, 0))
 
 it.each<readonly [string, SideState, object | null]>([
@@ -59,10 +61,10 @@ it.each<readonly [string, SideState, object | null]>([
     { kind: 'failed', reason: '装它的时候应用倒下过，所以没有再装' },
   ],
 ])('%s', (_, state, due) => {
-  const asleep = new AsleepPlugins(() => undefined)
+  const asleep = new AsleepPlugins(null)
   asleep.follow('alice', loading({ view: state, elsewhere: state }))
-  expect(asleep.on(POINT, KEYS)).toEqual(due === null ? [] : [{ name: 'view', ...due }])
-  expect(asleep.on('shell.pages', KEYS)).toEqual([])
+  expect(asleep.on(POINT, KEYS)).toEqual(known(due === null ? [] : [{ name: 'view', ...due }]))
+  expect(asleep.on('shell.pages', KEYS)).toEqual(known([]))
 })
 
 const entry = (name: string, enabled: boolean, key: string | null): PluginEntry =>
@@ -112,12 +114,12 @@ it('one that is disabled is found in the assets, read once somebody asks, and to
   asleep.follow('alice', loading({ 'on-view': { kind: 'loaded', version: '1' } }))
   expect(open).not.toHaveBeenCalled()
   const before = asleep.on(POINT, KEYS)
-  expect(before).toEqual([])
+  expect(before).toEqual({ plugins: [], rest: 'reading' })
   await settled()
   expect(view.openAsset.mock.calls).toEqual([['off-view']])
   expect(heard).toHaveBeenCalled()
   const now = asleep.on(POINT, KEYS)
-  expect(now).toEqual([{ name: 'off-view', kind: 'disabled' }])
+  expect(now).toEqual(known([{ name: 'off-view', kind: 'disabled' }]))
   expect(asleep.on(POINT, KEYS)).toBe(now)
   asleep.changed(true)
   expect(view.read).toHaveBeenCalled()
@@ -127,9 +129,54 @@ it('nothing is told once nobody is signed in, and what was open is closed', asyn
   const { view, governance } = assets([entry('off-view', false, '.excalidraw')])
   const asleep = new AsleepPlugins(() => governance)
   asleep.follow('alice', loading({}))
-  expect(asleep.on(POINT, KEYS)).toHaveLength(1)
+  expect(asleep.on(POINT, KEYS).plugins).toHaveLength(1)
   await settled()
   asleep.follow(null, null)
   expect(view.close).toHaveBeenCalledOnce()
-  expect(asleep.on(POINT, KEYS)).toEqual([])
+  expect(asleep.on(POINT, KEYS)).toEqual(known([]))
+})
+
+const NOTICE = { kind: 'unavailable', text: '现在读不到' }
+const listing = (entries: readonly PluginEntry[], partial = false): PluginSnapshot => ({
+  kind: 'read',
+  assets: { kind: 'read', entries, partial },
+})
+const withDetail = (detail: object | null): PluginEntry => ({
+  ...entry('off-view', false, '.ini'),
+  detail: detail as PluginEntry['detail'],
+})
+it.each<readonly [string, PluginSnapshot, 'known' | 'reading' | 'unread']>([
+  ['the assets are being read', { kind: 'reading' }, 'reading'],
+  ['the assets cannot be read', { kind: 'unreadable', notice: NOTICE }, 'unread'],
+  ['the plugins are being read', { kind: 'read', assets: { kind: 'reading' } }, 'reading'],
+  [
+    'the plugins cannot be read',
+    { kind: 'read', assets: { kind: 'unreadable', notice: NOTICE } },
+    'unread',
+  ],
+  ['only some were read', listing([], true), 'unread'],
+  ['one of them is being read', listing([withDetail({ kind: 'reading' })]), 'reading'],
+  [
+    'one of them cannot be read',
+    listing([withDetail({ kind: 'failed', notice: NOTICE })]),
+    'unread',
+  ],
+  ['one of them is gone', listing([withDetail({ kind: 'absent' })]), 'known'],
+  ['all are read', listing([withDetail(entry('', false, '.ini').detail)]), 'known'],
+])('whether there is another is told as far as it is known: %s', (_, snapshot, rest) => {
+  const { view, governance } = assets([])
+  view.getSnapshot = () => snapshot
+  const asleep = new AsleepPlugins(() => governance)
+  asleep.follow('alice', loading({}))
+  expect(asleep.on(POINT, KEYS)).toEqual({ plugins: [], rest })
+})
+
+it('before it is told what to load it is being read, and with nobody to ask it cannot be', () => {
+  const { governance } = assets([])
+  const asleep = new AsleepPlugins(() => governance)
+  asleep.follow('alice', loading({}, false))
+  expect(asleep.on(POINT, KEYS).rest).toBe('reading')
+  const alone = new AsleepPlugins(() => undefined)
+  alone.follow('alice', loading({}))
+  expect(alone.on(POINT, KEYS).rest).toBe('unread')
 })

@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, screen } from '@testing-library/react'
+import { definePoint, serviceKey, type PointSink } from '@omne-harness/shell-contract'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, expect, it } from 'vitest'
 import { provideOn, providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionPreviewKey } from '../src/cordis.ts'
+import type { AccountPreferences } from '../src/model/looking-choice.ts'
 import type { ComposerHelper } from '../src/model/composer-assistant.ts'
 import type { FileViewer, PreviewFile } from '../src/model/preview-files.ts'
 import { toTree } from '../src/model/plain.ts'
@@ -46,10 +49,37 @@ const fileOf = (name: string, known = true): PreviewFile => ({
   ...(known && { mention: () => ({ source: 'workspace', identity: name, shown: name }) }),
 })
 
-async function opened(entries = [assistantEntry('1', '1', '内容')]) {
+const PREFERENCES = serviceKey<AccountPreferences>('test.preferences')
+
+/** What the account keeps: `down` while it cannot be reached. */
+function account(value: string | null = null) {
+  const kept = { value, revision: 1, isDown: false }
+  const port: AccountPreferences = {
+    read: async () =>
+      kept.isDown
+        ? { kind: 'failed', why: '账号上的偏好暂时读写不了' }
+        : { kind: 'read', value: kept.value, revision: String(kept.revision) },
+    write: async (_name, value_, expected) => {
+      if (kept.isDown) return { kind: 'failed', why: '账号上的偏好暂时读写不了' }
+      if (expected !== String(kept.revision))
+        return { kind: 'conflict', revision: String(kept.revision) }
+      kept.value = value_
+      kept.revision += 1
+      return { kind: 'written', revision: String(kept.revision) }
+    },
+  }
+  return { kept, port }
+}
+
+async function opened(
+  entries = [assistantEntry('1', '1', '内容')],
+  options: Parameters<typeof mountModule>[2] = {},
+  preferences?: AccountPreferences,
+) {
   stubRoom(1440)
   const fake = createFakeClient()
-  const mounted = await mountModule(fake.client, TENANT)
+  const mounted = await mountModule(fake.client, TENANT, options)
+  if (preferences !== undefined) await provideOn(mounted.root, PREFERENCES, preferences)
   const { front, see } = sight()
   await act(async () =>
     providerOf(mounted.root, TAKEN.fileViewer).attach({
@@ -138,6 +168,75 @@ it('left out it does not go this once; it is back after sending, and at another 
   expect(chip()).toBe('在看 b.md')
   await w.show(fileOf('a.md'))
   expect(chip()).toBe('在看 a.md')
+})
+
+const SETTINGS = definePoint<Readonly<Record<string, never>>>({
+  name: 'test.personal-settings',
+  title: '只管自己的',
+  summary: 'What a case puts on the settings page.',
+  subject: { encode: () => '', decode: () => ({}) },
+})
+const OFF = JSON.stringify({ format: 'omne/looking-at@1', on: false })
+
+async function withAccount(value: string | null = null) {
+  const { kept, port } = account(value)
+  let row: ReactNode = null
+  const personalSettings: PointSink<Readonly<Record<string, never>>> = {
+    name: SETTINGS.name,
+    contribute: (_, item) => void (row = item.render({ scope: TENANT, subject: {} })),
+  }
+  const w = await opened(undefined, { preferences: PREFERENCES, personalSettings }, port)
+  render(<>{row}</>)
+  const control = () =>
+    screen.getByRole<HTMLButtonElement>('switch', { name: '说话时带上正看着的文件' })
+  const isOn = () => control().getAttribute('aria-checked') === 'true'
+  const turn = async () => {
+    fireEvent.click(control())
+    await settle()
+  }
+  return { ...w, kept, control, isOn, turn }
+}
+
+it('turned off in the settings it is not there and does not go along, until it is turned on again', async () => {
+  const w = await withAccount()
+  await w.show(fileOf('a.md'))
+  expect([w.isOn(), chip()]).toEqual([true, '在看 a.md'])
+  await w.turn()
+  expect([w.isOn(), chip(), w.kept.value]).toEqual([false, null, OFF])
+  expect((await w.say('你好')).body).not.toHaveProperty('mentions')
+  await w.turn()
+  expect(chip()).toBe('在看 a.md')
+})
+
+it.each([
+  ['turned off on another device', OFF],
+  ['written by another version of the program', '{"format":"omne/looking-at@2"}'],
+])('%s it does not go along', async (_, value) => {
+  const w = await withAccount(value)
+  await w.show(fileOf('a.md'))
+  expect([w.isOn(), chip()]).toEqual([false, null])
+})
+
+it('while the account cannot be read nothing goes along; what could not be written is said and not taken for done', async () => {
+  const w = await withAccount()
+  await w.show(fileOf('a.md'))
+  w.kept.isDown = true
+  await w.turn()
+  expect([w.isOn(), chip()]).toEqual([true, '在看 a.md'])
+  expect(screen.getByText('账号上的偏好暂时读写不了')).not.toBeNull()
+  w.kept.isDown = false
+  w.kept.value = OFF
+  w.kept.revision += 1
+  await w.turn()
+  expect([w.isOn(), chip()]).toEqual([false, null])
+  expect(screen.getByText('别处刚改过，这里已经换成那边的')).not.toBeNull()
+  cleanup()
+
+  const { port, kept } = account()
+  kept.isDown = true
+  const other = await opened(undefined, { preferences: PREFERENCES }, port)
+  await other.show(fileOf('a.md'))
+  expect(chip()).toBeNull()
 })
 
 it('words for the system take nothing along', async () => {

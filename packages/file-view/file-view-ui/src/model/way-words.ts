@@ -1,5 +1,5 @@
 import type { NotDrawn } from '@omne-harness/shell-contract'
-import type { AsleepPlugin } from '../host.ts'
+import type { AsleepRead } from '../host.ts'
 import type { NoteTone } from './file-words.ts'
 import { sizeWords } from './size-words.ts'
 
@@ -12,8 +12,13 @@ const named = (names: readonly string[]): string => names.map(name => `「${name
 const pluginsOf = (by: Extract<NotDrawn, { kind: 'conflict' }>['by']): readonly string[] =>
   by.flatMap(each => (each.kind === 'plugin' ? [each.name] : []))
 
-export function asleepWords([first, ...more]: readonly AsleepPlugin[]): string | null {
-  if (first === undefined) return null
+const NOT_YET = '还没有能画这种文件的 Plugin'
+const LOOKING = '正在看有没有能画它的 Plugin'
+const UNREAD = '现在读不出有没有停用的 Plugin 能画它'
+
+/** Why nothing draws it. That there is none is said only once all of what is held was read. */
+export function lackWords({ plugins: [first, ...more], rest }: AsleepRead): string {
+  if (first === undefined) return { known: NOT_YET, reading: LOOKING, unread: UNREAD }[rest]
   const others = more.length === 0 ? '' : `，另外还有 ${String(more.length)} 份也还没生效`
   const who = `能画它的 Plugin「${first.name}」`
   switch (first.kind) {
@@ -31,9 +36,10 @@ export const tornWords = (by: Extract<NotDrawn, { kind: 'conflict' }>['by']): st
 
 export const unreadWords = (reason: string): string => `现在读不出有哪些画法：${sentence(reason)}`
 
-export const NOT_YET = '还没有能画这种文件的 Plugin'
-
 export const tooLargeWords = (bytes: number): string => `文件有 ${sizeWords(bytes)}，没有直接打开`
+
+export const tooLargeNow = (bytes: number): string =>
+  `文件现在有 ${sizeWords(bytes)}，太大，没有在这里打开`
 
 /** Why the way that was picked is not what is drawn. */
 export function notDrawnWords(why: NotDrawn): string {

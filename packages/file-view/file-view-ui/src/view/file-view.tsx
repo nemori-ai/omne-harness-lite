@@ -85,7 +85,14 @@ function useFollow(source: FileSource, openWeb: ShownFile['openWeb']) {
 type Held = Readonly<{ asked: FileSource; shelf: DraftShelf; file: OpenFile; id: number }>
 
 /** The open file of a source. It stays the same one when the file moved, and never when another person signed in. */
-function useOpenFile(source: FileSource, desk: FileDesk, moved: ShownFile['moved']): Held {
+function useOpenFile(
+  source: FileSource,
+  {
+    desk,
+    moved,
+    maxBytes,
+  }: Readonly<{ desk: FileDesk; maxBytes: number }> & Pick<ShownFile, 'moved'>,
+): Held {
   const tell = useRef(moved)
   useLayoutEffect(() => {
     tell.current = moved
@@ -99,6 +106,7 @@ function useOpenFile(source: FileSource, desk: FileDesk, moved: ShownFile['moved
       source,
       shelf,
       mostWrites: desk.mostWrites,
+      maxBytes,
       moved: to => tell.current?.(to),
     }),
   })
@@ -207,13 +215,18 @@ function useSight(desk: FileDesk, bar: RefObject<HTMLElement | null>, seen: Seen
 function useReading(
   { file, facts, opened }: Pick<Drawing, 'file' | 'facts' | 'opened'>,
   way: Way,
-  { isResting, maxBytes }: Readonly<{ isResting: boolean; maxBytes: number }>,
+  {
+    isResting,
+    maxBytes,
+    isUndrawn,
+  }: Readonly<{ isResting: boolean; maxBytes: number; isUndrawn: boolean }>,
 ): Readonly<{ isReadWhole: boolean; isOver: boolean }> {
-  const { now, isHeldBack } = way
-  const isOver = facts.bytes > maxBytes
+  const { now, isHeldBack, isDrafted, toldAsText } = way
+  // What is typed is read from where it is kept, however large the file grew.
+  const isOver = facts.bytes > maxBytes && !(isDrafted && drawsText(way))
   const isReadWhole =
     now.kind === 'text' ? !isHeldBack : now.kind === 'view' && now.view.item.reads !== 'parts'
-  const isWanted = isReadWhole && !isOver && !isResting
+  const isWanted = (isReadWhole || (isUndrawn && toldAsText === 'yes')) && !isOver && !isResting
   useEffect(() => file.want(isWanted), [file, isWanted])
   useEffect(() => {
     if (isResting) file.rest()
@@ -222,6 +235,22 @@ function useReading(
   const isOpen = opened !== null
   useEffect(() => file.mergeByLines(mergesByLines), [file, isOpen, mergesByLines])
   return { isReadWhole, isOver }
+}
+
+type Of = Readonly<{ id: number; drawing: object | null }>
+
+/** What the view in use said of itself, and none of it once another is. */
+function useSaidByView(id: number, { now }: Way) {
+  const drawing = now.kind === 'view' ? now.view.item : null
+  const of = useMemo((): Of => ({ id, drawing }), [id, drawing])
+  const [owner, own] = useState<Of | null>(null)
+  const [undrawn, setUndrawn] = useState<Of | null>(null)
+  const setOwnsSave = useCallback(
+    (owns: boolean): void => own(before => (owns ? of : before === of ? null : before)),
+    [of],
+  )
+  const needText = useCallback((): void => setUndrawn(of), [of])
+  return { ownsSave: owner === of, setOwnsSave, isUndrawn: undrawn === of, needText }
 }
 
 function useSeenNow(
@@ -245,10 +274,12 @@ type BodyProps = Drawing &
     maxBytes: number
     content: FileOnShow['content']
     isOver: boolean
+    needText: () => void
   }>
 
 function Body(props: BodyProps) {
-  const { way, facts, given, asWritten, offer, maxBytes, content, isReadWhole, isOver } = props
+  const { way, facts, given, asWritten, offer, maxBytes, content, isReadWhole, isOver, needText } =
+    props
   const { now } = way
   const keep = useKeepWords()
   if (now.kind === 'ask') return <AskWay ways={way.ways.filter(({ key }) => isAsked(now, key))} />
@@ -265,7 +296,13 @@ function Body(props: BodyProps) {
   return now.kind === 'text' ? (
     <DraftedText {...given} />
   ) : (
-    <DrawnView view={now.view} offer={offer} given={given} readOnly={asWritten} />
+    <DrawnView
+      view={now.view}
+      offer={offer}
+      given={given}
+      readOnly={asWritten}
+      needText={needText}
+    />
   )
 }
 
@@ -320,21 +357,25 @@ export function FileView({
   asleep,
 }: FileViewProps) {
   const [desk] = useState(() => lent ?? new FileDesk())
-  const { file, id } = useOpenFile(asked, desk, moved)
+  const { file, id } = useOpenFile(asked, { desk, moved, maxBytes })
   const { source, content } = useSyncExternalStore(file.watch, file.read)
   const facts = useSyncExternalStore(source.watch, source.facts)
   const places = useSyncExternalStore(desk.marks.watch, desk.marks.read)
   const { said, follow } = useFollow(source, openWeb)
   const bar = useRef<HTMLDivElement>(null)
   const [tools, setTools] = useState<HTMLElement | null>(null)
-  const [ownsSave, setOwnsSave] = useState(false)
   const opened = content.kind === 'open' ? content : null
   const shown = { source, facts, file, opened }
-  const way = useWay({ id, source, facts, opened, desk, offer, maxBytes, asleep })
-  const isDrafted =
-    (opened !== null && opened.state.kind !== 'clean') || places.has(source.identity)
+  const isKept = places.has(source.identity)
+  const way = useWay({ id, source, facts, opened, desk, isKept, offer, maxBytes, asleep })
+  const isDrafted = (opened !== null && opened.state.kind !== 'clean') || isKept
+  const { ownsSave, setOwnsSave, isUndrawn, needText } = useSaidByView(id, way)
   const isResting = useSight(desk, bar, useSeenNow(shown, isDrafted))
-  const { isReadWhole, isOver } = useReading(shown, way, { isResting, maxBytes })
+  const { isReadWhole, isOver } = useReading(shown, way, {
+    isResting,
+    maxBytes,
+    isUndrawn,
+  })
   const isEdited = opened !== null && editsOf(way) && !isUndecodable(shownContent(opened.state))
   useSavable(desk, file, bar, isEdited)
   const drawing = { ...shown, id, way, isReadWhole }
@@ -369,6 +410,7 @@ export function FileView({
                   maxBytes={maxBytes}
                   content={content}
                   isOver={isOver}
+                  needText={needText}
                 />
               )}
             </HeldReading>

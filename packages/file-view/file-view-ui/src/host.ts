@@ -41,7 +41,13 @@ export type AsleepPlugin = Readonly<{ name: string }> &
     | Readonly<{ kind: 'failed'; reason: string | null }>
   )
 
+/** `rest`: whether these are all there are, or that is still being read, or cannot be. */
+export type AsleepRead = Readonly<{
+  plugins: readonly AsleepPlugin[]
+  rest: 'known' | 'reading' | 'unread'
+}>
+
 export type AsleepPlugins = Readonly<{
   watch: (listener: () => void) => () => void
-  on: (point: string, keys: readonly string[]) => readonly AsleepPlugin[]
+  on: (point: string, keys: readonly string[]) => AsleepRead
 }>

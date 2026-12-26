@@ -73,6 +73,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'assets.create-form',
     'assets.governance',
     'assets.holding',
+    'assets.personal-settings',
     'canvas.app-render',
     'canvas.element',
     'canvas.intake',
