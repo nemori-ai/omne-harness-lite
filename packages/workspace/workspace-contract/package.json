@@ -27,6 +27,7 @@
   "dependencies": {
     "@omne-harness/exchange-refs": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/text-search": "workspace:*",
     "@omne-harness/line-changes": "workspace:*"
   },
   "devDependencies": {

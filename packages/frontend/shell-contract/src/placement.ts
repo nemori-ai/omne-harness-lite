@@ -590,6 +590,47 @@ export function drawingContract(words: DrawingWords): Contract {
   }
 }
 
+export type FunctionWords = Readonly<{
+  name: string
+  title: string
+  summary: string
+  key: string
+  keyFrom?: string
+  gives: string
+  onError: string
+  trial: string
+  example: string
+  functions: Readonly<
+    Record<string, Readonly<{ shape: DeclaredShape; says: string; optional?: true }>>
+  >
+}>
+
+export function functionContract({
+  functions,
+  keyFrom,
+  summary,
+  ...words
+}: FunctionWords): Contract {
+  return {
+    ...SHARED,
+    ...words,
+    summary,
+    keyFrom: keyFrom ?? null,
+    arity: 'keyed-one',
+    item: {
+      kind: 'pure',
+      fields: Object.fromEntries(
+        Object.entries(functions).flatMap(([name, { optional }]) =>
+          optional === true ? [] : [[name, 'function' as const]],
+        ),
+      ),
+      shape: { kind: 'object', says: summary, fields: functions },
+    },
+    resolve: 'most-specific',
+    binding: 'run',
+  }
+}
+
 const { render: DRAWS } = DRAWING_SHAPE.fields
 
 export function choiceContract(

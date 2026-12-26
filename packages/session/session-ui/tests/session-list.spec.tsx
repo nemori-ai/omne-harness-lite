@@ -81,7 +81,7 @@ describe('会话列表的顶上一行', () => {
     await settle()
     ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
     await settle()
-    expect(document.activeElement).not.toBe(screen.getByRole('textbox', { name: '输入消息' }))
+    expect(document.activeElement).not.toBe(screen.getByRole('combobox', { name: '输入消息' }))
     act(() => (document.activeElement as HTMLElement | null)?.blur())
     fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
     ;(await fake.next('create-session')).answer({
@@ -89,7 +89,7 @@ describe('会话列表的顶上一行', () => {
       body: { session: 'ses_new', recovered: false },
     })
     await settle()
-    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: '输入消息' }))
+    expect(document.activeElement).toBe(screen.getByRole('combobox', { name: '输入消息' }))
   })
 })
 

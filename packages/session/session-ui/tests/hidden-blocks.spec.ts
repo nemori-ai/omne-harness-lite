@@ -68,6 +68,6 @@ describe('blocks a person is not to see', () => {
       userEntry('7', '7', 'and this'),
     ]
     const lined = inLine(contentOf(entries).entries, true)
-    expect([lined('6'), lined('8')?.text]).toEqual([undefined, 'and this'])
+    expect([lined('6'), lined('8')?.words.text]).toEqual([undefined, 'and this'])
   })
 })

@@ -6,21 +6,43 @@ import type {
   Mention,
   MentionCheck,
   MentionChecks,
+  MentionPlace,
+  MentionsAsked,
+  MentionSearch,
   SessionAccess,
   SessionId,
 } from '@omne-harness/session-contract'
+import {
+  askAll,
+  askedOf,
+  foundOf,
+  inTime,
+  thingOf,
+  type Asking,
+  type FoundGiven,
+  type MentionFinding,
+  type ThingGiven,
+} from './mention-finding.ts'
 import { PointService, type ScopeOf } from './point-service.ts'
 
 export const SESSION_MENTION_SOURCES_POINT = 'session.mention-sources'
 
 export const MENTION_SAYS_MOST = 16_000
 
+declare const mentionSourceNameValue: unique symbol
+export type MentionSourceName = string & { readonly [mentionSourceNameValue]: true }
+export function mentionSourceName(text: string): MentionSourceName {
+  if (!/^[a-z][a-z0-9-]*(\.[a-z][a-z0-9-]*)?$/u.test(text))
+    throw new TypeError(`"${text}" is no name of a mention source: <domain> or <domain>.<name>`)
+  return text as MentionSourceName
+}
+
 export type MentionRoot = Readonly<{
   workspace: string
   instance: string
   name: string
   directory: string
-  /** The part of the instance it stands for, from the root of the instance; null for all of it. */
+  /** Null for all of the instance. */
   within: string | null
   isMain: boolean
   isWritable: boolean
@@ -32,20 +54,24 @@ export type MentionGiven<P = unknown> = Readonly<{
   tenant: TenantId
   session: SessionId
   roots: readonly MentionRoot[]
+  missing: readonly Readonly<{ name: string; reason: string }>[]
   signal: AbortSignal
 }>
 
 export type FoundMention =
-  /** `version` is null for what has none, and for what is too much to read for telling: then `isUnsure`. */
+  /** `version` is null for what has none, and for what is too much to read for telling: then `isUnsure`. What is `noted` is for the `write` of the source alone. */
   | Readonly<{
       kind: 'here'
       version: string | null
       isChanged: boolean
       isUnsure?: boolean
       lines?: number
+      noted?: string
     }>
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+export type MentionAt = Readonly<{ path: string }> | Readonly<{ identity: string }>
 
 export type MentionSource<P = unknown> = Readonly<{
   title: string
@@ -57,9 +83,9 @@ export type MentionSource<P = unknown> = Readonly<{
     mention: Mention,
     found: Extract<FoundMention, { kind: 'here' }>,
   ): string | Promise<string>
-  /** Without it nothing of this kind is found by typing `@`. */
-  find?(given: MentionGiven<P>, asked: unknown): Promise<unknown>
-  locate?(given: MentionGiven<P>, path: string): Promise<unknown>
+  find?(given: MentionGiven<P>, asked: MentionFinding): Promise<FoundGiven>
+  /** The thing as it is now, with its version. Null for what is not there and what may not be seen alike. */
+  locate?(given: MentionGiven<P>, at: MentionAt): Promise<ThingGiven | null>
 }>
 
 export type MentionHost = Readonly<{
@@ -72,9 +98,14 @@ export type MentionHost = Readonly<{
 const json = Object.freeze({ kind: 'json' } as const)
 const text = Object.freeze({ kind: 'text' } as const)
 const GIVEN =
-  '{ principal, tenant, session, roots: [{ workspace, instance, name, directory, within, isMain, isWritable }], signal }'
+  '{ principal, tenant, session, roots: [{ workspace, instance, name, directory, within, isMain, isWritable }], missing: [{ name, reason }], signal }'
 const MENTION =
   '{ source, identity, version, shown, by, at, isDrafted, lines?: { from, to }, place?, quote? }'
+
+const FINDING =
+  '{ opening, words, within: identity | null, after: string | null, recent: [{ identity, why }], used: [{ workspace, instance }] }'
+const THING =
+  '{ identity, name, shown?, version?, kind?, icon?, directory?, workspace?, match?: "name-start" | "name" | "path", why?, opens?, isIgnored?, isLink?, atMs? }'
 
 const asks = (says: string, more: readonly Readonly<{ name: string; says: string }>[] = []) => ({
   shape: Object.freeze({
@@ -104,7 +135,7 @@ const mentionSourcesContract: Contract = Object.freeze({
   resolve: 'conflict',
   binding: 'run',
   version: 1,
-  revision: 1,
+  revision: 2,
   keys: 'private',
   conformance: null,
   name: SESSION_MENTION_SOURCES_POINT,
@@ -129,13 +160,13 @@ const mentionSourcesContract: Contract = Object.freeze({
         icon: Object.freeze({ shape: text, says: 'the name of an icon of the interface' }),
         check: Object.freeze(
           asks(
-            'looks whether the thing is there now for this session, and answers { kind: "here", version, isChanged, isUnsure?, lines? } | { kind: "gone", movedTo? } | { kind: "unavailable", diagnostic }; gone, never there and not allowed are all "gone"',
+            'looks whether the thing is there now for this session, and answers { kind: "here", version, isChanged, isUnsure?, lines?, noted? } | { kind: "gone", movedTo? } | { kind: "unavailable", diagnostic }; gone, never there and not allowed are all "gone"',
             [{ name: 'mention', says: MENTION }],
           ),
         ),
         write: Object.freeze(
           asks(
-            `the one line the model reads: where the thing is, and no content of it; at most ${String(MENTION_SAYS_MOST)} characters, a longer one counts as not to be checked. Put a name somebody chose in quotes, as JSON.stringify does`,
+            `the one line the model reads: where the thing is, and no content of it; at most ${String(MENTION_SAYS_MOST)} characters, a longer one counts as not to be checked. Only its first two parts, up to the second "，", are kept after a compaction: put there what the thing is known by. Put a name somebody chose in quotes, as JSON.stringify does`,
             [
               { name: 'mention', says: MENTION },
               { name: 'found', says: 'what `check` answered' },
@@ -143,14 +174,15 @@ const mentionSourcesContract: Contract = Object.freeze({
           ),
         ),
         find: Object.freeze({
-          ...asks('finds things of this kind by what was typed after "@"', [
-            { name: 'asked', says: '{ words, within?, after?, recent, used }' },
-          ]),
+          ...asks(
+            `finds things of this kind by what was typed after "@", and answers { things: [${THING}], missing?, end?: { kind: "all" } | { kind: "more", after, stopped: "page" | "time" } }; what is not all says so. With nothing typed it gives those of recent that are there, each with its why`,
+            [{ name: 'asked', says: FINDING }],
+          ),
           optional: true,
         }),
         locate: Object.freeze({
-          ...asks('the thing a path on this computer is, or null', [
-            { name: 'path', says: 'an absolute path' },
+          ...asks('the thing it is now, with its version, or null', [
+            { name: 'at', says: '{ path }, an absolute path on this computer, or { identity }' },
           ]),
           optional: true,
         }),
@@ -194,14 +226,21 @@ async function asked(
   }
 }
 
-export class SessionMentionSourcesService extends PointService implements MentionChecks<unknown> {
+type Held = Readonly<{ name: string; source: MentionSource | null }>
+type Acting = Readonly<{ given: MentionGiven; held: readonly Held[] }>
+const UNNAMED_ICON = 'question'
+const NOT_NOW = Object.freeze({ kind: 'unavailable' as const })
+
+export class SessionMentionSourcesService
+  extends PointService
+  implements MentionChecks<unknown>, MentionSearch<unknown>
+{
   static readonly provide = 'sessionMentionSources'
   private host: MentionHost | null = null
   constructor(ctx: Context, scopeOf: ScopeOf) {
     super(ctx, SessionMentionSourcesService.provide, mentionSourcesContract, scopeOf)
   }
 
-  /** Whoever can act for a session says how; until then nothing can be checked. */
   workFor(host: MentionHost): void {
     const holds = (next: MentionHost | null): void => {
       if (next !== null || this.host === host) this.host = next
@@ -212,7 +251,7 @@ export class SessionMentionSourcesService extends PointService implements Mentio
     }, 'session.mention-sources.host')
   }
 
-  register(name: string, source: MentionSource): void {
+  register(name: MentionSourceName, source: MentionSource): void {
     if (!isSource(source)) throw new TypeError(`${name} is no mention source`)
     this.putItem(SESSION_MENTION_SOURCES_POINT, name, source)
   }
@@ -234,6 +273,85 @@ export class SessionMentionSourcesService extends PointService implements Mentio
             diagnostic: error instanceof Error ? error.message : 'threw',
           }))
     }
+  }
+
+  async find(
+    access: SessionAccess<unknown>,
+    asked: MentionsAsked,
+    signal: AbortSignal,
+  ): ReturnType<MentionSearch<unknown>['find']> {
+    const acting = await this.acting(access, signal)
+    if (acting === null) return NOT_NOW
+    const { given, held } = acting
+    const only =
+      asked.within === null ? asked.from?.map(each => each.source) : [asked.within.source]
+    const asking = held.flatMap(({ name, source }): Asking[] => {
+      if (only?.includes(name) === false) return []
+      if (source === null) return [{ source: name, title: name, icon: UNNAMED_ICON, ask: null }]
+      const { title, icon, find } = source
+      if (typeof find !== 'function') return []
+      const ask = async (until: AbortSignal) =>
+        foundOf(await source.find!({ ...given, signal: until }, askedOf(name, asked)), source)
+      return [{ source: name, title, icon, ask }]
+    })
+    const sources = await askAll(asking, signal)
+    const left = new Map(this.held(access.tenant)?.map(each => [each.name, each.source]))
+    const isLeft = ({ source: name }: Asking | (typeof sources)[number]): boolean =>
+      left.get(name) === held.find(each => each.name === name)?.source
+    return { kind: 'found', sources: sources.filter(isLeft) }
+  }
+
+  async locate(
+    access: SessionAccess<unknown>,
+    at: MentionPlace,
+    signal: AbortSignal,
+  ): ReturnType<MentionSearch<unknown>['locate']> {
+    const acting = await this.acting(access, signal)
+    if (acting === null) return NOT_NOW
+    let isUntold = false
+    for (const { name, source } of acting.held) {
+      if ('source' in at && at.source !== name) continue
+      if (typeof source?.locate !== 'function') {
+        isUntold ||= 'source' in at
+        continue
+      }
+      const asked = 'source' in at ? { identity: at.identity } : at
+      const thing = await inTime(
+        async until =>
+          thingOf(await source.locate!({ ...acting.given, signal: until }, asked), source),
+        signal,
+      )
+      isUntold ||= thing === undefined
+      if (thing != null) return { kind: 'located', found: { source: name, thing } }
+    }
+    return isUntold ? NOT_NOW : { kind: 'located', found: null }
+  }
+
+  private async acting(
+    access: SessionAccess<unknown>,
+    signal: AbortSignal,
+  ): Promise<Acting | null> {
+    const held = this.held(access.tenant)
+    const given = await inTime(async until => this.host?.given(access, until), signal)
+    return held === null || given === undefined || 'unavailable' in given ? null : { given, held }
+  }
+
+  /** Every source by its name, those of the deployment first; null for a name that two have. */
+  private held(tenant: TenantId): readonly Held[] | null {
+    const listing = list<unknown>(
+      this.tree.registry(),
+      SESSION_MENTION_SOURCES_POINT,
+      null,
+      this.scopeOf(tenant),
+    )
+    if (listing.kind !== 'read') return null
+    const held = new Map<string, MentionSource | null>()
+    const items = listing.items
+      .map(({ entry }) => entry)
+      .toSorted((one, other) => one.scope.length - other.scope.length)
+    for (const { key, item } of items) if (isSource(item)) held.set(key, item)
+    for (const [first] of listing.conflicts) if (first !== undefined) held.set(first.key, null)
+    return [...held].map(([name, source]) => ({ name, source }))
   }
 
   private source(

@@ -44,6 +44,7 @@ const foldedOf = ({ revision }: LoopRecordRead, { fed, calls }: LoopRecordView):
 export class Answers<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly known = new Map<number, LoopData>()
+  private heardThrough = 0
   // What an answer read from elsewhere was heard as, by the answer itself: a record and the decider read it once.
   private readonly read = new Map<string, LoopData>()
 
@@ -59,11 +60,14 @@ export class Answers<P, B extends ContentBlock> {
     read: LoopRecordRead,
     view: LoopRecordView,
   ): Promise<Outcome<ReadonlyMap<number, LoopData>, Failure>> {
-    for (const entry of read.entries) {
-      if (entry.kind !== 'fed' || this.known.has(entry.call)) continue
-      const value = await this.heard(view, entry)
-      if ('failure' in value) return value
-      this.known.set(entry.call, value.ok)
+    for (let at = this.heardThrough; at < read.entries.length; at += 1) {
+      const entry = read.entries[at]!
+      if (entry.kind === 'fed' && !this.known.has(entry.call)) {
+        const value = await this.heard(view, entry)
+        if ('failure' in value) return value
+        this.known.set(entry.call, value.ok)
+      }
+      this.heardThrough = Math.max(this.heardThrough, at + 1)
     }
     return succeed(this.known)
   }

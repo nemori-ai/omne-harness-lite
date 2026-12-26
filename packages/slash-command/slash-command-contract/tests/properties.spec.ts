@@ -136,3 +136,30 @@ it('seven properties hold on random inputs, and the inputs are really different'
     Object.fromEntries(Object.entries(broken).map(([name, found]) => [name, found.slice(0, 3)])),
   ).toEqual(Object.fromEntries(Object.keys(broken).map(name => [name, []])))
 })
+
+it('nothing is named in what is pointed at, wherever that stands, and the rest is read as it would be', () => {
+  const pick = random(20261226)
+  const broken: Record<'within' | 'other' | 'lost', unknown[]> = { within: [], other: [], lost: [] }
+  const spansOf = (read: ReturnType<typeof recognize>) =>
+    read.kind === 'message' ? read.references.map(({ span }) => span) : [read.span]
+  let named = 0
+  for (let n = 0; n < 200_000; n += 1) {
+    const input = Array.from({ length: 1 + pick(7) }, () => pieces[pick(pieces.length)]).join('')
+    const from = pick(input.length)
+    const to = Math.min(input.length, from + 1 + pick(8))
+    const taken = [[from, to]] as const
+    const now = recognize(input, all, taken)
+    named += spansOf(now).length
+    if (JSON.stringify(recognize(input, all, taken)) !== JSON.stringify(now))
+      broken.other.push([input, from, to])
+    if (spansOf(now).some(([start, end]) => start < to && from < end))
+      broken.within.push([input, from, to])
+    const free = recognize(input, all)
+    if (free.kind !== 'message' || now.kind !== 'message') continue
+    const kept = free.references.filter(({ span }) => span[1] <= from || span[0] >= to)
+    if (!kept.every(({ name }) => now.references.some(each => each.name === name)))
+      broken.lost.push([input, from, to])
+  }
+  expect(named).toBeGreaterThan(400)
+  expect(Object.values(broken).map(found => found.slice(0, 3))).toEqual([[], [], []])
+})

@@ -575,3 +575,111 @@ describe('typing in a file while others change it', () => {
       }
   })
 })
+
+describe('what is chosen in a file, for an agent to be pointed at (FV-11)', () => {
+  const pointed = (page: Page) => page.evaluate(() => window.lab.pointed())
+  const beside = (page: Page) => page.locator('.omne-beside-chosen button')
+
+  it('a press on the number of a line takes it, and a drag the lines it passes; the button stands beside them', async () => {
+    const page = await opened()
+    expect(await beside(page).count()).toBe(0)
+    const number = (line: number) =>
+      page.locator('.cm-lineNumbers .cm-gutterElement', {
+        hasText: new RegExp(`^${String(line)}$`, 'u'),
+      })
+    await number(8).hover()
+    await page.mouse.down()
+    await number(9).hover()
+    await page.mouse.up()
+    await beside(page).waitFor()
+    if (shots !== undefined) await page.screenshot({ path: `${shots}/chosen-lines.png` })
+    await beside(page).click()
+    expect(await pointed(page)).toEqual([
+      {
+        text: '  const off = coupon ? coupon.off : 0\n  return sum - off\n',
+        lines: { from: 8, to: 9 },
+        isDrafted: false,
+      },
+    ])
+    await page.getByRole('button', { name: '指给 agent' }).first().click()
+    expect((await pointed(page)).at(-1)).toBe('all')
+  })
+
+  it('lines under something typed are told by where they stand in what is saved, and typed ones as typed', async () => {
+    const page = await opened()
+    await page.locator('.cm-line').first().click()
+    await page.keyboard.press('Home')
+    await page.keyboard.type('// one')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('// two')
+    await page.keyboard.press('Enter')
+    await lineAt(page, 'return sum').click({ clickCount: 3 })
+    await beside(page).click()
+    await page.locator('.cm-line').first().click({ clickCount: 3 })
+    await beside(page).click()
+    const told = await pointed(page)
+    expect(told.map(each => each !== 'all' && [each?.lines, each?.isDrafted])).toEqual([
+      [{ from: 9, to: 9 }, false],
+      [{ from: 1, to: 1 }, true],
+    ])
+  })
+
+  it('what is read in a drawn document is told by its lines, or by the heading over it', async () => {
+    const page = await stand.page()
+    await page.evaluate(
+      text => window.lab.open('docs/讨论.md', text),
+      '# 折扣\n\n满 **100** 减 20。\n\n## 运费\n\n每单一次。\n\n每单一次。\n',
+    )
+    await page.locator('p', { hasText: '满' }).click({ clickCount: 3 })
+    await beside(page).click()
+    await page.locator('p', { hasText: '每单' }).last().click({ clickCount: 3 })
+    await beside(page).click()
+    const told = await pointed(page)
+    expect(told.map(each => each !== 'all' && [each?.lines, each?.place])).toEqual([
+      [{ from: 3, to: 3 }, undefined],
+      [undefined, '「运费」'],
+    ])
+  })
+})
+
+it('stops at the lines it is taken to, lit up for a moment, and again when asked again; past the end at the last', async () => {
+  const page = await opened(LONG)
+  const lit = page.locator('.omne-code-lit')
+  await page.evaluate(() => window.lab.goTo(200, 202))
+  await expect.poll(() => lit.allInnerTexts()).toEqual(['line 200', 'line 201', 'line 202'])
+  const middle = async (text: string) => {
+    const [line, pane] = [
+      await lineAt(page, text).boundingBox(),
+      await page.locator('.cm-scroller').boundingBox(),
+    ]
+    return ((line?.y ?? 0) - (pane?.y ?? 0)) / (pane?.height ?? 1)
+  }
+  expect(await middle('line 200')).toBeGreaterThan(0.3)
+  expect(await middle('line 200')).toBeLessThan(0.7)
+  await page.locator('.cm-scroller').evaluate(pane => (pane.scrollTop = 0))
+  await page.evaluate(() => window.lab.goTo(200, 202))
+  await expect.poll(() => lineAt(page, 'line 200').isVisible()).toBe(true)
+  await page.evaluate(() => window.lab.goTo(900, 950))
+  await expect.poll(() => lineAt(page, 'line 400').isVisible()).toBe(true)
+})
+
+it('lit lines look alike though the caret is in one; what is chosen can be read, also once the person writes elsewhere', async () => {
+  const page = await opened(LONG)
+  const backOf = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll(all => all.map(each => getComputedStyle(each).backgroundColor))
+  await lineAt(page, 'line 4').click()
+  await page.evaluate(() => window.lab.goTo(3, 4))
+  const [first, second] = await backOf('.omne-code-lit')
+  expect([first, first]).not.toEqual([undefined, 'rgba(0, 0, 0, 0)'])
+  expect(second).toBe(first)
+  await expect.poll(() => page.locator('.omne-code-lit').count()).toBe(0)
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+End')
+  expect(await backOf('.cm-activeLine')).toEqual(['rgba(0, 0, 0, 0)'])
+  const here = await backOf('.cm-selectionBackground')
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await expect.poll(() => backOf('.cm-selectionBackground')).not.toEqual(here)
+})

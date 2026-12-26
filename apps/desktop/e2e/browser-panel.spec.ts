@@ -61,7 +61,7 @@ async function entered(
 /** Sends the agent into the page and has the panel beside the conversation show it. What it may do is not looked at here. */
 async function beginBrowsing(app: ElectronApplication, page: Page, origin: string): Promise<void> {
   await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeEnabled({ timeout: 30_000 })
+  await expect(page.getByRole('combobox', { name: '输入消息' })).toBeEnabled({ timeout: 30_000 })
   const { clients, tenant } = await clientsOf(app, origin)
   const listed = await clients.session['list-sessions']({ tenant, cursor: null, limit: 5 })
   const session = listed.outcome === 'succeeded' ? listed.body.sessions[0]?.session : undefined
@@ -74,7 +74,7 @@ async function beginBrowsing(app: ElectronApplication, page: Page, origin: strin
     mode: 'bypass-permissions',
     expectedRevision: mode.body.revision,
   })
-  await page.getByRole('textbox', { name: '输入消息' }).fill(BROWSE)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(BROWSE)
   await page.getByRole('button', { name: '发送' }).click()
   await page.getByRole('button', { name: 'Agent', exact: true }).click()
   await page.getByRole('button', { name: '浏览器', exact: true }).last().click()

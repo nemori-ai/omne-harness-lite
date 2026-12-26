@@ -444,6 +444,11 @@ export abstract class ShellService extends Service implements ShellSlots {
     ])
   }
 
+  itemAt<T>(point: string, key: string): T | undefined {
+    const answer = ask<T>(this.registry(), point, key, lookScope(this.scope.get(), this.worn))
+    return answer.kind === 'one' ? answer.entry.item : undefined
+  }
+
   putLayout(key: string, item: LayoutItem, scope: Scope = []): () => unknown {
     return this.ctx.dynamis.put([layoutEntry(key, item, scope)])
   }

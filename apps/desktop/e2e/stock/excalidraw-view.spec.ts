@@ -127,7 +127,7 @@ test('excalidraw-view：说一句就装上，图当场画出来，画的时候�
   await page.getByRole('button', { name: '新会话的工作区' }).click()
   await page.getByRole('option', { name: /shop/u }).click()
   await page.getByRole('button', { name: /新建会话/u }).click()
-  const say = page.getByRole('textbox', { name: '输入消息' })
+  const say = page.getByRole('combobox', { name: '输入消息' })
   await say.fill('看看流程图')
   await page.getByRole('button', { name: '发送' }).click()
   await expect(page.locator('.omne-message[data-role=assistant]')).toHaveCount(1, {

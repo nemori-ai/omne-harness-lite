@@ -3,19 +3,19 @@ import { useMemo, useRef } from 'react'
 import { csvRows } from '../model/csv.ts'
 import { decodedText } from './decoded.ts'
 import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
+import { useChosenReading } from './use-chosen-reading.ts'
 import type { WholeViewProps } from './whole-view.ts'
 
 /** The rows drawn at most: a longer table says how many it has and where the rest is. */
 export const DRAWN_ROWS = 1000
 
 /** A CSV file as a table: the first row heads it. */
-export function CsvPreview({ bytes, file: { name }, host }: WholeViewProps) {
+export function CsvPreview({ bytes, file: { name }, choose, host }: WholeViewProps) {
   const article = useRef<HTMLElement>(null)
   const exporting = usePdfExport(host.printDocument)
-  const rows = useMemo(() => {
-    const text = decodedText(bytes)
-    return text === null ? null : csvRows(text)
-  }, [bytes])
+  const text = useMemo(() => decodedText(bytes), [bytes])
+  const rows = useMemo(() => (text === null ? null : csvRows(text)), [text])
+  useChosenReading(article, text, choose)
   if (rows === null) return <p role="status">文件无法解码。</p>
   if (rows.length === 0) return <p role="status">这份表格是空的。</p>
   const [head = [], ...body] = rows

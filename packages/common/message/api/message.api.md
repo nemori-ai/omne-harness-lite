@@ -19,6 +19,7 @@
 - `IncompleteToolCallPart` · `parts.d.ts`
 - `LOG_MESSAGE_ROLES` · `message.d.ts`
 - `LogMessageRole` · `message.d.ts`
+- `MENTIONS_LAYER` · `projection.d.ts`
 - `Message` · `message.d.ts`
 - `MessageContentBlock` · `parts.d.ts`
 - `MessageId` · `message.d.ts`
@@ -44,6 +45,7 @@
 - `ToolResultPart` · `parts.d.ts`
 - `UnparsedToolCallPart` · `parts.d.ts`
 - `UserMessage` · `message.d.ts`
+- `behindHeader` · `projection.d.ts`
 - `isReplayTag` · `reasoning.d.ts`
 - `judgeCompaction` · `compaction.d.ts`
 - `judgeMessage` · `message.d.ts`
@@ -143,7 +145,7 @@ export { judgePart } from './parts.ts';
 export { REPLAY_TAG_MAX_LENGTH, REPLAY_PREFIX_MAX_LENGTH, isReplayTag } from './reasoning.ts';
 export type { ReasoningReplay, ReasoningStatePart } from './reasoning.ts';
 export type { CallPart, IncompleteToolCallPart, MessageContentBlock, MessagePart, ToolCallPart, ToolPart, ToolResultOutcome, ToolResultPart, UnparsedToolCallPart, } from './parts.ts';
-export { ON_SCREEN_LAYER, originHeader, projectMessage } from './projection.ts';
+export { behindHeader, MENTIONS_LAYER, ON_SCREEN_LAYER, originHeader, projectMessage, } from './projection.ts';
 ```
 
 ## 声明文件 `message.d.ts`
@@ -306,7 +308,12 @@ export {};
 import type { BlockId, TextOrigin } from '@omne-harness/content-block';
 import { type Message } from './message.ts';
 export declare const ON_SCREEN_LAYER = "on-screen";
+export declare const MENTIONS_LAYER = "mentions";
 export declare function originHeader(origin: TextOrigin): string;
+export declare function behindHeader(text: string): Readonly<{
+    layer: string;
+    text: string;
+}> | null;
 export declare function projectMessage(message: Message, side: 'toHuman' | 'toModel'): {
     message: Message;
     dropped: readonly BlockId[];

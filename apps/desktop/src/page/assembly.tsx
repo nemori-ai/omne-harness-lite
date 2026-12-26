@@ -118,6 +118,8 @@ import {
   sessionToolCall,
   sessionComposerAttachments,
   sessionComposerIntakeKey,
+  sessionMentionOpen,
+  sessionPointingKey,
   sessionComposerKey,
   sessionDock,
   sessionReadsSourceKey,
@@ -152,12 +154,14 @@ import {
   createWorkspaceUiModule,
   WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
+  workspaceChangedFilesKey,
   workspaceChoicesKey,
   workspaceFileOpenerKey,
 } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
+import { answeredAllKept, type LeavingAnswer } from './all-kept.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { playedParts } from './played-parts.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
@@ -181,25 +185,25 @@ export const USAGE_REFRESH_MS = 60_000
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
 const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
+const MESSAGE_DRAFTS_DATABASE = 'omne-message-drafts'
 
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
-function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
-  Object.assign(globalThis, { omneAllKept })
-  return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
-}
+const isKeeping = (viewing: boolean): boolean => !viewing && typeof indexedDB !== 'undefined'
 
-function fileViewHost(store: PageOptions['store'], viewing: boolean): FileViewUiOptions {
+function fileViewHost(
+  store: PageOptions['store'],
+  viewing: boolean,
+  leaving: LeavingAnswer,
+): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
     asleep: asleepPluginsKey,
     picks: storedText(store, FILE_VIEWS_KEY),
     addressOf: playedParts.addressOf,
-    ...(viewing || typeof indexedDB === 'undefined'
-      ? {}
-      : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
-    ...(bridge() === undefined ? {} : { leaving: answerAllKept }),
+    ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) } : {}),
+    ...leaving,
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
@@ -207,6 +211,11 @@ function fileViewHost(store: PageOptions['store'], viewing: boolean): FileViewUi
 function directoryPicker() {
   const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
   return place === undefined ? {} : { pickDirectory: place.pickDirectory }
+}
+
+function filePaths() {
+  const place = bridge()?.place
+  return place === undefined ? {} : { pathOf: (file: File) => place.pathOf(file) }
 }
 
 function saving() {
@@ -395,6 +404,9 @@ const BESIDE_SESSION = {
   place: sessionPreviewKey,
   viewer: fileViewerKey,
   hearing: sessionSaveHearingKey,
+  pointing: sessionPointingKey,
+  mentionOpen: sessionMentionOpen,
+  sideOpener: sessionSideOpenerKey,
 }
 
 function pageModules(
@@ -402,6 +414,7 @@ function pageModules(
   floor: Assembly['floor'],
   view: ReturnType<typeof hostView>,
 ): Assembly['modules'] {
+  const leaving = bridge() === undefined ? {} : { leaving: answeredAllKept() }
   return [
     identityUiModule,
     createSessionUiModule({
@@ -411,6 +424,7 @@ function pageModules(
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
       toldFiles: workspaceFileOpenerKey,
+      changedFiles: workspaceChangedFilesKey,
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
@@ -430,6 +444,9 @@ function pageModules(
       personalSettings: assetsPersonalSettings,
       preferences: accountPreferencesKey,
       sessionsWaiting: sessionsWaitingKey,
+      passages: 'session.passages',
+      ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, MESSAGE_DRAFTS_DATABASE) } : {}),
+      ...leaving,
     }),
     createAgentUiModule(),
     createSlashCommandUiModule({
@@ -504,13 +521,20 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule({ ...fileViewHost(store, viewing), settings: assetGovernanceKey }),
+    createFileViewUiModule({
+      ...fileViewHost(store, viewing, leaving),
+      settings: assetGovernanceKey,
+    }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),
       composerAttachments: sessionComposerAttachments,
       block: sessionBlockRender,
       drafts: sessionComposerIntakeKey,
+      pointing: sessionPointingKey,
+      place: sessionPreviewKey,
+      mentionOpen: sessionMentionOpen,
+      ...filePaths(),
       holding: assetsHolding,
       assets: assetGovernanceKey,
       canvasElement,

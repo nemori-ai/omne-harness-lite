@@ -54,9 +54,9 @@ test('装一版新的页面包并切过去：先在不显示的窗口里起一�
   await expect(page.locator('input[name=loginIdentifier]')).toBeVisible({ timeout: 30_000 })
   await signUp(page)
   await page.getByRole('button', { name: '新建会话' }).click()
-  await page.getByRole('textbox', { name: '输入消息' }).fill('say hello')
+  await page.getByRole('combobox', { name: '输入消息' }).fill('say hello')
   // Enter, not the button: the figure's motes can lie over the button in a small window.
-  await page.getByRole('textbox', { name: '输入消息' }).press('Enter')
+  await page.getByRole('combobox', { name: '输入消息' }).press('Enter')
   await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
     timeout: 30_000,
   })

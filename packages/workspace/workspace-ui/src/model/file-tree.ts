@@ -178,8 +178,15 @@ export class FileTree {
   reveal(root: FileRoot, path: string): string {
     const parts = path === ROOT ? [] : path.split('/')
     const way = parts.map((_, index) => idOf(root, parts.slice(0, index + 1).join('/')))
-    this.expand([...new Set([...this.open, ...way])])
+    this.expand([...new Set([...this.open, idOf(root, root.path), ...way])])
     return idOf(root, path)
+  }
+
+  readTowards(id: string): void {
+    const root = this.roots.find(each => id.startsWith(idOf(each, '')))
+    if (root === undefined) return
+    const nearest = this.standsAt(root, id.slice(idOf(root, '').length))
+    if (nearest !== null && nearest !== id) this.readMore(nearest)
   }
 
   makeIn(root: FileRoot, path: string): string {

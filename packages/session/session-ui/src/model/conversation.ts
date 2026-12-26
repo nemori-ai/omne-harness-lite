@@ -1,3 +1,4 @@
+import { saidMentions, type SaidMention } from './said-mentions.ts'
 import {
   EMPTY_CONTENT,
   terminalOf,
@@ -59,6 +60,7 @@ export type Item =
       message?: string
       /** What it told the model was on show, as the log holds it. */
       saw?: readonly string[]
+      mentions?: readonly SaidMention[]
       at?: string
       time?: string
     }>
@@ -278,6 +280,7 @@ type Walk = {
   readonly taken: Set<string>
   readonly accepted: Map<string, string>
   readonly saw: Map<string, readonly string[]>
+  readonly mentions: Map<string, readonly SaidMention[]>
   readonly drawn: Set<string>
   readonly inLine: Set<string>
   readonly reminders: Map<string, HistoryEntry>
@@ -326,6 +329,7 @@ function walkOf({ entries, segments, replies }: Content): Walk {
     taken: new Set(),
     accepted: new Map(),
     saw: new Map(),
+    mentions: new Map(),
     drawn: new Set(),
     inLine: new Set(),
     reminders: new Map(),
@@ -381,6 +385,8 @@ function noteMessage(walk: Walk, entry: HistoryEntry, message: MessageRead | nul
     walk.accepted.set(id, entry.entryId)
     const saw = sawIn(entry.payload)
     if (saw.length > 0) walk.saw.set(id, saw)
+    const mentions = isRecord(entry.payload) ? saidMentions(entry.payload['mentions']) : []
+    if (mentions.length > 0) walk.mentions.set(id, mentions)
   }
   if (entry.kind === 'message.system_reminder') walk.reminders.set(id, entry)
   if (entry.kind !== 'message.delivered') return
@@ -481,6 +487,7 @@ function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'a
   const anchor = role === 'assistant' ? walk.replies[key] : undefined
   const row = anchor === undefined ? undefined : replyRow(anchor)
   const saw = id === null ? undefined : walk.saw.get(id)
+  const mentions = id === null ? undefined : walk.mentions.get(id)
   const prefix = role === 'user' && id !== null ? sentKey(id) : (row ?? key)
   return {
     kind: 'message',
@@ -491,6 +498,7 @@ function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'a
     live: false,
     ...(id === null ? {} : { message: id }),
     ...(saw === undefined ? {} : { saw }),
+    ...(mentions === undefined ? {} : { mentions }),
   }
 }
 

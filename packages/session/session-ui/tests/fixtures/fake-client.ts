@@ -98,6 +98,8 @@ export function createFakeClient(): FakeClient {
     'read-waiting-calls',
     'list-delivered-files',
     'read-touched-file',
+    'search-mentions',
+    'locate-mention',
     'list-sessions',
     'cancel-run',
     'retry-run',

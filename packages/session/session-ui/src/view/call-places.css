@@ -27,7 +27,7 @@
     box-shadow: 0 0 0 1px var(--omne-line-subtle);
     transition: box-shadow var(--omne-motion-feedback) var(--omne-motion-ease);
   }
-  .omne-call-deck:has(> .omne-call-bar):has(.omne-composer [data-slot='textarea']:focus-visible) {
+  .omne-call-deck:has(> .omne-call-bar):has(.omne-composer .cm-content:focus-visible) {
     box-shadow: 0 0 0 1px var(--omne-line-focus);
   }
   .omne-call-deck:has(> .omne-call-bar) > .omne-composer {

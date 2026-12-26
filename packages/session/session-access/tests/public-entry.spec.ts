@@ -9,6 +9,7 @@ it('the root entry exports the contribution and the journal file, the Cordis ent
     'MEMBER_INPUT_SOURCE',
     'createSessionContribution',
     'openRequestJournal',
+    'readDeliveredFiles',
     'sessionIdentity',
   ])
   const cordis = cordisEntry as Record<string, unknown>

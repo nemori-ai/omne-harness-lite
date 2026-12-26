@@ -23,6 +23,14 @@ export type FileDraftPort = Readonly<{
   type: (content: FileContent) => void
 }>
 
+export type Chosen = Readonly<{
+  text: string
+  lines?: Readonly<{ from: number; to: number }>
+  place?: string
+}>
+
+export type GoTo = Readonly<{ from: number; to: number; turn: object }>
+
 export type FileViewGiven = Readonly<{
   file: SeenFile
   /** All of the file, checked to be the version `file` names; none for a view that reads by parts. */
@@ -34,6 +42,8 @@ export type FileViewGiven = Readonly<{
   place: Readonly<{ was: string | null; keep: (place: string) => void }>
   ownsSave: (owns: boolean) => void
   follow: (href: string) => void
+  choose: (chosen: Chosen | null) => void
+  goTo: GoTo | null
   host: FileViewHost
 }>
 
@@ -76,7 +86,7 @@ export const fileViews = defineChoicePoint<FileViewGiven, FileViewSays>({
     says: 'an ending with its dot, name:<whole name>, type:<media type> or type:<family>/*, in lower case',
   },
   subject:
-    'file: identity, name, origin, mediaType, bytes, version, scriptsOpen; bytes: all of the file as a Uint8Array, null when reads is "parts"; read({ from, to }): answers { kind: "read", bytes }, "changed", "gone" or "unreadable" with a reason; draft: { content, isEditable, type(content) } when edits is true, else null; Tools: a component whose children stand on the row over the file; place: { was, keep(text) }; ownsSave(true) while the view saves by itself; follow(href); host: what the application lends',
+    'file: identity, name, origin, mediaType, bytes, version, scriptsOpen; bytes: all of the file as a Uint8Array, null when reads is "parts"; read({ from, to }): answers { kind: "read", bytes }, "changed", "gone" or "unreadable" with a reason; draft: { content, isEditable, type(content) } when edits is true, else null; Tools: a component whose children stand on the row over the file; place: { was, keep(text) }; ownsSave(true) while the view saves by itself; follow(href); choose({ text, lines: { from, to } or place: words }) when the person chose something, choose(null) once they have not; host: what the application lends',
   example: EXAMPLE,
   carries: {
     reads: said(

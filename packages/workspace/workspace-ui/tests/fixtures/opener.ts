@@ -12,6 +12,7 @@ import {
 } from '../../src/model/open-file.ts'
 import { SaveNames } from '../../src/model/save-names.ts'
 import type { TextStore } from '../../src/model/tree-memory.ts'
+import { ShownInTree } from '../../src/model/shown-in-tree.ts'
 import { TreeDoubts } from '../../src/model/tree-doubts.ts'
 import { treeWrites } from '../../src/model/tree-writes.ts'
 import type { FilePlace } from '../../src/ports.ts'
@@ -68,6 +69,7 @@ export function openerOf(
     writes,
     changes,
     doubts: new TreeDoubts(changes),
+    shown: new ShownInTree(),
     ...followed,
     clock,
     /** The wait for a name of whoever made a change is over. */

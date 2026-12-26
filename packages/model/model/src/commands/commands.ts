@@ -163,7 +163,7 @@ export function callCommands<P>(
                 phase: 'accepted',
                 control: { kind: 'none' },
                 custody: { kind: 'producer' },
-                attempts: initialAttempts(request),
+                attempts: initialAttempts(request, core.options.limits.sends),
                 ...warmth,
               },
               request: structuredClone(requestHead(request)),

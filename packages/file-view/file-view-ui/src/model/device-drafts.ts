@@ -8,6 +8,15 @@ export type DeviceDrafts = Readonly<{
   identities: () => Promise<readonly string[]>
 }>
 
+/** Several at once as well: all of it is done or none. */
+export type KeyedStore = DeviceDrafts &
+  Readonly<{
+    writeAll: (
+      entries: readonly (readonly [key: string, value: unknown])[],
+      gone: readonly string[],
+    ) => Promise<void>
+  }>
+
 /** What one person has of them. Nobody finds, changes or counts the drafts of another. */
 export function draftsOf(device: DeviceDrafts, person: string): DeviceDrafts {
   const own = JSON.stringify([person])
@@ -38,7 +47,7 @@ const committed = (transaction: IDBTransaction): Promise<void> =>
   })
 
 /** Drafts in a database of the browser. It opens on first use, and again after it failed or was closed. */
-export function databaseDrafts(factory: IDBFactory, name: string): DeviceDrafts {
+export function databaseDrafts(factory: IDBFactory, name: string): KeyedStore {
   let opening: Promise<IDBDatabase> | null = null
   const open = (): Promise<IDBDatabase> => {
     if (opening !== null) return opening
@@ -65,17 +74,16 @@ export function databaseDrafts(factory: IDBFactory, name: string): DeviceDrafts 
     change(transaction.objectStore(STORE))
     return committed(transaction)
   }
+  const writeAll: KeyedStore['writeAll'] = (entries, gone) =>
+    writing(store => {
+      for (const each of gone) store.delete(each)
+      for (const [key, value] of entries) store.put(value, key)
+    })
   return {
     read: key => reading(store => store.get(key)),
-    write: (key, draft, gone) =>
-      writing(store => {
-        for (const each of gone) store.delete(each)
-        store.put(draft, key)
-      }),
-    remove: keys =>
-      writing(store => {
-        for (const each of keys) store.delete(each)
-      }),
+    write: (key, draft, gone) => writeAll([[key, draft]], gone),
+    remove: keys => writeAll([], keys),
+    writeAll,
     identities: async () => (await reading(store => store.getAllKeys())).map(String),
   }
 }

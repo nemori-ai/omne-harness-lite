@@ -13,6 +13,7 @@ import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import {
   pathSegments,
   ROOT_PATH,
+  STILL_CHANGING,
   type ContentsAnswer,
   type ContentsAt,
   type ContentsWrite,
@@ -246,7 +247,7 @@ export async function writeContents(
     const answer = await attempt(ways, at, asked)
     if (answer.kind !== 'changing') return answer
   }
-  return unavailable('changing')
+  return unavailable(STILL_CHANGING)
 }
 
 export async function readSetAside(

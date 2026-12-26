@@ -132,7 +132,7 @@ export const chips = () =>
   [...line().querySelectorAll('.omne-attached-chip')].map(
     chip => `${chip.querySelector('svg') === null ? '' : '*'}${chip.textContent ?? ''}`,
   )
-export const composer = () => screen.getByRole('textbox', { name: '输入消息' })
+export const composer = () => screen.getByRole('combobox', { name: '输入消息' })
 export const field = () => screen.getByRole('combobox', { name: '换或挂工作区' })
 export const foot = () => document.querySelector('.omne-place-foot > p')?.textContent
 export const told = () => line().querySelector('[data-inline-notice]')?.textContent

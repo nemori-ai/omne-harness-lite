@@ -1,6 +1,14 @@
+export type SaidTarget = Readonly<{
+  session: string
+  message: string
+  block: string
+  line: number | null
+  told: (isFound: boolean) => void
+}>
 export type RowTarget =
   | Readonly<{ session: string; entry: string }>
   | Readonly<{ session: string; run: string }>
+  | SaidTarget
 /** What a person asked to be shown of a session: a row of its history, or a tab of its side area. */
 export type FocusTarget = RowTarget | Readonly<{ session: string; side: string }>
 
@@ -45,7 +53,13 @@ export class EntryFocus {
   }
 
   set(target: FocusTarget | null): void {
-    this.target = target
+    this.take(true, target)
+  }
+
+  take(isFound: boolean, next: FocusTarget | null = null): void {
+    const { target } = this
+    this.target = next
+    if (target !== null && 'told' in target) target.told(isFound)
     for (const listener of this.listeners) listener()
   }
 }

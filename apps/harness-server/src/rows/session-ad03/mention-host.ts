@@ -3,10 +3,16 @@ import type { Principal } from '@omne-harness/access-cordis-contract'
 import type { AttachedNow } from '@omne-harness/session-access'
 import {
   sessionWorkPrincipalsKey,
+  type MentionGiven,
   type MentionHost,
   type MentionRoot,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { resourceSelections } from '../session-access/resource-selections.ts'
+
+const missingOf = (attached: readonly AttachedNow[] = []): MentionGiven['missing'] =>
+  attached.flatMap(({ workspace: { name }, standing }) =>
+    standing.state === 'usable' ? [] : [{ name, reason: standing.reason }],
+  )
 
 /** The roots a step beginning now would work in. One that cannot be used now is none a thing can be pointed at in. */
 export const mentionRoots = (attached: readonly AttachedNow[] = []): readonly MentionRoot[] =>
@@ -36,6 +42,8 @@ export const mentionHost = (ctx: Context): MentionHost => ({
     const principal = issued.ok as Principal
     const read = await resourceSelections(ctx).read({ principal, tenant, session })
     if (read.kind !== 'read') return { unavailable: 'what the session works in cannot be told now' }
-    return { principal, tenant, session, roots: mentionRoots(read.attached), signal }
+    const { attached } = read
+    const [roots, missing] = [mentionRoots(attached), missingOf(attached)]
+    return { principal, tenant, session, roots, missing, signal }
   },
 })

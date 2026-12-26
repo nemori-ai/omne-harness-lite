@@ -1,6 +1,5 @@
 import { randomBytes } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import type { MessageId } from '@omne-harness/message'
 import {
   decodeModelOperationId,
   mediaLimitMetric,
@@ -116,11 +115,12 @@ function handed(
   }
 }
 const dispatchOf = (
-  unaccepted: readonly MessageId[],
+  record: DispatchRecord,
   device: LiveDevice | undefined,
   { keepAlive, batch }: Readonly<{ keepAlive?: true; batch?: true }>,
 ) => ({
-  unaccepted,
+  unaccepted: unacceptedOf(record),
+  ...(record.requestBytes === undefined ? {} : { requestBytes: record.requestBytes }),
   ...(device === undefined ? {} : { device }),
   ...(keepAlive ? { keepAlive } : {}),
   ...(batch ? { batch } : {}),
@@ -320,7 +320,7 @@ async function acquireResources<P>(
   const acquired = await options.resources.acquire(input)
   if ('failure' in acquired) return acquired
   attempt.lifetime.resource = acquired.ok
-  const sent = dispatchOf(unacceptedOf(dispatch), device.ok, input)
+  const sent = dispatchOf(dispatch, device.ok, input)
   const own = input.keepAlive === true ? ownPrefixOf(dispatches, dispatch) : undefined
   const prepared = await prepareContinuing(acquired.ok, attempt.lifetime, input, sent, own)
   if ('failure' in prepared) return transportRefusal(prepared.failure)

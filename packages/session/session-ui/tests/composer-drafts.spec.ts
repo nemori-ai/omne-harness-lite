@@ -15,15 +15,15 @@ describe('一份草稿的附件', () => {
   it('一个来源交回它的全部附件与备没备好；每个来源都备好才算备好', () => {
     const store = new ComposerDraftStore()
     const { draft } = store.read('s')
-    expect(store.read('s')).toEqual({ draft, attachments: [], ready: true })
+    expect(store.read('s')).toMatchObject({ draft, attachments: [], ready: true })
     store.offer({ session: 's', draft, source: 'media', attachments: [A], ready: false })
-    expect(store.read('s')).toEqual({ draft, attachments: [A], ready: false })
+    expect(store.read('s')).toMatchObject({ draft, attachments: [A], ready: false })
     store.offer({ session: 's', draft, source: 'other', attachments: [B], ready: true })
-    expect(store.read('s')).toEqual({ draft, attachments: [A, B], ready: false })
+    expect(store.read('s')).toMatchObject({ draft, attachments: [A, B], ready: false })
     store.offer({ session: 's', draft, source: 'media', attachments: [A], ready: true })
-    expect(store.read('s')).toEqual({ draft, attachments: [A, B], ready: true })
+    expect(store.read('s')).toMatchObject({ draft, attachments: [A, B], ready: true })
     store.offer({ session: 's', draft, source: 'media', attachments: [], ready: true })
-    expect(store.read('s')).toEqual({ draft, attachments: [B], ready: true })
+    expect(store.read('s')).toMatchObject({ draft, attachments: [B], ready: true })
   })
 
   it('取走之后草稿标识换新、附件清空；交回的是旧草稿的，丢弃', () => {
@@ -33,7 +33,7 @@ describe('一份草稿的附件', () => {
     expect(store.take('s')).toEqual([A])
     const second = store.read('s')
     expect(second.draft).not.toBe(first)
-    expect(second).toEqual({ draft: second.draft, attachments: [], ready: true })
+    expect(second).toMatchObject({ draft: second.draft, attachments: [], ready: true })
     store.offer({ session: 's', draft: first, source: 'media', attachments: [B], ready: false })
     expect(store.read('s')).toEqual(second)
   })
@@ -76,7 +76,7 @@ describe('草稿的边角', () => {
     expect(told).toBe(1)
     const next = store.read('s')
     expect(next.draft).not.toBe(draft)
-    expect(next).toEqual({ draft: next.draft, attachments: [], ready: true })
+    expect(next).toMatchObject({ draft: next.draft, attachments: [], ready: true })
   })
 
   it('对着没有草稿的会话交回：丢弃，不出错', () => {
@@ -85,5 +85,16 @@ describe('草稿的边角', () => {
       store.offer({ session: 'nowhere', draft: 'x', source: 'm', attachments: [A], ready: false }),
     ).not.toThrow()
     expect(store.read('nowhere')).toMatchObject({ attachments: [], ready: true })
+  })
+
+  it('收回来的话带着的附件加在已经带回来的前面；一下全去掉', () => {
+    const store = new ComposerDraftStore()
+    store.giveBack('s', [A])
+    store.giveBack('s', [B])
+    expect(store.read('s').attachments).toEqual([B, A])
+    store.giveBack('s', [])
+    expect(store.givenBack('s')).toEqual([B, A])
+    store.takeOff('s')
+    expect(store.read('s').attachments).toEqual([])
   })
 })

@@ -8,6 +8,9 @@ it('exports the text search functions and nothing else', () => {
     'buildCorpus',
     'decodeCursor',
     'encodeCursor',
+    'foldName',
+    'nameMatching',
+    'nameTerms',
     'rank',
     'tokenize',
   ])

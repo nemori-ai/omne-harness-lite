@@ -236,6 +236,7 @@ it('accepts the retry decision of the default policy, and refuses the same sourc
     adoption: ADOPTION,
     policy: { maxAttempts: 2, maxElapsedMs: 1000, delaysMs: [0], jitter: 0 },
     replayResend: { max: 1 },
+    sizeResend: { max: 3 },
     clock: { now: () => '2026-11-17T00:00:00.000Z' },
     random: () => 0,
   })

@@ -80,6 +80,7 @@ it('an open file is told as the file it is, for an agent to be pointed at', asyn
     source: 'workspace',
     identity: shown[0]!.identity,
     shown: 'cart.ts',
+    within: 'shop',
   })
 })
 
@@ -154,6 +155,7 @@ it('what cannot be opened says why; of two asked for at once only the later is o
   expect(await open(root, 'none.txt', false)).toEqual({
     kind: 'not-opened',
     reason: '它已经不在了',
+    isGone: true,
   })
   expect(await open(root, 'link', false)).toMatchObject({ reason: '这是一个链接，这里不跟进去' })
   expect(await open(root, 'huge', false)).toMatchObject({ reason: '它太大了，读不过来' })

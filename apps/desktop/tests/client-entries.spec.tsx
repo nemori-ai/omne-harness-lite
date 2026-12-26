@@ -29,7 +29,10 @@ import { pictureDropboxExemplar } from '../../harness-server/src/rows/media/exem
 import { outboundNotifierExemplar } from '../../harness-server/src/rows/notification/exemplar.ts'
 import { notesBoardExemplar } from '../../harness-server/src/rows/plugin-storage/exemplar.ts'
 import { scheduledDigestExemplar } from '../../harness-server/src/rows/schedule/exemplar.ts'
-import { sessionRelayExemplar } from '../../harness-server/src/rows/session-before-intake/exemplar.ts'
+import {
+  pointedNotesExemplar,
+  sessionRelayExemplar,
+} from '../../harness-server/src/rows/session-before-intake/exemplar.ts'
 import { quietConnection } from './support/shell-setup.tsx'
 
 const TENANT =
@@ -86,6 +89,7 @@ const EXEMPLARS = [
   pictureDropboxExemplar,
   notesBoardExemplar,
   sessionRelayExemplar,
+  pointedNotesExemplar,
   liveScreenHelperExemplar,
   outboundNotifierExemplar,
   canvasDrbCardsExemplar,

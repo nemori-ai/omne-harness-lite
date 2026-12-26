@@ -5,6 +5,7 @@ import type { ComposerDrawing, HeaderDrawing, ListItemDrawing } from '../src/par
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
+import { type, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -58,11 +59,9 @@ it('a drawing put on the composer is told whether a turn runs and whether nothin
   expect(seen.at(-1)).toEqual({ running: false, empty: true })
   const wrap = document.querySelector('[data-drawn="composer"]')
   expect(wrap?.querySelector('form.omne-composer')).not.toBeNull()
-  fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), {
-    target: { value: '你好' },
-  })
+  type('你好')
   expect(seen.at(-1)).toEqual({ running: false, empty: false })
-  expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' }).value).toBe('你好')
+  expect(written()).toBe('你好')
   act(() => {
     withdraw()
     mounted.rerender(TENANT)

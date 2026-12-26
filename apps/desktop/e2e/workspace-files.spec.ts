@@ -279,7 +279,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
   })
   expect(registered.outcome).toBe('succeeded')
   await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('combobox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
   await say(page, '你好')
   await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
     timeout: 60_000,

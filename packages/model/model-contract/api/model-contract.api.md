@@ -628,6 +628,7 @@ export type ChainBasis = Readonly<{
     prefix: WirePrefix;
     continued: ContinuedCall;
     unaccepted?: readonly MessageId[];
+    requestBytes?: string;
 }>;
 export declare const OWN_CHANGES: readonly [
     'media-omitted',
@@ -848,6 +849,8 @@ export type DispatchRecord = Readonly<{
     unaccepted?: readonly MessageId[];
     notAccepted?: readonly MessageId[];
     replayResend?: true;
+    requestBytes?: string;
+    sizeResend?: true;
     instants?: DispatchInstants;
     request?: string;
     job?: JobHandle;
@@ -3713,6 +3716,7 @@ export type LiveDevice = Readonly<{
 }>;
 export type TransportDispatch = Readonly<{
     unaccepted: readonly MessageId[];
+    requestBytes?: string;
     continued?: ContinuedPrefix;
     device?: LiveDevice;
     keepAlive?: true;
@@ -3773,6 +3777,10 @@ export type RetryDecision = Readonly<{
 }> | Readonly<{
     kind: 'resend-unaccepted';
     supplier: Supplier;
+}> | Readonly<{
+    kind: 'resend-smaller';
+    supplier: Supplier;
+    requestBytes: string;
 }>;
 export type RetryPosition = Readonly<{
     operation: ModelOperationId;
@@ -4354,6 +4362,7 @@ export type ModelFault = Readonly<{
     diagnostic: string;
     upstreamStatus: string | null;
     throttled?: true;
+    retryAfterMs?: string;
     unsent?: true;
     exhausted?: true;
     made?: true;

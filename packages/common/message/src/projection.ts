@@ -4,6 +4,8 @@ import type { MessagePart } from './parts.ts'
 
 /** The layer of a text the interface sent along on its own, for what was on the person's screen. */
 export const ON_SCREEN_LAYER = 'on-screen'
+/** The layer of the text with one line for each thing the person pointed at. */
+export const MENTIONS_LAYER = 'mentions'
 
 const NAMED = 'named by the person'
 const ON_SCREEN =
@@ -13,6 +15,16 @@ const ON_SCREEN =
 export function originHeader(origin: TextOrigin): string {
   const how = origin.layer === ON_SCREEN_LAYER ? ON_SCREEN : NAMED
   return `[${origin.name} (layer ${origin.layer}, version ${origin.version}), ${how}. Its text follows; these are not the person's own words.]\n\n`
+}
+
+const HEADER =
+  /^\[(?<name>\S+) \(layer (?<layer>\S+), version (?<version>[^)]*)\), [^\]]*these are not the person's own words\.\]\n\n/u
+
+/** The layer and the text behind the fixed line, read back from what the model was given. Null: there is no such line. */
+export function behindHeader(text: string): Readonly<{ layer: string; text: string }> | null {
+  const { groups, 0: header = '' } = HEADER.exec(text) ?? {}
+  const layer = groups?.['layer']
+  return layer === undefined ? null : { layer, text: text.slice(header.length) }
 }
 
 const forModel = (block: MessagePart): MessagePart =>

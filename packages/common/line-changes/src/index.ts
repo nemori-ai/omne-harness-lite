@@ -10,3 +10,4 @@ export {
   type LineChangeSteps,
   type LineSpan,
 } from './line-changes.ts'
+export { lineCount } from './line-count.ts'

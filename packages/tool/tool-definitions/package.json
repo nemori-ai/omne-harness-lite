@@ -43,6 +43,7 @@
     "@omne-harness/human-intervention-tool": "workspace:*",
     "@omne-harness/image": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
+    "@omne-harness/line-changes": "workspace:*",
     "@omne-harness/modality": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
     "@omne-harness/schema-provider": "workspace:*",

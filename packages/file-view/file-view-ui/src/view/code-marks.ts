@@ -137,6 +137,8 @@ export function freshLines(changes: ChangeSet) {
   return lightUp.of(places)
 }
 
+export const lightUpLines = (from: number, to: number) => lightUp.of([from, to])
+
 type Drawn = Readonly<{ lines: DecorationSet; signs: RangeSet<GutterMarker> }>
 
 const NOTHING: Drawn = { lines: Decoration.none, signs: RangeSet.empty }

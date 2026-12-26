@@ -5,6 +5,8 @@ import { createRoot } from 'react-dom/client'
 import { databaseDrafts } from '../../src/model/device-drafts.ts'
 import { FileDesk } from '../../src/model/file-desk.ts'
 import { heldUntilKept } from '../../src/model/held-window.ts'
+import type { SeenNow } from '../../src/model/sights.ts'
+import type { GoTo } from '../../src/view-point.ts'
 import { FileView } from '../../src/view/file-view.tsx'
 import { LivingFile, textOf } from '../fixtures/living-file.ts'
 
@@ -23,9 +25,13 @@ document.addEventListener('keydown', event => {
 })
 
 let show: (file: LivingFile) => void = () => undefined
+let go: (goTo: GoTo) => void = () => undefined
 let living: LivingFile
 
+const pointed: (SeenNow['chosen'] | 'all')[] = []
 const lab = {
+  goTo: (from: number, to: number) => go({ from, to, turn: {} }),
+  pointed: () => pointed,
   open: async (origin: string, text: string, facts: Partial<SourceFacts> = {}) => {
     living = await LivingFile.of(origin, text, facts)
     show(living)
@@ -46,6 +52,8 @@ Object.assign(window, { lab })
 function Page() {
   const [shown, setShown] = useState<LivingFile | null>(null)
   show = setShown
+  const [goTo, setGoTo] = useState<GoTo>()
+  go = setGoTo
   return Array.from({ length: Number(asked.get('places') ?? 1) }, (_, place) => (
     <div className="pane" key={place}>
       {shown === null ? null : (
@@ -53,6 +61,8 @@ function Page() {
           key={shown.identity}
           source={shown.source()}
           desk={desk}
+          goTo={goTo}
+          point={({ chosen }) => void pointed.push(chosen ?? 'all')}
           actions={
             <IconButton label="取回" size="icon-compact">
               <DownloadIcon aria-hidden="true" />

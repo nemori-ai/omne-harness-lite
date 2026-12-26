@@ -28,6 +28,7 @@ export type ChainBasis =
       prefix: WirePrefix
       continued: ContinuedCall
       unaccepted?: readonly MessageId[]
+      requestBytes?: string
     }>
 export const OWN_CHANGES = ['media-omitted', 'replay-dropped'] as const
 export type OwnChange = (typeof OWN_CHANGES)[number]

@@ -1,9 +1,15 @@
+import { committedMessages, isUnsent } from './session-sends.ts'
 import type { CreateChoice, CreatePlace, MadeAnswer } from './session-start.ts'
 import type { Together } from './attached-here.ts'
 import type { KeptItem } from './place-memory.ts'
 import { listedFiles, type ListedFiles } from './file-preview.ts'
 import type { SenderSeen } from './composer-assistant.ts'
+import type { Outbox, UnderWay } from './draft-desk.ts'
 import type { SentMention } from './looking-at.ts'
+import type { Plain } from './plain.ts'
+import { saidAgain } from './said-again.ts'
+import type { MentionQuery } from './mention-list.ts'
+import { mentionsIn, type Words as Written } from './words.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
@@ -25,6 +31,9 @@ import type { FateAnswer } from './reply.ts'
 import { BUSY, GONE, NO_WORDS, sayFate, type Said, type SayAnswer, type SayTarget } from './say.ts'
 import {
   sayBlocked,
+  type Open,
+  type PendingInput,
+  type State,
   type SayTo,
   type SendHow,
   type Urgency,
@@ -40,7 +49,24 @@ export type SessionDriverDeps = Readonly<{
   /** Told once a session was made without some it was to start with. */
   leftOut?: (session: string, place: CreatePlace) => void
   schedule?: (run: () => void, delayMs: number) => () => void
+  outbox?: Outbox
 }>
+
+export type Outgoing = Readonly<{
+  words: Written
+  attachments?: readonly UserAttachment[]
+  mentions?: readonly SentMention[]
+  seen?: SenderSeen
+  how?: SendHow
+}>
+
+type NotLeft = Readonly<{ outcome: 'unavailable' }>
+type LocateQuery = Parameters<ClientOf<SessionProtocol>['locate-mention']>[0]
+type AnswerOf<K extends 'search-mentions' | 'locate-mention'> =
+  | Awaited<ReturnType<ClientOf<SessionProtocol>[K]>>
+  | NotLeft
+export type MentionsAnswer = AnswerOf<'search-mentions'>
+export type LocatedAnswer = AnswerOf<'locate-mention'>
 
 type NewSession = Omit<CreateChoice, keyof CreatePlace> &
   Readonly<{ place?: CreatePlace | null; first?: Words | null }>
@@ -58,7 +84,7 @@ export function notSent<T>(
     .catch(() => ({ outcome: 'unavailable' as const }))
 }
 
-type Peer = Pick<Required<SessionDriverDeps>, 'client' | 'tenant' | 'together'>
+type Peer = Pick<Required<SessionDriverDeps>, 'client' | 'tenant' | 'together' | 'outbox'>
 
 type CallEffect = Exclude<
   WorkspaceEffect,
@@ -218,9 +244,18 @@ const CALLS: Calls = {
     })),
   'send-input': (
     { session, acceptId, inputId, text, attachments, mentions, seen, how },
-    { client, tenant },
+    { client, tenant, outbox },
   ) =>
     notSent(async () => {
+      await outbox.leaving(session, {
+        acceptId,
+        inputId,
+        words: saidAgain(text, mentions as unknown as Plain, []),
+        attachments,
+        ...(mentions === undefined ? {} : { mentions }),
+        ...(seen === undefined ? {} : { seen }),
+        ...(how === undefined ? {} : { how }),
+      })
       const body = {
         tenant,
         session,
@@ -279,6 +314,33 @@ const CALLS: Calls = {
     })),
 }
 
+const NO_OUTBOX: Outbox = {
+  sent: () => undefined,
+  leaving: async () => undefined,
+  answered: () => undefined,
+  found: () => undefined,
+  taken: () => undefined,
+  resent: () => undefined,
+  putBack: () => false,
+  underWay: async () => [],
+}
+
+function shownUnderWay(held: UnderWay, messageId: string): PendingInput {
+  const { acceptId, inputId, words, attachments, why, isOut, isUnsure } = held
+  const mentions = held.mentions ?? mentionsIn(words, () => false)
+  return {
+    acceptId,
+    inputId,
+    messageId,
+    text: words.text,
+    attachments,
+    ...(mentions.length === 0 ? {} : { mentions }),
+    status: why !== undefined ? 'refused' : isOut ? 'sending' : 'confirming',
+    notice: why === undefined ? null : { kind: 'refused', text: why },
+    ...(isUnsure ? { isUnsure } : {}),
+  }
+}
+
 export class SessionDriver {
   #state: Workspace = INITIAL_WORKSPACE
   readonly #listeners = new Set<() => void>()
@@ -295,6 +357,7 @@ export class SessionDriver {
       newPlace: () => ({}),
       together: async () => ({ kind: 'refused', places: [], text: '现在做不到' }),
       leftOut: () => undefined,
+      outbox: NO_OUTBOX,
       schedule: (run, delayMs) => {
         const timer = setTimeout(run, delayMs)
         return () => clearTimeout(timer)
@@ -360,28 +423,22 @@ export class SessionDriver {
     this.dispatch({ kind: 'create-confirm' })
   }
 
-  async send(
-    text: string,
-    attachments: readonly UserAttachment[] = [],
-    seen?: SenderSeen,
-    how?: SendHow,
-    mentions?: readonly SentMention[],
-  ): Promise<void> {
-    if (text.trim().length === 0 && attachments.length === 0) return
-    const inputId = this.#deps.newId()
-    const messageId = await userMessageId(inputId)
-    const acceptId = this.#deps.newId()
-    this.dispatch({
-      kind: 'send',
-      text,
-      attachments,
-      ...(seen === undefined ? {} : { seen }),
-      ...(how === undefined ? {} : { how }),
-      ...(mentions === undefined ? {} : { mentions }),
-      inputId,
-      acceptId,
-      messageId,
-    })
+  async send({ words, attachments = [], ...rest }: Outgoing): Promise<void> {
+    const { text } = words
+    const open = this.#state.session
+    if (open.kind !== 'open' || (text.trim().length === 0 && attachments.length === 0)) return
+    const { session } = open
+    const { outbox, newId } = this.#deps
+    const ids = { inputId: newId(), acceptId: newId() }
+    outbox.sent(session, { ...ids, words, attachments, ...rest })
+    const messageId = await userMessageId(ids.inputId)
+    this.dispatch({ kind: 'send', session, text, attachments, ...rest, ...ids, messageId })
+    if (!this.#isUnderWay(ids.acceptId)) outbox.putBack(session, ids.acceptId, { why: null })
+  }
+
+  #isUnderWay(acceptId: string): boolean {
+    const { session } = this.#state
+    return session.kind === 'open' && session.inputs.some(input => input.acceptId === acceptId)
   }
 
   /** Hands words, and what is attached to them, to a session in one step, and answers once with how they ended. */
@@ -431,6 +488,19 @@ export class SessionDriver {
     return notSent(() => client['read-input-fate']({ tenant, session, inputId }))
   }
 
+  findMentions(
+    session: string,
+    asked: Omit<MentionQuery, 'tenant' | 'session'>,
+  ): Promise<MentionsAnswer> {
+    const { client, tenant } = this.#deps
+    return notSent(() => client['search-mentions']({ tenant, session, ...asked }))
+  }
+
+  locateMention(session: string, at: LocateQuery['at']): Promise<LocatedAnswer> {
+    const { client, tenant } = this.#deps
+    return notSent(() => client['locate-mention']({ tenant, session, at }))
+  }
+
   async touchedFile(
     session: string,
     file: Readonly<{ workspace: string; instance: string; path: string }>,
@@ -450,19 +520,33 @@ export class SessionDriver {
   }
 
   async resend(acceptId: string): Promise<void> {
-    const inputId = this.#deps.newId()
-    const messageId = await userMessageId(inputId)
+    const ids = { inputId: this.#deps.newId(), acceptId: this.#deps.newId() }
+    const messageId = await userMessageId(ids.inputId)
+    const { session } = this.#state
+    if (!isUnsent(session, acceptId)) return
+    this.#deps.outbox.resent(session.session, acceptId, ids)
+    this.dispatch({ kind: 'resend', from: acceptId, ...ids, messageId })
+  }
+
+  async sendAgain(acceptId: string): Promise<void> {
+    const { session } = this.#state
+    if (session.kind !== 'open') return
+    const held = await this.#deps.outbox.underWay(session.session)
+    const { seen, how } = held.find(each => each.acceptId === acceptId) ?? {}
     this.dispatch({
-      kind: 'resend',
-      from: acceptId,
-      acceptId: this.#deps.newId(),
-      inputId,
-      messageId,
+      kind: 'send-again',
+      acceptId,
+      ...(seen === undefined ? {} : { seen }),
+      ...(how === undefined ? {} : { how }),
     })
   }
 
-  confirmSend(acceptId: string): void {
-    this.dispatch({ kind: 'send-confirm', acceptId })
+  takeBack(acceptId: string): void {
+    const { session } = this.#state
+    if (session.kind !== 'open') return
+    const { outbox } = this.#deps
+    if (outbox.putBack(session.session, acceptId, { why: null, isUnsure: true }))
+      this.dispatch({ kind: 'take-back', acceptId })
   }
 
   cancel(urgency: Urgency = 'graceful'): void {
@@ -488,6 +572,7 @@ export class SessionDriver {
   }
 
   dispatch(event: WorkspaceEvent): void {
+    this.#account(event)
     if (this.#disposed) return
     const next = stepWorkspace(this.#state, event)
     const changed = next.workspace !== this.#state
@@ -496,10 +581,43 @@ export class SessionDriver {
     const { session: now } = this.#state
     if (was.kind === 'creating' && now.kind === 'open' && was.choice.leftOut !== undefined)
       this.#deps.leftOut(now.session, was.choice)
+    if (now.kind === 'open') this.#follow(was, now)
     for (const effect of next.effects) this.#run(effect)
     if (!changed) return
     for (const listener of this.#listeners) listener()
     for (const look of Array.from(this.#saying)) look()
+  }
+
+  #account(event: WorkspaceEvent): void {
+    const { outbox } = this.#deps
+    if (event.kind === 'send-answered') outbox.answered(event.session, event.acceptId, event.answer)
+    if (event.kind === 'send-confirmed') outbox.found(event.session, event.acceptId, event.answer)
+  }
+
+  #follow(was: State, { session, inputs, content }: Open): void {
+    if (was.kind !== 'open' || was.session !== session) return void this.#takeUp(session)
+    if (was.inputs === inputs || was.content === content) return
+    const committed = committedMessages(content)
+    for (const { acceptId, messageId } of was.inputs)
+      if (committed.has(messageId)) this.#deps.outbox.taken(session, acceptId)
+  }
+
+  async #takeUp(session: string): Promise<void> {
+    const { outbox } = this.#deps
+    const messageIds = new Map<string, string>()
+    for (const { inputId } of await outbox.underWay(session))
+      messageIds.set(inputId, await userMessageId(inputId))
+    if (messageIds.size === 0) return
+    const inputs = (await outbox.underWay(session)).flatMap(held => {
+      const messageId = messageIds.get(held.inputId)
+      return messageId === undefined ? [] : [shownUnderWay(held, messageId)]
+    })
+    this.dispatch({ kind: 'under-way', session, inputs })
+    const now = this.#state.session
+    if (now.kind !== 'open' || now.session !== session) return
+    const committed = committedMessages(now.content)
+    for (const { acceptId, messageId } of inputs)
+      if (committed.has(messageId)) outbox.taken(session, acceptId)
   }
 
   #run(effect: WorkspaceEffect): void {

@@ -28,7 +28,7 @@ function projects(): Readonly<Record<'shop' | 'returns-admin' | 'docs-site', str
   }
 }
 
-const composer = (page: Page) => page.getByRole('textbox', { name: '输入消息' })
+const composer = (page: Page) => page.getByRole('combobox', { name: '输入消息' })
 const line = (page: Page) => page.locator('.omne-attached')
 const words = (page: Page) => page.getByRole('combobox', { name: '换或挂工作区' })
 const marked = (page: Page): Locator => page.locator('.omne-place-list [data-selected=true]')
@@ -83,7 +83,7 @@ test('只用键盘换工作区：打两个字母回车就换过去，对话里�
 
   await test.step('two letters and Enter while a turn runs: the words half written stay, and it says when it holds', async () => {
     await page.keyboard.type(HOLD_MARKER)
-    await expect(composer(page)).toHaveValue(HOLD_MARKER)
+    await expect(composer(page)).toHaveText(HOLD_MARKER)
     await page.keyboard.press('Enter')
     await expect(page.getByRole('button', { name: '停止' })).toBeVisible({ timeout: 30_000 })
     await page.keyboard.type('这句排着')
@@ -100,7 +100,7 @@ test('只用键盘换工作区：打两个字母回车就换过去，对话里�
     await shot('3-two-letters')
     await page.keyboard.press('Enter')
     await page.keyboard.type('，接着写')
-    await expect(composer(page)).toHaveValue('写到一半，接着写')
+    await expect(composer(page)).toHaveText('写到一半，接着写')
     await settled(page, 'returns-admin')
     await expect(page.locator('.omne-session-item').first()).toContainText('returns-admin')
     await expect(mark(page, '从这里起在 returns-admin 里干，从下一步起')).toBeVisible()
@@ -154,6 +154,6 @@ test('只用键盘换工作区：打两个字母回车就换过去，对话里�
     await expect(marked(page)).toContainText('shop')
     await page.keyboard.press('Escape')
     await expect(composer(page)).toBeFocused()
-    await expect(composer(page)).toHaveValue('')
+    await expect(composer(page)).toHaveText('')
   })
 })
