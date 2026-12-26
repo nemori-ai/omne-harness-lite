@@ -1,4 +1,4 @@
-import { committedMessages } from './session-sends.ts'
+import { committedMessages, isRefusedForGood } from './session-sends.ts'
 import type { CreateChoice, CreatePlace, MadeAnswer } from './session-start.ts'
 import type { Together } from './attached-here.ts'
 import type { KeptItem } from './place-memory.ts'
@@ -83,7 +83,7 @@ export function notSent<T>(
     .catch(() => ({ outcome: 'unavailable' as const }))
 }
 
-type Peer = Pick<Required<SessionDriverDeps>, 'client' | 'tenant' | 'together'>
+type Peer = Pick<Required<SessionDriverDeps>, 'client' | 'tenant' | 'together' | 'outbox'>
 
 type CallEffect = Exclude<
   WorkspaceEffect,
@@ -243,9 +243,10 @@ const CALLS: Calls = {
     })),
   'send-input': (
     { session, acceptId, inputId, text, attachments, mentions, seen, how },
-    { client, tenant },
+    { client, tenant, outbox },
   ) =>
     notSent(async () => {
+      await outbox.leaving(session, acceptId)
       const body = {
         tenant,
         session,
@@ -307,6 +308,7 @@ const CALLS: Calls = {
 const NO_OUTBOX: Outbox = {
   sent: () => undefined,
   resent: () => undefined,
+  leaving: async () => undefined,
   answered: () => undefined,
   taken: () => undefined,
   refused: () => undefined,
@@ -420,16 +422,18 @@ export class SessionDriver {
     const { session } = open
     const { outbox, newId } = this.#deps
     const ids = { inputId: newId(), acceptId: newId() }
-    const { mentions } = rest
-    outbox.sent(session, {
-      ...ids,
-      words,
-      attachments,
-      ...(mentions !== undefined && { mentions }),
-    })
+    outbox.sent(session, { ...ids, words, attachments, ...rest })
     const messageId = await userMessageId(ids.inputId)
     this.dispatch({ kind: 'send', session, text, attachments, ...rest, ...ids, messageId })
     if (!this.#isUnderWay(ids.acceptId)) outbox.putBack(session, ids.acceptId, { why: null })
+  }
+
+  #isAgain(acceptId: string): boolean {
+    const { session } = this.#state
+    return (
+      session.kind === 'open' &&
+      session.inputs.some(input => input.acceptId === acceptId && input.isAgain === true)
+    )
   }
 
   #isUnderWay(acceptId: string): boolean {
@@ -524,8 +528,24 @@ export class SessionDriver {
       this.#deps.outbox.resent(session.session, acceptId, ids)
   }
 
-  confirmSend(acceptId: string): void {
-    this.dispatch({ kind: 'send-confirm', acceptId })
+  async sendAgain(acceptId: string): Promise<void> {
+    const { session } = this.#state
+    if (session.kind !== 'open') return
+    const held = await this.#deps.outbox.underWay(session.session)
+    const { seen, how } = held.find(each => each.acceptId === acceptId) ?? {}
+    this.dispatch({
+      kind: 'send-again',
+      acceptId,
+      ...(seen === undefined ? {} : { seen }),
+      ...(how === undefined ? {} : { how }),
+    })
+  }
+
+  takeBack(acceptId: string): void {
+    const { session } = this.#state
+    if (session.kind !== 'open') return
+    this.#deps.outbox.putBack(session.session, acceptId, { why: null, isUnsure: true })
+    this.dispatch({ kind: 'take-back', acceptId })
   }
 
   cancel(urgency: Urgency = 'graceful'): void {
@@ -580,8 +600,13 @@ export class SessionDriver {
     }
     const mention = mentionRefusal(answer)
     const refusal = sendRefusal(answer)
-    if (mention !== undefined) outbox.putBack(session, acceptId, { why: null, mention })
-    else if (refusal !== null) outbox.refused(session, acceptId, refusal.text)
+    if (mention !== undefined) return outbox.putBack(session, acceptId, { why: null, mention })
+    if (this.#isAgain(acceptId)) {
+      if (isRefusedForGood(answer))
+        outbox.putBack(session, acceptId, { why: refusal?.text ?? null })
+      return
+    }
+    if (refusal !== null) outbox.refused(session, acceptId, refusal.text)
   }
 
   #follow(was: State, { session, inputs }: Open): void {

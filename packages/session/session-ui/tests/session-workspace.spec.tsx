@@ -155,7 +155,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(screen.queryByRole('button', { name: /停止/ })).toBeNull()
 })
 
-it('发送结果未知：认回时不说话，用同一个受理编号认回，不重发；仍未知时气泡下一行中性的字带「再确认一次」', async () => {
+it('发送结果未知：认回时不说话，用同一个受理编号认回，不重发；仍未知时气泡下一行中性的字带「再发一次」，再发的是同一个请求', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
   fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
@@ -180,14 +180,10 @@ it('发送结果未知：认回时不说话，用同一个受理编号认回，�
   expect(fake.calls.filter(call => call.operation === 'send-input')).toHaveLength(1)
   query.answer({ outcome: 'unknown' })
   await settle()
-  expect(note()?.textContent).toBe('发送的结果仍然未知。可以再确认一次。')
+  expect(note()?.textContent).toBe('不知道它发出去没有。')
   expect(note()?.getAttribute('data-tone')).toBeNull()
-  fireEvent.click(iconButton(note() as HTMLElement, '再确认一次', 'retry'))
-  const again = await fake.next('query-send-input')
-  expect((again.body as { acceptId: string }).acceptId).toBe(
-    (send.body as { acceptId: string }).acceptId,
-  )
-  expect(fake.calls.filter(call => call.operation === 'send-input')).toHaveLength(1)
+  fireEvent.click(iconButton(note() as HTMLElement, '再发一次：发过的不会发两遍', 'retry'))
+  expect((await fake.next('send-input')).body).toEqual(send.body)
 })
 
 it('StrictMode 下挂上、收掉、再挂上之后仍能用，只发一次建会话', async () => {

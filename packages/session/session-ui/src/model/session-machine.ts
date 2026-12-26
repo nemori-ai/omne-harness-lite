@@ -27,7 +27,8 @@ import {
   onResend,
   onSend,
   onSendAnswered,
-  onSendConfirm,
+  onSendAgain,
+  onTakeBack,
   onSendConfirmed,
   onUnderWay,
   pending,
@@ -97,6 +98,7 @@ export type PendingInput = Readonly<{
   status: InputStatus
   notice: Notice | null
   isFromBefore?: true
+  isAgain?: true
 }>
 
 export type Run =
@@ -188,7 +190,8 @@ export type Event =
     }>
   | Readonly<{ kind: 'say'; to: SayTo; words: Words }>
   | Readonly<{ kind: 'send-answered'; session: string; acceptId: string; answer: SendAnswer }>
-  | Readonly<{ kind: 'send-confirm'; acceptId: string }>
+  | Readonly<{ kind: 'send-again'; acceptId: string; seen?: SenderSeen; how?: SendHow }>
+  | Readonly<{ kind: 'take-back'; acceptId: string }>
   | Readonly<{ kind: 'under-way'; session: string; inputs: readonly PendingInput[] }>
   | Readonly<{ kind: 'resend'; from: string; acceptId: string; inputId: string; messageId: string }>
   | Readonly<{ kind: 'send-confirmed'; session: string; acceptId: string; answer: SendQueryAnswer }>
@@ -302,7 +305,8 @@ const HANDLERS: Handlers = {
   say: (state, event) => onSay(state, event.to, event.words),
   'send-answered': (state, event) => afterSend(state, onSendAnswered(state, event)),
   'send-confirmed': (state, event) => onSendConfirmed(state, event),
-  'send-confirm': (state, event) => onSendConfirm(state, event.acceptId),
+  'send-again': (state, event) => onSendAgain(state, event),
+  'take-back': (state, event) => onTakeBack(state, event.acceptId),
   'under-way': (state, event) => onUnderWay(state, event),
   resend: (state, event) => onResend(state, event),
   cancel: (state, event) => onCancel(state, event.controlId, event.urgency ?? 'graceful'),

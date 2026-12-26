@@ -82,6 +82,7 @@ export const UNKNOWN = (what: string): Notice => ({
   kind: 'unknown',
   text: `${what}的结果未知，正在确认。`,
 })
+export const SENT_UNKNOWN: Notice = { kind: 'unknown', text: '不知道它发出去没有。' }
 export const STILL_UNKNOWN = (what: string): Notice => ({
   kind: 'unknown',
   text: `${what}的结果仍然未知。可以再确认一次。`,

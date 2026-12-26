@@ -259,10 +259,7 @@ describe('what is sent and not known to be taken', () => {
     expect(bubbles().join()).toContain('说不准的 @cart.ts')
     expect(screen.getByRole('button', { name: '打开 cart.ts' })).toBeTruthy()
     expect(written()).toBe('')
-    fireEvent.click(screen.getByRole('button', { name: '再确认一次' }))
-    ;(await two.fake.next('query-send-input')).answer({ outcome: 'not-committed', body: {} })
-    await settle()
-    expect([written(), chips()]).toEqual(['说不准的 @cart.ts ', ['@cart.ts']])
+    expect([...document.querySelectorAll('.omne-message-note button')]).toHaveLength(2)
   })
 
   it('is taken when the history holds it', async () => {
@@ -326,6 +323,110 @@ describe('what is sent and not known to be taken', () => {
     expect(kept.size()).toBe(0)
     await openSession(fake, '甲')
     expect([written(), notes()]).toEqual(['', []])
+  })
+})
+
+describe('what was sent and nobody can tell of, once the application is open again', () => {
+  const AGAIN = '再发一次：发过的不会发两遍'
+  async function unsure() {
+    const one = await application()
+    type('说不准的 ')
+    point(CART)
+    point(OLD)
+    const first = await one.send()
+    await one.close()
+    const two = await application(one.kept)
+    type('后来写的')
+    ;(await two.fake.next('query-send-input')).answer({ outcome: 'unknown' })
+    await settle()
+    const press = async (name: string) => {
+      fireEvent.click(screen.getByRole('button', { name }))
+      await settle()
+    }
+    return { ...two, first, press }
+  }
+
+  it('is not handed over before it is written down that it is; closed before that, it is back where it was written', async () => {
+    const one = await application()
+    type('没出过门的 ')
+    point(CART)
+    await settle()
+    const release = one.kept.holdWrites()
+    fireEvent.click(screen.getByRole('button', { name: '发送' }))
+    await settle()
+    expect(bubbles()).toHaveLength(1)
+    expect(one.fake.calls.some(({ operation }) => operation === 'send-input')).toBe(false)
+    release()
+    const { body } = await one.fake.next('send-input')
+    await one.close()
+    const [record] = [...one.kept.kept.entries()].filter(([key]) =>
+      key.includes(acceptId({ body })),
+    )
+    expect(record?.[1]).toMatchObject({ hasLeft: true })
+    const { hasLeft: _, ...stayed } = record![1] as { hasLeft: true }
+    one.kept.kept.set(record![0], stayed)
+    const two = await application(one.kept)
+    expect([written(), chips(), bubbles(), notes()]).toEqual([
+      '没出过门的 @cart.ts ',
+      ['@cart.ts'],
+      [],
+      ['这一句没有发出去'],
+    ])
+    expect(two.fake.calls.some(({ operation }) => operation === 'query-send-input')).toBe(false)
+  })
+
+  it('sent again it is the same request, and once taken it is gone from here', async () => {
+    const w = await unsure()
+    await w.press(AGAIN)
+    const again = await w.fake.next('send-input')
+    expect(again.body).toEqual(w.first.body)
+    again.answer({ outcome: 'succeeded', body: { recovered: true } })
+    await settle()
+    expect([written(), w.kept.size()]).toEqual(['后来写的', 1])
+  })
+
+  it('refused then for a thing pointed at, all of it is back in front of what is written now, with the reason', async () => {
+    const w = await unsure()
+    await w.press(AGAIN)
+    ;(await w.fake.next('send-input')).answer(REFUSED)
+    await settle()
+    expect([written(), chips(), bubbles()]).toEqual([
+      '说不准的 @cart.ts @old.ts \n\n后来写的',
+      ['@cart.ts', '@old.ts!'],
+      [],
+    ])
+    expect(notes()).toEqual(['这一句没有发出去：@old.ts 不在了，或这个会话碰不到'])
+  })
+
+  it('refused then for good, it is back with the reason; what tells only of this try leaves it unknown', async () => {
+    const w = await unsure()
+    await w.press(AGAIN)
+    ;(await w.fake.next('send-input')).answer({ outcome: 'unavailable' })
+    await settle()
+    expect([written(), bubbles()]).toEqual(['后来写的', [expect.stringContaining('说不准的')]])
+    expect(document.querySelector('.omne-message-note')?.textContent).toContain(
+      '不知道它发出去没有。再发一次时：连不上服务',
+    )
+    await w.press(AGAIN)
+    const last = await w.fake.next('send-input')
+    expect(last.body).toEqual(w.first.body)
+    last.answer({ outcome: 'frozen', body: {} })
+    await settle()
+    expect([written(), bubbles()]).toEqual(['说不准的 @cart.ts @old.ts \n\n后来写的', []])
+    expect(notes()[0]).toContain('这个会话已冻结')
+  })
+
+  it('taken back to be changed, it is where it was written, and it says that it may be sent already', async () => {
+    const w = await unsure()
+    await w.press('拿回来改')
+    expect([written(), chips(), bubbles()]).toEqual([
+      '说不准的 @cart.ts @old.ts \n\n后来写的',
+      ['@cart.ts', '@old.ts'],
+      [],
+    ])
+    expect(notes()[0]).toContain('它可能已经发出去了')
+    expect(w.kept.size()).toBe(1)
+    expect(w.fake.calls.some(({ operation }) => operation === 'send-input')).toBe(false)
   })
 })
 

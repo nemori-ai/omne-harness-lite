@@ -1,14 +1,15 @@
 import type { UserAttachment } from '@omne-harness/session-protocol'
 import type { SenderSeen } from './composer-assistant.ts'
 import type { Content } from './content.ts'
-import { mentionRefusal, NOT_COMMITTED, sendRefusal, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
-import { isRecord, textOf } from './plain.ts'
+import { mentionRefusal, NOT_COMMITTED, sendRefusal, SENT_UNKNOWN, UNKNOWN } from './notices.ts'
+import { isRecord, textOf, type Plain } from './plain.ts'
 import type {
   Effect,
   Event,
   InputStatus,
   Open,
   PendingInput,
+  SendAnswer,
   SendHow,
   State,
   Step,
@@ -105,6 +106,13 @@ export function onSendAnswered(
   const open = holding(state, event.session, event.acceptId, 'sending')
   if (open === null) return same(state)
   const outcome = event.answer.outcome
+  const asked = open.inputs.find(input => input.acceptId === event.acceptId)
+  if (asked?.isAgain === true && outcome !== 'succeeded')
+    return same(
+      isRefusedForGood(event.answer)
+        ? without(open, event.acceptId)
+        : updateInput(open, event.acceptId, stillUnknown(event.answer)),
+    )
   switch (outcome) {
     case 'succeeded':
       return (event.answer.body as Readonly<{ operation?: unknown }> | undefined)?.operation !==
@@ -147,9 +155,7 @@ export function onSendConfirmed(
         }),
       )
     default:
-      return same(
-        updateInput(open, event.acceptId, { status: 'unknown', notice: STILL_UNKNOWN('发送') }),
-      )
+      return same(updateInput(open, event.acceptId, { status: 'unknown', notice: SENT_UNKNOWN }))
   }
 }
 
@@ -194,9 +200,36 @@ export function onResend(state: State, event: Extract<Event, { kind: 'resend' }>
   }
 }
 
-export function onSendConfirm(state: State, acceptId: string): Step {
+/** The answer to a request that may have been taken before tells that it was not only when it is about what it says. */
+const FOR_GOOD: ReadonlySet<string> = new Set(['invalid', 'archived', 'frozen', 'not-found'])
+
+export function isRefusedForGood(answer: Readonly<{ outcome: string; body?: unknown }>): boolean {
+  if (answer.outcome !== 'limited') return FOR_GOOD.has(answer.outcome)
+  const limit = answer.body as Plain | undefined
+  return isRecord(limit) && limit['resource'] === 'input-bytes'
+}
+
+function stillUnknown(answer: SendAnswer): Pick<PendingInput, 'status' | 'notice'> {
+  const why = sendRefusal(answer)
+  const text = why === null ? SENT_UNKNOWN.text : `${SENT_UNKNOWN.text}再发一次时：${why.text}`
+  return { status: 'unknown', notice: { ...SENT_UNKNOWN, text } }
+}
+
+/** The same request once more: it is known by its id, and is taken once however often it comes. */
+export function onSendAgain(state: State, event: Extract<Event, { kind: 'send-again' }>): Step {
+  const open = holding(state, null, event.acceptId, 'unknown')
+  const input = open?.inputs.find(({ acceptId }) => acceptId === event.acceptId)
+  if (open === null || input === undefined) return same(state)
+  const again: PendingInput = { ...input, status: 'sending', notice: null, isAgain: true }
+  return {
+    state: { ...open, inputs: open.inputs.map(held => (held === input ? again : held)) },
+    effects: [sending(open.session, again, event.seen, event.how)],
+  }
+}
+
+export function onTakeBack(state: State, acceptId: string): Step {
   const open = holding(state, null, acceptId, 'unknown')
-  return open === null ? same(state) : askSend(open, acceptId)
+  return same(open === null ? state : without(open, acceptId))
 }
 
 /** The ids of the messages of a person the history read so far holds. */

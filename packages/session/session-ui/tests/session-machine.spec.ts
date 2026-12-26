@@ -433,10 +433,11 @@ describe('发消息与认回', () => {
       acceptId: 'a1',
       answer: { outcome: 'unknown' },
     }).state
-    expect(step(unknown, { kind: 'send-confirm', acceptId: 'a1' }).effects).toEqual([
-      { kind: 'query-send-input', session: S, acceptId: 'a1' },
+    expect(step(unknown, { kind: 'send-again', acceptId: 'a1' }).effects).toMatchObject([
+      { kind: 'send-input', session: S, acceptId: 'a1' },
     ])
-    expect(step(confirming, { kind: 'send-confirm', acceptId: 'a1' }).effects).toEqual([])
+    expect(step(confirming, { kind: 'send-again', acceptId: 'a1' }).effects).toEqual([])
+    expect(step(confirming, { kind: 'take-back', acceptId: 'a1' }).state).toBe(confirming)
   })
 })
 
@@ -1290,7 +1291,8 @@ describe('不可达与作废的格', () => {
     { kind: 'cancel', controlId: 'k' },
     { kind: 'cancel-answered', session: S, controlId: 'k', answer: { outcome: 'uncertain' } },
     { kind: 'send-answered', session: S, acceptId: 'a', answer: { outcome: 'uncertain' } },
-    { kind: 'send-confirm', acceptId: 'a' },
+    { kind: 'send-again', acceptId: 'a' },
+    { kind: 'take-back', acceptId: 'a' },
     { kind: 'older-wanted', session: S },
     { kind: 'older-read', session: S, token: 1, answer: { outcome: 'unavailable' } },
   ]
