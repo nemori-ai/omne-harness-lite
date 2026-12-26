@@ -524,7 +524,8 @@ export class Domains {
       .request<SettleReply>({ kind: 'settle' })
       .then(
         reply => (reply.kind === 'lost' ? reply.diagnostic : null),
-        () => WRITE_SET_LOST,
+        // A writer asked to leave settles the set and says how before it goes: only one that said nothing lost it.
+        () => (writeSet.open ? WRITE_SET_LOST : null),
       )
       .finally(() => {
         writeSet.flight = null

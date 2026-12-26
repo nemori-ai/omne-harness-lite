@@ -98,6 +98,7 @@ async function chatAgain(tools: CellTools, client: ProtocolDriver, session: stri
   )
 }
 
+const KILLED_READABLE_MS = 10_000
 const ONE = ['甲'] as const
 
 export const qCells: readonly Cell[] = [
@@ -336,7 +337,13 @@ export const qCells: readonly Cell[] = [
         before?.users.some(text => text.includes('appended 甲')) === true,
       )
       await tools.env.kill()
-      const kept = tools.log(session)
+      // The processes below the killed one may still be letting go of the file, which then reads as no log yet.
+      const kept = await tools.waitLog(
+        session,
+        'the log to be readable after the kill',
+        log => log.users.length === 2,
+        KILLED_READABLE_MS,
+      )
       tools.check(
         'confirmed inputs are still there after the kill',
         kept?.users.length === 2,
