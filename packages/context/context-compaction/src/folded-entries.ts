@@ -1,5 +1,13 @@
 import type { VisibleHistoryEntry } from '@omne-harness/agent-contract'
-import type { Message, RecordEntryRef, ToolCallPart, ToolResultPart } from '@omne-harness/message'
+import {
+  behindHeader,
+  MENTIONS_LAYER,
+  ON_SCREEN_LAYER,
+  type Message,
+  type RecordEntryRef,
+  type ToolCallPart,
+  type ToolResultPart,
+} from '@omne-harness/message'
 import { describeCall, type CallDescription } from '@omne-harness/tool-contract'
 import { estimateTokens } from './folded-text.ts'
 
@@ -31,6 +39,7 @@ export type FoldEntry = Readonly<{
   readOnly?: true
   delivered?: true
   tokens: number
+  pointing?: Readonly<{ words: string; at: readonly string[] }>
   /** The last entry a compaction covers. */
   coveredTo?: RecordEntryRef
 }>
@@ -50,6 +59,21 @@ function modelTextBlocks(message: Message): string[] {
 
 export function textOfMessage(message: Message): string {
   return modelTextBlocks(message).join('\n')
+}
+
+const QUOTES_LAYER = 'quotes'
+
+function pointingOf(message: Message): FoldEntry['pointing'] {
+  if (message.role !== 'user') return undefined
+  const words: string[] = []
+  const at: string[] = []
+  for (const text of modelTextBlocks(message)) {
+    const put = behindHeader(text)
+    if (put?.layer === MENTIONS_LAYER || put?.layer === ON_SCREEN_LAYER)
+      at.push(...put.text.split('\n').filter(line => line !== ''))
+    else if (put?.layer !== QUOTES_LAYER) words.push(text)
+  }
+  return at.length === 0 ? undefined : { words: words.join('\n'), at }
 }
 
 type JsonValue = ToolCallPart['arguments']
@@ -126,6 +150,7 @@ function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
   const callText = calls.map(call => `${call.name} ${call.arguments}`).join(' ')
   const role = message.role as FoldRole
   const result = resultOf(message)
+  const pointing = pointingOf(message)
   const tokens = estimateTokens(`${text}${callText.length > 0 ? ` ${callText}` : ''}`)
   return {
     ref: entry.ref,
@@ -140,6 +165,7 @@ function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
     ...(result?.readOnly === undefined ? {} : { readOnly: result.readOnly }),
     ...(entry.delivered === undefined ? {} : { delivered: entry.delivered }),
     tokens,
+    ...(pointing === undefined ? {} : { pointing }),
     ...(message.role === 'compaction' ? { coveredTo: message.covers.to } : {}),
   }
 }

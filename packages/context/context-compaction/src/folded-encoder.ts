@@ -7,6 +7,7 @@ import type { FoldMeta } from './folded-progress.ts'
 import {
   LEDGER_HEADER,
   LEDGER_LINE_RE,
+  POINTS_AT_RE,
   LEFT_OUT_RE,
   NOTHING_LEFT_OUT,
   buildUserLedger,
@@ -130,6 +131,14 @@ function applyLedgerLine(state: PriorCarry, line: string): boolean {
   return true
 }
 
+function applyPointsAtLine(state: PriorCarry, line: string): boolean {
+  const matched = POINTS_AT_RE.exec(line)
+  const item = matched === null ? undefined : state.ledger.get(Number(matched[1]))
+  if (matched === null || item === undefined) return false
+  item.pointsAt = [...(item.pointsAt ?? []), matched[2] ?? '']
+  return true
+}
+
 function applyLeftOutLine(state: PriorCarry, line: string): boolean {
   const matched = LEFT_OUT_RE.exec(line)
   if (matched === null) return false
@@ -176,7 +185,7 @@ function applyPriorLine(state: PriorCarry, line: string): void {
   if (applyMetaLine(state, trimmed) || applyLabelsLine(state, trimmed)) return
   if (applyGroupLine(state, trimmed)) return
   if (applyLeftOutLine(state, trimmed)) return
-  if (applyLedgerLine(state, line)) return
+  if (applyLedgerLine(state, line) || applyPointsAtLine(state, line)) return
   if (applySpineLine(state, trimmed)) return
   applyMapLine(state, trimmed)
 }
