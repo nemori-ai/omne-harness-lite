@@ -241,7 +241,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
         })
       }
       if ('failure' in outcome) return outcome
-      return succeed({ receipt: outcome.ok, state: {} as never })
+      return succeed({ receipt: outcome.ok })
     },
     async interrupt(input) {
       record('interrupt', input, input.urgent)

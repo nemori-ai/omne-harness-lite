@@ -5,6 +5,7 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   blobRows,
+  contentBatches,
   executionRecordBlobFacts,
   executionRecordDiscardFacts,
   type ExecutionBlobRecord,
@@ -70,25 +71,6 @@ function split(blobs: readonly ExecutionBlobRecord[], budget: number): Split {
   return out
 }
 
-export function blobBatches(
-  ahead: readonly ExecutionBlobRecord[],
-  budget: number,
-): readonly (readonly ExecutionBlobRecord[])[] {
-  const out: ExecutionBlobRecord[][] = []
-  let size = 0
-  for (const blob of ahead) {
-    const batch = out[out.length - 1]
-    if (batch === undefined || size + sizeOf(blob) > budget) {
-      out.push([blob])
-      size = sizeOf(blob)
-    } else {
-      batch.push(blob)
-      size += sizeOf(blob)
-    }
-  }
-  return out
-}
-
 export function createBlocksAhead(using: Using) {
   const budget = using.contentChunkBytes ?? DEFAULT_CONTENT_CHUNK_BYTES
   const commit = (
@@ -125,7 +107,7 @@ export function createBlocksAhead(using: Using) {
   ): Promise<Outcome<Ahead, Failure>> {
     const { withBatch, ahead, claims } = split(blobs, budget)
     const sent: string[] = []
-    for (const batch of blobBatches(ahead, budget)) {
+    for (const batch of contentBatches(ahead, budget)) {
       const digests = batch.map(blob => blob.digest)
       const operation = storageOperation(execution, `blobs\0${named(digests)}`)
       const outcome = await commit(

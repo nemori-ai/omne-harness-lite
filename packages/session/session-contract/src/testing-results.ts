@@ -28,7 +28,7 @@ export function resultOf(
       return receipt => ({ receipt, item: Object.freeze({ ...item }) })
     }
     case 'create':
-      return receipt => ({ receipt, state: snapshot })
+      return receipt => ({ receipt })
     case 'startRun':
       return receipt => startAnswerOf(command, snapshot, receipt)
     case 'claim':

@@ -6,7 +6,7 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 const TENANT = '$tenant'
 const WORKSPACE = '$workspace'
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -17,15 +17,11 @@ function put(out: Record<string, unknown>, key: string, value: unknown): void {
   else out[key] = value
 }
 
-export function encodeValue(value: unknown): JsonValue {
-  if (value === null || value === undefined) return null
-  if (typeof value === 'string' || typeof value === 'boolean') return value
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) throw new TypeError('a non-finite number is not JSON')
-    return value
-  }
-  if (Array.isArray(value)) return value.map(item => encodeValue(item))
-  if (!isRecord(value)) throw new TypeError(`a ${typeof value} is not JSON data`)
+/** The members of a record, each written by `member`; an identity is written as its text. */
+export function encodeRecord(
+  value: Record<string, unknown>,
+  member: (value: unknown) => JsonValue,
+): Record<string, JsonValue> {
   if (value['name'] === 'TenantId') {
     const text = tenantCodec.encode(value as never)
     if (!text.ok) throw new TypeError('a tenant that legal-identity did not mint')
@@ -37,12 +33,24 @@ export function encodeValue(value: unknown): JsonValue {
     return { [WORKSPACE]: text.value }
   }
   const out: Record<string, JsonValue> = {}
-  for (const [key, member] of Object.entries(value)) {
+  for (const [key, held] of Object.entries(value)) {
     if (key === TENANT || key === WORKSPACE)
       throw new TypeError(`the member name ${key} is reserved`)
-    if (member !== undefined) put(out, key, encodeValue(member))
+    if (held !== undefined) put(out, key, member(held))
   }
   return out
+}
+
+export function encodeValue(value: unknown): JsonValue {
+  if (value === null || value === undefined) return null
+  if (typeof value === 'string' || typeof value === 'boolean') return value
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new TypeError('a non-finite number is not JSON')
+    return value
+  }
+  if (Array.isArray(value)) return value.map(item => encodeValue(item))
+  if (!isRecord(value)) throw new TypeError(`a ${typeof value} is not JSON data`)
+  return encodeRecord(value, encodeValue)
 }
 
 export function stringifyEncodedValue(value: unknown): string {
@@ -85,9 +93,10 @@ export function stringifyEncodedValue(value: unknown): string {
   return `${out}}`
 }
 
-export function decodeValue(value: JsonValue): unknown {
-  if (Array.isArray(value)) return value.map(item => decodeValue(item))
-  if (!isRecord(value)) return value
+export function decodeRecord(
+  value: Readonly<Record<string, unknown>>,
+  member: (value: JsonValue) => unknown,
+): unknown {
   const keys = Object.keys(value)
   if (keys.length === 1 && keys[0] === TENANT) {
     const parsed = tenantCodec.parse(String(value[TENANT]))
@@ -100,8 +109,13 @@ export function decodeValue(value: JsonValue): unknown {
     return parsed.value
   }
   const out: Record<string, unknown> = {}
-  for (const [key, member] of Object.entries(value)) put(out, key, decodeValue(member as JsonValue))
+  for (const [key, held] of Object.entries(value)) put(out, key, member(held as JsonValue))
   return out
+}
+
+export function decodeValue(value: JsonValue): unknown {
+  if (Array.isArray(value)) return value.map(item => decodeValue(item))
+  return isRecord(value) ? decodeRecord(value, decodeValue) : value
 }
 
 const UNDEF_AS_NULL = { undefinedAsNull: true } as const
