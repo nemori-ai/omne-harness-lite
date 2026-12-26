@@ -1,5 +1,5 @@
 import { SharedMap, isTable } from './shared-map.ts'
-import { foldLoopRecord, LOOP_RECORD_SCHEMA, loopObligations } from '@omne-harness/agent-contract'
+import { LOOP_RECORD_SCHEMA, loopObligations, loopRecordFold } from '@omne-harness/agent-contract'
 import type {
   ActionId,
   AgentInstanceId,
@@ -456,10 +456,12 @@ export function heldBatchOf(view: ExecutionView): string | null {
 
 const folds = new WeakMap<readonly LoopEntryView[], LoopRecordView | null>()
 
+const foldSkeletons = loopRecordFold()
+
 export function loopFold(view: ExecutionView): LoopRecordView | null {
   if (folds.has(view.loop)) return folds.get(view.loop) ?? null
   const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
-  const folded = entries.length === 0 ? null : foldLoopRecord(entries)
+  const folded = entries.length === 0 ? null : foldSkeletons(entries)
   if (folded !== null && !('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
   const record = folded === null ? null : folded.ok
@@ -504,7 +506,7 @@ export function loopCustodyKept(view: ExecutionView): boolean {
 
 export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
-  const fed = [...view.loop].some(
+  const fed = view.loop.findLast(
     ({ entry }) =>
       (entry.kind === 'fed' &&
         (entry.answer.kind === 'received' ||
@@ -515,7 +517,7 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
         entry.slot.kind === 'received' &&
         entry.slot.consumption === consumption),
   )
-  if (!fed) return false
+  if (fed === undefined) return false
   return ![...view.results.values()].some(
     result =>
       result.consumption === consumption &&
@@ -525,11 +527,11 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
 
 export function loopCompacting(view: ExecutionView, consumption: string): boolean {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
-  const asked = [...view.loop].some(
+  const asked = view.loop.findLast(
     ({ entry }) => entry.kind === 'compacting' && entry.task.consumption === consumption,
   )
   return (
-    asked &&
+    asked !== undefined &&
     ![...view.results.values()].some(
       result => result.consumption === consumption && result.stages.processed !== undefined,
     )

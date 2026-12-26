@@ -1,10 +1,11 @@
 import type { ResidentTool, WorkSnapshot } from '@omne-harness/session-contract'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { canonicalText, encodeValue, sha256 } from '../codec.ts'
+import { encodeCompact } from '../compact-codec.ts'
 
 type ResidentRow = Readonly<{ key: string; capability: string; shape: ResidentTool['shape'] }>
 
-const shapeText = (row: ResidentRow): string => JSON.stringify(encodeValue(row.shape))
+const shapeText = (row: ResidentRow): string => JSON.stringify(encodeCompact(row.shape))
 const shapeDigest = (row: ResidentRow): string => sha256(canonicalText(encodeValue(row.shape)))
 const sameShape = (one: ResidentRow, other: ResidentRow): boolean =>
   one.shape === other.shape || shapeDigest(one) === shapeDigest(other)

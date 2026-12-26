@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | `WorkspaceId` 的含义 | 哪个工作区 | 工作区域 |
 | `WorkspaceId` 的文本形式 | legal-identity 第六族文本，前缀 `wsp_` | [legal-identity](../../../packages/common/SPEC.md#合法身份) |
-| 工作区附着 `WorkspaceAttachment` | 实例标识 `instance` 与装载依据 `basis` | 语义与形状归工作区域的契约成员；值由附着核验给出，[Session](../../../packages/session/SPEC.md#会话的固定事实与采用) 引用并记进会话日志 |
+| 工作区附着 `WorkspaceAttachment` | 实例标识 `instance` 与装载依据 `basis` | 语义与形状归工作区域的契约成员；值由附着核验给出，[Session](../../../packages/session/SPEC.md#会话的固定事实与采用) 引用并记进工作线日志 |
 | Session 创建、`DeclarationChange` 的 `workspace` 分支、SE05 `session.workspace-changed` | 身份加附着 | [session-contract](../../../packages/session/SPEC.md#受理与输入) |
 | Tool 的 `SourceLayer` | 只承载身份 | [tool-contract](../../../packages/tool/SPEC.md) |
 | Tool 的 `FixedToolRequest` | 身份、实例与受理时钉住的工作目录、文件范围 | [tool-contract](../../../packages/tool/SPEC.md) |
@@ -43,7 +43,7 @@
 
 ```mermaid
 flowchart LR
-  log["会话日志<br/>选了哪个工作区、哪个实例"]
+  log["工作线日志<br/>选了哪个工作区、哪个实例"]
   ws["工作区<br/>核验：合不合法，根目录在哪"]
   holder["Session 的适配成员<br/>一步开始之前：核验，刷新块，写提醒"]
   rc[("Runtime Context<br/>会话工作目录的块")]
@@ -61,7 +61,7 @@ flowchart LR
 
 | 拥有者 | 它守的那一段 |
 | --- | --- |
-| Session | 选择在会话日志里。块是状态块，只在一步开始之前由 Session 提交换值，所以更换从下一步起生效；进程重建之后装回最近一次提交的值 |
+| Session | 选择在工作线日志里。块是状态块，只在一步开始之前由 Session 提交换值，所以更换从下一步起生效；进程重建之后装回最近一次提交的值 |
 | 工作区 | 核验的答复。不认识会话，不发布这个块 |
 | Runtime Context | 把块供给工具请求来源与模型类读者。读不到不是默认目录 |
 | Tool | 一次调用从受理起钉住一个工作目录与一份文件范围，重建之后的恢复仍用它们。Shell 在启动之前用文件范围做预检 |

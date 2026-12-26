@@ -181,6 +181,36 @@ it('a draft made under a name another had before stays when that other lands', a
   expect([has.get('a'), has.get('b')]).toEqual([fresh, mine])
 })
 
+it('goes through several names while the device takes nothing; one of them taken again keeps what is typed there', async () => {
+  const [mine, fresh] = [draftOf('mine'), draftOf('fresh')]
+  const { has, state, port } = device({ a: mine })
+  const shelf = new DraftShelf(port)
+  await settled()
+  state.isFull = true
+  for (const [from, to] of ['ab', 'bc'].map(way => way.split(''))) {
+    await shelf.relocate(from!, to!)
+    await settled()
+  }
+  shelf.keep('b', fresh)
+  await settled()
+  state.isFull = false
+  shelf.keep('b', fresh)
+  await settled()
+  expect([...has.keys()].sort()).toEqual(['a', 'b'])
+  shelf.keep('c', mine)
+  await settled()
+  expect(Object.fromEntries(has)).toEqual({ b: fresh, c: mine })
+  expect(await shelf.find('b')).toEqual(fresh)
+})
+
+it('without a device it goes along too', async () => {
+  const shelf = new DraftShelf()
+  shelf.keep('a', draftOf('mine'))
+  await shelf.relocate('a', 'b')
+  expect([...shelf.read()]).toEqual([['b', 'only-here']])
+  expect([await shelf.find('a'), await shelf.find('b')]).toEqual([undefined, draftOf('mine')])
+})
+
 it.each(['aba', 'abab', 'abcb', 'abcab'])(
   'goes from name to name before the device answers, and is there once, under the last: %s',
   async ways => {

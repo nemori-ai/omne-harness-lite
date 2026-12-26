@@ -22,7 +22,7 @@ SessionService 是内部工作治理面，不是网络 SDK。外部调用者经�
 
 | 公开操作 | Session 的面与操作 | 调用方类 | 身份 |
 | --- | --- | --- | --- |
-| `create-session` | `SessionManagement.create` | `intake` | 派生的会话标识与创建操作身份 |
+| `create-session` | `SessionManagement.create` | `intake` | 派生的工作线标识与创建操作身份 |
 | `query-create-session` | `SessionWork.queryOperation` | `intake` | 同一派生的创建操作身份 |
 | `send-input` | `SessionWork.accept`，普通输入 | `intake` | 派生的受理操作身份与 `InputId` |
 | `query-send-input` | `SessionWork.queryOperation` | `intake` | 同一派生的受理操作身份 |
@@ -43,15 +43,17 @@ SessionService 是内部工作治理面，不是网络 SDK。外部调用者经�
 
 | 身份 | 数组 |
 | --- | --- |
-| 会话标识 | `["session-public/1:session", 租户文本, createCallId]` |
+| 工作线标识，就是协议里 `session` 一栏的值 | `["session-public/1:session", 租户文本, createCallId]` |
 | 创建操作身份（`sop_`） | `["session-public/1-create", 租户文本, createCallId]` |
-| 受理操作身份（`sop_`） | `["session-public/1-accept", 租户文本, 会话文本, acceptId]` |
-| 控制操作身份（`sop_`） | `["session-public/1-control", 登录文本, 租户文本, 会话文本, controlId]` |
-| `InputId` | `["session-public/1:input", 租户文本, 会话文本, inputId]` |
+| 受理操作身份（`sop_`） | `["session-public/1-accept", 租户文本, 工作线文本, acceptId]` |
+| 控制操作身份（`sop_`） | `["session-public/1-control", 登录文本, 租户文本, 工作线文本, controlId]` |
+| `InputId` | `["session-public/1:input", 租户文本, 工作线文本, inputId]` |
 
-这些数组里的文本写进了会话的身份与创建材料，一个字都不改；旧的接入位置删除之后也照旧。会话一族的派生在 `session/v1` 的接入插件（`packages/session/session-access/src/derivation.ts`）；人工介入答复的提交身份用 `["hitl-public/1-reply", 租户文本, replyId]`，派生在 `human-intervention/v3` 的接入插件（`packages/human-intervention/human-intervention-access/src/derivation.ts`）；租户缺省模式的采用引用的 owner 文本 `@omne-harness/server-entry` 在 `apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts`。
+受理、控制与输入的身份都从工作线标识派生，所以换会话之后重送仍认得回第一次。会话的标识由工作线标识与第几段得出，不在这里派生，见[两个聚合](../../../packages/session/docs/specs/work-thread.md#两个聚合)。
 
-租户文本是公开契约判断次序第 1 步解析出的 `TenantId` 再经 tenantCodec 编码的文本，不是调用者原文，所以同一租户只有一种写法；它含账号，不同账号的同名调用标识不会撞。会话文本就是会话标识摘要的十六进制文本。登录文本是这份登录的 loginStateCodec 文本，同一登录在同一会话内重试同一次中断，得到同一个控制操作身份。会话标识与 `InputId` 的摘要到 Session 品牌值的转换由服务端接入完成。
+这些数组里的文本写进了工作线的身份与创建材料，一个字都不改；旧的接入位置删除之后也照旧。会话一族的派生在 `session/v1` 的接入插件（`packages/session/session-access/src/derivation.ts`）；人工介入答复的提交身份用 `["hitl-public/1-reply", 租户文本, replyId]`，派生在 `human-intervention/v3` 的接入插件（`packages/human-intervention/human-intervention-access/src/derivation.ts`）；租户缺省模式的采用引用的 owner 文本 `@omne-harness/server-entry` 在 `apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts`。
+
+租户文本是公开契约判断次序第 1 步解析出的 `TenantId` 再经 tenantCodec 编码的文本，不是调用者原文，所以同一租户只有一种写法；它含账号，不同账号的同名调用标识不会撞。工作线文本就是工作线标识摘要的十六进制文本。登录文本是这份登录的 loginStateCodec 文本，同一登录在同一条工作线内重试同一次中断，得到同一个控制操作身份。工作线标识与 `InputId` 的摘要到 Session 品牌值的转换由服务端接入完成。
 
 `create-session` 不公开 `SessionCreation` 的内部采用字段。服务端接入按部署装配把定义名解析为定义候选、执行类型与入口契约的采用，`modes` 取租户默认，`workspace` 为 null，`workspaceAttachment` 为 null，没有初始输入。定义名到采用的映射、起步模型与租户默认设置的来源都归[应用装配](application-assembly.md)。Session 比较的是解析后的 `SessionCreation`，所以部署映射变化会让原样再送得到 `conflict`（见[会话公开操作](../../../packages/access/SPEC.md#判断次序)）。
 
@@ -59,7 +61,7 @@ SessionService 是内部工作治理面，不是网络 SDK。外部调用者经�
 
 1. 服务端接入用 identity 的登录识别核验 `loginProof`，得到账号、这份登录的 `login`（`LoginStateId`）与当前选择的租户。
 2. 服务端接入用 tenantCodec 解析目标租户文本，得到的值就是签发要求的已解析租户；租户是否存在不在这里判断。服务端接入是 [ID-16](../../../packages/identity/SPEC.md#主体的签发与核验) 所列「装配授权的系统部件」：应用装配把签发者安装给它。目标租户的账号等于识别出的账号时，它签发代租户行事主体：`actor` 是服务端接入的系统主体，`tenant` 是目标租户，`work` 是 `{ owner: 'identity-login', work: login 的 loginStateCodec 文本 }`。关系核对按 [ID-16](../../../packages/identity/SPEC.md#主体的签发与核验) 的登录条款。账号不等时不签发，结果是 `denied`。
-3. 服务端接入以这个主体、目标租户与会话标识组成 `Access` 交给 Session：`create-session` 与 `query-create-session` 用派生的会话标识，其他操作用 body 的 `session`。服务端接入不另核资格。变更操作的当前成员资格与创建、发送资格由 Session 的身份桥核，桥不可得时返回 `unavailable`；读取由 Session 事务端口的读路径按身份与披露边界核权。租户或会话不存在与没有资格都是 `denied`。
+3. 服务端接入以这个主体、目标租户与工作线标识组成 `Access` 交给 Session：`create-session` 与 `query-create-session` 用派生的工作线标识，其他操作用 body 的 `session`。服务端接入不另核资格。变更操作的当前成员资格与创建、发送资格由 Session 的身份桥核，桥不可得时返回 `unavailable`；读取由 Session 事务端口的读路径按身份与披露边界核权。租户或会话不存在与没有资格都是 `denied`。
 4. 会话的租户由会话固定。Session 不核该登录当前选择的租户。只有 `create-session` 要求行事租户等于当前选择，因为新会话建在它下面。
 
 #### 普通输入的来源与登录门

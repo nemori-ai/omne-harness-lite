@@ -1,7 +1,7 @@
 // The write set of a tenant domain: operations are answered as they run, the set is committed at the gate.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { StorageReadings } from '@omne-harness/sql-contract'
-import { tick, until } from './gate.ts'
+import { gate, tick, until } from './gate.ts'
 import { readRows } from './group-support.ts'
 import {
   buildReadMaterials,
@@ -219,6 +219,33 @@ describe('a write set stays open until the gate', () => {
     await provider.storage.commit(note('a'))
     await provider.control.close({ initiator: 'disposal' })
     expect(notes()).toEqual(['a'])
+  })
+
+  it('answers a gate that meets the close of the provider as synced: the leaving writer committed the set first', async () => {
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
+    await provider.storage.commit(note('a'))
+    const synced = provider.control.sync()
+    const closed = provider.control.close({ initiator: 'assembly' })
+    expect(await synced).toEqual({ kind: 'synced' })
+    expect(await closed).toEqual({ kind: 'closed' })
+    expect(notes()).toEqual(['a'])
+  })
+
+  it('says the set was lost when the leaving writer went without a word of it', async () => {
+    const provider = await readyProvider(workspace, built, KEPT, 0, DOMAIN)
+    await provider.storage.commit(note('a'))
+    const dying = gate(workspace.root)
+    const crashed = provider.storage.read(readRequest('heldcrash', { gate: dying.path }, DOMAIN))
+    await dying.entered()
+    const synced = provider.control.sync()
+    const closed = provider.control.close({ initiator: 'assembly' })
+    closed.catch(() => undefined)
+    await tick()
+    dying.open()
+    expect(summary(await crashed)).toMatch(/^unavailable\//)
+    expect(await synced).toEqual({ kind: 'unknown', diagnostic: 'write_set_lost' })
+    await expect(closed).rejects.toThrow('write_set_lost')
+    expect(notes()).toEqual([])
   })
 
   it('commits every group at once when no write set is kept', async () => {

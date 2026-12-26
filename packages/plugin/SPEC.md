@@ -411,7 +411,7 @@ flowchart LR
 - 不设大小与条数的上限。字节分块存，写入与读出都不经整块的内存。
 - 禁用、卸下、移除一份 Plugin 都不删它的数据；名字相同的一份再装上，读得到原来的。只有人明说才删：资产里的那一页「删掉它存的东西」，或 agent 经 `OmneExtensions clear-data`（关口缺省询问）。删是一次提交，删这一份在这个租户的全部键。
 - 一份 Plugin 可以让模型一直知道它为一个会话存的东西：往点 `session.context-blocks` 放一个数据成员 `{ from }`，键是块键，以这份 Plugin 的名字加一个点开头。宿主在每一步之前读它为这个会话存的值：有就告诉模型，之后只说变化，压缩之后重新完整说；没有这个键就当作没有这一块；存储答不出、这份 Plugin 还没装好或装不上时告诉模型读不到；停用或移除之后撤回。对每个会话都一样的话写成 `{ says }`，至多 500 个字符，不经存储：装着这份 Plugin 的租户，每个会话从下一步起都读到它。它回答「agent 怎么知道有这份 Plugin」：Plugin 带的 Skill 与工具只搜得到、不在眼前，常驻的工具（例如 `Web`）会先被用上，所以一份管某类事的 Plugin 用一两句写明哪些事找它、去读哪个 Skill，做法留在 Skill 里。这个点不收代码成员。规则归[会话贡献块](../session/docs/specs/contributed-blocks.md)。
-- 这份值按[工作线](../session/docs/specs/work-line.md#工作线)存，一份工作一份：Plugin 用键 `<from>/<会话标识>` 读写，会话标识是命令、工具与协议调用交给它的那一个，交接之前与之后的会话都行。口 `storage` 在 `from` 是这份 Plugin 此刻放着的会话块时，把会话换成它的线再读写，宿主读的是同一个键；所以接续交接之后，接着做的会话读到原来的值，也接着改它。`list` 答出来的键带的是这份工作开始时的那个会话。键里写的不是这个租户的会话时，原样用这个键；此刻读不出那个会话在哪条线上时答依据不可用，什么都不写，因为写到别的键上模型就永远看着旧值。别的键不换。
+- 这份值按[工作线](../session/docs/specs/work-thread.md#两个聚合)存，一份工作一份：Plugin 用键 `<from>/<工作线标识>` 读写，标识是命令、工具与协议调用交给它的那一个，不因接续交接改变。宿主读的是同一个键，所以换过会话之后，agent 读到原来的值，也接着改它。
 - 存储答不出时口答依据不可用，不答成没有；提交结果未知时答未知，按原来那次提交的身份认回，不重做。
 
 ### 查自己带的接入点
@@ -590,4 +590,4 @@ flowchart LR
 | PL-I50 | 契约写着 `byPerson` 的操作，经借给 Plugin 代码的协议客户端一次也不发 | Plugin 的界面代码替人点「允许」，或绕过「每次都问」直接做花钱的动作 | `plugin-ui/tests/code.spec.ts`；桌面应用 `tests/person-operations.spec.ts`：发行的每份协议的每个操作都从借来的客户端调一遍，答 `denied` 的恰好是那份封闭清单 |
 | PL-I48 | `optional` 只出现在服务端一侧、落在别的 Plugin 声明的点上的成员：写在客户端一侧、落在这一份自己声明的点上、落在应用的点上或本身是声明的，清单不合格，原因指到成员 | 一份 Plugin 把官方的点标成可选，官方的点不在时它悄悄缺一块；一份把自己的点标成可选 | `plugin-protocol/tests/manifest.spec.ts` 的可选一组；`plugin-host-local/tests/category.spec.ts` 与 `server-install.spec.ts` 的官方宿主一条 |
 | PL-I49 | 可选成员的点出现或消失时，这一份用同一版换一代：旧的一代在新的一代有结局之前一直在点上，两代各自撤下、不互相撤；两代共用的代码在两代都撤下之后才卸 | 换代的一瞬间必需成员失效；旧一代的撤下把新一代撤掉，或新一代的代码被卸掉 | `plugin-protocol/verification/side-state.tla.ts`（含 `invOverIsLiveWhileLoading`）；`loader.spec.ts` 同一版的两代；发行树上：监听者在换代的每一刻都读得到必需成员的条目 |
-| PL-I51 | 一份 Plugin 为一份工作存的会话块只有一个值：按工作线存，这条线上哪一个会话的标识都读写到它；读不出一个会话在哪条线上时什么都不写 | 接续交接之后，Plugin 写到新会话的键上，模型永远看着旧值，或什么都看不到 | `apps/harness-server` 的 `tests/rows/plugin-storage/work-key.spec.ts`（换键）、`port.spec.ts`（每个方法都换）、`block-form.spec.ts`（宿主读同一个键）、`work-line-release.spec.ts`（发行树上真的交接一次） |
+| PL-I51 | 一份 Plugin 为一份工作存的会话块只有一个值：以工作线的标识为键，换会话不变 | 接续交接之后，Plugin 写到新的键上，模型永远看着旧值，或什么都看不到 | `apps/harness-server` 的 `tests/rows/plugin-storage/port.spec.ts`、`block-form.spec.ts`（宿主读同一个键）、`work-line-release.spec.ts`（发行树上真的交接一次） |

@@ -204,6 +204,37 @@ describe('what others changed, brought into a session before a step', () => {
     expect(work.pending.filter(input => input.startsWith('oc_'))).toHaveLength(1)
   })
 
+  it('keeps who did it only as far as this tenant may know: another participant has no name and no session', async () => {
+    const w = await working()
+    const bys: NewsChange['by'][] = [
+      { kind: 'another-participant' },
+      { kind: 'named', reference: 'session:ses_other', name: 'agent' },
+      { kind: 'named', reference: 'program', name: 'a program' },
+      { kind: 'unknown' },
+    ]
+    const facts: ProducerFact[] = []
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        news: async () =>
+          news(
+            4,
+            bys.map((by, at) => change(`c${at}`, { by })),
+          ),
+        receive:
+          async () =>
+          ({ fact }) => (facts.push(fact), w.receive(fact)),
+      }),
+    )
+    expect(await bringIn(w.access, running())).toBe('told')
+    const [fact] = facts
+    expect(fact?.kind === 'others-changed' && fact.changes.map(({ by }) => by)).toEqual([
+      { kind: 'participant' },
+      { kind: 'agent', session: 'ses_other' },
+      { kind: 'agent', session: null },
+      { kind: 'unknown' },
+    ])
+  })
+
   it('tells nothing of a workspace that is not attached any more, and does not count it as told', async () => {
     const w = await working([DOCS])
     const attached: AttachedInstance[] = [SHOP]
@@ -470,6 +501,27 @@ describe('a file that changes and no record tells of it', () => {
     run = 'run-2'
     expect(await end()).toBe('told')
     expect(asked).toEqual([false, false, true, true, true, false])
+  })
+
+  it('makes it wait once more for another file', async () => {
+    const w = await working([SHOP, DOCS])
+    let changing: AttachedInstance = SHOP
+    let made = 0
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        attached: async () => [SHOP, DOCS],
+        news: async (_at, { instance }, { files: [file] }) =>
+          instance !== changing.instance || file!.onlyRecorded === true
+            ? news(0, [])
+            : written(`v${(made += 1)}`, file!),
+      }),
+    )
+    const end = () => bringIn(w.access, running(), 'end')
+    expect(await end()).toBe('told')
+    expect(await end()).toBe('nothing')
+    changing = DOCS
+    expect(await end()).toBe('told')
+    expect(await end()).toBe('nothing')
   })
 
   it('does not make it wait again when the end joins an ask that was under way before a step', async () => {

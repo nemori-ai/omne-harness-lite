@@ -4,6 +4,7 @@ export type HandoffSensorReason =
   | 'hot-state-saturation'
   | 'cold-version-collision'
   | 'hot-capacity-zero-or-guard-overflow'
+  | 'steps-reached'
 
 export type OnlineHandoffSensorInput = Readonly<{
   epoch: number
@@ -12,7 +13,9 @@ export type OnlineHandoffSensorInput = Readonly<{
   evictedHighPriorityTokens: number
   totalHighPriorityTokens: number
   duplicateSymbolVersionsMax: number
-  epsilon?: number
+  epsilon: number
+  steps: number
+  handoffSteps: number
 }>
 
 export type OnlineHandoffSensorReading = Readonly<{
@@ -22,6 +25,8 @@ export type OnlineHandoffSensorReading = Readonly<{
   coldSymbolCollisionEntropy: number
   estimatedDistortion: number
   epsilon: number
+  steps: number
+  handoffSteps: number
   verdict: HandoffSensorVerdict
   dominantReason: HandoffSensorReason
 }>
@@ -34,7 +39,7 @@ const dominantReasonOf = (hot: number, cold: number): readonly [HandoffSensorRea
 export function evaluateOnlineHandoffSensor(
   input: OnlineHandoffSensorInput,
 ): OnlineHandoffSensorReading {
-  const epsilon = input.epsilon ?? 0.05
+  const { epsilon, steps, handoffSteps } = input
   if (input.hotCapacityTokens <= 0)
     return {
       epoch: input.epoch,
@@ -43,6 +48,8 @@ export function evaluateOnlineHandoffSensor(
       coldSymbolCollisionEntropy: 0,
       estimatedDistortion: 1,
       epsilon,
+      steps,
+      handoffSteps,
       verdict: 'handoff-advised',
       dominantReason: 'hot-capacity-zero-or-guard-overflow',
     }
@@ -57,7 +64,10 @@ export function evaluateOnlineHandoffSensor(
   // The wall that is passed the furthest decides: nothing says that the two fail independently.
   const dHot = Math.max(dSat, spineLoss)
   const dEst = Math.max(dHot, dCol)
+  const distorted = dEst > epsilon
   const dominant = dominantReasonOf(dHot, dCol)
+  const reason = dominant[1] > 1e-6 ? dominant[0] : 'within-lossless-envelope'
+  const walked = steps >= handoffSteps
   return {
     epoch: input.epoch,
     saturationRatio: round4(saturation),
@@ -65,7 +75,9 @@ export function evaluateOnlineHandoffSensor(
     coldSymbolCollisionEntropy: round4(collisionBits),
     estimatedDistortion: round4(dEst),
     epsilon,
-    verdict: dEst > epsilon ? 'handoff-advised' : 'compact-continue',
-    dominantReason: dominant[1] > 1e-6 ? dominant[0] : 'within-lossless-envelope',
+    steps,
+    handoffSteps,
+    verdict: distorted || walked ? 'handoff-advised' : 'compact-continue',
+    dominantReason: walked && !distorted ? 'steps-reached' : reason,
   }
 }

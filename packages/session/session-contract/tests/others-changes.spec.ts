@@ -131,6 +131,36 @@ describe('what others changed, told to a session', () => {
     expect(work.heardPlaces).toEqual([place(4)])
   })
 
+  it('keeps a place for each instance: news of one moves no other, and is taken though another moved on', async () => {
+    const { s, receive } = await working()
+    const docs = { workspace: 'wsp_2', instance: 'wsi_2' }
+    const seen = { kind: 'seen', atMs: 1, path: 'cart.ts', version: 'v1', stamp: null } as const
+    await receive({
+      kind: 'files-touched',
+      producer: { kind: 'tool', call: 'call-2' },
+      source: evidence('docs touched'),
+      fileTouches: [{ ...docs, files: [seen] }],
+    })
+    succeeded(await receive(told('shop')), 'told of the shop')
+    const ofDocs = told('docs', {
+      heard: [{ ...docs, position: 9 }],
+      marks: [{ ...mark('d9', 90), ...docs }],
+      changes: [{ ...change('d9'), ...docs }],
+    })
+    succeeded(await receive(ofDocs), 'told of the docs')
+    const work = await s.read()
+    expect(work.heardPlaces).toEqual([place(4), { ...docs, position: 9 }])
+    expect(
+      work.touchedFiles?.map(({ instance, told: known }) => [instance, known?.version]),
+    ).toEqual([
+      [at.instance, 'v4'],
+      [docs.instance, 'd9'],
+    ])
+    expect(await receive(told('shop again', { changes: [change('c5')] }))).toMatchObject({
+      failure: { kind: 'changed' },
+    })
+  })
+
   it('is not taken by a session that does not work, nor by an archived one', async () => {
     const { s, receive } = await resting()
     expect(await receive(told('first'))).toMatchObject({ failure: { kind: 'invalid' } })

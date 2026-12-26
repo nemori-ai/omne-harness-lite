@@ -61,11 +61,15 @@ type Step = Readonly<{ calls?: readonly ReturnType<typeof files>[]; during?: () 
 /** The model of a test: one step after another, and what happens elsewhere while it writes each. */
 function modelOf(steps: readonly Step[]) {
   const requests: string[] = []
+  /** What each request takes for the words of a person. */
+  const people: string[] = []
   return {
     requests,
+    people,
     script: async (request: { asked: Asked }) => {
       const at = requests.length
       requests.push(request.asked.transcript)
+      people.push(...request.asked.by('person').map(({ text }) => text))
       const { calls = [], during } = steps[at] ?? {}
       await during?.()
       return answerWith(
@@ -88,7 +92,7 @@ it(
   async () => {
     const root = shopOf({ 'cart.ts': 'a\nb\nc\n', 'other.ts': 'x\n' })
     let save: ReturnType<typeof personIn> | undefined
-    const { requests, script } = modelOf([
+    const { requests, people, script } = modelOf([
       {
         calls: [files('read', { path: 'cart.ts' })],
         during: () => save!('cart.ts', 'a\nbefore\nc\n'),
@@ -131,6 +135,7 @@ it(
       expect(requests[4]).not.toContain('other.ts')
       await run(tree, session, 3)
       expect(timesIn(requests[5]!, HEAD)).toBe(3)
+      expect(people.filter(text => text.includes(HEAD))).toEqual([])
     })
   },
 )

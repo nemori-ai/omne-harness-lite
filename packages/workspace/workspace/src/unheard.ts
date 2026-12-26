@@ -150,6 +150,46 @@ const recordedAs = (changes: readonly ChangeRecord[]): ReadonlyMap<RelativePath,
       ),
   )
 
+async function movedAndWrittenUnrecorded(
+  { tracked, told }: Followed,
+  { look, changes }: Settled,
+): Promise<readonly RelativePath[]> {
+  const recorded = recordedAs(changes)
+  const found: RelativePath[] = []
+  for (const [path, { file, from }] of tracked) {
+    const as = recorded.get(path) ?? file.version
+    if (from === null || !told.has(path) || as === null) continue
+    const is = await look(path)
+    if (is.kind === 'file' && is.version !== as) found.push(path)
+  }
+  return found
+}
+
+/** How each file that was told of was found, for the reader to know it by from now on. `left`: as the record has it, for what came after is not told yet. */
+async function foundOf(
+  { tracked, told }: Followed,
+  { look, changes }: Settled,
+  { strange, left }: Readonly<{ strange: ReadonlySet<string>; left: ReadonlySet<string> }>,
+): Promise<readonly FileFound[]> {
+  const recorded = recordedAs(changes)
+  const found: FileFound[] = []
+  for (const [path, { file, from }] of tracked) {
+    if (!told.has(path)) continue
+    const is = await look(path)
+    if (is.kind === 'untold' && from === null) continue
+    const isLeft = left.has(path)
+    found.push({
+      path,
+      from,
+      isGone: is.kind === 'absent',
+      version: isLeft ? (recorded.get(path) ?? file.version) : versionIn(is),
+      stamp: is.kind === 'file' && !isLeft ? is.stamp : null,
+      isCompared: strange.has(path),
+    })
+  }
+  return found
+}
+
 export function createUnheard<P>(deps: UnheardDependencies<P>) {
   const { instances } = deps
   const { startOf, settled } = createFileFinding(deps)
@@ -168,37 +208,18 @@ export function createUnheard<P>(deps: UnheardDependencies<P>) {
     const followed = await readable(files, start, found)
     const { tracked, told } = followed
     const changes = [...(await onRecord({ ...asked, start }, tenant, found, followed))]
-    const recorded = recordedAs(found.changes)
-    const strange = found.strange.map(({ file }) => file.path).filter(path => tracked.has(path))
+    const strange = new Set(
+      found.strange.map(({ file }) => file.path).filter(path => tracked.has(path)),
+    )
     const left = new Set(found.left)
-    for (const [path, { file, from }] of tracked) {
-      const as = recorded.get(path) ?? file.version
-      if (from === null || !told.has(path) || as === null) continue
-      const is = await look(path)
-      if (is.kind !== 'file' || is.version === as) continue
-      if (file.onlyRecorded === true) left.add(path)
-      else strange.push(path)
-    }
+    for (const path of await movedAndWrittenUnrecorded(followed, found))
+      (tracked.get(path)!.file.onlyRecorded === true ? left : strange).add(path)
     for (const path of strange) {
       const { file, isGone } = tracked.get(path)!
       changes.push(compared(path, file, await look(path), isGone))
       told.add(path)
     }
-    const marks: FileFound[] = []
-    for (const [path, { file, from }] of tracked) {
-      if (!told.has(path)) continue
-      const is = await look(path)
-      if (is.kind === 'untold' && from === null) continue
-      const isLeft = left.has(path)
-      marks.push({
-        path,
-        from,
-        isGone: is.kind === 'absent',
-        version: isLeft ? (recorded.get(path) ?? file.version) : versionIn(is),
-        stamp: is.kind === 'file' && !isLeft ? is.stamp : null,
-        isCompared: strange.includes(path),
-      })
-    }
+    const marks = await foundOf(followed, found, { strange, left })
     return { kind: 'read', position, changes, found: marks }
   }
 

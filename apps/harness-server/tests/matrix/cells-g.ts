@@ -2,17 +2,18 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { gate } from '../support/matrix/provider-stub.ts'
 import type { ProtocolDriver } from '../support/matrix/protocol-driver.ts'
-import type { SessionLog } from '../support/matrix/session-log.ts'
 import {
   TURN_MS,
   idleHealth,
   bystander,
   bystanderUnchanged,
-  interruptedCallNotSentAgain,
+  firstContentSeen,
   sameHistory,
+  settled,
   shellCommand,
   signedIn,
   waitArrivals,
+  wentOnInANewCall,
   type Cell,
   type CellTools,
 } from './cell.ts'
@@ -70,10 +71,6 @@ export async function historyMatches(
   const log = tools.log(session)
   const same = log === null ? { ok: false, detail: 'no log' } : sameHistory(log, history.entries)
   tools.check('o1 history read through the protocol equals the log', same.ok, same.detail)
-}
-
-export function settled(log: SessionLog): boolean {
-  return log.started > 0 && log.started === log.terminals.length
 }
 
 export type ToolSetup = Readonly<{
@@ -278,7 +275,7 @@ export const gCells: readonly Cell[] = [
       })
       await client.send(session, 'g1 timeout')
       await waitArrivals(tools, 1, 'model call in flight')
-      const before = tools.stub.arrivals().length
+      await firstContentSeen(tools, client, session)
       const report = await tools.env.stop()
       tools.check(
         'the stop ends at the drain deadline',
@@ -290,14 +287,19 @@ export const gCells: readonly Cell[] = [
         report.shutdown?.['overall'] === 'incomplete',
         JSON.stringify(report.shutdown?.['overall']),
       )
-      await tools.env.start()
-      const log = await tools.waitLog(session, 'run terminal after restart', settled, RECOVERY_MS)
       tools.check(
-        'o3 the run ends truthfully after the restart: the interrupted call failed as lost, no reply made up',
-        log?.terminals[0] === 'failed' && log.assistants.length === 0,
-        JSON.stringify([log?.terminals, log?.assistants]),
+        'the exit says the server had been up and its stop did not finish, not that it fell',
+        report.code === 5,
+        String(report.code),
       )
-      interruptedCallNotSentAgain(tools, before)
+      tools.stub.push({ kind: 'reply', text: 'g1-after-the-stop' })
+      await tools.env.start()
+      await wentOnInANewCall(tools, client, session, {
+        cause: 'runtime-lost',
+        kept: [],
+        reminder: /broke off .* Nothing of it was kept\./,
+        reply: 'g1-after-the-stop',
+      })
     },
   },
   {
