@@ -113,6 +113,32 @@ describe('opening a file', () => {
     expect(told(await open())).toBe('New')
   })
 
+  it('takes it as soon as it stands where none of the others there ever said what it shows', async () => {
+    const old = { id: '1', title: 'Old', elements: [] }
+    const { open } = world(
+      editor({ onFile: () => [old, { id: '2', title: 'New', elements: [] }] }),
+      { fileMs: 1e9 },
+    )
+    expect(told(await open())).toBe('New')
+  })
+
+  it('waits on for the one that shows it where the others there say what they show', async () => {
+    const old = { id: '1', title: 'Old', elements: [], document: '/a/other.txt' }
+    const splash = { id: '2', title: 'Splash', elements: [] }
+    const { paper, open } = world(editor({ windows: [old], onFile: () => [old, splash] }), {
+      fileMs: 1e9,
+    })
+    const opening = open()
+    await expect.poll(() => paper.asked.some(each => each.startsWith('open '))).toBe(true)
+    await new Promise(done => setTimeout(done, 1_600))
+    paper.apps[0]!.windows = [
+      old,
+      splash,
+      { ...splash, id: '3', title: 'New', document: PLAN.path },
+    ]
+    expect(told(await opening)).toBe('New')
+  })
+
   it('lists the windows where more than one may be it', async () => {
     const [one, other] = [
       { id: '2', title: 'New', elements: [] },

@@ -7,6 +7,7 @@ import { signApp, TRIAL } from '@omne-harness/computer-helper/signing'
 import {
   appPath,
   BOXES,
+  DESKS,
   ENGINE,
   FORWARD,
   HAND,
@@ -32,6 +33,11 @@ const plist = ({ name, bundle, hidden }: App) => `<?xml version="1.0" encoding="
 </dict></plist>
 `
 
+/** What each takes of the common parts; whoever is not named takes them all. */
+const COMMON: Readonly<Record<string, (name: string) => boolean>> = {
+  boxes: name => name.endsWith('card.swift'),
+  desk: () => false,
+}
 const swiftIn = (directory: string) =>
   readdirSync(join(root, 'native', directory))
     .filter(name => name.endsWith('.swift'))
@@ -44,7 +50,7 @@ function buildApp(app: App): void {
   writeFileSync(join(contents, 'Info.plist'), plist(app))
   const executable = join(contents, 'MacOS', app.name)
   const sources = [
-    ...swiftIn('common').filter(name => app !== BOXES || name.endsWith('card.swift')),
+    ...swiftIn('common').filter(name => COMMON[app.source]?.(name) ?? true),
     ...swiftIn(app.source),
   ]
   execFileSync('xcrun', ['swiftc', '-O', ...sources, '-o', executable], { stdio: 'inherit' })
@@ -53,6 +59,20 @@ function buildApp(app: App): void {
 }
 const signFreely = (app: string) =>
   execFileSync('codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' })
+
+/** Compiled once: the others differ by what they are called alone. */
+function buildDesks(): void {
+  const [first, ...rest] = DESKS as readonly [App, ...App[]]
+  buildApp(first)
+  for (const app of rest) {
+    const contents = join(appPath(app), 'Contents')
+    rmSync(appPath(app), { recursive: true, force: true })
+    mkdirSync(join(contents, 'MacOS'), { recursive: true })
+    writeFileSync(join(contents, 'Info.plist'), plist(app))
+    cpSync(join(appPath(first), 'Contents/MacOS', first.name), join(contents, 'MacOS', app.name))
+    signFreely(appPath(app))
+  }
+}
 
 /** The engine as it was downloaded, under a name and an identity of its own. */
 function buildEngine(): void {
@@ -93,6 +113,7 @@ if (import.meta.main) {
   if (process.platform === 'darwin') {
     // Building the driver anew asks for nothing: it is signed as before. It is left alone where it is not needed.
     for (const app of own ? [BOXES] : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES]) buildApp(app)
+    buildDesks()
     buildEngine()
     buildTools()
   } else process.stdout.write('the testbed is built on macOS only: skipped\n')

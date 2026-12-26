@@ -15,6 +15,8 @@ export type Taken = Readonly<{
 }>
 
 const FILE_LOOK_MS = 200
+/** A window that came up alone and is still the only one is no picture that an application shows while it begins. */
+const STANDS_MS = 1_000
 const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
   'person-here': { why: 'person-here' },
   locked: { why: 'locked', what: 'all' },
@@ -100,15 +102,21 @@ export class Launching {
   private async shown(run: string, path: string, old: ReadonlySet<string>, call: Call) {
     const { eyes, timers, policy } = this.parts
     const until = timers.now() + policy.fileMs
+    let [lone, since] = ['', timers.now()]
     for (;;) {
       const windows = await eyes.windows(run)
       const all = typeof windows === 'string' ? [] : windows
       const shows = all.find(({ document }) => document === path)
       if (shows !== undefined) return shows
+      const [one, ...more] = all.filter(({ id }) => !old.has(id))
       if (timers.now() >= until || this.parts.stopped(call) !== undefined) {
-        const [one, ...more] = all.filter(({ id }) => !old.has(id))
-        return more.length === 0 ? one : undefined
+        return one !== undefined && more.length === 0 ? one : undefined
       }
+      // Those there before never said what they show: neither will this one.
+      const isMute = old.size > 0 && all.every(({ document }) => document === null)
+      const now = isMute && more.length === 0 ? (one?.id ?? '') : ''
+      if (now !== lone) [lone, since] = [now, timers.now()]
+      else if (now !== '' && timers.now() - since >= STANDS_MS) return one
       await new Promise<void>(done => void timers.after(FILE_LOOK_MS, done))
     }
   }

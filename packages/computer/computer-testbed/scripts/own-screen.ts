@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
-import { appPath, BOXES, ENGINE } from '../src/apps.ts'
+import { appPath, BOXES, DESKS, ENGINE } from '../src/apps.ts'
 import { isNone, personsDisplays } from '../src/displays.ts'
 import { SCREEN_ALLOWED, TRIAL_APPS } from '../src/outside.ts'
 
@@ -24,6 +24,7 @@ const TRIALS = [
   'real-own-displays',
   // The system asks the person about a picture of a whole display, and what it asks with takes the front for a while.
   'real-own-edge',
+  'real-own-many',
 ]
 // pnpm hands its own `--` on.
 const args = process.argv.slice(2).filter(arg => arg !== '--')
@@ -85,7 +86,7 @@ const endTrialApps = () => {
 }
 
 mkdirSync(TRIAL_APPS, { recursive: true })
-for (const app of [BOXES, ENGINE]) {
+for (const app of [BOXES, ENGINE, ...DESKS]) {
   const place = join(TRIAL_APPS, basename(appPath(app)))
   rmSync(place, { recursive: true, force: true })
   execFileSync('cp', ['-cR', appPath(app), place])

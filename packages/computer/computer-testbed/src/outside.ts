@@ -68,7 +68,7 @@ export function lookOn(whenBack: () => unknown, { typist = false } = {}) {
 }
 
 /** What an application of the trials was told since `forget`. */
-export const trialLog = (name: 'boxes' | 'shell') => {
+export const trialLog = (name: 'boxes' | 'shell' | `desk${string}`) => {
   const file = join(TRIAL_APPS, `${name}.log`)
   return {
     forget: () => {
