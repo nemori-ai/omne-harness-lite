@@ -7,13 +7,18 @@ import {
 } from './content.ts'
 import { deliveredFiles } from './file-preview.ts'
 import { wordsOf, type InLine } from './waiting-words.ts'
+import { inputOf, toldBy, type ToldChange, type ToldFile } from './others-changed.ts'
 import { callHeads, callPiece, type CallBlock, type CallHead } from './live-call.ts'
 import { compareDecimal, isRecord, listOf, plainOfTree, textOf, type Plain } from './plain.ts'
 import { movedBy, workspaceChangeWords } from './workspace-change.ts'
 
 export type CallOutcome = 'returned' | 'failed' | 'denied' | 'background' | 'ended' | 'cancelled'
 
-export type ToolResultView = Readonly<{ parts: readonly Part[]; outcome: CallOutcome }>
+export type ToolResultView = Readonly<{
+  parts: readonly Part[]
+  outcome: CallOutcome
+  brief?: string
+}>
 
 export type Part =
   | Readonly<{ kind: 'text'; key: string; text: string; block?: string }>
@@ -65,6 +70,7 @@ export type Item =
       successor?: string
     }>
   | CallBlock
+  | Readonly<{ kind: 'others-changed'; key: string; files: readonly ToldFile[] }>
   | Readonly<{ kind: 'unknown'; key: string; entryKind: string }>
 
 type Block = { readonly [key: string]: Plain }
@@ -164,7 +170,8 @@ function messageParts({ blocks, id }: MessageRead, prefix: string): Part[] {
     if (isRecord(block) && block['kind'] === 'reasoning_state') return
     if (hiddenBlock(block)) return
     if (isRecord(block) && block['kind'] === 'tool_result') {
-      result = { parts: [], outcome: 'returned' }
+      const brief = textOf(block['brief'])
+      result = { parts: [], outcome: 'returned', ...(brief === undefined ? {} : { brief }) }
       parts.push({ kind: 'tool-result', key, callId: textOf(block['callId']) ?? '', result })
       return
     }
@@ -269,6 +276,10 @@ type Walk = {
   readonly inLine: Set<string>
   readonly reminders: Map<string, HistoryEntry>
   readonly takenReminders: Set<string>
+  /** What the reminder of each input tells of, and which changes are drawn already. */
+  readonly toldOf: Map<string, readonly ToldChange[]>
+  readonly drawnChanges: Set<string>
+  readonly briefsOfCalls: Map<string, string>
   readonly heads: ReadonlyMap<string, CallHead>
   readonly headed: Set<string>
   readonly replies: Content['replies']
@@ -303,6 +314,9 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
     inLine: new Set(),
     reminders: new Map(),
     takenReminders: new Set(),
+    toldOf: new Map(),
+    drawnChanges: new Set(),
+    briefsOfCalls: new Map(),
     heads: callHeads(entries),
     headed: new Set(),
     replies,
@@ -313,6 +327,9 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
   const bound = new Map<string, string>()
   for (const entry of entries) {
     if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
+    const told = toldBy(entry)
+    if (told !== null) walk.toldOf.set(told.input, told.changes)
+    noteBrief(walk.briefsOfCalls, entry)
     const message = messageOf(entry)
     noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
@@ -321,6 +338,14 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
   }
   settleClosed(entries, closed)
   return walk
+}
+
+function noteBrief(briefs: Map<string, string>, { kind, payload }: HistoryEntry): void {
+  if (kind !== 'intake.routed' || !isRecord(payload)) return
+  const { origin, brief } = payload
+  const call = callOfOutcome(origin)
+  const said = textOf(brief)
+  if (call !== undefined && said !== undefined) briefs.set(call, said)
 }
 
 function noteMessage(walk: Walk, entry: HistoryEntry, message: MessageRead | null): void {
@@ -456,11 +481,20 @@ const userItem: ItemFrom = (walk, entry) => {
   return chatOf(walk, message, entry.entryId, 'user')
 }
 
+function changesItem(walk: Walk, key: string, changes: readonly ToldChange[]): Item | null {
+  const fresh = changes.filter(({ id }) => !walk.drawnChanges.has(id))
+  for (const { id } of fresh) walk.drawnChanges.add(id)
+  const files = fresh.flatMap(change => change.files)
+  return files.length === 0 ? null : { kind: 'others-changed', key, files }
+}
+
 const deliveredItem: ItemFrom = (walk, entry) => {
   const message = messageOf(entry)
   const id = idOf(message)
   if (message === null || id === null) return null
   if (message.role === 'system_reminder') {
+    const changes = walk.toldOf.get(inputOf(entry) ?? '')
+    if (changes !== undefined) return changesItem(walk, entry.entryId, changes)
     const reminder = walk.reminders.get(id)
     return reminder === undefined ? null : outcomeItem(walk, reminder)
   }
@@ -495,17 +529,18 @@ const noteItem: ItemFrom = (walk, entry) => {
 
 const BACKGROUND_OUTCOME = 'background-tool-execution'
 
+const callOfOutcome = (evidence: Plain | undefined): string | undefined =>
+  isRecord(evidence ?? null) && (evidence as Block)['owner'] === BACKGROUND_OUTCOME
+    ? textOf((evidence as Block)['record'])
+    : undefined
+
 const backgroundOutcomeItem: ItemFrom = (walk, entry) => {
   const id = idOf(messageOf(entry))
   return id !== null && walk.takenReminders.has(id) ? null : outcomeItem(walk, entry)
 }
 
 const outcomeItem: ItemFrom = (walk, entry) => {
-  const source = isRecord(entry.payload) ? entry.payload['source'] : undefined
-  const call =
-    isRecord(source) && source['owner'] === BACKGROUND_OUTCOME
-      ? textOf(source['record'])
-      : undefined
+  const call = isRecord(entry.payload) ? callOfOutcome(entry.payload['source']) : undefined
   const message = messageOf(entry)
   if (call === undefined || message === null) return null
   const found = [...walk.references].find(([, reference]) => reference === call)
@@ -514,7 +549,12 @@ const outcomeItem: ItemFrom = (walk, entry) => {
   const key = entry.entryId
   const { outcome, parts } = outcomeOf(message, key)
   const shown = parts.filter(part => part.kind === 'media')
-  const result = { outcome, parts: parts.filter(part => part.kind !== 'media') }
+  const brief = walk.briefsOfCalls.get(call)
+  const result = {
+    outcome,
+    parts: parts.filter(part => part.kind !== 'media'),
+    ...(brief === undefined ? {} : { brief }),
+  }
   const drawn = { ...original, key: `${key}:outcome`, result, ended: true }
   return { kind: 'message', key, role: 'tool', parts: [drawn, ...shown], live: false }
 }

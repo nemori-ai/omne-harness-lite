@@ -21,6 +21,8 @@ import {
 } from '@omne-harness/ui-kit'
 import { memo, useContext, useState, type ReactNode } from 'react'
 import type { CallSaid } from '../model/call-controls.ts'
+import { OthersChanged } from './others-changed.tsx'
+import { callPreview } from '../model/call-preview.ts'
 import { callStanding, type CallStanding, type Item, type Part } from '../model/conversation.ts'
 import { isRecord, type Plain } from '../model/plain.ts'
 import {
@@ -184,12 +186,24 @@ const CALL_WORD: Readonly<Record<CallStanding, ReactNode>> = {
   'no-result': UNKNOWN_RESULT,
 }
 
+function CallEnd({ part }: { readonly part: ToolCallPart }) {
+  const brief = part.result?.brief
+  return (
+    <>
+      {CALL_WORD[callStanding(part)]}
+      {brief === undefined ? null : <span className="omne-process-word">{brief}</span>}
+    </>
+  )
+}
+
 function CallName({ name, args }: { readonly name: string; readonly args: Plain }) {
   const intent = intentOf(args)
+  const preview = callPreview(args)
   return (
     <>
       <code className="omne-process-name">{name}</code>
       {intent === null ? null : <span className="omne-process-intent">{intent}</span>}
+      {preview === '' ? null : <code className="omne-process-preview">{preview}</code>}
     </>
   )
 }
@@ -208,7 +222,7 @@ function NamedCall({ part, name }: { readonly part: ToolCallPart; readonly name:
     <ProcessLine
       icon={ProcessIcon}
       name={<CallName name={name} args={part.arguments} />}
-      word={CALL_WORD[standing]}
+      word={<CallEnd part={part} />}
       live={live}
       end={
         live && part.callId !== null ? (
@@ -625,6 +639,8 @@ export const ItemView = memo(function ItemView({
     }
     case 'call':
       return <CallTranscript block={item} />
+    case 'others-changed':
+      return <OthersChanged files={item.files} />
     case 'unknown':
       return <div className="omne-placeholder">这一条记录在这里显示不了</div>
   }

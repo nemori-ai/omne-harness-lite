@@ -2,6 +2,7 @@ import type { BesideAnswer, FileSource } from '@omne-harness/file-view-contract'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ReactNode } from 'react'
 import type { FilePlace } from '../ports.ts'
+import type { SaveHearing } from '../told-ports.ts'
 import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
 import { identityOf } from './file-identity.ts'
@@ -21,7 +22,7 @@ export type OpenedFile =
 
 /** Opens a file of a root in the place where files are shown. `several`: the origin names the workspace too. */
 export type FileOpener = (
-  root: FileRoot,
+  root: Pick<FileRoot, 'at' | 'name'>,
   path: string,
   several: boolean,
   from: SessionAt,
@@ -73,6 +74,7 @@ export function createFileOpener(
     drawBeside: (ask: ElsewhereAsk, shown: () => void, now: () => OpenNow) => ReactNode
     seen: (file: FileAt) => void
     saved: (file: FileAt, version: string) => void
+    hearing?: (from: SessionAt, file: FileAt) => ReturnType<SaveHearing['begin']> | undefined
     /** A file that is gone is opened all the same while a draft of it is left. */
     hasDraft: (identity: string) => boolean
   }>,
@@ -108,6 +110,7 @@ export function createFileOpener(
         return there.kind === 'read' ? sourceOf(within, to, there.value, tab) : null
       },
       saved: version => saved(file, version),
+      hearing: () => given.hearing?.(within.from, file),
       saveElsewhere: content => tab.ask.ask(file, within.name, content),
     })
   }

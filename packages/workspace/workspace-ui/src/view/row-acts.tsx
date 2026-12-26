@@ -105,7 +105,6 @@ export function MakeButton({
   )
 }
 
-/** At the end of a row, on show while the row is pointed at or has the focus. */
 export function RowActs({
   acted: { root, path, entry },
   tabIndex,

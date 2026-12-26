@@ -28,6 +28,7 @@ export function openerOf(
     choices?: readonly PlaceChoice[]
     drawBeside?: (ask: ElsewhereAsk, shown: () => void, now: () => OpenNow) => null
     drafts?: DraftMarks
+    hearing?: Parameters<typeof createFileOpener>[0]['hearing']
     store?: () => TextStore
     /** An older service, that changes nothing in the tree. */
     isOld?: boolean
@@ -55,6 +56,7 @@ export function openerOf(
     seen: file => void fresh.look(file),
     saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => given.drafts?.read().has(identity) ?? false,
+    ...(given.hearing === undefined ? {} : { hearing: given.hearing }),
   })
   const open = (...[root, path, several, from = BESIDE]: OpenArguments) =>
     opener(root, path, several, from)

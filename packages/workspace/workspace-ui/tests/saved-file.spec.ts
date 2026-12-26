@@ -15,7 +15,11 @@ const touched = (path: string, who: 'person' | 'agent' = 'agent') => ({
   by: by(who),
 })
 
-async function opened(files: Parameters<typeof fakeFiles>[0] = { [CART]: 'a\nb\n' }, path = CART) {
+async function opened(
+  files: Parameters<typeof fakeFiles>[0] = { [CART]: 'a\nb\n' },
+  path = CART,
+  hearing?: Parameters<typeof openerOf>[1]['hearing'],
+) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
   const asks: ElsewhereAsk[] = []
@@ -27,6 +31,7 @@ async function opened(files: Parameters<typeof fakeFiles>[0] = { [CART]: 'a\nb\n
     }),
     choices: [{ at: { tenant, workspace: 'wsp_1', instance: 'wsi_1' }, label: 'shop' }, other],
     drawBeside: ask => (asks.push(ask), null),
+    ...(hearing === undefined ? {} : { hearing }),
   })
   const [root] = rootsOf(tenant, [place()])
   await open(root!, path, false)
@@ -367,5 +372,55 @@ describe('putting it somewhere else', () => {
     expect(ask.read()!.said).toBe('没有存上：磁盘满了')
     ask.cancel()
     expect(await answer).toEqual({ kind: 'cancelled' })
+  })
+})
+
+describe('what stands beside a saved file of when the agent will know', () => {
+  function heard() {
+    const begun: unknown[] = []
+    const follows: { say: (words: string | null) => void; isStopped: boolean }[] = []
+    const hearing: NonNullable<Parameters<typeof openerOf>[1]['hearing']> = (from, file) => {
+      begun.push([from.session, file.at.instance, file.path])
+      return {
+        saved(say) {
+          const follow = { say, isStopped: false }
+          follows.push(follow)
+          return () => (follow.isStopped = true)
+        },
+      }
+    }
+    return { begun, follows, hearing }
+  }
+
+  it('is said from the save on and goes once the agent knows, without the file being another version', async () => {
+    const { begun, follows, hearing } = heard()
+    const { source, news, save, stop } = await opened(undefined, undefined, hearing)
+    await save('mine\n')
+    expect(begun).toEqual([['ses_a', 'wsi_1', CART]])
+    news.length = 0
+    const { version } = source.facts()
+    follows[0]!.say('agent 下一步会知道')
+    expect(source.facts()).toMatchObject({ remark: 'agent 下一步会知道', version })
+    expect(news).toEqual([{ kind: 'changed' }])
+    follows[0]!.say(null)
+    expect(source.facts().remark).toBeUndefined()
+    await save('mine again\n')
+    expect(follows.map(({ isStopped }) => isStopped)).toEqual([true, false])
+    follows[1]!.say('agent 下一轮会知道')
+    stop()
+    expect(follows[1]!.isStopped).toBe(true)
+    expect(source.facts().remark).toBeUndefined()
+  })
+
+  it('is not asked for when nothing was written', async () => {
+    const { follows, hearing } = heard()
+    const { fake, save, source, pass } = await opened(undefined, undefined, hearing)
+    const before = source.facts().version
+    fake.write(CART, 'theirs\n')
+    const saving = save('mine\n', before)
+    await settle()
+    pass()
+    expect(await saving).toMatchObject({ kind: 'conflict' })
+    expect(follows).toEqual([])
   })
 })

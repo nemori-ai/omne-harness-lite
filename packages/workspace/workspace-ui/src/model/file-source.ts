@@ -12,6 +12,7 @@ import { readParts } from './file-parts.ts'
 import { unreadable, type FileAt, type FileReads, type ReadPart } from './file-reads.ts'
 import { savingOf, type SavedThere, type SaveTold } from './file-saving.ts'
 import { FileStanding, lookAt, type FirstSeen } from './file-standing.ts'
+import type { SaveHearing } from '../told-ports.ts'
 import type { FileWrites } from './file-writes.ts'
 import { oneAtATime } from './one-at-a-time.ts'
 import type { WatchInstance } from './shared-watch.ts'
@@ -33,7 +34,8 @@ export type WorkspaceFile = Readonly<{
   movedTo: (path: string) => Promise<FileSource | null>
 }> &
   Required<Pick<FileSource, 'openBeside' | 'saveElsewhere'>> &
-  Pick<SaveTold, 'saved'>
+  Pick<SaveTold, 'saved'> &
+  Readonly<{ hearing?: () => ReturnType<SaveHearing['begin']> | undefined }>
 
 /** A wait that somebody can end before its time. */
 function nameWait(after: WorkspaceFile['after']) {
@@ -63,6 +65,7 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   const naming = nameWait(given.after)
   let hasUnread = false
   let stop: (() => void) | undefined
+  let unhear: (() => void) | undefined
   const standing = new FileStanding(
     {
       name,
@@ -99,14 +102,25 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     adopt(part, names.take())
   })
 
+  function remark(words: string | null): void {
+    standing.remark = words
+    tell({ kind: 'changed' })
+  }
+  function follow(heard: ReturnType<SaveHearing['begin']>): void {
+    unhear?.()
+    unhear = heard.saved(remark)
+  }
+
   function sending(): (saved: SavedThere) => void {
     const nothingWritten = names.saving()
+    const heard = given.hearing?.()
     return ({ written, content, expected }) => {
       if (written.kind !== 'written') nothingWritten()
       else if (standing.seen.version === expected) {
         standing.see({ version: written.version, bytes: bytesOf(content).byteLength })
         standing.settle()
       }
+      if (written.kind === 'written' && heard !== undefined) follow(heard)
       if (written.kind !== 'denied') return
       standing.shut = NO_WRITING
       tell({ kind: 'changed' })
@@ -168,6 +182,10 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
         if (listeners.size > 0) return
         stop?.()
         stop = undefined
+        unhear?.()
+        unhear = undefined
+        standing.remark = null
+        standing.settle()
       }
     },
     openBeside: given.openBeside,

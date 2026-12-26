@@ -122,7 +122,6 @@ export class TreeActs {
     this.#set(null)
   }
 
-  /** Null when nothing was done, or nobody knows. */
   readonly go = async (): Promise<Acted | null> => {
     const { asked } = this
     if (asked === null || asked.isBusy) return null

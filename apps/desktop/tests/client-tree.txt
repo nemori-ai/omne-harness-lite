@@ -94,6 +94,8 @@ system
           session-ui#1  [effective]
         session.runs-ended
           session-ui#1  [effective]
+        session.save-hearing
+          session-ui#1  [effective]
         session.side
           session-ui#1  [effective]
         session.side-opener
@@ -143,6 +145,8 @@ system
         usage.widget
           usage-ui#1  [effective]
         workspace.choices
+          workspace-ui#1  [effective]
+        workspace.file-opener
           workspace-ui#1  [effective]
   client
     agent
@@ -349,6 +353,8 @@ system
         model-credential  [effective, model-ui#1]
       session.runs-ended  [one, closed: grants-itself]
         session-ui#1  [effective]
+      session.save-hearing  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.side  [list, v1.2]
         workspace.files  [effective, workspace-ui#1]
         goal  [effective, goal-ui#1]
@@ -359,7 +365,7 @@ system
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
-      session.tool-call  [keyed-one, v1.3]
+      session.tool-call  [keyed-one, v1.4]
         Ask
           tool-ui#1  [effective]
         Code
@@ -959,4 +965,6 @@ system
           usage.tools  [effective, usage-ui#1]
     workspace
       workspace.choices  [one, closed: grants-itself]
+        workspace-ui#1  [effective]
+      workspace.file-opener  [one, closed: grants-itself]
         workspace-ui#1  [effective]

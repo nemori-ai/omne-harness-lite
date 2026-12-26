@@ -122,6 +122,7 @@ import {
   sessionPreviewKey,
   sessionResourcesKey,
   sessionRunsEndedKey,
+  sessionSaveHearingKey,
   sessionRunFailure,
   sessionSide,
   sessionSideOpenerKey,
@@ -147,6 +148,7 @@ import {
   WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
   workspaceChoicesKey,
+  workspaceFileOpenerKey,
 } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
@@ -379,6 +381,7 @@ const BESIDE_SESSION = {
   attached: sessionResourcesKey,
   place: sessionPreviewKey,
   viewer: fileViewerKey,
+  hearing: sessionSaveHearingKey,
 }
 
 function pageModules(
@@ -394,6 +397,7 @@ function pageModules(
       fileViewer: fileViewerKey,
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
+      toldFiles: workspaceFileOpenerKey,
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),

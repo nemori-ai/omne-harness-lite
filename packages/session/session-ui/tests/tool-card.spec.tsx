@@ -140,7 +140,7 @@ it('状态词：有结果不写，行落定；这一轮结束而没有结果写�
   const view = render(<ItemView item={first(done, 'message')} />)
   expect(word(line(/Shell/))).toBeNull()
   expect(line(/Shell/).getAttribute('data-run-state')).toBe('settled')
-  expect(line(/Shell/).textContent).toBe('Shell')
+  expect(line(/Shell/).textContent).toBe('Shellls')
   view.unmount()
   render(<ItemView item={first(itemsOf([call]), 'message')} />)
   const none = word(line(/Shell/))

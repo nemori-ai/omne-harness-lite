@@ -17,13 +17,14 @@ import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
 import { fileWrites } from './model/file-writes.ts'
 import { FreshMarks } from './model/fresh-marks.ts'
-import { createFileOpener } from './model/open-file.ts'
+import { createFileOpener, type FileOpener } from './model/open-file.ts'
 import { SaveNames } from './model/save-names.ts'
 import { sharedFileWatch } from './model/shared-watch.ts'
 import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { treeWrites } from './model/tree-writes.ts'
 import { workspaceParts } from './parts.ts'
 import type { AttachedReader, FilePlace } from './ports.ts'
+import type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
 import { OnShow } from './view/on-show.tsx'
@@ -37,6 +38,7 @@ export const WORKSPACE_FILES_ID = 'workspace.files'
 const WORKSPACE_FILES_ORDER = 0
 
 /** The instances a tenant can work in, on the client tree while `workspace/v1` is mounted. */
+export const workspaceFileOpenerKey = serviceKey<WorkspaceFileOpener>('workspace.file-opener')
 export const workspaceChoicesKey = serviceKey<WorkspaceChoices>('workspace.choices')
 
 /** Where the files beside a session go, who tells what it works in and who shows a file: the assembly says. */
@@ -45,6 +47,7 @@ export type SessionFiles = Readonly<{
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
   viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
+  hearing?: ServiceKey<SaveHearing>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
@@ -92,9 +95,10 @@ function filesBesideSession(
     place: Reader<FilePlace>
     choices: WorkspaceChoices
     viewer: Reader<Readonly<{ drafts: DraftMarks }>>
+    hearing: Reader<SaveHearing>
     store: WorkspaceUiOptions['store']
   }>,
-): void {
+): FileOpener {
   const reads = fileReads(client)
   const watch = sharedFileWatch(client)
   const names = new SaveNames(now)
@@ -119,6 +123,8 @@ function filesBesideSession(
     seen: file => void fresh.look(file),
     saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => drafts.read().has(identity),
+    hearing: ({ scope, session }, { at: { workspace, instance }, path }) =>
+      given.hearing.get()?.begin(scope, session, { workspace, instance, path }),
   })
   const kit = { reads, changes, watch, open, drafts, fresh, memory: treeMemory(given.store) }
   side.contribute(shell, {
@@ -137,6 +143,7 @@ function filesBesideSession(
         />
       ),
   })
+  return open
 }
 
 /** The workspaces page, placed always; the list of instances only while `workspace/v1` is served; the files beside
@@ -149,8 +156,9 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       attached: needPoint(files?.attached, { optional: true }),
       place: needPoint(files?.place, { optional: true }),
       viewer: needPoint(files?.viewer, { optional: true }),
+      hearing: needPoint(files?.hearing, { optional: true }),
     },
-    apply(shell, { workspace: client, attached, place, viewer }, provide) {
+    apply(shell, { workspace: client, attached, place, viewer, hearing }, provide) {
       for (const part of workspaceParts) part.declare(shell)
       const choices = createWorkspaceChoices(client)
       provide(workspaceChoicesKey, choices)
@@ -164,13 +172,25 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
             <WorkspacesPage client={client} tenant={scope} onChange={choices.touch} />
           ),
       })
-      if (files !== undefined)
-        filesBesideSession(shell, client, files.side, {
-          attached,
-          place,
-          choices,
-          viewer,
-          store,
-        })
+      const open =
+        files === undefined
+          ? null
+          : filesBesideSession(shell, client, files.side, {
+              attached,
+              place,
+              choices,
+              viewer,
+              hearing,
+              store,
+            })
+      if (open === null) return
+      provide(workspaceFileOpenerKey, {
+        open(from, { workspace, instance, name, path }) {
+          const tenant = readTenantText(from.scope)
+          if (tenant === undefined) return
+          const root = { at: { tenant, workspace, instance }, name: name ?? '' }
+          void open(root, path, name !== null, from)
+        },
+      })
     },
   })

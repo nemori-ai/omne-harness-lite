@@ -196,6 +196,9 @@
     "packages/session/session-ui/src/view/composer.tsx | 按原样发送": {
       "commit": 1
     },
+    "packages/session/session-ui/src/view/others-changed.tsx | {name}": {
+      "name": 1
+    },
     "packages/session/session-ui/src/view/placeless-notice.tsx | 以它为主再建": {
       "choice": 1
     },

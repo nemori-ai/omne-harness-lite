@@ -7,9 +7,11 @@ import { providedOn, provideOn, serveProtocol } from '@omne-harness/shell-contra
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   createWorkspaceUiModule,
+  workspaceFileOpenerKey,
   workspaceChoicesKey,
   type AttachedReader,
   type FilePlace,
+  type WorkspaceFileOpener,
 } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
@@ -182,4 +184,35 @@ it('declares its nine parts', async () => {
     ['workspace.page', 'shell.workspace.page'],
     ['workspace.register', 'workspace.page'],
   ])
+})
+
+it('opens a file the conversation names beside its session, and says its workspace where there are several', async () => {
+  const { root, shell } = await startShell()
+  const attached = serviceKey<AttachedReader>('test.attached')
+  const place = serviceKey<FilePlace>('test.place')
+  const side = definePoint<{ session: string }>({
+    name: 'test.side',
+    title: '旁边',
+    subject: { encode: value => value.session, decode: session => ({ session }) },
+  })
+  await root.plugin({
+    name: 'host',
+    inject: ['shell'],
+    apply: (ctx: typeof root) => side.declare(ctx.shell),
+  })
+  await serveProtocol(root, workspaceProtocol, fakeFiles({ 'src/cart.ts': 'a\n' }).client as never)
+  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place } }))
+  const shown: string[] = []
+  await provideOn(root, place, {
+    here:
+      () =>
+      ({ source }) => (shown.push(source.facts().origin), 'opened'),
+  })
+  const opener = providedOn(shell, workspaceFileOpenerKey) as WorkspaceFileOpener
+  const file = { workspace: 'wsp_1', instance: 'wsi_1', path: 'src/cart.ts' }
+  for (const name of [null, 'shop']) {
+    opener.open({ scope: TENANT, session: 'ses_a' }, { ...file, name })
+    await act(tick)
+  }
+  expect(shown).toEqual(['src/cart.ts', 'shop · src/cart.ts'])
 })

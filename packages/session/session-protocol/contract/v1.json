@@ -26,11 +26,12 @@
     "24": "sha256:c8240606512e37f32dfbf02d4b7de2527afc4421381ef036783d0a7056f98283",
     "25": "sha256:4989b2778f0b517a68894154c72b70ad3a9277a68c3583e6d8e2024c22ec08a7",
     "26": "sha256:4a4f44979a4223ddb3276c9099930c19bac58f69370938f3645e758a27330d53",
-    "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf"
+    "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf",
+    "28": "sha256:0b0f2771fd850c96c6815955a246436823446f7dd2eca67eaa726e21f8b07e01"
   },
   "major": 1,
   "name": "session",
-  "revision": 27,
+  "revision": 28,
   "rules": {
     "observations": {
       "observe-session": {
@@ -3798,6 +3799,67 @@
           }
         },
         "since": 17
+      },
+      "read-touched-file": {
+        "body": {
+          "fields": {
+            "instance": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "path": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "workspace": {
+              "rule": {
+                "kind": "text"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "touched": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              },
+              "working": {
+                "rule": {
+                  "kind": "boolean"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 28
       },
       "read-waiting": {
         "body": {

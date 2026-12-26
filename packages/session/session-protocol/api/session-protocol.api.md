@@ -1731,6 +1731,30 @@ export declare const sessionProtocol: {
             readonly countsAsAccess: true;
             readonly since: 12;
         };
+        readonly 'read-touched-file': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly touched: boolean;
+                    readonly working: boolean;
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{}>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly instance: string;
+                readonly path: string;
+                readonly session: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly workspace: string;
+            }>;
+            readonly since: 28;
+        };
         readonly 'read-waiting-calls': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
@@ -2774,6 +2798,43 @@ export declare const sessionProtocol: {
 };
 export type SessionProtocol = typeof sessionProtocol;
 export {};
+```
+
+## 声明文件 `touched-rules.d.ts`
+
+```ts
+export declare const touchedFile: {
+    readonly workspace: {
+        readonly rule: {
+            readonly kind: 'text';
+        };
+    };
+    readonly instance: {
+        readonly rule: {
+            readonly kind: 'text';
+        };
+    };
+    readonly path: {
+        readonly rule: {
+            readonly kind: 'text';
+        };
+    };
+};
+export declare const touchedAnswer: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly touched: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+        readonly working: {
+            rule: {
+                readonly kind: 'boolean';
+            };
+        };
+    };
+};
 ```
 
 ## 声明文件 `user-message.d.ts`

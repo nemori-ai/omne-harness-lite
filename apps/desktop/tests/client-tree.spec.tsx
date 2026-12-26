@@ -112,6 +112,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'session.resources',
     'session.run-failure',
     'session.runs-ended',
+    'session.save-hearing',
     'session.side',
     'session.side-opener',
     'session.status',
@@ -135,6 +136,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'usage.presentation',
     'usage.widget',
     'workspace.choices',
+    'workspace.file-opener',
   ])
 })
 

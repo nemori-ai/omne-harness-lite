@@ -16,7 +16,6 @@ export type TreeEnd =
   /** `path`: where something else is than was seen, or something at all where nothing should be. */
   | Readonly<{ kind: 'conflict'; path: string }>
   | Readonly<{ kind: 'refused'; reason: string }>
-  /** `why` is words for a person. */
   | Readonly<{ kind: 'unavailable'; why: string }>
   /** `id`: by which it can be asked for again; null when nobody will ever know. */
   | Readonly<{ kind: 'unknown'; id: string | null }>
@@ -64,7 +63,6 @@ function endOf(end: Extract<Fate, { kind: 'ended' }>['end']): TreeEnd {
   }
 }
 
-/** Null when no answer says what became of it. */
 function answered(answer: Exclude<Answer, { outcome: 'not-committed' }>): TreeEnd | null {
   switch (answer.outcome) {
     case 'succeeded':

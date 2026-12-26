@@ -1450,6 +1450,46 @@
     height: 1px;
     background: var(--omne-line-subtle);
   }
+  .omne-marker > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* What a call does, after what it is for: in a narrow line it gives way first. */
+  .omne-process-preview {
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--omne-ink-faint);
+    font-weight: var(--omne-weight-regular);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-told-rest {
+    margin: calc(var(--omne-space-inline) / 2) 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .omne-told-more {
+    flex: none;
+    margin-left: 0;
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
+  .omne-told-link {
+    display: inline;
+    height: auto;
+    padding: 0;
+    text-align: inherit;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: inherit;
+    font: inherit;
+  }
   /* A live call's transcript: the head in caption, each line in the bubble of its side (the person's on the right),
    its moment in the call before the words; a gap or a hand-over is a caption line. */
   /* One call in the transcript: a light stretch of lines under one head, a hairline down its side to hold it
