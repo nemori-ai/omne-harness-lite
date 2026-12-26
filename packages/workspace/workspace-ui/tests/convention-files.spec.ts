@@ -135,7 +135,7 @@ it('a directory of thousands is listed to its end, and all of it is read with on
   })
   const read = await Promise.all(listed.map(name => port.read(name)))
   expect(read.every(({ kind }) => kind === 'read')).toBe(true)
-  expect(most).toBe(6)
+  expect(most).toBe(12)
   expect(asking).toBe(0)
 })
 

@@ -216,7 +216,7 @@
   }
   .workspace-file-aside + .workspace-file-acts,
   .workspace-file-fresh + .workspace-file-acts,
-  .workspace-file-line + .workspace-file-acts {
+  .workspace-file-acts + .workspace-file-acts {
     margin-inline-start: 0;
   }
   @media (hover: hover) {

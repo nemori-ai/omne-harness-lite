@@ -30,7 +30,7 @@ const isBelow = (path: string): boolean =>
   path.split('/').every(part => part !== '' && part !== '.' && part !== '..')
 
 /** A drawing may read a directory of thousands at one go: the rest of the page still gets its answers meanwhile. */
-const READS_AT_ONCE = 6
+const READS_AT_ONCE = 12
 
 export function readsInTurn(reads: FileReads): FileReads {
   const inTurn = fewAtOnce(READS_AT_ONCE)
