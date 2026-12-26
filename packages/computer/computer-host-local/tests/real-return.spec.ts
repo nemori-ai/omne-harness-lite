@@ -1,5 +1,5 @@
 /** @module-tag slow */
-// Slow: a person works in the window they took over for longer than it stays with them untouched, and then forgets it.
+// Slow: a person works in the picture of a window they took over for longer than it stays with them untouched, and then forgets it.
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { MAY_USE_THE_SCREEN, Stage } from '@omne-harness/computer-testbed/stage'
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { APP, realDesktop } from './real-desktop.ts'
 
 const LIMIT_MS = 60_000
-const GAP_MS = 400
+const GAP_MS = 5_000
 
 describe('a window the person forgets to give back', { skip: !MAY_USE_THE_SCREEN }, () => {
   it(
@@ -21,20 +21,26 @@ describe('a window the person forgets to give back', { skip: !MAY_USE_THE_SCREEN
         return listed.kind === 'given' ? listed.value.windows[0]?.hold.holder : undefined
       }
       try {
-        const subject = await stage.subject({ trial: 'subject', seconds: 250, left: 340, top: 120 })
+        await stage.subject({ trial: 'subject', seconds: 250, left: 340, top: 120 })
         await desktop.open('mine', 's', { allowed: APP, window: null })
         const listed = await desktop.person.windows('mine')
         const key = listed.kind === 'given' ? listed.value.windows[0]!.window : ''
         await desktop.person.take('mine', key, LIMIT_MS)
-        const keys = (2 * LIMIT_MS) / GAP_MS
-        const typing = stage.hand('person', { person: subject.pid, keys, gap: GAP_MS })
-        const typed = (await typing.done()).filter(({ kind }) => kind === 'typed').length
-        const stopped = Date.now()
-        expect(typed).toBe(keys)
+        // Longer than it may lie untouched, and never long enough between two keys.
+        let last = Date.now()
+        for (let number = 1; number <= (2 * LIMIT_MS) / GAP_MS; number += 1) {
+          const did = await desktop.person.use('mine', key, {
+            by: 't',
+            number,
+            inputs: [{ act: 'text', text: 'a' }],
+          })
+          expect(did).toMatchObject({ kind: 'given' })
+          last = Date.now()
+          await sleep(GAP_MS)
+        }
         expect(await holder()).toBe('person')
-        while ((await holder()) === 'person' && Date.now() - stopped < 2 * LIMIT_MS)
-          await sleep(500)
-        const after = Date.now() - stopped
+        while ((await holder()) === 'person' && Date.now() - last < 2 * LIMIT_MS) await sleep(500)
+        const after = Date.now() - last
         process.stdout.write(`given back ${String(after)} ms after the last key\n`)
         expect(await holder()).toBe('agent')
         expect(after).toBeGreaterThan(LIMIT_MS - 1_000)
