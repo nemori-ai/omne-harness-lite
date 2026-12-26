@@ -51,12 +51,10 @@ it('is not known, rather than left out, while goals, the tools of the session or
   expect((await told(has, {}, 'unreadable')).value).toBeUndefined()
 })
 
-it('is judged by the tools in force: those of the segment before until the next one adopted its own', async () => {
+it('is judged by the tools the session keeps', async () => {
   const has = { examines: false, has: true }
   expect(await told(has, { residents: ['Goal'] })).toMatchObject({
     of: ['session-1'],
     tools: [['Goal']],
   })
-  const handed = { residents: [], inherited: { residents: ['Goal'] } }
-  expect((await told(has, handed)).tools).toEqual([['Goal']])
 })

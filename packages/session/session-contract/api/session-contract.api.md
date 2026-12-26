@@ -223,7 +223,6 @@
 - `ResidentReference` · `faces.d.ts`
 - `ResidentSegment` · `values.d.ts`
 - `ResidentSegmentSource` · `values.d.ts`
-- `ResidentSet` · `segment.d.ts`
 - `ResidentTool` · `values.d.ts`
 - `Resolution` · `utterance-resolver.d.ts`
 - `ResultConsumption` · `values.d.ts`
@@ -559,7 +558,6 @@
 - `relatedSessionOf` · `standing.d.ts`
 - `relationToReference` · `directory-relation.d.ts`
 - `requiredWorkEntries` · `work-entry-state.d.ts`
-- `residentsNow` · `segment.d.ts`
 - `resolveCascade` · `judgments.d.ts`
 - `resolveControlScope` · `judgments.d.ts`
 - `resolveOperation` · `judgments.d.ts`
@@ -3285,8 +3283,8 @@ export { decide, commandDigest, runIdOf } from './decide.ts';
 export { ingressFacts, ingressReads, ingressLookup, withdrawalAnswer, type HeldOperation, type IngressLookup, } from './decide-withdrawal.ts';
 export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from './take-back.ts';
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
-export { residentsNow, segmentOf, inSegment, handsOff } from './segment.ts';
-export type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts';
+export { segmentOf, inSegment, handsOff } from './segment.ts';
+export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 export { isGoesOnInput } from './changeover.ts';
 export { createWorkPort, standsOf } from './work-port.ts';
 export type { WorkAt, WorkFate, WorkPort, WorkPorts, WorkRead, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, } from './work-port.ts';
@@ -5227,8 +5225,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:df5598b95d2787a6385d1dcba173c60fe614cb9368c7b00c0b6a9d7b12564427";
-export declare const SESSION_RELEASE_DIGEST = "sha256:df5598b95d2787a6385d1dcba173c60fe614cb9368c7b00c0b6a9d7b12564427";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:9511df3ca2fa1f4fd5e02deccf589f139e8282bf0eeeebac39684bf597b667d4";
+export declare const SESSION_RELEASE_DIGEST = "sha256:9511df3ca2fa1f4fd5e02deccf589f139e8282bf0eeeebac39684bf597b667d4";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5311,8 +5309,7 @@ export {};
 ```ts
 import type { EntryId, InputId, RunId } from './identity.ts';
 import type { SessionLoopSelection } from './loop-selection.ts';
-import type { HandoffBaton, ResidentSegment, ResidentTool, WorkSnapshot } from './values.ts';
-import type { ResidentAdoption } from './values.ts';
+import type { HandoffBaton, WorkSnapshot } from './values.ts';
 export type SessionSegment = Readonly<{
     ordinal: number;
     from: EntryId;
@@ -5326,17 +5323,11 @@ export type GoingOn = Readonly<{
     runs: readonly RunId[];
     loop: SessionLoopSelection;
 }>;
-export type ResidentSet = Readonly<{
-    residents: readonly ResidentTool[];
-    residentKeys: ResidentAdoption['keys'];
-    segments: readonly ResidentSegment[];
-}>;
 export declare const segmentOf: (snapshot: Pick<WorkSnapshot, 'segment'>) => number;
 export declare const inSegment: (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string) => boolean;
-export declare const residentsNow: (snapshot: Pick<WorkSnapshot, 'residents' | 'residentKeys' | 'segments' | 'inherited'>) => ResidentSet;
 export declare const handsOff: (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>) => boolean;
 export declare function workOf(snapshot: Pick<WorkSnapshot, 'run' | 'goingOn'>, run: RunId): RunId | 'not-started';
-type SessionField = 'segment' | 'inherited' | 'handedOff' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
+type SessionField = 'segment' | 'adoptsAnew' | 'handedOff' | 'frozen' | 'definition' | 'residents' | 'residentKeys' | 'segments' | 'run' | 'executions' | 'handed' | 'taken' | 'unanswered' | 'deliveredTail' | 'takenBack' | 'waiting' | 'callWaits' | 'unansweredCalls' | 'compactionRequest' | 'consumptions' | 'callRegistrations' | 'workEntryIndex' | 'controls' | 'unresolved' | 'backgroundPlaceholders' | 'entriesProgress' | 'historyIndex' | 'touchedFiles' | 'heardPlaces' | 'workspaceVisits' | 'workspaceVisit';
 type ThreadField = 'tenant' | 'session' | 'revision' | 'interpreter' | 'source' | 'lifecycle' | 'execution' | 'declarations' | 'permissions' | 'authorizations' | 'revisions' | 'pending' | 'creation' | 'tasks' | 'idle' | 'todos' | 'relation' | 'tree' | 'attendance' | 'resident' | 'children' | 'autoArchive' | 'awaitingPerson' | 'goingOn' | 'spokenTitle' | 'backgroundCalls' | 'backgroundOrdinal' | 'uncountedInputs' | 'quietInputs' | 'deferredInputs' | 'liveFrames' | 'releasedScopes' | 'contextScopes' | 'contextRecords' | 'workspaceBackgroundVisits' | 'changes' | 'initialization';
 type Same<A, B> = [
     A
@@ -5352,6 +5343,10 @@ type Next = {
     readonly [K in SessionField]: WorkSnapshot[K] | undefined;
 };
 export declare function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next;
+type Resident = Pick<WorkSnapshot, 'adoptsAnew' | 'residents' | 'residentKeys' | 'segments'>;
+export declare function beginAdoption(draft: {
+    -readonly [K in keyof Resident]: Resident[K];
+}): void;
 export {};
 ```
 
@@ -5991,7 +5986,7 @@ export declare function createMemoryAgentDrive(): MemoryAgentDrive;
 ```ts
 import type { HistoryEntry, ResidentReference } from './faces.ts';
 import type { WorkSnapshot } from './values.ts';
-export declare function residentReferences({ lifecycle, tenant, session, ...held }: WorkSnapshot, key: string): readonly ResidentReference[];
+export declare function residentReferences({ lifecycle, tenant, session, residents, residentKeys }: WorkSnapshot, key: string): readonly ResidentReference[];
 export declare function pageSegment(entries: readonly HistoryEntry[], earliest: HistoryEntry | undefined): Readonly<{
     segment?: number;
 }>;
@@ -6304,7 +6299,7 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         awaitingPerson?: true;
         compactionRequest?: SessionOperationId;
         segment?: import("./segment.ts").SessionSegment;
-        inherited?: import("./segment.ts").ResidentSet;
+        adoptsAnew?: true;
         handedOff?: import("./segment.ts").SavedHandoff;
         goingOn?: import("./segment.ts").GoingOn;
         spokenTitle?: string;
@@ -6612,7 +6607,7 @@ export declare function createUtteranceResolverRegistry<P>(): UtteranceResolverR
 ## 声明文件 `values.d.ts`
 
 ```ts
-import type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts';
+import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts';
 import type { SessionLoopSelection } from './loop-selection.ts';
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts';
 import type { SessionPermissions } from './permission-values.ts';
@@ -7268,7 +7263,7 @@ export type WorkSnapshot = Readonly<{
     awaitingPerson?: true;
     compactionRequest?: SessionOperationId;
     segment?: SessionSegment;
-    inherited?: ResidentSet;
+    adoptsAnew?: true;
     handedOff?: SavedHandoff;
     goingOn?: GoingOn;
     spokenTitle?: string;

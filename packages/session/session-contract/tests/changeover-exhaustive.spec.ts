@@ -105,7 +105,7 @@ const CONTROLS: readonly Readonly<{ what: string; core: Core; breaks: Rule }>[] 
   },
   {
     what: 'the residents of the session before stay admitted',
-    core: spoiled((before, after) => (opens(before, after) ? without(after, 'inherited') : after)),
+    core: spoiled((before, after) => (opens(before, after) ? without(after, 'adoptsAnew') : after)),
     breaks: 'anew',
   },
 ]

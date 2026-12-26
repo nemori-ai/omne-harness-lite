@@ -1,3 +1,4 @@
+import { beginAdoption } from './segment.ts'
 import { compactionInputId } from './compaction-input.ts'
 import { spokenTitle } from './title.ts'
 import { applyTodo } from './reduce-todos.ts'
@@ -123,8 +124,8 @@ function applyAdoption(
 ): string | null {
   draft.definition = { name: draft.definition.name, adopted: entry.adopted }
   if (draft.run.kind === 'active') draft.run = { ...draft.run, adoption: entry.adopted }
+  beginAdoption(draft)
   if (entry.residentKeys !== undefined) draft.residentKeys = entry.residentKeys
-  delete draft.inherited
   return null
 }
 

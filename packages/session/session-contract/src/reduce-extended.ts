@@ -1,7 +1,7 @@
 import { applyPermissionEvent } from './permission-state.ts'
 import { reduceAuthorizations } from './authorizations.ts'
 import type { SessionEntry } from './entries.ts'
-import { nextSession, segmentOf } from './segment.ts'
+import { beginAdoption, nextSession, segmentOf } from './segment.ts'
 import { keptChanges, keptRecords } from './kept-declarations.ts'
 import type { RecoveryTask, WorkSnapshot } from './values.ts'
 import type { DurableEvidence, EntryId } from './identity.ts'
@@ -51,6 +51,7 @@ function applyResidentAdmitted(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'session.tool-resident-admitted' }>,
 ): string | null {
+  beginAdoption(draft)
   if (draft.residents.some(item => item.capability === entry.resident.capability))
     return 'resident admitted twice'
   draft.residents = [...draft.residents, entry.resident]
@@ -61,6 +62,7 @@ function applySegmentAdmitted(
   draft: Draft,
   entry: Extract<SessionEntry, { kind: 'session.prompt-segment-admitted' }>,
 ): string | null {
+  beginAdoption(draft)
   const { segment } = entry
   const segments = draft.segments ?? []
   const prior = segments.find(item => item.key === segment.key)
@@ -310,8 +312,6 @@ function applyHandedOff(
   return null
 }
 
-const RUNS_NAMED = 8
-
 // Whoever waits for the work to come to an end waits no longer: nothing goes on by itself.
 function releaseWaiting(draft: Draft): void {
   if (draft.deferredInputs !== undefined)
@@ -333,7 +333,7 @@ export function applyOpened(
   for (const [key, value] of Object.entries(next))
     if (value === undefined) Reflect.deleteProperty(draft, key)
     else Object.assign(draft, { [key]: value })
-  const runs = [...(draft.goingOn?.runs ?? []), after].slice(-RUNS_NAMED)
+  const runs = [...(draft.goingOn?.runs ?? []), after]
   delete draft.goingOn
   if (goesOn === null) releaseWaiting(draft)
   else draft.goingOn = { ...goesOn, runs }

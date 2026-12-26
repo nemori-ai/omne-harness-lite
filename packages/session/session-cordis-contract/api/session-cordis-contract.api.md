@@ -223,7 +223,6 @@
 - `ResidentReference` · 包 `@omne-harness/session-contract`
 - `ResidentSegment` · 包 `@omne-harness/session-contract`
 - `ResidentSegmentSource` · 包 `@omne-harness/session-contract`
-- `ResidentSet` · 包 `@omne-harness/session-contract`
 - `ResidentTool` · 包 `@omne-harness/session-contract`
 - `Resolution` · 包 `@omne-harness/session-contract`
 - `ResultConsumption` · 包 `@omne-harness/session-contract`
@@ -577,7 +576,6 @@
 - `relatedSessionOf` · 包 `@omne-harness/session-contract`
 - `relationToReference` · 包 `@omne-harness/session-contract`
 - `requiredWorkEntries` · 包 `@omne-harness/session-contract`
-- `residentsNow` · 包 `@omne-harness/session-contract`
 - `resolveCascade` · 包 `@omne-harness/session-contract`
 - `resolveControlScope` · 包 `@omne-harness/session-contract`
 - `resolveOperation` · 包 `@omne-harness/session-contract`
@@ -824,7 +822,7 @@ import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
 export declare const SESSION_BLOCK_BYTES = 8192;
-export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'inherited' | 'contextScopes' | 'segment' | 'creation'>;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'segment' | 'creation'>;
 export type BornSessionBlock = Readonly<{
     key: ContextBlockKey;
     producer: ProducerRef;

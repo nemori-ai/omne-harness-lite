@@ -5,7 +5,6 @@ import {
   loopSelection,
   originalModelRows,
   requiredWorkEntries,
-  residentsNow,
   type HistoryEntry,
   type ResidentTool,
   type WorkSnapshot,
@@ -15,6 +14,7 @@ import { decodeEntry, type SessionEntry } from '../src/entries.ts'
 import { compactionContextForView, materializeModelView } from '../src/model-view.ts'
 import { wasDelivered } from '../src/model-provenance.ts'
 import { applyWorkspaceVisit } from '../src/workspace-visit.ts'
+import { beginAdoption, nextSession } from '../src/segment.ts'
 import { reminderEntries } from '../src/background-outcome.ts'
 import { creation, evidence, ordinaryInput, testingDerivedInputs } from '../src/testing.ts'
 import { OPERATIONS, OTHER_LOOP, RUN_LOOP, type Node } from './changeover-operations.ts'
@@ -171,6 +171,13 @@ describe('what goes on with the work', () => {
     expect(stopped.kind).toBe('committed')
   })
 
+  it('names every Run it went on with, however many handed off', () => {
+    const more = Array.from({ length: 11 }, () => ['start', 'handoff', 'completed']).flat()
+    const session = after('handoff', 'completed', ...more)
+    expect(session.snapshot.goingOn?.runs).toHaveLength(12)
+    expect(session.snapshot.segment?.ordinal).toBe(13)
+  })
+
   it('takes no place that an input of somebody could take', () => {
     const decoded = decodeEntry(after('handoff', 'completed').rows.at(-1)!)
     expect('ok' in decoded && decoded.ok).toMatchObject({
@@ -257,10 +264,7 @@ describe('the residents of the session that follows', () => {
     segments: [{ key: 'skills', text: 'one', sources: [] }],
   }
   const { candidate } = creation().definition
-  const opening = (): WorkSnapshot => ({
-    ...after('handoff', 'completed').snapshot,
-    inherited: held,
-  })
+  const opening = (): WorkSnapshot => ({ ...after('handoff', 'completed').snapshot, ...held })
   const kinds = (given: Parameters<typeof adoptionEntries>[1]): readonly SessionEntry['kind'][] => {
     const following = opening()
     const { adopted } = following.definition
@@ -273,16 +277,21 @@ describe('the residents of the session that follows', () => {
     })
   }
 
-  it('are those of the session before until it adopts its own', () => {
-    const following = opening()
-    expect(residentsNow(following)).toEqual(held)
-    expect(following.residents).toEqual([])
-    const { inherited: _gone, ...own } = following
-    expect(residentsNow({ ...own, residents: [resident('Read')] })).toMatchObject({
-      residents: [resident('Read')],
-      residentKeys: [],
-      segments: [],
-    })
+  it('are those of the session before until it adopts its own, which replaces them whole', () => {
+    const closing = { ...after('handoff').snapshot, ...held }
+    const segment = { ordinal: 2, from: '9' as HistoryEntry['id'] }
+    const draft = { ...closing, ...nextSession(closing, segment) } as WorkSnapshot
+    expect(draft).toMatchObject({ ...held, adoptsAnew: true })
+    beginAdoption(draft)
+    expect(draft).toMatchObject({ residents: [] })
+    expect([draft.residentKeys, draft.segments, draft.adoptsAnew]).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ])
+    const adopted = { ...draft, residents: held.residents }
+    beginAdoption(adopted)
+    expect(adopted.residents).toEqual(held.residents)
   })
 
   it('are written whole when nothing newer is given, and when a changed one is', () => {

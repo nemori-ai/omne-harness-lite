@@ -9,7 +9,6 @@ import type {
 } from '@omne-harness/runtime-context-contract'
 import { DELIVERED_PROVENANCE, segmentOf } from '@omne-harness/session-contract'
 import type { SqlStorage } from '@omne-harness/sql-contract'
-import { readAdoptedSince } from '../src/cordis/adopted-in.ts'
 import { createSessionLogJournal } from '../src/cordis/agent-journal.ts'
 import { readGuidanceHistory } from '../src/cordis/guidance-history.ts'
 import { readGuidanceOriginals } from '../src/cordis/guidance-originals.ts'
@@ -72,14 +71,6 @@ describe('the request a session continues', () => {
     expect(await read(next)).toMatchObject({
       value: { reference: invocation(s.access.tenant, '2') },
     })
-  })
-
-  it('is not the one of a fork either: what is asked is not even read', async () => {
-    const read = vi.fn()
-    const input = { executions: [], read, session: read, scope: {} as never, blobs: new Map() }
-    const by = { inherited: true } as Parameters<typeof readAdoptedSince>[0]['by']
-    expect(await readAdoptedSince({ ...input, by }, 9n)).toEqual({ kind: 'value', value: null })
-    expect(read).not.toHaveBeenCalled()
   })
 })
 

@@ -166,10 +166,11 @@ export function adoptionEntries(
   current: Adoption,
   source: DurableEvidence,
 ): Decision {
-  const material = given ?? carriedOn(snapshot)
+  const anew = snapshot.adoptsAnew === true
+  const material = given ?? (anew ? standing(snapshot) : undefined)
   if (material?.verdict !== undefined)
     return rejected({ kind: 'frozen', verdict: material.verdict })
-  const residents = residentEntries(snapshot, material, source)
+  const residents = residentEntries(anew ? null : snapshot, material, source)
   if (residents.kind !== 'entries') return residents
   if (digestOf(candidate) === digestOf(current) && material === undefined) return residents
   const notice = material?.notice
@@ -183,9 +184,11 @@ export function adoptionEntries(
   ])
 }
 
-function carriedOn({ inherited }: Pick<WorkSnapshot, 'inherited'>): StartAdoption | undefined {
-  if (inherited === undefined) return undefined
-  const { residentKeys: keys, residents, segments } = inherited
+function standing({
+  residents,
+  residentKeys: keys = [],
+  segments = [],
+}: WorkSnapshot): StartAdoption {
   return { keys, residents, segments }
 }
 
@@ -205,7 +208,7 @@ function noticed(
 // A session that ran continues the layers of its last request; a forked one, before its first run, those of its source.
 // Any other has fixed no request before its first run, and neither has one that follows another: that run declares every tool it keeps.
 const continuesLayers = (snapshot: WorkSnapshot): boolean =>
-  snapshot.inherited === undefined &&
+  snapshot.adoptsAnew !== true &&
   (snapshot.run.kind !== 'none' || snapshot.creation.fork !== undefined)
 
 function noticeEntry(message: Message, source: DurableEvidence): EncodedEntry {

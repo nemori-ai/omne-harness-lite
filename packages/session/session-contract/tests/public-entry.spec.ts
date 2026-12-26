@@ -176,7 +176,6 @@ it('exports exactly the declared root runtime surface', () => {
     'relatedSessionOf',
     'relationToReference',
     'requiredWorkEntries',
-    'residentsNow',
     'resolveCascade',
     'resolveControlScope',
     'resolveOperation',

@@ -391,13 +391,13 @@ async function judgedResidents<P>(
     access,
     report,
     turn,
-    work,
+    work.adoptsAnew === true ? undefined : work,
     access,
   )
   if ('failure' in planned) return planned
   const { residents, segments, keys, verdict } = planned.ok
   const unchanged =
-    work.inherited === undefined &&
+    work.adoptsAnew !== true &&
     verdict === undefined &&
     residents.length === 0 &&
     segments === undefined &&
@@ -425,7 +425,7 @@ async function untold(
   work: WorkSnapshot,
   failure: SessionFailure,
 ): Promise<Outcome<RunAdoption, SessionFailure>> {
-  if (work.inherited === undefined) return waits(failure)
+  if (work.adoptsAnew !== true) return waits(failure)
   const reason = `what ${work.definition.name} comes to cannot be told now: ${reasonOf(failure)}`
   const answer = await notAdopted(mappings, asker, work.definition.adopted, { reason, held: true })
   return answer.kind === 'keep' ? succeed(answer) : waits(failure)

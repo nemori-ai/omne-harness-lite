@@ -1,11 +1,6 @@
 import { tenantCodec } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
-import {
-  residentsNow,
-  type SessionAccess,
-  type SessionFailure,
-  type WorkSnapshot,
-} from '@omne-harness/session-contract'
+import type { SessionAccess, SessionFailure, WorkSnapshot } from '@omne-harness/session-contract'
 import {
   SESSION_PERMISSION_MODE_HANDLER,
   decodeSessionPermissionMode,
@@ -99,7 +94,7 @@ export function createSessionModesSource<P>(ports: SessionModesSourcePorts<P>) {
   /** The publication of what stands, with the commands the session cannot use where a port tells them. */
   async function told(
     access: SessionAccess<P>,
-    work: WorkSnapshot,
+    work: Pick<WorkSnapshot, 'contextScopes' | 'residents'>,
     material: Material,
   ): Promise<SessionModesObservation> {
     const standing = createSessionModesPublication(material)
@@ -108,7 +103,7 @@ export function createSessionModesSource<P>(ports: SessionModesSourcePorts<P>) {
     if (ports.closed === undefined) return { ...standing, scopes }
     const { interaction } = standing.value
     const closed = await ports
-      .closed({ access, residents: residentsNow(work).residents, interaction })
+      .closed({ access, residents: work.residents, interaction })
       .catch(() => undefined)
     if (closed === undefined) return { kind: 'unavailable' }
     const publication = createSessionModesPublication({ ...material, closed })

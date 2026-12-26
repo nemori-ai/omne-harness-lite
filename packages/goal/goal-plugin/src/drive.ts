@@ -13,8 +13,8 @@ const RUN_STARTED = 'run.started'
 const PERSON = 'message.user'
 export const BEGINNINGS = [RUN_STARTED, OPENED]
 const MESSAGES = [PERSON, 'message.system_reminder']
-const MARKS = [...BEGINNINGS, 'session.created']
-export const ROUND_KINDS = [...MARKS, ...MESSAGES]
+const isMessage = ({ kind }: RoundEntry): boolean => MESSAGES.includes(kind)
+export const ROUND_KINDS = [RUN_STARTED, ...MESSAGES]
 
 /** Whether a session drives itself, in the order its conditions read it: the last change of the mode,
  * what its creation named, the default of its definition. */
@@ -74,35 +74,16 @@ export function askedIn(
   return 'more'
 }
 
-type Started = Readonly<{ run?: unknown; initial?: unknown }>
-type Goes = Readonly<{ after?: unknown; goesOn?: Readonly<{ input?: unknown }> | null }>
-
-/** The run this one went on with: the segment that opened right before it opened with an input it began with. */
-function wentOnWith(start: RoundEntry, mark: RoundEntry): unknown {
-  const { after, goesOn } = (mark.kind === OPENED ? mark.payload : {}) as Goes
-  const { initial } = start.payload as Started
-  return Array.isArray(initial) && initial.includes(goesOn?.input) ? after : undefined
-}
-
-/** The input a round is about, among these entries, newest first. A round that goes on with one that handed off is about the input of that one, however often that was. */
+/** The input this run was opened with, among these entries, newest first. */
 export const openedIn =
   (run: string) =>
   (entries: readonly RoundEntry[]): Opened | 'more' => {
-    let named: unknown = run
-    let older = entries
-    for (;;) {
-      const began = older.findIndex(
-        ({ kind, payload }) => kind === RUN_STARTED && (payload as Started).run === named,
-      )
-      const start = older[began]
-      if (start === undefined) return 'more'
-      older = older.slice(began + 1)
-      const input = older.find(({ kind }) => MESSAGES.includes(kind))
-      const mark = older.find(({ kind }) => MARKS.includes(kind))
-      if (input === undefined || (input.kind !== PERSON && mark === undefined)) return 'more'
-      named = mark === undefined ? undefined : wentOnWith(start, mark)
-      if (named === undefined) return { since: input.id, text: wordsOf(input.payload) }
-    }
+    const began = entries.findIndex(
+      ({ kind, payload }) =>
+        kind === RUN_STARTED && (payload as Readonly<{ run?: unknown }>).run === run,
+    )
+    const input = began === -1 ? undefined : entries.slice(began).find(isMessage)
+    return input === undefined ? 'more' : { since: input.id, text: wordsOf(input.payload) }
   }
 
 /** Whether the latest round is the first one of a segment that follows another, by what began last, newest first. */

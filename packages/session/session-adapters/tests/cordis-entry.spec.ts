@@ -9,6 +9,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'COMPACTION_REQUEST_SOURCE',
     'CONTRIBUTED_UNAVAILABLE',
     'DEFAULT_CONTENT_CHUNK_BYTES',
+    'GOES_ON_SOURCE',
     'LIVE_CALL_SOURCE',
     'LIVE_TRACE_SOURCE',
     'SESSION_CONTEXT_INPUT',

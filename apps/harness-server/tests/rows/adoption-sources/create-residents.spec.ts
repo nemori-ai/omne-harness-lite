@@ -265,17 +265,6 @@ describe('a session forked from another under the definition of that one', () =>
     expect(initial['newSegments']).toEqual(KEPT.segments)
   })
 
-  it('keeps what stands in its source also where the source has adopted nothing since it handed off', async () => {
-    const parent = await parentUnder('alpha')(access.tenant, PARENT)
-    const { residents: _own, residentKeys: _keys, segments: _segments, ...rest } = parent!.work
-    const opened = { ...rest, residents: [], inherited: KEPT } as never
-    const madeFrom: MadeFromRead = async () => ({ access, work: opened })
-    const { source } = await sourceOn(deployed(CODING), { tools: 'absent', madeFrom })
-    const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
-    expect(initial['newResidents']).toEqual(KEPT.residents)
-    expect(initial['residentBindings']).toEqual(KEPT.residentKeys)
-  })
-
   it('evaluates its own definition when it names another one than its source stands under', async () => {
     const { source } = await sourceOn(deployed(CODING), { madeFrom: parentUnder('beta') })
     const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
@@ -359,7 +348,7 @@ describe('the first run of a session forked under the definition of its source',
 
 describe('the first run of a session that follows another', () => {
   const run = 'run-1' as RunId
-  /** It keeps nothing of its own yet; the one before kept `KEPT`. */
+  /** What is resident is that of the one before. */
   const opened = (adopted = candidateOf('alpha')): WorkSnapshot =>
     ({
       session: access.session,
@@ -367,9 +356,8 @@ describe('the first run of a session that follows another', () => {
       creation: { workspace: null, workspaceAttachment: null },
       run: { kind: 'terminal', terminal: { run: 'run-0', outcome: 'handed-off' } },
       declarations: [],
-      residents: [],
-      residentKeys: [],
-      inherited: KEPT,
+      ...KEPT,
+      adoptsAnew: true,
     }) as unknown as WorkSnapshot
 
   it('adopts the residents of its definition whole, and none where the definition names none', async () => {
@@ -392,7 +380,7 @@ describe('the first run of a session that follows another', () => {
     const { source } = await sourceOn(deployed(CODING), { tools: 'absent' })
     const kept = await source.forRun(access, { work: opened(), run })
     expect(kept).toMatchObject({ ok: { kind: 'keep', reason: expect.stringContaining('alpha') } })
-    const { inherited: _none, ...ordinary } = opened()
+    const { adoptsAnew: _anew, ...ordinary } = opened()
     expect(await source.forRun(access, { work: ordinary, run })).toMatchObject({
       failure: { kind: 'unavailable' },
     })

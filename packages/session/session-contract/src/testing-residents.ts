@@ -1,14 +1,12 @@
 import type { HistoryEntry, ResidentReference } from './faces.ts'
-import { residentsNow } from './segment.ts'
 import type { WorkSnapshot } from './values.ts'
 
 /** The sessions that hold a resident under this key now, one row each. */
 export function residentReferences(
-  { lifecycle, tenant, session, ...held }: WorkSnapshot,
+  { lifecycle, tenant, session, residents, residentKeys = [] }: WorkSnapshot,
   key: string,
 ): readonly ResidentReference[] {
   if (lifecycle === 'archived') return []
-  const { residentKeys, residents } = residentsNow(held)
   return residentKeys.flatMap(pair => {
     const resident = residents.find(item => item.capability === pair.capability)
     return pair.key === key && resident !== undefined

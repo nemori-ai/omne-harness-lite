@@ -179,8 +179,8 @@ function judgeOpened(
   const first = after.session.log[at + 1]
   if (now.segment?.from !== after.session.rows[at]?.id || first?.kind !== 'message.system_reminder')
     violate('KnowsTheWork', `begins at ${text(now.segment)} with ${text(first)}`)
-  if (now.deliveredTail !== undefined || now.residents.length > 0 || now.inherited === undefined)
-    violate('anew', text([now.deliveredTail, now.residents.length, now.inherited === undefined]))
+  if (now.deliveredTail !== undefined || now.adoptsAnew !== true || now.residents !== was.residents)
+    violate('anew', text([now.deliveredTail, now.residents.length, now.adoptsAnew === undefined]))
   judgeGoesOn(now, ended!.terminal.outcome === 'cancelled', ended?.bounded?.kind, violate)
 }
 

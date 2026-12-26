@@ -244,8 +244,8 @@ export {
   type DirectoryStanding,
   type RelationToReference,
 } from './directory-relation.ts'
-export { residentsNow, segmentOf, inSegment, handsOff } from './segment.ts'
-export type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts'
+export { segmentOf, inSegment, handsOff } from './segment.ts'
+export type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 export { isGoesOnInput } from './changeover.ts'
 export { createWorkPort, standsOf } from './work-port.ts'
 export type {

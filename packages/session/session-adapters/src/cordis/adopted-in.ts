@@ -362,7 +362,6 @@ export async function readAdoptedSince(
   begins: bigint,
 ): Promise<AdoptedRead | Forked> {
   if (begins === 0n) return readAdoptedIn(input)
-  if (input.by.inherited === true) return NOTHING
   const read = await readAdoptedIn(input)
   const earlier = read.kind === 'value' && read.value !== null && adoptedBefore(read.value, begins)
   return earlier ? NOTHING : read

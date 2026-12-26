@@ -124,24 +124,6 @@ describe('the input that opened the round in progress', () => {
     expect(openedIn('r2')(picture)).toEqual({ since: '30', text: '' })
   })
 
-  it('of a round that goes on with one that handed off is the input of that one, however often that was', () => {
-    const entries = [
-      began('34', 'r3', 'go-2'),
-      goes('33'),
-      baton('32'),
-      opened('31', 'r2', 'go-2'),
-      began('24', 'r2', 'go-1'),
-      goes('23'),
-      baton('22'),
-      opened('21', 'r1', 'go-1'),
-      began('11', 'r1', 'in-1'),
-      ASKED,
-      CREATED,
-    ]
-    expect(openedIn('r3')(entries)).toEqual({ since: '10', text: '写进 CHANGELOG' })
-    expect(openedIn('r3')(entries.slice(0, 7))).toBe('more')
-  })
-
   it('of a round after a handoff nothing goes on with by itself is its own', () => {
     const entries = [
       began('34', 'r2', 'in-2'),

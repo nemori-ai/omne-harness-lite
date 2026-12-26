@@ -3,7 +3,6 @@ import { goalStandingKey } from '@omne-harness/goal-cordis-contract/cordis'
 import type { GoalStandings } from '@omne-harness/goal-contract'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SupplyAnswer } from '@omne-harness/runtime-context-contract'
-import { residentsNow } from '@omne-harness/session-contract'
 import {
   DRIVEN_WORK_NEED,
   listedWorkContribution,
@@ -89,7 +88,7 @@ export const goalBlock = (ctx: Context, host: Pick<GoalHost, 'closedBy'>): Sessi
     if (standing?.kind !== 'read' || work.residents === undefined) return undefined
     const { examines: examining, has } = standing.value
     if (!examining && !has && work.creation.purpose !== EXAMINATION_PURPOSE) return null
-    const closed = await host.closedBy(ctx, access, residentsNow(work).residents, OF_GOALS)
+    const closed = await host.closedBy(ctx, access, work.residents, OF_GOALS)
     return closed === undefined ? undefined : { examining, closed }
   },
 })

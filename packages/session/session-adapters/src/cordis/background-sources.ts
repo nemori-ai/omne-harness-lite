@@ -88,12 +88,13 @@ const DECLARED: Readonly<Record<DerivedInputKind, InputSourceDeclaration>> = Obj
   'goes-on': GOES_ON_SOURCE,
 })
 
-/** The admission of a derived input is the declaration registered now, or null while it is not. */
+/** The admission of a derived input is the declaration registered now, or null while it is not. What goes on after a handoff is Session's own: a handoff waits for nobody. */
 export function createBackgroundDerivedInputs(
   sources: () => InputSources | undefined,
 ): SessionDerivedInputs {
   return Object.freeze({
     admission(kind: DerivedInputKind): DerivedAdmission | null {
+      if (kind === 'goes-on') return { declaration: GOES_ON_SOURCE, subject: SESSION }
       const found = sources()?.official(DECLARED[kind].name)
       return found?.kind === 'registered'
         ? { declaration: found.declaration, subject: SESSION }

@@ -1,4 +1,4 @@
-import type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts'
+import type { GoingOn, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
@@ -557,7 +557,7 @@ export type WorkSnapshot = Readonly<{
   awaitingPerson?: true
   compactionRequest?: SessionOperationId
   segment?: SessionSegment
-  inherited?: ResidentSet
+  adoptsAnew?: true
   handedOff?: SavedHandoff
   goingOn?: GoingOn
   spokenTitle?: string

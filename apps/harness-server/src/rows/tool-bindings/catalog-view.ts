@@ -2,12 +2,11 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PrincipalVerifier } from '@omne-harness/identity'
 import { tenantEquals, type Access } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
-import {
-  residentsNow,
-  type SessionAccess,
-  type SessionFailure,
-  type SessionId,
-  type WorkSnapshot,
+import type {
+  SessionAccess,
+  SessionFailure,
+  SessionId,
+  WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { declaredToolsOf } from '@omne-harness/session-adapters/cordis'
 import {
@@ -38,17 +37,8 @@ import { verifySessionWork } from '../tool-runtime/session-work.ts'
 
 type CatalogWork = Pick<
   WorkSnapshot,
-  | 'session'
-  | 'tenant'
-  | 'lifecycle'
-  | 'definition'
-  | 'residents'
-  | 'residentKeys'
-  | 'segments'
-  | 'inherited'
-  | 'frozen'
+  'session' | 'tenant' | 'lifecycle' | 'definition' | 'residents' | 'frozen'
 >
-type Kept = CatalogWork['residents']
 
 export type ReleaseCatalogViewPorts = Readonly<{
   verifier(): PrincipalVerifier | undefined
@@ -86,7 +76,7 @@ async function heldEntries(
   held: ReleaseCatalogViewPorts['held'],
   access: Access<unknown>,
   official: ReadonlySet<string>,
-  given: Kept,
+  given: CatalogWork['residents'],
 ): Promise<readonly Entry[] | undefined> {
   if (held === undefined) return []
   const turn = held.turn === undefined ? null : await held.turn(access)
@@ -118,8 +108,8 @@ async function heldEntries(
   return [...entries.values()]
 }
 
-function sourcedEntries(access: Access<unknown>, kept: Kept): readonly Entry[] {
-  return kept.flatMap(resident => {
+function sourcedEntries(access: Access<unknown>, work: CatalogWork): readonly Entry[] {
+  return work.residents.flatMap(resident => {
     if (resident.definition?.kind !== 'string') return []
     const definition = JSON.parse(resident.definition.value) as ToolDefinition
     const asset = { name: definition.name, adoption: definition.adoption }
@@ -203,19 +193,20 @@ export function createReleaseCatalogView(
           return unavailable('Session cannot disclose its current tool view')
         const release = ports.release()
         if (release.kind !== 'trusted') return unavailable('release unavailable')
-        const kept = residentsNow(work.ok).residents
-        const residents = new Set(kept.map(item => item.capability))
+        const residents = new Set(work.ok.residents.map(item => item.capability))
         // Every tool of the release, and every tool this tenant holds in force: what is lawful now, not what the definition names.
         const entries = releaseEntries(ports, release, residents)
         const official = new Set(release.manifest.entries.map(entry => entry.asset.name))
-        const held = await heldEntries(ports.held, access, official, kept)
+        const held = await heldEntries(ports.held, access, official, work.ok.residents)
         // Unread, a session whose residents are all of the release goes on with those; one that keeps another tool waits.
         if (
           held === undefined &&
-          kept.some(item => item.definition === undefined && !official.has(item.capability))
+          work.ok.residents.some(
+            item => item.definition === undefined && !official.has(item.capability),
+          )
         )
           return unavailable('what the tenant holds cannot be read')
-        entries.push(...(held ?? []), ...sourcedEntries(access, kept))
+        entries.push(...(held ?? []), ...sourcedEntries(access, work.ok))
         const identity = {
           tenant: access.tenant,
           session,

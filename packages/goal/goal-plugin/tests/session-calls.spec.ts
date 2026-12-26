@@ -116,10 +116,10 @@ describe('the history of a session, as goals read it', () => {
     })
   })
 
-  it('finds what a round is about over a handoff, and what the person said', async () => {
+  it('finds what a round was opened with, however far back, and what the person said', async () => {
     const calls = callsOver(HANDED_ON)
     const asked = { text: '写进 CHANGELOG' }
-    expect(await calls.opened({ ...AT, run: 'run-2' })).toEqual({
+    expect(await calls.opened({ ...AT, run: 'run-1' })).toEqual({
       kind: 'read',
       value: { since: '2', ...asked },
     })

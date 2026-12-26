@@ -1,7 +1,6 @@
 import type { EntryId, InputId, RunId } from './identity.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
-import type { HandoffBaton, ResidentSegment, ResidentTool, WorkSnapshot } from './values.ts'
-import type { ResidentAdoption } from './values.ts'
+import type { HandoffBaton, WorkSnapshot } from './values.ts'
 
 /** The session a work thread is at: which one it is, and the entry it begins with. Absent: the first one. */
 export type SessionSegment = Readonly<{ ordinal: number; from: EntryId }>
@@ -15,27 +14,11 @@ export type GoingOn = Readonly<{
   loop: SessionLoopSelection
 }>
 
-export type ResidentSet = Readonly<{
-  residents: readonly ResidentTool[]
-  residentKeys: ResidentAdoption['keys']
-  segments: readonly ResidentSegment[]
-}>
-
 export const segmentOf = (snapshot: Pick<WorkSnapshot, 'segment'>): number =>
   snapshot.segment?.ordinal ?? 1
 
 export const inSegment = (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string): boolean =>
   snapshot.segment === undefined || BigInt(entry) >= BigInt(snapshot.segment.from)
-
-/** The residents in force: those of the session, or until its first adoption those of the session before. */
-export const residentsNow = (
-  snapshot: Pick<WorkSnapshot, 'residents' | 'residentKeys' | 'segments' | 'inherited'>,
-): ResidentSet =>
-  snapshot.inherited ?? {
-    residents: snapshot.residents,
-    residentKeys: snapshot.residentKeys ?? [],
-    segments: snapshot.segments ?? [],
-  }
 
 export const handsOff = (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>): boolean =>
   snapshot.run.kind === 'active' && snapshot.handedOff?.run === snapshot.run.run
@@ -52,7 +35,7 @@ export function workOf(
 /** What belongs to the session and not to its work thread: each of these is answered when a session follows another. */
 type SessionField =
   | 'segment'
-  | 'inherited'
+  | 'adoptsAnew'
   | 'handedOff'
   | 'frozen'
   | 'definition'
@@ -132,13 +115,13 @@ type Next = { readonly [K in SessionField]: WorkSnapshot[K] | undefined }
 export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next {
   return {
     segment,
-    inherited: residentsNow(closed),
+    adoptsAnew: true,
     handedOff: undefined,
     frozen: null,
     definition: closed.definition,
-    residents: [],
-    residentKeys: [],
-    segments: undefined,
+    residents: closed.residents,
+    residentKeys: closed.residentKeys,
+    segments: closed.segments,
     run: closed.run,
     executions: closed.executions,
     handed: [],
@@ -163,4 +146,14 @@ export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next
     workspaceVisits: undefined,
     workspaceVisit: undefined,
   }
+}
+
+type Resident = Pick<WorkSnapshot, 'adoptsAnew' | 'residents' | 'residentKeys' | 'segments'>
+/** The first entry of what a session adopts puts an end to what is resident from the one before. */
+export function beginAdoption(draft: { -readonly [K in keyof Resident]: Resident[K] }): void {
+  if (draft.adoptsAnew !== true) return
+  delete draft.adoptsAnew
+  delete draft.residentKeys
+  delete draft.segments
+  draft.residents = []
 }
