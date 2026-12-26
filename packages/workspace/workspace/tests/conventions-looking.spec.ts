@@ -37,11 +37,13 @@ describe('what is declared', () => {
     expect(await directories(shop)).toEqual([
       {
         path: 'docs',
+        writtenIn: 'shared',
         standing: { kind: 'not-installed', convention: VAULT, isThere: true },
         stocked: null,
       },
       {
         path: 'gone',
+        writtenIn: 'shared',
         standing: { kind: 'not-installed', convention: VAULT, isThere: false },
         stocked: null,
       },
@@ -82,7 +84,7 @@ describe('what is declared', () => {
     shop.put('gone', { refused: 'is-link' })
     expect(await directories(shop)).toMatchObject([
       { path: 'gone', standing: { isThere: false } },
-      { path: 'src/cart.ts', standing: { isThere: false } },
+      { path: 'src/cart.ts', writtenIn: 'local', standing: { isThere: false } },
     ])
   })
 
@@ -103,7 +105,11 @@ describe('what is declared', () => {
   it('is not read from a link, and is told to nobody who may not be here', async () => {
     const shop = world(NOTES)
     shop.put(SHARED, { refused: 'is-link' })
-    expect(await directories(shop)).toEqual({ kind: 'unreadable', file: SHARED, reason: 'is-link' })
+    expect(await directories(shop)).toEqual({
+      kind: 'file-refused',
+      file: SHARED,
+      refused: 'is-link',
+    })
     expect(await shop.conventions.read(STRANGER, HERE, [])).toEqual({ kind: 'not-permitted' })
   })
 })
@@ -181,5 +187,25 @@ describe('what a directory looks like', () => {
     const odd: StockedConvention = { ...STOCKED, interpretation: { ...vault, signs } }
     shop.inStock([odd])
     expect((await here(shop, 'docs')).proposed).toEqual([])
+  })
+})
+
+describe('when there is very much of it', () => {
+  it('looks at so many of the declared directories, tells how many there are, and asks for few at once', async () => {
+    const all = Array.from({ length: 5_000 }, (_, at) => [`d${String(at).padStart(4, '0')}`, VAULT])
+    const shop = world({ [SHARED]: said(Object.fromEntries(all)) })
+    const { declared } = await here(shop)
+    if (declared.kind !== 'read') throw new Error(declared.kind)
+    expect(declared.total).toBe(5_000)
+    expect(declared.directories).toHaveLength(1_000)
+    expect(shop.looks()).toMatchObject({ all: 1_000, most: 32 })
+  })
+
+  it('leaves out none of the directories looked at', async () => {
+    const many = Array.from({ length: 300 }, (_, at) => `v${String(at)}`)
+    const shop = world(Object.fromEntries(many.map(path => [`${path}/.obsidian/app.json`, '{}'])))
+    shop.place(VAULT, one)
+    expect((await here(shop, ...many)).proposed).toHaveLength(300)
+    expect(shop.looks().most).toBeLessThanOrEqual(32)
   })
 })

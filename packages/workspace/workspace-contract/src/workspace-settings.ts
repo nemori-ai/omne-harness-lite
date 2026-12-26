@@ -1,11 +1,12 @@
 import {
+  createScanner,
   parseTree,
   printParseErrorCode,
   type Node,
   type ParseError,
   type ParseOptions,
 } from 'jsonc-parser'
-import type { RelativePath } from './files.ts'
+import type { FileRefusal, RelativePath } from './files.ts'
 
 export const SHARED_SETTINGS = '.omne/workspace.json' as RelativePath
 export const LOCAL_SETTINGS = '.omne.local/workspace.json' as RelativePath
@@ -17,12 +18,42 @@ export type UnreadableSettings = Readonly<{
   file: RelativePath
   reason: string
 }>
+/** The file is there, and is not read for what it is: a link, one of another name, one there is no right to. */
+export type RefusedSettings = Readonly<{
+  kind: 'file-refused'
+  file: RelativePath
+  refused: FileRefusal
+}>
 
 export type Written = Readonly<Record<string, unknown>>
 export class NotSettings extends Error {}
 
 const BYTE_ORDER_MARK = '\uFEFF'
 const COMMENTS_AND_TRAILING_COMMAS: ParseOptions = { allowTrailingComma: true }
+
+const DEEPEST = 100
+type SyntaxKinds = typeof import('jsonc-parser').SyntaxKind
+const OPENS: ReadonlySet<number> = new Set([
+  1 satisfies SyntaxKinds['OpenBraceToken'],
+  3 satisfies SyntaxKinds['OpenBracketToken'],
+])
+const CLOSES: ReadonlySet<number> = new Set([
+  2 satisfies SyntaxKinds['CloseBraceToken'],
+  4 satisfies SyntaxKinds['CloseBracketToken'],
+])
+const END = 17 satisfies SyntaxKinds['EOF']
+
+/** What reads the tree calls itself for each level, and has only so much room. */
+function isTooDeep(text: string): boolean {
+  const scanner = createScanner(text, true)
+  let depth = 0
+  for (let kind: number = scanner.scan(); kind !== END; kind = scanner.scan()) {
+    if (OPENS.has(kind)) depth += 1
+    if (CLOSES.has(kind)) depth -= 1
+    if (depth > DEEPEST) return true
+  }
+  return false
+}
 
 const lineAt = (text: string, offset: number): number => text.slice(0, offset).split('\n').length
 
@@ -31,6 +62,8 @@ export type SettingsTree = Readonly<{ start: number; root: Node }>
 /** The tree of a settings text; its offsets count from `start`, past a byte order mark. */
 export function settingsTree(text: string): SettingsTree {
   const start = text.startsWith(BYTE_ORDER_MARK) ? 1 : 0
+  if (isTooDeep(text.slice(start)))
+    throw new NotSettings(`it goes more than ${String(DEEPEST)} levels deep`)
   const errors: ParseError[] = []
   const root = parseTree(text.slice(start), errors, COMMENTS_AND_TRAILING_COMMAS)
   const [first] = errors

@@ -758,6 +758,15 @@ declare const conventionHere: {
                 readonly kind: 'text';
             };
         };
+        readonly writtenIn: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "shared",
+                    "local"
+                ];
+            };
+        };
         readonly standing: {
             rule: {
                 readonly kind: 'one-of';
@@ -972,6 +981,15 @@ declare const conventionsHere: {
                                                     readonly kind: 'text';
                                                 };
                                             };
+                                            readonly writtenIn: {
+                                                rule: {
+                                                    readonly kind: 'literal';
+                                                    readonly values: readonly [
+                                                        "shared",
+                                                        "local"
+                                                    ];
+                                                };
+                                            };
                                             readonly standing: {
                                                 rule: {
                                                     readonly kind: 'one-of';
@@ -1104,6 +1122,11 @@ declare const conventionsHere: {
                                     };
                                 };
                             };
+                            readonly total: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
                         };
                     },
                     {
@@ -1125,6 +1148,29 @@ declare const conventionsHere: {
                             readonly reason: {
                                 readonly rule: {
                                     readonly kind: 'string';
+                                };
+                            };
+                        };
+                    },
+                    {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly kind: {
+                                rule: {
+                                    readonly kind: 'literal';
+                                    readonly values: readonly [
+                                        "file-refused"
+                                    ];
+                                };
+                            };
+                            readonly file: {
+                                readonly rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly refused: {
+                                readonly rule: {
+                                    readonly kind: 'text';
                                 };
                             };
                         };
@@ -2315,6 +2361,10 @@ export declare const workspaceProtocol: {
                         readonly kind: "unreadable";
                         readonly reason: string;
                     } | {
+                        readonly file: string;
+                        readonly kind: "file-refused";
+                        readonly refused: string;
+                    } | {
                         readonly directories: readonly {
                             readonly convention: string;
                             readonly path: string;
@@ -2338,8 +2388,10 @@ export declare const workspaceProtocol: {
                                 readonly kind: "uninterpreted";
                                 readonly reason: string;
                             };
+                            readonly writtenIn: "local" | "shared";
                         }[];
                         readonly kind: "read";
+                        readonly total: number;
                     };
                     readonly proposed: readonly {
                         readonly convention: string;
@@ -2357,6 +2409,9 @@ export declare const workspaceProtocol: {
                 } | {
                     readonly reason: string;
                     readonly what: "instance";
+                }>;
+                readonly invalid: import("@omne-harness/public-contract").Codec<{
+                    readonly reason: string;
                 }>;
                 readonly "basis-unavailable": true;
                 readonly denied: true;
@@ -2377,6 +2432,10 @@ export declare const workspaceProtocol: {
         readonly 'declare-convention': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly aside: readonly {
+                        readonly id: string;
+                        readonly what: "leftover" | "overwritten";
+                    }[];
                     readonly changed: boolean;
                 }>;
                 readonly 'not-committed': import("@omne-harness/public-contract").Codec<{
@@ -2384,12 +2443,23 @@ export declare const workspaceProtocol: {
                     readonly reason: "denied" | "disabled" | "held-other" | "not-stocked" | "other-version" | "refused" | "unavailable";
                     readonly why: "not-installed";
                 } | {
+                    readonly aside: readonly {
+                        readonly id: string;
+                        readonly what: "leftover" | "overwritten";
+                    }[];
                     readonly because: {
                         readonly file: string;
                         readonly kind: "unreadable";
                         readonly reason: string;
                     } | {
+                        readonly file: string;
+                        readonly kind: "file-refused";
+                        readonly refused: string;
+                    } | {
                         readonly kind: "conflict" | "overridden" | "unavailable";
+                    } | {
+                        readonly file: string;
+                        readonly kind: "not-editable";
                     } | {
                         readonly kind: "refused";
                         readonly reason: string;
@@ -2434,6 +2504,7 @@ export declare const workspaceProtocol: {
             readonly countsAsAccess: true;
             readonly since: 4;
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly act: "follow" | "not-here" | "withdraw";
                 readonly convention: string;
                 readonly install: {
                     readonly plugin: string;
@@ -2453,8 +2524,18 @@ export declare const workspaceProtocol: {
         readonly 'query-declare-convention': {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
-                    readonly kind: "declared" | "unknown";
+                    readonly aside: readonly {
+                        readonly id: string;
+                        readonly what: "leftover" | "overwritten";
+                    }[];
+                    readonly kind: "declared";
                 } | {
+                    readonly kind: "unknown";
+                } | {
+                    readonly aside: readonly {
+                        readonly id: string;
+                        readonly what: "leftover" | "overwritten";
+                    }[];
                     readonly isInstalled: boolean | null;
                     readonly kind: "not-declared";
                 }>;
@@ -2477,6 +2558,7 @@ export declare const workspaceProtocol: {
             readonly countsAsAccess: true;
             readonly since: 4;
             readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly act: "follow" | "not-here" | "withdraw";
                 readonly convention: string;
                 readonly install: {
                     readonly plugin: string;

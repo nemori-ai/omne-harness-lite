@@ -24,6 +24,7 @@ const SHARED = '.omne/workspace.json'
 const BEFORE = '{\n  // how a copy is checked\n  "copies": { "check": "true" }\n}\n'
 const AFTER =
   '{\n  // how a copy is checked\n  "copies": { "check": "true" },\n  "conventions": {\n    "docs": "recipe-box"\n  }\n}\n'
+const TAKEN_BACK = AFTER.replace('\n    "docs": "recipe-box"', '')
 const plugin = {
   schema: 1,
   name: NAME,
@@ -129,7 +130,7 @@ it(
 
       const offered = await reading(client, at)
       expect(offered).toEqual({
-        declared: { kind: 'read', directories: [] },
+        declared: { kind: 'read', directories: [], total: 0 },
         proposed: [
           {
             path: 'docs',
@@ -147,25 +148,27 @@ it(
         ...at,
         path: 'docs',
         operation: operation(),
+        act: 'follow',
         convention: NAME,
         into: 'shared',
         install: proposal!.from,
       } as const
       const declared = await client['declare-convention'](press)
-      expect(declared).toEqual({ outcome: 'succeeded', body: { changed: true } })
+      expect(declared).toEqual({ outcome: 'succeeded', body: { changed: true, aside: [] } })
       expect(readFileSync(join(root(), SHARED), 'utf8')).toBe(AFTER)
       expect(git('status', '--porcelain').trim()).toBe(`M ${SHARED}`)
       await watch.after(opened, 'the declaration')
       expect(await untilStanding(client, at, 'in-effect')).toEqual({
         path: 'docs',
         convention: NAME,
+        writtenIn: 'shared',
         standing: { kind: 'in-effect', isThere: true, title: '菜谱' },
       })
       expect((await reading(client, at)).proposed).toEqual([])
       expect(await client['declare-convention'](press)).toMatchObject({ outcome: 'succeeded' })
       expect(await client['query-declare-convention'](press)).toEqual({
         outcome: 'succeeded',
-        body: { kind: 'declared' },
+        body: { kind: 'declared', aside: [] },
       })
       const wanted = async () => {
         const listed = await plugins['list-wanted']({ tenant: at.tenant, side: 'client' })
@@ -191,11 +194,25 @@ it(
       const again = { ...press, operation: operation() }
       expect(await client['declare-convention'](again)).toEqual({
         outcome: 'succeeded',
-        body: { changed: false },
+        body: { changed: false, aside: [] },
       })
       await untilStanding(client, at, 'in-effect')
       expect(await wanted()).toContain(NAME)
       expect(readFileSync(join(root(), SHARED), 'utf8')).toBe(AFTER)
+
+      const undo = async (
+        how: Readonly<{ act: 'withdraw' | 'not-here'; into: 'shared' | 'local' }>,
+      ) => client['declare-convention']({ ...press, ...how, install: null, operation: operation() })
+      const changed = { outcome: 'succeeded', body: { changed: true, aside: [] } }
+      expect(await undo({ act: 'not-here', into: 'local' })).toEqual(changed)
+      expect(readFileSync(join(root(), SHARED), 'utf8')).toBe(AFTER)
+      expect(await reading(client, at)).toMatchObject({
+        declared: { directories: [] },
+        proposed: [{ path: 'docs', from: null }],
+      })
+      expect(await undo({ act: 'withdraw', into: 'shared' })).toEqual(changed)
+      expect(readFileSync(join(root(), SHARED), 'utf8')).toBe(TAKEN_BACK)
+      expect(await wanted()).toContain(NAME)
     })
     expect(exitCode).toBe(0)
   },

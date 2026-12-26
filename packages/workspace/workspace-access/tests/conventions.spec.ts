@@ -24,21 +24,24 @@ const declaration = {
   ...AT,
   path: 'docs',
   operation: { id: 'c-1', atMs: 7 },
+  act: 'follow',
   convention,
   into: 'shared',
   install: from,
 }
+const aside = [{ what: 'overwritten', id: 'kept-1' }] as const
 
 it('tells what is declared and what a directory looks like, and nothing of what an agent is told', async () => {
   const w = world()
   const here = (
     standing: ConventionHere['standing'],
     of: StockedConvention | null = null,
-  ): ConventionHere => ({ path, standing, stocked: of })
+  ): ConventionHere => ({ path, writtenIn: 'local', standing, stocked: of })
   w.said.read = {
     kind: 'read',
     declared: {
       kind: 'read',
+      total: 1_004,
       directories: [
         here({ kind: 'in-effect', convention, isThere: true, interpretation }),
         here({ kind: 'not-installed', convention, isThere: true }, stocked),
@@ -58,12 +61,13 @@ it('tells what is declared and what a directory looks like, and nothing of what 
     body: {
       declared: {
         kind: 'read',
+        total: 1_004,
         directories: [
           { kind: 'in-effect', isThere: true, title },
           { kind: 'not-installed', isThere: true, stocked: { ...from, title, standing: 'absent' } },
           { kind: 'conflict', by: ['a', 'b'] },
           { kind: 'uninterpreted', reason: 'undeclared' },
-        ].map(standing => ({ path, convention, standing })),
+        ].map(standing => ({ path, convention, writtenIn: 'local', standing })),
       },
       proposed: [
         { ...proposed, offer: '按 Obsidian 库 看', from: null },
@@ -74,18 +78,22 @@ it('tells what is declared and what a directory looks like, and nothing of what 
   expect(w.said.asked).toEqual([
     ['read', expect.anything(), expect.objectContaining({ instance: AT.instance }), ['docs', '.']],
   ])
-  const unreadable = { kind: 'unreadable', file, reason: 'line 1' } as const
-  w.said.read = { kind: 'read', declared: unreadable, proposed: [] }
-  expect(await w.call('read-conventions', { ...AT, lookedAt: [] })).toEqual({
-    outcome: 'succeeded',
-    body: { declared: unreadable, proposed: [] },
-  })
+  for (const declared of [
+    { kind: 'unreadable', file, reason: 'line 1' },
+    { kind: 'file-refused', file, refused: 'no-access' },
+  ] as const) {
+    w.said.read = { kind: 'read', declared, proposed: [] }
+    expect(await w.call('read-conventions', { ...AT, lookedAt: [] })).toEqual({
+      outcome: 'succeeded',
+      body: { declared, proposed: [] },
+    })
+  }
 })
 
 it.each<readonly [DeclareAnswer, object]>([
   [
-    { kind: 'declared', changed: false },
-    { outcome: 'succeeded', body: { changed: false } },
+    { kind: 'declared', changed: false, aside },
+    { outcome: 'succeeded', body: { changed: false, aside } },
   ],
   [
     { kind: 'not-installed', reason: 'disabled', detail: null },
@@ -97,16 +105,18 @@ it.each<readonly [DeclareAnswer, object]>([
       { kind: 'overridden' },
       { kind: 'unavailable' },
       { kind: 'unreadable', file, reason: 'line 1' },
+      { kind: 'file-refused', file, refused: 'shared' },
+      { kind: 'not-editable', file },
       { kind: 'refused', reason: 'is-link' },
       { kind: 'full', room: { what: 'disk' } },
     ] as const
   ).map(
     why =>
       [
-        { kind: 'not-declared', why, isInstalled: true },
+        { kind: 'not-declared', why, isInstalled: true, aside },
         {
           outcome: 'not-committed',
-          body: { why: 'not-declared', isInstalled: true, because: why },
+          body: { why: 'not-declared', isInstalled: true, because: why, aside },
         },
       ] as const,
   ),
@@ -135,17 +145,20 @@ it.each<readonly [DeclareAnswer, object]>([
       expect.anything(),
       expect.objectContaining({ instance: AT.instance, path: 'docs' }),
       declaration.operation,
-      { convention, into: 'shared', install: from },
+      { act: 'follow', convention, into: 'shared', install: from },
     ],
   ])
 })
 
 it.each<readonly [DeclareFate, object]>([
-  [{ kind: 'declared' }, { outcome: 'succeeded', body: { kind: 'declared' } }],
+  [
+    { kind: 'declared', aside },
+    { outcome: 'succeeded', body: { kind: 'declared', aside } },
+  ],
   [{ kind: 'unknown' }, { outcome: 'succeeded', body: { kind: 'unknown' } }],
   [
-    { kind: 'not-declared', isInstalled: true },
-    { outcome: 'succeeded', body: { kind: 'not-declared', isInstalled: true } },
+    { kind: 'not-declared', isInstalled: true, aside },
+    { outcome: 'succeeded', body: { kind: 'not-declared', isInstalled: true, aside } },
   ],
   [{ kind: 'not-permitted' }, { outcome: 'denied' }],
 ])('answers what became of one: %j', async (fate, answer) => {
@@ -170,4 +183,38 @@ it('refuses a name that is none before the domain is asked, and never takes a th
     ['read-conventions', { ...AT, lookedAt: [] }],
   ] as const)
     expect(await w.call(name, body)).toEqual({ outcome: 'basis-unavailable' })
+})
+
+it.each([
+  [{ act: 'withdraw', into: 'shared' }],
+  [{ act: 'withdraw', into: 'local' }],
+  [{ act: 'not-here', into: 'local' }],
+])('passes on that one is taken back: %j', async how => {
+  const w = world()
+  w.said.declared = { kind: 'declared', changed: true, aside: [] }
+  const body = { ...declaration, ...how, install: null }
+  expect(await w.call('declare-convention', body)).toMatchObject({ outcome: 'succeeded' })
+  expect(w.said.asked[0]).toMatchObject({ 4: { ...how, convention, install: null } })
+})
+
+it.each([
+  [{ act: 'withdraw', into: 'shared', install: from }],
+  [{ act: 'not-here', into: 'shared', install: null }],
+])('refuses what makes no sense together: %j', async how => {
+  const w = world()
+  expect(await w.call('declare-convention', { ...declaration, ...how })).toEqual({
+    outcome: 'invalid',
+    body: { reason: 'bad-request' },
+  })
+  expect(w.said.asked).toEqual([])
+})
+
+it('refuses more directories than it looks at, and leaves out none of them in silence', async () => {
+  const w = world()
+  const lookedAt = Array.from({ length: 201 }, (_, each) => `d${String(each)}`)
+  expect(await w.call('read-conventions', { ...AT, lookedAt })).toEqual({
+    outcome: 'invalid',
+    body: { reason: 'too-many' },
+  })
+  expect(w.said.asked).toEqual([])
 })

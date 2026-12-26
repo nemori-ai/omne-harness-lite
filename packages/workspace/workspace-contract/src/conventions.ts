@@ -18,7 +18,11 @@ export const conventionName = (text: unknown): ConventionName | null =>
 
 export const CODE_CONVENTION = 'code' as ConventionName
 
-export type DeclaredConvention = Readonly<{ path: RelativePath; convention: ConventionName }>
+export type DeclaredConvention = Readonly<{
+  path: RelativePath
+  convention: ConventionName
+  writtenIn: 'shared' | 'local'
+}>
 export type Declarations =
   | Readonly<{ kind: 'read'; declared: readonly DeclaredConvention[] }>
   | UnreadableSettings
@@ -49,9 +53,15 @@ const byPath = (left: DeclaredConvention, right: DeclaredConvention): number =>
 export function readDeclarations(files: SettingsTexts): Declarations {
   const read = readBoth(files, conventionsIn)
   if (read.kind === 'unreadable') return read
-  const said = new Map([...(read.shared ?? []), ...(read.local ?? [])])
-  const declared = [...said].flatMap(([path, convention]) =>
-    convention === null ? [] : [{ path, convention }],
+  const said = new Map(
+    (['shared', 'local'] as const).flatMap(writtenIn =>
+      [...(read[writtenIn] ?? [])].map(
+        ([path, convention]) => [path, { path, convention, writtenIn }] as const,
+      ),
+    ),
+  )
+  const declared = [...said.values()].flatMap(({ convention, ...each }) =>
+    convention === null ? [] : [{ ...each, convention }],
   )
   return { kind: 'read', declared: declared.sort(byPath) }
 }
@@ -59,14 +69,14 @@ export function readDeclarations(files: SettingsTexts): Declarations {
 const holds = (directory: RelativePath, path: RelativePath): boolean =>
   directory === ROOT_PATH || directory === path || path.startsWith(`${directory}/`)
 
-export function declarationOver(
-  declared: readonly DeclaredConvention[],
+export function declarationOver<D extends Pick<DeclaredConvention, 'path'>>(
+  declared: readonly D[],
   path: RelativePath,
-): DeclaredConvention | null {
-  const depth = (each: DeclaredConvention) => (each.path === ROOT_PATH ? 0 : each.path.length)
+): D | null {
+  const depth = (each: D) => (each.path === ROOT_PATH ? 0 : each.path.length)
   return declared
     .filter(each => holds(each.path, path))
-    .reduce<DeclaredConvention | null>(
+    .reduce<D | null>(
       (nearest, each) => (nearest === null || depth(each) > depth(nearest) ? each : nearest),
       null,
     )

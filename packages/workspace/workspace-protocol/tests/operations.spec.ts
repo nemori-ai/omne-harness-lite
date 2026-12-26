@@ -488,35 +488,48 @@ describe('the conventions of directories', () => {
       },
       { kind: 'conflict', by: ['a', 'b'] },
       { kind: 'uninterpreted', reason: 'undeclared' },
-    ].map(standing => ({ ...named, standing }))
+    ].map(standing => ({ ...named, writtenIn: 'shared', standing }))
     const proposal = { ...named, title: 'Obsidian 库', offer: '按知识库看' }
     expectRoundTrip(outcomes.succeeded, {
-      declared: { kind: 'read', directories },
+      declared: { kind: 'read', directories, total: 2_000 },
       proposed: [
         { ...proposal, from: null },
         { ...proposal, from },
       ],
     })
-    expectRoundTrip(outcomes.succeeded, {
-      declared: { kind: 'unreadable', file: '.omne/workspace.json', reason: 'line 1' },
-      proposed: [],
-    })
+    for (const declared of [
+      { kind: 'unreadable', file: '.omne/workspace.json', reason: 'line 1' },
+      { kind: 'file-refused', file: '.omne/workspace.json', refused: 'is-link' },
+    ])
+      expectRoundTrip(outcomes.succeeded, { declared, proposed: [] })
   })
+
+  const aside = [
+    { what: 'overwritten', id: 'kept-1' },
+    { what: 'leftover', id: 'kept-2' },
+  ]
 
   it('declares one, a plugin first where one is needed, and says at which step it stopped', () => {
     const { body, outcomes, since } = operations['declare-convention']
     expect(since).toBe(4)
     const operation = { id: 'c-1', atMs: 7 }
     const asked = { ...on, path: 'docs', operation, convention: 'obsidian-vault' }
-    expectRoundTrip(body, { ...asked, into: 'shared', install: null })
-    expectRoundTrip(body, { ...asked, into: 'local', install: from })
-    expect(readSample(body, { ...asked, into: 'elsewhere', install: null }).ok).toBe(false)
-    expectRoundTrip(outcomes.succeeded, { changed: true })
+    expectRoundTrip(body, { ...asked, act: 'follow', into: 'shared', install: from })
+    expectRoundTrip(body, { ...asked, act: 'withdraw', into: 'shared', install: null })
+    expectRoundTrip(body, { ...asked, act: 'not-here', into: 'local', install: null })
+    for (const odd of [
+      { act: 'follow', into: 'elsewhere' },
+      { act: 'forget', into: 'local' },
+    ])
+      expect(readSample(body, { ...asked, ...odd, install: null }).ok).toBe(false)
+    expectRoundTrip(outcomes.succeeded, { changed: true, aside })
     const because = [
       { kind: 'conflict' },
       { kind: 'overridden' },
       { kind: 'unavailable' },
       { kind: 'unreadable', file: '.omne/workspace.json', reason: 'line 1' },
+      { kind: 'file-refused', file: '.omne/workspace.json', refused: 'shared' },
+      { kind: 'not-editable', file: '.omne/workspace.json' },
       { kind: 'refused', reason: 'is-link' },
       { kind: 'full', room: { what: 'disk' } },
     ]
@@ -525,6 +538,7 @@ describe('the conventions of directories', () => {
         why: 'not-declared',
         isInstalled: true,
         because: each,
+        aside,
       })
     for (const why of [
       { why: 'not-installed', reason: 'disabled', detail: null },
@@ -540,10 +554,10 @@ describe('the conventions of directories', () => {
     expect(since).toBe(4)
     expect(body).toBe(operations['declare-convention'].body)
     for (const fate of [
-      { kind: 'declared' },
+      { kind: 'declared', aside },
       { kind: 'unknown' },
-      { kind: 'not-declared', isInstalled: true },
-      { kind: 'not-declared', isInstalled: null },
+      { kind: 'not-declared', isInstalled: true, aside: [] },
+      { kind: 'not-declared', isInstalled: null, aside },
     ])
       expectRoundTrip(outcomes.succeeded, fate)
   })

@@ -3,7 +3,7 @@
     "1": "sha256:6d692bc85b2e3942c6bd15f9f3a1baad4e61a9ea7399f167de19d5a21118766a",
     "2": "sha256:42debe6ce600b86c8f5b3796cefa9d5ecc898f5efc04b5efee2631b0d7400188",
     "3": "sha256:aceba7ebe2ce757b980435bd4d07af1a6ee89f0a4d27ee4999b3b174a70720bc",
-    "4": "sha256:6c4cdfd8602ec2193a56e8cbac433114031e98b3c678256bbe7e64c6c5dd5d07"
+    "4": "sha256:140822a405cc9f526e2c13f16a2167d036ab0ceaffd90641ce28e0a0a3e75da0"
   },
   "major": 1,
   "name": "workspace",
@@ -319,6 +319,16 @@
       "declare-convention": {
         "body": {
           "fields": {
+            "act": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "follow",
+                  "withdraw",
+                  "not-here"
+                ]
+              }
+            },
             "convention": {
               "rule": {
                 "kind": "text"
@@ -460,6 +470,30 @@
               },
               {
                 "fields": {
+                  "aside": {
+                    "rule": {
+                      "item": {
+                        "fields": {
+                          "id": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "what": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": [
+                                "overwritten",
+                                "leftover"
+                              ]
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "kind": "array"
+                    }
+                  },
                   "because": {
                     "rule": {
                       "kind": "one-of",
@@ -497,6 +531,47 @@
                             "reason": {
                               "rule": {
                                 "kind": "string"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        {
+                          "fields": {
+                            "file": {
+                              "rule": {
+                                "kind": "string"
+                              }
+                            },
+                            "kind": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "file-refused"
+                                ]
+                              }
+                            },
+                            "refused": {
+                              "rule": {
+                                "kind": "text"
+                              }
+                            }
+                          },
+                          "kind": "object"
+                        },
+                        {
+                          "fields": {
+                            "file": {
+                              "rule": {
+                                "kind": "string"
+                              }
+                            },
+                            "kind": {
+                              "rule": {
+                                "kind": "literal",
+                                "values": [
+                                  "not-editable"
+                                ]
                               }
                             }
                           },
@@ -685,6 +760,30 @@
           "protocol-rejected": true,
           "succeeded": {
             "fields": {
+              "aside": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "id": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "what": {
+                        "rule": {
+                          "kind": "literal",
+                          "values": [
+                            "overwritten",
+                            "leftover"
+                          ]
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              },
               "changed": {
                 "rule": {
                   "kind": "boolean"
@@ -2624,6 +2723,16 @@
       "query-declare-convention": {
         "body": {
           "fields": {
+            "act": {
+              "rule": {
+                "kind": "literal",
+                "values": [
+                  "follow",
+                  "withdraw",
+                  "not-here"
+                ]
+              }
+            },
             "convention": {
               "rule": {
                 "kind": "text"
@@ -2762,11 +2871,47 @@
             "rules": [
               {
                 "fields": {
+                  "aside": {
+                    "rule": {
+                      "item": {
+                        "fields": {
+                          "id": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "what": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": [
+                                "overwritten",
+                                "leftover"
+                              ]
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "kind": "array"
+                    }
+                  },
                   "kind": {
                     "rule": {
                       "kind": "literal",
                       "values": [
-                        "declared",
+                        "declared"
+                      ]
+                    }
+                  }
+                },
+                "kind": "object"
+              },
+              {
+                "fields": {
+                  "kind": {
+                    "rule": {
+                      "kind": "literal",
+                      "values": [
                         "unknown"
                       ]
                     }
@@ -2776,6 +2921,30 @@
               },
               {
                 "fields": {
+                  "aside": {
+                    "rule": {
+                      "item": {
+                        "fields": {
+                          "id": {
+                            "rule": {
+                              "kind": "text"
+                            }
+                          },
+                          "what": {
+                            "rule": {
+                              "kind": "literal",
+                              "values": [
+                                "overwritten",
+                                "leftover"
+                              ]
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      },
+                      "kind": "array"
+                    }
+                  },
                   "isInstalled": {
                     "rule": {
                       "kind": "one-of",
@@ -3812,6 +3981,16 @@
         "outcomes": {
           "basis-unavailable": true,
           "denied": true,
+          "invalid": {
+            "fields": {
+              "reason": {
+                "rule": {
+                  "kind": "text"
+                }
+              }
+            },
+            "kind": "object"
+          },
           "not-found": {
             "kind": "one-of",
             "rules": [
@@ -3998,6 +4177,15 @@
                                       }
                                     ]
                                   }
+                                },
+                                "writtenIn": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "shared",
+                                      "local"
+                                    ]
+                                  }
                                 }
                               },
                               "kind": "object"
@@ -4011,6 +4199,11 @@
                             "values": [
                               "read"
                             ]
+                          }
+                        },
+                        "total": {
+                          "rule": {
+                            "kind": "count"
                           }
                         }
                       },
@@ -4034,6 +4227,29 @@
                         "reason": {
                           "rule": {
                             "kind": "string"
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "file": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "file-refused"
+                            ]
+                          }
+                        },
+                        "refused": {
+                          "rule": {
+                            "kind": "text"
                           }
                         }
                       },

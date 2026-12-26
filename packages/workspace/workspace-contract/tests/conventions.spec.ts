@@ -22,10 +22,14 @@ const LOCAL = '.omne.local/workspace.json'
 const said = (conventions: unknown) => JSON.stringify({ conventions })
 const at = (path: string) => relativePath(path)!
 const named = (name: string) => conventionName(name)!
-const declared = (all: Readonly<Record<string, string>>): readonly DeclaredConvention[] =>
+const declared = (
+  all: Readonly<Record<string, string>>,
+  locally: readonly string[] = [],
+): readonly DeclaredConvention[] =>
   Object.entries(all).map(([path, convention]) => ({
     path: at(path),
     convention: named(convention),
+    writtenIn: locally.includes(path) ? 'local' : 'shared',
   }))
 
 it.each(['code', 'obsidian-vault', 'a', 'x1-'])('%j names a convention', name => {
@@ -45,11 +49,10 @@ describe('what two files declare', () => {
     const local = said({ docs: null, notes: 'obsidian-vault', '.': 'file-drive' })
     expect(readDeclarations({ shared, local })).toEqual({
       kind: 'read',
-      declared: declared({
-        '.': 'file-drive',
-        'docs/files': 'file-drive',
-        notes: 'obsidian-vault',
-      }),
+      declared: declared(
+        { '.': 'file-drive', 'docs/files': 'file-drive', notes: 'obsidian-vault' },
+        ['.', 'notes'],
+      ),
     })
   })
 

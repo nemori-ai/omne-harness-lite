@@ -7,10 +7,11 @@ import type {
   InstanceAt,
   NoRoom,
   NotReached,
+  PutAside,
   WriteName,
   WriteRefusal,
 } from './file-writes.ts'
-import type { UnreadableSettings } from './workspace-settings.ts'
+import type { RefusedSettings, UnreadableSettings } from './workspace-settings.ts'
 
 /** How a plugin the deployment came with stands for the tenant. `other`: they hold something else of its name. */
 export type StockStanding = 'absent' | 'held' | 'disabled' | 'other'
@@ -56,6 +57,7 @@ export interface Interpretations {
 
 export type ConventionHere = Readonly<{
   path: RelativePath
+  writtenIn: SettingsFile
   standing: Exclude<ConventionStanding, { kind: 'code' | 'undeclared' }>
   stocked: StockedConvention | null
 }>
@@ -70,34 +72,47 @@ export type ConventionProposal = Readonly<{
 
 export type ConventionsHere = Readonly<{
   kind: 'read'
-  declared: Readonly<{ kind: 'read'; directories: readonly ConventionHere[] }> | UnreadableSettings
+  declared:
+    | Readonly<{ kind: 'read'; directories: readonly ConventionHere[]; total: number }>
+    | UnreadableSettings
+    | RefusedSettings
   proposed: readonly ConventionProposal[]
 }>
 
-export const CONVENTION_BOUNDS = Object.freeze({ directories: 200 })
+export const CONVENTION_BOUNDS = Object.freeze({ lookedAt: 200, declared: 1_000 })
 
 export type SettingsFile = 'shared' | 'local'
 
-/** `install`: what has to be there first. Without it nothing is declared. */
-export type DeclareAsked = Readonly<{
-  convention: ConventionName
-  into: SettingsFile
-  install: PluginNamed | null
-}>
+/** `install`: what has to be there first. `withdraw` takes the entry out of the file; `not-here` leaves the shared one and says on this machine that nothing is said. */
+export type DeclareAsked = Readonly<{ convention: ConventionName }> &
+  (
+    | Readonly<{ act: 'follow'; into: SettingsFile; install: PluginNamed | null }>
+    | Readonly<{ act: 'withdraw'; into: SettingsFile; install: null }>
+    | Readonly<{ act: 'not-here'; into: 'local'; install: null }>
+  )
+
+/** What another wrote at the same moment and was put away for it, by the names it is read by. */
+export type KeptAside = Readonly<{ what: keyof PutAside; id: string }>
 
 export type NotDeclaredReason =
   | Readonly<{ kind: 'conflict' }>
-  | Readonly<{ kind: 'unreadable'; file: RelativePath; reason: string }>
-  /** What is written on this machine goes before the shared file and says something else. */
+  | UnreadableSettings
+  | RefusedSettings
+  | Readonly<{ kind: 'not-editable'; file: RelativePath }>
   | Readonly<{ kind: 'overridden' }>
   | Readonly<{ kind: 'refused'; reason: WriteRefusal | 'absent' | 'asked-before' }>
   | Readonly<{ kind: 'full'; room: NoRoom }>
   | Readonly<{ kind: 'unavailable' }>
 
 export type DeclareAnswer =
-  | Readonly<{ kind: 'declared'; changed: boolean }>
+  | Readonly<{ kind: 'declared'; changed: boolean; aside: readonly KeptAside[] }>
   | Extract<Installed, { kind: 'not-installed' }>
-  | Readonly<{ kind: 'not-declared'; why: NotDeclaredReason; isInstalled: boolean }>
+  | Readonly<{
+      kind: 'not-declared'
+      why: NotDeclaredReason
+      isInstalled: boolean
+      aside: readonly KeptAside[]
+    }>
   | Readonly<{ kind: 'unknown'; step: 'install' | 'declare' }>
   | Forgotten
   | Ahead
@@ -105,8 +120,12 @@ export type DeclareAnswer =
 
 /** Once it says that it is not declared, that declaration is not made later either. */
 export type DeclareFate =
-  | Readonly<{ kind: 'declared' }>
-  | Readonly<{ kind: 'not-declared'; isInstalled: boolean | null }>
+  | Readonly<{ kind: 'declared'; aside: readonly KeptAside[] }>
+  | Readonly<{
+      kind: 'not-declared'
+      isInstalled: boolean | null
+      aside: readonly KeptAside[]
+    }>
   | Readonly<{ kind: 'unknown' }>
   | NotReached
 

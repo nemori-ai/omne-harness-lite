@@ -18,8 +18,11 @@ import {
   type StockedConvention,
 } from '@omne-harness/workspace-contract'
 import { rootOf, type Root } from '../instance-place.ts'
+import { turns } from '../turns.ts'
 import type { ConventionsDependencies } from './dependencies.ts'
-import { readBothTexts } from './settings-files.ts'
+import { readBothSettings } from './settings-files.ts'
+
+const LOOKS_AT_ONCE = 32
 
 type Candidate = Omit<ConventionProposal, 'path'>
 
@@ -34,8 +37,9 @@ export function createLooking<P>({
   interpretations,
   stock,
 }: ConventionsDependencies<P>) {
+  const inTurn = turns(LOOKS_AT_ONCE)
   const isThere = (root: Root, path: RelativePath, kind?: 'directory'): Promise<boolean> =>
-    contents.stat({ ...root, path }).then(
+    inTurn(() => contents.stat({ ...root, path })).then(
       looked => looked.kind === 'read' && (kind === undefined || looked.value.kind === kind),
       () => false,
     )
@@ -52,13 +56,18 @@ export function createLooking<P>({
     stocked: readonly StockedConvention[],
   ): Promise<readonly ConventionHere[]> {
     return Promise.all(
-      declared.map(async ({ path, convention }) => {
+      declared.map(async ({ path, convention, writtenIn }) => {
         const said = { convention, isThere: await isThere(root, path, 'directory') }
         const standing = conventionStanding({ kind: 'declared', ...said }, name =>
           interpretations.presentFor(tenant, name),
         ) as ConventionHere['standing']
         const from = stocked.find(each => each.convention === convention) ?? null
-        return { path, standing, stocked: standing.kind === 'not-installed' ? from : null }
+        return {
+          path,
+          writtenIn,
+          standing,
+          stocked: standing.kind === 'not-installed' ? from : null,
+        }
       }),
     )
   }
@@ -115,18 +124,24 @@ export function createLooking<P>({
     const place = await rootOf(instances, access, at)
     if (place.kind !== 'root') return place
     const { root } = place
-    const [read, stocked] = await Promise.all([readBothTexts(contents, root), stockedNow(access)])
-    if (read.kind === 'unreadable') return { kind: 'read', declared: read, proposed: [] }
-    if (read.kind !== 'texts') return read
-    const said = readDeclarations(read.texts)
+    const [read, stocked] = await Promise.all([
+      readBothSettings(contents, root),
+      stockedNow(access),
+    ])
+    if (read.kind === 'unreadable' || read.kind === 'file-refused')
+      return { kind: 'read', declared: read, proposed: [] }
+    if (read.kind !== 'both') return read
+    const said = readDeclarations({ shared: read.shared.text, local: read.local.text })
     if (said.kind === 'unreadable') return { kind: 'read', declared: said, proposed: [] }
-    const lookedAt = [...new Set(asked)]
-      .slice(0, CONVENTION_BOUNDS.directories)
-      .flatMap(text => relativePath(text) ?? [])
+    const lookedAt = [...new Set(asked)].flatMap(text => relativePath(text) ?? [])
     const [directories, proposed] = await Promise.all([
-      standings(access, root, said.declared, stocked),
+      standings(access, root, said.declared.slice(0, CONVENTION_BOUNDS.declared), stocked),
       proposals(root, said.declared, lookedAt, candidates(access, stocked)),
     ])
-    return { kind: 'read', declared: { kind: 'read', directories }, proposed }
+    return {
+      kind: 'read',
+      declared: { kind: 'read', directories, total: said.declared.length },
+      proposed,
+    }
   }
 }

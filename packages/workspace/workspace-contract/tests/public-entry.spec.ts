@@ -30,6 +30,8 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'copyAfterLanding',
     'decide',
     'declarationOver',
+    'declaringStep',
+    'editedSettings',
     'endOfRound',
     'endUndoing',
     'expirePlace',
@@ -65,6 +67,5 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'typeName',
     'undoingOf',
     'waitInPlace',
-    'withConvention',
   ])
 })

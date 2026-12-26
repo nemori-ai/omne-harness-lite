@@ -20,6 +20,7 @@ const declaration = {
   ...onInstance,
   path: 'docs',
   operation: named,
+  act: 'follow',
   convention: 'obsidian-vault',
   into: 'shared',
   install: null,

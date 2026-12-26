@@ -263,12 +263,18 @@ const conventionStanding = oneOf(
 const conventionHere = object({
   path: { rule: string },
   convention: { rule: text },
+  writtenIn: { rule: literal('shared', 'local') },
   standing: { rule: conventionStanding },
 })
 const unreadableFile = {
   kind: kind('unreadable'),
   file: { rule: string },
   reason: { rule: string },
+} as const
+const refusedFile = {
+  kind: kind('file-refused'),
+  file: { rule: string },
+  refused: { rule: text },
 } as const
 const proposal = object({
   path: { rule: string },
@@ -280,8 +286,13 @@ const proposal = object({
 const conventionsHere = object({
   declared: {
     rule: oneOf(
-      object({ kind: kind('read'), directories: { rule: array(conventionHere) } }),
+      object({
+        kind: kind('read'),
+        directories: { rule: array(conventionHere) },
+        total: { rule: count },
+      }),
       object(unreadableFile),
+      object(refusedFile),
     ),
   },
   proposed: { rule: array(proposal) },
@@ -290,11 +301,17 @@ const declaration = ruleCodec(
   object({
     ...ofFile,
     ...writeName,
+    act: { rule: literal('follow', 'withdraw', 'not-here') },
     convention: { rule: text },
     into: { rule: literal('shared', 'local') },
     install: { rule: nullable(object(pluginNamed)) },
   }),
 )
+const aside = {
+  aside: {
+    rule: array(object({ what: { rule: literal('overwritten', 'leftover') }, id: { rule: text } })),
+  },
+} as const
 const notDeclared = oneOf(
   object({
     why: kind('not-installed'),
@@ -318,10 +335,13 @@ const notDeclared = oneOf(
       rule: oneOf(
         object({ kind: { rule: literal('conflict', 'overridden', 'unavailable') } }),
         object(unreadableFile),
+        object(refusedFile),
+        object({ kind: kind('not-editable'), file: { rule: string } }),
         object({ kind: kind('refused'), reason: { rule: text } }),
         object({ kind: kind('full'), room: { rule: noRoom } }),
       ),
     },
+    ...aside,
   }),
   object({ why: kind('forgotten'), ...forgotten }),
   object({ why: kind('ahead'), nowMs: { rule: count } }),
@@ -587,6 +607,7 @@ export const workspaceProtocol = defineProtocol({
       outcomes: {
         succeeded: ruleCodec(conventionsHere),
         'not-found': noFile,
+        invalid: refused,
       },
     },
     'declare-convention': {
@@ -594,7 +615,7 @@ export const workspaceProtocol = defineProtocol({
       since: 4,
       body: declaration,
       outcomes: {
-        succeeded: ruleCodec(object({ changed: { rule: boolean } })),
+        succeeded: ruleCodec(object({ changed: { rule: boolean }, ...aside })),
         'not-committed': ruleCodec(notDeclared),
         'not-found': noFile,
         invalid: refused,
@@ -607,8 +628,13 @@ export const workspaceProtocol = defineProtocol({
       outcomes: {
         succeeded: ruleCodec(
           oneOf(
-            object({ kind: { rule: literal('declared', 'unknown') } }),
-            object({ kind: kind('not-declared'), isInstalled: { rule: nullable(boolean) } }),
+            object({ kind: kind('declared'), ...aside }),
+            object({ kind: kind('unknown') }),
+            object({
+              kind: kind('not-declared'),
+              isInstalled: { rule: nullable(boolean) },
+              ...aside,
+            }),
           ),
         ),
         'not-found': noFile,

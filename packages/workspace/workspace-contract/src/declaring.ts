@@ -1,7 +1,15 @@
 import { createScanner, type Node } from 'jsonc-parser'
 import { conventionsIn, type ConventionName } from './conventions.ts'
+import type { DeclareAsked, SettingsFile } from './convention-service.ts'
 import type { RelativePath } from './files.ts'
-import { NotSettings, propertiesOf, settingsTree } from './workspace-settings.ts'
+import {
+  NotSettings,
+  propertiesOf,
+  readBoth,
+  settingsTree,
+  type SettingsTexts,
+  type UnreadableSettings,
+} from './workspace-settings.ts'
 
 type SyntaxKinds = typeof import('jsonc-parser').SyntaxKind
 
@@ -91,11 +99,10 @@ const spliced = (text: string, splices: readonly Splice[]): string =>
 const valueAt = (node: Node, name: string): Node | undefined =>
   propertiesOf(node).findLast(([each]) => each === name)?.[1]
 
-/** The settings once they say that a directory follows a convention: every other byte stays, and all of them when it is said already. Throws what reading would. */
-export function withConvention(
+function withConvention(
   text: string | null,
   path: RelativePath,
-  convention: ConventionName,
+  convention: ConventionName | null,
 ): string {
   const said = JSON.stringify(convention)
   if (text === null) return `${JSON.stringify({ [SECTION]: { [path]: convention } }, null, STEP)}\n`
@@ -121,6 +128,120 @@ export function withConvention(
   const at = start + here.offset
   const put = here === section ? whole(lineIndent(laid, at)) : said
   return spliced(text, [{ at, to: at + here.length, put }])
+}
+
+type Range = Readonly<{ at: number; to: number }>
+
+function commaAfter({ text }: Laid, ends: number): number | null {
+  const scanner = createScanner(text, true)
+  scanner.setPosition(ends)
+  const kind: number = scanner.scan()
+  return kind === COMMA ? scanner.getTokenOffset() : null
+}
+
+/** A property and its comma, and the line they had to themselves. What else stands there, a comment, stays. */
+function takenOut({ text }: Laid, { at: begins, to: ends }: Range, comma: number | null): Range {
+  const isJoined = comma !== null && /^\s*$/u.test(text.slice(ends, comma))
+  const last = isJoined ? comma + 1 : ends
+  const lead = /(\r?\n)?[ \t]*$/u.exec(text.slice(0, begins))
+  const hasLineBefore = lead?.[1] !== undefined
+  const next = last + (/^[ \t]*/u.exec(text.slice(last))?.[0].length ?? 0)
+  const isLineEnd = next === text.length || /^\r?\n/u.test(text.slice(next))
+  if (hasLineBefore && isLineEnd) return { at: lead?.index ?? begins, to: next }
+  const isLast = isLineEnd || text[next] === '}'
+  return isLast && !hasLineBefore
+    ? { at: lead?.index ?? begins, to: last }
+    : { at: begins, to: next }
+}
+
+function withoutConvention(text: string, path: RelativePath): string {
+  if (!conventionsIn(text).has(path)) return text
+  const { start, root } = settingsTree(text)
+  const laid = { text, start, eol: '' }
+  const ranges: Range[] = []
+  let stays: number | null = null
+  for (const each of valueAt(root, SECTION)?.children ?? []) {
+    const range = { at: start + each.offset, to: start + each.offset + each.length }
+    if (each.children?.[0]?.value !== path) {
+      stays = range.to
+      continue
+    }
+    const comma = commaAfter(laid, range.to)
+    ranges.push(takenOut(laid, range, comma))
+    if (comma !== null) ranges.push({ at: comma, to: comma + 1 })
+    const before = comma === null && stays !== null ? commaAfter(laid, stays) : null
+    if (before !== null) ranges.push({ at: before, to: before + 1 })
+  }
+  let kept = ''
+  let from = 0
+  for (const { at, to } of ranges.toSorted((one, other) => one.at - other.at)) {
+    kept += text.slice(from, Math.max(from, at))
+    from = Math.max(from, to)
+  }
+  return kept + text.slice(from)
+}
+
+export type DeclarationEdit = Readonly<{ file: SettingsFile; path: RelativePath }> &
+  (Readonly<{ kind: 'write'; said: ConventionName | null }> | Readonly<{ kind: 'take-out' }>)
+
+/** Null when it cannot be written so that it says just that, and all it said of other directories. */
+export function editedSettings(text: string | null, edit: DeclarationEdit): string | null {
+  const { path } = edit
+  const said = new Map(text === null ? [] : conventionsIn(text))
+  if (edit.kind === 'write') said.set(path, edit.said)
+  else said.delete(path)
+  const next =
+    edit.kind === 'write'
+      ? withConvention(text, path, edit.said)
+      : withoutConvention(text ?? '{}', path)
+  return isSaying(next, said) ? next : null
+}
+
+function isSaying(text: string, said: ReadonlyMap<RelativePath, ConventionName | null>): boolean {
+  try {
+    const now = conventionsIn(text)
+    return now.size === said.size && [...said].every(([path, each]) => now.get(path) === each)
+  } catch (error) {
+    if (error instanceof NotSettings) return false
+    throw error
+  }
+}
+
+export type DeclaringStep =
+  | Readonly<{ kind: 'said' }>
+  /** This machine says something else of it, which goes first. */
+  | Readonly<{ kind: 'overridden' }>
+  | DeclarationEdit
+  | UnreadableSettings
+
+const SAID = { kind: 'said' } as const
+
+/** The one entry to change so that the two files say together what is asked. */
+export function declaringStep(
+  files: SettingsTexts,
+  path: RelativePath,
+  asked: Pick<DeclareAsked, 'act' | 'convention' | 'into'>,
+): DeclaringStep {
+  const read = readBoth(files, conventionsIn)
+  if (read.kind === 'unreadable') return read
+  const { convention, into } = asked
+  const shared = read.shared?.get(path)
+  const local = read.local?.get(path)
+  const follows = (local === undefined ? shared : local) === convention
+  switch (asked.act) {
+    case 'follow':
+      if (follows) return SAID
+      if (local === null && shared === convention) return { kind: 'take-out', file: 'local', path }
+      return into === 'shared' && local !== undefined
+        ? { kind: 'overridden' }
+        : { kind: 'write', file: into, path, said: convention }
+    case 'withdraw':
+      return (into === 'shared' ? shared : local) === convention
+        ? { kind: 'take-out', file: into, path }
+        : SAID
+    case 'not-here':
+      return follows ? { kind: 'write', file: 'local', path, said: null } : SAID
+  }
 }
 
 export const isNotSettings = (error: unknown): error is Error => error instanceof NotSettings

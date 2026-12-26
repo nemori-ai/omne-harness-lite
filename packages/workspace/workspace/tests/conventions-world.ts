@@ -59,6 +59,7 @@ export function world(files: Readonly<Record<string, string>> = {}) {
   for (const [path, content] of Object.entries(files)) put(path, content)
   const made: string[] = []
   let beforeWrite: (path: string) => void = () => undefined
+  let looks = { now: 0, most: 0, all: 0 }
   let answerOf: (written: ContentsWritten) => ContentsWritten = written => written
 
   function write(path: string, asked: ContentsWrite): ContentsWritten {
@@ -94,6 +95,9 @@ export function world(files: Readonly<Record<string, string>> = {}) {
       }
     },
     async stat({ path }) {
+      looks = { now: looks.now + 1, most: Math.max(looks.most, looks.now + 1), all: looks.all + 1 }
+      await Promise.resolve()
+      looks = { ...looks, now: looks.now - 1 }
       const there = things.get(path)
       if (there === undefined) return { kind: 'absent' }
       if (there === DIRECTORY) return { kind: 'read', value: { kind: 'directory', modifiedMs: 1 } }
@@ -176,6 +180,7 @@ export function world(files: Readonly<Record<string, string>> = {}) {
     conventions,
     writes,
     made,
+    looks: () => looks,
     installs,
     put,
     remove: (path: string) => void things.delete(path),

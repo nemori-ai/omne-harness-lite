@@ -14,6 +14,7 @@ export * from './copy-values.ts'
 export {
   LOCAL_SETTINGS,
   SHARED_SETTINGS,
+  type RefusedSettings,
   type SettingsTexts,
   type UnreadableSettings,
 } from './workspace-settings.ts'

@@ -58,11 +58,11 @@ export function createDeclaring<P>({
   return {
     async declare(access, at, name, asked) {
       const place = await reached(access, at, name, asked)
-      if (place.kind === 'not-declared') return { ...place, isInstalled: false }
+      if (place.kind === 'not-declared') return { ...place, isInstalled: false, aside: [] }
       if (place.kind !== 'reached') return place
       const { declaring } = place
-      const refusal = await directoryRefusal(declaring)
-      if (refusal !== null) return { ...refusal, isInstalled: false }
+      const refusal = asked.act === 'follow' ? await directoryRefusal(declaring) : null
+      if (refusal !== null) return { ...refusal, isInstalled: false, aside: [] }
       const { install } = asked
       if (install !== null) {
         const installed = await stock
@@ -75,22 +75,23 @@ export function createDeclaring<P>({
       const isInstalled = install !== null
       if (answer.kind === 'not-declared') return { ...answer, isInstalled }
       return isInstalled && answer.kind === 'unavailable'
-        ? { ...not({ kind: 'unavailable' }), isInstalled }
+        ? { ...not({ kind: 'unavailable' }), isInstalled, aside: [] }
         : answer
     },
 
     async fate(access, at, name, asked) {
       const place = await reached(access, at, name, asked)
-      if (place.kind === 'not-declared') return { kind: 'not-declared', isInstalled: null }
+      if (place.kind === 'not-declared')
+        return { kind: 'not-declared', isInstalled: null, aside: [] }
       if (place.kind !== 'reached') return place
       const { declaring } = place
       const fate = await writing.fate(declaring)
-      if (fate !== 'not-declared') return { kind: fate }
+      if (fate.kind !== 'not-declared') return fate
       const isInstalled =
         asked.install === null
           ? null
           : await stock.installed(access, name.id, asked.install).catch(() => null)
-      return { kind: 'not-declared', isInstalled }
+      return { ...fate, isInstalled }
     },
   }
 }

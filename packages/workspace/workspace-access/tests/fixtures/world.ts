@@ -153,9 +153,9 @@ export function world() {
     isDown: boolean
   } = {
     asked: [],
-    read: { kind: 'read', declared: { kind: 'read', directories: [] }, proposed: [] },
-    declared: { kind: 'declared', changed: true },
-    fate: { kind: 'declared' },
+    read: { kind: 'read', declared: { kind: 'read', directories: [], total: 0 }, proposed: [] },
+    declared: { kind: 'declared', changed: true, aside: [] },
+    fate: { kind: 'declared', aside: [] },
     isDown: false,
   }
   const saying =

@@ -3,8 +3,8 @@ import {
   SHARED_SETTINGS,
   WRITE_BOUNDS,
   type ContentVersion,
+  type RefusedSettings,
   type SettingsFile,
-  type SettingsTexts,
   type UnreadableSettings,
   type WorkspaceContents,
 } from '@omne-harness/workspace-contract'
@@ -16,7 +16,7 @@ export const FILE_OF = { shared: SHARED_SETTINGS, local: LOCAL_SETTINGS } as con
 export type SettingsRead =
   | Readonly<{ kind: 'read'; text: string; version: ContentVersion }>
   | Readonly<{ kind: 'read'; text: null; version: 'absent' }>
-type Unread = UnreadableSettings | Unavailable | typeof INSTANCE_REPLACED
+type Unread = UnreadableSettings | RefusedSettings | Unavailable | typeof INSTANCE_REPLACED
 
 /** Its byte order mark stays in the text: what is written back begins as the file does. */
 function textOf(bytes: Uint8Array): string | null {
@@ -27,13 +27,12 @@ function textOf(bytes: Uint8Array): string | null {
   }
 }
 
-export async function readSettings(
+async function readSettings(
   contents: Pick<WorkspaceContents, 'read'>,
   root: Root,
   of: SettingsFile,
 ): Promise<SettingsRead | Unread> {
   const file = FILE_OF[of]
-  const unreadable = (reason: string) => ({ kind: 'unreadable', file, reason }) as const
   const range = { from: 0, bytes: WRITE_BOUNDS.contentBytes }
   const read = await contents
     .read({ ...root, path: file }, range)
@@ -42,29 +41,32 @@ export async function readSettings(
     case 'absent':
       return { kind: 'read', text: null, version: 'absent' }
     case 'refused':
-      return unreadable(read.reason)
+      return { kind: 'file-refused', file, refused: read.reason }
     case 'replaced':
       return INSTANCE_REPLACED
     case 'unavailable':
       return read
     case 'read': {
       const { part, bytes, version } = read.value
-      if (part.byteLength < bytes) return unreadable('too-large')
+      if (part.byteLength < bytes) return { kind: 'file-refused', file, refused: 'too-large' }
       const text = textOf(part)
-      return text === null ? unreadable('it is not UTF-8') : { kind: 'read', text, version }
+      return text === null
+        ? { kind: 'unreadable', file, reason: 'it is not UTF-8' }
+        : { kind: 'read', text, version }
     }
   }
 }
 
-export async function readBothTexts(
+export type BothRead = Readonly<{ kind: 'both' } & Record<SettingsFile, SettingsRead>>
+
+export async function readBothSettings(
   contents: Pick<WorkspaceContents, 'read'>,
   root: Root,
-): Promise<Readonly<{ kind: 'texts'; texts: SettingsTexts }> | Unread> {
+): Promise<BothRead | Unread> {
   const [shared, local] = await Promise.all([
     readSettings(contents, root, 'shared'),
     readSettings(contents, root, 'local'),
   ])
   if (shared.kind !== 'read') return shared
-  if (local.kind !== 'read') return local
-  return { kind: 'texts', texts: { shared: shared.text, local: local.text } }
+  return local.kind === 'read' ? { kind: 'both', shared, local } : local
 }

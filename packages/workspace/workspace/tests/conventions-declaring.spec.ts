@@ -20,7 +20,9 @@ const world = (files: Readonly<Record<string, string>> = {}) => worldOf({ ...NOT
 type World = ReturnType<typeof world>
 const docs = { ...HERE, path: 'docs' }
 const plugin = { plugin: 'obsidian-vault', version: 'sha256:1' }
-const asked = (over: Partial<DeclareAsked> = {}): DeclareAsked => ({
+type Follow = Extract<DeclareAsked, { act: 'follow' }>
+const asked = (over: Partial<Follow> = {}): DeclareAsked => ({
+  act: 'follow',
   convention: VAULT,
   into: 'shared',
   install: null,
@@ -30,11 +32,11 @@ let names = 0
 const name = () => ({ id: `op-${++names}`, atMs: 2_000 })
 const declare = (
   { conventions }: World,
-  over: Partial<DeclareAsked> = {},
+  over: Partial<Follow> = {},
   named = name(),
   path = 'docs',
 ) => conventions.declare(ALICE, { ...HERE, path }, named, asked(over))
-const DONE: DeclareAnswer = { kind: 'declared', changed: true }
+const DONE: DeclareAnswer = { kind: 'declared', changed: true, aside: [] }
 const FRESH = '{\n  "conventions": {\n    "docs": "obsidian-vault"\n  }\n}\n'
 
 describe('declaring a directory', () => {
@@ -60,10 +62,10 @@ describe('declaring a directory', () => {
 
   it('writes nothing when it is said already, in whichever file', async () => {
     const mine = world({ [LOCAL]: FRESH })
-    expect(await declare(mine)).toEqual({ kind: 'declared', changed: false })
+    expect(await declare(mine)).toEqual({ kind: 'declared', changed: false, aside: [] })
     expect(mine.made).toEqual([])
     const shop = world({ [SHARED]: FRESH })
-    expect(await declare(shop)).toEqual({ kind: 'declared', changed: false })
+    expect(await declare(shop)).toEqual({ kind: 'declared', changed: false, aside: [] })
     expect(shop.made).toEqual([])
   })
 
@@ -76,6 +78,7 @@ describe('declaring a directory', () => {
       kind: 'not-declared',
       why: { kind: 'unreadable', file: SHARED, reason: expect.any(String) },
       isInstalled: false,
+      aside: [],
     })
     expect(shop.text(SHARED)).toBe(bad)
   })
@@ -92,6 +95,7 @@ describe('declaring a directory', () => {
       kind: 'not-declared',
       why: { kind: 'refused', reason },
       isInstalled: false,
+      aside: [],
     })
     expect(shop.made).toEqual([])
     expect(shop.installs).toEqual([])
@@ -138,7 +142,12 @@ describe('when somebody else writes the file at the same time', () => {
     let count = 0
     shop.beforeWrite(() => void shop.put(SHARED, theirs(++count)))
     const named = name()
-    const conflict = { kind: 'not-declared', why: { kind: 'conflict' }, isInstalled: false }
+    const conflict = {
+      kind: 'not-declared',
+      why: { kind: 'conflict' },
+      isInstalled: false,
+      aside: [],
+    }
     expect(await declare(shop, {}, named)).toEqual(conflict)
     shop.beforeWrite(() => undefined)
     expect(await declare(shop, {}, named)).toEqual(conflict)
@@ -152,6 +161,136 @@ describe('when somebody else writes the file at the same time', () => {
     expect(await declare(shop)).toEqual(DONE)
     expect(shop.text(SHARED)).toBe(FRESH)
   })
+})
+
+describe('what another wrote at the same moment and was put away', () => {
+  it('is named by the answer, and by what became of it once it is asked for', async () => {
+    const shop = world({ [SHARED]: '{}' })
+    shop.answering(end =>
+      end.kind === 'written' ? { ...end, overwritten: 'theirs', leftover: 'older' } : end,
+    )
+    const named = name()
+    const put = [
+      { what: 'overwritten', id: 'theirs' },
+      { what: 'leftover', id: 'older' },
+    ]
+    expect(await declare(shop, {}, named)).toEqual({ ...DONE, aside: put })
+    expect(await shop.conventions.fate(ALICE, docs, named, asked())).toEqual({
+      kind: 'declared',
+      aside: put,
+    })
+  })
+
+  /** Every write is taken back out again, for what came into it meanwhile. */
+  const takenBack = (shop: World, times: number) => {
+    let tries = 0
+    shop.answering(end => {
+      if (++tries > times || end.kind !== 'written') return end
+      shop.put(SHARED, `{"n":${String(tries)}}`)
+      return {
+        kind: 'conflict',
+        path: SHARED as never,
+        present: null,
+        overwritten: `kept-${String(tries)}`,
+      }
+    })
+  }
+  const kept = (...ids: number[]) =>
+    ids.map(id => ({ what: 'overwritten', id: `kept-${String(id)}` }))
+
+  it('is named of a try that was taken back too, whether another was made or none', async () => {
+    const once = world({ [SHARED]: '{}' })
+    takenBack(once, 1)
+    expect(await declare(once)).toEqual({ ...DONE, aside: kept(1) })
+    const twice = world({ [SHARED]: '{}' })
+    takenBack(twice, 2)
+    const named = name()
+    expect(await declare(twice, {}, named)).toMatchObject({
+      why: { kind: 'conflict' },
+      aside: kept(1, 2),
+    })
+    expect(await twice.conventions.fate(ALICE, docs, named, asked())).toMatchObject({
+      kind: 'not-declared',
+      aside: kept(1, 2),
+    })
+  })
+})
+
+describe('taking a declaration back', () => {
+  const act = (
+    { conventions }: World,
+    how: Pick<DeclareAsked, 'act' | 'into'>,
+    named = name(),
+    path = 'docs',
+  ) =>
+    conventions.declare(ALICE, { ...HERE, path }, named, {
+      ...how,
+      convention: VAULT,
+      install: null,
+    } as DeclareAsked)
+  const BOTH = '{\n  "conventions": {\n    "docs": "obsidian-vault",\n    "src": "code"\n  }\n}\n'
+
+  it('takes out the one entry of the file it is in, and says when there was none', async () => {
+    const shop = world({ [SHARED]: BOTH })
+    const withdraw = { act: 'withdraw', into: 'shared' } as const
+    expect(await act(shop, withdraw)).toEqual(DONE)
+    expect(shop.text(SHARED)).toBe('{\n  "conventions": {\n    "src": "code"\n  }\n}\n')
+    expect(await act(shop, withdraw)).toEqual({ ...DONE, changed: false })
+    expect(shop.made).toEqual([SHARED])
+    expect(shop.installs).toEqual([])
+  })
+
+  it('on this machine only it leaves the shared file, and the same press undone is one entry again', async () => {
+    const shop = world({ [SHARED]: BOTH })
+    expect(await act(shop, { act: 'not-here', into: 'local' })).toEqual(DONE)
+    expect(shop.text(SHARED)).toBe(BOTH)
+    expect(JSON.parse(shop.text(LOCAL)!)).toEqual({ conventions: { docs: null } })
+    expect(await declare(shop)).toEqual(DONE)
+    expect(shop.text(SHARED)).toBe(BOTH)
+    expect(JSON.parse(shop.text(LOCAL)!)).toEqual({ conventions: {} })
+  })
+
+  it('takes back what is said of a directory that is not there any more', async () => {
+    const shop = world({ [SHARED]: '{"conventions":{"gone":"obsidian-vault"}}' })
+    expect(await act(shop, { act: 'withdraw', into: 'shared' }, name(), 'gone')).toEqual(DONE)
+    expect(shop.text(SHARED)).toBe('{"conventions":{}}')
+  })
+
+  it('is asked for by its name, and leaves what was declared since', async () => {
+    const shop = world({ [SHARED]: BOTH })
+    const named = name()
+    const how = { act: 'withdraw', into: 'shared' } as const
+    expect(await act(shop, how, named)).toEqual(DONE)
+    expect(await declare(shop)).toEqual(DONE)
+    const said = shop.text(SHARED)
+    expect(await act(shop, how, named)).toEqual(DONE)
+    expect(shop.text(SHARED)).toBe(said)
+    expect(
+      await shop.conventions.fate(ALICE, docs, named, {
+        ...how,
+        convention: VAULT,
+        install: null,
+      }),
+    ).toEqual({ kind: 'declared', aside: [] })
+  })
+})
+
+it.each(['is-link', 'shared', 'no-access', 'too-large'] as const)(
+  'a file that is refused for %s is told apart from one that cannot be understood',
+  async refused => {
+    const shop = world()
+    shop.put(SHARED, { refused })
+    expect(await declare(shop)).toMatchObject({
+      why: { kind: 'file-refused', file: SHARED, refused },
+    })
+  },
+)
+
+it('is not written into a file that would read it as something else', async () => {
+  const text = '{ "conventions": { ".": "code" // all of it\r} }'
+  const shop = world({ [SHARED]: text })
+  expect(await declare(shop)).toMatchObject({ why: { kind: 'not-editable', file: SHARED } })
+  expect(shop.text(SHARED)).toBe(text)
 })
 
 describe('when no answer comes back', () => {
@@ -205,7 +344,10 @@ describe('when no answer comes back', () => {
     shop.put(SHARED, '{"conventions":{"docs":"code"}}')
     expect(await declare(shop, {}, named)).toEqual(DONE)
     expect(shop.text(SHARED)).toBe('{"conventions":{"docs":"code"}}')
-    expect(await shop.conventions.fate(ALICE, docs, named, asked())).toEqual({ kind: 'declared' })
+    expect(await shop.conventions.fate(ALICE, docs, named, asked())).toEqual({
+      kind: 'declared',
+      aside: [],
+    })
   })
 
   it('once asked for in vain, it is not made later either', async () => {
@@ -215,6 +357,7 @@ describe('when no answer comes back', () => {
     expect(await conventions.fate(ALICE, docs, named, asked({ install: plugin }))).toEqual({
       kind: 'not-declared',
       isInstalled: false,
+      aside: [],
     })
     expect(await declare(shop, {}, named)).toMatchObject({
       kind: 'not-declared',
@@ -265,11 +408,13 @@ describe('when a plugin has to be installed first', () => {
       kind: 'not-declared',
       why: { kind: 'unreadable' },
       isInstalled: true,
+      aside: [],
     })
     expect(shop.installs).toHaveLength(1)
     expect(await shop.conventions.fate(ALICE, docs, named, asked({ install: plugin }))).toEqual({
       kind: 'not-declared',
       isInstalled: true,
+      aside: [],
     })
     shop.put(SHARED, '{}')
     expect(await declare(shop)).toEqual(DONE)
