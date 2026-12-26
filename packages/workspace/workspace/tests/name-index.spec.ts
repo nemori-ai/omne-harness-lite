@@ -20,7 +20,7 @@ const DOCS = 'wsi_00000000000000000000000002' as InstanceId
 const NOW = 1_000_000
 const EARLIER = 10
 
-type Entry = { kind: FileThing['kind']; at: number; isIgnored?: boolean; isShared?: boolean }
+type Entry = { kind: FileThing['kind']; at: number; isIgnored?: boolean; isBarred?: boolean }
 type Disk = Map<string, Entry>
 
 const parentOf = (path: string) => path.split('/').slice(0, -1).join('/') || '.'
@@ -97,9 +97,9 @@ function contentsOf(disks: Readonly<Record<string, Disk>>, page: number) {
       calls.push(`stat ${path}`)
       const entry = disks[root]!.get(path)
       if (entry === undefined) return { kind: 'absent' }
-      const { kind, at, isShared } = entry
+      const { kind, at, isBarred } = entry
       const thing = kind === 'link' ? { kind } : { kind, modifiedMs: at, bytes: 0 }
-      return { kind: 'read', value: { ...thing, ...(isShared && { isShared }) } as FileThing }
+      return { kind: 'read', value: { ...thing, ...(isBarred && { isBarred }) } as FileThing }
     },
   }
   return { contents, calls, state }
@@ -155,7 +155,9 @@ function setup(
   }
   const paths = async (...asked: Parameters<typeof find>): Promise<string[]> =>
     [...(await found(...asked)).matches].map(({ path }) => path).toSorted()
-  return { index, find, found, paths, listeners, refused, ...host }
+  const readable = (all: readonly RelativePath[]) =>
+    index.readable(ALICE, { workspace: fakeWorkspaceId(1), instance: SHOP, path: '.' }, all)
+  return { index, find, found, paths, readable, listeners, refused, ...host }
 }
 
 describe('what is found', () => {
@@ -207,16 +209,20 @@ describe('what is found', () => {
     ])
   })
 
-  it('may be read only while it is there and has one name', async () => {
+  it('may be read only while it is there and nothing bars it', async () => {
     const disk = diskOf('a.ts', 'b.ts', 'c.ts')
     change(disk, 'b.ts', EARLIER)
-    disk.set('b.ts', { ...disk.get('b.ts')!, isShared: true })
-    const { found } = setup({ [SHOP]: disk })
-    const { readable, holding } = await found('ts')
+    disk.set('b.ts', { ...disk.get('b.ts')!, isBarred: true })
+    const { found, readable, paths, refused } = setup({ [SHOP]: disk })
+    const { holding } = await found('ts')
     disk.delete('c.ts')
-    expect([...(await readable(['a.ts', 'b.ts', 'c.ts'].map(place)))]).toEqual(['a.ts'])
+    const all = ['a.ts', 'b.ts', 'c.ts'].map(place)
+    expect(await readable(all)).toEqual({ kind: 'read', value: new Set(['a.ts']) })
+    expect(await paths('ts')).toEqual(['a.ts', 'b.ts'])
     expect(holding(new Set(['a.ts', 'z.ts']))).toEqual(new Set(['a.ts']))
     expect(holding(new Set(['a.ts', 'b.ts']), [place('a.ts')])).toEqual(new Set(['b.ts']))
+    refused.set(SHOP, { kind: 'not-permitted' })
+    expect(await readable(all)).toEqual({ kind: 'not-permitted' })
   })
 })
 

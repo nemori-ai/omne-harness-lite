@@ -9,6 +9,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'FILE_PAGES',
     'PERSON',
     'ROOT_PATH',
+    'STILL_CHANGING',
     'WRITE_BOUNDS',
     'authorKind',
     'decide',

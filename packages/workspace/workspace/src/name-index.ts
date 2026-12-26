@@ -1,8 +1,10 @@
-import { workspaceEquals, type WorkspaceId } from '@omne-harness/legal-identity'
+import { workspaceEquals, type Access, type WorkspaceId } from '@omne-harness/legal-identity'
 import { unlessAborted } from '@omne-harness/time-source'
 import {
   relativePath,
   type FileNewsListener,
+  type FileAt,
+  type FilesAnswer,
   type InstanceAt,
   type InstanceId,
   type RelativePath,
@@ -13,7 +15,14 @@ import {
 } from '@omne-harness/workspace-contract'
 import { unavailable } from './gate.ts'
 import { INSTANCE_REPLACED, rootOf, type Root } from './instance-place.ts'
-import { createNameReading, hasWork, newHeld, NotRead, type Held } from './name-reading.ts'
+import {
+  createNameReading,
+  hasWork,
+  inBatches,
+  newHeld,
+  NotRead,
+  type Held,
+} from './name-reading.ts'
 import { createNameSearching } from './name-searching.ts'
 import { NameTree, parentOf } from './name-tree.ts'
 
@@ -65,8 +74,8 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
     index.tree = new NameTree(index.start)
   }
 
-  const { readAll, lookOver, ...reading } = createNameReading({ ...deps, makeRoom })
-  const search = createNameSearching(reading)
+  const { lookAt, readAll, lookOver, walkOn } = createNameReading({ ...deps, makeRoom })
+  const search = createNameSearching({ walkOn })
 
   function listenerOf(key: string, index: Held): FileNewsListener {
     return {
@@ -104,16 +113,30 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
       })
   }
 
+  type Placed = Readonly<{ kind: 'placed'; key: string; start: RelativePath; root: Root }>
+
+  async function placed(access: Access<P>, at: FileAt): Promise<Placed | FilesAnswer<never>> {
+    const start = relativePath(at.path)
+    if (start === null) return { kind: 'refused', reason: 'bad-path' }
+    const place = await rootOf(deps.instances, access, at)
+    if (place.kind !== 'root') return place
+    const { root, rootIdentity } = place.root
+    const key = JSON.stringify([at.instance, root, rootIdentity, start])
+    return { kind: 'placed', key, start, root: place.root }
+  }
+
+  function failed(error: unknown): FilesAnswer<never> {
+    if (!(error instanceof NotRead)) return unavailable('contents')
+    return error.answer.kind === 'replaced' ? INSTANCE_REPLACED : error.answer
+  }
+
   return {
     async find(access, at, asked, signal) {
-      const start = relativePath(at.path)
-      if (start === null) return { kind: 'refused', reason: 'bad-path' }
-      const place = await rootOf(deps.instances, access, at)
-      if (place.kind !== 'root') return place
-      const { root, rootIdentity } = place.root
-      const key = JSON.stringify([at.instance, root, rootIdentity, start])
-      const index = held.get(key) ?? open(key, at, start, place.root)
-      index.root = place.root
+      const place = await placed(access, at)
+      if (place.kind !== 'placed') return place
+      const { key, start, root } = place
+      const index = held.get(key) ?? open(key, at, start, root)
+      index.root = root
       held.delete(key)
       held.set(key, index)
       try {
@@ -124,9 +147,23 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
         return { kind: 'read', value: await search(index, asked, signal) }
       } catch (error) {
         drop(key, index)
-        if (!(error instanceof NotRead)) return unavailable('contents')
-        return error.answer.kind === 'replaced' ? INSTANCE_REPLACED : error.answer
+        return failed(error)
       }
+    },
+    async readable(access, at, paths) {
+      const place = await placed(access, at)
+      if (place.kind !== 'placed') return place
+      const there = new Set<RelativePath>()
+      try {
+        await inBatches(paths, async path => {
+          const thing = await lookAt(place, path)
+          if (thing === null) held.get(place.key)?.dirty.add(parentOf(path))
+          else if (thing.isBarred !== true) there.add(path)
+        })
+      } catch (error) {
+        return failed(error)
+      }
+      return { kind: 'read', value: there }
     },
     forget(gone) {
       for (const [key, index] of held)

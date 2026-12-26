@@ -89,7 +89,7 @@ export type NameReadingDependencies = Readonly<{
 }>
 
 export function createNameReading({ contents, now, makeRoom }: NameReadingDependencies) {
-  const lookAt = async ({ root }: Held, path: RelativePath) => {
+  const lookAt = async ({ root }: Pick<Held, 'root'>, path: RelativePath) => {
     const looked = await contents.stat({ ...root, path })
     if (looked.kind === 'read') return looked.value
     if (looked.kind === 'replaced' || looked.kind === 'unavailable') throw new NotRead(looked)

@@ -13,11 +13,11 @@ import {
   type WorkspaceNames,
 } from '@omne-harness/workspace-contract'
 import { more, placeOf, START, type Place } from './cursor.ts'
-import { identityOf, joined, toldElsewhere, topOf } from './identity.ts'
+import { identityOf, isOfGit, joined, toldElsewhere, topOf } from './identity.ts'
 import type { Attachable, Looking, MentionPorts } from './ports.ts'
 import { compared, firstOf, keyOf, without, type Candidate } from './ranking.ts'
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
-import { fileAt, inTime, PAGE, reasonOf } from './shelf.ts'
+import { fileAt, inTime, PAGE, readableIn, reasonOf } from './shelf.ts'
 import { fileThing, named, workspaceThing } from './things.ts'
 
 type Files<P> = NonNullable<ReturnType<MentionPorts<P>['files']>>
@@ -154,7 +154,7 @@ function pageOf<P>({ asked, within }: Search<P>, reads: readonly Read[], place: 
 }
 
 async function thingsOf<P>(
-  { within, given }: Search<P>,
+  { names: held, within, given }: Search<P>,
   reads: readonly Read[],
   taken: readonly Candidate[],
 ): Promise<readonly MentionThing[]> {
@@ -169,11 +169,11 @@ async function thingsOf<P>(
     (!isWhole || [...holding].some(([at, held]) => at !== index && held?.has(name) !== false))
   const there = new Map(
     await Promise.all(
-      reads.map(async ({ index, found }) => {
+      reads.map(async ({ index, root }) => {
         const paths = taken.flatMap(({ root, path }) =>
           root === index && path !== null ? [path] : [],
         )
-        return [index, await found.readable(paths)] as const
+        return [index, await readableIn(held, given, root, paths)] as const
       }),
     ),
   )
@@ -187,18 +187,17 @@ async function thingsOf<P>(
 
 /** A path typed whole is found though it is ignored; what is of git itself never is. */
 async function typedWhole<P>(
-  { files, given, asked, within }: Search<P>,
+  { files, names, given, asked, within }: Search<P>,
   reads: readonly Read[],
 ): Promise<readonly MentionThing[]> {
   const typed = relativePath(asked.words.trim())
-  if (typed === null || typed === '.' || typed.split('/').includes('.git')) return []
+  if (typed === null || typed === '.' || isOfGit(typed)) return []
   const looked = reads.map(async ({ root, found }): Promise<MentionThing | null> => {
     const path = joined(within?.directory ?? topOf(root), typed)
     const place = fileAt(root, path)
     const looked = place === null ? null : await inTime(files.look(given, place), given)
     if (looked?.kind !== 'read' || (!looked.value.ignored && found.isAll)) return null
-    const [there] = await found.readable([path])
-    if (there === undefined) return null
+    if (!(await readableIn(names, given, root, [path])).has(path)) return null
     return named(
       fileThing(root, path, looked.value.kind, {
         match: 'path',
@@ -226,7 +225,7 @@ async function holdingFile<P>(
     if (kind === 'file')
       best.add(keyOf({ root: 0, path, kind, name: nameOf(path), matched }, undefined), path)
   const paths = best.all().map(({ value }) => value)
-  const there = await found.value.readable(paths)
+  const there = await readableIn(names, given, root, paths)
   const first = paths.find(path => there.has(path))
   // One too large to hold is walked from its start each time: to ask again would find no more.
   const isAll = found.value.isAll || found.value.isWalked

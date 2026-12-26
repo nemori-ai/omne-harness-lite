@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
+import { workspaceCodec } from '@omne-harness/legal-identity'
 import { quotedName, type Mention } from '@omne-harness/session-contract'
 import { identityOf, namedBy, rootOf, topOf, type Named } from './identity.ts'
 import { COMPARED_BYTES, located } from './locating.ts'
@@ -14,67 +14,65 @@ import type {
   MentionSource,
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
-  FILE_PAGES,
   relativePath,
-  type FileAt,
-  type FileRefusal,
+  STILL_CHANGING,
   type FilesAnswer,
   type InstanceId,
-  type WorkspaceFiles,
 } from '@omne-harness/workspace-contract'
 
 const GRACE_MS = 200
-/** Up to here lines are counted; a longer file is told without how many it has. */
-const COUNTED_BYTES = 4 * 1024 * 1024
-/** What is refused for where it is, or for who asks. Any other refusal says that it cannot be read, not that it is gone. */
-const OUT_OF_REACH: ReadonlySet<FileRefusal> = new Set(['no-access', 'bad-path', 'through-link'])
-const UNREAD = 'it cannot be read now'
-const GONE = Object.freeze({ kind: 'gone' as const })
-const here = (version: string | null, isChanged: boolean, lines?: number) => ({
-  kind: 'here' as const,
-  version,
-  isChanged,
-  ...(lines !== undefined && { lines }),
+const UNREAD = Object.freeze({
+  kind: 'unavailable' as const,
+  diagnostic: 'it cannot be read now',
 })
+const GONE = Object.freeze({ kind: 'gone' as const })
 
-/** What is no longer there and what may not be seen are not told apart. */
+type Here = Extract<FoundMention, { kind: 'here' }>
+const DIRECTORY = 'directory'
+const LINK = 'link'
+const here = (version: string | null, more: Partial<Here> = {}): Here => ({
+  kind: 'here',
+  version,
+  isChanged: false,
+  ...more,
+})
+const UNSURE = Object.freeze({ isUnsure: true })
+
+/** What is no longer there and what no file tool would read are not told apart. */
 function missed(answer: Exclude<FilesAnswer<unknown>, { kind: 'read' }>): FoundMention {
   switch (answer.kind) {
     case 'absent':
     case 'not-permitted':
-      return GONE
     case 'refused':
-      return OUT_OF_REACH.has(answer.reason) ? GONE : { kind: 'unavailable', diagnostic: UNREAD }
+      return GONE
     default:
-      return { kind: 'unavailable', diagnostic: UNREAD }
+      return UNREAD
   }
 }
 
-async function linesOf<P>(
-  files: Pick<WorkspaceFiles<P>, 'read'>,
-  access: Access<P>,
-  at: FileAt,
-  signal: AbortSignal,
-): Promise<number | undefined> {
-  let lines = 1
-  for (let from = 0; from < COUNTED_BYTES;) {
-    const read = await files.read(access, at, { from, bytes: FILE_PAGES.partBytes }, signal)
-    if (read.kind !== 'read') return undefined
-    for (const byte of read.value.part) if (byte === 10) lines += 1
-    from += read.value.part.byteLength
-    if (from >= read.value.bytes || read.value.part.byteLength === 0) return lines
-  }
-  return undefined
+const comparedTo = (mention: Mention, now: string, lines?: number): Here =>
+  here(now, {
+    ...(mention.version === null ? UNSURE : { isChanged: mention.version !== now }),
+    ...(lines !== undefined && { lines }),
+  })
+
+/** How it stands with it since it was pointed at, and what of that nobody looked at. */
+function sinceThen({ lines }: Mention, found: Here): string {
+  const isUncounted = lines !== undefined && found.lines === undefined && found.noted !== DIRECTORY
+  if (found.noted === DIRECTORY) return ''
+  if (found.isUnsure === true && isUncounted)
+    return '没有核它有多少行，也没有核它点名之后变没变过。'
+  const said: string[] = []
+  if (found.isUnsure === true) said.push('没有核它点名之后变没变过。')
+  if (found.isChanged)
+    said.push(lines === undefined ? '点名之后变过。' : '点名之后变过，行号按点名那一刻算。')
+  if (isUncounted) said.push('没有核它现在有多少行。')
+  else if (lines !== undefined && lines.to > found.lines!)
+    said.push(`现在只有 ${String(found.lines)} 行。`)
+  return said.join('')
 }
 
-const isOther = ({ version }: Mention, now: string): boolean => version !== null && version !== now
-
-function toldOf(
-  { path }: Named,
-  root: MentionRoot,
-  { lines }: Mention,
-  found: Extract<FoundMention, { kind: 'here' }>,
-): string {
+function toldOf({ path }: Named, root: MentionRoot, mention: Mention, found: Here): string {
   const parts = [`工作区 ${quotedName(root.name)}`]
   if (path === null) {
     parts.push(`根目录 ${quotedName(root.directory)}`)
@@ -82,26 +80,18 @@ function toldOf(
     parts.push(root.isWritable ? '能写' : '只读')
     return `${parts.join('，')}。`
   }
-  const isDirectory = found.version === null && found.isUnsure !== true
+  const isDirectory = found.noted === DIRECTORY
   const below = root.within === null ? path : path.slice(root.within.length + 1)
   parts.push(
     quotedName(isDirectory ? `${path}/` : path),
     `完整路径 ${quotedName(join(root.directory, below))}`,
   )
   if (isDirectory) parts.push('一个目录')
-  if (lines !== undefined) parts.push(`第 ${String(lines.from)} 到 ${String(lines.to)} 行`)
-  const since = found.isChanged
-    ? lines === undefined
-      ? '点名之后变过。'
-      : '点名之后变过，行号按点名那一刻算。'
-    : found.isUnsure === true
-      ? '没有核它点名之后变没变过。'
-      : ''
-  const end =
-    lines !== undefined && found.lines !== undefined && lines.to > found.lines
-      ? `现在只有 ${String(found.lines)} 行。`
-      : ''
-  return `${parts.join('，')}。${since}${end}`
+  if (found.noted === LINK) parts.push('一个链接，文件工具不读链接本身')
+  const { lines } = mention
+  if (lines !== undefined && !isDirectory)
+    parts.push(`第 ${String(lines.from)} 到 ${String(lines.to)} 行`)
+  return `${parts.join('，')}。${sinceThen(mention, found)}`
 }
 
 /** `late` aborts a little after `signal` does, while the work goes on. */
@@ -139,7 +129,8 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     named: Named,
     mention: Mention,
   ): Promise<FoundMention> {
-    const { workspace, instance, path } = named
+    const { workspace, instance } = named
+    const path = named.path === null ? null : relativePath(named.path)
     const reads = ports.files()
     if (reads === undefined) return { kind: 'unavailable', diagnostic: 'no files can be read now' }
     const parsed = workspaceCodec.parse(workspace)
@@ -158,16 +149,25 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
         : GONE
     }
     const file = looked.value
-    if (file.kind === 'link') return { ...here(null, false), isUnsure: true }
-    if (file.kind === 'directory') return here(null, false)
-    const lines = mention.lines === undefined ? undefined : await linesOf(reads, access, at, signal)
-    if (file.version === undefined && file.bytes > COMPARED_BYTES)
-      return { ...here(null, false, lines), isUnsure: true }
-    if (file.version !== undefined) return here(file.version, isOther(mention, file.version), lines)
-    const read = await reads.read(access, at, { from: 0, bytes: 1 }, signal)
+    if (file.kind === 'link') return here(null, { ...UNSURE, noted: LINK })
+    if (file.kind === 'directory') return here(null, { noted: DIRECTORY })
+    if (file.bytes > COMPARED_BYTES) {
+      const readable = await ports.names()?.readable(access, at, [path])
+      if (readable?.kind !== 'read') return readable === undefined ? UNREAD : missed(readable)
+      if (!readable.value.has(path)) return GONE
+      return file.version === undefined ? here(null, UNSURE) : comparedTo(mention, file.version)
+    }
+    if (file.version !== undefined && mention.lines === undefined)
+      return comparedTo(mention, file.version)
+    const range = {
+      from: 0,
+      bytes: 1,
+      ...(mention.lines !== undefined && { countsLines: true as const }),
+    }
+    const read = await reads.read(access, at, range, signal)
+    if (read.kind === 'unavailable' && read.diagnostic === STILL_CHANGING) return here(null, UNSURE)
     if (read.kind !== 'read') return missed(read)
-    const { version } = read.value
-    return here(version, isOther(mention, version), lines)
+    return comparedTo(mention, read.value.version, read.value.lines)
   }
   return {
     title: '工作区里的东西',
@@ -186,15 +186,15 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
           return searched({ files, names, attachable, given: looking, asked, within })
         }
         return within === null
-          ? shelf(files, looking, asked)
-          : inside(files, looking, within.root, within.directory, asked.after)
+          ? shelf({ files, names }, looking, asked)
+          : inside({ files, names }, looking, within.root, within.directory, asked.after)
       })
     },
     locate: (given, at) => located(ports, given, at),
     async check(given, mention) {
       const named = namedBy(mention.identity)
       if (named === null || rootOf(given, named) === undefined) return GONE
-      return named.path === null ? here(null, false) : look(given, named, mention)
+      return named.path === null ? here(null) : look(given, named, mention)
     },
     write(given, mention, found) {
       const named = namedBy(mention.identity)

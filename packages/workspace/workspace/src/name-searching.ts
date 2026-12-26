@@ -1,37 +1,18 @@
 import { foldName, nameMatching, nameTerms } from '@omne-harness/text-search'
-import type {
-  NameMatch,
-  NamesAsked,
-  NamesFound,
-  RelativePath,
-} from '@omne-harness/workspace-contract'
-import { hasWork, inBatches, type createNameReading, type Held } from './name-reading.ts'
-import { parentOf, seenFrom } from './name-tree.ts'
+import type { NameMatch, NamesAsked, NamesFound } from '@omne-harness/workspace-contract'
+import { hasWork, type createNameReading, type Held } from './name-reading.ts'
+import { seenFrom } from './name-tree.ts'
 
-type Reading = Pick<ReturnType<typeof createNameReading>, 'lookAt' | 'walkOn'>
+type Reading = Pick<ReturnType<typeof createNameReading>, 'walkOn'>
 
 /** Searches the names held of a root, or walks over them where there is no room to hold them. */
-export function createNameSearching({ lookAt, walkOn }: Reading) {
-  async function readable(
-    index: Held,
-    paths: readonly RelativePath[],
-  ): Promise<ReadonlySet<RelativePath>> {
-    const there = new Set<RelativePath>()
-    await inBatches(paths, async path => {
-      const thing = await lookAt(index, path)
-      if (thing === null) index.dirty.add(parentOf(path))
-      else if (thing.isShared !== true) there.add(path)
-    })
-    return there
-  }
-
+export function createNameSearching({ walkOn }: Reading) {
   const nothing = (index: Held): NamesFound => ({
     matches: [],
     isAll: true,
     next: null,
     isWalked: index.isWalked,
     holding: () => null,
-    readable: async () => new Set(),
   })
 
   async function walked(
@@ -68,7 +49,6 @@ export function createNameSearching({ lookAt, walkOn }: Reading) {
       next: isOver ? null : at!,
       isWalked: true,
       holding: () => null,
-      readable: paths => readable(index, paths),
     }
   }
 
@@ -83,7 +63,6 @@ export function createNameSearching({ lookAt, walkOn }: Reading) {
       next: null,
       isWalked: false,
       holding: (names, except = []) => (isAll ? tree.holding(names, except) : null),
-      readable: paths => readable(index, paths),
     }
   }
 

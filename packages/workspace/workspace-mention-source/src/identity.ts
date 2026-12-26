@@ -29,10 +29,15 @@ export function namedBy(identity: string): Named | null {
 const isWithin = (path: string | null, within: string | null): boolean =>
   within === null || path === within || path?.startsWith(`${within}/`) === true
 
+/** What git keeps for itself is told to nobody, however a disk that does not mind the case spells it. */
+export const isOfGit = (path: string): boolean =>
+  path.split('/').some(segment => segment.toLowerCase() === '.git')
+
 export function rootOf(
   { roots }: Pick<MentionGiven, 'roots'>,
   named: Named,
 ): MentionRoot | undefined {
+  if (named.path !== null && isOfGit(named.path)) return undefined
   return roots.find(
     root =>
       root.workspace === named.workspace &&

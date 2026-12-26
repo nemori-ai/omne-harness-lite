@@ -26,8 +26,6 @@ export type NamesFound = Readonly<{
   isWalked: boolean
   /** Which of these names any file or directory here has, but for those under `except`. Null: not all of them are known. */
   holding(names: ReadonlySet<string>, except?: readonly RelativePath[]): ReadonlySet<string> | null
-  /** Which of these are still there and may be read. */
-  readable(paths: readonly RelativePath[]): Promise<ReadonlySet<RelativePath>>
 }>
 
 /** Finds files by their names in a directory of an instance, the attachment verified again at every call. Once `signal` is aborted it answers with what it has. */
@@ -38,4 +36,10 @@ export interface WorkspaceNames<P> {
     asked: NamesAsked,
     signal: AbortSignal,
   ): Promise<FilesAnswer<NamesFound>>
+  /** Which of these paths of the instance are there and may be read. `at` is the directory they were searched in. */
+  readable(
+    access: Access<P>,
+    at: FileAt,
+    paths: readonly RelativePath[],
+  ): Promise<FilesAnswer<ReadonlySet<RelativePath>>>
 }

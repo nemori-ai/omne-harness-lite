@@ -157,6 +157,20 @@ describe('a place that has no answer of its own', () => {
     chmodSync(join(it.root, 'closed'), 0o700)
   })
 
+  it('is told apart by a look alone, for what no file tool would read', async () => {
+    const it = shop()
+    linkSync(join(it.root, 'README.md'), join(it.base, 'other-name.md'))
+    it.put('secret.txt', 'a')
+    chmodSync(join(it.root, 'secret.txt'), 0o000)
+    const isBarred = async (path: string) => {
+      const looked = await read(it.contents.stat(it.at(path)))
+      return 'isBarred' in looked
+    }
+    expect(await isBarred('README.md')).toBe(true)
+    expect(await isBarred('secret.txt')).toBe(true)
+    expect(await isBarred('src/cart.ts')).toBe(false)
+  })
+
   it('says the root was replaced when another directory has its name, or none', async () => {
     const it = shop()
     renameSync(it.root, join(it.base, 'before'))
@@ -279,6 +293,20 @@ describe('reading a file', () => {
     expect(new Set([middle, ...parts].map(part => part.version))).toEqual(new Set([sha(whole)]))
     const joined = Buffer.concat([parts[0]!.part, middle.part, parts[1]!.part])
     expect(joined.equals(whole)).toBe(true)
+  })
+
+  it('counts the lines of the whole when asked, whatever part is given and however well it is known', async () => {
+    const it = shop()
+    it.put('long.txt', 'line\n'.repeat(400_000))
+    const asked = { from: 5, bytes: 4 }
+    for (const countsLines of [true, true] as const)
+      expect(
+        await read(it.contents.read(it.at('long.txt'), { ...asked, countsLines })),
+      ).toMatchObject({
+        lines: 400_000,
+        part: new TextEncoder().encode('line'),
+      })
+    expect(await read(it.contents.read(it.at('long.txt'), asked))).not.toHaveProperty('lines')
   })
 
   it('stops reading when nobody waits for it any more, and still reads it for the next who asks', async () => {

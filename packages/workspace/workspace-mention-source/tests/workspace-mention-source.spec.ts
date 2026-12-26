@@ -1,6 +1,6 @@
 import type { Mention } from '@omne-harness/session-contract'
 import type { FoundMention, MentionGiven } from '@omne-harness/session-cordis-contract/cordis'
-import type { FileAt, FileRange } from '@omne-harness/workspace-contract'
+import { STILL_CHANGING, type FileAt, type FileRange } from '@omne-harness/workspace-contract'
 import {
   WORKSPACE_MENTION_SOURCE,
   workspaceMentionSource,
@@ -30,10 +30,17 @@ const given = (...roots: MentionGiven['roots'][number][]): MentionGiven => ({
 })
 const BOTH = given(root(SHOP, 'shop'), root(DOCS, 'docs-site', { isWritable: false }))
 
-const TEXT = new TextEncoder().encode('一\n二\n三')
-const FILES: Readonly<Record<string, string>> = { 'src/cart.ts': 'v2', '结算流程.excalidraw': 'v1' }
+const HUGE = 80 * 1024 ** 2
+const FILES: Readonly<Record<string, string>> = {
+  'src/cart.ts': 'v2',
+  '结算流程.excalidraw': 'v1',
+  'docs/.git/config': 'v1',
+  '.GIT/config': 'v1',
+}
 const REFUSED_READS: Readonly<Record<string, object>> = {
   'huge.bin': { kind: 'refused', reason: 'too-large' },
+  'log.txt': { kind: 'unavailable', diagnostic: STILL_CHANGING },
+  'off.md': { kind: 'unavailable', diagnostic: 'EIO' },
   'twice.md': { kind: 'refused', reason: 'shared' },
   'left.md': { kind: 'absent' },
   'shut.md': { kind: 'refused', reason: 'no-access' },
@@ -49,22 +56,22 @@ const files = {
     if (path === 'secret') return { kind: 'refused', reason: 'no-access' }
     if (path === 'round/passwd') return { kind: 'refused', reason: 'through-link' }
     if (path === '../passwd') return { kind: 'refused', reason: 'bad-path' }
-    if (path === 'film.mp4') return { kind: 'read', value: { kind: 'file', bytes: 80 * 1024 ** 2 } }
+    if (path === 'film.mp4' || path === 'film-twice.mp4')
+      return { kind: 'read', value: { kind: 'file', bytes: HUGE } }
     if (path === 'seen.mp4')
-      return { kind: 'read', value: { kind: 'file', bytes: 80 * 1024 ** 2, version: 'v7' } }
+      return { kind: 'read', value: { kind: 'file', bytes: HUGE, version: 'v7' } }
     if (path === 'barred.md') return { kind: 'not-permitted' }
     if (path in REFUSED_READS) return { kind: 'read', value: { kind: 'file', bytes: 9 } }
     if (path === 'away') return { kind: 'unavailable', diagnostic: 'the disk is off' }
     return path in FILES ? { kind: 'read', value: { kind: 'file', bytes: 9 } } : { kind: 'absent' }
   }) as never,
   read: (async (_access: unknown, { path }: FileAt, range: Partial<FileRange> = {}) => {
-    const { from = 0, bytes = 1 } = range
+    reads.push(path)
     const refused = REFUSED_READS[path]
     if (refused !== undefined) return refused
-    reads.push(path)
-    if (bytes < 1) return { kind: 'refused', reason: 'bad-request' }
-    const part = TEXT.subarray(from, from + Math.min(bytes, 4))
-    return { kind: 'read', value: { version: FILES[path], bytes: TEXT.byteLength, from, part } }
+    const part = new Uint8Array(1)
+    const lines = range.countsLines === true ? { lines: 3 } : {}
+    return { kind: 'read', value: { version: FILES[path], bytes: 9, from: 0, part, ...lines } }
   }) as never,
 }
 const MOVES = [
@@ -78,7 +85,13 @@ const MOVES = [
 let looksAtMoves = 0
 const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
   files: () => held as never,
-  names: () => undefined,
+  names: () =>
+    ({
+      readable: async (_access: unknown, _at: FileAt, paths: readonly string[]) => ({
+        kind: 'read',
+        value: new Set(paths.filter(path => !path.includes('twice'))),
+      }),
+    }) as never,
   changes: () => ({
     since: async (_access, _at, after) => {
       looksAtMoves++
@@ -150,6 +163,11 @@ it.each<readonly [string, Mention, MentionGiven | undefined]>([
   ['whose content the session may not see', at('shut.md'), undefined],
   ['reached through a link', at('round/passwd'), undefined],
   ['above the workspace', at('../passwd'), undefined],
+  ['that has another name as well', at('twice.md'), undefined],
+  ['too large for any tool to read', at('huge.bin'), undefined],
+  ['too long to read here, that has another name as well', at('film-twice.mp4'), undefined],
+  ['of git itself', at('docs/.git/config'), undefined],
+  ['of git itself, in other letters', at('.GIT/config'), undefined],
   ['of a workspace by the copy of another', at('src/cart.ts', {}, DOCS, 'shop'), undefined],
   [
     'of a workspace the session does not work in',
@@ -198,7 +216,7 @@ it('the part of a workspace the session works in is within it', async () => {
 
 it('a part of a workspace has its own root on the disk', async () => {
   const part = given(root(SHOP, 'shop', { within: 'src', directory: '/home/shop/src' }))
-  expect(await told(at('src/cart.ts'), part)).toBe(
+  expect(await told(at('src/cart.ts', { version: 'v2' }), part)).toBe(
     '工作区 "shop"，"src/cart.ts"，完整路径 "/home/shop/src/cart.ts"。',
   )
 })
@@ -209,15 +227,34 @@ it('what cannot be told now is not told as gone', async () => {
   expect(await nobody.check(BOTH, at('src/cart.ts'))).toMatchObject({ kind: 'unavailable' })
 })
 
-it.each(['huge.bin', 'twice.md'])(
-  'what is there and cannot be read (%s) is not told as gone',
-  async path => {
-    expect(await told(at(path))).toEqual({
-      kind: 'unavailable',
-      diagnostic: 'it cannot be read now',
-    })
-  },
-)
+it('what is there and cannot be read now is not told as gone', async () => {
+  expect(await told(at('off.md'))).toEqual({
+    kind: 'unavailable',
+    diagnostic: 'it cannot be read now',
+  })
+})
+
+it('a file that is written to all the time is told all the same, and that it was not compared', async () => {
+  const place = '工作区 "shop"，"log.txt"，完整路径 "/home/shop/log.txt"'
+  expect(await told(at('log.txt', { version: 'v1' }))).toBe(`${place}。没有核它点名之后变没变过。`)
+  expect(await told(at('log.txt', { version: 'v1', lines: { from: 2, to: 9 } }))).toBe(
+    `${place}，第 2 到 9 行。没有核它有多少行，也没有核它点名之后变没变过。`,
+  )
+})
+
+it('one pointed at without a version is told as not compared, whether it has lines or not', async () => {
+  const cart = '工作区 "shop"，"src/cart.ts"，完整路径 "/home/shop/src/cart.ts"'
+  expect(await told(at('src/cart.ts'))).toBe(`${cart}。没有核它点名之后变没变过。`)
+  expect(await told(at('src/cart.ts', { lines: { from: 2, to: 9 } }))).toBe(
+    `${cart}，第 2 到 9 行。没有核它点名之后变没变过。现在只有 3 行。`,
+  )
+})
+
+it('is read once, with lines or without', async () => {
+  reads.length = 0
+  await told(at('src/cart.ts', { version: 'v1', lines: { from: 2, to: 9 } }))
+  expect(reads).toEqual(['src/cart.ts'])
+})
 
 it('a file too long to read for telling is told all the same, and is not read; one known already is compared', async () => {
   reads.length = 0
@@ -226,6 +263,13 @@ it('a file too long to read for telling is told all the same, and is not read; o
   )
   expect(await told(at('seen.mp4', { version: 'v1' }))).toContain('点名之后变过。')
   expect(await told(at('seen.mp4', { version: 'v7' }))).not.toContain('变')
+  const lines = { from: 2, to: 9 }
+  expect(await told(at('film.mp4', { version: 'v1', lines }))).toContain(
+    '，第 2 到 9 行。没有核它有多少行，也没有核它点名之后变没变过。',
+  )
+  expect(await told(at('seen.mp4', { version: 'v7', lines }))).toContain(
+    '，第 2 到 9 行。没有核它现在有多少行。',
+  )
   expect(reads).toEqual([])
 })
 
@@ -240,9 +284,11 @@ it.each([
   )
 })
 
-it('a link is there, and it is not said to be a directory or to have been compared', async () => {
-  expect(await told(at('link'))).toBe(
-    '工作区 "shop"，"link"，完整路径 "/home/shop/link"。没有核它点名之后变没变过。',
+it('a link is told to be one, that no file tool reads, and not to have been compared', async () => {
+  const link = '工作区 "shop"，"link"，完整路径 "/home/shop/link"，一个链接，文件工具不读链接本身'
+  expect(await told(at('link'))).toBe(`${link}。没有核它点名之后变没变过。`)
+  expect(await told(at('link', { lines: { from: 2, to: 9 } }))).toBe(
+    `${link}，第 2 到 9 行。没有核它有多少行，也没有核它点名之后变没变过。`,
   )
 })
 

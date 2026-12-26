@@ -4,9 +4,9 @@ import type {
   MentionGiven,
   MentionRoot,
 } from '@omne-harness/session-cordis-contract/cordis'
-import { relativePath, type RelativePath } from '@omne-harness/workspace-contract'
+import { relativePath, STILL_CHANGING, type RelativePath } from '@omne-harness/workspace-contract'
 import { basename, dirname, join } from 'node:path'
-import { joined, namedBy, rootOf, toldElsewhere, topOf } from './identity.ts'
+import { isOfGit, joined, namedBy, rootOf, toldElsewhere, topOf } from './identity.ts'
 import type { MentionPorts } from './ports.ts'
 import { fileAt } from './shelf.ts'
 import { fileThing, named, workspaceThing } from './things.ts'
@@ -80,7 +80,7 @@ export async function located<P>(
   if (placed === null) return null
   const { root, path } = placed
   if (path === null) return workspaceThing(root, root.directory)
-  if (path.split('/').includes('.git')) return null
+  if (isOfGit(path)) return null
   const files = ports.files()
   const place = fileAt(root, path)
   if (files === undefined) throw new Error('no files can be read now')
@@ -93,9 +93,9 @@ export async function located<P>(
   let version = looked.value.version ?? null
   if (looked.value.kind === 'file' && version === null && looked.value.bytes <= COMPARED_BYTES) {
     const read = await files.read(given, place, { from: 0, bytes: 1 }, given.signal)
-    if (read.kind === 'unavailable') throw new Error('it cannot be read now')
-    if (read.kind !== 'read') return null
-    ;({ version } = read.value)
+    if (read.kind === 'read') ({ version } = read.value)
+    else if (read.kind !== 'unavailable') return null
+    else if (read.diagnostic !== STILL_CHANGING) throw new Error('it cannot be read now')
   }
   const thing = fileThing(root, path, kind, { version, isIgnored: ignored })
   return named(thing, await isElsewhere(ports, given, root, thing.name))

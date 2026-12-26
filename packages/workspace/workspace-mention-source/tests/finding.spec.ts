@@ -67,6 +67,26 @@ describe('with nothing typed', () => {
     expect(end).toEqual({ kind: 'all' })
   })
 
+  it('leaves out what no file tool would read, at hand, in a directory and by the words typed', async () => {
+    const shop = files('src/cart.ts', 'src/cart-twice.ts')
+    shop['src/cart-twice.ts'] = { kind: 'file', isBarred: true }
+    const { names } = setup({ 'i-shop': { files: shop } }, [], given([SHOP]))
+    const recent = [
+      { identity: identity(1, 'shop', 'src/cart-twice.ts'), why: 'changed' as const },
+      { identity: identity(1, 'shop', '.git/config'), why: 'pointed' as const },
+    ]
+    expect(await names({ recent })).toEqual(['@shop', '@src'])
+    expect(await names({ within: identity(1, 'shop', 'src') })).toEqual(['@cart.ts'])
+    expect(await names({ words: 'cart' })).toEqual(['@cart.ts'])
+    expect(await names({ words: 'src/cart-twice.ts' })).toEqual([])
+  })
+
+  it('does not go into what is of git', async () => {
+    const { find } = setup({ 'i-shop': { files: files('.git/config') } }, [], given([SHOP]))
+    for (const path of ['.git', '.GIT'])
+      expect(await find({ within: identity(1, 'shop', path) })).toEqual({ things: [] })
+  })
+
   it('goes on from where a page of many directories ended, each told once', async () => {
     const many = files(
       ...Array.from({ length: 120 }, (_, at) => `d${String(at).padStart(3, '0')}/x`),
@@ -321,6 +341,7 @@ describe('what is not all', () => {
       withinMs: async () => 10,
       attachable: never,
       names: () => ({
+        ...names,
         find: (access, at, ...rest) =>
           at.instance === 'i-docs' ? never() : names.find(access, at, ...rest),
       }),
@@ -350,6 +371,7 @@ describe('what is not all', () => {
       ...ports,
       withinMs: async () => 10,
       names: () => ({
+        ...names,
         find: async (access, at, finding, signal) => {
           await new Promise<void>(resolve => {
             signal.addEventListener('abort', () => resolve(), { once: true })
@@ -368,6 +390,7 @@ describe('what is not all', () => {
     const source = workspaceMentionSource({
       ...ports,
       names: () => ({
+        ...names,
         find: async (access, at, finding, signal) => {
           await new Promise<void>(resolve => {
             signal.addEventListener('abort', () => resolve(), { once: true })

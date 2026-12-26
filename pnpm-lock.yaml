@@ -1218,6 +1218,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../packages/common/legal-identity
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../packages/common/line-changes
       '@omne-harness/live':
         specifier: workspace:*
         version: link:../../packages/live/live
@@ -11125,6 +11128,9 @@ importers:
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/modality':
         specifier: workspace:*
         version: link:../../common/modality

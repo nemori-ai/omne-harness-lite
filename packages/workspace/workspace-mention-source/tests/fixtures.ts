@@ -9,6 +9,7 @@ export type Placed = Readonly<{
   kind: FileThing['kind']
   isIgnored?: boolean
   version?: string
+  isBarred?: boolean
 }>
 /** The files of an instance by their paths, and why it cannot be read if it cannot. */
 export type Instance = {
@@ -148,12 +149,15 @@ export function world(
                         .map(path => path.split('/').at(-1)!)
                         .filter(name => sought.has(name)),
                     ),
-              readable: async (paths: readonly RelativePath[]) =>
-                new Set(paths.filter(path => held[path] !== undefined)),
             },
           }
         })
       },
+      readable: async (_access, { instance }, paths) =>
+        answer(instance, ({ files: held }) => ({
+          kind: 'read' as const,
+          value: new Set(paths.filter(path => held[path] !== undefined && !held[path].isBarred)),
+        })),
     }),
     changes: () => undefined,
     attachable: async () => attachable,

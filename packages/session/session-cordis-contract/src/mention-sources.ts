@@ -59,13 +59,14 @@ export type MentionGiven<P = unknown> = Readonly<{
 }>
 
 export type FoundMention =
-  /** `version` is null for what has none, and for what is too much to read for telling: then `isUnsure`. */
+  /** `version` is null for what has none, and for what is too much to read for telling: then `isUnsure`. What is `noted` is for the `write` of the source alone. */
   | Readonly<{
       kind: 'here'
       version: string | null
       isChanged: boolean
       isUnsure?: boolean
       lines?: number
+      noted?: string
     }>
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
@@ -159,7 +160,7 @@ const mentionSourcesContract: Contract = Object.freeze({
         icon: Object.freeze({ shape: text, says: 'the name of an icon of the interface' }),
         check: Object.freeze(
           asks(
-            'looks whether the thing is there now for this session, and answers { kind: "here", version, isChanged, isUnsure?, lines? } | { kind: "gone", movedTo? } | { kind: "unavailable", diagnostic }; gone, never there and not allowed are all "gone"',
+            'looks whether the thing is there now for this session, and answers { kind: "here", version, isChanged, isUnsure?, lines?, noted? } | { kind: "gone", movedTo? } | { kind: "unavailable", diagnostic }; gone, never there and not allowed are all "gone"',
             [{ name: 'mention', says: MENTION }],
           ),
         ),

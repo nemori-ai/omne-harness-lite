@@ -216,11 +216,13 @@ const WHY = {
   platform: 'platform',
 } as const
 
-const isWritable = (path: string) =>
-  access(path, constants.W_OK).then(
+const allows = (mode: number) => (path: string) =>
+  access(path, mode).then(
     () => true,
     () => false,
   )
+const isWritable = allows(constants.W_OK)
+const isReadable = allows(constants.R_OK)
 
 /** A change puts another file in the place of the first, so the directory has to let it too. */
 async function savingAt(
@@ -269,10 +271,10 @@ export function createHostContents(
       steady(at, async met => directoryRefusal(met) ?? listDirectory(ways, at, met, asked)),
     look: at => steady(at, met => lookAt(ways, at, met)),
     stat: at =>
-      steady(at, async ({ stat }) => ({
-        kind: 'read',
-        value: { ...thingAt(stat), ...(stat.isFile() && stat.nlink > 1n && { isShared: true }) },
-      })),
+      steady(at, async ({ path, stat }) => {
+        const isBarred = stat.isFile() && (stat.nlink > 1n || !(await isReadable(path)))
+        return { kind: 'read', value: { ...thingAt(stat), ...(isBarred && { isBarred }) } }
+      }),
     read: (at, range, signal) =>
       steady(
         at,

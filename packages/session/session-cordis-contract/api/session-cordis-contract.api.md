@@ -1408,6 +1408,7 @@ export type FoundMention = Readonly<{
     isChanged: boolean;
     isUnsure?: boolean;
     lines?: number;
+    noted?: string;
 }> | Readonly<{
     kind: 'gone';
     movedTo?: string;

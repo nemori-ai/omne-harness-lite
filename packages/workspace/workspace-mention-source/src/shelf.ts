@@ -9,6 +9,7 @@ import {
   type FileEntry,
   type FilesAnswer,
   type RelativePath,
+  type WorkspaceNames,
 } from '@omne-harness/workspace-contract'
 import { more, shelfPlaceOf, type ShelfPlace } from './cursor.ts'
 import { at, joined, namedBy, rootOf, topOf } from './identity.ts'
@@ -19,6 +20,7 @@ export const PAGE = 50
 const LISTED_AT_ONCE = 500
 
 type Files<P> = NonNullable<ReturnType<MentionPorts<P>['files']>>
+export type Held<P> = Readonly<{ files: Files<P>; names: WorkspaceNames<P> }>
 type Missing = NonNullable<FoundGiven['missing']>[number]
 type Shelf = { things: MentionThing[]; missing: Missing[]; end: NonNullable<FoundGiven['end']> }
 
@@ -41,9 +43,24 @@ export function fileAt(root: MentionRoot, path: string): FileAt | null {
   return parsed.ok ? { workspace: parsed.value, instance: at(root), path } : null
 }
 
+const NONE: ReadonlySet<RelativePath> = new Set()
+
+/** Which of these paths a file tool would read. */
+export async function readableIn<P>(
+  names: WorkspaceNames<P>,
+  given: Looking<P>,
+  root: MentionRoot,
+  paths: readonly RelativePath[],
+): Promise<ReadonlySet<RelativePath>> {
+  const place = fileAt(root, topOf(root))
+  if (place === null || paths.length === 0) return NONE
+  const found = await inTime(names.readable(given, place, paths), given)
+  return found.kind === 'read' ? found.value : NONE
+}
+
 /** What is at hand and still there, in the order it was told of. */
 export async function atHand<P>(
-  files: Files<P>,
+  { files, names }: Held<P>,
   given: Looking<P>,
   recent: MentionFinding['recent'],
 ): Promise<readonly MentionThing[]> {
@@ -56,6 +73,7 @@ export async function atHand<P>(
     if (path === null || place === null) return null
     const found = await inTime(files.look(given, place), given)
     if (found.kind !== 'read') return null
+    if (!(await readableIn(names, given, root, [path])).has(path)) return null
     return fileThing(root, path, found.value.kind, { why, isIgnored: found.value.ignored })
   })
   return (await Promise.all(looked)).filter(thing => thing !== null)
@@ -91,12 +109,12 @@ const keyOf = ({ workspace, instance, within }: MentionRoot): string =>
 
 /** With nothing typed: what is at hand, then the workspaces with the directories at their top. */
 export async function shelf<P>(
-  files: Files<P>,
+  held: Held<P>,
   given: Looking<P>,
   { recent, after }: MentionFinding,
 ): Promise<Shelf> {
   const place = shelfPlaceOf(after)
-  const things = place === null ? [...(await atHand(files, given, recent))] : []
+  const things = place === null ? [...(await atHand(held, given, recent))] : []
   const told = new Set(recent.map(({ identity }) => identity))
   const missing: Missing[] = place === null ? [...given.missing] : []
   const most = things.length + PAGE
@@ -112,7 +130,7 @@ export async function shelf<P>(
     if (from === null) put(workspaceThing(root, root.directory))
     const isOther = (directory: string) =>
       roots.some(other => other !== root && other.directory === `${root.directory}/${directory}`)
-    const read = await level(files, given, root, topOf(root), from, ({ kind, name }, path) => {
+    const read = await level(held.files, given, root, topOf(root), from, ({ kind, name }, path) => {
       if (kind === 'directory' && !isOther(name)) put(fileThing(root, path, kind))
       return things.length < most
     })
@@ -129,20 +147,25 @@ export async function shelf<P>(
 
 /** With nothing typed within a directory: what is in it. */
 export async function inside<P>(
-  files: Files<P>,
+  { files, names }: Held<P>,
   given: Looking<P>,
   root: MentionRoot,
   directory: RelativePath,
   after: string | null,
 ): Promise<Shelf> {
-  const things: MentionThing[] = []
+  const listed: Readonly<{ path: RelativePath; kind: FileEntry['kind'] }>[] = []
   const from = shelfPlaceOf(after)?.name ?? null
   const read = await level(files, given, root, directory, from, ({ kind }, path) => {
-    things.push(fileThing(root, path, kind))
-    return things.length < PAGE
+    listed.push({ path, kind })
+    return listed.length < PAGE
   })
+  const paths = listed.map(({ path }) => path)
+  const there = await readableIn(names, given, root, paths)
+  const things = listed
+    .filter(({ path }) => there.has(path))
+    .map(({ path, kind }) => fileThing(root, path, kind))
   const missing = read.missing === undefined ? [] : [{ name: root.name, reason: read.missing }]
   if (read.after === null) return { things, missing, end: { kind: 'all' } }
-  const stopped = things.length < PAGE ? 'time' : 'page'
+  const stopped = listed.length < PAGE ? 'time' : 'page'
   return { things, missing, end: more({ root: keyOf(root), name: read.after }, stopped) }
 }
