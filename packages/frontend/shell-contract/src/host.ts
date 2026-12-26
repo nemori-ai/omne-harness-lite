@@ -33,7 +33,7 @@ export type Hosted = Readonly<{
 /** What did not come up: a module that threw while it started, or what a module holds back and says so. */
 export type Fallen = Readonly<{ name: string; why: 'threw' | 'held'; label?: string }>
 
-export type DrawnAt = Readonly<{ point: string; key: string }>
+export type DrawnAt = Readonly<{ point: string; key: string; id?: string }>
 
 export const FELL_BACK = 'a drawing that threw'
 

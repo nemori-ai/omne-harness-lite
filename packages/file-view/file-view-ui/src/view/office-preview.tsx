@@ -13,7 +13,7 @@ import { WordReader } from './word-reader.tsx'
 import { WorksheetReader } from './worksheet-reader.tsx'
 import type { PrintDocument } from '../host.ts'
 import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
-import type { PreviewerProps } from './previewers.ts'
+import type { WholeViewProps } from './whole-view.ts'
 
 type State = Readonly<
   { kind: 'reading' } | { kind: 'failed'; reason: string } | { kind: 'ready'; view: OfficeView }
@@ -24,13 +24,13 @@ type ReaderProps = Readonly<{
   print?: PrintDocument | undefined
   openWeb?: ((url: string) => void) | undefined
 }>
-export function OfficePreview({ bytes, mediaType, facts, follow, host }: PreviewerProps) {
-  const reader = { name: facts.name, print: host.printDocument, openWeb: follow }
+export function OfficePreview({ bytes, file, follow, host }: WholeViewProps) {
+  const reader = { name: file.name, print: host.printDocument, openWeb: follow }
   const [state, setState] = useState<State>({ kind: 'reading' })
   useEffect(() => {
     let live = true
     setState({ kind: 'reading' })
-    void readOffice(bytes, mediaType).then(
+    void readOffice(bytes, file.mediaType).then(
       view => {
         if (live) setState({ kind: 'ready', view })
       },
@@ -45,7 +45,7 @@ export function OfficePreview({ bytes, mediaType, facts, follow, host }: Preview
     return () => {
       live = false
     }
-  }, [bytes, mediaType])
+  }, [bytes, file.mediaType])
   if (state.kind === 'reading') return <LoadingState label="正在读 Office 文件…" />
   if (state.kind === 'failed') return <p role="status">{state.reason}</p>
   if (state.view.kind === 'word') return <WordReader view={state.view} {...reader} />

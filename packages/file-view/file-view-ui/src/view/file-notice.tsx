@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import type { FileNote } from '../model/file-words.ts'
 import type { OpenFile } from '../model/open-file.ts'
 import { linesIn, readable } from './draft-marks.ts'
+import { OpenOverlap } from './edited-text.tsx'
 import { TwoVersions, Version } from './two-versions.tsx'
 
 function LostVersions({
@@ -71,14 +72,25 @@ export function FileNotice({
   file,
   state,
   note,
-}: Readonly<{ file: OpenFile; state: FileDraft | null; note: FileNote }>) {
+  showsOverlaps,
+}: Readonly<{
+  file: OpenFile
+  state: FileDraft | null
+  note: FileNote
+  /** The view has no place of its own for the two versions. */
+  showsOverlaps: boolean
+}>) {
   const [seen, see] = useState<string | null>(null)
+  const [overlap, openOverlap] = useState<number | null>(null)
   const asides = note.act === 'see-aside' ? note.asides : []
   const [first, ...more] = asides
   const wanted = asides.map(({ aside }) => aside.id).join(' ')
   const action = (): Readonly<{ label: string; onClick: () => void }> | undefined => {
     if (note.act === 'see-overlap')
-      return { label: '去选', onClick: () => file.pointTo(note.overlap) }
+      return {
+        label: '去选',
+        onClick: () => (showsOverlaps ? openOverlap(note.overlap) : file.pointTo(note.overlap)),
+      }
     if (first !== undefined)
       return seen === wanted
         ? { label: '收起', onClick: () => see(null) }
@@ -98,6 +110,9 @@ export function FileNotice({
       </InlineNotice>
       {note.act === 'put-back' && state !== null ? (
         <LostVersions file={file} state={state} lost={note.lost} />
+      ) : null}
+      {showsOverlaps && state !== null ? (
+        <OpenOverlap file={file} state={state} open={overlap} chosen={() => openOverlap(null)} />
       ) : null}
       {seen === wanted
         ? asides.map(({ aside, name }) => (

@@ -1,6 +1,16 @@
-import { Component, createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
+import {
+  Component,
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+} from 'react'
 import { DRAWN_BY_ATTRIBUTE } from '@omne-harness/shell-contract'
 import { InlineNotice } from '@omne-harness/ui-kit'
+import { LeavingTold, toldAt } from '../surface/handed-react.ts'
 
 export const ITEM_FAILED_TEXT = '这一块读不出'
 export const SPOT_ATTRIBUTE = 'data-omne-spot'
@@ -37,12 +47,16 @@ export function TenantSpotFrame(props: {
   children: ReactNode
 }) {
   const ref = useRef<HTMLDivElement | null>(null)
-  const { onEventFailure } = props
+  const latest = useRef(props.onEventFailure)
+  useLayoutEffect(() => {
+    latest.current = props.onEventFailure
+  })
+  // The shell gives another function at each drawing: whoever is told from inside has one that stays.
+  const onEventFailure = useCallback((error: unknown) => latest.current?.(error), [])
   useEffect(() => {
     const el = ref.current
     const view = el?.ownerDocument.defaultView
-    if (el === null || el === undefined || view === null || view === undefined || !onEventFailure)
-      return undefined
+    if (el === null || el === undefined || view === null || view === undefined) return undefined
     let activeUntil = 0
     const begin = (event: Event) => {
       const target = event.target
@@ -70,13 +84,20 @@ export function TenantSpotFrame(props: {
       view.removeEventListener('unhandledrejection', onRejection)
     }
   }, [onEventFailure])
+  const place = useCallback(
+    (at: HTMLDivElement | null) => {
+      ref.current = at
+      if (at !== null) toldAt.set(at, onEventFailure)
+    },
+    [onEventFailure],
+  )
   return (
     <div
-      ref={ref}
+      ref={place}
       className="contents"
       {...{ [DRAWN_BY_ATTRIBUTE]: props.plugin, [SPOT_ATTRIBUTE]: props.spot }}
     >
-      {props.children}
+      <LeavingTold.Provider value={onEventFailure}>{props.children}</LeavingTold.Provider>
     </div>
   )
 }

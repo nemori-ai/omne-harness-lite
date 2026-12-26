@@ -7,12 +7,14 @@ const DIGEST = 'sha256:c848e1013f9f04a9d63fa43ce7fd4af035152c7c669a4a404b67107ce
 
 function upload(media: FakeMedia, over: { cancelled?: () => boolean; bytes?: Uint8Array } = {}) {
   const progress: number[] = []
+  const bytes = over.bytes ?? BYTES
   const done = uploadMedium({
     client: media.client,
     tenant: TENANT,
     upload: 'up-1',
     mediaType: 'image/png',
-    bytes: over.bytes ?? BYTES,
+    size: bytes.byteLength,
+    read: async () => ({ kind: 'bytes', bytes }),
     progress: sent => progress.push(sent),
     cancelled: over.cancelled ?? (() => false),
   })
@@ -61,10 +63,11 @@ describe('上传一份媒体', () => {
   })
 
   it.each([
-    ['begin-upload', { outcome: 'limited', body: { limit: 8 } }, '超过大小上限'],
+    ['begin-upload', { outcome: 'limited', body: { limit: 8 } }, '超过大小上限（最多 8 B）'],
     ['begin-upload', { outcome: 'unsupported', body: {} }, '这种类型的文件不收'],
     ['begin-upload', { outcome: 'denied', body: {} }, '没有权限，或登录已失效'],
     ['begin-upload', { outcome: 'odd', body: {} }, '服务端没有收下这份文件'],
+    ['append-upload-part', { outcome: 'limited', body: { limit: 3 } }, /^超过大小上限$/u],
     ['append-upload-part', { outcome: 'conflict', body: { reason: 'other-bytes' } }, '对不上'],
     ['commit-upload', { outcome: 'invalid', body: { reason: 'type-mismatch' } }, '内容不是'],
     ['commit-upload', { outcome: 'invalid', body: { reason: 'over-budget' } }, '解码'],
@@ -74,7 +77,7 @@ describe('上传一份媒体', () => {
     media.once(operation, () => answer)
     const outcome = await upload(media).done
     expect(outcome).toMatchObject({ kind: 'failed' })
-    expect(outcome.kind === 'failed' && outcome.reason).toContain(reason)
+    expect(outcome.kind === 'failed' && outcome.reason).toMatch(reason)
     expect(outcome.kind === 'failed' && outcome.reason).not.toMatch(/[a-z]/u)
     expect(media.operations().at(-1)).toBe(operation)
   })
@@ -127,9 +130,16 @@ describe('上传一份媒体', () => {
   it('中途取消：下一片不再发出', async () => {
     const media = fakeMedia(4)
     let sent = 0
-    const { done } = upload(media, { cancelled: () => (sent += 1) > 1 })
+    const { done } = upload(media, { cancelled: () => (sent += 1) > 2 })
     expect(await done).toEqual({ kind: 'cancelled' })
     expect(media.operations()).toEqual(['begin-upload', 'append-upload-part'])
+  })
+
+  it('开始的答复回来之前就取消：文件不读', async () => {
+    const media = fakeMedia(4)
+    const { done } = upload(media, { cancelled: () => true })
+    expect(await done).toEqual({ kind: 'cancelled' })
+    expect(media.operations()).toEqual(['begin-upload'])
   })
 
   it('同名的上传已经提交过：开始就答已提交，一片也不传', async () => {

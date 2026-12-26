@@ -92,7 +92,7 @@ const EXPECTED: Readonly<
   OmneExtensions: [
     ['read', 'auto', ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings']],
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
-    ['run-code', 'auto', ['publish', 'enable']],
+    ['run-code', 'auto', ['publish', 'install', 'enable']],
     ['connect-source', 'ask', ['publish', 'enable']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],

@@ -14,6 +14,7 @@ import {
   assetsCategory,
   assetsCategoryPage,
   assetsCreateForm,
+  assetsPersonalSettings,
   assetsUiModule,
   type AssetGovernance,
 } from '../src/cordis.tsx'
@@ -178,6 +179,23 @@ it('U8 the tabs of contributed pages follow order and identifier, not the order 
   expect(await orders('skill', 'mcp')).toEqual(['mcp', 'skill'])
   expect(await orders('mcp', 'skill')).toEqual(['mcp', 'skill'])
   expect(await orders('mcp', 'b-cat')).toEqual(['b-cat', 'mcp'])
+})
+
+it('what is put into assets.personal-settings stands at the head of the settings page, and without any the page has no such part', async () => {
+  const { root, shell } = await startShell()
+  const fake = createFakeClient()
+  await serveProtocol(root, assetsProtocol, fake.client)
+  await root.plugin(assetsUiModule)
+  const settings = shell.items('pages').find(({ id }) => id === 'settings')!
+  const view = render(<>{settings.render({ scope: TENANT })}</>)
+  expect(screen.queryByText('只管你自己')).toBeNull()
+  assetsPersonalSettings.contribute(shell, { id: 'mine', order: 0, render: () => '我的一项' })
+  view.rerender(<>{settings.render({ scope: TENANT })}</>)
+  const part = (await screen.findByRole('heading', { name: '只管你自己' })).closest('section')
+  expect(part?.textContent).toContain('我的一项')
+  const { trial } = assetsPersonalSettings.contract
+  expect(trial).toContain('只管你自己')
+  expect(trial).toContain('Mod+,')
 })
 
 it('U12 a form put into assets.create-form for a category is what 新建 opens on its pane; another category keeps the generic form', async () => {

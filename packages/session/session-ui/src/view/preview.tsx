@@ -39,10 +39,12 @@ import {
   type PreviewTab,
   type PreviewTarget,
 } from '../model/preview-tabs.ts'
-import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
+import type { FileSources, FileViewer, PreviewDoor, PreviewFile } from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { FileTitle } from './file-title.tsx'
 import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
+import { LookingDesk } from '../model/looking-at.ts'
+import { LookingContext } from './looking-chip.tsx'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
@@ -244,6 +246,32 @@ const previewEntry = (node: ReactNode): AttachedEntry => ({
   node,
 })
 
+function useDoor(door: PreviewDoor | undefined, open: (file: PreviewFile) => void): void {
+  const latest = useRef(open)
+  useLayoutEffect(() => {
+    latest.current = open
+  })
+  useEffect(() => door?.attach(file => latest.current(file)), [door])
+}
+
+function Looking({
+  previews: { tabs, active },
+  viewer,
+  children,
+}: Readonly<{
+  previews: typeof EMPTY_PREVIEWS
+  viewer: FileViewer | undefined
+  children: ReactNode
+}>) {
+  const [desk] = useState(() => new LookingDesk())
+  const target = tabs.find(({ key }) => key === active)?.target
+  const file = target?.kind === 'file' ? target.file : null
+  const front = viewer?.front
+  useEffect(() => desk.show(file, front), [desk, file, front])
+  useEffect(() => () => desk.close(), [desk])
+  return <LookingContext value={desk}>{children}</LookingContext>
+}
+
 export function PreviewBoundary({
   scope,
   session,
@@ -273,7 +301,6 @@ export function PreviewBoundary({
   const frame = useContext(SideFrameContext)
   const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
   const { files, listing, read, live } = useDeliveredFiles(entries, listFiles)
-  const asks = listFiles !== undefined
   const opener = useRef<HTMLButtonElement>(null)
   const web = webPane(webPreview, scope, session)
   const { show, giveBack } = useSidePane(frame)
@@ -289,9 +316,7 @@ export function PreviewBoundary({
     show()
   }
   const fileTab = (file: DeliveredFile, delivered: boolean): PreviewTarget =>
-    fileTarget(file, delivered, { sources, scope }, (href, from) =>
-      latest.current.follow(href, from),
-    )
+    fileTarget(file, delivered, { sources, scope }, (href, from) => latest.current(href, from))
   const tabOf = (target: LinkTarget): PreviewTarget =>
     target.kind === 'file' ? fileTab(target.file, true) : target
   const consumed = useRef<string | null>(null)
@@ -318,7 +343,10 @@ export function PreviewBoundary({
   }
   const actions = useSteady(acts, { files, listing, opener })
   const follow = (href: string, from: string | null): boolean => {
-    const plan = scope === undefined || session === null ? null : linkPlan(href, files, asks)
+    const plan =
+      scope === undefined || session === null
+        ? null
+        : linkPlan(href, files, listFiles !== undefined)
     if (plan === null) return false
     if (plan.kind === 'open') {
       select(tabOf(plan.target), from)
@@ -334,16 +362,12 @@ export function PreviewBoundary({
     })
     return true
   }
-  const latest = useRef({ follow, select })
+  const latest = useRef(follow)
   useLayoutEffect(() => {
-    latest.current = { follow, select }
+    latest.current = follow
   })
   const taking = scope !== undefined && session !== null
-  useEffect(
-    () =>
-      taking ? door?.attach(file => latest.current.select({ kind: 'file', file })) : undefined,
-    [door, taking],
-  )
+  useDoor(taking ? door : undefined, file => select({ kind: 'file', file }))
   const titleOf = (tab: PreviewTab): ReactNode =>
     tab.target.kind === 'file' ? (
       <FileTitle source={tab.target.file.source} tabs={previews.tabs} />
@@ -391,5 +415,9 @@ export function PreviewBoundary({
             render={render}
           />,
         )
-  return <PreviewContext.Provider value={actions}>{children(entry)}</PreviewContext.Provider>
+  return (
+    <PreviewContext value={actions}>
+      <Looking previews={previews} viewer={viewer} children={children(entry)} />
+    </PreviewContext>
+  )
 }

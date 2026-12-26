@@ -5,6 +5,7 @@ import type { RelationToReference } from './directory-relation.ts'
 import type { ListedWorkspace } from './workspace-selection.ts'
 import type { SessionCallBinding } from './call-settlement.ts'
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts'
+import type { Mention, MentionRefusal } from './mentions.ts'
 import type { OperationRequest, SenderView } from './utterance-resolver.ts'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
@@ -67,7 +68,7 @@ import type { PendingPage, WaitingCall } from './intake-reads.ts'
 export type SessionFailure =
   | Readonly<{ kind: 'limited'; resource: 'pending-inputs' | 'input-bytes'; limit: number }>
   | Readonly<{ kind: 'denied'; action: string }>
-  | Readonly<{ kind: 'invalid'; field: string; reason: string }>
+  | Readonly<{ kind: 'invalid'; field: string; reason: string; mention?: MentionRefusal }>
   | Readonly<{ kind: 'todo-not-found'; item: TodoItemId }>
   | Readonly<{ kind: 'conflict'; operation: SessionOperationId }>
   | Readonly<{ kind: 'changed'; revision: SessionRevision }>
@@ -172,6 +173,7 @@ export interface SessionWork<P> {
       Readonly<{
         value: RoutedInput
         seen?: SenderView
+        mentions?: readonly Mention[]
         reselect?: Readonly<{ loop: string; authorization: DurableEvidence }>
       }>,
   ): Reply<CommitReceipt>
@@ -357,6 +359,7 @@ export interface SessionManagement<P> {
         urgent: Extract<RoutedInput, { kind: 'ordinary' }>
         decision: DurableEvidence
         seen?: SenderView
+        mentions?: readonly Mention[]
       }>,
   ): Reply<Readonly<{ receipt: CommitReceipt; progress: ControlProgress | null }>>
   freeze(input: Mutation<P> & Readonly<{ verdict: FreezeVerdict }>): Reply<CommitReceipt>

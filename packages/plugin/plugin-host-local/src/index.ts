@@ -76,3 +76,24 @@ export {
 } from './server-points.ts'
 export { OFFICIAL_SKILLS, type OfficialSkill } from './official-skills.ts'
 export { entryName, guestEntry, hosted, type GuestCalls } from './guest.ts'
+export {
+  installStocked,
+  STOCK_POINT,
+  stockContract,
+  stockedAt,
+  stockEntry,
+  stockFault,
+  stockOf,
+  stockStanding,
+  type Stock,
+  type StockAsked,
+  type StockedPlugin,
+  type StockFile,
+  type NotToHave,
+  type StandsNow,
+  type StockInstall,
+  type StockItem,
+  type StockPlace,
+  type StockPorts,
+  type StockStanding,
+} from './stock.ts'

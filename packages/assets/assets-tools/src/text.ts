@@ -38,6 +38,8 @@ export const reused = (id: string): Answer =>
 
 export const CANNOT_READ = 'cannot be read now'
 
+export const NEXT_STEP = `Before you tell the person it is done, ask ${TOOL} show: each place in effect, and nothing that went wrong. While a client has not told yet it is not known; ask again in a moment.`
+
 /** One line of an impact: what would happen to which member, and to whom when it is another holding. */
 export const impactLine = (line: ImpactLine): string =>
   `  ${line.mark} ${line.of === null ? '' : `${line.of}: `}${memberName(line)}   ${line.says}`

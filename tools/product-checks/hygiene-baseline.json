@@ -497,7 +497,7 @@
       },
       "packages/session/session/src/command.ts": {
         "count": 1,
-        "longest": 239
+        "longest": 237
       },
       "packages/session/session/src/control.ts": {
         "count": 1,

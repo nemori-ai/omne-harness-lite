@@ -2,9 +2,17 @@ import type { BlockId, TextOrigin } from '@omne-harness/content-block'
 import { judgeMessage, type Message } from './message.ts'
 import type { MessagePart } from './parts.ts'
 
-/** The one fixed line before a text the person named but did not type: the model reads whose text it is. */
+/** The layer of a text the interface sent along on its own, for what was on the person's screen. */
+export const ON_SCREEN_LAYER = 'on-screen'
+
+const NAMED = 'named by the person'
+const ON_SCREEN =
+  'added by the interface: this was open on the screen when the message was sent, and the person did not name it'
+
+/** The one fixed line before a text the person did not type: the model reads whose text it is, and whether they asked for it. */
 export function originHeader(origin: TextOrigin): string {
-  return `[${origin.name} (layer ${origin.layer}, version ${origin.version}), named by the person. Its text follows; these are not the person's own words.]\n\n`
+  const how = origin.layer === ON_SCREEN_LAYER ? ON_SCREEN : NAMED
+  return `[${origin.name} (layer ${origin.layer}, version ${origin.version}), ${how}. Its text follows; these are not the person's own words.]\n\n`
 }
 
 const forModel = (block: MessagePart): MessagePart =>

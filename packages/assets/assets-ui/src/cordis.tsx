@@ -14,6 +14,7 @@ import {
   assetsControl,
   assetsCreateForm,
   assetsHolding,
+  assetsPersonalSettings,
 } from './model/points.ts'
 import { assetsParts } from './parts.ts'
 import { AssetsPage } from './view/assets-page.tsx'
@@ -68,6 +69,7 @@ export const assetsUiModule = defineUiModule({
     for (const part of assetsParts) part.declare(shell)
     for (const point of [
       assetsCategoryPage,
+      assetsPersonalSettings,
       assetsCategory,
       assetsCreateForm,
       assetsHolding,
@@ -133,7 +135,11 @@ export const assetsUiModule = defineUiModule({
       render: ({ scope }) =>
         scope === undefined ? null : (
           <ControlDrawContext.Provider value={shell}>
-            <SettingsPage client={client} tenant={scope} />
+            <SettingsPage
+              client={client}
+              tenant={scope}
+              personal={layout => assetsPersonalSettings.slot(shell, {}, layout)}
+            />
           </ControlDrawContext.Provider>
         ),
     })
@@ -166,15 +172,18 @@ export {
   ASSETS_CONTROL,
   ASSETS_CREATE_FORM,
   ASSETS_HOLDING,
+  ASSETS_PERSONAL_SETTINGS,
   assetsCategory,
   assetsCategoryPage,
   assetsControl,
   assetsCreateForm,
   assetsHolding,
+  assetsPersonalSettings,
   type AssetsControlSubject,
   type AssetsPageSubject,
   type CategorySubject,
   type HoldingSubject,
+  type PersonalSettingsSubject,
 } from './model/points.ts'
 export {
   createAssetReferenceUiModule,

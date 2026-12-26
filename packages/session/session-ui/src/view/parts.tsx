@@ -32,6 +32,7 @@ import {
 } from './block-slot.ts'
 import { CallTranscript } from './call-transcript.tsx'
 import { PreviewContext } from './preview.tsx'
+import { SawLine } from './looking-chip.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
   sessionTranscriptAgentMessage,
@@ -558,6 +559,7 @@ function Message({
   const content = (
     <>
       <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
+      <SawLine saw={item.saw} />
       {sending?.note}
     </>
   )

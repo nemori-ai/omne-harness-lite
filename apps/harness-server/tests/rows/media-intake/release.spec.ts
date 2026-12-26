@@ -51,7 +51,7 @@ describe('the two rows of the processing before intake', () => {
     [
       sessionBeforeIntakeRow,
       'session-before-intake',
-      ['sessionBeforeIntake', 'sessionUtteranceResolver'],
+      ['sessionBeforeIntake', 'sessionUtteranceResolver', 'sessionMentionSources'],
       ['dynamis'],
     ],
     [mediaIntakeRow, 'media-intake', [], ['media', 'sessionBeforeIntake']],

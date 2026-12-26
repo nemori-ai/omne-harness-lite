@@ -26,11 +26,12 @@
     "24": "sha256:c8240606512e37f32dfbf02d4b7de2527afc4421381ef036783d0a7056f98283",
     "25": "sha256:4989b2778f0b517a68894154c72b70ad3a9277a68c3583e6d8e2024c22ec08a7",
     "26": "sha256:4a4f44979a4223ddb3276c9099930c19bac58f69370938f3645e758a27330d53",
-    "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf"
+    "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf",
+    "28": "sha256:4381df72e98a57438cb10b6fef430ab2e75811ecf114c43947c354b8e2806b09"
   },
   "major": 1,
   "name": "session",
-  "revision": 27,
+  "revision": 28,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1137,6 +1138,128 @@
                 "kind": "text"
               }
             },
+            "mentions": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "fields": {
+                    "at": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "fields": {
+                              "from": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "to": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "by": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "person",
+                          "interface"
+                        ]
+                      }
+                    },
+                    "drafted": {
+                      "rule": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "identity": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "lines": {
+                      "optional": true,
+                      "rule": {
+                        "fields": {
+                          "from": {
+                            "rule": {
+                              "kind": "count"
+                            }
+                          },
+                          "to": {
+                            "rule": {
+                              "kind": "count"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    },
+                    "place": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "quote": {
+                      "optional": true,
+                      "rule": {
+                        "fields": {
+                          "drafted": {
+                            "rule": {
+                              "kind": "boolean"
+                            }
+                          },
+                          "text": {
+                            "rule": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    },
+                    "shown": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "source": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "version": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "text"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array",
+                "max": 64
+              },
+              "since": 28
+            },
             "message": {
               "rule": {
                 "kind": "user-message"
@@ -1220,6 +1343,44 @@
                   "kind": "text"
                 },
                 "since": 3
+              },
+              "refused": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "code": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "mention-refused"
+                        ]
+                      }
+                    },
+                    "mention": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "movedTo": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "why": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "gone",
+                          "no-source",
+                          "unavailable"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 28
               }
             },
             "kind": "object"
@@ -5204,6 +5365,128 @@
                 "kind": "text"
               }
             },
+            "mentions": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "fields": {
+                    "at": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "fields": {
+                              "from": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              },
+                              "to": {
+                                "rule": {
+                                  "kind": "count"
+                                }
+                              }
+                            },
+                            "kind": "object"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "by": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "person",
+                          "interface"
+                        ]
+                      }
+                    },
+                    "drafted": {
+                      "rule": {
+                        "kind": "boolean"
+                      }
+                    },
+                    "identity": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "lines": {
+                      "optional": true,
+                      "rule": {
+                        "fields": {
+                          "from": {
+                            "rule": {
+                              "kind": "count"
+                            }
+                          },
+                          "to": {
+                            "rule": {
+                              "kind": "count"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    },
+                    "place": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "quote": {
+                      "optional": true,
+                      "rule": {
+                        "fields": {
+                          "drafted": {
+                            "rule": {
+                              "kind": "boolean"
+                            }
+                          },
+                          "text": {
+                            "rule": {
+                              "kind": "string"
+                            }
+                          }
+                        },
+                        "kind": "object"
+                      }
+                    },
+                    "shown": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "source": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "version": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "text"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array",
+                "max": 64
+              },
+              "since": 28
+            },
             "message": {
               "rule": {
                 "kind": "user-message"
@@ -5287,6 +5570,44 @@
                   "kind": "text"
                 },
                 "since": 3
+              },
+              "refused": {
+                "optional": true,
+                "rule": {
+                  "fields": {
+                    "code": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "mention-refused"
+                        ]
+                      }
+                    },
+                    "mention": {
+                      "rule": {
+                        "kind": "count"
+                      }
+                    },
+                    "movedTo": {
+                      "optional": true,
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "why": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "gone",
+                          "no-source",
+                          "unavailable"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "since": 28
               }
             },
             "kind": "object"

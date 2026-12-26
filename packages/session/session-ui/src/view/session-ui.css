@@ -1271,6 +1271,31 @@
     display: inline-flex;
     vertical-align: middle;
   }
+  .omne-looking {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: var(--spacing);
+    align-items: center;
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-looking-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-looking-setting {
+    display: flex;
+    gap: var(--omne-space-page);
+    align-items: start;
+    justify-content: space-between;
+  }
+  .omne-looking-setting p {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    line-height: var(--omne-leading-wrapped);
+  }
   .omne-taken-back,
   .omne-given-back {
     display: flex;

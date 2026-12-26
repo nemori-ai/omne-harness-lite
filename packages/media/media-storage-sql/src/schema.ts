@@ -3,6 +3,7 @@ export const PROTOCOL = 'media-index/1'
 export const HANDLER = 'media.index.read'
 export const MIGRATION = { owner: PARTICIPANT, id: 'media-1' }
 export const REPRESENTATIONS = { owner: PARTICIPANT, id: 'media-2' }
+export const MEDIA_TYPES = { owner: PARTICIPANT, id: 'media-3' }
 export const TABLES = ['md_objects', 'md_holds', 'md_uploads', 'md_representations']
 
 export const SCRIPTS = [

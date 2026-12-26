@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { MediaIndex, MediaRow } from '../ports.ts'
+import type { MediaIndex, MediaRow, Staging } from '../ports.ts'
 import { REPRESENTATION_OWNER, type Representation } from '../representation.ts'
 import type { Holder, Instant, Provenance } from '../values.ts'
 
@@ -51,6 +51,9 @@ function keptFor(all: Map<string, Row>, holders: Map<string, Holder[]>) {
     },
   }
 }
+
+const isSame = (row: Row, { digest, mediaType }: Staging): boolean =>
+  row.digest === digest && row.mediaType === mediaType
 
 /** The metadata of media in memory: a row is seen only through its own tenant, as in the SQL provider. */
 export function createMemoryMediaIndex(): MediaIndex {
@@ -125,10 +128,9 @@ export function createMemoryMediaIndex(): MediaIndex {
     async stageOrMerge(staging) {
       const row = rows.get(staging.tenant, staging.key)
       if (row?.state !== 'uploading') return fail({ kind: 'not-uploading' })
-      const twin = rows
-        .of(staging.tenant)
-        .find(other => live(other) && other.digest === staging.digest)
+      const twin = rows.of(staging.tenant).find(other => live(other) && isSame(other, staging))
       if (twin !== undefined) {
+        if (row.name !== undefined) twin.name ??= row.name
         row.state = 'deleting'
         for (const [name, key] of uploads) if (key === row.key) uploads.set(name, twin.key)
         if (staging.holder !== null) addHolder(twin, staging.holder)

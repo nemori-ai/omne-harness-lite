@@ -3,13 +3,13 @@ import { useMemo, useRef } from 'react'
 import { csvRows } from '../model/csv.ts'
 import { decodedText } from './decoded.ts'
 import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
-import type { PreviewerProps } from './previewers.ts'
+import type { WholeViewProps } from './whole-view.ts'
 
 /** The rows drawn at most: a longer table says how many it has and where the rest is. */
 export const DRAWN_ROWS = 1000
 
 /** A CSV file as a table: the first row heads it. */
-export function CsvPreview({ bytes, facts: { name }, host }: PreviewerProps) {
+export function CsvPreview({ bytes, file: { name }, host }: WholeViewProps) {
   const article = useRef<HTMLElement>(null)
   const exporting = usePdfExport(host.printDocument)
   const rows = useMemo(() => {

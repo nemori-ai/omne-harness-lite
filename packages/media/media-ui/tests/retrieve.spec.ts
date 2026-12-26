@@ -13,7 +13,8 @@ async function delivered(media: FakeMedia) {
     tenant: TENANT,
     upload: 'up-1',
     mediaType: 'video/mp4',
-    bytes: BYTES,
+    size: BYTES.byteLength,
+    read: async () => ({ kind: 'bytes', bytes: BYTES }),
     progress: () => undefined,
     cancelled: () => false,
   })

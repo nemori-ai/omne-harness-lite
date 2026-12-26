@@ -243,6 +243,8 @@ export async function mountModule(
     readonly passedOnCall?: SessionUiOptions['passedOnCall']
     readonly placeTexts?: SessionUiOptions['placeTexts']
     readonly pickDirectory?: SessionUiOptions['pickDirectory']
+    readonly preferences?: SessionUiOptions['preferences']
+    readonly personalSettings?: SessionUiOptions['personalSettings']
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -257,6 +259,10 @@ export async function mountModule(
         : { definitionPicks: options.definitionPicks }),
       ...(options.placeTexts === undefined ? {} : { placeTexts: options.placeTexts }),
       ...(options.pickDirectory === undefined ? {} : { pickDirectory: options.pickDirectory }),
+      ...(options.preferences === undefined ? {} : { preferences: options.preferences }),
+      ...(options.personalSettings === undefined
+        ? {}
+        : { personalSettings: options.personalSettings }),
       ...(options.passedOnCall === undefined ? {} : { passedOnCall: options.passedOnCall }),
     }),
   )

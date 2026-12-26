@@ -37,7 +37,8 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/message": "workspace:*",
     "@omne-harness/operation-result": "workspace:*",
-    "@omne-harness/permissions": "workspace:*"
+    "@omne-harness/permissions": "workspace:*",
+    "@omne-harness/time-source": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

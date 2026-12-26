@@ -74,12 +74,12 @@ describe('图的收法：每张图的结局乘整组的答复', () => {
   it('有一张传不上去（过大）：整组失败，不交其余几张的引用', async () => {
     const media = fakeMedia()
     refuseBegin(media, 2, bytes =>
-      bytes === B.bytes.byteLength ? { outcome: 'limited', body: { limitBytes: 1 } } : undefined,
+      bytes === B.bytes.byteLength ? { outcome: 'limited', body: { limit: 1 } } : undefined,
     )
     const { intake } = await mounted(media)
     expect(await intake()?.take(TENANT_TEXT, [A, B])).toEqual({
       kind: 'failed',
-      reason: '「b.jpg」：超过大小上限',
+      reason: '「b.jpg」：超过大小上限（最多 1 B）',
     })
   })
 
