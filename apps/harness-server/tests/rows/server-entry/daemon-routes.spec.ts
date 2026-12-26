@@ -49,7 +49,7 @@ describe('the routes a worker reports to its daemon', () => {
     expect(said).toEqual([
       {
         announce: 'routes',
-        routes: [route('session/v2/send'), route('goal/v2/set')],
+        routes: [route('session/v1/send'), route('goal/v2/set')],
         starts: [],
         maxBytes: 4096,
         owner: 'worker-2',
@@ -71,8 +71,8 @@ describe('the routes a worker reports to its daemon', () => {
     change('unmounted', protocol('session', 1, ['send']))
     change('mounted', protocol('session', 2, ['send']))
     expect(said.map(message => message['routes'])).toEqual([
-      [route('session/v2/send')],
-      [route('session/v2/send'), route('session/v2/send'), route('session/v2/read')],
+      [route('session/v1/send')],
+      [route('session/v1/send'), route('session/v2/send'), route('session/v2/read')],
       [route('session/v2/send'), route('session/v2/read')],
       [route('session/v2/send')],
     ])
@@ -106,26 +106,26 @@ describe('the routes a worker reports to its daemon', () => {
     } as unknown as ReturnType<typeof protocol>
     const { subscribe, change } = registry([])
     const routes = reportRoutes(subscribe, told().announce, { caps: [1], owner: undefined })
-    expect(routes.starts('session/v2/open')).toBe(false)
+    expect(routes.starts('session/v1/open')).toBe(false)
     change('mounted', opening)
-    expect([routes.starts('session/v2/open'), routes.starts('session/v2/send')]).toEqual([
+    expect([routes.starts('session/v1/open'), routes.starts('session/v1/send')]).toEqual([
       true,
       false,
     ])
     change('unmounted', opening)
-    expect(routes.starts('session/v2/open')).toBe(false)
-    expect(NOTHING.starts('session/v2/open')).toBe(false)
+    expect(routes.starts('session/v1/open')).toBe(false)
+    expect(NOTHING.starts('session/v1/open')).toBe(false)
   })
 
   it('answer the declaration of an address that is mounted now, and nothing for one that is not', () => {
     const { subscribe, change } = registry([protocol('session', 1, ['send'])])
     const routes = reportRoutes(subscribe, told().announce, { caps: [1], owner: undefined })
-    expect(routes.at('session/v2/send')).toEqual(route('session/v2/send'))
-    expect(routes.at('session/v2/read')).toBeUndefined()
+    expect(routes.at('session/v1/send')).toEqual(route('session/v1/send'))
+    expect(routes.at('session/v1/read')).toBeUndefined()
     change('mounted', protocol('goal', 1, ['set']))
     expect(routes.at('goal/v1/set')).toEqual(route('goal/v1/set'))
     change('unmounted', protocol('session', 1, ['send']))
-    expect(routes.at('session/v2/send')).toBeUndefined()
+    expect(routes.at('session/v1/send')).toBeUndefined()
   })
 
   it('stop following the registry when closed', () => {
@@ -137,6 +137,6 @@ describe('the routes a worker reports to its daemon', () => {
   })
 
   it('declares nothing where no daemon is listening', () => {
-    expect(NOTHING.at('session/v2/send')).toBeUndefined()
+    expect(NOTHING.at('session/v1/send')).toBeUndefined()
   })
 })

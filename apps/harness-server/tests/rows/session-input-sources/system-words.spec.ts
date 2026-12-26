@@ -1,3 +1,4 @@
+import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import {
   inputSourceName,
   sourceRequestIdentities,
@@ -79,7 +80,9 @@ describe('the Run a word names', () => {
   const at = async (work: object) => {
     const service = { work: { readWork: async () => ({ ok: work }) } }
     const principals = { forSession: async () => ({ ok: 'coordinator' }) }
-    const scope = { sessionWorkPrincipals: principals, get: () => service }
+    const scope = {
+      get: (key: unknown) => (key === sessionWorkPrincipalsKey ? principals : service),
+    }
     const ctx = Object.assign(scope, { root: scope, intercept: () => scope })
     return systemWordDepsOf(ctx as never, 'system').running({
       tenant,
