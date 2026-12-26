@@ -29,6 +29,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'agentActionAdmission',
       'systemActionAuthorization',
       'sessionFileReading',
+      'sessionActionStanding',
     ],
     injects: ['tenantStanding', 'principalVerifier', 'identityClock', 'identityGovernance'],
   },
@@ -138,6 +139,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
   'session-others-changed': {
     provides: ['sessionOthersChanged'],
     injects: ['harnessSystemExtensions'],
+  },
+  'workspace-copies': {
+    provides: ['sessionCopies'],
+    injects: ['workspaceCopies', 'harnessSystemExtensions', 'workspacePrincipal'],
+    phase: 'composition',
   },
   canvas: {
     provides: ['canvas', 'canvasChanges', 'canvasPileEvents'],
@@ -316,6 +322,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'workspaceCatalog',
       'workspaceSources',
       'workspaceContents',
+      'workspaceCopies',
       'workspaceTypes',
     ],
     injects: ['storage', 'dynamis'],

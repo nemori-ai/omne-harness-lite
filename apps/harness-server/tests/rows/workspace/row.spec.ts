@@ -54,6 +54,7 @@ describe('the workspace row', () => {
           'workspaceCatalog',
           'workspaceSources',
           'workspaceContents',
+          'workspaceCopies',
           'workspaceTypes',
         ],
         injects: ['storage', 'dynamis'],
@@ -65,6 +66,8 @@ describe('the workspace row', () => {
     const whole = {
       node: 'local',
       mergeDirectory: '/state/merges',
+      checkpointsDirectory: '/state/checkpoints',
+      copiesDirectory: '/state/copies',
       sentParts: { heldBytes: 1, keepMs: 1 },
     }
     expect(workspaceConfig.parse(whole)).toEqual(whole)

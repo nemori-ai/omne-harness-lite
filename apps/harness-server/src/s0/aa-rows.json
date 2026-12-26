@@ -110,6 +110,7 @@
     "model-tools-session",
     "system-extensions",
     "session-others-changed",
+    "workspace-copies",
     "canvas",
     "session-canvas",
     "media-canvas",
@@ -609,6 +610,13 @@
       "row": "session-others-changed",
       "names": [
         "sessionWorkingDirectory"
+      ]
+    },
+    {
+      "row": "workspace-copies",
+      "names": [
+        "sessionWorkingDirectory",
+        "workspacePrincipal"
       ]
     },
     {
@@ -3505,6 +3513,29 @@
     {
       "row": "session-others-changed",
       "states": []
+    },
+    {
+      "row": "workspace-copies",
+      "states": [
+        {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "hindered",
+          "kind": "作业",
+          "scope": "系统",
+          "scenario": "—"
+        },
+        {
+          "name": "quiet",
+          "kind": "活体",
+          "scope": "会话",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "canvas",

@@ -73,6 +73,7 @@ describe('the release grant table', () => {
       'sessionPrincipals.maintainer',
       'tenant-domain-scanner',
       'toolResidencyPrincipal',
+      'workspace',
     ])
   })
 
@@ -120,6 +121,10 @@ describe('the release grant table', () => {
 
   it('gives Models handing a session the result of a call no call waits for any more, and nothing else', () => {
     expect(MAINTENANCE_GRANTS['model-tools'].purposes).toEqual(['session-input'])
+  })
+
+  it('gives the workspace telling a session what came of its landing, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS.workspace.purposes).toEqual(['session-input'])
   })
 
   it('gives DRB listing the sessions of a tenant and handing one an input as its source, and nothing else', () => {

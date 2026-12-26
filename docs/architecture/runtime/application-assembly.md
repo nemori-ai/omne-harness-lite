@@ -138,6 +138,7 @@
 | `model-tools-session` | 行体：`model-tools` 认识会话的那一侧，在应用装配里，不在 Model 组。向 `sessionInputSources` 登记来源 `model.results`（系统主体，按请求叫醒），实现 `ModelResultSessions`：以 `model-tools` 的系统主体把输入送给发起调用的工作线，身份由来源、请求号与工作线派生，同一个请求号再送认回；工作线已归档或当前会话已冻结答拒绝。行体装上 `model-tools` 的维护授予（只有送输入一项），停下时撤销 | 无公开服务 | `modelToolsPrincipal`（受信） | `session`、`sessionInputSources`（出现时登记）；`composition`，行体承载，停止时撤下来源与端口 | 无 |
 | `system-extensions` | 应用成员的行：受信系统扩展的登记点，配置里写这个发行声明了哪几份贡献。Agent 宿主每次经过开始时来读成员：声明了却不在的贡献算依据不可用，不当作没有成员；同一个位置上的几份，先问配置里声明的，再问官方 Plugin 带来的，最后问配置里写明放最后的，「收尾之前」是先告诉它文件被别人改了，再由目标判做没做完，末了再看一眼有没有别人的改动；没有这一行的装配没有系统来源。成员的实现也从这里解析，按记录里的声明与精确采用找回它的贡献 | `harnessSystemExtensions` | 无 | 无 | 无 |
 | `session-others-changed` | 应用成员的行：会话知道别人改了它碰过的文件的那一侧。Agent 宿主在每一步取输入之前问它，它向工作区问别人改了什么，有就受理成会话的一条提醒；另把「收尾之前」的两次询问（最先一次、最后一次）登记到 `harnessSystemExtensions`。先核会话此刻挂着的实例与读的范围，再照它自己的文件工具那样问读的关口；最多等「每一步之前看一眼工作区」那项设置写的几秒 | `sessionOthersChanged` | `harnessSystemExtensions` | 会话、工作区的改动记录、`sessionWorkingDirectory`（受信）、`sessionFileReading` 与设置：每次询问现取，不在时答没问到，这一步照常往下 | 无；没有生命周期，随插件的作用域登记与撤下 |
+| `workspace-copies` | 应用成员的行：会话与派发认识副本的那一侧。把「收尾之前」的合入登记到 `harnessSystemExtensions`（`workspace-landing`，排在官方目标查验之前）；Agent 宿主每起一步之前问它，把还没等到结局的合入叫走；向 `sessionInputSources` 登记来源 `workspace.landing`，向 `session.context-blocks` 登记块 `session.workspace-copy`；把隔离副本与许可预核两个端口挂给 `dispatch` 行，把副本的在用与许可两问挂给 `workspace` 行；承载系统作业 `workspace-landing`，只有持有系统单元的进程做合入与清理。会话的工作快照与工作目录以装配签发的该会话的工作主体读 | `sessionCopies` | `workspaceCopies`、`harnessSystemExtensions`、`workspacePrincipal`（受信） | 会话、`sessionInputSources`、`session.context-blocks`、`sessionWorkingDirectory`（受信）、`sessionActionStanding`、`workspaceInstances`、`workspaceContents`、`telemetry` 与 locality：每次现取，不在时答没问到，合入照旧等着；`composition`，行体承载，停止时撤下各端口与作业 | 无 |
 | `canvas` | 应用成员的画布组合：`@omne-harness/canvas-local` 的 `./cordis` 插件 `createCanvasLocalPlugin`，一个提供者服务全部租户；每个租户的画布存在这个租户自己的事务域里（`tenantDomainLookup` 查，未登记时经 `tenantDomainRegistration` 先登记），第一次问到时在那里登记画布的存储组合，摘要从存储目录现算。提供者的服务声明服务端的点 `canvas.kinds`，`kinds` 每次从登记表现读。本应用在这一行接上画布留的两个端口：权威对为这个租户行事的主体一律放行（主体已由接入行或工具绑定核过）；是谁做的，没有工具调用的是人，有工具调用的是那次调用所在会话的 agent，经在途调用登记表取得，取不到答取不到。行体往 `canvas.kinds` 放画布自己的种类 `canvas.app`，不带 `admit`。每次改了摆法的提交之后，提供者经 `canvasChanges` 告诉这个租户的观察者 | `canvas`、`canvasChanges`、`canvasPileEvents` | `storage`、`dynamis`、`tenantDomainLookup`（受信） | `tenantDomainRegistration`（受信；第一次要某个租户的画布时现取）；`composition`，行体承载，停止时撤下服务与种类，不删事实 | 策略 `policy`：纸的宽、高与网格的步长，摆着的、拿走了的与一批的上限，大小的上下限，缺省占地，`admit` 的时限；由运维层给，发行层不写数值；缺失或无效时这一行不启动 |
 | `session-canvas` | 应用成员的一行：往画布的 `canvas.kinds` 上放种类 `session.session` 的声明（叫法、一句这一类是什么、一句「标识就是工作线的标识」），不带 `admit`：会话没有要先持有的东西，读不读得到由画法在画的时候问。声明是放在本行作用域上的效应，本行卸下就撤下，已经摆着的会话不动。去掉这一行，画布照常，纸上不能再摆会话 | 无 | `dynamis`、`canvas` | 无 | 无 |
 | `media-canvas` | 应用成员的一行：往画布的 `canvas.kinds` 上放种类 `media.object` 的声明（叫法、一句这一类是什么、一句标识怎样写：内容引用经 `@omne-harness/media-protocol` 的 `referenceText` 写成的规范 JSON），带 `admit`。`admit` 用 `readReferenceText` 读回标识，以画布交来的持有方引用（持有方 `{ owner: 'canvas', work: 画布给的持有方文本, position: 标识, purpose: 'placement' }`）为行事的租户经媒体的 `custody.hold` 持有这个对象，持有了答接受。标识读不懂、对象不存在、不是这个租户的、删除中都答同一个拒绝；`media` 取不到答依据不可用；持有的结果不知道答不知道；持有抛出时原样抛出，画布答依据不可用。同一个持有方再问一次由媒体认回。从纸上拿走不解除持有。声明是放在本行作用域上的效应，本行卸下时先不接新的 `place`，在途的 `admit` 各有结局后才撤下，已经摆着的媒体项不动。去掉这一行，画布照常，纸上不能再摆媒体对象 | 无 | `dynamis`、`canvas` | `media`（每次 `admit` 现取） | 无 |
@@ -263,6 +264,10 @@ flowchart LR
   system-extensions --> session-others-changed
   workspace -.-> session-others-changed
   session-others-changed -.-> agent-host
+  workspace -->|workspaceCopies| workspace-copies
+  system-extensions --> workspace-copies
+  workspace-copies -.-> dispatch
+  workspace-copies -.-> agent-host
   system-extensions -.-> agent-host
   storage --> canvas
   session-storage -->|tenantDomainLookup| canvas
@@ -634,6 +639,7 @@ flowchart LR
 | `dispatch-session` | `definitionMappings`、`sessionModesInstallation`、`sessionWorkingDirectory`、`dispatchPrincipal` |
 | `dispatch-tool` | `dispatchPrincipal`、`principalVerifier`、`principalIssuer` |
 | `session-others-changed` | `sessionWorkingDirectory` |
+| `workspace-copies` | `sessionWorkingDirectory`、`workspacePrincipal` |
 | `schedule-session` | `definitionMappings`、`schedulePrincipal`、`sessionModesInstallation`、`sessionWorkingDirectory` |
 | `notification-session` | `notificationPrincipal`、`sessionWorkPrincipals` |
 | `model-tools-session` | `modelToolsPrincipal` |
@@ -691,7 +697,7 @@ flowchart LR
 
 ### 内存状态登记
 
-发行配置 `apps/harness-server/config/serve.distribution.json` 列的 151 个行，每一块活过一次请求的模块级或闭包级可变集合（`Map`、`Set`）登记在下表，格式为 `` `<名字>`（<种类>／<范围>／<场景>） ``，没有的填 `无`。种类取自 `视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`；范围取自 `会话`、`槽`、`租户`、`系统`、`登录`、`整机`、`进程`。仓库规则 `row-state-registered` 对未登记的集合报错。
+发行配置 `apps/harness-server/config/serve.distribution.json` 列的 148 个行，每一块活过一次请求的模块级或闭包级可变集合（`Map`、`Set`）登记在下表，格式为 `` `<名字>`（<种类>／<范围>／<场景>） ``，没有的填 `无`。种类取自 `视图`、`活体`、`作业`、`信号`、`上限`、`进程自己的`、`固定的`；范围取自 `会话`、`槽`、`租户`、`系统`、`登录`、`整机`、`进程`。仓库规则 `row-state-registered` 对未登记的集合报错。
 
 | 行 id | 内存状态登记 |
 | --- | --- |
@@ -804,6 +810,7 @@ flowchart LR
 | `model-tools-session` | 无 |
 | `system-extensions` | 无 |
 | `session-others-changed` | 无 |
+| `workspace-copies` | `known`（进程自己的／进程／—）；`hindered`（作业／系统／—）；`quiet`（活体／会话／—） |
 | `canvas` | 无 |
 | `session-canvas` | 无 |
 | `media-canvas` | 无 |
@@ -882,6 +889,7 @@ flowchart LR
 | 常驻引用读取主体 | `tool-residency` 的 `toolResidencyPrincipal` | 由装配入口签发的系统主体。桥接插件以调用方类 `maintainer` 调用 `references` 时出示它，作为系统作用域的读取资格。不进插件树，不进插件配置 |
 | Deployment scanner principal | `tool-body-sweep`, `tool-records`, `session-provider`, `notification`, `dispatch`, `goal` and `execution-host` only | The entry module `tenantDomainScannerPrincipal` issues the deployment principal that enumerates tenants. The body sweep and the pending scan of the Tool ledger enumerate tenants with it. The `session-provider` row enumerates tenants with it for the startup scan of the Session provider. The `notification` row enumerates tenants with it for the scan of what is due at startup and on its interval. The `execution-host` row enumerates tenants with it to find the only tenant when the desktop is given to none by name. The sweep and the scan run as the Tool runtime and carry no other principal; the principal is not visible to ordinary tools. |
 | 派发的系统主体（`dispatchPrincipal`） | `dispatch`、`dispatch-session`、`dispatch-tool` | 由装配入口签发的系统主体，入口对象模块 `dispatchPrincipal` 在受信作用域 provide，只对这三行可见。它持有维护授予表里建会话、送输入、读去向三项用途，每次调用都带被维护的那个租户；别的会话操作被拒 |
+| 工作区的系统主体（`workspacePrincipal`） | `workspace-copies` | 由装配入口签发的系统主体，入口对象模块 `workspacePrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里往会话送输入这一项用途，用来把合入没成的话送进会话，每次调用都带被维护的那个租户；别的会话操作被拒 |
 | 官方 Plugin 的系统主体（`officialPrincipals`） | 声明了系统组件的官方 Plugin | 由装配入口签发的系统主体，每个声明了的组件一个，入口对象模块 `officialPrincipals` 在受信作用域 provide，按组件名取。各持有的用途是它声明的与列出处写明授予的两者之交；授予由那份 Plugin 的行装上，那一行没装着时被撤销。用途之外的会话操作被拒 |
 | 日程的系统主体（`schedulePrincipal`） | `schedule-session` | 由装配入口签发的系统主体，入口对象模块 `schedulePrincipal` 在受信作用域 provide，只对这一行可见。它持有维护授予表里建会话一项用途，每次调用都带那个租户；授予由这一行装上，这一行没装着时被撤销。目标的权限口认它是作业会话的建立者：能读、设、取消、中止，别的都不能。它只对自己建的会话调用：会话的编号由租户与 Job 派生 |
 | 通知的系统主体（`notificationPrincipal`） | `notification-session`、`notification` | 由装配入口签发的系统主体，入口对象模块 `notificationPrincipal` 在受信作用域 provide，只对这两行可见。它持有维护授予表里送输入一项用途，每次调用都带那个租户；授予由 `notification-session` 装上，那一行没装着时被撤销。别的会话操作被拒。`notification` 行把它交给来源的每一次拉取，拉取经它开口 |

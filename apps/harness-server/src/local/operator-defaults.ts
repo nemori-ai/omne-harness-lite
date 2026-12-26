@@ -720,6 +720,8 @@ const workspaceRow = (
 ) => ({
   node: LOCAL_NODE,
   mergeDirectory: path.join(storageRoot, 'workspace-merges'),
+  checkpointsDirectory: path.join(storageRoot, 'workspace-checkpoints'),
+  copiesDirectory: path.join(storageRoot, 'workspace-copies'),
   sentParts: LOCAL_SENT_PARTS,
 })
 

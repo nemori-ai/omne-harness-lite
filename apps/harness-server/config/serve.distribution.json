@@ -834,13 +834,18 @@
       "id": "system-extensions",
       "plugin": "systemExtensionsRow",
       "config": {
-        "declared": ["others-changed-first"],
+        "declared": ["others-changed-first", "workspace-landing"],
         "last": ["others-changed-last"]
       }
     },
     {
       "id": "session-others-changed",
       "plugin": "sessionOthersChangedRow",
+      "config": {}
+    },
+    {
+      "id": "workspace-copies",
+      "plugin": "workspaceCopiesRow",
       "config": {}
     },
     {
