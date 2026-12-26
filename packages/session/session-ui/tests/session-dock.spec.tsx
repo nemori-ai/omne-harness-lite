@@ -56,7 +56,7 @@ it('会话打开后，附着在这个位置的项出现在转写的末尾、随�
   const extra = screen.getByTestId('extra')
   expect(extra.textContent).toBe(`ses_a|${TENANT}`)
   const transcript = screen.getByText('ses_a的内容').closest('.omne-conversation')
-  const composer = screen.getByRole('textbox', { name: '输入消息' }).closest('form')
+  const composer = screen.getByRole('combobox', { name: '输入消息' }).closest('form')
   if (transcript === null || composer === null) throw new Error('page not rendered')
   const dock = extra.closest('.omne-session-dock')
   expect(dock?.parentElement).toBe(transcript)

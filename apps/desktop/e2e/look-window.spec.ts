@@ -91,7 +91,7 @@ const seen = (page: Page): Promise<unknown> =>
   page.evaluate(`(() => {
     const shown = document.querySelector('section.shell-page:not([hidden])')
     const active = document.activeElement
-    const box = document.querySelector('[role=textbox][aria-label="输入消息"]')
+    const box = document.querySelector('[role=combobox][aria-label="输入消息"]')
     const kept = Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])
     return {
       page: shown?.getAttribute('data-page') ?? null,
@@ -135,7 +135,7 @@ test('看界面的窗口：人停在对话页留着半句话，截设置页的�
   const { app, page } = await launchApp()
   const tenant = await tenantOf(server, await signUp(page))
   await page.getByRole('button', { name: '新建会话' }).click()
-  const box = page.getByRole('textbox', { name: '输入消息' })
+  const box = page.getByRole('combobox', { name: '输入消息' })
   await box.fill('这句话还没写完')
   await box.press('ArrowLeft')
   const before = await seen(page)
@@ -219,8 +219,8 @@ test('看界面的窗口打得开一个会话：对话页的 subject 就是会�
   const name = await signUp(page)
   await page.getByRole('button', { name: '新建会话' }).click()
   const said = '离屏也要看得到这一句'
-  await page.getByRole('textbox', { name: '输入消息' }).fill(said)
-  await page.getByRole('textbox', { name: '输入消息' }).press('Enter')
+  await page.getByRole('combobox', { name: '输入消息' }).fill(said)
+  await page.getByRole('combobox', { name: '输入消息' }).press('Enter')
   const row = page.locator('[data-page="conversation"]:not([hidden])').getByText(said)
   await expect(row.first()).toBeVisible({ timeout: 30_000 })
   const session = await firstSession(server, name)
@@ -283,7 +283,7 @@ test('截人用的这扇窗：整扇或一处，人这边的页、焦点、字�
   const { page } = await launchApp()
   await signUp(page)
   await page.getByRole('button', { name: '新建会话' }).click()
-  const box = page.getByRole('textbox', { name: '输入消息' })
+  const box = page.getByRole('combobox', { name: '输入消息' })
   await box.fill('这句话还没写完')
   const before = await seen(page)
   const whole = await shot(page)

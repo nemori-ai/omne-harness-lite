@@ -74,7 +74,7 @@ async function opened() {
   return { ...mounted, fake, ...script }
 }
 
-const box = () => screen.getByRole('textbox', { name: '输入消息' })
+const box = () => screen.getByRole('combobox', { name: '输入消息' })
 const sendButton = () => screen.getByRole('button', { name: '发送' })
 
 it('opens a helper for the tenant and the session, and tells it the words, the caret and the IME', async () => {
@@ -107,6 +107,8 @@ it('draws the marks and the menu the helper gives, and takes a row clicked or th
   expect(rows.map(row => row.getAttribute('aria-disabled'))).toEqual(['false', 'true'])
   expect(screen.getByText('停用了')).not.toBeNull()
   expect(box().getAttribute('aria-expanded')).toBe('true')
+  expect(box().getAttribute('aria-haspopup')).toBe('listbox')
+  expect(box().hasAttribute('aria-multiline')).toBe(false)
   fireEvent.mouseDown(rows[0]!)
   expect(told).toContain('take 0')
   expect(written()).toBe('/review ')

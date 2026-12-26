@@ -69,7 +69,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   act(() => observation.push(stateFrame(null, '1')))
   await settle()
 
-  const input = screen.getByRole('textbox', { name: '输入消息' })
+  const input = screen.getByRole('combobox', { name: '输入消息' })
   type('你好')
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
@@ -197,7 +197,7 @@ it('StrictMode 下挂上、收掉、再挂上之后仍能用，只发一次建�
   })
   await settle()
   expect(fake.calls.filter(call => call.operation === 'create-session')).toHaveLength(1)
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
 })
 
 it('回复增长时，已提交的那几条在 DOM 里一点不变', async () => {
@@ -346,7 +346,7 @@ it('刷新之后：列表里点一个旧会话，看得到历史，能接着发�
   expect(screen.getByText('上次的回答')).toBeTruthy()
   expect(screen.getByRole('button', { name: '旧会话' }).getAttribute('aria-current')).toBe('true')
 
-  const input = screen.getByRole('textbox', { name: '输入消息' })
+  const input = screen.getByRole('combobox', { name: '输入消息' })
   type('接着说')
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
@@ -401,7 +401,7 @@ it('列表读失败：如实写在列表区，已打开的会话照常；暂时�
   expect(list.textContent).toContain('会话列表暂时读不到。')
   expect(list.textContent).not.toContain('作废的答复')
   expect(screen.getByText('会话里的内容')).toBeTruthy()
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   ;(await fake.next('list-sessions')).answer({ outcome: 'denied' })
@@ -429,13 +429,13 @@ it('外壳重新渲染而租户没变：不重读列表，开着的会话还在'
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
   await settle()
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
   const creates = () => fake.calls.filter(call => call.operation === 'create-session').length
   const before = fake.observations.length
 
   view.rerender(TENANT)
   await settle()
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
   expect(fake.observations.length).toBe(before)
   expect(creates()).toBe(1)
 })

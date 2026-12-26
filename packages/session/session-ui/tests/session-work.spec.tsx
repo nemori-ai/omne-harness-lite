@@ -227,7 +227,7 @@ it('一轮失败、在等人：排着的话不另起一行，提示里「还有 
   expect([...notice.querySelectorAll('li')].map(item => item.textContent)).toEqual(['这一轮请失败'])
 })
 
-const composer = () => screen.getByRole('textbox', { name: '输入消息' })
+const composer = () => screen.getByRole('combobox', { name: '输入消息' })
 const press = async (name: string | RegExp, within_: HTMLElement = work()!) => {
   fireEvent.click(within(within_).getByRole('button', { name }))
   await settle()

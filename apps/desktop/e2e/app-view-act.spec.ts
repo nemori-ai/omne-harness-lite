@@ -16,13 +16,13 @@ test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：
   await expect(navEntry).toBeVisible({ timeout: 60_000 })
 
   await page.getByRole('button', { name: '新建会话' }).click()
-  const box = page.getByRole('textbox', { name: '输入消息' })
+  const box = page.getByRole('combobox', { name: '输入消息' })
   await box.fill('主窗口正在写的一句话')
   const seenWindow = () =>
     page.evaluate(`(() => {
       const shown = document.querySelector('section.shell-page:not([hidden])')
       const active = document.activeElement
-      const input = document.querySelector('[role=textbox][aria-label="输入消息"]')
+      const input = document.querySelector('[role=combobox][aria-label="输入消息"]')
       const kept = Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])
       return {
         page: shown?.getAttribute('data-page') ?? null,
@@ -142,7 +142,7 @@ test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：
   await page.waitForTimeout(500)
 
   await page.getByRole('button', { name: '新建会话' }).click()
-  const probeBox = page.getByRole('textbox', { name: '输入消息' })
+  const probeBox = page.getByRole('combobox', { name: '输入消息' })
   await probeBox.fill('show-extension:reading-shelf')
   await probeBox.press('Enter')
   await expect(page.locator('main')).toContainText('went wrong:', { timeout: 30_000 })

@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react'
 import { chipsBetween, type Pointed } from '../../src/model/words.ts'
 import { carry } from '../../src/view/carried-words.ts'
 
-export const field = (): HTMLElement => screen.getByRole('textbox', { name: '输入消息' })
+export const field = (): HTMLElement => screen.getByRole('combobox', { name: '输入消息' })
 
 function editor(): EditorView {
   const found = EditorView.findFromDOM(field())

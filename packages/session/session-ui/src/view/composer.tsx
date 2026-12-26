@@ -244,6 +244,9 @@ function fieldAttributes(
   const row = found === null ? inMenu : (selectedRow(menuId, found) ?? null)
   return {
     ...sessionComposerInput.props,
+    role: 'combobox',
+    'aria-haspopup': 'listbox',
+    'aria-autocomplete': 'list',
     'aria-label': '输入消息',
     'aria-placeholder': placeholder,
     'aria-expanded': String(isOpen),
@@ -251,6 +254,23 @@ function fieldAttributes(
     ...(isOpen ? { 'aria-controls': menuId } : {}),
     ...(row === null ? {} : { 'aria-activedescendant': row }),
   }
+}
+
+function helperKeys(helper: ComposerHelper | null, field: Field, submit: () => void) {
+  const follow = (answer: AssistAnswer) => {
+    if (answer.kind === 'edit') field.current?.rewrite(answer.text, answer.caret)
+    if (answer.kind === 'send') submit()
+  }
+  const helped = (event: KeyboardEvent, isPlainEnter: boolean): boolean => {
+    const key = KEYS[event.key]
+    if (key === undefined || helper === null || (event.key === 'Enter' && !isPlainEnter))
+      return false
+    const answer = helper.key(key)
+    if (answer.kind === 'pass') return false
+    follow(answer)
+    return true
+  }
+  return { follow, helped }
 }
 
 export function Composer({
@@ -307,19 +327,7 @@ export function Composer({
   const say = (text: string) => void driver.send({ words: wordsOf(text) })
   useComposerHandle(keys, session, field, check, { sendAs, say })
   useClaim(field, claim)
-  const follow = (answer: AssistAnswer) => {
-    if (answer.kind === 'edit') field.current?.rewrite(answer.text, answer.caret)
-    if (answer.kind === 'send') submit()
-  }
-  const helped = (event: KeyboardEvent, isPlainEnter: boolean): boolean => {
-    const key = KEYS[event.key]
-    if (key === undefined || helper === null || (event.key === 'Enter' && !isPlainEnter))
-      return false
-    const answer = helper.key(key)
-    if (answer.kind === 'pass') return false
-    follow(answer)
-    return true
-  }
+  const { follow, helped } = helperKeys(helper, field, submit)
   const pressed = (event: KeyboardEvent): boolean => {
     const key = mentionKeyOf(event)
     if (key !== undefined && finder?.key(key)) return true

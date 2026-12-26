@@ -103,6 +103,7 @@ export class WordsEditor {
       ]),
     ]
     this.#view = new EditorView({ parent, state: this.#stateOf(start) })
+    this.element.removeAttribute('aria-multiline')
   }
 
   get element(): HTMLElement {

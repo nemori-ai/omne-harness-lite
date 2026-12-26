@@ -141,7 +141,9 @@ describe('a thing pointed at that comes in by paste or drop', () => {
     const fake = await opened()
     point(CLAIMED)
     await answer(fake, body)
-    expect(chips()).toEqual([['@readme.md:3', `点名，readme.md 第 3 行，${why}`]])
+    expect(chips()).toEqual([
+      ['@readme.md:3', expect.stringContaining(`点名，readme.md 第 3 行，${why}`)],
+    ])
   })
 
   it('is marked while the answer takes long, and no longer once it is there', async () => {

@@ -41,7 +41,7 @@ const test = base.extend<{ shop: string }, { stack: Stack; server: string }>({
   },
 })
 
-const field = (page: Page) => page.getByRole('textbox', { name: '输入消息' })
+const field = (page: Page) => page.getByRole('combobox', { name: '输入消息' })
 const chips = (page: Page) => field(page).locator('.omne-pointed')
 const notes = (page: Page) => page.locator('.omne-composer-note')
 const bubbles = (page: Page) => page.locator('.omne-message[data-role=user]')

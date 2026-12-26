@@ -28,7 +28,7 @@ function projects(): Readonly<Record<'shop' | 'returns-admin' | 'docs-site', str
   }
 }
 
-const composer = (page: Page) => page.getByRole('textbox', { name: '输入消息' })
+const composer = (page: Page) => page.getByRole('combobox', { name: '输入消息' })
 const line = (page: Page) => page.locator('.omne-attached')
 const words = (page: Page) => page.getByRole('combobox', { name: '换或挂工作区' })
 const marked = (page: Page): Locator => page.locator('.omne-place-list [data-selected=true]')

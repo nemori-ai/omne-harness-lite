@@ -79,7 +79,7 @@ it('放进来的项画在输入框的表单里、字段下面那一行的左边�
   const { seen } = await opened()
   const item = screen.getByTestId('pictures')
   expect(item.closest('form')).toBe(
-    screen.getByRole('textbox', { name: '输入消息' }).closest('form'),
+    screen.getByRole('combobox', { name: '输入消息' }).closest('form'),
   )
   expect(seen.at(-1)).toEqual({ session: 'ses_a', draft: item.textContent, scope: TENANT })
   expect(item.textContent).not.toBe('')

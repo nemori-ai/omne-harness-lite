@@ -53,7 +53,7 @@ async function opened(
 }
 
 const transcript = () => document.querySelector<HTMLElement>('.omne-conversation')!
-const composer = () => screen.getByRole('textbox', { name: '输入消息' })
+const composer = () => screen.getByRole('combobox', { name: '输入消息' })
 
 it('跨天有一行日期；停在消息上看得到几点说的，日志没记时刻的不写', async () => {
   const instant = (text: string) => {

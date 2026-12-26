@@ -38,8 +38,9 @@ export function useChipMenu(
         const { pointed, from, to } = chip
         const { source, identity, version, shown } = pointed
         const at = { from, to }
+        say(null)
         const file = await pointing?.copy({ source, identity, version, shown, at })
-        if (file == null || drafts.holderOf(session) === null) return
+        if (file == null || drafts.holderOf(session) === null) return say(`${shown} 现在没有可换的`)
         ask({ chip, at: place, file })
         setOpen(true)
       },

@@ -152,7 +152,7 @@ async function opened(fake: FakeClient, answer: object): Promise<void> {
 
 const line = () => document.querySelector<HTMLElement>('.omne-attached')!
 const chips = () => within(line()).queryAllByRole('button')
-const composer = () => screen.getByRole('textbox', { name: '输入消息' })
+const composer = () => screen.getByRole('combobox', { name: '输入消息' })
 const field = () => screen.getByRole('combobox', { name: '换或挂工作区' })
 const rows = () => screen.getAllByRole('option').map(option => option.textContent)
 const active = () => {

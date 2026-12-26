@@ -238,7 +238,7 @@ const face = (name: 'front' | 'back') =>
   document.querySelector<HTMLElement>(`[data-face="${name}"]`)
 const onShow = () => (face('front')?.hasAttribute('inert') === true ? 'back' : 'front')
 const composer = () =>
-  document.querySelector<HTMLElement>('[role="textbox"][aria-label="输入消息"]')
+  document.querySelector<HTMLElement>('[role="combobox"][aria-label="输入消息"]')
 const thing = () => document.querySelector<HTMLElement>('[data-item="a"]')
 
 function toPaper(): HTMLElement {

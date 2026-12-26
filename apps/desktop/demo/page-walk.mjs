@@ -522,7 +522,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     for (let attempt = 1; attempt <= 5; attempt += 1) {
       await press('button', '新建会话')
       const outcome = await wait('the composer or a refusal', () =>
-        document.querySelector('[role=textbox][aria-label="输入消息"]') ??
+        document.querySelector('[role=combobox][aria-label="输入消息"]') ??
         [...document.querySelectorAll('section[data-page=conversation] [role=alert], section[data-page=conversation] .omne-notice')].find(item => item.textContent.includes('没有建成会话')))
       if (outcome.role === 'textbox') return { composer: 'shown', attempts: attempt, refusals }
       refusals.push(outcome.textContent.trim())
@@ -533,7 +533,7 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '发消息，看到流式回复',
     `
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'say hello')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'say hello')
     await pressNamed('button[type=submit]', '发送')
     await wait('the reply', () => transcript().includes(${JSON.stringify(REPLY[0])}))
     return transcript().slice(-120)`,
@@ -557,7 +557,7 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '再发一条，回复停在半路时停止这一轮',
     `
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'hold on')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'hold on')
     await pressNamed('button[type=submit]', '发送')
     await wait('the held run', () => transcript().includes(${JSON.stringify(REPLY[1].slice(0, 8))}) && document.querySelector('button[data-action=stop]'))
     await pressNamed('.omne-composer button', '停止')
@@ -570,7 +570,7 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '停止之后再发一条',
     `
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'once more')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'once more')
     await pressNamed('button[type=submit]', '发送')
     await wait('the third reply', () => transcript().includes(${JSON.stringify(REPLY[2])}))
     return transcript().slice(-120)`,
@@ -596,7 +596,7 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '承载工作流的会话：点进去这一页是那张图，没有输入框；做完之后点一站，看交给它的与它交回的',
     `
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'run a workflow')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'run a workflow')
     await pressNamed('button[type=submit]', '发送')
     await wait('the workflow started', () => transcript().includes('workflow started'))
     const open = 'section[data-page=conversation]:not([hidden])'
@@ -610,7 +610,7 @@ async function walk(browser, origin, proofs, elsewhere) {
       side.querySelector('.omne-session-child [aria-label="进入这个会话"]'))
     enter.click()
     const carrier = await wait('the graph as the main area', () => document.querySelector(open + ' .omne-session-carrier'))
-    if (document.querySelector(open + ' [role=textbox][aria-label="输入消息"]')) throw new Error('the carrier draws a composer')
+    if (document.querySelector(open + ' [role=combobox][aria-label="输入消息"]')) throw new Error('the carrier draws a composer')
     await wait('the workflow done', () => carrier.querySelector('.agent-loop-now')?.textContent.includes('做完了'))
     const read = [...carrier.querySelectorAll('.omne-linemap [role=option]')].find(row => row.textContent.includes('read'))
     read.click()
@@ -1054,7 +1054,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     '一轮失败后看到成因与没处理的条数，按重试接着做',
     `
     await press('button', '新建会话')
-    const box = await wait('the composer', () => document.querySelector('[role=textbox][aria-label="输入消息"]'))
+    const box = await wait('the composer', () => document.querySelector('[role=combobox][aria-label="输入消息"]'))
     fill(box, 'this one will fail')
     await pressNamed('button[type=submit]', '发送')
     const notice = await wait('the failure notice', () => document.querySelector('section.omne-waiting[aria-label="这一轮失败了"]'))
@@ -1074,7 +1074,7 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '工具调用是一行过程行，展开后参数是人读的名与值',
     `
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'run the tool')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'run the tool')
     await pressNamed('button[type=submit]', '发送')
     const live = () => [...document.querySelectorAll('section[data-page=conversation] .omne-process')].find(item => item.querySelector('code.omne-process-name')?.textContent === 'Shell')
     await wait('the tool call line', live)
@@ -1104,7 +1104,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     const before = gap()
     if (before <= 32) throw new Error('the open line does not push the end out of view, so this step cannot tell: gap ' + before)
     scroller.dispatchEvent(new Event('scroll'))
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'one more message')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'one more message')
     await pressNamed('button[type=submit]', '发送')
     await wait('the message in the transcript', () => transcript().includes('one more message'))
     await wait('the reply to the message', () =>
@@ -1119,7 +1119,7 @@ async function walk(browser, origin, proofs, elsewhere) {
     // The row of this session is selected only while its conversation shows; remember which row it is.
     window.walkAskRow = document.querySelector('.omne-session-item[aria-current=true] .omne-session-item-title')?.textContent
     if (!window.walkAskRow) throw new Error('no session row is selected while the conversation shows')
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'ask me')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'ask me')
     await pressNamed('button[type=submit]', '发送')
     const area = await wait('the cards of this session', () => dock())
     await wait('three sections on one sheet', () => sections(area).length === 3 && area.querySelectorAll('.hitl-paper').length === 1)
@@ -1294,7 +1294,7 @@ async function walk(browser, origin, proofs, elsewhere) {
   await step(
     '另一轮在「待你决定」页里答：对话页的卡随之收起，会话自己接着走完',
     `
-    fill(document.querySelector('[role=textbox][aria-label="输入消息"]'), 'ask once more')
+    fill(document.querySelector('[role=combobox][aria-label="输入消息"]'), 'ask once more')
     await pressNamed('button[type=submit]', '发送')
     await wait('the card in the conversation', () => dock()?.querySelector('.hitl-section'))
     return 'asked'`,

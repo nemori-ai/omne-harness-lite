@@ -26,7 +26,7 @@ const CART: Pointed = {
 }
 const SHOWN = CART.shown
 
-const box = (page: Page) => page.getByRole('textbox', { name: '输入消息' })
+const box = (page: Page) => page.getByRole('combobox', { name: '输入消息' })
 const written = async (page: Page) =>
   (await box(page).locator('.cm-line').allTextContents()).join('\n')
 const chips = (page: Page) => page.locator('.omne-pointed').allInnerTexts()
@@ -302,7 +302,7 @@ it('a screen reader hears what is pointed at, and the field says what it is for 
   await expect.poll(() => box(page).getAttribute('aria-placeholder')).toBe('发消息给Agent')
   expect(await box(page).evaluate(field => field.textContent)).toBe('')
   await point(page)
-  const heard = page.getByRole('img', { name: '点名，cart.ts 第 9 到 12 行，工作区 shop' })
+  const heard = page.getByRole('img', { name: /^点名，cart\.ts 第 9 到 12 行，工作区 shop/ })
   expect(await heard.count()).toBe(1)
 })
 

@@ -1,6 +1,8 @@
 import { invertedEffects } from '@codemirror/commands'
 import { StateEffect, StateField, type ChangeDesc, type Text } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType } from '@codemirror/view'
+import { chordLabel } from '@omne-harness/shell-contract'
+import { MAC } from './mac.ts'
 import { readAloud, type Chip } from '../model/words.ts'
 
 const same = (one: Chip, other: Chip): boolean =>
@@ -22,10 +24,11 @@ class ChipFace extends WidgetType {
     face.className = 'omne-pointed'
     face.dataset['kind'] = pointed.kind
     face.setAttribute('role', 'img')
-    const said = readAloud(pointed)
-    face.setAttribute('aria-label', refusal === undefined ? said : `${said}，${refusal.text}`)
+    const said = [readAloud(pointed), ...(refusal === undefined ? [] : [refusal.text]), HEARD]
+    face.setAttribute('aria-label', said.join('，'))
     if (refusal !== undefined) face.dataset['refused'] = ''
-    face.title = pointed.isTooLong ? TOO_LONG : (pointed.quote?.text ?? '')
+    const more = pointed.isTooLong ? TOO_LONG : pointed.quote?.text
+    face.title = [...(more === undefined ? [] : [more]), KEYS].join('\n\n')
     face.textContent = pointed.shown
     return face
   }
@@ -35,6 +38,8 @@ class ChipFace extends WidgetType {
 }
 
 const TOO_LONG = '选得太长，只告诉它在哪几行'
+const KEYS = `${chordLabel('Alt+↓', MAC)} 看能做的`
+const HEARD = `按 ${MAC ? 'Option' : 'Alt'} 加下箭头看能做的`
 
 export const carriedOver = (chips: readonly Chip[], changes: ChangeDesc): readonly Chip[] =>
   chips.flatMap(chip => {

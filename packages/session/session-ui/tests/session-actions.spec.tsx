@@ -60,7 +60,7 @@ async function opened(
   return { fake, action, mounted }
 }
 
-const box = () => screen.getByRole('textbox', { name: '输入消息' })
+const box = () => screen.getByRole('combobox', { name: '输入消息' })
 
 describe('the controls of the run on show (C14)', () => {
   it('with no run going, stopping is refused with the reason every trigger gives', async () => {

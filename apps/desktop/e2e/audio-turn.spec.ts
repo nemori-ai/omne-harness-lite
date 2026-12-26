@@ -94,7 +94,7 @@ test('让 agent 把一句话读出来：对话流里出现一个播放器，能�
   await signUp(page)
   await turnOn(app, server, 'openrouter', SPEECH_MODEL, 'turn-on-tts')
   await page.getByRole('button', { name: '新建会话' }).click()
-  await page.getByRole('textbox', { name: '输入消息' }).fill(`${AUDIO_MARKER} 把这句话读出来给我听`)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(`${AUDIO_MARKER} 把这句话读出来给我听`)
   await page.getByRole('button', { name: '发送' }).click()
 
   const voice = page.locator('.omne-media-voice')
@@ -128,7 +128,7 @@ test('让 agent 写一段音乐：对话流里出现一个播放器，长度与�
   await signUp(page)
   await turnOn(app, server, 'fal', MUSIC_MODEL, 'turn-on-music')
   await page.getByRole('button', { name: '新建会话' }).click()
-  await page.getByRole('textbox', { name: '输入消息' }).fill(`${MUSIC_MARKER} 写一段安静的曲子给我`)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(`${MUSIC_MARKER} 写一段安静的曲子给我`)
   await page.getByRole('button', { name: '发送' }).click()
 
   const voice = page.locator('.omne-media-voice')

@@ -67,7 +67,7 @@ const WALK = `(async () => {
   log('the workspace is shown')
   await wait('an enabled new-session button', () => !byText('button', '新建会话').disabled)
   byText('button', '新建会话').click()
-  const composer = await wait('the composer', () => document.querySelector('[role=textbox][aria-label="输入消息"]'))
+  const composer = await wait('the composer', () => document.querySelector('[role=combobox][aria-label="输入消息"]'))
   log('a session is created')
   fill(composer, 'say hello')
   // The send button draws a glyph; its name is its accessible name.

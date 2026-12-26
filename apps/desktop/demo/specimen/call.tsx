@@ -243,7 +243,9 @@ function Composer({
         <div className="omne-words">
           <p
             data-omne-part="session.composer.input"
-            role="textbox"
+            role="combobox"
+            aria-expanded={false}
+            aria-controls="none"
             aria-label="输入消息"
             tabIndex={0}
             className="text-body text-ink-faint outline-none"

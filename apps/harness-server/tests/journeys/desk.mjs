@@ -108,8 +108,8 @@ export async function signIn(d, page) {
 /** Sends one message in the open session and waits for the turn to end: the send button is back. */
 export async function sayAndWait(page, text, timeout = 300_000) {
   const before = await page.locator('.omne-message[data-role=assistant]').count()
-  await page.getByRole('textbox', { name: '输入消息' }).fill(text)
-  await page.getByRole('textbox', { name: '输入消息' }).press('Enter')
+  await page.getByRole('combobox', { name: '输入消息' }).fill(text)
+  await page.getByRole('combobox', { name: '输入消息' }).press('Enter')
   await expect
     .poll(() => page.locator('.omne-message[data-role=assistant]').count(), { timeout })
     .toBeGreaterThan(before)
