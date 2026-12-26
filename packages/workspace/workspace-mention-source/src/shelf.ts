@@ -15,6 +15,7 @@ import { more, shelfPlaceOf, type ShelfPlace } from './cursor.ts'
 import { at, joined, namedBy, rootOf, topOf } from './identity.ts'
 import type { Looking } from './ports.ts'
 import type { Reach } from './reach.ts'
+import { deepest } from './placing.ts'
 import { fileThing, workspaceThing } from './things.ts'
 
 export const PAGE = 50
@@ -168,9 +169,15 @@ export async function inside<P>(
   })
   const paths = listed.map(({ path }) => path)
   const there = await readableIn(names, given, root, paths)
-  const things = listed
-    .filter(({ path }) => there.has(path))
-    .map(({ path, kind }) => fileThing(root, path, kind))
+  const things = listed.flatMap(({ path, kind }) => {
+    if (!there.has(path)) return []
+    const place = deepest(given, root, path)
+    return [
+      place === null || place.root === root
+        ? fileThing(root, path, kind)
+        : workspaceThing(place.root, place.root.directory),
+    ]
+  })
   const missing = read.missing === undefined ? [] : [{ name: root.name, reason: read.missing }]
   if (read.after === null) return { things, missing, end: { kind: 'all' } }
   const stopped = listed.length < PAGE ? 'time' : 'page'

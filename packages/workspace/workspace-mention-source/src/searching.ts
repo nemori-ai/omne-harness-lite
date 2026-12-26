@@ -2,6 +2,7 @@ import type { MentionThing, UnattachedThing } from '@omne-harness/session-contra
 import type {
   FoundGiven,
   MentionFinding,
+  MentionGiven,
   MentionRoot,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { foldName, nameMatching, nameTerms, type NameMatched } from '@omne-harness/text-search'
@@ -14,6 +15,7 @@ import {
 import { more, placeOf, START, type Place } from './cursor.ts'
 import { identityOf, isOfGit, joined, toldElsewhere, topOf } from './identity.ts'
 import type { Attachable, Looking, MentionPorts } from './ports.ts'
+import { deepest } from './placing.ts'
 import { compared, firstOf, keyOf, without, type Candidate } from './ranking.ts'
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import type { Reach } from './reach.ts'
@@ -26,7 +28,7 @@ export type Search<P> = Reach<P> &
     canAttach: MentionPorts<P>['canAttach']
     given: Looking<P>
     asked: MentionFinding
-    within: Readonly<{ root: MentionRoot; directory: RelativePath }> | null
+    within: Within | null
   }>
 
 type Missing = Readonly<{ name: string; reason: string }>
@@ -48,12 +50,24 @@ const isUnder = (path: RelativePath, directory: RelativePath): boolean =>
 const wordsMatched = (words: string, name: string): NameMatched | null =>
   nameMatching(nameTerms(words), '')(foldName(name))
 
+type Within = Readonly<{ root: MentionRoot; directory: RelativePath }>
+const rootsBelow = (
+  given: Pick<MentionGiven, 'roots'>,
+  { root, directory }: Within,
+): readonly MentionRoot[] =>
+  toldElsewhere(root, given.roots)
+    .filter(path => path !== topOf(root) && isUnder(path, directory))
+    .flatMap(path => {
+      const place = deepest(given, root, path)
+      return place === null || place.root === root ? [] : [place.root]
+    })
+
 async function readRoots<P>(
   { names, given, asked, within }: Search<P>,
   walk: Place['walk'],
 ): Promise<Readonly<{ reads: readonly Read[]; missing: readonly Missing[] }>> {
   const missing: Missing[] = []
-  const roots = within === null ? given.roots : [within.root]
+  const roots = within === null ? given.roots : [within.root, ...rootsBelow(given, within)]
   const looked = await Promise.all(
     roots.map(async (root, index): Promise<Read | null> => {
       const place = fileAt(root, topOf(root))
@@ -64,7 +78,7 @@ async function readRoots<P>(
         opening,
         words,
         limit: PAGE,
-        ...(within !== null && { below: within.directory }),
+        ...(root === within?.root && { below: within.directory }),
         ...(after !== null && { after }),
       }
       const found = await inTime(names.find(given, place, finding, given.signal), given)
@@ -98,7 +112,7 @@ function pageOf<P>({ asked, within }: Search<P>, reads: readonly Read[], place: 
   const held = reads.filter(({ found }) => !found.isWalked)
   const walked = reads.filter(({ found }) => found.isWalked)
   const isPartial = place.isPartial || held.some(({ found }) => !found.isAll)
-  const make = (read: Read) => candidatesOf(read, within === null ? elsewhereIn(read, reads) : [])
+  const make = (read: Read) => candidatesOf(read, elsewhereIn(read, reads))
   const first = firstOf<Candidate>(PAGE + 1)
   if (place.walk === null) {
     const offer = (candidate: Candidate): void => {
@@ -112,7 +126,7 @@ function pageOf<P>({ asked, within }: Search<P>, reads: readonly Read[], place: 
         if (candidate !== null) offer(candidate)
       }
     }
-    for (const { root, index } of within === null ? reads : []) {
+    for (const { root, index } of reads.filter(read => read.root !== within?.root)) {
       const matched = wordsMatched(asked.words, root.name)
       if (matched !== null)
         offer({ root: index, path: null, kind: 'directory', name: root.name, matched })
@@ -191,8 +205,12 @@ async function typedWhole<P>(
 ): Promise<readonly MentionThing[]> {
   const typed = relativePath(asked.words.trim())
   if (typed === null || typed === '.' || isOfGit(typed)) return []
-  const looked = reads.map(async ({ root, found }): Promise<MentionThing | null> => {
-    const path = joined(within?.directory ?? topOf(root), typed)
+  const bases = within === null ? reads : reads.filter(({ root }) => root === within.root)
+  const looked = bases.map(async (read): Promise<MentionThing | null> => {
+    const base = joined(within?.directory ?? topOf(read.root), typed)
+    const { root, path } = deepest(given, read.root, base) ?? { root: read.root, path: base }
+    const found = reads.find(each => each.root === root)?.found
+    if (path === null || found === undefined) return null
     const place = fileAt(root, path)
     const looked = place === null ? null : await inTime(files.look(given, place), given)
     if (looked?.kind !== 'read' || (!looked.value.ignored && found.isAll)) return null
@@ -205,7 +223,10 @@ async function typedWhole<P>(
       given.roots.length > 1,
     )
   })
-  return (await Promise.all(looked)).filter(thing => thing !== null)
+  const things = (await Promise.all(looked)).filter(thing => thing !== null)
+  return things.filter(
+    ({ identity }, at) => things.findIndex(each => each.identity === identity) === at,
+  )
 }
 
 async function holdingFile<P>(

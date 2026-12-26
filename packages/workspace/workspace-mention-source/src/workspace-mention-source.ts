@@ -3,6 +3,7 @@ import { workspaceCodec } from '@omne-harness/legal-identity'
 import { quotedName, type Mention } from '@omne-harness/session-contract'
 import { identityOf, namedBy, rootOf, topOf, type Named } from './identity.ts'
 import { located } from './locating.ts'
+import { nameOfPlace, placeNamed } from './placing.ts'
 import { movedFrom } from './moved.ts'
 import type { Attachable, MentionPorts } from './ports.ts'
 import { searched } from './searching.ts'
@@ -12,6 +13,7 @@ import { versionNow, type VersionNow } from './version-now.ts'
 import {
   onceAnOpening,
   type FoundMention,
+  type MentionFinding,
   type MentionGiven,
   type MentionRoot,
   type MentionSource,
@@ -114,12 +116,15 @@ async function withGrace<T>(
   }
 }
 
-function directoryOf(given: Pick<MentionGiven, 'roots'>, identity: string) {
-  const name = namedBy(identity)
-  const root = name === null ? undefined : rootOf(given, name)
-  if (name === null || root === undefined) return undefined
-  const directory = name.path === null ? topOf(root) : relativePath(name.path)
-  return directory === null ? undefined : { root, directory }
+/** What is asked, each place by the deepest root it is in. */
+function placedAnew(given: Pick<MentionGiven, 'roots'>, asked: MentionFinding) {
+  const recent = asked.recent.flatMap(({ identity, why }) => {
+    const place = placeNamed(given, identity)
+    return place === null ? [] : [{ identity: nameOfPlace(place), why }]
+  })
+  const place = asked.within === null ? null : placeNamed(given, asked.within)
+  const within = place && { root: place.root, directory: place.path ?? topOf(place.root) }
+  return { asked: { ...asked, recent }, within, isNowhere: asked.within !== null && place === null }
 }
 
 /** What is in the workspaces of a session, to point at. It looks as the session, in the roots the session gives and nowhere else. */
@@ -163,11 +168,11 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
   return {
     title: '工作区里的东西',
     icon: 'folder',
-    async find(given, asked) {
+    async find(given, brought) {
       const reach = await reachOf(ports, given)
       if (reach === null) throw new Error('no files can be read now')
-      const within = asked.within === null ? null : directoryOf(given, asked.within)
-      if (within === undefined) return { things: [] }
+      const { asked, within, isNowhere } = placedAnew(given, brought)
+      if (isNowhere) return { things: [] }
       const withinMs = await ports.withinMs(given)
       const signal = AbortSignal.any([given.signal, AbortSignal.timeout(withinMs)])
       return withGrace(signal, async late => {

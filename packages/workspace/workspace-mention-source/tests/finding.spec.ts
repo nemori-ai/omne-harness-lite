@@ -225,6 +225,56 @@ describe('roots that lie in each other', () => {
     expect(rest.end).toEqual({ kind: 'all' })
   })
 
+  it('give a path typed whole to the deepest root it is in, ignored or not', async () => {
+    const hidden = { 'packages/app/out/x.js': { kind: 'file' as const, isIgnored: true } }
+    const own = { 'out/x.js': { kind: 'file' as const, isIgnored: true } }
+    const { find } = setup(
+      { 'i-shop': { files: hidden }, 'i-app': { files: own } },
+      [],
+      given([SHOP, inner]),
+    )
+    for (const words of ['packages/app/out/x.js', 'out/x.js'])
+      expect((await find({ words })).things.map(each => each.identity)).toEqual([
+        identity(2, 'app', 'out/x.js'),
+      ])
+    const within = identity(1, 'shop', 'packages')
+    expect((await find({ words: 'app/out/x.js', within })).things).toMatchObject([
+      { identity: identity(2, 'app', 'out/x.js') },
+    ])
+  })
+
+  it('give the inner root for the directory it is, and look in it from a directory above it', async () => {
+    const { find } = setup(nested, [], given([SHOP, inner]))
+    const packages = identity(1, 'shop', 'packages')
+    const seen = async (over: Partial<MentionFinding>) =>
+      (await find(over)).things.map(each => each.identity)
+    expect(await seen({ within: packages })).toEqual([
+      identity(2, 'app'),
+      identity(1, 'shop', 'packages/lib'),
+    ])
+    expect((await seen({ within: packages, words: 'cart' })).toSorted()).toEqual([
+      identity(1, 'shop', 'packages/lib/cart.ts'),
+      identity(2, 'app', 'src/cart.ts'),
+    ])
+    expect(await seen({ within: packages, words: 'app' })).toEqual([identity(2, 'app')])
+    for (const within of [identity(1, 'shop', 'packages/app'), identity(2, 'app')]) {
+      expect(await seen({ within })).toEqual([identity(2, 'app', 'src')])
+      expect(await seen({ within, words: 'cart' })).toEqual([identity(2, 'app', 'src/cart.ts')])
+    }
+  })
+
+  it('take what is at hand for the same one, by whichever root it was named', async () => {
+    const { find } = setup(nested, [], given([SHOP, inner]))
+    const recent = [
+      { identity: identity(1, 'shop', 'packages/app/src/cart.ts'), why: 'open' as const },
+    ]
+    const { things } = await find({ recent })
+    expect(things[0]).toMatchObject({ identity: identity(2, 'app', 'src/cart.ts'), why: 'open' })
+    expect((await find({ recent, words: 'cart' })).things[0]).toMatchObject({
+      identity: identity(2, 'app', 'src/cart.ts'),
+    })
+  })
+
   it('leave to the outer what the inner cannot be read for', async () => {
     const { find } = setup(
       { ...nested, 'i-app': { files: {}, refused: { kind: 'unavailable', diagnostic: 'x' } } },

@@ -29,6 +29,9 @@ it('tells what is at a path, in the deepest root it is in, with its version', as
     version: 'v-a.ts',
     shown: '@a.ts',
   })
+  expect(await locate({ identity: identity(1, 'shop', 'packages/app/a.ts') })).toMatchObject({
+    identity: identity(2, 'app', 'a.ts'),
+  })
   expect(await locate({ path: '/home/shop/src/cart.ts' })).toMatchObject({
     shown: '@shop/cart.ts',
   })
