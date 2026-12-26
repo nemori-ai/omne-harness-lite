@@ -279,13 +279,12 @@ describe('what cannot be told of a Job', () => {
     })
   })
 
-  it('where its work began, before a round of it: the session is named and nothing else', async () => {
+  it('where its work began, before a round of it, is not told: what it adopted is', async () => {
     const w = world(found(own({})))
     expect(await w.of.existing.describe?.(jobOf('existing', 'session-9'))).toEqual({
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
-      session: 'session-9',
       since: null,
       run: null,
     })
