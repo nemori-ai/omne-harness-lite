@@ -65,7 +65,7 @@ export type PrivateRepository = Readonly<{
   theirs(
     directory: string,
     args: readonly string[],
-    asked?: Pick<GitRequest, 'input'>,
+    asked?: Pick<GitRequest, 'input' | 'variables'>,
   ): Promise<GitRun>
   scratch<T>(work: (file: string) => Promise<T>): Promise<T>
 }>

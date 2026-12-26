@@ -12,6 +12,7 @@ import {
 import { dirname, join } from 'node:path'
 import type { DirectoryKind, Recorded, RelativePath } from '@omne-harness/workspace-contract'
 import { indexEntries, isOtherRepository, treeOf } from './index-entries.ts'
+import { withIgnores, type PersonalPlaces } from './personal-ignores.ts'
 import {
   checkpointOf,
   isThere,
@@ -119,9 +120,12 @@ async function addAll(
   directory: string,
   index: string,
   settings: readonly string[],
+  names: readonly string[],
   signal: AbortSignal | undefined,
 ): Promise<readonly string[]> {
-  const args = ['add', '--all', '--ignore-errors', '--', '.', `:(top,exclude,literal)${LOCAL}`]
+  const left = names.map(name => `:(top,exclude,glob)**/${name}`)
+  const paths = ['.', `:(top,exclude,literal)${LOCAL}`, ...left]
+  const args = ['add', '--all', '--ignore-errors', '--', ...paths]
   const run = await repository.ask(args, {
     index,
     settings: ['-c', 'advice.addEmbeddedRepo=false', ...settings],
@@ -137,20 +141,25 @@ async function addAll(
   return unborn
 }
 
+export type LeavingOut = Readonly<{ person: PersonalPlaces | null; names: readonly string[] }>
+
 async function recordWith(
   repository: PrivateRepository,
+  leaving: LeavingOut,
   index: string,
   { directory, as, line }: RecordAsked,
   signal: AbortSignal | undefined,
 ): Promise<Recorded> {
   const isFirst = !(await isThere(index))
   const theirs = as === 'working-copy' ? await ofTheirs(repository, directory) : null
-  const settings = [
-    ...(await namingHere(directory)),
-    ...(isFirst ? INTO_ONE_PACK : []),
-    ...(theirs === null ? [] : ['-c', `core.excludesFile=${theirs.excludes}`]),
-  ]
-  const unborn = await addAll(repository, directory, index, settings, signal)
+  const settings = [...(await namingHere(directory)), ...(isFirst ? INTO_ONE_PACK : [])]
+  const add = (given: readonly string[]) =>
+    addAll(repository, directory, index, [...settings, ...given], leaving.names, signal)
+  const unborn = await (theirs === null
+    ? add([])
+    : withIgnores(repository, { directory, excludes: theirs.excludes }, leaving.person, file =>
+        add(['-c', `core.excludesFile=${file}`]),
+      ))
   const list = async () =>
     indexEntries((await repository.git(['ls-files', '-s', '-z'], { index })).stdout)
   const found = await list()
@@ -180,6 +189,7 @@ export type RecordAsked = Readonly<{ directory: string; as: DirectoryKind; line:
 /** Each works on an index of its own and puts it back whole, so that neither another process nor a stop leaves one locked. */
 export async function record(
   repository: PrivateRepository,
+  leaving: LeavingOut,
   asked: RecordAsked,
   signal?: AbortSignal,
 ): Promise<Recorded> {
@@ -188,7 +198,7 @@ export async function record(
   const attempt = (from: string | null) =>
     repository.scratch(async index => {
       if (from !== null) await copyOfIndex(from, index)
-      const recorded = await recordWith(repository, index, asked, signal)
+      const recorded = await recordWith(repository, leaving, index, asked, signal)
       await mkdir(indexesOf(repository), { recursive: true })
       await rename(index, known)
       return recorded

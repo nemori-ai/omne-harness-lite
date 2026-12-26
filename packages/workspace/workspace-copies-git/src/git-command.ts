@@ -31,7 +31,8 @@ export type GitRequest = Readonly<{
   /** What it takes for the home of the user, and where it runs unless `at` says so: a directory with nothing else in it. */
   directory: string
   at?: string
-  variables?: Readonly<Record<string, string>>
+  /** Undefined: not given at all. */
+  variables?: Readonly<Record<string, string | undefined>>
   timeoutMs: number
   signal?: AbortSignal
 }>

@@ -4,7 +4,10 @@ import { chmod, lstat, mkdir, readFile, readdir, readlink, writeFile } from 'nod
 import { dirname, join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Checkpoints, CopyTrouble, CheckpointId } from '@omne-harness/workspace-contract'
-import { createGitCheckpoints } from '@omne-harness/workspace-copies-git'
+import {
+  createGitCheckpoints,
+  type GitCheckpointsOptions,
+} from '@omne-harness/workspace-copies-git'
 import { scratch } from './scratch.ts'
 
 const run = promisify(execFile)
@@ -52,9 +55,10 @@ export function done<T extends { kind: string }>(answer: T): Exclude<T, CopyTrou
   return answer as Exclude<T, CopyTrouble>
 }
 
-export async function world() {
+export async function world(options: Partial<GitCheckpointsOptions> = {}) {
   const place = await scratch()
   const store = createGitCheckpoints({
+    ...options,
     scratchDirectory: join(place.base, 'merging'),
     repositoriesDirectory: join(place.base, 'kept'),
     copiesDirectory: join(place.base, 'copies'),

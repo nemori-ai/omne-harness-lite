@@ -10,7 +10,12 @@ import {
   writeFile,
 } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
-import type { CheckpointId, CopyLaid, CopyTakenDown } from '@omne-harness/workspace-contract'
+import type {
+  CheckpointId,
+  CopyLaid,
+  CopyTakenDown,
+  RelativePath,
+} from '@omne-harness/workspace-contract'
 import { indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
 import {
   expectKept,
@@ -148,6 +153,34 @@ export async function lay(
     await takeDown(repository, copiesDirectory, directory).catch(() => undefined)
     throw error
   }
+}
+
+export async function layFiles(
+  repository: PrivateRepository,
+  copiesDirectory: string,
+  asked: Readonly<{ checkpoint: CheckpointId; directory: string; paths: readonly RelativePath[] }>,
+): Promise<Readonly<{ kind: 'laid' }>> {
+  const { checkpoint, directory, paths } = asked
+  await expectOurs(copiesDirectory, directory)
+  await expectKept(repository, [checkpoint])
+  const [settings, entries] = await Promise.all([
+    namingHere(dirname(directory)),
+    treeEntries(repository, checkpoint, paths),
+  ])
+  const there = new Set(entries.map(({ path }) => path))
+  await Promise.all(
+    paths.filter(path => !there.has(path)).map(path => rm(join(directory, path), { force: true })),
+  )
+  await repository.scratch(async index => {
+    const here = { index, settings, worksOn: directory }
+    await repository.git(['read-tree', checkpoint], here)
+    const input = Buffer.from([...there].map(path => `${path}\0`).join(''))
+    await repository.git(['checkout-index', '--force', '--quiet', '-z', '--stdin'], {
+      ...here,
+      input,
+    })
+  })
+  return { kind: 'laid' }
 }
 
 /** Without `git`, for it has to work on half a copy as well. The lock goes with the registration: there is no moment between. */

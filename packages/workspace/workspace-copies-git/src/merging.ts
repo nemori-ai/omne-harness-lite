@@ -61,8 +61,15 @@ function toldOf(said: Buffer): Told {
 
 const bytesOf = async (repository: PrivateRepository, state: string | undefined) =>
   state === undefined
-    ? new Uint8Array()
+    ? Buffer.alloc(0)
     : (await repository.git(['cat-file', 'blob', partsOf(state).object])).stdout
+
+async function writeObject(repository: PrivateRepository, input: Buffer): Promise<string> {
+  const { stdout } = await repository.git(['hash-object', '-w', '--stdin', '--no-filters'], {
+    input,
+  })
+  return stdout.toString('utf8').trim()
+}
 
 /** Told by the same engine that merges the drafts of a person, so that the same lines clash everywhere. */
 async function linesOfClash(
@@ -93,10 +100,42 @@ async function clashOf(
   return lines === null ? whole('whole-file') : { path, kind: 'same-lines', lines }
 }
 
+/** Git calls the sides what it was given for them, which are checkpoints: no one can tell from them who wrote what. */
+async function withSidesNamed(
+  repository: PrivateRepository,
+  tree: string,
+  clashes: readonly FileClash[],
+  sides: Readonly<{ left: CheckpointId; right: CheckpointId }>,
+  names: Readonly<{ left: string; right: string }>,
+): Promise<string> {
+  const paths = clashes.filter(({ kind }) => kind === 'same-lines').map(({ path }) => path)
+  const entries = await treeEntries(repository, tree, paths)
+  const one = (name: string) => name.replace(/[\0\r\n]+/gu, ' ')
+  const files = await Promise.all(
+    entries.map(async ({ path, state }) => {
+      const text = (await bytesOf(repository, state)).toString('latin1')
+      const said = (mark: string, name: string) =>
+        `${mark} ${Buffer.from(one(name)).toString('latin1')}`
+      const renamed = text
+        .replaceAll(`<<<<<<< ${sides.left}`, () => said('<<<<<<<', names.left))
+        .replaceAll(`>>>>>>> ${sides.right}`, () => said('>>>>>>>', names.right))
+      const object = await writeObject(repository, Buffer.from(renamed, 'latin1'))
+      return { path, state: stateOf(partsOf(state).mode, object) }
+    }),
+  )
+  return withFiles(repository, tree, files)
+}
+
 export async function merge(
   repository: PrivateRepository,
   merger: FileMerger,
-  asked: Readonly<{ base: CheckpointId; left: CheckpointId; right: CheckpointId; line: string }>,
+  asked: Readonly<{
+    base: CheckpointId
+    left: CheckpointId
+    right: CheckpointId
+    line: string
+    names?: Readonly<{ left: string; right: string }>
+  }>,
 ): Promise<CheckpointMerge> {
   const { base, left, right, line } = asked
   await expectKept(repository, [base, left, right])
@@ -139,11 +178,15 @@ export async function merge(
     asLeft(clashes.filter(({ kind }) => kind !== 'same-lines')),
   )
   const clean = await withFiles(repository, tree, asLeft(clashes))
+  const told =
+    asked.names === undefined
+      ? marked
+      : await withSidesNamed(repository, marked, clashes, asked, asked.names)
   return {
     kind: 'clashing',
     clashes,
     clean: await checkpointOf(repository, clean, line),
-    marked: await checkpointOf(repository, marked, line),
+    marked: await checkpointOf(repository, told, line),
   }
 }
 
@@ -168,12 +211,9 @@ export async function compose(
         throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
       if (file.kind === 'as-in')
         return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
-      const args = ['hash-object', '-w', '--stdin', '--no-filters']
-      const { stdout } = await repository.git(args, { input: Buffer.from(file.bytes) })
-      return {
-        path: file.path,
-        state: programState(stdout.toString('utf8').trim(), file.isExecutable),
-      }
+      if (file.kind === 'state') return { path: file.path, state: file.state }
+      const object = await writeObject(repository, Buffer.from(file.bytes))
+      return { path: file.path, state: programState(object, file.isExecutable) }
     }),
   )
   const tree = await withFiles(repository, into, put)

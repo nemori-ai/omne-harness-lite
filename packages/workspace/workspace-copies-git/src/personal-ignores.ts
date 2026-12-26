@@ -1,0 +1,48 @@
+import { readFile, writeFile } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import type { PrivateRepository } from './private-repository.ts'
+
+/** Where the person whose git it is keeps what is theirs: the home, and the directory of settings when it is another. */
+export type PersonalPlaces = Readonly<{ home: string; settingsDirectory?: string }>
+
+type Asked = Readonly<{ directory: string; excludes: string }>
+
+const textIn = (file: string): Promise<string> => readFile(file, 'utf8').catch(() => '')
+
+/** The one setting asked for by its name, as git itself finds it; none is read for how git behaves here. */
+async function personalList(
+  repository: PrivateRepository,
+  directory: string,
+  { home, settingsDirectory = join(home, '.config') }: PersonalPlaces,
+): Promise<string> {
+  const written = await repository
+    .theirs(directory, ['config', '--type=path', '--get', 'core.excludesFile'], {
+      variables: {
+        HOME: home,
+        XDG_CONFIG_HOME: settingsDirectory,
+        GIT_CONFIG_GLOBAL: undefined,
+      },
+    })
+    .then(
+      run => run.stdout.toString('utf8').replace(/\n$/u, ''),
+      () => '',
+    )
+  return textIn(
+    written === '' ? join(settingsDirectory, 'git', 'ignore') : resolve(directory, written),
+  )
+}
+
+/** Git takes one such file, and there are two: the one of the repository comes last, for it has the last word. */
+export async function withIgnores<T>(
+  repository: PrivateRepository,
+  { directory, excludes }: Asked,
+  person: PersonalPlaces | null,
+  work: (file: string) => Promise<T>,
+): Promise<T> {
+  if (person === null) return work(excludes)
+  const lists = await Promise.all([personalList(repository, directory, person), textIn(excludes)])
+  return repository.scratch(async file => {
+    await writeFile(file, lists.join('\n'))
+    return work(file)
+  })
+}
