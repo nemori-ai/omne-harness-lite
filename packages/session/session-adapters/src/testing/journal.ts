@@ -3,7 +3,7 @@ import { canonical, copySharingKept } from './canonical.ts'
 import { stepOf, type LoopProgress } from './execution-progress.ts'
 import type { JournalCell, TransactionAnswer } from './root.ts'
 import { landOnce } from './closed-items.ts'
-import { entriesFrom, landEntry } from './closed-rows.ts'
+import { entriesPast, landEntry } from './closed-rows.ts'
 import { eventPage } from './event-pages.ts'
 import {
   admissionScopeOf,
@@ -1742,10 +1742,8 @@ export function createJournal<P>(
     async reach({ sources, ...input }) {
       const found = owned(input, 'reach')
       if ('failure' in found) return found
-      const execution = found.ok
-      const entriesAfter = (from: number) =>
-        entriesFrom(state(), execution, from, execution.entries.length - from)
-      return options.sessionReads.reach({ execution: execution.id, sources, entriesAfter })
+      const entriesAfter = entriesPast(state(), found.ok)
+      return options.sessionReads.reach({ execution: found.ok.id, sources, entriesAfter })
     },
 
     async query(input) {
