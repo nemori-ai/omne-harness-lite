@@ -17,8 +17,8 @@ import {
   treeEntries,
   withFiles,
 } from './index-entries.ts'
+import { judged } from './judged-here.ts'
 import { takingTurns } from './taking-turns.ts'
-import { withoutGone } from './without-gone.ts'
 import {
   checkpointOf,
   expectKept,
@@ -147,19 +147,17 @@ export async function merge(
 ): Promise<CheckpointMerge> {
   const { base, left, right, line } = asked
   await expectKept(repository, [base, left, right])
-  const given = await withoutGone(repository, asked)
+  const given = await judged(repository, asked)
   const of = given.sides
   const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${of.base}`, of.left, of.right]
   const run = await repository.ask(args)
   if (run.code !== MERGED && run.code !== CLASHED) throw new Error(run.stderr.trim())
   const { tree, stages, conflicts } = toldOf(run.stdout)
-  if (run.code === MERGED && given.clashing.length === 0)
+  if (run.code === MERGED && given.clashes.length === 0)
     return { kind: 'merged', checkpoint: await checkpointOf(repository, tree, line) }
 
-  // Where a file met a directory, or a link, git gives one of them another name: that name is of nobody.
-  const named = [
-    ...new Set([...given.clashing, ...stages.keys(), ...conflicts.flatMap(({ paths }) => paths)]),
-  ]
+  // Where a file met a link, git gives one of them another name: that name is of nobody.
+  const named = [...new Set([...stages.keys(), ...conflicts.flatMap(({ paths }) => paths)])]
   const known = new Map<string, Record<'base' | 'left' | 'right', string | undefined>>()
   const sides = await Promise.all(
     [base, left, right].map(async side => {
@@ -174,12 +172,16 @@ export async function merge(
   const isOfSomebody = (path: RelativePath) =>
     Object.values(known.get(path)!).some(state => state !== undefined)
   const invented = named.filter(path => !isOfSomebody(path))
-  const clashes = await fewAtOnce(named.filter(isOfSomebody).toSorted(), path =>
+  const found = await fewAtOnce(named.filter(isOfSomebody), path =>
     clashOf(repository, merger, path, known.get(path)! as Stages),
   )
+  const clashes = [...given.clashes, ...found].toSorted((one, other) =>
+    one.path < other.path ? -1 : 1,
+  )
+  const [, inLeft] = sides
   const asLeft = (all: readonly FileClash[]) => [
     ...invented.map(path => ({ path, state: null })),
-    ...all.map(({ path }) => ({ path, state: known.get(path)!.left ?? null })),
+    ...all.map(({ path }) => ({ path, state: inLeft!.get(path) ?? null })),
   ]
   const marked = await withFiles(
     repository,

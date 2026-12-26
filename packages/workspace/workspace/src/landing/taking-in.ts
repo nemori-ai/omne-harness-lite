@@ -1,7 +1,9 @@
 import {
   FILE_PAGES,
   pathBelow,
+  type CannotWrite,
   type CheckpointId,
+  type FileNotWritten,
   type FileState,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
@@ -15,16 +17,22 @@ import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 4
 
+export type Taken = Readonly<{
+  base: CheckpointId
+  /** What did not get into it: that is counted from where it was, so it is still to come. */
+  left: readonly FileNotWritten[]
+}>
+
 /** Writes into the copy what the source brought, whoever writes there meanwhile, and answers what the copy is counted from then. After a stop it is asked again and goes on. */
 export async function takeIn(
   { contents }: Pick<LandingDeps, 'contents'>,
   landing: Omit<WithCopy, 'source'>,
   taking: Taking,
-): Promise<CheckpointId> {
+): Promise<Taken> {
   const { checkpoints, inCopy, copy, line } = landing
   const write = fileWriterIn(contents, inCopy.root)
   const giveBack = givingBack({ contents }, landing, write)
-  const left = new Set<RelativePath>()
+  const left = new Map<RelativePath, CannotWrite>()
 
   /** Nothing is there, or directories with nothing in them, which no checkpoint tells of. */
   async function isFree(path: RelativePath): Promise<boolean> {
@@ -44,7 +52,8 @@ export async function takeIn(
   async function came(file: FileBetween, answer: FileCame): Promise<FileCame['kind']> {
     if ('overwritten' in answer && answer.overwritten !== null)
       await giveBack(file, answer.overwritten)
-    if (answer.kind === 'cannot' || answer.kind === 'no-room') left.add(file.path)
+    if (answer.kind === 'cannot') left.set(file.path, answer.why)
+    else if (answer.kind === 'no-room') left.set(file.path, 'file-system')
     else if (answer.kind === 'gone') throw new Hindered('never', 'the copy is not there any more')
     else if (answer.kind === 'away' || answer.kind === 'unknown')
       throw new Hindered('now', `${file.path} in the copy could not be written`)
@@ -79,7 +88,7 @@ export async function takeIn(
     const sides = { base: taking.left, left: now, right: taking.into, line }
     const merge = kept(await checkpoints.merge(sides))
     if (merge.kind === 'merged') return merge.checkpoint
-    merge.clashes.forEach(({ path }) => left.add(path))
+    merge.clashes.forEach(({ path }) => left.set(path, 'changing'))
     return merge.clean
   }
 
@@ -90,7 +99,7 @@ export async function takeIn(
     const files = (await between(checkpoints, now, target)).filter(({ path }) => !left.has(path))
     if (files.length === 0) break
     if (tries > TRIES) {
-      files.forEach(({ path }) => left.add(path))
+      files.forEach(({ path }) => left.set(path, 'changing'))
       break
     }
     // No write on a condition makes a link, so what is there goes on one first.
@@ -116,19 +125,20 @@ export async function takeIn(
       if (from?.isLink === true) laid.push(file)
       else if (to?.isLink === true || (from === null && inTheWay.has(path))) {
         if (await isFree(path)) laid.push(file)
-        else if (!inTheWay.has(path) || (await isDirectory(path))) left.add(path)
+        else if (!inTheWay.has(path) || (await isDirectory(path))) left.set(path, 'in-the-way')
       }
     }
     await lay(target, laid)
   }
 
-  // What could not be taken is still to come: it is counted from where it was.
-  const files = [...left].map(path => ({
+  const files = [...left.keys()].map(path => ({
     path,
     kind: 'as-in' as const,
     checkpoint: copy.origin.base,
   }))
-  return files.length === 0
-    ? taking.base
-    : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
+  const base =
+    files.length === 0
+      ? taking.base
+      : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
+  return { base, left: [...left].map(([path, why]) => ({ path, why })) }
 }

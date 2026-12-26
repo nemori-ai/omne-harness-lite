@@ -195,7 +195,6 @@ export async function takeDown(
 ): Promise<CopyTakenDown> {
   await expectOurs(copiesDirectory, directory)
   await rm(directory, { recursive: true, force: true, maxRetries: 3 })
-  // The directory above may be there for this copy only; it goes when nothing else is in it.
   if (dirname(directory) !== copiesDirectory) await rmdir(dirname(directory)).catch(() => undefined)
   await rm(indexOf(repository, directory), { force: true })
   const note = noteOf(repository, directory)

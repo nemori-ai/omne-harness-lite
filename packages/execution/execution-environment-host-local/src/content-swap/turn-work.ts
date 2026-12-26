@@ -8,8 +8,8 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import { unknown } from '../host-paths.ts'
 
-/** `kept`: what another wrote meanwhile. `leftover`: of an earlier change. `ours`: what never came to the name. */
-type LandedAs = 'kept' | 'leftover' | 'ours'
+/** `kept`: what another wrote meanwhile. `leftover`: of an earlier change. */
+type LandedAs = 'kept' | 'leftover'
 type Landed = { readonly at: FileSetAsideAt; readonly as: LandedAs; isTold: boolean }
 
 type TurnWork = {

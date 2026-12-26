@@ -15,6 +15,7 @@ const WHY = [
   'source-gone',
   'source-away',
   'copy-gone',
+  'copy-away',
   'not-permitted',
   'other-branch',
   'under-way',

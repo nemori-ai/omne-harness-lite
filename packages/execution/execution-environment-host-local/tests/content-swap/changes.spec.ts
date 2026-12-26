@@ -705,11 +705,12 @@ it('tells of what a stopped change had left as that, and not as written by anoth
   expect(told).toEqual(ids.sort().map(kept => ({ kind: 'leftoverSetAside', path, kept })))
   expect(ids).toHaveLength(2)
 
-  await writeFile(sides(path).staged, 'never in place')
+  await writeFile(sides(path).staged, 'a part of what never got there')
   const next = await replaceOn(files, path, 'after', 'more')
   expect(next).toMatchObject({ kind: 'done' })
   expect(next).not.toHaveProperty('value.leftover')
-  expect(told).toHaveLength(3)
+  expect(told).toHaveLength(2)
+  expect(await readdir(asideIn(b))).toHaveLength(2)
 
   for (const expected of [undefined, { digest: digestOf('again') }]) {
     await writeFile(path, 'again')

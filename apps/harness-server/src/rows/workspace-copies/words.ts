@@ -27,6 +27,7 @@ function clashText({ path, kind, with: others, putAside }: Clash) {
     'same-lines': 'changed the same lines',
     'gone-and-changed': 'one side removed it and the other changed it',
     'whole-file': 'both sides changed it, and it cannot be merged by lines',
+    'file-and-directory': 'it is a file on one side, where the other side has a directory',
   }[kind]
   const at = putAside === null ? '' : `, and is kept apart as ${putAside}`
   return `${path} (${how}; the other side is by ${whom}${at})`
@@ -75,6 +76,8 @@ function stopText(stop: LandingStop): string {
       return `the source is not there: ${stop.reason}`
     case 'copy-gone':
       return `the copy is not there: ${stop.reason}`
+    case 'copy-away':
+      return `the copy cannot be read: ${stop.reason}`
     case 'not-permitted':
       return 'the workspace is not open to this tenant any more'
     case 'other-branch':
@@ -125,13 +128,40 @@ export const BROUGHT_IN_HEAD = 'Your changes are not in the source yet: '
 export const NOT_LANDED_HEAD = 'Your changes were not taken into the source: '
 
 const KEPT =
-  'Your copy is kept as it is, with your work in it, and whoever asked for the work is told the same. Say so when you report; do not write to the source yourself.'
+  'Your copy is kept, with your work in it, and whoever asked for the work is told the same. Say so when you report; do not write to the source yourself.'
 
 /** What the agent does next: it looks at the two together once, and says again that it is done. */
 export const broughtInText = (files: FilesNamed): string =>
   `${BROUGHT_IN_HEAD}others changed the source meanwhile, and what they changed is in your copy now: ${filesText(files)}. The project names no check, so see for yourself that your work still holds with it, and put right what does not. When you end this round again, your changes go into the source.`
 
-const BOTH_SIDES = '; both sides are in the file in your copy now, between marks'
+/** Where the agent finds the two sides: the marks alone would leave it to look for what is not there. */
+function inCopyText(rework: Rework): string {
+  if (rework.kind !== 'clashing') return ''
+  const those = (is: (clash: Clash) => boolean, text: (files: string) => string) => {
+    const paths = rework.clashes.filter(is).map(({ path }) => path)
+    return paths.length === 0 ? '' : `; ${text(filesText({ count: paths.length, first: paths }))}`
+  }
+  const isNamedTwice = ({ kind }: Clash) => kind === 'file-and-directory'
+  return [
+    those(
+      ({ inCopy }) => inCopy === 'both',
+      files => `both sides are in your copy now, between marks, in ${files}`,
+    ),
+    those(
+      ({ inCopy }) => inCopy === 'theirs',
+      files => `what the other side made of it is in your copy again: ${files}`,
+    ),
+    those(
+      clash => clash.inCopy === 'own' && !isNamedTwice(clash),
+      files => `your copy has only your side of ${files}`,
+    ),
+    those(
+      isNamedTwice,
+      files =>
+        `your copy has only your side of ${files}, and nothing of it can come together before yours has another name`,
+    ),
+  ].join('')
+}
 
 function unlanded(
   finished: CopyFinished,
@@ -139,10 +169,8 @@ function unlanded(
   if (finished.kind === 'ended') {
     const { end } = finished
     if (end.kind === 'stopped') return { why: stopText(end.stop), landing: end.landing }
-    if (end.kind === 'sent-back') {
-      const isMarked = end.rework.kind === 'clashing' && end.isInPlace
-      return { why: `${reworkText(end.rework)}${isMarked ? BOTH_SIDES : ''}`, landing: null }
-    }
+    if (end.kind === 'sent-back')
+      return { why: `${reworkText(end.rework)}${inCopyText(end.rework)}`, landing: null }
     return end.kind === 'called-away' ? { why: 'the round went on', landing: null } : null
   }
   if (finished.kind !== 'refused') return null

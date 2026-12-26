@@ -29,5 +29,5 @@ export type CopyOrigin = Readonly<{
   name: string
 }>
 
-/** `same-lines`: both changed the same lines, or lines with none between them. `whole-file`: both changed what cannot be merged by lines. */
-export type ClashKind = 'same-lines' | 'gone-and-changed' | 'whole-file'
+/** `same-lines`: both changed the same lines, or lines with none between them. `whole-file`: both changed what cannot be merged by lines. `file-and-directory`: a file for one side where the other has a directory; each file in that is told of. */
+export type ClashKind = 'same-lines' | 'gone-and-changed' | 'whole-file' | 'file-and-directory'

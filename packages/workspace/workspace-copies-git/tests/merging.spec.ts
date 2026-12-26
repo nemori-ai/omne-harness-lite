@@ -133,16 +133,16 @@ describe('merging whole directories', () => {
       'src/new': 'n|',
     })
     const changed = { ...right, 'src/old': five('a', 'E') }
-    for (const sides of [
+    for (const [one, other] of [
       [left, changed],
       [changed, left],
     ] as const) {
-      const answer = await merge(base, ...sides)
+      const answer = await merge(base, one, other)
       expect(answer).toMatchObject({
         clashes: [{ path: 'src/old', kind: 'gone-and-changed', lines: null }],
       })
       if (answer.kind !== 'clashing') continue
-      const kept = sides[0] === changed ? { 'src/old': 'a|b|c|d|E|' } : {}
+      const kept = one === changed ? { 'src/old': 'a|b|c|d|E|' } : {}
       const all = { 'lib/old': 'a|b|c|d|e|', 'lib/other': 'o|', 'src/new': 'n|', ...kept }
       expect(await show(answer.clean)).toEqual(all)
       expect(await show(answer.marked)).toEqual(all)
@@ -155,17 +155,51 @@ describe('merging whole directories', () => {
     expect(answer).toMatchObject({ clashes: [{ path: 'f', kind: 'same-lines' }] })
   })
 
-  it.skipIf(process.platform === 'win32')(
-    'gives no file a name of its own where a file meets a directory or a link',
-    async () => {
-      const directory = await merge({}, { f: 'file\n' }, { 'f/inside': 'x\n' })
-      if (directory.kind !== 'clashing') throw new Error(directory.kind)
-      expect(directory.clashes.map(({ kind }) => kind)).toEqual(
-        directory.clashes.map(() => 'whole-file'),
-      )
-      expect(directory.clashes.map(({ path }) => path)).toContain('f')
-      expect(await show(directory.clean)).toEqual({ f: 'file|' })
+  const file = { f: 'was\n', o: 'o\n' }
+  const directory = { 'f/in': 'was\n', 'f/deep/in': 'in\n', o: 'o\n' }
+  const meetings: readonly (readonly [string, Files, Files, Files])[] = [
+    ['neither had', { o: 'o\n' }, { f: 'mine\n', o: 'o\n' }, { ...directory, new: 'n\n' }],
+    ['was a file that one side changed', file, { ...file, f: 'mine\n' }, directory],
+    ['was a directory that one side wrote in', directory, { ...directory, 'f/in': 'more\n' }, file],
+    ['was a directory that got one more', directory, { ...directory, 'f/one': 'more\n' }, file],
+  ]
+  it.each(meetings)(
+    'names every file where one side has a file and the other a directory that %s, and keeps the left whole',
+    async (_, base, one, other) => {
+      for (const [left, right] of [
+        [one, other],
+        [other, one],
+      ] as const) {
+        const answer = await merge(base, left, right)
+        if (answer.kind !== 'clashing') throw new Error(answer.kind)
+        const met = Object.keys({ ...base, ...left, ...right }).filter(path => path.startsWith('f'))
+        expect(answer.clashes).toEqual(
+          met.sort().map(path => ({ path, kind: 'file-and-directory', lines: null })),
+        )
+        const came = one === left ? right : left
+        const all = await show(await point({ ...left, ...('new' in came && { new: 'n\n' }) }))
+        expect(await show(answer.clean)).toEqual(all)
+        expect(await show(answer.marked)).toEqual(all)
+      }
+    },
+  )
 
+  it('makes a file a directory, and the other way round, where only one side touched it', async () => {
+    for (const [was, now] of [
+      [file, directory],
+      [directory, file],
+    ] as const) {
+      const all = { ...(await show(await point(now))), new: 'n|' }
+      const beside = { ...was, new: 'n\n' }
+      expect(await merged(await merge(was, now, beside))).toEqual(all)
+      expect(await merged(await merge(was, beside, now))).toEqual(all)
+      expect(await merged(await merge(was, { ...now, new: 'n\n' }, now))).toEqual(all)
+    }
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'gives no file a name of its own where a file meets a link',
+    async () => {
       const link = await mergeIds(nothing, await point({ f: 'file\n', g: 'g\n' }), links)
       if (link.kind !== 'clashing') throw new Error(link.kind)
       expect(link.clashes).toEqual([{ path: 'f', kind: 'whole-file', lines: null }])

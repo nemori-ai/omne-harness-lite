@@ -2,8 +2,8 @@ import { Hindered, kept } from '../copies/trouble.ts'
 import { SIDES } from '../copies/dependencies.ts'
 import { recordSide, type LandingDeps, type WithCopy } from './dependencies.ts'
 import type { FileCame, FileGiven } from './file-writing.ts'
-import { stateAside } from './put-aside.ts'
-import { composed, statesIn } from './rounds.ts'
+import { theirsAside } from './put-aside.ts'
+import { composed, placed, statesIn } from './rounds.ts'
 import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 8
@@ -20,11 +20,13 @@ export const givingBack = (
     const [was, came] = [stateOf(from), stateOf(to)]
     for (let tries = 1; ; tries += 1) {
       const { checkpoint: now } = kept(await recordSide(landing, inCopy, line))
-      const aside = { path, id, isExecutable: (from ?? to)?.isExecutable ?? false }
-      const theirs = await stateAside(contents, landing, inCopy.root, now, aside)
+      const aside = { file: { path, from, to }, id }
+      const theirs = await theirsAside(contents, landing, inCopy.root, now, aside)
       const present = (await statesIn(landing, now, [path])).get(path) ?? null
-      if ([was, came, present].includes(theirs)) return
-      const back = await composed(landing, now, new Map([[path, theirs]]))
+      if (theirs === null || theirs === present) return
+      const { checkpoint: back, left } = await placed(landing, now, new Map([[path, theirs]]))
+      // They made a directory of it since, so they took the file away themselves.
+      if (left.size > 0) return
       const target = async () => {
         if (present === came) return back
         const base = await composed(landing, now, new Map([[path, was]]))

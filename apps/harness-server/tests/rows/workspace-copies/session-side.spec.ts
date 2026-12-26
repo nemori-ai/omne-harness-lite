@@ -26,10 +26,10 @@ const LANDED: CopyFinished = {
   end: { kind: 'landed', landing: landingId('l1')! },
 }
 const AWAY: CopyFinished = { kind: 'ended', end: { kind: 'called-away' } }
-const sentBack = (rework: object): CopyFinished =>
+const sentBack = (rework: object, isInPlace = true): CopyFinished =>
   ({
     kind: 'ended',
-    end: { kind: 'sent-back', rework, isInPlace: true, timesSentBack: 1 },
+    end: { kind: 'sent-back', rework, isInPlace, timesSentBack: 1 },
   }) as never
 const of = (finished: CopyFinished, isOver = true): LineFinishing => ({
   kind: 'asked',
@@ -119,14 +119,26 @@ it('ends the round of a line that clashed, with the file and whose it is in its 
     lines: null,
     with: [{ kind: 'named', landing: 'l0', name: 'tax' }],
     putAside: null,
+    inCopy: 'both',
   }
-  const rework = { kind: 'clashing', clashes: [clash], count: 1, source: 'c' }
-  const { end } = world({ finishing: [of(sentBack(rework))] })
+  const others = [
+    { ...clash, path: 'gone.ts', kind: 'gone-and-changed', inCopy: 'theirs' },
+    { ...clash, path: 'logo.png', kind: 'whole-file', inCopy: 'own' },
+    { ...clash, path: 'lib', kind: 'file-and-directory', inCopy: 'own' },
+    { ...clash, path: 'lib/a.ts', kind: 'file-and-directory', inCopy: 'own' },
+  ]
+  const rework = { kind: 'clashing', clashes: [clash, ...others], count: 5, source: 'c' }
+  const { end } = world({ finishing: [of(sentBack(rework, false))] })
   const told = await end()
   expect(told.kind).toBe('inject')
   const text = JSON.stringify(told.message)
   expect(text).toContain('src/fee.ts (changed the same lines; the other side is by \\"tax\\")')
-  expect(text).toContain('both sides are in the file in your copy now, between marks')
+  expect(text).toContain('both sides are in your copy now, between marks, in src/fee.ts;')
+  expect(text).toContain('what the other side made of it is in your copy again: gone.ts;')
+  expect(text).toContain('your copy has only your side of logo.png;')
+  expect(text).toContain(
+    'your copy has only your side of lib, lib/a.ts, and nothing of it can come',
+  )
 })
 
 it('has the agent look once more at what came with the source, as an input of the same round', async () => {

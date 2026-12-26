@@ -14,7 +14,6 @@ export type LeftoverDiagnostic =
   | Readonly<{ kind: 'leftoverSetAside'; path: string; kept: string }>
   | Readonly<{ kind: 'leftoverFound'; path: string; found: string }>
 
-/** `leftover` is of what was at the names; what never got there is set aside too, and is no news to who writes. */
 export type Cleared = Readonly<{
   uncleared: Uncleared | undefined
   leftover: readonly FileSetAsideAt[]
@@ -55,9 +54,7 @@ export async function readableAt({ parent, name }: Place): Promise<FileHandle | 
   return 'odd'
 }
 
-/** A copy is made under a name of its own as a file of ours that has no other name. */
-const isOwn = (stat: FileStats) =>
-  stat.isFile() && stat.nlink === 1n && stat.uid === BigInt(process.geteuid?.() ?? -1)
+const isOurs = (stat: FileStats) => stat.isFile() && stat.uid === BigInt(process.geteuid?.() ?? -1)
 
 export async function putAt(from: Place, to: Place): Promise<boolean> {
   try {
@@ -113,7 +110,6 @@ export function createSideClearing(
     file: FileHandle,
     side: Place,
     place: Place,
-    as: 'leftover' | 'ours',
   ): Promise<Uncleared | FileSetAsideAt | undefined> {
     // However large it has become, it has to go somewhere: only what is there already counts.
     const refusal = await kept.refusalFor(0n)
@@ -123,7 +119,7 @@ export function createSideClearing(
     const was = await file.stat({ bigint: true })
     const { kept: copy, isAll } = await kept.keepAll(file, { path })
     const aside = copy && { path, kept: copy }
-    if (aside !== undefined) landed(aside, as)
+    if (aside !== undefined) landed(aside, 'leftover')
     let failure: unknown
     try {
       if (isAll) {
@@ -169,7 +165,9 @@ export function createSideClearing(
       await side.parent.remove(side.name)
       return undefined
     }
-    if (side.name === beside.sides.copied && isOwn(now)) {
+    // Under the other names is only what was written to be there and never got there: often a part of it.
+    const isHeld = side.name === beside.sides.held
+    if (!isHeld && isOurs(now)) {
       await side.parent.remove(side.name)
       return undefined
     }
@@ -179,12 +177,10 @@ export function createSideClearing(
     })
     if (file === undefined) return undefined
     if (file === 'odd') return putOut(side, beside)
-    const isHeld = side.name === beside.sides.held
     try {
       if (!(await isStillThere(file, place))) {
-        if (kept !== undefined)
-          return await setAside(kept, file, side, place, isHeld ? 'leftover' : 'ours')
-        if (isHeld) return 'unavailable'
+        if (kept === undefined) return 'unavailable'
+        return await setAside(kept, file, side, place)
       }
       await side.parent.remove(side.name)
       return undefined
@@ -206,7 +202,7 @@ export function createSideClearing(
         return { uncleared: cleared, leftover }
       if (cleared === undefined) continue
       tell(cleared)
-      if (name === sides.held) leftover.push(cleared)
+      leftover.push(cleared)
     }
     return { uncleared: undefined, leftover }
   }

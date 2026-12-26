@@ -7,6 +7,7 @@ import {
 import { kept } from '../copies/trouble.ts'
 import type { AsideKept } from '../copy-txn.ts'
 import type { Landing } from './dependencies.ts'
+import { placed } from './rounds.ts'
 import { between, stateOf } from './trees.ts'
 
 export type PeopleHave = Readonly<{
@@ -70,9 +71,7 @@ export async function peopleIn(
     }
     found.set(path, state.state)
   }
-  const files = [...found].map(([path, state]) => ({ path, kind: 'state' as const, state }))
-  return {
-    checkpoint: kept(await checkpoints.compose({ into: seen, files, line })).checkpoint,
-    apart,
-  }
+  const { checkpoint, left } = await placed({ checkpoints, line }, seen, found)
+  const inTheWay = aside.filter(each => left.has(each.path) && !apart.includes(each))
+  return { checkpoint, apart: [...apart, ...inTheWay] }
 }

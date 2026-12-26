@@ -116,7 +116,8 @@ export type CopyStands = Readonly<{
   copy: CopyView
   sourceAt: string
   landed: Readonly<{ files: FilesNamed; checked: LandedChecked | null }>
-  left: FilesNamed
+  /** Unread: what the copy holds cannot be told, and so not whether anything is left in it. */
+  left: FilesNamed | Readonly<{ unread: string }>
   /** What others wrote while the last landing did, and that one stopped: its record tells where each is kept. */
   putAside: Readonly<{ landing: LandingId; files: FilesNamed }> | null
 }>

@@ -28,6 +28,28 @@ export async function composed(
   return kept(await checkpoints.compose({ into, files: all, line })).checkpoint
 }
 
+const isBelow = (path: string, directory: string) => path.startsWith(`${directory}/`)
+
+/** The same, but none that would take the place of a file nobody said to take away: one where that one has a directory, or in it. */
+export async function placed(
+  trees: Trees,
+  into: CheckpointId,
+  files: States,
+): Promise<Readonly<{ checkpoint: CheckpointId; left: ReadonlySet<RelativePath> }>> {
+  const checkpoint = await composed(trees, into, files)
+  const lost = (await between(trees.checkpoints, into, checkpoint))
+    .filter(({ path, to }) => to === null && !files.has(path))
+    .map(({ path }) => path)
+  const left = new Set(
+    [...files.keys()].filter(path =>
+      lost.some(other => isBelow(other, path) || isBelow(path, other)),
+    ),
+  )
+  if (left.size === 0) return { checkpoint, left }
+  const rest = new Map([...files].filter(([path]) => !left.has(path)))
+  return { checkpoint: await composed(trees, into, rest), left }
+}
+
 /** Only what differs is ever told, so a file is told of beside a checkpoint that has none of them. */
 export async function statesIn(
   trees: Trees,

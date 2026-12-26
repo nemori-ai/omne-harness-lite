@@ -1,4 +1,5 @@
-import { rm, writeFile } from 'node:fs/promises'
+import { chmod, rm, stat, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt, RelativePath } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
@@ -73,6 +74,20 @@ describe('what a person writes in the instant of the write to the source is neve
       withLine(5, 'into the new one', withLine(8, 'a person')),
     )
   })
+})
+
+it('what the system had ready to put there when it stopped is nobody else, whatever may be run', async () => {
+  await put(fee.directory, { [CART]: withLine(2, 'fee') })
+  await chmod(join(fee.directory, CART), 0o755)
+  await lines.finish('fee', 'one')
+  await lines.work(at, dyingAt(here, 1, true).landings)
+  await writeFile(join(root, 'src/.omne-held-0-cart.ts'), withLine(2, 'fee'))
+  await put(root, { [CART]: withLine(8, 'a person') })
+  expect(await lines.land('fee', at)).toMatchObject({ end: { isInPlace: false } })
+  await untilLanded()
+  expect((await filesOf(root))[CART]).toBe(BOTH)
+  expect((await stat(join(root, CART))).mode & 0o100).not.toBe(0)
+  expect(await shop.landings()).toMatchObject([{ putAside: [] }])
 })
 
 describe('what is written in the copy in the instant something comes into it stays there', () => {

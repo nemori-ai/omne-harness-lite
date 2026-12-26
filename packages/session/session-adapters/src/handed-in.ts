@@ -8,10 +8,7 @@ type HandedInPorts = Readonly<{
   pause(ms: number, signal: AbortSignal): Promise<void>
 }>
 
-/**
- * An input goes into a running execution after it is in the log: until then a step would not take it, and one that
- * was only to be taken for it asks the model with nothing new. False: it was given up, or cannot be told.
- */
+/** An input goes into a running execution after it is in the log: a step before that asks the model with nothing new. False: it was given up, or cannot be told. */
 export async function untilHandedIn(
   ports: HandedInPorts,
   input: string,

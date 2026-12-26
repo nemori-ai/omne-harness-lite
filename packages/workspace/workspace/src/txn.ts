@@ -15,7 +15,6 @@ import type { CopyTxn } from './copy-txn.ts'
 export type WorkspaceRecord = Readonly<{
   workspace: string
   type: TypeName
-  /** Counts every change to the workspace's relations and instances. */
   revision: number
 }>
 

@@ -1,4 +1,4 @@
-import type { CheckpointId } from '@omne-harness/workspace-contract'
+import type { CheckpointId, CheckpointMerge } from '@omne-harness/workspace-contract'
 import { SIDES } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
 import type { AsideKept, CopyRecord } from '../copy-txn.ts'
@@ -6,7 +6,7 @@ import type { WorkspaceStore } from '../store.ts'
 import { recordSide, type WithCopy } from './dependencies.ts'
 import { peopleIn } from './people-files.ts'
 import { clashing, withWhatWasRemoved, type Asked } from './rework.ts'
-import { composed, statesIn } from './rounds.ts'
+import { composed, placed, statesIn, type Trees } from './rounds.ts'
 
 export type Sides = Readonly<{ from: CheckpointId; people: CheckpointId; into: CheckpointId }>
 export type MergedNow = Readonly<{
@@ -15,7 +15,19 @@ export type MergedNow = Readonly<{
   intoCopy: CheckpointId
   rework: Asked | null
   apart: readonly AsideKept[]
+  counted: CheckpointId
 }>
+
+/** What the copy is counted from once it has what came of the two. Of a file and a directory by one name it has only its own, so these are counted from where they were: they meet again until one of them has another name. */
+export async function countedFrom(
+  trees: Trees,
+  { base, people }: Readonly<{ base: CheckpointId; people: CheckpointId }>,
+  merge: CheckpointMerge,
+): Promise<CheckpointId> {
+  const clashes = merge.kind === 'merged' ? [] : merge.clashes
+  const met = clashes.filter(({ kind }) => kind === 'file-and-directory').map(({ path }) => path)
+  return composed(trees, people, await statesIn(trees, base, met))
+}
 
 export const namesIn = ({ origin }: CopyRecord) => ({
   left: `${SIDES.copy} (${origin.name})`,
@@ -36,22 +48,21 @@ export async function mergedNow(
   const { checkpoint: left, ignoredSince } = recorded
   // What the copy ignores does not come into it, whatever became of it in the source.
   const forCopy = async (into: CheckpointId) =>
-    composed(landing, into, await statesIn(landing, left, ignoredSince))
+    (await placed(landing, into, await statesIn(landing, left, ignoredSince))).checkpoint
   const names = namesIn(copy)
   const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
   if (merge.kind === 'merged' && apart.length === 0) {
     const { checkpoint: into } = merge
     const intoCopy = await forCopy(into)
-    return { sides: { from, people, into }, left, intoCopy, rework: null, apart }
+    return { sides: { from, people, into }, left, intoCopy, rework: null, apart, counted: people }
   }
   const clashes = merge.kind === 'merged' ? [] : merge.clashes
   const both = { left, people }
-  const into =
-    merge.kind === 'merged'
-      ? merge.checkpoint
-      : await withWhatWasRemoved(landing, merge.marked, both, clashes)
-  const met = { clashes, aside, apart }
+  const marked = merge.kind === 'merged' ? merge.checkpoint : merge.marked
+  const { into, backAgain } = await withWhatWasRemoved(landing, marked, both, clashes)
+  const met = { clashes, aside, apart, backAgain }
   const rework = await clashing(store, checkpoints, copy.origin, both, met)
   const intoCopy = await forCopy(into)
-  return { sides: { from, people, into }, left, intoCopy, rework, apart }
+  const counted = await countedFrom(landing, { base, people }, merge)
+  return { sides: { from, people, into }, left, intoCopy, rework, apart, counted }
 }

@@ -9,10 +9,9 @@ import { Hindered, kept } from '../copies/trouble.ts'
 import type { Root } from '../instance-place.ts'
 import type { LandingDeps } from './dependencies.ts'
 import { statesIn, type Trees } from './rounds.ts'
-import { MOST_BYTES } from './trees.ts'
+import { MOST_BYTES, stateOf, type FileBetween } from './trees.ts'
 
-/** What another wrote and a write put aside, as a comparison of checkpoints calls it. */
-export async function stateAside(
+async function stateAside(
   contents: Pick<LandingDeps['contents'], 'readOverwritten'>,
   trees: Trees,
   root: Root,
@@ -27,6 +26,23 @@ export async function stateAside(
     await trees.checkpoints.compose({ into, files: [file], line: trees.line }),
   )
   return (await statesIn(trees, checkpoint, [path])).get(path) ?? null
+}
+
+/** What another wrote and a write put aside, as a comparison of checkpoints calls it. Null: it is what the file held before, or what the system was to put there and had under another name when it stopped. */
+export async function theirsAside(
+  contents: Pick<LandingDeps['contents'], 'readOverwritten'>,
+  trees: Trees,
+  root: Root,
+  into: Parameters<typeof statesIn>[1],
+  { file, id }: Readonly<{ file: FileBetween; id: string }>,
+): Promise<FileState> {
+  const { path, from, to } = file
+  const as = (isExecutable: boolean) =>
+    stateAside(contents, trees, root, into, { path, id, isExecutable })
+  const [before, after] = [from ?? to, to ?? from].map(each => each?.isExecutable ?? false)
+  const state = await as(before!)
+  if (state === stateOf(from) || state === stateOf(to)) return null
+  return before !== after && (await as(after!)) === stateOf(to) ? null : state
 }
 
 /** What was put aside of these files since that moment. What a stopped write left beside one is put aside by whoever lists its directory next, so that is done first. */

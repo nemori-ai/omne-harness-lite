@@ -13,7 +13,7 @@ import { Hindered, kept } from '../copies/trouble.ts'
 import type { AsideKept, WorkInHand } from '../copy-txn.ts'
 import { recordSide, type Landing, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
-import { asideSince, stateAside } from './put-aside.ts'
+import { asideSince, theirsAside } from './put-aside.ts'
 import { composed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
 import { between, eachContent, stateOf } from './trees.ts'
 
@@ -47,15 +47,12 @@ export function createRound(
   const leftNow = () => doing.files.filter(({ came }) => came === 'left')
   const fileAt = (path: RelativePath) => files.get(path)!
 
-  /** By its state, each that is another's, and neither what the file held before nor what the system wrote. */
   async function theirsAmong(path: RelativePath, ids: readonly string[]): Promise<Set<string>> {
     const found = new Set<string>()
-    const { from, to } = fileAt(path)
     for (const id of ids) {
-      const isExecutable = (from ?? to)?.isExecutable ?? false
-      const aside = { path, id, isExecutable }
-      const state = await stateAside(contents, writing, source.root, work.seen, aside)
-      if (state === null || state === stateOf(from) || state === stateOf(to)) continue
+      const aside = { file: fileAt(path), id }
+      const state = await theirsAside(contents, writing, source.root, work.seen, aside)
+      if (state === null) continue
       found.add(state)
       keptAs.set(asideKey(path, state), id)
     }

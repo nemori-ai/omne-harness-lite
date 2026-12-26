@@ -93,7 +93,6 @@ function reminder(id: string, text: string) {
 export type SessionSidePorts = Readonly<{
   copies(): WorkspaceCopies<unknown> | undefined
   lines: Pick<WorkPort, 'lineOf' | 'send'>
-  /** What the round says of itself at its end. */
   replyOf(at: Readonly<{ tenant: TenantId; session: SessionId }>): Promise<string>
   /** Whether the running round has the input now, and takes it with its next step. */
   handedIn(

@@ -1,4 +1,4 @@
-import type { LandingStop } from '@omne-harness/workspace-contract'
+import type { FileNotWritten, LandingStop } from '@omne-harness/workspace-contract'
 import { digestOf } from '../gate.ts'
 import type { LandingDeps, WithCopy } from './dependencies.ts'
 import { notWritable } from './expecting.ts'
@@ -7,6 +7,12 @@ import { stateOf, type FileBetween } from './trees.ts'
 
 const MOST_TAKEN = 5
 const FILES_TOLD = 20
+
+export const copyCannotTake = (files: readonly FileNotWritten[]): LandingStop => ({
+  kind: 'copy-cannot-take',
+  files: files.slice(0, FILES_TOLD),
+  count: files.length,
+})
 
 /** The same again means that it did not get into the copy. And while more goes on coming, others do not wait for the place. */
 export async function stopComing(
@@ -20,7 +26,7 @@ export async function stopComing(
     const found = await notWritable(contents, inCopy.root, brought)
     const files =
       found.length > 0 ? found : brought.map(({ path }) => ({ path, why: 'changing' as const }))
-    return { kind: 'copy-cannot-take', files: files.slice(0, FILES_TOLD), count: files.length }
+    return copyCannotTake(files)
   }
   counted.brought = what
   counted.timesTaken += 1
