@@ -24,7 +24,6 @@ export type TurnEffect =
 type Step = Readonly<{ state: TurnState; effects: readonly TurnEffect[] }>
 
 export const TURN_START: TurnState = { at: 'free', by: null, dialog: null, waiting: [] }
-/** What keeps the line short is how long anybody waits in it; this only bounds what is kept. */
 export const TURNS_WAITING = 16
 
 const still = (state: TurnState): Step => ({ state, effects: [] })

@@ -203,7 +203,7 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
         const ends = await under
         // It has let go of the button where the next press comes through.
         const on = await ref(/button "Count" .*?ref=(\S+)/u)
-        return { ends, then: await does({ do: 'click', on, times: 1, held: [] }) }
+        return { ends, after: await does({ do: 'click', on, times: 1, held: [] }) }
       },
       { isBusy: true },
     )
@@ -211,7 +211,7 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
     const { first, rest } = restOf(got)
     expect(first).toEqual({
       ends: [expect.stringMatching(/^(?:unknown|not-done)$/u)],
-      then: ['sent'],
+      after: ['sent'],
     })
     expect(
       kindsOf(got, 'part-a', 'slide').filter(at => at !== '10'),

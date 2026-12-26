@@ -65,7 +65,7 @@ const of = (more: Partial<ReleaseFacts>): ReleaseFacts => ({
   },
   holders: { tenant: 'tenant-1', session: 'child' },
   gate,
-  carried: THEIRS,
+  dispatcherGrant: THEIRS,
   ...more,
 })
 
@@ -86,16 +86,16 @@ describe('a permission that a dispatch carried to a session', () => {
       of({ session: { kind: 'unavailable' } }),
       of({ ceiling: 'ask' }),
     ])
-      expect(decideRelease(facts)).toEqual(decideRelease({ ...facts, carried: null }))
+      expect(decideRelease(facts)).toEqual(decideRelease({ ...facts, dispatcherGrant: null }))
   })
 
   it('is what the dispatcher is released on now; what was granted once for one action is not carried', () => {
     const now = (more: Partial<ReleaseFacts>) =>
-      carriedGrantOf(decideRelease(of({ carried: null, ...more })))
+      carriedGrantOf(decideRelease(of({ dispatcherGrant: null, ...more })))
     expect(now({ verdict: { kind: 'allowed', revision: '7', layer: 'tenant' } })).toMatchObject({
       via: 'verdict',
     })
-    expect(now({ carried: THEIRS }), 'carried on, it names the first grant').toEqual(THEIRS)
+    expect(now({ dispatcherGrant: THEIRS }), 'carried on, it names the first grant').toEqual(THEIRS)
     const session = of({}).session as Extract<SessionFacts, { kind: 'read' }>
     expect(now({ session: { ...session, once: evidence('once') } })).toBeNull()
     expect(now({ carrier: true })).toBeNull()
@@ -110,7 +110,10 @@ describe('a permission that a dispatch carried to a session', () => {
       const now = decideRelease(dispatcher)
       const carried = carriedGrantOf(now)
       for (const child of own) {
-        const [without, within] = [decideRelease(child), decideRelease({ ...child, carried })]
+        const [without, within] = [
+          decideRelease(child),
+          decideRelease({ ...child, dispatcherGrant: carried }),
+        ]
         if (within.kind !== 'release' || within.by !== 'carried') {
           if (JSON.stringify(within) !== JSON.stringify(without)) expect(within).toEqual(without)
           continue

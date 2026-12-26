@@ -48,11 +48,13 @@ export type Cell = Readonly<{
 
 const LETTERS = 'abcdefgh'
 const CMD = String(1 << 20)
+/** A return, an escape, and those an application is sent by the arrows. */
+const PLAIN = new Set([10, 13, 27, ...Array.from({ length: 256 }, (_, at) => 0xf700 + at)])
 /** Whether a key can have been sent to this window by its own agent. */
 const isIts = (letter: string, what: string) => {
   const [held, key] = [what.slice(0, what.indexOf(':')), what.slice(what.indexOf(':') + 1)]
   if (held === CMD) return 'sazc'.includes(key)
-  return key.toLowerCase() === letter || /^[0-9\r\n\u001b\uf700-\uf7ff]$/u.test(key)
+  return key.toLowerCase() === letter || /^[0-9]$/u.test(key) || PLAIN.has(key.codePointAt(0)!)
 }
 
 const NOBODY = { lost: 0, copied: 0, typed: 0, wrong: '' }

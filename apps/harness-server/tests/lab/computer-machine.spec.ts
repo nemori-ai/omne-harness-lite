@@ -52,14 +52,14 @@ it(
         distribution: { rows },
         settings: { computerHelper: HELPER },
       })
-    const labs: LabDaemon[] = []
+    const labs = new Set<LabDaemon>()
     const ends = async (lab: LabDaemon) => {
-      labs.splice(labs.indexOf(lab), 1)
+      labs.delete(lab)
       expect(await lab.stop(), stopped(lab)).toBe(0)
     }
     try {
       const [first, later] = await Promise.all([begins('lab-first'), begins('lab-later')])
-      labs.push(first, later)
+      for (const lab of [first, later]) labs.add(lab)
       const [one, two] = [
         await place(first, 'together', 'first'),
         await place(later, 'together', 'later'),
@@ -72,7 +72,7 @@ it(
       await ends(first)
       expect(await roundOf(two, two.second, LOOK), 'and the other has it then').toMatch(SEEN)
     } finally {
-      for (const lab of [...labs]) await ends(lab)
+      for (const lab of labs) await ends(lab)
       await stage.close()
     }
   },

@@ -49,8 +49,7 @@ export type ReleaseFacts = Readonly<{
   gate: GateRef
   /** The ceiling the gate's owner gives it: at `ask`, a grant for the session and skipping the ask are asking a person. */
   ceiling?: 'ask' | 'deny' | undefined
-  /** Of a session that a dispatch began: what its dispatcher is released on now, at this gate and target. */
-  carried?: GrantRef | null
+  dispatcherGrant?: GrantRef | null
 }>
 
 export type ReleaseBasis = Readonly<{ verdict: string; session: string | null }>
@@ -73,7 +72,6 @@ export type ReleaseDecision =
 
 const denialOf = (policy: InquiryPolicy) => policy.denial ?? 'inquiry-policy'
 
-/** What a dispatcher can carry on of a release of its own: one given for a single action stays with that action. */
 export const carriedGrantOf = (decision: ReleaseDecision): GrantRef | null =>
   decision.kind === 'release' && decision.by !== 'carrier' && decision.by !== 'once'
     ? decision.grant
@@ -109,9 +107,9 @@ export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
     const grant = { via: 'session-grant', holder, gate: held, source: granted.source } as const
     return { kind: 'release', by: 'session', basis, grant }
   }
-  const { carried = null } = facts
-  if (carried !== null && facts.ceiling !== 'ask')
-    return { kind: 'release', by: 'carried', basis, grant: carried }
+  const { dispatcherGrant = null } = facts
+  if (dispatcherGrant !== null && facts.ceiling !== 'ask')
+    return { kind: 'release', by: 'carried', basis, grant: dispatcherGrant }
   switch (session.policy.onAsk) {
     case 'deny':
       return { kind: 'refuse', reason: denialOf(session.policy), basis }

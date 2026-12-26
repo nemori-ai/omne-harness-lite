@@ -15,7 +15,6 @@ export type Taken = Readonly<{
 }>
 
 const FILE_LOOK_MS = 200
-/** A window that came up alone and is still the only one is no picture that an application shows while it begins. */
 const STANDS_MS = 1_000
 const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
   'person-here': { why: 'person-here' },
