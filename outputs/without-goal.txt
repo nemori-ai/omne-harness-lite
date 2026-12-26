@@ -1,0 +1,9 @@
+$ omne asset list plugin
+NAME             ENABLED  ORIGIN    VERSION              TITLE
+official-agents  yes      official  sha256:d74dc69dd3d7  official-agents
+$ omne asset list AgentDefinition
+NAME             ENABLED  ORIGIN    VERSION              TITLE
+coding           yes      official  sha256:47d579f5bef3
+general-purpose  yes      official  sha256:9469fc7b9949
+$ omne create-session --definition general-purpose
+{"result":"response","outcome":"succeeded","body":{"session":"b172e6f2e7fa36a86ae14cc7f4dc64e23f9ce8e69c8c04ba2faead7ccfa6e407","recovered":false},"request":{"messageId":"8c0b8a00-7264-481b-9ce6-366d3c6e791d","createCallId":"c0409bd9-6369-421b-b79c-5d5c74db4425","tenant":"{\"organization\":\"org_rmb4ac8mbrj4018re9qcswdhpg\",\"account\":\"acc_ex8bcgbrzdpz075bv00f7wks8y\"}"}}

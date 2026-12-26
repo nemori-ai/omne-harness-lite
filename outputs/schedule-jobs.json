@@ -1,0 +1,33 @@
+{
+    "result": "response",
+    "outcome": "succeeded",
+    "body": {
+        "items": [
+            {
+                "kind": "slot",
+                "row": "slot:c3454d33-6367-41d9-8432-be09d6e795d9:2026-12-26T02:04:00.000Z",
+                "schedule": "c3454d33-6367-41d9-8432-be09d6e795d9",
+                "at": "2026-12-26T02:04:00.000Z",
+                "local": "2026-12-26T02:04:00",
+                "disposition": "acceptedExecution",
+                "reason": "accepted",
+                "job": {
+                    "job": "b6833bb0-1d63-82f8-b4a8-c1329b6555c0",
+                    "state": "concluded",
+                    "outcome": "succeeded",
+                    "stop": "none",
+                    "origin": "due",
+                    "acceptedAt": "2026-12-26T02:04:00.014Z",
+                    "startedAt": "2026-12-26T02:04:00.110Z",
+                    "endedAt": "2026-12-26T02:04:30.817Z",
+                    "reason": null
+                }
+            }
+        ],
+        "next": null
+    },
+    "request": {
+        "messageId": "2a7f9a8c-ff33-4836-81e4-6ad42bec569e",
+        "tenant": "{\"organization\":\"org_rmb4ac8mbrj4018re9qcswdhpg\",\"account\":\"acc_ex8bcgbrzdpz075bv00f7wks8y\"}"
+    }
+}

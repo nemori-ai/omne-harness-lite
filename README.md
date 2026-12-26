@@ -5,7 +5,10 @@
 | 文件 | 看什么 |
 | --- | --- |
 | `shots/g1-card.png` | `/goal` 起草之后的确认卡 |
-| `shots/g1-panel.png` | 达成，用了 1 轮；A3 是系统复跑 `npm test` 判的 |
+| `shots/g1-panel.png` | 达成，用了 1 轮 |
+| `shots/g1-a3.png`、`outputs/goal-panel.txt` | A3 由系统复跑 `npm test` 判定 |
+| `outputs/schedule-jobs.json`、`outputs/CHANGELOG.md` | 带目的的安排：接受、开始、结束的时刻与结局，写出来的文件 |
+| `outputs/without-goal.txt` | 没有目标的构建上：插件清单、Agent 清单、新建会话 |
 | `shots/g3-paused.png` | 第三段会话的目标，暂停着 |
 | `shots/nogoal-g1.png` | 没有目标的构建：目标页签自己收回，会话接着答 |
 | `shots/back-g3.png`、`shots/back-g3-done.png` | 装回来：暂停的目标还在；恢复后达成 |
