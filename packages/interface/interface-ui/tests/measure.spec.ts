@@ -144,11 +144,11 @@ describe('a question of now, answered with what the person sees', () => {
     expect(told?.[2]).toBe(false)
   })
 
-  it('paints over what is for the person alone, where it was and where it is after, and gives no picture where it cannot', async () => {
+  it('leaves nothing of what is for the person alone, where it was and where it is after, and gives no picture where it cannot', async () => {
     document.body.innerHTML = '<p>Bill</p><canvas data-omne-for-person=""></canvas>'
     const live = document.querySelector('canvas')!
     const at = (x: number) => (live.getBoundingClientRect = () => new DOMRect(x, 10, 100, 50))
-    const [filled, bytes] = [[] as number[][], new Uint8Array([7])]
+    const [emptied, bytes] = [[] as number[][], new Uint8Array([7])]
     const picture = { bytes: new Uint8Array([1]), width: 800, height: 400 }
     const shot = (request: string) => {
       at(20)
@@ -161,12 +161,12 @@ describe('a question of now, answered with what the person sees', () => {
     vi.stubGlobal(
       'OffscreenCanvas',
       class {
-        getContext = () => ({ drawImage() {}, fillRect: (...box: number[]) => filled.push(box) })
+        getContext = () => ({ drawImage() {}, clearRect: (...box: number[]) => emptied.push(box) })
         convertToBlob = async () => new Blob([bytes])
       },
     )
     expect((await shot('n-5'))[0]?.[1]).toMatchObject({ kind: 'image', bytes, width: 800 })
-    expect(filled).toEqual([
+    expect(emptied).toEqual([
       [39, 19, 202, 102],
       [399, 19, 202, 102],
     ])
