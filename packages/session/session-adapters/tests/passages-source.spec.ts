@@ -102,6 +102,18 @@ it('takes what was said before the session was started from another, looked for 
   expect(asked.at(-1)).toMatchObject({ inherited: true, direction: 'forward' })
 })
 
+it('goes over the conversation once for all that one message points at', async () => {
+  const { source, asked } = of(SAID, [{ role: 'user', id: 'm0', text: 'first' }])
+  const message = { ...given }
+  const all = ['["m0","b1"]', '["m2","b1"]', '["m9","b1"]', '["m1","b1"]', '["m1","b1"]'].map(
+    identity => at(identity),
+  )
+  const found = await Promise.all(all.map(each => source.check(message, each)))
+  expect(found.map(({ kind }) => kind)).toEqual(['here', 'here', 'gone', 'here', 'here'])
+  await source.write(message, all[1]!, found[1] as never)
+  expect(asked).toHaveLength(SAID.length + 1)
+})
+
 it.each([
   ['a message that was not said here', '["m9","b1"]'],
   ['a block it does not have', '["m2","b9"]'],

@@ -4,16 +4,17 @@ import { quotedName, type Mention } from '@omne-harness/session-contract'
 import { identityOf, namedBy, rootOf, topOf, type Named } from './identity.ts'
 import { located } from './locating.ts'
 import { movedFrom } from './moved.ts'
-import type { MentionPorts } from './ports.ts'
+import type { Attachable, MentionPorts } from './ports.ts'
 import { searched } from './searching.ts'
 import { reachOf } from './reach.ts'
 import { inside, shelf } from './shelf.ts'
 import { versionNow, type VersionNow } from './version-now.ts'
-import type {
-  FoundMention,
-  MentionGiven,
-  MentionRoot,
-  MentionSource,
+import {
+  onceAnOpening,
+  type FoundMention,
+  type MentionGiven,
+  type MentionRoot,
+  type MentionSource,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { relativePath, type FilesAnswer, type InstanceId } from '@omne-harness/workspace-contract'
 
@@ -158,6 +159,7 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     const now = await versionNow(reach, { ...access, signal }, at, file, lines !== undefined)
     return now.kind === 'read' ? comparedTo(mention, now.value) : missed(now)
   }
+  const opened = onceAnOpening<readonly Attachable[]>()
   return {
     title: '工作区里的东西',
     icon: 'folder',
@@ -171,8 +173,10 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
       return withGrace(signal, async late => {
         const looking = { ...given, signal, late }
         if (asked.words.trim() !== '') {
-          const { attachable } = ports
-          return searched({ ...reach, attachable, given: looking, asked, within })
+          const attachable = () =>
+            opened(given, asked.opening, until => ports.attachable(given, until))
+          const { canAttach } = ports
+          return searched({ ...reach, attachable, canAttach, given: looking, asked, within })
         }
         return within === null
           ? shelf(reach, looking, asked)

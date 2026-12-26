@@ -655,6 +655,7 @@
 - `MentionRoot` · `mention-sources.d.ts`
 - `MentionSource` · `mention-sources.d.ts`
 - `MentionSourceName` · `mention-sources.d.ts`
+- `OnceAnOpening` · `opening-reads.d.ts`
 - `SESSION_BEFORE_INTAKE_POINT` · `points.d.ts`
 - `SESSION_BLOCK_BYTES` · `context-blocks.d.ts`
 - `SESSION_CONTEXT_BLOCKS_EXAMPLE` · `context-blocks.d.ts`
@@ -711,6 +712,7 @@
 - `listedWorkContribution` · `listed-work.d.ts`
 - `listedWorkSchema` · `listed-work.d.ts`
 - `mentionSourceName` · `mention-sources.d.ts`
+- `onceAnOpening` · `opening-reads.d.ts`
 - `sessionAccessCheckKey` · `cordis.d.ts`
 - `sessionAdoptedRequestsKey` · `cordis.d.ts`
 - `sessionAdoptionSourceKey` · `cordis.d.ts`
@@ -1149,6 +1151,7 @@ export declare abstract class SessionExecutionLogService extends Service impleme
 export declare const sessionExecutionLogKey = "sessionExecutionLog";
 export * from './points.ts';
 export * from './mention-sources.ts';
+export { onceAnOpening, type OnceAnOpening } from './opening-reads.ts';
 export type { FoundGiven, MentionFinding, ThingGiven } from './mention-finding.ts';
 export * from './context-blocks.ts';
 export * from './listed-work.ts';
@@ -1348,7 +1351,6 @@ export type FoundGiven = Readonly<{
 export declare const FINDING_LIMITS: Readonly<{
     things: 200;
     patienceMs: 300;
-    graceMs: 300;
     mostMs: 3000;
 }>;
 type Shown = Readonly<{
@@ -1362,8 +1364,7 @@ export type Asking = Omit<SourceAnswer, 'answer'> & Readonly<{
     ask: ((signal: AbortSignal) => Promise<ThingsFound>) | null;
 }>;
 export declare function inTime<T>(run: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T | undefined>;
-type Limits = Pick<typeof FINDING_LIMITS, 'patienceMs' | 'graceMs' | 'mostMs'>;
-export declare function askAll(asked: readonly Asking[], signal: AbortSignal, { patienceMs, graceMs, mostMs }?: Limits): Promise<readonly SourceAnswer[]>;
+export declare function askAll(asked: readonly Asking[], signal: AbortSignal): Promise<readonly SourceAnswer[]>;
 export {};
 ```
 
@@ -1451,6 +1452,14 @@ export declare class SessionMentionSourcesService extends PointService implement
 }
 export declare const sessionMentionSourcesKey = "sessionMentionSources";
 export {};
+```
+
+## 声明文件 `opening-reads.d.ts`
+
+```ts
+import type { MentionGiven } from './mention-sources.ts';
+export type OnceAnOpening<T> = (given: Pick<MentionGiven, 'tenant' | 'session' | 'signal'>, opening: string, read: (signal: AbortSignal) => Promise<T | null>) => Promise<T | null>;
+export declare function onceAnOpening<T>(): OnceAnOpening<T>;
 ```
 
 ## 声明文件 `point-service.d.ts`

@@ -107,6 +107,7 @@ const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
     },
   }),
   attachable: async () => [],
+  canAttach: async () => true,
   addressOf: async () => null,
   mayRead: async () => true,
   withinMs: async () => 1_000,

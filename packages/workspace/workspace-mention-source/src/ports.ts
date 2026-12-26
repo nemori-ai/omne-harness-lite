@@ -21,8 +21,9 @@ export type MentionPorts<P> = Readonly<{
   files(): Pick<WorkspaceFiles<P>, 'look' | 'read' | 'list'> | undefined
   names(): WorkspaceNames<P> | undefined
   changes(): Pick<WorkspaceFileChanges<P>, 'since'> | undefined
-  /** Those that can be used now. Null: they cannot be told. */
-  attachable(access: Access<P>): Promise<readonly Attachable[] | null>
+  /** Those that can be used now, and may be told of only where `canAttach` holds too. Null: they cannot be told. */
+  attachable(access: Access<P>, signal: AbortSignal): Promise<readonly Attachable[] | null>
+  canAttach(access: Access<P>, one: Pick<Attachable, 'workspace' | 'instance'>): Promise<boolean>
   /** The directory a workspace was added by, as it was written then. */
   addressOf(
     access: Access<P>,

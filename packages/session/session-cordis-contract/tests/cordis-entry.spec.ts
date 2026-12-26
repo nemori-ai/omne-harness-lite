@@ -104,6 +104,7 @@ describe('the ./cordis entry', () => {
         'SESSION_MENTION_SOURCES_POINT',
         'MENTION_SAYS_MOST',
         'mentionSourceName',
+        'onceAnOpening',
         'SESSION_BEFORE_INTAKE_POINT',
         'SESSION_CONTEXT_BLOCKS_POINT',
         'SESSION_BLOCK_BYTES',

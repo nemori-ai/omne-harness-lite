@@ -2,6 +2,7 @@ import type { ContentReference, Custody } from '@omne-harness/media-contract'
 import { quotedName } from '@omne-harness/session-contract'
 import {
   mentionSourceName,
+  onceAnOpening,
   type FoundGiven,
   type MentionFinding,
   type MentionGiven,
@@ -88,9 +89,18 @@ function found(
 
 /** The files a session delivered, to point at. Only what it delivered itself, of its own tenant. */
 export function createDeliveredSource<P>(ports: DeliveredPorts<P>): MentionSource<P> {
-  const objectsOf = async (given: MentionGiven<P>) => {
+  type Objects = ReadonlyMap<string, DeliveredFile>
+  const opened = onceAnOpening<Objects>()
+  const ofMessage = new WeakMap<MentionGiven<P>, Promise<Objects | null>>()
+
+  const read = async (given: MentionGiven<P>): Promise<Objects | null> => {
     const files = await ports.delivered(given)
     return files === null ? null : byObject(files, ports.textOf)
+  }
+  const objectsOf = (given: MentionGiven<P>): Promise<Objects | null> => {
+    const objects = ofMessage.get(given) ?? read(given)
+    ofMessage.set(given, objects)
+    return objects
   }
 
   /** Both are asked whatever the other answers, so that the time it takes tells no more than the answer. */
@@ -113,8 +123,9 @@ export function createDeliveredSource<P>(ports: DeliveredPorts<P>): MentionSourc
     title: '这次对话交付的',
     icon: 'file',
     async find(given, asked) {
-      if (asked.within !== null) return { things: [] }
-      const objects = await objectsOf(given)
+      const isForNothing = asked.words.trim() === '' && asked.recent.length === 0
+      if (asked.within !== null || isForNothing) return { things: [] }
+      const objects = await opened(given, asked.opening, signal => read({ ...given, signal }))
       if (objects === null) throw new Error(UNREAD)
       return found(objects, asked)
     },

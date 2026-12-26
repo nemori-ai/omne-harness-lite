@@ -1,3 +1,4 @@
+import type { TenantId } from '@omne-harness/legal-identity'
 import type { ContentReference } from '@omne-harness/media-contract'
 import {
   createDeliveredSource,
@@ -8,6 +9,7 @@ import {
 import type { Mention } from '@omne-harness/session-contract'
 import type { MentionFinding, MentionGiven } from '@omne-harness/session-cordis-contract/cordis'
 import { expect, it } from 'vitest'
+import { T1 } from './world.ts'
 
 const ref = (name: string): ContentReference => ({
   storage: 'local',
@@ -39,8 +41,8 @@ function setup(
       return files
     },
     custody: () => ({
-      describe: (async ({ tenant, ref: of }: { tenant: string; ref: ContentReference }) => {
-        asked.push(`describe ${tenant}`)
+      describe: (async ({ tenant, ref: of }: { tenant: TenantId; ref: ContentReference }) => {
+        asked.push(`describe ${tenant === T1 ? 't' : 'another'}`)
         return DESCRIBED[of.key] ?? { ok: {} }
       }) as never,
     }),
@@ -52,7 +54,7 @@ function setup(
 }
 const given: MentionGiven = {
   principal: 'p',
-  tenant: 't' as never,
+  tenant: T1,
   session: 's' as never,
   roots: [],
   missing: [],
@@ -95,6 +97,24 @@ it('finds by a part of the name, those that begin with it first, and of these th
     version: 'sha256:three',
   })
   expect(end).toBeUndefined()
+})
+
+it('reads what was delivered once for an opening of the list, once for all of one message, and not where nothing is looked for', async () => {
+  const { source, asked } = setup([file('a.md'), file('b.md')])
+  const reads = () => asked.filter(each => each.startsWith('delivered')).length
+  expect(await source.find!({ ...given }, asking({}))).toEqual({ things: [] })
+  expect(reads()).toBe(0)
+  for (const words of ['a', 'ab', 'b']) await source.find!({ ...given }, asking({ words }))
+  expect(reads()).toBe(1)
+  await source.find!({ ...given }, asking({ words: 'a', opening: 'o-2' }))
+  expect(reads()).toBe(2)
+  const message = { ...given }
+  for (const name of ['a.md', 'b.md', 'a.md']) {
+    const found = await source.check(message, mention(ref(name)))
+    if (found.kind !== 'here') throw new Error(found.kind)
+    await source.write(message, mention(ref(name)), found)
+  }
+  expect(reads()).toBe(3)
 })
 
 it('gives one object once, as it was delivered last', async () => {
@@ -145,7 +165,7 @@ it('takes only what this session delivered and its tenant has; of any other it a
   })
   const did = asked.splice(0)
   for (const other of [ELSEWHERE, ref('gone.md'), ref('never.md')]) {
-    expect(await source.check(given, mention(other))).toEqual({ kind: 'gone' })
+    expect(await source.check({ ...given }, mention(other))).toEqual({ kind: 'gone' })
     expect(asked.splice(0)).toEqual(did)
     expect(await source.locate!(given, { identity: referenceText(other) })).toBeNull()
     asked.length = 0

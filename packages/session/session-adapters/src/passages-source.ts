@@ -45,55 +45,76 @@ const STRETCHES: readonly Stretch[] = [
   { direction: 'forward', inherited: true },
 ]
 
-function passageIn(
-  { kind, payload }: HistoryEntry,
-  [message, block]: Named,
-): Passage | null | undefined {
-  const { message: said } = JSON.parse(writeJsonText(payload)) as { message: Message }
-  if (said.id !== message) return undefined
-  const found = said.blocks.find(each => each.id === block)
-  return found?.text === undefined || !found.visibility.toHuman
-    ? null
-    : { kind: kind as Speaking, lines: found.text.split('\n').length }
+type Said = Readonly<{ id: string; passages: ReadonlyMap<string, Passage | null> }>
+
+function saidIn({ kind, payload }: HistoryEntry): Said {
+  const { message } = JSON.parse(writeJsonText(payload)) as { message: Message }
+  const passages = message.blocks.map(({ id, text, visibility }) => {
+    const isSeen = text !== undefined && visibility.toHuman
+    const passage = isSeen ? { kind: kind as Speaking, lines: text.split('\n').length } : null
+    return [id, passage] as const
+  })
+  return { id: message.id, passages: new Map(passages) }
 }
 
-/** Undefined: it is not in this stretch. */
-async function readIn<P>(
+/** What was said, the newest first, a page at a time, and at the end whether that was all. */
+async function* pagesOf<P>(
   history: History<P>,
   { principal, tenant, session, signal }: MentionGiven<P>,
-  named: Named,
-  stretch: Stretch,
-): Promise<Passage | null | undefined | 'untold'> {
+): AsyncGenerator<readonly Said[], 'all' | 'untold'> {
   const access = { principal, tenant, session }
-  const asked = { ...access, kinds: KINDS, from: null, pageBytes: PAGE_BYTES, ...stretch }
-  let page = await history.begin(asked)
-  while (!signal.aborted && 'ok' in page) {
-    const { entries, exhausted, next } = page.ok
-    for (const entry of entries) {
-      const found = passageIn(entry, named)
-      if (found !== undefined) return found
+  for (const stretch of STRETCHES) {
+    const asked = { ...access, kinds: KINDS, from: null, pageBytes: PAGE_BYTES, ...stretch }
+    let page = await history.begin(asked)
+    for (;;) {
+      if (signal.aborted || !('ok' in page)) return 'untold'
+      const { entries, exhausted, next } = page.ok
+      yield entries.map(saidIn)
+      if (exhausted || next === null) break
+      page = await history.next({ ...access, cursor: next })
     }
-    if (exhausted || next === null) return undefined
-    page = await history.next({ ...access, cursor: next })
   }
-  return 'untold'
+  return 'all'
+}
+
+type Look = (named: Named) => Promise<Passage | null | 'untold'>
+
+/** Goes back over the conversation as far as it is asked, once for all that is looked for. */
+function lookingBack<P>(history: History<P>, given: MentionGiven<P>): Look {
+  const seen = new Map<string, Said['passages']>()
+  const pages = pagesOf(history, given)
+  let end: 'all' | 'untold' | undefined
+  let turn: Promise<unknown> = Promise.resolve()
+
+  async function look([message, block]: Named): Promise<Passage | null | 'untold'> {
+    for (;;) {
+      const passages = seen.get(message)
+      if (passages !== undefined) return passages.get(block) ?? null
+      if (end !== undefined) return end === 'all' ? null : end
+      const page = await pages.next()
+      if (page.done === true) end = page.value
+      else for (const { id, passages: of } of page.value) if (!seen.has(id)) seen.set(id, of)
+    }
+  }
+  return named => {
+    const found = turn.then(() => look(named))
+    turn = found.catch(() => undefined)
+    return found
+  }
 }
 
 /** What was said in this session, to point at. It is never found by typing: only pointed at where it stands. */
 export function createPassagesSource<P>(history: () => History<P> | undefined): MentionSource<P> {
+  const ofMessage = new WeakMap<MentionGiven<P>, Look>()
+
   /** Null: it was not said here, or a person does not see it. */
-  async function read(
-    given: MentionGiven<P>,
-    identity: string,
-  ): Promise<Passage | null | 'untold'> {
+  async function read(given: MentionGiven<P>, identity: string): ReturnType<Look> {
     const [named, reads] = [namedBy(identity), history()]
     if (reads === undefined) return 'untold'
     if (named === null) return null
-    for (const stretch of STRETCHES) {
-      const found = await readIn(reads, given, named, stretch)
-      if (found !== undefined) return found
-    }
-    return null
+    const look = ofMessage.get(given) ?? lookingBack(reads, given)
+    ofMessage.set(given, look)
+    return look(named)
   }
 
   return {

@@ -1,7 +1,14 @@
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { nameMatching, nameTerms, foldName } from '@omne-harness/text-search'
 import { type FileThing, type RelativePath } from '@omne-harness/workspace-contract'
 import type { MentionGiven } from '@omne-harness/session-cordis-contract/cordis'
 import type { Attachable, MentionPorts } from '@omne-harness/workspace-mention-source'
+
+const parsed = tenantCodec.parse(
+  JSON.stringify({ organization: `org_${'1'.repeat(26)}`, account: `acc_${'1'.repeat(26)}` }),
+)
+if (!parsed.ok) throw new Error('no tenant')
+const TENANT = parsed.value
 
 export const wsp = (n: number) => `wsp_${String(n).padStart(26, '0')}`
 
@@ -53,7 +60,7 @@ export const given = (
   missing: MentionGiven['missing'] = [],
 ): MentionGiven => ({
   principal: 'session',
-  tenant: 't' as never,
+  tenant: TENANT,
   session: 's' as never,
   roots,
   missing,
@@ -170,6 +177,7 @@ export function world(
     }),
     changes: () => undefined,
     attachable: async () => attachable,
+    canAttach: async () => true,
     addressOf: async () => null,
     mayRead: async () => true,
     withinMs: async () => 1_000,

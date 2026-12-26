@@ -22,7 +22,8 @@ import { fileThing, named, workspaceThing } from './things.ts'
 
 export type Search<P> = Reach<P> &
   Readonly<{
-    attachable: MentionPorts<P>['attachable']
+    attachable(): Promise<readonly Attachable[] | null>
+    canAttach: MentionPorts<P>['canAttach']
     given: Looking<P>
     asked: MentionFinding
     within: Readonly<{ root: MentionRoot; directory: RelativePath }> | null
@@ -242,29 +243,42 @@ async function unattached<P>(search: Search<P>): Promise<Unattached> {
   const { given, asked } = search
   const isAttached = (one: Pick<Attachable, 'instance'>) =>
     given.roots.some(({ instance }) => instance === one.instance)
-  const known = await unlessAborted(search.attachable(given), given.late)
+  const known = await unlessAborted(search.attachable(), given.late)
   if (known === null || known === ABORTED) return { things: [], isAll: true, missing: [UNTOLD] }
   const others = known.filter(one => !isAttached(one))
-  let isAll = true
-  const found = others.map(async (one): Promise<UnattachedThing | null> => {
-    const { workspace, instance, name, directory } = one
-    const attach = { workspace, instance }
-    const match = wordsMatched(asked.words, name)
-    if (match !== null)
-      return { thing: workspaceThing(one, directory, { match, opens: false }), attach, holds: null }
-    if (!asked.used.some(used => used.instance === instance && used.workspace === workspace))
-      return null
-    const held = await holdingFile(search, one)
-    isAll &&= held.isAll
-    return held.holds === null
-      ? null
-      : { thing: workspaceThing(one, directory, { opens: false }), attach, holds: held.holds }
-  })
-  const things = (await Promise.all(found)).filter(each => each !== null)
   const rank = ({ thing }: UnattachedThing): number =>
     thing.match === 'name-start' ? 0 : thing.match === 'name' ? 1 : 2
-  const ranked = things.toSorted((one, other) => rank(one) - rank(other))
-  return { things: ranked.slice(0, PAGE), isAll, missing: [] }
+  const named = others
+    .flatMap((one): UnattachedThing[] => {
+      const { workspace, instance, name, directory } = one
+      const match = wordsMatched(asked.words, name)
+      if (match === null) return []
+      const thing = workspaceThing(one, directory, { match, opens: false })
+      return [{ thing, attach: { workspace, instance }, holds: null }]
+    })
+    .toSorted((one, other) => rank(one) - rank(other))
+    .slice(0, PAGE)
+  const may = await Promise.all(
+    named.map(({ attach }) => unlessAborted(search.canAttach(given, attach), given.late)),
+  )
+  const isUsed = ({ workspace, instance }: Attachable) =>
+    asked.used.some(used => used.instance === instance && used.workspace === workspace)
+  const looked = await Promise.all(
+    others
+      .filter(one => isUsed(one) && wordsMatched(asked.words, one.name) === null)
+      .map(async one => ({ one, ...(await holdingFile(search, one)) })),
+  )
+  const holding = looked.flatMap(({ one, holds }): UnattachedThing[] => {
+    if (holds === null) return []
+    const { workspace, instance, directory } = one
+    const thing = workspaceThing(one, directory, { opens: false })
+    return [{ thing, attach: { workspace, instance }, holds }]
+  })
+  return {
+    things: [...named.filter((_, at) => may[at] === true), ...holding].slice(0, PAGE),
+    isAll: looked.every(({ isAll }) => isAll),
+    missing: [],
+  }
 }
 
 const NONE_UNATTACHED: Unattached = Object.freeze({ things: [], isAll: true, missing: [] })

@@ -475,6 +475,28 @@ describe('workspaces that are not attached', () => {
     expect(JSON.stringify(ports.asked)).not.toContain('i-blog')
   })
 
+  it('are listed once for an opening, and each is told of only while the session may attach it', async () => {
+    const ports = world(instances, [blog, wiki])
+    let lists = 0
+    const mayNot = new Set<string>()
+    const source = workspaceMentionSource({
+      ...ports,
+      attachable: async (...asked) => (lists++, ports.attachable(...asked)),
+      canAttach: async (_access, { instance }) => !mayNot.has(instance),
+    })
+    const names = async (words: string, opening = 'o') =>
+      (await source.find!(given([SHOP, DOCS]), asking({ words, opening }))).unattached?.map(
+        ({ thing }) => thing.name,
+      )
+    expect(await names('w')).toEqual(['wiki'])
+    expect(await names('wi')).toEqual(['wiki'])
+    expect(lists).toBe(1)
+    mayNot.add('i-wiki')
+    expect(await names('wik')).toEqual([])
+    expect(await names('blog', 'o-2')).toEqual(['blog'])
+    expect(lists).toBe(2)
+  })
+
   it('are looked in only when used of late, and give the name of one file', async () => {
     const { find } = setup(instances, [blog, wiki])
     expect((await find({ words: 'coupon' })).unattached).toEqual([])
