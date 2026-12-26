@@ -10,7 +10,7 @@ up() { # checkout, home
   grep -a '"kind":"startup-result"' "$2.log" | cut -c1-160 | grep . || { tail -5 "$2.log" | cut -c1-400; exit 1; }
 }
 down() { kill -TERM $PID; wait $PID; echo "stopped with $?"; }
-c() { local home=(--home "$PLACE/cli"); [ "$1" = register ] && home=(); printf 'rehearsal-only-pass\n' | node "$TREE/apps/cli/dist/bin.js" "$@" --server "http://127.0.0.1:$PORT" "${home[@]}" 2>&1; }
+c() { local home=(--home "$PLACE/cli"); [ "$1" = register ] && home=(); printf 'rehearsal-only-pass\n' | node "$TREE/apps/cli/dist/bin.js" "$@" --server "http://127.0.0.1:$PORT" ${home[@]+"${home[@]}"} 2>&1; }
 mkdir -p "$PLACE/old" "$PLACE/work" "$PLACE/cli"; chmod 700 "$PLACE/old" "$PLACE/cli"
 echo 'no-key-at-all' | OMNE_SERVER_HOME=$PLACE/old node "$BEFORE/apps/harness-server/dist/bin.js" setup --port "$PORT" --workspace "$PLACE/work" 2>&1 | tail -2 | cut -c1-300
 TREE=$BEFORE; up "$BEFORE" "$PLACE/old"

@@ -20,7 +20,8 @@ writeFileSync(state.log + '.order', JSON.stringify({ n: 7001, tick: true })); pr
 const cdp = await context.newCDPSession(page)
 const ps = () => execFileSync('ps', ['-axo', 'pid=,ppid=,time=,command='], { encoding: 'utf8' }).split('\n')
 const pid = test => { const l = ps().filter(test); return l.map(x => Number(x.trim().split(/\s+/)[0])) }
-const foot = p => { try { const m = /phys_footprint:\s+([\d.]+) (\w+)/.exec(execFileSync('footprint', ['-p', String(p), '-f', 'formatted'], { encoding: 'utf8' })); return m ? +(m[1] * ({ KB: 1 / 1024, MB: 1, GB: 1024 }[m[2]])).toFixed(1) : null } catch { return null } }
+// `load` of the testbed: megabytes as the system counts them, without the right to look into another program that `footprint` asks for.
+const foot = p => { try { const [one] = JSON.parse(execFileSync(join(OMNE, 'packages/computer/computer-testbed/out/load'), [String(p)], { encoding: 'utf8' })); return one ? +one.memory.toFixed(1) : null } catch { return null } }
 const cpu = p => { try { return execFileSync('ps', ['-o', 'time=', '-p', String(p)], { encoding: 'utf8' }).trim() } catch { return null } }
 for (let minute = 0; minute <= Number(MINUTES); minute += 1) {
   await cdp.send('HeapProfiler.collectGarbage')

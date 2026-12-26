@@ -8,7 +8,7 @@
 | `versus-aside.md` | 与 Aside 公开的二十二条路逐条对照 | #2652 与第 7 程 |
 | `swarm.md` | 几个 agent 同时操作怎样想 | 第 6 程 |
 | `benchmarks.md` | 选题、计分、并发场景表 | 第 6、7 程 |
-| `tools/` | 不花模型的钱把整个 omne 起起来：走查、量帧率、连看一小时、升级演练 | #2652 |
+| `tools/` | 不花模型的钱把整个 omne 起起来：走查、量帧率、连看一小时、升级演练、长跑时在旁看着侧栏（`beside.mjs`） | #2652 |
 
 评测题库与量具在私有的评测数据仓库里，`computer-use` 目录：并发题在 `together`，不打扰题在 `undisturbed`，短题与长题在 `public-short`、`public-long`，找目标在 `ground`，选路在 `route`，小心处在 `careful`，自己出的在 `authored`。
 

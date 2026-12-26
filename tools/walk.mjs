@@ -64,8 +64,9 @@ try {
   check('重新看，读得到人写的那句', again.includes('The person adds this line.'), again)
   mark('换到计算器那扇窗：agent 一颗颗按过去')
   await tab(/Calculator|计算器/)
-  const keys = async names => { for (const name of names) { const f = await call('find', { app: 'Calculator', window: calc, query: name, role: 'button' }); const ref = refIn(f, 'button', name); if (ref) await call('act', { app: 'Calculator', window: calc, steps: [{ do: 'click', on: ref }] }) } }
-  await keys(['Clear', 'All Clear', '1', '2', 'Multiply', '3', '4', 'Equals'])
+  // Each by its name in either language: the application goes by that of the machine.
+  const keys = async names => { for (const both of names) for (const name of both.split('|')) { const f = await call('find', { app: 'Calculator', window: calc, query: name, role: 'button' }); const ref = refIn(f, 'button', name); if (ref) { await call('act', { app: 'Calculator', window: calc, steps: [{ do: 'click', on: ref }] }); break } } }
+  await keys(['Clear|清除', 'All Clear|全部清除', '1', '2', 'Multiply|乘', '3', '4', 'Equals|等于'])
   const sum = await call('read', { app: 'Calculator', window: calc })
   check('十二乘三十四', /408/.test(sum), sum)
   mark('人按「熔断」：这扇窗锁上，别的窗口照做')
@@ -94,11 +95,11 @@ try {
   const last = await call('read', { app: 'TextEdit', window: note })
   check('读得到人签的那一行', last.includes('Signed: P.'), last)
   mark('存盘，收工')
-  await call('act', { app: 'TextEdit', window: note, steps: [{ do: 'menu', path: ['File', 'Save'] }] })
+  await call('act', { app: 'TextEdit', window: note, steps: [{ do: 'press', key: 'cmd+s' }] })
   await sleep(2500)
 } catch (error) { check('走完', false, error.stack) } finally {
-  await call('act', { app: 'TextEdit', window: note, steps: [{ do: 'menu', path: ['File', 'Save'] }] }).catch(() => {})
-  await call('act', { app: 'TextEdit', window: note, steps: [{ do: 'menu', path: ['File', 'Close'] }] }).catch(() => {})
+  await call('act', { app: 'TextEdit', window: note, steps: [{ do: 'press', key: 'cmd+s' }] }).catch(() => {})
+  await call('act', { app: 'TextEdit', window: note, steps: [{ do: 'press', key: 'cmd+w' }] }).catch(() => {})
   writeFileSync(join(OUT, 'report.json'), JSON.stringify({ results, said }, null, 2))
   writeFileSync(join(W, 'stop'), '')
   check('从头到尾人的前台没换', front() === before, front()); await shot(page, 'walk'); await context.close()
