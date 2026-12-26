@@ -23,6 +23,7 @@ import {
   onReleaseTree,
   onReleaseTreeRuns,
   pollUntil,
+  toolCalls,
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
@@ -210,12 +211,16 @@ describe('goals as an official Plugin', () => {
             )
           },
           async tree => {
+            const taken = () => toolCalls(tree.storageRoot).filter(({ tool }) => tool === 'Goal')
+            const before = taken().length
             for (const session of [plain, aimed]) {
               const from = requests.length
               const [answer = ''] = await turn(tree, session, ASK_BRIEF)
               expect(toolsOf(from)[0]).toContain('Goal')
               expect(answer).toMatch(/not (?:here|available)|unavailable/u)
             }
+            // What stands in for the tool only answers: the ledger of tools takes no call of it.
+            expect(taken()).toHaveLength(before)
             await turn(tree, toolless, 'hi again')
             expect(await commandsIn(tree, plain)).not.toContain('goal:goal')
             const from = requests.length

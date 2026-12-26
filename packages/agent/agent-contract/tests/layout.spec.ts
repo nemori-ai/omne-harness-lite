@@ -152,6 +152,19 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     )
   })
 
+  it('keeps with the text the parts a call leaves out, and names one the text does not have', async () => {
+    const written = (heading: string) =>
+      `${fields(NAMED.concat(`notInCalls: [${heading}]`))}\n# Doing the work\n\nRead first.\n`
+    const judged = await judge({ 'AGENT.md': written('Doing the work') })
+    if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
+    expect(plain(judged.ok.body)).toMatchObject({
+      instructions: [{ id: 'instructions', notInCalls: ['Doing the work'] }],
+    })
+    expect(await refusal(written('Doing it'))).toBe(
+      'AGENT.md: notInCalls names "Doing it", and the instructions have no first-level heading of that text',
+    )
+  })
+
   it('keeps a definition that writes type non-master, as one that leaves type out', async () => {
     const written = await judge({ 'AGENT.md': fields(NAMED.concat('type: non-master')) })
     const left = await judge({ 'AGENT.md': fields(NAMED) })
@@ -203,7 +216,7 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
 
   it('refuses a field it does not read, and names the fields it reads', async () => {
     expect(await refusal(fields(NAMED.concat('model: fast')))).toBe(
-      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, defaultLoop, allowedLoops, defaultModel, inherit',
+      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, defaultLoop, allowedLoops, defaultModel, inherit, notInCalls',
     )
   })
 

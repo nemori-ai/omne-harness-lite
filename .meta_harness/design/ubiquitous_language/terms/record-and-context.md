@@ -1344,11 +1344,12 @@
 ### UL-live-call-opening-view · 通话开场视图 · Live Call Opening View
 
 > **中**：**接通一通[通话](interaction-and-dispatch.md#ul-live-call--通话--live-call)时为 `live` 类型的模型准备的那一份上下文**：
-> 这份 Agent 定义的指令，加这个会话给模型看的历史；只含文字，不超过这个型号的上限，历史装不下时只留装得下的最近一段。
+> 这份 Agent 定义的指令（定义写明通话里不带的段除外），加这个会话给模型看的历史；只含文字，不超过这个型号的上限，历史装不下时只留装得下的最近一段。
 > 它在接通时算一次，随这通调用的请求固定下来，之后不变；算它不改会话的历史。
 >
 > **EN**: **The context prepared for the `live` model when a live call connects**: the
-> instructions of the agent definition and the session history the model may read. It is text
+> instructions of the agent definition, without the parts the definition says a call leaves out,
+> and the session history the model may read. It is text
 > only and within the limits of that model; when the history does not fit, only the most recent
 > part that fits is kept. It is computed once at connection, fixed with the request of that
 > call, and does not change afterwards. Computing it does not change the session history.

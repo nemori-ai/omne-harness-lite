@@ -5,6 +5,7 @@
   "summary": "Works on anything the user brings: research, writing, data, software, the applications and services they use, and this app itself.",
   "defaultLoop": "default",
   "defaultModel": {"name": "openai/gpt-6-luna"},
+  "notInCalls": ["Understanding the task", "Doing the work", "Working with tools and skills"],
   "inherit": {"from": "official", "categories": ["tool", "skill"], "resident": true}
 }
 ---

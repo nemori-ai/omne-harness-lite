@@ -5,6 +5,7 @@
   "summary": "Builds, changes, fixes, reviews, and explains software, and carries the work through to a checked result.",
   "defaultLoop": "default",
   "defaultModel": {"name": "anthropic/claude-sonnet-5.6"},
+  "notInCalls": ["Understanding the code", "Changing the code", "Working with tools and skills"],
   "references": [
     {"category": "tool", "name": "Files", "resident": true},
     {"category": "tool", "name": "Shell", "resident": true},

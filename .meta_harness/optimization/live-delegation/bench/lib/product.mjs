@@ -73,15 +73,14 @@ export async function loadProduct(productDir, pluginDir = null) {
     commandMessage: wire.commandMessage,
     createTurnWriteGate: turnGate.createTurnWriteGate,
     describeBoundTools: contextOpening.describeBoundTools,
-    openingDefinitionSections: contextOpening.openingDefinitionSections,
     front: prompts.FRONT_INSTRUCTIONS,
     definition: name =>
       definitionOf(name)
         .instructions.map(part => part.text)
         .join('\n\n'),
     openingDefinition: name =>
-      contextOpening
-        .openingDefinitionSections(definitionOf(name).instructions)
+      agentContract
+        .instructionsInCalls(definitionOf(name).instructions)
         .map(part => part.text)
         .join('\n\n'),
     definitionSummary: name => definitionOf(name).summary,
