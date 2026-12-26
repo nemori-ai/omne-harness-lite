@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GOES_ON_SOURCE,
   originalModelRows,
   requiredWorkEntries,
   residentsNow,
@@ -12,7 +13,8 @@ import { decodeEntry, type SessionEntry } from '../src/entries.ts'
 import { compactionContextForView, materializeModelView } from '../src/model-view.ts'
 import { wasDelivered } from '../src/model-provenance.ts'
 import { applyWorkspaceVisit } from '../src/workspace-visit.ts'
-import { creation, evidence } from '../src/testing.ts'
+import { reminderEntries } from '../src/background-outcome.ts'
+import { creation, evidence, ordinaryInput } from '../src/testing.ts'
 import { OPERATIONS, type Node } from './changeover-operations.ts'
 import { origin } from './changeover-search.ts'
 import { REAL, committed, type Session } from './changeover-session.ts'
@@ -87,6 +89,41 @@ describe('what a handoff leaves as it is', () => {
     expect(snapshot.executions).toHaveLength(before.executions!.length)
     expect(snapshot.pending).toEqual(expect.arrayContaining([...before.pending]))
     expect(snapshot.session).toBe(before.session)
+  })
+})
+
+describe('a stop that names the Run that handed off', () => {
+  it('drops what goes on with the work while no Run has begun it', () => {
+    const { goingOn, pending } = after('handoff', 'completed').snapshot
+    const stopped = after('handoff', 'completed', 'stop-first')
+    expect(stopped.rows.at(-1)?.kind).toBe('intake.dropped')
+    expect(stopped.snapshot.goingOn).toBeUndefined()
+    expect(stopped.snapshot.pending).toEqual(pending.filter(input => input !== goingOn!.input))
+  })
+
+  it('reaches the Run that goes on with its work', () => {
+    const begun = after('handoff', 'completed', 'start').snapshot.run
+    const { run } = after('handoff', 'completed', 'start', 'stop-first').snapshot
+    expect(begun.kind).toBe('active')
+    expect(run).toMatchObject({
+      kind: 'terminal',
+      terminal: { run: begun.kind === 'active' && begun.run, outcome: 'cancelled' },
+    })
+  })
+})
+
+describe('a reminder of the system while a session closes', () => {
+  const routed = ({ snapshot }: Session) => {
+    const value = ordinaryInput('told')
+    const input = { ...value, message: { ...value.message, role: 'system_reminder' } } as never
+    const origin = { owner: 'session', via: 'direct', source: evidence('told') } as const
+    const decoded = decodeEntry(reminderEntries(snapshot, input, GOES_ON_SOURCE, origin)[1]!)
+    return 'ok' in decoded ? decoded.ok : null
+  }
+
+  it('waits for the next Run; while a Run takes inputs it is of that one', () => {
+    expect(routed(after('handoff'))).toMatchObject({ destination: 'next-run', run: null })
+    expect(routed(after())).toMatchObject({ destination: 'current-run' })
   })
 })
 

@@ -1,3 +1,4 @@
+import { residentsNow } from './segment.ts'
 import { sessionIntakeLimits, type SessionIntakeLimits } from './intake.ts'
 import {
   createMemorySessionHistorySource,
@@ -1041,7 +1042,7 @@ export function createMemorySessionTransactionPair<P>(
         const rows = [...stores.values()].flatMap(store =>
           store.snapshot.lifecycle === 'archived'
             ? []
-            : (store.snapshot.residentKeys ?? []).flatMap(pair => {
+            : residentsNow(store.snapshot).residentKeys.flatMap(pair => {
                 const resident = store.snapshot.residents.find(
                   item => item.capability === pair.capability,
                 )

@@ -4037,6 +4037,16 @@ export declare const cancelEstablished: (snapshot: Pick<WorkSnapshot, 'controls'
 export declare function reloadRefusal(snapshot: Pick<WorkSnapshot, 'controls' | 'frozen' | 'run' | 'revision'>, run: string, expected: SessionRevision): SessionFailure | null;
 ```
 
+## 声明文件 `kept-declarations.d.ts`
+
+```ts
+import type { DeclarationChange, WorkSnapshot } from './values.ts';
+type Recorded = NonNullable<WorkSnapshot['contextRecords']>[number];
+export declare const keptChanges: (changes: readonly DeclarationChange[]) => readonly DeclarationChange[];
+export declare const keptRecords: (records: readonly Recorded[]) => readonly Recorded[];
+export {};
+```
+
 ## 声明文件 `live-fold.d.ts`
 
 ```ts
@@ -5110,8 +5120,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:4c7666c57746691c02eb37ecd10806e8f411862ea28613f267605b6711645ca5";
-export declare const SESSION_RELEASE_DIGEST = "sha256:4c7666c57746691c02eb37ecd10806e8f411862ea28613f267605b6711645ca5";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:1b7cd1dd212d5117b5bfcef6ddf96c97b5cdfaea4a3edf802f3af56b81b561a2";
+export declare const SESSION_RELEASE_DIGEST = "sha256:1b7cd1dd212d5117b5bfcef6ddf96c97b5cdfaea4a3edf802f3af56b81b561a2";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

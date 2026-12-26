@@ -56,10 +56,27 @@ function goesOnInput(run: RunId, origin: DurableEvidence): Ordinary {
 export type Changeover = Readonly<{ entries: readonly EncodedEntry[]; admitted: Ordinary | null }>
 export const NO_CHANGEOVER: Changeover = Object.freeze({ entries: [], admitted: null })
 
+type GoesOn = Readonly<{ input: InputId; admitted: Ordinary | null }>
+
 /**
- * The next session, in the commit that ends the Run of the handoff. A Run that was cancelled leaves nothing that goes on by itself;
- * one whose unit was paused leaves it to the person, and where nobody is there, to nobody.
+ * What the next session goes on with. A Run that was cancelled leaves nothing that goes on by itself; one whose unit was paused
+ * leaves it to the person, and where nobody is there, to nobody.
  */
+function goesOnWith(
+  { goingOn, pending, attendance }: WorkSnapshot,
+  { run, outcome }: RunTerminal,
+  source: DurableEvidence,
+  paused: boolean,
+): GoesOn | null {
+  if (outcome !== 'handed-off' || (paused && attendance === 'unattended')) return null
+  // A Run that never took the input it went on with leaves it waiting: that one goes on again.
+  if (goingOn !== undefined && pending.includes(goingOn.input))
+    return { input: goingOn.input, admitted: null }
+  const admitted = goesOnInput(run, source)
+  return { input: admitted.input, admitted }
+}
+
+/** The next session, in the commit that ends the Run of the handoff. */
 export function changeover(
   snapshot: WorkSnapshot,
   terminal: RunTerminal,
@@ -70,13 +87,7 @@ export function changeover(
   if (run.kind !== 'active' || handedOff?.run !== run.run) return NO_CHANGEOVER
   const message = batonMessage(run.run, handedOff.baton)
   if (message === null) throw new TypeError('a saved handoff has no message')
-  const goes =
-    terminal.outcome === 'handed-off' && !(paused && snapshot.attendance === 'unattended')
-  // A Run that never took the input it went on with leaves it waiting: that one goes on again.
-  const waiting = snapshot.goingOn?.input
-  const again = goes && waiting !== undefined && snapshot.pending.includes(waiting)
-  const admitted = goes && !again ? goesOnInput(run.run, source) : null
-  const input = again ? waiting : admitted?.input
+  const goes = goesOnWith(snapshot, terminal, source, paused)
   const origin: HistoryEntry['origin'] = { owner: 'session', via: 'direct', source }
   const said = (message: Message, provenance = deliveredProvenance(message)) =>
     encodeEntry(
@@ -97,11 +108,13 @@ export function changeover(
       kind: 'session.opened',
       ordinal: segmentOf(snapshot) + 1,
       after: run.run,
-      goesOn: input === undefined ? null : { input, loop: run.loop ?? loopSelection(snapshot) },
-      ...(paused && goes ? { waits: true as const } : {}),
+      goesOn:
+        goes === null ? null : { input: goes.input, loop: run.loop ?? loopSelection(snapshot) },
+      ...(paused && goes !== null ? { waits: true as const } : {}),
     },
     origin,
   )
+  const admitted = goes?.admitted ?? null
   if (admitted === null) return { entries: [opened, said(message)], admitted }
   const routed = encodeEntry(
     {

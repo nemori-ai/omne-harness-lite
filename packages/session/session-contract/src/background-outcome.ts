@@ -1,3 +1,4 @@
+import { intakePlace } from './accepted-ordinary.ts'
 import type { Message } from '@omne-harness/message'
 import type { BackgroundCallRecord, BackgroundCallStop } from './background-calls.ts'
 import type { SessionEntry } from './entries.ts'
@@ -196,7 +197,7 @@ export function reminderEntries(
   carried: Readonly<{ said?: unknown; frame?: LiveFrameFact }> = {},
 ): readonly EncodedEntry[] {
   const { said, frame } = carried
-  const run = snapshot.run.kind === 'active' ? snapshot.run.run : null
+  const { destination, run } = intakePlace(snapshot, false)
   return [
     encodeEntry(
       {
@@ -214,7 +215,7 @@ export function reminderEntries(
       {
         kind: 'intake.routed',
         input: input.input,
-        destination: run === null ? 'next-run' : 'current-run',
+        destination,
         run,
         origin: input.origin,
         source,
