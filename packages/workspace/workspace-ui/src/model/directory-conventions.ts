@@ -40,7 +40,7 @@ export type Press = Readonly<{ wanted: Wanted; aside: readonly KeptAside[] }> &
   Doing &
   Readonly<
     | { kind: 'under-way' | 'done' }
-    | { kind: 'unsure'; isAsking: boolean }
+    | { kind: 'unsure'; isAsking: boolean; asked: Declaration }
     | { kind: 'stopped'; text: string; canGoLocal: boolean }
   >
 
@@ -101,14 +101,14 @@ export type ConventionsGiven = Readonly<{
 }>
 
 type Aside = Pick<Press, 'aside'>
-type Settled = (Readonly<{ kind: 'done' }> & Aside) | Readonly<{ kind: 'unsure' }> | NotSettled
+type Unsure = Readonly<{ kind: 'unsure'; asked: Declaration }>
+type Settled = (Readonly<{ kind: 'done' }> & Aside) | Unsure | NotSettled
 type NotSettled = Readonly<{ kind: 'stopped'; text: string; canGoLocal: boolean }> & Aside
 type Sent = Doing & Pick<Press, 'wanted' | 'aside'>
 const stopped = (
   text: string,
   { canGoLocal = false, aside = [] }: Partial<Omit<NotSettled, 'kind' | 'text'>> = {},
 ): NotSettled => ({ kind: 'stopped', text, canGoLocal, aside })
-const UNSURE = { kind: 'unsure' } as const
 
 /** What the directories of the instances looked at here follow, and what a person asked for: a press goes on, and what
  * became of it is known, wherever they go meanwhile. */
@@ -117,7 +117,6 @@ export class DirectoryConventions {
   readonly turnedDown: TurnedDown
   readonly #given: ConventionsGiven
   readonly #held = new Map<string, Held>()
-  readonly #asked = new WeakMap<object, Declaration>()
 
   constructor(given: ConventionsGiven) {
     this.#given = given
@@ -170,18 +169,16 @@ export class DirectoryConventions {
   }
 
   async askAgain(at: WatchedInstance, path: string): Promise<void> {
-    const held = this.#held.get(keyOf(at))
-    const press = held?.presses.get(path)
-    const asked = this.#asked.get(press?.wanted ?? this)
-    if (held === undefined || press?.kind !== 'unsure' || press.isAsking || asked === undefined)
-      return
+    const press = this.pressAt(at, path)
+    if (press?.kind !== 'unsure' || press.isAsking) return
+    const held = this.#of(at)
     this.#set(held, { ...press, isAsking: true })
-    await this.#settle(held, press, await this.#fateOf(asked, press))
+    await this.#settle(held, press, await this.#fateOf(press.asked, press))
   }
 
   putAway(at: WatchedInstance, path: string): void {
-    const held = this.#held.get(keyOf(at))
-    if (held === undefined || isGoing(held.presses.get(path))) return
+    if (isGoing(this.pressAt(at, path))) return
+    const held = this.#of(at)
     held.presses.delete(path)
     this.#letGo(held)
     this.told.tell()
@@ -231,16 +228,13 @@ export class DirectoryConventions {
 
   async #settle(held: Held, press: Sent, end: Settled): Promise<void> {
     let now = end
-    const asked = this.#asked.get(press.wanted)
-    if (now.kind === 'unsure' && asked !== undefined) {
-      this.#set(held, { ...press, kind: 'unsure', isAsking: true })
-      for (const wait of ASK_AFTER_MS) {
-        await new Promise<void>(resolve => void this.#given.after(wait, resolve))
-        now = await this.#fateOf(asked, press)
-        if (now.kind !== 'unsure') break
-      }
+    for (const wait of ASK_AFTER_MS) {
+      if (now.kind !== 'unsure') break
+      this.#set(held, { ...press, ...now, isAsking: true })
+      await new Promise<void>(resolve => void this.#given.after(wait, resolve))
+      now = await this.#fateOf(now.asked, press)
     }
-    if (now.kind === 'unsure') return this.#set(held, { ...press, kind: 'unsure', isAsking: false })
+    if (now.kind === 'unsure') return this.#set(held, { ...press, ...now, isAsking: false })
     const aside = [...press.aside, ...now.aside]
     if (now.kind === 'stopped') this.#set(held, { ...press, ...now, aside })
     const before = held.answer
@@ -272,15 +266,13 @@ export class DirectoryConventions {
     const { path, convention, from } = wanted
     for (let tries = 0; tries < TRIES; tries += 1) {
       const operation = writeNameOf(names.next())
-      const install = act === 'follow' ? from : null
-      const body: Declaration = { ...at, path, operation, act, convention, into, install }
-      this.#asked.set(wanted, body)
+      const body: Declaration = { ...at, path, operation, act, convention, into, install: from }
       const answer = await client['declare-convention'](body).catch(() => null)
-      if (answer?.outcome !== 'not-committed') return settledOf(answer, wanted, { act, into })
+      if (answer?.outcome !== 'not-committed') return settledOf(answer, body, wanted)
       const why = answer.body
       if (why.why === 'ahead') names.ahead(why.nowMs)
       else if (why.why === 'forgotten') names.forgot(why.afterMs)
-      else return settledOf(answer, wanted, { act, into })
+      else return settledOf(answer, body, wanted)
     }
     return stopped(`${NOT_DONE[act]}：服务这时接不下，稍后再试。`)
   }
@@ -288,35 +280,34 @@ export class DirectoryConventions {
   async #fateOf(asked: Declaration, { wanted, act }: Sent): Promise<Settled> {
     const { client } = this.#given
     const answer = await client['query-declare-convention'](asked).catch(() => null)
-    if (answer?.outcome !== 'succeeded') return UNSURE
-    if (answer.body.kind === 'unknown') return UNSURE
+    if (answer?.outcome !== 'succeeded' || answer.body.kind === 'unknown')
+      return { kind: 'unsure', asked }
     const { aside } = answer.body
     if (answer.body.kind === 'declared') return { kind: 'done', aside }
-    const isInstalled = answer.body.isInstalled === true && wanted.from !== null
-    return stopped(
-      isInstalled
-        ? `「${wanted.from?.plugin ?? ''}」装上了，还没有记下。再点一次。`
-        : `${NOT_DONE[act]}，再点一次。`,
-      { aside },
-    )
+    const { from } = wanted
+    const text =
+      from !== null && answer.body.isInstalled === true
+        ? `「${from.plugin}」装上了，还没有记下。再点一次。`
+        : `${NOT_DONE[act]}，再点一次。`
+    return stopped(text, { aside })
   }
 }
 
-const isGoing = (press: Press | undefined): boolean =>
+const isGoing = (press: Press | null | undefined): boolean =>
   press?.kind === 'under-way' || press?.kind === 'unsure'
 
-function settledOf(answer: Declared | null, { from }: Wanted, doing: Doing): Settled {
-  const left = NOT_DONE[doing.act]
+function settledOf(answer: Declared | null, asked: Declaration, { from }: Wanted): Settled {
+  const left = NOT_DONE[asked.act]
   switch (answer?.outcome) {
     case 'succeeded':
       return { kind: 'done', aside: answer.body.aside }
     case 'not-committed': {
       const { body } = answer
       if (body.why === 'not-installed') return stopped(notInstalledWords(body, from))
-      if (body.why !== 'not-declared') return UNSURE
+      if (body.why !== 'not-declared') return { kind: 'unsure', asked }
       const { because, isInstalled, aside } = body
-      return stopped(notDeclaredWords(because, isInstalled ? from : null, doing), {
-        canGoLocal: canGoLocal(because, doing),
+      return stopped(notDeclaredWords(because, isInstalled ? from : null, asked), {
+        canGoLocal: canGoLocal(because, asked),
         aside,
       })
     }
@@ -332,6 +323,6 @@ function settledOf(answer: Declared | null, { from }: Wanted, doing: Doing): Set
     case 'invalid':
       return stopped(`${left}：服务没有收下。`)
     default:
-      return UNSURE
+      return { kind: 'unsure', asked }
   }
 }

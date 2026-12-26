@@ -34,6 +34,8 @@ it('tells a move once whether it is heard or recorded, and keeps only so many of
   expect(moves).toHaveLength(MOVES_KNOWN + 1)
   record(MOVES_KNOWN)
   expect(moves).toHaveLength(MOVES_KNOWN + 1)
+  record(1)
+  expect(moves).toHaveLength(MOVES_KNOWN + 1)
   record(0)
   expect(moves).toHaveLength(MOVES_KNOWN + 2)
 })

@@ -265,7 +265,11 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
         'from' in file ? [{ from: file.from, to: file.path }] : [],
       )
       const told = who === 'another-participant' ? by : { kind: 'named', name: who, who }
-      const change = { files: files.map(({ path }) => path), moved, by: told }
+      const change = {
+        files: files.flatMap(file => ('from' in file ? [file.from, file.path] : [file.path])),
+        moved,
+        by: told,
+      }
       for (const each of heard) each(undefined, change)
     },
     /** A change that no record tells of: it only leaves its place empty. */

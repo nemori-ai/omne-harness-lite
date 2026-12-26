@@ -1,7 +1,6 @@
 import type { ConventionListener } from '../convention-point.ts'
 import { isIn, type Move } from './change-names.ts'
 import { nameIn } from './convention-files.ts'
-import { ROOT } from './file-identity.ts'
 import type { FileTrails } from './file-trails.ts'
 import type { WatchedInstance } from './file-watch.ts'
 import type { WatchInstance } from './shared-watch.ts'
@@ -15,7 +14,6 @@ function firstOfTwo(): (move: Move, side: Side) => boolean {
   return ({ from, to }, side) => {
     const key = JSON.stringify([from, to])
     const counts = seen.get(key) ?? { heard: 0, recorded: 0 }
-    seen.delete(key)
     seen.set(key, counts)
     for (const oldest of seen.keys()) {
       if (seen.size <= MOVES_KNOWN) break
@@ -36,25 +34,25 @@ export function watchDirectory(
 ): () => void {
   let known = trails.count(at)
   const isFirst = firstOfTwo()
-  const isAround = (path: string): boolean => directory !== ROOT && isIn(directory, path)
+  const isAround = (path: string): boolean => isIn(directory, path)
 
-  const tellMove = (move: Move): void => {
-    const from = nameIn(directory, move.from)
-    const to = nameIn(directory, move.to)
-    if (from !== null && from !== ROOT) moved(from, to)
-    else if (to !== null) changed([to])
+  const tellOf = (path: string): void => {
+    const name = nameIn(directory, path)
+    if (isAround(path)) changed(null)
+    else if (name !== null) changed([name])
+  }
+  const tellMove = ({ from, to }: Move): void => {
+    const name = nameIn(directory, from)
+    if (name !== null) moved(name, nameIn(directory, to))
+    else tellOf(isAround(from) ? from : to)
   }
   const stopTrails = trails.subscribe(() => {
     const steps = trails.since(at, known)
     known += steps.length
     for (const step of steps) {
       if (step.isPast) continue
-      if (step.kind === 'removed') {
-        const path = nameIn(directory, step.path)
-        if (path !== null) changed([path])
-        continue
-      }
-      if (isFirst(step, 'recorded')) tellMove(step)
+      if (step.kind === 'removed') tellOf(step.path)
+      else if (isFirst(step, 'recorded')) tellMove(step)
     }
   })
   const stopWatch = watch(at, {

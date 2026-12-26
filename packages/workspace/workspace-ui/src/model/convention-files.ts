@@ -6,6 +6,7 @@ import type {
   ConventionRead,
 } from '../convention-point.ts'
 import type { Move } from './change-names.ts'
+import type { KeptAside } from './directory-conventions.ts'
 import { fewAtOnce } from './few-at-once.ts'
 import { pathBelow, ROOT } from './file-identity.ts'
 import { joined, PART_BYTES, readParts } from './file-parts.ts'
@@ -14,13 +15,12 @@ import type { WatchedInstance } from './file-watch.ts'
 import type { FileWrites } from './file-writes.ts'
 import type { Seen, TreeEnd, TreeWrites } from './tree-writes.ts'
 import { NO_WRITING, treeRefusal } from './words.ts'
-import type { NameRefused, WriteFate, Written } from './write-ends.ts'
+import type { WriteFate } from './write-ends.ts'
 
 const FOUND_AT_ONCE = 100
 const TRIES = 3
 const OUTSIDE = '这个路径不在这个目录里'
 const NOT_SENT = '服务没有收到，再试一次'
-const NOT_TAKEN = '服务这时接不下，稍后再试'
 const IS_LINK = '这是一个链接，这里不动它'
 
 const outside = { kind: 'not-read', reason: OUTSIDE } as const
@@ -32,13 +32,14 @@ const isBelow = (path: string): boolean =>
 /** A drawing may read a directory of thousands at one go: the rest of the page still gets its answers meanwhile. */
 const READS_AT_ONCE = 12
 
-export function readsInTurn(reads: FileReads): FileReads {
+type Reads = Pick<FileReads, 'list' | 'look' | 'read' | 'find'>
+
+export function readsInTurn(reads: Reads): Reads {
   const inTurn = fewAtOnce(READS_AT_ONCE)
   return {
     list: (...asked) => inTurn(() => reads.list(...asked)),
     look: (...asked) => inTurn(() => reads.look(...asked)),
     read: (...asked) => inTurn(() => reads.read(...asked)),
-    overwritten: (...asked) => inTurn(() => reads.overwritten(...asked)),
     find: (...asked) => inTurn(() => reads.find(...asked)),
   }
 }
@@ -49,14 +50,13 @@ export function placeIn(directory: string, path: string): string | null {
   return isBelow(path) ? pathBelow(directory, path) : null
 }
 
-/** What a path of the instance is called in the directory; null when it is not in it. */
+/** What a path of the instance is called in the directory; null when it is not below it. */
 export function nameIn(directory: string, path: string): string | null {
-  if (path === directory) return ROOT
   const start = pathBelow(directory, '')
   return path.startsWith(start) ? path.slice(start.length) : null
 }
 
-function doneOf(end: Written | WriteFate | NameRefused): ConventionDone {
+function doneOf(end: WriteFate): ConventionDone {
   switch (end.kind) {
     case 'written':
       return { kind: 'done', version: end.version }
@@ -71,14 +71,20 @@ function doneOf(end: Written | WriteFate | NameRefused): ConventionDone {
       return notDone(end.reason)
     case 'never-seen':
       return notDone(NOT_SENT)
-    case 'name-refused':
-      return notDone(NOT_TAKEN)
     case 'unknown':
     case 'forgotten':
     case 'no-word':
       return { kind: 'unknown' }
   }
 }
+
+type MayKeep = Readonly<Partial<Record<KeptAside['what'], string | null>>>
+
+const asideOf = (end: object): readonly KeptAside[] =>
+  (['overwritten', 'leftover'] as const).flatMap(what => {
+    const id = (end as MayKeep)[what]
+    return typeof id === 'string' ? [{ what, id }] : []
+  })
 
 function changedOf(end: TreeEnd): ConventionDone {
   switch (end.kind) {
@@ -102,18 +108,19 @@ function changedOf(end: TreeEnd): ConventionDone {
 }
 
 export type ConventionFilesGiven = Readonly<{
-  reads: FileReads
+  reads: Reads
   writes: Pick<FileWrites, 'names' | 'put' | 'fate'>
   changes: Pick<TreeWrites, 'change'>
   at: WatchedInstance
   directory: string
   canWrite: true | string
-  /** Hears of a move that was made here. */
   moved: (move: Move) => void
+  /** Hears of what another wrote at the same moment and was put away: the drawing is told only that its own was written. */
+  setAside: (aside: readonly KeptAside[]) => void
 }>
 
 export function conventionFiles(given: ConventionFilesGiven): ConventionFiles {
-  const { reads, writes, changes, at, directory, canWrite, moved } = given
+  const { reads, writes, changes, at, directory, canWrite, moved, setAside } = given
   const placed = (path: string): FileAt | null => {
     const there = placeIn(directory, path)
     return there === null ? null : { at, path: there }
@@ -145,14 +152,20 @@ export function conventionFiles(given: ConventionFilesGiven): ConventionFiles {
     return { kind: 'not-read', reason: '它一直在变，读不完' }
   }
 
-  async function write(file: FileAt, content: string | Uint8Array, over: string | null) {
-    let end: Written | NameRefused = { kind: 'name-refused' }
-    for (let tries = 0; tries < TRIES && end.kind === 'name-refused'; tries += 1) {
-      const id = writes.names.next()
-      end = await writes.put(file, id, content, over)
-      if (end.kind === 'unknown') return doneOf(await writes.fate(at, id))
-    }
+  function told(end: WriteFate): ConventionDone {
+    const aside = asideOf(end)
+    if (aside.length > 0) setAside(aside)
     return doneOf(end)
+  }
+
+  /** A name that is refused so often that another will not do either is no name refused any more. */
+  async function write(file: FileAt, content: string | Uint8Array, over: string | null) {
+    for (;;) {
+      const id = writes.names.next()
+      const end = await writes.put(file, id, content, over)
+      if (end.kind === 'name-refused') continue
+      return told(end.kind === 'unknown' ? await writes.fate(at, id) : end)
+    }
   }
 
   async function seenAs(
@@ -189,14 +202,14 @@ export function conventionFiles(given: ConventionFilesGiven): ConventionFiles {
     },
     read: (path, part = { from: 0, to: Infinity }) => read(path, part),
     async find({ by, wanted, everything = false, after, limit = FOUND_AT_ONCE, signal }) {
-      const from = after === undefined ? null : placed(after.path)
-      if (after !== undefined && from === null) return outside
+      const from = after === undefined ? undefined : placed(after.path)
+      if (from === null) return outside
       const answer = await reads.find(
         { at, path: directory },
         {
           pattern: by === 'name' ? { by, name: wanted } : { by, text: wanted },
           everything,
-          after: after === undefined || from === null ? null : { ...after, path: from.path },
+          after: from === undefined ? null : { ...after, path: from.path },
           limit,
         },
         signal ?? new AbortController().signal,

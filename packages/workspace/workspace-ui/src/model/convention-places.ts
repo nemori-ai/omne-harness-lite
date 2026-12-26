@@ -16,9 +16,9 @@ export interface ConventionPlaces {
 const isKept = (each: unknown): each is Kept[number] =>
   Array.isArray(each) && each.length === 2 && each.every(part => typeof part === 'string')
 
-function keptIn(store: () => TextStore): Kept {
+function keptIn(store: (() => TextStore) | undefined): Kept {
   try {
-    const read: unknown = JSON.parse(store().getItem(KEY) ?? '[]')
+    const read: unknown = JSON.parse(store?.().getItem(KEY) ?? '[]')
     return Array.isArray(read) ? read.filter(isKept) : []
   } catch {
     return []
@@ -31,7 +31,7 @@ const placeOf = ({ tenant, workspace, instance }: WatchedInstance, directory: st
 /** Where a person was in the directories they last looked at by their conventions, on this device. Without a store it is
  * kept as long as the page. */
 export function conventionPlaces(store?: () => TextStore): ConventionPlaces {
-  const places = new Map(store === undefined ? [] : keptIn(store))
+  const places = new Map(keptIn(store))
   return {
     read: (at, directory) => places.get(placeOf(at, directory)) ?? null,
     keep(at, directory, words) {

@@ -255,6 +255,7 @@ export function ConventionMark({
       {press === null || press.aside.length === 0 ? null : (
         <Line kind="long">
           <KeptAsides
+            file="这份设置"
             aside={press.aside}
             read={convention.readAside}
             {...(press.kind === 'done' && { onDismiss: convention.dismiss, dismissLabel: '收掉' })}

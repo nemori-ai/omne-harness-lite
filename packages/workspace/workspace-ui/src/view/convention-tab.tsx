@@ -7,10 +7,11 @@ import { conventionFiles, placeIn, readsInTurn } from '../model/convention-files
 import type { ConventionPlaces } from '../model/convention-places.ts'
 import { watchDirectory } from '../model/convention-watch.ts'
 import { titleOf, troubleWords, unreadableWords } from '../model/convention-words.ts'
-import type { DirectoryConventions } from '../model/directory-conventions.ts'
+import type { DirectoryConventions, KeptAside } from '../model/directory-conventions.ts'
 import { NO_DRAFTS } from '../model/file-drafts.ts'
 import { ROOT } from '../model/file-identity.ts'
 import type { FileReads } from '../model/file-reads.ts'
+import { asideText } from '../model/file-saving.ts'
 import type { FileTrails } from '../model/file-trails.ts'
 import { FileTree, type FileRoot } from '../model/file-tree.ts'
 import type { FileWrites } from '../model/file-writes.ts'
@@ -27,6 +28,7 @@ import { notOpenedWords } from '../model/words.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
 import { FileTreeView, type OpenedAt } from './file-tree-view.tsx'
 import type { RowDoing } from './row-acts.tsx'
+import { KeptAsides } from './kept-aside.tsx'
 import { StaleNotice } from './stale-notice.tsx'
 import { StillAttached } from './still-attached.tsx'
 import { useSeen } from './use-seen.ts'
@@ -104,6 +106,7 @@ function useSubject(
   place: ConventionPlace,
   sight: SurfaceSight,
   { convention, title }: Readonly<{ convention: string; title: string }>,
+  setAside: (aside: readonly KeptAside[]) => void,
 ): ConventionViewSubject {
   const canWrite = useWritable(kit, place)
   return useMemo(() => {
@@ -116,6 +119,7 @@ function useSubject(
       directory,
       canWrite,
       moved: move => void trails.said(at, move),
+      setAside,
     })
     return Object.freeze({
       convention,
@@ -139,7 +143,7 @@ function useSubject(
         return opened.kind === 'not-opened' ? notOpenedWords(path, opened.reason) : true
       },
     } satisfies ConventionViewSubject)
-  }, [kit, place, sight, convention, title, canWrite])
+  }, [kit, place, sight, convention, title, canWrite, setAside])
 }
 
 /** Why a convention that is in effect is shown as plain files all the same. */
@@ -157,6 +161,15 @@ function whyPlain({ shell }: ConventionKit, convention: string, title: string): 
     : `「${title}」没有带自己的样子，按普通目录看。`
 }
 
+function useKeptAside() {
+  const [aside, set] = useState<readonly KeptAside[]>([])
+  const setAside = useCallback(
+    (more: readonly KeptAside[]) => set(before => [...before, ...more]),
+    [],
+  )
+  return { aside, setAside, putAway: () => set([]) }
+}
+
 /** A directory as its convention has it, or as the files it holds with the reason why. */
 export function ConventionTab({
   kit,
@@ -168,7 +181,8 @@ export function ConventionTab({
   const convention = here?.convention ?? place.first.convention
   const standing = here?.standing ?? null
   const title = titleOf(convention, standing ?? place.first.standing)
-  const subject = useSubject(kit, place, sight, { convention, title })
+  const { aside, setAside, putAway } = useKeptAside()
+  const subject = useSubject(kit, place, sight, { convention, title }, setAside)
   useEffect(() => sight.inSight(isSeen), [sight, isSeen])
   useEffect(() => () => sight.inSight(false), [sight])
   const plain = (why: string) => <Plain kit={kit} place={place} sight={sight} why={why} />
@@ -179,6 +193,13 @@ export function ConventionTab({
       <StillAttached
         attached={kit.attached}
         now={() => ({ within: { at, name, isNamed, from }, path: `${directory}/` })}
+      />
+      <KeptAsides
+        file="这里的文件"
+        aside={aside}
+        read={id => asideText(kit.reads, at, id)}
+        onDismiss={putAway}
+        dismissLabel="收掉"
       />
       <div className="workspace-convention-body">
         {unreadable !== null

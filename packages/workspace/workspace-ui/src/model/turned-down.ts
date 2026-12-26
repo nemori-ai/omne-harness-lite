@@ -35,6 +35,16 @@ function rowsIn(value: string | null): readonly Row[] {
   }
 }
 
+const FAILED = { kind: 'failed' } as const
+/** One that throws did not answer either. */
+async function answerOf<T>(ask: () => Promise<T>): Promise<T | typeof FAILED> {
+  try {
+    return await ask()
+  } catch {
+    return FAILED
+  }
+}
+
 type Change = (rows: readonly Row[]) => readonly Row[]
 
 /** What a person does not want to be asked again, kept on their account. Until that is read, nothing is known of it. */
@@ -44,8 +54,8 @@ export class TurnedDown {
   #keeper: AccountPreferences | null = null
   #rows: readonly Row[] | null = null
   #changes: readonly Change[] = []
-  #revision = '0'
   #turn: object = {}
+  #person: object = {}
   #stop: () => void = () => undefined
 
   constructor(after: (ms: number, run: () => void) => () => void) {
@@ -55,6 +65,7 @@ export class TurnedDown {
   /** Another person signed in, or whoever keeps it came; null while there is nobody. */
   follow(keeper: AccountPreferences | null): void {
     this.#keeper = keeper
+    this.#person = {}
     this.#rows = null
     this.#changes = []
     void this.#go()
@@ -94,22 +105,23 @@ export class TurnedDown {
     this.#turn = turn
     this.#stop()
     const keeper = this.#keeper
+    const person = this.#person
     if (keeper === null) return
     for (let tries = 0; tries < TRIES; tries += 1) {
-      const read = await keeper.read(NAME)
+      const read = await answerOf(() => keeper.read(NAME))
       if (this.#turn !== turn) return
       if (read.kind === 'failed') break
       this.#rows = rowsIn(read.value)
-      this.#revision = read.revision
       const changes = this.#changes
       this.told.tell()
       if (changes.length === 0) return
       const value = JSON.stringify({ format: FORMAT, rows: this.#now() })
-      const written = await keeper.write(NAME, value, this.#revision)
+      const written = await answerOf(() => keeper.write(NAME, value, read.revision))
+      if (this.#person !== person) return
       if (written.kind === 'written') {
         this.#rows = rowsIn(value)
         this.#changes = this.#changes.filter(change => !changes.includes(change))
-        if (this.#turn === turn) return
+        return
       }
       if (this.#turn !== turn) return
       if (written.kind === 'failed') break

@@ -268,6 +268,28 @@ it('drawn anew in the same tab it is where the person was last, not where they w
   expect(drawn.subject!.place.was).toBe('流程/退货.md')
 })
 
+it('says over the drawing what another wrote at the moment it wrote, until the person has seen it', async () => {
+  const { drawn, render: draw } = drawing()
+  const { fake } = await opened([draw])
+  fake.writing.race = '# 别人的定价'
+  const { files } = drawn.subject!
+  await act(async () => {
+    const version = versionOf('# 定价规则')
+    expect((await files.write('定价规则.md', '# 我的定价', version)).kind).toBe('done')
+  })
+  await idle()
+  expect(told()).toEqual(['同一时刻别人也改了这里的文件，他那一份没有丢。看被盖掉的那一份'])
+  fireEvent.click(screen.getByRole('button', { name: '看被盖掉的那一份' }))
+  await idle()
+  expect(screen.getByRole('group', { name: '被盖掉的那一份' }).textContent).toContain(
+    '# 别人的定价',
+  )
+  expect(drawn.subject!.files).toBe(files)
+  fireEvent.click(screen.getByRole('button', { name: '收掉' }))
+  expect(screen.queryByText(/没有丢/u)).toBeNull()
+  expect(screen.getByText('画出来的样子')).toBeTruthy()
+})
+
 it('says why nothing can be written where the session only reads, and keeps on when the workspace is taken away', async () => {
   const { drawn, render: draw } = drawing()
   const { become } = await opened([draw], { places: [placeOf({ writable: false })] })

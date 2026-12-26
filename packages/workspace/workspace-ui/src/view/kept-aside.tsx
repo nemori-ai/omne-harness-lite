@@ -40,10 +40,11 @@ function KeptText({ id, name, read }: Readonly<{ id: string; name: string; read:
 
 /** What others wrote at the same moment is told of, and can be seen: nobody has to find out later that it went. */
 export function KeptAsides({
+  file,
   aside,
   read,
   ...notice
-}: Readonly<{ aside: readonly KeptAside[]; read: AsideReader }> &
+}: Readonly<{ file: string; aside: readonly KeptAside[]; read: AsideReader }> &
   Pick<InlineNoticeProps, 'onDismiss' | 'dismissLabel'>) {
   const [isSeen, see] = useState(false)
   const [first, ...more] = aside
@@ -60,8 +61,8 @@ export function KeptAsides({
       >
         <p>
           {isOverwritten
-            ? '同一时刻别人也改了这份设置，他那一份没有丢。'
-            : '这份设置上一次改到一半停下过，当时留下的一份另外放着。'}
+            ? `同一时刻别人也改了${file}，他那一份没有丢。`
+            : `${file}上一次改到一半停下过，当时留下的一份另外放着。`}
         </p>
       </InlineNotice>
       {isSeen

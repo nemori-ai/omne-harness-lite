@@ -1,4 +1,3 @@
-import { contentOf } from '@omne-harness/file-view-contract'
 import {
   Button,
   DirectorySearch,
@@ -25,7 +24,7 @@ import type { DraftKeeping } from '../model/draft-keeping.ts'
 import { directoryOf, ROOT } from '../model/file-identity.ts'
 import type { DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
-import { readAside } from '../model/file-saving.ts'
+import { asideText } from '../model/file-saving.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
 import type { FileTrails } from '../model/file-trails.ts'
@@ -370,11 +369,7 @@ function Files({
       conventions,
       open: (root: FileRoot, here: ConventionHere) =>
         void openDirectory(root, here, roots.length > 1),
-      async readAside(at: WatchedInstance, id: string) {
-        const read = await readAside(reads, at, id)
-        const content = read.kind === 'read' ? contentOf(read.bytes) : null
-        return typeof content === 'string' ? content : null
-      },
+      readAside: (at: WatchedInstance, id: string) => asideText(reads, at, id),
     }),
     [conventions, openDirectory, reads, roots],
   )

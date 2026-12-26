@@ -1,3 +1,4 @@
+import { contentOf } from '@omne-harness/file-view-contract'
 import type {
   FileContent,
   SettledSave,
@@ -58,7 +59,7 @@ export type SaveTold = Readonly<{
 }>
 
 /** What was written over, or left by a change that was stopped, by the name it was put away under. */
-export async function readAside(
+async function readAside(
   reads: Pick<FileReads, 'overwritten'>,
   of: FileAt['at'],
   id: string,
@@ -69,6 +70,13 @@ export async function readAside(
   const { version, bytes } = start.value
   const read = await readParts({ from: 0, to: bytes, version }, at)
   return read.kind === 'other-version' ? { kind: 'changed' } : unreadable(read)
+}
+
+/** Null when it cannot be read now, or is no text. */
+export async function asideText(...asked: Parameters<typeof readAside>): Promise<string | null> {
+  const read = await readAside(...asked)
+  const content = read.kind === 'read' ? contentOf(read.bytes) : null
+  return typeof content === 'string' ? content : null
 }
 
 /** How a file is saved. The draft is told that it met another version only once that one was looked at. */
