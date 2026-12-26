@@ -234,7 +234,7 @@ describe('the history digest of judged messages, kept by the message', () => {
     const judged = [user('a', 'one'), user('b', 'two'), user('c', 'three')].map(message =>
       must(judgeModelMessage(message)),
     )
-    const read = vi.spyOn(Object, 'entries')
+    const read = vi.spyOn(Object, 'keys')
     try {
       const first = project(judged)
       expect(project(judged)).toEqual(first)

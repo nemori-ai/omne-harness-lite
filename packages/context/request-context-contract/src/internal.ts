@@ -1,22 +1,17 @@
 import { createHash } from 'node:crypto'
+import { objectText, oncePerLasting } from '@omne-harness/canonical-json/record'
 import { judgeBlockIdentity, type TextContentBlock } from '@omne-harness/content-block'
 import { parseMessageId, type MessageId, type SystemReminderMessage } from '@omne-harness/message'
 export function canonical(value: unknown): string {
   if (value === undefined) return 'null'
   if (value === null || typeof value !== 'object') return JSON.stringify(value)
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
-  return `{${Object.entries(value)
-    .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
-    .join(',')}}`
+  return objectText(value, member => (member === undefined ? undefined : canonical(member)))
 }
 export function digestOfText(text: string): string {
   return createHash('sha256').update(text).digest('base64url')
 }
-export function digest(value: unknown): string {
-  return digestOfText(canonical(value))
-}
+export const digest = oncePerLasting(value => digestOfText(canonical(value)))
 export function adoptionDigest(value: unknown): string {
   return createHash('sha256').update(canonical(value)).digest('hex')
 }

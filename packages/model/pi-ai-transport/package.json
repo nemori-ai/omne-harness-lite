@@ -62,6 +62,7 @@
     "examples": "node --experimental-strip-types examples/local-send.ts"
   },
   "dependencies": {
+    "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/json-text": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",

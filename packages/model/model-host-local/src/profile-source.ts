@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { oncePerLasting } from '@omne-harness/canonical-json/record'
 import type {
   Adoption,
   DurableEvidence,
@@ -56,9 +57,9 @@ function canonicalJson(value: unknown): string {
   }
 }
 
-function digestOf(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex')
-}
+const digestOf = oncePerLasting(value =>
+  createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex'),
+)
 
 /** The adoption of an official profile: its supplier's owner and revision, named by route. */
 export function officialProfileAdoption(definition: ModelProfileDefinition): Adoption {

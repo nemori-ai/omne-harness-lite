@@ -10,6 +10,7 @@ const allowed = new Set([
   '@omne-harness/json-text',
   '@omne-harness/content-block',
   '@omne-harness/prefix-digest',
+  '@omne-harness/canonical-json',
 ])
 
 function isForbidden(name: string): boolean {

@@ -1,5 +1,5 @@
 import { hash } from 'node:crypto'
-import { canonicalRecordText } from '@omne-harness/canonical-json/record'
+import { canonicalRecordText, oncePerLasting } from '@omne-harness/canonical-json/record'
 import type { DurableEvidence } from '@omne-harness/exchange-refs'
 
 export type { DurableEvidence } from '@omne-harness/exchange-refs'
@@ -10,9 +10,7 @@ export function canonicalText(value: unknown): string {
   return canonicalRecordText(value)
 }
 
-export function digestOf(value: unknown): string {
-  return hash('sha256', canonicalText(value), 'hex')
-}
+export const digestOf = oncePerLasting(value => hash('sha256', canonicalText(value), 'hex'))
 
 export type EffectiveArguments = Readonly<{ digest: string }>
 
