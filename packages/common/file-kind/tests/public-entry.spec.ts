@@ -3,9 +3,10 @@ import { expect, it } from 'vitest'
 
 const rootEntry = await import('@omne-harness/file-kind')
 
-it('exports exactly the five questions about a file', () => {
+it('exports the five questions about a file and what is text by its name alone', () => {
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
+    'PLAIN_TEXT',
     'extensionOf',
     'kindOf',
     'labelOf',

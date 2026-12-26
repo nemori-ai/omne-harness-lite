@@ -201,7 +201,12 @@ describe('the six media rows', () => {
           expect(await client['hold-media']({ tenant, ref, holder })).toEqual(held)
           expect(await client['describe-media']({ tenant, ref })).toEqual({
             outcome: 'succeeded',
-            body: { state: 'held', facts, preprocess: { kind: 'not-needed' } },
+            body: {
+              state: 'held',
+              facts,
+              name: 'picture.png',
+              preprocess: { kind: 'not-needed' },
+            },
           })
           const categories = await tree.cli(['asset', 'categories'])
           expect(categories.status, categories.stderr).toBe(0)

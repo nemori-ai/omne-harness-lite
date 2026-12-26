@@ -13,7 +13,8 @@
 | `HeldStays`、`ClaimsOnHeld` | 持有不可逆；持有记录只指向持有中的对象 | 被引用的媒体被清掉 | ME-3 |
 | `LogRefsResolve` | 引用方日志里引用的对象被持有、字节耐久、属于同一租户 | 悬空引用；跨租户引用 | ME-4 |
 | `HandedOwn` | 交给一个租户的引用只指向它自己的对象 | 跨租户泄漏 | ME-5 |
-| `OneLivePerDigest` | 同租户同摘要至多一个活对象 | 同一份字节重复存放 | ME-6 |
+| `OneLivePerContent` | 同租户、同摘要、同媒体类型至多一个活对象 | 同一份字节按同一种类型重复存放 | ME-6 |
+| `HandedAsAsked` | 交出的引用是上传时声明的那种类型 | 按文字上传的一份拿回「不知道是什么」，模型读不了 | ME-15 |
 | `PurgeCompletes` | 标了删除的对象最终删掉，跨进程崩溃也一样 | 空间不归还 | ME-7 |
 
 ## 模型与设计
@@ -24,7 +25,7 @@
 | --- | --- | --- |
 | `Begin` | 开始上传：先写下「上传中」的元数据行 | `begin`（`MediaIndex.insertUploading`） |
 | `WritePart`、`Seal` | 字节存放端口的追加与封口；封口的答复之后字节耐久 | `append` 与 `sealedBytes`（`ByteStore.seal`）；本机存放在 `media-storage-local` |
-| `Commit` | 提交上传：一次元数据事务里进暂存，或并入同租户同摘要的活对象；之后才交出引用 | `commit` 调 `settle`（`MediaIndex.stageOrMerge`；SQL 在 `media-storage-sql`） |
+| `Commit` | 提交上传：一次元数据事务里进暂存，或并入同租户、同摘要、同媒体类型的活对象；之后才交出引用 | `commit` 调 `settle`（`MediaIndex.stageOrMerge`；SQL 在 `media-storage-sql`） |
 | `Abandon` | 放弃上传，或上传期满 | `abandon` 调 `discard`（先标删除，再删） |
 | `Expire` | 暂存期满 | 时钟条件，没有单独的代码：`settle` 写下 `expiresAt`，由下一行的清扫判 |
 | `SweepMark` | 到期清扫：一次带条件的元数据写（仍是暂存、仍已到期） | `sweep`（`MediaIndex.markDeletingIfExpired`） |
@@ -45,9 +46,10 @@
 | `bad-log-before-hold` | 失败 | 引用方先写日志后持有 | `LogRefsResolve` |
 | `bad-row-delete-first` | 失败 | 先删行后删字节 | `BytesHaveRow` |
 | `bad-dedupe-across-tenants` | 失败 | 并入不分租户 | `HandedOwn` |
+| `bad-merge-across-types` | 失败 | 并入不看媒体类型 | `HandedAsAsked` |
 | `bad-hold-skips-tenant` | 失败 | 持有不核租户 | `LogRefsResolve` |
 
-范围：3 个对象、2 个租户、1 个摘要、每租户 1 条输入、至多 1 次崩溃。运行 [run-tlc.sh](run-tlc.sh)：名字以 `bad-` 开头的配置必须以违反结束，其余必须干净结束，脚本按此给出退出码。
+范围：3 个对象、2 个租户、1 个摘要、2 种媒体类型、每租户 1 条输入、至多 1 次崩溃。运行 [run-tlc.sh](run-tlc.sh)：名字以 `bad-` 开头的配置必须以违反结束，其余必须干净结束，脚本按此给出退出码。
 
 ## 抽象与未覆盖
 

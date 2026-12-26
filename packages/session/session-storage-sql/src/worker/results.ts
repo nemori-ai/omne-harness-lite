@@ -29,7 +29,7 @@ export function resultOf(
       return item === undefined ? null : { receipt, item }
     }
     case 'create':
-      return { receipt, state: snapshot }
+      return { receipt }
     case 'startRun':
       return startAnswerOf(command, snapshot, receipt)
     case 'claim':

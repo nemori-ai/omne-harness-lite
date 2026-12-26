@@ -3,12 +3,14 @@ import { pluginProtocol, wantedOf, type PluginProtocol } from '@omne-harness/plu
 import { actingFor, tenantText } from './acting.ts'
 import { createWantedObservation } from './observe-wanted.ts'
 import { operatorRowOperations } from './operator-row-operations.ts'
+import { stockOperations } from './stock-operations.ts'
 import type {
   Asker,
   KeptData,
   OperatorRows,
   PluginReports,
   PluginSource,
+  PluginStock,
   SourcePlugin,
   TargetTenantPrincipals,
 } from './ports.ts'
@@ -20,6 +22,7 @@ export type PluginContributionInput = Readonly<{
   data: KeptData
   /** Absent: this deployment takes no operator row from a plugin, and says so. */
   operatorRows?: OperatorRows
+  stock?: PluginStock
 }>
 
 type Answer<K extends keyof PluginProtocol['operations']> = AnswerOf<
@@ -49,7 +52,7 @@ function loadable(offered: readonly SourcePlugin[]): readonly SourcePlugin[] {
 export function createPluginContribution(
   input: PluginContributionInput,
 ): AccessContribution<PluginProtocol> {
-  const { principals, source, reports, data, operatorRows } = input
+  const { principals, source, reports, data, operatorRows, stock } = input
   const listed = (asker: Asker) =>
     source.list(asker).catch(() => ({ kind: 'unavailable' as const }))
 
@@ -144,6 +147,7 @@ export function createPluginContribution(
         if (done.kind === 'done') return { outcome: 'succeeded', body: done.value }
         return done.kind === 'unknown' ? UNKNOWN : UNAVAILABLE
       },
+      ...stockOperations({ principals, stock }),
       ...operatorRowOperations({ principals, source, operatorRows, listed }),
     },
     observations: { 'observe-wanted': createWantedObservation({ principals, source, reports }) },

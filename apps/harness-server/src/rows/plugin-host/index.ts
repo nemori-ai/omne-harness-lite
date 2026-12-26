@@ -6,6 +6,7 @@ import {
   memberItemId,
   memberSettingItems,
   placedData,
+  stockContract,
 } from '@omne-harness/plugin-host-local'
 import { pluginCategory } from '@omne-harness/plugin-host-local/cordis'
 import { GUEST_TOOL_GATES } from '@omne-harness/tool-host-local'
@@ -14,11 +15,15 @@ import {
   declaredToolGates,
   PERMISSION_DECLARATIONS_POINT,
 } from '../../entry/permission-declarations.ts'
+import { declare } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
+import { isAbsolute } from 'node:path'
+import { z } from 'zod'
 import { defineRow } from '../../row.ts'
 import { officialHosts } from '../plugin-storage/points.ts'
 import { bringOfficialSkills } from '../skills/official-skills.ts'
 import { pluginEffectPorts } from './effect-ports.ts'
+import { SHIPPED_STOCK, stockIn } from './stock-files.ts'
 
 const DECLARED_DEFAULT = GUEST_TOOL_GATES.declared.default
 
@@ -63,6 +68,14 @@ const basePlugin = pluginCategory(pluginEffectPorts, {
     ),
 })
 
+export const pluginHostConfig = z.strictObject({
+  /** Where the plugins this deployment carries for tenants to install are, one directory each. */
+  stockDirectory: z
+    .string()
+    .refine(isAbsolute, 'the directory of the plugins in stock is an absolute path')
+    .default(SHIPPED_STOCK),
+})
+
 /** Plugin on the server. It registers Plugin as a category of the assets, with its point and what it tells of its own. */
 export const pluginHostRow = defineRow({
   row: 'plugin-host',
@@ -77,7 +90,16 @@ export const pluginHostRow = defineRow({
   plugin: {
     name: 'plugin-host',
     inject: [assetCategoriesKey],
-    async apply(ctx: Context) {
+    Config: pluginHostConfig,
+    async apply(ctx: Context, raw: unknown) {
+      const { stockDirectory } = pluginHostConfig.parse(raw ?? {})
+      const logger = ctx.logger('plugin-host')
+      const stocked = await stockIn(stockDirectory, line => logger.warn(line))
+      // Without its point whoever asks for the stock is told that it cannot be read.
+      if (stocked !== null)
+        ctx.inject([dynamisKey], child => {
+          ;(child.get(dynamisKey) as DynamisService).put([declare(stockContract), ...stocked])
+        })
       ctx.plugin(basePlugin)
       await bringOfficialSkills(ctx, 'plugin-official-skills', PLUGIN_SKILLS)
     },

@@ -156,3 +156,16 @@ it.each([
 ])('knows %j for no changes', value => {
   expect(isLineChanges(value)).toBe(false)
 })
+
+it('a line of any length is one line, and the lines put together are the text', () => {
+  const long = ' '.repeat(16 * 1024 * 1024)
+  expect(linesOf(`字\n${long}`).map(({ length }) => length)).toEqual([2, long.length])
+  fc.assert(
+    fc.property(fc.string({ unit: fc.constantFrom('a', '\n', '\r', '字') }), text => {
+      const lines = linesOf(text)
+      expect(lines.join('')).toBe(text)
+      expect(lines.slice(0, -1).every(line => line.indexOf('\n') === line.length - 1)).toBe(true)
+      expect(lines).not.toContain('')
+    }),
+  )
+})

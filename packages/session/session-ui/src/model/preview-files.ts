@@ -2,7 +2,12 @@ import type { FileSource } from '@omne-harness/file-view-contract'
 import type { ReactNode } from 'react'
 
 /** A file to see, what its owner offers for it, such as a way to keep the original, and what it asks the person. */
-export type PreviewFile = Readonly<{ source: FileSource; actions?: ReactNode; ask?: ReactNode }>
+export type PreviewFile = Readonly<{
+  source: FileSource
+  actions?: ReactNode
+  ask?: ReactNode
+  mention?: () => Readonly<{ source: string; identity: string; shown: string }> | null
+}>
 
 /** Makes a source of a file block of a message; null when the block names no file it knows. */
 export type FileSources = Readonly<{
@@ -30,6 +35,10 @@ export type FileViewer = Readonly<{
       Readonly<{ openWeb: (url: string) => void; moved: (to: FileSource) => void }>,
   ) => ReactNode
   drafts: DraftMarks
+  front?: Readonly<{
+    read: () => Readonly<{ identity: string; version: string; isDrafted: boolean }> | null
+    watch: (listener: () => void) => () => void
+  }>
 }>
 
 /** Shows a file in the preview of one session, whoever the file is from; not once a person has left that session. */

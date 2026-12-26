@@ -4,7 +4,7 @@ import type { CallContext, SessionRef } from '@omne-harness/dispatch-contract'
 import { tenantIdSchema } from '@omne-harness/dispatch-contract'
 import { dispatchingKey } from '@omne-harness/dispatch-cordis-contract/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import type { CommitRequestV2, SqlStorage } from '@omne-harness/sql-contract'
+import type { CommitRequestV2, CommitResultV2, SqlStorage } from '@omne-harness/sql-contract'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import {
@@ -25,12 +25,16 @@ const LIMITS = providerConfig('/limits')
 
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value), 'utf8')
 
-type Sizes = Readonly<{ command: number; request: number }>
+type Sizes = Readonly<{ command: number; request: number; answer: number }>
 
-/** One commit by its bytes, as the storage counts them: its largest command and the whole request. */
-const sizesOf = (input: CommitRequestV2): Sizes => ({
+/** One commit by its bytes, as the storage counts them: its largest command, the whole request and what the Session answers. */
+const sizesOf = (input: CommitRequestV2, result: CommitResultV2): Sizes => ({
   command: Math.max(0, ...input.commands.map(bytes)),
   request: bytes(input),
+  answer:
+    'responses' in result
+      ? bytes(result.responses.filter(({ participant }) => participant === 'session'))
+      : 0,
 })
 
 /** Every commit the release storage is asked for from here on, by its bytes. */
@@ -40,9 +44,10 @@ function measuredCommits(tree: ReleaseTree): Sizes[] {
   const commit = storage.commit.bind(storage)
   const sizes: Sizes[] = []
   Object.assign(storage, {
-    commit: (input: CommitRequestV2, options?: Parameters<SqlStorage['commit']>[1]) => {
-      sizes.push(sizesOf(input))
-      return commit(input, options)
+    commit: async (input: CommitRequestV2, options?: Parameters<SqlStorage['commit']>[1]) => {
+      const result = await commit(input, options)
+      sizes.push(sizesOf(input, result))
+      return result
     },
   })
   return sizes
@@ -56,6 +61,7 @@ async function largest(commits: readonly Sizes[], act: () => Promise<unknown>): 
   return {
     command: Math.max(0, ...made.map(sizes => sizes.command)),
     request: Math.max(0, ...made.map(sizes => sizes.request)),
+    answer: Math.max(0, ...made.map(sizes => sizes.answer)),
   }
 }
 
@@ -63,33 +69,28 @@ const share = (value: number, limit: number) => `${String(Math.round((value / li
 
 /** The commits of `kind` measured at `sizes` stay at or under the line of each byte limit. */
 function underTheLine(kind: string, sizes: Sizes): void {
-  const commandLine = Math.floor(LIMITS.maxCommandBytes * LINE)
-  const requestLine = Math.floor(LIMITS.maxRequestBytes * LINE)
-  console.log(
-    `release bytes: ${kind}: command ${String(sizes.command)} ` +
-      `(${share(sizes.command, LIMITS.maxCommandBytes)} of ${String(LIMITS.maxCommandBytes)}), ` +
-      `request ${String(sizes.request)} ` +
-      `(${share(sizes.request, LIMITS.maxRequestBytes)} of ${String(LIMITS.maxRequestBytes)})`,
-  )
   expect(sizes.request, `${kind}: no commit was measured`).toBeGreaterThan(0)
-  const advice =
-    'A create carries the definition of every resident tool twice, so it grows with each ' +
-    'resident tool. Make the commit smaller before raising the limit.'
-  expect(
-    sizes.command,
-    `${kind}: its largest command is ${String(sizes.command)} bytes, over the line ` +
-      `${String(commandLine)} of maxCommandBytes. ${advice}`,
-  ).toBeLessThanOrEqual(commandLine)
-  expect(
-    sizes.request,
-    `${kind}: the request is ${String(sizes.request)} bytes, over the line ` +
-      `${String(requestLine)} of maxRequestBytes. ${advice}`,
-  ).toBeLessThanOrEqual(requestLine)
+  const measured = [
+    ['maxCommandBytes', sizes.command],
+    ['maxRequestBytes', sizes.request],
+    ['maxOperationResponseBytes', sizes.answer],
+  ] as const
+  for (const [limit, size] of measured) {
+    const line = Math.floor(LIMITS[limit] * LINE)
+    console.log(
+      `release bytes: ${kind}: ${limit} ${String(size)} (${share(size, LIMITS[limit])} of ${String(LIMITS[limit])})`,
+    )
+    expect(
+      size,
+      `${kind}: ${String(size)} bytes, over the line ${String(line)} of ${limit}. A create carries the definition ` +
+        'of every resident tool, so it grows with each. Make the commit smaller before raising the limit.',
+    ).toBeLessThanOrEqual(line)
+  }
 }
 
 describe('the bytes of the largest commits on the release tree', () => {
   it(
-    'a create with an initial input and the create of a dispatched child stay under 75% of maxCommandBytes and maxRequestBytes',
+    'a create with an initial input and the create of a dispatched child stay under 75% of each byte limit of a commit',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       await onReleaseTree(

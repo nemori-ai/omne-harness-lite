@@ -2,6 +2,7 @@ import type { FileRange } from '@omne-harness/file-view-contract'
 import type { MediaProtocol } from '@omne-harness/media-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
+import { sizeWords } from './size-words.ts'
 
 export type MediaClient = ClientOf<MediaProtocol>
 type Answer<K extends keyof MediaClient> = MediaClient[K] extends (
@@ -17,9 +18,11 @@ export type Reference = Committed['ref']
 export type DisplayTarget = NonNullable<Parameters<MediaClient['read-media-page']>[0]['target']>
 type Status = Body<'query-upload'>['status']
 
+export type FailedUpload = Readonly<{ kind: 'failed'; reason: string; again?: true }>
+
 export type UploadOutcome =
   | (Committed & Readonly<{ kind: 'committed' }>)
-  | Readonly<{ kind: 'failed'; reason: string; again?: true }>
+  | FailedUpload
   | Readonly<{ kind: 'cancelled' }>
 
 export type UploadInput = Readonly<{
@@ -28,7 +31,8 @@ export type UploadInput = Readonly<{
   /** The name of this upload: the client gives it, and asks by it when an answer is lost. */
   upload: string
   mediaType: string
-  bytes: Uint8Array
+  size: number
+  read: () => Promise<Readonly<{ kind: 'bytes'; bytes: Uint8Array }> | FailedUpload>
   /** The file name, shown with it later; an end that cannot take one gets the upload without it. */
   name?: string
   progress: (sentBytes: number) => void
@@ -63,6 +67,9 @@ function refusal(answer: { outcome: string; body?: unknown }): UploadOutcome {
   return again ? { kind: 'failed', reason: words, again } : failed(words)
 }
 
+const tooLarge = ({ limit }: Readonly<{ limit?: number }>): string =>
+  limit === undefined ? '超过大小上限' : `超过大小上限（最多 ${sizeWords(limit)}）`
+
 // The client throws only before anything is sent: such a call did not leave.
 async function sent<T>(call: () => Promise<T>): Promise<T | typeof NOT_SENT> {
   try {
@@ -95,18 +102,19 @@ function unsettled(answer: Left, status: Uploading, resume: string): Turn | 'ask
 }
 
 async function begin(input: UploadInput) {
-  const { client, tenant, upload, bytes, name } = input
-  const plain = { tenant, upload, mediaType: input.mediaType, bytes: bytes.byteLength }
+  const { client, tenant, upload, size, name } = input
+  const plain = { tenant, upload, mediaType: input.mediaType, bytes: size }
   if (name === undefined || name === '') return sent(() => client['begin-upload'](plain))
   const begun = await sent(() => client['begin-upload']({ ...plain, name }))
   const older = begun.outcome === 'unavailable' || begun.outcome === 'protocol-rejected'
   return older ? sent(() => client['begin-upload'](plain)) : begun
 }
 
-/** Begins, appends part after part and commits; a lost answer is asked for by the upload's name. */
+/** Begins with the size, so what is too large is never read; appends part after part and commits; a lost answer is asked for by the upload's name. */
 export async function uploadMedium(input: UploadInput): Promise<UploadOutcome> {
-  const { client, tenant, upload, bytes } = input
-  const digest = await digestOf(bytes)
+  const { client, tenant, upload } = input
+  let bytes = new Uint8Array()
+  let digest = ''
   let asked = 0
   const where = async (): Promise<Turn> => {
     asked += 1
@@ -139,7 +147,15 @@ export async function uploadMedium(input: UploadInput): Promise<UploadOutcome> {
   let turn: Turn
   if (begun.outcome === 'succeeded') turn = begun.body.status
   else if (begun.outcome === 'unknown') turn = await where()
+  else if (begun.outcome === 'limited') return failed(tooLarge(begun.body))
   else return begun.outcome === 'not-sent' ? LOST : refusal(begun)
+  if (turn.kind === 'uploading') {
+    if (input.cancelled()) return { kind: 'cancelled' }
+    const read = await input.read()
+    if (read.kind === 'failed') return read
+    bytes = new Uint8Array(read.bytes)
+    digest = await digestOf(bytes)
+  }
   while (turn.kind === 'uploading') {
     if (input.cancelled()) return { kind: 'cancelled' }
     const offset = turn.nextSequence * turn.partBytes

@@ -49,6 +49,7 @@ export {
   type PluginRefusal,
   type PluginSpot,
   type OperatorRowView,
+  type StockedPluginView,
   type ReportedPointContract,
 } from './plugin-protocol.ts'
 export {

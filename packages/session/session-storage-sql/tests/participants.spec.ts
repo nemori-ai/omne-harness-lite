@@ -14,6 +14,7 @@ import {
   testingTenant,
 } from '@omne-harness/session-contract/testing'
 import type { RecordedReply } from '@omne-harness/sql-contract'
+import { sessionCommitDigest } from '../src/commit-basis.ts'
 import rawParticipant from '../src/worker/participant.ts'
 import ordinaryBasis from '../src/worker/ordinary-basis.ts'
 import type { ParticipantModule } from '@omne-harness/sql-contract/worker'
@@ -36,7 +37,7 @@ const participant: ParticipantModule = {
       },
     }
     const prepared = ordinaryBasis.execute(
-      { commands: [{ participant: 'session', facts }] },
+      { commandsDigest: sessionCommitDigest([{ participant: 'session', facts }]) },
       transaction,
     )
     return prepared.kind === 'participated' ? rawParticipant.execute(facts, transaction) : prepared
@@ -106,6 +107,7 @@ describe('the ./participants entry', () => {
       'admittedMessageDigest',
       'blobDigest',
       'blobRows',
+      'contentBatches',
       'decodeExecutionBlobsReply',
       'decodeExecutionRecordBlob',
       'decodeExecutionRecordBlobs',
@@ -175,6 +177,7 @@ describe('the ./participants entry', () => {
       './commit-basis.ts',
       '@omne-harness/session-contract',
       './codec.ts',
+      './compact-codec.ts',
       './work-cache.ts',
       './shared-content.ts',
       './session-reply.ts',

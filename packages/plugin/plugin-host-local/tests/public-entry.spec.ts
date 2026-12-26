@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 
 const rootEntry = await import('@omne-harness/plugin-host-local')
 
-it('the root entry exports the two categories, each with its contract and its point, the loading on the server and its two points, the judgment of a category and the reading of the data a member gives, the guest code as the host calls it, and the skills it brings with the release', () => {
+it('the root entry exports the two categories, each with its contract and its point, the loading on the server and its two points, the judgment of a category and the reading of the data a member gives, the guest code as the host calls it, the plugins the deployment keeps in stock, and the skills it brings with the release', () => {
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'EXEMPLARS_POINT',
@@ -15,6 +15,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'PORTS_POINT',
     'SERVER_RUNTIME',
     'SKIN_CATEGORY',
+    'STOCK_POINT',
     'createFailureBook',
     'createKeptContents',
     'createServerSide',
@@ -27,6 +28,7 @@ it('the root entry exports the two categories, each with its contract and its po
     'heldPlugin',
     'heldPlugins',
     'hosted',
+    'installStocked',
     'listedPlugins',
     'memberItemId',
     'memberSettingItems',
@@ -47,6 +49,12 @@ it('the root entry exports the two categories, each with its contract and its po
     'skinBodyContract',
     'skinCategoryDisplay',
     'skinSkinsPoint',
+    'stockContract',
+    'stockEntry',
+    'stockFault',
+    'stockOf',
+    'stockStanding',
+    'stockedAt',
     'targetOf',
   ])
 })

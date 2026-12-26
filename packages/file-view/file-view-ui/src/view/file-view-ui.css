@@ -87,6 +87,21 @@
     display: block;
     max-width: 100%;
   }
+  .omne-media-audio {
+    display: block;
+    width: 100%;
+    margin-block: var(--omne-space-block);
+  }
+  .omne-file-ask-way {
+    display: grid;
+    gap: var(--omne-space-inline);
+    padding-block: var(--omne-space-block);
+  }
+  .omne-file-ask-way > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--omne-space-inline);
+  }
   .omne-media-document {
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);

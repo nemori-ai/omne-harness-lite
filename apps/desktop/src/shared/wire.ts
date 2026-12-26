@@ -12,6 +12,7 @@ import type {
   ProtocolKey,
 } from '@omne-harness/sdk/core'
 import type { LoginCredentials, LoginResult, LogoutResult } from './channel.ts'
+import type { PartAsk } from './media-path.ts'
 
 export const BRIDGE = {
   call: '/bridge/call',
@@ -271,6 +272,7 @@ export const writeLoginStanding = (
       state: string(standing.state),
       ...(standing.note === undefined ? {} : { note: string(standing.note) }),
       protocols: { kind: 'array', items: protocols.map(protocolValue) },
+      playsParts: { kind: 'boolean', value: true },
     }),
   )
 
@@ -282,6 +284,28 @@ export function readLoginStanding(text: string): LoginStandingAnswer | undefined
   const note = textOf(member(value, 'note'))
   const known = STANDING_NOTES.find(item => item === note)
   return known === undefined ? { state: found } : { state: found, note: known }
+}
+
+/** A page may be newer than the forwarding layer: whether that one plays a recording from an address. */
+export function readPlaysParts(text: string): boolean {
+  const plays = member(read(text), 'playsParts')
+  return plays?.kind === 'boolean' && plays.value
+}
+
+export const writePartAsk = ({ id, ask, from, to }: PartAsk): string =>
+  writeJsonText(
+    object({
+      part: object({ id: string(id), ask: string(ask), from: number(from), to: number(to) }),
+    }),
+  )
+
+export function readPartAsk(text: string): PartAsk | undefined {
+  const part = member(read(text), 'part')
+  const [id, ask] = [textOf(member(part, 'id')), textOf(member(part, 'ask'))]
+  const [from, to] = [member(part, 'from'), member(part, 'to')]
+  if (id === undefined || ask === undefined || from?.kind !== 'number' || to?.kind !== 'number')
+    return undefined
+  return { id, ask, from: Number(from.lexeme), to: Number(to.lexeme) }
 }
 
 export function readForwardingProtocols(text: string): readonly ProtocolKey[] | null {

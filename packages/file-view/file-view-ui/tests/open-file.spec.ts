@@ -33,6 +33,7 @@ async function opened(living: LivingFile, desk = deskOf()) {
     source: living.source(),
     shelf: desk.shelf(),
     mostWrites: desk.mostWrites,
+    maxBytes: 1_000_000,
     moved,
   })
   file.want(true)

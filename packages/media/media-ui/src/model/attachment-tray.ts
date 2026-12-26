@@ -1,13 +1,20 @@
+import { bytesAreText, SNIFFED_BYTES } from '@omne-harness/file-view-contract'
 import type { TenantId } from '@omne-harness/public-contract'
 import { DOCUMENT_TYPES } from './document-types.ts'
 import { prepareMedium, type Failed, type Ready } from './prepare.ts'
-import { uploadMedium, type Committed, type MediaClient, type Reference } from './upload.ts'
+import {
+  uploadMedium,
+  type Committed,
+  type FailedUpload,
+  type MediaClient,
+  type Reference,
+} from './upload.ts'
 
 export type PickedFile = Readonly<{
   name: string
   type: string
   size: number
-  read: () => Promise<Uint8Array>
+  read: (upTo?: number) => Promise<Uint8Array>
   /** The file as the browser holds it, when there is one: what a local preview is made of. */
   blob?: Blob
 }>
@@ -73,6 +80,7 @@ export const ACCEPTED_TYPES: readonly string[] = [
   ...DOCUMENT_TYPES,
 ]
 const SOURCE = 'media'
+const UNREADABLE = { kind: 'failed', reason: '这个文件读不出来', again: true } as const
 const NOT_ACCEPTED = '此格式不能作为会话附件'
 const kindOf = (mediaType: string): AttachmentKind =>
   mediaType.startsWith('image/') ? 'image' : mediaType.startsWith('audio/') ? 'voice' : 'file'
@@ -98,22 +106,17 @@ export class AttachmentTray {
 
   add(files: readonly PickedFile[]): void {
     if (this.#disposed) return
-    const added = files.map((file): Attachment => {
-      const accepted = ACCEPTED_TYPES.includes(file.type)
-      return {
-        id: this.#deps.newId(),
-        name: file.name,
-        bytes: file.size,
-        preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
-        state: accepted
-          ? { kind: 'uploading', sent: 0 }
-          : { kind: 'failed', reason: this.#deps.notTaken ?? NOT_ACCEPTED },
-      }
-    })
+    const added = files.map((file): Attachment => ({
+      id: this.#deps.newId(),
+      name: file.name,
+      bytes: file.size,
+      preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
+      state: { kind: 'uploading', sent: 0 },
+    }))
     this.#changed([...this.#items, ...added])
     added.forEach((item, at) => {
       const file = files[at]
-      if (file !== undefined && item.state.kind === 'uploading') void this.#upload(item.id, file)
+      if (file !== undefined) void this.#upload(item.id, file)
     })
   }
 
@@ -159,19 +162,25 @@ export class AttachmentTray {
   async #upload(id: string, file: PickedFile, upload = id): Promise<void> {
     const { client, tenant } = this.#deps
     this.#files.set(id, file)
-    let bytes: Uint8Array
-    try {
-      bytes = await file.read()
-    } catch {
-      this.#set(id, { kind: 'failed', reason: '这个文件读不出来', again: true })
-      return
+    const isTold = ACCEPTED_TYPES.includes(file.type)
+    const refused: FailedUpload = { kind: 'failed', reason: this.#deps.notTaken ?? NOT_ACCEPTED }
+    const read = async (to?: number) => {
+      const bytes = await file.read(to).catch(() => null)
+      if (bytes === null) return UNREADABLE
+      const isText = isTold || bytesAreText(bytes, bytes.byteLength < file.size)
+      return isText ? ({ kind: 'bytes', bytes } as const) : refused
+    }
+    if (!isTold) {
+      const beginning = await read(SNIFFED_BYTES)
+      if (beginning.kind === 'failed') return this.#set(id, beginning)
     }
     const outcome = await uploadMedium({
       client,
       tenant,
       upload,
-      mediaType: file.type,
-      bytes,
+      mediaType: isTold ? file.type : 'text/plain',
+      size: file.size,
+      read: () => read(),
       name: file.name,
       progress: sent => this.#set(id, { kind: 'uploading', sent }),
       cancelled: () => !this.#held(id),

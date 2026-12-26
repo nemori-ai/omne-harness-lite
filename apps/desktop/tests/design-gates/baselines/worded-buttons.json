@@ -73,6 +73,9 @@
     "packages/file-view/file-view-ui/src/view/file-bar.tsx | 在存/保存": {
       "commit": 1
     },
+    "packages/file-view/file-view-ui/src/view/open-with.tsx | {title}": {
+      "choice": 1
+    },
     "packages/file-view/file-view-ui/src/view/two-versions.tsx | {label}": {
       "choice": 1
     },
@@ -144,6 +147,12 @@
     },
     "packages/plugin/plugin-ui/src/view/operator-section.tsx | 同意并装上": {
       "primary": 1
+    },
+    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
+      "name": 1
+    },
+    "packages/plugin/plugin-ui/src/view/stock-section.tsx | {wordOf(plugin)}": {
+      "commit": 1
     },
     "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
       "commit": 1

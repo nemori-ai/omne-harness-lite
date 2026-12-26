@@ -316,7 +316,6 @@ describe('the first create of a tenant over the release rows of the Session path
       expect(created).toEqual({ ok: expect.anything() })
       if (!('ok' in created)) throw new Error('unreachable')
       expect(created.ok.receipt.operation).toBe(operationId('create-release-first'))
-      expect(created.ok.state).toMatchObject({ session: SESSION, lifecycle: 'dormant' })
       await first.shutdown()
 
       const second = await start(base)
@@ -340,14 +339,11 @@ describe('the first create of a tenant over the release rows of the Session path
       expect(creation.initialModelSelection?.name).toBe('anthropic/claude-sonnet-5.6')
       const created = await create(tree, creation, 'coding-first')
       expect(created).toEqual({ ok: expect.anything() })
-      if (!('ok' in created)) throw new Error('unreachable')
-      expect(created.ok.state).toMatchObject({
-        session: sessionId('coding-first'),
-        lifecycle: 'dormant',
-      })
       const codingAccess = { ...access, session: sessionId('coding-first') }
       const read = await faces(tree, 'coordinator').work.readWork(codingAccess)
-      expect(read).toMatchObject({ ok: { lifecycle: 'dormant', tenant: TENANT_A } })
+      expect(read).toMatchObject({
+        ok: { session: sessionId('coding-first'), lifecycle: 'dormant', tenant: TENANT_A },
+      })
       const selection = await faces(tree, 'intake').work.readModelSelection(codingAccess)
       expect(selection).toMatchObject({
         ok: { selection: { name: 'anthropic/claude-sonnet-5.6' } },

@@ -1,6 +1,8 @@
 import { mostWritesOf } from '@omne-harness/file-view-contract'
 import { draftsOf, type DeviceDrafts } from './device-drafts.ts'
 import { DraftShelf, type DraftMarks } from './draft-shelf.ts'
+import { Picks, type DeviceText } from './picks.ts'
+import { Sights } from './sights.ts'
 
 /** A file somewhere on the screen that can be saved. */
 export type SavableFile = Readonly<{ isInSight: () => boolean; save: () => void }>
@@ -16,6 +18,7 @@ export type FileDeskGiven = Readonly<{
   drafts?: DeviceDrafts | undefined
   person?: SignedIn | undefined
   mostWrites?: (() => number) | undefined
+  picks?: DeviceText | undefined
 }>
 
 const NOBODY: SignedIn = { get: () => undefined, subscribe: () => () => undefined }
@@ -24,6 +27,8 @@ const NOBODY: SignedIn = { get: () => undefined, subscribe: () => () => undefine
 export class FileDesk {
   /** How often one press of save may write anew while others keep changing the file. */
   readonly mostWrites: () => number
+  readonly picks: Picks
+  readonly sights = new Sights()
   readonly #device: DeviceDrafts | undefined
   readonly #person: SignedIn
   readonly #shelves = new Map<string | undefined, DraftShelf>()
@@ -33,10 +38,12 @@ export class FileDesk {
     drafts,
     person = NOBODY,
     mostWrites = () => mostWritesOf(undefined),
+    picks,
   }: FileDeskGiven = {}) {
     this.#device = drafts
     this.#person = person
     this.mostWrites = mostWrites
+    this.picks = new Picks(picks)
   }
 
   readonly shelf = (): DraftShelf => {

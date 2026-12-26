@@ -1,5 +1,6 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import { readWhole, type MediaClient, type Reference } from './upload.ts'
+import { sizeWords } from './size-words.ts'
 
 /** Where the host writes a file a page at a time; each step throws with its reason when it fails. */
 export type SaveSink = Readonly<{
@@ -38,13 +39,6 @@ const NOT_SENT = { outcome: 'not-sent' } as const
 const MISMATCH = '取回的内容与交付的版本对不上'
 const failed = (reason: string, again = true): Retrieved => ({ kind: 'failed', reason, again })
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
-function sizeWords(bytes: number): string {
-  if (bytes < 1024) return `${String(bytes)} B`
-  const [unit, size] =
-    bytes < 1024 ** 2 ? ['KB', 1024] : bytes < 1024 ** 3 ? ['MB', 1024 ** 2] : ['GB', 1024 ** 3]
-  return `${(bytes / size).toFixed(1)} ${unit}`
-}
 
 /** Writes the original page by page; whatever stops it removes what was written. */
 async function streamed(input: RetrieveInput, sink: SaveSink, size: number): Promise<Retrieved> {

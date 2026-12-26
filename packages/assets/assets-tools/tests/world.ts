@@ -26,6 +26,7 @@ import {
   type HeldSetting,
   type HeldSettings,
   type Placed,
+  type PluginStock,
   type SettingWritten,
 } from '@omne-harness/assets-tools'
 import { readJsonText, writeJsonText } from '@omne-harness/json-text'
@@ -461,6 +462,7 @@ export type World = ReturnType<typeof services> & {
   settings: SettingsScript
   kept: KeptScript
   exemplars?: Map<string, PackageReader>
+  stock?: PluginStock
 }
 
 /** The settings of the held assets as the tenant layer answers them; a write changes the item it names. */
@@ -633,6 +635,7 @@ export function bound(w: World) {
     settings: () => (w.settings.face === 'absent' ? undefined : settingsFace(w.settings)),
     pluginData: () => (w.kept.face === 'absent' ? undefined : keptFace(w.kept)),
     exemplar: name => w.exemplars?.get(name),
+    stock: () => w.stock,
     revision: () => w.revision,
   }
   const execution = attachExtensionsSource(scope(), source)

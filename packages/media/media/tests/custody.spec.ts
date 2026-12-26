@@ -84,6 +84,38 @@ describe('a product a referrer puts', () => {
     expect(await w.liveKeys()).toEqual([product.ref.key])
   })
 
+  it.each([
+    ['delivered first', true],
+    ['uploaded first', false],
+  ])(
+    'the same bytes under another type are another medium, each of its own type (%s)',
+    async (_, first) => {
+      const w = world()
+      const bytes = new TextEncoder().encode('{"type":"excalidraw"}')
+      const deliver = async () =>
+        ok(
+          await w.media.custody.put({
+            tenant: T1,
+            mediaType: 'application/octet-stream',
+            bytes: chunks(bytes),
+            holder: holder('call-1'),
+          }),
+        ).ref
+      let ups = 0
+      const upload = async () =>
+        (await w.staged(T1, `up-${String((ups += 1))}`, bytes, 'text/plain')).ref
+      const before = first ? await deliver() : await upload()
+      const [delivered, uploaded] = first ? [before, await upload()] : [await deliver(), before]
+      expect([delivered.mediaType, uploaded.mediaType]).toEqual([
+        'application/octet-stream',
+        'text/plain',
+      ])
+      expect(await w.liveKeys()).toHaveLength(2)
+      expect([(await deliver()).key, (await upload()).key]).toEqual([delivered.key, uploaded.key])
+      expect(await w.liveKeys()).toHaveLength(2)
+    },
+  )
+
   it('takes a video and puts it in a file block', async () => {
     const w = world()
     const video = ok(

@@ -352,6 +352,13 @@ describe('defineKeyedPoint', () => {
       subject: holdingCodec,
     })
     expect(bare.contract.key).toBe('the key the host shows')
+    const told = definePoint<Session>({
+      title: 'test',
+      name: 'session.head',
+      subject: sessionCodec,
+      trial: 'Open the settings.',
+    })
+    expect(told.contract.trial).toBe('Open the settings.')
   })
 
   it('throws when one module declares the same point twice', async () => {

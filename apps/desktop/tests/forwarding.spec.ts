@@ -285,6 +285,7 @@ describe('登录状态', () => {
         { name: 'identity', major: 1 },
         { name: 'session', major: 1 },
       ],
+      playsParts: true,
     })
   })
 

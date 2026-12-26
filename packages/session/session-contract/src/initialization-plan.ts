@@ -34,9 +34,38 @@ export function canonicalInitializationValue(value: unknown): unknown {
   )
 }
 
+const isPlain = (value: object): boolean => {
+  const prototype: unknown = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
+const isObject = (value: unknown): value is object => typeof value === 'object' && value !== null
+
+/** Whether two JSON values are the same member by member. False says nothing: they may still have one canonical text. */
+function alike(left: unknown, right: unknown): boolean {
+  if (!isObject(left) || !isObject(right)) return left === right && left !== undefined
+  if (Array.isArray(left)) return Array.isArray(right) && alikeItems(left, right)
+  return isPlain(left) && isPlain(right) && alikeMembers(left, right)
+}
+
+const alikeItems = (left: readonly unknown[], right: readonly unknown[]): boolean =>
+  left.length === right.length && left.every((item, index) => alike(item, right[index]))
+
+function alikeMembers(left: object, right: object): boolean {
+  const members = Object.entries(left)
+  return (
+    members.length === Object.keys(right).length &&
+    members.every(
+      ([key, held]) =>
+        Object.hasOwn(right, key) && alike(held, (right as Record<string, unknown>)[key]),
+    )
+  )
+}
+
 export const sameInitializationValue = (left: unknown, right: unknown): boolean =>
+  alike(left, right) ||
   canonicalText(canonicalInitializationValue(left)) ===
-  canonicalText(canonicalInitializationValue(right))
+    canonicalText(canonicalInitializationValue(right))
 
 export const initializationKey = (item: Readonly<{ owner: string; item: string }>): string =>
   JSON.stringify([item.owner, item.item])

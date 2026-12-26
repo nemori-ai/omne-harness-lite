@@ -5,7 +5,7 @@ const MANIFEST = JSON.stringify(
     schema: 1,
     name: 'picture-dropbox',
     summary:
-      'A page that uploads a picture through media/v1 and keeps its reference for a tool that returns the image block.',
+      'A page that uploads a picture through media/v1 and keeps its reference for a tool that returns the image block, and a view of .pictures files.',
     client: {
       needs: ['media/v1', 'picture-dropbox/v1'],
       members: [
@@ -24,6 +24,14 @@ const MANIFEST = JSON.stringify(
           title: '图片的画法',
           module: 'page.js',
           export: 'callPicture',
+        },
+        {
+          point: 'file-view.views',
+          key: '.pictures',
+          id: 'picture-list',
+          title: '图片清单',
+          module: 'page.js',
+          export: 'pictureList',
         },
       ],
     },
@@ -101,6 +109,17 @@ const PAGE_JS = [
   '',
   'export const callPicture = ({ React }) => ({ subject }) =>',
   '  React.createElement("p", null, "Picture block: " + subject.content.kind)',
+  '',
+  'export const pictureList = ({ React }) => ({',
+  '  id: "picture-list",',
+  '  title: "图片清单",',
+  '  render: ({ subject }) => {',
+  '    const names = JSON.parse(new TextDecoder().decode(subject.bytes))',
+  '    if (!Array.isArray(names)) throw new Error("这个文件里没有清单")',
+  '    return React.createElement("ul", null, names.map((name, at) =>',
+  '      React.createElement("li", { key: at }, String(name))))',
+  '  },',
+  '})',
 ].join('\n')
 
 const PROTOCOL_JS = [

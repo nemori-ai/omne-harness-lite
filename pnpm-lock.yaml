@@ -879,6 +879,9 @@ importers:
       '@electron/fuses':
         specifier: 'catalog:'
         version: 2.1.3
+      '@omne-harness/file-view-contract':
+        specifier: workspace:*
+        version: link:../../packages/file-view/file-view-contract
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.64.1
@@ -1698,6 +1701,9 @@ importers:
       '@omne-harness/workspace-local':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-local
+      '@omne-harness/workspace-mention-source':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-mention-source
       '@omne-harness/workspace-protocol':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-protocol
@@ -5599,6 +5605,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -10012,6 +10021,9 @@ importers:
       '@omne-harness/permissions':
         specifier: workspace:*
         version: link:../../assets/permissions
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -11997,6 +12009,31 @@ importers:
       '@omne-harness/workspace-filesystem':
         specifier: workspace:*
         version: link:../workspace-filesystem
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/workspace/workspace-mention-source:
+    dependencies:
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../../session/session-contract
+      '@omne-harness/session-cordis-contract':
+        specifier: workspace:*
+        version: link:../../session/session-cordis-contract
+      '@omne-harness/workspace-contract':
+        specifier: workspace:*
+        version: link:../workspace-contract
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

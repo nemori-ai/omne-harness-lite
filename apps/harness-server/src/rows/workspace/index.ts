@@ -31,6 +31,11 @@ import {
   workspaceOutsideFilesSettings,
 } from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
+import { sessionMentionSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  WORKSPACE_MENTION_SOURCE,
+  workspaceMentionSource,
+} from '@omne-harness/workspace-mention-source'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { hostSetAside } from '../execution-host/offers.ts'
@@ -137,6 +142,12 @@ export const workspaceRow = defineRow({
         SettingDefinitionsSchema.parse(fileSavingSettings),
       ),
     )
+    ctx.inject([sessionMentionSourcesKey], child => {
+      child.sessionMentionSources.register(
+        WORKSPACE_MENTION_SOURCE,
+        workspaceMentionSource(() => child.get(workspaceContentsKey, false)),
+      )
+    })
     ctx.inject([workspaceTypesKey], child => {
       child.workspaceTypes.contribute(new DirectoryType())
       child.workspaceTypes.contribute(new GitType())

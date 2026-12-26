@@ -3,7 +3,9 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import type { LogoutResult } from '../shared/channel.ts'
 import { answerPageFile, type PageFileReader } from '../shared/page-files.ts'
 import { PAGE_BUNDLES } from '../shared/page-bundle-path.ts'
+import { MEDIA, type PartAsk } from '../shared/media-path.ts'
 import { PLUGIN_FILES } from '../shared/plugin-path.ts'
+import { mediaRoutes } from './media.ts'
 import { pageBundleFileAt } from './page-bundles.ts'
 import { pluginFileAt } from './plugin-files.ts'
 import {
@@ -15,6 +17,7 @@ import {
   readDetach,
   writeLoginStanding,
   writePageEvent,
+  writePartAsk,
   writeReport,
   writeResult,
   type Attach,
@@ -51,13 +54,13 @@ const BASE_HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'n
 const text = (status: number, body: string, type = 'text/plain'): Response =>
   new Response(body, { status, headers: { 'content-type': type, ...BASE_HEADERS } })
 
-const isJson = (contentType: string | undefined): boolean =>
-  contentType?.split(';')[0]?.trim() === 'application/json'
+const typeOf = (contentType: string | undefined): string | undefined =>
+  contentType?.split(';')[0]?.trim()
 
 class TooLarge extends Error {}
 
-async function bodyText(request: Request): Promise<string> {
-  if (request.body === null) return ''
+async function bodyBytes(request: Request, most: number): Promise<Uint8Array> {
+  if (request.body === null) return new Uint8Array()
   const chunks: Uint8Array[] = []
   let size = 0
   const reader = request.body.getReader()
@@ -65,14 +68,17 @@ async function bodyText(request: Request): Promise<string> {
     const { done, value } = await reader.read()
     if (done) break
     size += value.byteLength
-    if (size > WIRE_LIMITS.maxBytes) {
+    if (size > most) {
       void reader.cancel().catch(() => {})
       throw new TooLarge()
     }
     chunks.push(value)
   }
-  return Buffer.concat(chunks).toString('utf8')
+  return Buffer.concat(chunks)
 }
+
+const bodyText = async (request: Request): Promise<string> =>
+  Buffer.from(await bodyBytes(request, WIRE_LIMITS.maxBytes)).toString('utf8')
 
 type EventStream = {
   readonly response: Response
@@ -156,6 +162,7 @@ function pageObservations(
   rules: ForwardingRules,
   open: Set<EventStream>,
   log: (line: string) => void,
+  left: (page: string) => void,
 ) {
   const pages = new Map<string, PageStream>()
 
@@ -168,7 +175,9 @@ function pageObservations(
       if (entry.observations.size > 0)
         log(`page stream closed with ${entry.observations.size} observation(s) on it`)
       for (const observation of entry.observations.values()) observation.controller.abort()
-      if (pages.get(page) === entry) pages.delete(page)
+      if (pages.get(page) !== entry) return
+      pages.delete(page)
+      left(page)
     })
     pages.set(page, entry)
     return entry.stream.response
@@ -240,6 +249,12 @@ function pageObservations(
   })
 
   return {
+    ask(page: string, ask: PartAsk): boolean {
+      const stream = pages.get(page)?.stream
+      if (stream === undefined) return false
+      void stream.send(writePartAsk(ask))
+      return true
+    },
     /** The observations opened with this login end now, on every page: they do not outlive it. */
     endFor(login: CookieLogin): void {
       for (const entry of pages.values())
@@ -252,6 +267,9 @@ function pageObservations(
 const jsonBody = (c: Context<Env>, body: string): Response =>
   c.body(body, 200, { 'content-type': 'application/json', ...BASE_HEADERS })
 
+const typeFor = (path: string): string =>
+  path.startsWith(MEDIA) ? 'application/octet-stream' : 'application/json'
+
 type Log = (line: string) => void
 type Observations = ReturnType<typeof pageObservations>
 
@@ -261,7 +279,10 @@ function guardBridge(app: Hono<Env>, log: Log): void {
     if (c.req.method === 'POST') {
       // This check stops another origin. `SameSite` does not: it ignores the port.
       const origin = c.req.header('origin')
-      if (origin !== new URL(c.req.url).origin || !isJson(c.req.header('content-type'))) {
+      if (
+        origin !== new URL(c.req.url).origin ||
+        typeOf(c.req.header('content-type')) !== typeFor(c.req.path)
+      ) {
         log(`refused POST ${c.req.path}: origin=${origin ?? ''}`)
         return text(403, 'forbidden')
       }
@@ -422,7 +443,8 @@ export function createForwarding(options: ForwardingOptions): Forwarding {
   const app = new Hono<Env>()
 
   guardBridge(app, log)
-  const observations = pageObservations(app, rules, open, log)
+  const observations = pageObservations(app, rules, open, log, page => media.pageLeft(page))
+  const media = mediaRoutes(app, { ask: observations.ask, readBody: bodyBytes })
   callRoute(app, rules)
   loginRoutes(app, rules, observations)
   standingRoute(app, rules, observations)

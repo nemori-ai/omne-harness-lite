@@ -4,7 +4,7 @@ import {
   sessionLookupCommands,
 } from './commit-basis.ts'
 import { createHash, randomUUID } from 'node:crypto'
-import { tenantEquals } from '@omne-harness/legal-identity'
+import { tenantCodec, tenantEquals } from '@omne-harness/legal-identity'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   childRecorded,
@@ -37,6 +37,7 @@ import {
   type SqlIdentity,
 } from '@omne-harness/sql-contract'
 import { blobDigest, canonicalText, decodeValue, encodeValue } from './codec.ts'
+import { encodeCompact } from './compact-codec.ts'
 import { OWNER } from './cursor.ts'
 import {
   SESSION_PARTICIPANT,
@@ -63,6 +64,7 @@ import type {
   SessionProtectedCommit,
 } from './protected-basis.ts'
 import type { DomainRef } from '@omne-harness/sql-contract'
+import { handAhead, type HandedCommand } from './handed-command.ts'
 import { handOver, type Handed } from './related-handover.ts'
 
 export type Expected = Readonly<{ operation: SessionOperationId; digest: string }>
@@ -367,6 +369,47 @@ export async function withCommitTime<P>(
   return { ...command, facts: { ...command.facts, at } }
 }
 
+const tooLarge = (result: CommitResultV2 | undefined): boolean =>
+  result?.kind === 'rejected_before_accept' && result.reason === 'command_limit'
+
+// What a creation adopts grows with the tools an Agent holds; every other command keeps to the bounds of its intake.
+function isGrowing({ participant, facts }: FactCommandV2): boolean {
+  if (participant !== SESSION_PARTICIPANT || facts['intent'] !== 'command') return false
+  const { kind } = facts['command'] as Readonly<{ kind?: JsonValue }>
+  return kind === 'create' || kind === 'completeInitialization'
+}
+
+const named = (
+  commands: readonly FactCommandV2[],
+  handed: HandedCommand,
+): readonly FactCommandV2[] =>
+  commands.map(command => (isGrowing(command) ? handed.command : command))
+
+async function handedOver<P>(
+  context: Context<P>,
+  domain: TenantDomainRef,
+  commands: readonly FactCommandV2[],
+): Promise<HandedCommand | null> {
+  const command = commands.find(isGrowing)
+  const tenant = tenantCodec.parse(domain.text)
+  if (command === undefined || !tenant.ok) return null
+  const { storage, combination } = context.options
+  return handAhead({ tenant: tenant.value, text: domain.text }, command, async facts => {
+    const key = `handed#${randomUUID()}`
+    const identity: SqlIdentity = {
+      ...identityOf(domain, 'session.handed-command', key),
+      recall: 'never',
+    }
+    const answer = await storage.commit({ identity, ...combination, commands: [facts] })
+    return answer.kind === 'committed'
+  })
+}
+
+type Attempted = Readonly<{
+  settled: Outcome<unknown, SessionFailure>
+  result?: CommitResultV2
+}>
+
 export async function commitFacts<P>(
   context: Context<P>,
   domain: TenantDomainRef,
@@ -376,6 +419,25 @@ export async function commitFacts<P>(
   mark: Recall = markRecovered,
   submit?: Submit,
 ): Promise<Outcome<unknown, SessionFailure>> {
+  const send = (sent: readonly FactCommandV2[]) =>
+    attempted(context, domain, session, expected, sent, mark, submit)
+  const whole = await send(commands)
+  const handed = tooLarge(whole.result) ? await handedOver(context, domain, commands) : null
+  if (handed === null) return whole.settled
+  const { settled, result } = await send(named(commands, handed))
+  if (result?.kind !== 'unknown') await handed.discard()
+  return settled
+}
+
+async function attempted<P>(
+  context: Context<P>,
+  domain: TenantDomainRef,
+  session: string,
+  expected: Expected,
+  commands: readonly FactCommandV2[],
+  mark: Recall,
+  submit?: Submit,
+): Promise<Attempted> {
   const { operation } = expected
   const { storage } = context.options
   const { generations } = context
@@ -388,11 +450,11 @@ export async function commitFacts<P>(
       submission = ordinaryOf(context, commands)
     } else {
       const slot = await generationFrom(context, domain, session, expected, attempt, mark)
-      if (slot.kind === 'answered') return slot.answer
+      if (slot.kind === 'answered') return { settled: slot.answer }
       const asked = await submit()
       if ('failure' in asked) {
         const again = await generationFrom(context, domain, session, expected, slot.attempt, mark)
-        return again.kind === 'answered' ? again.answer : asked
+        return { settled: again.kind === 'answered' ? again.answer : asked }
       }
       attempt = slot.attempt
       identity = slot.identity
@@ -414,7 +476,7 @@ export async function commitFacts<P>(
     else if (result.kind === 'identity_conflict')
       saw(generations, key, attempt, result.existing.kind)
     const settled = fromResult(result, expected, mark)
-    if (settled !== 'next-attempt') return settled
+    if (settled !== 'next-attempt') return { settled, result }
   }
 }
 
@@ -490,7 +552,7 @@ async function recordedByParent<P>(
 ): Promise<Outcome<unknown, SessionFailure>> {
   const record = command.kind === 'create' ? childRecorded(command.input) : null
   if (record === null) return settled
-  const facts = sessionFacts({ intent: 'child-record', command: encodeValue(command) })
+  const facts = sessionFacts({ intent: 'child-record', command: encodeCompact(command) })
   const done = await commitFacts(
     context,
     there,

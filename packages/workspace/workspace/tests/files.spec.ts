@@ -99,12 +99,12 @@ describe('what is asked of the contents', () => {
     expect(asked).toEqual([
       ['list', place, { limit: FILE_PAGES.entries }],
       ['look', place],
-      ['read', place, { from: 0, bytes: FILE_PAGES.partBytes }],
+      ['read', place, { from: 0, bytes: FILE_PAGES.partBytes }, undefined],
       ['find', place, { pattern, limit: FILE_PAGES.hits }],
       ['list', place, { after: 'b', limit: 3 }],
       ['list', place, { limit: FILE_PAGES.entries }],
-      ['read', place, { from: 5, bytes: 7 }],
-      ['read', place, { from: 0, bytes: FILE_PAGES.partBytes }],
+      ['read', place, { from: 5, bytes: 7 }, undefined],
+      ['read', place, { from: 0, bytes: FILE_PAGES.partBytes }, undefined],
       ['find', place, { pattern, everything: true, limit: 2 }],
     ])
   })

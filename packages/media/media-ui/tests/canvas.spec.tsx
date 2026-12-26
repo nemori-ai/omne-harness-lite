@@ -150,7 +150,7 @@ describe('纸上的媒体对象', () => {
     )
     await settle()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
-    expect(lines.map(line => line.textContent)).toEqual(['PDF 文档 · 2.0 KB', '2 秒 · 62.5 KB'])
+    expect(lines.map(line => line.textContent)).toEqual(['PDF 文档2.0 KB', '2 秒 · 62.5 KB'])
     expect(reads(media)).toEqual([])
   })
 
@@ -214,7 +214,7 @@ describe('纸上的媒体对象', () => {
       ['pile', true],
       ['search', false],
     ])
-    expect(objects[2]?.textContent).toBe('图片 · 10 B')
+    expect(objects[2]?.textContent).toBe('图片10 B')
     expect(reads(media)).toHaveLength(2)
   })
 })
@@ -245,10 +245,11 @@ describe('拖到纸上的文件', () => {
     const { placed, done, subject } = ports()
     const files = [
       png('a.png', [1, 2, 3]),
-      new File(['hi'], 'archive.zip', { type: 'application/zip' }),
+      new File([Uint8Array.of(0x50, 0x4b, 3, 4, 20, 0)], 'archive.zip', {
+        type: 'application/zip',
+      }),
     ]
     render(<>{handed(shell, subject(files))}</>)
-    expect(screen.getByText('这类文件放不到纸上')).not.toBeNull()
     expect(done()).toBe(0)
     await settle()
     const committed = media.calls.find(call => call.operation === 'commit-upload')
@@ -351,7 +352,7 @@ describe('拖到纸上的文件', () => {
     const { placed, done, subject } = ports()
     render(<>{handed(shell, subject([png('big.png', [1, 2, 3])]))}</>)
     await settle()
-    expect(screen.getByText('超过大小上限')).not.toBeNull()
+    expect(screen.getByText('超过大小上限（最多 2 B）')).not.toBeNull()
     expect(placed).toEqual([])
     expect(done()).toBe(1)
   })

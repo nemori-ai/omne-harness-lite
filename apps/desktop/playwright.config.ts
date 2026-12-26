@@ -6,6 +6,7 @@ import type { Target } from './e2e/desktop.ts'
 export default defineConfig<{ target: Target }>({
   testDir: 'e2e',
   testMatch: '*.spec.ts',
+  testIgnore: 'stock/**',
   globalSetup: './e2e/global-setup.ts',
   // One app at a time: each launch is heavy, and two would share one server's state.
   workers: 1,

@@ -3,5 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2024"]
   },
-  "include": ["e2e/**/*.ts", "playwright.config.ts", "src/build-profile.d.ts"]
+  "include": [
+    "e2e/**/*.ts",
+    "playwright.config.ts",
+    "playwright.stock.config.ts",
+    "src/build-profile.d.ts"
+  ]
 }

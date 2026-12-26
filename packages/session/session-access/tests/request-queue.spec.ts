@@ -45,6 +45,28 @@ describe('enqueue, same identity and same content', () => {
     expect(enqueue(decided.queue, candidate('a'), LIMIT).kind).toBe('conflict')
   })
 
+  it('keeps what the words point at, and the same words that point elsewhere are a conflict', () => {
+    const mention = (identity: string) =>
+      [
+        {
+          source: 's',
+          identity,
+          version: null,
+          shown: 'x',
+          by: 'interface',
+          at: null,
+          isDrafted: false,
+        },
+      ] as const
+    const decided = enqueue(EMPTY_QUEUE, candidate('a', { mentions: mention('1') }), LIMIT)
+    if (decided.kind !== 'appended') throw new Error(decided.kind)
+    expect(decided.request.mentions).toEqual(mention('1'))
+    const again = (over: object) => enqueue(decided.queue, candidate('a', over), LIMIT).kind
+    expect(again({ mentions: mention('1') })).toBe('same')
+    expect(again({ mentions: mention('2') })).toBe('conflict')
+    expect(again({})).toBe('conflict')
+  })
+
   it('appends a request that is not queued to the tail of its session with the next number', () => {
     const queue = queueOf(candidate('a'))
     const decided = enqueue(queue, candidate('b'), LIMIT)

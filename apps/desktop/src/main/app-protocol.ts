@@ -3,6 +3,7 @@ import { PortClosedError, type PortFetch } from '@electron-webhost/port-fetch'
 import { answerIsolated, ISOLATED_SCHEME } from '../shared/isolated-page.ts'
 import { APP_ORIGIN, APP_SCHEME, INTERNAL_ORIGIN, toInternalUrl } from './app-url.ts'
 import type { CookieJar } from './cookie-jar.ts'
+import { WINDOW_STAMP } from '../shared/window-stamp.ts'
 import type { Logger } from './log.ts'
 import {
   REQUEST_STAMP,
@@ -19,7 +20,12 @@ export interface AppProtocolSession {
     onBeforeSendHeaders(
       filter: { urls: string[] },
       listener: (
-        details: { id: number; resourceType?: string; requestHeaders: RequestHeaders },
+        details: {
+          id: number
+          resourceType?: string
+          webContentsId?: number
+          requestHeaders: RequestHeaders
+        },
         next: (response: { requestHeaders: RequestHeaders }) => void,
       ) => void,
     ): void
@@ -55,7 +61,7 @@ const refuse = (status: number, body: string): Response =>
 
 type Pending = Map<string, { controller: AbortController; mainDocument: boolean }>
 
-/** Stamps each app request with its network id, so the handler finds its cancellation. */
+/** Stamps each app request with its network id, so the handler finds its cancellation, and with the window it is of. */
 function trackRequests(session: AppProtocolSession, prefix: string): Pending {
   const pending: Pending = new Map()
   session.webRequest.onBeforeSendHeaders({ urls: [`${APP_ORIGIN}/*`] }, (details, next) => {
@@ -67,8 +73,10 @@ function trackRequests(session: AppProtocolSession, prefix: string): Pending {
       })
     const requestHeaders: RequestHeaders = {}
     for (const [name, value] of Object.entries(details.requestHeaders))
-      if (name.toLowerCase() !== REQUEST_STAMP) requestHeaders[name] = value
+      if (![REQUEST_STAMP, WINDOW_STAMP].includes(name.toLowerCase())) requestHeaders[name] = value
     requestHeaders[REQUEST_STAMP] = key
+    if (details.webContentsId !== undefined)
+      requestHeaders[WINDOW_STAMP] = String(details.webContentsId)
     next({ requestHeaders })
   })
   session.webRequest.onErrorOccurred(({ id }) => {

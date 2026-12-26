@@ -15,10 +15,12 @@ export type {
   PluginFailure,
   PluginReports,
   PluginSource,
+  PluginStock,
   ReportedClient,
   RowChange,
   SourceFile,
   SourcePlugin,
   SourceRead,
+  StockAnswer,
   TargetTenantPrincipals,
 } from './ports.ts'

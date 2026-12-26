@@ -617,10 +617,27 @@ export {
 export { originalModelRows } from './model-originals.ts'
 
 export {
+  MENTION_LIMITS,
+  type CheckMention,
+  type HeldMention,
+  type Mention,
+  type MentionCheck,
+  type MentionChecks,
+  mentionProblem,
+  type MentionRefusal,
+  type MentionSpan,
+  type MentionText,
+  quotedName,
+  settleMentions,
+  type SettledMentions,
+} from './mentions.ts'
+
+export {
   checkedResolver,
   createUtteranceResolverRegistry,
   type OperationAsked,
   type OperationRequest,
+  type PointedAt,
   type Resolution,
   type SenderView,
   type Utterance,
