@@ -1015,6 +1015,8 @@ system
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
       session.mention-open  [keyed-one]
+        media.delivered
+          media-ui#1  [effective]
         workspace
           workspace-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]

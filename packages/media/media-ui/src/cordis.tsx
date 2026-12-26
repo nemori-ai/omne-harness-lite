@@ -12,6 +12,12 @@ import {
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { useMemo, type ReactNode } from 'react'
 import type { Drafts } from './model/attachment-tray.ts'
+import {
+  DELIVERED,
+  deliveredOpener,
+  type FilePlace,
+  type MentionOpenSink,
+} from './model/delivered-opener.ts'
 import type { Pointing } from './model/dropped-files.ts'
 import { MEDIA_OBJECT, type PlacedReference, type Placing } from './model/files-intake.ts'
 import { createPictureIntake, type PictureIntake } from './model/picture-intake.ts'
@@ -80,6 +86,8 @@ export type MediaUiOptions = Readonly<{
   drafts?: ServiceKey<Drafts>
   pointing?: ServiceKey<Pointing>
   pathOf?: (file: File) => string | null
+  place?: ServiceKey<FilePlace>
+  mentionOpen?: MentionOpenSink
   holding?: KeyedPointSink<Readonly<{ category: string; name: string }>>
   assets?: ServiceKey<AssetPort & ConverterList>
   canvasElement?: RenderPointSink<MediaCanvasElementSubject>
@@ -113,13 +121,16 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
       intake: needPoint(options.drafts, { optional: true }),
       assets: needPoint(options.assets, { optional: true }),
       pointing: needPoint(options.pointing, { optional: true }),
+      place: needPoint(options.place, { optional: true }),
     },
-    apply(shell, { media: client, intake, assets, pointing }, provide) {
+    apply(shell, { media: client, intake, assets, pointing, place }, provide) {
       for (const part of mediaParts) part.declare(shell)
       const pictures = createPictureIntake({ client, newId: () => crypto.randomUUID() })
       provide(mediaPictureIntakeKey, pictures.intake)
       const { saveFile, previewMaxBytes } = options
-      provide(mediaFileSourcesKey, fileSources({ client, saveFile, previewMaxBytes }))
+      const sources = fileSources({ client, saveFile, previewMaxBytes })
+      provide(mediaFileSourcesKey, sources)
+      options.mentionOpen?.put(shell, DELIVERED, deliveredOpener(client, sources, place.get))
       const drafts = () => intake.get() ?? null
       const points = () => pointing.get() ?? null
       options.composerAttachments?.contribute(shell, {

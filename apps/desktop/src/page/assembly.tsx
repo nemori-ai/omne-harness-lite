@@ -528,6 +528,8 @@ function pageModules(
       block: sessionBlockRender,
       drafts: sessionComposerIntakeKey,
       pointing: sessionPointingKey,
+      place: sessionPreviewKey,
+      mentionOpen: sessionMentionOpen,
       ...filePaths(),
       holding: assetsHolding,
       assets: assetGovernanceKey,
