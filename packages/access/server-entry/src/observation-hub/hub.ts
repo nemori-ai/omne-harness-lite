@@ -131,17 +131,30 @@ function acceptedOf({ frames, paced = false, restsOnNothing }: Opened): Accepted
   }
 }
 
-function nextStep(frames: Frames, ended: Promise<Step>): Promise<Step> {
-  return Promise.race<Step>([
-    frames.next().then(
-      (result): Step =>
-        result.done === true
-          ? { kind: 'done', value: result.value }
-          : { kind: 'frame', value: result.value },
-      (): Step => ({ kind: 'threw' }),
-    ),
-    ended,
-  ])
+const ENDED = { kind: 'ended' } as const
+
+/** Takes its listener off when it is over: an observation outlives its frames, and a wait left on it keeps them. */
+async function unlessEnded<T>(work: Promise<T>, ended: AbortSignal): Promise<T | typeof ENDED> {
+  const stop = Promise.withResolvers<typeof ENDED>()
+  const onEnd = (): void => stop.resolve(ENDED)
+  if (ended.aborted) onEnd()
+  ended.addEventListener('abort', onEnd, { once: true })
+  try {
+    return await Promise.race([work, stop.promise])
+  } finally {
+    ended.removeEventListener('abort', onEnd)
+  }
+}
+
+async function nextStep(frames: Frames, ended: AbortSignal): Promise<Step> {
+  const next = frames.next().then(
+    (result): Step =>
+      result.done === true
+        ? { kind: 'done', value: result.value }
+        : { kind: 'frame', value: result.value },
+    (): Step => ({ kind: 'threw' }),
+  )
+  return unlessEnded(next, ended)
 }
 
 export function createObservationHub(settings: HubSettings): ObservationHub {
@@ -216,7 +229,7 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     claim: ObservationClaim<string>,
     stream: SseStream,
     { frames, paced, free }: Accepted,
-    ended: Promise<Step>,
+    ended: AbortSignal,
   ): Promise<void> {
     let report = input.reportAccess
     for (;;) {
@@ -231,27 +244,20 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
         input.res.destroy()
         return
       }
-      if (paced) await Promise.race([stream.written(), ended])
+      if (paced) await unlessEnded(stream.written(), ended)
     }
   }
 
   async function open(input: HubOpen): Promise<void> {
     const { entered, res, messageId } = input
-    let endedAlready = false
-    let markEnded: () => void = () => {}
-    const ended = new Promise<Step>(resolve => {
-      markEnded = () => {
-        endedAlready = true
-        resolve({ kind: 'ended' })
-      }
-    })
+    const ended = new AbortController()
     const claim = records.claim({
       key: input.key,
       ...(input.unit === undefined ? {} : { unit: input.unit }),
       ...(input.loginKey === undefined ? {} : { loginKey: input.loginKey }),
       ...(input.checkLogin === undefined ? {} : { checkLogin: input.checkLogin }),
       endFrame: endedText,
-      onEnded: (_ended: Ended<string>) => markEnded(),
+      onEnded: (_ended: Ended<string>) => ended.abort(),
     })
     if (claim === undefined) {
       input.note('access.observation-full')
@@ -273,11 +279,11 @@ export function createObservationHub(settings: HubSettings): ObservationHub {
     stream.open(200, undefined, { 'omne-message-id': messageId })
     input.established?.()
     claim.attach(stream)
-    if (!endedAlready) {
+    if (!ended.signal.aborted) {
       const onAbort = (): void => claim.end('unavailable')
       entered.signal.addEventListener('abort', onAbort)
       if (entered.signal.aborted) onAbort()
-      await pump(input, claim, stream, accepted, ended)
+      await pump(input, claim, stream, accepted, ended.signal)
       entered.signal.removeEventListener('abort', onAbort)
     }
     source.abort()

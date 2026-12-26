@@ -128,7 +128,7 @@ type AcquisitionSnapshot = Readonly<{
   mutation: string | null
   retention: RetentionSnapshot | null
 }>
-const localClosures = new WeakMap<ToolLedgerStore, Map<string, Set<() => void>>>()
+const localClosures = new WeakMap<ToolLedgerStore, Map<string, AbortController>>()
 
 export const environmentFailure = (diagnostic: string): Outcome<never, ToolFailure> =>
   fail({ kind: 'unavailable', dependency: 'execution-environment-adapter', diagnostic })
@@ -474,7 +474,7 @@ export function createEnvironmentStateStore(options: EnvironmentStorageOptions) 
     closures = new Map()
     localClosures.set(options.store, closures)
   }
-  const listeners = closures
+  const open = closures
   const identity = (address: EnvironmentAddress, key = preparationKey(address)) =>
     JSON.stringify([address.tenant.organization.text, address.tenant.account.text, key])
   function observe(
@@ -482,24 +482,17 @@ export function createEnvironmentStateStore(options: EnvironmentStorageOptions) 
     state: Readonly<{ closed: boolean }>,
     hostKey = preparationKey(address),
   ) {
-    if (!state.closed) return
-    const key = identity(address, hostKey)
-    const pending = listeners.get(key)
-    listeners.delete(key)
-    for (const close of pending ?? []) close()
+    if (state.closed) open.get(identity(address, hostKey))?.abort()
   }
-  function onClosed(address: EnvironmentAddress, close: () => void, scope?: ScopeRef) {
+  /** The closure of an acquisition, or of a scope: one for all who ask, held here until it closes. */
+  function closure(address: EnvironmentAddress, scope?: ScopeRef): AbortController {
     const key = identity(address, scope ? retentionKey(scope) : preparationKey(address))
-    let pending = listeners.get(key)
-    if (!pending) {
-      pending = new Set()
-      listeners.set(key, pending)
-    }
-    pending.add(close)
-    return () => {
-      pending.delete(close)
-      if (pending.size === 0) listeners.delete(key)
-    }
+    const known = open.get(key)
+    if (known !== undefined) return known
+    const made = new AbortController()
+    open.set(key, made)
+    made.signal.addEventListener('abort', () => open.delete(key), { once: true })
+    return made
   }
 
   async function envelope(
@@ -876,7 +869,7 @@ export function createEnvironmentStateStore(options: EnvironmentStorageOptions) 
   return Object.freeze({
     read,
     update,
-    onClosed,
+    closure,
     permit: (
       address: EnvironmentAddress,
       change: StateChange,

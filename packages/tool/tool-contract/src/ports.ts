@@ -204,6 +204,8 @@ export interface ToolBindings<P, E> {
     input: CallAccess<P> & Readonly<{ request: FixedToolRequest }>,
   ): Reply<ToolExecutorBinding<P, E>>
   recover(input: CallAccess<P> & Readonly<{ start: ToolStartRecord }>): Reply<ToolRecoveryBinding>
+  /** Nothing of the call runs or will be asked of its author: what this process holds for it goes. */
+  forget(input: Readonly<{ tenant: TenantId; call: ToolCallId }>): void
 }
 export interface ToolInstanceHost<P> {
   install(driver: ToolDriver<P>): Readonly<{ release(): Promise<void> }>

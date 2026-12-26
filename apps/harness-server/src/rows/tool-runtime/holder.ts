@@ -134,7 +134,18 @@ function noteDue(holder: ToolRuntimeHolder, input: LedgerCommitInput, answer: Le
     if (write.kind === 'schedule') holder.bodyDue.note(input.domain.tenant, write.dueAt)
 }
 
+const stores = new WeakMap<ToolRuntimeHolder, ToolLedgerStore>()
+
+/** One for a holder: what a store object is watched for reaches only those who were given the same one. */
 export function lateStore(holder: ToolRuntimeHolder): ToolLedgerStore {
+  const known = stores.get(holder)
+  if (known !== undefined) return known
+  const made = storeOver(holder)
+  stores.set(holder, made)
+  return made
+}
+
+function storeOver(holder: ToolRuntimeHolder): ToolLedgerStore {
   const observe = (row: LedgerRecord) => {
     if (row.kind !== 'call') return
     const key = callKeyOf(row.call.tenant, row.call.call)

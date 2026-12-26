@@ -76,6 +76,38 @@ describe('real author binding', () => {
     ).toBe('live')
     expect(fixture.launches?.()).toBe(2)
   })
+  it('holds nothing of a call that is forgotten: its author is absent and its pin is back', async () => {
+    const fixture = await bindingFixture()
+    if (fixture.request?.availability.kind !== 'available' || fixture.permit === undefined)
+      throw new Error('missing fixture request')
+    const start = {
+      kind: 'start' as const,
+      operation: operationId('start-forgotten'),
+      executor: fixture.request.availability.executor,
+      execution: {
+        tenant: fixture.access.tenant,
+        call: callId('call-1'),
+        instance: instanceId,
+        generation: '1',
+      },
+    }
+    const at = { ...fixture.access, call: start.execution.call, start }
+    unbox(
+      await fixture.binding.start(
+        { ...at, request: fixture.request, permit: await fixture.permit(start) },
+        fixture.environment,
+      ),
+    )
+    expect(unbox(await fixture.bindings.recover(at)).stop).toBeTypeOf('function')
+    fixture.bindings.forget({ tenant: at.tenant, call: callId('another-call') })
+    expect(await fixture.bindings.recover(at)).toHaveProperty('ok')
+    fixture.bindings.forget(at)
+    expect(fixture.pins()).toBe('0')
+    unbox(await fixture.bindings.resolve({ ...at, request: fixture.request }))
+    expect(await fixture.bindings.recover(at)).toMatchObject({ failure: { kind: 'unavailable' } })
+    fixture.bindings.forget(at)
+    expect(fixture.pins()).toBe('0')
+  })
   it.each(toolExecutorBindingConformance<string, unknown>())('$clause $name', async conformance => {
     expect(await runConformanceCase(conformance, await bindingFixture())).toEqual({
       kind: 'passed',

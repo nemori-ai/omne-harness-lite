@@ -160,7 +160,7 @@ type RestingBook = {
   copy: unknown
   view: SessionJournalView
   published: number | null
-  readonly blobs: Map<string, string>
+  blobs: Map<string, string>
   readonly parsed: Map<string, unknown>
   readonly loaded: Set<string>
   readonly settled: Set<string>
@@ -172,7 +172,8 @@ export function rested(book: RestingBook): void {
   book.copy = null
   book.view = emptySessionView()
   book.published = null
-  book.blobs.clear()
+  // A new one: what was worked out from these blocks is remembered by the map that held them.
+  book.blobs = new Map()
   book.parsed.clear()
   book.loaded.clear()
   book.settled.clear()

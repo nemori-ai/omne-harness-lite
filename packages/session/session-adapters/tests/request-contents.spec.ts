@@ -49,6 +49,38 @@ describe('the texts the request records of a tenant name by digest', () => {
     expect(digests?.filter(each => each === digestOf(TEXT))).toEqual([digestOf(TEXT)])
   })
 
+  it('are held in memory up to a size, the last asked for: one let go is read from the store again', async () => {
+    const s = await sqlScene('request-contents-bounded')
+    const asked = { access: s.access, session: s.access.session }
+    let reads = 0
+    const storage = {
+      ...s.storage,
+      read: (input: Parameters<typeof s.storage.read>[0]) => {
+        reads += 1
+        return s.storage.read(input)
+      },
+    } as typeof s.storage
+    const contents = createRequestContents(options(s, { storage, knownBytes: 100_000 }))
+    const [one, two] = ['1', '2'].map(mark => mark.repeat(70_000)) as [string, string]
+    const readsOf = async (text: string): Promise<number> => {
+      const before = reads
+      expect(await contents.read({ ...asked, digest: digestOf(text) })).toEqual({
+        kind: 'value',
+        value: text,
+      })
+      return reads - before
+    }
+    await contents.keep({ ...asked, text: one })
+    expect(await readsOf(one)).toBe(0)
+    await contents.keep({ ...asked, text: two })
+    expect(await readsOf(two)).toBe(0)
+    expect(await readsOf(one)).toBeGreaterThan(0)
+    expect(await contents.keep({ ...asked, text: two })).toEqual({
+      kind: 'value',
+      value: digestOf(two),
+    })
+  })
+
   it('hold nothing under a digest nothing was kept under, or under a text that is no digest', async () => {
     const s = await sqlScene('request-contents-none')
     const asked = { access: s.access, session: s.access.session }

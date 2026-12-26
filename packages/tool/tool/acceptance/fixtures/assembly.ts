@@ -485,6 +485,7 @@ export function assembly(scenario: 'S1' | 'S2' | 'S3') {
       return {
         inspect: async () => succeed(availability),
         resolve: async () => succeed(binding),
+        forget: () => undefined,
         recover: async input => {
           const live = lives.get(input.start.operation)
           assert.ok(live, 'recovery must address the original execution')

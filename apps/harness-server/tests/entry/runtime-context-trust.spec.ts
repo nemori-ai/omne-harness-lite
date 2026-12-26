@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import {
   inProcessPrincipalAuthority,
@@ -27,6 +27,7 @@ import { principalIssuer } from '../../src/entry/principals.ts'
 import {
   createRuntimeContextAuthority,
   createRuntimeContextTrustModule,
+  currentForReader,
   runtimeContextTrust,
   unavailableScopeBindings,
 } from '../../src/entry/runtime-context-trust.ts'
@@ -468,5 +469,28 @@ describe('the installed `runtimeContextTrust`', () => {
     const { trust } = await installed()
     const service = got(trust.get(runtimeContextTrustKey), 'runtimeContextTrust')
     await expect(service.bindings.lookup(scope)).resolves.toEqual({ kind: 'unavailable' })
+  })
+})
+
+describe('the standing of a caller', () => {
+  it('is one for a plugin however often it asks, and one more after it starts again', async () => {
+    const readers: Parameters<typeof currentForReader>[0] = new WeakMap()
+    const seen: (() => boolean)[] = []
+    const root = new Context()
+    const fiber = root.plugin({
+      name: 'caller',
+      apply(ctx: Context) {
+        for (const asking of [ctx, ctx.extend(), ctx.extend()])
+          seen.push(currentForReader(readers, asking))
+      },
+    })
+    await fiber
+    expect(new Set(seen).size).toBe(1)
+    const first = seen.splice(0)[0]!
+    expect(first()).toBe(true)
+    await fiber.restart()
+    expect(first()).toBe(false)
+    expect(seen.map(current => current())).toEqual([true, true, true])
+    await root.fiber.dispose()
   })
 })

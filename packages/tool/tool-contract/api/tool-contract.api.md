@@ -3668,6 +3668,10 @@ export interface ToolBindings<P, E> {
     recover(input: CallAccess<P> & Readonly<{
         start: ToolStartRecord;
     }>): Reply<ToolRecoveryBinding>;
+    forget(input: Readonly<{
+        tenant: TenantId;
+        call: ToolCallId;
+    }>): void;
 }
 export interface ToolInstanceHost<P> {
     install(driver: ToolDriver<P>): Readonly<{
