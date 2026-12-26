@@ -50,7 +50,7 @@ setInterval(() => {
     const size = alone ? ${String(WHOLE_BYTES)} : 4096
     const bytes = Buffer.alloc(size, ${JSON.stringify(PLAYED_PICTURE)} + ' ' + live.made + ' ' + Date.now() + ';')
     const codec = alone ? 'avc1.42e01f' : null
-    film.write(JSON.stringify({ event: 'picture', window, number: live.made, codec, width: 800, height: 600, bytes: size }) + '\\n')
+    film.write(JSON.stringify({ event: 'picture', window, number: live.made, codec, width: 800, height: 600, past: null, bytes: size }) + '\\n')
     film.write(bytes)
   }
 }, 16)
