@@ -5,6 +5,7 @@ import type {
   CopyWhy,
   FilesNamed,
   InstanceId,
+  LandedChecked,
   LandingId,
   LandingLimits,
   LandingQueue,
@@ -36,6 +37,7 @@ export type Taking = Readonly<{
   into: CheckpointId
   base: CheckpointId
   rework: Readonly<{ cause: string; asked: Rework }> | null
+  sinceMs?: number
 }>
 
 export type LandingAsk = Readonly<{
@@ -66,10 +68,7 @@ export type SourceStanding = Readonly<{
   undoings: readonly UndoAsk[]
 }>
 
-export type CheckedBy =
-  | Readonly<{ kind: 'passed'; command: string }>
-  | Readonly<{ kind: 'no-check' }>
-  | Readonly<{ kind: 'unchecked'; reason: string }>
+export type CheckedBy = LandedChecked
 
 export type RoundCheckpoints = Readonly<{ before: CheckpointId; after: CheckpointId }>
 
@@ -85,6 +84,8 @@ export type WorkInHand = Readonly<{
   people: CheckpointId
   into: CheckpointId
   aside: readonly AsideKept[]
+  /** By its name, all that was put aside since this is on record and was looked at: none of it is taken in twice. */
+  lookedAt: readonly string[]
   rounds: readonly RoundCheckpoints[]
   hasWritten: boolean
   /** What the copy is counted from if it ends here, half done: with what was put aside not in it, so that it still comes. */
@@ -96,6 +97,7 @@ export type WorkInHand = Readonly<{
 
 export type LandingRecord = Readonly<{
   landing: LandingId
+  workspace: string
   source: InstanceId
   position: number
   tenant: string
@@ -112,6 +114,8 @@ export type LandingRecord = Readonly<{
   recordedAtMs: number
   endedAtMs: number
   keptUntilMs: number
+  /** Its checkpoints were let go of: it is told of for as long again, and then it is gone. */
+  isLetGo?: true
 }>
 
 export type OwedTelling = Readonly<{
@@ -124,11 +128,13 @@ export type OwedTelling = Readonly<{
   sinceMs: number
 }>
 
+export const landingDueMs = ({ isLetGo, keptUntilMs, endedAtMs }: LandingRecord): number =>
+  isLetGo === true ? keptUntilMs + (keptUntilMs - endedAtMs) : keptUntilMs
+
 export interface CopyTxn {
   copy(copy: string): CopyRecord | null
   insertCopy(record: CopyRecord): void
   updateCopy(record: CopyRecord): void
-  /** Those not closed, of workspaces the tenant is related to. */
   openCopiesOf(tenant: string): number
   openCopiesIn(workspace: string): number
 
@@ -142,6 +148,9 @@ export interface CopyTxn {
   undoingOf(landing: string): LandingRecord | null
   latestLanding(source: string): number
   insertLanding(record: LandingRecord): void
+  updateLanding(record: LandingRecord): void
+  forgetLanding(landing: string): void
+  forgetCopy(copy: string): void
   insertTelling(telling: OwedTelling): void
   endTelling(telling: string): void
 }

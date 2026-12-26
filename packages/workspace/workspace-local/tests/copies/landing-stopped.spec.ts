@@ -93,7 +93,7 @@ describe('one who does the landings may stop at any moment', () => {
 
 describe('a person writes in the instant the system writes the same file', () => {
   it.each(['src/cart.ts', 'src/gone.ts', 'src/fee/new.ts'])(
-    'and the system stops right then, before it put what they wrote to %s aside',
+    'and the system stops right then, before or after it put what they wrote to %s aside',
     async path => {
       const theirs = path === 'src/cart.ts' ? withLine(8, 'a person') : 'a person\n'
       let times = 0
@@ -105,20 +105,15 @@ describe('a person writes in the instant the system writes the same file', () =>
         await lines.work(at, dying.landings)
         delete here.disk.hooks.between
         if (wrote()) {
-          const lastOf = times === 1 ? nth : -1
           times += 1
           await lines.work(at)
           const { copies } = await lines.finish('fee', 'one')
           const [source, copy] = [await filesOf(root), await filesOf(fee.directory)]
           expect([nth, copies[0]?.finished.kind]).toEqual([nth, 'ended'])
-          const isAnswerLost = dying.effects.at(-1)?.when === 'after' && nth === lastOf
-          if (isAnswerLost)
-            expect([...here.disk.kept.values()].map(({ bytes }) => String(bytes))).toEqual([theirs])
-          else
-            expect([nth, `${source[path]} ${copy[path]}`]).toEqual([
-              nth,
-              expect.stringContaining('a person'),
-            ])
+          expect([nth, `${source[path]} ${copy[path]}`]).toEqual([
+            nth,
+            expect.stringContaining('a person'),
+          ])
         }
         if (!dying.isDead()) break
         await here.clear()
@@ -150,13 +145,9 @@ describe('a person writes in the instant the system writes the same file', () =>
       const dying = dyingAt(here, nth)
       await lines.work(repository.at, dying.landings)
       delete here.disk.hooks.between
-      const left = await here.store.sourceAt(repository.at.instance)
-      const work = left.kind === 'read' ? left.value.work : null
-      // It was put aside, and who asked for the write died before that was on record.
-      const isUntold = here.disk.kept.size === 1 && work?.at === 'writing' && !work.aside.length
       await lines.work(repository.at)
       if (isWritten) await put(repository.root, { '.git/MERGE_HEAD': null })
-      if (isWritten && !isUntold) {
+      if (isWritten) {
         for (let times = 0; times < 3; times += 1) await lines.land('fee', repository.at)
         expect([nth, (await filesOf(repository.root))['src/cart.ts']]).toEqual([
           nth,

@@ -105,6 +105,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
       people,
       into,
       aside: before?.aside ?? [],
+      lookedAt: before?.lookedAt ?? [],
       rounds: before?.rounds ?? [],
       hasWritten: before?.hasWritten ?? false,
       baseIfStopped: null,

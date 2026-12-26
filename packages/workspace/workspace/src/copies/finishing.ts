@@ -121,11 +121,14 @@ export function createFinishing(deps: CopyDeps, places: Places) {
       return { kind: 'asked', copies: done, isOver: true }
     },
 
-    async callAway(tenant: string, line: LineOfWork, pass: OperationId): Promise<void> {
+    async callAway(tenant: string, line: LineOfWork, pass: OperationId | null): Promise<void> {
       for (const record of await copiesOf(tenant, line)) {
-        const asked = { tenant, copy: record.copy, pass: passFor(pass, record), atMs: now() }
-        committed(await store.onCopies('call-away', asked))
-        deps.landingAsked?.(record.origin.source)
+        const { copy, origin } = record
+        const { standing } = readIn(await store.sourceAt(origin.source))
+        const ask = standing?.asks.find(each => each.copy === copy)
+        if (ask?.pass == null || (pass !== null && ask.pass !== passFor(pass, record))) continue
+        committed(await store.onCopies('call-away', { tenant, copy, pass: ask.pass, atMs: now() }))
+        deps.landingAsked?.(origin.source)
       }
     },
   }

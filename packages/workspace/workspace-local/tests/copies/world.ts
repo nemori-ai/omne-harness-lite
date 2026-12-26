@@ -108,7 +108,7 @@ export async function world({ permits, checks, ...over }: Over = {}) {
   types.contribute(new GitType())
   const authority = fakeAuthority()
   const minting = fakeMinting()
-  const disk = createDisk()
+  const disk = createDisk(() => clock.now)
   const terms = new Map<object | 'all', CopyTerms | null>([['all', TERMS]])
   const inUse = new Set<string>()
   const busy = new Map<string, 'some' | 'unavailable'>()

@@ -94,6 +94,23 @@ export function fileCame(
     : { ...folded, aside: [...folded.aside, { path, theirs: answer.theirs, written }] }
 }
 
+export function alsoAside(work: LandingWork, path: RelativePath, theirs: string): LandingWork {
+  const file = work.files.find(each => each.path === path)
+  if (file === undefined || file.came === 'left') return work
+  const { came, ...ahead } = file
+  const last = work.rounds.flat().findLast(each => each.path === path)
+  const written: FileAhead =
+    came === 'written'
+      ? ahead
+      : {
+          path,
+          now: ahead.into,
+          people: last === undefined ? ahead.people : last.before,
+          into: last === undefined ? ahead.now : last.after,
+        }
+  return { ...work, aside: [...work.aside, { path, theirs, written }] }
+}
+
 /** After a stop nobody knows how far the writing came: what each file holds now tells it. A third content is never guessed at. */
 export const lookedAfterStop = (
   work: LandingWork,

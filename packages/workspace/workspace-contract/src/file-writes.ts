@@ -115,6 +115,12 @@ export type MergeAnswer =
   | Refused<'bad-request' | 'wrong-digest' | 'too-large'>
   | NotReached
 
+export type OverwrittenHere = Readonly<{
+  id: string
+  path: RelativePath
+  version: ContentVersion
+  atMs: number
+}>
 export type OverwrittenPart = FilePart & Readonly<{ path: RelativePath; atMs: number }>
 
 export interface WorkspaceFileWrites<P> {

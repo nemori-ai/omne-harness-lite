@@ -1,10 +1,10 @@
 import {
+  alsoAside,
   fileCame,
   lookedAfterStop,
   startRound,
-  type CheckpointFile,
   type CheckpointId,
-  type FileState,
+  type FileWriteCame,
   type LandingStop,
   type LandingWork,
   type RelativePath,
@@ -13,64 +13,83 @@ import { Hindered, kept } from '../copies/trouble.ts'
 import type { AsideKept, WorkInHand } from '../copy-txn.ts'
 import { recordSide, type Landing, type LandingDeps } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
+import { asideSince, stateAside } from './put-aside.ts'
 import { composed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
-import { between, eachContent, MOST_BYTES, stateOf } from './trees.ts'
+import { between, eachContent, stateOf } from './trees.ts'
 
 export type Writing = Landing & Readonly<{ work: WorkInHand }>
-export type RoundDone = Readonly<{
-  work: LandingWork
-  aside: readonly AsideKept[]
-  stop: LandingStop | null
-}>
+type AsideNoted = Pick<WorkInHand, 'aside' | 'lookedAt'>
+export type RoundDone = AsideNoted & Readonly<{ work: LandingWork; stop: LandingStop | null }>
+
+const asideKey = (path: RelativePath, theirs: string) => `${theirs} ${path}`
 
 /** One round: each file on the condition that it is as it was seen. */
 export function createRound(
   { contents }: Pick<LandingDeps, 'contents'>,
   writing: Writing,
   { files, ahead, earlier }: RoundAhead,
-  note: (aside: readonly AsideKept[]) => Promise<void>,
+  note: (noted: AsideNoted) => Promise<void>,
 ) {
   const { checkpoints, source, work, line } = writing
   const write = fileWriterIn(contents, source.root)
-  const keptAs = new Map(work.aside.map(each => [each.path, each.kept]))
+  const keptAs = new Map(work.aside.map(each => [asideKey(each.path, each.theirs), each.kept]))
+  const lookedAt = new Set(work.lookedAt)
   let doing: LandingWork = startRound({ files: [], aside: work.aside, rounds: earlier }, ahead)
   let stop: LandingStop | null = null
 
-  const asideNow = (): readonly AsideKept[] =>
-    doing.aside.map(each => ({ ...each, kept: keptAs.get(each.path)! }))
+  const asideNow = (): AsideNoted => ({
+    aside: doing.aside.map(each => ({
+      ...each,
+      kept: keptAs.get(asideKey(each.path, each.theirs))!,
+    })),
+    lookedAt: [...lookedAt],
+  })
   const leftNow = () => doing.files.filter(({ came }) => came === 'left')
   const fileAt = (path: RelativePath) => files.get(path)!
 
-  /** What another wrote, as a comparison of checkpoints calls it. */
-  async function stateAside(path: RelativePath, id: string): Promise<FileState> {
-    const read = await contents.readOverwritten(source.root, id, { from: 0, bytes: MOST_BYTES })
-    if (read.kind !== 'read')
-      throw new Hindered('now', `what was put aside of ${path}: ${read.kind}`)
-    const isExecutable = (fileAt(path).from ?? fileAt(path).to)?.isExecutable ?? false
-    const file = { path, kind: 'content' as const, bytes: read.value.part, isExecutable }
-    const { checkpoint } = kept(await checkpoints.compose({ into: work.seen, files: [file], line }))
-    return (await statesIn({ checkpoints, line }, checkpoint, [path])).get(path) ?? null
+  /** By its state, each that is another's, and neither what the file held before nor what the system wrote. */
+  async function theirsAmong(path: RelativePath, ids: readonly string[]): Promise<Set<string>> {
+    const found = new Set<string>()
+    const { from, to } = fileAt(path)
+    for (const id of ids) {
+      const isExecutable = (from ?? to)?.isExecutable ?? false
+      const aside = { path, id, isExecutable }
+      const state = await stateAside(contents, writing, source.root, work.seen, aside)
+      if (state === null || state === stateOf(from) || state === stateOf(to)) continue
+      found.add(state)
+      keptAs.set(asideKey(path, state), id)
+    }
+    ids.forEach(id => lookedAt.add(id))
+    return found
   }
 
-  async function written(path: RelativePath, aside: string | null): Promise<void> {
-    const state = aside === null ? null : await stateAside(path, aside)
-    const { from, to } = fileAt(path)
-    const isOurs = state === stateOf(from) || state === stateOf(to)
-    const theirs = isOurs ? null : state
-    doing = fileCame(doing, path, { kind: 'written', theirs })
-    if (aside === null || theirs === null) return
-    keptAs.set(path, aside)
-    // Nothing else tells after a stop that it is there.
-    await note(asideNow())
+  /** Nothing else tells after a stop that it is there, so it is on record before anything else is written. */
+  async function noteAside(
+    path: RelativePath,
+    theirs: ReadonlySet<string>,
+    kind: FileWriteCame['kind'],
+  ): Promise<void> {
+    const others = [...theirs]
+    doing = fileCame(
+      doing,
+      path,
+      kind === 'written' ? { kind, theirs: others.shift() ?? null } : { kind },
+    )
+    for (const other of others) doing = alsoAside(doing, path, other)
+    if (theirs.size > 0) await note(asideNow())
   }
+
+  const cameOver = async (
+    path: RelativePath,
+    { overwritten }: Readonly<{ overwritten: string | null }>,
+    kind: FileWriteCame['kind'],
+  ) => noteAside(path, await theirsAmong(path, overwritten === null ? [] : [overwritten]), kind)
 
   async function came(path: RelativePath, answer: FileCame): Promise<void> {
     switch (answer.kind) {
       case 'written':
-        return written(path, answer.overwritten)
       case 'elsewhere':
-        doing = fileCame(doing, path, answer)
-        return
+        return cameOver(path, answer, answer.kind)
       case 'cannot':
         stop = { kind: 'cannot-write', files: [{ path, why: answer.why }], count: 1 }
         return
@@ -83,39 +102,24 @@ export function createRound(
       case 'away':
         throw new Hindered('now', answer.reason)
       case 'unknown':
-        if (answer.overwritten !== null) await written(path, answer.overwritten)
+        if (answer.overwritten !== null) await cameOver(path, answer, 'written')
         throw new Hindered('now', `whether ${path} was written is not known`)
     }
   }
 
-  /** Only who writes to a file is told what a stop left beside it, so it is written once more as it is. One that was removed comes back for as long as that takes. */
-  async function leftBeside(
-    path: RelativePath,
-    there: CheckpointFile | null,
-  ): Promise<string | null> {
-    const was = there ?? fileAt(path).from
-    const again =
-      there === null
-        ? [
-            { path, from: null, to: was },
-            { path, from: was, to: null },
-          ]
-        : [{ path, from: there, to: there }]
-    let found: string | null = null
-    await eachContent(checkpoints, [{ states: [stateOf(was)] }], async (_, [bytes = null]) => {
-      for (const file of again) {
-        const [from, to] = [file.from, file.to].map(side => (side === null ? null : bytes))
-        const answer = await write({ file, from: from ?? null, to: to ?? null })
-        if (answer.kind === 'away' || answer.kind === 'unknown' || answer.kind === 'gone')
-          throw new Hindered('now', `${path} cannot be looked at`)
-        if (answer.kind === 'written') found ??= answer.overwritten ?? answer.leftover
-      }
-    })
-    return found
+  /** Whoever stopped may have put it aside and told nobody. */
+  async function asideUntold(paths: readonly RelativePath[]): Promise<void> {
+    const aside = await asideSince(contents, source.root, paths, work.recordedAtMs)
+    for (const path of paths) {
+      const ids = aside.flatMap(each => (each.path === path ? each.id : []))
+      const untold = ids.filter(id => !lookedAt.has(id))
+      const theirs = await theirsAmong(path, untold)
+      if (theirs.size > 0) await noteAside(path, theirs, 'written')
+    }
   }
 
   return {
-    /** After a stop: what each file holds tells how far it came. It was at one of two when it stopped, the last that is written or the first that is not. */
+    /** After a stop: what each file holds tells how far it came. */
     async goOn(): Promise<void> {
       const known = work.aside.filter(
         ({ path, written: by }) =>
@@ -125,23 +129,18 @@ export function createRound(
       )
       const earlierAside = work.aside.filter(each => !known.includes(each))
       doing = startRound({ files: [], aside: earlierAside, rounds: earlier }, ahead)
-      for (const { path, theirs } of known)
-        doing = fileCame(doing, path, { kind: 'written', theirs })
+      for (const [index, { path, theirs }] of known.entries())
+        doing = known.slice(0, index).some(each => each.path === path)
+          ? alsoAside(doing, path, theirs)
+          : fileCame(doing, path, { kind: 'written', theirs })
 
       const { checkpoint } = kept(await recordSide(writing, source, line))
       const changed = await between(checkpoints, work.seen, checkpoint)
       const present = new Map(changed.map(file => [file.path, file.to]))
-      const at = (path: RelativePath) =>
-        present.has(path) ? present.get(path)! : (fileAt(path)?.from ?? null)
-      const holds = (path: RelativePath) => stateOf(at(path))
-      const open = leftNow()
-      const next = open.findIndex(({ path, into }) => holds(path) !== into)
-      const around = next < 0 ? open.slice(-1) : open.slice(Math.max(0, next - 1), next + 1)
-      for (const { path, now } of around) {
-        if (holds(path) === now) continue
-        const beside = await leftBeside(path, at(path))
-        if (beside !== null) await written(path, beside)
-      }
+      const holds = (path: RelativePath) =>
+        stateOf(present.has(path) ? present.get(path)! : (files.get(path)?.from ?? null))
+      const met = leftNow().filter(({ path, now }) => holds(path) !== now)
+      await asideUntold(met.map(({ path }) => path))
       doing = lookedAfterStop(doing, holds)
     },
 
@@ -154,7 +153,7 @@ export function createRound(
       })
     },
 
-    done: (): RoundDone => ({ work: doing, aside: asideNow(), stop }),
+    done: (): RoundDone => ({ work: doing, ...asideNow(), stop }),
   }
 }
 

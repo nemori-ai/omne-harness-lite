@@ -92,6 +92,7 @@ export function createHostFileFacade(
     copy: unlessSealed(files.copy),
     commitBatch: unlessSealed(files.commitBatch),
     recoverBatch: unlessSealed(files.recoverBatch),
+    listKept: unlessSealed(files.listKept),
     readKept: unlessSealed(files.readKept),
   }
 }

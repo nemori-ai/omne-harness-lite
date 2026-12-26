@@ -1,13 +1,19 @@
-import type { CheckpointId, FileState, RelativePath } from '@omne-harness/workspace-contract'
+import {
+  FILE_PAGES,
+  pathBelow,
+  type CheckpointId,
+  type FileState,
+  type RelativePath,
+} from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Taking } from '../copy-txn.ts'
 import { recordSide, type LandingDeps, type WithCopy } from './dependencies.ts'
-import { fileWriterIn } from './file-writing.ts'
+import { fileWriterIn, type FileCame } from './file-writing.ts'
+import { givingBack } from './given-back.ts'
+import { asideSince } from './put-aside.ts'
 import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
 
 const TRIES = 4
-
-const isLinked = ({ from, to }: FileBetween) => from?.isLink === true || to?.isLink === true
 
 /** Writes into the copy what the source brought, whoever writes there meanwhile, and answers what the copy is counted from then. After a stop it is asked again and goes on. */
 export async function takeIn(
@@ -17,13 +23,54 @@ export async function takeIn(
 ): Promise<CheckpointId> {
   const { checkpoints, inCopy, copy, line } = landing
   const write = fileWriterIn(contents, inCopy.root)
+  const giveBack = givingBack({ contents }, landing, write)
   const left = new Set<RelativePath>()
-  const overDirectory = new Set<RelativePath>()
+
+  /** Nothing is there, or directories with nothing in them, which no checkpoint tells of. */
+  async function isFree(path: RelativePath): Promise<boolean> {
+    const at = { ...inCopy.root, path }
+    const there = await contents.stat(at)
+    if (there.kind !== 'read') return there.kind === 'absent'
+    if (there.value.kind !== 'directory') return false
+    const git = await contents.stat({ ...at, path: pathBelow(path, '.git') })
+    const listed = await contents.list(at, { limit: FILE_PAGES.entries })
+    if (git.kind !== 'absent' || listed.kind !== 'read' || listed.value.next !== null) return false
+    if (listed.value.skipped.length > 0) return false
+    for (const { name } of listed.value.entries)
+      if (!(await isFree(pathBelow(path, name)))) return false
+    return true
+  }
+
+  async function came(file: FileBetween, answer: FileCame): Promise<FileCame['kind']> {
+    if ('overwritten' in answer && answer.overwritten !== null)
+      await giveBack(file, answer.overwritten)
+    if (answer.kind === 'cannot' || answer.kind === 'no-room') left.add(file.path)
+    else if (answer.kind === 'gone') throw new Hindered('never', 'the copy is not there any more')
+    else if (answer.kind === 'away' || answer.kind === 'unknown')
+      throw new Hindered('now', `${file.path} in the copy could not be written`)
+    return answer.kind
+  }
+
+  /** Whoever stopped may have put it aside, and it is not back yet. */
+  async function giveBackUntold(sinceMs: number): Promise<void> {
+    const files = await between(checkpoints, taking.left, taking.into)
+    const paths = files.map(({ path }) => path)
+    for (const { id, path } of await asideSince(contents, inCopy.root, paths, sinceMs))
+      await giveBack(
+        files.find(each => each.path === path)!,
+        id,
+      )
+  }
 
   const lay = async (checkpoint: CheckpointId, files: readonly FileBetween[]) => {
     const paths = files.map(({ path }) => path)
     if (paths.length > 0)
       kept(await checkpoints.layFiles({ checkpoint, directory: inCopy.root.root, paths }))
+  }
+
+  const isDirectory = async (path: RelativePath) => {
+    const there = await contents.stat({ ...inCopy.root, path })
+    return there.kind === 'read' && there.value.kind === 'directory'
   }
 
   /** How it is to be, with whatever was written there since kept beside what came. */
@@ -36,6 +83,7 @@ export async function takeIn(
     return merge.clean
   }
 
+  if (taking.sinceMs !== undefined) await giveBackUntold(taking.sinceMs)
   for (let tries = 1; ; tries += 1) {
     const { checkpoint: now } = kept(await recordSide(landing, inCopy, line))
     const target = await targetFrom(now)
@@ -45,22 +93,33 @@ export async function takeIn(
       files.forEach(({ path }) => left.add(path))
       break
     }
-    const isLaid = (file: FileBetween) => isLinked(file) || overDirectory.has(file.path)
-    await lay(target, files.filter(isLaid))
+    // No write on a condition makes a link, so what is there goes on one first.
     const written = files
-      .filter(file => !isLaid(file))
-      .map(file => ({ file, states: [stateOf(file.from), stateOf(file.to)] as FileState[] }))
+      .filter(file => file.to?.isLink !== true || file.from?.isLink === false)
+      .filter(file => file.from?.isLink !== true)
+      .map(file => ({
+        file: file.to?.isLink === true ? { ...file, to: null } : file,
+        states: [
+          stateOf(file.from),
+          file.to?.isLink === true ? null : stateOf(file.to),
+        ] as FileState[],
+      }))
+    const inTheWay = new Set<RelativePath>()
     await eachContent(checkpoints, written, async ({ file }, [from = null, to = null]) => {
-      const came = await write({ file, from, to })
-      if (came.kind === 'cannot' || came.kind === 'no-room') left.add(file.path)
-      else if (came.kind === 'gone') throw new Hindered('never', 'the copy is not there any more')
-      else if (came.kind === 'away' || came.kind === 'unknown')
-        throw new Hindered('now', `${file.path} in the copy could not be written`)
-      else if (came.kind === 'elsewhere' && file.from === null) {
-        const there = await contents.stat({ ...inCopy.root, path: file.path })
-        if (there.kind === 'read' && there.value.kind === 'directory') overDirectory.add(file.path)
-      }
+      const kind = await came(file, await write({ file, from, to }))
+      if (kind === 'elsewhere') inTheWay.add(file.path)
     })
+    const laid: FileBetween[] = []
+    for (const file of files) {
+      const { path, from, to } = file
+      if (left.has(path)) continue
+      if (from?.isLink === true) laid.push(file)
+      else if (to?.isLink === true || (from === null && inTheWay.has(path))) {
+        if (await isFree(path)) laid.push(file)
+        else if (!inTheWay.has(path) || (await isDirectory(path))) left.add(path)
+      }
+    }
+    await lay(target, laid)
   }
 
   // What could not be taken is still to come: it is counted from where it was.

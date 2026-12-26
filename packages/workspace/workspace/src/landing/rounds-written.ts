@@ -33,13 +33,13 @@ export const createRoundWriting =
   async (landing: Writing, isBegunHere: boolean, signal?: AbortSignal): Promise<RoundOver> => {
     const { work, checkpoints, ask } = landing
     const ahead = await roundAhead(landing, work)
-    const round = createRound(deps, landing, ahead, async aside => {
-      await commits.noteWork(landing, work, { aside, hasWritten: true })
+    const round = createRound(deps, landing, ahead, async noted => {
+      await commits.noteWork(landing, work, { ...noted, hasWritten: true })
     })
     if (!isBegunHere) await round.goOn()
     const stopBefore = isBegunHere ? null : branchStop(landing)
     if (stopBefore === null) await round.write(signal)
-    const { work: done, aside, stop: stopped } = round.done()
+    const { work: done, aside, lookedAt, stop: stopped } = round.done()
 
     const rounds = await roundsKept(landing, work, ahead.earlier, done)
     const all = rounds.flatMap(({ before, after }) => [before, after])
@@ -50,6 +50,7 @@ export const createRoundWriting =
       at: 'between',
       rounds,
       aside,
+      lookedAt,
       hasWritten: hasWritten(done),
       files: named([...new Set(paths)]),
       baseIfStopped: null,

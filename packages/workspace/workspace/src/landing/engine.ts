@@ -1,4 +1,9 @@
-import type { InstanceId, LandingEnd, LandingStop } from '@omne-harness/workspace-contract'
+import type {
+  CopyLandings,
+  LandingEnd,
+  LandingStep,
+  LandingStop,
+} from '@omne-harness/workspace-contract'
 import { lineOf } from '../copies/dependencies.ts'
 import { createPlaces } from '../copies/places.ts'
 import { committed, Hindered, readIn } from '../copies/trouble.ts'
@@ -8,20 +13,6 @@ import { Stop, type InPlace, type LandingDeps } from './dependencies.ts'
 import { createLooking } from './looking.ts'
 import { createRoundWriting } from './rounds-written.ts'
 import type { Writing } from './writing.ts'
-
-export type LandingStep =
-  | Readonly<{ kind: 'idle' }>
-  | Readonly<{ kind: 'more' }>
-  | Readonly<{ kind: 'waiting'; untilMs: number }>
-  | Readonly<{ kind: 'ended'; copy: InstanceId; end: LandingEnd }>
-  /** Nothing is lost by it, and it is asked again later. */
-  | Readonly<{ kind: 'hindered'; reason: string }>
-
-export type CopyLandings = Readonly<{
-  due(limit: number): Promise<Readonly<{ sources: readonly InstanceId[]; nextMs: number | null }>>
-  /** The next piece of work on one source. One at a time is at a source; whoever takes over from it just asks for the next. */
-  step(source: InstanceId, signal?: AbortSignal): Promise<LandingStep>
-}>
 
 const MOST_ROUNDS = 20
 const MORE: LandingStep = { kind: 'more' }

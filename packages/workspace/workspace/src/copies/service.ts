@@ -22,6 +22,8 @@ import { createClosing, type CopyClosing } from './closing.ts'
 import { lineOf, type CopiesDependencies } from './dependencies.ts'
 import { createFinishing } from './finishing.ts'
 import { createPlaces, tenantOf } from './places.ts'
+import { createStanding } from './standing.ts'
+import { createTelling } from './telling.ts'
 import { Hindered, kept, readIn } from './trouble.ts'
 import { viewOf } from './view.ts'
 
@@ -46,6 +48,8 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
   const closing = createClosing(deps, places)
   const build = createBuilding(deps, places, closing)
   const finishing = createFinishing(deps, places)
+  const standsOf = createStanding(deps, places)
+  const tellOf = createTelling(deps, places)
   const underWay = new Map<string, Promise<CopiesBuilt>>()
 
   type Mine = Readonly<{ record: CopyRecord; tenant: string }>
@@ -132,9 +136,23 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
       })
     },
 
+    async stands(access, line) {
+      const tenant = tenantText(access)
+      if (tenant === null) return NOT_PERMITTED
+      return answering(
+        async () => ({ kind: 'read', copies: await standsOf(tenant, line) }) as const,
+      )
+    },
+
     async callAway(access, line, pass) {
       const tenant = tenantText(access)
       if (tenant !== null) await finishing.callAway(tenant, line, pass)
+    },
+
+    async tell(access, instance) {
+      const tenant = tenantText(access)
+      if (tenant === null) return null
+      return tellOf(tenant, instance).catch(() => 'unavailable' as const)
     },
 
     discard: (access, copy) =>

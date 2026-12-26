@@ -2,7 +2,9 @@ import type { Context } from '@deepseek-ai/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { typeLookup } from '@omne-harness/workspace'
 import type {
+  CopyUpkeep,
   WorkspaceCatalog,
+  WorkspaceCopies,
   WorkspaceFileChanges,
   WorkspaceFileNews,
   WorkspaceFiles,
@@ -14,6 +16,7 @@ import type {
 import {
   WorkspaceCatalogService,
   WorkspaceContentsService,
+  WorkspaceCopiesService,
   WorkspaceGovernanceService,
   WorkspaceInstancesService,
   WorkspaceSourcesService,
@@ -124,6 +127,32 @@ class LocalContents extends WorkspaceContentsService {
   }
 }
 
+type Copies = NonNullable<WorkspaceLocalApplication<unknown>['copies']>
+
+class LocalCopies extends WorkspaceCopiesService {
+  readonly build: WorkspaceCopies<unknown>['build']
+  readonly list: WorkspaceCopies<unknown>['list']
+  readonly look: WorkspaceCopies<unknown>['look']
+  readonly finish: WorkspaceCopies<unknown>['finish']
+  readonly callAway: WorkspaceCopies<unknown>['callAway']
+  readonly stands: WorkspaceCopies<unknown>['stands']
+  readonly tell: WorkspaceCopies<unknown>['tell']
+  readonly discard: WorkspaceCopies<unknown>['discard']
+  readonly upkeep: CopyUpkeep
+  constructor(ctx: Context, { service, upkeep }: Copies) {
+    super(ctx)
+    this.build = service.build
+    this.list = service.list
+    this.look = service.look
+    this.finish = service.finish
+    this.callAway = service.callAway
+    this.stands = service.stands
+    this.tell = service.tell
+    this.discard = service.discard
+    this.upkeep = upkeep
+  }
+}
+
 export function createWorkspaceLocalPlugin() {
   return {
     name: 'workspace-local',
@@ -141,6 +170,7 @@ export function createWorkspaceLocalPlugin() {
         ctx.plugin(LocalCatalog, application.catalog),
         ctx.plugin(LocalSources, application.sources),
         ctx.plugin(LocalContents, application),
+        ...(application.copies === null ? [] : [ctx.plugin(LocalCopies, application.copies)]),
       ]
       await Promise.all(bound.map(fiber => fiber.await()))
     },

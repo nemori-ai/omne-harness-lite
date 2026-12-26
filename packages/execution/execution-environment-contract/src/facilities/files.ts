@@ -251,6 +251,9 @@ export interface FileSystemFacility<P> {
     | FileSetAsideFull
     | FileUnsettled
   >
+  listKept(
+    request: FacilityRequest<P> & { readonly path: string; readonly sinceMs: number },
+  ): Promise<FacilityResult<{ readonly kept: readonly (FileKeptRef & KeptFile)[] }>>
   readKept(
     request: FacilityRequest<P> & {
       readonly kept: FileKeptRef
@@ -310,6 +313,7 @@ export const filesFacility: FacilityDescriptor<'files'> = describeFacility('file
   search: 'guarded',
   mkdir: 'guarded',
   remove: 'guarded',
+  listKept: 'guarded',
   readKept: 'guarded',
   move: 'guarded',
   copy: 'guarded',

@@ -24,7 +24,7 @@ export type FileGiven = Readonly<{
 
 export type FileCame =
   | (Readonly<{ kind: 'written' }> & PutAside)
-  | Readonly<{ kind: 'elsewhere' }>
+  | Readonly<{ kind: 'elsewhere'; overwritten: string | null }>
   | Readonly<{ kind: 'cannot'; why: CannotWrite }>
   | Readonly<{ kind: 'no-room' }>
   | Readonly<{ kind: 'gone' }>
@@ -52,8 +52,9 @@ function cameOf(written: ContentsWritten): FileCame {
     case 'unknown':
       return written
     case 'conflict':
+      return { kind: 'elsewhere', overwritten: written.overwritten }
     case 'absent':
-      return { kind: 'elsewhere' }
+      return { kind: 'elsewhere', overwritten: null }
     case 'refused':
       return { kind: 'cannot', why: whyRefused(written.reason) }
     case 'full':

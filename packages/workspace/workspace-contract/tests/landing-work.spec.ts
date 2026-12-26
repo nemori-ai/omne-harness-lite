@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   NO_WORK,
   endOfRound,
+  alsoAside,
   fileCame,
   hasWritten,
   lookedAfterStop,
@@ -115,4 +116,29 @@ it('undoes the last round first', () => {
     ['p2', 'p1m'],
     ['p1', 'p0'],
   ])
+})
+
+it('keeps each of several that were put aside of one file', () => {
+  const came = fileCame(startRound(NO_WORK, [ahead(p, 'p0', 'p1')]), p, {
+    kind: 'written',
+    theirs: 'pm',
+  })
+  const both = alsoAside(came, p, 'pn')
+  expect(both.aside.map(({ theirs, written: { now, into } }) => [theirs, now, into])).toEqual([
+    ['pm', 'p0', 'p1'],
+    ['pn', 'p0', 'p1'],
+  ])
+  expect(endOfRound(both)).toMatchObject({ kind: 'again' })
+})
+
+it('takes what was written into a content that was taken back again for a change of that one', () => {
+  const first = fileCame(startRound(NO_WORK, [ahead(p, 'p0', 'p1')]), p, elsewhere)
+  expect(alsoAside(first, p, 'p1m').aside).toEqual([
+    { path: p, theirs: 'p1m', written: { path: p, now: 'p1', people: 'p0', into: 'p0' } },
+  ])
+  const again = { ...first, rounds: [[{ path: p, before: 'a', after: 'b' }]] }
+  expect(alsoAside(again, p, 'p1m').aside).toMatchObject([
+    { written: { now: 'p1', people: 'a', into: 'b' } },
+  ])
+  expect(alsoAside(startRound(NO_WORK, [ahead(p, 'p0', 'p1')]), p, 'pm').aside).toEqual([])
 })

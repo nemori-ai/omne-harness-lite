@@ -29,12 +29,21 @@ export type CopyScripts = Readonly<{
   'end-landing': [landing.EndLandingCommand, landing.EndLandingResult]
   'ask-to-undo': [landing.AskToUndoCommand, landing.AskToUndoResult]
   'end-undoing': [landing.EndUndoingCommand, landing.EndLandingResult]
+  'let-go': [copies.LetGoCommand, landing.Acted]
   'telling-taken': [Readonly<{ telling: string }>, landing.Acted]
 }>
 export type CopyScriptName = keyof CopyScripts
 
 export type LandingsDue = Readonly<{
   sources: readonly InstanceId[]
+  /** When the next one is, of those that are not yet. */
+  nextMs: number | null
+}>
+
+/** What was kept for a time that is over: landings, and copies that are closed and cleared, but for one another copy comes from, which tells where that one is not to write. */
+export type KeptOver = Readonly<{
+  landings: readonly LandingRecord[]
+  copies: readonly CopyRecord[]
   /** When the next one is, of those that are not yet. */
   nextMs: number | null
 }>
@@ -60,6 +69,7 @@ export interface CopyRecords {
     limit: number,
   ): Promise<StoreRead<readonly LandingRecord[]>>
   landing(landing: string): Promise<StoreRead<LandingRecord | null>>
+  keptOver(atMs: number, limit: number): Promise<StoreRead<KeptOver>>
   landingsDue(atMs: number, limit: number): Promise<StoreRead<LandingsDue>>
   tellingsOwed(limit: number): Promise<StoreRead<readonly OwedTelling[]>>
 }

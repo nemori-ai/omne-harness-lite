@@ -1,12 +1,13 @@
 import type { InstanceId } from '@omne-harness/workspace-contract'
-import type { CopyRecords } from '../copy-store.ts'
-import type {
-  CopyRecord,
-  CopyTxn,
-  LandingRecord,
-  OwedTelling,
-  SourceStanding,
-  WorkInHand,
+import type { CopyRecords, KeptOver } from '../copy-store.ts'
+import {
+  landingDueMs,
+  type CopyRecord,
+  type CopyTxn,
+  type LandingRecord,
+  type OwedTelling,
+  type SourceStanding,
+  type WorkInHand,
 } from '../copy-txn.ts'
 import type { StoreRead } from '../store.ts'
 
@@ -57,8 +58,28 @@ export function copyFactsIn(
       [...facts.landings.values()].find(({ undoes }) => undoes === landing) ?? null,
     latestLanding: source => landingsOf(facts, source)[0]?.position ?? 0,
     insertLanding: record => void facts.landings.set(record.landing, record),
+    updateLanding: record => void facts.landings.set(record.landing, record),
+    forgetLanding: landing => void facts.landings.delete(landing),
+    forgetCopy: copy => void facts.copies.delete(copy),
     insertTelling: telling => void facts.tellings.set(telling.telling, telling),
     endTelling: telling => void facts.tellings.delete(telling),
+  }
+}
+
+const closedUntil = ({ state }: CopyRecord): number =>
+  state.kind === 'closed' ? state.keptUntilMs : Number.POSITIVE_INFINITY
+
+function keptOverOf(
+  landings: readonly LandingRecord[],
+  copies: readonly CopyRecord[],
+  atMs: number,
+  limit: number,
+): KeptOver {
+  const later = [...landings.map(landingDueMs), ...copies.map(closedUntil)].filter(ms => ms > atMs)
+  return {
+    landings: landings.filter(each => landingDueMs(each) <= atMs).slice(0, limit),
+    copies: copies.filter(each => closedUntil(each) <= atMs).slice(0, limit),
+    nextMs: later.length === 0 ? null : Math.min(...later),
   }
 }
 
@@ -87,6 +108,20 @@ export function copyReads(
           .slice(0, limit),
       ),
     landing: async landing => read(() => now().landings.get(landing) ?? null),
+    keptOver: async (atMs, limit) =>
+      read(() =>
+        keptOverOf(
+          [...now().landings.values()],
+          records(
+            ({ copy, isCleared, state }) =>
+              isCleared &&
+              state.kind === 'closed' &&
+              records(({ origin }) => origin.source === copy).length === 0,
+          ),
+          atMs,
+          limit,
+        ),
+      ),
     landingsDue: async (atMs, limit) =>
       read(() => {
         const all = [...now().standings]

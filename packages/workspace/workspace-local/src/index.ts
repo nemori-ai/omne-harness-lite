@@ -13,6 +13,7 @@ export { createDomainBinding, type DomainBindingPorts } from './storage/binding.
 export { createMinting } from './minting.ts'
 export {
   createWorkspaceLocalApplication,
+  type CopiesOptions,
   type WorkspaceLocalApplication,
   type WorkspaceLocalOptions,
 } from './application.ts'

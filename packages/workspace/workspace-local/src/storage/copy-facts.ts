@@ -1,11 +1,13 @@
-import type {
-  CopyRecord,
-  CopyTxn,
-  LandingRecord,
-  LandingsDue,
-  OwedTelling,
-  SourceStanding,
-  WorkInHand,
+import {
+  landingDueMs,
+  type CopyRecord,
+  type CopyTxn,
+  type KeptOver,
+  type LandingRecord,
+  type LandingsDue,
+  type OwedTelling,
+  type SourceStanding,
+  type WorkInHand,
 } from '@omne-harness/workspace'
 import type {
   CheckpointId,
@@ -42,6 +44,9 @@ const copyOf = (row: Row): CopyRecord => ({
   changedAtMs: count(row[13]),
   isCleared: count(row[14]) === 1,
 })
+
+/** The rest is looked at once some of these are gone. */
+const CLOSED_LOOKED_AT = 2_000
 
 const whyOf = (why: CopyWhy | null) => (why === null ? null : JSON.stringify(why))
 
@@ -148,10 +153,18 @@ export function copyFacts(port: SqlPort): CopyTxn {
           record.source,
           record.position,
           record.undoes,
-          record.keptUntilMs,
+          landingDueMs(record),
           JSON.stringify(record),
         ],
       ),
+    updateLanding: record =>
+      run('UPDATE ws_landings SET kept_until_ms = ?, record = ? WHERE landing = ?', [
+        landingDueMs(record),
+        JSON.stringify(record),
+        record.landing,
+      ]),
+    forgetLanding: landing => run('DELETE FROM ws_landings WHERE landing = ?', [landing]),
+    forgetCopy: copy => run('DELETE FROM ws_copies WHERE copy = ?', [copy]),
     insertTelling: telling =>
       run(
         'INSERT INTO ws_landing_tellings (telling, since_ms, record) VALUES (?, ?, ?) ON CONFLICT(telling) DO NOTHING',
@@ -191,6 +204,34 @@ export const copyReads = {
       )
       .rows.map(row => JSON.parse(text(row[0])) as LandingRecord),
   landing: storedLanding,
+  'kept-over': (port: SqlPort, atMs: string, limit: string): KeptOver => {
+    const now = Number(atMs)
+    const landings = port.execute(
+      'SELECT record FROM ws_landings WHERE kept_until_ms <= ? ORDER BY kept_until_ms LIMIT ?',
+      [now, Number(limit)],
+    ).rows
+    const [later] = port.execute(
+      'SELECT kept_until_ms FROM ws_landings WHERE kept_until_ms > ? ORDER BY kept_until_ms LIMIT 1',
+      [now],
+    ).rows
+    const closed = port
+      .execute(
+        `${COPY} WHERE is_open = 0 AND is_cleared = 1 AND copy NOT IN (SELECT source FROM ws_copies) ORDER BY changed_ms LIMIT ?`,
+        [CLOSED_LOOKED_AT],
+      )
+      .rows.map(copyOf)
+    const untilMs = ({ state }: CopyRecord) =>
+      state.kind === 'closed' ? state.keptUntilMs : Number.POSITIVE_INFINITY
+    const next = [
+      ...(later === undefined ? [] : [count(later[0])]),
+      ...closed.map(untilMs).filter(ms => ms > now),
+    ]
+    return {
+      landings: landings.map(row => JSON.parse(text(row[0])) as LandingRecord),
+      copies: closed.filter(copy => untilMs(copy) <= now).slice(0, Number(limit)),
+      nextMs: next.length === 0 ? null : Math.min(...next),
+    }
+  },
   'landings-due': (port: SqlPort, atMs: string, limit: string): LandingsDue => {
     const now = Number(atMs)
     const due = port.execute(

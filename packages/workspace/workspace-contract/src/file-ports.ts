@@ -17,6 +17,7 @@ import type {
   ContentsWrite,
   ContentsWritten,
   InstanceAt,
+  OverwrittenHere,
   OverwrittenPart,
   WorkspaceFileWrites,
 } from './file-writes.ts'
@@ -37,6 +38,11 @@ export interface WorkspaceContents {
     asked: FilesFindAsked & Readonly<{ limit: number }>,
   ): Promise<ContentsAnswer<FilesFound>>
   write(at: ContentsAt, asked: ContentsWrite): Promise<ContentsWritten>
+  /** What was put aside of the files below the root from that moment on, whoever wrote over it, the earliest first. */
+  overwrittenSince(
+    at: Omit<ContentsAt, 'path'>,
+    ms: number,
+  ): Promise<ContentsAnswer<readonly OverwrittenHere[]>>
   readOverwritten(
     at: Omit<ContentsAt, 'path'>,
     id: string,

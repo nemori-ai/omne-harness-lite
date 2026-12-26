@@ -109,6 +109,34 @@ export type CopyLooked =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export type LandedChecked =
+  | Readonly<{ kind: 'passed'; command: string }>
+  | Readonly<{ kind: 'no-check' }>
+  | Readonly<{ kind: 'unchecked'; reason: string }>
+
+export type CopyStands = Readonly<{
+  copy: CopyView
+  sourceAt: string
+  landed: Readonly<{ files: FilesNamed; checked: LandedChecked | null }>
+  left: FilesNamed
+}>
+export type LineStands =
+  | Readonly<{ kind: 'read'; copies: readonly CopyStands[] }>
+  | Readonly<{ kind: 'not-permitted' }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+/** What whoever works in a copy is to know of it. `notHere`: ignored in the source, and not taken along. */
+export type CopyTold = Readonly<{
+  copy: InstanceId
+  workspace: WorkspaceId
+  source: InstanceId
+  name: string
+  directory: string
+  notHere: FilesNamed
+  prepare: string | null
+  check: string | null
+}>
+
 export type CopiesListed =
   | Readonly<{ kind: 'read'; copies: readonly CopyView[] }>
   | Readonly<{ kind: 'not-permitted' }>
@@ -132,8 +160,12 @@ export interface WorkspaceCopies<P> {
 
   /** The line says that it is done: what it changed in each of its copies is to land. Asked again by the same `pass`, it goes on. */
   finish(access: Access<P>, line: LineOfWork, asked: FinishAsked): Promise<LineFinishing>
-  /** The attempt is over. A landing on record is written to its end all the same. */
-  callAway(access: Access<P>, line: LineOfWork, pass: OperationId): Promise<void>
+  /** The attempt is over, or whichever there is. A landing on record is written to its end all the same. */
+  callAway(access: Access<P>, line: LineOfWork, pass: OperationId | null): Promise<void>
+  stands(access: Access<P>, line: LineOfWork): Promise<LineStands>
+
+  /** Null for what is no copy, or is one of nobody any more. */
+  tell(access: Access<P>, instance: InstanceId): Promise<CopyTold | null | 'unavailable'>
 
   discard(access: Access<P>, copy: InstanceId): Promise<CopyClosed>
 }

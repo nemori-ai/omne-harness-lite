@@ -1,8 +1,10 @@
-import type { CopyLandings, LandingDeps, LandingStep } from '@omne-harness/workspace'
+import type { LandingDeps } from '@omne-harness/workspace'
 import type {
   CopyFinished,
+  CopyLandings,
   InstanceAt,
   InstanceId,
+  LandingStep,
   LineFinished,
 } from '@omne-harness/workspace-contract'
 import { Stopped } from './disk.ts'
@@ -86,6 +88,8 @@ export function dyingAt(here: World, nth: number, onlyFiles = false) {
     contents: {
       ...contents,
       look: at => live(() => all.look(at)),
+      list: (...asked) => live(() => all.list(...asked)),
+      overwrittenSince: (...asked) => live(() => all.overwrittenSince(...asked)),
       readOverwritten: (...asked) => live(() => all.readOverwritten(...asked)),
       async write(at, asked) {
         live(() => pass({ of: 'file', when: 'before' }))

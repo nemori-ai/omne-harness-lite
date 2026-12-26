@@ -221,7 +221,7 @@
       },
       "packages/execution/execution-environment-contract/src/testing/memory-files.ts": {
         "count": 1,
-        "longest": 258
+        "longest": 256
       },
       "packages/execution/execution-environment-contract/src/testing/scripted-terminal.ts": {
         "count": 1,

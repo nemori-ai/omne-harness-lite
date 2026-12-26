@@ -1,5 +1,15 @@
 import { createHash } from 'node:crypto'
-import { chmod, lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
+import {
+  chmod,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   ROOT_PATH,
@@ -22,14 +32,15 @@ const missing = (error: unknown) => {
   if (code === 'ENOENT' || code === 'ENOTDIR') return null
   throw error
 }
-const held = (path: string) => join(dirname(path), `.omne-held-0-${path.split('/').at(-1)}`)
+const HELD = '.omne-held-0-'
+const held = (path: string) => join(dirname(path), `${HELD}${path.split('/').at(-1)}`)
 
 export type Instant = Readonly<{ path: string; file: string; kind: ContentsWrite['kind'] }>
 export class Stopped extends Error {}
 
 /** The files of a machine as the environment writes them: on the condition of what is there, by exchange, and with what was left halfway found by the next who comes. */
-export function createDisk() {
-  const kept = new Map<string, Readonly<{ path: string; bytes: Uint8Array }>>()
+export function createDisk(now: () => number = () => 0) {
+  const kept = new Map<string, Readonly<{ path: string; bytes: Uint8Array; atMs: number }>>()
   const writes: string[] = []
   const hooks: {
     /** Before anything is looked at. An answer is given instead of a write. */
@@ -45,7 +56,7 @@ export function createDisk() {
   const present = (path: string) => readFile(path).catch(missing)
   const putAside = (path: string, bytes: Uint8Array): string => {
     const id = `kept-${kept.size + 1}`
-    kept.set(id, { path, bytes })
+    kept.set(id, { path, bytes, atMs: now() })
     return id
   }
 
@@ -140,7 +151,24 @@ export function createDisk() {
   const unused = async () => ({ kind: 'unavailable', diagnostic: 'unused' }) as const
   const contents: WorkspaceContents = {
     write,
-    list: unused,
+    async list(at, { limit }) {
+      const directory = await reached(at)
+      if (typeof directory !== 'string') return directory
+      const names = await readdir(directory).catch(missing)
+      if (names === null) return { kind: 'absent' }
+      for (const name of names)
+        if (name.startsWith(HELD)) await tidied(join(directory, name.slice(HELD.length)))
+      const shown = names.filter(name => !name.startsWith(HELD) && name !== '.git')
+      const entries = await Promise.all(
+        shown.slice(0, limit).map(async name => ({
+          ...(await thingAt(join(directory, name)))!,
+          name,
+          ignored: false,
+        })),
+      )
+      const next = shown.length > limit ? (shown[limit - 1] ?? null) : null
+      return { kind: 'read', value: { entries, skipped: [], next } }
+    },
     find: unused,
     async stat(at) {
       const file = await reached(at)
@@ -170,6 +198,18 @@ export function createDisk() {
       const value = { version: versionOf(bytes), bytes: bytes.byteLength, from: range.from, part }
       return { kind: 'read', value }
     },
+    async overwrittenSince({ root }, ms) {
+      const found = [...kept].filter(
+        ([, { path, atMs }]) => atMs >= ms && path.startsWith(`${root}/`),
+      )
+      const value = found.map(([id, { path, bytes, atMs }]) => ({
+        id,
+        path: path.slice(root.length + 1) as RelativePath,
+        version: versionOf(bytes),
+        atMs,
+      }))
+      return { kind: 'read', value }
+    },
     async readOverwritten(at, id, range) {
       const found = kept.get(id)
       if (found === undefined) return { kind: 'absent' }
@@ -182,7 +222,7 @@ export function createDisk() {
           from: range.from,
           part,
           path: found.path.slice(at.root.length + 1) as RelativePath,
-          atMs: 0,
+          atMs: found.atMs,
         },
       }
     },

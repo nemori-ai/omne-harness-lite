@@ -15,7 +15,10 @@ export type LandingDeps = Pick<
   'store' | 'types' | 'authority' | 'copies' | 'directories' | 'now' | 'diagnose'
 > &
   Readonly<{
-    contents: Pick<WorkspaceContents, 'read' | 'stat' | 'look' | 'write' | 'readOverwritten'>
+    contents: Pick<
+      WorkspaceContents,
+      'read' | 'stat' | 'look' | 'list' | 'write' | 'overwrittenSince' | 'readOverwritten'
+    >
     changes: Pick<WorkspaceFileChanges<never>, 'record' | 'missed'>
     permits: LandingPermits
     checks: CopyChecks

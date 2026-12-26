@@ -107,6 +107,22 @@ function lookUp(from: Directory, segments: readonly string[]): ObjectResolution 
   return { kind: 'object', entry: current }
 }
 
+type Files = FileSystemFacility<unknown>
+type Refusal = Readonly<{ kind: 'rejected'; requestId: string; reason: FacilityReason }>
+
+const keepingNothing = (
+  enter: (
+    operation: 'listKept' | 'readKept',
+    requestId: string,
+    path: string,
+  ) => Refusal | undefined,
+): Pick<Files, 'listKept' | 'readKept'> => ({
+  listKept: async ({ requestId, path }) =>
+    enter('listKept', requestId, path) ?? { kind: 'done', requestId, value: { kept: [] } },
+  readKept: async ({ requestId }) =>
+    enter('readKept', requestId, '') ?? { kind: 'rejected', requestId, reason: 'notFound' },
+})
+
 export function createMemoryFileSystem<P = unknown>(
   options: MemoryFileSystemOptions = {},
 ): MemoryFileSystem<P> {
@@ -329,9 +345,7 @@ export function createMemoryFileSystem<P = unknown>(
     async remove(request) {
       return enter('remove', request.requestId, request.path) ?? unsupported(request.requestId)
     },
-    async readKept(request) {
-      return enter('readKept', request.requestId, '') ?? refuse(request.requestId, 'notFound')
-    },
+    ...keepingNothing(enter),
     async move(request) {
       return enter('move', request.requestId, request.path) ?? unsupported(request.requestId)
     },

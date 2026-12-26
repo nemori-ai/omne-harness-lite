@@ -144,6 +144,7 @@ function insertRecord(
   txn.insertLanding({
     ...said,
     landing: name,
+    workspace: txn.instance(work.source)?.workspace ?? copy?.workspace ?? '',
     source: work.source,
     position,
     tenant,
@@ -369,7 +370,10 @@ export function recordWork(
 }
 
 export type NoteWorkCommand = Readonly<{ source: InstanceId; landing: LandingId }> &
-  Pick<WorkInHand, 'at' | 'aside' | 'rounds' | 'hasWritten' | 'files' | 'baseIfStopped'>
+  Pick<
+    WorkInHand,
+    'at' | 'aside' | 'lookedAt' | 'rounds' | 'hasWritten' | 'files' | 'baseIfStopped'
+  >
 
 export function noteWork(
   txn: WorkspaceTxn,

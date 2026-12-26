@@ -17,6 +17,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
     'WRITE_BOUNDS',
     'actingIn',
     'aheadOf',
+    'alsoAside',
     'askToLand',
     'askToUndo',
     'authorKind',

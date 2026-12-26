@@ -498,6 +498,34 @@ it('reads what was set aside by its id, a part at a time, only where the scope m
   }
 })
 
+it('lists what was set aside of a file or below a directory since a moment, only where the scope may read', async () => {
+  let now = 1_000
+  const other = join(b.dir, 'other.md')
+  await writeFile(other, 'before')
+  const crossed = async (at: string) => {
+    now += 100
+    const step = once('checked', () => writeFile(at, `theirs in ${at.slice(b.dir.length)}`))
+    const files = filesOf(b, { rooted: true, now: () => now, onStep: step })
+    const answer = await replaceOn(files, at, 'before', 'after')
+    return (answer as { value: { kept: { id: string } } }).value.kept.id
+  }
+  const [first, second] = [await crossed(path), await crossed(other)]
+  const files = filesOf(b, { rooted: true, now: () => now })
+  const listed = async (at: string, sinceMs: number, on = files) => {
+    const answer = await on.listKept({ ...common, path: at, sinceMs })
+    return answer.kind === 'done' ? answer.value.kept.map(({ id }) => id) : answer
+  }
+  expect(await listed(b.dir, 0)).toEqual([first, second])
+  expect(await listed(b.dir, 1_101)).toEqual([second])
+  expect(await listed(path, 0)).toEqual([first])
+  expect(await files.listKept({ ...common, path, sinceMs: 0 })).toMatchObject({
+    value: { kept: [{ path, keptAtMs: 1_100, digest: digestOf('theirs in /note.md') }] },
+  })
+  expect(await listed(b.state, 0)).toEqual(refused('notAuthorized'))
+  const whole = filesOf(b, { rooted: false, now: () => now + 100_000_000_000 })
+  expect(await listed(b.dir, 0, whole)).toEqual([])
+})
+
 it('does not give out by its number what was set aside in a directory left out of the reads', async () => {
   const files = filesOf(b, { onStep: once('checked', () => writeFile(path, 'theirs')) })
   const answer = await replaceOn(files, path, 'before', 'after')

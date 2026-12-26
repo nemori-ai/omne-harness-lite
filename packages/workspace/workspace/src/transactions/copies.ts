@@ -11,8 +11,9 @@ import {
   type CopyWhy,
   type InstanceId,
   type Json,
+  type LandingId,
 } from '@omne-harness/workspace-contract'
-import type { CopyRecord } from '../copy-txn.ts'
+import { landingDueMs, type CopyRecord } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
@@ -182,4 +183,28 @@ export function clearedCopy(txn: WorkspaceTxn, { copy }: CopyClearedCommand): Co
   if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
   if (!record.isCleared) txn.updateCopy({ ...record, isCleared: true })
   return { kind: 'cleared' }
+}
+
+export type LetGoCommand = Readonly<{
+  landings: readonly LandingId[]
+  copies: readonly InstanceId[]
+  atMs: number
+}>
+
+export function letGo(
+  txn: WorkspaceTxn,
+  { landings, copies, atMs }: LetGoCommand,
+): Readonly<{ kind: 'acted' }> {
+  for (const landing of landings) {
+    const record = txn.landing(landing)
+    if (record === null || landingDueMs(record) > atMs) continue
+    if (record.isLetGo === true) txn.forgetLanding(landing)
+    else txn.updateLanding({ ...record, rounds: [], isLetGo: true })
+  }
+  for (const copy of copies) {
+    const record = txn.copy(copy)
+    if (record?.isCleared === true && record.state.kind === 'closed')
+      if (record.state.keptUntilMs <= atMs) txn.forgetCopy(copy)
+  }
+  return { kind: 'acted' }
 }

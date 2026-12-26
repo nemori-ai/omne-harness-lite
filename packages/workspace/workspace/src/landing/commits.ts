@@ -38,7 +38,9 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
 
   return {
     async noteTaking(landing: InPlace, taking: Taking): Promise<void> {
-      inPlace(committed(await store.onCopies('note-taking', { ...of(landing), taking })))
+      const at = of(landing)
+      const noted = { ...taking, sinceMs: at.atMs }
+      inPlace(committed(await store.onCopies('note-taking', { ...at, taking: noted })))
     },
 
     takenIn: (landing: InPlace, base: CheckpointId): Promise<void> =>
@@ -62,8 +64,8 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       came: Partial<WorkInHand>,
     ): Promise<WorkInHand> {
       const next = { ...work, ...came }
-      const { at, aside, rounds, hasWritten, files, baseIfStopped } = next
-      const noted = { at, aside, rounds, hasWritten, files, baseIfStopped }
+      const { at, aside, lookedAt, rounds, hasWritten, files, baseIfStopped } = next
+      const noted = { at, aside, lookedAt, rounds, hasWritten, files, baseIfStopped }
       // Its time may be up without anybody here: then the copy is counted from there at once.
       if (baseIfStopped !== null)
         kept(await landing.checkpoints.hold(lineOf.copy(landing.copy.copy), [baseIfStopped]))
