@@ -35,6 +35,7 @@ import {
 import { CallTranscript } from './call-transcript.tsx'
 import { PreviewContext } from './preview.tsx'
 import { SawLine } from './looking-chip.tsx'
+import { NO_MENTIONS, SaidMentionsContext, SaidWords } from './said-words.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
   sessionTranscriptAgentMessage,
@@ -391,9 +392,7 @@ function BubblePart({
   const onLink = linked ? preview?.openLink : undefined
   switch (part.kind) {
     case 'text':
-      return (
-        <Prose text={part.text} isAnimating={live} {...(onLink === undefined ? {} : { onLink })} />
-      )
+      return <SaidWords text={part.text} live={live} onLink={onLink} />
     case 'named':
       return (
         <Disclosure label={`引用了 ${part.name}`}>
@@ -582,7 +581,9 @@ function Message({
   const part = messagePart(item.role)
   const content = (
     <>
-      <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
+      <SaidMentionsContext.Provider value={item.mentions ?? NO_MENTIONS}>
+        <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
+      </SaidMentionsContext.Provider>
       <SawLine saw={item.saw} />
       {sending?.note}
     </>

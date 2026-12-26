@@ -88,6 +88,8 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
+        session.mention-open
+          session-ui#1  [effective]
         session.model-choice
           session-ui#1  [effective]
         session.picker
@@ -964,6 +966,8 @@ system
       plugin.guest-forms  [keyed-one, build, closed: grants-itself]
         session.agent-side
           session-ui#1  [effective]
+        session.mention-open
+          session-ui#1  [effective]
         shell.keymap
           DesktopShell#1  [effective]
         shell.layout
@@ -1010,6 +1014,9 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+      session.mention-open  [keyed-one]
+        workspace
+          workspace-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]

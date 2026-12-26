@@ -26,9 +26,11 @@ export function draftPortOf(
 export const isUndecodable = (content: FileContent): boolean =>
   typeof content !== 'string' && content.includes(0)
 
-export function DraftedText({ draft, file: { name }, choose }: FileViewGiven) {
+export function DraftedText({ draft, file: { name }, choose, goTo }: FileViewGiven) {
   const behind = draft === null ? undefined : opened.get(draft)
   if (draft === null || behind === undefined) return null
   if (isUndecodable(draft.content)) return <p role="status">文件无法解码。</p>
-  return <EditedText {...behind} name={name} isEditable={draft.isEditable} choose={choose} />
+  return (
+    <EditedText {...behind} name={name} isEditable={draft.isEditable} choose={choose} goTo={goTo} />
+  )
 }

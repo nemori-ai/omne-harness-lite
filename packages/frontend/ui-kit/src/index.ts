@@ -134,7 +134,7 @@ export {
 } from './patterns/time.ts'
 
 export { Diagram } from './prose/diagram.tsx'
-export { Prose, type ProseProps } from './prose/prose.tsx'
+export { pieceMark, Prose, type ProseProps } from './prose/prose.tsx'
 export { PROSE_TRANSLATIONS, type ProseTranslations } from './prose/translations.ts'
 
 export * from './icons/index.ts'

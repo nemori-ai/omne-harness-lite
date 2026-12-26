@@ -31,6 +31,7 @@ export class PointingDesk implements SessionPointing {
   readonly #handles: ComposerHandles
   readonly #driver: () => SessionDriver | undefined
   readonly #attach: AttachDirectory
+  readonly #scope: () => string | undefined
   #offered: Give | null = null
   #inFront: Give | null = null
 
@@ -38,7 +39,9 @@ export class PointingDesk implements SessionPointing {
     handles: ComposerHandles,
     driver: () => SessionDriver | undefined,
     attach: AttachDirectory,
+    scope: () => string | undefined,
   ) {
+    this.#scope = scope
     this.#attach = attach
     this.#handles = handles
     this.#driver = driver
@@ -77,7 +80,6 @@ export class PointingDesk implements SessionPointing {
     }
   }
 
-  /** What is on show in the preview, for when the focus stands on nothing. */
   follow(give: Give): () => void {
     this.#inFront = give
     return () => {
@@ -100,6 +102,12 @@ export class PointingDesk implements SessionPointing {
       const now = answer.outcome === 'succeeded' ? answer.body.thing?.version : null
       if (now != null) this.#handles.current()?.version({ source, identity }, now)
     }
+  }
+
+  at(): Readonly<{ tenant: string; session: string }> | null {
+    const session = this.#session()
+    const tenant = this.#scope()
+    return session === null || tenant === undefined ? null : { tenant, session }
   }
 
   #session(): string | null {

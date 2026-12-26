@@ -8,7 +8,7 @@ const BEFORE_IS_WORD = /[A-Za-z0-9_.]/u
 const FENCE = /^\s*```/u
 const LONGEST = 200
 
-function isInCode(before: string): boolean {
+export function isInCode(before: string): boolean {
   const lines = before.split('\n')
   if (lines.slice(0, -1).filter(line => FENCE.test(line)).length % 2 === 1) return true
   return ((lines.at(-1) ?? '').match(/`/gu)?.length ?? 0) % 2 === 1

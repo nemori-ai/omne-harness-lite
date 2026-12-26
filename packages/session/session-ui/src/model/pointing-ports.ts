@@ -2,6 +2,8 @@ import type { Reader } from '@omne-harness/shell-contract'
 import type { MentionQuery, Unattached } from './mention-list.ts'
 import type { PlaceChanges, PlaceTarget } from './place-change.ts'
 import type { PlaceMemory } from './place-memory.ts'
+import type { MentionOpened } from '../points.ts'
+import type { SaidMention } from './said-mentions.ts'
 import type { PointingDesk } from './pointing-desk.ts'
 import type { Pointed } from './words.ts'
 import type { WorkspaceSelectionStore } from './workspace-selection.ts'
@@ -20,7 +22,10 @@ export type PointingPorts = Readonly<{
   desk: PointingDesk
   /** Points at it, and tells the person when it could not be. */
   point: (things: readonly Pointed[]) => void
+  open: OpenMention
 }>
+
+export type OpenMention = (mention: SaidMention) => Promise<MentionOpened>
 
 const MOST_USED = 5
 
@@ -76,7 +81,9 @@ export const pointingPorts = (
   files: Reader<ChangedFiles>,
   desk: PointingDesk,
   tell: (why: string) => void,
+  open: OpenMention,
 ): PointingPorts => ({
+  open,
   desk,
   point: things => {
     const done = desk.point(things)

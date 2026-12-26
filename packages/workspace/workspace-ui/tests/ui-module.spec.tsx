@@ -11,6 +11,8 @@ import {
   workspaceChoicesKey,
   type AttachedReader,
   type FilePlace,
+  type MentionOpener,
+  type MentionOpenSink,
   type WorkspaceFileOpener,
 } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -216,4 +218,47 @@ it('opens a file the conversation names beside its session, and says its workspa
   const gone = { ...file, path: 'src/gone.ts', name: null }
   expect(await opener.open(at, gone)).toBe('打不开 src/gone.ts：它已经不在了。')
   expect(await opener.open({ ...at, scope: '?' }, gone)).toMatch(/^打不开 src\/gone.ts：/u)
+})
+
+it('opens what was pointed at in a message as it is now, and tells one that is gone from one it cannot open', async () => {
+  const { root, shell } = await startShell()
+  const attached = serviceKey<AttachedReader>('test.attached')
+  const place = serviceKey<FilePlace>('test.place')
+  const side = definePoint<{ session: string }>({
+    name: 'test.side',
+    title: '旁边',
+    subject: { encode: value => value.session, decode: session => ({ session }) },
+  })
+  await root.plugin({
+    name: 'host',
+    inject: ['shell'],
+    apply: (ctx: typeof root) => side.declare(ctx.shell),
+  })
+  await serveProtocol(root, workspaceProtocol, fakeFiles({ 'src/cart.ts': 'a' }).client)
+  const openers = new Map<string, MentionOpener>()
+  const mentionOpen: MentionOpenSink = {
+    put: (_shell, key, opener) => (openers.set(key, opener), () => undefined),
+  }
+  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place, mentionOpen } }))
+  const shown: string[] = []
+  await provideOn(root, attached, {
+    read: () => ({ kind: 'attached', through: null, places: [placeOf()] }) as never,
+    subscribe: () => () => undefined,
+    choose: () => true,
+  })
+  await provideOn(root, place, {
+    here: () => file => (shown.push(file.source.facts().name), 'opened'),
+  })
+  const { workspace, instance } = placeOf()
+  const open = (...path: string[]) =>
+    openers.get('workspace')?.open({
+      tenant: TENANT,
+      session: 'ses_a',
+      mention: { identity: JSON.stringify(['workspace', workspace, instance, ...path]) },
+    })
+  expect(await open('src/cart.ts')).toBe('opened')
+  expect(await open('src/gone.ts')).toBe('gone')
+  expect(await open()).toBe('cannot')
+  expect(shown).toEqual(['cart.ts'])
+  expect(shell.items('attached')).toHaveLength(1)
 })

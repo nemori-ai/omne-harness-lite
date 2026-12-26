@@ -18,7 +18,7 @@ export function stepTo(path: string, directory: string): string {
 
 type Named = Readonly<{ workspace: string; instance: string; path: string; apart: string | null }>
 
-const KIND = 'workspace'
+export const KIND = 'workspace'
 
 /** By what an open file and its draft are known, on every device and for as long as the file stays where it is.
  * `apart`: not the file that is at the path now, but one that was there before, of which only a draft is left. */

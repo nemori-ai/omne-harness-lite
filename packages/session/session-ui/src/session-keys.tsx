@@ -46,10 +46,15 @@ export function sessionKeys(
     return now === undefined ? undefined : workspaces.peek(now)
   }
   const attach = attachDirectory(picking.changes, picking.store)
-  const pointing = new PointingDesk(handles, driver, async (session, directory) => {
-    const tenant = scope()
-    return tenant !== undefined && attach({ tenant, session }, directory)
-  })
+  const pointing = new PointingDesk(
+    handles,
+    driver,
+    async (session, directory) => {
+      const tenant = scope()
+      return tenant !== undefined && attach({ tenant, session }, directory)
+    },
+    scope,
+  )
   const controls = new CallControls(client)
   const actions = sessionActions({
     scope,

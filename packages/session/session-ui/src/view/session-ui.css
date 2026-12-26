@@ -1696,6 +1696,18 @@
     color: var(--omne-accent);
     cursor: default;
   }
+  .omne-pointed-link {
+    display: inline;
+    height: auto;
+    color: var(--omne-accent);
+    font: inherit;
+    cursor: pointer;
+  }
+  .omne-pointed-said {
+    margin-inline-start: var(--spacing);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   .omne-pointed[data-refused] {
     background: var(--omne-danger-fill);
     color: var(--omne-danger-ink);

@@ -27,7 +27,12 @@ const EXTERNAL_REL = 'noreferrer noopener'
 type LinkOptions = Readonly<{
   unlinked?: boolean | undefined
   onLink?: ((href: string) => boolean) | undefined
+  pieces?: readonly ReactNode[] | undefined
 }>
+
+const PIECE = /^#omne-piece-(\d+)$/u
+
+export const pieceMark = (at: number): string => `[ ](#omne-piece-${String(at)})`
 
 const LinkContext = createContext<LinkOptions>({})
 
@@ -47,12 +52,15 @@ function ProseLink({
   id?: string | undefined
   node?: HastElement | undefined
 }) {
-  const { onLink, unlinked } = useContext(LinkContext)
+  const { onLink, unlinked, pieces } = useContext(LinkContext)
   const { clobberPrefix } = useAIMarkdownDocument()
-  if (unlinked || href === undefined || href === '') return <span>{children}</span>
+  if (href === undefined || href === '') return <span>{children}</span>
   const local = `#${clobberPrefix}`
   const footnote = isFootnoteLink(node)
   const address = footnote || !href.startsWith(local) ? href : `#${href.slice(local.length)}`
+  const piece = pieces?.[Number(PIECE.exec(address)?.[1] ?? Number.NaN)]
+  if (piece !== undefined) return piece
+  if (unlinked) return <span>{children}</span>
   const inPage = address.startsWith('#')
   return (
     <a
@@ -122,6 +130,7 @@ export interface ProseProps {
   readonly codeWhole?: boolean
   readonly translations?: ProseTranslations
   readonly onLink?: (href: string) => boolean
+  readonly pieces?: readonly ReactNode[]
 }
 
 export function Prose({
@@ -133,9 +142,10 @@ export function Prose({
   codeWhole = false,
   translations = PROSE_TRANSLATIONS,
   onLink,
+  pieces,
 }: ProseProps): React.JSX.Element {
   const dark = useDarkTheme()
-  const links = useMemo(() => ({ unlinked, onLink }), [unlinked, onLink])
+  const links = useMemo(() => ({ unlinked, onLink, pieces }), [unlinked, onLink, pieces])
   const paced = useSmoothStream({ content: text, streaming: isAnimating })
   const still = useReducedMotion()
   const content = still ? text : paced.content

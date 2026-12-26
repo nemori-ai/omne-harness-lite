@@ -273,6 +273,7 @@ const REST = [
   'menuPointOf',
   'objectPart',
   'objectView',
+  'pieceMark',
   'resolveTheme',
   'stepSize',
   'useAgeClock',

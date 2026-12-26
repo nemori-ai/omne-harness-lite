@@ -641,3 +641,24 @@ describe('what is chosen in a file, for an agent to be pointed at (FV-11)', () =
     ])
   })
 })
+
+it('stops at the lines it is taken to, lit up for a moment, and again when asked again; past the end at the last', async () => {
+  const page = await opened(LONG)
+  const lit = page.locator('.omne-code-lit')
+  await page.evaluate(() => window.lab.goTo(200, 202))
+  await expect.poll(() => lit.allInnerTexts()).toEqual(['line 200', 'line 201', 'line 202'])
+  const middle = async (text: string) => {
+    const [line, pane] = [
+      await lineAt(page, text).boundingBox(),
+      await page.locator('.cm-scroller').boundingBox(),
+    ]
+    return ((line?.y ?? 0) - (pane?.y ?? 0)) / (pane?.height ?? 1)
+  }
+  expect(await middle('line 200')).toBeGreaterThan(0.3)
+  expect(await middle('line 200')).toBeLessThan(0.7)
+  await page.locator('.cm-scroller').evaluate(pane => (pane.scrollTop = 0))
+  await page.evaluate(() => window.lab.goTo(200, 202))
+  await expect.poll(() => lineAt(page, 'line 200').isVisible()).toBe(true)
+  await page.evaluate(() => window.lab.goTo(900, 950))
+  await expect.poll(() => lineAt(page, 'line 400').isVisible()).toBe(true)
+})

@@ -50,6 +50,8 @@ import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { FileTitle } from './file-title.tsx'
 import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
 import { LookingDesk } from '../model/looking-at.ts'
+import type { SaidMention } from '../model/said-mentions.ts'
+import { useAim } from './aimed-file.tsx'
 import { LookingContext } from './looking-chip.tsx'
 import { PointingContext } from './mention-picker.tsx'
 import { pointedFile } from '../model/pointed-file.ts'
@@ -77,6 +79,7 @@ export type PreviewActions = Readonly<{
   openWeb: (url: string) => boolean
   openFile: (source: BlockSource) => void
   openLink: (href: string) => boolean
+  showPointed: (mention: SaidMention) => void
   /** Reads again what the session delivered; the picker asks when it opens. */
   refresh: () => void
   opener: RefObject<HTMLButtonElement | null>
@@ -185,7 +188,7 @@ function useSidePane(frame: SideFrame | null) {
   }
 }
 
-type Acts = Pick<PreviewActions, 'openWeb' | 'openFile' | 'openLink' | 'refresh'>
+type Acts = Pick<PreviewActions, 'openWeb' | 'openFile' | 'openLink' | 'refresh' | 'showPointed'>
 
 /** Every text of the transcript reads these: a new object each render would draw all of it again on each frame. */
 function useSteady(
@@ -204,6 +207,7 @@ function useSteady(
       openFile: source => latest.current.openFile(source),
       openLink: href => latest.current.openLink(href),
       refresh: () => latest.current.refresh(),
+      showPointed: mention => latest.current.showPointed(mention),
       opener,
     }),
     [files, listing, opener],
@@ -348,6 +352,7 @@ export function PreviewBoundary({
     consumed.current = readThrough
     if (next !== undefined) select(fileTab(next, true))
   }, [entries, openedThrough, readThrough, frame])
+  const { aimAt, aimed } = useAim()
   const acts = {
     openWeb: (url: string): boolean => {
       const target = previewLink(url, [])
@@ -362,6 +367,7 @@ export function PreviewBoundary({
     },
     openLink: (href: string): boolean => follow(href, null),
     refresh: (): void => void read(),
+    showPointed: aimAt,
   }
   const actions = useSteady(acts, { files, listing, opener })
   const follow = (href: string, from: string | null): boolean => {
@@ -407,6 +413,7 @@ export function PreviewBoundary({
         viewer.draw({
           ...target.file,
           openWeb: url => void follow(url, tab.key),
+          ...aimed(target.file),
           point: pointAt(target.file),
           moved: to => setPreviews(state => movePreview(state, tab.key, to)),
         })

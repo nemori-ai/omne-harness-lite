@@ -1,6 +1,8 @@
 import { IconButton, RetryIcon } from '@omne-harness/ui-kit'
 import type { ReactNode } from 'react'
 import { sentKey, type Item } from '../model/conversation.ts'
+import type { Plain } from '../model/plain.ts'
+import { saidMentions } from '../model/said-mentions.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import type { PendingInput } from '../model/session-machine.ts'
 import { ItemView } from './parts.tsx'
@@ -13,6 +15,11 @@ const SENT_NOT_TAKEN: ReadonlySet<PendingInput['status']> = new Set([
 
 export const waitsInLine = (input: PendingInput): boolean => SENT_NOT_TAKEN.has(input.status)
 
+function sentWith(mentions: NonNullable<PendingInput['mentions']>) {
+  const saw = mentions.flatMap(({ by, shown }) => (by === 'interface' ? [shown] : []))
+  return { saw, mentions: saidMentions(mentions as unknown as Plain) }
+}
+
 /** Words the log does not hold yet, drawn as the log will draw them, in the row the log's will keep. */
 export function pendingInputView(input: PendingInput, driver: SessionDriver): ReactNode {
   const key = sentKey(input.messageId)
@@ -23,7 +30,7 @@ export function pendingInputView(input: PendingInput, driver: SessionDriver): Re
     parts: [{ kind: 'text', key: `${key}:0`, text: input.text }],
     live: false,
     message: input.messageId,
-    ...(input.mentions === undefined ? {} : { saw: input.mentions.map(({ shown }) => shown) }),
+    ...(input.mentions === undefined ? {} : sentWith(input.mentions)),
   }
   const note = (
     <>

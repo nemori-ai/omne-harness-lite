@@ -4,6 +4,7 @@ import { CopyButton, DeleteIcon, IconButton, LoadingState, WrapIcon } from '@omn
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import { drawnEdits, drawnText, hasLongLine, splicesAfter, typedInto } from '../model/file-text.ts'
+import type { GoTo } from '../view-point.ts'
 import type { OpenFile } from '../model/open-file.ts'
 import { tooLargeNow } from '../model/way-words.ts'
 import type { ChooseLines, CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
@@ -177,7 +178,14 @@ function Sheet({
   state,
   code,
   choose,
-}: Readonly<{ file: OpenFile; state: FileDraft; code: Code; choose: ChooseLines }>) {
+  goTo,
+}: Readonly<{
+  file: OpenFile
+  state: FileDraft
+  code: Code
+  choose: ChooseLines
+  goTo: GoTo | null
+}>) {
   const [open, setOpen] = useState<number | null>(null)
   const [sought, seek] = useState<Readonly<{ overlap: number }> | null>(null)
   const typedIn = useRef<TextPlace>(null)
@@ -210,6 +218,9 @@ function Sheet({
   )
   const marks = useMemo(() => marksOf(state, open, card), [state, open, card])
   useLayoutEffect(() => editor?.mark(marks), [editor, marks])
+  useLayoutEffect(() => {
+    if (goTo !== null) editor?.stopAt(goTo)
+  }, [editor, goTo])
   useLayoutEffect(() => {
     const found = marks.overlaps.find(({ id }) => id === sought?.overlap)
     if (editor === null || found === undefined) return
@@ -248,12 +259,14 @@ export function EditedText({
   name,
   isEditable,
   choose,
+  goTo,
 }: Readonly<{
   file: OpenFile
   state: FileDraft
   name: string
   isEditable: boolean
   choose: ChooseLines
+  goTo: GoTo | null
 }>) {
   const [wrapped, setWrapped] = useState(true)
   const language = useMemo(() => {
@@ -289,6 +302,7 @@ export function EditedText({
         state={state}
         code={{ name, language, isEditable, wrapped }}
         choose={choose}
+        goTo={goTo}
       />
     </article>
   )

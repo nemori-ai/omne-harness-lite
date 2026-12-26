@@ -118,6 +118,7 @@ import {
   sessionToolCall,
   sessionComposerAttachments,
   sessionComposerIntakeKey,
+  sessionMentionOpen,
   sessionPointingKey,
   sessionComposerKey,
   sessionDock,
@@ -402,6 +403,7 @@ const BESIDE_SESSION = {
   viewer: fileViewerKey,
   hearing: sessionSaveHearingKey,
   pointing: sessionPointingKey,
+  mentionOpen: sessionMentionOpen,
 }
 
 function pageModules(

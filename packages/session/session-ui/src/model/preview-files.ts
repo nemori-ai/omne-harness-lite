@@ -48,15 +48,16 @@ export type DraftMarks = Readonly<{
   kept: (identity: string) => Promise<boolean>
 }>
 
+export type DrawnFile = PreviewFile &
+  Readonly<{
+    openWeb: (url: string) => void
+    moved: (to: FileSource) => void
+    point?: ((seen: SeenFile) => void) | undefined
+    goTo?: Readonly<{ from: number; to: number; turn: object }>
+  }>
+
 export type FileViewer = Readonly<{
-  draw: (
-    file: PreviewFile &
-      Readonly<{
-        openWeb: (url: string) => void
-        moved: (to: FileSource) => void
-        point?: ((seen: SeenFile) => void) | undefined
-      }>,
-  ) => ReactNode
+  draw: (file: DrawnFile) => ReactNode
   drafts: DraftMarks
   front?: Readonly<{
     read: () => SeenFile | null

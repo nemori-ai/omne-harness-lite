@@ -25,7 +25,8 @@ import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { treeWrites } from './model/tree-writes.ts'
 import { notOpenedWords } from './model/words.ts'
 import { workspaceParts } from './parts.ts'
-import type { AttachedReader, FilePlace, Pointing } from './ports.ts'
+import type { AttachedReader, FilePlace, MentionOpenSink, Pointing } from './ports.ts'
+import { fileOf, KIND } from './model/file-identity.ts'
 import { PointingContext } from './view/point-at.tsx'
 import type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
@@ -53,6 +54,7 @@ export type SessionFiles = Readonly<{
   viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
   hearing?: ServiceKey<SaveHearing>
   pointing?: ServiceKey<Pointing>
+  mentionOpen?: MentionOpenSink
 }>
 
 export type WorkspaceUiOptions = Readonly<{
@@ -219,6 +221,21 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
           const root = { at: { tenant, workspace, instance }, name: name ?? '' }
           const opened = await beside.open(root, path, name !== null, from)
           return opened.kind === 'not-opened' ? notOpenedWords(path, opened.reason) : null
+        },
+      })
+      files?.mentionOpen?.put(shell, KIND, {
+        async open({ tenant: scope, session, mention }) {
+          const tenant = readTenantText(scope)
+          const file = fileOf(mention.identity)
+          if (tenant === undefined || file === null || file.apart !== null) return 'cannot'
+          const { workspace, instance, path } = file
+          const now = attached.get()?.read(scope, session)
+          const places = now?.kind === 'attached' ? now.places : []
+          const name = places.find(each => each.instance === instance)?.name ?? ''
+          const root = { at: { tenant, workspace, instance }, name }
+          const opened = await beside.open(root, path, places.length > 1, { scope, session })
+          if (opened.kind !== 'not-opened') return 'opened'
+          return opened.isGone ? 'gone' : 'cannot'
         },
       })
       return beside.stop

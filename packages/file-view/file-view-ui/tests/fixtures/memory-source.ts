@@ -90,6 +90,7 @@ export const previewed = (
     ownsSave: () => undefined,
     follow: () => undefined,
     choose: () => undefined,
+    goTo: null,
     host: {},
     ...rest,
   }

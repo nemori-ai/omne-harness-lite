@@ -1,7 +1,9 @@
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
 import type { Chip, Pointed, Words } from './words.ts'
 
-function spanOf(value: Plain | undefined): Readonly<{ from: number; to: number }> | undefined {
+export function spanOf(
+  value: Plain | undefined,
+): Readonly<{ from: number; to: number }> | undefined {
   if (!isRecord(value)) return undefined
   const { from, to } = value
   return Number.isSafeInteger(from) && Number.isSafeInteger(to) && 0 <= Number(from) && from! <= to!

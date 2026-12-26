@@ -21,6 +21,8 @@ export type {
   AttachedPlace,
   AttachedReader,
   FilePlace,
+  MentionOpener,
+  MentionOpenSink,
   PointedThing,
   Pointing,
 } from './ports.ts'

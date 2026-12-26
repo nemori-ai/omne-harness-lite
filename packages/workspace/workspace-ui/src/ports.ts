@@ -1,4 +1,5 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
+import type { ItemPutter } from '@omne-harness/shell-contract'
 import type { ReactNode } from 'react'
 
 /** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person; `path`: where it was, null when that is not known. */
@@ -49,6 +50,15 @@ export type PointedThing = Readonly<{
   icon: string
   name: string
   within: string
+}>
+
+export interface MentionOpener {
+  open(
+    given: Readonly<{ tenant: string; session: string; mention: Readonly<{ identity: string }> }>,
+  ): Promise<'opened' | 'gone' | 'cannot'>
+}
+export type MentionOpenSink = Readonly<{
+  put: (shell: ItemPutter, key: string, item: MentionOpener) => () => unknown
 }>
 
 export interface Pointing {

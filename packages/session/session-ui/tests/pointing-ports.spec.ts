@@ -39,7 +39,13 @@ function world(isAtOnce: boolean) {
   ]
   const memory = { read: () => ({ last: null, recent }) } as unknown as PlaceMemory
   const nobody = { get: () => undefined, subscribe: () => () => undefined }
-  const ports = pointingPorts({ changes, store, memory }, nobody, {} as never, () => undefined)
+  const ports = pointingPorts(
+    { changes, store, memory },
+    nobody,
+    {} as never,
+    () => undefined,
+    async () => 'cannot',
+  )
   return { ports, picked, go, listeners, attach: () => (places = [{ at: SITE }]) }
 }
 

@@ -31,7 +31,7 @@ import { tags } from '@lezer/highlight'
 import { indentOf, type Splice } from '../model/file-text.ts'
 import type { Chosen } from '../view-point.ts'
 import { drawNow, heldPlace, hold } from './held-place.ts'
-import { codeMarks, freshLines, markLines, type CodeMarks } from './code-marks.ts'
+import { codeMarks, freshLines, lightUpLines, markLines, type CodeMarks } from './code-marks.ts'
 
 const KEYWORD = 'var(--omne-code-keyword)'
 const LITERAL = 'var(--omne-code-literal)'
@@ -160,6 +160,7 @@ export type CodeEditor = TextPlace &
      * were on the screen, with room over the first one if need be. Only the top, when just read, is pushed down. */
     lowered: (by: number) => void
     bringIntoSight: (at: number) => void
+    stopAt: (lines: Readonly<{ from: number; to: number }>) => void
     focus: () => void
     destroy: () => void
   }>
@@ -403,6 +404,17 @@ export function openCode(
     bringIntoSight: at => {
       const { height } = view.scrollDOM.getBoundingClientRect()
       view.dispatch({ effects: EditorView.scrollIntoView(at, { yMargin: height / 3 }) })
+    },
+    stopAt: ({ from, to }) => {
+      const { doc } = view.state
+      const [first, last] = [from, to].map(line => doc.line(Math.min(Math.max(1, line), doc.lines)))
+      if (first === undefined || last === undefined) return
+      view.dispatch({
+        effects: [
+          EditorView.scrollIntoView(first.from, { y: 'center' }),
+          lightUpLines(first.from, last.to),
+        ],
+      })
     },
     focus: () => view.focus(),
     destroy: () => {

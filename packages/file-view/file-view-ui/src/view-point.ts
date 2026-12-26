@@ -29,6 +29,8 @@ export type Chosen = Readonly<{
   place?: string
 }>
 
+export type GoTo = Readonly<{ from: number; to: number; turn: object }>
+
 export type FileViewGiven = Readonly<{
   file: SeenFile
   /** All of the file, checked to be the version `file` names; none for a view that reads by parts. */
@@ -41,6 +43,7 @@ export type FileViewGiven = Readonly<{
   ownsSave: (owns: boolean) => void
   follow: (href: string) => void
   choose: (chosen: Chosen | null) => void
+  goTo: GoTo | null
   host: FileViewHost
 }>
 

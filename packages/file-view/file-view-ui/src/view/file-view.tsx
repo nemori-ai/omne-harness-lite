@@ -26,7 +26,7 @@ import type { SeenNow } from '../model/sights.ts'
 import { storedLines } from '../model/stored-lines.ts'
 import { sizeWords } from '../model/size-words.ts'
 import type { ViewOffer } from '../model/view-offer.ts'
-import type { Chosen, FileDraftPort, FileViewGiven } from '../view-point.ts'
+import type { Chosen, FileDraftPort, FileViewGiven, GoTo } from '../view-point.ts'
 import { PointBeside, PointButton } from './point-button.tsx'
 import { DraftedText, isUndecodable } from './drafted-text.tsx'
 import { useKeepWords } from './fallback-preview.tsx'
@@ -51,6 +51,7 @@ export type ShownFile = Readonly<{
   /** What its owner asks the person about it, under the head. */
   ask?: ReactNode
   point?: ((seen: SeenNow) => void) | undefined
+  goTo?: GoTo | undefined
 }>
 
 export type FileViewProps = ShownFile &
@@ -270,6 +271,12 @@ function useSeenNow(
   )
 }
 
+function useSteadyGoTo(goTo: GoTo | undefined): GoTo | null {
+  const held = useRef(goTo)
+  if (held.current?.turn !== goTo?.turn) held.current = goTo
+  return held.current ?? null
+}
+
 function chosenOf(told: Chosen | null, state: OpenedFile['state'] | null): SeenNow['chosen'] {
   if (told?.lines === undefined || state === null) return told && { ...told, isDrafted: false }
   const [stored, shown] = [state.read.content, shownContent(state)]
@@ -372,6 +379,7 @@ export function FileView({
   actions,
   ask,
   point,
+  goTo,
   host = NO_HOST,
   maxBytes = VIEW_MAX_BYTES,
   desk: lent,
@@ -404,7 +412,14 @@ export function FileView({
   useSavable(desk, file, bar, isEdited)
   const drawing = { ...shown, id, way, isReadWhole }
   const isTypedIn = isEdited && accessOf(opened, facts).isEditable
-  const lending = { isTypedIn, host, follow, ownsSave: setOwnsSave, choose }
+  const lending = {
+    isTypedIn,
+    host,
+    follow,
+    ownsSave: setOwnsSave,
+    choose,
+    goTo: useSteadyGoTo(goTo),
+  }
   const { given, asWritten } = useGiven(drawing, lending)
   return (
     <>

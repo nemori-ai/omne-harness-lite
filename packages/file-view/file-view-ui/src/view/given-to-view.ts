@@ -34,6 +34,7 @@ type Lent = Readonly<{
   follow: (href: string) => void
   ownsSave: (owns: boolean) => void
   choose: FileViewGiven['choose']
+  goTo: FileViewGiven['goTo']
 }>
 
 export const editsOf = ({ now }: Way): boolean =>
@@ -81,7 +82,7 @@ function useDraftPort(
 /** All a view is told and handed, the same object until something in it changes; and the text to stand in for it. */
 export function useGiven(
   drawing: Drawing,
-  { isTypedIn, host, follow, ownsSave, choose }: Lent,
+  { isTypedIn, host, follow, ownsSave, choose, goTo }: Lent,
 ): Readonly<{ given: FileViewGiven; asWritten: FileDraftPort | null }> {
   const { id, file, opened, way, isReadWhole } = drawing
   const seen = useSeenFile(drawing)
@@ -107,9 +108,10 @@ export function useGiven(
       ownsSave,
       follow,
       choose,
+      goTo,
       host,
     }),
-    [seen, bytes, read, draft, place, ownsSave, follow, choose, host],
+    [seen, bytes, read, draft, place, ownsSave, follow, choose, goTo, host],
   )
   return { given, asWritten }
 }

@@ -93,6 +93,8 @@ import {
   sessionDock,
   sessionAgentSide,
   sessionAgentSideForm,
+  sessionMentionOpen,
+  sessionMentionOpenForm,
   sessionSide,
   sessionStatus,
   sessionToolCall,
@@ -123,10 +125,8 @@ import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
-import { LookingChoiceContext } from './view/looking-chip.tsx'
-import type { SessionPointing } from './model/pointing-desk.ts'
-import { pointingPorts, type ChangedFiles, type PointingPorts } from './model/pointing-ports.ts'
-import { PointingContext } from './view/mention-picker.tsx'
+import type { ChangedFiles } from './model/pointing-ports.ts'
+import { providedPointing, withPointing } from './pointing-module.tsx'
 import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
@@ -202,7 +202,6 @@ export function conversationTarget(
 
 /** Where a contribution to the composer gives back what the message being written carries. */
 export const sessionComposerIntakeKey = serviceKey<ComposerDrafts>('session.composer-intake')
-export const sessionPointingKey = serviceKey<SessionPointing>('session.pointing')
 export const sessionComposerKey = serviceKey<SessionComposer>('session.composer')
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
@@ -224,7 +223,13 @@ const SESSION_POINTS = [
   sessionBlockRender,
   sessionToolCall,
   sessionRunFailure,
+  sessionMentionOpen,
 ]
+
+const GUEST_FORMS = [
+  [sessionAgentSide.name, sessionAgentSideForm],
+  [sessionMentionOpen.name, sessionMentionOpenForm],
+] as const
 
 function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | undefined) {
   return (
@@ -810,28 +815,6 @@ function lookingChoiceOf(
   return choice
 }
 
-function providedPointing(
-  shell: Given[0],
-  provide: Given[2],
-  picking: PlacePicking,
-  files: Given[1]['changedFiles'],
-  { pointing }: Pick<ReturnType<typeof sessionKeys>, 'pointing'>,
-): PointingPorts {
-  provide(sessionPointingKey, pointing)
-  return pointingPorts(picking, files, pointing, title =>
-    shell.toast({ id: 'session.point', tone: 'attention', title }),
-  )
-}
-
-const withPointing =
-  (choice: LookingChoice | null, ports: PointingPorts, around: (page: ReactNode) => ReactNode) =>
-  (page: ReactNode): ReactNode =>
-    around(
-      <LookingChoiceContext.Provider value={choice}>
-        <PointingContext.Provider value={ports}>{page}</PointingContext.Provider>
-      </LookingChoiceContext.Provider>,
-    )
-
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -855,7 +838,7 @@ const apply = (
   provide: Given[2],
 ): ReturnType<Apply> => {
   for (const own of [...sessionParts, ...SESSION_POINTS]) own.declare(shell)
-  shell.putItem({ point: 'plugin.guest-forms', key: sessionAgentSide.name }, sessionAgentSideForm)
+  for (const [key, form] of GUEST_FORMS) shell.putItem({ point: 'plugin.guest-forms', key }, form)
   const models = new ModelSelectionStore(client)
   const { drafts, stay } = providedDrafts(options, provide)
   provide(sessionPickerKey, createSessionPicker(client))
