@@ -4,6 +4,7 @@ import {
   decodePassageId,
   isLoopDetachAction,
   foldLoopRecord,
+  loopOpenTail,
   loopHumanWaits,
   loopObligations,
   type Access,
@@ -55,7 +56,7 @@ import type { AgentMeasurer } from '../measure.ts'
 import { Answers } from './answers.ts'
 import { Writes, type Committed } from './writes.ts'
 import { ChangeWait } from './change-wait.ts'
-import { CallLife, openActions, outcomeOf, type Stance } from './call-life.ts'
+import { CallLife, openActions, outcomeOf, outsideOwed, type Stance } from './call-life.ts'
 import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
@@ -391,12 +392,9 @@ export class LoopDrive<P, B extends ContentBlock> {
       const asked = closing === null ? await this.controls.askStop(read.ok) : null
       if (asked !== null) return asked
     }
-    const owed = view.calls.flatMap(call =>
-      call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
-        ? [{ ...call, target: call.target }]
-        : [],
-    )
-    const out = view.acts.filter(act => act.sent && act.slot === null && !act.held)
+    const tail = loopOpenTail(view)
+    const owed = outsideOwed(tail)
+    const out = tail.acts.filter(act => act.sent && act.slot === null && !act.held)
     const open = openActions(view)
     const stance: Stance = closing === null ? 'advancing' : 'closing'
     for (const item of owed) {
@@ -432,12 +430,12 @@ export class LoopDrive<P, B extends ContentBlock> {
     if (handedOff(read.ok.entries)) return this.handedOffEnd(read.ok, view)
     const started = await this.started(read.ok, view)
     if (started !== null) return started
-    const passing = view.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
+    const passing = tail.calls.find(call => call.kind === 'pass' && !call.fed && !call.held)
     if (passing?.kind === 'pass') return this.points.next(read.ok, passing)
-    const withdrawal = view.calls.find(call => call.kind === 'withdrawal' && !call.fed)
+    const withdrawal = tail.calls.find(call => call.kind === 'withdrawal' && !call.fed)
     if (withdrawal?.kind === 'withdrawal')
       return this.withdraw(read.ok, view, withdrawal.call, withdrawal.of)
-    const pending = view.calls.flatMap(call =>
+    const pending = tail.calls.flatMap(call =>
       call.kind === 'asked' && !answersAtOnce(call.target) && !call.fed
         ? [{ ...call, target: call.target }]
         : [],
@@ -458,7 +456,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       if (moved !== 'idle') return moved
     }
     if (pending.length > 0) return 'idle'
-    const asked = view.calls.find(isAskedEnd)
+    const asked = tail.calls.find(isAskedEnd)
     if (asked !== undefined)
       return this.ends.close(read.ok, view, { ...asked.target, kind: 'asked', call: asked.call })
     const woken = await this.answers.wake(read.ok, view)

@@ -1,6 +1,7 @@
-import { isLasting } from '@omne-harness/canonical-json/record'
+import { isLasting, overGrowing } from '@omne-harness/canonical-json/record'
 import { isTable } from '../journal/shared-map.ts'
 import {
+  LOOP_FAMILY,
   releasedMaterials,
   viewItems,
   type ExecutionView,
@@ -47,21 +48,34 @@ function refsAnew(value: object, into: Set<string>): Set<string> {
   return into
 }
 
+type Counts = Map<string, number>
+
+const count = (counts: Counts, refs: Iterable<string>): void => {
+  for (const digest of refs) counts.set(digest, (counts.get(digest) ?? 0) + 1)
+}
+
+// The blocks the entries of a loop record name: its items stay open as long as the execution, and only new ones come.
+const namedByLoop = overGrowing<ExecutionView['loop'][number], Counts>(
+  () => new Map(),
+  (so, item) => count(so, refsIn(item)),
+)
+
 export function recordRefs(view: ExecutionView, into = new Set<string>()): Set<string> {
+  for (const digest of namedByLoop(view.loop).keys()) into.add(digest)
   const released = releasedMaterials(view)
-  if (released.size === 0) return refsIn(view, into)
   const kept = [...view.materials].filter(([key]) => !released.has(key)).map(([, item]) => item)
-  return refsIn({ ...view, materials: kept }, into)
+  return refsIn({ ...view, loop: [], materials: kept }, into)
 }
 
 // How many open items name each content block: a block no open item names leaves the caches.
 export class ContentRefs {
-  readonly #count = new Map<string, number>()
+  readonly #count: Counts = new Map()
+  #byLoops: readonly ReadonlyMap<string, number>[] = []
   readonly #owned = new Set<string>()
   readonly #stored = new Map<string, Set<string>>()
 
   has(digest: string): boolean {
-    return this.#count.has(digest)
+    return this.#count.has(digest) || this.#byLoops.some(named => named.has(digest))
   }
 
   held(caches: BlockCaches, row: string, execution: string): 'shared' | 'owned' | null {
@@ -109,11 +123,13 @@ export class ContentRefs {
 
   reset(view: SessionJournalView): void {
     this.#count.clear()
-    for (const execution of view.executions.values()) {
+    const executions = [...view.executions.values()]
+    this.#byLoops = executions.map(({ loop }) => namedByLoop(loop))
+    for (const execution of executions) {
       const released = releasedMaterials(execution)
-      for (const item of viewItems(execution))
+      for (const item of viewItems(execution, LOOP_FAMILY))
         if (item.open && !(item.family === 'material' && released.has(item.item)))
-          this.#add(refsIn(item.body))
+          count(this.#count, refsIn(item.body))
     }
   }
 
@@ -121,22 +137,18 @@ export class ContentRefs {
   apply(changes: readonly ItemChange[]): string[] {
     const released: string[] = []
     for (const change of changes) {
-      if (change.open) this.#add(refsIn(change.body))
+      if (change.open) count(this.#count, refsIn(change.body))
       if (change.before === undefined) continue
       for (const digest of refsIn(change.before)) {
-        const count = (this.#count.get(digest) ?? 0) - 1
-        if (count > 0) this.#count.set(digest, count)
+        const left = (this.#count.get(digest) ?? 0) - 1
+        if (left > 0) this.#count.set(digest, left)
         else {
           this.#count.delete(digest)
           released.push(digest)
         }
       }
     }
-    return released.filter(digest => !this.#count.has(digest))
-  }
-
-  #add(refs: Iterable<string>): void {
-    for (const digest of refs) this.#count.set(digest, (this.#count.get(digest) ?? 0) + 1)
+    return released.filter(digest => !this.has(digest))
   }
 }
 
