@@ -55,9 +55,23 @@ describe('the tally of the readings', () => {
       readings.read(name(at), 'one', 'read')
       readings.commit(name(at), by('p'), 8, outcome('committed'))
       readings.query(name(at), 'unknown')
+      readings.statements(name(at), [
+        {
+          owner: 'p',
+          sql: 'SELECT 1',
+          executed: 1,
+          micros: 2,
+          rows: 3,
+          changes: 4,
+          fullscanSteps: 5,
+          vmSteps: 6,
+          writtenBytes: 7,
+          plan: at === 5 ? ['SCAN one'] : null,
+        },
+      ])
       readings.read(name(0), 'busy', 'kept')
     }
-    const { reads, commits, participants, queries } = readings.snapshot()
+    const { reads, commits, participants, queries, statements = [] } = readings.snapshot()
     const domains = new Set(reads.map(item => item.domain))
     expect(domains.size).toBe(DOMAINS_APART + 1)
     expect([...domains]).toEqual(expect.arrayContaining([EARLIER, name(0), name(count - 1)]))
@@ -72,6 +86,14 @@ describe('the tally of the readings', () => {
     expect(sum(commits.map(item => item.bytes ?? 0))).toBe(8 * count)
     expect(sum(participants.map(item => item.bytes ?? 0))).toBe(4 * count)
     expect(sum(queries.map(item => item.unknown))).toBe(count)
+    expect(statements).toHaveLength(DOMAINS_APART + 1)
+    expect(sum(statements.map(item => item.writtenBytes ?? 0))).toBe(7 * count)
+    expect(statements.find(item => item.domain === EARLIER)).toMatchObject({
+      owner: 'p',
+      sql: 'SELECT 1',
+      executed: count - DOMAINS_APART,
+      plan: ['SCAN one'],
+    })
   })
 
   it('puts each outcome of a commit in its own column, and bytes and participants only under what was committed', () => {
