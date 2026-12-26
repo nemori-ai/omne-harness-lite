@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/access-cordis-contract'
 import type { TenantId, WorkspaceId } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/json-text'
+import type { Outcome } from '@omne-harness/operation-result'
 import type {
   Adoption,
   DurableEvidence,
@@ -24,6 +25,7 @@ import type {
   SelectedDrb,
   SelectedResource,
   SessionWork,
+  WorkSnapshot,
   WorkspaceAttachment,
 } from '@omne-harness/session-contract'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
@@ -235,6 +237,10 @@ export type LoopSelectionReading =
 export type LoopSelections = Readonly<{
   read(access: SessionAccess<Principal>): Promise<LoopSelectionReading>
 }>
+
+export type OpenedWork = (
+  access: SessionAccess<Principal>,
+) => Promise<Outcome<WorkSnapshot, SessionFailure>>
 
 export type KeptValue =
   | Readonly<{ kind: 'read'; value: JsonValue }>

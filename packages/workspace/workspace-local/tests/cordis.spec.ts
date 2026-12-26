@@ -60,6 +60,7 @@ const contents = {
     looked.push(`${root}:${path}`)
     return absent()
   },
+  stat: absent,
   read: absent,
   find: absent,
   readOverwritten: absent,

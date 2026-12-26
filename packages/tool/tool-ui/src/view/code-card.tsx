@@ -12,6 +12,7 @@ export type ToolCallSubject = Readonly<{
   arguments: unknown
   state: string
   result: string | null
+  brief?: string | null
 }>
 
 /** The program text of a call of Code, when it was given as text and its arguments are read. */

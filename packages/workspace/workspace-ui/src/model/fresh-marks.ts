@@ -1,5 +1,8 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
-import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
+import type {
+  WorkspaceProtocol,
+  WorkspaceRecordedChangeBody,
+} from '@omne-harness/workspace-protocol'
 import { isIn } from './change-names.ts'
 import type { FileAt } from './file-reads.ts'
 import type { WatchedInstance } from './file-watch.ts'
@@ -9,6 +12,13 @@ import { oneAtATime } from './one-at-a-time.ts'
 import type { TextStore } from './tree-memory.ts'
 
 type Client = Pick<ClientOf<WorkspaceProtocol>, 'read-changes'>
+
+/** Hears of every change before it counts as read. `isPast`: nothing of the instance was read here before. */
+export type HearChanges = (
+  at: WatchedInstance,
+  changes: readonly WorkspaceRecordedChangeBody[],
+  isPast: boolean,
+) => Promise<void> | void
 
 /** How far the changes of an instance were read here, what of them is still fresh, and whether some had no record. */
 type Read = Readonly<{ position: number; fresh: FreshFiles; hasGap: boolean }>
@@ -76,19 +86,22 @@ function textOf(reads: ReadonlyMap<string, Read>): string {
   return `[${kept.join(',')}]`
 }
 
-/** Which files others changed that the person has not looked at on this device: what the record of an instance says,
- *  less what was looked at. How far that record was read is kept with it, so that it is only read on. */
+/** Which files others changed that the person has not looked at on this device: what the record says, less those. */
 export class FreshMarks {
   readonly told = new Listeners()
   readonly #client: Client
   readonly #store: (() => TextStore) | undefined
   readonly #reads: Map<string, Read>
   readonly #reading = new Map<string, () => Promise<void>>()
+  readonly #hear: HearChanges
+  readonly #known: Set<string>
 
-  constructor(client: Client, store?: () => TextStore) {
+  constructor(client: Client, store?: () => TextStore, hear: HearChanges = () => undefined) {
     this.#client = client
     this.#store = store
+    this.#hear = hear
     this.#reads = new Map(this.#stored(remembered) ?? [])
+    this.#known = new Set(this.#reads.keys())
   }
 
   of(at: WatchedInstance): FreshFiles {
@@ -161,11 +174,13 @@ export class FreshMarks {
 
   async #follow(at: WatchedInstance): Promise<void> {
     const before = this.#read(at)
+    const isPast = !this.#known.has(keyOf(at))
     for (let isAll = false; !isAll;) {
       const { position: after } = this.#read(at)
       const answer = await this.#client['read-changes']({ ...at, after }).catch(() => null)
       if (answer?.outcome !== 'succeeded') break
       const { changes, position, isWhole } = answer.body
+      if (changes.length > 0) await this.#hear(at, changes, isPast)
       const { fresh, hasGap } = this.#read(at)
       const isEmptyPlaceCrossed = !isWhole && position > after
       this.#put(at, {
@@ -174,6 +189,7 @@ export class FreshMarks {
         hasGap: hasGap || isEmptyPlaceCrossed,
       })
       isAll = answer.body.isAll || position <= after
+      if (isAll) this.#known.add(keyOf(at))
     }
     this.#sayUnless(at, before)
   }

@@ -10,6 +10,7 @@ export {
   sessionPreviewKey,
   sessionResourcesKey,
   sessionRunsEndedKey,
+  sessionSaveHearingKey,
   sessionSideOpenerKey,
   sessionUiModule,
   type PassedOnCall,
@@ -33,7 +34,9 @@ export type {
   SessionResource,
   SessionResources,
 } from './model/session-resources.ts'
+export type { SavedFile, SaveHearing } from './model/save-hearing.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
+export type { ToldFileOpener } from './view/others-changed.tsx'
 export type { SessionsWaiting } from './model/sessions-waiting.ts'
 export type { CallCellProps, CallPlace, CallStanding, SessionCallFace } from './model/call-face.ts'
 export type {

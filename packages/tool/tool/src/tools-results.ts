@@ -5,6 +5,8 @@ import { type Attachment, type ToolFailure, type ToolResult } from '@omne-harnes
 import {
   callFailureText,
   defaultResultPolicy,
+  isToolBrief,
+  TOOL_BRIEF_MAX,
   type CallFailure,
   type OutputCodec,
   type ToolMessageContentBlock,
@@ -15,6 +17,11 @@ import { toolsAdoption } from './tools-protocol.ts'
 export type MessageResult = ToolResult<ToolMessageContentBlock>
 export function jsonBytes(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value))
+}
+/** Without the line for a person: whether an answer fits does not depend on it. */
+export function shownBytes<T extends Readonly<{ brief?: string }>>(value: T): number {
+  const { brief: _brief, ...shown } = value
+  return jsonBytes(shown)
 }
 export function message(
   text: string,
@@ -91,7 +98,7 @@ export function fits(
 ): boolean {
   return (
     value.content.every(block => jsonBytes(block) <= options.resultPageBytes) &&
-    jsonBytes(value) <= options.replyMaxBytes
+    shownBytes(value) <= options.replyMaxBytes
   )
 }
 export function bounded(
@@ -121,6 +128,9 @@ function attachment(value: unknown): Outcome<Attachment, Readonly<{ reason: stri
     : fail({ reason: 'invalid-attachment' })
 }
 const RESULT_KEYS: readonly string[] = ['content', 'data', 'original', 'attachments']
+const BESIDE_KEYS: readonly string[] = ['ephemeralGroup', 'brief']
+/** Of the bytes of an answer, `,"brief":"…"` at the most. */
+const BRIEF_BYTES = 6 * TOOL_BRIEF_MAX + 11
 function validGroup(value: unknown): value is string {
   if (typeof value !== 'string') return false
   const points = Array.from(value)
@@ -138,7 +148,7 @@ export function checkMessage(value: unknown): Outcome<MessageResult, Readonly<{ 
   if (
     !record(value) ||
     !RESULT_KEYS.every(key => keys.includes(key)) ||
-    keys.some(key => key !== 'ephemeralGroup' && !RESULT_KEYS.includes(key)) ||
+    keys.some(key => !BESIDE_KEYS.includes(key) && !RESULT_KEYS.includes(key)) ||
     !Array.isArray(value.content) ||
     !Array.isArray(value.attachments) ||
     !none(value.data) ||
@@ -166,6 +176,7 @@ export function checkMessage(value: unknown): Outcome<MessageResult, Readonly<{ 
     data: { kind: 'none' },
     original: { kind: 'none' },
     ...(group === undefined ? {} : { ephemeralGroup: group }),
+    ...(isToolBrief(value.brief) ? { brief: value.brief } : {}),
   })
 }
 export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
@@ -173,7 +184,7 @@ export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
     throw new TypeError('Invalid result codec byte budget')
   const check = (value: unknown) => {
     const checked = checkMessage(value)
-    return 'ok' in checked && jsonBytes(checked.ok) > maxBytes
+    return 'ok' in checked && shownBytes(checked.ok) > maxBytes
       ? fail({ reason: 'tools-output-budget' })
       : checked
   }
@@ -184,10 +195,10 @@ export function outputCodec(maxBytes: number): OutputCodec<MessageResult> {
       return 'failure' in checked ? checked : succeed(Buffer.from(JSON.stringify(checked.ok)))
     },
     decode(bytes) {
-      if (bytes.byteLength > maxBytes) return fail({ reason: 'tools-output-budget' })
+      if (bytes.byteLength > maxBytes + BRIEF_BYTES) return fail({ reason: 'tools-output-budget' })
       const text = Buffer.from(bytes).toString('utf8')
       const parsed = readJsonText(text, {
-        maxBytes,
+        maxBytes: maxBytes + BRIEF_BYTES,
         maxDepth: 64,
         maxItems: maxBytes,
         maxMembers: maxBytes,

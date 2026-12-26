@@ -13,6 +13,7 @@ export type {
   KeptValues,
   LoopSelections,
   LoopTargetCheck,
+  OpenedWork,
   LoopTargets,
   ModelTargetCheck,
   ModelTargets,

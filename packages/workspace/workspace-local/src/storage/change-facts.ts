@@ -99,6 +99,15 @@ export function storedChange(
   return found === null || found.expiresAtMs <= Number(atMs) ? null : found
 }
 
+/** Changes may be recorded late, so those before are passed over one by one, by their time. */
+export function changesFrom(port: SqlPort, instance: string, atMs: string): number {
+  const [first] = port.execute(
+    `SELECT position FROM ${CHANGES_TABLE} WHERE instance = ? AND at_ms >= ? ORDER BY position LIMIT 1`,
+    [instance, Number(atMs)],
+  ).rows
+  return first === undefined ? headOf(port, instance).latest : count(first[0]) - 1
+}
+
 /** It costs what the page asked for costs, however many are kept. */
 export function storedChanges(
   port: SqlPort,

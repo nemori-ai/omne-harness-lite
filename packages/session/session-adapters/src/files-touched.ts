@@ -20,8 +20,12 @@ function fileTouch(touch: ToolFileTouch): FileTouch {
   const { atMs, path } = touch
   switch (touch.kind) {
     case 'read':
-    case 'written':
       return { kind: 'seen', atMs, path, version: touch.version, stamp: touch.stamp }
+    case 'written': {
+      // A version stands for all that is in it: of one it has not seen whole the session knows none.
+      const version = touch.isPartlySeen === true ? null : touch.version
+      return { kind: 'seen', atMs, path, version, stamp: touch.stamp }
+    }
     case 'moved': {
       const { from, isDirectory, stamp } = touch
       return { kind: 'moved', atMs, from, path, isDirectory, version: null, stamp }

@@ -148,6 +148,7 @@ export type DerivedInputKind =
   | 'live-call'
   | 'live-trace'
   | 'compaction-request'
+  | 'others-changed'
 
 export type DerivedAdmission = Readonly<{
   declaration: InputSourceDeclaration
@@ -289,7 +290,10 @@ export function prepareIntakeTerms(
       : { source, budget: basis.budget, ...verdict }
   }
   if (verdict.verdict !== undefined) return verdict
-  const kind = DERIVED_BY_COMMAND[command.kind]
+  const kind =
+    command.kind === 'receive' && command.input.fact.kind === 'others-changed'
+      ? command.input.fact.kind
+      : DERIVED_BY_COMMAND[command.kind]
   const derived = kind === undefined ? null : (basis.derived?.admission(kind) ?? null)
   return derived === null || kind === undefined ? null : { derived: { [kind]: derived } }
 }

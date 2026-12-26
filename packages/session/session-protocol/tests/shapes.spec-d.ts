@@ -184,6 +184,7 @@ test('the operations are exactly the thirty-seven of session/v2', () => {
     | 'read-waiting'
     | 'read-pending'
     | 'list-delivered-files'
+    | 'read-touched-file'
     | 'read-waiting-calls'
     | 'read-input-fate'
     | 'search-history'

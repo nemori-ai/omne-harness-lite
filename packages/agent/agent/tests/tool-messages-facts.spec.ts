@@ -14,7 +14,7 @@ const actionWith = (judgment: object) =>
   ({ id: 'act_1', original: { callId: 'call_1' }, judgment }) as unknown as Action
 const action = actionWith({ kind: 'allowed' })
 const marker = (message: { blocks: readonly unknown[] }) =>
-  message.blocks[0] as Readonly<{ outcome?: string; readOnly?: true }>
+  message.blocks[0] as Readonly<{ outcome?: string; readOnly?: true; brief?: string }>
 const ended = (terminal: ToolTerminal, refused?: boolean) =>
   marker(
     toolResultCandidate(execution, action, {
@@ -58,6 +58,18 @@ describe('what the message of a call keeps of how it ended', () => {
     expect(readOnly({ kind: 'allowed', concurrent: false })).toBeUndefined()
     expect(readOnly({ kind: 'denied' })).toBeUndefined()
     expect(readOnly(null)).toBeUndefined()
+  })
+
+  it('keeps what the tool said the call came to beside the text, never in it', () => {
+    const value = { data: { kind: 'none' }, brief: '12 条都过' } as unknown as Parameters<
+      typeof factsOf
+    >[0]
+    const given = { content: [], terminal: { kind: 'completed' } } as const
+    const message = toolResultCandidate(execution, action, { ...given, ...factsOf(value) })
+    expect(marker(message).brief).toBe('12 条都过')
+    expect(message.blocks.slice(1)).toEqual(
+      toolResultCandidate(execution, action, given).blocks.slice(1),
+    )
   })
 
   it('takes from a result its group and that the tool could not do what it was asked', () => {

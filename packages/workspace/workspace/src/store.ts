@@ -68,4 +68,5 @@ export interface WorkspaceStore {
   adoption(tenant: string, key: string): Promise<StoreRead<StoredAdoption | null>>
   change(tenant: string, id: string, atMs: number): Promise<StoreRead<ChangeRecord | null>>
   changes(query: ChangesQuery): Promise<StoreRead<StoredChanges>>
+  changesFrom(instance: string, atMs: number): Promise<StoreRead<number>>
 }

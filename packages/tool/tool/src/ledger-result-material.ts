@@ -151,6 +151,7 @@ export function releasedResultValue(value: ResultValue): ResultValue {
     ...(value.directoryVisit === undefined ? {} : { directoryVisit: value.directoryVisit }),
     ...(value.fileTouches === undefined ? {} : { fileTouches: value.fileTouches }),
     ...(value.ephemeralGroup === undefined ? {} : { ephemeralGroup: value.ephemeralGroup }),
+    ...(value.brief === undefined ? {} : { brief: value.brief }),
     data: value.data,
     original: value.original,
     attachments: [],

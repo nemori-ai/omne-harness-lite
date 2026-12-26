@@ -22,7 +22,10 @@ import {
 import { readSettingsSource } from '@omne-harness/settings-local'
 import type { DomainRef, SessionDomainLookup, SqlStorage } from '@omne-harness/sql-contract'
 import type { ToolPermissionContext } from '../authorization/current-tool-permission.ts'
-import { qualifyAgentPermission } from './agent-permission-qualification.ts'
+import {
+  qualifyAgentPermission,
+  type RunningDefinitions,
+} from './agent-permission-qualification.ts'
 import { organizationPermissionSource } from './organization-permission-source.ts'
 import {
   permissionBasisCommands,
@@ -47,6 +50,7 @@ type Principal = ActingForTenantPrincipal
 
 export type PermissionOrigins = Readonly<{
   action: AgentActionQualification<Principal>
+  running: RunningDefinitions
   adoptions: Pick<AgentAdoptions<Principal>, 'resolve'>
   /** Where each session keeps its own rows; absent while its provider is not assembled. */
   sessionDomains: SessionDomainLookup | undefined
@@ -128,6 +132,7 @@ async function qualified(
   return qualifyAgentPermission({
     ...given,
     qualifier: origins.action,
+    running: origins.running,
     adoptions: origins.adoptions,
   })
 }

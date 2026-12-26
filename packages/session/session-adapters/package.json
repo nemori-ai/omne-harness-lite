@@ -67,7 +67,9 @@
     "@omne-harness/slash-command-contract": "workspace:*",
     "@omne-harness/sql-contract": "workspace:*",
     "zod": "catalog:",
-    "immutable": "catalog:"
+    "immutable": "catalog:",
+    "@omne-harness/line-changes": "workspace:*",
+    "@omne-harness/time-source": "workspace:*"
   },
   "devDependencies": {
     "@omne-harness/agent-context": "workspace:*",

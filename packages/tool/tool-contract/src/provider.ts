@@ -116,6 +116,7 @@ export {
 } from './wait-contract.ts'
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts'
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts'
+export { isToolBrief, TOOL_BRIEF_MAX } from './brief.ts'
 export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts'
 export { ownerOf, type AdmittedDirectory, type OwnedPath } from './call-directory.ts'
 export { renderToolResult } from './result-rendering.ts'

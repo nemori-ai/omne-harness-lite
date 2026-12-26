@@ -47,6 +47,23 @@ async function bodyOf(record: AnthropicRecord, parts: RequestParts): Promise<unk
   return JSON.parse(writeJsonText(encoded.ok.body))
 }
 
+it('sends the same bytes with what a call came to for a person and without it', async () => {
+  const sent = async (facts: object) => {
+    const result = { ...(resultBlock('r1', 'call_1') as object), ...facts }
+    const encoded = await encode(LAB, {
+      messages: [
+        message('u', 'user', [textBlock('u1', 'run the tests')]),
+        message('a', 'assistant', [callBlock('a1', 'call_1', 'Shell')]),
+        message('t', 'tool', [result, textBlock('t1', 'Tests  12 passed (12)')]),
+      ],
+      tools: [tool('Shell')],
+    })
+    if (!('ok' in encoded)) throw new Error(JSON.stringify(encoded.failure))
+    return [encoded.ok.body, encoded.ok.representation.tokenInput].map(writeJsonText)
+  }
+  expect(await sent({ brief: '12 条都过' })).toEqual(await sent({}))
+})
+
 describe('parameters', () => {
   it.each(['low', 'medium', 'high', 'xhigh', 'max'] as const)(
     'passes the effort %s and writes it as itself',

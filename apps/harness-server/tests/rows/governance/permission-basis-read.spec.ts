@@ -5,6 +5,7 @@ import { afterEach, expect, it } from 'vitest'
 import { effectiveArgumentsOf } from '@omne-harness/authorization'
 import { createGovernanceCollection } from '@omne-harness/governance-local'
 import type { TenantStandingReading } from '@omne-harness/identity'
+import { succeed } from '@omne-harness/operation-result'
 import { evaluatePermission, type PermissionBasisReading } from '@omne-harness/permissions'
 import { sessionStorageMaterials } from '@omne-harness/session-storage-sql'
 import type { ToolGate } from '@omne-harness/tool-contract'
@@ -15,6 +16,7 @@ import {
 import { createPermissionBasisRead } from '../../../src/rows/governance/permission-basis-read.ts'
 import {
   agentPermissionOperation,
+  readingPermissionOperation,
   type ToolPermissionContext,
 } from '../../../src/rows/authorization/current-tool-permission.ts'
 import { brought, candidateOf } from '../adoptions/definitions.ts'
@@ -165,6 +167,12 @@ it('reads the basis of a real Agent action without a commit, and reads none once
             return result
           },
         },
+        running: {
+          async of({ execution, ...access }) {
+            const loop = await original.view.loopJournal.loadLoop({ ...access, execution })
+            return 'ok' in loop ? succeed(loop.ok.definition) : loop
+          },
+        },
         adoptions: agent,
         sessionDomains,
       }),
@@ -241,6 +249,22 @@ it('reads the basis of a real Agent action without a commit, and reads none once
     // An action outside a pass reads for itself: its own once authorization may be there.
     await read.readCurrent(action())
     expect(sessionReads).toBe(readsOfPass + 2)
+
+    // A reading for the session is judged by the same layers as its Agent's action, and holds no once authorization.
+    const reading = (execution = request.execution): ToolPermissionContext => ({
+      ...action(),
+      operation: readingPermissionOperation(execution),
+      origin: { kind: 'session-reading', execution },
+    })
+    const asReading = await read.readCurrent(reading())
+    expect(current(asReading.reading).evaluation).toEqual(basis.evaluation)
+    expect(asReading.consumer).toBeNull()
+    expect(await read.readCurrent(reading('exec-of-nobody' as never))).toMatchObject({
+      reading: { kind: 'denied' },
+    })
+    expect(
+      await read.readCurrent({ ...reading(), operation: agentPermissionOperation(request) }),
+    ).toMatchObject({ reading: { kind: 'denied' } })
 
     const published = inquiry
     inquiry = { ...inquiry, basis: { ...inquiry.basis, permissionRevision: '999' } }

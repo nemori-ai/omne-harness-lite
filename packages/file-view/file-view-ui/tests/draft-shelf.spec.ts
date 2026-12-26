@@ -26,15 +26,16 @@ function device(kept: Record<string, unknown> = {}) {
       if (state.isDeaf) throw new Error('no database')
       return has.get(identity)
     },
-    write: async (identity, draft) => {
+    write: async (identity, draft, gone) => {
       log.push(`write ${(draft as StoredDraft).draft as string}`)
       await state.wait
       if (state.isFull) throw new Error('quota')
+      for (const each of gone) has.delete(each)
       has.set(identity, draft)
     },
-    remove: async identity => {
+    remove: async identities => {
       log.push('remove')
-      has.delete(identity)
+      for (const each of identities) has.delete(each)
     },
     identities: async () => [...has.keys()],
   }
@@ -142,6 +143,116 @@ it('takes a draft where its file went, unless the file is open or a draft is the
   expect([has.has('d'), has.get('lib/d')]).toEqual([false, mine])
   await shelf.relocate('none', 'lib/none')
   expect([...shelf.read().keys()].toSorted()).toEqual(['b', 'c', 'lib/a', 'lib/d'])
+})
+
+it('a draft that goes with its file is on the device under the old name until it is there under the new one', async () => {
+  const mine = draftOf('mine')
+  const { has, state, port } = device({ a: mine })
+  const shelf = new DraftShelf(port)
+  await settled()
+  state.isFull = true
+  await shelf.relocate('a', 'b')
+  await settled()
+  expect([...has.keys()]).toEqual(['a'])
+  expect([...shelf.read()]).toEqual([['b', 'only-here']])
+  expect(await shelf.find('a')).toBeUndefined()
+  await shelf.relocate('b', 'c')
+  await settled()
+  expect([[...has.keys()], [...shelf.read().keys()]]).toEqual([['a'], ['c']])
+  state.isFull = false
+  shelf.keep('c', draftOf('more'))
+  await settled()
+  expect([...has]).toEqual([['c', draftOf('more')]])
+  expect([...shelf.read()]).toEqual([['c', 'drafted']])
+})
+
+it('a draft made under a name another had before stays when that other lands', async () => {
+  const [mine, fresh] = [draftOf('mine'), draftOf('fresh')]
+  const { has, state, port } = device({ a: mine })
+  const shelf = new DraftShelf(port)
+  await settled()
+  state.isFull = true
+  await shelf.relocate('a', 'b')
+  await settled()
+  state.isFull = false
+  shelf.keep('a', fresh)
+  shelf.keep('b', mine)
+  await settled()
+  expect([has.get('a'), has.get('b')]).toEqual([fresh, mine])
+})
+
+it('goes through several names while the device takes nothing; one of them taken again keeps what is typed there', async () => {
+  const [mine, fresh] = [draftOf('mine'), draftOf('fresh')]
+  const { has, state, port } = device({ a: mine })
+  const shelf = new DraftShelf(port)
+  await settled()
+  state.isFull = true
+  for (const [from, to] of ['ab', 'bc'].map(way => way.split(''))) {
+    await shelf.relocate(from!, to!)
+    await settled()
+  }
+  shelf.keep('b', fresh)
+  await settled()
+  state.isFull = false
+  shelf.keep('b', fresh)
+  await settled()
+  expect([...has.keys()].sort()).toEqual(['a', 'b'])
+  shelf.keep('c', mine)
+  await settled()
+  expect(Object.fromEntries(has)).toEqual({ b: fresh, c: mine })
+  expect(await shelf.find('b')).toEqual(fresh)
+})
+
+it('without a device it goes along too', async () => {
+  const shelf = new DraftShelf()
+  shelf.keep('a', draftOf('mine'))
+  await shelf.relocate('a', 'b')
+  expect([...shelf.read()]).toEqual([['b', 'only-here']])
+  expect([await shelf.find('a'), await shelf.find('b')]).toEqual([undefined, draftOf('mine')])
+})
+
+it.each(['aba', 'abab', 'abcb', 'abcab'])(
+  'goes from name to name before the device answers, and is there once, under the last: %s',
+  async ways => {
+    const { has, state, port } = device({ a: draftOf('mine') })
+    const shelf = new DraftShelf(port)
+    await settled()
+    let go: () => void = () => undefined
+    state.wait = new Promise(resolve => (go = resolve))
+    for (let at = 1; at < ways.length; at += 1) await shelf.relocate(ways[at - 1]!, ways[at]!)
+    go()
+    await settled()
+    const last = ways.at(-1)!
+    expect([...has]).toEqual([[last, draftOf('mine')]])
+    expect([...shelf.read()]).toEqual([[last, 'drafted']])
+    expect(await shelf.find(last)).toEqual(draftOf('mine'))
+  },
+)
+
+it('left while it is being written, it goes to another name and back, and is there', async () => {
+  const { has, state, port } = device()
+  const shelf = new DraftShelf(port)
+  await settled()
+  let go: () => void = () => undefined
+  state.wait = new Promise(resolve => (go = resolve))
+  shelf.keep('a', draftOf('mine'))
+  await shelf.relocate('a', 'b')
+  await shelf.relocate('b', 'a')
+  go()
+  await settled()
+  expect([[...has.keys()], [...shelf.read()]]).toEqual([['a'], [['a', 'drafted']]])
+})
+
+it('saved right after it went along, it is on the device under neither name', async () => {
+  const { has, state, port } = device({ a: draftOf('mine') })
+  const shelf = new DraftShelf(port)
+  await settled()
+  state.isFull = true
+  await shelf.relocate('a', 'b')
+  await settled()
+  shelf.keep('b', null)
+  await settled()
+  expect([has.size, shelf.read().size]).toEqual([0, 0])
 })
 
 it('whether the device has all that was typed is known once it says so, and what it does not take is only here', async () => {

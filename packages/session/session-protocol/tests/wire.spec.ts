@@ -23,6 +23,7 @@ type Name = Exclude<
   | 'read-waiting'
   | 'read-pending'
   | 'list-delivered-files'
+  | 'read-touched-file'
   | 'read-waiting-calls'
   | 'read-input-fate'
   | 'search-history'

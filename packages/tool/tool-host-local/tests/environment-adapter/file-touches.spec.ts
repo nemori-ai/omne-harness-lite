@@ -14,12 +14,8 @@ import {
 import { createHostFiles, hostObjectToken } from '@omne-harness/execution-environment-host-local'
 import { FILE_TOUCH_LIMIT, isToolFileTouches } from '@omne-harness/tool-contract/provider'
 import { createAuthorEnvironment } from '../../src/author-environment.ts'
-import {
-  COMPARED_BYTES,
-  createFileTouches,
-  fileTouchesOf,
-  rememberFileTouches,
-} from '../../src/file-touches.ts'
+import { COMPARED_BYTES } from '../../src/known-contents.ts'
+import { createFileTouches, fileTouchesOf, rememberFileTouches } from '../../src/file-touches.ts'
 import { callId, principalA, tenantA } from '../coordinator-values.ts'
 
 let base: string

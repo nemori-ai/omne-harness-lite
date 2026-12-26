@@ -30,6 +30,7 @@ import { toolCrossing } from './crossing.ts'
 import { REPLY_CAPACITY_BYTES } from '../../reply-limits.ts'
 import { slotStandings } from '../../slot-standing.ts'
 import { filesTouchedBySession } from './files-touched.ts'
+import { seenFilesOf } from './seen-files.ts'
 import { sessionWorkOf } from './session-work.ts'
 import type { ToolRuntimeConfig } from './config.ts'
 import { callSettledIn } from '../workspace/file-news.ts'
@@ -188,7 +189,10 @@ function inputFor(
     bindings: () => root.get(toolBindingsKey) as ReturnType<LocalToolRuntimeInput['bindings']>,
     catalog: () => root.get(toolCatalogKey),
     decisions: () => decisions,
-    environment: withReader(environment.input, releaseVideoReader(config.video)),
+    environment: withReader(
+      { ...environment.input, seenFiles: seenFilesOf(root, config.seenFiles) },
+      releaseVideoReader(config.video),
+    ),
     capacity: config.capacity,
     argumentBytes: REPLY_CAPACITY_BYTES,
     observersPerCall: config.observersPerCall,

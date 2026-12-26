@@ -32,6 +32,7 @@ export class DraftShelf implements DraftMarks {
   /** Not on the device, or not yet; null is one to be taken away. */
   readonly #here = new Map<string, StoredDraft | null>()
   readonly #writing = new Map<string, Promise<void>>()
+  readonly #goOnceItLands = new Map<string, ReadonlySet<string>>()
   readonly #sealed = new Set<string>()
   readonly #leftBehind = new Map<string, Readonly<{ identity: string; where: string }>>()
   readonly #open = new Map<string, number>()
@@ -80,6 +81,7 @@ export class DraftShelf implements DraftMarks {
   async find(identity: string): Promise<unknown> {
     const here = this.#here.get(identity)
     if (here !== undefined) return here ?? undefined
+    if ([...this.#goOnceItLands.values()].some(names => names.has(identity))) return undefined
     try {
       return await this.#device?.read(identity)
     } catch {
@@ -98,10 +100,27 @@ export class DraftShelf implements DraftMarks {
       return
     }
     this.#here.set(identity, draft)
+    if (draft !== null) this.#hasItsOwn(identity)
     if (draft === null) this.#mark(identity, null)
     else if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
     if (!this.#writing.has(identity))
       this.#writing.set(identity, this.#write(identity, this.#device))
+  }
+
+  move(from: string, to: string, draft: StoredDraft): void {
+    if (this.#device === undefined || this.#sealed.has(from)) this.keep(from, null)
+    else {
+      const names = [
+        ...(this.#goOnceItLands.get(to) ?? []),
+        ...(this.#goOnceItLands.get(from) ?? []),
+        from,
+      ]
+      this.#goOnceItLands.delete(from)
+      this.#goOnceItLands.set(to, new Set(names.filter(name => name !== to)))
+      this.#here.delete(from)
+      this.#mark(from, null)
+    }
+    this.keep(to, draft)
   }
 
   isAllKept(): boolean {
@@ -132,8 +151,7 @@ export class DraftShelf implements DraftMarks {
     if (isOpen()) return
     const [draft, there] = [await this.find(from), await this.find(to)]
     if (draft === undefined || there !== undefined || isOpen()) return
-    this.keep(to, draft as StoredDraft)
-    this.keep(from, null)
+    this.move(from, to, draft as StoredDraft)
   }
 
   seal(identity: string): void {
@@ -141,7 +159,7 @@ export class DraftShelf implements DraftMarks {
   }
 
   async giveUp(identity: string): Promise<void> {
-    await this.#device?.remove(identity)
+    await this.#device?.remove([identity])
     this.#sealed.delete(identity)
     const here = this.#here.get(identity)
     if (here === undefined) this.#mark(identity, null)
@@ -160,14 +178,18 @@ export class DraftShelf implements DraftMarks {
 
   async #write(identity: string, device: DeviceDrafts): Promise<void> {
     for (let draft = this.#here.get(identity); draft !== undefined;) {
+      const before = this.#goOnceItLands.get(identity)
+      const gone = [...(before ?? [])]
       const isTaken = await (
-        draft === null ? device.remove(identity) : device.write(identity, draft)
+        draft === null ? device.remove([identity, ...gone]) : device.write(identity, draft, gone)
       ).then(
         () => true,
         () => false,
       )
+      const isAsBefore = this.#goOnceItLands.get(identity) === before
+      if (isTaken && isAsBefore) this.#goOnceItLands.delete(identity)
       const latest = this.#here.get(identity)
-      if (latest === draft) {
+      if (latest === draft && isAsBefore) {
         if (isTaken) this.#here.delete(identity)
         if (draft !== null) this.#mark(identity, isTaken ? 'drafted' : 'only-here')
         break
@@ -175,6 +197,12 @@ export class DraftShelf implements DraftMarks {
       draft = latest
     }
     this.#writing.delete(identity)
+  }
+
+  #hasItsOwn(name: string): void {
+    for (const [identity, names] of this.#goOnceItLands)
+      if (names.has(name))
+        this.#goOnceItLands.set(identity, new Set([...names].filter(each => each !== name)))
   }
 
   #mark(identity: string, place: DraftPlace | null): void {

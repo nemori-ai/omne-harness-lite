@@ -56,6 +56,8 @@ export type ToolResultPart = Readonly<{
   outcome?: ToolResultOutcome
   /** The call only read: it changed nothing. */
   readOnly?: true
+  /** What the call came to, in one line for a person; no model is given it. */
+  brief?: string
 }>
 
 export type MessageContentBlock = Exclude<ContentBlock, ThinkingContentBlock>
@@ -79,6 +81,7 @@ type ToolField =
   | 'group'
   | 'outcome'
   | 'readOnly'
+  | 'brief'
 
 export type PartRejection =
   | 'extra'
@@ -115,9 +118,10 @@ function reject(rejected: PartRejection): PartJudgment {
 }
 
 const TOOL_OPTIONAL_FIELDS: Readonly<Partial<Record<ToolKind, readonly ToolField[]>>> = {
-  tool_result: ['group', 'outcome', 'readOnly'],
+  tool_result: ['group', 'outcome', 'readOnly', 'brief'],
 }
 const GROUP_CHARS = 128
+const BRIEF_CHARS = 40
 function hasControl(value: string): boolean {
   for (const char of value) {
     const code = char.codePointAt(0) ?? 0
@@ -144,6 +148,13 @@ function judgeGroup(value: unknown): string | undefined | 'group' {
   if (points.length < 1 || points.length > GROUP_CHARS || hasControl(value)) return 'group'
   return value
 }
+
+const isBrief = (value: unknown): value is string =>
+  typeof value === 'string' &&
+  value.trim() !== '' &&
+  value.isWellFormed() &&
+  Array.from(value).length <= BRIEF_CHARS &&
+  !hasControl(value)
 
 function judgeCall(value: Record<string, unknown>, base: Base): PartJudgment {
   if (!nonEmpty(value.name)) return reject('name')
@@ -189,9 +200,10 @@ function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudg
     case 'tool_result': {
       const group = judgeGroup(value.group)
       if (group === 'group') return reject('group')
-      const { outcome, readOnly } = value
+      const { outcome, readOnly, brief } = value
       if (outcome !== undefined && !isOutcome(outcome)) return reject('outcome')
       if (readOnly !== undefined && readOnly !== true) return reject('readOnly')
+      if (brief !== undefined && !isBrief(brief)) return reject('brief')
       return {
         ok: {
           kind,
@@ -199,6 +211,7 @@ function judgeToolPart(kind: ToolKind, value: Record<string, unknown>): PartJudg
           ...(group === undefined ? {} : { group }),
           ...(outcome === undefined ? {} : { outcome }),
           ...(readOnly === undefined ? {} : { readOnly }),
+          ...(brief === undefined ? {} : { brief }),
         },
       }
     }

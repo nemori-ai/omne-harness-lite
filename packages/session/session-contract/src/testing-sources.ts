@@ -31,6 +31,7 @@ export const TESTING_SOURCES = Object.freeze({
   compaction: named('test.compaction-request'),
   live: named('test.live-call'),
   trace: named('test.live-trace'),
+  others: named('test.others-changed'),
 })
 
 const SYSTEM = { subject: 'system', component: TESTING_SYSTEM_COMPONENT, screened: false } as const
@@ -54,6 +55,7 @@ export const TESTING_DECLARATIONS: readonly InputSourceDeclaration[] = Object.fr
   { name: TESTING_SOURCES.compaction, label: 'Compaction', accepts: SYSTEM, wake: 'always' },
   { name: TESTING_SOURCES.live, label: 'Live call', accepts: SYSTEM, wake: 'as-requested' },
   { name: TESTING_SOURCES.trace, label: 'Live call trace', accepts: SYSTEM, wake: 'never' },
+  { name: TESTING_SOURCES.others, label: 'Others changed', accepts: SYSTEM, wake: 'never' },
 ])
 
 export function testingInputSources(): InputSourceRegistry {
@@ -68,6 +70,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, InputSourceDeclaration['name']>
   'live-call': TESTING_SOURCES.live,
   'live-trace': TESTING_SOURCES.trace,
   'compaction-request': TESTING_SOURCES.compaction,
+  'others-changed': TESTING_SOURCES.others,
 }
 
 export function testingDerivedInputs(

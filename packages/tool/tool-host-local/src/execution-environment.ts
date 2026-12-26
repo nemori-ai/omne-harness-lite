@@ -12,7 +12,7 @@ import {
   type RetainedProcessLedger,
   type RetainedTerminalLedger,
 } from '@omne-harness/execution-environment-contract'
-import { tenantEquals } from '@omne-harness/legal-identity'
+import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { ScopeRef } from '@omne-harness/runtime-context-contract'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { canonicalDigest, type ToolAccessGuard, type ToolLedgerStore } from '@omne-harness/tool'
@@ -50,6 +50,8 @@ import {
   type EnvironmentOriginal,
 } from './environment-state.ts'
 import type { OriginalCleanup } from './recorded-resources.ts'
+import { createSeenContents } from './seen-contents.ts'
+import type { SeenFilesSource } from './seen-files.ts'
 
 export type EnvPreparationInput<P> = Parameters<ToolEnvironment<P, unknown>['prepare']>[0]
 export type EnvironmentRetention = Readonly<{
@@ -100,7 +102,7 @@ function authorOf<P>(
   request: EnvPreparationInput<P>,
   plan: EnvironmentPlan<P>,
   lease: EnvironmentLease,
-  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader'>,
+  ports: Pick<AuthorEnvironmentInput<P>, 'naming' | 'media' | 'reader' | 'seenFiles'>,
 ) {
   const { directory = request.request.directory, standing = directory?.roots } = plan.admitted ?? {}
   const { name } = request.request.availability.definition
@@ -190,14 +192,24 @@ export type LocalExecutionEnvironmentInput<P> = Readonly<{
   naming: FileObjectNaming<P>
   media?: AuthorEnvironmentInput<P>['media']
   reader?: AuthorEnvironmentInput<P>['reader']
+  seenFiles?: SeenFilesSource<P>
   cleanup: OriginalCleanup
   storage?: Omit<EnvironmentStorageOptions, 'store'>
 }>
-const authorPorts = <P>(input: LocalExecutionEnvironmentInput<P>) => ({
-  naming: input.naming,
-  media: input.media ?? (() => undefined),
-  ...(input.reader === undefined ? {} : { reader: input.reader }),
-})
+function authorPorts<P>({ naming, media, reader, seenFiles }: LocalExecutionEnvironmentInput<P>) {
+  const ports = {
+    naming,
+    media: media ?? (() => undefined),
+    ...(reader === undefined ? {} : { reader }),
+  }
+  if (seenFiles === undefined) return () => ports
+  const contents = createSeenContents(seenFiles.keptBytes)
+  return (tenant: TenantId) => {
+    const named = tenantCodec.encode(tenant)
+    if (!named.ok) return ports
+    return { ...ports, seenFiles: { source: seenFiles, contents: contents.inTenant(named.value) } }
+  }
+}
 type Live<P> = {
   readonly plan: EnvironmentPlan<P>
   lease: EnvironmentLease | null
@@ -321,6 +333,7 @@ export function createLocalExecutionEnvironment<P>(
 ): ToolEnvironment<P, ToolEnvironmentValue> {
   const state = createEnvironmentStateStore({ store: input.store, ...input.storage })
   const live = new Map<string, Live<P>>()
+  const portsOf = authorPorts(input)
   const preparing = new Map<
     string,
     Readonly<{ digest: string; result: Reply<PreparationProgress<ToolEnvironmentValue>> }>
@@ -332,10 +345,7 @@ export function createLocalExecutionEnvironment<P>(
       preparationKey(address),
     ])
   const unknown = (diagnostic: string) => succeed({ kind: 'unknown' as const, diagnostic })
-  const accessOf = (request: CallAccess<P>) => ({
-    principal: request.principal,
-    tenant: request.tenant,
-  })
+  const accessOf = ({ principal, tenant }: CallAccess<P>) => ({ principal, tenant })
   const digest = (request: EnvPreparationInput<P>) => canonicalDigest(request.preparation)
   const original = (
     request: EnvPreparationInput<P>,
@@ -358,8 +368,10 @@ export function createLocalExecutionEnvironment<P>(
     )
       return environmentFailure('original live environment unavailable')
     if (!current.value || !Object.is(current.principal, request.principal)) {
-      current.value = authorOf(request, current.plan, current.lease, authorPorts(input))
-      current.principal = request.principal
+      const { principal, tenant } = request
+      const ports = portsOf(tenant)
+      current.value = authorOf(request, current.plan, current.lease, ports)
+      current.principal = principal
     }
     return succeed({
       kind: 'prepared' as const,

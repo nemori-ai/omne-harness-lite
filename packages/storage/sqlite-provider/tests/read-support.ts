@@ -107,6 +107,11 @@ export default {
   handler: 'held', protocol: '1',
   read(input) { hold(input.gate); return { kind: 'read', output: {} } },
 }`,
+  heldcrash: `${HOLD}
+export default {
+  handler: 'heldcrash', protocol: '1',
+  read(input) { hold(input.gate); process.exit(3) },
+}`,
   ghost: `export default {
   handler: 'ghost', protocol: '1',
   read() { return { kind: 'read', output: {} } },

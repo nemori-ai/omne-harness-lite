@@ -26,7 +26,7 @@ process.on('message', said => { if (said.control === 'ping') process.send({ cont
 process.once('disconnect', () => process.exit(0))
 process.on('SIGTERM', () => {
   if (act === 'stays' || act === 'late-stays') return
-  say({ kind: 'shutdown-result', overall: 'settled' })
+  say({ kind: 'shutdown-result', overall: act === 'unfinished' ? 'incomplete' : 'settled' })
   process.exit(0)
 })
 setTimeout(() => say({ kind: 'startup-result', accepting: act !== 'refuses' }), act.startsWith('late') ? 3000 : 0)
@@ -97,6 +97,15 @@ describe('one child of the daemon', () => {
     expect(await stopChild(child, 2000)).toEqual({
       overall: 'settled',
       report: { kind: 'shutdown-result', overall: 'settled' },
+    })
+  })
+
+  it('says a child that reported it did not finish its stop did not, and hands on its report', async () => {
+    const { child, ready } = startChild({ role: 'worker', slot: 1 }, heard('unfinished').setting)
+    await ready
+    expect(await stopChild(child, 2000)).toEqual({
+      overall: 'incomplete',
+      report: { kind: 'shutdown-result', overall: 'incomplete' },
     })
   })
 

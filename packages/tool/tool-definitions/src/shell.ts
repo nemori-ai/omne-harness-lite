@@ -47,6 +47,7 @@ import {
   STAGING_START_AFTER_MS,
 } from './shell-staging.ts'
 import { textBody } from './returns.ts'
+import { testsRunBy, type TestRunner } from './tests-run.ts'
 import { confirmation } from './text.ts'
 
 const constructionFields: readonly Field[] = [
@@ -104,7 +105,7 @@ export function createShellAuthor(
   return succeed(
     createAuthor<ShellAuthorEnvironment>(
       'Shell',
-      'Run shell commands and manage persistent terminals. One-shot commands and new terminals start in the session working directory by default.',
+      'Run shell commands and manage persistent terminals. One-shot commands and new terminals start in the session working directory by default. When a tool for files is among yours, read, search and change files with it, not with cat, sed or a here-document: a change made with it never writes over what others changed meanwhile and is shown to the user as it happens, and only of files you used it on are you told when others change them.',
       shellCommands,
       ['command', 'terminal'],
       maximum,
@@ -190,6 +191,16 @@ function outsideFiles(
 const shownDirectory = (environment: ShellAuthorEnvironment): string =>
   JSON.stringify(environment.directory ?? null)
 
+/** A retained terminal runs the shell of its host; a one-shot command the configured one. */
+const isPosix = (
+  environment: ShellAuthorEnvironment,
+  config: Arguments,
+  terminal: AttachedTerminal | undefined,
+): boolean =>
+  terminal === undefined
+    ? isPosixShell(config.text('executable'))
+    : !/^win/iu.test(environment.facts.os)
+
 function scriptOutsideScope(
   args: Arguments,
   environment: ShellAuthorEnvironment,
@@ -203,10 +214,7 @@ function scriptOutsideScope(
     cwd,
     standsThere,
     script: args.text('script'),
-    // A retained terminal runs the shell of its host; a one-shot command the configured one.
-    posix: terminal
-      ? !/^win/iu.test(environment.facts.os)
-      : isPosixShell(config.text('executable')),
+    posix: isPosix(environment, config, terminal),
     env: { ...config.env('env'), ...args.env('env') },
   })
 }
@@ -358,6 +366,8 @@ async function startScript(
     : { failure: commandFailure(started, cwd, elsewhere(cwd, environment.directory)) }
 }
 
+const NO_TESTS: ReadonlySet<TestRunner> = new Set()
+
 async function executeScript(
   args: Arguments,
   environment: ShellAuthorEnvironment,
@@ -384,7 +394,9 @@ async function executeScript(
     maxBytes: STAGING_MAX_BYTES,
   })
   const program = isProgramCall(execution)
-  return collectProcess(started, signal, config.number('resultMaxBytes', 0), { stage, program })
+  const tests = isPosix(environment, config, attached) ? testsRunBy(args.text('script')) : NO_TESTS
+  const maximum = config.number('resultMaxBytes', 0)
+  return collectProcess(started, signal, maximum, { stage, program, tests })
 }
 
 async function attachedTo(

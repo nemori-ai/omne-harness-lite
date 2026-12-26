@@ -3,7 +3,11 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { SessionId } from '@omne-harness/session-contract'
 import { memoryAccess, operationId } from '@omne-harness/session-contract/testing'
 import type { ToolInvocationRef, ToolResultVersion } from '@omne-harness/tool-contract'
-import { createFilesTouched, type FilesTouchedInput } from '../src/files-touched.ts'
+import {
+  createFilesTouched,
+  sessionFileTouches,
+  type FilesTouchedInput,
+} from '../src/files-touched.ts'
 
 type Receive = NonNullable<ReturnType<FilesTouchedInput<string>['receive']>>
 const { tenant } = memoryAccess('tester')
@@ -104,4 +108,26 @@ it('is settled where no session will take it, saying so, and where it tells of n
   const none = world({ sessionOf: () => undefined })
   expect(await none.tell(given('result-1'))).toBe(true)
   expect(none.received).toEqual([])
+})
+
+it('knows the version of a file it wrote only when all that is in it was shown to it', () => {
+  const version = `sha256:${'a'.repeat(64)}` as const
+  const written = {
+    kind: 'written',
+    atMs: 1,
+    before: null,
+    version,
+    stamp: null,
+    lines: null,
+  } as const
+  const files = [
+    { ...written, path: 'whole' },
+    { ...written, path: 'part', isPartlySeen: true },
+  ] as const
+  const place = { workspace: 'wsp_1', instance: 'wsi_1' }
+  const [touches] = sessionFileTouches({ instances: [{ ...place, files }], isWhole: true })
+  expect(touches?.files).toMatchObject([
+    { path: 'whole', version },
+    { path: 'part', version: null },
+  ])
 })

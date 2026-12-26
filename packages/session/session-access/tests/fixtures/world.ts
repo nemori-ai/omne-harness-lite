@@ -20,7 +20,7 @@ import type {
   SessionObservationEnd,
   SessionObservationFrame,
 } from '@omne-harness/session-observation'
-import type { SessionAccess } from '@omne-harness/session-contract'
+import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract'
 import { createSessionContribution } from '../../src/contribution.ts'
 import type {
   DefinitionResolver,
@@ -46,6 +46,7 @@ import type {
   ResourceSelections,
   LoopSelectionReading,
   LoopSelections,
+  OpenedWork,
   LoopTargetCheck,
   LoopTargets,
 } from '../../src/ports.ts'
@@ -157,6 +158,7 @@ type Port =
   | 'resourceSelections'
   | 'loopTargets'
   | 'loopSelections'
+  | 'openedWork'
 
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
 type SearchScript = Awaited<ReturnType<HistorySearch<Principal>['search']>> | 'throw'
@@ -284,6 +286,8 @@ export type World = Readonly<{
   }>
   script(script: ObservationScript): void
   opens(): readonly SessionAccess<Principal>[]
+  openedWorks: readonly SessionAccess<Principal>[]
+  holdWork(answer: Awaited<ReturnType<OpenedWork>>): void
   closed(): boolean
   contribution: ReturnType<typeof createSessionContribution>
 }>
@@ -480,6 +484,14 @@ export function createWorld(
     revision: '1',
     definition: SESSION_DEFINITION,
   }
+  const openedWorks: SessionAccess<Principal>[] = []
+  let work: Awaited<ReturnType<OpenedWork>> = {
+    ok: { run: { kind: 'idle' } } as unknown as WorkSnapshot,
+  }
+  const openedWork: OpenedWork = async access => {
+    openedWorks.push(access)
+    return work
+  }
   const loopSelections: LoopSelections = {
     async read(access) {
       loopReadCalls.push(access)
@@ -580,6 +592,7 @@ export function createWorld(
         removed.has('resourceSelections') ? undefined : resourceSelections,
       loopTargets: () => (removed.has('loopTargets') ? undefined : loopTargets),
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
+      openedWork: () => (removed.has('openedWork') ? undefined : openedWork),
       keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
       listChanges: () => (removed.has('listChanges') ? undefined : listChanges),
@@ -594,6 +607,10 @@ export function createWorld(
   let assembled = assemble(journal ?? store.open())
 
   return {
+    openedWorks,
+    holdWork: (next: typeof work) => {
+      work = next
+    },
     listChanged: (tenant: string) => listeners.get(tenant)?.changed(),
     observedLists: () => [...listeners.keys()],
     session,

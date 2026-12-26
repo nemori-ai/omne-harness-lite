@@ -83,6 +83,7 @@ type SessionField =
   | 'entriesProgress'
   | 'historyIndex'
   | 'touchedFiles'
+  | 'heardPlaces'
   | 'workspaceVisits'
   | 'workspaceVisit'
 
@@ -164,6 +165,7 @@ export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next
     entriesProgress: closed.entriesProgress,
     historyIndex: closed.historyIndex,
     touchedFiles: closed.touchedFiles,
+    heardPlaces: closed.heardPlaces,
     workspaceVisits: undefined,
     workspaceVisit: undefined,
   }

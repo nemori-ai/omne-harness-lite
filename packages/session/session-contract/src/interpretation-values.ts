@@ -32,6 +32,8 @@ export type SessionEntriesInterpretation =
       /** How the call ended, as its producer names it; Session carries it, it does not read it. */
       ended: string
       reminder: Message
+      /** What the call came to, in one line for a person; the reminder does not say it. */
+      brief?: string
       source: DurableEvidence
       /** The execution a node of whose loop waits for this outcome, as the owner of the consumer says; absent: the call was handed over. */
       awaitedBy?: string

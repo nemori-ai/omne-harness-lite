@@ -20,21 +20,22 @@ const skipped = {
     properties: { why: text, count: integer, first: { type: 'array', items: text } },
   },
 }
-const EDITED = value(['version', 'effect'], {
+const changing = {
   version: text,
   effect: text,
   set_aside: text,
   leftover: text,
-  unguarded: { type: 'boolean' },
-})
+  unguarded: flag,
+  changed_since_read: flag,
+}
+const EDITED = value(['version', 'effect'], changing)
 const asides = {
   type: 'array',
   items: { type: 'object', required: ['path', 'id'], properties: { path: text, id: text } },
 }
-const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
+const WROTE = value(['version', 'effect'], { ...changing, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
-  version: text,
-  effect: text,
+  ...changing,
   media_type: text,
   bytes: integer,
 })
@@ -51,13 +52,14 @@ const mode: Field = {
   kind: 'string',
   choices: ['create', 'replace'],
   default: 'create',
-  description: 'Create a new file or replace an existing file. create fails when the file exists.',
+  description:
+    'Create a new file or replace an existing file. create fails when the file exists; replace writes nothing over content this session has not read, and answers what stands there.',
 }
 const writeMode: Field = {
   ...mode,
   choices: ['create', 'replace', 'append'],
   description:
-    'Create a new file, replace an existing file, or append to the end of a file. create fails when the file exists; append creates a missing file and writes nothing when the file changed under it.',
+    'Create a new file, replace an existing file, or append to the end of a file. create fails when the file exists; replace writes nothing over content this session has not read, and answers what stands there; append creates a missing file and writes nothing when the file changed under it.',
 }
 const old: Field = {
   name: 'old_text',
@@ -242,6 +244,7 @@ export const filesCommands: readonly Command[] = withHelp([
         kind: 'boolean',
         description: 'Create missing parent directories first. Omit for false.',
       },
+      version,
     ],
   },
   {
@@ -257,7 +260,8 @@ export const filesCommands: readonly Command[] = withHelp([
       published: { type: 'array', items: text },
       set_aside: asides,
       leftover: asides,
-      unguarded: { type: 'boolean' },
+      unguarded: flag,
+      changed_since_read: { type: 'array', items: text },
     }),
     fields: [
       {

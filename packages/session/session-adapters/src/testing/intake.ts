@@ -42,6 +42,7 @@ const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
   source('test.live-call', 'Live call', SYSTEM, 'as-requested'),
   source('test.live-trace', 'Live call trace', SYSTEM, 'never'),
   source('test.compaction-request', 'Compaction', SYSTEM, 'always'),
+  source('test.others-changed', 'Others changed', SYSTEM, 'never'),
 ]
 
 const registry = createInputSourceRegistry()
@@ -53,6 +54,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, string>> = {
   'live-call': 'test.live-call',
   'live-trace': 'test.live-trace',
   'compaction-request': 'test.compaction-request',
+  'others-changed': 'test.others-changed',
 }
 const derived: SessionDerivedInputs = {
   admission(kind) {

@@ -61,6 +61,7 @@ export type AgentHostRowInput = Readonly<{
     ctx: Context,
   ) => NonNullable<AgentHostLocalPluginInput['enabledExtensions']>
   systemExtensionsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['systemExtensions']>
+  inputArrivalsOf?: (ctx: Context) => NonNullable<AgentHostLocalPluginInput['inputArrivals']>
   measure?: AgentMeasure
   lostContact?: NonNullable<AgentHostLocalPluginInput['lostContact']>
 }>
@@ -200,6 +201,7 @@ export function createAgentHostRow(input: AgentHostRowInput = {}) {
       ...(input.systemExtensionsOf === undefined
         ? {}
         : { systemExtensions: input.systemExtensionsOf(ctx) }),
+      ...(input.inputArrivalsOf === undefined ? {} : { inputArrivals: input.inputArrivalsOf(ctx) }),
       measure: input.measure ?? agentMeasureOf(ctx),
       deferReception: true,
       ...(input.lostContact === undefined ? {} : { lostContact: input.lostContact }),

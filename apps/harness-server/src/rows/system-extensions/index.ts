@@ -36,6 +36,7 @@ export type SystemExtensionProvider = Readonly<{
     access: Readonly<{ principal: unknown; tenant: TenantId }>,
     member: EnabledExtension<ExtensionPosition>,
     input: ExtensionInput | LoopPointInput,
+    signal: AbortSignal,
   ): Promise<ExtensionInvocationResult>
 }>
 
@@ -201,15 +202,16 @@ export function systemExtensionsOf(ctx: Context): SystemExtensions<unknown> {
       if (provider === undefined) return unavailable(`no system extension is ${declaration.name}`)
       return succeed({
         implementation,
-        invoke: input => provider.invoke({ principal, tenant }, member, input),
+        invoke: (input, signal) => provider.invoke({ principal, tenant }, member, input, signal),
       })
     },
   }
 }
 
-export const systemExtensionsConfig = z.strictObject({ declared: z.array(z.string().min(1)) })
+const names = z.array(z.string().min(1))
+/** `declared` comes before what the official Plugins bring, `last` after it. */
+export const systemExtensionsConfig = z.strictObject({ declared: names, last: names })
 
-/** The registry of the trusted system extensions, with the names this release declares. */
 export const systemExtensionsRow = defineRow({
   row: 'system-extensions',
   implementation: 'real',
@@ -226,7 +228,7 @@ export const systemExtensionsRow = defineRow({
     Config: systemExtensionsConfig,
     apply(ctx: Context, config: z.infer<typeof systemExtensionsConfig>) {
       const official = listingOf(ctx).keysAt(SYSTEM_EXTENSIONS_POINT)
-      new SystemExtensionsRegistry(ctx, [...config.declared, ...official])
+      new SystemExtensionsRegistry(ctx, [...config.declared, ...official, ...config.last])
     },
   },
 })

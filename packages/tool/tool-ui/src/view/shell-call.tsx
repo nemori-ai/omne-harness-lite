@@ -46,6 +46,7 @@ export function ShellCall({
     subject.state === 'completed' && subject.result !== null ? shellResult(subject.result) : null
   if (result === null) return generic()
   const intent = textAt(subject.arguments, 'intent')
+  const { brief } = subject
   const script = textAt(subject.arguments, 'params', 'script')
   return (
     <ProcessLine
@@ -54,9 +55,21 @@ export function ShellCall({
         <>
           <code className="omne-process-name">{subject.name}</code>
           {intent === null ? null : <span className="omne-process-intent">{intent}</span>}
+          {script === null ? null : (
+            <code className="omne-process-preview">
+              {[textAt(subject.arguments, 'command'), script.trim().split('\n')[0]]
+                .join(' ')
+                .trim()}
+            </code>
+          )}
         </>
       }
-      word={word(result)}
+      word={
+        <>
+          {word(result)}
+          {brief == null ? null : <span className="omne-process-word">{brief}</span>}
+        </>
+      }
       {...toolShellCall.props}
     >
       {script === null ? null : <CodeSurface name="命令" text={script} />}

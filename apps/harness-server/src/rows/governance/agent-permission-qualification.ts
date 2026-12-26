@@ -1,16 +1,26 @@
 import type { PermissionDeclaration } from '../../entry/permission-declarations.ts'
 import { capturedInquirySchema } from './permission-inquiry.ts'
-import type { AgentActionQualification, AgentAdoptions } from '@omne-harness/agent-contract'
+import type {
+  AgentActionQualification,
+  AgentAdoptions,
+  AgentExecutionId,
+  Failure,
+} from '@omne-harness/agent-contract'
 import { canonicalText } from '@omne-harness/authorization'
+import type { Access } from '@omne-harness/legal-identity'
+import type { Outcome } from '@omne-harness/operation-result'
+import type { Adoption } from '@omne-harness/tool-contract'
 import { standingPrincipalRef, type ActingForTenantPrincipal } from '@omne-harness/identity'
 import {
   PermissionBasisRequestSchema,
   type PermissionBasisRequest,
 } from '@omne-harness/permissions'
+import type { AuthorizationConsumer } from '@omne-harness/session-contract'
 import type { PermissionQualification } from './permission-qualification.ts'
 import {
   agentPermissionOperation,
   declaredPermission,
+  readingPermissionOperation,
   toolPermissionRequestMatches,
   type ToolPermissionContext,
 } from '../authorization/current-tool-permission.ts'
@@ -21,11 +31,19 @@ import {
 } from './permission-session-current.ts'
 import { readAgentPermissionConstraint } from './agent-permission-bound.ts'
 
+/** The Agent definition an execution runs by, as the journal of the Agent holds it. */
+export type RunningDefinitions = Readonly<{
+  of(
+    input: Access<ActingForTenantPrincipal> & Readonly<{ execution: AgentExecutionId }>,
+  ): Promise<Outcome<Adoption, Failure>>
+}>
+
 type AgentPermissionQualificationInput = Readonly<{
   action: ToolPermissionContext
   permission: PermissionBasisRequest
   declarations: readonly PermissionDeclaration[]
   qualifier: AgentActionQualification<ActingForTenantPrincipal>
+  running: RunningDefinitions
   adoptions: Pick<AgentAdoptions<ActingForTenantPrincipal>, 'resolve'>
   readSession: SessionPermissionCaptureReader
 }>
@@ -79,18 +97,35 @@ async function qualifyOriginalCall(
   input: AgentPermissionQualificationInput,
   judged: JudgedAgentAction,
 ): Promise<PermissionQualification> {
-  const { action, permission, released, position } = judged
+  const { action, position } = judged
   const given = givenCall(judged)
   const original = await input.qualifier.qualify({ ...given, principal: action.principal })
   if ('failure' in original)
     return original.failure.kind === 'denied' ? { kind: 'denied' } : unavailable()
   if (canonicalText(original.ok.request) !== canonicalText(given)) return unavailable()
+  return qualifiedBy(input, judged, {
+    agentDefinition: original.ok.agentDefinition,
+    // Only an action a person answered can hold a once authorization; a pass asks for none.
+    consumer: action.origin.pass === undefined ? agentActionConsumer(position) : null,
+  })
+}
+
+type Judged = Pick<JudgedAgentAction, 'permission' | 'released'> &
+  Readonly<{ action: ToolPermissionContext }>
+
+async function qualifiedBy(
+  input: AgentPermissionQualificationInput,
+  { action, permission, released }: Judged,
+  {
+    agentDefinition,
+    consumer,
+  }: Readonly<{ agentDefinition: Adoption; consumer: AuthorizationConsumer | null }>,
+): Promise<PermissionQualification> {
   const bound = await readBoundSessionPermission(
     input.readSession,
     permission,
     action.inquiry,
-    // Only an action a person answered can hold a once authorization; a pass asks for none.
-    action.origin.pass === undefined ? agentActionConsumer(position) : null,
+    consumer,
   )
   if (bound === undefined) return unavailable()
   const constraint = await readAgentPermissionConstraint({
@@ -98,7 +133,7 @@ async function qualifyOriginalCall(
     resolution: {
       principal: action.principal,
       tenant: action.tenant,
-      adoption: original.ok.agentDefinition,
+      adoption: agentDefinition,
     },
     scope: permission.scope,
     definition: released.interpretation.definition,
@@ -117,15 +152,34 @@ async function qualifyOriginalCall(
   }
 }
 
+async function qualifyReading(
+  input: AgentPermissionQualificationInput,
+  judged: Judged,
+  execution: AgentExecutionId,
+): Promise<PermissionQualification> {
+  const { action, permission, released } = judged
+  if (
+    canonicalText(action.operation) !== canonicalText(readingPermissionOperation(execution)) ||
+    !toolPermissionRequestMatches(action, permission, released.interpretation)
+  )
+    return { kind: 'denied' }
+  const { principal, tenant } = action
+  const running = await input.running.of({ principal, tenant, execution })
+  if ('failure' in running)
+    return running.failure.kind === 'denied' ? { kind: 'denied' } : unavailable()
+  return qualifiedBy(input, judged, { agentDefinition: running.ok, consumer: null })
+}
+
 async function qualifyCaptured(
   input: AgentPermissionQualificationInput,
 ): Promise<PermissionQualification> {
   const action = capturedAction(input.action)
-  if (action.origin.kind !== 'agent-action') return { kind: 'denied' }
   const permission = PermissionBasisRequestSchema.parse(input.permission)
   const available = declaredPermission(input.declarations, action)
   if (available === undefined) return unavailable()
   const released = structuredClone(available)
+  if (action.origin.kind === 'session-reading')
+    return qualifyReading(input, { action, permission, released }, action.origin.execution)
   const { kind: _kind, carrier: _carrier, pass: _pass, ...position } = action.origin
   const judged = { action: { ...action, origin: action.origin }, permission, released, position }
   if (!matchesJudgedAction(judged)) return { kind: 'denied' }

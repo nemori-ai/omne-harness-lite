@@ -549,6 +549,31 @@ describe("Agent's points on a loop execution record", () => {
     const awaited = [ADOPTED, finishing(1), agentPass(1, 'before_terminal', ['m'])]
     expect(breaks([...awaited, finished('complete')])).toEqual({ at: 3, rule: 'obligations-open' })
   })
+
+  it('take a pass before the end as over once that end was vetoed, whatever its members concluded', () => {
+    const point = 'before_terminal' as const
+    const vetoed: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: { kind: 'inline', value: { veto: 'an input came' } },
+    }
+    const opened = [ADOPTED, finishing(1), agentPass(1, point, ['m', 'n'])]
+    const again = [finishing(2), agentPass(2, point, ['m', 'n'])]
+    const concluded = [
+      agentMember(2, point, 0),
+      agentMember(2, point, 1),
+      agentPassed(2, point),
+      finished('complete'),
+    ]
+    for (const before of [opened, [...opened, agentMember(1, point, 0)]]) {
+      const left = [...before, vetoed]
+      expect(view([...left, ...again, ...concluded]).state.kind).toBe('finished')
+      expect(breaks([...left, ...again, finished('complete')])).toEqual({
+        at: left.length + 2,
+        rule: 'obligations-open',
+      })
+    }
+  })
 })
 
 describe('the responsibilities a loop execution still holds', () => {
@@ -1233,6 +1258,30 @@ describe('a batch of actions on a loop execution record', () => {
     expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(none)))).toEqual({ ok: none })
   })
 
+  it('keeps with a cut that nothing of the reply was kept, and says nothing of it otherwise', () => {
+    const lost: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: {
+        kind: 'truncated',
+        consumption: 'c-1' as ConsumptionId,
+        source: 'stream-broken',
+        dropped: [{ kind: 'text' }],
+        nothingKept: true,
+      },
+    }
+    expect(decodeLoopRecordEntry(JSON.parse(JSON.stringify(lost)))).toEqual({ ok: lost })
+    expect(view([ADOPTED, ...model(1), lost]).cuts).toEqual([
+      {
+        call: 1,
+        source: 'stream-broken',
+        dropped: [{ kind: 'text' }],
+        nothingKept: true,
+        reminded: false,
+      },
+    ])
+  })
+
   it('owes a truncation reminder for each truncated answer until the record says it was written, once', () => {
     const dropped = [{ kind: 'tool-call', name: 'Files' }] as const
     const fed = (call: number, kind: 'truncated' | 'received'): LoopRecordEntry => ({
@@ -1274,6 +1323,7 @@ describe('a batch of actions on a loop execution record', () => {
       { dropped: [{ kind: 'text', name: 'Files' }] },
     ],
     ['dropped blocks that are no list', { dropped: 'thinking' }],
+    ['a claim that something was kept', { nothingKept: false }],
   ])('refuses a truncated answer with %s', (_, wrong) => {
     const answer = { kind: 'truncated', consumption: 'c-1', source: 'output-budget', dropped: [] }
     const entry = { kind: 'fed', call: 1, answer: { ...answer, ...wrong } }

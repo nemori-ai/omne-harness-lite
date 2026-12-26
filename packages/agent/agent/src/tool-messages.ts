@@ -82,7 +82,12 @@ function toolMessage(
   execution: AgentExecutionId,
   action: Action,
   body: readonly MessageBlock[],
-  facts: Readonly<{ outcome?: ToolResultOutcome; group?: string; readOnly?: true }> = {},
+  facts: Readonly<{
+    outcome?: ToolResultOutcome
+    group?: string
+    readOnly?: true
+    brief?: string
+  }> = {},
   ending: readonly MessageBlock[] = [],
 ): Message {
   const marker = {
@@ -124,12 +129,13 @@ function endingOf(action: Action, terminal: ToolTerminal): readonly MessageBlock
 
 /** What the message of a result keeps of the result besides its text. */
 export function factsOf(
-  value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup'>,
+  value: Pick<ToolRenderedResult<ContentBlock>, 'data' | 'ephemeralGroup' | 'brief'>,
   verdict: LoopVerdict | null = null,
-): Readonly<{ group?: string; refused?: true; readOnly?: true }> {
+): Readonly<{ group?: string; refused?: true; readOnly?: true; brief?: string }> {
   const failure = value.data.kind === 'none' ? value.data.failure : undefined
   return {
     ...(value.ephemeralGroup === undefined ? {} : { group: value.ephemeralGroup }),
+    ...(value.brief === undefined ? {} : { brief: value.brief }),
     // Past a limit the call was done, and only its value is too large for a program.
     ...(failure === undefined || failure.kind === 'limit' ? {} : { refused: true as const }),
     // A release marks the calls that only read, and those alone, as free to run beside others.
@@ -147,10 +153,11 @@ export function toolResultCandidate(
     /** The tool completed the call by answering that it could not do it. */
     refused?: boolean
     readOnly?: true
+    brief?: string
   }>,
 ): Message {
   const body = delivery.content.filter((block): block is MessageBlock => block.kind !== 'thinking')
-  const { terminal, group, refused, readOnly } = delivery
+  const { terminal, group, refused, readOnly, brief } = delivery
   const outcome: ToolResultOutcome | undefined =
     terminal.kind === 'interrupted'
       ? 'stopped'
@@ -161,6 +168,7 @@ export function toolResultCandidate(
     ...(outcome === undefined ? {} : { outcome }),
     ...(group === undefined ? {} : { group }),
     ...(readOnly === undefined ? {} : { readOnly }),
+    ...(brief === undefined ? {} : { brief }),
   } as const
   return toolMessage(execution, action, body, facts, endingOf(action, terminal))
 }

@@ -212,6 +212,16 @@ it('preserves tool arguments, results and replay information from a recorded con
       return encoded(binding, checked({ ...request, messages: [...request.messages, turn, tool] }))
     }
     const next = continuation(assistant)
+    const [result, words] = tool.blocks
+    const told = { ...tool, blocks: [{ ...result, brief: '1 条都过' }, words] }
+    const withBrief = encoded(
+      binding,
+      checked({ ...request, messages: [...request.messages, assistant, told] }),
+    )
+    expect(writeJsonText(withBrief.body)).toBe(writeJsonText(next.body))
+    expect(writeJsonText(withBrief.representation.tokenInput)).toBe(
+      writeJsonText(next.representation.tokenInput),
+    )
     const wire = JSON.parse(writeJsonText(next.body))
     const counted = JSON.parse(writeJsonText(next.representation.tokenInput))
     const args = writeJsonText(call.arguments)

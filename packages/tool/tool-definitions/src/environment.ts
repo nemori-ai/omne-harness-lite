@@ -15,6 +15,7 @@ import type {
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
 import type { ToolMediaReader, ToolMediaSink } from '@omne-harness/tool-contract/provider'
+import type { SeenFiles } from './seen-files.ts'
 
 type BoundRequest<T> = Omit<T, keyof FacilityRequest<unknown> | 'named'>
 type BoundMethod<T> = T extends (request: infer R) => infer Answer
@@ -30,7 +31,7 @@ type BoundCommand = Omit<BoundFacility<CommandFacility<unknown>>, 'retention' | 
   readonly retention?: BoundFacility<CommandRetention<unknown>>
   readonly containment?: Containment
 }
-type FileOperations = Omit<
+export type FileOperations = Omit<
   BoundFacility<FileSystemFacility<unknown>>,
   'move' | 'copy' | 'commitBatch' | 'readKept'
 >
@@ -47,6 +48,7 @@ export type FilesAuthorEnvironment = Readonly<{
   reader?: ToolMediaReader
   /** The files this call may read and write, pinned with its directory; names a refusal outside it. */
   scope?: FilesScope
+  seen?: SeenFiles
   files: FileOperations & {
     move(
       request: Omit<Transfer, 'target'> & { readonly target: { readonly path: string } },

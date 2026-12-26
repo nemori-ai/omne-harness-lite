@@ -46,6 +46,7 @@ import { sessionAuthorizationWriter } from './session-authorization-writer.ts'
 import { createTenantPicks } from './tenant-picks.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
 import { tenantSettingsKey } from '../governance/tenant-settings-service.ts'
+import { fileReadingOf, SessionFileReading, sessionFileReadingKey } from './file-reading.ts'
 import { currentPermissionOf } from './current-permission.ts'
 import { toolCatalogKey, toolReleaseDetailsKey } from '@omne-harness/tool-cordis-contract/cordis'
 import {
@@ -125,7 +126,8 @@ const plugin: Plugin.Object = {
   inject: [principalVerifierKey, tenantStandingKey, identityClockKey, identityGovernanceKey],
   Config: authorizationConfig,
   apply(ctx: Context, config: unknown) {
-    const { actionRules, maintenanceGrants } = authorizationConfig.parse(config)
+    const { actionRules: own, maintenanceGrants } = authorizationConfig.parse(config)
+    const actionRules = withOfficialRules(own)
     const grants = releaseMaintenanceGrants(tightenMaintenanceGrants(maintenanceGrants), holder =>
       rowGrantInstalled(ctx, holder),
     )
@@ -157,12 +159,22 @@ const plugin: Plugin.Object = {
     })
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
+    new SessionFileReading(
+      ctx,
+      fileReadingOf({
+        ...forwarding,
+        rules: actionRules,
+        admission: ports.admission,
+        permission,
+        resolution,
+      }),
+    )
     new SessionAccessCheckImpl(ctx, createSessionAccessCheck(ports))
     new AgentAccessCheckImpl(ctx, createAgentAccessCheck(ports))
     new ActionAdmissionImpl(
       ctx,
       createActionAdmission({
-        actionRules: withOfficialRules(actionRules),
+        actionRules,
         warn: line => ctx.logger('authorization').warn(line),
         readAdmission: () => (active ? ports.admission : undefined),
         readPermission,
@@ -187,6 +199,7 @@ export const authorization = defineRow({
       agentAccessCheckKey,
       agentActionAdmissionKey,
       systemActionAuthorizationKey,
+      sessionFileReadingKey,
     ],
     injects: [tenantStandingKey, principalVerifierKey, identityClockKey, identityGovernanceKey],
     sameProviderGroup: null,

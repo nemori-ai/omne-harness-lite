@@ -127,6 +127,16 @@ describe('the model script of a case', () => {
     })
     const second = modelScript(entry, 1, 'real')
     expect(second.steps[0]).toEqual({
+      when: { lacks: ['Batch: examine/', 'bench-edit-read-1-0'] },
+      call: [
+        {
+          id: 'bench-edit-read-1-0',
+          tool: 'Files',
+          arguments: { command: 'read', intent: 'read', params: { path: 'm.js' } },
+        },
+      ],
+    })
+    expect(second.steps[1]).toEqual({
       when: { lacks: ['Batch: examine/', 'bench-edit-1-0'] },
       call: [
         {
@@ -175,6 +185,7 @@ describe('the model script of a case', () => {
       'x-look-0',
       'x-hand-0',
       '交了。',
+      'bench-edit-read-1-0',
       'bench-edit-1-0',
       '好了。',
     ])
@@ -239,7 +250,7 @@ describe('one case on a stage', () => {
     )
     const clock = timing()
     const result = await examineCase(stage, entry, TINY, 'real', clock)
-    expect(log).toEqual(['script 1', 'set', 'script 2', 'resume 1'])
+    expect(log).toEqual(['script 1', 'set', 'script 3', 'resume 1'])
     expect(result.error).toBeNull()
     expect(result.batches.map(batch => [batch.step, batch.kind, batch.seconds])).toEqual([
       [0, 'broken', 2],

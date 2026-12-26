@@ -111,6 +111,7 @@ const REMINDERS = [
   'Live call ',
   'A notification reached this session.',
   'The input source ',
+  'Files you read or changed in this session were changed by others since.',
   'A compaction of this conversation was asked for.',
 ]
 const TAGGED = /^<system-reminder>\n([\s\S]*)\n<\/system-reminder>$/u

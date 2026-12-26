@@ -1,7 +1,7 @@
 import type { FacilityReason, FilesScope } from '@omne-harness/execution-environment-contract'
 import { describe, expect, it } from 'vitest'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
-import { filesConstruction, filesFixture } from './fixtures/files.ts'
+import { asRead, filesConstruction, filesFixture } from './fixtures/files.ts'
 import { run, value } from './run-author.ts'
 
 const author = value(createFilesAuthor(filesConstruction()))
@@ -110,7 +110,7 @@ const cases: readonly Case[] = [
     'write',
     { path: 'a.txt', text: '', mode: 'replace', expected_version: '0' },
     answering('write', 'conflict'),
-    `"a.txt" (/w/a.txt) is not at version "0" any more. Now: a file of 7 bytes is there, version "1". ${BACK}`,
+    `"a.txt" (/w/a.txt) is not at version "0" any more, and writing all of it anew would lose what changed. Now: it has 2 lines; version "1". Which lines changed is not known here. Its first lines, each after its number:\n1\tone\n2\ttwo\nThat is all of it.\nTo replace all of it knowingly, send the call again with expected_version="1". Decide from what is shown here: there is no need to read it again.`,
   ],
   [
     'mkdir',
@@ -157,7 +157,7 @@ const cases: readonly Case[] = [
   [
     'write',
     { path: 'a.txt', text: 'x', mode: 'replace' },
-    answering('write', 'capacity'),
+    asRead(answering('write', 'capacity')),
     'the disk is full, or the space allowed on it is used up. First free some space, or ask the person to. Then send the same call again.',
   ],
   [
@@ -176,7 +176,7 @@ const cases: readonly Case[] = [
 
 describe('a request to the files that was not done, as the model reads it', () => {
   it.each(cases)('%s %j', async (command, args, environment, said) => {
-    const head = ['stale', 'conflict'].some(() => said.endsWith(BACK))
+    const head = ['stale', 'conflict'].some(() => said.includes(' Now: '))
       ? 'changed nothing'
       : 'did not run'
     expect(await run(author, command, args, environment)).toBe(`${command} ${head}: ${said}`)

@@ -1,61 +1,55 @@
-import { createHash } from 'node:crypto'
 import type {
   FileBatchCondition,
   FileBatchOutcome,
-  FileIdentity,
+  FileKeptRef,
   FileSetAsideAt,
 } from '@omne-harness/execution-environment-contract'
-import { given, type CallFailure, type CallProblem } from '@omne-harness/tool-contract/provider'
-import { asideNote, fileFailure, namedPath, outside, type FileAsk } from './files-failures.ts'
+import {
+  callFailureText,
+  given,
+  type CallFailure,
+  type CallProblem,
+} from '@omne-harness/tool-contract/provider'
+import type { SeenFiles } from './seen-files.ts'
+import { fileFailure, namedPath, outside, type FileAsk } from './files-failures.ts'
+import {
+  isAllSeen,
+  LINES_SHOWN,
+  readNow,
+  shownNow,
+  standingOf,
+  type Now,
+  type Standing,
+} from './files-now.ts'
 import { pathSaid } from './files-paths.ts'
+import {
+  changedSinceRead,
+  keptChanging,
+  metIn,
+  notRead,
+  onTopNote,
+  putOf,
+  receiptOf,
+  withCaught,
+  writeFailure,
+  writeOver,
+} from './files-replace.ts'
 import type { Answer, Failed } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
-import {
-  confirmation,
-  diff,
-  identityText,
-  leftoverNote,
-  setAsideNote,
-  writeEffectOf,
-  UNGUARDED,
-  type Done,
-} from './text.ts'
+import { confirmation, diff, leftoverNote, setAsideNote, UNGUARDED, type Done } from './text.ts'
 
 type Reach = Pick<FileAsk, 'files' | 'directory' | 'scope'>
-type Read = FileIdentity & { readonly text: string }
 type Placed = Readonly<{ edit: ExactEdit; at: string }>
-type Prepared = Readonly<{ path: string; identity: FileIdentity; before: string; after: string }>
+type Prepared = Readonly<{
+  ask: FileAsk
+  now: Now
+  standing: Standing
+  edits: readonly Placed[]
+  before: string
+  after: string
+}>
 
 const TEXT_ONLY = 'write it whole with write, or, with Shell among your tools, change it there'
-
-export async function readComplete(ask: FileAsk): Promise<Read | Failed> {
-  const { files, path, directory } = ask
-  let offset = 0
-  let first: FileIdentity | undefined
-  let text = ''
-  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
-  for (;;) {
-    const result = await files.read({ path, offsetBytes: offset })
-    if (result.kind !== 'done') return { failure: await fileFailure(result, ask) }
-    const page = result.value
-    const moved =
-      first !== undefined &&
-      (first.version !== page.version || first.object.token !== page.object.token)
-    if (moved || (!page.eof && page.nextOffsetBytes <= offset)) {
-      const why = `${namedPath(path, directory)} changed while it was read`
-      return { failure: { kind: 'busy', why, again: 'now' } }
-    }
-    first ??= page
-    try {
-      text += decoder.decode(page.bytes, { stream: !page.eof })
-    } catch {
-      const why = `${namedPath(path, directory)} is not UTF-8 text, and an edit works on text only`
-      return { failure: { kind: 'closed', why, instead: TEXT_ONLY } }
-    }
-    if (page.eof) return { ...first, text }
-    offset = page.nextOffsetBytes
-  }
-}
 
 const lineAt = (text: string, at: number) => text.slice(0, at).split('\n').length
 const LINES_TOLD = 5
@@ -136,32 +130,83 @@ function applyEdits(
   return { text }
 }
 
+/** Another program got in the way: it is looked at and judged anew. */
+type Met = Readonly<{ kind: 'met' }>
+const MET: Met = Object.freeze({ kind: 'met' })
+
+type Looked = Pick<Prepared, 'ask' | 'now' | 'standing' | 'edits' | 'before'>
+
+async function lookAt(
+  ask: FileAsk,
+  edits: readonly Placed[],
+  seen: SeenFiles,
+): Promise<Looked | Failed | Met> {
+  const now = await readNow(ask, seen.look)
+  if ('kind' in now && now.kind === 'moved') return MET
+  if ('kind' in now) return { failure: await notRead(now.result, { ...ask, act: 'read' }) }
+  if (!now.isText || now.bytes === null) {
+    const why = `${namedPath(ask.path, ask.directory)} is not UTF-8 text, and an edit works on text only`
+    return { failure: { kind: 'closed', why, instead: TEXT_ONLY } }
+  }
+  const standing = await standingOf(now, ask, seen)
+  const before = new TextDecoder('utf-8', { ignoreBOM: true }).decode(now.bytes)
+  return { ask, now, standing, edits, before }
+}
+
+type Unfit = Readonly<{ looked: Looked; problems: readonly CallProblem[] }>
+const said = ({ at, takes }: CallProblem) => `${at}: ${takes}`
+
+/** Told of files the caller has not seen as they are now with what stands in them now, else as faults of the call. */
+function unfitFailure(unfit: readonly Unfit[], seen: SeenFiles): CallFailure {
+  const stale = unfit.filter(({ looked }) => looked.standing.kind === 'changed')
+  const [first, ...rest] = unfit.flatMap(({ problems }) => problems)
+  if (first === undefined) throw new Error('an edit that does not fit has a problem')
+  if (stale.length === 0) return { kind: 'invalid', problems: [first, ...rest] }
+  const others = unfit.filter(one => !stale.includes(one)).flatMap(({ problems }) => problems)
+  let room = LINES_SHOWN
+  let isMore = false
+  const views = stale.map(({ looked: { ask, now, standing } }) => {
+    const shown = shownNow(now, standing, room)
+    room -= shown.used
+    isMore ||= shown.isMore
+    if (shown.isAll) seen.shown(ask.path)
+    return stale.length === 1 ? shown.text : `${namedPath(ask.path, ask.directory)}: ${shown.text}`
+  })
+  const why = [
+    ...stale.map(
+      ({ looked, problems }) => `${changedSinceRead(looked.ask)}: ${problems.map(said).join('; ')}`,
+    ),
+    ...others.map(said),
+  ].join('; ')
+  return { kind: 'stale', why, now: views.join('\n'), read: isMore ? 'Files read' : null }
+}
+
 async function prepare(
   reach: Reach,
   edits: readonly Placed[],
-): Promise<Readonly<{ prepared: readonly Prepared[] }> | Failed> {
+  seen: SeenFiles,
+): Promise<Readonly<{ prepared: readonly Prepared[] }> | Failed | Met> {
   const grouped = Map.groupBy(edits, ({ edit }) => edit.path)
   const prepared: Prepared[] = []
-  const problems: CallProblem[] = []
+  const looks: Looked[] = []
+  const unfit: Unfit[] = []
   for (const [path, changes] of grouped) {
-    const read = await readComplete({ ...reach, act: 'read', path })
-    if ('failure' in read) return read
-    const twin = prepared.find(item => item.identity.object.token === read.object.token)
+    const looked = await lookAt({ ...reach, act: 'replace', path }, changes, seen)
+    if ('failure' in looked || 'kind' in looked) return looked
+    const { token } = looked.now.identity.object
+    const twin = looks.find(({ now }) => now.identity.object.token === token)
     if (twin !== undefined) {
-      const why = `${JSON.stringify(path)} and ${JSON.stringify(twin.path)} are one file under two paths`
+      const why = `${JSON.stringify(path)} and ${JSON.stringify(twin.ask.path)} are one file under two paths`
       return {
         failure: { kind: 'closed', why, instead: 'name the file by one path in every edit' },
       }
     }
-    const changed = applyEdits(read.text, changes, namedPath(path, reach.directory))
-    if ('text' in changed)
-      prepared.push({ path, identity: read, before: read.text, after: changed.text })
-    else problems.push(...changed)
+    looks.push(looked)
+    const changed = applyEdits(looked.before, changes, namedPath(path, reach.directory))
+    if ('text' in changed) prepared.push({ ...looked, after: changed.text })
+    else unfit.push({ looked, problems: changed })
   }
-  const [first, ...rest] = problems
-  return first === undefined
-    ? { prepared }
-    : { failure: { kind: 'invalid', problems: [first, ...rest] } }
+  return unfit.length === 0 ? { prepared } : { failure: unfitFailure(unfit, seen) }
 }
 
 const quoted = (paths: readonly string[]) =>
@@ -169,162 +214,201 @@ const quoted = (paths: readonly string[]) =>
 
 const asideOf = ({ path, kept }: FileSetAsideAt) => `${JSON.stringify(path)} as ${kept.id}`
 
-function unsettled(value: FileBatchOutcome, planned: readonly string[]): CallFailure {
-  const open = planned.filter(path => !value.published.includes(path))
+type Published = Pick<FileBatchOutcome, 'published' | 'kept' | 'leftover'>
+function asideSaid({ kept = [], leftover = [] }: Published): string {
   const aside = [
-    ...(value.kept ?? []).map(each => `what another program wrote to ${asideOf(each)}`),
-    ...(value.leftover ?? []).map(each => `what an earlier change left beside ${asideOf(each)}`),
+    ...kept.map(each => `what another program wrote to ${asideOf(each)}`),
+    ...leftover.map(each => `what an earlier change left beside ${asideOf(each)}`),
   ]
-  const kept = aside.length === 0 ? '' : `; set aside: ${aside.join(', ')}`
+  return aside.length === 0 ? '' : `; set aside: ${aside.join(', ')}`
+}
+
+function unsettled(value: Published, planned: readonly string[]): CallFailure {
+  const open = planned.filter(path => !value.published.includes(path))
   return {
     kind: 'unknown',
-    what: `every file was changed (changed: ${quoted(value.published)}; not confirmed: ${quoted(open)}${kept})`,
+    what: `every file was changed (changed: ${quoted(value.published)}; not confirmed: ${quoted(open)}${asideSaid(value)})`,
     look: 'Files info on each file that is not confirmed',
   }
 }
 
-const readBy = (item: Prepared) => ({
-  digest: `sha256:${createHash('sha256').update(item.before).digest('hex')}` as const,
-})
+type Commit =
+  | Readonly<{
+      result: Awaited<ReturnType<Reach['files']['commitBatch']>>
+      isGuarded: boolean
+    }>
+  | Met
 
-/** On the condition of the contents read; where those cannot be checked, of the versions they were read at. */
-async function commitRead(files: Reach['files'], prepared: readonly Prepared[]) {
-  const entriesOn = (condition: (item: Prepared) => FileBatchCondition) =>
-    prepared.map(item => ({
-      path: item.path,
-      bytes: new TextEncoder().encode(item.after),
-      ...condition(item),
-    }))
+/** On the condition of the contents they are judged by; where the disk cannot check those at the write, looked at once more just before. */
+async function commitOver(prepared: readonly Prepared[], seen: SeenFiles): Promise<Commit> {
+  const [first] = prepared
+  if (first === undefined) throw new Error('a batch holds at least one file')
+  const { files } = first.ask
+  const entryOf = ({ ask, after }: Prepared, condition: FileBatchCondition) => ({
+    path: ask.path,
+    bytes: new TextEncoder().encode(after),
+    ...condition,
+  })
   const result = await files.commitBatch({
-    entries: entriesOn(item => ({ expected: readBy(item) })),
+    entries: prepared.map(item => entryOf(item, { expected: { digest: item.now.digest } })),
   })
   if (result.kind !== 'rejected' || result.reason !== 'unsupported')
     return { result, isGuarded: true }
-  const entries = entriesOn(item => ({ expectedVersion: item.identity.version }))
+  const entries: ReturnType<typeof entryOf>[] = []
+  for (const item of prepared) {
+    const again = await readNow(item.ask, seen.look, 0)
+    if ('kind' in again && again.kind === 'refused')
+      return { result: again.result, isGuarded: false }
+    if ('kind' in again || again.digest !== item.now.digest) return MET
+    entries.push(entryOf(item, { expectedVersion: again.identity.version }))
+  }
   return { result: await files.commitBatch({ entries }), isGuarded: false }
 }
 
 const listed = (each: FileSetAsideAt) => ({ path: each.path, id: each.kept.id })
+const appliedText = (prepared: readonly Prepared[]) =>
+  `applied diff\n${prepared
+    .map(({ ask, before, after, now }) => diff(ask.path, before, after, now.identity.version))
+    .join('\n')}`
 
-async function editBatch(
-  reach: Reach,
-  prepared: readonly Prepared[],
-  applied: string,
-): Promise<Answer> {
-  const [first] = prepared
-  if (first === undefined) throw new Error('a batch holds at least one file')
-  const planned = prepared.map(item => item.path)
-  const { result, isGuarded } = await commitRead(reach.files, prepared)
-  if (result.kind !== 'done') return { failure: await batchFailure(result, reach, prepared, first) }
-  if (result.value.kind !== 'committed') return { failure: unsettled(result.value, planned) }
-  const { published, kept = [], leftover = [] } = result.value
-  const aside = [
+type Round = Readonly<{
+  done: Done<FileBatchOutcome>
+  items: readonly Prepared[]
+  isGuarded: boolean
+}>
+
+function batchAnswer(rounds: readonly Round[]): Answer {
+  const over = overall(rounds)
+  const { published, kept, leftover } = over
+  const items = rounds.flatMap(round => round.items)
+  const onTop = items.filter(({ standing }) => standing.kind === 'changed')
+  const isGuarded = rounds.every(round => round.isGuarded)
+  const notes = [
     ...kept.map(each => setAsideNote(each.kept.id, JSON.stringify(each.path))),
     ...leftover.map(each => leftoverNote(each.kept, JSON.stringify(each.path))),
     ...(isGuarded ? [] : [UNGUARDED]),
+    ...onTop.map(({ ask, standing }) => onTopNote(ask, standing)),
   ].join('')
   return {
-    text: `${batchConfirmation(result)}${aside}\n${applied}`,
+    text: `${rounds.map(({ done }) => batchConfirmation(done)).join('\n')}${notes}\n${appliedText(items)}`,
     data: {
       published,
       ...(kept.length > 0 && { set_aside: kept.map(listed) }),
       ...(leftover.length > 0 && { leftover: leftover.map(listed) }),
       ...(!isGuarded && { unguarded: true }),
+      ...(onTop.length > 0 && { changed_since_read: onTop.map(({ ask }) => ask.path) }),
     },
   }
 }
 
-/** The facility names no file when it refuses a batch: the one that is not as it was read is the one told. */
+function overall(rounds: readonly Pick<Round, 'done'>[]): Required<Published> {
+  const values = rounds.map(({ done }) => done.value)
+  return {
+    published: values.flatMap(({ published }) => published),
+    kept: values.flatMap(({ kept = [] }) => kept),
+    leftover: values.flatMap(({ leftover = [] }) => leftover),
+  }
+}
+
+/** Some files are changed already: what is said of the others does not say that nothing was done. */
+function partly(rounds: readonly Round[], open: readonly string[], why: CallFailure): CallFailure {
+  if (rounds.length === 0) return why
+  const over = overall(rounds)
+  return {
+    kind: 'reported',
+    text: `Files patch changed some of the files and not the others: changed: ${quoted(over.published)}; not changed: ${quoted(open)}${asideSaid(over)}. Do not send the edits of the changed files again. Of the others: ${callFailureText('patch', why)}`,
+  }
+}
+
+async function editBatch(reach: Reach, edits: readonly Placed[], seen: SeenFiles): Promise<Answer> {
+  const rounds: Round[] = []
+  let open = edits
+  const paths = () => [...new Set(open.map(({ edit }) => edit.path))]
+  const stopped = (why: CallFailure) => ({ failure: partly(rounds, paths(), why) })
+  for (let left = seen.attempts; left > 0; left -= 1) {
+    const plan = await prepare(reach, open, seen)
+    if ('kind' in plan) continue
+    if ('failure' in plan) return stopped(plan.failure)
+    const { prepared } = plan
+    const commit = await commitOver(prepared, seen)
+    if ('kind' in commit) continue
+    const { result, isGuarded } = commit
+    if (result.kind !== 'done') {
+      if (result.kind === 'rejected' && result.reason === 'conflict') continue
+      return stopped(await batchFailure(result, prepared))
+    }
+    const { value } = result
+    const items = prepared.filter(({ ask }) => value.published.includes(ask.path))
+    for (const { ask, now, standing } of items)
+      if (!isAllSeen(now, standing)) seen.notAllShown(ask.path)
+    if (value.kind === 'committed')
+      return batchAnswer([...rounds, { done: result, items: prepared, isGuarded }])
+    const planned = [...new Set(edits.map(({ edit }) => edit.path))]
+    if (value.reason !== 'conflict')
+      return { failure: unsettled(overall([...rounds, { done: result }]), planned) }
+    if (items.length > 0) rounds.push({ done: result, items, isGuarded })
+    open = open.filter(({ edit }) => !value.published.includes(edit.path))
+  }
+  return stopped(keptChanging(quoted(paths()), seen.attempts, []))
+}
+
 async function batchFailure(
   result: Parameters<typeof fileFailure>[0],
-  reach: Reach,
   prepared: readonly Prepared[],
-  first: Prepared,
 ): Promise<CallFailure> {
   if (result.kind === 'unknown')
     return {
       kind: 'unknown',
-      what: `the files were changed (${quoted(prepared.map(item => item.path))})`,
+      what: `the files were changed (${quoted(prepared.map(({ ask }) => ask.path))})`,
       look: 'Files info on each of them',
     }
-  const asked = (item: Prepared): FileAsk => ({
-    ...reach,
-    act: 'replace',
-    path: item.path,
-    expectedVersion: item.identity.version,
-  })
   if (result.reason === 'notAuthorized')
-    for (const item of prepared) {
-      const beyond = outside(asked(item))
+    for (const { ask } of prepared) {
+      const beyond = outside(ask)
       if (beyond !== undefined) return beyond
     }
-  let told = first
-  for (const item of prepared) {
-    const now = await reach.files.stat({ path: item.path }).catch(() => null)
-    if (now?.kind === 'done' && now.value.version === item.identity.version) continue
-    told = item
-    break
-  }
-  return fileFailure(result, asked(told))
+  const [first] = prepared
+  if (first === undefined) throw new Error('a batch holds at least one file')
+  return fileFailure(result, first.ask)
 }
 
-/** On the condition of the content read; where that cannot be checked, of the version it was read at. */
-async function replaceRead(files: Reach['files'], item: Prepared) {
-  const bytes = new TextEncoder().encode(item.after)
-  const write = { path: item.path, bytes, mode: 'replace' } as const
-  const result = await files.write({ ...write, expected: readBy(item) })
-  if (result.kind !== 'rejected' || result.reason !== 'unsupported')
-    return { result, isGuarded: true }
-  const again = { ...write, expectedVersion: item.identity.version }
-  return { result: await files.write(again), isGuarded: false }
-}
-
-async function editOne(reach: Reach, item: Prepared, applied: string): Promise<Answer> {
-  const { files, directory } = reach
-  const { path, identity } = item
-  const { result, isGuarded } = await replaceRead(files, item)
-  if (result.kind === 'done') {
-    const { version, kept, leftover } = result.value
-    const effect = writeEffectOf(result.value)
-    const aside = `${kept === undefined ? '' : setAsideNote(kept.id, 'this file')}${leftoverNote(leftover)}${isGuarded ? '' : UNGUARDED}`
-    const text = `${confirmation(result, value => `${pathSaid('path', path, directory)} ${identityText(value)} write_effect=${effect}`)}${aside}\n${applied}`
+async function editOne(reach: Reach, edits: readonly Placed[], seen: SeenFiles): Promise<Answer> {
+  const caught: FileKeptRef[] = []
+  const [{ edit: { path = '' } = {} } = {}] = edits
+  for (let left = seen.attempts; left > 0; left -= 1) {
+    const plan = await prepare(reach, edits, seen)
+    if ('kind' in plan) continue
+    if ('failure' in plan) return { failure: withCaught(plan.failure, caught) }
+    const [item] = plan.prepared
+    if (item === undefined) throw new Error('an edit names a file')
+    const { ask, now, standing, after } = item
+    const bytes = new TextEncoder().encode(after)
+    const attempt = await writeOver(ask, { now, bytes, look: seen.look })
+    const met = metIn(attempt)
+    if (met !== null) caught.push(...met)
+    if (met !== null || 'kind' in attempt) continue
+    const { result, isGuarded } = attempt
+    if (result.kind !== 'done')
+      return { failure: withCaught(await writeFailure(result, ask, now), caught) }
+    if (!isAllSeen(now, standing)) seen.notAllShown(ask.path)
+    const put = putOf(result, { ask, standing, isGuarded, caught })
+    const receipt = receiptOf(put, pathSaid('path', ask.path, ask.directory))
     return {
-      text,
-      data: {
-        version,
-        effect,
-        ...(kept && { set_aside: kept.id }),
-        ...(leftover && { leftover: leftover.id }),
-        ...(!isGuarded && { unguarded: true }),
-      },
+      text: `${confirmation(result, () => receipt)}${put.note}\n${appliedText([item])}`,
+      data: put.data,
     }
   }
-  if (result.kind === 'unknown') {
-    const after = await files.stat({ path }).catch(() => undefined)
-    if (after?.kind === 'done' && after.value.version === identity.version) {
-      const what = `the write of ${namedPath(path, directory)} gave no clear answer, but the file is still at the version it had${asideNote(result)}`
-      return { failure: { kind: 'fault', what, effect: 'none' } }
-    }
-  }
-  const ask = { ...reach, act: 'replace', path, expectedVersion: identity.version } as const
-  return { failure: await fileFailure(result, ask) }
+  return { failure: keptChanging(namedPath(path, reach.directory), seen.attempts, caught) }
 }
 
-export async function editFiles(
+export function editFiles(
   reach: Reach,
   edits: readonly ExactEdit[],
+  seen: SeenFiles,
   batch: boolean,
 ): Promise<Answer> {
   const placed = edits.map((edit, index) => ({ edit, at: batch ? `edits[${String(index)}].` : '' }))
-  const plan = await prepare(reach, placed)
-  if ('failure' in plan) return plan
-  const applied = `applied diff\n${plan.prepared
-    .map(item => diff(item.path, item.before, item.after, item.identity.version))
-    .join('\n')}`
-  const [only] = plan.prepared
-  return batch || only === undefined
-    ? editBatch(reach, plan.prepared, applied)
-    : editOne(reach, only, applied)
+  return batch ? editBatch(reach, placed, seen) : editOne(reach, placed, seen)
 }
 
 function batchConfirmation({ requestId, value }: Done<FileBatchOutcome>): string {

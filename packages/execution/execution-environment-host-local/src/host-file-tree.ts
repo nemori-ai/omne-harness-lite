@@ -208,6 +208,24 @@ async function dropSecondName({ source, target }: Ends, was: FileStats): Promise
   if (!(await isOneEntry(source, target))) await source.parent.remove(source.name)
 }
 
+async function dropOldNameElseNew(
+  { source, target }: Ends,
+  was: FileStats,
+): Promise<Failure | undefined> {
+  try {
+    await source.parent.remove(source.name)
+    return undefined
+  } catch (error) {
+    const why = changeFailure(error)
+    const [left, now] = [await statAt(source), await statAt(target)]
+    const isInBoth =
+      left !== undefined && now !== undefined && isSame(left, was) && isSame(now, was)
+    if (why === 'unknown' || !isInBoth) return 'unknown'
+    await target.parent.remove(target.name)
+    return why
+  }
+}
+
 async function giveName(
   request: EndpointRequest,
   ends: Ends,
@@ -225,8 +243,9 @@ async function giveName(
     return failed(requestId, changeFailure(error, isRename ? renameCodes : undefined))
   }
   try {
-    if (isSourceLeft) await parent.remove(name)
-    else if (was.nlink > 1n) await dropSecondName(ends, was)
+    const kept = isSourceLeft ? await dropOldNameElseNew(ends, was) : undefined
+    if (kept !== undefined) return failed(requestId, kept)
+    if (!isSourceLeft && was.nlink > 1n) await dropSecondName(ends, was)
     await target.parent.sync()
     await parent.sync()
     return undefined

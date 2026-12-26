@@ -834,8 +834,14 @@
       "id": "system-extensions",
       "plugin": "systemExtensionsRow",
       "config": {
-        "declared": []
+        "declared": ["others-changed-first"],
+        "last": ["others-changed-last"]
       }
+    },
+    {
+      "id": "session-others-changed",
+      "plugin": "sessionOthersChangedRow",
+      "config": {}
     },
     {
       "id": "canvas",

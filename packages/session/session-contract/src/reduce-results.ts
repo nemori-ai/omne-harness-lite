@@ -1,3 +1,4 @@
+import { applyOthersChanged } from './others-changes.ts'
 import { touchedFilesAfter } from './touched-files.ts'
 import { applyWorkspaceVisit, directoryVisitsIn } from './workspace-visit.ts'
 import { validateResult } from './call-state.ts'
@@ -123,6 +124,10 @@ export function applyProducerFact(
   if ('source' in entry.fact) evidenceFields(entry.fact.source, 'fact.source')
   if (entry.fact.kind === 'files-touched') {
     draft.touchedFiles = entry.fact.fileTouches.reduce(touchedFilesAfter, draft.touchedFiles ?? [])
+    return null
+  }
+  if (entry.fact.kind === 'others-changed') {
+    applyOthersChanged(draft, entry.fact)
     return null
   }
   if (entry.delivered !== undefined) {

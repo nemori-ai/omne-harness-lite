@@ -15,6 +15,7 @@ it('root entry exports the pure functions that have landed', () => {
     'SESSION_WORKING_DIRECTORY',
     'SESSION_WORKSPACE_GUIDANCE',
     'createFilesTouched',
+    'createOthersChanged',
     'createSessionCommandSource',
     'createSessionModesPublication',
     'createSessionRuntimeContextTrust',

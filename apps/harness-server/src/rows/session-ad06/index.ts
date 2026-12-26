@@ -21,7 +21,9 @@ import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 
 type Consume = ReturnType<typeof createSessionToolLogConsumptionPlugin>['consume']
+type Coordinator = ReturnType<typeof coordinatorPrincipalsOf>
 const current = new WeakMap<Context, Consume>()
+const coordinators = new WeakMap<Context, Coordinator>()
 
 export function consumeSessionToolLog(ctx: Context, target: ToolLogTarget): ReturnType<Consume> {
   const consume = current.get(ctx.root)
@@ -34,6 +36,16 @@ export function consumeSessionToolLog(ctx: Context, target: ToolLogTarget): Retu
         }),
       )
     : consume(target)
+}
+
+/** Takes what an execution of a session has written of its calls into the state of the session, as its coordinator. */
+export async function catchUpSessionToolLog(
+  ctx: Context,
+  { tenant, session, execution }: Omit<ToolLogTarget, 'principal'>,
+): Promise<void> {
+  const principal = await coordinators.get(ctx.root)?.({ tenant, session })
+  if (principal === undefined || 'failure' in principal) return
+  await consumeSessionToolLog(ctx, { principal: principal.ok, tenant, session, execution })
 }
 
 const INJECTS = [
@@ -50,14 +62,17 @@ const plugin: Plugin.Object<SessionToolLogConsumptionConfig | undefined> = {
   name: 'session-ad06',
   inject: INJECTS,
   async apply(ctx: Context, config) {
+    const coordinator = coordinatorPrincipalsOf(ctx)
     const consumption = createSessionToolLogConsumptionPlugin({
       toolDeliveries: decodeAgentToolDeliveryMaterial,
-      coordinator: coordinatorPrincipalsOf(ctx),
+      coordinator,
     })
     ctx.effect(() => {
       current.set(ctx.root, consumption.consume)
+      coordinators.set(ctx.root, coordinator)
       return () => {
         if (current.get(ctx.root) === consumption.consume) current.delete(ctx.root)
+        if (coordinators.get(ctx.root) === coordinator) coordinators.delete(ctx.root)
       }
     })
     await ctx.plugin(consumption.plugin, config)

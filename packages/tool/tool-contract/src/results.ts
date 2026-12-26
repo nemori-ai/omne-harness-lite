@@ -40,6 +40,8 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
   directoryVisit?: ToolDirectoryVisit
   fileTouches?: ToolFileTouches
   ephemeralGroup?: string
+  /** One line for a person. No text of the model holds it, and nothing is decided by it. */
+  brief?: string
   data: ToolResultData
   original:
     | Readonly<{ kind: 'none' }>

@@ -57,6 +57,13 @@ export const toolRuntimeConfigSchema = z.strictObject({
       authorWaitMs: timerMs.default(600_000),
     })
     .prefault({}),
+  /** A change of a file is judged and tried anew so often when another program writes to it at that moment; of what calls read and wrote, so much is kept in memory to tell which lines changed since. */
+  seenFiles: z
+    .strictObject({
+      attempts: positive.default(4),
+      keptBytes: positive.default(32 * 1024 * 1024),
+    })
+    .prefault({}),
   /** The video decoder; with it each call gets a reader, so Files reads videos. */
   video: videoDecoderConfig.optional(),
 })

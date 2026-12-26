@@ -63,20 +63,31 @@ const ALL = { from: 0, bytes: 1_000 }
 const ANY = { pattern: { by: 'name', name: 'a' }, limit: 100 } as const
 type Shop = ReturnType<typeof shop>
 
-/** Each of the four operations on one place. */
+/** Each of the five operations on one place. */
 const every = ({ contents, at }: Shop, path: string) =>
   Promise.all([
     contents.list(at(path), { limit: 100 }),
     contents.look(at(path)),
     contents.read(at(path), ALL),
     contents.find(at(path), ANY),
+    contents.stat(at(path)),
   ])
 
 describe('a place that has no answer of its own', () => {
   it('says that nothing is there, for a name that is not and for one below a file', async () => {
     const it = shop()
     for (const path of ['nope', 'nope/deeper', 'README.md/below'])
-      expect(await every(it, path)).toEqual(Array(4).fill({ kind: 'absent' }))
+      expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
+  })
+
+  it('is not there any more once its directory is gone, or has become a file', async () => {
+    const it = shop()
+    const path = 'src/cart.ts'
+    expect((await every(it, path))[2]).toMatchObject({ kind: 'read' })
+    rmSync(join(it.root, 'src'), { recursive: true })
+    expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
+    writeFileSync(join(it.root, 'src'), 'a file now')
+    expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
   })
 
   it('is refused behind a link, and does not say whether something is there', async () => {
@@ -86,7 +97,7 @@ describe('a place that has no answer of its own', () => {
     symlinkSync('src', join(it.root, 'inside'))
     for (const path of ['out/secret.txt', 'out/nope', 'inside/cart.ts'])
       expect(await every(it, path)).toEqual(
-        Array(4).fill({ kind: 'refused', reason: 'through-link' }),
+        Array(5).fill({ kind: 'refused', reason: 'through-link' }),
       )
   })
 
@@ -99,6 +110,7 @@ describe('a place that has no answer of its own', () => {
       { kind: 'read', value: { kind: 'link', ignored: false, saving: null } },
       refused,
       refused,
+      { kind: 'read', value: { kind: 'link' } },
     ])
   })
 
@@ -148,10 +160,10 @@ describe('a place that has no answer of its own', () => {
   it('says the root was replaced when another directory has its name, or none', async () => {
     const it = shop()
     renameSync(it.root, join(it.base, 'before'))
-    expect(await every(it, 'README.md')).toEqual(Array(4).fill({ kind: 'replaced' }))
+    expect(await every(it, 'README.md')).toEqual(Array(5).fill({ kind: 'replaced' }))
     it.put('README.md', 'another project')
-    expect(await every(it, 'README.md')).toEqual(Array(4).fill({ kind: 'replaced' }))
-    expect(await every(it, '.')).toEqual(Array(4).fill({ kind: 'replaced' }))
+    expect(await every(it, 'README.md')).toEqual(Array(5).fill({ kind: 'replaced' }))
+    expect(await every(it, '.')).toEqual(Array(5).fill({ kind: 'replaced' }))
   })
 
   it.skipIf(process.platform === 'win32')(
@@ -210,6 +222,14 @@ describe('listing a directory', () => {
       kind: 'directory',
       ignored: false,
     })
+    for (const path of ['src/pages/draft.md', '.', 'src/etc']) {
+      const {
+        ignored: _ignored,
+        saving: _saving,
+        ...there
+      } = await read(it.contents.look(it.at(path)))
+      expect(await read(it.contents.stat(it.at(path)))).toEqual(there)
+    }
   })
 
   it('goes on after a name, and refuses what is no name', async () => {

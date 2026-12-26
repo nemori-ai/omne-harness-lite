@@ -544,7 +544,7 @@ export class LoopDrive<P, B extends ContentBlock> {
   ): Promise<Step> {
     switch (request.kind) {
       case 'take':
-        return this.takes.take(read, call, request)
+        return this.takes.take(read, call, request, this.signal)
       case 'read':
         return this.reads.read(read, call, request.read)
       case 'live':

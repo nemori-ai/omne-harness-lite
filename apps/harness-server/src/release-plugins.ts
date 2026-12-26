@@ -99,6 +99,8 @@ export const RELEASE_PLUGIN_LOADERS = {
     import('./rows/notification-session/index.ts').then(m => m.notificationSessionRow),
   scheduleSessionRow: () =>
     import('./rows/schedule-session/index.ts').then(m => m.scheduleSessionRow),
+  sessionOthersChangedRow: () =>
+    import('./rows/session-others-changed/index.ts').then(m => m.sessionOthersChangedRow),
   systemExtensionsRow: () =>
     import('./rows/system-extensions/index.ts').then(m => m.systemExtensionsRow),
   workspaceRow: () => import('./rows/workspace/index.ts').then(m => m.workspaceRow),

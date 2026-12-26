@@ -10,6 +10,7 @@ import {
   record,
   reject,
   variant,
+  yes,
   type Check,
 } from './shape.ts'
 
@@ -37,6 +38,8 @@ export type ToolFileTouch = Readonly<{
         version: FileContentDigest | null
         stamp: FileStamp | null
         lines: LineChanges | null
+        /** Something of what it holds now was never shown to whoever the call works for. */
+        isPartlySeen?: true
       }>
     | Readonly<{
         kind: 'moved'
@@ -68,7 +71,6 @@ export type ToolFileTouches = Readonly<{
 
 export const FILE_TOUCH_LIMIT = 1_000
 
-/** Whether anything was changed, or may have been. */
 export const tellsOfChange = (touches: ToolFileTouches | undefined): boolean =>
   touches !== undefined &&
   (!touches.isWhole ||
@@ -99,15 +101,18 @@ const before: Check<FileContentDigest | 'absent' | null> = (value, at) =>
 
 const touch: Check<ToolFileTouch> = variant('kind', {
   read: record({ kind: literal('read'), atMs: time, path, version: nullable(digest), stamp }),
-  written: record({
-    kind: literal('written'),
-    atMs: time,
-    path,
-    before,
-    version: nullable(digest),
-    stamp,
-    lines: nullable(lines),
-  }),
+  written: record(
+    {
+      kind: literal('written'),
+      atMs: time,
+      path,
+      before,
+      version: nullable(digest),
+      stamp,
+      lines: nullable(lines),
+    },
+    { isPartlySeen: yes },
+  ),
   moved: record({
     kind: literal('moved'),
     atMs: time,

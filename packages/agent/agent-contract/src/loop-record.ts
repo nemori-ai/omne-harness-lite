@@ -500,8 +500,10 @@ function agentSettled(
   return null
 }
 
-const passOpenAtEnd = (pass: AgentPass): boolean =>
-  pass.outcome === null && pass.point !== 'after_terminal'
+const passOpenAtEnd = (draft: Draft, { call, point, outcome }: AgentPass): boolean =>
+  outcome === null &&
+  point !== 'after_terminal' &&
+  !(point === 'before_terminal' && draft.fed.includes(call))
 
 function observed(draft: Draft, entry: LoopRecordEntry): Step {
   const observes =
@@ -800,13 +802,16 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
-    if (answer.kind === 'truncated') {
-      const { source, dropped } = answer
-      draft.cuts.push({ call, source, dropped, reminded: false })
-    }
+    if (answer.kind === 'truncated') draft.cuts.push(cutOf(call, answer))
     draft.fed.push(call)
     return { ...found, fed: true }
   })
+}
+
+function cutOf(call: CallNo, answer: Extract<LoopAnswer, { kind: 'truncated' }>): LoopCut {
+  const { source, dropped, nothingKept } = answer
+  const lost = nothingKept === undefined ? {} : { nothingKept }
+  return { call, source, dropped, ...lost, reminded: false }
 }
 
 function external(call: LoopCall): boolean {
@@ -837,7 +842,10 @@ function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStandin
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
+  if (
+    loopObligations(draft).length > 0 ||
+    (!cancelled && draft.passes.some(pass => passOpenAtEnd(draft, pass)))
+  )
     return 'obligations-open'
   draft.state = { kind: 'finished', outcome, standing }
   return null

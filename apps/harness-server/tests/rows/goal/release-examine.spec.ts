@@ -24,13 +24,25 @@ import { goalsOf, reminders } from './journey.ts'
 import { testAgents } from '../../support/test-agents.ts'
 
 const workspaceOf = (tree: ReleaseTree) => join(dirname(tree.storageRoot), 'workspace')
-const write = (id: string, path: string, text: string, mode = 'create') => ({
+const write = (id: string, path: string, text: string) => ({
   id,
   tool: 'Files',
-  arguments: JSON.stringify({ command: 'write', intent: 'write', params: { path, mode, text } }),
+  arguments: JSON.stringify({
+    command: 'write',
+    intent: 'write',
+    params: { path, mode: 'create', text },
+  }),
 })
 const HOLLOW = write('call-hollow', 'snake.js', 'exports.turn = (from, to) => from\n')
-const RIGHT = write('call-right', 'snake.js', 'exports.turn = (from, to) => to\n', 'replace')
+const RIGHT = {
+  id: 'call-right',
+  tool: 'Files',
+  arguments: JSON.stringify({
+    command: 'edit',
+    intent: 'turn right',
+    params: { path: 'snake.js', old_text: '=> from', new_text: '=> to' },
+  }),
+}
 const FIRST_RIGHT = write('call-first-right', 'snake.js', 'exports.turn = (from, to) => to\n')
 const README = write('call-readme', 'README.md', '# 贪吃蛇\n')
 const PLAY = `grep -q '=> to' snake.js`

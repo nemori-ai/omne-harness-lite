@@ -4,11 +4,12 @@ import {
   messageText,
   sameHistory,
   shellCommand,
+  settled,
   signedIn,
   type Cell,
   type CellTools,
 } from './cell.ts'
-import { historyMatches, settled } from './cells-g.ts'
+import { historyMatches } from './cells-g.ts'
 
 const SMALL_PAGE = 2048
 

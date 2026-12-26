@@ -33,6 +33,7 @@ import type {
   DurableEvidence,
   EnabledExtensions,
   ExtensionImplementations,
+  InputArrivals,
   SystemExtensions,
   JournalCapabilities,
   MessageHandoff,
@@ -102,6 +103,7 @@ export type AgentDependencies<P, B extends ContentBlock> = Readonly<{
   enabledExtensions?: EnabledExtensions<P>
   /** The trusted system extensions of the assembly; an assembly without this port has no system source. */
   systemExtensions?: SystemExtensions<P>
+  inputArrivals?: InputArrivals<P>
   warmth?: CacheWarmth<P>
   cards: DecisionCards<P>
   admission: ActionAdmission<P>

@@ -1,6 +1,6 @@
 import type { Reader } from '@omne-harness/shell-contract'
 import { useCallback, useSyncExternalStore, type ReactNode } from 'react'
-import { filesOf, filesSaid, type PlacesReader } from '../model/file-target.ts'
+import { filesOf, filesSaid, givenFile, type PlacesReader } from '../model/file-target.ts'
 import { toolFilesCall } from '../parts.ts'
 import type { ToolCallSubject } from './code-card.tsx'
 
@@ -29,12 +29,14 @@ export function FilesCall({
   )
   const attached = useSyncExternalStore(subscribe, () => reader?.read(tenant, session) ?? UNREAD)
   const files = filesOf(subject.arguments, subject.result)
-  if (files.length === 0) return generic()
+  const said = filesSaid(files, attached)
+  // The line of the call says its file as it was given already.
+  if (files.length === 0 || said === givenFile(subject.arguments)) return generic()
   return (
     <div className="omne-process-stack" {...toolFilesCall.props}>
       {generic()}
       <p className="omne-process-note" title={files.join('\n')}>
-        {filesSaid(files, attached)}
+        {said}
       </p>
     </div>
   )

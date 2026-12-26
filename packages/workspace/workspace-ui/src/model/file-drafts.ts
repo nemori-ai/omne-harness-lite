@@ -1,6 +1,5 @@
 import type { Reader } from '@omne-harness/shell-contract'
-import { movedTo, type Move } from './change-names.ts'
-import { fileOf, identityOf } from './file-identity.ts'
+import { fileOf } from './file-identity.ts'
 import type { WatchedInstance } from './file-watch.ts'
 
 /** Which files have a draft on this device, by their identity. Whoever draws files keeps them. */
@@ -19,21 +18,17 @@ export const NO_DRAFTS: DraftMarks = {
   relocate: () => Promise.resolve(),
 }
 
-export const draftedPaths = (drafts: DraftMarks, at: WatchedInstance): readonly string[] =>
+/** The drafts of an instance: the path of the file of each, and `apart` when it is not of the file there now. */
+export const draftsIn = (
+  drafts: DraftMarks,
+  at: WatchedInstance,
+): readonly Readonly<{ path: string; apart: string | null }>[] =>
   [...drafts.read().keys()].flatMap(identity => {
     const file = fileOf(identity)
     return file !== null && file.workspace === at.workspace && file.instance === at.instance
-      ? [file.path]
+      ? [{ path: file.path, apart: file.apart }]
       : []
   })
-
-/** The drafts of files that nobody has open go where their files went. */
-export function moveDrafts(drafts: DraftMarks, at: WatchedInstance, move: Move): void {
-  for (const path of draftedPaths(drafts, at)) {
-    const to = movedTo(path, move)
-    if (to !== null) void drafts.relocate(identityOf({ at, path }), identityOf({ at, path: to }))
-  }
-}
 
 /** The marks of whoever draws files now; none while nobody does. */
 export const draftsOf = (viewer: Reader<Readonly<{ drafts: DraftMarks }>>): DraftMarks => {

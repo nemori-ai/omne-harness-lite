@@ -380,13 +380,15 @@ export type AgentHostLocalPluginInput = Readonly<{
   enabledExtensions?: AgentDependencies<unknown, ContentBlock>['enabledExtensions']
   /** The trusted system extensions of the assembly. Without it an extension chain has no system members. */
   systemExtensions?: AgentDependencies<unknown, ContentBlock>['systemExtensions']
+  inputArrivals?: AgentDependencies<unknown, ContentBlock>['inputArrivals']
   lostContact?: LostContact
   /** The host takes no result until `startReceiving`: a generation that stands by beside the one that serves. */
   deferReception?: boolean
 }>
 
 export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}): AgentHostPlugin {
-  const { measure, toolRequests, namedCalls, enabledExtensions, systemExtensions } = input
+  const { measure, toolRequests, namedCalls, enabledExtensions, systemExtensions, inputArrivals } =
+    input
   const { destinations, contextReads, media, representations, liveCalls, lostContact } = input
   const supplied = {
     ...(representations === undefined ? {} : { representations }),
@@ -398,6 +400,7 @@ export function createAgentHostLocalPlugin(input: AgentHostLocalPluginInput = {}
     ...(liveCalls === undefined ? {} : { liveCalls }),
     ...(enabledExtensions === undefined ? {} : { enabledExtensions }),
     ...(systemExtensions === undefined ? {} : { systemExtensions }),
+    ...(inputArrivals === undefined ? {} : { inputArrivals }),
   }
   return createAgentHostPlugin(engineFactory, {
     supplied,

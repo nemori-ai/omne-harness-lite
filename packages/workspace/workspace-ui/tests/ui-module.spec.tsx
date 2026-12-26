@@ -7,12 +7,16 @@ import { providedOn, provideOn, serveProtocol } from '@omne-harness/shell-contra
 import { afterEach, beforeAll, expect, it, vi } from 'vitest'
 import {
   createWorkspaceUiModule,
+  workspaceFileOpenerKey,
   workspaceChoicesKey,
   type AttachedReader,
   type FilePlace,
+  type WorkspaceFileOpener,
 } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
+import { fakeFiles, place as placeOf, TENANT } from './fixtures/fake-files.ts'
+import { stubSight } from './fixtures/in-sight.ts'
 import { startShell } from './fixtures/reference-shell.ts'
 
 const workspaceUiModule = createWorkspaceUiModule()
@@ -118,6 +122,50 @@ it('the files beside a session: a tab that fills its place, drawn once it is tol
   expect(read).toHaveBeenCalledWith(tenant, 'ses_a')
 })
 
+it.each([
+  [3, 1],
+  [2, 0],
+  [undefined, 0],
+])('of a server at revision %s the tree has %i ways to change it', async (peerRevision, count) => {
+  stubSight()
+  const { root, shell } = await startShell()
+  const attached = serviceKey<AttachedReader>('test.attached')
+  const side = definePoint<{ session: string }>({
+    name: 'test.side',
+    title: '旁边',
+    subject: { encode: value => value.session, decode: session => ({ session }) },
+  })
+  await root.plugin({
+    name: 'host',
+    inject: ['shell'],
+    apply: (ctx: typeof root) => side.declare(ctx.shell),
+  })
+  const { client } = fakeFiles({ 'a.md': 'a' })
+  await serveProtocol(root, workspaceProtocol, client)
+  const place = serviceKey<FilePlace>('test.place')
+  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place } }))
+  const shop = { kind: 'attached', through: null, places: [placeOf()] } as const
+  await provideOn(root, attached, {
+    read: () => shop,
+    subscribe: () => () => undefined,
+    choose: () => true,
+  })
+  const [tab] = shell.items('attached')
+  const now = shell.registry()
+  const told = now.placed.map(each =>
+    each.key === 'workspace/v1'
+      ? { ...each, item: { ...(each.item as object), peerRevision } }
+      : each,
+  )
+  vi.spyOn(shell, 'registry').mockReturnValue({ ...now, placed: told })
+  render(<>{tab!.render({ scope: TENANT, subject: 'ses_a' })}</>)
+  await screen.findByRole('treeitem', { name: 'a.md' })
+  expect(screen.queryAllByRole('button', { name: '新建目录' })).toHaveLength(count)
+  expect(screen.queryAllByRole('button', { name: 'a.md 能做的操作' })).toHaveLength(count)
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
 it('declares its nine parts', async () => {
   const { root, shell } = await startShell()
   const client = createFakeClient<ClientOf<WorkspaceProtocol>>(OPERATIONS).client
@@ -136,4 +184,36 @@ it('declares its nine parts', async () => {
     ['workspace.page', 'shell.workspace.page'],
     ['workspace.register', 'workspace.page'],
   ])
+})
+
+it('opens a file the conversation names beside its session, and says its workspace where there are several', async () => {
+  const { root, shell } = await startShell()
+  const attached = serviceKey<AttachedReader>('test.attached')
+  const place = serviceKey<FilePlace>('test.place')
+  const side = definePoint<{ session: string }>({
+    name: 'test.side',
+    title: '旁边',
+    subject: { encode: value => value.session, decode: session => ({ session }) },
+  })
+  await root.plugin({
+    name: 'host',
+    inject: ['shell'],
+    apply: (ctx: typeof root) => side.declare(ctx.shell),
+  })
+  await serveProtocol(root, workspaceProtocol, fakeFiles({ 'src/cart.ts': 'a\n' }).client as never)
+  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place } }))
+  const shown: string[] = []
+  await provideOn(root, place, {
+    here:
+      () =>
+      ({ source }) => (shown.push(source.facts().origin), 'opened'),
+  })
+  const opener = providedOn(shell, workspaceFileOpenerKey) as WorkspaceFileOpener
+  const file = { workspace: 'wsp_1', instance: 'wsi_1', path: 'src/cart.ts' }
+  const at = { scope: TENANT, session: 'ses_a' }
+  for (const name of [null, 'shop']) expect(await opener.open(at, { ...file, name })).toBeNull()
+  expect(shown).toEqual(['src/cart.ts', 'shop · src/cart.ts'])
+  const gone = { ...file, path: 'src/gone.ts', name: null }
+  expect(await opener.open(at, gone)).toBe('打不开 src/gone.ts：它已经不在了。')
+  expect(await opener.open({ ...at, scope: '?' }, gone)).toMatch(/^打不开 src\/gone.ts：/u)
 })

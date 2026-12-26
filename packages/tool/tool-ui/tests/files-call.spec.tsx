@@ -123,7 +123,8 @@ it('the row says it folded too, and again once what is attached is known', () =>
   const drawn = (given: typeof subject) =>
     render(<FilesCall places={places} tenant="t" subject={given} generic={() => '过程行'} />)
   const { container } = drawn(subject)
-  expect(container.textContent).toBe('过程行/work/docs-site/a.md')
+  // The line itself says the path as it was given.
+  expect(container.textContent).toBe('过程行')
   act(() => {
     now = attached(SHOP, DOCS)
     for (const listener of listeners) listener()

@@ -211,6 +211,20 @@ describe('a backgrounded call: the outcome becomes one input', () => {
     expect(after.uncountedInputs).toEqual([input])
     const stored = succeeded(await c.s.port.readInput({ ...c.s.access, input }), 'readInput')
     expect(stored.message).toEqual(acceptedReminder())
+    expect(added[3]).not.toHaveProperty('brief')
+  })
+
+  it('keeps what the call came to beside the reminder, for the person who reads its line', async () => {
+    const c = await bound()
+    succeeded(await commitEntries(c, observation(c, 'p', 0, [[backgrounded]])), 'placeholder')
+    const before = entryCount(c)
+    const said = { ...outcome(), brief: '12 条都过' } as SessionEntriesInterpretation
+    succeeded(await commitEntries(c, observation(c, 'r', 1, [[execution, said]])), 'outcome')
+    const added = await newEntries(c, before)
+    expect(added[3]).toMatchObject({ kind: 'intake.routed', brief: '12 条都过' })
+    const input = backgroundInputId(producer, 'rv-1')
+    const stored = succeeded(await c.s.port.readInput({ ...c.s.access, input }), 'readInput')
+    expect(stored.message).toEqual(acceptedReminder())
   })
 
   it('takes the placeholder and the outcome from one batch, the reminder named as with two', async () => {

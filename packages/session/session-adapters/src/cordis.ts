@@ -158,6 +158,7 @@ export {
   LIVE_CALL_SOURCE,
   LIVE_TRACE_SOURCE,
   COMPACTION_REQUEST_SOURCE,
+  WORKSPACE_CHANGES_SOURCE,
 } from './cordis/background-sources.ts'
 export {
   createIntakeBudgetReader,

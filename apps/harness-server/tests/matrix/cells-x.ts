@@ -4,9 +4,11 @@ import {
   idleHealth,
   bystander,
   bystanderUnchanged,
-  interruptedCallNotSentAgain,
+  firstContentSeen,
+  settled,
   signedIn,
   waitArrivals,
+  wentOnInANewCall,
   type Cell,
 } from './cell.ts'
 import {
@@ -14,7 +16,6 @@ import {
   chatAgain,
   historyMatches,
   interruptedCommand,
-  settled,
   toolRunning,
 } from './cells-g.ts'
 
@@ -36,15 +37,16 @@ export const xCells: readonly Cell[] = [
       })
       await client.send(session, 'x1 write')
       await waitArrivals(tools, 2, 'model call in flight')
-      const before = tools.stub.arrivals().length
+      await firstContentSeen(tools, client, session)
+      tools.stub.push({ kind: 'reply', text: 'x1-after-the-kill' })
       await tools.env.restart('kill')
-      const log = await tools.waitLog(session, 'run terminal after the kill', settled, RECOVERY_MS)
-      tools.check(
-        'o3 the run ends truthfully within the limit: the interrupted call failed as lost, no reply made up',
-        log?.terminals[0] === 'failed' && log.assistants.length === 0,
-        JSON.stringify([log?.terminals, log?.assistants]),
-      )
-      interruptedCallNotSentAgain(tools, before)
+      await wentOnInANewCall(tools, client, session, {
+        cause: 'runtime-lost',
+        kept: [],
+        reminder: /broke off .* Nothing of it was kept\./,
+        reply: 'x1-after-the-kill',
+      })
+      const log = tools.log(session)
       if (log !== null && settled(log)) {
         const back = tools.driver(client.account)
         tools.check('logged in again', (await back.login()) === 'succeeded')

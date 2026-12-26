@@ -82,6 +82,7 @@ describe('what a handoff leaves as it is', () => {
     'executions',
     'initialization',
     'touchedFiles',
+    'heardPlaces',
   ] as const satisfies readonly (keyof WorkSnapshot)[]
 
   it.each(['completed', 'failed', 'stop'])('everything of the thread, ended as %s', end => {

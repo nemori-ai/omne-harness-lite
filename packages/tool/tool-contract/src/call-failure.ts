@@ -7,7 +7,8 @@ export type CallFailure =
   | Readonly<{ kind: 'invalid'; problems: Some<CallProblem> }>
   | Readonly<{ kind: 'needs'; why: string; first: string }>
   | Readonly<{ kind: 'closed'; why: string; instead: string | null }>
-  | Readonly<{ kind: 'stale'; why: string; now: string | null; read: string }>
+  /** `read` is null where `now` shows all there is to know: the caller need not read it again. */
+  | Readonly<{ kind: 'stale'; why: string; now: string | null; read: string | null }>
   | Readonly<{ kind: 'denied'; why: string; change: string | null }>
   /** Known to pass by itself. A cause that is not known is no reason to say this. */
   | Readonly<{ kind: 'busy'; why: string; again: 'now' | 'later' }>
@@ -53,7 +54,9 @@ function told(failure: Exclude<CallFailure, { kind: 'reported' }>): readonly str
       return [
         ` changed nothing: ${sentence(failure.why)}`,
         ...(failure.now === null ? [] : [`Now: ${sentence(failure.now)}`]),
-        `Read it again with ${failure.read}, then decide.`,
+        failure.read === null
+          ? 'Decide from what is shown here: there is no need to read it again.'
+          : `Read it again with ${failure.read}, then decide.`,
       ]
     case 'denied':
       return [

@@ -11,8 +11,11 @@ import {
 import { createAuthor, type CommandGates } from './author.ts'
 import { filesCommands } from './commands.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
+import type { SeenFiles } from './seen-files.ts'
 import { appendText } from './files-append.ts'
 import { editFiles } from './files-edits.ts'
+import { READ_PAGE_MAX_BYTES, seenBy } from './files-now.ts'
+import { receiptOf, replaceWhole } from './files-replace.ts'
 import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
 import { oneProblem } from './argument-check.ts'
 import { referenceFailure } from './media-failures.ts'
@@ -33,8 +36,6 @@ import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
 import { confirmation, identityText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
 
-/** The most one read takes, whatever the call asks: a page always fits the value a program is given. */
-export const READ_PAGE_MAX_BYTES = 1024 * 1024
 /** Derived from the product limits of media by the assembly, never an operator value of its own. */
 const publishMaximumField = limitField(
   'publishMaxBytes',
@@ -122,10 +123,10 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '12',
+    revision: '13',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write. A write in mode replace, and save, replace a file only when what is in it was seen before, or was empty; edit and patch are made on top of what changed since and say so, or answer what stands there now. A change another program gets in the way of is judged and tried anew.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
@@ -255,6 +256,7 @@ async function executeFiles(
 ): Promise<Answer> {
   const reach = reachOf(environment)
   const { files, directory } = reach
+  const seen = seenBy(environment, directory)
   const path = args.text('path')
   const header = pathSaid('path', path, directory)
   const identified = (value: FileIdentity) => ({ version: value.version })
@@ -283,8 +285,14 @@ async function executeFiles(
   }
   const written = async (bytes: Uint8Array, header: string, more: object = {}) => {
     const mode = writeModeOf(args)
+    if (mode === 'replace') {
+      const put = await replaceWhole(ask(mode), bytes, seen)
+      if ('failure' in put) return put
+      const receipt = confirmation(put.done, () => receiptOf(put, header))
+      return { text: `${receipt}${put.note}`, data: { ...put.data, ...more } }
+    }
     return answered(
-      await files.write({ path, bytes, mode, ...expected }),
+      await files.write({ path, bytes, mode }),
       ask(mode),
       value =>
         `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
@@ -312,7 +320,7 @@ async function executeFiles(
             ask: ask('replace'),
             header,
             text: args.text('text'),
-            pageBytes: READ_PAGE_MAX_BYTES,
+            seen,
             parents,
           })
         : ((await parents()) ?? written(new TextEncoder().encode(args.text('text')), header)),
@@ -320,17 +328,19 @@ async function executeFiles(
       editFiles(
         reach,
         [{ path, old_text: args.text('old_text'), new_text: args.text('new_text') }],
+        seen,
         false,
       ),
     patch: () =>
       editFiles(
         reach,
         args.edits().map(edit => ({ ...edit, path: placePath(edit.path, directory) })),
+        seen,
         true,
       ),
     list: () => listEntries(ask('list'), args, header),
     find: () => findEntries(ask('list'), args, header),
-    info: () => fileInfo(ask('read'), header, maximum),
+    info: () => fileInfo(ask('read'), header, maximum, seen.look),
     mkdir: async () =>
       answered(
         await files.mkdir({ path, parents: args.flag('parents') }),
@@ -371,7 +381,12 @@ function parentOf(path: string): string | undefined {
   const parent = path.slice(0, cut)
   return cut <= 0 || parent.endsWith(':') ? undefined : parent
 }
-async function fileInfo(ask: FileAsk, pathHeader: string, maximum: number): Promise<Answer> {
+async function fileInfo(
+  ask: FileAsk,
+  pathHeader: string,
+  maximum: number,
+  look: SeenFiles['look'],
+): Promise<Answer> {
   const { files, path } = ask
   const result = await files.stat({ path })
   if (result.kind !== 'done') return { failure: await fileFailure(result, ask) }
@@ -384,7 +399,7 @@ async function fileInfo(ask: FileAsk, pathHeader: string, maximum: number): Prom
   }
   const header = `${pathHeader} ${identityText(value)}\ntype=${value.type} size_bytes=${value.sizeBytes} modified_ms=${value.modifiedMs}`
   if (value.type !== 'file') return { text: `done\n${header}\nbinary=not-sampled`, data }
-  const sample = await files.read({ path, offsetBytes: 0, limitBytes: Math.min(4096, maximum) })
+  const sample = await look({ path, offsetBytes: 0, limitBytes: Math.min(4096, maximum) })
   const sampled =
     sample.kind === 'done'
       ? confirmation(sample, observed => sampleText(observed, value))

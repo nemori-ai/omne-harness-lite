@@ -271,7 +271,7 @@ function noRoomAside(room: FileSetAsideFull, ask: FileAsk): CallFailure {
       )
 }
 
-const caughtNote = (kept: FileKeptRef) =>
+export const caughtNote = (kept: FileKeptRef) =>
   `; another program wrote into the new text before it was taken back, and that is not in the file but was set aside as ${kept.id}: tell the person`
 
 const REFUSALS: Readonly<

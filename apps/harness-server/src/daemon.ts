@@ -650,7 +650,7 @@ async function wound(
     overall: settled ? 'settled' : 'incomplete',
     children: left,
   })
-  return loop === undefined && settled
+  return settled
 }
 
 /** What a daemon starts from; nothing when it may not start, which it has then said. */
@@ -695,8 +695,9 @@ async function serveCast(
     },
   )
   if (loop === undefined) options.stderr(`serve: stop requested: ${stopReason(options.stop)}`)
-  const clean = await wound(options, cast, served, { loop, lock: ready.lock })
-  return result(clean ? 0 : 3, true)
+  const settled = await wound(options, cast, served, { loop, lock: ready.lock })
+  if (loop !== undefined) return result(3, true)
+  return result(settled ? 0 : 5, true)
 }
 
 /** Starts the storage service and the workers, and answers clients through this process. */

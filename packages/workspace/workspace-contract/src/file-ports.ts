@@ -6,6 +6,7 @@ import type {
   FileLooked,
   FilePart,
   FileRange,
+  FileThing,
   FilesAnswer,
   FilesFindAsked,
   FilesFound,
@@ -27,6 +28,8 @@ export interface WorkspaceContents {
     asked: Readonly<{ after?: string; limit: number }>,
   ): Promise<ContentsAnswer<FilesPage>>
   look(at: ContentsAt): Promise<ContentsAnswer<FileLooked>>
+  /** What is there, and no more: nothing is opened. */
+  stat(at: ContentsAt): Promise<ContentsAnswer<FileThing>>
   /** Reading stops once `signal` is aborted, and then answers unavailable. */
   read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
   find(

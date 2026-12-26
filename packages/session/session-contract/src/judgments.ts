@@ -6,6 +6,7 @@ import { originalAttempt } from './history-validation.ts'
 import { handsOff, workOf } from './segment.ts'
 import { waitKey } from './call-state.ts'
 import { backgroundCalls } from './call-control.ts'
+import { isOthersChangedInput } from './others-changed-input.ts'
 import { digestOf } from './operations.ts'
 import { deriveSessionOperation } from './operations.ts'
 import type { CompactionContext, Message } from '@omne-harness/message'
@@ -301,6 +302,8 @@ export function judgeRetryRun(
 }
 
 export function openWork(snapshot: WorkSnapshot): OpenWork {
+  const counts = (input: InputId): boolean =>
+    snapshot.run.kind === 'active' || !isOthersChangedInput(input)
   const unassociated = (snapshot.callWaits ?? []).filter(wait =>
     snapshot.callRegistrations?.some(
       record =>
@@ -328,8 +331,8 @@ export function openWork(snapshot: WorkSnapshot): OpenWork {
           .map(control => control.operation),
       ),
     ],
-    pending: snapshot.pending,
-    handed: snapshot.handed,
+    pending: snapshot.pending.filter(counts),
+    handed: snapshot.handed.filter(counts),
     taken: snapshot.taken ?? [],
     waiting: snapshot.waiting,
     backgroundPlaceholders: snapshot.backgroundPlaceholders ?? [],

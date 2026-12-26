@@ -25,6 +25,16 @@ type End = Readonly<{
   present?: string | null
 }>
 type Put = Readonly<{ kind: 'put'; content: Given; over: string | null }>
+type Seen =
+  | Readonly<{ kind: 'file'; version: string }>
+  | Readonly<{ kind: 'directory'; modifiedMs: number }>
+type InTree =
+  | Readonly<{ kind: 'make-directory' }>
+  | Readonly<{ kind: 'move'; to: string; seen: Seen }>
+  | Readonly<{ kind: 'remove'; seen: Seen }>
+type ChangedInTree =
+  | Readonly<{ kind: 'removed'; path: string }>
+  | Readonly<{ kind: 'moved'; from: string; path: string }>
 
 const textOf = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 const wrote = (
@@ -56,6 +66,54 @@ export function fakeWrites(held: Map<string, unknown>) {
     passesMs: 50,
     dropParts: 0,
     directories: null as readonly string[] | null,
+    /** When a directory was changed; one that is not here was at 1. */
+    times: new Map<string, number>(),
+    /** Hears what was moved and removed before that is answered, as the record does. */
+    changedInTree: (_file: ChangedInTree): void => undefined,
+  }
+  const within = (path: string) =>
+    [...held.keys()].filter(each => each === path || each.startsWith(`${path}/`))
+  const there = (path: string): Seen | 'nothing' => {
+    const content = held.get(path)
+    if (typeof content === 'string') return { kind: 'file', version: versionOf(content) }
+    return within(path).length === 0
+      ? 'nothing'
+      : { kind: 'directory', modifiedMs: state.times.get(path) ?? 1 }
+  }
+
+  function changeTree(path: string, write: InTree, id: string): Answer {
+    const above = (at: string) => at.split('/').slice(0, -1).join('/')
+    const presentAt = (at: string) => {
+      const is = there(at)
+      return typeof is === 'object' && is.kind === 'file' ? is.version : null
+    }
+    const met = (at: string): Answer => {
+      const body = { path: at, present: presentAt(at), overwritten: null }
+      fates.set(id, { kind: 'conflict', ...body })
+      return { outcome: 'conflict', body }
+    }
+    if (
+      write.kind !== 'make-directory' &&
+      JSON.stringify(there(path)) !== JSON.stringify(write.seen)
+    )
+      return met(path)
+    if (write.kind !== 'remove') {
+      const goal = write.kind === 'move' ? write.to : path
+      if (above(goal) !== '' && there(above(goal)) === 'nothing')
+        return { outcome: 'not-found', body: { what: 'path' } }
+      if (there(goal) !== 'nothing') return met(goal)
+      if (write.kind === 'make-directory') held.set(path, { kind: 'directory' })
+      else
+        for (const each of within(path)) {
+          held.set(goal + each.slice(path.length), held.get(each))
+          held.delete(each)
+        }
+    } else for (const each of within(path)) held.delete(each)
+    if (write.kind === 'move') state.changedInTree({ kind: 'moved', from: path, path: write.to })
+    if (write.kind === 'remove') state.changedInTree({ kind: 'removed', path })
+    const body = { version: null, overwritten: null, leftover: null }
+    fates.set(id, { kind: 'written', ...body } as never)
+    return { outcome: 'succeeded', body }
   }
   const missing = (id: string, of: Role, given: Given): readonly number[] =>
     given.kind === 'whole'
@@ -118,7 +176,7 @@ export function fakeWrites(held: Map<string, unknown>) {
     }: {
       operation: Name
       path: string
-      write: Put
+      write: Put | InTree
     }) {
       const { refuse, lose } = state
       state.refuse = null
@@ -133,7 +191,10 @@ export function fakeWrites(held: Map<string, unknown>) {
       }
       if (atMs <= state.forgottenMs)
         return { outcome: 'not-committed', body: { why: 'forgotten', afterMs: state.forgottenMs } }
-      const answer = wanted(id, { content: write.content }) ?? take(path, write, id)
+      const answer =
+        write.kind === 'put'
+          ? (wanted(id, { content: write.content }) ?? take(path, write, id))
+          : changeTree(path, write, id)
       return lose === 'answer' ? { outcome: 'uncertain' } : answer
     },
     'query-write-file'({ operation: { id, atMs } }: { operation: Name }) {
