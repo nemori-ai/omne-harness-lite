@@ -5,6 +5,7 @@ import {
   officialGrants,
   officialModelConsumers,
   officialRules,
+  officialStorage,
   officialTools,
   officialVisibility,
 } from '../src/official-declared.ts'
@@ -74,6 +75,13 @@ describe('what the deployment lists', () => {
     expect(listing.keysAt('x.points')).toEqual(['one'])
     expect(listing.keysAt('y.points')).toEqual([])
     expect([listing.supplies('x.listed'), listing.supplies('x.other')]).toEqual([true, false])
+  })
+
+  it('has the storage materials each Plugin declares, taken only when they are asked for', async () => {
+    const storage = async () => ({ migrations: [] }) as never
+    const listed = { thing: { config: {}, declares: { ...declares, storage } } }
+    expect(await Promise.all(officialStorage(listed))).toEqual([{ migrations: [] }])
+    expect(officialStorage({ thing: { config: {}, declares } })).toEqual([])
   })
 
   it('gives nothing for a Plugin that says nothing', () => {

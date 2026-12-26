@@ -205,6 +205,15 @@ describe('a call is judged by the conditions its command declares', () => {
     })
   })
 
+  it('gives the reason of the list where the session and a list both shut a condition', async () => {
+    const { read } = reads(QUIET, DRIVEN)
+    const verdict = await judgeCallConditions(read, access, tool, 'ask')
+    expect(verdict).toMatchObject({
+      kind: 'closed',
+      answer: expect.stringContaining('an active goal drives without asking the person'),
+    })
+  })
+
   it('names every condition that does not hold, and says "this tool" for a tool without commands', async () => {
     const both = {
       kind: 'commands',
