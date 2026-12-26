@@ -1,8 +1,9 @@
+import type { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 import type { DrbTargetCheck, WorkspaceTargetCheck } from '@omne-harness/session-access'
 import type { SessionPlace } from '@omne-harness/session-contract'
 import { testingWorkspace } from '@omne-harness/session-contract/testing'
-import { checkedPlaceWith } from '../../../src/rows/session-access/place.ts'
+import { checkedPlace, checkedPlaceWith } from '../../../src/rows/session-access/place.ts'
 
 const ASKING = { principal: 'member', tenant: 'tenant' as never }
 const NOWHERE: SessionPlace = { workspace: null, workspaceAttachment: null }
@@ -117,4 +118,20 @@ describe('whether a new session can be made at a place now', () => {
         expect(await checkedPlaceWith(targets, ASKING, place)).toEqual({ kind: 'unavailable' })
     },
   )
+
+  it('takes along the marks the session it is made from carries, and is not known while they cannot be told', async () => {
+    const mark = { mark: 'drb_00000001/m1#1', name: 'ref' }
+    const at = (held?: unknown) => {
+      const directory = held === undefined ? undefined : { held: async () => held }
+      const ctx = { get: () => directory } as unknown as Context
+      return checkedPlace(ctx, ASKING, NOWHERE, {} as never)
+    }
+    const usable = (place: SessionPlace) => ({ kind: 'read', value: { kind: 'usable', place } })
+    expect(await at({ kind: 'read', value: [mark] })).toEqual(
+      usable({ ...NOWHERE, carried: [mark] as never }),
+    )
+    expect(await at({ kind: 'read', value: [] })).toEqual(usable(NOWHERE))
+    for (const untold of [undefined, { kind: 'unavailable', diagnostic: 'DRB is away' }])
+      expect(await at(untold)).toEqual({ kind: 'unavailable' })
+  })
 })

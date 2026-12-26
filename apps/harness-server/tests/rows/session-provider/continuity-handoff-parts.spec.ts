@@ -5,8 +5,13 @@ import {
   type SessionId,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import { sessionKey, sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
+import { fixtureTenant } from '../../entry/support.ts'
+import { definitionMappingsKey } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import { sessionModesInstallationKey } from '../../../src/rows/session-ad03/modes.ts'
+import { sessionWorkingDirectoryKey } from '../../../src/rows/session-ad03/working-directory.ts'
 import {
   asReminder,
   chainOf,
@@ -123,7 +128,7 @@ describe('where and as what the successor starts', () => {
       attendance: 'unattended',
     })
     const carried = { title: '查清构建为什么慢', pinned: true } as const
-    const taken = { modes: [] as never, model: undefined, initial, carried, basis }
+    const taken = { modes: [] as never, model: undefined, initial, carried, marks: [], basis }
     const created = successorCreation(origin, mapped, taken)
     expect(created).toMatchObject({
       definition: { name: 'coder', candidate: 'cand' },
@@ -137,6 +142,9 @@ describe('where and as what the successor starts', () => {
       relation: { kind: 'handoff', origin: ORIGIN, basis, chain: [ORIGIN] },
     })
     expect(created).not.toHaveProperty('initialModelSelection')
+    expect(created).not.toHaveProperty('carried')
+    const marks = [{ mark: 'root/api/repo#2', name: 'repo' }] as never
+    expect(successorCreation(origin, mapped, { ...taken, marks })).toMatchObject({ carried: marks })
     const model = { name: 'm', basis }
     const loop = { initialLoop: { name: 'review', basis } }
     const plain = snapshot({ creation: workspace, definition: { name: 'coder' } })
@@ -147,6 +155,76 @@ describe('where and as what the successor starts', () => {
     expect(successorCreation(plain, mapped, taken)).not.toHaveProperty('attendance')
     const later = snapshot({ creation: workspace, definition: { name: 'coder' }, line: FIRST })
     expect(successorCreation(later, mapped, taken).line).toBe(FIRST)
+  })
+})
+
+describe('creating the successor', () => {
+  const origin = snapshot({
+    creation: { workspace: null, workspaceAttachment: null, emptied: true },
+    definition: { name: 'coder' },
+  })
+  const input = {
+    tenant: fixtureTenant('a'),
+    origin,
+    successor: FIRST,
+    operation: 'sop_make',
+    baton: { text: 'go on' },
+    carried: {},
+    rests: false,
+    basis,
+  } as never
+  /** `there`: what is found under the name of the successor once Session refuses to make it. */
+  function world(there: unknown, marks: unknown = { kind: 'read', value: [] }) {
+    const made: Record<string, unknown>[] = []
+    const session = {
+      management: {
+        create: async (request: Record<string, unknown>) => {
+          made.push(request)
+          return there === undefined ? { ok: null } : { failure: { kind: 'conflict' } }
+        },
+      },
+      work: {
+        readModelSelection: async () => ({ failure: { kind: 'not-ready' } }),
+        readWork: async () => there,
+      },
+    }
+    const services: Record<string, unknown> = {
+      [sessionWorkPrincipalsKey]: { forSession: async () => ({ ok: 'maintainer' }) },
+      [sessionModesInstallationKey]: { readModes: async () => ({ kind: 'read', modes: [] }) },
+      [sessionWorkingDirectoryKey]: { held: async () => marks },
+      [definitionMappingsKey]: {
+        named: async () => ({ kind: 'found', entry: { definition: {}, adoption: {} } }),
+      },
+      [sessionKey]: session,
+    }
+    const get = (key: string) => services[key]
+    const ctx = { root: {}, get, intercept: () => ({ get }) } as unknown as Context
+    const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
+    return { made, create: () => port.create(input) }
+  }
+  const relation = (of: string) => ({ kind: 'handoff', origin: of })
+
+  it('takes along what the origin has for reading only now, and waits while that cannot be told', async () => {
+    const mark = { mark: 'drb_00000001/m1#1', name: 'ref' }
+    const w = world(undefined, { kind: 'read', value: [mark] })
+    expect(await w.create()).toEqual({ kind: 'done' })
+    expect(w.made).toMatchObject([{ session: FIRST, creation: { carried: [mark] } }])
+    const untold = world(undefined, { kind: 'unavailable', diagnostic: 'DRB is away' })
+    expect((await untold.create()).kind).toBe('later')
+    expect(untold.made).toEqual([])
+  })
+
+  it('is done when the one made before is there, though what it takes along has changed since; another session under that name is none', async () => {
+    const line = ORIGIN
+    expect(await world({ ok: { line, relation: relation(ORIGIN) } }).create()).toEqual({
+      kind: 'done',
+    })
+    for (const there of [
+      { ok: { line, relation: relation(FIRST) } },
+      { ok: { line: FIRST, relation: relation(ORIGIN) } },
+      { failure: { kind: 'not-found' } },
+    ])
+      expect((await world(there).create()).kind).toBe('later')
   })
 })
 

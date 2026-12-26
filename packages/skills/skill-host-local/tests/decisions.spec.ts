@@ -80,6 +80,17 @@ function decisions(
 }
 
 describe('the translation of the evaluation', () => {
+  it('takes one that is in no layer for unknown while a part of a layer could not be read, and one that is there as it is', async () => {
+    const part = (...candidates: SkillCandidate[]) => ({
+      ...read('workspace', ...candidates),
+      lacking: true as const,
+    })
+    const missing = decisions([read('tenant'), part()]).resolution
+    expect(await missing.resolve(reader, scope, report)).toEqual({ kind: 'unknown' })
+    const there = decisions([read('tenant', candidate('tenant/weekly-report')), part()]).resolution
+    expect((await there.resolve(reader, scope, report)).kind).toBe('adopted')
+  })
+
   it('winner 翻成 adopted', async () => {
     const wider = candidate('organization/weekly-report', {}, 'b')
     const mine = candidate('tenant/weekly-report')

@@ -125,7 +125,7 @@ it(
       const asker = { tenant: drbTenantOf(tenant)!, principal }
       const by = { kind: 'person', principal: 'ana' } as const
       const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
-      const poster = listed.kind === 'done' ? listed.value[0] : undefined
+      const poster = listed.kind === 'done' ? listed.value.drbs[0] : undefined
       if (poster === undefined) throw new Error(JSON.stringify(listed))
       const input = { drb: poster.id, to: origin, request: 'h1', words: TAKE_OVER }
       expect(await services.use.handoff(asker, by, input)).toEqual({ kind: 'done', value: null })

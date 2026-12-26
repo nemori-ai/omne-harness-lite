@@ -122,7 +122,7 @@ function judged<B extends ContentBlock>(
 /** What a facility saw is told by the host alone: an author who gives it is refused. */
 function claimedObservation(value: unknown) {
   if (typeof value !== 'object' || value === null) return undefined
-  const claimed = ['directoryVisit', 'fileTouches'].find(name => name in value)
+  const claimed = ['directoryVisits', 'directoryVisit', 'fileTouches'].find(name => name in value)
   return claimed === undefined ? undefined : failed(claimed, 'reserved for facility observations')
 }
 

@@ -1,18 +1,18 @@
 import type { AccessContribution } from '@omne-harness/access-cordis-contract'
-import type {
-  Actor,
-  Asker,
-  DrbId,
-  FollowInput,
-  MemberId,
-  Outcome,
-  Refusal,
-} from '@omne-harness/drb-contract'
+import type { DrbId, FollowInput, MemberId } from '@omne-harness/drb-contract'
 import { pageOf } from '@omne-harness/drb-contract'
-import type { DrbProtocol, DrbRefusalBody } from '@omne-harness/drb-protocol'
-import type { TenantId as LegalTenantId } from '@omne-harness/legal-identity'
+import type { DrbProtocol } from '@omne-harness/drb-protocol'
+import { attachedHandlers } from './attached.ts'
+import {
+  committing,
+  prepare,
+  reading,
+  recalled,
+  refused,
+  succeeded,
+  type DrbContributionInput,
+} from './handling.ts'
 import { createChangeObservation } from './observe-changes.ts'
-import type { DrbChangeFeed, DrbFaces, DrbPrincipals } from './ports.ts'
 import {
   changeIn,
   drbOf,
@@ -22,38 +22,14 @@ import {
   newMembersIn,
   plainOf,
   refIn,
-  refusalOf,
   sleepIn,
-  tenantTextOf,
   treeOf,
   viewOf,
 } from './projection.ts'
 
-export type DrbContributionInput = Readonly<{
-  principals: DrbPrincipals
-  faces: () => DrbFaces | undefined
-  changes: () => DrbChangeFeed | undefined
-}>
-
 type Handlers = AccessContribution<DrbProtocol>['operations']
-type Login = Parameters<DrbPrincipals['actingFor']>[0]
 
-const UNAVAILABLE = Object.freeze({ outcome: 'basis-unavailable' as const })
-const DENIED = Object.freeze({ outcome: 'denied' as const })
-const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
-const succeeded = <B>(body: B) => ({ outcome: 'succeeded', body }) as const
-const recalled = <B>(again: boolean, body: B) =>
-  again ? ({ outcome: 'no-change', body } as const) : succeeded(body)
-
-type Refused =
-  | Readonly<{ outcome: 'invalid'; body: DrbRefusalBody }>
-  | Readonly<{ outcome: 'not-found'; body: DrbRefusalBody }>
-
-/** Not found is one answer for absent, deleted and another tenant's; every other refusal is invalid. */
-const refused = (refusal: Refusal): Refused =>
-  refusal.code === 'not-found'
-    ? { outcome: 'not-found', body: refusalOf(refusal) }
-    : { outcome: 'invalid', body: refusalOf(refusal) }
+const id = (text: string) => text as DrbId
 
 /** A follow as the domain takes it: of the session named, or of the person who asks when none is. */
 const followOf = (
@@ -65,70 +41,18 @@ const followOf = (
   member: body.member ?? null,
 })
 
-async function settled<T>(call: () => Promise<Outcome<T>>): Promise<Outcome<T> | null> {
-  try {
-    return await call()
-  } catch {
-    return null
-  }
-}
-
-/** Step four for reads: a throw, like an answer nobody knows, is an unavailable basis. */
-async function reading<T, D>(call: () => Promise<Outcome<T>>, done: (value: T) => D) {
-  const outcome = await settled(call)
-  if (outcome?.kind === 'done') return done(outcome.value)
-  return outcome?.kind === 'refused' ? refused(outcome.refusal) : UNAVAILABLE
-}
-
-/** Step four for commits: after a throw nobody knows whether the facts were written. */
-async function committing<T, D>(call: () => Promise<Outcome<T>>, done: (value: T) => D) {
-  const outcome = await settled(call)
-  if (outcome === null) return UNKNOWN
-  switch (outcome.kind) {
-    case 'done':
-      return done(outcome.value)
-    case 'refused':
-      return refused(outcome.refusal)
-    case 'basis-unavailable':
-      return UNAVAILABLE
-    case 'unknown':
-      return UNKNOWN
-  }
-}
-
-type Ready = Readonly<{ outcome: null; faces: DrbFaces; asker: Asker; by: Actor }>
-
-/** Steps one to three: the login acts for the tenant, the person is current, the services are here. */
-async function prepare(
-  input: DrbContributionInput,
-  login: Login,
-  tenant: LegalTenantId,
-): Promise<Ready | typeof DENIED | typeof UNAVAILABLE> {
-  const tenantText = tenantTextOf(tenant)
-  try {
-    const issued = await input.principals.actingFor(login, tenantText)
-    if ('refused' in issued) return issued.refused === 'denied' ? DENIED : UNAVAILABLE
-    const faces = input.faces()
-    if (faces === undefined) return UNAVAILABLE
-    const { asker, person } = input.principals.callerOf(issued.ok, tenantText)
-    return { outcome: null, faces, asker, by: { kind: 'person', principal: person } }
-  } catch {
-    return UNAVAILABLE
-  }
-}
-
-const id = (text: string) => text as DrbId
-
 function manageHandlers(input: DrbContributionInput) {
   const list: Handlers['list'] = async (call, body) => {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     const { state, text, limit } = body
+    const query = { state, text, limit: limit + 1 }
+    const asked = body.unnamed === true ? { ...query, unnamed: true as const } : query
     const listed = await reading(
-      () => ready.faces.manage.list(ready.asker, { state, text, limit: limit + 1 }),
+      () => ready.faces.manage.list(ready.asker, asked),
       found => {
-        const { items, more } = pageOf(found, limit)
-        return succeeded({ drbs: items.map(drbOf), more })
+        const { items, more } = pageOf(found.drbs, limit)
+        return succeeded({ drbs: items.map(drbOf), more, unnamed: found.unnamed })
       },
     )
     return listed.outcome === 'not-found' ? { outcome: 'invalid', body: listed.body } : listed
@@ -229,7 +153,15 @@ function useHandlers(input: DrbContributionInput) {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     return committing(
-      () => ready.faces.use.use(ready.asker, ready.by, body.session, id(body.drb), body.controlId),
+      () =>
+        ready.faces.use.use(
+          ready.asker,
+          ready.by,
+          body.session,
+          id(body.drb),
+          body.controlId,
+          body.frees,
+        ),
       () => succeeded({}),
     )
   }
@@ -237,8 +169,8 @@ function useHandlers(input: DrbContributionInput) {
     const ready = await prepare(input, call.principal, body.tenant)
     if (ready.outcome !== null) return ready
     return committing(
-      () => ready.faces.use.leave(ready.asker, ready.by, body.session, body.controlId),
-      left => succeeded({ left }),
+      () => ready.faces.use.leave(ready.asker, ready.by, body.session, body.controlId, body.frees),
+      ({ left }) => succeeded({ left }),
     )
   }
   const subscribe: Handlers['subscribe'] = async (call, body) => {
@@ -343,7 +275,12 @@ export function createDrbContribution(
   input: DrbContributionInput,
 ): Omit<AccessContribution<DrbProtocol>, 'protocol'> {
   return {
-    operations: { ...manageHandlers(input), ...useHandlers(input), ...workHandlers(input) },
+    operations: {
+      ...manageHandlers(input),
+      ...useHandlers(input),
+      ...attachedHandlers(input),
+      ...workHandlers(input),
+    },
     observations: { changed: createChangeObservation(input) },
   }
 }

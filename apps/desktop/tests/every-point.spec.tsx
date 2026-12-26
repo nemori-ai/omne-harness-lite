@@ -87,6 +87,7 @@ const CLOSED = {
   'connection.protocols': 'grants-itself',
   'connection.server-points': 'grants-itself',
   'desktop.session-titles': 'grants-itself',
+  'drb.attached': 'grants-itself',
   'drb.choices': 'grants-itself',
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',

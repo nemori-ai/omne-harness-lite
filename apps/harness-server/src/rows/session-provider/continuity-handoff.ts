@@ -44,6 +44,7 @@ import { SESSION_CONTINUITY_HANDOFF_COMPONENT } from '../authorization/grants.ts
 import { accessIdentityOfCall } from '../server-entry/identity.ts'
 import { sessionsPortDeps } from '../session-input-sources/port.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
+import { marksCarriedBy } from '../session-ad03/working-directory.ts'
 import { lastTurnIn } from '../tenant-assets/turn.ts'
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
@@ -172,6 +173,7 @@ export function successorCreation(
     model: SavedModelSelection | undefined
     initial: Ordinary
     carried: CarriedState
+    marks: readonly JsonValue[]
     basis: Ordinary['origin']
   }>,
 ): SessionCreation {
@@ -182,6 +184,7 @@ export function successorCreation(
     definition: { name: origin.definition.name, candidate: mapped.candidate },
     purpose: CONTINUITY_HANDOFF_PURPOSE,
     ...placeOf(origin),
+    ...(taken.marks.length === 0 ? {} : { carried: taken.marks }),
     modes: { kind: 'explicit', value: taken.modes },
     initial: taken.initial,
     ...(taken.model === undefined ? {} : { initialModelSelection: taken.model }),
@@ -203,7 +206,6 @@ const DONE = Object.freeze({ kind: 'done' })
 const ADMISSION = 'sop_admission' as SessionOperationId
 const later = (diagnostic: string): Late => ({ kind: 'later', diagnostic })
 
-/** What the command that creates a session weighs: its first message and its graph are kept apart from it. */
 export function weightOf({ creation }: Pick<Request, 'creation'>): number {
   const { initial: _apart, ...weighed } = creation
   return Buffer.byteLength(JSON.stringify(weighed), 'utf8')
@@ -217,6 +219,23 @@ export const offerSuccessorAdmission = (ctx: Context, admits: SuccessorAdmission
 }
 export const successorAdmissionOf = (ctx: Context): SuccessorAdmission | undefined =>
   admissions.get(ctx.root)
+
+/** Whether the successor was made before: what it takes along is read anew each time and may differ, and the first one made stands. */
+async function isThere(
+  ctx: Context,
+  maintenance: SessionService | undefined,
+  { tenant, origin, successor }: CreateInput,
+): Promise<boolean> {
+  const principal = await maintainerOf(ctx, tenant, successor)
+  if (principal === undefined || maintenance === undefined) return false
+  const read = await maintenance.work
+    .readWork({ principal, tenant, session: successor, opensAtRest: true })
+    .catch(() => undefined)
+  if (read === undefined || !('ok' in read)) return false
+  const { relation } = read.ok
+  const same = lineOf(read.ok) === lineOf(origin)
+  return same && relation?.kind === 'handoff' && relation.origin === origin.session
+}
 
 export function createContinuityHandoffPort(
   ctx: Context,
@@ -273,6 +292,8 @@ export function createContinuityHandoffPort(
     if (principal === undefined) return later('the release has no principal that creates it')
     const reads = await originReads(tenant, origin)
     if (reads === null) return later('the modes or the model of the origin cannot be read')
+    const marks = await marksCarriedBy(ctx, { principal: reads.actor, tenant }, origin)
+    if (marks === null) return later('what the origin keeps for reading only cannot be read')
     const mapped = await definitionOf(reads.actor, tenant, origin)
     if (mapped === null) return later('the definition of the origin cannot be mapped')
     const graph = await graphFor(reads.actor, input)
@@ -284,6 +305,7 @@ export function createContinuityHandoffPort(
       model: reads.model ?? mapped.initialModelSelection,
       initial: rests ? { ...initial, wake: false } : initial,
       carried,
+      marks,
       basis,
     })
     const request = { principal, tenant, session: successor, operation, creation }
@@ -297,7 +319,8 @@ export function createContinuityHandoffPort(
     const request = await requestOf(input)
     if ('kind' in request) return request
     const answer = await service.management.create(request)
-    return 'ok' in answer ? DONE : later(`the creation was refused: ${answer.failure.kind}`)
+    if ('ok' in answer || (await isThere(ctx, maintainer(), input))) return DONE
+    return later(`the creation was refused: ${answer.failure.kind}`)
   }
 
   const admits: SuccessorAdmission = async (tenant, origin) => {

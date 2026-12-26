@@ -16,7 +16,7 @@ import {
 import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { oneProblem } from './argument-check.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
-import { looksRelative, placePath, styleOf, type WorkingDirectory } from './files-paths.ts'
+import { looksRelative, noPlace, placePath, styleOf, type WorkingDirectory } from './files-paths.ts'
 import { scopeFailure, scopeRefusal, type PathUse } from './scope-refusal.ts'
 import type { Undone } from './text.ts'
 
@@ -26,6 +26,7 @@ type Files = FilesAuthorEnvironment['files']
 export type FileAsk = Readonly<{
   files: Files
   directory: WorkingDirectory | undefined
+  noDirectory?: string | undefined
   scope: FilesScope | undefined
   /** What was to be done to the path; `read` changes nothing. */
   act: 'read' | 'list' | 'create' | 'replace' | 'make' | 'remove' | 'move' | 'copy'
@@ -236,14 +237,17 @@ async function invalidInput(ask: FileAsk): Promise<CallFailure> {
   const { limit } = ask
   if (limit !== undefined && (await look(ask)) !== 'invalidInput')
     return { kind: 'invalid', problems: oneProblem('limit', given(limit), LIMIT) }
-  const paths = [ask.path, ...(ask.target === undefined ? [] : [ask.target])]
-  const relative = ask.directory === undefined ? paths.find(looksRelative) : undefined
-  const wrong = relative ?? ask.path
-  const takes =
-    relative === undefined
-      ? `this machine does not take these arguments: the path must name a file or folder on it${ask.act === 'read' ? ', and a page must not be larger than its largest' : ''}`
-      : 'it takes an absolute path, because this call has no working directory'
-  const at = wrong === ask.path ? 'path' : 'target'
+  const takes = `this machine does not take these arguments: the path must name a file or folder on it${ask.act === 'read' ? ', and a page must not be larger than its largest' : ''}`
+  return { kind: 'invalid', problems: oneProblem('path', given(ask.path), takes) }
+}
+
+function unplaced({ directory, noDirectory, path, target }: FileAsk): CallFailure | undefined {
+  if (directory !== undefined) return undefined
+  const [at, wrong] = looksRelative(path)
+    ? (['path', path] as const)
+    : (['target', target] as const)
+  if (wrong === undefined || !looksRelative(wrong)) return undefined
+  const takes = `it takes an absolute path, because ${noPlace(noDirectory)}`
   return { kind: 'invalid', problems: oneProblem(at, given(wrong), takes) }
 }
 
@@ -323,7 +327,7 @@ function notKnown(ask: FileAsk, aside = ''): CallFailure {
 export async function fileFailure(refused: Undone, ask: FileAsk): Promise<CallFailure> {
   if (refused.kind === 'unknown') return notKnown(ask, asideNote(refused))
   if ('full' in refused) return noRoomAside(refused, ask)
-  const failure = await REFUSALS[refused.reason](ask)
+  const failure = unplaced(ask) ?? (await REFUSALS[refused.reason](ask))
   return 'kept' in refused && refused.kept !== undefined && 'why' in failure
     ? { ...failure, why: `${failure.why}${caughtNote(refused.kept)}` }
     : failure

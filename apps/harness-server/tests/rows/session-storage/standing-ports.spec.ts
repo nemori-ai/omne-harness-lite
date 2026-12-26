@@ -214,7 +214,7 @@ describe('the session lists of a tenant whose sessions this process holds', () =
       },
     } as unknown as Port
     const never = new Promise<void>(() => undefined)
-    const port = listsAfterOwnProjections(inner, () => never, 30)
+    const port = listsAfterOwnProjections(inner, () => never, { waitMs: 30 })
     const directory = port.directory as unknown as Record<'list', Call>
     const began = Date.now()
     const reading = directory.list({ tenant })
@@ -223,6 +223,31 @@ describe('the session lists of a tenant whose sessions this process holds', () =
     expect(await reading).toEqual(some)
     expect(Date.now() - began).toBeGreaterThanOrEqual(25)
     expect(LIST_WAIT_MS).toBe(2000)
+  })
+
+  it('narrowed to DRBs, are read once the rows of an earlier version are filled', async () => {
+    const order: string[] = []
+    const inner = {
+      directory: {
+        list: () => (order.push('list'), Promise.resolve(some)),
+        listArchived: () => (order.push('archived'), Promise.resolve(some)),
+      },
+    } as unknown as Port
+    const filled = Promise.withResolvers<void>()
+    const port = listsAfterOwnProjections(inner, () => Promise.resolve(), {
+      filled: filled.promise,
+    })
+    const directory = port.directory as unknown as Record<'list' | 'listArchived', Call>
+    const reads = [
+      directory.list({ tenant, filter: { drbs: ['drb_a'] } }),
+      directory.listArchived({ tenant, filter: { drbs: 'any' } }),
+      directory.list({ tenant }),
+    ]
+    await reads[2]
+    expect(order).toEqual(['list'])
+    filled.resolve()
+    await Promise.all(reads)
+    expect([...order].sort()).toEqual(['archived', 'list', 'list'])
   })
 
   it('is the port itself when the port lists nothing', () => {

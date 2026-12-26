@@ -261,6 +261,109 @@ describe('the workspaces each session works in', () => {
   })
 })
 
+describe('the DRB each session selects', () => {
+  const inDrb = (drb: string) => ({ drb: { drb, basis: 'in-use@1' }, attached: [] })
+  const selected = async (a: App, drbs: SessionListFilter['drbs']) => {
+    const filter = drbs === undefined ? {} : { filter: { drbs } }
+    const found = await items(a, filter)
+    return Object.fromEntries(found.map(item => [item.session, item.selects]))
+  }
+  async function four(): Promise<App> {
+    const a = await app({ clock: clockOf(Array.from({ length: 40 }, (_, at) => T(at))) })
+    await a.create(TENANT_A, 'one', inDrb('drb_1'))
+    await a.create(TENANT_A, 'two', inDrb('drb_2'))
+    await a.create(TENANT_A, 'none')
+    await a.create(TENANT_B, 'theirs', inDrb('drb_1'))
+    return a
+  }
+
+  it('narrows either list to those that select one of these, or any, each with whether it has work to do by itself; who does not ask is told nothing', async () => {
+    const a = await four()
+    expect(await a.accept(TENANT_A, 'one', 'go')).toHaveProperty('ok')
+    const one = { drb: 'drb_1', working: true }
+    const two = { drb: 'drb_2', working: false }
+    expect(await selected(a, ['drb_1'])).toEqual({ one })
+    expect(await selected(a, ['drb_2', 'drb_9'])).toEqual({ two })
+    expect(await selected(a, 'any')).toEqual({ one, two })
+    expect(await selected(a, [])).toEqual({})
+    expect(await selected(a, undefined)).toEqual({
+      one: undefined,
+      two: undefined,
+      none: undefined,
+    })
+    port(a).execute("UPDATE sl_session_list SET lifecycle = 'archived' WHERE session = 'two'", [])
+    expect(await selected(a, 'any')).toEqual({ one })
+    const kept = await directoryOf(a).listArchived({
+      principal: 'tester',
+      tenant: TENANT_A,
+      after: null,
+      limit: 10,
+      from: null,
+      to: null,
+      by: null,
+      titleContains: null,
+      filter: { drbs: 'any' },
+    })
+    expect(kept).toMatchObject({ ok: { items: [{ session: 'two', selects: two }] } })
+  })
+
+  it('follows the last change of the session, and an activity after it keeps it', async () => {
+    const a = await four()
+    const declaration = {
+      kind: 'workspace' as const,
+      value: null,
+      workspaceAttachment: null,
+      attached: [],
+      by: { who: 'person' as const, session: 'this' as const },
+      basis: evidence('move'),
+    }
+    const change = async (operation: string, more: object) =>
+      a.port.commit({
+        access: a.access(TENANT_A, 'one'),
+        command: {
+          kind: 'change',
+          input: {
+            tenant: TENANT_A,
+            session: sessionId('one'),
+            operation: operationId(operation),
+            declaration: { ...declaration, ...more },
+          },
+        },
+        guards: [],
+      })
+    const drb = { drb: 'drb_3', basis: 'in-use@1' }
+    expect(await change('to-3', { drb })).toHaveProperty('ok')
+    await a.accept(TENANT_A, 'one', 'more')
+    expect(await selected(a, ['drb_1', 'drb_3'])).toEqual({ one: { drb: 'drb_3', working: true } })
+    expect(await change('leave', { emptied: true })).toHaveProperty('ok')
+    expect(await selected(a, ['drb_1', 'drb_3'])).toEqual({})
+  })
+
+  it('of a row written before it was kept is not known: such a session is in every such list, until its own store says', async () => {
+    const a = await four()
+    port(a).execute("UPDATE sl_session_list SET selected_drb = '?' WHERE session = 'none'", [])
+    const unknown = { drb: null, working: false }
+    expect(await selected(a, ['drb_9'])).toEqual({ none: unknown })
+    expect((await selected(a, 'any'))['none']).toEqual(unknown)
+    await a.accept(TENANT_A, 'none', 'go')
+    expect(await selected(a, ['drb_9'])).toEqual({})
+  })
+
+  it('is found by its own index', async () => {
+    const a = await four()
+    const [found] = listStatements(
+      { tenant: 't', after: null },
+      listFilters({ filter: { drbs: ['drb_1'] } }, null),
+      indexOf({ drbs: ['drb_1'] }, null),
+    )
+    const plan = port(a)
+      .execute(`EXPLAIN QUERY PLAN ${found![0]}`, [...found![1], 10n])
+      .rows.map(row => row.at(-1))
+      .join('\n')
+    expect(plan).toMatch(/sl_session_list_drb_idx/)
+  })
+})
+
 describe('a session whose attached workspaces were never written down', () => {
   const shop = testingWorkspace('wsp_00000000000000000000000001')
   const placed = { workspace: shop, workspaceAttachment: { instance: 'i-1', basis: 'b' } }

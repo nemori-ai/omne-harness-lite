@@ -1,34 +1,33 @@
 import { isAbsolute, normalize } from 'node:path'
-import { workspaceCodec } from '@omne-harness/legal-identity'
-import {
-  mainRootOf,
-  type ToolCallDirectory,
-  type ToolDirectoryVisit,
-} from '@omne-harness/tool-contract'
+import { workspaceCodec, type WorkspaceId } from '@omne-harness/legal-identity'
+import type { ToolCallDirectory, ToolDirectoryVisit } from '@omne-harness/tool-contract'
 import { ownerOf } from '@omne-harness/tool-contract/provider'
 import { HOST_PATHS } from './host-paths.ts'
 
-/** The author receives the facilities. Only their host can attest an operation's directory. */
+/** The author receives the facilities. Only their host can attest an operation's directory. Each one belongs to the attached workspace that holds it deepest. */
 export function directoryObserver(pinned: ToolCallDirectory | undefined) {
-  const visited = new Set<string>()
-  const main = pinned === undefined ? null : (mainRootOf(pinned)?.workspace ?? null)
+  const visited = new Map<string, Readonly<{ id: WorkspaceId; paths: Set<string> }>>()
+  const { roots = [], generation = '0' } = pinned ?? {}
   return {
-    enabled: main !== null,
+    enabled: roots.some(({ workspace }) => workspace !== null),
     observed(path: string) {
-      if (pinned === undefined || !isAbsolute(path) || normalize(path) !== path) return
-      const owner = ownerOf(pinned.roots, path, HOST_PATHS)
-      if (owner !== null && owner.workspace.instance === main?.instance) visited.add(path)
+      if (!isAbsolute(path) || normalize(path) !== path) return
+      const owner = ownerOf(roots, path, HOST_PATHS)
+      if (owner === null) return
+      const { id, instance } = owner.workspace
+      const held = visited.get(instance) ?? { id, paths: new Set() }
+      held.paths.add(path)
+      visited.set(instance, held)
     },
-    receipt(): ToolDirectoryVisit | undefined {
-      if (main === null || visited.size === 0) return undefined
-      const workspace = workspaceCodec.encode(main.id)
-      if (!workspace.ok) return undefined
-      return {
-        workspace: workspace.value,
-        instance: main.instance,
-        generation: pinned?.generation ?? '0',
-        directories: [...visited].sort(),
-      }
+    receipt(): readonly ToolDirectoryVisit[] | undefined {
+      const visits = [...visited].flatMap(([instance, { id, paths }]): ToolDirectoryVisit[] => {
+        const workspace = workspaceCodec.encode(id)
+        const directories = [...paths].sort()
+        return workspace.ok
+          ? [{ workspace: workspace.value, instance, generation, directories }]
+          : []
+      })
+      return visits.length === 0 ? undefined : visits
     },
   }
 }
@@ -40,7 +39,7 @@ export function rememberDirectoryObserver(
 ) {
   observers.set(environment, observer)
 }
-export function directoryVisitOf(environment: unknown): ToolDirectoryVisit | undefined {
+export function directoryVisitsOf(environment: unknown): readonly ToolDirectoryVisit[] | undefined {
   return typeof environment === 'object' && environment !== null
     ? observers.get(environment)?.receipt()
     : undefined

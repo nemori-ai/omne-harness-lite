@@ -37,6 +37,7 @@ import type {
 } from '@omne-harness/session-contract'
 import { sessionKey, sessionTransactionsKey } from '@omne-harness/session-cordis-contract/cordis'
 import {
+  directoryVisitsOf,
   judgeToolDelivery,
   resolveToolInvocationRef,
   type ToolCallId,
@@ -246,18 +247,19 @@ function interpretationOf(
       const step = agentAction(consumer) ? stepOfToolAction(consumer.position) : null
       const batch = JSON.stringify([consumer.work, step ?? consumer.position])
       const { fileTouches: touches } = delivery.value
+      const visits = directoryVisitsOf(delivery.value)
       return [
         {
           kind: 'execution',
           producer,
           source,
-          ...(delivery.value.directoryVisit === undefined
+          ...(visits.length === 0
             ? {}
             : {
-                directoryVisit: {
-                  ...delivery.value.directoryVisit,
+                directoryVisits: visits.map(visit => ({
+                  ...visit,
                   ...(backgrounded ? {} : { batch }),
-                },
+                })),
               }),
           ...(touches === undefined || touches.instances.length === 0
             ? {}

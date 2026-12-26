@@ -283,7 +283,7 @@ it('checks optional terminal attachment capabilities and keeps the current acqui
     async (input: Parameters<EnvironmentFacilities['terminal']['close']>[0]) => ({
       kind: 'done' as const,
       requestId: input.requestId,
-      value: { terminal: input.terminal },
+      value: { terminal: input.terminal, startedIn: '/srv/blog', observedCwd: '/srv/blog' },
     }),
   )
   const detach = vi.fn(

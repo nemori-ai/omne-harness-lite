@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { isAbsolute, join, posix, relative, sep } from 'node:path'
+import { basename, isAbsolute, join, posix, relative, sep } from 'node:path'
 import { guidanceDirectories } from '@omne-harness/request-context-contract'
 import { originRef } from '@omne-harness/execution-environment-contract'
 import {
@@ -7,40 +7,109 @@ import {
   createHostFileLookup,
 } from '@omne-harness/execution-environment-host-local'
 import { access } from '@omne-harness/legal-identity'
-import type { WorkingDirectory, WorkspaceGuidance } from '@omne-harness/session-adapters'
-import type { StepDirectoryInput } from '@omne-harness/session-adapters/cordis'
+import type {
+  GuidedWorkspace,
+  WorkingDirectory,
+  WorkspaceGuidance,
+} from '@omne-harness/session-adapters'
+import type { InstanceStanding, StepDirectoryInput } from '@omne-harness/session-adapters/cordis'
+import { workspaceVisitsNow } from '@omne-harness/session-contract'
+import { workspaceMemberTarget, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
 
+type Attached = Extract<GuidedWorkspace, { state: 'attached' }>
+type Unread = NonNullable<Attached['unread']>[number]
+type Lacking = Extract<GuidedWorkspace, { state: 'lacking' }>
+/** `entered`: the directories of it that are attached by themselves. */
+type Instance = Readonly<{
+  workspace: string
+  instance: string
+  name: string
+  entered: readonly string[]
+}>
+
+/** Every attached workspace once, where its first member is, the main one first; what is no workspace has no guidance. */
+function instancesOf(
+  value: Extract<WorkingDirectory, { state: 'attached' | 'drb' }>,
+): readonly (Instance | Lacking)[] {
+  if (value.state === 'attached') {
+    const { workspace, instance, directory } = value
+    return [{ workspace, instance, name: basename(directory) || directory, entered: [] }]
+  }
+  const members = value.places.map(place => ({
+    place,
+    target:
+      place.state === 'usable' && place.ref?.kind === WORKSPACE_KIND
+        ? workspaceMemberTarget(place.ref)
+        : null,
+  }))
+  return members.flatMap(({ place, target }, at): readonly (Instance | Lacking)[] => {
+    const { name } = place
+    if (place.state !== 'usable') return [{ state: 'lacking', name, reason: place.reason }]
+    if (target === null) return []
+    const { workspace, instance } = target
+    const same = members.filter(each => each.target?.instance === instance)
+    if (same[0] !== members[at]) return []
+    const entered = same.flatMap(each => ('directory' in each.place ? [each.place.directory] : []))
+    return [{ workspace, instance, name, entered }]
+  })
+}
+
+/** The guidance of every attached workspace the tenant still has standing in. A file that two of them reach is given where it is reached first. */
 export async function readWorkspaceGuidance(
   input: StepDirectoryInput<unknown>,
-  value: Extract<WorkingDirectory, { state: 'attached' }>,
-  rootIdentity?: string,
+  value: Extract<WorkingDirectory, { state: 'attached' | 'drb' }>,
+  stands: InstanceStanding,
 ): Promise<WorkspaceGuidance> {
-  const root = value.directory
-  const visits = [
-    ...(input.snapshot.workspaceVisit === undefined ? [] : [input.snapshot.workspaceVisit]),
-    ...(input.snapshot.workspaceBackgroundVisits ?? []).map(item => item.visit),
-  ]
-  const active = visits.flatMap(visit =>
-    visit.workspace === value.workspace &&
-    visit.instance === value.instance &&
-    visit.generation === (value.generation ?? '0')
-      ? visit.directories
-      : [],
-  )
-  const basis = { root, workspace: value.workspace, instance: value.instance }
-  if (!rootIdentity || !/^\d+:[1-9]\d*$/u.test(rootIdentity))
-    return {
-      state: 'unavailable',
-      ...basis,
-      path: 'AGENTS.md',
-      reason: 'unknown',
-      diagnostic: 'the workspace did not verify a host root object',
+  const visits = workspaceVisitsNow(input.snapshot)
+  const workspaces: GuidedWorkspace[] = []
+  for (const each of instancesOf(value)) {
+    if ('state' in each) {
+      workspaces.push(each)
+      continue
     }
+    const { workspace, instance, name, entered } = each
+    const visited = visits
+      .filter(visit => visit.workspace === workspace && visit.instance === instance)
+      .flatMap(visit => visit.directories)
+    const standing = await stands({ workspace, instance })
+    if (standing.kind === 'refused') {
+      workspaces.push({ state: 'lacking', name, reason: standing.reason })
+      continue
+    }
+    const root = standing.kind === 'stands' ? standing.root : entered[0]!
+    const read =
+      standing.kind === 'stands'
+        ? await readInstance(input, standing, [...entered, ...visited])
+        : unverified(standing.diagnostic)
+    const given = workspaces.flatMap(filesOf)
+    const sources = read.sources.filter(source => !given.includes(join(root, source.path)))
+    workspaces.push({ state: 'attached', workspace, instance, root, name, ...read, sources })
+  }
+  return { workspaces }
+}
+
+const filesOf = (guided: GuidedWorkspace): readonly string[] =>
+  guided.state === 'lacking' ? [] : guided.sources.map(({ path }) => join(guided.root, path))
+
+type Read = Pick<Attached, 'sources' | 'absent' | 'unread'>
+const unverified = (diagnostic: string): Read => ({
+  sources: [],
+  unread: [{ path: 'AGENTS.md', reason: 'unknown', diagnostic }],
+})
+
+async function readInstance(
+  input: StepDirectoryInput<unknown>,
+  { root, rootIdentity }: Readonly<{ root: string; rootIdentity?: string | undefined }>,
+  active: readonly string[],
+): Promise<Read> {
+  if (!rootIdentity || !/^\d+:[1-9]\d*$/u.test(rootIdentity))
+    return unverified('the workspace did not verify a host root object')
   const files = createHostFiles({ read: root }, rootIdentity)
   const lookup = createHostFileLookup(root, rootIdentity)
   const captured = new Map<string, Captured>()
-  const sources = new Map<string, { path: string; digest: string; text: string }>()
-  const absent = []
+  const sources = new Map<string, Attached['sources'][number]>()
+  const absent: string[] = []
+  const unread: Unread[] = []
   const directories = guidanceDirectories(root, active)
   // Each lookup can start a native helper. Bound concurrent processes and preserve ancestor-first output.
   const width = 4
@@ -58,14 +127,8 @@ export async function readWorkspaceGuidance(
     )
     for (const { path, result } of results) {
       if (result.kind === 'failed')
-        return {
-          state: 'unavailable',
-          ...basis,
-          path,
-          reason: result.reason,
-          diagnostic: result.diagnostic,
-        }
-      if (result.kind === 'absent') absent.push(path)
+        unread.push({ path, reason: result.reason, diagnostic: result.diagnostic })
+      else if (result.kind === 'absent') absent.push(path)
       else sources.set(result.path, { path: result.path, digest: result.digest, text: result.text })
     }
   }
@@ -75,10 +138,10 @@ export async function readWorkspaceGuidance(
     if (left === right) return 0
     return left === '.' || (right !== '.' && left < right) ? -1 : 1
   })
-  return { state: 'attached', ...basis, sources: ordered, absent }
+  return { sources: ordered, absent, ...(unread.length === 0 ? {} : { unread }) }
 }
 
-type FailureReason = Extract<WorkspaceGuidance, { state: 'unavailable' }>['reason']
+type FailureReason = Unread['reason']
 function refusal(reason: FailureReason, diagnostic: string) {
   return { kind: 'failed' as const, reason, diagnostic }
 }

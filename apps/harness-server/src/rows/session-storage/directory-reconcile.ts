@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  DRB_UNKNOWN,
   SESSION_DIRECTORY,
   SessionDirectoryCurrentSchema,
   SessionDirectoryExpectedSchema,
@@ -12,6 +13,7 @@ import {
 import type {
   DomainRef,
   JsonValue,
+  ReadOptions,
   SessionDomainLookup,
   SqlStorage,
   TenantDomainLookup,
@@ -46,6 +48,7 @@ function sameDirectory(left: DirectoryRow, right: DirectoryRow): boolean {
     left.attendance === right.attendance &&
     left.definition === right.definition &&
     left.attached === right.attached &&
+    left.selected_drb === right.selected_drb &&
     left.pinned_at === right.pinned_at &&
     left.background_calls === right.background_calls
   )
@@ -107,18 +110,21 @@ export function reconcileOps(
   return ops
 }
 
-type Read = (domain: DomainRef, handler: string, input: JsonValue) => Promise<JsonValue>
+type Read = (
+  domain: DomainRef,
+  handler: string,
+  input: JsonValue,
+  options?: Pick<ReadOptions, 'opensAtRest'>,
+) => Promise<JsonValue>
 
 const readOf =
   (storage: SqlStorage): Read =>
-  async (domain, handler, input) => {
-    const result = await storage.read({
-      domain,
-      handler,
-      protocol: PROTOCOL,
-      requestKey: randomUUID(),
-      input,
-    })
+  async (domain, handler, input, options) => {
+    const requestKey = randomUUID()
+    const result = await storage.read(
+      { domain, handler, protocol: PROTOCOL, requestKey, input },
+      options,
+    )
     return result.kind === 'read' ? result.output : null
   }
 
@@ -161,6 +167,7 @@ export type DirectoryReconcilerOptions = Readonly<{
   domains: TenantDomainLookup
   sessions: SessionDomainLookup
   tenants: () => Promise<readonly string[]>
+  leave: (domain: DomainRef) => Promise<unknown>
   combination: Readonly<{ combinationVersion: string; manifestDigest: string }>
   warn: (message: string) => void
 }>
@@ -196,12 +203,11 @@ export function createDirectoryReconciler(
   const read = readOf(options.storage)
 
   async function expectedOf(
-    tenant: string,
-    session: string,
+    { domain, tenant, session }: Readonly<{ domain: DomainRef; tenant: string; session: string }>,
+    opensAtRest: boolean,
   ): Promise<SessionDirectoryExpected | null> {
-    const found = await options.sessions.lookup({ tenant, session })
-    if (found.kind !== 'ready') return null
-    const output = await read(found.domain, 'session.directory-expected', { tenant, session })
+    const asked = { tenant, session }
+    const output = await read(domain, 'session.directory-expected', asked, { opensAtRest })
     const parsed = SessionDirectoryExpectedSchema.safeParse(output)
     return parsed.success ? parsed.data : null
   }
@@ -241,23 +247,28 @@ export function createDirectoryReconciler(
     return false
   }
 
-  // A session that says nothing, or a view that cannot be read, is left for the next sweep.
-  async function one(tenant: string, domain: DomainRef, session: string): Promise<boolean> {
-    const expected = await expectedOf(tenant, session)
-    if (expected === null) return true
-    const output = await read(domain, 'session.directory-current', { tenant, session })
+  // A session that says nothing, or a view that cannot be read, is left for the next sweep. One whose row lacks what it selects was written by an earlier version: it is opened once for that, and let go again before the next.
+  async function one(tenant: string, view: DomainRef, session: string): Promise<boolean> {
+    const output = await read(view, 'session.directory-current', { tenant, session })
     const parsed = SessionDirectoryCurrentSchema.safeParse(output)
     if (!parsed.success) return true
     const found = await options.sessions.lookup({ tenant, session })
-    const executions =
-      found.kind === 'ready' ? await indexedExecutions(read, found.domain, tenant, session) : null
-    if (executions === null) return true
-    const unsettled =
-      found.kind === 'ready' ? await unsettledOf(read, found.domain, tenant, session) : null
-    const ops = reconcileOps(expected, parsed.data, executions, unsettled)
-    for (let index = 0; index < ops.length; index += MAX_OPS)
-      if (!(await repair(tenant, domain, ops.slice(index, index + MAX_OPS)))) return false
-    return true
+    if (found.kind !== 'ready') return true
+    const { domain } = found
+    const isLacking = parsed.data.directory?.selected_drb === DRB_UNKNOWN
+    try {
+      const expected = await expectedOf({ domain, tenant, session }, isLacking)
+      if (expected === null) return true
+      const executions = await indexedExecutions(read, domain, tenant, session)
+      if (executions === null) return true
+      const unsettled = await unsettledOf(read, domain, tenant, session)
+      const ops = reconcileOps(expected, parsed.data, executions, unsettled)
+      for (let index = 0; index < ops.length; index += MAX_OPS)
+        if (!(await repair(tenant, view, ops.slice(index, index + MAX_OPS)))) return false
+      return true
+    } finally {
+      if (isLacking) await options.leave(domain).catch(() => undefined)
+    }
   }
 
   async function sweepTenant(tenant: string): Promise<void> {

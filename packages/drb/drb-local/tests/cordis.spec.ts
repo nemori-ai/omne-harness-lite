@@ -88,9 +88,9 @@ it('starts when the storage is there, binds its four services, tells each commit
     for (const key of KEYS) expect(ctx.get(key)).toBeDefined()
     await registering(ctx, { workspace: directoryKind() }).await()
 
-    const heard: [TenantId, string | undefined][] = []
+    const heard: (readonly [TenantId, ...(string | undefined)[]])[] = []
     const changes = ctx.get(drbChangesKey) as DrbChangesService
-    changes.subscribe((tenant, write) => void heard.push([tenant, write]))
+    changes.subscribe((...told) => void heard.push(told))
     const drb = ctx.get(drbKey) as DrbService
     const made = await drb.manage.create(ASKER, AGENT, {
       title: 'Spring',
@@ -100,12 +100,16 @@ it('starts when the storage is there, binds its four services, tells each commit
       request: 'r1',
     })
     if (made.kind !== 'done') throw new Error(JSON.stringify(made))
-    expect(heard).toEqual([[T1, 'create']])
+    expect(heard).toEqual([[T1, 'create', undefined]])
     const shown = await drb.manage.show(ASKER, made.value.drb.id)
     if (shown.kind !== 'done') throw new Error(JSON.stringify(shown))
     expect(shown.value.drb).toEqual(made.value.drb)
     expect(shown.value.members?.map(each => each.availability)).toEqual([{ state: 'ready' }])
-    expect(heard).toEqual([[T1, 'create']])
+    expect(heard).toHaveLength(1)
+    const { id, definition } = made.value.drb
+    const renamed = await drb.manage.adjust(ASKER, AGENT, id, definition.revision, { title: 'New' })
+    expect(renamed.kind).toBe('done')
+    expect(heard.at(-1), 'which DRB may hold other members now').toEqual([T1, 'adjust', id])
 
     await local.dispose()
     for (const key of KEYS) expect(ctx.get(key)).toBeUndefined()

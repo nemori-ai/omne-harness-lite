@@ -1,3 +1,4 @@
+import type { Placeless } from '../model/session-start.ts'
 import {
   BackIcon,
   ConversationIcon,
@@ -68,13 +69,7 @@ import { EarlierSessionContext, usePlace } from './use-place.ts'
 import { shownBy } from '../model/session-list.ts'
 import { useRenaming, useTitle } from './session-title.tsx'
 import type { Older } from '../model/older-pages.ts'
-import {
-  underWay,
-  type Open,
-  type PendingInput,
-  type Placeless,
-  type State,
-} from '../model/session-machine.ts'
+import { underWay, type Open, type PendingInput, type State } from '../model/session-machine.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 import type { Cause, Waiting } from '../model/waiting.ts'
 import type { SessionRunFailureSubject } from '../points.ts'

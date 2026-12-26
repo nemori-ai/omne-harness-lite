@@ -1,5 +1,7 @@
 import {
+  newSessionOf,
   ScheduleDefinitionSchema,
+  withCarried,
   type ScheduleCommand,
   type ScheduleDefinition,
   type ScheduleWork,
@@ -19,7 +21,13 @@ export function patchScheduleDefinition(
       return {
         ...definition,
         label: patch.label ?? definition.label,
-        purpose: { ...purpose, work: { ...purpose.work, instruction: patch.instruction } },
+        purpose: {
+          ...purpose,
+          work: withCarried(
+            { ...purpose.work, instruction: patch.instruction },
+            patch.carried ?? newSessionOf(purpose.work)?.carried ?? [],
+          ),
+        },
       }
     case 'reminderContent':
       if (purpose.kind !== 'reminder') return null

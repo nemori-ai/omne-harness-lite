@@ -241,7 +241,7 @@ export function createOperate(deps: DrbDependencies) {
     nested: boolean,
   ): Promise<Made> {
     if (split(input.operation) === null) return only(refused(UNNAMED))
-    const live = await liveOf(deps, asker)
+    const live = await liveOf(deps, asker, [input.drb])
     if (live.kind !== 'done') return only(live)
     const admission = admit('work', standingOf(live.value.tenant.get(input.drb)))
     if (admission.kind === 'refused') return only(refused(admission.refusal))

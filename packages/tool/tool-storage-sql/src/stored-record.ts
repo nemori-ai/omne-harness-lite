@@ -22,12 +22,11 @@ function cloneArray(value: readonly unknown[]): unknown[] {
 }
 
 function cloneRecord(value: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  const copy: Record<string, unknown> = {}
-  for (const key of Object.keys(value)) {
-    const item = cloneJson(value[key])
-    if (item !== OMIT) copy[key] = item
-  }
-  return copy
+  return Object.fromEntries(
+    Object.keys(value)
+      .map(key => [key, cloneJson(value[key])] as const)
+      .filter(([, item]) => item !== OMIT),
+  )
 }
 
 function cloneJson(value: unknown): unknown {

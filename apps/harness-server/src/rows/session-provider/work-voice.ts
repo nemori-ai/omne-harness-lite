@@ -9,6 +9,7 @@ const WORK_TOOLS: readonly string[] = [
   'Agents',
   'DynamicWorkflow',
   'DRB',
+  'SwitchWorkspace',
 ]
 
 export const keepsForTheWork = (tool: string): boolean => WORK_TOOLS.includes(tool)

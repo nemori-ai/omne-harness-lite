@@ -92,7 +92,15 @@ describe('list-background-calls', () => {
         },
       ],
     })
+    const openedIn = { workspace: 'wsp_a', instance: 'wsi_a' }
+    expectRoundTrip(list.outcomes.succeeded, {
+      calls: [
+        { ...item('b6', 'running'), openedIn },
+        { ...item('b7', 'running'), openedIn: null },
+      ],
+    })
     for (const wrong of [
+      { ...item('b1', 'running'), openedIn: { workspace: 'wsp_a' } },
       { ...item('b1', 'running'), producer: { kind: 'model', call: 'm' } },
       { ...item('b1', 'stopped') },
       { ...item('b1', 'running'), source: 'nowhere' },

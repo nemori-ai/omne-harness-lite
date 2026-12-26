@@ -25,6 +25,7 @@ import type { AttachedReader, FilePlace } from './ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
 import { OnShow } from './view/on-show.tsx'
+import { StillAttached } from './view/still-attached.tsx'
 import { WorkspacesPage } from './view/workspaces-page.tsx'
 
 export const WORKSPACES_PAGE_ID = 'workspaces'
@@ -93,9 +94,10 @@ function filesBesideSession(
     after,
     place: () => given.place.get(),
     choices: tenant => writablePlaces(given.choices, tenant),
-    drawBeside: (ask, shown) => (
+    drawBeside: (ask, shown, now) => (
       <>
         <OnShow shown={shown} />
+        <StillAttached attached={given.attached} now={now} />
         <ElsewherePanel ask={ask} />
       </>
     ),

@@ -81,8 +81,7 @@ describe('what a definition holds: at the limit it is kept, one beyond is refuse
     )
     expect(refused).toMatchObject({ code: 'too-long', reason })
     expect((refused as { next: string }).next.length).toBeGreaterThan(20)
-    const stored = await w.store.live(TENANT)
-    expect(stored.kind === 'read' && stored.value.length).toBe(1)
+    expect(w.store.stored(TENANT)).toHaveLength(1)
   })
 
   it('members: 64 are kept, 65 are refused with both numbers, on create and on adjust', async () => {

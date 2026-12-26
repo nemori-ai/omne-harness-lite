@@ -175,7 +175,7 @@ describe('read-resource-selection of a DRB', () => {
       { member: 'repo', directory: DRB_DIRECTORY },
       { member: 'notes', directory: '/srv/drb/notes' },
     ]
-    const directory = { state: 'drb', directory: DRB_DIRECTORY, roots } as const
+    const directory = { state: 'drb', directory: DRB_DIRECTORY, roots, reason: null } as const
     const [repo, notes] = DRB_ATTACHED
     const attached = [
       { workspace: repo!, standing: { state: 'usable', directory: DRB_DIRECTORY } },
@@ -211,6 +211,18 @@ describe('read-resource-selection of a DRB', () => {
         ],
         revision: '4',
       },
+    })
+  })
+
+  it('answers a DRB whose main workspace cannot be used without a directory, with why, and the directories of the others', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const roots = [{ member: 'notes', directory: '/srv/drb/notes' }]
+    const directory = { state: 'drb', directory: null, roots, reason: 'not checked out' } as const
+    world.holdSelection({ kind: 'read', selection, directory, attached: [], revision: '4' })
+    expect(await read(world, session)).toMatchObject({
+      outcome: 'succeeded',
+      body: { state: 'drb', directory: null, roots, reason: 'not checked out' },
     })
   })
 

@@ -90,10 +90,17 @@ describe('S-DRB22: keeping a version in a member that only keeps', () => {
           1,
         ])
         const other = await keep({ name: '海报.md', text: '别的内容\n', at: AT })
-        expect(
-          [JSON.stringify(other.body).includes('conflict'), kept().length],
-          JSON.stringify(other),
-        ).toEqual([true, 1])
+        expect([other, kept().length]).toEqual([
+          {
+            outcome: 'succeeded',
+            body: expect.objectContaining({
+              result: {
+                failed: expect.stringContaining('海报-20270102T080000Z.md" already exists'),
+              },
+            }),
+          },
+          1,
+        ])
         expect(read('海报-20270102T080000Z.md')).toBe(DRAFT)
         const changed = await person('do', {
           drb,

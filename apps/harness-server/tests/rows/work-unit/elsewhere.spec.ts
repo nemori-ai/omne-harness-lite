@@ -125,6 +125,21 @@ describe('the change feeds of the access rows', () => {
     expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
   })
 
+  it('tell an observer of DRBs that a session of the tenant selected something else, a workspace by itself too, and not that one turned busy', async () => {
+    const own = ownFeed<(tenant: string) => void>()
+    const t = tree(drbChangesKey, { subscribe: own.subscribe })
+    const heard: string[] = []
+    const stop = drbChangesOf(t.ctx)?.subscribe(tenant => heard.push(tenant))
+    const told = (how: 'moved' | 'busy') =>
+      t.ctx.parallel('drb-cordis-contract/users-changed', A as never, how)
+    await told('busy')
+    await told('moved')
+    expect(heard).toEqual([A])
+    stop?.()
+    await told('moved')
+    expect(heard).toEqual([A])
+  })
+
   it('tell an observer of notifications that the inbox of the tenant another process delivered to may have changed', () => {
     const own = ownFeed<{ changed(change: unknown): void }>()
     const t = tree(notificationChangesKey, { subscribe: own.subscribe })

@@ -38,7 +38,8 @@ function tweaked() {
         down.has('operations') ? Promise.resolve(UNREAD) : real.operations(tenant, id),
       records: (tenant, id, after, limit) =>
         down.has('records') ? Promise.resolve(UNREAD) : real.records(tenant, id, after, limit),
-      live: tenant => (down.has('live') ? Promise.resolve(UNREAD) : real.live(tenant)),
+      around: (tenant, ids) =>
+        down.has('live') ? Promise.resolve(UNREAD) : real.around(tenant, ids),
       close: async (tenant, command) => {
         await shown.beforeClose?.()
         const answer = await real.close(tenant, command)
@@ -462,6 +463,7 @@ describe('closing at the store', () => {
       current: '',
       seenSeq: 0,
       unsettled: [],
+      keeps: [],
       by: PERSON,
       at: AT,
     } as const

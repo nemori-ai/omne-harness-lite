@@ -111,6 +111,18 @@ describe('read-resource-selection', () => {
       expect(readSample(read.outcomes.succeeded, { ...at, silent: [member] }).ok).toBe(false)
   })
 
+  it('says why the session can write nowhere: a mark that never told its directory, or more than it may carry', () => {
+    const at = { revision: '7', reason: null, roots: [], resource: null, state: 'default' }
+    const answer = { ...at, directory: '/srv/d' }
+    for (const unwritable of [
+      { why: 'untold', name: 'shop' },
+      { why: 'too-many', kept: 258, most: 256 },
+    ])
+      expectRoundTrip(read.outcomes.succeeded, { ...answer, unwritable })
+    for (const unwritable of [{ why: 'untold' }, { why: 'too-many', kept: 258 }, { why: 'x' }])
+      expect(readSample(read.outcomes.succeeded, { ...answer, unwritable }).ok).toBe(false)
+  })
+
   it('refuses an answer outside its rules', () => {
     const at = { revision: '7', reason: null, roots: [] }
     const directory = '/srv/blog'

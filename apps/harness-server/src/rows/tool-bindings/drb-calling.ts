@@ -8,6 +8,7 @@ import {
   type ToolInvocationQueries,
   programToolsOf,
   type ProgramCallAnswer,
+  type ProgramCallFailure,
   type ProgramCallFailureKind,
 } from '@omne-harness/tool-contract'
 
@@ -27,6 +28,12 @@ const NOT_NOW: ReadonlySet<ProgramCallFailureKind> = new Set(['unavailable', 'li
 const direct = ({ tool, command }: Readonly<{ tool: string; command: string }>) =>
   `DRB reaches a member by a program call, which this target does not take: call ${tool} ${command} yourself with the same input`
 
+export const failedCall = (call: string, message: string): CallOutcome => ({
+  kind: 'called',
+  call,
+  result: { failed: message },
+})
+
 /** What one answer of a program call is to DRB. The target ran and failed: the call was made, and its failure is its result. */
 export function callOutcomeOf(
   answer: ProgramCallAnswer,
@@ -40,8 +47,7 @@ export function callOutcomeOf(
       : { kind: 'called', call: child, result: value, ...(value === null ? {} : { value }) }
   }
   const { kind, effect, message } = answer.failure
-  if (kind === 'failed' && effect !== 'unknown' && child !== null)
-    return { kind: 'called', call: child, result: { failed: message } }
+  if (kind === 'failed' && effect !== 'unknown' && child !== null) return failedCall(child, message)
   if (effect === 'none' && kind === 'unsupported' && target !== undefined)
     return { kind: 'refused', reason: message, next: direct(target) }
   if (effect === 'none' && REFUSED.has(kind)) return { kind: 'refused', reason: message }
@@ -55,14 +61,19 @@ export type ChildReads = Pick<ToolInvocationQueries<unknown, never>, 'lookup' | 
 type Lookup = Awaited<ReturnType<ChildReads['lookup']>>
 type Page = Awaited<ReturnType<ChildReads['readResult']>>
 
-export type ResultText = Readonly<{ texts: readonly string[]; whole: boolean; data?: Json }>
+export type ResultText = Readonly<{
+  texts: readonly string[]
+  whole: boolean
+  data?: Json
+  failure?: ProgramCallFailure
+}>
 
 /** The text of a result read to its last page. Null when its first page cannot be read; `whole` is false when a later one cannot. */
 export async function resultTextOf(
   read: (after: string | null) => Promise<Page>,
 ): Promise<ResultText | null> {
   const texts: string[] = []
-  let given: Readonly<{ data?: Json }> = {}
+  let given: Pick<ResultText, 'data' | 'failure'> = {}
   for (let after: string | null = null; ;) {
     const page: Page | null = await read(after).catch(() => null)
     if (page === null || 'failure' in page)
@@ -71,6 +82,8 @@ export async function resultTextOf(
       if ((block as { kind?: string }).kind === 'text') texts.push((block as { text: string }).text)
     const { data } = page.ok.value
     if (after === null && data?.kind === 'json') given = { data: plain(data.value) }
+    if (after === null && data?.kind === 'none' && data.failure !== undefined)
+      given = { failure: data.failure }
     if (typeof page.ok.next !== 'string') return { texts, whole: true, ...given }
     after = page.ok.next
   }

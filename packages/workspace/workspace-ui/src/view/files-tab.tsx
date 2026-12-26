@@ -21,7 +21,7 @@ import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
 import type { FreshMarks } from '../model/fresh-marks.ts'
-import type { FileOpener } from '../model/open-file.ts'
+import type { FileOpener, OpenedFile } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import type { WatchedInstance } from '../model/file-watch.ts'
@@ -44,6 +44,9 @@ export type FilesKit = Readonly<{
   memory: TreeMemory
 }>
 
+/** The kit beside one session. */
+type Kit = Omit<FilesKit, 'open'> &
+  Readonly<{ open: (root: FileRoot, path: string, several: boolean) => Promise<OpenedFile> }>
 type At = Readonly<{ tenant: WatchedInstance['tenant']; session: string }>
 
 /** The files of what a session works in: its tree, and what is looked for in it. */
@@ -59,9 +62,17 @@ export function FilesTab({
     [attached, scope, session],
   )
   const now = useSyncExternalStore(subscribe, () => attached.read(scope, session))
+  const beside = useMemo(
+    () => ({
+      ...kit,
+      open: (root: FileRoot, path: string, several: boolean) =>
+        kit.open(root, path, several, { scope, session }),
+    }),
+    [kit, scope, session],
+  )
   return (
     <section className="workspace-files" {...workspaceFiles.props} aria-label="工作区里的文件">
-      <Now now={now} kit={kit} tenant={tenant} choose={() => attached.choose(scope, session)} />
+      <Now now={now} kit={beside} tenant={tenant} choose={() => attached.choose(scope, session)} />
     </section>
   )
 }
@@ -71,7 +82,7 @@ function Now({
   kit,
   tenant,
   choose,
-}: Readonly<{ now: Attached; kit: FilesKit; tenant: At['tenant']; choose: () => true | string }>) {
+}: Readonly<{ now: Attached; kit: Kit; tenant: At['tenant']; choose: () => true | string }>) {
   switch (now.kind) {
     case 'unread':
       return <LoadingState label="正在读这个会话的工作区…" />
@@ -118,7 +129,7 @@ function AttachedFiles({
   tenant,
 }: Readonly<{
   now: Extract<Attached, { kind: 'attached' }>
-  kit: FilesKit
+  kit: Kit
   tenant: At['tenant']
 }>) {
   const { through, places } = now
@@ -169,7 +180,7 @@ function Files({
   kit,
   roots,
   through,
-}: Readonly<{ kit: FilesKit; roots: readonly FileRoot[]; through: string | null }>) {
+}: Readonly<{ kit: Kit; roots: readonly FileRoot[]; through: string | null }>) {
   const { reads, watch, drafts, memory } = kit
   const [tree] = useState(() => new FileTree(kit, roots))
   const [search] = useState(() => new FileSearch(reads, roots))
@@ -189,7 +200,7 @@ function Files({
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
   const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
-  const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
+  const { shut = null, was = null } = roots.length === 1 ? (roots[0] ?? {}) : {}
   const revealed = useCallback(() => setReveal(null), [])
   const show = (root: FileRoot, path: string): void => {
     setAsked('')
@@ -234,14 +245,14 @@ function Files({
         </>
       ) : (
         <InlineNotice tone="caution">
-          <p>现在看不了它的文件：{shut}。</p>
+          <p>{`现在看不了它的文件：${shut}。${was === null ? '' : `它在 ${was}。`}`}</p>
         </InlineNotice>
       )}
     </div>
   )
 }
 
-function useOpening(opener: FileOpener, several: boolean) {
+function useOpening(opener: Kit['open'], several: boolean) {
   const [opening, setOpening] = useState<OpenedAt | null>(null)
   const [selected, setSelected] = useState<OpenedAt | null>(null)
   const [said, say] = useState<string | null>(null)

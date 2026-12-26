@@ -27,10 +27,22 @@ function world(held?: Set<TenantId>) {
   const answers = {
     idle: (): IdleSweep | 'unavailable' => QUIET,
     retry: (): SettleSweep | 'unavailable' => SETTLED,
+    owed: [] as string[],
+    select: 'done',
     during: (): void => undefined,
   }
   let loaded = true
   const services = {
+    outbox: {
+      pending: async () => ({
+        kind: 'read',
+        value: [{ kind: 'subscriptions' }, ...answers.owed.map(id => ({ id, kind: 'select' }))],
+      }),
+      async settle(_tenant: TenantId, { id }: { id: string }) {
+        calls.push(`select ${id}`)
+        return { kind: answers.select }
+      },
+    },
     close: {
       async idle({ tenant }: { tenant: TenantId }, by: { component: string }) {
         calls.push(`idle ${tenant} by ${by.component}`)
@@ -65,7 +77,10 @@ describe('the maintenance of DRB', () => {
     const w = world()
     w.maintenance.open(T1)
     await settle()
-    expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check', 'retry tenant-1 by drb.settle'])
+    expect(w.taken().sort()).toEqual([
+      'idle tenant-1 by drb.idle-check',
+      'retry tenant-1 by drb.settle',
+    ])
     expect(w.time.pending()).toBe(0)
     w.time.advance(86_400_000)
     await settle()
@@ -98,6 +113,20 @@ describe('the maintenance of DRB', () => {
     expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check'])
     expect(w.time.pending()).toBe(0)
     expect(w.warned).toEqual(['the DRB idle pass of tenant-1 left as they were d1 (off)'])
+  })
+
+  it('asks again, before the table, for what a session is still to select, until each says', async () => {
+    const w = world()
+    w.answers.owed = ['one', 'two']
+    w.answers.select = 'unknown'
+    w.maintenance.open(T1)
+    await settle()
+    const asked = ['select one', 'select two', 'idle tenant-1 by drb.idle-check']
+    expect(w.taken().filter(call => !call.startsWith('retry'))).toEqual(asked)
+    w.answers.select = 'done'
+    w.time.advance(1_000)
+    await settle()
+    expect([w.taken(), w.time.pending()]).toEqual([asked, 0])
   })
 
   it.each(['create', 'adjust', 'sleep', 'close'] as const)(
@@ -206,7 +235,10 @@ describe('the maintenance of DRB', () => {
     w.answers.during = () => w.maintenance.written(T1, 'pending')
     w.maintenance.open(T1)
     await settle()
-    expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check', 'retry tenant-1 by drb.settle'])
+    expect(w.taken().sort()).toEqual([
+      'idle tenant-1 by drb.idle-check',
+      'retry tenant-1 by drb.settle',
+    ])
     w.answers.during = () => undefined
     w.time.advance(999)
     await settle()
@@ -299,7 +331,10 @@ describe('the maintenance of DRB in a process that does not hold every tenant', 
     w.answers.idle = () => DUE
     w.maintenance.open(T1)
     await settle()
-    expect(w.taken()).toEqual(['idle tenant-1 by drb.idle-check', 'retry tenant-1 by drb.settle'])
+    expect(w.taken().sort()).toEqual([
+      'idle tenant-1 by drb.idle-check',
+      'retry tenant-1 by drb.settle',
+    ])
     held.delete(T1)
     w.time.advance(5_000)
     await settle()

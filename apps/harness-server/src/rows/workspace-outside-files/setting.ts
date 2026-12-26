@@ -1,6 +1,6 @@
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
-  outsideFilesOf,
+  outsideFilesIn,
   workspaceOutsideFilesSettings,
   type OutsideFiles,
 } from '@omne-harness/workspace-local'
@@ -13,8 +13,9 @@ export function outsideFilesReader(settings: () => TenantIndependentSettingsServ
     const text = tenantCodec.encode(tenant)
     if (service === undefined || !text.ok) return null
     try {
-      const { request } = service.bindingOf(text.value, workspaceOutsideFilesSettings)
-      return outsideFilesOf(await service.read(text.value, request))
+      // Asked at every step and every place: a read that commits its basis would be a write to disk each time.
+      const set = await service.valuesOf(text.value, workspaceOutsideFilesSettings)
+      return set === 'unknown' ? null : outsideFilesIn(set)
     } catch {
       return null
     }

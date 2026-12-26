@@ -191,19 +191,17 @@ it(
           expect(guidanceAt).toBeGreaterThan(resultAt)
           const executionFacts = entries.filter(entry => entry.kind === 'call.execution-fact')
           const visit = executionFacts.find(entry => {
-            const fact = (
-              entry.payload as { fact?: { directoryVisit?: { directories?: string[] } } }
-            ).fact
-            return fact?.directoryVisit?.directories?.includes(leaf)
+            const { fact } = entry.payload as {
+              fact?: { directoryVisits?: readonly { directories: readonly string[] }[] }
+            }
+            return fact?.directoryVisits?.some(each => each.directories.includes(leaf))
           })
           expect(visit?.payload).toMatchObject({
             fact: {
               kind: 'execution',
-              directoryVisit: {
-                workspace: selected[1],
-                instance: selected[3],
-                directories: [leaf],
-              },
+              directoryVisits: [
+                { workspace: selected[1], instance: selected[3], directories: [leaf] },
+              ],
             },
           })
           const ledger = toolLedger(tree.storageRoot)

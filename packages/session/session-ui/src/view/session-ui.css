@@ -37,11 +37,15 @@
     min-width: 0;
   }
   .omne-sessions-new-place {
+    display: flex;
     min-width: 0;
-    overflow: hidden;
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
-    text-overflow: ellipsis;
+    white-space: pre;
+    > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
   .omne-sessions-new-place-choice,
   .omne-sessions-new-agent-choice {
@@ -429,6 +433,9 @@
     display: flex;
     flex-direction: column;
   }
+  [role='menuitem'][aria-disabled='true'] > .omne-session-option-text {
+    color: var(--omne-ink-muted);
+  }
   .omne-session-option-detail {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);
@@ -477,8 +484,131 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .omne-attached > [data-inline-notice] {
+  .omne-attached > [data-inline-notice],
+  .omne-attached-ask {
     flex: 1 0 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* The sheet has a height it does not go over: what is told and listed scrolls in it, with room for the ring. */
+  .omne-attached:has(> :is([data-inline-notice], .omne-attached-ask)) {
+    flex: 0 1 auto;
+    margin: calc(var(--spacing) * -1);
+    padding: calc(var(--spacing) * 1);
+    overflow-y: auto;
+  }
+  /* On one line until a person asks for the rest. */
+  .omne-attached-chips {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: calc(var(--spacing) * 0.5);
+    min-width: 0;
+  }
+  .omne-attached-chips[data-measuring] > * {
+    flex: none;
+  }
+  .omne-attached-chips[data-unfolded] {
+    flex-wrap: wrap;
+  }
+  .omne-attached:has(> [data-unfolded]) > .omne-attached-mark {
+    align-self: flex-start;
+    height: var(--omne-control-height-compact);
+  }
+  .omne-attached-chips > :is([data-chip], [data-end]) {
+    flex: none;
+  }
+  .omne-attached-chip > svg,
+  .omne-attached-chip > .omne-attached-aside {
+    flex: none;
+  }
+  .omne-attached-chip > svg {
+    width: var(--omne-icon-compact);
+    height: var(--omne-icon-compact);
+  }
+  .omne-attached-chip > .omne-attached-aside {
+    color: var(--omne-ink-faint);
+  }
+  .omne-attached-chip[aria-busy='true'] {
+    color: var(--omne-ink-faint);
+  }
+  .omne-attached-ask {
+    padding: calc(var(--spacing) * 1) calc(var(--spacing) * 1.5);
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    line-height: var(--omne-leading-wrapped);
+  }
+  .omne-attached-ask > p {
+    overflow-wrap: anywhere;
+    margin: 0 0 calc(var(--spacing) * 1.5);
+  }
+  .omne-attached-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--omne-space-inline);
+  }
+  .omne-left-said {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--omne-space-inline);
+  }
+  .omne-left-said > p {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .omne-attached-ask > .omne-left-calls {
+    margin: 0 0 calc(var(--spacing) * 1.5);
+    padding: 0;
+    list-style: none;
+  }
+  .omne-left-calls > li {
+    display: flex;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    min-height: var(--omne-control-height-compact);
+  }
+  .omne-left-call {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: baseline;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-left-call > *,
+  .omne-left-where {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The command says what it is, so it gives way last. */
+  .omne-left-call > code {
+    flex: 0 0 auto;
+    max-width: 60%;
+    color: var(--omne-ink-muted);
+    font-family: var(--omne-font-mono);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-left-call > code:only-child {
+    max-width: 100%;
+  }
+  .omne-left-where {
+    flex: none;
+    max-width: 40%;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-left-calls > li > button {
+    flex: none;
+  }
+  .omne-attached-unwritable {
+    flex: 1 0 100%;
+    overflow-wrap: anywhere;
   }
   .omne-session-archived + .omne-attached {
     justify-content: center;
@@ -556,6 +686,9 @@
     font-size: var(--omne-text-caption);
     text-align: end;
   }
+  .omne-place-list [role='option'] > button {
+    margin-inline-start: auto;
+  }
   .omne-place-none {
     margin: 0;
     padding: calc(var(--spacing) * 2);
@@ -571,6 +704,18 @@
   }
   .omne-place-foot > p {
     margin: 0;
+  }
+  .omne-placeless-ways {
+    margin-block-start: var(--omne-space-inline);
+  }
+  .omne-placeless-ways > .omne-placeless-ways {
+    margin-block-start: 0;
+  }
+  .omne-place-foot > p:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 var(--omne-space-block);
+    color: var(--omne-ink-primary);
   }
   /* A receipt is said once under the end's controls, out of their row: it never decides what folds. */
   .omne-session-receipt {
@@ -1565,6 +1710,9 @@
     .omne-composer > .omne-attached {
       flex-basis: 100%;
       order: 1;
+    }
+    .omne-composer > .omne-attached:has(> :is([data-inline-notice], .omne-attached-ask)) {
+      max-height: 24dvh;
     }
   }
   .omne-composer-blocked {

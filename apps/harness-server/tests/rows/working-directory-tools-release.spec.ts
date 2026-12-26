@@ -456,8 +456,9 @@ describe('a tenant removed from a workspace', () => {
         await allowOnce(frank.tree, 'the command of the removed tenant')
         const after = await runsEnded(frank.tree, session, 1)
         // The call ends, refused: it is fenced into nothing. The step after it is told why.
-        expect(toolResults(after).join('\n')).toMatch(
-          /^Shell execute did not run: this machine does not let the server start a command in /u,
+        const there = JSON.stringify(blog)
+        expect(toolResults(after).join('\n')).toContain(
+          `Shell execute did not run: ${there}, which this call names, is in ${there}: it is not open to this session any more.`,
         )
         const kinds = after.map(entry => entry.kind)
         expect(kinds.indexOf('message.tool')).toBeLessThan(

@@ -28,10 +28,11 @@ function encodeMembers(value: object, path: string, open: Set<object>): JsonValu
       return encode(item, `${path}[${index}]`, open)
     })
   if (!plain(value)) throw new NotJsonError(path, 'an object that is not plain data')
-  const out: Record<string, JsonValue> = {}
-  for (const [key, member] of Object.entries(value))
-    if (member !== undefined) out[key] = encode(member, `${path}.${key}`, open)
-  return out
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, member]) => member !== undefined)
+      .map(([key, member]) => [key, encode(member, `${path}.${key}`, open)]),
+  )
 }
 
 function encode(value: unknown, path: string, open: Set<object>): JsonValue {

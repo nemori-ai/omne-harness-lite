@@ -41,7 +41,10 @@ export type PlaceCheck =
   | Readonly<{ kind: 'usable'; place: SessionPlace }>
   | Readonly<{ kind: 'unusable'; detail: string }>
 export type ExaminerCalls = Readonly<{
-  checkPlace(input: At & Readonly<{ place: SessionPlace }>): Promise<PortRead<PlaceCheck>>
+  /** The place, verified now, with the marks for reading only its session carries at this moment. */
+  checkPlace(
+    input: At & Readonly<{ place: SessionPlace; work: WorkSnapshot }>,
+  ): Promise<PortRead<PlaceCheck>>
   create(
     input: At & Readonly<{ operation: SessionOperationId; place: SessionPlace }>,
   ): Promise<Called<unknown>>

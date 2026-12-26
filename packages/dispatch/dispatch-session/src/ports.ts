@@ -51,7 +51,9 @@ export type SessionCalls = Readonly<{
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>
-  checkPlace(input: At & Readonly<{ place: SessionPlace }>): Promise<PortRead<PlaceCheck>>
+  checkPlace(
+    input: At & Readonly<{ place: SessionPlace; work: WorkSnapshot }>,
+  ): Promise<PortRead<PlaceCheck>>
   modelSelection(input: At): Promise<PortRead<SavedModelSelection | null>>
   cancelRun(input: Write & Readonly<{ run: RunId }>): Promise<Called<unknown>>
   history(

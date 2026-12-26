@@ -139,7 +139,7 @@ export function sessionCallsOf(
       const selected = selectedResource(work)
       const nowhere =
         held.state === 'unusable' || (selected.kind === 'none' && selected.why === 'emptied')
-      return { kind: 'read', value: nowhere ? null : held.directory }
+      return { kind: 'read', value: nowhere ? null : (held.directory ?? null) }
     },
     opened: part => backInPart(part, ROUND_KINDS, openedIn),
     async firstRun(at) {

@@ -377,32 +377,58 @@ describe('the selected-resource layer of a turn whose session selected a DRB (C2
     const odd = await w.drb.make(ALICE, [{ key: 'k', source: { kind: 'printer' } }])
     await w.drb.services().selection.adopt(w.drb.asker(ALICE), odd, 'run-2')
     expect(await at('run-2')).toEqual({ layer: 'workspace', state: 'unavailable' })
-    const b = await w.project('b')
-    const id = await w.drb.make(ALICE, [givenOf(b.member)])
-    await w.drb.services().selection.adopt(w.drb.asker(ALICE), id, 'run-3')
-    expect(await at('run-3')).toEqual({ layer: 'workspace', state: 'unavailable' })
+  })
+
+  it('leaves out a member whose sources could not be read when the turn adopted, keeps the others, and lists as partial', async () => {
+    const w = await world()
+    const [a, b] = [await w.project('a'), await w.project('b')]
+    for (const each of [a, b]) each.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nsame')
+    const id = await w.drb.make(ALICE, [givenOf(a.member), givenOf(b.member)])
+    await w.drb.services().selection.adopt(w.drb.asker(ALICE), id, 'run-1')
+    const { workspace, instance, key } = b.member as Extract<SelectedMember, { kind: 'workspace' }>
+    const layouts = layoutsOf([gadget])
+    await w.sources.adopt(ALICE, { workspace, instance, key: memberKey('run-1', key), layouts })
+    const below = held([])
+    const source = workspaceLayer(w.ports, ALICE, 'run-1', below, SOME_DRB).sources[0]!
+    const ofB = `workspace/${encodeURIComponent(key)}/shared/gadget/lamp`
+    expect(await source.candidates(lamp)).toMatchObject({
+      state: 'read',
+      candidates: [{ asset: ofB }],
+      lacking: true,
+    })
+    const other = capabilityId('gadget', 'no-such')
+    if (!other.ok) throw new Error('fixture: capability')
+    const none = await source.candidates(other.id)
+    expect(evaluate({ layers: [none], eligible: () => 'yes' })).toMatchObject({
+      kind: 'none',
+      lacking: true,
+    })
+    expect(await source.list({ category: 'gadget', after: null, limit: 5 })).toMatchObject({
+      state: 'read',
+      page: { items: [{ asset: ofB }], completeness: 'partial' },
+    })
   })
 })
 
-describe('a turn whose DRB recorded nothing at the start of its run', () => {
+describe('a turn whose DRB could not record at the start of its run', () => {
   async function failedAtStart() {
     const w = await world()
     const a = await w.project('a')
     a.write('.omne/gadgets/lamp/GADGET.md', 'name: lamp\nfrom a')
     const id = await w.drb.make(ALICE, [givenOf(a.member)])
-    w.drb.state.failing = true
+    w.drb.store.unreadable(true)
     const atStart = await w.drb.services().selection.adopt(w.drb.asker(ALICE), id, 'run-1')
     expect(atStart.kind).toBe('basis-unavailable')
+    w.drb.store.unreadable(false)
     const below = held([])
-    const read = () =>
-      workspaceLayer(w.ports, ALICE, 'run-1', below, id).sources[0]!.candidates(lamp)
+    const source = () => workspaceLayer(w.ports, ALICE, 'run-1', below, id).sources[0]!
+    const read = () => source().candidates(lamp)
     const recorded = () => w.drb.services().selection.adopted(w.drb.asker(ALICE), 'run-1')
-    return { w, a, id, read, recorded }
+    return { w, a, id, source, read, recorded }
   }
 
   it('adopts it when the layer is read and the members answer now, and then reads the record without asking them', async () => {
     const t = await failedAtStart()
-    t.w.drb.state.failing = false
     const first = await t.read()
     expect(first.state === 'read' && first.candidates.map(each => each.asset)).toEqual([
       `workspace/${encodeURIComponent(t.a.member.key)}/shared/gadget/lamp`,
@@ -415,10 +441,20 @@ describe('a turn whose DRB recorded nothing at the start of its run', () => {
     expect(t.w.drb.state.asked).toBe(asked)
   })
 
-  it('reads as unavailable, not as not applicable, while the members still do not answer', async () => {
+  it('records without a member that does not answer, and lists as partial for the rest of the turn', async () => {
     const t = await failedAtStart()
-    expect(await t.read()).toEqual({ layer: 'workspace', state: 'unavailable' })
-    expect(await t.recorded()).toEqual({ kind: 'done', value: null })
+    t.w.drb.state.failing = true
+    expect(await t.read()).toEqual({
+      layer: 'workspace',
+      state: 'read',
+      candidates: [],
+      lacking: true,
+    })
+    expect(await t.source().list({ category: 'gadget', after: null, limit: 5 })).toMatchObject({
+      state: 'read',
+      page: { items: [], completeness: 'partial' },
+    })
+    expect(await t.recorded()).toMatchObject({ value: { lacking: [{ from: ['m1'] }] } })
   })
 
   it('reads as not applicable once the DRB is released', async () => {

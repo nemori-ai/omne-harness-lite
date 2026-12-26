@@ -53,7 +53,7 @@ type Start = ToolStartRecord
 type StartInput<P, E> = Omit<Parameters<ToolExecutorBinding<P, E>['start']>[0], 'start'> &
   Readonly<{ start: Start }>
 type Segment = Outcome<AuthorSegment<Uint8Array, unknown>, CallFailure>
-import { directoryVisitOf } from './directory-visits.ts'
+import { directoryVisitsOf } from './directory-visits.ts'
 import { fileTouchesOf } from './file-touches.ts'
 import { personWaitEnded, personWaitOf } from './program-source.ts'
 import type { ToolDirectoryVisit, ToolFileTouches } from '@omne-harness/tool-contract'
@@ -98,7 +98,7 @@ export type LocalToolBindingsInput<P, E, B extends ContentBlock> = Readonly<{
         request: FixedToolRequest
         operation: ToolOperationSlot
         arguments: unknown
-        directoryVisit?: ToolDirectoryVisit | undefined
+        directoryVisits?: readonly ToolDirectoryVisit[] | undefined
         fileTouches?: ToolFileTouches | undefined
         outcome:
           | Readonly<{ kind: 'returned'; value: unknown }>
@@ -224,7 +224,7 @@ function noted<P>(
 
 /** What the host saw of a call that is over. A call it made tells of its own. */
 const observedOf = (environment: unknown) => ({
-  directoryVisit: directoryVisitOf(environment),
+  directoryVisits: directoryVisitsOf(environment),
   fileTouches: fileTouchesOf(environment),
 })
 

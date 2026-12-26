@@ -465,6 +465,11 @@
               "pending": false
             },
             {
+              "name": "AttachedTerminal",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "TerminalInformation",
               "kind": "type",
               "pending": false

@@ -3,11 +3,13 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   needPoint,
   needProtocol,
+  PROTOCOLS_POINT,
   serviceKey,
   type RenderPointSink,
   type ServiceKey,
 } from '@omne-harness/shell-contract'
-import { defineUiModule } from '@omne-harness/shell-contract/cordis'
+import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
+import { createAttached, type DrbAttached } from './model/attached.ts'
 import { createDrbChoices, type DrbChoices } from './model/choices.ts'
 import type { DrbSessionPicker } from './model/sessions.ts'
 import { drbParts } from './parts.ts'
@@ -24,8 +26,9 @@ export const drbTarget = (drb: string): Readonly<{ page: string; subject: string
   subject: drb,
 })
 
-/** The DRBs a tenant has in use, on the client tree while `drbs/v2` is mounted. */
 export const drbChoicesKey = serviceKey<DrbChoices>('drb.choices')
+/** What is attached to a session, and each change of it, on the client tree while `drbs/v2` is mounted. */
+export const drbAttachedKey = serviceKey<DrbAttached>('drb.attached')
 
 /** What the assembly hands in: where a session is picked, as the session interface provides it, without which the page
  * hands to no session; the notification page's point of pickers, without which a DRB is only subscribed to as a whole; where a session opens, at a run when one is named, without which a handoff links to none; and the places a missing condition is met at. */
@@ -37,6 +40,16 @@ export type DrbUiOptions = Readonly<{
   conversation?: (session: string, run?: string) => Readonly<{ page: string; subject: string }>
   places?: Readonly<Record<string, DrbPlace>>
 }>
+
+const DRB_PROTOCOL = `${drbProtocol.name}/v${String(drbProtocol.major)}`
+
+/** The revision the server has of the protocol now, as the connection tells it; undefined when it said none. */
+function servedRevision(shell: Pick<ShellService, 'registry'>): number | undefined {
+  const served = shell
+    .registry()
+    .placed.find(({ point, key }) => point === PROTOCOLS_POINT && key === DRB_PROTOCOL)
+  return (served?.item as Readonly<{ peerRevision?: number }> | undefined)?.peerRevision
+}
 
 /** The DRB page, placed whether or not `drbs/v2` is served. */
 export function createDrbUiModule(options: DrbUiOptions = {}) {
@@ -66,6 +79,10 @@ export function createDrbUiModule(options: DrbUiOptions = {}) {
         return () => shell.navigate(page, subject)
       }
       provide(drbChoicesKey, choices)
+      provide(
+        drbAttachedKey,
+        createAttached(client, () => servedRevision(shell)),
+      )
       shell.contribute('pages', {
         id: DRB_PAGE_ID,
         title: 'DRB',

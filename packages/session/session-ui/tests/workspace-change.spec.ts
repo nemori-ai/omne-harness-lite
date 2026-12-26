@@ -53,6 +53,61 @@ describe('what the transcript says where the workspaces of a session changed', (
     expect(workspaceChangeWords(change(payload))).toBe(words)
   })
 
+  const at = (name: string, more: object = {}) => ({
+    workspace: `wsp_${name}`,
+    instance: `wsi_${name}`,
+    name,
+    writable: true,
+    ...more,
+  })
+  const [shop, docs, api] = [at('shop'), at('docs'), at('api')]
+  const read = { writable: false }
+  it.each([
+    ['one more', [shop], [shop, docs], '挂上了 docs，能读能写'],
+    ['one more only to read', [shop], [shop, at('docs', read)], '挂上了 docs，只读'],
+    ['one taken away', [shop, docs], [shop], '拿掉了 docs'],
+    ['the main one taken away', [shop, docs], [docs], '拿掉了 shop，从这里起以 docs 为主'],
+    ['another made main', [shop, docs, api], [api, shop, docs], '从这里起以 api 为主'],
+    ['another in place of the main one', [shop, docs], [api, docs], '从这里起在 api 里干'],
+    ['another in place of the only one', [shop], [docs], '从这里起在 docs 里干'],
+    ['one marked', [shop, docs], [shop, at('docs', read)], 'docs 从这里起只读'],
+    ['one let be written', [at('shop', read)], [shop], 'shop 从这里起能写'],
+    [
+      'several at once',
+      [shop, docs],
+      [shop, api, at('admin', read)],
+      '拿掉了 docs；挂上了 api，能读能写；挂上了 admin，只读',
+    ],
+    ['all of it elsewhere', [shop], [docs, api], '从这里起在 docs 里干，还挂着 api'],
+    [
+      'a directory of the same workspace',
+      [shop],
+      [shop, at('shop', { subdirectory: 'web', name: 'web' })],
+      '挂上了 web，能读能写',
+    ],
+    [
+      'one whose name was not written down',
+      [shop],
+      [shop, at('docs', { name: 'wsp_docs' })],
+      '挂上了 一个没记下名字的工作区，能读能写',
+    ],
+  ])('%s', (_name, attachedBefore, attached, words) => {
+    expect(workspaceChangeWords(change({ attachedBefore, attached }))).toBe(words)
+    const agent = { who: 'agent', session: 'this' }
+    expect(
+      workspaceChangeWords(change({ attachedBefore, attached, by: agent, duringRun: true })),
+    ).toBe(`agent ${words}，从下一步起`)
+  })
+
+  it('a mark let go of where nothing else changed says so', () => {
+    const frees = [{ mark: 'm1', allows: null }]
+    expect(workspaceChangeWords(change({ attachedBefore: [shop], attached: [shop], frees }))).toBe(
+      '放开了 1 处只读',
+    )
+    const nothing = { attachedBefore: [], attached: [], emptied: true, frees }
+    expect(workspaceChangeWords(change(nothing))).toBe('放开了 1 处只读')
+  })
+
   it('is no move when it writes down the workspace the session worked in, or when what it had is not known', () => {
     const at = (workspace: string, instance: string) => [{ workspace, instance, name: workspace }]
     const now = change({ attached: at('w', 'i'), attachedBefore: at('w', 'i') })

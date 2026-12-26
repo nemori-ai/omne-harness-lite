@@ -83,6 +83,7 @@ class LocalDrb extends DrbService {
   readonly use: DrbServices['use']
   readonly operate: DrbServices['operate']
   readonly close: DrbServices['close']
+  readonly attached: DrbServices['attached']
   readonly selection: DrbServices['selection']
   readonly outbox: DrbServices['outbox']
   constructor(ctx: Context, services: DrbServices) {
@@ -91,6 +92,7 @@ class LocalDrb extends DrbService {
     this.use = services.use
     this.operate = services.operate
     this.close = services.close
+    this.attached = services.attached
     this.selection = services.selection
     this.outbox = services.outbox
   }

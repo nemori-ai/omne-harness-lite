@@ -40,6 +40,8 @@ const INSIDE: ScopeStanding = Object.freeze({ kind: 'inside' })
 const OUTSIDE: ScopeStanding = Object.freeze({ kind: 'outside' })
 const itself = (root: string) => root
 const rootOfExcluded = (excluded: ExcludedRoot) => excluded.root
+const givenBack = (excluded: ExcludedRoot) =>
+  excluded.below === 'deepest' ? (excluded.but ?? []) : []
 
 /** Where a path stands on a side. As deep as an allowed root, an excluded one wins. An excluded root that is no plain absolute path takes the whole side out; a path that is none gets through only a side that leaves nothing out. */
 export function scopeStanding(
@@ -55,7 +57,7 @@ export function scopeStanding(
   const by = deepestHolding(whole, rootOfExcluded, path, style)
   if (by !== undefined) return { kind: 'excluded', by: by.each }
   const roots = scopeRoots(scope, effect)
-  const allowed = deepestHolding(roots ?? [], itself, path, style)
+  const allowed = deepestHolding(roots ?? excluded.flatMap(givenBack), itself, path, style)
   const out = deepestHolding(excluded, rootOfExcluded, path, style)
   if (out !== undefined && (allowed === undefined || out.left <= allowed.left))
     return { kind: 'excluded', by: out.each }
@@ -104,12 +106,13 @@ const sideKey = (roots: readonly string[] | undefined): SideKey => {
   return roots.length === 1 && only !== undefined ? only : roots.toSorted()
 }
 
-type ExcludedKey = Readonly<Record<ExcludedRoot['below'], readonly string[]>> | null
+type ExcludedKey = Readonly<Record<ExcludedRoot['below'] | 'but', readonly string[]>> | null
 const excludedKey = (excluded: readonly ExcludedRoot[]): ExcludedKey => {
   if (excluded.length === 0) return null
+  const set = (roots: readonly string[]) => [...new Set(roots)].sort()
   const named = (below: ExcludedRoot['below']) =>
-    [...new Set(excluded.filter(each => each.below === below).map(rootOfExcluded))].sort()
-  return { deepest: named('deepest'), all: named('all') }
+    set(excluded.filter(each => each.below === below).map(rootOfExcluded))
+  return { deepest: named('deepest'), all: named('all'), but: set(excluded.flatMap(givenBack)) }
 }
 
 type FilesScopeKey = readonly [

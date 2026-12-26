@@ -233,7 +233,6 @@ export type RoutedInput =
       input: DurableEvidence
       destination: DurableEvidence
     }>
-/** An archive that follows the archive of the parent: the parent and the control of the parent it follows. */
 export type ArchiveCascade = Readonly<{ parent: SessionId; control: SessionOperationId }>
 export type Control =
   | Readonly<{ kind: 'cancel-run'; run: RunId; urgency: 'graceful' | 'force' }>
@@ -361,6 +360,8 @@ export type AttachedWorkspace = Readonly<{
   writable: boolean
   unread?: true
 }>
+/** What a person let go of with a change: one mark for reading only by the identity its owner gave it, for one directory or all it keeps (null). A session keeps it and reads nothing into it. */
+export type FreedMark = Readonly<{ mark: string; allows: string | null }>
 export type WorkspaceChanger = Readonly<{ who: 'person' | 'agent'; session: 'this' | 'another' }>
 export type SessionCreation = Readonly<{
   definition: Readonly<{ name: string; candidate: Adoption }>
@@ -371,6 +372,7 @@ export type SessionCreation = Readonly<{
   drb?: SelectedDrb
   emptied?: true
   attached?: readonly AttachedWorkspace[]
+  carried?: readonly JsonValue[]
   modes:
     | Readonly<{ kind: 'explicit'; value: Modes }>
     | Readonly<{ kind: 'tenant-default'; source: Adoption }>
@@ -468,6 +470,7 @@ export type DeclarationChange =
       drb?: SelectedDrb
       emptied?: true
       attached: readonly AttachedWorkspace[]
+      frees?: readonly FreedMark[]
       by: WorkspaceChanger
       basis: DurableEvidence
       seen?: SeenSelection
@@ -605,6 +608,7 @@ export type WorkSnapshot = Readonly<{
   contextScopes?: readonly ContextScopeBinding[]
   contextRecords?: readonly Readonly<{ scope: string; declaration: DeclarationChange }>[]
   touchedFiles?: readonly TouchedFile[]
+  workspaceVisits?: readonly WorkspaceDirectoryVisit[]
   workspaceVisit?: WorkspaceDirectoryVisit
   workspaceBackgroundVisits?: readonly Readonly<{
     consumption: ConsumptionId

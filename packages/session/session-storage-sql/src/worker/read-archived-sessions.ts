@@ -1,6 +1,7 @@
 import {
   ITEM_COLUMN_NAMES,
   referenceOf,
+  selectsOf,
   someUnknown,
   standingClauses,
   standingOfRow,
@@ -98,6 +99,7 @@ export default handler('session.list-archived', (raw, port) => {
     [input.tenant, ...where.flatMap(([, params]) => params), BigInt(input.limit + 1)],
   )
   const page = rows.slice(0, input.limit)
+  const selects = selectsOf(port, input.tenant, input.filter, page)
   const items = page.map(row => ({
     session: text(row['session']),
     createdAt: nullable(row['created_at']),
@@ -106,6 +108,7 @@ export default handler('session.list-archived', (raw, port) => {
     title: nullable(row['title']),
     archivedAt: nullable(row['archived_at']),
     archivedBy: nullable(row['archived_by']),
+    ...selects(row),
     ...standingOfRow(row, reference),
   }))
   const last = page.at(-1)

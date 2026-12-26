@@ -86,7 +86,7 @@ const answering = (answer: SwitchAnswer) => {
 }
 
 describe('the SwitchWorkspace declaration', () => {
-  it('is one function with three optional fields, and says the change takes effect from the next step', () => {
+  it('is one function with two optional fields, and says the change takes effect from the next step', () => {
     const { definition } = fixture()
     expect(judgeToolDefinition(definition)).toHaveProperty('ok')
     if (definition.kind !== 'function') throw new Error('function')
@@ -102,22 +102,18 @@ describe('the SwitchWorkspace declaration', () => {
         properties: {
           directory: { ...text, description: descByPath['directory'] },
           workspace: { ...text, description: descByPath['workspace'] },
-          none: { const: true, description: descByPath['none'] },
         },
       }),
     )
     expect(definition.parameters.descriptions.map(each => each.path)).toEqual([
       'directory',
       'workspace',
-      'none',
     ])
     for (const { text: described } of definition.parameters.descriptions)
       expect(described.length).toBeGreaterThan(20)
     expect(definition.description).toContain('takes effect from your next step')
     // What the model needs to use it is in its own description, not in a prompt that may outlive it.
-    expect(definition.description).toContain(
-      'make the calls that need the new directory in your next step',
-    )
+    expect(definition.description).toContain('make the calls that need the new directory then')
     expect(definition.parameters.descriptions[0]?.text).toContain(
       'for example with git worktree add',
     )
@@ -136,18 +132,15 @@ describe('the SwitchWorkspace declaration', () => {
   it.each([
     [{ directory: '/work/blog' }, { kind: 'directory', directory: '/work/blog' }],
     [{ workspace: 'wsp_1' }, { kind: 'workspace', workspace: 'wsp_1' }],
-    [{ none: true }, { kind: 'none' }],
   ])('reads %j as one target', (params, target) => {
     expect(fixture().parse(params)).toEqual({ ok: target })
   })
 
   it.each([
     [{}],
-    [{ directory: '/a', none: true }],
     [{ directory: '/a', workspace: 'wsp_1' }],
-    [{ workspace: 'wsp_1', none: true }],
-    [{ directory: '/a', workspace: 'wsp_1', none: true }],
-    [{ none: false }],
+    [{ none: true }],
+    [{ directory: '/a', none: true }],
     [{ directory: '' }],
     [{ workspace: '' }],
     [{ directory: 7 }],
@@ -158,7 +151,7 @@ describe('the SwitchWorkspace declaration', () => {
   })
 
   it('says how many targets a call takes when it was given none or several', () => {
-    for (const params of [{}, { directory: '/a', none: true }])
+    for (const params of [{}, { directory: '/a', workspace: 'wsp_1' }])
       expect(fixture().parse(params)).toEqual({
         failure: {
           kind: 'invalid',
@@ -167,7 +160,7 @@ describe('the SwitchWorkspace declaration', () => {
             {
               at: 'the arguments',
               got: expect.any(String),
-              takes: 'give exactly one of directory, workspace, none',
+              takes: 'give exactly one of directory, workspace',
             },
           ],
         },
@@ -198,7 +191,7 @@ describe('a SwitchWorkspace call', () => {
     const { bound, asked } = answering({ kind: 'refused', reason: 'not-permitted' })
     await fixture().run({ directory: '/work/blog' }, bound)
     expect(asked.mock.calls).toEqual([[{ kind: 'directory', directory: '/work/blog' }]])
-    expect(await fixture().run({ none: true })).toBe(
+    expect(await fixture().run({ directory: '/a' })).toBe(
       'SwitchWorkspace did not run: switching the workspace is not set up for this session. Sending it again will not help. Instead: go on where you are, and tell the person.',
     )
   })
@@ -206,7 +199,8 @@ describe('a SwitchWorkspace call', () => {
   it('takes the port away when the execution is finished', async () => {
     const attached = attachWorkspaceSwitch(
       scope(),
-      answering({ kind: 'switched', directory: null, associated: false }).bound,
+      answering({ kind: 'switched', directory: null, associated: false, unfinished: [], still: [] })
+        .bound,
     )
     expect(workspaceSwitchOf(attached.context)).toBeDefined()
     await attached.finish({ kind: 'completed' } as never)
@@ -215,15 +209,21 @@ describe('a SwitchWorkspace call', () => {
 
   it.each<[SwitchAnswer, string]>([
     [
-      { kind: 'switched', directory: '/work/feature', associated: true },
-      'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.',
+      { kind: 'switched', directory: '/work/feature', associated: true, unfinished: [], still: [] },
+      'done SwitchWorkspace directory=/work/feature associated=yes\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one.',
     ],
     [
-      { kind: 'switched', directory: null, associated: false },
-      'done SwitchWorkspace directory=none associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.',
+      {
+        kind: 'switched',
+        directory: null,
+        associated: false,
+        unfinished: ['还有 3 个文件没合。'],
+        still: ['Nothing can be written there.'],
+      },
+      'done SwitchWorkspace directory=unknown associated=no\nThis takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one. Nothing can be written there. 还有 3 个文件没合。',
     ],
   ])('answers %j in words the model can act on', async (answer, text) => {
-    expect(await fixture().run({ none: true }, answering(answer).bound)).toBe(text)
+    expect(await fixture().run({ directory: '/a' }, answering(answer).bound)).toBe(text)
   })
 
   const DIRECTORY = { directory: '/work/x' }
@@ -233,11 +233,6 @@ describe('a SwitchWorkspace call', () => {
       WORKSPACE,
       { kind: 'refused', reason: 'not-permitted' },
       'SwitchWorkspace did not run: one thing to correct. workspace: you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made; you gave "wsp_1".',
-    ],
-    [
-      { none: true },
-      { kind: 'refused', reason: 'not-permitted' },
-      'SwitchWorkspace did not run: this session may not switch its workspace. Nothing in this call changes that: take another way, or tell the person.',
     ],
     [
       WORKSPACE,
@@ -268,6 +263,20 @@ describe('a SwitchWorkspace call', () => {
       DIRECTORY,
       { kind: 'refused', reason: 'instance-unavailable' },
       'SwitchWorkspace did not run: that directory cannot be worked in now. Sending it again will not help. Instead: choose another, or, with Shell among your tools, see whether it is there.',
+    ],
+    [
+      DIRECTORY,
+      {
+        kind: 'refused',
+        reason: 'only-a-person',
+        said: { why: 'it is kept', next: 'ask the person' },
+      },
+      'SwitchWorkspace did not run: it is kept. Sending it again will not help. Instead: ask the person.',
+    ],
+    [
+      DIRECTORY,
+      { kind: 'refused', reason: 'shared', said: { why: 'x', next: 'y' } },
+      'SwitchWorkspace did not run: this session works in a DRB that other sessions use too. Sending it again will not help. Instead: with DRB among your tools, derive with use and no title makes a copy for this session alone, then switch again; without it, ask the person.',
     ],
     [
       DIRECTORY,
@@ -335,7 +344,8 @@ describe('a SwitchWorkspace call', () => {
 
   it('checks, encodes and renders its result as bounded text and nothing else', () => {
     const { author } = fixture(8 + 8)
-    const check = (value: unknown) => author.output.check({ arguments: { kind: 'none' }, value })
+    const check = (value: unknown) =>
+      author.output.check({ arguments: { kind: 'directory', directory: '/a' }, value })
     expect(check('x'.repeat(16))).toEqual({ ok: 'x'.repeat(16) })
     for (const value of ['x'.repeat(17), 7, null])
       expect(check(value)).toEqual({ failure: { reason: 'bounded-text-required' } })

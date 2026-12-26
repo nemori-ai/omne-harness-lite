@@ -3,18 +3,26 @@ import { workspaceCodec, type TenantId, type WorkspaceId } from '@omne-harness/l
 import type { RegistrationChange, ScopeRef } from '@omne-harness/runtime-context-contract'
 import {
   selectedResource,
-  workspaceGeneration,
   type SessionId,
   type SessionRevision,
+  type DeclarationChange,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
-import type { DrbRoot, FilesReach, WorkingDirectory } from '../working-directory-schema.ts'
+import type {
+  CarriedMark,
+  DrbPlace,
+  FilesReach,
+  Unanswered,
+  WorkingDirectory,
+} from '../working-directory-schema.ts'
+import { workingDirectorySchema } from '../working-directory-schema.ts'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   workspaceGuidanceDescriptor,
   type WorkspaceGuidance,
   type WorkspaceGuidanceScope,
 } from '../workspace-guidance.ts'
+import { carrying, sinceLastStep, type SinceLastStep } from './carried-marks.ts'
 import { heldBlock } from './context-records.ts'
 import { workingDirectoryDescriptor } from './working-directory-block.ts'
 
@@ -29,14 +37,40 @@ export type WorkingDirectoryTargets<P> = Readonly<{
   >
 }>
 
+export type DrbDirectories = Readonly<{
+  places: readonly DrbPlace[]
+  unanswered: readonly Unanswered[]
+  files: FilesReach
+}>
+
 export type DrbDirectoryTargets<P> = Readonly<{
-  roots(
-    input: Readonly<{ principal: P; tenant: TenantId; drb: string }>,
+  places(
+    input: Readonly<{ principal: P; tenant: TenantId; drb: string; before: readonly DrbPlace[] }>,
   ): Promise<
-    | Readonly<{ kind: 'usable'; roots: readonly DrbRoot[]; files: FilesReach }>
+    | (Readonly<{ kind: 'usable' }> & DrbDirectories)
     | Readonly<{ kind: 'refused'; reason: string }>
     | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   >
+  /** What the session may write once every mark it carries is taken out: the one place that is worked out. `standing`: what it could without them; null when it can use nothing. */
+  withhold(
+    input: Readonly<{
+      principal: P
+      tenant: TenantId
+      drb: string | null
+      since: Pick<SinceLastStep, 'carried' | 'passed' | 'moves'>
+      standing: Standing | null
+    }>,
+  ): Promise<
+    | Readonly<{ kind: 'settled'; carried: readonly CarriedMark[]; standing: Standing | null }>
+    | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+  >
+}>
+
+export type Standing = Readonly<{
+  files: FilesReach
+  places: readonly DrbPlace[]
+  writes: readonly string[]
+  unwritable?: string
 }>
 
 export type StepDirectoryInput<P> = Readonly<{
@@ -47,7 +81,12 @@ export type StepDirectoryInput<P> = Readonly<{
   /** The session as the step finds it; `residents` and `contextScopes` are there whenever a step gives it. */
   snapshot: Pick<
     WorkSnapshot,
-    'creation' | 'changes' | 'contextRecords' | 'workspaceVisit' | 'workspaceBackgroundVisits'
+    | 'creation'
+    | 'changes'
+    | 'contextRecords'
+    | 'workspaceVisits'
+    | 'workspaceVisit'
+    | 'workspaceBackgroundVisits'
   > &
     Partial<Pick<WorkSnapshot, 'residents' | 'contextScopes' | 'revision'>>
 }>
@@ -60,9 +99,19 @@ export type StepDirectoryResult =
   | Readonly<{ kind: 'guidance'; value: WorkspaceGuidance }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export type AttachedNow =
+  | Readonly<{
+      kind: 'read'
+      change: Extract<DeclarationChange, { kind: 'workspace' }> | null
+    }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+type AttachedInput<P> = Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'session'> &
+  Readonly<{ drb: string }>
+
 /** The one place the working directory of a session and the blocks of its scope change: the action before a step. */
 export type StepDirectory<P> = Readonly<{
   refresh(input: StepDirectoryInput<P>): Promise<StepDirectoryResult>
+  attachedNow?: ((input: AttachedInput<P>) => Promise<AttachedNow>) | undefined
   inspectHistory?(
     input: Readonly<{ principal: P; tenant: TenantId }>,
     scopes: readonly WorkspaceGuidanceScope[],
@@ -78,15 +127,24 @@ export type StepDirectory<P> = Readonly<{
   ): Promise<Outcome<void, { kind: 'denied' } | { kind: 'unavailable'; diagnostic: string }>>
 }>
 
+export type InstanceStanding = (
+  at: Readonly<{ workspace: string; instance: string }>,
+) => Promise<
+  | Readonly<{ kind: 'stands'; root: string; rootIdentity?: string | undefined }>
+  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+>
+
 export type StepDirectoryPorts<P> = Readonly<{
   guidance?(
     input: StepDirectoryInput<P>,
-    value: Extract<WorkingDirectory, { state: 'attached' }>,
-    rootIdentity?: string,
+    value: Extract<WorkingDirectory, { state: 'attached' | 'drb' }>,
+    stands: InstanceStanding,
   ): Promise<WorkspaceGuidance>
   defaultDirectory: string
   targets(): WorkingDirectoryTargets<P> | undefined
   drbTargets?(): DrbDirectoryTargets<P> | undefined
+  attachedNow?(input: AttachedInput<P>): Promise<AttachedNow>
   settle?(input: StepDirectoryInput<P>): Promise<readonly RegistrationChange[]>
   recover(
     input: Readonly<{
@@ -98,6 +156,9 @@ export type StepDirectoryPorts<P> = Readonly<{
   ): Promise<Readonly<{ kind: 'ready' | 'absent' | 'unavailable' }>>
 }>
 
+const directoryOf = (place: DrbPlace): string | undefined =>
+  place.state === 'usable' ? place.directory : undefined
+
 type InForce = WorkingDirectory | Readonly<{ unavailable: string }>
 
 const REFRESHED = Object.freeze({ kind: 'refreshed' })
@@ -106,7 +167,6 @@ const UNLIMITED: FilesReach = Object.freeze({})
 const NOTHING: FilesReach = Object.freeze({ read: [], write: [] })
 const down = (diagnostic: string): StepDirectoryResult => ({ kind: 'unavailable', diagnostic })
 
-/** The directory of the step that begins on this snapshot: the selection, verified now. */
 export async function directoryInForce<P>(
   ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
@@ -116,20 +176,49 @@ export async function directoryInForce<P>(
 
 type Verifying<P> = Pick<StepDirectoryPorts<P>, 'defaultDirectory' | 'targets' | 'drbTargets'>
 
+export async function heldNow<P>(
+  ports: Verifying<P>,
+  input: Reading<P>,
+): Promise<
+  | Readonly<{ kind: 'read'; value: readonly CarriedMark[] }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+> {
+  const { value } = await verifiedDirectory(ports, input)
+  return 'unavailable' in value
+    ? { kind: 'unavailable', diagnostic: value.unavailable }
+    : { kind: 'read', value: value.readonlyMarks ?? [] }
+}
+
+function placesBefore(held: unknown, drb: string): readonly DrbPlace[] {
+  const before = workingDirectorySchema.safeParse(held)
+  if (!before.success || before.data.state !== 'drb' || before.data.drb !== drb) return []
+  return before.data.places
+}
+
 async function drbDirectory<P>(
   ports: Verifying<P>,
   input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant'>,
   drb: string,
+  held: unknown,
 ): Promise<InForce> {
   const targets = ports.drbTargets?.()
   if (targets === undefined) return { unavailable: 'the DRB owner is not installed' }
   const { principal, tenant } = input
-  const answered = await targets.roots({ principal, tenant, drb })
+  const before = placesBefore(held, drb)
+  const answered = await targets.places({ principal, tenant, drb, before })
   switch (answered.kind) {
     case 'usable': {
-      const { roots, files } = answered
-      const directory = roots[0]?.directory ?? ports.defaultDirectory
-      return { state: 'drb', drb, roots, directory, files }
+      const { places, unanswered, files } = answered
+      const main = places.find(place => place.main)
+      const directory = main === undefined ? ports.defaultDirectory : directoryOf(main)
+      return {
+        state: 'drb',
+        drb,
+        places,
+        ...(unanswered.length === 0 ? {} : { unanswered }),
+        ...(directory === undefined ? {} : { directory }),
+        files,
+      }
     }
     case 'refused':
       return { state: 'unusable', drb, reason: answered.reason }
@@ -138,16 +227,67 @@ async function drbDirectory<P>(
   }
 }
 
+type Verified = Readonly<{ value: InForce; rootIdentity?: string | undefined }>
+type Reading<P> = Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>
+
 async function verifiedDirectory<P>(
   ports: Verifying<P>,
-  input: Pick<StepDirectoryInput<P>, 'principal' | 'tenant' | 'snapshot'>,
-): Promise<{ value: InForce; rootIdentity?: string | undefined }> {
+  input: Reading<P>,
+  held?: unknown,
+): Promise<Verified> {
+  const stood = await standingDirectory(ports, input, held)
+  if ('unavailable' in stood.value) return stood
+  const since = sinceLastStep(input.snapshot)
+  const { value } = stood
+  const drb = 'drb' in value ? value.drb : null
+  if (drb === null && since.carried.length + since.passed.length === 0)
+    return { ...stood, value: carrying(value, since) }
+  const targets = ports.drbTargets?.()
+  if (targets === undefined) return { value: { unavailable: 'the DRB owner is not installed' } }
+  const { principal, tenant } = input
+  const settled = await targets.withhold({
+    principal,
+    tenant,
+    drb,
+    since,
+    standing: standingOf(value),
+  })
+  if (settled.kind === 'unavailable') return { value: { unavailable: settled.diagnostic } }
+  const { carried, standing } = settled
+  return { ...stood, value: carrying(withStanding(value, standing), { ...since, carried }) }
+}
+
+function standingOf(value: WorkingDirectory): Standing | null {
+  if (value.state === 'unusable') return null
+  const { files } = value
+  if (value.state !== 'drb')
+    return { files, places: [], writes: value.state === 'attached' ? [value.directory] : [] }
+  const { places } = value
+  const writes = places.flatMap(place =>
+    place.writable && place.state === 'usable' ? [place.directory] : [],
+  )
+  return { files, places, writes }
+}
+
+function withStanding(value: WorkingDirectory, standing: Standing | null): WorkingDirectory {
+  if (value.state === 'unusable' || standing === null) return value
+  const { files, places, unwritable } = standing
+  const why = unwritable === undefined ? {} : { unwritable }
+  return value.state === 'drb' ? { ...value, places, files, ...why } : { ...value, files, ...why }
+}
+
+async function standingDirectory<P>(
+  ports: Verifying<P>,
+  input: Reading<P>,
+  held?: unknown,
+): Promise<Verified> {
   const selection = selectedResource(input.snapshot)
   if (selection.kind === 'none') {
     const files = selection.why === 'emptied' ? NOTHING : UNLIMITED
     return { value: { state: 'default', directory: ports.defaultDirectory, files } }
   }
-  if (selection.kind === 'drb') return { value: await drbDirectory(ports, input, selection.drb) }
+  if (selection.kind === 'drb')
+    return { value: await drbDirectory(ports, input, selection.drb, held) }
   const workspace = workspaceCodec.encode(selection.workspace)
   if (!workspace.ok)
     return { value: { unavailable: 'the selected workspace is not minted by its codec' } }
@@ -163,13 +303,11 @@ async function verifiedDirectory<P>(
   })
   switch (checked.kind) {
     case 'attachable': {
-      const generation = workspaceGeneration(input.snapshot)
       return {
         rootIdentity: checked.rootIdentity,
         value: {
           state: 'attached',
           workspace: workspace.value,
-          ...(generation === '0' ? {} : { generation }),
           instance,
           directory: checked.directory,
           files: checked.files,
@@ -182,6 +320,25 @@ async function verifiedDirectory<P>(
       }
     case 'unavailable':
       return { value: { unavailable: checked.diagnostic } }
+  }
+}
+
+function standingIn<P>(
+  ports: Pick<StepDirectoryPorts<P>, 'targets'>,
+  { principal, tenant }: Reading<P>,
+  value: WorkingDirectory,
+  rootIdentity: string | undefined,
+): InstanceStanding {
+  return async ({ workspace, instance }) => {
+    if (value.state === 'attached') return { kind: 'stands', root: value.directory, rootIdentity }
+    const id = workspaceCodec.parse(workspace)
+    if (!id.ok) return { kind: 'refused', reason: 'it names no workspace' }
+    const targets = ports.targets()
+    if (targets === undefined)
+      return { kind: 'unavailable', diagnostic: 'the workspace owner is not installed' }
+    const checked = await targets.check({ principal, tenant, workspace: id.value, instance })
+    if (checked.kind !== 'attachable') return checked
+    return { kind: 'stands', root: checked.directory, rootIdentity: checked.rootIdentity }
   }
 }
 
@@ -230,6 +387,7 @@ export function createStepDirectory<P>(
     return succeed(denied)
   }
   return {
+    attachedNow: ports.attachedNow,
     inspectHistory,
     async qualifyHistory(input, scopes) {
       const inspected = await inspectHistory(input, scopes)
@@ -258,7 +416,7 @@ export function createStepDirectory<P>(
           workingDirectoryDescriptor.key,
         )
         if (held.kind === 'not-held') return REFRESHED
-        const { value, rootIdentity } = await verifiedDirectory(ports, input)
+        const { value, rootIdentity } = await verifiedDirectory(ports, input, held.committed?.value)
         if ('unavailable' in value) return down(value.unavailable)
         if (held.committed === null || !isDeepStrictEqual(held.committed.value, value))
           return { kind: 'commit', value }
@@ -270,9 +428,9 @@ export function createStepDirectory<P>(
         )
         if (guidance.kind === 'not-held') return REFRESHED
         const next: WorkspaceGuidance =
-          value.state === 'attached'
-            ? await ports.guidance(input, value, rootIdentity)
-            : { state: 'inactive' }
+          value.state === 'attached' || value.state === 'drb'
+            ? await ports.guidance(input, value, standingIn(ports, input, value, rootIdentity))
+            : { workspaces: [] }
         return isDeepStrictEqual(guidance.committed?.value, next)
           ? REFRESHED
           : { kind: 'guidance', value: next }

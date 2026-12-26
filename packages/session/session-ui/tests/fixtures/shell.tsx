@@ -26,6 +26,7 @@ import { Fragment, StrictMode, useEffect, useState, type ReactNode } from 'react
 import type { Context } from '@deepseek-ai/cordis'
 import {
   createSessionUiModule,
+  type AttachedSource,
   type DrbChoiceSource,
   type SessionLoopSource,
   type SessionUiOptions,
@@ -43,6 +44,7 @@ export const TAKEN = {
   workspaceChoices: serviceKey<WorkspaceChoiceSource>('test.workspace-choices'),
   definitionChoices: serviceKey<DefinitionChoiceSource>('test.definition-choices'),
   drbChoices: serviceKey<DrbChoiceSource>('test.drb-choices'),
+  attachedPlaces: serviceKey<AttachedSource>('test.attached-places'),
   blockReads: serviceKey<BlockReadsSource>('test.block-reads'),
   composerAssistant: serviceKey<ComposerAssistant>('test.composer-assistant'),
   pictureIntake: serviceKey<PictureIntake>('test.picture-intake'),

@@ -5,7 +5,15 @@ import type {
   DurableEvidence,
   SeenSelection,
 } from '@omne-harness/session-contract'
-import { commitCall, readCall, refused, UNAVAILABLE, type Answer, type Body } from './answers.ts'
+import {
+  commitCall,
+  readCall,
+  refused,
+  UNAVAILABLE,
+  type Admitted,
+  type Answer,
+  type Body,
+} from './answers.ts'
 import type { BackgroundCallPorts } from './background-calls.ts'
 import { controlOperation } from './derivation.ts'
 import type {
@@ -22,6 +30,7 @@ export type SelectResourcePorts = BackgroundCallPorts &
   Readonly<{
     workspaces: () => WorkspaceTargets | undefined
     drbs: () => DrbTargets | undefined
+    selections: () => ResourceSelections | undefined
   }>
 
 /** Taking the resource away is the person's own declaration: no owner of a resource stands behind it. */
@@ -31,6 +40,11 @@ const NO_RESOURCE: DurableEvidence = Object.freeze({
   revision: '1',
   digest: '0'.repeat(64),
 })
+
+const EMPTIED = Object.freeze({
+  emptied: true,
+  seen: Object.freeze({ kind: 'none', emptied: true }),
+} as const)
 
 const PERSON = Object.freeze({ who: 'person', session: 'this' } as const)
 
@@ -113,6 +127,19 @@ async function declared(
   }
 }
 
+async function freesOfUnattached(
+  { selections }: Pick<SelectResourcePorts, 'selections'>,
+  access: Admitted['access'],
+  { resource, frees = [] }: Pick<Body<'select-resource'>, 'resource' | 'frees'>,
+): Promise<readonly string[] | null> {
+  if (frees.length === 0 || resource?.kind !== 'drb') return frees
+  const read = await readCall(async () => selections()?.read(access))
+  if (read === undefined || read === 'basis-unavailable' || read.kind !== 'read') return null
+  const { selection, held = [] } = read
+  if (selection.kind !== 'drb' || selection.drb !== resource.drb) return frees
+  return frees.filter(mark => !held.some(each => each.attached && each.mark === mark))
+}
+
 type Seen = NonNullable<Body<'select-resource'>['seen']>
 
 const seenOf = ({ resource, emptied }: Seen): SeenSelection =>
@@ -136,8 +163,19 @@ export async function selectResource(
       ? UNAVAILABLE
       : { outcome: 'invalid', body: { reason: target.reason } }
   const { directory, ...rest } = target
+  const stays = body.resource === null && body.emptied === true ? EMPTIED : {}
   const seen = body.seen === undefined ? {} : { seen: seenOf(body.seen) }
-  const declaration = { kind: 'workspace', ...rest, by: PERSON, ...seen } as const
+  const marks = await freesOfUnattached(ports, access, body)
+  if (marks === null) return UNAVAILABLE
+  const frees = marks.length === 0 ? {} : { frees: marks.map(mark => ({ mark, allows: null })) }
+  const declaration = {
+    kind: 'workspace',
+    ...rest,
+    by: PERSON,
+    ...seen,
+    ...frees,
+    ...stays,
+  } as const
   const result = await commitCall(() =>
     faces.management.change({
       ...access,
@@ -169,7 +207,8 @@ function placeOf(
       return { state: 'drb', directory: null, roots: [], reason: directory.reason }
     case 'drb': {
       const roots = directory.roots.map(({ member, directory }) => ({ member, directory }))
-      return { state: directory.state, directory: directory.directory, roots, reason: null }
+      const { state, reason } = directory
+      return { state, directory: directory.directory, roots, reason }
     }
     default:
       return { state: directory.state, directory: directory.directory, roots: [], reason: null }
@@ -206,7 +245,7 @@ export async function readResourceSelection(
   const read = await readCall(() => selections.read(admitted.access))
   if (read === 'basis-unavailable' || read.kind === 'unavailable') return UNAVAILABLE
   if (read.kind === 'refused') return refused('read-resource-selection', read.failure)
-  const { selection, directory, attached, silent = [], revision } = read
+  const { selection, directory, attached, silent = [], held = [], unwritable, revision } = read
   const emptied = selection.kind === 'none' && selection.why === 'emptied'
   return {
     outcome: 'succeeded',
@@ -216,6 +255,10 @@ export async function readResourceSelection(
       ...(emptied ? { emptied } : {}),
       ...(attached === undefined ? {} : { attached: attached.map(attachedText) }),
       ...(silent.length === 0 ? {} : { silent }),
+      ...(held.length === 0
+        ? {}
+        : { held: held.map(each => ({ ...each, directories: [...each.directories] })) }),
+      ...(unwritable === undefined ? {} : { unwritable }),
       revision,
     },
   }

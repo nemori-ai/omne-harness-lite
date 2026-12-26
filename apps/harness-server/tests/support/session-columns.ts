@@ -12,7 +12,8 @@ export type Holds = 'line' | `session: ${string}`
 const CARD: Holds = 'session: a card is answered in the session whose call asked for it'
 const SENT: Holds =
   'session: the words as they were sent, with the session they led to then; whom they are for stands in the other columns'
-const TOOK: Holds = 'session: the session that took a DRB over; the same request finds it again'
+const ASKED: Holds =
+  'session: the session that took a DRB over, or whose attached workspaces were changed; the same request finds it again'
 const CONSUMER: Holds = 'session: the call belongs to the session that made it'
 const MADE_IN: Holds = 'session: provenance, the session it was made in'
 
@@ -33,13 +34,16 @@ export const SESSION_COLUMNS: Readonly<Record<string, Holds>> = {
     'session: the dispatch whole, with the session it was made in and the one it made',
   'dp_dispatches.session':
     'session: the session a dispatch made; where its work went on is asked of its line',
+  'drb_drbs.only_for':
+    'session: a DRB made for one session alone; one that goes on with its work changes a copy of it',
   'drb_drbs.record': MADE_IN,
   'drb_intents.key': 'line',
   'drb_intents.record': 'line',
-  'drb_outbox.record': MADE_IN,
+  'drb_outbox.record':
+    'session: the session that is still to select what was made for it, and provenance',
   'drb_records.record': MADE_IN,
-  'drb_requests.record': TOOK,
-  'drb_requests.scope': TOOK,
+  'drb_requests.record': ASKED,
+  'drb_requests.scope': ASKED,
   'drb_written.key': 'line',
   'drb_written.record': 'line',
   'gl_goals.examiner': 'session: the session that examines for a goal, which never hands off',
@@ -108,7 +112,7 @@ export const NO_SESSION: ReadonlySet<string> = new Set(
   al_assets al_domain al_holdings al_summaries ca_candidates ca_current ca_outbox ca_snapshots
   ca_supply_acks ca_supply_materials ca_supply_probes ca_supply_runs ca_supply_sources ca_versions
   canvas_head cc_content cc_task computer_locks computer_term computer_ways drb_adoptions
-  drb_feeds drb_graph drb_pending gc_contribution gc_definition gc_item gc_member
+  drb_feeds drb_graph drb_holders drb_pending gc_contribution gc_definition gc_item gc_member
   gc_member_target gc_operation gc_scope gc_selected_definition gc_selected_target gc_sql_stage
   harness_schedule_quota hi_card_states_v2 hi_decisions_v2 hi_pool_request_buckets_v2
   hi_questions_v2 hi_request_readers_v2 hi_request_states_v2 hi_request_versions_v2

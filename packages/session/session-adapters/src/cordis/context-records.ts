@@ -45,3 +45,16 @@ export function heldBlock(
   }
   return held ? { kind: 'held', committed } : { kind: 'not-held' }
 }
+
+/** The last commit of a block in any scope of the log. */
+export function lastCommitted(
+  records: readonly Recorded[],
+  key: ContextBlockKey,
+): Readonly<{ value: unknown }> | null {
+  for (const { declaration } of records.toReversed()) {
+    if (declaration.kind !== 'context-step-commit') continue
+    const committed = committedIn(declaration, key)
+    if (committed !== null) return committed
+  }
+  return null
+}

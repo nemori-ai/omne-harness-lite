@@ -4,19 +4,25 @@ import { SessionDriver, type SessionDriverDeps } from './session-driver.ts'
 
 export type SessionLease = Readonly<{ driver: SessionDriver; release: () => void }>
 
-type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'newPlace'> &
-  Readonly<{ newPlace?: (scope: string) => ReturnType<NonNullable<SessionDriverDeps['newPlace']>> }>
+type Of<K extends 'newPlace' | 'together' | 'leftOut'> = NonNullable<SessionDriverDeps[K]>
+type Scoped = Readonly<{
+  newPlace: (scope: string) => ReturnType<Of<'newPlace'>>
+  together: (scope: string, ...asked: Parameters<Of<'together'>>) => ReturnType<Of<'together'>>
+  leftOut: (scope: string, ...told: Parameters<Of<'leftOut'>>) => void
+}>
+type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | keyof Scoped> &
+  Readonly<{ starts?: Scoped }>
 
 type Held = { readonly driver: SessionDriver; readonly unfollow: () => void; users: number }
 
 export class SessionWorkspaces {
-  readonly #deps: Omit<WorkspacesDeps, 'newPlace'>
-  readonly #newPlace: NonNullable<WorkspacesDeps['newPlace']>
+  readonly #deps: Omit<WorkspacesDeps, 'starts'>
+  readonly #starts: Scoped | undefined
   readonly #held = new Map<string, Held>()
 
-  constructor({ newPlace = () => undefined, ...deps }: WorkspacesDeps) {
+  constructor({ starts, ...deps }: WorkspacesDeps) {
     this.#deps = deps
-    this.#newPlace = newPlace
+    this.#starts = starts
   }
 
   acquire(scope: string, tenant: TenantId): SessionLease {
@@ -47,10 +53,17 @@ export class SessionWorkspaces {
   }
 
   #create(scope: string, tenant: TenantId): Held {
+    const starts = this.#starts
     const driver = new SessionDriver({
       ...this.#deps,
       tenant,
-      newPlace: () => this.#newPlace(scope),
+      ...(starts === undefined
+        ? {}
+        : {
+            newPlace: () => starts.newPlace(scope),
+            together: (...asked) => starts.together(scope, ...asked),
+            leftOut: (...told) => starts.leftOut(scope, ...told),
+          }),
     })
     driver.loadList()
     // A window out of sight reads nothing: it reads once when the person is back.

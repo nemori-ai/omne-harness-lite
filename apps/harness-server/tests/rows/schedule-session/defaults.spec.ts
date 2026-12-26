@@ -3,6 +3,7 @@ import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { placedIn } from '../../../src/rows/schedule-session/calls.ts'
 import {
+  keptBeside,
   reachOf,
   savedModesOf,
   savedResourceOf,
@@ -120,12 +121,28 @@ describe('the workspace a Job saved, as Session takes it', () => {
   })
 })
 
+describe('the marks a schedule keeps, brought to what the session that changes it carries now', () => {
+  const kept = (mark: string, more: object = {}) => JSON.stringify({ mark, name: 'ref', ...more })
+  it('has each mark once, as the session has it, and those the session does not carry as they were', () => {
+    const now = [
+      { mark: 'drb_1/m1#1', name: 'ref', allows: ['/ref/in'] },
+      { mark: 'drb_1/m2#1', name: 'new' },
+    ]
+    const before = [kept('drb_1/m1#1'), kept('drb_0/m1#1')]
+    expect(keptBeside(before, now)).toEqual([
+      kept('drb_0/m1#1'),
+      ...now.map(each => JSON.stringify(each)),
+    ])
+    expect(keptBeside(before, [])).toEqual(before)
+  })
+})
+
 describe('what the row that knows Session mounts for the entrances', () => {
   it('is one holder for a tree, absent until that row mounts it', () => {
     const root = {}
     const ctx = { root } as never
     const side = scheduleSessionSide(ctx)
-    expect(side).toEqual({ ofSession: null, ofDefinition: null, reach: null })
+    expect(side).toEqual({ ofSession: null, ofDefinition: null, marks: null, reach: null })
     expect(scheduleSessionSide({ root } as never)).toBe(side)
     expect(scheduleSessionSide({ root: {} } as never)).not.toBe(side)
   })

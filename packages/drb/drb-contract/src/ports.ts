@@ -1,31 +1,51 @@
 import type { Asker, ResourceKind } from './resource.ts'
 import type { Recipient, Target, Wanted } from './subscriptions.ts'
-import type { Actor, DrbId, HandoffStanding, Instant, Json, TenantId } from './values.ts'
+import type { Selected, Selecting } from './attached.ts'
+import type { HeldMark } from './attachment.ts'
+import type {
+  Actor,
+  DrbId,
+  HandoffStanding,
+  Instant,
+  Json,
+  ResourceRef,
+  TenantId,
+} from './values.ts'
 
 /** What a port read. Anything but `read` means it is not known: it never means there is none. */
 export type PortRead<T> =
   | Readonly<{ kind: 'read'; value: T }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
-export type Consumer = Readonly<{ ref: string; idleSince: Instant | null }>
+export type Consumer = Readonly<{ ref: string; drb: DrbId; idleSince: Instant | null }>
 export type ConsumerLine = Readonly<{ line: string; head: string }>
-export type Selected =
-  | Readonly<{ kind: 'none'; emptied: boolean }>
-  | Readonly<{ kind: 'workspace'; workspace: string; instance: string }>
-  | Readonly<{ kind: 'drb'; drb: DrbId }>
-export const selectedDrb = (selected: Selected): DrbId | null =>
-  selected.kind === 'drb' ? selected.drb : null
-/** The consumers (sessions) whose selected resource is one of these DRBs now. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change. A consumer may hand its work on to another: `line` names the work, `head` is the one at it now. */
+export type ConsumerStands =
+  | Readonly<{ kind: 'absent' }>
+  | Readonly<{ kind: 'there'; archived: boolean; selected: Selected }>
+/** What a person let go of: one mark, by its identity, for one directory or all it keeps (null). */
+export type Freed = Readonly<{ mark: string; allows: string | null }>
+/** The consumers (sessions) whose selected resource is one of these DRBs now; `kept` are the DRBs that an archived one still selects, which uses none until it comes back. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change, whatever became of the target since; given what the asker saw, one that changed since is left as it is. What a person let go of is written down in the same commit. What it answers holds after a stop. A consumer may hand its work on to another: `line` names the work, `head` is the one at it now. */
 export interface Consumers {
-  using(tenant: TenantId, drbs: readonly DrbId[]): Promise<PortRead<readonly Consumer[]>>
+  using(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<readonly Consumer[]>>
+  kept(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<ReadonlySet<DrbId>>>
   select(
     asker: Asker,
     by: Actor,
     consumer: string,
-    drb: DrbId | null,
+    to: Selecting,
     request: string,
-  ): Promise<PortAnswer>
+    seen?: Selected,
+    frees?: readonly Freed[],
+  ): Promise<PortAnswer | Readonly<{ kind: 'changed' }>>
+  selectable(asker: Asker, ref: ResourceRef): Promise<PortRead<boolean>>
+  /** What keeps a consumer from writing now, by the same reckoning as the step it begins next; `over`: the directories asked after. */
+  held(
+    asker: Asker,
+    consumer: string,
+    over: readonly string[],
+  ): Promise<PortRead<readonly HeldMark[]>>
   selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>
+  stands(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerStands>>
   lineOf(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerLine>>
 }
 
@@ -65,7 +85,6 @@ export type CallOutcome =
   | Readonly<{ kind: 'called'; call: string; result: Json; value?: Json }>
   | Readonly<{ kind: 'refused'; reason: string; next?: string }>
   | Readonly<{ kind: 'unavailable'; reason: string }>
-  /** The call may have been made: `call` names it when that much is known. */
   | Readonly<{ kind: 'unknown'; call: string | null }>
 
 export type Calling = (
@@ -94,7 +113,6 @@ export type KindLookup =
   | Readonly<{ kind: 'registered'; resource: ResourceKind }>
   | Readonly<{ kind: 'absent' }>
 
-/** The point `drb.resources` as a tenant reads it now. */
 export interface ResourceKinds {
   lookup(name: string, tenant: TenantId): KindLookup
   list(tenant: TenantId): readonly Readonly<{ name: string; resource: ResourceKind }>[] | undefined

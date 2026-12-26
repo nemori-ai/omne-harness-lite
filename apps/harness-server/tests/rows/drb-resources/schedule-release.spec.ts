@@ -61,13 +61,21 @@ const PUBLICATION: AddedRow = {
 /** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  directory: true,
   reference: 'a test resource by its identity',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
   operations: async () => ({ state: 'unsupported', reason: 'files are worked with Files' }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
-    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
+    roots: [
+      {
+        directory: ref.identity,
+        name: ref.identity,
+        writable: true,
+        scope: { read: [ref.identity], write: [ref.identity] },
+      },
+    ],
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
