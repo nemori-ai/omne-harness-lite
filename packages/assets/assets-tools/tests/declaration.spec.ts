@@ -21,7 +21,7 @@ const MENU = [
   'Call with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.',
   'help {name?=help|categories|list|show|export|impact|publish|install|enable|disable|remove|result|settings|configure|clear-data, category?} - Read command usage. With publish and a category: the layout that category asks for.',
   'categories {} - List supported extension categories and how each one is authored.',
-  'list {category?, after?, limit?, available?, key?} - List extensions held by this tenant in one category. With available true: those that came with this deployment and are ready to install; key finds one by what it is for, such as a file ending.',
+  'list {category?, after?, limit?, available?, key?} - List extensions held by this tenant in one category. With available true: those that came with this deployment and are ready to install; key finds one by what it is for; a kind of file is written with its dot, such as .drawio.',
   'show {category, name} - Inspect one held extension: version, enabled state, origin, placements with in-effect status/reasons, and any stored data.',
   'export {category, name, dir} - Write the files of a held extension into a workspace directory for editing.',
   'impact {category, dir?, name?, change?=publish|enable|disable|remove} - Preview contribution changes before publish, enable, disable, or remove.',

@@ -96,8 +96,48 @@ describe('what came with the deployment', () => {
     )
   })
 
-  it('none for a key is said as that, with the two ways left, and no place on the web is named', async () => {
-    const text = await bound(world({ stock: stock([VIEW]).stock })).text('list', {
+  it.each(['excalidraw', '.Excalidraw', '结算流程.excalidraw'])(
+    'a key nothing is listed for, %s, is answered with all that is carried and the keys they are listed for',
+    async key => {
+      const s = stock([VIEW, { ...VAULT, standing: 'held' }])
+      const text = await bound(world({ stock: s.stock })).text('list', { available: true, key })
+      expect(text.split('\n')).toEqual([
+        'done OmneExtensions list',
+        `Nothing this deployment carries is listed for exactly ${key}. All that it carries is below; a key is written just as it stands there.`,
+        'excalidraw-view   看 Excalidraw 的图',
+        '    file-view.views .excalidraw   Excalidraw 画布',
+        "    brings code that runs in the person's client",
+        'obsidian-vault   按知识库看一个目录',
+        '    workspace.convention-view vault',
+        '    tool.entry-sources vault__',
+        "    brings code that runs in the person's client and on the server; uses workspace-files; connects to example.org",
+        'obsidian-vault is held already and enabled; show says whether it is in effect.',
+        'Install one with OmneExtensions install and its name.',
+        'When none of them does it, two ways are left: write one and publish it, or ask the person for one to publish. Say plainly that none was ready.',
+        'tree rev 7c1f.41',
+      ])
+      expect(s.asked).toEqual([key, undefined])
+    },
+  )
+
+  it('the help of list says how a kind of file is written as a key', async () => {
+    expect(await bound(world()).text('help', { name: 'list' })).toContain(
+      'key: Goes with available true. For a kind of file: its ending with the dot, such as .drawio.',
+    )
+  })
+
+  it('when the rest cannot be read, a key nothing is listed for is no answer that there is none', async () => {
+    const { stock: face } = stock([])
+    const find: PluginStock['find'] = async key =>
+      key === undefined ? { kind: 'unavailable' } : face.find(key)
+    const s = bound(world({ stock: { ...face, find } }))
+    expect(await s.failure('list', { available: true, key: 'excalidraw' })).toContain(
+      'what this deployment carries cannot be read now',
+    )
+  })
+
+  it('none carried at all is said as that, with the two ways left, and no place on the web is named', async () => {
+    const text = await bound(world({ stock: stock([]).stock })).text('list', {
       available: true,
       key: '.drawio',
     })

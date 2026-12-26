@@ -125,7 +125,8 @@ it(
       expect((await stocked('.excalidraw'))[0]?.standing).toBe('held')
       expect(readdirSync(join(base, 'project'))).toEqual(['结算流程.excalidraw'])
       const none = await ask([extensions('list', { available: true, key: '.drawio' })])
-      expect(none).toContain('carries no plugin for .drawio that this tenant could install')
+      expect(none).toContain('Nothing this deployment carries is listed for exactly .drawio')
+      expect(none).toContain('file-view.views .excalidraw   Excalidraw 画布')
     })
     expect(exitCode).toBe(0)
   },

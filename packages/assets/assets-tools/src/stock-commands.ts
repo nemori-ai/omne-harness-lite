@@ -62,10 +62,13 @@ const HELD_AS: Readonly<Record<Exclude<StockedPlugin['standing'], 'absent'>, str
   other: 'is held in another version; install with replace true takes the version carried here',
 }
 
+const INSTALL_ONE = `Install one with ${TOOL} install and its name.`
 const NONE_LEFT = [
   'It carries nothing else, and this tool knows of no other place to get one.',
   'Two ways are left: write one and publish it, or ask the person for one to publish. Say plainly that none was ready.',
 ]
+const NONE_FITS =
+  'When none of them does it, two ways are left: write one and publish it, or ask the person for one to publish. Say plainly that none was ready.'
 
 /** What the deployment carries and this tenant does not hold, found by what it is for. */
 export const listStocked: Handler<'list'> = async (ready, { category, after, limit, key }) => {
@@ -81,21 +84,25 @@ export const listStocked: Handler<'list'> = async (ready, { category, after, lim
       after ?? limit,
       'leave it out with available: all of them are listed',
     )
-  const read = await settle(() => ready.source.stock?.()?.find(key))
+  const find = (by?: string) => settle(() => ready.source.stock?.()?.find(by))
+  const exact = await find(key)
+  const isMissed = key !== undefined && exact?.kind === 'read' && exact.plugins.length === 0
+  const read = isMissed ? await find() : exact
   if (read === undefined) return silent(AWAY)
   if (read.kind !== 'read') return read.kind === 'denied' ? denied() : silent(AWAY)
   const free = read.plugins.filter(({ standing }) => standing === 'absent')
   const held = read.plugins.flatMap(({ name, standing }) =>
     standing === 'absent' ? [] : [`${name} ${HELD_AS[standing]}.`],
   )
+  if (isMissed && read.plugins.length > 0) {
+    const head = `Nothing this deployment carries is listed for exactly ${key}. All that it carries is below; a key is written just as it stands there.`
+    const install = free.length > 0 ? [INSTALL_ONE] : []
+    const lines = [head, ...read.plugins.flatMap(stockedLines), ...held, ...install, NONE_FITS]
+    return done('list', lines, revisionOf(ready))
+  }
   const asked = key === undefined ? '' : ` for ${key}`
   const head = `This deployment carries ${free.length === 0 ? 'no plugin' : `${String(free.length)} ${free.length === 1 ? 'plugin' : 'plugins'}`}${asked} that this tenant could install.`
-  const next =
-    free.length > 0
-      ? [`Install one with ${TOOL} install and its name.`]
-      : held.length === 0
-        ? NONE_LEFT
-        : []
+  const next = free.length > 0 ? [INSTALL_ONE] : held.length === 0 ? NONE_LEFT : []
   return done('list', [head, ...free.flatMap(stockedLines), ...held, ...next], revisionOf(ready))
 }
 

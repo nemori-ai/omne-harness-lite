@@ -65,6 +65,9 @@ export const BRINGS = ['source', 'code', 'data'] as const
 export type Brings = (typeof BRINGS)[number]
 const brings = z.enum(BRINGS).optional()
 
+const KEY =
+  'Goes with available true. For a kind of file: its ending with the dot, such as .drawio. For anything else: the key as list shows it.'
+
 const shapes = {
   help: z.strictObject({
     name: z.enum(extensionsCommandNames).optional(),
@@ -122,7 +125,7 @@ export type ArgumentsOf<K extends ExtensionsCommandName> = Extract<
 export const extensionsSummaries: Readonly<Record<ExtensionsCommandName, string>> = {
   help: 'Read command usage. With publish and a category: the layout that category asks for.',
   categories: 'List supported extension categories and how each one is authored.',
-  list: 'List extensions held by this tenant in one category. With available true: those that came with this deployment and are ready to install; key finds one by what it is for, such as a file ending.',
+  list: 'List extensions held by this tenant in one category. With available true: those that came with this deployment and are ready to install; key finds one by what it is for; a kind of file is written with its dot, such as .drawio.',
   show: 'Inspect one held extension: version, enabled state, origin, placements with in-effect status/reasons, and any stored data.',
   export: 'Write the files of a held extension into a workspace directory for editing.',
   impact: 'Preview contribution changes before publish, enable, disable, or remove.',
@@ -143,7 +146,8 @@ export const extensionsSummaries: Readonly<Record<ExtensionsCommandName, string>
 export function extensionsContract(command: ExtensionsCommandName): ParameterContract {
   const document = z.toJSONSchema(shapes[command])
   const { $schema: _dialect, ...schema } = document as Record<string, unknown>
-  return { schema: tree(schema), vocabulary, descriptions: [] }
+  const descriptions = command === 'list' ? [{ path: 'key', text: KEY }] : []
+  return { schema: tree(schema), vocabulary, descriptions }
 }
 
 const strictJson = createDefaultParameterCodec(limits)
