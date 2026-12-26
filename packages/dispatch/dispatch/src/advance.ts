@@ -143,7 +143,7 @@ export function createAdvance(deps: AdvanceDependencies) {
   }
 
   /** Takes one step after another while each one changes the dispatch, and stops at the first that does not. */
-  return async function advance(tenant: TenantId, id: DispatchId): Promise<void> {
+  async function drive(tenant: TenantId, id: DispatchId): Promise<void> {
     let before: string | null = null
     for (;;) {
       const known = await current(tenant, id)
@@ -152,5 +152,29 @@ export function createAdvance(deps: AdvanceDependencies) {
       before = stamp
       await stepOf(known)
     }
+  }
+
+  const driven = new Map<DispatchId, { again: boolean; done: Promise<void> }>()
+
+  /** One drive of a dispatch at a time: a step is slow, and two at once would do it twice. Asked while one goes on, that one looks once more. */
+  return function advance(tenant: TenantId, id: DispatchId): Promise<void> {
+    const going = driven.get(id)
+    if (going !== undefined) {
+      going.again = true
+      return going.done
+    }
+    const own = { again: true, done: Promise.resolve() }
+    driven.set(id, own)
+    own.done = (async () => {
+      try {
+        while (own.again) {
+          own.again = false
+          await drive(tenant, id)
+        }
+      } finally {
+        driven.delete(id)
+      }
+    })()
+    return own.done
   }
 }
