@@ -15,7 +15,12 @@ import { expect, it, onTestFinished } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
 import { cliOk, files, plannedModel, planner } from '../../support/planned-model.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
-import { onReleaseTree, pollUntil, type ReleaseTree } from '../../support/release-tree.ts'
+import {
+  historyOf,
+  onReleaseTree,
+  pollUntil,
+  type ReleaseTree,
+} from '../../support/release-tree.ts'
 import {
   drbOfWorkspaces,
   registeredProject,
@@ -200,6 +205,28 @@ it(
       expect(
         await locate(session, { source: 'workspace', identity: identityOf(blog, 'coupon.md') }),
       ).toEqual(nowhere)
+
+      const pointing = (...refs: readonly string[]) =>
+        tree.cli([
+          'send-input',
+          '--session',
+          session,
+          '--text',
+          'REF-WORDS',
+          ...refs.flatMap(ref => ['--ref', ref]),
+        ])
+      const sent = await pointing(`${join(docs.directory, 'cart.ts')}:1`, shop.directory)
+      expect(sent.status, sent.stderr).toBe(0)
+      const kept = (await historyOf(tree, session)).findLast(({ kind }) => kind === 'message.user')
+      const told = JSON.stringify(kept?.payload)
+      expect(told).toContain(join(docs.directory, 'cart.ts'))
+      expect(told).toContain('第 1 到 1 行')
+      expect(told).toContain('主工作区')
+      const refused = await pointing(join(blog.directory, 'cart-blog.ts'))
+      expect([refused.status, refused.stderr]).toEqual([
+        3,
+        expect.stringContaining('cart-blog.ts') as string,
+      ])
 
       await select(docs)
       const left = (await all(session, 'cart')).map(({ identity }) => identity)
