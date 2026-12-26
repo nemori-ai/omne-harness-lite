@@ -1,6 +1,5 @@
 import type { Access } from '@omne-harness/legal-identity'
 import {
-  CODE_CONVENTION,
   CONVENTION_BOUNDS,
   conventionStanding,
   declarationOver,
@@ -89,7 +88,7 @@ export function createLooking<P>({
           ? [{ convention, interpretation, from: { plugin, version } }]
           : [],
     )
-    return [...here, ...offered].filter(({ convention }) => convention !== CODE_CONVENTION)
+    return [...here, ...offered]
   }
 
   async function looksLike(root: Root, path: RelativePath, { interpretation }: Candidate) {

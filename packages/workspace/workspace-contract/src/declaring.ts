@@ -1,5 +1,5 @@
 import { createScanner, type Node } from 'jsonc-parser'
-import { conventionsIn, type ConventionName } from './conventions.ts'
+import { conventionsIn, type ConventionName, type WrittenConventions } from './conventions.ts'
 import type { DeclareAsked, SettingsFile } from './convention-service.ts'
 import type { RelativePath } from './files.ts'
 import {
@@ -24,8 +24,24 @@ const STEP = '  '
 type Laid = Readonly<{ text: string; start: number; eol: string }>
 type Splice = Readonly<{ at: number; to: number; put: string }>
 
-const lineIndent = ({ text }: Laid, offset: number): string =>
-  /^[ \t]*/u.exec(text.slice(text.lastIndexOf('\n', offset - 1) + 1))?.[0] ?? ''
+const isBlank = (sign: string | undefined): boolean => sign === ' ' || sign === '\t'
+
+function blanksBefore(text: string, at: number): number {
+  let from = at
+  while (isBlank(text[from - 1])) from -= 1
+  return from
+}
+
+function blanksBehind(text: string, at: number): number {
+  let to = at
+  while (isBlank(text[to])) to += 1
+  return to
+}
+
+function lineIndent({ text }: Laid, offset: number): string {
+  const begins = text.lastIndexOf('\n', offset) + 1
+  return text.slice(begins, blanksBehind(text, begins))
+}
 
 const property = (name: string, value: string): string => `${JSON.stringify(name)}: ${value}`
 
@@ -42,7 +58,6 @@ function behind({ text }: Laid, ends: number): Readonly<{ comma: boolean; at: nu
       case SPACE:
         continue
       case LINE_BREAK:
-        if (found.comma) return found
         isSameLine = false
         continue
       case LINE_COMMENT:
@@ -79,7 +94,7 @@ function appended(
   const ends = begins + last.length
   const { comma, at } = behind(laid, ends)
   if (!isInLines) {
-    const gap = /[ \t]*$/u.exec(text.slice(open + 1, begins))?.[0] ?? ''
+    const gap = text.slice(blanksBefore(text, begins), begins)
     return [{ at, to: at, put: `${comma ? '' : ','}${gap}${put(null)}` }]
   }
   const indent = lineIndent(laid, begins)
@@ -106,7 +121,6 @@ function withConvention(
 ): string {
   const said = JSON.stringify(convention)
   if (text === null) return `${JSON.stringify({ [SECTION]: { [path]: convention } }, null, STEP)}\n`
-  if (conventionsIn(text).get(path) === convention) return text
   const { start, root } = settingsTree(text)
   const laid = { text, start, eol: /\r?\n/u.exec(text)?.[0] ?? '\n' }
   const section = valueAt(root, SECTION)
@@ -132,7 +146,7 @@ function withConvention(
 
 type Range = Readonly<{ at: number; to: number }>
 
-function commaAfter({ text }: Laid, ends: number): number | null {
+function commaAfter(text: string, ends: number): number | null {
   const scanner = createScanner(text, true)
   scanner.setPosition(ends)
   const kind: number = scanner.scan()
@@ -140,24 +154,17 @@ function commaAfter({ text }: Laid, ends: number): number | null {
 }
 
 /** A property and its comma, and the line they had to themselves. What else stands there, a comment, stays. */
-function takenOut({ text }: Laid, { at: begins, to: ends }: Range, comma: number | null): Range {
-  const isJoined = comma !== null && /^\s*$/u.test(text.slice(ends, comma))
-  const last = isJoined ? comma + 1 : ends
-  const lead = /(\r?\n)?[ \t]*$/u.exec(text.slice(0, begins))
-  const hasLineBefore = lead?.[1] !== undefined
-  const next = last + (/^[ \t]*/u.exec(text.slice(last))?.[0].length ?? 0)
-  const isLineEnd = next === text.length || /^\r?\n/u.test(text.slice(next))
-  if (hasLineBefore && isLineEnd) return { at: lead?.index ?? begins, to: next }
-  const isLast = isLineEnd || text[next] === '}'
-  return isLast && !hasLineBefore
-    ? { at: lead?.index ?? begins, to: last }
-    : { at: begins, to: next }
+function takenOut(text: string, { at: begins, to: ends }: Range, comma: number | null): Range {
+  const isJoined = comma !== null && text.slice(ends, comma).trim() === ''
+  const to = blanksBehind(text, isJoined ? comma + 1 : ends)
+  const line = blanksBefore(text, begins)
+  const isLine = text[line - 1] === '\n' && /^\r?\n/u.test(text.slice(to))
+  if (!isLine) return { at: begins, to }
+  return { at: text[line - 2] === '\r' ? line - 2 : line - 1, to }
 }
 
 function withoutConvention(text: string, path: RelativePath): string {
-  if (!conventionsIn(text).has(path)) return text
   const { start, root } = settingsTree(text)
-  const laid = { text, start, eol: '' }
   const ranges: Range[] = []
   let stays: number | null = null
   for (const each of valueAt(root, SECTION)?.children ?? []) {
@@ -166,10 +173,10 @@ function withoutConvention(text: string, path: RelativePath): string {
       stays = range.to
       continue
     }
-    const comma = commaAfter(laid, range.to)
-    ranges.push(takenOut(laid, range, comma))
+    const comma = commaAfter(text, range.to)
+    ranges.push(takenOut(text, range, comma))
     if (comma !== null) ranges.push({ at: comma, to: comma + 1 })
-    const before = comma === null && stays !== null ? commaAfter(laid, stays) : null
+    const before = comma === null && stays !== null ? commaAfter(text, stays) : null
     if (before !== null) ranges.push({ at: before, to: before + 1 })
   }
   let kept = ''
@@ -197,10 +204,11 @@ export function editedSettings(text: string | null, edit: DeclarationEdit): stri
   return isSaying(next, said) ? next : null
 }
 
-function isSaying(text: string, said: ReadonlyMap<RelativePath, ConventionName | null>): boolean {
+const textOf = (said: WrittenConventions): string => JSON.stringify([...said].toSorted())
+
+function isSaying(text: string, said: WrittenConventions): boolean {
   try {
-    const now = conventionsIn(text)
-    return now.size === said.size && [...said].every(([path, each]) => now.get(path) === each)
+    return textOf(conventionsIn(text)) === textOf(said)
   } catch (error) {
     if (error instanceof NotSettings) return false
     throw error

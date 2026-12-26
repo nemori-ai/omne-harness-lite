@@ -2,7 +2,6 @@ import type { Access } from '@omne-harness/legal-identity'
 import {
   declaringStep,
   editedSettings,
-  pathSegments,
   type DeclareAnswer,
   type DeclareAsked,
   type DeclareFate,
@@ -57,15 +56,14 @@ const DECLARED = { kind: 'declared' } as const
 
 const partOf = ({ id, atMs }: WriteName, part: string): WriteName => ({ id: `${id}/${part}`, atMs })
 export const not = (why: NotDeclaredReason): NotDeclared => ({ kind: 'not-declared', why })
-const directoryOf = (path: RelativePath) => pathSegments(path).slice(0, -1).join('/')
 
 /** What the writes of one declaration put away. A conflict may have: what came in between was taken back out. */
 class PutAway {
   readonly #kept = new Map<string, KeptAside>()
 
-  saw(end: WriteAnswer | null): void {
+  saw(end: WriteAnswer): void {
     for (const what of ['overwritten', 'leftover'] as const) {
-      const id = (end as Readonly<Partial<Record<typeof what, string | null>>> | null)?.[what]
+      const id = (end as Readonly<Partial<Record<typeof what, string | null>>>)[what]
       if (typeof id === 'string') this.#kept.set(id, { what, id })
     }
   }
@@ -161,7 +159,7 @@ export function createDeclarationWriting<P>({
   ): Promise<Tried> {
     const { access, at, name } = declaring
     if (over === 'absent') {
-      const directory = { ...at, path: directoryOf(file) }
+      const directory = { ...at, path: file.slice(0, file.indexOf('/')) }
       const made = await writes.write(access, directory, partOf(name, 'directory'), {
         kind: 'make-directory',
       })

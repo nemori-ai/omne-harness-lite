@@ -35,11 +35,58 @@ const declared = (
 it.each(['code', 'obsidian-vault', 'a', 'x1-'])('%j names a convention', name => {
   expect(conventionName(name)).toBe(name)
 })
-it.each(['', 'Code', '1a', '-a', 'a_b', 'a b', 'a\n', null, 3])('%j names none', name => {
-  expect(conventionName(name)).toBeNull()
-})
+it.each(['', 'Code', '1a', '-a', 'a_b', 'a b', 'a\n', null, 3, true, ['code']])(
+  '%j names none',
+  name => {
+    expect(conventionName(name)).toBeNull()
+  },
+)
 
 describe('what two files declare', () => {
+  it('tells of them by their paths, whatever their order in the files', () => {
+    const shared = said({ docs: 'code', b: 'code', '.': 'code' })
+    const read = readDeclarations({ shared, local: said({ a: 'code' }) })
+    expect(read.kind === 'read' && read.declared.map(({ path }) => path)).toEqual([
+      '.',
+      'a',
+      'b',
+      'docs',
+    ])
+  })
+
+  it.each([
+    ['a word', '"code"'],
+    ['a number', '3'],
+    ['a list', '["code"]'],
+  ])('has none that can be read where conventions is %s', (_name, conventions) => {
+    expect(readDeclarations({ shared: `{"conventions":${conventions}}`, local: null })).toEqual({
+      kind: 'unreadable',
+      file: SHARED,
+      reason: 'conventions is not an object',
+    })
+  })
+
+  it.each([
+    ['the third line', '{\n"a": 1,\n"b" 2\n}', 'ColonExpected in line 3'],
+    ['the start of a line, behind a mark', '\uFEFF{"a": 1,\n2}', 'PropertyNameExpected in line 2'],
+    ['nowhere: there is nothing', '', 'ValueExpected in line 1'],
+    ['no object', '[]', 'it is not an object'],
+    [
+      'more than a hundred levels',
+      `{"x":${'['.repeat(100)}${']'.repeat(100)}}`,
+      'it goes more than 100 levels deep',
+    ],
+  ])('says where it cannot be read: %s', (_name, shared, reason) => {
+    expect(readDeclarations({ shared, local: null })).toMatchObject({ reason })
+  })
+
+  it('reads a hundred levels, and any number beside each other', () => {
+    const deep = `{"x":${'['.repeat(99)}${']'.repeat(99)}}`
+    const wide = `{"x":[${'[],{},'.repeat(200)}0]}`
+    for (const shared of [deep, wide])
+      expect(readDeclarations({ shared, local: null }).kind).toBe('read')
+  })
+
   it('takes what is written locally before what is shared, path by path, and null takes it back', () => {
     const shared = said({ '.': 'code', docs: 'obsidian-vault', 'docs/files': 'file-drive' })
     expect(readDeclarations({ shared, local: null })).toEqual({

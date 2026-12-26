@@ -86,13 +86,11 @@ function valueOf(node: Node): unknown {
   return node.type === 'array' ? (node.children ?? []).map(valueOf) : node.value
 }
 
-const isObject = (value: unknown): value is Written =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
 export function sectionIn(text: string, name: string): Written {
   const section = (valueOf(settingsTree(text).root) as Written)[name] ?? {}
-  if (!isObject(section)) throw new NotSettings(`${name} is not an object`)
-  return section
+  if (typeof section !== 'object' || Array.isArray(section))
+    throw new NotSettings(`${name} is not an object`)
+  return section as Written
 }
 
 /** One file that cannot be read makes both unreadable: neither stands in for the other. */

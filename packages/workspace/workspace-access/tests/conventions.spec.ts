@@ -45,6 +45,7 @@ it('tells what is declared and what a directory looks like, and nothing of what 
       directories: [
         here({ kind: 'in-effect', convention, isThere: true, interpretation }),
         here({ kind: 'not-installed', convention, isThere: true }, stocked),
+        here({ kind: 'not-installed', convention, isThere: false }),
         here({ kind: 'conflict', convention, by: ['a', 'b'] }),
         here({ kind: 'uninterpreted', convention, reason: 'undeclared' }),
       ],
@@ -65,6 +66,7 @@ it('tells what is declared and what a directory looks like, and nothing of what 
         directories: [
           { kind: 'in-effect', isThere: true, title },
           { kind: 'not-installed', isThere: true, stocked: { ...from, title, standing: 'absent' } },
+          { kind: 'not-installed', isThere: false, stocked: null },
           { kind: 'conflict', by: ['a', 'b'] },
           { kind: 'uninterpreted', reason: 'undeclared' },
         ].map(standing => ({ path, convention, writtenIn: 'local', standing })),
@@ -165,6 +167,15 @@ it.each<readonly [DeclareFate, object]>([
   const w = world()
   w.said.fate = fate
   expect(await w.call('query-declare-convention', declaration)).toEqual(answer)
+  expect(w.said.asked).toEqual([
+    [
+      'fate',
+      expect.anything(),
+      expect.objectContaining({ instance: AT.instance, path: 'docs' }),
+      declaration.operation,
+      { act: 'follow', convention, into: 'shared', install: from },
+    ],
+  ])
 })
 
 it('refuses a name that is none before the domain is asked, and never takes a throw for an answer', async () => {
@@ -209,10 +220,20 @@ it.each([
   expect(w.said.asked).toEqual([])
 })
 
+it('tells nothing of a workspace that the one who asks may not see', async () => {
+  const w = world()
+  w.said.read = { kind: 'not-permitted' }
+  expect(await w.call('read-conventions', { ...AT, lookedAt: [] })).toEqual({ outcome: 'denied' })
+})
+
 it('refuses more directories than it looks at, and leaves out none of them in silence', async () => {
   const w = world()
-  const lookedAt = Array.from({ length: 201 }, (_, each) => `d${String(each)}`)
-  expect(await w.call('read-conventions', { ...AT, lookedAt })).toEqual({
+  const lookedAt = Array.from({ length: 200 }, (_, each) => `d${String(each)}`)
+  expect(await w.call('read-conventions', { ...AT, lookedAt })).toMatchObject({
+    outcome: 'succeeded',
+  })
+  w.said.asked = []
+  expect(await w.call('read-conventions', { ...AT, lookedAt: [...lookedAt, '.'] })).toEqual({
     outcome: 'invalid',
     body: { reason: 'too-many' },
   })

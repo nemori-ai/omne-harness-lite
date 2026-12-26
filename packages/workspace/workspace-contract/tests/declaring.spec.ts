@@ -27,6 +27,11 @@ const declaredIn = (shared: string): Readonly<Record<string, string>> => {
 describe('the text once a directory is declared', () => {
   it.each([
     ['no file', null, '{\n  "conventions": {\n    "docs": "obsidian-vault"\n  }\n}\n'],
+    [
+      'one line without an end',
+      '{}',
+      '{\n  "conventions": {\n    "docs": "obsidian-vault"\n  }\n}',
+    ],
     ['an empty object', '{}\n', '{\n  "conventions": {\n    "docs": "obsidian-vault"\n  }\n}\n'],
     [
       'another section, its order and its last line',
@@ -64,12 +69,44 @@ describe('the text once a directory is declared', () => {
       '{\n  "conventions": {\n    ".": "code",\n    "docs": "obsidian-vault",\n  },\n}\n',
     ],
     [
+      'a comma, and a comment on the line after it',
+      '{\n  "conventions": {\n    ".": "code",\n    // the rest\n  }\n}\n',
+      '{\n  "conventions": {\n    ".": "code",\n    "docs": "obsidian-vault",\n    // the rest\n  }\n}\n',
+    ],
+    [
+      'no comma, and a comment on the line after it',
+      '{\n  "conventions": {\n    ".": "code"\n    // the rest\n  }\n}\n',
+      '{\n  "conventions": {\n    ".": "code",\n    "docs": "obsidian-vault"\n    // the rest\n  }\n}\n',
+    ],
+    [
+      'a comma on a line of its own, with a comment behind it',
+      '{\n  "conventions": {\n    ".": "code"\n    , // ours\n  }\n}\n',
+      '{\n  "conventions": {\n    ".": "code"\n    , // ours\n    "docs": "obsidian-vault",\n  }\n}\n',
+    ],
+    [
+      'two spaces between those in a line',
+      '{"conventions": {  ".": "code"}}',
+      '{"conventions": {  ".": "code",  "docs": "obsidian-vault"}}',
+    ],
+    [
+      'an object that opens a line further in',
+      '{\n    "conventions": {}\n}\n',
+      '{\n    "conventions": {\n      "docs": "obsidian-vault"\n    }\n}\n',
+    ],
+    [
       'a section that is null',
       '{\n  "conventions": null\n}\n',
       '{\n  "conventions": {\n    "docs": "obsidian-vault"\n  }\n}\n',
     ],
   ])('from %s', (_name, before, after) => {
     expect(declare(before)).toBe(after)
+  })
+
+  it('takes a name that is a number, which reads before all others', () => {
+    const edit = { file: 'shared', path: relativePath('3')!, kind: 'write', said: VAULT } as const
+    expect(editedSettings('{"conventions":{"b":"code","7":"code"}}', edit)).toBe(
+      '{"conventions":{"b":"code","7":"code","3": "obsidian-vault"}}',
+    )
   })
 
   it('is the same text when it said so already', () => {
@@ -83,9 +120,16 @@ describe('the text once a directory is declared', () => {
     '{"conventions":[]}',
     '{"conventions":{"../x":"code"}}',
     '{"conventions":{"a":1}}',
-    '['.repeat(100_000),
-    `{"x":${'['.repeat(100_000)}${']'.repeat(100_000)}}`,
   ])('is not made from %s, which cannot be read', text => {
+    expectNoSettings(text)
+  })
+
+  it('is not made from what is nested deeper than anything that reads it has room for', () => {
+    expectNoSettings('['.repeat(100_000))
+    expectNoSettings(`{"x":${'['.repeat(100_000)}${']'.repeat(100_000)}}`)
+  })
+
+  function expectNoSettings(text: string): void {
     let thrown: unknown
     try {
       declare(text)
@@ -93,7 +137,7 @@ describe('the text once a directory is declared', () => {
       thrown = error
     }
     expect(isNotSettings(thrown)).toBe(true)
-  })
+  }
 })
 
 describe('the text once nothing is said of the directory any more', () => {
@@ -128,6 +172,26 @@ describe('the text once nothing is said of the directory any more', () => {
       'one with a comment behind it, which stays',
       '{"conventions": {\n  "docs": "x", // ours\n  ".": "code"\n}}',
       '{"conventions": {\n  // ours\n  ".": "code"\n}}',
+    ],
+    [
+      'one whose comma stands apart from it',
+      '{"conventions": {\n  "docs": "x" ,\n  ".": "code"\n}}',
+      '{"conventions": {\n  ".": "code"\n}}',
+    ],
+    [
+      'one with a comment before its comma, which stays',
+      '{"conventions": { "docs": "x" /* ours */, ".": "code" }}',
+      '{"conventions": { /* ours */ ".": "code" }}',
+    ],
+    [
+      'one before the bracket on its line',
+      '{"conventions": {\n  ".": "code",\n  "docs": "x" }}',
+      '{"conventions": {\n  ".": "code"\n  }}',
+    ],
+    [
+      'one behind the bracket on its line',
+      '{"conventions": { "docs": "x",\n  ".": "code"\n}}',
+      '{"conventions": { \n  ".": "code"\n}}',
     ],
     [
       'one said twice',
@@ -189,6 +253,14 @@ describe('the one entry to change', () => {
       ['local', local],
     ] as const)
       isStep(step({ act: 'withdraw', into }), told === 'vault' ? out(into) : SAID)
+  })
+
+  it('is in a file that is not there yet, too', () => {
+    const none = { shared: null, local: null }
+    const asked = { act: 'follow', into: 'shared', convention: VAULT } as const
+    expect(declaringStep(none, DOCS, asked)).toMatchObject(write('shared'))
+    expect(declaringStep(none, DOCS, { ...asked, act: 'withdraw' })).toEqual({ kind: 'said' })
+    expect(takeOut(null)).toBe('{}')
   })
 
   it('is none while one of the two cannot be read', () => {

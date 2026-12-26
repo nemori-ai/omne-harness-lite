@@ -73,7 +73,8 @@ describe('what is declared', () => {
 
   it('names the plugin that would interpret it, while nothing here does', async () => {
     const shop = world(declared)
-    shop.inStock([STOCKED])
+    const drive = { ...STOCKED, plugin: 'file-drive', convention: 'file-drive' as never }
+    shop.inStock([drive, STOCKED])
     expect(await directories(shop)).toMatchObject([{ stocked: STOCKED }, { stocked: STOCKED }])
     shop.place(VAULT, one)
     expect(await directories(shop)).toMatchObject([{ stocked: null }, { stocked: null }])
@@ -98,6 +99,17 @@ describe('what is declared', () => {
     expect(await here(shop, 'docs')).toEqual({
       kind: 'read',
       declared: { kind: 'unreadable', file: LOCAL, reason: expect.any(String) },
+      proposed: [],
+    })
+  })
+
+  it('is not read from what is no text', async () => {
+    const shop = world(NOTES)
+    shop.inStock([STOCKED])
+    shop.put(SHARED, new Uint8Array([0xff]))
+    expect(await here(shop, 'docs')).toEqual({
+      kind: 'read',
+      declared: { kind: 'unreadable', file: SHARED, reason: 'it is not UTF-8' },
       proposed: [],
     })
   })
@@ -174,6 +186,33 @@ describe('what a directory looks like', () => {
     expect((await here(shop, 'docs')).proposed).toHaveLength(count)
   })
 
+  it('is not said while the point cannot be read, nor of a directory that cannot be looked into', async () => {
+    const shop = world(NOTES)
+    shop.place(VAULT, one)
+    shop.looking(() => {
+      throw new Error('down')
+    })
+    expect((await here(shop, 'docs')).proposed).toEqual([])
+    shop.looking(null)
+    shop.unreadPoint()
+    expect((await here(shop, 'docs')).proposed).toEqual([])
+  })
+
+  it('of a convention without signs is nothing', async () => {
+    const shop = world(NOTES)
+    shop.place(VAULT, { kind: 'one', interpretation: { title: '库', says: '' } })
+    expect((await here(shop, 'docs', '.')).proposed).toEqual([])
+  })
+
+  it('goes on by what is installed while the stock does not answer', async () => {
+    const shop = world({ ...NOTES, [SHARED]: said({ src: VAULT }) })
+    shop.place(VAULT, one)
+    shop.inStock(() => {
+      throw new Error('down')
+    })
+    expect((await here(shop, 'docs')).proposed).toHaveLength(1)
+  })
+
   it('goes on by what is installed while the stock cannot be read', async () => {
     const shop = world(NOTES)
     shop.place(VAULT, one)
@@ -181,9 +220,12 @@ describe('what a directory looks like', () => {
     expect((await here(shop, 'docs')).proposed).toHaveLength(1)
   })
 
-  it('takes no sign that would lead out of the directory', async () => {
-    const shop = world(NOTES)
+  it('takes no sign that would lead out of the directory, or further in', async () => {
     const signs = ['../src', 'a/b', '', '.', '..']
+    const shop = world({
+      ...NOTES,
+      ...Object.fromEntries(signs.map(sign => [`docs/${sign}`, 'there'])),
+    })
     const odd: StockedConvention = { ...STOCKED, interpretation: { ...vault, signs } }
     shop.inStock([odd])
     expect((await here(shop, 'docs')).proposed).toEqual([])

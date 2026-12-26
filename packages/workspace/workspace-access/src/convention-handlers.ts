@@ -7,7 +7,6 @@ import {
   type ConventionsHere,
   type DeclareAnswer,
   type DeclareAsked,
-  type NotDeclaredReason,
 } from '@omne-harness/workspace-contract'
 import type {
   WorkspaceConventionHereBody,
@@ -85,36 +84,16 @@ const hereOf = ({ declared, proposed }: ConventionsHere): WorkspaceConventionsBo
   })),
 })
 
-type Asked = Readonly<{ kind: 'asked'; asked: DeclareAsked } | { kind: 'odd'; reason: string }>
-
-/** Only what is to be followed may need a plugin first, and only this machine can be left out. */
-function askedOf({ act, convention: text, into, install }: DeclarationBody): Asked {
+/** Or why it cannot be asked: only what is to be followed may need a plugin first, and only this machine can be left out. */
+function askedOf({ act, convention: text, into, install }: DeclarationBody): DeclareAsked | string {
   const convention = conventionName(text)
-  if (convention === null) return { kind: 'odd', reason: 'not-a-convention' }
-  if (act === 'follow') return { kind: 'asked', asked: { act, convention, into, install } }
-  if (install !== null || (act === 'not-here' && into !== 'local'))
-    return { kind: 'odd', reason: 'bad-request' }
-  return {
-    kind: 'asked',
-    asked:
-      act === 'withdraw'
-        ? { act, convention, into, install }
-        : { act, convention, into: 'local', install },
-  }
+  if (convention === null) return 'not-a-convention'
+  if ((act !== 'follow' && install !== null) || (act === 'not-here' && into !== 'local'))
+    return 'bad-request'
+  return { act, convention, into, install } as DeclareAsked
 }
 
 const notCommitted = <B>(body: B) => ({ outcome: 'not-committed', body }) as const
-
-function because(why: NotDeclaredReason) {
-  switch (why.kind) {
-    case 'conflict':
-    case 'overridden':
-    case 'unavailable':
-      return { kind: why.kind }
-    default:
-      return why
-  }
-}
 
 function declaredOf(answer: DeclareAnswer) {
   switch (answer.kind) {
@@ -133,7 +112,7 @@ function declaredOf(answer: DeclareAnswer) {
       return notCommitted({
         why: 'not-declared',
         isInstalled: answer.isInstalled,
-        because: because(answer.why),
+        because: answer.why,
         aside: [...answer.aside],
       } as const)
     case 'forgotten':
@@ -167,12 +146,10 @@ export function createConventionHandlers(input: WorkspaceContributionInput): Han
       const ready = await prepareInstance(input, call.principal, body)
       if (ready.outcome !== null) return ready
       const asked = askedOf(body)
-      if (asked.kind === 'odd') return invalid(asked.reason)
+      if (typeof asked === 'string') return invalid(asked)
       try {
         const at = { ...ready.at, path: body.path }
-        return declaredOf(
-          await ready.conventions.declare(ready.caller, at, body.operation, asked.asked),
-        )
+        return declaredOf(await ready.conventions.declare(ready.caller, at, body.operation, asked))
       } catch {
         return UNKNOWN
       }
@@ -182,10 +159,10 @@ export function createConventionHandlers(input: WorkspaceContributionInput): Han
       const ready = await prepareInstance(input, call.principal, body)
       if (ready.outcome !== null) return ready
       const asked = askedOf(body)
-      if (asked.kind === 'odd') return invalid(asked.reason)
+      if (typeof asked === 'string') return invalid(asked)
       try {
         const at = { ...ready.at, path: body.path }
-        const fate = await ready.conventions.fate(ready.caller, at, body.operation, asked.asked)
+        const fate = await ready.conventions.fate(ready.caller, at, body.operation, asked)
         switch (fate.kind) {
           case 'unknown':
             return { outcome: 'succeeded', body: fate }

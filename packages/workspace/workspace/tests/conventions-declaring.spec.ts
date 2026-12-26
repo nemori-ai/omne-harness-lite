@@ -421,3 +421,176 @@ describe('when a plugin has to be installed first', () => {
     expect(shop.installs).toHaveLength(1)
   })
 })
+
+describe('when it cannot be done', () => {
+  const failing = (): never => {
+    throw new Error('down')
+  }
+  const whyOf = async (shop: World, over: Partial<Follow> = {}) => {
+    const answer = await declare(shop, over)
+    if (answer.kind !== 'not-declared') throw new Error(JSON.stringify(answer))
+    return answer
+  }
+  const UNAVAILABLE = { kind: 'unavailable', diagnostic: 'contents' } as const
+
+  it.each<readonly [string, Parameters<World['answering']>[0], object]>([
+    [
+      'another volume',
+      () => ({ kind: 'refused', reason: 'other-volume' }),
+      { kind: 'refused', reason: 'other-volume' },
+    ],
+    [
+      'no room',
+      () => ({ kind: 'full', room: { what: 'disk' } }),
+      { kind: 'full', room: { what: 'disk' } },
+    ],
+    [
+      'a directory that went meanwhile',
+      () => ({ kind: 'absent' }),
+      { kind: 'refused', reason: 'absent' },
+    ],
+  ])('says so: %s', async (_name, answer, why) => {
+    const shop = world({ [SHARED]: '{}' })
+    shop.answering(answer)
+    expect((await whyOf(shop)).why).toEqual(why)
+  })
+
+  it('writes no file where its directory cannot be made', async () => {
+    const shop = world()
+    const wanted: string[] = []
+    shop.beforeWrite(path => void wanted.push(path))
+    shop.answering(() => ({ kind: 'refused', reason: 'no-access' }))
+    expect((await whyOf(shop)).why).toEqual({ kind: 'refused', reason: 'no-access' })
+    expect(wanted).toEqual(['.omne'])
+  })
+
+  it('goes on where the directory is there without the file, or nothing came back of making it', async () => {
+    const there = world({ '.omne/other.json': '{}' })
+    expect(await declare(there)).toEqual(DONE)
+    const lost = world()
+    const { writes } = lost
+    lost.between(() => ({
+      ...writes,
+      async write(...given) {
+        const end = await writes.write(...given)
+        return given[3].kind === 'make-directory'
+          ? { kind: 'unknown', overwritten: null, leftover: null }
+          : end
+      },
+    }))
+    expect(await declare(lost)).toEqual(DONE)
+  })
+
+  it('tells a file that is no text from one that is refused, and keeps the mark a file begins with', async () => {
+    const odd = world()
+    odd.put(SHARED, new Uint8Array([0x7b, 0xff, 0x7d]))
+    expect((await whyOf(odd)).why).toEqual({
+      kind: 'unreadable',
+      file: SHARED,
+      reason: 'it is not UTF-8',
+    })
+    const long = world()
+    long.put(SHARED, new Uint8Array(4 * 1024 * 1024 + 1).fill(0x20))
+    expect((await whyOf(long)).why).toEqual({
+      kind: 'file-refused',
+      file: SHARED,
+      refused: 'too-large',
+    })
+    const marked = world({ [SHARED]: '\uFEFF{"conventions":{"src":"code"}}' })
+    expect(await declare(marked)).toEqual(DONE)
+    expect(marked.text(SHARED)).toBe(
+      '\uFEFF{"conventions":{"src":"code","docs": "obsidian-vault"}}',
+    )
+  })
+
+  it.each([
+    ['cannot be reached', () => UNAVAILABLE, UNAVAILABLE],
+    ['fails', failing, UNAVAILABLE],
+    [
+      'is another directory now',
+      () => ({ kind: 'replaced' }) as const,
+      { kind: 'instance-unavailable', reason: 'replaced' },
+    ],
+  ])(
+    'of a workspace that %s, whichever of the two files it is read for',
+    async (_name, read, answer) => {
+      for (const file of [SHARED, LOCAL]) {
+        const shop = world({ [SHARED]: '{}' })
+        shop.reading(path => (path === file ? read() : undefined))
+        expect(await declare(shop)).toEqual(answer)
+        expect(await shop.conventions.read(ALICE, HERE, ['docs'])).toEqual(answer)
+        expect(shop.made).toEqual([])
+      }
+    },
+  )
+
+  it('says that the plugin was installed, also when the workspace cannot be reached after it', async () => {
+    const shop = world()
+    shop.reading(() => UNAVAILABLE)
+    expect(await declare(shop, { install: plugin })).toEqual({
+      kind: 'not-declared',
+      why: { kind: 'unavailable' },
+      isInstalled: true,
+      aside: [],
+    })
+  })
+
+  it('goes by the directory as it is now: refused, or not to be told', async () => {
+    const shop = world()
+    shop.looking(() => ({ kind: 'refused', reason: 'through-link' }))
+    expect(await whyOf(shop)).toMatchObject({ why: { kind: 'refused', reason: 'through-link' } })
+    shop.looking(() => UNAVAILABLE)
+    expect(await whyOf(shop, { install: plugin })).toEqual({
+      kind: 'not-declared',
+      why: { kind: 'unavailable' },
+      isInstalled: false,
+      aside: [],
+    })
+    expect(shop.installs).toEqual([])
+  })
+
+  it('does not know of an install that failed without an answer', async () => {
+    const shop = world()
+    shop.installing(failing)
+    expect(await declare(shop, { install: plugin })).toEqual({ kind: 'unknown', step: 'install' })
+    shop.tellingInstalls(failing)
+    expect(await shop.conventions.fate(ALICE, docs, name(), asked({ install: plugin }))).toEqual({
+      kind: 'not-declared',
+      isInstalled: null,
+      aside: [],
+    })
+  })
+})
+
+describe('what became of one', () => {
+  const fateOf = ({ conventions }: World, path = 'docs') =>
+    conventions.fate(ALICE, { ...HERE, path }, name(), asked())
+
+  it('is that it is declared when the file says so, whoever wrote it', async () => {
+    expect(await fateOf(world({ [SHARED]: FRESH }))).toEqual({ kind: 'declared', aside: [] })
+    expect(await fateOf(world())).toEqual({ kind: 'not-declared', isInstalled: null, aside: [] })
+    expect(await fateOf(world(), '../docs')).toEqual({
+      kind: 'not-declared',
+      isInstalled: null,
+      aside: [],
+    })
+  })
+
+  it.each<readonly [string, WorkspaceFileWrites<string>['fate']]>([
+    ['nobody answers', () => Promise.reject(new Error('down'))],
+    ['it was so long ago that it is forgotten', async () => ({ kind: 'forgotten', afterMs: 7 })],
+  ])(
+    'is not known when %s, and a write that met another is still made again',
+    async (_name, fate) => {
+      const shop = world({ [SHARED]: '{}' })
+      const { writes } = shop
+      shop.between(() => ({ ...writes, fate }))
+      expect(await fateOf(shop)).toEqual({ kind: 'unknown' })
+      let count = 0
+      shop.beforeWrite(() => {
+        if (++count === 1) shop.put(SHARED, '{"n":1}')
+      })
+      expect(await declare(shop)).toEqual(DONE)
+    },
+  )
+})

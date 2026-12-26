@@ -43,7 +43,8 @@ export const STOCKED: StockedConvention = {
 }
 
 const DIRECTORY = Symbol('directory')
-type Thing = string | typeof DIRECTORY | Readonly<{ refused: FileRefusal }>
+type Refused = Readonly<{ refused: FileRefusal }>
+type Thing = string | Uint8Array | typeof DIRECTORY | Refused
 const sha = (bytes: string | Uint8Array) =>
   `sha256:${createHash('sha256').update(bytes).digest('hex')}` as const
 const parentOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '.')
@@ -60,6 +61,12 @@ export function world(files: Readonly<Record<string, string>> = {}) {
   const made: string[] = []
   let beforeWrite: (path: string) => void = () => undefined
   let looks = { now: 0, most: 0, all: 0 }
+  type Contents = Pick<WorkspaceContents, 'read' | 'stat'>
+  type Instead<K extends keyof Contents> = (
+    path: string,
+  ) => Awaited<ReturnType<Contents[K]>> | undefined
+  let readsAs: Instead<'read'> | null = null
+  let looksAs: Instead<'stat'> | null = null
   let answerOf: (written: ContentsWritten) => ContentsWritten = written => written
 
   function write(path: string, asked: ContentsWrite): ContentsWritten {
@@ -73,8 +80,9 @@ export function world(files: Readonly<Record<string, string>> = {}) {
     }
     if (asked.kind !== 'put') throw new Error('nothing else is written here')
     if (!things.has(parentOf(path))) return { kind: 'absent' }
-    if (typeof there === 'object') return { kind: 'refused', reason: there.refused }
-    const present = typeof there === 'string' ? sha(there) : null
+    if (typeof there === 'object' && 'refused' in there)
+      return { kind: 'refused', reason: there.refused }
+    const present = there === undefined || there === DIRECTORY ? null : sha(there)
     if (asked.over === 'absent' ? present !== null : present !== asked.over)
       return { kind: 'conflict', path: path as never, present, overwritten: null }
     put(path, new TextDecoder('utf-8', { ignoreBOM: true }).decode(asked.bytes))
@@ -83,25 +91,29 @@ export function world(files: Readonly<Record<string, string>> = {}) {
   }
 
   const contents: Pick<WorkspaceContents, 'read' | 'stat' | 'write'> = {
-    async read({ path }) {
+    async read({ path }, range) {
+      const instead = readsAs?.(path)
+      if (instead !== undefined) return instead
       const there = things.get(path)
       if (there === undefined) return { kind: 'absent' }
       if (there === DIRECTORY) return { kind: 'refused', reason: 'not-a-file' }
-      if (typeof there !== 'string') return { kind: 'refused', reason: there.refused }
-      const part = new TextEncoder().encode(there)
-      return {
-        kind: 'read',
-        value: { version: sha(part), bytes: part.byteLength, from: 0, part },
-      }
+      if (typeof there === 'object' && 'refused' in there)
+        return { kind: 'refused', reason: there.refused }
+      const all = typeof there === 'string' ? new TextEncoder().encode(there) : there
+      const part = all.subarray(range.from, range.from + range.bytes)
+      return { kind: 'read', value: { version: sha(all), bytes: all.byteLength, from: 0, part } }
     },
     async stat({ path }) {
       looks = { now: looks.now + 1, most: Math.max(looks.most, looks.now + 1), all: looks.all + 1 }
       await Promise.resolve()
       looks = { ...looks, now: looks.now - 1 }
+      const instead = looksAs?.(path)
+      if (instead !== undefined) return instead
       const there = things.get(path)
       if (there === undefined) return { kind: 'absent' }
       if (there === DIRECTORY) return { kind: 'read', value: { kind: 'directory', modifiedMs: 1 } }
-      if (typeof there !== 'string') return { kind: 'read', value: { kind: 'link' } }
+      if (typeof there === 'object' && 'refused' in there)
+        return { kind: 'read', value: { kind: 'link' } }
       return { kind: 'read', value: { kind: 'file', bytes: there.length, modifiedMs: 1 } }
     },
     async write({ path }, asked) {
@@ -140,17 +152,18 @@ export function world(files: Readonly<Record<string, string>> = {}) {
 
   const present = new Map<ConventionName, Present>()
   let isReadable = true
-  let stocked: StockedConventions = { kind: 'read', stocked: [] }
+  let stocked: StockedConventions | (() => never) = { kind: 'read', stocked: [] }
   const installs: string[] = []
+  let isInstalled = (install: string): boolean => installs.includes(install)
   let install: () => Installed = () => ({ kind: 'installed' })
   const stock: ConventionStock<string> = {
-    list: async () => stocked,
+    list: async () => (typeof stocked === 'function' ? stocked() : stocked),
     async install(_, operation, { plugin }) {
       const done = install()
       if (done.kind === 'installed') installs.push(`${operation} ${plugin}`)
       return done
     },
-    installed: async (_, operation, { plugin }) => installs.includes(`${operation} ${plugin}`),
+    installed: async (_, operation, { plugin }) => isInstalled(`${operation} ${plugin}`),
   }
   let across: (writes: WorkspaceFileWrites<string>) => WorkspaceFileWrites<string> = same => same
   const conventions = createConventions<string>({
@@ -192,8 +205,12 @@ export function world(files: Readonly<Record<string, string>> = {}) {
     place: (convention: ConventionName, what: Present) => void present.set(convention, what),
     takeAway: (convention: ConventionName) => void present.delete(convention),
     unreadPoint: () => void (isReadable = false),
-    inStock: (next: StockedConventions | readonly StockedConvention[]) =>
-      void (stocked = 'kind' in next ? next : { kind: 'read', stocked: next }),
+    inStock: (next: StockedConventions | readonly StockedConvention[] | (() => never)) =>
+      void (stocked =
+        typeof next === 'function' || 'kind' in next ? next : { kind: 'read', stocked: next }),
+    tellingInstalls: (next: typeof isInstalled) => void (isInstalled = next),
+    reading: (next: typeof readsAs) => void (readsAs = next),
+    looking: (next: typeof looksAs) => void (looksAs = next),
     installing: (next: () => Installed) => void (install = next),
     beforeWrite: (next: typeof beforeWrite) => void (beforeWrite = next),
     answering: (next: typeof answerOf) => void (answerOf = next),
