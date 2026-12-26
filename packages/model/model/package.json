@@ -38,6 +38,7 @@
     "acceptance": "vitest run --config vitest.acceptance.config.ts"
   },
   "dependencies": {
+    "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/call-account": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/exchange-refs": "workspace:*",

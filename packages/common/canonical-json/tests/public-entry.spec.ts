@@ -85,3 +85,10 @@ it('exports the canonical JSON surface and nothing else', () => {
     'isStrictJson',
   ])
 })
+
+it('refuses an object with a member JSON would leave out unsaid', () => {
+  const hidden = Object.defineProperty({ a: 1 }, 'b', { value: 2 })
+  for (const write of [canonicalJson, canonicalDigest])
+    expect(() => write(hidden)).toThrow(TypeError)
+  expect(isStrictJson(hidden)).toBe(false)
+})
