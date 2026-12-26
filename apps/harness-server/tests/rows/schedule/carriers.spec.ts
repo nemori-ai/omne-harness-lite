@@ -93,7 +93,10 @@ describe('the carriers of the schedule row', () => {
     } as unknown as SchedulePurpose
     carriers.executors.register('agent.new', programExecutorOf(carriers))
     expect(missingCarriers(carriers, agent, A)).toEqual(['aims'])
-    holdListing(root, { keysAt: point => (point === SCHEDULE_AIMS_POINT ? [''] : []), supplies: () => false })
+    holdListing(root, {
+      keysAt: point => (point === SCHEDULE_AIMS_POINT ? [''] : []),
+      supplies: () => false,
+    })
     expect(missingCarriers(carriers, agent, A)).toBeNull()
     carriers.aims.register({} as ScheduleAims)
     expect(missingCarriers(carriers, agent, A)).toEqual([])

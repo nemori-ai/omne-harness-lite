@@ -1,9 +1,7 @@
 import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { localDurableFiles, createSqliteStorage } from '@omne-harness/sqlite-provider'
 import { toolPermissionRelease } from '../../../src/entry/tool-permission-release.ts'
-import {
-  ordinarySettingsOf,
-} from '../../../src/entry/tool-release-manifest.ts'
+import { ordinarySettingsOf } from '../../../src/entry/tool-release-manifest.ts'
 import { canonicalDigest } from '@omne-harness/tool'
 import {
   installToolAsset,

@@ -102,7 +102,11 @@ describe('a definition that keeps a published tool resident, on the release tree
             key: { layer, asset },
             knownDefinition: loaded,
           })
-          const ofRelease = { capability: 'Files', admitted: { ...holding, owner: 'release' }, shape }
+          const ofRelease = {
+            capability: 'Files',
+            admitted: { ...holding, owner: 'release' },
+            shape,
+          }
           expect(
             await recordedHeldTool(tree.scope, { principal, tenant }, ofRelease),
           ).toBeUndefined()
