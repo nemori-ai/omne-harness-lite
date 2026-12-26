@@ -40,7 +40,12 @@ export type ProgramSide =
   | Readonly<{ kind: 'closed'; grouped?: true }>
 
 /** What a command answers: the text a reader gets and, when the answer has one, the value a program gets. */
-export type Given = Readonly<{ text: string; data?: unknown; ephemeralGroup?: string }>
+export type Given = Readonly<{
+  text: string
+  data?: unknown
+  ephemeralGroup?: string
+  brief?: string
+}>
 export type Failed = Readonly<{ failure: CallFailure }>
 export type Answer = Given | Failed
 
@@ -203,6 +208,7 @@ function answerParts(name: string, side: Kept, maximum: number) {
     },
     renderer: { render: (value: Given) => succeed(value.text) },
     ephemeralGroup: (value: Given) => value.ephemeralGroup,
+    brief: (value: Given) => value.brief,
     program,
   }
 }
@@ -270,11 +276,14 @@ export function commandOperation<A, E>(
   const bound = async (args: A, environment: E, execution: ToolExecutionContext) => {
     const answer = await run(args, environment, execution)
     if ('failure' in answer) throw new ToolCallError(answer.failure)
-    const { text, data, ephemeralGroup } = answer
+    const { text, data, ephemeralGroup, brief } = answer
     const shown = bounded(text, maximum)
-    const group = ephemeralGroup === undefined ? {} : { ephemeralGroup }
+    const beside = {
+      ...(ephemeralGroup === undefined ? {} : { ephemeralGroup }),
+      ...(brief === undefined ? {} : { brief }),
+    }
     const given = side?.kind === 'value' || isProgramCall(execution) ? data : undefined
-    return given === undefined ? { text: shown, ...group } : { text: shown, data: given, ...group }
+    return { text: shown, ...(given === undefined ? {} : { data: given }), ...beside }
   }
   if (kept(side))
     return defineToolOperation<A, Given, E, ToolMessageContentBlock, Declared>({

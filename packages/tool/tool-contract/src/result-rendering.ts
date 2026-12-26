@@ -1,6 +1,7 @@
 import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type { TextResultFactory, ToolAuthor } from './authoring.ts'
+import { isToolBrief } from './brief.ts'
 import type { ResultPolicy } from './execution.ts'
 import { jsonTextBytes, jsonValue } from './json-tree.ts'
 import type { ToolRenderedResult, ToolResultData } from './results.ts'
@@ -144,8 +145,22 @@ function renderOrdinary<B extends ContentBlock>(
   if ('failure' in data) return data
   const group = ephemeralGroupOf(value, author)
   if ('failure' in group) return group
-  const result = group.ok === undefined ? produced.ok : { ...produced.ok, ephemeralGroup: group.ok }
-  return judged(policy, { ...result, data: data.ok } as ToolRenderedResult<ContentBlock>)
+  const result = {
+    ...produced.ok,
+    ...(group.ok === undefined ? {} : { ephemeralGroup: group.ok }),
+    ...briefOf(value, author),
+    data: data.ok,
+  }
+  return judged(policy, result as ToolRenderedResult<ContentBlock>)
+}
+
+function briefOf<B extends ContentBlock>(value: unknown, author: Ordinary<B>) {
+  try {
+    const brief: unknown = author.brief?.(value)
+    return isToolBrief(brief) ? { brief } : {}
+  } catch {
+    return {}
+  }
 }
 
 function ephemeralGroupOf<B extends ContentBlock>(

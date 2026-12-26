@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import type { Answer } from './program-side.ts'
 import type { OutputStage } from './shell-staging.ts'
+import { testsBrief, TestTotalsReader } from './test-totals.ts'
 import { bounded, TextWindow, utf8Length } from './text.ts'
 
 type Stream = OutputChunk['stream']
@@ -16,6 +17,7 @@ type StreamState = {
   next: number
   gaps: TextWindow
   discarded: number
+  totals: TestTotalsReader
 }
 function streamHeader(stream: Stream, state: StreamState, budget: number): string {
   return `${stream} facility_gaps=${state.gaps.render(Math.floor(budget / 3)) || 'none'} discarded_observed_bytes=${state.discarded}\n`
@@ -65,8 +67,10 @@ type Collected = Readonly<{
 function processAnswer({ outcome, known, text, streams, program }: Collected): Answer {
   if (!known) return { failure: { kind: 'reported', text: `${NOT_KNOWN}\n${text}` } }
   const data = valueOf(outcome, streams)
-  if (data !== undefined) return { text, data }
-  if (!program) return { text }
+  const brief = briefOf(outcome, streams)
+  const told = brief === undefined ? { text } : { text, brief }
+  if (data !== undefined) return { ...told, data }
+  if (!program) return told
   const seen = [...streams.values()].reduce((sum, { next }) => sum + next, 0)
   const why = `the command ended, and wrote ${String(seen)} bytes, more than a program is given; have it write them to a file, and read the part you need`
   return { failure: { kind: 'ungiven', why, read: null } }
@@ -119,6 +123,20 @@ export async function collectProcess(
     signal.removeEventListener('abort', cancel)
   }
 }
+/** What the tests a command ran came to, when all it wrote was seen and one stream alone tells of tests. */
+function briefOf(
+  outcome: CommandOutcome | undefined,
+  streams: ReadonlyMap<Stream, StreamState>,
+): string | undefined {
+  if (outcome?.kind !== 'completed' || outcome.exit.kind !== 'code') return undefined
+  const { output } = outcome
+  const counts = output.mode === 'terminal' ? [output.terminal] : [output.stdout, output.stderr]
+  const states = [...streams.values()]
+  if (counts.some(count => count.discardedBytes > 0) || states.some(state => state.discarded > 0))
+    return undefined
+  const told = states.map(({ totals }) => totals.over()).filter(totals => totals !== undefined)
+  return told.length === 1 ? testsBrief(told[0], outcome.exit.code) : undefined
+}
 /** What a one-shot run gives a program: its exit and both streams, only when every byte was kept. */
 function valueOf(outcome: CommandOutcome | undefined, streams: ReadonlyMap<Stream, StreamState>) {
   if (outcome?.kind !== 'completed' || outcome.output.mode !== 'separate') return undefined
@@ -151,6 +169,7 @@ async function drainOutput(
     for (const state of streams.values()) {
       const rest = state.decoder.decode()
       state.text.append(rest)
+      state.totals.read(rest)
       stage?.observe(rest)
     }
     return false
@@ -172,6 +191,7 @@ function appendChunk(
       next: 0,
       gaps: new TextWindow(maximum),
       discarded: 0,
+      totals: new TestTotalsReader(),
     }
     streams.set(chunk.stream, state)
   }
@@ -182,6 +202,7 @@ function appendChunk(
   }
   const text = state.decoder.decode(chunk.data, { stream: true })
   state.text.append(text)
+  state.totals.read(text)
   state.next = chunk.observedOffset + chunk.data.byteLength
   return text
 }

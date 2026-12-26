@@ -3,7 +3,10 @@ import { attachedTerminals } from './attached-terminals.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
 import { touchingFiles } from './touching-files.ts'
-import { createFileTouches, rememberFileTouches, type FileTouches } from './file-touches.ts'
+import { createFileTouches, rememberFileTouches } from './file-touches.ts'
+import type { SeenContents } from './seen-contents.ts'
+import { createSeenFiles, type SeenFilesSource } from './seen-files.ts'
+import type { SeenFiles } from '@omne-harness/tool-definitions'
 import type {
   CommandFacility,
   CommandRetention,
@@ -75,6 +78,7 @@ export type ToolEnvironmentValue = Readonly<{
   facts: EnvironmentFacts & Readonly<{ os: string }>
   media: ToolMediaSink
   reader?: ToolMediaReader
+  seen?: SeenFiles
   /** A facility of the placement bound by its descriptor; an operation of one the placement lacks answers `unavailable`. */
   device<K extends FacilityKey>(
     descriptor: FacilityDescriptor<K>,
@@ -113,20 +117,30 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   media: () => ToolMediaStore<P> | undefined
   reader?: (media: ToolMediaSink) => ToolMediaReader
   observe?: Readonly<{ directories?: boolean; files?: boolean }>
+  seenFiles?: Readonly<{ source: SeenFilesSource<P>; contents: SeenContents }>
   directory?: ToolCallDirectory
   standing?: AdmittedDirectory['standing']
 }>
 
 /** The default directory of the author is the directory pinned in the request: one pinned value. */
 export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue {
-  const { observe } = input
+  const { observe, seenFiles } = input
   const pinnedHere =
     input.lease.placement.binding.kind === 'host_machine' ? input.directory : undefined
   const observer = directoryObserver(observe?.directories ? pinnedHere : undefined)
-  const touches = createFileTouches(observe?.files ? pinnedHere : undefined)
+  const touches = createFileTouches(observe?.files ? pinnedHere : undefined, seenFiles?.contents)
   const media = productSink(input)
+  const { files, look } = touchingFiles(
+    boundFiles(input, observer, observer.enabled || touches.enabled),
+    touches,
+  )
+  const { access } = input
+  const { source, contents } = seenFiles ?? {}
   const value = {
-    ...boundFacilities(input, observer, touches),
+    ...boundFacilities(input, observer, files),
+    ...(observe?.files
+      ? { seen: createSeenFiles({ access, look, touches, source, contents }) }
+      : {}),
     media,
     ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
     device: <K extends FacilityKey>(descriptor: FacilityDescriptor<K>) =>
@@ -246,7 +260,7 @@ function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue
 function boundFacilities<P>(
   input: AuthorEnvironmentInput<P>,
   observer: ReturnType<typeof directoryObserver>,
-  touches: FileTouches,
+  files: ToolEnvironmentValue['files'],
 ): Omit<ToolEnvironmentValue, 'media' | 'device' | 'program'> {
   const base = () => requestOf(input)
   const absent = (requestId: string): FacilityResult<never> => ({
@@ -254,11 +268,6 @@ function boundFacilities<P>(
     requestId,
     reason: 'unavailable',
   })
-  const files = touchingFiles(
-    boundFiles(input, observer, observer.enabled || touches.enabled),
-    touches,
-  )
-
   type RetentionRequest<O extends keyof CommandRetention<unknown>> = BusinessRequest<
     Parameters<NonNullable<CommandRetention<unknown>[O]>>[0]
   >

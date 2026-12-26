@@ -289,6 +289,19 @@ export function filesFixture(initial: Record<string, string | Uint8Array> = {}) 
   }
 }
 
+/** The same files for a session that has read each of them as it is now. */
+export function asRead(environment: FilesAuthorEnvironment): FilesAuthorEnvironment {
+  return {
+    ...environment,
+    seen: {
+      look: request => environment.files.read(request),
+      since: async () => ({ kind: 'same' }),
+      shown: () => undefined,
+      attempts: 1,
+    },
+  }
+}
+
 export const OPEN_LIMITS = {
   openMaxBytes: 65_536,
   openVideoMaxBytes: 131_072,
