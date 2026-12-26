@@ -41,6 +41,7 @@ export function seenFrom(directory: RelativePath, path: RelativePath): string | 
 
 export class NameTree {
   bytes = 0
+  last: RelativePath | null = null
   private readonly directories = new Map<RelativePath, Directory>()
 
   constructor(top: RelativePath) {
@@ -74,6 +75,7 @@ export class NameTree {
     const { parent, name } = placeOf(path)
     const held = this.directories.get(parent) ?? this.open(parent)
     this.push(held, own(name))
+    this.last = path
     if (kind === 'link') (held.links ??= new Set()).add(name)
     if (kind === 'directory' && !this.directories.has(path)) this.open(path)
   }

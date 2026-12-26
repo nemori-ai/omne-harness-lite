@@ -293,6 +293,15 @@ describe('what is held', () => {
     expect(calls.filter(call => call.startsWith('list'))).toEqual(['list src'])
   })
 
+  it('finds a file told of as new in a directory that is new too', async () => {
+    const disk = diskOf('src/cart.ts')
+    const { paths, listeners } = setup({ [SHOP]: disk })
+    await paths('')
+    put(disk, 'src/deep/er/coupon.ts')
+    listeners.get(SHOP)!.changed({ files: [place('src/deep/er/coupon.ts')], moved: [], by: null })
+    expect(await paths('coupon')).toEqual(['src/deep/er/coupon.ts'])
+  })
+
   it('looks everything over when it is told of a change and not of what', async () => {
     const disk = diskOf('src/cart.ts')
     const { paths, listeners } = setup({ [SHOP]: disk })
@@ -378,6 +387,105 @@ describe('the names known without a search', () => {
     const small = setup({ [SHOP]: diskOf('a.ts') }, { mostBytes: 10 })
     await small.paths('a')
     expect(await small.known('a.ts')).toEqual(NOT_KNOWN)
+  })
+})
+
+describe('where the directory searched in is gone', () => {
+  it('is told as gone, never as having nothing, and is found again once it is back', async () => {
+    const disk = diskOf('app/src/cart.ts', 'z.ts')
+    const { find, paths, listeners } = setup({ [SHOP]: disk })
+    const within = { path: 'app' }
+    expect(await paths('cart', within)).toEqual(['app/src/cart.ts'])
+    const all = [...disk]
+    for (const path of ['app', 'app/src', 'app/src/cart.ts']) disk.delete(path)
+    listeners.get(SHOP)!.changed({ files: [place('app/src/cart.ts')], moved: [], by: null })
+    listeners.get(SHOP)!.changed(null)
+    expect(await find('cart', within)).toEqual({ kind: 'absent' })
+    expect(await find('cart', { ...within, opening: 'o-2' })).toEqual({ kind: 'absent' })
+    for (const [path, entry] of all) disk.set(path, entry)
+    expect(await paths('cart', within)).toEqual(['app/src/cart.ts'])
+  })
+})
+
+describe('a reading that goes on behind', () => {
+  const ROOTS = [1, 2, 3, 4].map(n => `wsi_0000000000000000000000000${n}` as InstanceId)
+  const gated = (state: { gate: Promise<void> | null }) => {
+    let open = (): void => {}
+    state.gate = new Promise(resolve => (open = resolve))
+    return () => {
+      state.gate = null
+      open()
+    }
+  }
+
+  it('is one of two at most, and the others come after', async () => {
+    const { find, found, state, calls } = setup(
+      Object.fromEntries(ROOTS.map(root => [root, diskOf('a.ts')])),
+    )
+    const open = gated(state)
+    const late = AbortSignal.timeout(10)
+    const asked = await Promise.all(ROOTS.map(instance => find('a', { instance, signal: late })))
+    expect(calls).toEqual(['find .', 'find .'])
+    expect(asked.map(each => each.kind === 'read' && each.value.isAll)).toEqual(
+      ROOTS.map(() => false),
+    )
+    open()
+    for (const instance of ROOTS) expect((await found('a', { instance })).isAll).toBe(true)
+  })
+
+  it('stops and lets go when nobody asks for it any more', async () => {
+    const many = Array.from({ length: 50 }, (_, at) => `f${at}.ts`)
+    const { find, paths, state, clock, calls, index } = setup(
+      { [SHOP]: diskOf(...many) },
+      { page: 1 },
+    )
+    const open = gated(state)
+    await find('f', { signal: AbortSignal.timeout(5) })
+    clock.ms += 11_000
+    open()
+    await vi.waitFor(() => expect(index.heldBytes()).toBe(0))
+    expect(calls.length).toBeLessThan(5)
+    expect(await paths('f49')).toEqual(['f49.ts'])
+  })
+
+  it('goes on while somebody waits, however long it takes', async () => {
+    const { paths, state, clock } = setup({ [SHOP]: diskOf('a.ts', 'b.ts') }, { page: 1 })
+    const open = gated(state)
+    const asked = paths('ts')
+    await Promise.resolve()
+    clock.ms += 60_000
+    open()
+    expect(await asked).toEqual(['a.ts', 'b.ts'])
+  })
+
+  it('stops early at names that will never find room, and is tried again much later', async () => {
+    const disk = diskOf(...'bcdefghij'.split('').map(name => `${name}/x.ts`))
+    for (let at = 0; at < 300; at++) put(disk, `a/file-${String(at).padStart(3, '0')}.ts`)
+    const { found, calls, clock } = setup({ [SHOP]: disk }, { page: 10, mostBytes: 10_000 })
+    const isWalkedAt = async (opening: string) => (await found('no-such', { opening })).isWalked
+    const first = await found('file-299')
+    expect([first.isWalked, [...first.matches].map(({ path }) => path)]).toEqual([
+      true,
+      ['a/file-299.ts'],
+    ])
+    expect(calls.indexOf('list .')).toBeLessThan(15)
+    expect(await isWalkedAt('o-2')).toBe(true)
+    for (let at = 0; at < 300; at++) disk.delete(`a/file-${String(at).padStart(3, '0')}.ts`)
+    clock.ms += 11 * 60_000
+    expect(await isWalkedAt('o-3')).toBe(false)
+  })
+
+  it('keeps no list of what changed in a root it does not hold, and looks at all where too much did', async () => {
+    const disk = diskOf('a.ts')
+    const { paths, listeners, calls } = setup({ [SHOP]: disk })
+    await paths('')
+    calls.length = 0
+    const files = Array.from({ length: 5_000 }, (_, at) => place(`d${at}/x.ts`))
+    for (const file of files.slice(0, 10)) put(disk, file)
+    change(disk, '.', NOW - 5_000)
+    listeners.get(SHOP)!.changed({ files, moved: [], by: null })
+    expect(await paths('x.ts')).toHaveLength(10)
+    expect(calls.filter(call => call.startsWith('stat')).length).toBeLessThan(100)
   })
 })
 

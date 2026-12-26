@@ -2,10 +2,8 @@ import { workspaceEquals, type Access, type WorkspaceId } from '@omne-harness/le
 import { unlessAborted } from '@omne-harness/time-source'
 import {
   relativePath,
-  type FileNewsListener,
   type FileAt,
   type FilesAnswer,
-  type InstanceAt,
   type InstanceId,
   type RelativePath,
   type WorkspaceContents,
@@ -20,15 +18,18 @@ import {
   hasWork,
   inBatches,
   isWhole,
-  newHeld,
   NotRead,
   type Held,
 } from './name-reading.ts'
+import { createForecast } from './name-forecast.ts'
+import { createNameHolding } from './name-holding.ts'
 import { createNameSearching } from './name-searching.ts'
-import { NameTree, parentOf } from './name-tree.ts'
+import type { NameTree } from './name-tree.ts'
 
 const OPENINGS_KNOWN = 16
 const KNOWN_FOR_MS = 30_000
+const UNASKED_FOR_MS = 10_000
+const TRIED_AGAIN_MS = 10 * 60_000
 
 export type NameIndexDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
@@ -47,53 +48,21 @@ export type NameIndex<P> = WorkspaceNames<P> &
 
 /** The names of the files of instances, held in this process: read at the first search of a root, looked over once at each opening of a list and where news tells of a change; let go of when others need the room, when the instance is no more, and at the end. */
 export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P> {
-  const held = new Map<string, Held>()
+  const { drop, makeRoom, open, soil, walkInstead, ...holding } = createNameHolding(deps)
 
-  const drop = (key: string, index: Held): void => {
-    index.isDropped = true
-    index.unsubscribe()
-    if (held.get(key) === index) held.delete(key)
-  }
-  const heldBytes = (): number => [...held.values()].reduce((sum, { tree }) => sum + tree.bytes, 0)
+  const isAskedFor = (index: Held): boolean =>
+    index.waiting > 0 || deps.now() - index.askedMs < UNASKED_FOR_MS
 
-  /** Those searched together, or being read, do not put each other out: the one that finds no room is walked. */
-  const isInUse = (other: Held, index: Held): boolean =>
-    other === index || other.working !== null || other.openings.at(-1) === index.openings.at(-1)
-
-  function makeRoom(index: Held, tree: NameTree): void {
-    const isOver = () => heldBytes() + (tree === index.tree ? 0 : tree.bytes) > deps.mostBytes
-    for (const [key, other] of held) {
-      if (!isOver()) return
-      if (!isInUse(other, index)) drop(key, other)
-    }
-    if (isOver() && tree !== index.tree) {
-      index.tree = tree
-      index.isRead = false
-    }
-    if (!isOver()) return
-    index.isWalked = true
-    index.isTooLarge = tree.bytes > deps.mostBytes
-    index.tree = new NameTree(index.start)
+  /** After every page. What nobody asks for any more is let go of; what will never find room is not read to its end. */
+  async function goesOn(index: Held, tree: NameTree): Promise<void> {
+    if (!isAskedFor(index)) return drop(index)
+    makeRoom(index, tree)
+    if (!index.isWalked && (await outgrows(index, tree))) walkInstead(index, true)
   }
 
-  const { lookAt, readAll, lookOver, walkOn } = createNameReading({ ...deps, makeRoom })
+  const { lookAt, readAll, lookOver, walkOn } = createNameReading({ ...deps, goesOn, makeRoom })
+  const outgrows = createForecast(deps)
   const search = createNameSearching({ walkOn })
-
-  function listenerOf(key: string, index: Held): FileNewsListener {
-    return {
-      changed(change) {
-        if (change === null) index.isStale = true
-        else for (const path of change.files) index.dirty.add(parentOf(path))
-      },
-      closed: () => drop(key, index),
-    }
-  }
-
-  function open(key: string, at: InstanceAt, start: RelativePath, root: Root): Held {
-    const index = newHeld(at, start, root)
-    index.unsubscribe = deps.news.subscribe(at.instance, listenerOf(key, index))
-    return index
-  }
 
   function begin(index: Held, opening: string): void {
     const at = index.openings.indexOf(opening)
@@ -101,7 +70,9 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
     else index.openings.splice(at, 1)
     index.openings.push(opening)
     if (index.openings.length > OPENINGS_KNOWN) index.openings.shift()
-    if (at < 0 && index.isWalked && !index.isTooLarge) index.isWalked = false
+    const { tooLargeAtMs } = index
+    if (at < 0 && (tooLargeAtMs === null || deps.now() - tooLargeAtMs > TRIED_AGAIN_MS))
+      index.isWalked = false
   }
 
   function work(index: Held): void {
@@ -112,7 +83,19 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
       })
       .finally(() => {
         index.working = null
+        if (index.failure !== null && index.waiting === 0) drop(index)
       })
+  }
+
+  async function worked(index: Held, signal: AbortSignal): Promise<void> {
+    index.waiting += 1
+    try {
+      for (work(index); index.working !== null && !signal.aborted; work(index))
+        await unlessAborted(index.working, signal)
+    } finally {
+      index.waiting -= 1
+      index.askedMs = deps.now()
+    }
   }
 
   type Placed = Readonly<{ kind: 'placed'; key: string; start: RelativePath; root: Root }>
@@ -137,25 +120,23 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
       const place = await placed(access, at)
       if (place.kind !== 'placed') return place
       const { key, start, root } = place
-      const index = held.get(key) ?? open(key, at, start, root)
+      const index = holding.at(key) ?? open(key, at, start, root)
       index.root = root
-      held.delete(key)
-      held.set(key, index)
+      holding.searched(index)
       try {
         begin(index, asked.opening)
-        for (work(index); index.working !== null && !signal.aborted; work(index))
-          await unlessAborted(index.working, signal)
+        await worked(index, signal)
         if (index.failure !== null) throw index.failure
         return { kind: 'read', value: await search(index, asked, signal) }
       } catch (error) {
-        drop(key, index)
+        drop(index)
         return failed(error)
       }
     },
     async known(access, at, names, except = []) {
       const place = await placed(access, at)
       if (place.kind !== 'placed') return place
-      const index = held.get(place.key)
+      const index = holding.at(place.key)
       const isKnown =
         index !== undefined && isWhole(index) && deps.now() - index.lookedOverMs < KNOWN_FOR_MS
       return { kind: 'read', value: isKnown ? index.tree.holding(names, except) : null }
@@ -167,8 +148,10 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
       try {
         await inBatches(paths, async path => {
           const thing = await lookAt(place, path)
-          if (thing === null) held.get(place.key)?.dirty.add(parentOf(path))
-          else if (thing.isBarred !== true) there.add(path)
+          const index = holding.at(place.key)
+          if (thing === null) {
+            if (index !== undefined) soil(index, [path])
+          } else if (thing.isBarred !== true) there.add(path)
         })
       } catch (error) {
         return failed(error)
@@ -176,17 +159,17 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
       return { kind: 'read', value: there }
     },
     forget(gone) {
-      for (const [key, index] of held)
+      for (const index of holding.all())
         if (
           'instance' in gone
             ? index.instance === gone.instance
             : workspaceEquals(index.workspace, gone.workspace)
         )
-          drop(key, index)
+          drop(index)
     },
-    heldBytes,
+    heldBytes: holding.bytes,
     close() {
-      for (const [key, index] of held) drop(key, index)
+      for (const index of holding.all()) drop(index)
     },
   }
 }

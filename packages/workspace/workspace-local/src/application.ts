@@ -7,6 +7,7 @@ import {
   createGovernance,
   createInstances,
   createNameIndex,
+  forgetting,
   createSources,
   type FileChangesDependencies,
   type FileNewsFeed,
@@ -124,24 +125,8 @@ export function createWorkspaceLocalApplication<P>(
     now: clock.now,
     mostBytes: NAMES_MOST_BYTES,
   })
-  const governance = createGovernance(deps)
   return {
-    governance: {
-      ...governance,
-      async destroy(access, asked) {
-        const answer = await governance.destroy(access, asked)
-        names.forget({ workspace: asked.workspace })
-        return answer
-      },
-    },
-    instances: {
-      ...instances,
-      async dissociate(access, asked) {
-        const answer = await instances.dissociate(access, asked)
-        names.forget({ instance: asked.instance })
-        return answer
-      },
-    },
+    ...forgetting(names, { governance: createGovernance(deps), instances }),
     catalog: createCatalog(deps),
     sources: createSources({ ...deps, ...options.sources }),
     files: createFiles({ instances, contents, writes: atHolder(writes) }),

@@ -9,15 +9,17 @@ import {
   type WorkspaceContents,
 } from '@omne-harness/workspace-contract'
 import type { Root } from './instance-place.ts'
-import { NameTree, seenFrom } from './name-tree.ts'
+import { NameTree, parentOf, seenFrom } from './name-tree.ts'
 
 const RULES = '.gitignore'
 const WALK_PAGE = 1_000
 const LOOKS_AT_ONCE = 64
+const READ_AT_ONCE = 2
 /** A change so near to a look has the same moment in some file systems. */
 const SETTLE_MS = 2_000
 
 export type Held = {
+  readonly key: string
   readonly workspace: WorkspaceId
   readonly instance: InstanceId
   readonly start: RelativePath
@@ -25,7 +27,7 @@ export type Held = {
   tree: NameTree
   /** There is no room to hold the names: each search walks over them. */
   isWalked: boolean
-  isTooLarge: boolean
+  tooLargeAtMs: number | null
   isRead: boolean
   readonly rules: Map<RelativePath, number>
   readonly dirty: Set<RelativePath>
@@ -33,23 +35,27 @@ export type Held = {
   lookedOverMs: number
   readonly openings: string[]
   working: Promise<void> | null
+  waiting: number
+  askedMs: number
   failure: unknown
   isDropped: boolean
   unsubscribe: () => void
 }
 
 export const newHeld = (
+  key: string,
   { workspace, instance }: InstanceAt,
   start: RelativePath,
   root: Root,
 ): Held => ({
+  key,
   workspace,
   instance,
   start,
   root,
   tree: new NameTree(start),
   isWalked: false,
-  isTooLarge: false,
+  tooLargeAtMs: null,
   isRead: false,
   rules: new Map(),
   dirty: new Set(),
@@ -57,6 +63,8 @@ export const newHeld = (
   lookedOverMs: -Infinity,
   openings: [],
   working: null,
+  waiting: 0,
+  askedMs: 0,
   failure: null,
   isDropped: false,
   unsubscribe: () => {},
@@ -87,13 +95,32 @@ export async function inBatches<T>(
   await Promise.all(Array.from({ length: LOOKS_AT_ONCE }, work))
 }
 
+/** Runs at most so many at once, the others after them in the order they came. */
+function turns(atOnce: number) {
+  const waiting: (() => void)[] = []
+  let running = 0
+  return async (run: () => Promise<void>): Promise<void> => {
+    if (running < atOnce) running += 1
+    else await new Promise<void>(resolve => waiting.push(resolve))
+    try {
+      await run()
+    } finally {
+      const next = waiting.shift()
+      if (next === undefined) running -= 1
+      else next()
+    }
+  }
+}
+
 export type NameReadingDependencies = Readonly<{
   contents: Pick<WorkspaceContents, 'find' | 'list' | 'stat'>
   now: () => number
   makeRoom(index: Held, tree: NameTree): void
+  goesOn(index: Held, tree: NameTree): Promise<void>
 }>
 
-export function createNameReading({ contents, now, makeRoom }: NameReadingDependencies) {
+export function createNameReading({ contents, now, makeRoom, goesOn }: NameReadingDependencies) {
+  const inTurn = turns(READ_AT_ONCE)
   const lookAt = async ({ root }: Pick<Held, 'root'>, path: RelativePath) => {
     const looked = await contents.stat({ ...root, path })
     if (looked.kind === 'read') return looked.value
@@ -112,7 +139,7 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
       const page = await walkOn(index, start, after)
       if (page === null) break
       for (const { path, kind } of page.hits) tree.add(path, kind)
-      makeRoom(index, tree)
+      await goesOn(index, tree)
       if (index.isWalked || index.isDropped) return
       if (page.next === null) break
       after = page.next
@@ -150,7 +177,12 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
     return found
   }
 
-  async function readAll(index: Held): Promise<void> {
+  const readAll = (index: Held): Promise<void> =>
+    inTurn(async () => {
+      if (!index.isDropped) await readWhole(index)
+    })
+
+  async function readWhole(index: Held): Promise<void> {
     const startedMs = now()
     index.lookedOverMs = startedMs
     const tree = index.isRead ? new NameTree(index.start) : index.tree
@@ -164,9 +196,16 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
     makeRoom(index, tree)
   }
 
+  /** What is new in a directory that is new itself is found from the nearest one that is known. */
+  function nearestHeld({ tree, start }: Held, directory: RelativePath): RelativePath | null {
+    if (seenFrom(start, directory) === null) return null
+    let at = directory
+    while (!tree.has(at) && at !== start) at = parentOf(at)
+    return at
+  }
+
   async function readAgain(index: Held, directory: RelativePath): Promise<void> {
     const { tree, root } = index
-    if (!tree.has(directory)) return
     const changedMs = await changedAt(index, directory)
     const entries: Parameters<NameTree['replace']>[1][number][] = []
     for (let after: string | undefined; ;) {
@@ -174,7 +213,8 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
         { ...root, path: directory },
         { limit: FILE_PAGES.entries, ...(after !== undefined && { after }) },
       )
-      if (page.kind === 'replaced' || page.kind === 'unavailable') throw new NotRead(page)
+      const isLost = page.kind === 'replaced' || page.kind === 'unavailable'
+      if (page.kind !== 'read' && (isLost || directory === index.start)) throw new NotRead(page)
       if (page.kind !== 'read') return tree.remove(directory)
       entries.push(...page.value.entries.filter(({ ignored }) => !ignored))
       if (page.value.next === null) break
@@ -204,9 +244,15 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
         const was = tree.changedMs(path)
         if (was === null || (await changedAt(index, path)) !== was) old.add(path)
       })
+    const again = new Set<RelativePath>()
     const hadRules = tree.directoriesWith(RULES).length
     for (const directory of [...old].toSorted((left, right) => left.length - right.length))
-      if (!index.isDropped && !index.isWalked) await readAgain(index, directory)
+      if (!index.isDropped && !index.isWalked) {
+        const nearest = nearestHeld(index, directory)
+        if (nearest === null || again.has(nearest)) continue
+        again.add(nearest)
+        await readAgain(index, nearest)
+      }
     if (tree.directoriesWith(RULES).length !== hadRules) await readAll(index)
     else if (!index.isWalked) makeRoom(index, tree)
   }
