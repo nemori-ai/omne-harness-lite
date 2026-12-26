@@ -1,4 +1,5 @@
 import {
+  AS_TEXT,
   shownContent,
   wayToKeep,
   type FileSource,
@@ -277,6 +278,17 @@ function useSteadyGoTo(goTo: GoTo | undefined): GoTo | null {
   return held.current ?? null
 }
 
+function useStandsAtLines(way: Way, goTo: GoTo | null, isOver: boolean): void {
+  const seen = useRef<object | null>(null)
+  const { toldAsText, turnTo } = way
+  const isDrawn = !drawsText(way)
+  useEffect(() => {
+    if (goTo === null || seen.current === goTo.turn || toldAsText !== 'yes' || isOver) return
+    seen.current = goTo.turn
+    if (isDrawn) turnTo(AS_TEXT)
+  }, [goTo, toldAsText, turnTo, isDrawn, isOver])
+}
+
 function chosenOf(told: Chosen | null, state: OpenedFile['state'] | null): SeenNow['chosen'] {
   if (told?.lines === undefined || state === null) return told && { ...told, isDrafted: false }
   const [stored, shown] = [state.read.content, shownContent(state)]
@@ -408,6 +420,8 @@ export function FileView({
     maxBytes,
     isUndrawn,
   })
+  const lines = useSteadyGoTo(goTo)
+  useStandsAtLines(way, lines, isOver)
   const isEdited = opened !== null && editsOf(way) && !isUndecodable(shownContent(opened.state))
   useSavable(desk, file, bar, isEdited)
   const drawing = { ...shown, id, way, isReadWhole }
@@ -418,7 +432,7 @@ export function FileView({
     follow,
     ownsSave: setOwnsSave,
     choose,
-    goTo: useSteadyGoTo(goTo),
+    goTo: lines,
   }
   const { given, asWritten } = useGiven(drawing, lending)
   return (
