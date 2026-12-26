@@ -114,7 +114,8 @@ function world() {
     setChanges: (next: ChangesResult) => (changes = next),
     setEligibility: (next: ReaderEligibilityResult) => (eligibility = next),
     refuseBind: (next: typeof refusal) => (refusal = next),
-    prepare: (at = '7') => reminders.prepare({ principal: 'coordinator', tenant, scope, at }),
+    prepare: (at = '7', segment = 1) =>
+      reminders.prepare({ principal: 'coordinator', tenant, scope, segment, at }),
   }
 }
 
@@ -296,9 +297,29 @@ describe('the reminders of the model (T4)', () => {
       principal: 'coordinator',
       tenant,
       scope: other,
+      segment: 1,
       at: '7',
     })
     expect(texts(elsewhere)[0]).toContain('the current values')
+  })
+
+  it('a session that follows another is told in full, though the scope and the reader stay and nothing changed', async () => {
+    const w = world()
+    const first = await w.prepare()
+    if ('ok' in first) first.ok.advance()
+    expect(texts(await w.prepare())).toEqual([])
+    const next = await w.prepare('9', 2)
+    expect(texts(next)[0]).toContain('the current values')
+    expect(w.ended()).toBe(1)
+    if ('ok' in next) next.ok.advance()
+    expect(texts(await w.prepare('10', 2))).toEqual([])
+  })
+
+  it('a reminder that turns out to have landed after the next session began tells that session nothing', async () => {
+    const w = world()
+    const late = await w.prepare('7', 1)
+    if ('ok' in late) late.ok.advance()
+    expect(texts(await w.prepare('9', 2))[0]).toContain('the current values')
   })
 
   it('ends the reader it no longer uses when the eligibility is reissued', async () => {

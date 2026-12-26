@@ -70,6 +70,7 @@ import {
 } from '../journal/index.ts'
 import {
   readAdoptedIn,
+  readAdoptedSince,
   readChoices,
   type AdoptedScope,
   type ChoicesRead,
@@ -903,6 +904,10 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(book.copy)
   }
 
+  // A request that is named is read wherever it was adopted.
+  const namesRequest = ({ reference, call, point, fork }: AdoptedScope): boolean =>
+    [reference, call, point, fork].some(name => name !== undefined)
+
   async function readAdopted(scope: AdoptedScope): ReturnType<typeof readAdoptedIn> {
     const book = bookOf(scope.tenant, scope.session)
     if (book === null) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
@@ -911,14 +916,18 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       if ('failure' in domain) return unreadOf(domain.failure)
       const synced = await sync(book, domain.ok)
       if ('failure' in synced) return unreadOf(synced.failure)
-      return readAdoptedIn({
+      const asked = {
         executions: book.view.executions.values(),
         by: scope,
         read: readerOf(options.storage, domain.ok),
         session: readerOf(options.storage, domain.ok, SESSION_READ_PROTOCOL),
         scope: scopeOf(book),
         blobs: book.blobs,
-      })
+      }
+      if (namesRequest(scope)) return readAdoptedIn(asked)
+      const work = await snapshotOf(book, domain.ok)
+      if ('failure' in work) return unreadOf(work.failure)
+      return readAdoptedSince(asked, BigInt(work.ok?.segment?.from ?? 0))
     })
   }
 

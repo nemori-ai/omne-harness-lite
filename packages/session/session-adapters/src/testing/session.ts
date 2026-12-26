@@ -20,6 +20,7 @@ import {
   projectSessionLog,
   readAccessRequest,
   reduce,
+  residentsNow,
 } from '@omne-harness/session-contract'
 import type {
   SessionAccessCheck,
@@ -806,13 +807,12 @@ export function createSessionTransactions<P>(
       const scope = `references:${input.key}:`
       if (input.after !== null && !input.after.startsWith(scope))
         return fail({ kind: 'invalid', field: 'after', reason: 'wrong directory cursor' })
-      const rows = [...stores.values()].flatMap(store =>
-        store.snapshot.lifecycle === 'archived'
+      const rows = [...stores.values()].flatMap(store => {
+        const { residentKeys, residents } = residentsNow(store.snapshot)
+        return store.snapshot.lifecycle === 'archived'
           ? []
-          : (store.snapshot.residentKeys ?? []).flatMap(pair => {
-              const resident = store.snapshot.residents.find(
-                item => item.capability === pair.capability,
-              )
+          : residentKeys.flatMap(pair => {
+              const resident = residents.find(item => item.capability === pair.capability)
               return pair.key === input.key && resident !== undefined
                 ? [
                     {
@@ -823,8 +823,8 @@ export function createSessionTransactions<P>(
                     },
                   ]
                 : []
-            }),
-      )
+            })
+      })
       const offset = input.after === null ? 0 : Number(input.after.slice(scope.length))
       if (!Number.isInteger(offset) || offset < 0 || offset > rows.length)
         return fail({ kind: 'invalid', field: 'after', reason: 'invalid cursor' })
@@ -947,6 +947,7 @@ export function createSessionTransactions<P>(
       lastCommit: receipt,
       entries: [...store.entries, ...entries],
       operations,
+      inputs: withInputs(store.inputs, decision.admitted ?? []),
       modelView: materializeModelView(store.modelView, entries, [...store.entries, ...entries]),
     })
     return succeed(receipt)

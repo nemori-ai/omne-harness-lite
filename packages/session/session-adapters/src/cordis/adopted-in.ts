@@ -19,7 +19,7 @@ import { viewOfItems, type ExecutionView, type RequestView } from '../journal/in
 import { SESSION_FORM } from './adoption-rows.ts'
 import { blobRowDigest } from './journal-batch.ts'
 import { readBlob, type Reader, type Scope } from './journal-read.ts'
-import { contextEpochOf } from './history-epoch.ts'
+import { contextEpochOf, epochBegins } from './history-epoch.ts'
 import { keep } from '../testing/canonical.ts'
 
 type AdoptedPart = Readonly<{
@@ -330,6 +330,25 @@ export async function readAdoptedIn(
   )
     return { kind: 'value', value: retained }
   return live(input.read, input.scope, input.blobs, latest)
+}
+
+const NOTHING: AdoptedRead = { kind: 'value', value: null }
+
+function adoptedBefore({ record }: AdoptedPart, begins: bigint): boolean {
+  const decoded = decodeFixedRequestRecord(record)
+  return 'ok' in decoded && epochBegins(decoded.ok.coverage.history.epoch) < begins
+}
+
+/** What the session that begins with an entry adopted last, or continues from a fork: one that follows another starts with neither. */
+export async function readAdoptedSince(
+  input: Parameters<typeof readAdoptedIn>[0],
+  begins: bigint,
+): Promise<AdoptedRead | Forked> {
+  if (begins === 0n) return readAdoptedIn(input)
+  if (input.by.inherited === true) return NOTHING
+  const read = await readAdoptedIn(input)
+  const earlier = read.kind === 'value' && read.value !== null && adoptedBefore(read.value, begins)
+  return earlier ? NOTHING : read
 }
 
 const FORMS: ReadonlySet<unknown> = new Set(Object.values(SESSION_FORM))

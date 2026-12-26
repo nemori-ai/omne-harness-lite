@@ -15,7 +15,7 @@ const OFFICIAL_TITLES: Readonly<Record<string, string>> = { default: '官方环'
 
 export const SESSION_COMMANDS = 'session-commands'
 
-const SESSION = Object.freeze({ name: 'session', major: 1 })
+const SESSION = Object.freeze({ name: 'session', major: 2 })
 
 /** A model the session could be pointed at, as its owner lists it for the asker now. */
 export type ModelChoice = Readonly<{

@@ -12,6 +12,7 @@ import {
   forkPointAtEnd,
   forkPointBefore,
   forkRowOf,
+  inSegment,
   isAcceptedInputRecord,
   openWork,
   type ForkPointRead,
@@ -76,6 +77,10 @@ export function materializeModelView(
   let epoch = previous.epoch
   let rows = [...previous.rows]
   for (const [index, entry] of committed.entries()) {
+    if (entry.kind === 'session.opened') {
+      rows = []
+      epoch = `epoch:${entry.id}`
+    }
     const message = isAcceptedInputRecord(committed, index) ? null : messageOf(entry)
     if (
       message === null ||
@@ -106,10 +111,11 @@ export function materializeModelView(
   return { epoch, rows }
 }
 export function compactionReads(
-  entries: readonly HistoryEntry[],
+  log: readonly HistoryEntry[],
   snapshot: WorkSnapshot,
   through: string,
 ): CompactionContext | null {
+  const entries = log.filter(entry => inSegment(snapshot, entry.id))
   const end = entries.findIndex(row => row.id === through)
   const first = entries[0]
   if (end < 0 || !first) return null

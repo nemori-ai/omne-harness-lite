@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
+import type { WorkSnapshot } from '@omne-harness/session-contract'
 import { adoption, evidence } from '@omne-harness/session-contract/testing'
 import {
   createSessionModesSource,
@@ -145,6 +146,30 @@ it('publishes the commands the session cannot use now, as the port answers them 
   const work = await scene.port.readWork(scene.sessionAccess)
   if (!('ok' in work)) throw new Error('no work')
   expect(asked).toEqual([{ residents: work.ok.residents, interaction: result.value.interaction }])
+})
+
+it('asks with the residents of the session before until the one that follows it adopts its own', async () => {
+  const { scene, ports } = await fixture()
+  const kept = [
+    {
+      capability: 'Files',
+      registration: { id: 'files', generation: '1' },
+      shape: 'sha256:files',
+      definition: evidence('files'),
+    },
+  ] as unknown as WorkSnapshot['residents']
+  const inherited = { residents: kept, residentKeys: [], segments: [] }
+  const asked: unknown[] = []
+  const source = createSessionModesSource({
+    ...ports,
+    readWork: async access => {
+      const work = await scene.port.readWork(access as typeof scene.sessionAccess)
+      return 'ok' in work ? succeed({ ...work.ok, residents: [], inherited }) : work
+    },
+    closed: async ({ residents }) => (asked.push(residents), CLOSED),
+  })
+  await source.read(scene.sessionAccess)
+  expect(asked).toEqual([kept])
 })
 
 it('publishes none where no port says which commands are closed', async () => {

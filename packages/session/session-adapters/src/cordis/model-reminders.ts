@@ -57,6 +57,8 @@ export type ModelReminderInput<P> = Readonly<{
   principal: P
   tenant: TenantId
   scope: ScopeRef
+  /** Which session of its work this is: one that follows another was told nothing yet. */
+  segment: number
   /** The Session revision the reminder is committed against; it keeps message ids apart. */
   at: string
 }>
@@ -81,6 +83,7 @@ export type ModelReminderPorts<P> = Readonly<{
 }>
 
 type Told = Readonly<{
+  segment: number
   window?: GuidanceHistory
   eligibility: EligibilityId
   reader: ContextReader
@@ -243,6 +246,13 @@ export function createModelReminders<P>(ports: ModelReminderPorts<P>): ModelRemi
     return text.ok ? JSON.stringify([text.value, scope.ref]) : null
   }
 
+  // A handoff leaves the scope and its reader as they are, so only the number tells a new session, also when a reminder
+  // of the one before turns out later to have landed.
+  const stands = (key: string, { eligibility }: EligibilityId, segment: number): boolean => {
+    const held = told.get(key)
+    return held?.eligibility.eligibility === eligibility && held.segment === segment
+  }
+
   function drop(key: string): void {
     const gone = told.get(key)
     told.delete(key)
@@ -255,7 +265,7 @@ export function createModelReminders<P>(ports: ModelReminderPorts<P>): ModelRemi
       if (key === null) return fail({ kind: 'denied' })
       const eligibility = await eligibilityOf(ports, input)
       if ('failure' in eligibility) return eligibility
-      if (told.get(key)?.eligibility.eligibility !== eligibility.ok.eligibility) drop(key)
+      if (!stands(key, eligibility.ok, input.segment)) drop(key)
       const previous = told.get(key)
       let reader: ContextReader
       if (previous !== undefined) reader = previous.reader
@@ -306,6 +316,7 @@ export function createModelReminders<P>(ports: ModelReminderPorts<P>): ModelRemi
           viewRevision: String(snapshot.viewRevision),
           advance: () =>
             told.set(key, {
+              segment: input.segment,
               eligibility: eligibility.ok,
               reader,
               snapshot,

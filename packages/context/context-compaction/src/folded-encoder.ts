@@ -236,20 +236,12 @@ export function freshOrdinals(
   return result
 }
 
-const CHAIN_SHOWN = 8
-
 export function batonHeaderOf(request: FoldEncodeRequest, archive: string | null): string {
   if (request.kind !== 'baton') return ''
-  const known = [
-    ...(request.input.history.originChain ?? []),
-    ...(archive === null ? [] : [archive]),
-  ]
-  const chain = [...new Set(known)]
-  const shown = [...(chain.length > CHAIN_SHOWN ? ['...'] : []), ...chain.slice(-CHAIN_SHOWN)]
   return [
     '[OMNE_CONTINUITY_BATON_V1]',
-    `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | origin_chain=\`${chain.length > 0 ? shown.join(' -> ') : 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
-    'All ancestor session logs remain immutable and searchable/readable verbatim in this tenant via `Sessions`; use the map coordinates below (`session` and `after`) to read any ancestor session around a position.',
+    `[Kernel Session Handoff Baton | archive=\`${archive ?? 'none'}\` | reason=\`${request.diagnostic ?? 'degradation-sensor'}\`]`,
+    'This is one conversation: what follows tells the part of it before this point, which you no longer have in your context. The log of this same session still holds that part verbatim; read it with `Sessions` by the map coordinates below (`session` and `after`).',
   ].join('\n')
 }
 
@@ -364,7 +356,7 @@ const BATON_LEDGER_SHARE = 0.8
 const BATON_CHANGES_SHARE = 0.4
 const BATON_MAP_SHARE = 0.25
 
-/** The session a baton comes from stands as it was, so a baton says only what its reader could not know to look up. */
+/** The log holds what a baton tells of as it was, so a baton says only what its reader could not know to look up. */
 function batonParts(material: FoldMaterial, room: number): Parts {
   const ledger = buildUserLedger(
     material.ledger,
