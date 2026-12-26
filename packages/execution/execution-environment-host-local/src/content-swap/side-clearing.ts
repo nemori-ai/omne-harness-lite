@@ -54,7 +54,9 @@ export async function readableAt({ parent, name }: Place): Promise<FileHandle | 
   return 'odd'
 }
 
-const isOurs = (stat: FileStats) => stat.isFile() && stat.uid === BigInt(process.geteuid?.() ?? -1)
+/** One of ours has no other name: whoever gave it one may have written in it. */
+const isOurs = (stat: FileStats) =>
+  stat.isFile() && stat.nlink === 1n && stat.uid === BigInt(process.geteuid?.() ?? -1)
 
 export async function putAt(from: Place, to: Place): Promise<boolean> {
   try {
