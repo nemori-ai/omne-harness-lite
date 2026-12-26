@@ -1,4 +1,4 @@
-import { isLasting } from '@omne-harness/canonical-json/record'
+import { goesOn, isLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { nestedActionOf } from './identity.ts'
 import type { ActionId } from './identity.ts'
@@ -49,7 +49,11 @@ type Draft = {
 
 type Step = LoopRecordRule | null
 
-type Folded = Readonly<{ entries: readonly LoopRecordEntry[]; view: LoopRecordView }>
+type Folded = Readonly<{
+  entries: readonly LoopRecordEntry[]
+  through: number
+  view: LoopRecordView
+}>
 
 type FoldLoopRecord = (
   entries: readonly LoopRecordEntry[],
@@ -61,15 +65,15 @@ export function loopRecordFold(): FoldLoopRecord {
   const foldedBefore = (entries: readonly LoopRecordEntry[]): Folded | undefined => {
     const [first] = entries
     const last = first && folds.get(first)
-    return last?.entries.every((entry, at) => entry === entries[at]) ? last : undefined
+    return last && goesOn(last.entries, last.through, entries) ? last : undefined
   }
   return entries => {
     const before = foldedBefore(entries)
-    if (before?.entries.length === entries.length) return succeed(before.view)
-    const fresh = entries.slice(before?.entries.length)
+    if (before?.through === entries.length) return succeed(before.view)
+    const fresh = entries.slice(before?.through)
     const folded = before === undefined ? foldedAnew(entries) : extendLoopRecord(before.view, fresh)
     if ('ok' in folded && fresh.every(isLasting))
-      folds.set(entries[0]!, { entries: [...entries], view: folded.ok })
+      folds.set(entries[0]!, { entries, through: entries.length, view: folded.ok })
     return folded
   }
 }
@@ -127,39 +131,66 @@ export function extendLoopRecord(
     if (broken !== null) return fail({ at: draft.length, rule: broken })
     draft.length += 1
   }
-  return succeed(
-    Object.freeze({
-      ...draft,
-      calls: shared(draft.calls, view.calls),
-      passes: shared(draft.passes, view.passes),
-      acts: shared(draft.acts, view.acts),
-      cards: shared(draft.cards, view.cards),
-      compactions: shared(draft.compactions, view.compactions),
-      nested: shared(draft.nested, view.nested),
-      cuts: shared(draft.cuts, view.cuts),
-      fed: shared(draft.fed, view.fed),
-      openLive: shared(draft.openLive, view.openLive),
-      voided: shared(draft.voided, view.voided),
-      stopping: shared(draft.stopping, view.stopping),
-    }),
-  )
+  const extended = Object.freeze({
+    ...draft,
+    calls: shared(draft.calls, view.calls),
+    passes: shared(draft.passes, view.passes),
+    acts: shared(draft.acts, view.acts),
+    cards: shared(draft.cards, view.cards),
+    compactions: shared(draft.compactions, view.compactions),
+    nested: shared(draft.nested, view.nested),
+    cuts: shared(draft.cuts, view.cuts),
+    fed: shared(draft.fed, view.fed),
+    openLive: shared(draft.openLive, view.openLive),
+    voided: shared(draft.voided, view.voided),
+    stopping: shared(draft.stopping, view.stopping),
+  })
+  closedThrough.set(extended, closedAfter(extended, closedThrough.get(view)))
+  return succeed(extended)
 }
 
 function shared<T>(list: T[], before: readonly T[]): readonly T[] {
-  for (const [at, item] of list.entries()) if (item !== before[at]) Object.freeze(item)
+  for (let at = 0; at < list.length; at += 1) if (list[at] !== before[at]) Object.freeze(list[at])
   return Object.freeze(list)
+}
+
+type Closed = Readonly<{ calls: number; acts: number }>
+
+const closedThrough = new WeakMap<object, Closed>()
+
+const callClosed = (view: Pick<LoopRecordView, 'openLive'>, call: LoopCall): boolean =>
+  call.held || (call.fed && !view.openLive.includes(call.call))
+const actClosed = (act: LoopAct): boolean => act.slot !== null || act.held
+
+function closedAfter(
+  view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
+  before: Closed = { calls: 0, acts: 0 },
+): Closed {
+  let { calls, acts } = before
+  while (calls < view.calls.length && callClosed(view, view.calls[calls]!)) calls += 1
+  while (acts < view.acts.length && actClosed(view.acts[acts]!)) acts += 1
+  return { calls, acts }
+}
+
+/** The calls and actions from the first one not closed on: nothing before them is owed, and nothing closed opens again. */
+export function loopOpenTail(
+  view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
+): Pick<LoopRecordView, 'calls' | 'acts'> {
+  const { calls, acts } = closedThrough.get(view) ?? closedAfter(view)
+  return { calls: view.calls.slice(calls), acts: view.acts.slice(acts) }
 }
 
 /** What is still open: outside calls neither fed nor held, sent actions without a slot, cards not answered or closed. */
 export function loopObligations(view: LoopRecordView): readonly LoopObligation[] {
-  const calls = view.calls.flatMap((call): LoopObligation[] => {
-    if ((call.fed && !view.openLive.includes(call.call)) || call.held) return []
+  const tail = loopOpenTail(view)
+  const calls = tail.calls.flatMap((call): LoopObligation[] => {
+    if (callClosed(view, call)) return []
     if (call.kind === 'pass') return [{ call: call.call, kind: 'pass' }]
     if (call.kind === 'issued' && call.target.kind !== 'finish')
       return [{ call: call.call, kind: call.target.kind, action: call.target.action }]
     return []
   })
-  const acts = view.acts.flatMap((act): LoopObligation[] =>
+  const acts = tail.acts.flatMap((act): LoopObligation[] =>
     act.sent && act.slot === null && !act.held
       ? [{ call: act.call, kind: 'act', action: act.action }]
       : [],

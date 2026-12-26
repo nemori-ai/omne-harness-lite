@@ -15,6 +15,7 @@ import {
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { FixedModelRequest, ModelCallId, ModelFault } from '@omne-harness/model-contract'
+import { overGrowing } from '@omne-harness/canonical-json/record'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
 import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
@@ -37,7 +38,7 @@ import {
   attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
-import { brokenReplies } from './reading.ts'
+import { brokenReplies, lastReplyRejected } from './reading.ts'
 import { loopAction, namedCallAt } from './requests.ts'
 
 // A model call of a loop execution: prepared on the session's history after its before-call pass, admitted once, recognized by the original call when its acceptance is not known.
@@ -692,48 +693,58 @@ export class ModelSteps<P, B extends ContentBlock> {
   }
 }
 
-function lastReplyRejected(entries: readonly LoopRecordEntry[]): boolean {
-  const last = entries.findLast(
-    entry =>
-      entry.kind === 'fed' &&
-      (entry.answer.kind === 'rejected' ||
-        entry.answer.kind === 'received' ||
-        entry.answer.kind === 'truncated'),
-  )
-  return last?.kind === 'fed' && last.answer.kind === 'rejected'
+type Taken = {
+  readonly calls: Set<number>
+  last: number | null
+  progression: unknown
+  veto: unknown
+  toCompact: number
+  toAnswer: boolean
 }
+
+const inlineOf = (entry: LoopRecordEntry): Readonly<Record<string, LoopData>> =>
+  entry.kind === 'fed' && entry.answer.kind === 'inline' && isRecord(entry.answer.value)
+    ? entry.answer.value
+    : {}
+
+const takenIn = overGrowing<LoopRecordEntry, Taken>(
+  () => ({
+    calls: new Set(),
+    last: null,
+    progression: undefined,
+    veto: undefined,
+    toCompact: 0,
+    toAnswer: false,
+  }),
+  (so, entry) => {
+    if (entry.kind === 'taken') {
+      so.calls.add(entry.call)
+      so.last = entry.call
+      so.progression = undefined
+    }
+    if (entry.kind === 'issued' && entry.target.kind === 'model') so.veto = undefined
+    if (entry.kind !== 'fed') return
+    const answer = inlineOf(entry)
+    if ('veto' in answer) so.veto = answer['veto']
+    if (!so.calls.has(entry.call)) return
+    if (entry.call === so.last) so.progression = answer['progression']
+    const { inputs } = answer
+    if (!Array.isArray(inputs)) return
+    if (inputs.every(input => isRecord(input) && input['asks'] === 'compaction'))
+      so.toCompact += inputs.length
+    else so.toAnswer = true
+  },
+)
 
 /** Input put the end off and was taken back: a request would end with a reply, which not every model accepts. */
 function cameBackForNothing({ entries }: LoopRecordRead): boolean {
-  const inlineOf = (entry: LoopRecordEntry | undefined) =>
-    entry?.kind === 'fed' && entry.answer.kind === 'inline' && isRecord(entry.answer.value)
-      ? entry.answer.value
-      : {}
-  const taken = entries.findLast(entry => entry.kind === 'taken')
-  const answered = entries.findLast(entry => entry.kind === 'fed' && entry.call === taken?.call)
-  if (inlineOf(answered)['progression'] === 'continue') return false
-  const last = entries.findLast(
-    entry =>
-      (entry.kind === 'issued' && entry.target.kind === 'model') || 'veto' in inlineOf(entry),
-  )
-  return inlineOf(last)['veto'] === NOT_TAKEN
+  const { progression, veto } = takenIn(entries)
+  return progression !== 'continue' && veto === NOT_TAKEN
 }
 
-function onlyCompacts(read: LoopRecordRead): boolean {
-  const fed = new Map<number, LoopData>()
-  for (const entry of read.entries)
-    if (entry.kind === 'fed' && entry.answer.kind === 'inline')
-      fed.set(entry.call, entry.answer.value)
-  let taken = 0
-  for (const entry of read.entries) {
-    if (entry.kind !== 'taken') continue
-    const answer = fed.get(entry.call)
-    const inputs = answer !== undefined && isRecord(answer) ? answer['inputs'] : undefined
-    if (!Array.isArray(inputs)) continue
-    if (inputs.some(input => !isRecord(input) || input['asks'] !== 'compaction')) return false
-    taken += inputs.length
-  }
-  return taken > 0
+function onlyCompacts({ entries }: LoopRecordRead): boolean {
+  const { toCompact, toAnswer } = takenIn(entries)
+  return !toAnswer && toCompact > 0
 }
 
 /** The compaction the history adopted for the compact call answered last before this model call, if it was one. */

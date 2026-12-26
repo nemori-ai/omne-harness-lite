@@ -1,5 +1,6 @@
 import { SharedMap, isTable } from './shared-map.ts'
 import { LOOP_RECORD_SCHEMA, loopObligations, loopRecordFold } from '@omne-harness/agent-contract'
+import { overGrowing } from '@omne-harness/canonical-json/record'
 import type {
   ActionId,
   AgentInstanceId,
@@ -454,13 +455,30 @@ export function heldBatchOf(view: ExecutionView): string | null {
   return view.cursor.inputBatch ?? null
 }
 
+const orders = new WeakMap<readonly LoopEntryView[], readonly LoopEntryView[]>()
+
+/** The loop record in the order of its entries, which is the order its list was written in. */
+export function orderedLoop({ loop }: Pick<ExecutionView, 'loop'>): readonly LoopEntryView[] {
+  const known = orders.get(loop)
+  if (known !== undefined) return known
+  const inOrder = loop.every((item, at) => at === 0 || loop[at - 1]!.index < item.index)
+  const ordered = inOrder ? loop : [...loop].sort((a, b) => a.index - b.index)
+  orders.set(loop, ordered)
+  return ordered
+}
+
+const skeletonsIn = overGrowing<LoopEntryView, LoopRecordEntry[]>(
+  () => [],
+  (so, item) => so.push(item.entry),
+)
+
 const folds = new WeakMap<readonly LoopEntryView[], LoopRecordView | null>()
 
 const foldSkeletons = loopRecordFold()
 
 export function loopFold(view: ExecutionView): LoopRecordView | null {
   if (folds.has(view.loop)) return folds.get(view.loop) ?? null
-  const entries = [...view.loop].sort((a, b) => a.index - b.index).map(item => item.entry)
+  const entries = skeletonsIn(orderedLoop(view))
   const folded = entries.length === 0 ? null : foldSkeletons(entries)
   if (folded !== null && !('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)
@@ -504,20 +522,27 @@ export function loopCustodyKept(view: ExecutionView): boolean {
   })
 }
 
+type Consumed = { readonly fed: Set<string>; readonly compacting: Set<string>; judged: number }
+
+const consumedIn = overGrowing<LoopEntryView, Consumed>(
+  () => ({ fed: new Set(), compacting: new Set(), judged: 0 }),
+  (so, { entry, pub }) => {
+    so.judged = Math.max(so.judged, pub)
+    if (entry.kind === 'compacting') so.compacting.add(entry.task.consumption)
+    if (entry.kind === 'slot' && entry.slot.kind === 'received') so.fed.add(entry.slot.consumption)
+    if (entry.kind !== 'fed') return
+    const { answer } = entry
+    if (answer.kind === 'received' || answer.kind === 'rejected' || answer.kind === 'truncated')
+      so.fed.add(answer.consumption)
+  },
+)
+
+/** The last publication the loop record was judged at. */
+export const loopJudged = (view: ExecutionView): number => consumedIn(view.loop).judged
+
 export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
-  const fed = view.loop.findLast(
-    ({ entry }) =>
-      (entry.kind === 'fed' &&
-        (entry.answer.kind === 'received' ||
-          entry.answer.kind === 'rejected' ||
-          entry.answer.kind === 'truncated') &&
-        entry.answer.consumption === consumption) ||
-      (entry.kind === 'slot' &&
-        entry.slot.kind === 'received' &&
-        entry.slot.consumption === consumption),
-  )
-  if (fed === undefined) return false
+  if (!consumedIn(view.loop).fed.has(consumption)) return false
   return ![...view.results.values()].some(
     result =>
       result.consumption === consumption &&
@@ -527,11 +552,8 @@ export function loopUnprocessed(view: ExecutionView, consumption: string): boole
 
 export function loopCompacting(view: ExecutionView, consumption: string): boolean {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return false
-  const asked = view.loop.findLast(
-    ({ entry }) => entry.kind === 'compacting' && entry.task.consumption === consumption,
-  )
   return (
-    asked !== undefined &&
+    consumedIn(view.loop).compacting.has(consumption) &&
     ![...view.results.values()].some(
       result => result.consumption === consumption && result.stages.processed !== undefined,
     )

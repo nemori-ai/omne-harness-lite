@@ -195,6 +195,7 @@ export {
   LOOP_CARD_CLOSINGS,
   loopHumanWaits,
   loopObligations,
+  loopOpenTail,
   loopSendable,
   loopVoidable,
   NEEDS_COMPACTION,
