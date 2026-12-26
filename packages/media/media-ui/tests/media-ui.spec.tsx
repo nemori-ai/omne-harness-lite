@@ -61,6 +61,8 @@ async function settle(): Promise<void> {
     for (let round = 0; round < 6; round += 1) await new Promise(resolve => setTimeout(resolve, 0))
   })
 }
+const wordsOf = (line: Element): (string | null)[] =>
+  [...line.querySelectorAll('.omne-media-words > span')].map(words => words.textContent)
 const png = (name: string, bytes: number[]) =>
   new File([new Uint8Array(bytes)], name, { type: 'image/png' })
 
@@ -762,7 +764,10 @@ describe('消息里一块非文字内容', () => {
     expect(player?.hasAttribute('autoplay')).toBe(false)
     expect(reads(media).every(body => !('target' in body))).toBe(true)
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([1, 2, 3])
-    expect(screen.getByText('视频 · 3 B')).not.toBeNull()
+    expect(wordsOf(document.querySelector('[data-omne-part="media.file"]')!)).toEqual([
+      '视频',
+      '3 B',
+    ])
   })
 
   it('文件块的视频超过预览预算时不放播放器、不读字节，写明大小并指向「取回」（C9）', async () => {
@@ -798,7 +803,7 @@ describe('消息里一块非文字内容', () => {
     }
     render(<>{drawn(shell, recording)}</>)
     await settle()
-    expect(screen.getByText('会议.wav · 音频 · 3 B')).not.toBeNull()
+    expect(screen.getByText('音频 · 3 B')).not.toBeNull()
     expect(document.querySelector('audio, video')).toBeNull()
     expect(screen.queryByRole('button', { name: '播放' })).toBeNull()
     expect(reads(media)).toEqual([])
@@ -824,7 +829,7 @@ describe('消息里一块非文字内容', () => {
     await settle()
     expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:made-1')
     expect(blobs[0]!.type).toBe('video/mp4')
-    expect(screen.getByText('fat-fish.mp4 · 视频 · 3 B')).not.toBeNull()
+    expect(screen.getByText('视频 · 3 B')).not.toBeNull()
   })
 
   it('没有类型的文件名字不是视频的不放播放器', async () => {
@@ -999,9 +1004,10 @@ describe('消息里一块非文字内容', () => {
     const { shell } = await mounted(media)
     render(<>{drawn(shell, file)}</>)
     await settle()
-    expect(screen.getByText('季度报告.pdf · PDF 文档 · 10 B')).not.toBeNull()
+    expect(screen.getByText('季度报告.pdf')).not.toBeNull()
+    expect(screen.getByText('PDF 文档 · 10 B')).not.toBeNull()
     expect(reads(media)).toEqual([])
-    const retrieve = screen.getByRole('button', { name: '取回' })
+    const retrieve = screen.getByRole('button', { name: '取回 季度报告.pdf' })
     fireEvent.click(retrieve)
     fireEvent.click(retrieve)
     expect(retrieve.getAttribute('aria-busy')).toBe('true')
@@ -1016,7 +1022,7 @@ describe('消息里一块非文字内容', () => {
     ])
   })
 
-  it('文件行写人认得的类型，原样的媒体类型收进提示', async () => {
+  it('文件行写人认得的类型，媒体类型一处也不写', async () => {
     const media = fakeMedia(4)
     const { shell } = await mounted(media)
     const office = [
@@ -1028,12 +1034,37 @@ describe('消息里一块非文字内容', () => {
     render(<>{office.map(mediaType => drawn(shell, { ...file, ref: { ...ref, mediaType } }))}</>)
     await settle()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
-    expect(lines.map(line => [line.textContent, line.getAttribute('title')])).toEqual([
-      ['Word 文档 · 10 B', office[0]],
-      ['Excel 表格 · 10 B', office[1]],
-      ['PowerPoint 演示文稿 · 10 B', office[2]],
-      ['application/x-made-up · 10 B', office[3]],
+    expect(lines.map(wordsOf)).toEqual([
+      ['Word 文档', '10 B'],
+      ['Excel 表格', '10 B'],
+      ['PowerPoint 演示文稿', '10 B'],
+      ['文件', '10 B'],
     ])
+    expect(document.body.innerHTML).not.toContain('application/')
+  })
+
+  it('块里没有名字的，先画类型与大小，问到名字就补上：行数不变，读屏念得出名字', async () => {
+    const media = fakeMedia(4)
+    const asked = Promise.withResolvers<unknown>()
+    media.once('describe-media', () => asked.promise)
+    const { shell } = await mounted(media)
+    const untyped = { ...ref, mediaType: 'application/octet-stream', bytes: '20480' }
+    render(<>{drawn(shell, { ...file, ref: untyped })}</>)
+    await settle()
+    const line = () => wordsOf(document.querySelector('[data-omne-part="media.file"]')!)
+    expect(line()).toEqual(['文件', '20.0 KB'])
+    asked.resolve({
+      outcome: 'succeeded',
+      body: {
+        state: 'held',
+        facts: { kind: 'file' },
+        name: '算总价.excalidraw',
+        preprocess: { kind: 'not-needed' },
+      },
+    })
+    await settle()
+    expect(line()).toEqual(['算总价.excalidraw', '文件 · 20.0 KB'])
+    expect(screen.getByRole('button', { name: '取回 算总价.excalidraw' })).not.toBeNull()
   })
 
   it('没有名字的文件写类型，以「附件」加扩展名存', async () => {
@@ -1051,7 +1082,7 @@ describe('消息里一块非文字内容', () => {
       </>,
     )
     await settle()
-    expect(screen.getByText('PDF 文档 · 10 B')).not.toBeNull()
+    expect(screen.getByText('PDF 文档')).not.toBeNull()
     for (const button of screen.getAllByRole('button', { name: '取回' })) {
       fireEvent.click(button)
       await settle()
@@ -1125,7 +1156,7 @@ describe('消息里一块非文字内容', () => {
     expect(
       lines.map(line => [line.querySelector('svg')?.getAttribute('data-icon'), line.textContent]),
     ).toEqual([
-      ['file', 'PDF 文档 · 2.0 KB'],
+      ['file', 'PDF 文档2.0 KB'],
       ['image', '这一块的内容读不懂'],
     ])
     expect(lines.every(line => line.classList.contains('omne-media-line'))).toBe(true)

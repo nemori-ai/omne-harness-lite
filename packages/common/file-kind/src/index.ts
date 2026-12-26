@@ -90,10 +90,14 @@ export const kindOf = (extension: string): FileKind | undefined => KINDS.get(ext
 /** None: a file of this extension is kept as bytes of no known type, whatever `kindOf` says of it. */
 export const storedTypeOf = (extension: string): string | undefined => STORED.get(extension)
 
-export const labelOf = (mediaType: string): string =>
+const known = (mediaType: string): string | undefined =>
   LABELS.get(mediaType) ??
   FAMILY_LABELS.get(mediaType.slice(0, mediaType.indexOf('/'))) ??
-  mediaType
+  (ROWS.some(row => row.mediaType === mediaType && row.text) ? '文本' : undefined)
+
+/** What a person calls a file of this type, or of this name where the type tells nothing. */
+export const labelOf = (mediaType: string, name = ''): string =>
+  known(mediaType) ?? known(kindOf(extensionOf(name))?.mediaType ?? '') ?? '文件'
 
 const LANGUAGE_OF_NAME: ReadonlyMap<string, string> = new Map([
   ['dockerfile', 'docker'],

@@ -261,15 +261,19 @@ function FileLine(
 ) {
   const { ref } = props.read
   const name = nameIn(props.content) ?? props.described?.name
+  const [label, size] = [labelOf(ref.mediaType, name), sizeText(ref.bytes)]
+  const of = name === undefined ? '' : ` ${name}`
   return (
     <div className="omne-media-row">
-      <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
+      <p className="omne-media-line" {...mediaFile.props}>
         <KindGlyph kind={props.read.kind} />
-        {name === undefined ? '' : `${name} · `}
-        {labelOf(videoTypeOf(ref.mediaType, name) ?? ref.mediaType)} · {sizeText(ref.bytes)}
+        <span className="omne-media-words">
+          <span title={name}>{name ?? label}</span>
+          <span>{name === undefined ? size : `${label} · ${size}`}</span>
+        </span>
       </p>
       {props.openPreview && (
-        <IconButton label="预览文件" size="icon-compact" onClick={props.openPreview}>
+        <IconButton label={`预览文件${of}`} size="icon-compact" onClick={props.openPreview}>
           <ViewIcon />
         </IconButton>
       )}
@@ -278,6 +282,7 @@ function FileLine(
         tenant={props.tenant}
         medium={ref}
         name={name}
+        label={`取回${of}`}
         saveFile={props.saveFile}
         previewMaxBytes={props.previewMaxBytes}
       />
@@ -347,7 +352,7 @@ function Voice(props: MediaBlockProps & { readonly read: Read }) {
   return (
     <div className="omne-media-voice">
       <div className="omne-media-row">
-        <p className="omne-media-line" title={ref.mediaType} {...mediaFile.props}>
+        <p className="omne-media-line" {...mediaFile.props}>
           <KindGlyph kind={props.read.kind} />
           {length} · {sizeText(ref.bytes)}
         </p>

@@ -77,6 +77,19 @@
     height: var(--omne-icon-label);
     flex-shrink: 0;
   }
+  .omne-media-words {
+    display: grid;
+    min-width: 0;
+  }
+  .omne-media-words > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-media-object[data-frame='search'] .omne-media-words {
+    display: flex;
+    gap: var(--spacing);
+  }
   .omne-media-block {
     display: grid;
     gap: var(--spacing);

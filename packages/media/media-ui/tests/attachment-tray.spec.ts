@@ -188,6 +188,20 @@ describe('一份草稿的附件区', () => {
     expect(reads).toEqual([64 * 1024])
   })
 
+  it('存成「不知道是什么」又没有转换件的，写明模型读不了，不交给会话', async () => {
+    const media = fakeMedia(100)
+    const untyped = { ...refOf('id-1', 5), mediaType: 'application/octet-stream' }
+    media.once('commit-upload', () => ({
+      outcome: 'succeeded',
+      body: { ref: untyped, facts: { kind: 'file' } },
+    }))
+    const { tray, last } = trayOver(media)
+    tray.add([textual('a.excalidraw', 'abcde')])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({ kind: 'failed', reason: '模型读不了这种文件' })
+    expect(last()).toMatchObject({ attachments: [], ready: false })
+  })
+
   it('读不出来的写明，能重试', async () => {
     const media = fakeMedia(2)
     const { tray } = trayOver(media)

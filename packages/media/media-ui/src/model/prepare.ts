@@ -14,6 +14,7 @@ export type Failed = Readonly<{ kind: 'failed'; reason: string; ref?: Reference;
 export type PrepareOutcome = Ready | Failed
 
 const RECOVERIES = 2
+const UNTYPED = 'application/octet-stream'
 const WORDS: Readonly<Record<string, string>> = {
   'basis-unavailable': '现在查不到该怎么转换',
   'engine-unavailable': '转换的服务现在不可用',
@@ -47,6 +48,8 @@ export function unreadableOf(preprocess: Preprocess): Unreadable | null {
 }
 
 function settled(preprocess: Preprocess, ref: Reference): PrepareOutcome {
+  if (preprocess.kind === 'not-needed' && ref.mediaType === UNTYPED)
+    return { kind: 'failed', reason: '模型读不了这种文件' }
   if (preprocess.kind === 'not-needed') return { kind: 'ready', ref, outcome: 'none', text: null }
   if (preprocess.kind === 'done') {
     const { representation } = preprocess
