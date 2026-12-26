@@ -114,7 +114,7 @@ export const callButton = page =>
     .getByRole('button', { name: '通话', exact: true })
 
 export const loopOf = async (d, session) =>
-  (await d.call('session/v1', 'read-loop-selection', { session }, { revision: 9 })).json?.body?.loop
+  (await d.call('session/v2', 'read-loop-selection', { session }, { revision: 9 })).json?.body?.loop
 
 /** The person types `text` in the open session and sends it. */
 export async function type(page, text) {

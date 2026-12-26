@@ -1,7 +1,7 @@
 // The real journey of compaction on the compiled release: real requests through the gateway, so it costs money
 // and never runs in the ordinary test layers. Run from apps/harness-server after a build:
 //   OPENROUTER_API_KEY=<key> pnpm run live-compaction --budget-usd <dollars> --out <directory>
-// It exits 0 when the session reached the compactions asked for with no summary call and a handoff to a successor,
+// It exits 0 when the session reached the compactions asked for with no summary call and went on after a handoff,
 // 1 when it did not reach one of them or stopped at the budget, 2 when it could not run.
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -86,17 +86,6 @@ const promptTokensOf = (entry: UsageRecord): string => {
   return String(sum)
 }
 
-/** The string a key of a history payload (a JSON value tree) holds, when it holds one. */
-const stringMember = (value: unknown, key: string): string | undefined => {
-  if (typeof value !== 'object' || value === null) return undefined
-  const tree = value as { kind?: unknown; entries?: readonly { key?: unknown; value?: unknown }[] }
-  if (tree.kind !== 'object' || !Array.isArray(tree.entries)) return undefined
-  const member = tree.entries.find(entry => entry.key === key)?.value as
-    | { kind?: unknown; value?: unknown }
-    | undefined
-  return member?.kind === 'string' && typeof member.value === 'string' ? member.value : undefined
-}
-
 const instant = (at: number): string => new Date(at).toISOString().replace(/\.\d{3}Z$/u, 'Z')
 const number = (text: string | null | undefined): number | null =>
   text !== null && text !== undefined && Number.isFinite(Number(text)) ? Number(text) : null
@@ -127,45 +116,25 @@ async function main(): Promise<number> {
       () => driver.enableModels([options.model]),
       outcome => outcome === 'succeeded',
     )
-    const root = await driver.createSession()
+    const session = await driver.createSession()
     const selected = await passed('the model of the session', async () => ({
-      outcome: await driver.selectModel(root, options.model),
+      outcome: await driver.selectModel(session, options.model),
     }))
     if (selected.outcome !== 'succeeded')
       throw new Error(`select-model ${options.model} answered ${selected.outcome}`)
-    const historyOf = async (id: string) => {
-      const read = await passed('the history', () => driver.readHistory(id))
+    const history = async () => {
+      const read = await passed('the history', () => driver.readHistory(session))
       if (read.outcome !== 'succeeded') throw new Error(`read-history answered ${read.outcome}`)
       return read.entries
     }
-    const chainOf = async (): Promise<readonly string[]> => {
-      const chain = [root]
-      for (;;) {
-        const entries = await historyOf(chain.at(-1)!)
-        const handoff = entries.find(entry => entry.kind === 'session.handed-off')
-        if (handoff === undefined) return chain
-        const successor = stringMember(handoff.payload, 'successor')
-        if (successor === undefined) throw new Error('a handoff names no successor')
-        chain.push(successor)
-      }
-    }
     const countOf = (entries: readonly Readonly<{ kind: string }>[], kind: string): number =>
       entries.filter(entry => entry.kind === kind).length
-    const records = async () => {
+    const records = async (): Promise<readonly UsageRecord[]> => {
       const range = { from, to: instant(Date.now() + 1_000) }
-      const read: UsageRecord[] = []
-      for (const id of await chainOf()) {
-        const answer = await passed('the usage records', () => driver.usageRecords(id, range))
-        if (answer.outcome !== 'succeeded')
-          throw new Error(`list-usage-records answered ${answer.outcome}`)
-        if (process.env['LIVE_COMPACTION_DEBUG'] !== undefined)
-          console.log(
-            `usage ${id.slice(0, 8)}: ${String(answer.entries.length)} entries`,
-            JSON.stringify(answer.entries[0]?.subject ?? null),
-          )
-        read.push(...answer.entries)
-      }
-      return read.filter(entry => entry.subject.kind === 'model_call')
+      const answer = await passed('the usage records', () => driver.usageRecords(session, range))
+      if (answer.outcome !== 'succeeded')
+        throw new Error(`list-usage-records answered ${answer.outcome}`)
+      return answer.entries.filter(entry => entry.subject.kind === 'model_call')
     }
     const spentOf = (entries: readonly UsageRecord[]): number => {
       let sum = 0
@@ -173,16 +142,17 @@ async function main(): Promise<number> {
         if (entry.cost?.state === 'known') sum += number(entry.cost.lexeme) ?? 0
       return sum
     }
-    const settled = async (before: number): Promise<readonly Readonly<{ kind: string }>[]> => {
-      const chain = await chainOf()
-      const current = chain.at(-1)!
-      return until(
+    /** The turn is over when a Run ended after the last handoff: the work goes on in a Run of its own. */
+    const settled = (before: number) =>
+      until(
         'the turn to end',
-        async () => historyOf(current),
-        entries => countOf(entries, 'run.terminal') > before,
+        history,
+        entries =>
+          countOf(entries, 'run.terminal') > before &&
+          entries.findLastIndex(entry => entry.kind === 'run.terminal') >
+            entries.findLastIndex(entry => entry.kind === 'session.opened'),
         TURN_BOUND_MS,
       )
-    }
     let turns = 0
     let seen = 0
     let compactions = 0
@@ -190,22 +160,19 @@ async function main(): Promise<number> {
     let spent = 0
     const turnsLog: unknown[] = []
     while (turns < options.turns && compactions < options.compactions) {
-      const chain = await chainOf()
-      const current = chain.at(-1)!
-      const endedBefore = countOf(await historyOf(current), 'run.terminal')
+      const endedBefore = countOf(await history(), 'run.terminal')
       const memo = memoOf(turns + 1)
       writeFileSync(join(server.workspace, memo.file), `${PADDING}编号：${memo.code}\n`)
       const sentence =
         turns === 0
           ? `${ANCHOR}: 请记住这条红线要求：所有回答只用中文，并且每次都提到「${ANCHOR}」。只回复「好」。`
           : `第 ${String(turns + 1)} 步：用 Files 工具把工作区里的 ${memo.file} 从头读到尾，然后回复它最后一行的编号。`
-      const sent = await driver.send(current, sentence)
+      const sent = await driver.send(session, sentence)
       // Unknown is not sent again: the end of its Run in the history tells that the input was taken.
       if (sent !== 'succeeded' && sent !== 'unknown') throw new Error(`send-input answered ${sent}`)
       await settled(endedBefore)
       turns += 1
       // The account of a turn comes after its Run ends: wait for more model calls than before, each with a cost.
-      const before = countOf(await historyOf(current), 'run.terminal')
       const beforeCalls = seen
       const accounted = await until(
         'the accounts of the turn',
@@ -213,25 +180,12 @@ async function main(): Promise<number> {
         list => list.length > beforeCalls && spentOf(list) > 0,
         ACCOUNTS_BOUND_MS,
       ).catch(records)
-      void before
       seen = accounted.length
       spent = spentOf(accounted)
-      const nextChain = await chainOf()
-      compactions = 0
-      for (const id of nextChain) compactions += countOf(await historyOf(id), 'message.compaction')
-      handoffs = nextChain.length - 1
-      if (nextChain.length > chain.length) {
-        // The successor picks the baton up in a turn of its own: let it end before the next message is sent.
-        const tail = nextChain.at(-1)!
-        await until(
-          'the successor turn to end',
-          () => historyOf(tail),
-          entries => countOf(entries, 'run.terminal') > 0,
-          TURN_BOUND_MS,
-        )
-      }
-      // A turn that ended in a handoff is answered by the successor.
-      const reply = lastReplyText(await historyOf(nextChain.at(-1)!))
+      const entries = await history()
+      compactions = countOf(entries, 'message.compaction')
+      handoffs = countOf(entries, 'session.opened')
+      const reply = lastReplyText(entries)
       const keptRule = reply.includes(ANCHOR)
       const rightCode = turns === 1 ? null : reply.includes(memo.code)
       const last = accounted.at(-1)
@@ -257,16 +211,11 @@ async function main(): Promise<number> {
       if (spent > options.budgetUsd) break
     }
     await usage('after')
-    const chain = await chainOf()
     const all = await records()
     const summaries = all.filter(entry => entry.consumer.purpose === 'summary').length
-    const folded: string[] = []
-    for (const id of chain) {
-      for (const entry of await historyOf(id)) {
-        if (entry.kind !== 'message.compaction') continue
-        folded.push(JSON.stringify(entry.payload))
-      }
-    }
+    const folded = (await history()).flatMap(({ kind, payload }) =>
+      kind === 'message.compaction' ? [JSON.stringify(payload)] : [],
+    )
     const anchorInFold = folded.filter(text => text.includes(ANCHOR)).length
     const facts = {
       commit: spawnSync('git', ['rev-parse', 'HEAD'], {
@@ -282,7 +231,7 @@ async function main(): Promise<number> {
       turns,
       compactions,
       handoffs,
-      chain,
+      session,
       spentUsd: spent,
       summaryCalls: summaries,
       anchorInFold,

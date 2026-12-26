@@ -134,7 +134,7 @@ describe('server-entry row: the registry provider on the release tree', () => {
               protocols: expect.arrayContaining([
                 { name: 'access', major: 1 },
                 { name: 'identity', major: 1 },
-                { name: 'session', major: 1 },
+                { name: 'session', major: 2 },
               ]),
             })
 

@@ -9,7 +9,7 @@ import { otherTenant } from '../../self-extension/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsThenText } from '../../support/release-tree.ts'
 
-const SESSION = { name: 'session', major: 1 } as const
+const SESSION = { name: 'session', major: 2 } as const
 
 describe('an operation of the session protocol done in process, on the release tree', () => {
   it(

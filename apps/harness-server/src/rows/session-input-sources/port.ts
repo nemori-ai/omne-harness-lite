@@ -11,14 +11,10 @@ import {
   type InputSourceName,
   type RoutedInput,
   type SessionId,
-  type WorkLines,
+  type WorkPort,
   type WorkSent,
 } from '@omne-harness/session-contract'
-import {
-  sessionKey,
-  workLinesKey,
-  type SessionService,
-} from '@omne-harness/session-cordis-contract/cordis'
+import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { principalIssuerKey, principalVerifierKey } from '@omne-harness/identity/cordis'
 import {
   createSessionCalls,
@@ -97,10 +93,10 @@ export function sourceInputOf(
   }
 }
 
-function told(sent: WorkSent): PortAnswer {
+function told(session: SessionId, sent: WorkSent): PortAnswer {
   switch (sent.kind) {
     case 'arrived':
-      return { outcome: 'done', value: { session: sent.session, input: sent.input } }
+      return { outcome: 'done', value: { session, input: sent.input } }
     case 'unknown':
       return { outcome: 'unknown' }
     case 'later':
@@ -112,33 +108,22 @@ function told(sent: WorkSent): PortAnswer {
   }
 }
 
-/** The intake lent to plugins: one input to the work of a session of the tenant, as the caller, under a source of this plugin. */
+/** The intake lent to plugins: one input to a session of the tenant, as the caller, under a source of this plugin. */
 export function sessionsPort(
-  lines: () => Pick<WorkLines<unknown>, 'send'> | undefined,
+  workFor: (principal: unknown) => Pick<WorkPort, 'send'>,
 ): PortFactory<PortCaller> {
   return ({ principal, tenant, plugin }) => ({
     async send(input: unknown) {
       const asked = sendOf(input, plugin)
       if ('refused' in asked) return { outcome: 'refused', reason: asked.refused }
       const legal = tenantCodec.parse(tenant)
-      const work = lines()
-      if (!legal.ok || work === undefined)
+      if (!legal.ok)
         return { outcome: 'unavailable', reason: 'Session is not there now' }
-      const valueIn = (id: InputId) => sourceInputOf(`plugin:${plugin}`, asked, id)
-      const { session: address, source, request } = asked
-      const at = { tenant: legal.value, source, request, session: address }
-      const first = valueIn(sourceRequestIdentities(at).input)
-      if ('refused' in first) return { outcome: 'refused', reason: first.refused }
-      return told(
-        await work.send({
-          principal,
-          tenant: legal.value,
-          address,
-          source,
-          request,
-          input: id => ({ ...first, input: id }),
-        }),
-      )
+      const { session, source, request } = asked
+      const at = { tenant: legal.value, source, request, session }
+      const made = sourceInputOf(`plugin:${plugin}`, asked, sourceRequestIdentities(at).input)
+      if ('refused' in made) return { outcome: 'refused', reason: made.refused }
+      return told(session, await workFor(principal).send({ ...at, input: () => made }))
     },
   })
 }
@@ -320,7 +305,7 @@ export function inputFateRead(ctx: Context): () => Work['readInputFate'] | undef
   }
 }
 
-export const sessionsPortEntry = (ctx: Context) => ({
+export const sessionsPortEntry = (workFor: Parameters<typeof sessionsPort>[0]) => ({
   point: PORTS_POINT,
   key: SESSIONS_PORT,
   id: '',
@@ -328,7 +313,7 @@ export const sessionsPortEntry = (ctx: Context) => ({
   rank: 0,
   digest: `${SESSIONS_PORT}@session-input-sources`,
   item: {
-    make: sessionsPort(() => ctx.get(workLinesKey, false) ?? undefined),
+    make: sessionsPort(workFor),
     methods: {
       send: {
         takes: {
@@ -353,7 +338,7 @@ export const sessionsPortEntry = (ctx: Context) => ({
         },
         says: 'one input to a session of this tenant, as the person who calls',
         answers:
-          'done with { session, input }, the session that took the input and its id there, the same for the same request: another session than the one asked when that one handed its work on; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
+          'done with { session, input }, the id of the input there, the same for the same request; refused with the reason Session gives (denied when the caller is not a person of the tenant, not-its-source, invalid with the field); unavailable; unknown',
       },
     },
     example:

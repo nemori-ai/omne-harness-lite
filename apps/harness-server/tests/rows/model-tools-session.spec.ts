@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { SessionId, WorkPort, WorkSent } from '@omne-harness/session-contract'
+import type { WorkPort, WorkSent } from '@omne-harness/session-contract'
 import {
   MODEL_RESULTS_SOURCE,
   modelResultSessions,
@@ -16,18 +16,13 @@ async function sending(sent: WorkSent) {
 }
 
 describe('a result of Models that no call waits for any more', () => {
-  it('goes to the work of the session that asked, from that session on, as a reminder that wakes when asked to', async () => {
-    const arrived = {
-      kind: 'arrived',
-      session: 'ses-2' as SessionId,
-      input: 'in' as never,
-    } as const
-    const { answer, asked } = await sending(arrived)
+  it('goes to the session that asked, as a reminder that wakes when asked to', async () => {
+    const { answer, asked } = await sending({ kind: 'arrived', input: 'in' as never })
     expect(answer).toBe('sent')
     expect(asked).toMatchObject([
-      { address: 'ses-1', source: MODEL_RESULTS_SOURCE, request: 'r-1' },
+      { session: 'ses-1', source: MODEL_RESULTS_SOURCE, request: 'r-1' },
     ])
-    const value = asked[0]?.input('in' as never, 'ses-2' as SessionId)
+    const value = asked[0]?.input('in' as never)
     expect(value).toMatchObject({
       input: 'in',
       source: MODEL_RESULTS_SOURCE,

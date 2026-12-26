@@ -334,8 +334,8 @@ const reasonOf = (failure: SessionFailure): string =>
 
 type Mappings = DefinitionMappings & DefinitionReading
 
-const unreadable = (diagnostic: string) =>
-  fail({ kind: 'unavailable' as const, owner: OWNER, diagnostic })
+const unread = (diagnostic: string) => ({ kind: 'unavailable', owner: OWNER, diagnostic }) as const
+const unreadable = (diagnostic: string) => fail(unread(diagnostic))
 
 const waits = (failure: SessionFailure) =>
   failure.kind === 'invalid' ? unreadable(failure.reason) : fail(failure)
@@ -376,7 +376,7 @@ const sameKeys = (left: ResidentAdoption['keys'], right: ResidentAdoption['keys'
     right.some(other => other.capability === pair.capability && other.key === pair.key),
   )
 
-/** What the residents of the definition come to now, judged over the ones the session keeps; nothing when nothing changed. */
+/** What the residents of the definition come to now, judged over the ones the session keeps; nothing when nothing changed. A session that follows another keeps none yet: what it adopts first is told whole. */
 async function judgedResidents<P>(
   ctx: Context,
   work: WorkSnapshot,
@@ -397,6 +397,7 @@ async function judgedResidents<P>(
   if ('failure' in planned) return planned
   const { residents, segments, keys, verdict } = planned.ok
   const unchanged =
+    work.inherited === undefined &&
     verdict === undefined &&
     residents.length === 0 &&
     segments === undefined &&
@@ -418,6 +419,19 @@ async function notAdopted(
   return { kind: 'none', reason: `${read.reason}; the one the session stands at: ${why}` }
 }
 
+/** A definition that cannot be told now: a session that follows another begins on what the one before stood at, where that can be had; any other waits. */
+async function untold(
+  mappings: Mappings,
+  asker: Parameters<Mappings['adopted']>[0],
+  work: WorkSnapshot,
+  failure: SessionFailure,
+): Promise<Outcome<RunAdoption, SessionFailure>> {
+  if (work.inherited === undefined) return waits(failure)
+  const reason = `what ${work.definition.name} comes to cannot be told now: ${reasonOf(failure)}`
+  const answer = await notAdopted(mappings, asker, work.definition.adopted, { reason, held: true })
+  return answer.kind === 'keep' ? succeed(answer) : waits(failure)
+}
+
 const askerOf = (tenant: SessionAccess<unknown>['tenant'], turn: Turn | null) =>
   turn === null ? { tenant } : { tenant, turn }
 
@@ -433,7 +447,8 @@ async function namedEntry<P>(
 ): Promise<Named | Outcome<RunAdoption, SessionFailure>> {
   const { name, adopted: pinned } = work.definition
   const brought = await mappings.brought(name)
-  if (brought?.kind === 'unavailable') return unreadable(brought.diagnostic)
+  if (brought?.kind === 'unavailable')
+    return untold(mappings, askerOf(access.tenant, null), work, unread(brought.diagnostic))
   if (brought?.kind === 'found') return { entry: brought.entry, turn: null }
   const given = access as SessionAccess<unknown>
   let turn: Turn | null = null
@@ -444,7 +459,8 @@ async function namedEntry<P>(
   }
   const asker = askerOf(access.tenant, turn)
   const read = await mappings.named(asker, name)
-  if (read.kind === 'unavailable') return unreadable(read.diagnostic)
+  if (read.kind === 'unavailable')
+    return untold(mappings, asker, work, unread(read.diagnostic))
   if (read.kind === 'absent') return succeed(await notAdopted(mappings, asker, pinned, read))
   return { entry: read.entry, turn }
 }
@@ -481,10 +497,10 @@ async function runAdoption<P>(
   const unchanged = same(entry.candidate, pinned)
   const residents = await judgedResidents(ctx, work, entry, access, turn, runSources.leftOut)
   if ('failure' in residents) {
-    if (unchanged) return waits(residents.failure)
+    const asker = askerOf(access.tenant, turn)
+    if (unchanged) return untold(mappings, asker, work, residents.failure)
     const why = reasonOf(residents.failure)
     const reason = `the new version of ${work.definition.name} cannot be adopted: ${why}`
-    const asker = askerOf(access.tenant, turn)
     return succeed(await notAdopted(mappings, asker, pinned, { reason, held: true }))
   }
   return succeed({

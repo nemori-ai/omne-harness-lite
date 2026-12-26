@@ -19,8 +19,7 @@ import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract
 import { instantTextOf } from '../../entry/time.ts'
 import { turnDepthOf } from '../notification-session/depth.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
-import { workReadsOf } from '../session-provider/work-port.ts'
-import { domainCallerOf, workCallerOf } from './domain-caller.ts'
+import { domainCallerOf } from './domain-caller.ts'
 import { holdLiveCall } from './live-calls.ts'
 
 type Parent = CallAccess<unknown> & Readonly<{ request: FixedToolRequest }>
@@ -40,7 +39,7 @@ function facesOf(ctx: Context): NotificationToolFaces | undefined {
     : { sending, inbox, subscriptions, catalog }
 }
 
-/** The agent is the verified session of the call, named by its work, so the names it gave before a handoff are its own after it. How deep its turn stands is read from that session's history at each post. */
+/** The agent is the verified session of the call. How deep its turn stands is read from that session's history at each post. */
 export function bindReleaseNotifications(
   ctx: Context,
   parent: Parent,
@@ -57,8 +56,7 @@ export function bindReleaseNotifications(
     posts: POSTS,
     faces: () => facesOf(ctx),
     async context() {
-      const work = workReadsOf(ctx)
-      const caller = await workCallerOf(verifier(), work, parent.principal, parent.tenant)
+      const caller = await domainCallerOf(verifier(), parent.principal, parent.tenant)
       if (caller === undefined) return undefined
       return {
         tenant: tenantIdSchema.parse(caller.tenantId),

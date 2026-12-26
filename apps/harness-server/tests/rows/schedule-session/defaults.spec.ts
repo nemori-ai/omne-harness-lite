@@ -1,5 +1,5 @@
 import { workspaceCodec } from '@omne-harness/legal-identity'
-import { workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import { placedIn } from '../../../src/rows/schedule-session/calls.ts'
 import {
@@ -21,6 +21,7 @@ const text = (workspaceCodec.encode(WORKSPACE) as { value: string }).value
 const emptied = { creation: { workspace: null, workspaceAttachment: null, emptied: true } }
 const created = (workspace: unknown, workspaceAttachment: unknown) =>
   ({ creation: { workspace, workspaceAttachment } }) as never
+const AT_REST = { lifecycle: 'active', run: { kind: 'none' }, pending: [], frozen: null }
 
 describe('what a schedule saves of the session a tool call is in', () => {
   it('saves the modes with the environment by the name and revision of its adoption', () => {
@@ -80,28 +81,31 @@ it('a session reaches every file only while it selects nothing: one whose worksp
   expect(reaches).toEqual(['every-file', 'attached', 'attached', 'attached'])
 })
 
-it('a session that handed its work on reaches what the session at the work now reaches; where the work is not known, neither is that', async () => {
-  const [narrow, wide] = [
-    created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }),
-    created(null, null),
-  ]
-  const standings: Record<string, unknown> = {
-    narrow: { kind: 'work', session: 'narrow', work: narrow },
-    before: { kind: 'work', session: 'after', work: wide },
-    leaving: { kind: 'on-the-way', from: 'leaving', next: 'after' },
-    away: { kind: 'unavailable' },
-    never: { kind: 'none' },
+it('what a schedule leaves to a session reaches what that session does; where it cannot be read, that is not known', async () => {
+  const works: Record<string, unknown> = {
+    narrow: {
+      ok: { ...(created(WORKSPACE, { instance: 'i-1', basis: 'b-1' }) as object), ...AT_REST },
+    },
+    wide: { ok: { ...(created(null, null) as object), ...AT_REST } },
+    away: { failure: { kind: 'unavailable' } },
+    never: { failure: { kind: 'denied' } },
   }
-  const lines = { standing: async ({ session }: { session: string }) => standings[session] }
-  const ctx = { get: (key: unknown) => (key === workLinesKey ? lines : undefined) } as never
+  const forSession = async ({ session }: { session: string }) =>
+    session === 'never' ? works[session] : { ok: session }
+  const readWork = async ({ session }: { session: string }) => works[session]
+  const principals = { forSession }
+  const ctx = {
+    [sessionWorkPrincipalsKey]: principals,
+    get: (key: unknown) => (key === sessionWorkPrincipalsKey ? principals : undefined),
+    intercept: () => ({ get: () => ({ work: { readWork } }) }),
+  } as never
   const reached = async (session: string) => [
     session,
     await sessionReachOf(ctx, tenantText(fixtureTenant('a')), session),
   ]
-  expect(Object.fromEntries(await Promise.all(Object.keys(standings).map(reached)))).toEqual({
+  expect(Object.fromEntries(await Promise.all(Object.keys(works).map(reached)))).toEqual({
     narrow: 'attached',
-    before: 'every-file',
-    leaving: 'unknown',
+    wide: 'every-file',
     away: 'unknown',
     never: 'absent',
   })

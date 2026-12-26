@@ -77,7 +77,6 @@ import {
   type Carriers,
 } from './carriers.ts'
 import { SCHEDULE_PARTICIPANTS, scheduleDispatchGuards, scheduleGuards } from './guard.ts'
-import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
 import { scheduleSessionSide } from './session-side.ts'
 import { tenantDomainOf } from './tenant-domain.ts'
 import { liveCallOrigin } from '../tool-bindings/live-calls.ts'
@@ -553,12 +552,7 @@ class Jobs extends ScheduleJobsService {
     this.queryCancel = via((j, c, i) => j.queryCancel(c, i))
     this.start = via((j, c, i) => j.start(c, i))
     this.queryStart = via((j, c, i) => j.queryStart(c, i))
-    this.ofExecution = via(async (j, c, i) => {
-      const tenant = c.owner.kind === 'tenant' ? c.owner.tenantId : ''
-      const at = await namedWorkOf(workReadsOf(ctx)).lineOf(tenant, i.executionRef)
-      if (at.kind === 'unavailable') return { kind: 'error', error: unavailable(c.requestId) }
-      return j.ofExecution(c, { ...i, executionRef: at.kind === 'line' ? at.line : i.executionRef })
-    })
+    this.ofExecution = via((j, c, i) => j.ofExecution(c, i))
     this.watch = (tenant, listener) => host.watchers.add(tenant, listener)
   }
   readonly watch: ScheduleJobsService['watch']

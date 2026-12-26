@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import type { JsonValue } from '@omne-harness/json-text'
+import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
 import {
   accountCodec,
   tenantCodec,
@@ -31,7 +31,6 @@ import {
   type SessionId,
   type SessionOperationId,
   type SessionWorkPrincipals,
-  type WorkPort,
   type WorkStanding,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
@@ -40,7 +39,7 @@ import { contextInitialization } from '../../assembly/session-context-initializa
 import { listingOf } from '../../entry/official-listing.ts'
 import { drbTargets } from '../drb-session/targets.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
-import { namedWorkOf, workPortOf } from '../session-provider/work-port.ts'
+import { standingByName, workPortOf } from '../session-provider/work-port.ts'
 import {
   definitionMappingsKey,
   mappedDefinitionFor,
@@ -57,10 +56,9 @@ export type ScheduleSessionPorts = Readonly<{
 
 type Work = Extract<WorkStanding, { kind: 'work' }>
 
-export function standingOf({ line, stands, work }: Work): SessionStanding {
+export function standingOf({ stands, work }: Work): SessionStanding {
   const { name, adopted } = work.definition
   return {
-    line,
     usable: stands !== 'archived' && work.frozen === null,
     quiet: stands !== 'running' && stands !== 'waiting',
     run: work.run.kind === 'active' ? work.run.run : null,
@@ -118,13 +116,20 @@ async function namedAt(
 
 const RUN_STARTED = ['run.started']
 const RUN_PAGE_BYTES = 65_536
-const FORWARD = { direction: 'forward', pageBytes: RUN_PAGE_BYTES } as const
-export function firstRunIn(entries: readonly Readonly<{ kind: string; payload: JsonValue }>[]) {
+type RunEntries = readonly Readonly<{ kind: string; payload: JsonValue }>[]
+export function firstRunIn(entries: RunEntries) {
   const payload = entries.find(entry => entry.kind === 'run.started')?.payload
   const members = payload?.kind === 'object' ? payload.entries : []
   const run = members.find(member => member.key === 'run')?.value
   return run?.kind === 'string' ? run.value : null
 }
+
+/** What opened a run, among the entries that begin one; undefined when none of them begins it. */
+const openingOf = (entries: RunEntries, run: string): readonly string[] | undefined =>
+  entries
+    .map(({ payload }) => JSON.parse(writeJsonText(payload)) as StartedRun)
+    .find(started => started.run === run)?.initial
+type StartedRun = Readonly<{ run: string; initial: readonly string[] }>
 
 export function refusedBy(failure: SessionFailure): Created {
   if (failure.kind === 'conflict') return { kind: 'created' }
@@ -149,21 +154,9 @@ export function relationOf(
   return { relation: { kind: 'child', parent: parent as SessionId, basis } }
 }
 
-/** The session that goes on with the work the Job returns to; undefined while it cannot be told. */
-async function parentNow(
-  lines: Pick<WorkPort, 'standing'>,
-  tenant: TenantId,
-  parent: string | null,
-): Promise<string | null | undefined> {
-  if (parent === null) return null
-  const at = await lines.standing({ tenant, session: parent as SessionId })
-  if (at.kind === 'none') return parent
-  return at.kind === 'work' ? at.session : undefined
-}
-
 async function creationOf(
   ctx: Context,
-  { system, lines }: Readonly<{ system: unknown; lines: Pick<WorkPort, 'standing'> }>,
+  system: unknown,
   tenant: TenantId,
   input: Parameters<ExecutorCalls['sessions']['create']>[0],
 ): Promise<SessionCreation | Created> {
@@ -185,8 +178,6 @@ async function creationOf(
   if (chosen?.kind === 'unavailable') return UNKNOWN
   if (chosen?.kind === 'refused')
     return { kind: 'refused', recoverable: true, reason: chosen.reason }
-  const parent = await parentNow(lines, tenant, creation.parent)
-  if (parent === undefined) return UNKNOWN
   const named = placed === null ? {} : await namedAt(ctx, system, tenant, placed)
   return {
     ...mapped,
@@ -205,7 +196,7 @@ async function creationOf(
         : { kind: 'explicit', value: { ...fixed, permission, collaboration } },
     initial: null,
     attendance: 'unattended',
-    ...relationOf(parent, input.session),
+    ...relationOf(creation.parent, input.session),
   }
 }
 
@@ -217,10 +208,26 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
   }
   const [intake, reader] = [faceOf('intake'), faceOf('reader')]
   const { system } = ports
-  const lines = workPortOf(ctx, system)
+  const work = workPortOf(ctx, system)
+  const standing = standingByName(work.standing)
   const legal = (text: string): TenantId | undefined => {
     const parsed = tenantCodec.parse(text)
     return parsed.ok ? parsed.value : undefined
+  }
+  /** A page of the entries that begin a run; undefined when it cannot be read now. */
+  async function runsIn(
+    tenant: TenantId,
+    session: SessionId,
+    page: Readonly<{ from: EntryId | null; direction: 'forward' | 'backward' }>,
+  ): Promise<RunEntries | undefined> {
+    const issued = await ports
+      .workPrincipals()
+      ?.forSession({ actor: 'maintainer', tenant, session })
+    const service = reader()
+    if (service === undefined || issued === undefined || !('ok' in issued)) return undefined
+    const asked = { principal: issued.ok, tenant, session, kinds: RUN_STARTED }
+    const read = await service.history.begin({ ...asked, ...page, pageBytes: RUN_PAGE_BYTES })
+    return 'ok' in read ? read.ok.entries : undefined
   }
   return {
     principal: system,
@@ -253,7 +260,7 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         if (tenant === undefined)
           return { kind: 'refused', recoverable: false, reason: 'not-a-tenant' }
         const service = intake()
-        const creation = await creationOf(ctx, { system, lines }, tenant, input)
+        const creation = await creationOf(ctx, system, tenant, input)
         if ('kind' in creation) return creation
         if (service === undefined) return UNKNOWN
         const request = {
@@ -270,8 +277,8 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         })
         return 'ok' in answer ? { kind: 'created' } : refusedBy(answer.failure)
       },
-      async standing({ tenant: text, session }) {
-        const at = await namedWorkOf(lines).standing(text, session)
+      async standing({ tenant, session }) {
+        const at = await standing(tenant, session)
         if (at.kind === 'none') return { kind: 'read', value: null }
         return at.kind === 'work' ? { kind: 'read', value: standingOf(at) } : UNAVAILABLE
       },
@@ -279,29 +286,25 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         const tenant = legal(text)
         if (tenant === undefined) return 'stopped'
         const asked = { tenant, session: session as SessionId, request }
-        return lines.stop({ ...asked, urgency: urgency === 'forced' ? 'force' : 'graceful' })
+        return work.stop({ ...asked, urgency: urgency === 'forced' ? 'force' : 'graceful' })
       },
-      async roundAfter({ tenant: text, session: at, after }) {
+      async roundAfter({ tenant: text, session, after }) {
         const tenant = legal(text)
-        const service = reader()
-        if (tenant === undefined || service === undefined) return UNAVAILABLE
-        const session = at as SessionId
-        const issued = await ports
-          .workPrincipals()
-          ?.forSession({ actor: 'maintainer', tenant, session })
-        if (issued === undefined || !('ok' in issued)) return UNAVAILABLE
-        const asked = { principal: issued.ok, tenant, session, kinds: RUN_STARTED, ...FORWARD }
-        const page = await service.history.begin({ ...asked, from: after as EntryId | null })
-        return 'ok' in page
-          ? { kind: 'read', value: { session, after, run: firstRunIn(page.ok.entries) } }
-          : UNAVAILABLE
+        if (tenant === undefined) return UNAVAILABLE
+        const page = { from: after as EntryId | null, direction: 'forward' } as const
+        const runs = await runsIn(tenant, session as SessionId, page)
+        return runs === undefined ? UNAVAILABLE : { kind: 'read', value: firstRunIn(runs) }
       },
       async roundGoing({ tenant, session }) {
-        const at = await namedWorkOf(lines).standing(tenant, session)
+        const at = await standing(tenant, session)
         if (at.kind !== 'work') return UNAVAILABLE
-        const { run } = at.work
-        const value = run.kind === 'active' ? { session: at.session, inputs: run.initial } : null
-        return { kind: 'read', value }
+        const { run, goingOn, ...of } = at.work
+        if (run.kind !== 'active') return { kind: 'read', value: null }
+        if (goingOn === undefined || !run.initial.includes(goingOn.input))
+          return { kind: 'read', value: run.initial }
+        const runs = await runsIn(of.tenant, of.session, { from: null, direction: 'backward' })
+        const opening = openingOf(runs ?? [], goingOn.runs[0] ?? '')
+        return opening === undefined ? UNAVAILABLE : { kind: 'read', value: opening }
       },
     },
     aims: () => aimsNow(ctx),

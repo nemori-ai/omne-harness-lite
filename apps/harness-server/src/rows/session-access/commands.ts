@@ -16,7 +16,7 @@ import {
 import { heldLoops, LOOP_CATEGORY } from '../agent-loops/catalog.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 
-const SESSION = Object.freeze({ name: 'session', major: 1 })
+const SESSION = Object.freeze({ name: 'session', major: 2 })
 const MODEL = Object.freeze({ name: 'model', major: 1 })
 
 const REASONS: Readonly<Record<string, string>> = {

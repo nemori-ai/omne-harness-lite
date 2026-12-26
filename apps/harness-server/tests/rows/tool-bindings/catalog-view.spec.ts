@@ -283,6 +283,20 @@ describe('release catalog lawful inclusion', () => {
       })
   })
 
+  it('is the same view until a session that follows another adopts residents of its own', async () => {
+    const w = await setup()
+    w.admit(['Files'])
+    const before = okOf(await createReleaseCatalogView(w.ports).read(w), 'before')
+    const readWork: Ports['readWork'] = async access => {
+      const work = okOf((await w.ports.readWork(access))!, 'work')
+      const inherited = { residents: work.residents, residentKeys: [], segments: [] }
+      return succeed({ ...work, residents: [], inherited })
+    }
+    const after = okOf(await createReleaseCatalogView({ ...w.ports, readWork }).read(w), 'after')
+    expect(after).toEqual(before)
+    expect(shown(after)).toContainEqual({ name: 'Files', resident: true })
+  })
+
   it('refuses an active Run whose independent Session frozen fact is set', async () => {
     const w = await setup()
     const evidence = { owner: 'tool', record: 'shape-lost', revision: '1', digest: 'frozen' }

@@ -46,7 +46,7 @@ describe('a lab daemon that sends a request to the slot it names', () => {
     'answers 503 to a request that names a slot it does not have',
     { tags: ['slow'], timeout: 30_000 },
     async () => {
-      const sent = await fetch(`${lab.origin}/api/session/v1/list-sessions`, {
+      const sent = await fetch(`${lab.origin}/api/session/v2/list-sessions`, {
         method: 'POST',
         headers: { [LAB_SLOT_HEADER]: '9' },
         body: '{}',

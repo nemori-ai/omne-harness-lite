@@ -21,16 +21,16 @@ const denied = { failure: { kind: 'denied', action: 'read' } } as const
 function callsOver(sessions: SessionWorld): SessionCalls {
   const modes = { permission: 'auto_permission', collaboration: 'auto-drive' }
   return {
-    lines: {
-      ...sessions.lines,
-      send: request => sessions.lines.send({ principal: 'dispatch', ...request }),
-    },
+    send: sessions.work.send,
     async create({ session }) {
-      sessions.opens(session, `helper ${String(sessions.names.size)}`)
+      await sessions.opens(session, `helper ${String(sessions.names.size)}`)
       return { ok: null }
     },
-    fate: async () => ({ ok: { kind: 'pending' } as never }),
-    work: async ({ session }) => ({ kind: 'read', value: sessions.snapshotOf(session) }),
+    fate: ({ session, input }) => sessions.fateOf(session, input),
+    async work(at) {
+      const work = await sessions.read(at)
+      return { kind: 'read', value: work === 'none' ? null : work }
+    },
     modes: async () => ({ kind: 'read', value: modes as never }),
     checkPlace: async ({ place }) => ({ kind: 'read', value: { kind: 'usable', place } }),
     modelSelection: async () => ({ kind: 'read', value: null }),
@@ -48,9 +48,9 @@ const plain = (value: unknown, left = WRITTEN): unknown =>
 const answered = (value: unknown) => plain(value, /At$|^at$|^delivery$/u)
 
 /** An agent that hands work out, hears back, and talks with another work, over however many sessions. */
-export const dispatchDomain: MakesDomain = (sessions): Domain => {
-  const work = sessions.open('the work')
-  const stranger = sessions.open('a stranger')
+export const dispatchDomain: MakesDomain = async (sessions): Promise<Domain> => {
+  const work = await sessions.open('the work')
+  const stranger = await sessions.open('a stranger')
   const store = createMemoryDispatchStore()
   const waits = fakeWaits()
   const registry = createDispatching({
@@ -73,8 +73,8 @@ export const dispatchDomain: MakesDomain = (sessions): Domain => {
   })
   const made: Dispatch[] = []
   const one = (pick: number) => made[pick % Math.max(made.length, 1)]
-  sessions.says(work, '开始')
-  sessions.takesUp(work)
+  await sessions.says(work, '开始')
+  await sessions.takesUp(work)
 
   return {
     work,
@@ -129,16 +129,6 @@ export const dispatchDomain: MakesDomain = (sessions): Domain => {
           const to = pick % 2 === 0 ? ref(stranger) : (one(pick)?.session ?? ref(stranger))
           const message = { to, text: `word ${String(step)}`, id: `m${String(step)}` }
           return registry.message(as(at), message)
-        },
-      },
-      /** R9: a session the work has left is put away, and nothing the work waits for ends. */
-      putsAway: {
-        by: 'other',
-        async does({ at }) {
-          if (sessions.headOf(work).id === at || sessions.isOnTheWay(work)) return null
-          sessions.archive(at)
-          await registry.dispatcherArchived(TENANT, ref(at))
-          return null
         },
       },
     },

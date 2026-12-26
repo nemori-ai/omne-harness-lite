@@ -22,7 +22,7 @@ const ASK =
 const listed = async (d, narrow = {}) =>
   (
     await d.call(
-      'session/v1',
+      'session/v2',
       'list-sessions',
       { cursor: null, limit: 50, ...narrow },
       { revision: 9 },
@@ -34,7 +34,7 @@ const definitionOf = async (d, session) =>
     ? 'coding'
     : 'not coding'
 const selection = async (d, session) =>
-  (await d.call('session/v1', 'read-model-selection', { session }, { revision: 9 })).json?.body
+  (await d.call('session/v2', 'read-model-selection', { session }, { revision: 9 })).json?.body
 
 /** Prepares, calls, asks for the word, hangs up once the call said it; answers what a judge reads. */
 export async function walkErrand(d, journeyId) {

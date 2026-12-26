@@ -13,7 +13,7 @@ import { sessionKey, type SessionService } from '@omne-harness/session-cordis-co
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
 import { marksCarriedBy } from '../session-ad03/working-directory.ts'
-import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
+import { standingByName, standingIn } from '../session-provider/work-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 
 type ForNew = NonNullable<ScheduleSessionDefaults['forNew']>
@@ -72,13 +72,13 @@ export function reachOf(work: Pick<WorkSnapshot, 'creation' | 'changes'>): Sched
   return selected.kind === 'none' && selected.why !== 'emptied' ? 'every-file' : 'attached'
 }
 
-/** The files the work of a session reaches, in whichever session it is now: what a schedule leaves to a session runs there. */
+/** The files the work of a session reaches: what a schedule leaves to a session runs there. */
 export async function sessionReachOf(
   ctx: Context,
   tenant: string,
   session: string,
 ): Promise<ScheduleSessionReach> {
-  const at = await namedWorkOf(workReadsOf(ctx)).standing(tenant, session)
+  const at = await standingByName(standingIn(ctx))(tenant, session)
   if (at.kind === 'work') return reachOf(at.work)
   return at.kind === 'none' ? 'absent' : 'unknown'
 }
@@ -97,11 +97,11 @@ export async function sessionMarksOf(
   session: string,
   kept: readonly string[],
 ): Promise<readonly string[] | 'unknown'> {
-  const at = await namedWorkOf(workReadsOf(ctx)).standing(tenant, session)
+  const at = await standingByName(standingIn(ctx))(tenant, session)
   if (at.kind === 'none') return kept
   if (at.kind !== 'work') return 'unknown'
   const legal = tenantCodec.parse(tenant)
-  const read = legal.ok ? await readAsMaintainer(ctx, legal.value, at.session) : undefined
+  const read = legal.ok ? await readAsMaintainer(ctx, legal.value, session as SessionId) : undefined
   if (read === undefined || read === null) return 'unknown'
   const carried = await marksCarriedBy(ctx, read.access, read.work)
   return carried === null ? 'unknown' : keptBeside(kept, carried)

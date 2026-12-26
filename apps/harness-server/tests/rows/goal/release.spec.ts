@@ -12,7 +12,7 @@ import {
   textsOf,
   toolCallsThenText,
 } from '../../support/release-tree.ts'
-import { goalPartsKey, lineThrough, workSession } from '@omne-harness/goal-plugin/testing'
+import { goalPartsKey } from '@omne-harness/goal-plugin/testing'
 
 const SET: Proposal = {
   kind: 'set',
@@ -100,8 +100,7 @@ describe('the goal rows on the release tree', () => {
 
           const sessions = tree.scope[goalPartsKey].mounted.sessions
           if (sessions === null) throw new Error('the session port is not mounted')
-          const work = lineThrough(session)
-          const facts = await sessions.facts(text.value, work)
+          const facts = await sessions.facts(text.value, session)
           if (facts.kind !== 'read' || facts.value === null) throw new Error(JSON.stringify(facts))
           expect(facts.value.attendance).toBe('attended')
           const place = decodePosition(facts.value.moment)
@@ -111,11 +110,11 @@ describe('the goal rows on the release tree', () => {
           const calls = tree.scope[goalPartsKey].mounted.calls
           if (calls === null) throw new Error('the check of cited calls is not mounted')
           const cited = ['call-help-1', 'call-nobody-made']
-          expect(await calls.cited(text.value, work, cited, `${session}#0`)).toEqual({
+          expect(await calls.cited(text.value, session, cited, `${session}#0`)).toEqual({
             kind: 'read',
             value: [{ given: 'call-help-1', ref: 's1:call-help-1' }],
           })
-          expect(await calls.cited(text.value, work, cited, facts.value.moment)).toEqual({
+          expect(await calls.cited(text.value, session, cited, facts.value.moment)).toEqual({
             kind: 'read',
             value: [],
           })
@@ -123,14 +122,14 @@ describe('the goal rows on the release tree', () => {
             kind: 'refused',
             reason: { kind: 'state', reason: 'no-live-goal' },
           })
-          expect(await sessions.facts(text.value, lineThrough('f'.repeat(64)))).toEqual({
+          expect(await sessions.facts(text.value, 'f'.repeat(64))).toEqual({
             kind: 'read',
             value: null,
           })
           const wake = {
             kind: 'start',
             request: 'start/1/1',
-            session: workSession(session),
+            session,
             rendered: 'THE-GOAL',
             open: '',
             implied: false,

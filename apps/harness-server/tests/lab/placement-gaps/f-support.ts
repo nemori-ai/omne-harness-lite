@@ -72,7 +72,7 @@ export async function row(kit) {
               const kept = await keeping
               if (kept.outcome !== 'kept') return done({ outcome: kept.outcome })
               const answer = await ctx.protocolCalls.call({
-                protocol: { name: 'session', major: 1 },
+                protocol: { name: 'session', major: 2 },
                 operation: 'archive-session',
                 body: { tenant, session: input.target, controlId: input.controlId },
                 token: kept.token,

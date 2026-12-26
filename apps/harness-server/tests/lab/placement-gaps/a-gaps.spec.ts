@@ -658,7 +658,7 @@ describe('group a placement gaps (session and agent)', () => {
       await fastRoundOf(world, second, 'k34-diag-round')
 
       for (const s of [first, second]) {
-        await fetch(`${lab.at(3)}/api/session/v1/send-input`, {
+        await fetch(`${lab.at(3)}/api/session/v2/send-input`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',
@@ -749,7 +749,7 @@ describe('group a placement gaps (session and agent)', () => {
       }, 'create k61 sessions on slot 3')
       const sessions = [sessionA, sessionB].sort()
       for (const s of sessions) {
-        await fetch(`${lab.at(3)}/api/session/v1/send-input`, {
+        await fetch(`${lab.at(3)}/api/session/v2/send-input`, {
           method: 'POST',
           headers: {
             'content-type': 'application/json',

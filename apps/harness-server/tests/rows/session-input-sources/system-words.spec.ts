@@ -2,10 +2,12 @@ import {
   inputSourceName,
   sourceRequestIdentities,
   type RoutedInput,
+  type SessionFailure,
   type SessionId,
 } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import {
+  systemWordDepsOf,
   systemWords,
   type SystemWord,
   type SystemWordDeps,
@@ -13,7 +15,7 @@ import {
 import { fixtureTenant } from '../../entry/support.ts'
 
 const tenant = fixtureTenant('a')
-const id = (text: string) => text as SessionId
+const session = 's-1' as SessionId
 const SOURCE = inputSourceName('browser.notice')
 const word = (wakes: boolean): SystemWord => ({
   scope: 'scope-1',
@@ -22,90 +24,73 @@ const word = (wakes: boolean): SystemWord => ({
   wakes,
   input: input => ({ kind: 'ordinary', input }) as Extract<RoutedInput, { kind: 'ordinary' }>,
 })
-const identitiesIn = (session: string) =>
-  sourceRequestIdentities({ tenant, source: SOURCE, request: 'notice-1', session: id(session) })
+const { accept: OPERATION } = sourceRequestIdentities({
+  tenant,
+  source: SOURCE,
+  request: 'notice-1',
+  session,
+})
+type Answer = Readonly<{ ok: unknown }> | Readonly<{ failure: SessionFailure }>
+const failed = (failure: object): Answer => ({ failure: failure as SessionFailure })
 
-/** `s-1` handed its work on to `s-2`; the scope is bound to `s-1`. */
-function world(over: Partial<SystemWordDeps> = {}) {
-  const sent: (readonly [string, string, string])[] = []
-  const goesOn = { failure: { kind: 'continued', successor: id('s-2') } } as const
-  const words = systemWords({
+function world(running: string | null | undefined, answer: Answer = { ok: {} }) {
+  const sent: (readonly string[])[] = []
+  const deps: SystemWordDeps = {
     owners: () =>
-      ({
-        lookup: async () => ({ kind: 'bound', tenant, session: 's-1', generation: '1' }),
-      }) as never,
-    running: async ({ session }) => (session === 's-1' ? { continuedBy: id('s-2') } : 'run-2'),
-    accept: async ({ session, operation }) => {
-      sent.push(['accept', session, operation])
-      return session === 's-1' ? goesOn : { ok: {} }
-    },
-    interrupt: async ({ session, operation, run }) => {
-      sent.push([run ?? 'no Run', session, operation])
-      return session === 's-1' ? goesOn : { ok: { progress: {} } }
-    },
-    ...over,
-  })
-  return { words, sent }
+      ({ lookup: async () => ({ kind: 'bound', tenant, session, generation: '1' }) }) as never,
+    running: async () => running,
+    accept: async ({ operation }) => (sent.push(['accept', operation]), answer),
+    interrupt: async ({ operation, run }) => (sent.push([run, operation]), answer),
+  }
+  return { words: systemWords(deps), sent }
 }
 
-describe('a word of the system to a session whose work another one continues', () => {
-  it('that wakes begins at the session of the scope and is taken by the one that goes on', async () => {
-    const { words, sent } = world()
+describe('a word of the system to the session of a scope', () => {
+  it('that wakes is accepted, whatever the session does', async () => {
+    const { words, sent } = world(undefined)
     expect(await words.tell(tenant, word(true))).toBe('woken')
-    expect(sent).toEqual([
-      ['accept', 's-1', identitiesIn('s-1').accept],
-      ['accept', 's-2', identitiesIn('s-2').accept],
-    ])
+    expect(sent).toEqual([['accept', OPERATION]])
   })
 
-  it('that does not wake goes into the Run of the session that goes on, or finds it at rest', async () => {
-    const { words, sent } = world()
+  it('that does not wake goes into the Run at work, and finds a session at rest idle', async () => {
+    const { words, sent } = world('run-1')
     expect(await words.tell(tenant, word(false))).toBe('interrupted')
-    const first = ['no Run', 's-1', identitiesIn('s-1').accept]
-    expect(sent).toEqual([first, ['run-2', 's-2', identitiesIn('s-2').accept]])
-    const resting = world({
-      running: async ({ session }) => (session === 's-1' ? { continuedBy: id('s-2') } : null),
-    })
+    expect(sent).toEqual([['run-1', OPERATION]])
+    const resting = world(null)
     expect(await resting.words.tell(tenant, word(false))).toBe('idle')
-    expect(resting.sent).toEqual([first])
+    expect(resting.sent).toEqual([])
   })
 
-  it('that does not wake is one word when its answer was lost before the handoff and it is told again', async () => {
-    const conflict = { failure: { kind: 'conflict', operation: 'known' as never } } as const
-    for (const known of [{ ok: { progress: {} } }, conflict]) {
-      const took: string[] = []
-      const { words } = world({
-        interrupt: async ({ session }) => {
-          took.push(session)
-          return known
-        },
-      })
-      expect(await words.tell(tenant, word(false))).toBe('interrupted')
-      expect(took).toEqual(['s-1'])
-    }
+  it.each<[string, SessionFailure['kind'], string]>([
+    ['the Run ended since it was read', 'terminal', 'idle'],
+    ['the word was taken before and its answer was lost', 'conflict', 'interrupted'],
+    ['the session cannot answer', 'unavailable', 'not-told'],
+  ])('that does not wake, while %s', async (_why, kind, heard) => {
+    const { words } = world('run-1', failed({ kind }))
+    expect(await words.tell(tenant, word(false))).toBe(heard)
   })
 
-  it('goes on also when the session handed off since its Run was read', async () => {
-    const { words, sent } = world({
-      running: async () => 'run-1',
-      interrupt: async ({ session }) => {
-        sent.push(['interrupt', session, ''])
-        return session === 's-1'
-          ? { failure: { kind: 'continued', successor: id('s-2') } }
-          : { ok: { progress: {} } }
-      },
+  it('is not told while the session cannot be read', async () => {
+    expect(await world(undefined).words.tell(tenant, word(false))).toBe('not-told')
+  })
+})
+
+describe('the Run a word names', () => {
+  const at = async (work: object) => {
+    const service = { work: { readWork: async () => ({ ok: work }) } }
+    const principals = { forSession: async () => ({ ok: 'coordinator' }) }
+    const scope = { sessionWorkPrincipals: principals, get: () => service }
+    const ctx = Object.assign(scope, { root: scope, intercept: () => scope })
+    return systemWordDepsOf(ctx as never, 'system').running({
+      tenant,
+      session,
     })
-    expect(await words.tell(tenant, word(false))).toBe('interrupted')
-    expect(sent.map(([, session]) => session)).toEqual(['s-1', 's-2'])
-  })
+  }
+  const TERMINAL = { kind: 'terminal', terminal: { run: 'run-1' } }
 
-  it('was not told while the session that goes on is not there yet', async () => {
-    const { words } = world({
-      accept: async ({ session }) =>
-        session === 's-1'
-          ? { failure: { kind: 'continued', successor: id('s-2') } }
-          : { failure: { kind: 'denied', action: 'accept' } },
-    })
-    expect(await words.tell(tenant, word(true))).toBe('not-told')
+  it('is the one at work, or the last one while its work waits to go on', async () => {
+    expect(await at({ run: { kind: 'active', run: 'run-2' } })).toBe('run-2')
+    expect(await at({ run: TERMINAL })).toBeNull()
+    expect(await at({ run: TERMINAL, goingOn: { runs: ['run-0', 'run-1'] } })).toBe('run-1')
   })
 })

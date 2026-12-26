@@ -265,6 +265,17 @@ describe('a session forked from another under the definition of that one', () =>
     expect(initial['newSegments']).toEqual(KEPT.segments)
   })
 
+  it('keeps what stands in its source also where the source has adopted nothing since it handed off', async () => {
+    const parent = await parentUnder('alpha')(access.tenant, PARENT)
+    const { residents: _own, residentKeys: _keys, segments: _segments, ...rest } = parent!.work
+    const opened = { ...rest, residents: [], inherited: KEPT } as never
+    const madeFrom: MadeFromRead = async () => ({ access, work: opened })
+    const { source } = await sourceOn(deployed(CODING), { tools: 'absent', madeFrom })
+    const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
+    expect(initial['newResidents']).toEqual(KEPT.residents)
+    expect(initial['residentBindings']).toEqual(KEPT.residentKeys)
+  })
+
   it('evaluates its own definition when it names another one than its source stands under', async () => {
     const { source } = await sourceOn(deployed(CODING), { madeFrom: parentUnder('beta') })
     const initial = initialOf(await prepare(source, createCommand('alpha', FORK)))
@@ -342,6 +353,48 @@ describe('the first run of a session forked under the definition of its source',
     expect(adoptedBy(await gone.source.forRun(access, { work: forked(false), run }))).toEqual({
       tools: ['Files', 'Shell'],
       noticed: true,
+    })
+  })
+})
+
+describe('the first run of a session that follows another', () => {
+  const run = 'run-1' as RunId
+  /** It keeps nothing of its own yet; the one before kept `KEPT`. */
+  const opened = (adopted = candidateOf('alpha')): WorkSnapshot =>
+    ({
+      session: access.session,
+      definition: { name: 'alpha', adopted },
+      creation: { workspace: null, workspaceAttachment: null },
+      run: { kind: 'terminal', terminal: { run: 'run-0', outcome: 'handed-off' } },
+      declarations: [],
+      residents: [],
+      residentKeys: [],
+      inherited: KEPT,
+    }) as unknown as WorkSnapshot
+
+  it('adopts the residents of its definition whole, and none where the definition names none', async () => {
+    const coding = await sourceOn(deployed(CODING))
+    const whole = await coding.source.forRun(access, { work: opened(), run })
+    if (!('ok' in whole) || whole.ok.kind !== 'adopt') throw new Error(JSON.stringify(whole))
+    const names = whole.ok.residentAdoption?.residents.map(item => item.capability)
+    expect(names).toEqual(['Files', 'Shell'])
+    const plain = await sourceOn(deployed(brought('alpha')), { tools: 'absent' })
+    expect(await plain.source.forRun(access, { work: opened(), run })).toEqual({
+      ok: {
+        kind: 'adopt',
+        candidate: candidateOf('alpha'),
+        residentAdoption: { residents: [], keys: [] },
+      },
+    })
+  })
+
+  it('goes on with what the one before stood at while its definition cannot be told, and waits when that is gone too', async () => {
+    const { source } = await sourceOn(deployed(CODING), { tools: 'absent' })
+    const kept = await source.forRun(access, { work: opened(), run })
+    expect(kept).toMatchObject({ ok: { kind: 'keep', reason: expect.stringContaining('alpha') } })
+    const { inherited: _none, ...ordinary } = opened()
+    expect(await source.forRun(access, { work: ordinary, run })).toMatchObject({
+      failure: { kind: 'unavailable' },
     })
   })
 })

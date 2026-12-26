@@ -2,7 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { accountCodec, organizationCodec, tenant } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { runtimeContextTenantScopeKey } from '@omne-harness/runtime-context-cordis-contract/cordis'
-import { DRIVEN_WORK_NEED, workLinesKey } from '@omne-harness/session-cordis-contract/cordis'
+import { DRIVEN_WORK_NEED } from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionId } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import { attendanceOf } from '../../src/entry/listed-work.ts'
@@ -13,17 +13,15 @@ import { tenantScopePrincipalsKey } from '../../src/entry/tenant-scope-principal
 const organization = organizationCodec.parse(`org_${'a'.repeat(26)}`)
 const account = accountCodec.parse(`acc_${'1'.repeat(26)}`)
 if (!organization.ok || !account.ok) throw new Error('fixture tenant')
-const AT = { tenant: tenant(organization.value, account.value), session: 's-2' as SessionId }
+const AT = { tenant: tenant(organization.value, account.value), session: 's-1' as SessionId }
 const NEED = DRIVEN_WORK_NEED
-const ACTS = { kind: 'acts', line: 's-1' }
 
 type Entry = Readonly<{ kind: string; value?: unknown }>
 type World = Readonly<{
   entries?: readonly Entry[] | 'unbound' | 'denied' | 'throws'
-  voice?: object
   absent?: true
 }>
-function tree({ entries = [], voice = ACTS, absent }: World): Context {
+function tree({ entries = [], absent }: World): Context {
   const read = async () => {
     if (entries === 'throws') throw new Error('gone')
     if (entries === 'denied') return fail({ kind: 'denied' })
@@ -33,7 +31,6 @@ function tree({ entries = [], voice = ACTS, absent }: World): Context {
   const services: Record<string, object> = {
     ...(absent === undefined && { [runtimeContextTenantScopeKey]: { read } }),
     [tenantScopePrincipalsKey]: { forTenant: () => ({}) },
-    [workLinesKey]: { voiceOf: async () => voice },
   }
   const ctx = { get: (key: string) => services[key] } as unknown as Context
   return Object.assign(ctx, { root: ctx })
@@ -46,19 +43,13 @@ const listed = (world: World) => listedWorkIn(tree(world))(AT, NEED)
 const NOT_LISTED = { kind: 'not-listed' }
 
 describe('whether the work of a session is on a list', () => {
-  it('is asked by the line of the work, in the session that goes on with it', async () => {
+  it('is asked by the identity of the work', async () => {
     expect(await listed({ entries: [list('s-0', 's-1')] })).toEqual({
       kind: 'listed',
       says: 's-1 goes on',
     })
     expect(await listed({ entries: [list('s-2')] })).toEqual(NOT_LISTED)
-    const moved = { kind: 'moved', to: 's-3' }
-    expect(await listed({ entries: [list('s-1')], voice: moved })).toEqual(NOT_LISTED)
     expect(await listed({ entries: [list('s-0'), list('s-1')] })).toMatchObject({ kind: 'listed' })
-  })
-
-  it('is no for an empty list without asking which work the session is of', async () => {
-    expect(await listed({ entries: [list()], voice: { kind: 'unavailable' } })).toEqual(NOT_LISTED)
   })
 
   it.each<[string, World]>([
@@ -68,7 +59,6 @@ describe('whether the work of a session is on a list', () => {
     ['the scope refuses', { entries: 'denied' }],
     ['the scope throws', { entries: 'throws' }],
     ['the scope is not here', { absent: true }],
-    ['the work of the session is not known', { entries: [list('s-1')], voice: { kind: 'none' } }],
   ])('is not known, and never no, while %s', async (_why, world) => {
     expect(await listed(world)).toMatchObject({ kind: 'unavailable' })
   })

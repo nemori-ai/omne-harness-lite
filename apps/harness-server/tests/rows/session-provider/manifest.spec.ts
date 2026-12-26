@@ -44,18 +44,13 @@ describe('session-provider row: the export', () => {
               'tenantDomains',
               'tenantDomainScannerPrincipal',
               'principalIssuer',
-              'continuityHandoffPrincipal',
             ].includes(name),
         ),
       ),
     )
     expect(declaration.manifest.sameProviderGroup).toBe(table.sameProviderGroup)
     expect(declaration.manifest.phase).toBeNull()
-    expect(sorted(declaration.manifest.provides)).toEqual([
-      'session',
-      'sessionContinuity',
-      'workLines',
-    ])
+    expect(sorted(declaration.manifest.provides)).toEqual(['session'])
     expect(sorted(declaration.manifest.injects)).toEqual([
       'sessionAccessCheck',
       'sessionDelegatedTransactions',

@@ -14,7 +14,6 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { call, DISPATCHED, registryAs, reminders } from '../dispatch/release-support.ts'
-import { FILED, misfiled } from '../../support/session-columns.ts'
 
 const BATON = 'OMNE_CONTINUITY_BATON_V1'
 const PADDING = 'memo '.repeat(8_000)
@@ -26,7 +25,7 @@ const drb = (id: string, command: string, params: object) => ({
   arguments: JSON.stringify({ command, intent: id, params }),
 })
 
-/** The agent follows a DRB, then fills its context until its session hands off; the successor lists its dispatches. It fills only once `dispatched` holds, and the dispatched agent answers only once `answers` does. */
+/** The agent follows a DRB, then fills its context until it hands off; the next session lists its dispatches. It fills only once `dispatched` holds, and the dispatched agent answers only once `answers` does. */
 function agentScript(dispatched: Promise<void>, answers: Promise<void>): GatewayScript {
   let steps = 0
   const calls = toolCallsByRequest(asked => {
@@ -63,7 +62,7 @@ function agentScript(dispatched: Promise<void>, answers: Promise<void>): Gateway
 
 const count = (entries: readonly Entry[], kind: string) =>
   entries.filter(entry => entry.kind === kind).length
-const settled = (tree: ReleaseTree, session: string, runs = 1) =>
+const settled = (tree: ReleaseTree, session: string, runs: number) =>
   pollUntil(
     `run ${String(runs)} of ${session} to end`,
     () => historyOf(tree, session),
@@ -73,7 +72,7 @@ const heard = async (tree: ReleaseTree, session: string, text: string) =>
   reminders(await historyOf(tree, session)).filter(said => said.includes(text)).length
 
 it(
-  'after a handoff the successor has the dispatch and the DRB follow of its work: the late report and a DRB handed to the archived origin reach it once each, and nothing reaches the origin',
+  'after a handoff the agent has the dispatch and the DRB follow of its work: the late report and a DRB handed over reach it once each',
   { timeout: 600_000 },
   async () => {
     const dispatched = Promise.withResolvers<void>()
@@ -84,12 +83,12 @@ it(
       model: 'moonshotai/kimi-k2.7-code',
       compactionTriggerPercent: '20',
       unacknowledgedResults: 8,
-      extraHistoryKinds: ['message.system_reminder'],
+      extraHistoryKinds: ['message.system_reminder', 'session.opened'],
     }
     await onReleaseTree(options, async tree => {
-      const origin = await tree.startSession('Make a poster.')
-      const { ctx, dispatching } = await registryAs(tree, origin)
-      const accepted = await dispatching.dispatch(ctx, {
+      const session = await tree.startSession('Make a poster.')
+      const registry = await registryAs(tree, session)
+      const accepted = await registry.dispatching.dispatch(registry.ctx, {
         mode: 'delegate',
         agent: 'coding',
         instruction: 'Pick three colours.',
@@ -99,27 +98,16 @@ it(
       const { id } = accepted.value
       dispatched.resolve()
 
-      const successor = await pollUntil(
-        'the session to hand off',
-        async () => {
-          const listed = await tree.cli(['list-sessions', '--relation', 'handoff'])
-          const { body } = JSON.parse(listed.stdout) as {
-            body: { sessions: { session: string; origin: string }[] }
-          }
-          return body.sessions.find(item => item.origin === origin)?.session ?? ''
-        },
-        found => found !== '',
-      )
-      await settled(tree, origin)
-      expect(toolResults(await settled(tree, successor)).join('\n')).toContain(id)
+      const entries = await settled(tree, session, 2)
+      const opened = entries.findIndex(entry => entry.kind === 'session.opened')
+      expect(count(entries, 'session.opened')).toBe(1)
+      expect(toolResults(entries.slice(opened)).join('\n')).toContain(id)
 
-      const next = await registryAs(tree, successor)
-      expect((await next.made()).map(each => [each.id, each.state])).toEqual([[id, 'started']])
+      expect((await registry.made()).map(each => [each.id, each.state])).toEqual([[id, 'started']])
       answers.resolve()
-      expect((await next.delivered(id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
-      await settled(tree, successor, 2)
+      expect((await registry.delivered(id)).delivery).toEqual({ kind: 'delivered', to: 'input' })
+      await settled(tree, session, 3)
 
-      expect('ok' in (await tree.archive(origin))).toBe(true)
       const services = tree.scope.get(drbKey) as DrbServices
       const { tenant, principal } = tree.registrar()
       const asker = { tenant: drbTenantOf(tenant)!, principal }
@@ -127,30 +115,24 @@ it(
       const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
       const poster = listed.kind === 'done' ? listed.value.drbs[0] : undefined
       if (poster === undefined) throw new Error(JSON.stringify(listed))
-      const input = { drb: poster.id, to: origin, request: 'h1', words: TAKE_OVER }
+      const input = { drb: poster.id, to: session, request: 'h1', words: TAKE_OVER }
       expect(await services.use.handoff(asker, by, input)).toEqual({ kind: 'done', value: null })
-      await settled(tree, successor, 3)
-      const shown = await services.manage.show(asker, poster.id)
-      expect(shown).toMatchObject({
+      await settled(tree, session, 4)
+      expect(await services.manage.show(asker, poster.id)).toMatchObject({
         value: {
-          follows: [{ recipient: { kind: 'session', consumer: successor }, member: null }],
+          follows: [{ recipient: { kind: 'session', consumer: session }, member: null }],
           handoffs: [
             {
-              what: { kind: 'handoff', to: successor, input: 'h1' },
+              what: { kind: 'handoff', to: session, input: 'h1' },
               fate: { kind: 'ended', outcome: 'completed' },
             },
           ],
         },
       })
 
-      expect([
-        await heard(tree, successor, REPORT),
-        await heard(tree, successor, TAKE_OVER),
-        await heard(tree, origin, REPORT),
-        await heard(tree, origin, TAKE_OVER),
-      ]).toEqual([1, 1, 0, 0])
-      expect(count(await historyOf(tree, origin), 'run.started')).toBe(1)
-      expect(misfiled(tree.storageRoot, { origin, successor })).toEqual(FILED)
+      expect([await heard(tree, session, REPORT), await heard(tree, session, TAKE_OVER)]).toEqual([
+        1, 1,
+      ])
     })
   },
 )

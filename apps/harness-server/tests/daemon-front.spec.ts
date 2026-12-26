@@ -62,7 +62,7 @@ async function door(front: Front): Promise<{ url: string; server: Server; close(
   return { url: `http://127.0.0.1:${String(port)}`, server, close: () => server.close() }
 }
 
-const routes = [{ address: 'session/v1/send-input', field: 'session', commits: true }]
+const routes = [{ address: 'session/v2/send-input', field: 'session', commits: true }]
 
 describe('the front door when a worker says the unit is not its own', () => {
   it('takes the word of the holding worker and sends the same request there', async () => {
@@ -96,14 +96,14 @@ describe('the front door when a worker says the unit is not its own', () => {
       { announce: 'routes', routes, owner: 'worker-2', maxBytes: 1 << 20 },
     )
     const { url } = await door(front)
-    const first = await fetch(`${url}/api/session/v1/send-input`, {
+    const first = await fetch(`${url}/api/session/v2/send-input`, {
       method: 'POST',
       body: JSON.stringify({ session: 'ses_a' }),
     })
     expect(first.status).toBe(200)
     expect(await first.text()).toBe('served')
     expect(seen).toEqual(['one', 'two'])
-    const again = await fetch(`${url}/api/session/v1/send-input`, {
+    const again = await fetch(`${url}/api/session/v2/send-input`, {
       method: 'POST',
       body: JSON.stringify({ session: 'ses_a' }),
     })
@@ -141,7 +141,7 @@ describe('the front door when a worker says the unit is not its own', () => {
       { announce: 'routes', routes, owner: 'worker-2', maxBytes: 1 << 20 },
     )
     const { url } = await door(front)
-    const answer = await fetch(`${url}/api/session/v1/send-input`, {
+    const answer = await fetch(`${url}/api/session/v2/send-input`, {
       method: 'POST',
       body: JSON.stringify({ session: 'ses_b' }),
     })
@@ -156,7 +156,7 @@ describe('the units of a worker that fell', () => {
     { role: 'worker', slot: 2 },
   ] as const
   const send = (url: string, session: string) =>
-    fetch(`${url}/api/session/v1/send-input`, {
+    fetch(`${url}/api/session/v2/send-input`, {
       method: 'POST',
       body: JSON.stringify({ session }),
     })
@@ -379,7 +379,7 @@ describe('the front door, case by case', () => {
     { role: 'worker', slot: 1 },
     { role: 'worker', slot: 2 },
   ] as const
-  const withRetry = [...routes, { address: 'session/v1/retry-run', field: 'session' }]
+  const withRetry = [...routes, { address: 'session/v2/retry-run', field: 'session' }]
   const TENANT = {
     organization: 'org_1agv4vfym4e07zx6k6nt7md0nr',
     account: 'acc_znvan1y6t8hz4rr91pmkan1cx4',
@@ -418,7 +418,7 @@ describe('the front door, case by case', () => {
         {
           announce: 'routes',
           routes: withRetry,
-          starts: ['session/v1/create-session'],
+          starts: ['session/v2/create-session'],
           owner: `worker-${String(slot)}`,
           ...told,
         },
@@ -427,7 +427,7 @@ describe('the front door, case by case', () => {
     return { front, url, seen, pauses, written, said, live }
   }
 
-  const send = (url: string, session: string) => post(url, 'session/v1/send-input', { session })
+  const send = (url: string, session: string) => post(url, 'session/v2/send-input', { session })
   const recorded = (written: readonly Record<string, unknown>[], kind: string) =>
     written.flatMap(record => (record['kind'] === kind ? [record['unit']] : []))
   const paused = (written: readonly Record<string, unknown>[]) => recorded(written, 'unit-paused')
@@ -509,7 +509,7 @@ describe('the front door, case by case', () => {
     expect(made.said).toContain('daemon: the unit is isolated; no worker is given it')
     expect((await send(made.url, 'ses_idle')).status).toBe(200)
     made.pauses.length = 0
-    expect((await post(made.url, 'session/v1/retry-run', { session: 'ses_p' })).status).toBe(200)
+    expect((await post(made.url, 'session/v2/retry-run', { session: 'ses_p' })).status).toBe(200)
     expect(made.pauses).toEqual([{ interruptions: 4, traced: null }])
   })
 
@@ -696,10 +696,10 @@ describe('the front door, case by case', () => {
   it('sends a call that starts a session to the workers in turn, tenant or not, so new sessions spread; another call of the same protocol goes to its tenant', async () => {
     const { url, seen } = await standing([1, 2])
     for (let asked = 0; asked < 4; asked += 1)
-      expect((await post(url, 'session/v1/create-session', { tenant: TENANT })).status).toBe(200)
+      expect((await post(url, 'session/v2/create-session', { tenant: TENANT })).status).toBe(200)
     expect(seen).toEqual(['worker-2', 'worker-1', 'worker-2', 'worker-1'])
     for (let asked = 0; asked < 2; asked += 1)
-      expect((await post(url, 'session/v1/list-sessions', { tenant: TENANT })).status).toBe(200)
+      expect((await post(url, 'session/v2/list-sessions', { tenant: TENANT })).status).toBe(200)
     expect(seen[4]).toBe(seen[5])
   })
 
@@ -728,7 +728,7 @@ describe('the front door, case by case', () => {
   it('answers 502 and says so when the worker it sent to does not answer', async () => {
     const { url, said, live } = await standing([])
     live.add(1)
-    expect((await post(url, 'session/v1/send-input', { session: 'ses_x' })).status).toBe(502)
+    expect((await post(url, 'session/v2/send-input', { session: 'ses_x' })).status).toBe(502)
     expect(said).toEqual(['daemon: the worker did not answer'])
   })
 
@@ -782,7 +782,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
   })
   const T1 = tenantOf('acc_znvan1y6t8hz4rr91pmkan1cx4')
   const T2 = tenantOf('acc_1agv4vfym4e07zx6k6nt7md0nr')
-  const routes = [{ address: 'session/v1/send-input', field: 'session' }]
+  const routes = [{ address: 'session/v2/send-input', field: 'session' }]
   const call = (url: string, tenant: object, headers: Record<string, string> = {}) =>
     fetch(`${url}/api/settings/v1/read`, {
       method: 'POST',
@@ -790,7 +790,7 @@ describe('the front door and the calls of a tenant that name no session', () => 
       body: JSON.stringify({ tenant }),
     })
   const send = (url: string, session: string) =>
-    fetch(`${url}/api/session/v1/send-input`, { method: 'POST', body: JSON.stringify({ session }) })
+    fetch(`${url}/api/session/v2/send-input`, { method: 'POST', body: JSON.stringify({ session }) })
 
   /** Workers that gate tenant calls the way the unit gate does: the ledger names one holder per tenant, a worker that is
    *  not it answers 409 with the holder, and takes the tenant only when nobody holds it, or when it is told the owner is
@@ -1058,13 +1058,13 @@ describe('a request that names the slot it goes to', () => {
 
   it('goes there in a lab assembly also when it names a unit the table would give to another slot', async () => {
     const { ask, seen } = await placed({ named: true })
-    expect((await ask('session/v1/send-input', { session: 'ses_p' }, '3')).status).toBe(200)
+    expect((await ask('session/v2/send-input', { session: 'ses_p' }, '3')).status).toBe(200)
     expect(seen).toEqual(['worker-3'])
   })
 
   it('follows the holder in a lab assembly when the worker it names says the unit is another one: the naming holds for the first try only', async () => {
     const { ask, seen } = await placed({ named: true, elsewhere: 'worker-2' })
-    const got = await ask('session/v1/send-input', { session: 'ses_p' }, '3')
+    const got = await ask('session/v2/send-input', { session: 'ses_p' }, '3')
     expect([got.status, await got.text()]).toEqual([200, 'served by 2'])
     expect(seen).toEqual(['worker-3', 'worker-2'])
   })
@@ -1129,7 +1129,7 @@ describe('slots that start as the door needs them', () => {
     )
     const { url } = await door(front)
     const send = (session: string, slot?: string) =>
-      fetch(`${url}/api/session/v1/send-input`, {
+      fetch(`${url}/api/session/v2/send-input`, {
         method: 'POST',
         headers: slot === undefined ? {} : { [LAB_SLOT_HEADER]: slot },
         body: JSON.stringify({ session }),
@@ -1207,7 +1207,7 @@ describe('slots that start as the door needs them', () => {
       stderr: () => undefined,
     })
     const { url } = await door(front)
-    const response = await fetch(`${url}/api/session/v1/observe-session`, {
+    const response = await fetch(`${url}/api/session/v2/observe-session`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: '{}',
@@ -1230,8 +1230,8 @@ describe('slots that start as the door needs them', () => {
 
 describe('the front door when the worker of a unit at rest is full', () => {
   const ROUTES = [
-    { address: 'session/v1/send-input', field: 'session', commits: true },
-    { address: 'session/v1/read-history', field: 'session', commits: false },
+    { address: 'session/v2/send-input', field: 'session', commits: true },
+    { address: 'session/v2/read-history', field: 'session', commits: false },
   ]
   /** Two workers that say who they are, the first full; what `leave` and `start` answer is the test's. */
   async function full(
@@ -1269,7 +1269,7 @@ describe('the front door when the worker of a unit at rest is full', () => {
     const { url } = await door(front)
     const call = async (name: string): Promise<string> => {
       const body = JSON.stringify({ session: 'rest' })
-      const answered = await fetch(`${url}/api/session/v1/${name}`, { method: 'POST', body })
+      const answered = await fetch(`${url}/api/session/v2/${name}`, { method: 'POST', body })
       return `${String(answered.status)} ${await answered.text()}`
     }
     return { front, asked, call }

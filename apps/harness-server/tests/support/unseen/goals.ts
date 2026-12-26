@@ -1,9 +1,4 @@
-import {
-  createGoals,
-  type DecisionAsk,
-  type GoalAuthority,
-  type GoalDecisions,
-} from '@omne-harness/goal'
+import { createGoals, type DecisionAsk, type GoalDecisions } from '@omne-harness/goal'
 import {
   createMemoryGoalStore,
   fakeAuthority,
@@ -15,13 +10,12 @@ import {
 import {
   createGoalCalls,
   createGoalHistory,
-  createGoalLines,
   createGoalSessions,
-  HANDED_OFF,
+  OPENED,
   type SessionCalls,
 } from '@omne-harness/goal-session'
 import type { Domain, MakesDomain } from './play.ts'
-import { TENANT, type Entry, type Fault, type SessionWorld } from './sessions.ts'
+import { TENANT, type Entry, type SessionWorld } from './sessions.ts'
 
 export const OWNER = { tenant: TENANT, subject: 'owner' }
 export const AGENT = { tenant: TENANT, subject: 'agent' }
@@ -45,89 +39,64 @@ const replying = (holds: boolean, { request }: DecisionAsk): JudgeReply =>
 const PAGE = 3
 /** The histories of the sessions, read as the release reads them for goals. */
 function goalCallsOver(sessions: SessionWorld, drives: boolean): SessionCalls {
-  const partOf = (session: string, closed: boolean): readonly Entry[] => {
-    const { entries } = sessions.seat(session)
-    const end = entries.findIndex(({ kind }) => kind === HANDED_OFF)
-    return closed && end !== -1 ? entries.slice(0, end) : entries
-  }
   const pageAfter =
     (kinds: readonly string[]): SessionCalls['callsAfter'] =>
     async ({ session, after, cursor }) => {
-      const wanted = sessions
-        .seat(session)
-        .entries.filter(({ id, kind }) => Number(id) > Number(after ?? 0) && kinds.includes(kind))
+      const entries = sessions.entriesOf(session)
+      const wanted = entries.filter(
+        ({ id, kind }) => Number(id) > Number(after ?? 0) && kinds.includes(kind),
+      )
       const from = Number(cursor ?? 0)
       const next = from + PAGE < wanted.length ? String(from + PAGE) : null
-      return { kind: 'read', value: { entries: wanted.slice(from, from + PAGE), next } }
+      const page = wanted.slice(from, from + PAGE)
+      const segment = sessions.segmentAt(entries, page[0]?.id ?? 'Infinity')
+      return read({ entries: page, next, segment })
     }
   const read = <T>(value: T) => ({ kind: 'read', value }) as const
-  const wordsOf = (entry: Entry) =>
-    (entry.payload as { message: { blocks: { text?: string }[] } }).message.blocks
+  const wordsOf = ({ payload }: Entry) =>
+    (payload as { message: { blocks: { text?: string }[] } }).message.blocks
       .map(({ text }) => text ?? '')
       .join('')
+  const latest = (session: string, kinds: RegExp) =>
+    sessions.entriesOf(session).findLast(({ kind }) => kinds.test(kind))
   return {
-    lines: {
-      ...sessions.lines,
-      send: request => sessions.lines.send({ principal: 'goal', ...request }),
-    },
-    head: async ({ session }) =>
-      read(
-        sessions.seat(session).entries.findLast(({ kind }) => kind.startsWith('message.'))?.id ??
-          null,
-      ),
+    work: sessions.work,
+    head: async ({ session }) => read(latest(session, /^message\./u)?.id ?? null),
     drives: async () => read(drives),
-    async opened({ session, closed }) {
-      const part = partOf(session, closed)
-      const run = part.findLastIndex(({ kind }) => kind === 'run.started')
-      const input = part.slice(0, Math.max(run, 0)).at(-1)
-      return read(
-        input === undefined
-          ? null
-          : { since: input.id, text: wordsOf(input), run: part[run]?.id ?? '' },
-      )
+    async opened({ session, run }) {
+      const input = sessions.openedBy(session, run)
+      return read(input === undefined ? null : { since: input.id, text: wordsOf(input) })
     },
-    firstRun: async ({ session }) =>
-      read(sessions.seat(session).entries.find(({ kind }) => kind === 'run.started')?.id ?? null),
-    async asked({ session, closed }) {
-      const own = partOf(session, closed).findLast(({ kind }) => kind === 'message.user')
+    async begins({ session }) {
+      const marks = sessions
+        .entriesOf(session)
+        .filter(({ kind }) => [OPENED, 'run.started'].includes(kind))
+      return read(marks.at(-2)?.kind === OPENED)
+    },
+    async asked({ session }) {
+      const own = latest(session, /^message\.user$/u)
       return read(own === undefined ? null : { at: own.id, text: wordsOf(own) })
     },
     where: async () => read(null),
-    resultsAfter: pageAfter(['message.tool', HANDED_OFF]),
-    callsAfter: pageAfter(['message.assistant', 'message.tool', HANDED_OFF]),
+    resultsAfter: pageAfter(['message.tool', OPENED]),
+    callsAfter: pageAfter(['message.assistant', 'message.tool', OPENED]),
   }
 }
 
 /** The goals of the work over these sessions, by the domain itself and its adapters to Session. */
-export function goalsOver(sessions: SessionWorld, fault: Fault | null, drives = false) {
+export function goalsOver(sessions: SessionWorld, drives = false) {
   const calls = goalCallsOver(sessions, drives)
   const store = createMemoryGoalStore()
-  const authority = fakeAuthority()
-  const own: Awaited<ReturnType<GoalAuthority['decide']>> =
-    fault === 'any-session-acts' ? 'permitted' : 'permitted-as-its-work'
-  authority.answer((_action, { subject }) => (subject === 'agent' ? own : 'permitted'))
   const decisions = fakeDecisions()
   const verdict = { holds: false }
   decisions.answer(ask => replying(verdict.holds, ask))
-  const cited = createGoalCalls(calls)
   let tick = 0
   const goals = createGoals({
     store,
-    authority,
-    lines: createGoalLines(calls.lines),
+    authority: fakeAuthority(),
     sessions: createGoalSessions(calls, async () => undefined),
     cards: fakeCards(),
-    calls: {
-      async cited(...asked) {
-        const found = await cited.cited(...asked)
-        if (fault !== 'calls-without-segment' || found.kind !== 'read') return found
-        const bare = found.value.map(({ given, ref }) => ({
-          given,
-          ref: ref.replace(/^s\d+/u, 's1'),
-        }))
-        return { kind: 'read', value: bare }
-      },
-    },
+    calls: createGoalCalls(calls),
     history: createGoalHistory(calls, ({ tool, arguments: given, result }) => {
       const { path = null } = given as Readonly<{ path?: string }>
       return { tool, command: null, path, exit: null, output: result, writes: path !== null }
@@ -155,17 +124,17 @@ const answered = (value: unknown) => plain(value, new Set([...UNCOMPARED, 'wake'
 
 export const goalDomain =
   (drives: boolean): MakesDomain =>
-  (sessions, fault): Domain => {
-    const work = sessions.open('the work')
-    const { goals, store, decisions, verdict } = goalsOver(sessions, fault, drives)
+  async (sessions): Promise<Domain> => {
+    const work = await sessions.open('the work')
+    const { goals, store, decisions, verdict } = goalsOver(sessions, drives)
     const refs: string[] = []
     const command = (kind: 'pause' | 'resume' | 'cancel') => ({
       by: 'other' as const,
       does: async ({ at }: { at: string }) =>
         answered(await goals.command(OWNER, { session: at, command: { kind } })),
     })
-    sessions.says(work, '开始')
-    sessions.takesUp(work)
+    await sessions.says(work, '开始')
+    await sessions.takesUp(work)
     return {
       work,
       acts: {
@@ -189,12 +158,12 @@ export const goalDomain =
         read: { by: 'other', does: async ({ at }) => answered(await goals.read(OWNER, at)) },
         says: {
           by: 'agent',
-          does: async ({ at, step }) => sessions.says(at, `第 ${String(step)} 句`),
+          does: ({ at, step }) => sessions.says(at, `第 ${String(step)} 句`),
         },
         works: {
           by: 'agent',
           async does({ at, pick }) {
-            sessions.takesUp(at)
+            await sessions.takesUp(at)
             const path = FILES[pick % FILES.length] ?? ''
             refs.push(sessions.calls(at, 'Files write', { path }, `wrote ${path}`).ref)
           },
@@ -210,7 +179,7 @@ export const goalDomain =
         stops: {
           by: 'agent',
           async does({ at, pick, step }) {
-            sessions.takesUp(at)
+            await sessions.takesUp(at)
             verdict.holds = pick % 4 === 0
             const check = {
               session: at,
@@ -218,14 +187,10 @@ export const goalDomain =
               candidate: 'complete',
             } as const
             const answer = await goals.observe(AGENT, check)
-            if (answer.kind === 'done' && answer.value.kind === 'pass') sessions.rests(at)
+            if (answer.kind === 'done' && answer.value.kind === 'pass') await sessions.rests(at)
             return answered(answer)
           },
         },
-      },
-      async strays({ at }) {
-        const criteria = { A1: { status: 'claimed-done', refs: [], note: 'from the past' } }
-        return goals.track(AGENT, { session: at, patch: { criteria } })
       },
       goesOn: () => goals.reconcile(TENANT),
       kept: () => ({
