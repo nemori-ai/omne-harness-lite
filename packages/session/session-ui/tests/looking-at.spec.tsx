@@ -158,8 +158,14 @@ it('with 64 things pointed at there is no room for it: it says so, and does not 
   const things = Array.from({ length: 64 }, (_, at) => {
     const name = `f${String(at)}`
     return {
-      ...{ source: 'workspace', version: null, kind: '文件', icon: 'file', within: null },
-      ...{ identity: name, name, shown: `@${name}` },
+      source: 'workspace',
+      identity: name,
+      version: null,
+      shown: `@${name}`,
+      kind: '文件',
+      icon: 'file',
+      name,
+      within: null,
     }
   })
   point(...things.slice(1))

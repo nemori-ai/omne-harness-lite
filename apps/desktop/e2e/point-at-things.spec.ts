@@ -168,7 +168,7 @@ test('一两下就指给 agent：打字找、选中几行、从树上拖；发�
   })
 })
 
-test('没发出的不丢（MN-8）：写到一半换会话、关掉应用重开，字与枚都在；没受理就关掉的那一句，重开之后恰好有一份', async ({
+test('没发出的不丢（MN-8）：写到一半换会话、关掉应用重开，字与枚都在；交出去没等到答复就关掉的那一句，重开之后在气泡里，恰好一份，不在输入框里', async ({
   launchApp,
   stack,
   shop,
@@ -206,14 +206,18 @@ test('没发出的不丢（MN-8）：写到一半换会话、关掉应用重开�
   const third = await launchApp()
   await sizeWindow(third.app)
   await third.page.locator('.omne-session-item', { hasText: '购物车' }).click({ timeout: 30_000 })
-  const isBack = field(third.page).filter({ hasText: '折扣不对' })
-  const isTaken = bubbles(third.page).filter({ hasText: '折扣不对' })
-  const copies = async () => (await isBack.count()) + (await isTaken.count())
-  await expect.poll(copies, { timeout: 60_000 }).toBe(1)
+  const said = bubbles(third.page).filter({ hasText: '折扣不对' })
+  const again = third.page.getByRole('button', { name: /^再发一次/u })
+  await expect(said).toHaveCount(1, { timeout: 60_000 })
+  await expect(field(third.page)).toHaveText('')
   await third.page.waitForTimeout(3_000)
-  expect(await copies()).toBe(1)
-  if ((await isBack.count()) === 1) {
-    await expect(notes(third.page)).toContainText('这一句没有发出去')
-    await expect(chips(third.page)).toHaveText(['@coupon.ts'])
-  } else await expect(isTaken).toContainText('@coupon.ts')
+  if ((await again.count()) === 1) {
+    await expect(third.page.getByRole('button', { name: '拿回来改' })).toBeVisible()
+    await again.click()
+  }
+  await expect(again).toHaveCount(0, { timeout: 30_000 })
+  await expect(said).toHaveCount(1)
+  await expect(said.getByRole('button', { name: /^打开 coupon\.ts/u })).toBeVisible()
+  await expect(field(third.page)).toHaveText('')
+  await expect(notes(third.page)).toHaveCount(0)
 })
