@@ -187,8 +187,8 @@ function routes(answerMs?: number) {
     },
     answerMs,
   )
-  const get = (id = 'rec', window?: string, signal?: AbortSignal) =>
-    app.request(mediaAddress('page', id), {
+  const get = (id = 'rec', window?: string, signal?: AbortSignal, page = 'page') =>
+    app.request(mediaAddress(page, id), {
       headers: { range: 'bytes=0-9', ...(window !== undefined && { [WINDOW_STAMP]: window }) },
       ...(signal !== undefined && { signal }),
     })
@@ -208,6 +208,7 @@ function routes(answerMs?: number) {
   return {
     asks,
     get,
+    ranged: (range: string) => app.request(mediaAddress('page', 'rec'), { headers: { range } }),
     fate: async (id: string) =>
       (
         (await (await app.request(mediaAddress('page', id), { method: 'POST' })).json()) as {
@@ -280,6 +281,58 @@ describe('what became of the last part asked for, as the player cannot tell why 
 })
 
 describe('what is on its way', () => {
+  it.each<readonly [string, string | undefined, string | undefined, number]>([
+    ['in the window that asked', 'w1', 'w1', 206],
+    ['in another window', 'w1', 'w2', 404],
+    ['where the host tells no window of the asker', undefined, 'w1', 206],
+    ['where the host tells no window of the page', 'w1', undefined, 206],
+  ])('answered by the same login %s', async (_, asking, answering, status) => {
+    const w = routes()
+    const got = w.get('rec', asking)
+    await asked(w.asks, 1)
+    expect((await w.answer(w.asks[0]!, w.part(), answering)).status).toBe(
+      status === 206 ? 204 : 403,
+    )
+    expect((await got).status).toBe(status)
+  })
+
+  it('is of its own page: one that is full or leaves is nothing to another', async () => {
+    const w = routes()
+    const full = Array.from({ length: MEDIA_ASKS_AT_ONCE }, () => w.get())
+    await asked(w.asks, MEDIA_ASKS_AT_ONCE)
+    const other = w.get('rec', undefined, undefined, 'other')
+    await asked(w.asks, MEDIA_ASKS_AT_ONCE + 1)
+    w.media.pageLeft('page')
+    expect(new Set((await Promise.all(full)).map(({ status }) => status))).toEqual(new Set([404]))
+    await w.answer(w.asks.at(-1)!, w.part(), undefined, 'other')
+    expect((await other).status).toBe(206)
+  })
+
+  it('goes out as a recording that is kept nowhere, runs nothing and is for this origin', async () => {
+    const w = routes()
+    const got = w.get()
+    await asked(w.asks, 1)
+    await w.answer(w.asks[0]!, w.part())
+    const { headers } = await got
+    expect(
+      [
+        'cache-control',
+        'x-content-type-options',
+        'content-security-policy',
+        'cross-origin-resource-policy',
+      ].map(name => headers.get(name)),
+    ).toEqual(['no-store', 'nosniff', "default-src 'none'; sandbox", 'same-origin'])
+  })
+
+  it.each(['bytes=5-4', 'bytes=-5', 'bytes=0-9,20-29', 'items=0-9', ' bytes=0-9x'])(
+    'a range written as %s asks the page for nothing',
+    async range => {
+      const w = routes()
+      expect((await w.ranged(range)).status).toBe(416)
+      expect(w.asks).toEqual([])
+    },
+  )
+
   it('is only so much at once for a page, and there is room again once one is answered', async () => {
     const w = routes()
     const under = Array.from({ length: MEDIA_ASKS_AT_ONCE }, () => w.get())
