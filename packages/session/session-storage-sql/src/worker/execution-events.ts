@@ -29,6 +29,10 @@ export const PUBLISHED_EVENTS = `SELECT ${FACT_COLUMNS} FROM er_fact
   WHERE tenant = ? AND execution = ? AND session = ? AND pub = ? AND eseq IS NOT NULL
   ORDER BY ord LIMIT ?`
 
+// `+`: an index in the order of executions would answer DISTINCT by walking every event of the tenant.
+export const PUBLISHED_TO = `SELECT DISTINCT +execution AS execution FROM er_fact
+  WHERE tenant = ? AND session = ? AND pub = ? AND eseq IS NOT NULL LIMIT ?`
+
 export const headOf = (head: Row) => ({
   revision: text(head['revision']),
   receipt: parse(head['receipt']),
@@ -45,11 +49,12 @@ export function publishedEvents(
   executions: readonly string[],
 ): JsonValue | undefined {
   const named = new Set(executions)
-  const added = rowsOf(
-    port,
-    'SELECT DISTINCT execution FROM er_fact WHERE tenant = ? AND session = ? AND pub = ? AND eseq IS NOT NULL LIMIT ?',
-    [scope.tenant, scope.session, pub, BigInt(PUBLISHED_EXECUTIONS + 1)],
-  )
+  const added = rowsOf(port, PUBLISHED_TO, [
+    scope.tenant,
+    scope.session,
+    pub,
+    BigInt(PUBLISHED_EXECUTIONS + 1),
+  ])
   if (added.length > PUBLISHED_EXECUTIONS) return undefined
   for (const row of added) named.add(text(row['execution']))
   const touched = [...named].map(execution => {
