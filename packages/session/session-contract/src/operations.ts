@@ -75,8 +75,6 @@ export type SessionOperationElements =
   | Readonly<{ kind: 'auto-archive'; session: SessionId; idleEvidence: DurableEvidence }>
   | Readonly<{ kind: 'freeze'; session: SessionId; evidence: DurableEvidence }>
   | Readonly<{ kind: 'fact'; fact: ProducerFact }>
-  | Readonly<{ kind: 'continuity-handoff'; session: SessionId; successor: SessionId }>
-  | Readonly<{ kind: 'continuity-forward'; successor: SessionId; input: InputId }>
   | Readonly<{ kind: 'work-stop'; session: SessionId; run: RunId; request: string }>
 export type DriveOperationElements =
   | Readonly<{
@@ -209,8 +207,6 @@ function factElements(fact: ProducerFact): unknown {
       }
     case 'routed-input':
       return { kind: fact.kind, originalOperation: fact.originalOperation }
-    case 'continuity-handoff':
-      return { kind: fact.kind, successor: fact.successor, createOperation: fact.createOperation }
     case 'scope-release':
       return {
         kind: fact.kind,

@@ -4,7 +4,6 @@ import type {
   DerivedAdmission,
   DerivedInputKind,
   SessionDerivedInputs,
-  WorkLines,
 } from '@omne-harness/session-contract'
 import type {
   AgentDrivePort,
@@ -12,7 +11,6 @@ import type {
   SessionDelegatedTransactions,
   SessionPrincipalBindingSource,
   SessionScopeOwnerSource,
-  SessionContinuitySource,
   SessionWorkPrincipals,
   DurableEvidence,
   ScopeReleasePort,
@@ -154,42 +152,6 @@ export abstract class SessionWorkPrincipalsService<P = unknown>
   abstract readonly forSession: SessionWorkPrincipals<P>['forSession']
 }
 export const sessionWorkPrincipalsKey = SessionWorkPrincipalsService.provide
-
-/**
- * Whether a session continues another by continuity handoffs (`sessionContinuity/1`), lent to
- * external rows: a row that judges by session asks it when its caller is not the session it knows.
- * Three answers and nothing else. The `session-provider` row provides it.
- *
- * @owner packages/session/session-contract
- */
-export abstract class SessionContinuityService extends Service implements SessionContinuitySource {
-  static readonly provide = 'sessionContinuity'
-  constructor(ctx: Context) {
-    super(ctx, SessionContinuityService.provide)
-  }
-  abstract readonly read: SessionContinuitySource['read']
-}
-export const sessionContinuityKey = SessionContinuityService.provide
-
-/**
- * The work of a session, whichever session goes on with it: what a domain keeps for that work, asks
- * of it, sends to it or stops goes through here. The `session-provider` row provides it.
- *
- * @owner packages/session/session-contract
- */
-export abstract class WorkLinesService extends Service implements WorkLines<unknown> {
-  static readonly provide = 'workLines'
-  constructor(ctx: Context) {
-    super(ctx, WorkLinesService.provide)
-  }
-  abstract readonly lineOf: WorkLines<unknown>['lineOf']
-  abstract readonly standing: WorkLines<unknown>['standing']
-  abstract readonly send: WorkLines<unknown>['send']
-  abstract readonly fate: WorkLines<unknown>['fate']
-  abstract readonly stop: WorkLines<unknown>['stop']
-  abstract readonly voiceOf: WorkLines<unknown>['voiceOf']
-}
-export const workLinesKey = WorkLinesService.provide
 
 /**
  * The tenant ownership read of established sessions. Trusted: the `session-storage` row provides
@@ -514,8 +476,6 @@ declare module '@deepseek-ai/cordis' {
     sessionPrincipals: SessionInternalPrincipalsService<unknown>
     sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
     sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
-    sessionContinuity: SessionContinuityService
-    workLines: WorkLinesService
     sessionPrincipalBindings: SessionPrincipalBindingsService
     sessionScopeOwners: SessionScopeOwnersService
     sessionIdentity: SessionIdentityBridgeService<unknown>

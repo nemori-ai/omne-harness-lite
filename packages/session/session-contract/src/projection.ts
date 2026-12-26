@@ -48,7 +48,8 @@ import {
 } from './session-validation.ts'
 import { releasedControls } from './control-release.ts'
 import { encodeEntry, type SessionEntry } from './entries.ts'
-import { entries, invalid, originOf, rejected, terminalEntries } from './decision-support.ts'
+import { endRun, entries, invalid, originOf, rejected, withChangeover } from './decision-support.ts'
+import { NO_CHANGEOVER, type Changeover } from './changeover.ts'
 
 export type SessionLogConsequence =
   | Readonly<{
@@ -158,6 +159,7 @@ function projectObservation(
   const draft = { ...snapshot }
   const out: EncodedEntry[] = []
   const origin = { ...originOf(observation.source), owner: 'agent', via: 'same-log' }
+  let next: Changeover = NO_CHANGEOVER
   const append = (entry: SessionEntry) => {
     const diagnostic = applyExtended(draft, entry, observation.source)
     if (diagnostic !== null) invalidAt(entry.kind, diagnostic)
@@ -263,9 +265,12 @@ function projectObservation(
         validateControlProgress(draft, consequence.progress)
         append({ kind: 'control.progress', progress: consequence.progress, fact: null })
         break
-      case 'ended':
-        out.push(...endedEntries(draft, observation, consequence, origin, checked))
+      case 'ended': {
+        const ended = endedEntries(draft, observation, consequence, origin, checked)
+        out.push(...ended.entries)
+        next = ended.next
         break
+      }
       default: {
         const exhaustive: never = consequence
         return exhaustive
@@ -288,7 +293,8 @@ function projectObservation(
       origin,
     ),
   )
-  return entries(out)
+  // The next session begins after everything the end of this one wrote, and it is Session's own.
+  return withChangeover(out, next)
 }
 
 function producerWaits(draft: WorkSnapshot, waiting: readonly Waiting[]) {
@@ -311,7 +317,7 @@ function endedEntries(
   consequence: Extract<SessionLogConsequence, { kind: 'ended' }>,
   origin: HistoryEntry['origin'],
   checked: ReturnType<typeof validateObservation>,
-): EncodedEntry[] {
+): Readonly<{ entries: readonly EncodedEntry[]; next: Changeover }> {
   // The end is the last event: no stop of a call of this Run can be recorded after it.
   const released = releasedControls(draft, observation.run, checked.context.index.attempts).map(
     progress => encodeEntry({ kind: 'control.progress', progress, fact: null }, origin),
@@ -336,11 +342,13 @@ function endedEntries(
       standing === undefined ? annotation : { ...annotation, standing },
       origin,
     )
-    return [noted, ...voided, ...released]
+    return { entries: [noted, ...voided, ...released], next: NO_CHANGEOVER }
   }
   const sequence = observation.sequence
-  const entries = terminalEntries(draft, terminal, observation.source, { ...consequence, sequence })
-  return [...entries.map(entry => ({ ...entry, origin })), ...voided, ...released]
+  const { cause, disposition, end } = consequence
+  const ended = endRun(draft, terminal, observation.source, { sequence, cause, disposition, end })
+  const closing = ended.entries.map(entry => ({ ...entry, origin }))
+  return { entries: [...closing, ...voided, ...released], next: ended.next }
 }
 
 function deferredConsequences(

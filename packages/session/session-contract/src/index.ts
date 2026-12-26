@@ -52,9 +52,6 @@ export type {
   ProducerRef,
   RecoveryTask,
   HandoffBaton,
-  CarriedChild,
-  CarriedState,
-  UndeliveredInput,
   CompactionEnded,
   Relation,
   Attendance,
@@ -128,7 +125,6 @@ export {
   judgeCompactionRequest,
   type CompactionRequestAnswer,
   type CompactionRequestQuestion,
-  deriveHandoffSessionId,
   mayHandOff,
 } from './compaction-request.ts'
 export {
@@ -246,31 +242,25 @@ export {
   RELATIONS_TO_REFERENCE,
   relationToReference,
   type DirectoryStanding,
-  type ReferenceStanding,
   type RelationToReference,
 } from './directory-relation.ts'
-export { CONTINUITY_HANDOFF_PURPOSE, continuesFrom, segmentsTo } from './continuity.ts'
-export { forwardOperation } from './continued.ts'
-export { createWorkLines } from './work-lines.ts'
+export { residentsNow, segmentOf, inSegment, handsOff } from './segment.ts'
+export type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts'
+export { GOES_ON_SOURCE } from './changeover.ts'
+export { createWorkPort, standsOf } from './work-port.ts'
 export type {
   WorkAt,
   WorkFate,
-  WorkLinePorts,
-  WorkLines,
   WorkPort,
+  WorkPorts,
   WorkRead,
   WorkRequest,
   WorkSent,
   WorkStanding,
   WorkStands,
   WorkStop,
-  WorkVoice,
-} from './work-lines.ts'
-export { carriedFrom } from './carried.ts'
+} from './work-port.ts'
 export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts'
-export { lineOf, ownLine, sendAlongLine } from './line.ts'
-export type { SessionLineId } from './line.ts'
-export type { SessionContinuity, SessionContinuitySource } from './continuity.ts'
 export {
   MAX_SESSION_DEPTH,
   atDeepestLayer,
@@ -518,8 +508,6 @@ export {
   type SourceRefusal,
 } from './input-sources.ts'
 export type {
-  CarriedTodo,
-  TodosLeft,
   TodoItem,
   VisibleTodoItem,
   TodoMutationReceipt,

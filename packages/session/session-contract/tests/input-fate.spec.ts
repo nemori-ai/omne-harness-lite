@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { InputId, RunId, SessionId } from '@omne-harness/session-contract'
+import type { InputId, RunId, RunTerminal } from '@omne-harness/session-contract'
 import type { SessionEntry } from '../src/entries.ts'
 import { INPUT_FATE_KINDS, foldInputFate } from '../src/input-fate.ts'
 
@@ -15,7 +15,7 @@ const started = (run: RunId, ...initial: InputId[]) => entry({ kind: 'run.starte
 const taken = (run: RunId, ...ordered: InputId[]) =>
   entry({ kind: 'run.batch-taken', run, batch: { ordered } })
 const reply = () => entry({ kind: 'message.assistant', message: {} })
-const terminal = (run: RunId, outcome: 'completed' | 'failed' | 'cancelled') =>
+const terminal = (run: RunId, outcome: RunTerminal['outcome']) =>
   entry({ kind: 'run.terminal', terminal: { run, outcome } })
 const handed = (input: InputId, result: Record<string, unknown>) =>
   entry({ kind: 'intake.handed-over', input, execution: 'x', result })
@@ -179,52 +179,56 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
     })
   })
 
-  describe('when the work goes on in another session', () => {
-    const next = 'session-2' as SessionId
-    const handedOff = (...forwarded: InputId[]) =>
-      entry({ kind: 'session.handed-off', successor: next, forwarded })
-    const sentOn = { kind: 'pending', returnedFrom: null, continuedBy: next }
+  describe('when the work goes on in the next session', () => {
+    const GOES = 'in_goes' as InputId
+    const opened = (goesOn: InputId | null, after = R1) =>
+      entry({ kind: 'session.opened', ordinal: 2, after, goesOn: goesOn && { input: goesOn } })
+    const over = [terminal(R1, 'handed-off'), opened(GOES), routed(GOES)]
 
-    it('an input that went along is told there, at once or when the Run ended still holding it', () => {
-      const free = [started(R1), taken(R1, OTHER), routed(), handedOff(I)]
-      expect(fate(...free)).toEqual(sentOn)
-      expect(fate(...free, terminal(R1, 'completed'), archived())).toEqual(sentOn)
-      const held = [started(R1), taken(R1, OTHER), routed(), handedOff()]
-      expect(fate(...held)).toEqual({ kind: 'pending', returnedFrom: null })
-      for (const outcome of ['completed', 'failed', 'cancelled'] as const)
-        expect(fate(...held, terminal(R1, outcome), archived())).toEqual(sentOn)
+    it.each([false, true])(
+      'is taken until the Run that goes on is over; answered: %s',
+      answered => {
+        const said = answered ? [reply()] : []
+        const took = [routed(), started(R1, I), taken(R1, I), ...said, ...over]
+        expect(fate(...took)).toEqual({ kind: 'taken', run: R1 })
+        const goes = [...took, started(R2, GOES), taken(R2, GOES)]
+        expect(fate(...goes)).toEqual({ kind: 'taken', run: R2 })
+        expect(fate(...goes, reply(), terminal(R2, 'completed'))).toEqual({
+          kind: 'answered',
+          run: R2,
+          terminal: 'completed',
+        })
+        expect(fate(...goes, terminal(R2, 'failed'))).toEqual({ kind: 'pending', returnedFrom: R2 })
+      },
+    )
+
+    it('ends with the input that goes on, whatever ends that one', () => {
+      const took = [routed(), started(R1, I), taken(R1, I), ...over]
+      const dropped = entry({ kind: 'intake.dropped', input: GOES })
+      expect(fate(...took, dropped)).toMatchObject({ kind: 'settled', by: 'cancelled' })
+      expect(fate(...took, archived())).toMatchObject({ kind: 'settled', by: 'archived' })
     })
 
-    it('an input the Run that handed off took is not told as ended: the work it is part of goes on', () => {
-      const open = [routed(), started(R1), taken(R1, I)]
-      expect(fate(...open, handedOff())).toEqual({ kind: 'taken', run: R1 })
-      expect(fate(...open, reply(), handedOff())).toMatchObject({ terminal: 'active' })
-      for (const outcome of ['completed', 'failed', 'cancelled'] as const)
-        for (const said of [[], [reply()]]) {
-          const going = [...open, ...said, handedOff()]
-          const goesOn = { ...fate(...going), continuedBy: next }
-          expect(fate(...going, terminal(R1, outcome))).toEqual(goesOn)
-          expect(alone(...going, terminal(R1, outcome))).toEqual(goesOn)
-          const later = [started(R2), reply(), terminal(R2, 'completed'), archived()]
-          expect(fate(...going, terminal(R1, outcome), ...later)).toEqual(goesOn)
-        }
+    it('stays where it was when the Run did not take it', () => {
+      expect(fate(started(R1), routed(), ...over)).toEqual({ kind: 'pending', returnedFrom: null })
+      const before = [routed(), started(R2), taken(R2, I), reply(), terminal(R2, 'completed')]
+      expect(fate(...before, started(R1), ...over)).toMatchObject({ kind: 'answered', run: R2 })
     })
 
-    it('an input another Run of the same session answered stays answered', () => {
-      const before = [routed(), started(R1), taken(R1, I), reply(), terminal(R1, 'completed')]
-      const answered = { kind: 'answered', run: R1, terminal: 'completed' }
-      expect(fate(...before, started(R2), handedOff(), terminal(R2, 'completed'))).toEqual(answered)
-      const after = [started(R2), handedOff(), terminal(R2, 'completed')]
-      expect(
-        fate(...after, routed(), started(R1), taken(R1, I), reply(), terminal(R1, 'completed')),
-      ).toEqual(answered)
+    it('is answered with a failure when nobody is there to go on for', () => {
+      const took = [routed(), started(R1, I), taken(R1, I), terminal(R1, 'handed-off')]
+      expect(fate(...took, opened(null))).toEqual({
+        kind: 'answered',
+        run: R1,
+        terminal: 'failed',
+      })
     })
   })
 
   it('reads only the kinds it names, each of which reads without another entry, and is exactly in one cell at every prefix', () => {
     expect([...INPUT_FATE_KINDS].sort()).toEqual(
       [
-        'control.progress',
+        'intake.dropped',
         'intake.handed-over',
         'intake.released',
         'intake.routed',
@@ -235,7 +239,7 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
         'run.terminal',
         'session.archived',
         'session.frozen',
-        'session.handed-off',
+        'session.opened',
       ].sort(),
     )
     const log = [
@@ -257,6 +261,17 @@ describe('where one input is now, folded from the log alone (SE-33)', () => {
       'taken',
       'answered',
     ])
+  })
+})
+
+describe('a cancelled Run', () => {
+  it('ends what it began with, taken or not, and leaves what came in since', () => {
+    const settled = { kind: 'settled', by: 'cancelled', run: R1 }
+    expect(fate(routed(), started(R1, I), terminal(R1, 'cancelled'))).toEqual(settled)
+    expect(fate(started(R1), routed(), terminal(R1, 'cancelled'))).toEqual({
+      kind: 'pending',
+      returnedFrom: null,
+    })
   })
 })
 
@@ -287,12 +302,11 @@ describe('an unattended session: a failed Run answers what it carried with its f
     })
   })
 
-  it('does not close on a completed or cancelled Run, nor in an attended session', () => {
-    for (const outcome of ['completed', 'cancelled'] as const)
-      expect(alone(routed(), started(R1, I), terminal(R1, outcome))).toEqual({
-        kind: 'pending',
-        returnedFrom: null,
-      })
+  it('does not close on a completed Run, nor in an attended session', () => {
+    expect(alone(routed(), started(R1, I), terminal(R1, 'completed'))).toEqual({
+      kind: 'pending',
+      returnedFrom: null,
+    })
     expect(fate(routed(), started(R1, I), terminal(R1, 'failed'))).toEqual({
       kind: 'pending',
       returnedFrom: null,

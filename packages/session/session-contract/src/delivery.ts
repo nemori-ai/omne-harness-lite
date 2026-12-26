@@ -1,9 +1,8 @@
 import type { Outcome } from '@omne-harness/operation-result'
 import type { SessionFailure } from './faces.ts'
-import type { UndeliveredInput } from './values.ts'
 
 /** What a refusal means to whoever sent the input: another try does not change it. */
-export type SendRefusal = Exclude<UndeliveredInput['reason'], 'unreadable'>
+export type SendRefusal = 'archived' | 'frozen' | 'denied' | 'invalid'
 
 export type Delivery =
   | Readonly<{ kind: 'arrived' }>
@@ -54,7 +53,6 @@ export function deliveryOf(answer: Outcome<unknown, SessionFailure>): Delivery {
     case 'quarantined':
       return { kind: 'later', diagnostic: failure.diagnostic }
     case 'changed':
-    case 'continued':
     case 'not-ready':
     case 'run-active':
     case 'stale-advance':

@@ -1,12 +1,5 @@
-import {
-  forwardOperation,
-  takeBackOf,
-  type InputId,
-  type SessionCommand,
-  type SessionId,
-} from '../src/index.ts'
+import { takeBackOf, type InputId, type RunId, type SessionCommand } from '../src/index.ts'
 import { creation, evidence } from '../src/testing.ts'
-import { capturedBy, handoffTaskOf, settlementOf, type Undelivered } from './handoff-adapter.ts'
 import {
   base,
   commit,
@@ -19,22 +12,14 @@ import {
   type Ordinary,
   type Sender,
   type Session,
-} from './handoff-session.ts'
-
-/** Where an input is. Captured: it goes along. Went: the Run that handed off took it. */
-export type Place = 'pending' | 'captured' | 'taken' | 'went' | 'answered' | 'gone' | 'undelivered'
-
-/** Who said an input. `here`: a person, in this session. `own`: it chose a loop, so it is of this session. */
-type Said = Readonly<{ name: string; sender: Sender; here: boolean; own: boolean }>
+} from './changeover-session.ts'
 
 export type Node = Readonly<{
   session: Session
   path: readonly string[]
   used: readonly string[]
-  /** `late`: said after the Run that handed off ended. */
-  said: ReadonlyMap<InputId, Said & Readonly<{ late: boolean }>>
-  places: ReadonlyMap<InputId, Place>
-  outcome: 'completed' | 'failed' | 'cancelled' | null
+  /** The first Run: a person who looks at it may name it whatever goes on by now. */
+  first: RunId | null
 }>
 
 export type Operation = Readonly<{
@@ -42,12 +27,10 @@ export type Operation = Readonly<{
   /** How often one history does it. */
   most?: number
   act(node: Node, name: string): Answer | null
-  said?: Omit<Said, 'name'>
 }>
 
 export const RUN_LOOP = 'review'
-const OTHER_LOOP = 'live'
-export const CHILD = 'session-child' as SessionId
+export const OTHER_LOOP = 'live'
 
 export const accept = (value: Ordinary, more: object = {}): SessionCommand => ({
   kind: 'accept',
@@ -59,12 +42,10 @@ const says = (
   value: (words: Ordinary) => Ordinary = words => words,
 ): Operation => ({
   name,
-  said: { sender, here: sender === 'person', own: false },
   act: ({ session }) => commit(session, accept(value(wordsOf(sender, name))), sender),
 })
 const calls = (name: string, loop: string): Operation => ({
   name,
-  said: { sender: 'person', here: true, own: true },
   act: ({ session }) =>
     commit(
       session,
@@ -94,49 +75,24 @@ const ends = (outcome: 'completed' | 'failed'): Operation => ({
           end: null,
         })),
 })
-const settles = (name: string, left: (inputs: readonly InputId[]) => readonly Undelivered[]) => ({
-  name,
-  act: ({ session }: Node): Answer | null => {
-    const task = handoffTaskOf(session.snapshot)
-    if (task === undefined) return null
-    const undelivered = left(capturedBy(task))
-    if (name !== 'settle' && undelivered.length === 0) return null
-    const fact = settlementOf(task, evidence('settled'), undelivered)
-    return commit(session, {
-      kind: 'receive',
-      input: { ...base, operation: operationOf(name), fact },
-    })
-  },
-})
-
 export const OPERATIONS: readonly Operation[] = [
   says('person', 'person'),
   says('later', 'person', words => ({ ...words, afterRun: true })),
   says('plugin', 'plugin'),
   says('system', 'system'),
-  {
-    name: 'forward',
-    said: { sender: 'person', here: false, own: false },
-    act: ({ session }) => {
-      const value = wordsOf('person', 'forward')
-      const operation = forwardOperation(base.session, value.input)
-      return commit(session, { kind: 'accept', input: { ...base, operation, value } })
-    },
-  },
   calls('call-other', OTHER_LOOP),
   calls('call-same', RUN_LOOP),
   {
     name: 'interrupt',
-    said: { sender: 'person', here: true, own: false },
-    act: ({ session }) =>
-      session.snapshot.run.kind !== 'active'
+    act: ({ session, first }) =>
+      first === null
         ? null
         : commit(session, {
             kind: 'interrupt',
             input: {
               ...base,
               operation: operationOf('interrupt'),
-              run: session.snapshot.run.run,
+              run: first,
               urgent: wordsOf('person', 'interrupt'),
               decision: evidence('interrupt'),
             },
@@ -190,7 +146,7 @@ export const OPERATIONS: readonly Operation[] = [
             ending: 'handoff-advised',
             calledFor: 'budget',
             reason: 'sensor',
-            baton: { text: 'baton', archive: 'origin', originChain: [], diagnostic: 'sensor' },
+            baton: { text: 'baton', archive: 'origin', diagnostic: 'sensor' },
           },
           completion: evidence(name),
         },
@@ -199,6 +155,44 @@ export const OPERATIONS: readonly Operation[] = [
   },
   ends('completed'),
   ends('failed'),
+  {
+    name: 'paused',
+    act: ({ session }, name) => {
+      const { run } = session.snapshot
+      if (run.kind !== 'active') return null
+      return commit(session, {
+        kind: 'finishRun',
+        input: {
+          ...base,
+          operation: operationOf(name),
+          run: run.run,
+          expected: run.revision,
+          bounded: { kind: 'unit-paused', interruptions: 3, traced: null },
+        },
+      })
+    },
+  },
+  {
+    name: 'retry',
+    act: ({ session }, name) => {
+      const { run } = session.snapshot
+      if (run.kind !== 'terminal') return null
+      return commit(session, {
+        kind: 'retryRun',
+        input: { ...base, operation: operationOf(name), run: run.terminal.run },
+      })
+    },
+  },
+  {
+    name: 'stop-first',
+    act: ({ session, first }, name) =>
+      first === null
+        ? null
+        : commit(session, {
+            kind: 'cancelRun',
+            input: { ...base, operation: operationOf(name), run: first, urgency: 'graceful' },
+          }),
+  },
   {
     name: 'stop',
     most: 2,
@@ -254,10 +248,6 @@ export const OPERATIONS: readonly Operation[] = [
         input: { ...base, operation: operationOf('compact') },
       }),
   },
-  settles('settle', () => []),
-  settles('settle-undelivered', inputs =>
-    inputs.slice(0, 1).map(input => ({ input, reason: 'archived' })),
-  ),
 ]
 
 /** A person takes back one input, by the identity it has in this session. */

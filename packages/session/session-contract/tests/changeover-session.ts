@@ -59,6 +59,7 @@ export type Session = Readonly<{
 export type Answer =
   | Readonly<{ kind: 'committed'; session: Session; entries: readonly SessionEntry[] }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>
+  | Readonly<{ kind: 'answered'; answer: Extract<Decision, { kind: 'control-answer' }>['answer'] }>
   | Readonly<{ kind: 'quarantined'; diagnostic: string }>
 
 const { tenant, session: SESSION } = memoryAccess('tester')
@@ -133,6 +134,7 @@ function written(
   material: Material | undefined,
 ): Answer {
   if (decision.kind === 'rejected') return { kind: 'refused', failure: decision.failure }
+  if (decision.kind === 'control-answer') return { kind: 'answered', answer: decision.answer }
   if (decision.kind !== 'entries') throw new Error(`an answer without entries: ${decision.kind}`)
   const revision = revisionAfter(previous)
   const rows: HistoryEntry[] = decision.entries.map((entry, at) => ({

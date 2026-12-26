@@ -77,7 +77,7 @@ async function controlledIntent() {
     }),
     'cancel',
   )
-  await s.start('successor')
+  await s.successor()
   const binding = {
     producer: { kind: 'tool' as const, call: 'real-invocation' },
     action: registration.action,

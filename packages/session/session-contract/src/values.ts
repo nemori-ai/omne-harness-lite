@@ -1,10 +1,10 @@
-import type { SessionLineId } from './line.ts'
+import type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts'
 import type { SessionLoopSelection } from './loop-selection.ts'
 import type { SavedLoopSelection, SavedModelSelection } from './control-values.ts'
 import type { SessionPermissions } from './permission-values.ts'
 import type { AuthorizationContext, AuthorizationExpression } from './authorizations.ts'
 import type { PermissionDefinitionRef, PermissionRule } from '@omne-harness/permissions'
-import type { CarriedTodo, TodoItem, TodosLeft } from './todos.ts'
+import type { TodoItem } from './todos.ts'
 import type { BackgroundCallRecord, StopInitiator } from './background-calls.ts'
 import type { SessionWorkEntryIndex } from './work-entry-values.ts'
 import type { JsonValue } from '@omne-harness/json-text'
@@ -52,7 +52,6 @@ export type AdoptionNote = Readonly<{ kind: 'kept' | 'waiting'; reason: string }
 export type HandoffBaton = Readonly<{
   text: string
   archive: string | null
-  originChain: readonly string[]
   diagnostic: string
 }>
 export type CompactionEnded = Readonly<{
@@ -166,7 +165,8 @@ export type RunEnd = Readonly<{
 }>
 export type RunTerminal = Readonly<{
   run: RunId
-  outcome: 'completed' | 'failed' | 'cancelled'
+  /** `handed-off`: the Run is over and its work goes on in the next session; it is neither done nor failed. */
+  outcome: 'completed' | 'failed' | 'cancelled' | 'handed-off'
   evidence: DurableEvidence
 }>
 export type RunState =
@@ -218,7 +218,6 @@ export type RoutedInput =
       source: InputSourceName
       wake?: boolean
       afterRun?: true
-      stays?: true
       said?: unknown
       sender?: SessionId
       mentions?: readonly HeldMention[]
@@ -305,19 +304,6 @@ export type RecoveryTask =
       state: 'pending' | 'unknown'
       last: readonly ScopeReleaseDisposition[]
     }>
-  | Readonly<{
-      kind: 'continuity-handoff'
-      successor: SessionId
-      createOperation: SessionOperationId
-      baton: HandoffBaton
-      carried?: CarriedState
-      forwarded: readonly InputId[]
-      /** Of the forwarded, the ones not free at the handoff: handed to its Run, or waiting for its end. They go when it ends, unless it took them. */
-      held: readonly InputId[]
-      outcome?: RunTerminal['outcome']
-      basis: DurableEvidence
-      state: 'pending'
-    }>
 export type BoundedClose =
   | Readonly<{ kind: 'uninterpretable'; evidence: DurableEvidence }>
   | Readonly<{ kind: 'admission-rejected'; input: InputId; rejection: DurableEvidence }>
@@ -389,22 +375,9 @@ export type SessionCreation = Readonly<{
   closing?: ClosingDisposition
   once?: true
   title?: string
-  line?: SessionLineId
-  todos?: readonly CarriedTodo[]
-  todosLeft?: readonly TodosLeft[]
-  pinned?: true
-  children?: readonly CarriedChild[]
   noHandoff?: true
   fork?: import('./fork.ts').SessionFork
 }>
-export type UndeliveredInput = Readonly<{
-  input: InputId
-  reason: 'archived' | 'frozen' | 'denied' | 'invalid' | 'unreadable'
-}>
-export type CarriedChild = Readonly<{ session: SessionId; parent: SessionId }>
-export type CarriedState = Readonly<
-  Pick<SessionCreation, 'title' | 'todos' | 'todosLeft' | 'pinned' | 'initialLoop' | 'children'>
->
 export type InitializationSource = Readonly<{
   item: string
   owner: string
@@ -503,12 +476,7 @@ export type DeclarationChange =
 export type Relation =
   | Readonly<{ kind: 'main' }>
   | Readonly<{ kind: 'child'; parent: SessionId; basis: DurableEvidence }>
-  | Readonly<{
-      kind: 'handoff'
-      origin: SessionId
-      basis: DurableEvidence
-      chain?: readonly SessionId[]
-    }>
+  | Readonly<{ kind: 'handoff'; origin: SessionId; basis: DurableEvidence }>
 export type Attendance = 'attended' | 'unattended'
 
 export type ClosingDisposition = 'custody' | 'withdraw'
@@ -582,15 +550,15 @@ export type WorkSnapshot = Readonly<{
   attendance?: Attendance
   resident?: boolean
   children?: readonly SessionId[]
-  broughtChildren?: readonly CarriedChild[]
   autoArchive?: AutoArchivePolicy
   taken?: readonly InputId[]
   unanswered?: readonly InputId[]
   awaitingPerson?: true
   compactionRequest?: SessionOperationId
-  handedOffRun?: RunId
-  line?: SessionLineId
-  continuedBy?: SessionId
+  segment?: SessionSegment
+  inherited?: ResidentSet
+  handedOff?: SavedHandoff
+  goingOn?: GoingOn
   spokenTitle?: string
   backgroundPlaceholders?: readonly ConsumptionId[]
   /** The calls in the background, with their short numbers; the last number given so far. */
@@ -599,8 +567,6 @@ export type WorkSnapshot = Readonly<{
   uncountedInputs?: readonly InputId[]
   /** Pending inputs that cannot start a Run on their own; they go in with the next batch. */
   quietInputs?: readonly InputId[]
-  stayingInputs?: readonly InputId[]
-  wentAlong?: readonly InputId[]
   deferredInputs?: readonly Readonly<{ input: InputId; run: RunId | null }>[]
   /** Inputs delivered to the model view since the last assistant message. */
   deliveredTail?: readonly InputId[]

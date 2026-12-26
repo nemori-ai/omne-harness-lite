@@ -42,6 +42,7 @@ const REASON: Readonly<Record<RunTerminal['outcome'], string>> = {
     'the run was cancelled before the call returned. The tool was asked to stop. It may have had effects before it stopped.',
   failed: 'the run failed before the call returned. It may have had effects.',
   completed: 'the run ended before the call returned. It may have had effects.',
+  'handed-off': 'the run ended before the call returned. It may have had effects.',
 }
 
 function closingMessage(terminal: RunTerminal, callId: string): Message {

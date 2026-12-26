@@ -51,7 +51,6 @@ import type {
   ExecutionRef,
   BackgroundDisposition,
   AdoptionNote,
-  CarriedState,
   CompactionEnded,
   HandoffBaton,
 } from './values.ts'
@@ -74,6 +73,7 @@ import type { SessionEntriesChannel } from './interpretation-values.ts'
 import type { BackgroundCallLabel, BackgroundCallSource } from './background-calls.ts'
 import type { AuthorizationExpression } from './authorizations.ts'
 import type { LiveFrameFact } from './live-fold.ts'
+import type { SessionLoopSelection } from './loop-selection.ts'
 
 export const SESSION_INTERPRETER: Adoption = Object.freeze({
   owner: '@omne-harness/session-contract',
@@ -186,9 +186,8 @@ export type SessionEntry =
       said?: unknown
       /** The frame of a live call this input is; a take folds it. */
       frame?: LiveFrameFact
-      /** Held back until `run` ends. */
+      /** Held back until `run` ends; with no run, until the next one does. */
       after?: true
-      stays?: true
     }>
   | Readonly<{
       kind: 'intake.handed-over'
@@ -278,13 +277,23 @@ export type SessionEntry =
   | Readonly<{ kind: 'session.compaction-ended'; ended: CompactionEnded }>
   | Readonly<{
       kind: 'session.handed-off'
-      successor: SessionId
-      createOperation: SessionOperationId
       baton: HandoffBaton
-      forwarded: readonly InputId[]
-      carried?: CarriedState
       calledFor: CompactionEnded['calledFor']
       reason: string
+    }>
+  | Readonly<{
+      /** The next session of the work begins here: the entries after it are its own context. */
+      kind: 'session.opened'
+      ordinal: number
+      after: RunId
+      /** The input that goes on with the work, and the loop of the Run before; null when nothing goes on by itself. */
+      goesOn: Readonly<{ input: InputId; loop: SessionLoopSelection }> | null
+      waits?: true
+    }>
+  | Readonly<{
+      /** The input that goes on with the work ended before a Run took it. */
+      kind: 'intake.dropped'
+      input: InputId
     }>
   | Readonly<{ kind: 'session.child-recorded'; child: SessionId; basis: DurableEvidence }>
   | Readonly<{ kind: 'session.idle-evidence'; observation: IdleObservation | null }>
@@ -659,6 +668,8 @@ export const SESSION_ENTRY_KINDS: readonly SessionEntryKind[] = Object.freeze([
   'session.compaction-requested',
   'session.compaction-ended',
   'session.handed-off',
+  'session.opened',
+  'intake.dropped',
   'session.child-recorded',
   'session.idle-evidence',
   'session.frozen',

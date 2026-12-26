@@ -58,7 +58,6 @@ import type {
   ScopeReleaseDisposition,
   SessionCreation,
   SessionWaiting,
-  UndeliveredInput,
   WorkSnapshot,
   Attendance,
 } from './values.ts'
@@ -79,7 +78,6 @@ export type SessionFailure =
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
   | Readonly<{ kind: 'stale-advance'; current: AdvanceRef | null }>
   | Readonly<{ kind: 'frozen'; verdict: FreezeVerdict | null }>
-  | Readonly<{ kind: 'continued'; successor: SessionId }>
   | Readonly<{
       kind:
         | 'archived'
@@ -409,13 +407,6 @@ export type ProducerFact =
       source: DurableEvidence
     }>
   | Readonly<{
-      kind: 'continuity-handoff'
-      successor: SessionId
-      createOperation: SessionOperationId
-      source: DurableEvidence
-      undelivered?: readonly UndeliveredInput[]
-    }>
-  | Readonly<{
       kind: 'scope-release'
       archive: SessionOperationId
       scope: string
@@ -602,7 +593,6 @@ type DirectoryAccess<P> = Readonly<{
   limit: number
   filter?: SessionListFilter
   reference?: SessionId
-  earlier?: readonly SessionId[]
 }>
 export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 /** A session is in exactly one of the two lists: the ones not archived, or the archived ones. */

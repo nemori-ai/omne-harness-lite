@@ -14,13 +14,7 @@ import {
 } from './session-validation.ts'
 import { CallConflict } from './call-state.ts'
 import type { Adoption, DurableEvidence, InputId } from './identity.ts'
-import type {
-  RecoveryTask,
-  RunExecution,
-  RunTerminal,
-  SessionCreation,
-  WorkSnapshot,
-} from './values.ts'
+import type { RecoveryTask, RunExecution, RunTerminal, WorkSnapshot } from './values.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import {
   SESSION_INTERPRETER,
@@ -29,7 +23,7 @@ import {
   type SessionEntry,
 } from './entries.ts'
 import type { CommittedBatch, ReduceResult } from './judgments.ts'
-import { advanceEntriesProgress, applyExtended, forwardPending } from './reduce-extended.ts'
+import { advanceEntriesProgress, applyExtended, applyOpened } from './reduce-extended.ts'
 import { pruneInputLists } from './background-outcome.ts'
 import { foldsInto } from './live-fold.ts'
 import { hasUnansweredCalls, trackCalls } from './run-closure.ts'
@@ -84,10 +78,11 @@ function without(list: readonly InputId[], removed: readonly InputId[]): readonl
 function settleLeases(
   draft: Draft,
   outcome: RunTerminal['outcome'],
-  carried: readonly InputId[],
+  { initial, carried }: Readonly<Record<'initial' | 'carried', readonly InputId[]>>,
 ): string | null {
   const returned = draft.unanswered ?? []
   delete draft.unanswered
+  if (outcome === 'cancelled') draft.pending = pendingAfterTerminal(draft, initial, outcome)
   if (outcome !== 'failed') return null
   if (draft.attendance === 'unattended') {
     draft.pending = without(draft.pending, carried)
@@ -95,7 +90,11 @@ function settleLeases(
   }
   if (returned.some(input => draft.pending.includes(input)))
     return 'a returned input is already pending'
-  draft.pending = pendingAfterTerminal({ pending: draft.pending, unanswered: returned }, outcome)
+  draft.pending = pendingAfterTerminal(
+    { pending: draft.pending, unanswered: returned },
+    initial,
+    outcome,
+  )
   draft.awaitingPerson = true
   return null
 }
@@ -125,6 +124,7 @@ function applyAdoption(
   draft.definition = { name: draft.definition.name, adopted: entry.adopted }
   if (draft.run.kind === 'active') draft.run = { ...draft.run, adoption: entry.adopted }
   if (entry.residentKeys !== undefined) draft.residentKeys = entry.residentKeys
+  delete draft.inherited
   return null
 }
 
@@ -178,8 +178,7 @@ type RoutedInput = Exclude<Extract<SessionEntry, { kind: 'intake.routed' }>, { t
 function noteInput(draft: Draft, entry: RoutedInput): void {
   if (!entry.source.countsTowardCapacity)
     draft.uncountedInputs = [...(draft.uncountedInputs ?? []), entry.input]
-  if (entry.stays === true) draft.stayingInputs = [...(draft.stayingInputs ?? []), entry.input]
-  if (entry.after === true && entry.run !== null)
+  if (entry.after === true)
     draft.deferredInputs = [...(draft.deferredInputs ?? []), { input: entry.input, run: entry.run }]
   if (entry.frame !== undefined && foldsInto(entry.frame))
     draft.liveFrames = [...(draft.liveFrames ?? []), { input: entry.input, frame: entry.frame }]
@@ -201,7 +200,8 @@ function applyIntakeRouted(
     return null
   }
   draft.idle = null
-  delete draft.awaitingPerson
+  // The work that goes on after its unit was paused waits for the person all the same.
+  if (entry.input !== draft.goingOn?.input) delete draft.awaitingPerson
   return null
 }
 
@@ -218,6 +218,10 @@ function applyHandedOver(
   }
   return null
 }
+
+// The work goes on in the loop it was in; what a person chose since holds from the run after.
+const goesOnWith = ({ goingOn }: Draft, initial: readonly InputId[]) =>
+  goingOn !== undefined && initial.includes(goingOn.input) ? goingOn.loop : undefined
 
 function applyRunStarted(
   draft: Draft,
@@ -244,7 +248,7 @@ function applyRunStarted(
     ordinal: '0',
     execution: { execution: entry.execution, revision: null, evidence: null, readThrough: '0' },
     revision,
-    loop: loopSelection(draft),
+    loop: goesOnWith(draft, entry.initial) ?? loopSelection(draft),
   }
   draft.executions = [
     ...(draft.executions ?? []),
@@ -315,15 +319,15 @@ function applyRunTerminal(
   draft.executions = (draft.executions ?? []).map(item =>
     item.run === entry.terminal.run ? { ...item, ...closed } : item,
   )
-  const carried = [...draft.run.initial, ...draft.handed]
+  const { initial } = draft.run
+  const carried = [...initial, ...draft.handed]
   draft.run = { kind: 'terminal', terminal: entry.terminal }
-  const handedOff = draft.handedOffRun !== undefined
-  if (handedOff) forwardPending(draft, entry.terminal.outcome)
   delete draft.takenBack
   if (consumesRequest(draft, carried, entry.terminal.outcome)) delete draft.compactionRequest
   if (draft.deferredInputs !== undefined) {
     const { run, outcome } = entry.terminal
-    const waits = !handedOff && outcome === 'failed' && draft.attendance !== 'unattended'
+    const waits =
+      outcome === 'handed-off' || (outcome === 'failed' && draft.attendance !== 'unattended')
     draft.deferredInputs = draft.deferredInputs.flatMap(held => {
       if (!draft.pending.includes(held.input)) return []
       if (held.run !== run) return [held]
@@ -336,7 +340,12 @@ function applyRunTerminal(
   draft.taken = []
   draft.waiting = []
   draft.callWaits = []
-  return handedOff ? null : settleLeases(draft, entry.terminal.outcome, carried)
+  const { outcome } = entry.terminal
+  const diagnostic = settleLeases(draft, outcome, { initial, carried })
+  // The work goes on for as long as its input waits; the end of the Run that took it is the end of the work.
+  if (outcome !== 'handed-off' && draft.goingOn && !draft.pending.includes(draft.goingOn.input))
+    delete draft.goingOn
+  return diagnostic
 }
 
 function apply(
@@ -383,22 +392,13 @@ function apply(
   }
 }
 
-function broughtTodos(
-  { todos }: SessionCreation,
-  revision: WorkSnapshot['revision'],
-): Pick<WorkSnapshot, 'todos'> {
-  if (todos === undefined) return {}
-  const at = { status: 'pending', createdAt: revision, changedAt: revision } as const
-  return { todos: todos.map(({ id, text }) => ({ id, text, ...at })) }
-}
-
 function created(
   entry: Extract<SessionEntry, { kind: 'session.created' }>,
   batch: CommittedBatch,
   origin: DurableEvidence,
   interpreter: Adoption,
 ): Draft {
-  const { todos: _brought, ...creation } = entry.creation
+  const { creation } = entry
   return {
     session: entry.session,
     tenant: entry.tenant,
@@ -431,9 +431,6 @@ function created(
     ...(entry.creation.relation === undefined ? {} : { relation: entry.creation.relation }),
     ...(entry.creation.attendance === undefined ? {} : { attendance: entry.creation.attendance }),
     ...(entry.tree === undefined ? {} : { tree: entry.tree }),
-    ...(entry.creation.line === undefined ? {} : { line: entry.creation.line }),
-    ...broughtTodos(entry.creation, batch.revision),
-    ...(entry.creation.children === undefined ? {} : { broughtChildren: entry.creation.children }),
     initialization: {
       protocol: 1,
       createOperation: entry.operation,
@@ -562,7 +559,10 @@ function reduceBatch(
         : row.origin.source
     const before = { ...draft }
     validateInterpretationEntry(draft, entry, interpretationRuns?.get(row.id))
-    const diagnostic = apply(draft, entry, source, batch.revision)
+    const diagnostic =
+      entry.kind === 'session.opened'
+        ? applyOpened(draft, entry, row.id)
+        : apply(draft, entry, source, batch.revision)
     if (diagnostic !== null) return quarantined(`${row.kind} at ${row.id}: ${diagnostic}`)
     if (RUN_LAYER_KINDS.has(entry.kind) && draft.run.kind === 'active')
       draft.run = { ...draft.run, revision: batch.revision }
