@@ -26,6 +26,7 @@ export {
   DEFAULT_CHANGE_KEEP_MS,
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
+export { copyTermsIn, workspaceCopiesSettings } from './copy-terms.ts'
 export {
   outsideFilesIn,
   workspaceOutsideFilesItems,
