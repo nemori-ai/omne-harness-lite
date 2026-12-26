@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,7 +8,7 @@ import { RELEASED_ARTIFACT, SERVER_ARTIFACT } from '../tools/package.ts'
 
 const PACK = fileURLToPath(new URL('../tools/package.ts', import.meta.url))
 let base = ''
-beforeEach(() => void (base = mkdtempSync(join(tmpdir(), 'omne-package-'))))
+beforeEach(() => void (base = realpathSync(mkdtempSync(join(tmpdir(), 'omne-package-')))))
 afterEach(() => rmSync(base, { recursive: true, force: true }))
 
 const stepsOf = ({ alongside }: typeof SERVER_ARTIFACT) =>

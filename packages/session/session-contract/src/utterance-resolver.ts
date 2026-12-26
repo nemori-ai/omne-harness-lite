@@ -9,7 +9,6 @@ export type SenderView = Readonly<{ command: string | null; references: readonly
 
 export type PointedAt = Readonly<{
   byPerson: boolean
-  /** Where in the words they stand: nothing in there is a name or a command. */
   spans: readonly MentionSpan[]
   settle(): Promise<SettledMentions>
 }>

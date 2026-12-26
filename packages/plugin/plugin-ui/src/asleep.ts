@@ -10,11 +10,9 @@ export type AsleepPlugin = Readonly<{ name: string }> &
     | Readonly<{ kind: 'failed'; reason: string | null }>
   )
 
-/** What the loader of one tenant holds: how each stands, and what its members name. */
 export type Loading = Readonly<{
   states: () => ReadonlyMap<string, SideState>
   membersOf: (name: string) => readonly Member[]
-  /** Whether what the tenant is to load has been told at all. */
   isListed: () => boolean
 }>
 
@@ -82,7 +80,6 @@ export class AsleepPlugins implements Asleep {
     this.#governance = governance
   }
 
-  /** One tenant is being shown, by this loader; null once nobody is. */
   follow(tenant: string | null, loading: Loading | null): void {
     this.#leave()
     this.#tenant = tenant

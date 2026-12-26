@@ -28,7 +28,6 @@ type Asked = Readonly<{
   facts: SourceFacts
   opened: OpenedFile | null
   desk: FileDesk
-  /** Something typed here is kept, whether it was read again or not. */
   isKept: boolean
   offer: ViewOffer
   maxBytes: number
@@ -42,7 +41,6 @@ export type Way = Readonly<{
   toldAsText: ToldAsText
   /** The text stands in for want of anything else, and is too much to read unasked. */
   isHeldBack: boolean
-  /** Something typed in the text is not saved. */
   isDrafted: boolean
   readUnasked: () => void
   offered: Offered
@@ -66,7 +64,6 @@ const sameChoosing = (one: Choosing<WayToDraw>, other: Choosing<WayToDraw>): boo
   return one.kind === 'none' && other.kind === 'none'
 }
 
-/** Whether the file is text, as far as it was read. */
 function useToldAsText({ source, facts, opened, id }: Asked, isReadByParts: boolean): ToldAsText {
   const [told, tell] = useState<Readonly<{ of: string; is: ToldAsText }> | null>(null)
   const of = `${String(id)} ${facts.version}`

@@ -13,7 +13,6 @@ import { PointService, type ScopeOf } from './point-service.ts'
 
 export const SESSION_MENTION_SOURCES_POINT = 'session.mention-sources'
 
-/** The most characters a source writes of one thing: it is where the thing is, and no content of it. */
 export const MENTION_SAYS_MOST = 16_000
 
 export type MentionRoot = Readonly<{
@@ -45,7 +44,6 @@ export type FoundMention =
       isUnsure?: boolean
       lines?: number
     }>
-  /** Gone, never there and out of reach are one answer: which of them is not told. */
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 

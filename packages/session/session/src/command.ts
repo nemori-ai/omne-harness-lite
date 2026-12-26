@@ -139,6 +139,13 @@ const PROBE_READS = {
   takeBack: { role: 'user', read: false },
 } as const
 
+const isRedoable = (command: SessionCommand, failure: SessionFailure): boolean =>
+  failure.kind === 'changed' && OPTIMISTIC.has(command.kind) && expectedOf(command) === undefined
+
+/** What is on show is let go before the words are: without it they may fit. */
+const lighterFor = (command: SessionCommand, failure: SessionFailure): SessionCommand | null =>
+  failure.kind === 'limited' && failure.resource === 'input-bytes' ? withoutLooking(command) : null
+
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input
 
@@ -307,12 +314,6 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     return 'failure' in recalled ? recalled : commit(view, access, command, recalled.ok)
   }
 
-  const redoable = (command: SessionCommand, failure: SessionFailure, retries: number): boolean =>
-    failure.kind === 'changed' &&
-    OPTIMISTIC.has(command.kind) &&
-    expectedOf(command) === undefined &&
-    retries < policy.command.retriesOnChanged
-
   const settle = async (
     view: SessionTransactionPort<P>,
     access: SessionAccess<P>,
@@ -345,11 +346,12 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     if ('failure' in guards) return guards
     const answer = await commit(view, access, screened.ok, guards.ok)
     if ('failure' in answer) {
-      const { failure } = answer
-      const isTooLong = failure.kind === 'limited' && failure.resource === 'input-bytes'
-      const lighter = isTooLong ? withoutLooking(command) : null
+      const lighter = lighterFor(command, answer.failure)
       if (lighter !== null) return run(view, access, lighter, retries)
-      return redoable(command, failure, retries) ? run(view, access, command, retries + 1) : answer
+      const isAgain = retries < policy.command.retriesOnChanged
+      if (isAgain && isRedoable(command, answer.failure))
+        return run(view, access, command, retries + 1)
+      return answer
     }
     return settle(view, access, screened.ok, answer)
   }

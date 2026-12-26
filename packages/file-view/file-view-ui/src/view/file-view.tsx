@@ -222,7 +222,6 @@ function useReading(
   }: Readonly<{ isResting: boolean; maxBytes: number; isUndrawn: boolean }>,
 ): Readonly<{ isReadWhole: boolean; isOver: boolean }> {
   const { now, isHeldBack, isDrafted, toldAsText } = way
-  // What is typed is read from where it is kept, however large the file grew.
   const isOver = facts.bytes > maxBytes && !(isDrafted && drawsText(way))
   const isReadWhole =
     now.kind === 'text' ? !isHeldBack : now.kind === 'view' && now.view.item.reads !== 'parts'
@@ -239,7 +238,6 @@ function useReading(
 
 type Of = Readonly<{ id: number; drawing: object | null }>
 
-/** What the view in use said of itself, and none of it once another is. */
 function useSaidByView(id: number, { now }: Way) {
   const drawing = now.kind === 'view' ? now.view.item : null
   const of = useMemo((): Of => ({ id, drawing }), [id, drawing])

@@ -768,6 +768,11 @@ function lookingChoiceOf(
   return choice
 }
 
+const withLooking =
+  (choice: LookingChoice | null, around: (page: ReactNode) => ReactNode) =>
+  (page: ReactNode): ReactNode =>
+    around(<LookingChoiceContext.Provider value={choice}>{page}</LookingChoiceContext.Provider>)
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -830,7 +835,7 @@ const apply = (
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
-  const looking = lookingChoiceOf(shell, options, listReads, taken)
+  const around = withLooking(lookingChoiceOf(shell, options, listReads, taken), keys.around)
   sessionDock.contribute(shell, {
     id: BACKGROUND_HINT,
     order: 10,
@@ -847,69 +852,62 @@ const apply = (
     { workspaces, ...placed, ...listed, conversationShown, verbs },
     keys.around,
   )
-  shell.contribute('sidebar', list)
-  shell.contribute('sidebar', archivedItem(archive, workspaces))
+  for (const item of [list, archivedItem(archive, workspaces)]) shell.contribute('sidebar', item)
   shell.contribute('pages', {
     id: CONVERSATION_PAGE,
     title: '对话',
     order: 0,
     icon: 'conversation',
     render: ({ scope, subject }) =>
-      keys.around(
+      around(
         <EntryFocusContext.Provider value={focus}>
           <PartDrawContext.Provider value={shell}>
             <ModelChoiceAskContext.Provider value={modelAsk}>
-              <LookingChoiceContext.Provider value={looking}>
-                <SubjectOpener
-                  workspaces={workspaces}
-                  scope={scope}
-                  subject={subject}
-                  focus={focus}
-                />
-                <FigureReport
-                  workspaces={workspaces}
-                  scope={scope}
-                  background={background}
-                  figure={figure}
-                />
-                <ConversationPage
-                  workspaces={workspaces}
-                  scope={scope}
-                  {...listed.page}
-                  {...workOf(held, scope, drafts.giveBack)}
-                  heading={session =>
-                    scope === undefined ? null : (
-                      <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
-                    )
-                  }
-                  more={verbsDrawer(verbs, workspaces, scope)}
-                  waitingCalls={waitingCalls}
-                  attached={attachedLine(
-                    placed,
-                    { work: held, background },
-                    drbOpenerOf(shell, options.drbPlace),
-                    titlesIn(workspaces),
-                    scope,
-                  )}
-                  placeless={placelessNotice(placed.picking.memory, scope)}
-                  call={call}
-                  archived={standing}
-                  {...placesOf(shell)}
-                  drafts={drafts}
-                  assistant={assistant}
-                  block={blockDrawer(shell, reads, scope)}
-                  preview={{ sources, viewer, door }}
-                  {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
-                  reply={replyDrawer(reads, scope)}
-                  toolCall={toolCallDrawer(
-                    shell,
-                    sayingIn(workspaces, scope),
-                    options.passedOnCall,
-                  )}
-                  side={sideDrawer(shell, background, loopTab, place, scope)}
-                  main={mainDrawer(loopTab, scope)}
-                />
-              </LookingChoiceContext.Provider>
+              <SubjectOpener
+                workspaces={workspaces}
+                scope={scope}
+                subject={subject}
+                focus={focus}
+              />
+              <FigureReport
+                workspaces={workspaces}
+                scope={scope}
+                background={background}
+                figure={figure}
+              />
+              <ConversationPage
+                workspaces={workspaces}
+                scope={scope}
+                {...listed.page}
+                {...workOf(held, scope, drafts.giveBack)}
+                heading={session =>
+                  scope === undefined ? null : (
+                    <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
+                  )
+                }
+                more={verbsDrawer(verbs, workspaces, scope)}
+                waitingCalls={waitingCalls}
+                attached={attachedLine(
+                  placed,
+                  { work: held, background },
+                  drbOpenerOf(shell, options.drbPlace),
+                  titlesIn(workspaces),
+                  scope,
+                )}
+                placeless={placelessNotice(placed.picking.memory, scope)}
+                call={call}
+                archived={standing}
+                {...placesOf(shell)}
+                drafts={drafts}
+                assistant={assistant}
+                block={blockDrawer(shell, reads, scope)}
+                preview={{ sources, viewer, door }}
+                {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
+                reply={replyDrawer(reads, scope)}
+                toolCall={toolCallDrawer(shell, sayingIn(workspaces, scope), options.passedOnCall)}
+                side={sideDrawer(shell, background, loopTab, place, scope)}
+                main={mainDrawer(loopTab, scope)}
+              />
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>
         </EntryFocusContext.Provider>,

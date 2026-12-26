@@ -22,13 +22,11 @@ export type Mention = Readonly<{
   by: 'person' | 'interface'
   at: MentionSpan | null
   isDrafted: boolean
-  /** From 1, both ends in, by the version it was pointed at in. */
   lines?: MentionSpan
   place?: string
   quote?: Readonly<{ text: string; isDrafted: boolean }>
 }>
 
-/** A mention as the log holds it: at the version it was found at when the words were taken. */
 export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'>
 
 export type MentionCheck =
@@ -38,7 +36,6 @@ export type MentionCheck =
   | Readonly<{ kind: 'no-source' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** Checks the things of one message; `signal` says when to stop looking. */
 export type MentionChecks<P> = Readonly<{
   open(access: SessionAccess<P>, signal: AbortSignal): CheckMention
 }>
@@ -85,7 +82,6 @@ function shapeProblem(words: string, mention: Mention, after: number): string | 
   return words.slice(at.from, at.to) === shown ? null : 'the words there are not what it shows'
 }
 
-/** The first mention that does not fit the words it came with. */
 export function mentionProblem(
   message: Message,
   mentions: readonly Mention[],
@@ -139,7 +135,6 @@ const isSame = (one: Mention, other: Mention): boolean =>
 
 type Placed = Readonly<{ index: number; mention: Mention }>
 
-/** All a person pointed at, and the first the interface added, unless they pointed at that too. */
 function toCheck(brought: readonly Mention[]): readonly Placed[] {
   const placed = brought.map((mention, index) => ({ mention, index }))
   const byPerson = placed.filter(({ mention }) => mention.by === 'person')

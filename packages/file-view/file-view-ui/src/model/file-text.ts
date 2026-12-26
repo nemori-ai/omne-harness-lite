@@ -80,7 +80,6 @@ function lineStarts(text: string): readonly number[] {
   return starts
 }
 
-/** Laid out by the browser as one, a line of megabytes holds the whole page for seconds. */
 const LONG_LINE = 100_000
 
 export function hasLongLine(text: string): boolean {

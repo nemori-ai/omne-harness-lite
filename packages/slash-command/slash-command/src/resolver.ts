@@ -137,7 +137,6 @@ async function referencesOf<P>(
 
 const NOTHING_POINTED = 'a system command takes nothing pointed at with @'
 
-/** The words with what they point at read out, before what else is appended. */
 async function pointing(resolved: Resolved, pointed: Pointed | undefined): Promise<Resolved> {
   if (pointed === undefined) return resolved
   if (resolved.kind === 'operation')

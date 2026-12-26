@@ -56,7 +56,6 @@ export type OpenFileGiven = Readonly<{
   source: FileSource
   shelf: DraftShelf
   mostWrites: () => number
-  /** What came to a file with a draft is read up to here. */
   maxBytes: number
   moved: (to: FileSource) => void
 }>

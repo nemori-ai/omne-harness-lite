@@ -130,7 +130,6 @@ export const stockedAt = (
         ),
       )
 
-/** How a tenant stands to one in stock. `other`: it holds something else under the name. */
 export type StockStanding =
   | Readonly<{ kind: 'absent' | 'held' | 'disabled' }>
   | Readonly<{ kind: 'other'; version: string }>
@@ -205,7 +204,6 @@ async function standsNow<P>(
   }
 }
 
-/** Publishes one in stock to the tenant as it is, by the table of what the tenant holds under its name. */
 export async function installStocked<P>(
   { management, publishing, open }: StockPorts<P>,
   { tenant, principal, operationId, name, choose, replace }: StockRequest<P>,

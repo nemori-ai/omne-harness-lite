@@ -123,7 +123,6 @@ const MEMBER_ONLY = Object.freeze(succeed(null))
 const mentionsOf = ({ input }: SessionCommand): readonly Mention[] =>
   (input as Readonly<{ mentions?: readonly Mention[] }>).mentions ?? []
 
-/** The same command without what the interface sent along; null when there was none of it. */
 export function withoutLooking(command: SessionCommand): SessionCommand | null {
   const mentions = mentionsOf(command)
   const byPerson = mentions.filter(({ by }) => by === 'person')

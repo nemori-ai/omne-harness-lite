@@ -65,7 +65,6 @@ export function goOn<V extends OfferedView>(
   }: Readonly<{
     picked: ViewName | null
     isText: boolean
-    /** Something is typed in the text and not saved. */
     isDrafted: boolean
   }>,
 ): Going<V> {
@@ -88,7 +87,6 @@ const BY_KEY = 'omne/file-views@1'
 
 export type PickedViews = Readonly<Record<string, ViewName>>
 
-/** The picks kept on this device. What cannot be read counts as none. */
 export function readPicks(text: string | null): PickedViews {
   try {
     const read = JSON.parse(text ?? '') as Readonly<{ format?: unknown; picked?: unknown }>

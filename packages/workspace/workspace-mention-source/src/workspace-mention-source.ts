@@ -47,7 +47,6 @@ function namedBy(identity: string): Named | null {
 const isWithin = (path: string | null, within: string | null): boolean =>
   within === null || path === within || path?.startsWith(`${within}/`) === true
 
-/** The root of the session a thing is in. Out of every one of them it is out of reach. */
 function rootOf({ roots }: Pick<MentionGiven, 'roots'>, named: Named): MentionRoot | undefined {
   return roots.find(
     root =>
