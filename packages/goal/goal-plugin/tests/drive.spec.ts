@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askedIn, beforeHandedOn, drivesItself, openedIn, type RoundEntry } from '../src/drive.ts'
+import { askedIn, beginsIn, drivesItself, openedIn, type RoundEntry } from '../src/drive.ts'
 
 type Drives = Parameters<typeof drivesItself>[0]
 type Defaults = Parameters<typeof drivesItself>[1]
@@ -78,65 +78,96 @@ describe('the input that opened the round in progress', () => {
     kind,
     payload: { message: { blocks } },
   })
-  const began = (id: string): RoundEntry => ({ id, kind: 'run.started', payload: {} })
+  const began = (id: string, run: string, ...initial: string[]): RoundEntry => ({
+    id,
+    kind: 'run.started',
+    payload: { run, initial },
+  })
+  const opened = (id: string, after: string, goesOn: string | null): RoundEntry => ({
+    id,
+    kind: 'session.opened',
+    payload: { after, goesOn: goesOn === null ? null : { input: goesOn } },
+  })
+  const CREATED: RoundEntry = { id: '1', kind: 'session.created', payload: {} }
+  const ASKED = message('10', 'message.user', text('写进 CHANGELOG'))
+  const baton = (id: string) => message(id, 'message.system_reminder', text('BATON'))
+  const goes = (id: string) => message(id, 'message.system_reminder', text('Go on with the work'))
 
-  it('is the nearest message before the latest round began: reminders sent into the round are not it', () => {
+  it('is the nearest message before that round began: reminders sent into the round are not it', () => {
     const entries = [
       message('50', 'message.system_reminder', text('You were about to stop')),
-      began('32'),
+      began('32', 'r2'),
       message('30', 'message.user', text('把改动说明写进 CHANGELOG'), text('共两处')),
-      began('12'),
-      message('10', 'message.user', text('hello')),
+      began('12', 'r1'),
+      ASKED,
     ]
-    expect(openedIn(entries)).toEqual({
+    expect(openedIn('r2')(entries)).toEqual({
       since: '30',
       text: '把改动说明写进 CHANGELOG\n共两处',
-      run: '32',
     })
+    expect(openedIn('r1')(entries)).toEqual({ since: '10', text: '写进 CHANGELOG' })
   })
 
   it('may be a reminder a system part sent, and carries only the words the model reads', () => {
-    const woke = [
-      began('32'),
-      message('30', 'message.system_reminder', text('只给人看', false), text('到点了：出周报')),
+    const woke = message(
+      '30',
+      'message.system_reminder',
+      text('只给人看', false),
+      text('到点了：出周报'),
+    )
+    for (const before of [CREATED, began('12', 'r1'), opened('20', 'r1', null)])
+      expect(openedIn('r2')([began('32', 'r2', 'in-2'), woke, before])).toEqual({
+        since: '30',
+        text: '到点了：出周报',
+      })
+    const picture = [began('32', 'r2'), message('30', 'message.user', { kind: 'image' })]
+    expect(openedIn('r2')(picture)).toEqual({ since: '30', text: '' })
+  })
+
+  it('of a round that goes on with one that handed off is the input of that one, however often that was', () => {
+    const entries = [
+      began('34', 'r3', 'go-2'),
+      goes('33'),
+      baton('32'),
+      opened('31', 'r2', 'go-2'),
+      began('24', 'r2', 'go-1'),
+      goes('23'),
+      baton('22'),
+      opened('21', 'r1', 'go-1'),
+      began('11', 'r1', 'in-1'),
+      ASKED,
+      CREATED,
     ]
-    expect(openedIn(woke)).toEqual({ since: '30', text: '到点了：出周报', run: '32' })
-    const picture = [began('32'), message('30', 'message.user', { kind: 'image' })]
-    expect(openedIn(picture)).toEqual({ since: '30', text: '', run: '32' })
+    expect(openedIn('r3')(entries)).toEqual({ since: '10', text: '写进 CHANGELOG' })
+    expect(openedIn('r3')(entries.slice(0, 7))).toBe('more')
+  })
+
+  it('of a round after a handoff nothing goes on with by itself is its own', () => {
+    const entries = [
+      began('34', 'r2', 'in-2'),
+      message('33', 'message.user', text('算了，改标题')),
+      baton('32'),
+      opened('31', 'r1', null),
+      began('11', 'r1', 'in-1'),
+      ASKED,
+    ]
+    expect(openedIn('r2')(entries)).toEqual({ since: '33', text: '算了，改标题' })
   })
 
   it('is not known from entries that do not reach back to where the round began, or to the message before it', () => {
-    expect(openedIn([])).toBe('more')
-    expect(openedIn([message('50', 'message.user', text('later'))])).toBe('more')
-    expect(openedIn([message('50', 'message.user', text('later')), began('32')])).toBe('more')
-  })
-})
-
-describe('the part of a session that handed its work on', () => {
-  const at = (id: string, kind: string, text = ''): RoundEntry => ({
-    id,
-    kind,
-    payload: { message: { blocks: [{ kind: 'text', text }] } },
-  })
-  const entries = [
-    at('90', 'run.started'),
-    at('80', 'message.user', '另一件事'),
-    at('70', 'session.handed-off'),
-    at('32', 'run.started'),
-    at('30', 'message.user', '写进 CHANGELOG'),
-  ]
-
-  it('is read from there back: neither the round nor the words that came after are of the work', () => {
-    expect(beforeHandedOn(openedIn)(entries)).toEqual({
-      since: '30',
-      text: '写进 CHANGELOG',
-      run: '32',
-    })
-    expect(beforeHandedOn(askedIn)(entries)).toEqual({ at: '30', text: '写进 CHANGELOG' })
+    const later = message('50', 'message.user', text('later'))
+    expect(openedIn('r1')([])).toBe('more')
+    expect(openedIn('r1')([later])).toBe('more')
+    expect(openedIn('r1')([later, began('32', 'r1')])).toBe('more')
   })
 
-  it('is not known from entries that do not reach back to where it handed on', () => {
-    expect(beforeHandedOn(askedIn)(entries.slice(0, 2))).toBe('more')
+  it('stands in the first round of a segment only right after the segment opened', () => {
+    const [segment, first] = [opened('31', 'r1', 'go-1'), began('34', 'r2', 'go-1')]
+    expect(beginsIn([first, segment])).toBe(true)
+    expect(beginsIn([began('40', 'r3'), first, segment])).toBe(false)
+    expect(beginsIn([segment, began('11', 'r1')])).toBe(false)
+    expect(beginsIn([first])).toBe('more')
+    expect(beginsIn([])).toBe('more')
   })
 })
 

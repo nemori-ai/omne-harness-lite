@@ -89,8 +89,7 @@ describe('a batch handed over to the examining side', () => {
     expect(w.examining.handed).toHaveLength(1)
     const [batch] = w.examining.handed
     expect(batch).toMatchObject({
-      line: SESSION,
-      beside: SESSION,
+      session: SESSION,
       request: BATCH,
       examiner: null,
       where: '/work/snake',

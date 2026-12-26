@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HISTORY_PAGE_LIMIT, lastSaid, madeCalls, plainOf } from '../src/index.ts'
-import { at, TENANT, WORK, world } from './world.ts'
+import { at, opened, page, SESSION, TENANT, world } from './world.ts'
 
 const text = (value: string) => ({ kind: 'string', value })
 /** A number as the session log writes it (`toJsonValue` of session-contract): its JSON lexeme. */
@@ -39,8 +39,6 @@ const answering = (callId: string, ...texts: readonly string[]) => ({
     },
   },
 })
-const page = (entries: readonly unknown[], next: string | null = null) =>
-  ({ kind: 'read', value: { entries, next } }) as const
 const run = (script: string) => object({ command: text('execute'), script: text(script) })
 
 describe('the plain data of a value the history keeps in its tagged form', () => {
@@ -107,7 +105,7 @@ describe('the tool calls a judging is shown', () => {
       page([answering('c1', 'all green'), asking(['c2', 'Shell', run('pnpm lint')])], 'cursor-2'),
       page([answering('c2', 'clean')]),
     ]
-    expect(await history.calls(TENANT, WORK, at('41'))).toEqual({
+    expect(await history.calls(TENANT, SESSION, at('41'))).toEqual({
       kind: 'read',
       value: [
         {
@@ -141,26 +139,56 @@ describe('the tool calls a judging is shown', () => {
 
   it('are read from the beginning for a goal set before the session had any entry', async () => {
     const { history, asked } = world()
-    expect(await history.calls(TENANT, WORK, at(null))).toEqual({ kind: 'read', value: [] })
+    expect(await history.calls(TENANT, SESSION, at(null))).toEqual({ kind: 'read', value: [] })
     expect(asked).toEqual([{ after: null, cursor: null }])
   })
 
   it('cannot be told when a page is away, a read throws, or the history does not end within the limit', async () => {
     const away = world()
     away.state.pages = [page([], 'more'), { kind: 'unavailable' }]
-    expect(await away.history.calls(TENANT, WORK, at('41'))).toEqual({ kind: 'unavailable' })
+    expect(await away.history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'unavailable' })
     const down = world()
     down.breakHistory()
-    expect(await down.history.calls(TENANT, WORK, at('41'))).toEqual({ kind: 'unavailable' })
+    expect(await down.history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'unavailable' })
     const endless = world()
     endless.state.pages = Array.from({ length: HISTORY_PAGE_LIMIT + 1 }, () => page([], 'more'))
-    expect(await endless.history.calls(TENANT, WORK, at('41'))).toEqual({ kind: 'unavailable' })
+    expect(await endless.history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'unavailable' })
     expect(endless.asked).toHaveLength(HISTORY_PAGE_LIMIT)
+  })
+
+  it('take the page limit a segment at a time: a long work is read to its end', async () => {
+    const long = world()
+    const each = HISTORY_PAGE_LIMIT - 1
+    long.state.pages = [1, 2, 3].flatMap(ordinal => [
+      page([opened(ordinal)], 'more', ordinal),
+      ...Array.from({ length: each - 1 }, () => page([], 'more', ordinal)),
+    ])
+    long.state.pages.push(page([], null, 3))
+    expect(await long.history.calls(TENANT, SESSION, at('41'))).toEqual({ kind: 'read', value: [] })
+    expect(long.asked).toHaveLength(3 * each + 1)
+  })
+
+  it('are named by the segment of each page, and of each segment that begins on one', async () => {
+    const { history, state } = world()
+    state.pages = [
+      page([asking(['c1', 'Shell', run('one')]), answering('c1', 'first')], 'cursor-1', 2),
+      page([opened(3), asking(['c1', 'Shell', run('two')])], 'cursor-2', 3),
+      page([answering('c1', 'second')], null, 3),
+    ]
+    expect(await history.calls(TENANT, SESSION, at('41'))).toMatchObject({
+      value: [
+        { ref: 's2:c1', order: 0, command: 'one', output: 'shown: first' },
+        { ref: 's3:c1', order: 1, command: 'two', output: 'shown: second' },
+      ],
+    })
   })
 
   it('are none for a text that names no tenant: nothing is read', async () => {
     const { history, asked } = world()
-    expect(await history.calls('not-a-tenant', WORK, at('41'))).toEqual({ kind: 'read', value: [] })
+    expect(await history.calls('not-a-tenant', SESSION, at('41'))).toEqual({
+      kind: 'read',
+      value: [],
+    })
     expect(asked).toEqual([])
   })
 })
@@ -186,12 +214,15 @@ describe('what the agent last said', () => {
   it('is read from after a moment, page after page; a history that cannot be read is unavailable', async () => {
     const { history, state, asked, breakHistory } = world()
     state.pages = [page([saying('早先的话')], 'cursor-1'), page([saying('写好了。')])]
-    expect(await history.said(TENANT, WORK, at('41'))).toEqual({ kind: 'read', value: '写好了。' })
+    expect(await history.said(TENANT, SESSION, at('41'))).toEqual({
+      kind: 'read',
+      value: '写好了。',
+    })
     expect(asked).toEqual([
       { after: '41', cursor: null },
       { after: '41', cursor: 'cursor-1' },
     ])
     breakHistory()
-    expect(await history.said(TENANT, WORK, at('41'))).toEqual({ kind: 'unavailable' })
+    expect(await history.said(TENANT, SESSION, at('41'))).toEqual({ kind: 'unavailable' })
   })
 })

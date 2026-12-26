@@ -3,7 +3,6 @@ import { goalCheckingKey } from '@omne-harness/goal-cordis-contract/cordis'
 import {
   createGoalCalls,
   createGoalHistory,
-  createGoalLines,
   createGoalSessions,
   createSessionExamining,
 } from '@omne-harness/goal-session'
@@ -61,7 +60,6 @@ export const goalSessionSide = (host: GoalHost): Plugin.Object => ({
       ),
     })
     ctx.goalParts.mount({
-      lines: createGoalLines(calls.lines),
       sessions: createGoalSessions(calls, wait),
       calls: createGoalCalls(calls),
       history,

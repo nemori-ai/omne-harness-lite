@@ -8,12 +8,10 @@ import {
   fakeExamining,
   fakeHistory,
   fakeJudging,
-  fakeLines,
   fakeSessions,
 } from '@omne-harness/goal/testing'
 import {
   goalKey,
-  GoalLineIdSchema,
   type AnsweredCard,
   type DirectWrite,
   type GoalCaller,
@@ -26,8 +24,7 @@ import {
 
 export const TENANT = 'tenant-1'
 export const SESSION = 'session-1'
-export const LINE = GoalLineIdSchema.parse(SESSION)
-export const KEY = goalKey(LINE)
+export const KEY = goalKey(SESSION)
 export const JOB = 'job-session-1'
 export const OWNER: GoalCaller = { tenant: TENANT, subject: 'owner' }
 
@@ -51,7 +48,6 @@ export function world(
 ) {
   const store = createMemoryGoalStore()
   const authority = fakeAuthority()
-  const lines = fakeLines()
   const sessions = fakeSessions()
   const cards = fakeCards()
   const calls = fakeCalls()
@@ -68,7 +64,6 @@ export function world(
   const goals = createGoals({
     store: wrap(store),
     authority,
-    lines,
     sessions,
     cards,
     calls,
@@ -79,8 +74,8 @@ export function world(
     clock: { now: () => `2026-11-25T00:00:${String((tick += 1)).padStart(2, '0')}.000Z` },
     hints: { wake: tenant => void hinted.push(tenant) },
     changes: {
-      changed(tenant, line) {
-        changed.push(`${tenant}/${line}`)
+      changed(tenant, session) {
+        changed.push(`${tenant}/${session}`)
         if (listening.fails) throw new Error('a listener failed')
       },
     },
@@ -120,7 +115,6 @@ export function world(
     goals,
     store,
     authority,
-    lines,
     sessions,
     examining,
     cards,

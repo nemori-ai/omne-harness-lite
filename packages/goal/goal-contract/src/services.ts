@@ -1,6 +1,5 @@
 import type { CriterionId, ExitId } from './body.ts'
 import type { JudgeModel } from './judge/material.ts'
-import type { GoalLineId } from './line.ts'
 import type { CardBase, CardRefusal, GoalRecord } from './record.ts'
 import type { Refusal } from './transition.ts'
 import type { BodyIssue } from './validate.ts'
@@ -20,7 +19,6 @@ export type Proposal =
 export type GoalRefusal =
   | Readonly<{ kind: 'denied' }>
   | Readonly<{ kind: 'no-such-session' }>
-  | Readonly<{ kind: 'continued'; session: string }>
   | Readonly<{ kind: 'no-such-card' }>
   | Readonly<{ kind: 'invalid'; issues: readonly BodyIssue[] }>
   | Readonly<{ kind: 'state'; reason: Refusal }>
@@ -59,7 +57,7 @@ export type CheckAnswer =
   | Readonly<{ kind: 'tell'; note: string }>
 
 export interface Goals {
-  /** The goal of the work this session is part of, or null when it never had one. The agent of a session whose work went on elsewhere is told where. */
+  /** The goal of this session, or null when it never had one. */
   read(caller: GoalCaller, session: string): Promise<Outcome<GoalRecord | null, GoalRefusal>>
   write(caller: GoalCaller, input: DirectWrite): Promise<Outcome<GoalRecord, GoalRefusal>>
   command(
@@ -109,12 +107,12 @@ export interface GoalChecking {
     input: Readonly<{ session: string; request: string; results: unknown }>,
   ): Promise<Outcome<Readonly<{ examine: readonly CriterionId[] }>, GoalRefusal>>
   compacted(caller: GoalCaller, session: string): Promise<Outcome<string | null, GoalRefusal>>
-  /** What the agent is told as a round begins: the goal in progress, when this is the first round of a session that took the work over. */
+  /** What the agent is told as a round begins: the goal in progress, when this is the first round after the work was handed on to a new context. */
   begun(caller: GoalCaller, session: string): Promise<Outcome<string | null, GoalRefusal>>
 }
 
 export type GoalStandings = Readonly<{
-  drives: readonly GoalLineId[]
+  drives: readonly string[]
   examiners: readonly string[]
 }>
 
@@ -123,7 +121,7 @@ export type WorkWithGoals = Readonly<{ examines: boolean; has: boolean }>
 export interface GoalStanding {
   of(
     tenant: string,
-    line: string,
+    session: string,
   ): Promise<Readonly<{ kind: 'read'; value: WorkWithGoals }> | Readonly<{ kind: 'unavailable' }>>
   standings(
     tenant: string,

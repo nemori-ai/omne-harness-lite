@@ -6,11 +6,12 @@ import {
   type PortRead,
 } from '@omne-harness/goal'
 import { tenantCodec } from '@omne-harness/legal-identity'
+import { segmentOf, type SessionId } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
-import { entriesOf, segmentsSince, type Segment } from './segments.ts'
+import { entriesSince, type Placed } from './thread.ts'
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
-/** How many pages of the history of one session one check reads before it says it could not tell. */
+/** How many pages of the history of one segment one check reads before it says it could not tell. */
 export const CITED_PAGE_LIMIT = 64
 
 type Block = Readonly<{ kind?: unknown; callId?: unknown }>
@@ -26,40 +27,32 @@ export function answeredCalls(entries: readonly unknown[]): readonly string[] {
   })
 }
 
-/** The tool calls an agent cites, checked against the history of its line of work after the goal was set. */
+/** The tool calls an agent cites, checked against the history of its session after the goal was set. */
 export function createGoalCalls(calls: SessionCalls): GoalCalls {
-  /** Which of these ids the session answered a call of. Null: it could not be told. */
-  async function answeredIn(segment: Segment, ids: ReadonlySet<string>) {
-    const found = new Set<string>()
-    const sawEnough = (page: readonly unknown[]) => {
-      for (const id of answeredCalls(page)) if (ids.has(id)) found.add(id)
-      return found.size === ids.size
-    }
-    const read = await entriesOf(calls.resultsAfter, segment, CITED_PAGE_LIMIT, sawEnough)
-    return read === null ? null : found
-  }
-
   return {
-    async cited(tenant, work, refs, since): Promise<PortRead<readonly CitedCall[]>> {
+    async cited(tenant, session, refs, since): Promise<PortRead<readonly CitedCall[]>> {
       const legal = tenantCodec.parse(tenant)
       if (refs.length === 0 || !legal.ok) return { kind: 'read', value: [] }
-      const segments = segmentsSince(legal.value, work, since)
-      if (segments === null) return UNAVAILABLE
-      const asked = refs.map(given => ({ given, meant: callsMeant(given, work.segments.length) }))
+      const at = { tenant: legal.value, session: session as SessionId }
+      const now = await calls.work.standing(at).catch(() => UNAVAILABLE)
+      if (now.kind !== 'work') return UNAVAILABLE
+      const own = segmentOf(now.work)
+      const asked = refs.map(given => ({
+        given,
+        meant: callsMeant(given, own).map(({ segment, id }) => callRef(segment, id)),
+      }))
       const real = new Set<string>()
-      for (const segment of segments) {
-        const ids = asked.flatMap(({ meant }) =>
-          meant.flatMap(call => (call.segment === segment.number ? [call.id] : [])),
-        )
-        if (ids.length === 0) continue
-        const found = await answeredIn(segment, new Set(ids))
-        if (found === null) return UNAVAILABLE
-        for (const id of found) real.add(callRef(segment.number, id))
+      const likeliest = asked.flatMap(({ meant }) => meant.slice(0, 1))
+      const sawEnough = (page: readonly Placed[]) => {
+        for (const { segment, entry } of page)
+          for (const id of answeredCalls([entry])) real.add(callRef(segment, id))
+        return likeliest.every(ref => real.has(ref))
       }
+      const from = { ...at, since }
+      if ((await entriesSince(calls.resultsAfter, from, CITED_PAGE_LIMIT, sawEnough)) === null)
+        return UNAVAILABLE
       const value = asked.flatMap(({ given, meant }) => {
-        const ref = meant
-          .map(({ segment, id }) => callRef(segment, id))
-          .find(name => real.has(name))
+        const ref = meant.find(name => real.has(name))
         return ref === undefined ? [] : [{ given, ref }]
       })
       return { kind: 'read', value }

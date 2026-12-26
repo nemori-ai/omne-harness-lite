@@ -21,7 +21,7 @@ export const MOVED = {
 } as const
 export const GONE = new Set<SessionFailure['kind']>(['archived', 'frozen', 'denied', 'not-found'])
 
-type Calls = Pick<SessionCalls, 'lines'> & Pick<ExaminerCalls, 'checkPlace' | 'create'>
+type Calls = Pick<SessionCalls, 'work'> & Pick<ExaminerCalls, 'checkPlace' | 'create'>
 
 /** Whether a session was made at a place with all this place says it takes along: what a session was made with is not added to later. */
 const standsAt = (work: WorkSnapshot, place: SessionPlace): boolean =>
@@ -33,12 +33,12 @@ const standsAt = (work: WorkSnapshot, place: SessionPlace): boolean =>
 /** Where the sessions that examine work. Null, of the two that ask: it is not known now. */
 export function createExaminerPlaces(calls: Calls) {
   const standing = (at: WorkAt): Promise<WorkStanding> =>
-    calls.lines.standing(at).catch(() => UNAVAILABLE)
+    calls.work.standing(at).catch(() => UNAVAILABLE)
 
   async function beside(tenant: TenantId, session: SessionId) {
     const now = await standing({ tenant, session })
     if (now.kind !== 'work') return null
-    const at = { tenant, session: now.session }
+    const at = { tenant, session }
     const place = placeOf(now.work)
     if (place.emptied === true) return { kind: 'unusable', detail: NOTHING_ATTACHED } as const
     const checked = await calls

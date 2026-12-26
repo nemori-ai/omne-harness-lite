@@ -1,4 +1,4 @@
-import { HANDED_OFF, type SessionCalls } from '@omne-harness/goal-session'
+import { OPENED, type SessionCalls } from '@omne-harness/goal-session'
 import type { ModesAsked } from './host.ts'
 
 type ByDefault = (asked: ModesAsked) => Promise<boolean | undefined>
@@ -10,8 +10,12 @@ export type RoundEntry = Readonly<{ id: string; kind: string; payload: unknown }
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const RUN_STARTED = 'run.started'
-export const RUN_KINDS = [RUN_STARTED]
-export const ROUND_KINDS = [RUN_STARTED, 'message.user', 'message.system_reminder']
+const PERSON = 'message.user'
+/** Where a round begins, and where a segment of the work does. */
+export const BEGINNINGS = [RUN_STARTED, OPENED]
+const MESSAGES = [PERSON, 'message.system_reminder']
+const MARKS = [...BEGINNINGS, 'session.created']
+export const ROUND_KINDS = [...MARKS, ...MESSAGES]
 
 /** Whether a session drives itself, in the order its conditions read it: the last change of the mode,
  * what its creation named, the default of its definition. */
@@ -61,29 +65,50 @@ export const reminderIn =
     return found?.id ?? 'more'
   }
 
-/** The entries of a session that handed its work on, from there back: what came after is not of that work. */
-export const beforeHandedOn =
-  <T>(found: (entries: readonly RoundEntry[]) => T | 'more') =>
-  (entries: readonly RoundEntry[]): T | 'more' => {
-    const end = entries.findIndex(entry => entry.kind === HANDED_OFF)
-    return end === -1 ? 'more' : found(entries.slice(end + 1))
-  }
-
 export function askedIn(
   entries: readonly RoundEntry[],
 ): Readonly<{ at: string; text: string }> | 'more' {
   for (const entry of entries) {
-    const text = entry.kind === 'message.user' ? ownWordsOf(entry.payload) : ''
+    const text = entry.kind === PERSON ? ownWordsOf(entry.payload) : ''
     if (text !== '') return { at: entry.id, text }
   }
   return 'more'
 }
 
-export function openedIn(entries: readonly RoundEntry[]): Opened | 'more' {
-  const began = entries.findIndex(entry => entry.kind === RUN_STARTED)
-  const input =
-    began === -1 ? undefined : entries.slice(began + 1).find(e => e.kind !== RUN_STARTED)
-  const run = entries[began]
-  if (input === undefined || run === undefined) return 'more'
-  return { since: input.id, text: wordsOf(input.payload), run: run.id }
+type Started = Readonly<{ run?: unknown; initial?: unknown }>
+type Goes = Readonly<{ after?: unknown; goesOn?: Readonly<{ input?: unknown }> | null }>
+
+/** The run this one went on with: the segment that opened right before it opened with an input it began with. */
+function wentOnWith(start: RoundEntry, mark: RoundEntry): unknown {
+  const { after, goesOn } = (mark.kind === OPENED ? mark.payload : {}) as Goes
+  const { initial } = start.payload as Started
+  return Array.isArray(initial) && initial.includes(goesOn?.input) ? after : undefined
+}
+
+/** The input a round is about, among these entries, newest first. A round that goes on with one that handed off is about the input of that one, however often that was. */
+export const openedIn =
+  (run: string) =>
+  (entries: readonly RoundEntry[]): Opened | 'more' => {
+    let named: unknown = run
+    let older = entries
+    for (;;) {
+      const began = older.findIndex(
+        ({ kind, payload }) => kind === RUN_STARTED && (payload as Started).run === named,
+      )
+      const start = older[began]
+      if (start === undefined) return 'more'
+      older = older.slice(began + 1)
+      const input = older.find(({ kind }) => MESSAGES.includes(kind))
+      const mark = older.find(({ kind }) => MARKS.includes(kind))
+      if (input === undefined || (input.kind !== PERSON && mark === undefined)) return 'more'
+      named = mark === undefined ? undefined : wentOnWith(start, mark)
+      if (named === undefined) return { since: input.id, text: wordsOf(input.payload) }
+    }
+  }
+
+/** Whether the latest round is the first one of a segment that follows another, by what began last, newest first. */
+export function beginsIn(entries: readonly RoundEntry[]): boolean | 'more' {
+  const [latest, before] = entries
+  if (latest?.kind === OPENED) return false
+  return before === undefined ? 'more' : before.kind === OPENED
 }

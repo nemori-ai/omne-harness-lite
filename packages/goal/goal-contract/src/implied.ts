@@ -1,19 +1,19 @@
 import { NO_EXAMINATION } from './awaited.ts'
 import type { GoalBody } from './body.ts'
 import { NO_READINGS } from './gap.ts'
-import { impliedKey, type GoalLineId } from './line.ts'
+import { impliedKey } from './key.ts'
 import { NO_PROGRESS } from './progress.ts'
 import type { GoalRecord } from './record.ts'
 
-export type ImpliedStart = Readonly<{ line: GoalLineId; body: GoalBody; since: string; at: string }>
+export type ImpliedStart = Readonly<{ session: string; body: GoalBody; since: string; at: string }>
 
 /** The implied goal of a round as it begins: the next revision of the one goal under its key, in progress, with nobody to hand it to.
  * It stays one goal, so the round before it is written over and nothing of it is kept. */
 export function impliedRecord(before: GoalRecord | null, start: ImpliedStart): GoalRecord {
-  const { line, body, since, at } = start
+  const { session, body, since, at } = start
   const revision = (before?.state.revision ?? 0) + 1
   return {
-    session: impliedKey(line),
+    session: impliedKey(session),
     version: (before?.version ?? 0) + 1,
     state: {
       status: 'active',

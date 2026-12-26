@@ -14,7 +14,6 @@ import {
   lateDecisions,
   lateExamining,
   lateHistory,
-  lateLines,
   lateSessions,
 } from './ports.ts'
 
@@ -39,7 +38,6 @@ export const goalCore = (host: GoalHost): Plugin.Object => ({
           { whoAsks: (subject, tenant) => host.whoAsks(ctx, subject, tenant) },
           { agentSets },
         ),
-        lines: lateLines(mounted),
         sessions: lateSessions(mounted),
         cards: createGoalCards(ctx, host),
         calls: lateCalls(mounted),

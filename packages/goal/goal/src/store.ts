@@ -1,4 +1,4 @@
-import type { GoalKey, GoalLineId, GoalRecord, JudgeModel } from '@omne-harness/goal-contract'
+import type { GoalKey, GoalRecord, JudgeModel } from '@omne-harness/goal-contract'
 import type { CommitCommand, CommitResult } from './txn.ts'
 
 /** `rolled-back`: nothing was written. `unknown`: written or not, nobody can tell. */
@@ -21,7 +21,7 @@ export interface GoalStore {
   live(tenant: string): Promise<StoreRead<readonly LiveGoal[]>>
   /** The live goal this session examines for, or null when it examines for none. */
   examinedBy(tenant: string, examiner: string): Promise<StoreRead<GoalRecord | null>>
-  /** The decision model chosen for the judging of the goals of a line; null when none was. */
-  chosen(tenant: string, line: GoalLineId): Promise<StoreRead<JudgeModel | null>>
-  choose(tenant: string, line: GoalLineId, model: JudgeModel | null): Promise<StoreAnswer<null>>
+  /** The decision model chosen for the judging of the goals of a session; null when none was. */
+  chosen(tenant: string, session: string): Promise<StoreRead<JudgeModel | null>>
+  choose(tenant: string, session: string, model: JudgeModel | null): Promise<StoreAnswer<null>>
 }
