@@ -64,13 +64,12 @@ async function readAll(t: ProviderTree, kinds: readonly string[] = ['message.use
 }
 
 describe('session-provider faces: management.create', () => {
-  it('registers the session and answers a receipt with a snapshot of the new session', async () => {
+  it('registers the session and answers its receipt alone', async () => {
     const t = await open()
     const created = okOf(await createSession(t))
+    expect(created).toEqual({ receipt: expect.anything() })
     expect(created.receipt.operation).toBe(operationId('create-1'))
     expect(created.receipt.recovered).toBe(false)
-    expect(created.state.session).toBe(sessionId('sess-1'))
-    expect(created.state.lifecycle).toBe('dormant')
   })
 
   it('answers the same receipt when the same operation is replayed', async () => {

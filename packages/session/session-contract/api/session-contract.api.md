@@ -2690,7 +2690,6 @@ export interface SessionManagement<P> {
         loopGraph?: JsonValue;
     }>): Reply<Readonly<{
         receipt: CommitReceipt;
-        state: WorkSnapshot;
     }>>;
     completeInitialization(input: Mutation<P> & Readonly<{
         result: InitializationResult;
@@ -5273,8 +5272,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5e755d1e0220b0ed1ccfef792f99d0091fd275c7d93f51a550295fdd3b02ca15";
-export declare const SESSION_RELEASE_DIGEST = "sha256:5e755d1e0220b0ed1ccfef792f99d0091fd275c7d93f51a550295fdd3b02ca15";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:bb24b1230944c878de12fb473f25846b1082908f51661a9cd7a9126892a448a3";
+export declare const SESSION_RELEASE_DIGEST = "sha256:bb24b1230944c878de12fb473f25846b1082908f51661a9cd7a9126892a448a3";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6086,7 +6085,7 @@ import { type TenantId } from '@omne-harness/legal-identity';
 import { type SessionAccessCheck, type SessionDelegatedTransactions } from './access.ts';
 import type { DurableEvidence, EntryId, InputId, RunId, SessionAccess, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { SessionCallTerminal } from './control-values.ts';
-import type { BoundedClose, RoutedInput, RunTerminal, SessionCreation, WorkSnapshot, Participation } from './values.ts';
+import type { BoundedClose, RoutedInput, RunTerminal, SessionCreation, Participation } from './values.ts';
 import type { CommitReceipt, AdmittedMessage, EntryClass, HistoryEntry, SessionFailure } from './faces.ts';
 import type { GuardCommand, MutationName, Mutations, SessionCommand, SessionTransactionPort } from './ports.ts';
 import { type SessionLogObservation } from './projection.ts';
@@ -6204,7 +6203,6 @@ export declare function scene<P>(fixture: SessionTransactionsFixture<P>): {
         fork?: import('./fork.ts').SessionFork;
     }>) => Promise<Outcome<Readonly<{
         receipt: CommitReceipt;
-        state: WorkSnapshot;
     }>, SessionFailure>>;
     accept: (input: string, name?: string, value?: Extract<RoutedInput, {
         kind: 'ordinary';
