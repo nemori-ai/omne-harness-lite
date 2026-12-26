@@ -5,6 +5,8 @@ export type StateFoldedWzConfiguration = Readonly<{
   mapMaxPercent: number
   receiptMaxShare: number
   handoffDistortionThreshold: number
+  /** The steps of the model a session folds in before it hands its work on, whatever the distortion. */
+  handoffSteps: number
 }>
 export type DefaultCompactionConfiguration = StateFoldedWzConfiguration
 
@@ -15,6 +17,7 @@ export const DEFAULT_COMPACTION_CONFIGURATION: StateFoldedWzConfiguration = Obje
   mapMaxPercent: 2.0,
   receiptMaxShare: 0.14,
   handoffDistortionThreshold: 0.05,
+  handoffSteps: 2000,
 })
 
 /** The part of the window that messages kept as they were may take. */
@@ -31,6 +34,7 @@ const KEYS = [
   'mapMaxPercent',
   'receiptMaxShare',
   'handoffDistortionThreshold',
+  'handoffSteps',
 ] as const
 
 function bounded(value: unknown, low: number, high: number, openHigh = true): boolean {
@@ -55,6 +59,8 @@ export function isDefaultCompactionConfiguration(
     bounded(read('postCompactionMaxPercent'), Number.MIN_VALUE, 15) &&
     bounded(read('mapMaxPercent'), 0, 15) &&
     bounded(read('receiptMaxShare'), Number.MIN_VALUE, 1, false) &&
-    bounded(read('handoffDistortionThreshold'), Number.MIN_VALUE, 1)
+    bounded(read('handoffDistortionThreshold'), Number.MIN_VALUE, 1) &&
+    Number.isSafeInteger(read('handoffSteps')) &&
+    (read('handoffSteps') as number) > 0
   )
 }

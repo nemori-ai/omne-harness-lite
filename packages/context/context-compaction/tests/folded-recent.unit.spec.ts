@@ -146,7 +146,7 @@ describe('how a baton shares its room', () => {
         kind: 'baton',
         genre: 'trajectory',
         configuration: DEFAULT_COMPACTION_CONFIGURATION,
-        meta: { epoch: 0, inv: 0, mut: 0, dup: 0 },
+        meta: { epoch: 0, inv: 0, mut: 0, dup: 0, steps: 0 },
       },
       ledger: lines(rules, at => `Rule ${at}: keep it.`).map(({ ordinal, line }) => ({
         ordinal,

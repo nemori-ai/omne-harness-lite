@@ -3,7 +3,7 @@ import type { RecordEntryRef } from '@omne-harness/message'
 import type { StateFoldedWzConfiguration } from './default-configuration.ts'
 import { foldEntriesOf, isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens } from './folded-text.ts'
-import type { FoldMeta } from './folded-progress.ts'
+import { metaLineOf, readMetaLine, type FoldMeta } from './folded-progress.ts'
 import {
   LEDGER_HEADER,
   LEDGER_LINE_RE,
@@ -39,7 +39,6 @@ export type FoldEncodeRequest = Readonly<{
   diagnostic?: string
 }>
 
-const META_LINE_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+(?:\.\d+)?) dup=(\d+)\]$/
 const LABELS_LINE_RE = /^\[OMNE_FOLD_LABELS base=(\d+)\]$/
 const SPINE_LINE_RE = /^\[e(\d+) /
 const MAP_LINE_RE = /^- e(\d+)\.\.e(\d+)[ :]/
@@ -96,14 +95,9 @@ type PriorCarry = {
 }
 
 function applyMetaLine(state: PriorCarry, trimmed: string): boolean {
-  const matched = META_LINE_RE.exec(trimmed)
-  if (matched === null) return false
-  state.meta = {
-    epoch: Number(matched[1]),
-    inv: Number(matched[2]),
-    mut: Number(matched[3]),
-    dup: Number(matched[4]),
-  }
+  const meta = readMetaLine(trimmed)
+  if (meta === null) return false
+  state.meta = meta
   return true
 }
 
@@ -324,7 +318,7 @@ export function writeFold(material: FoldMaterial, budgetTokens: number): FoldTex
   const batonHeader = batonHeaderOf({ ...material.request, budgetTokens }, archive)
   const marker = [
     '[OMNE_WZ_SPINE_V3]',
-    `[OMNE_FOLD_META epoch=${meta.epoch} inv=${meta.inv} mut=${meta.mut} dup=${meta.dup}]`,
+    metaLineOf(meta),
     ...(material.base === null ? [] : [`[OMNE_FOLD_LABELS base=${material.base}]`]),
   ].join('\n')
   const before = [batonHeader, marker, syntaxCard(archive), EPISTEMIC_RULES]

@@ -271,7 +271,7 @@ type Attempt = Done | Readonly<{ kind: 'no-room' }> | Readonly<{ kind: 'over-lim
 
 function foldProgressOf(summarized: readonly FoldEntry[], windowTokens: number): FoldMeta {
   const prior = readPriorFoldState(summarized)
-  const previous: FoldMeta = prior.meta ?? { epoch: prior.blocks, inv: 0, mut: 0, dup: 0 }
+  const previous: FoldMeta = prior.meta ?? { ...FRESH_META, epoch: prior.blocks }
   return advanceFoldProgress(previous, summarized, windowTokens)
 }
 
@@ -441,7 +441,7 @@ function batonMessage(input: CompactionInput, text: string) {
 }
 
 /** A successor counts its own compactions: what a person asked for goes on in the ledger of the baton, not in the counters. */
-const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0 }
+const FRESH_META: FoldMeta = { epoch: 0, inv: 0, mut: 0, dup: 0, steps: 0 }
 
 const ancestorOf = (archive: string | null): readonly string[] =>
   archive === null ? [] : [archive]
@@ -486,7 +486,7 @@ async function handoffWithin<P>(
   const most = configuration.postCompactionMaxPercent
   const archive = input.history.archive ?? null
   const originChain = [...(input.history.originChain ?? []), ...ancestorOf(archive)]
-  const diagnostic = `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},k=${epoch})`
+  const diagnostic = `${reading.dominantReason}(D=${reading.estimatedDistortion.toFixed(3)},steps=${reading.steps}/${reading.handoffSteps},k=${epoch})`
   const material = await inStretches(
     gatherFold({
       input,

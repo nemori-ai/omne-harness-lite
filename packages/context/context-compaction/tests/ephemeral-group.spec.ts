@@ -17,7 +17,7 @@ import {
 } from './folded-fixture.ts'
 
 const visible = { toHuman: true, toModel: true }
-const meta = { epoch: 1, inv: 100, mut: 0, dup: 0 }
+const meta = { epoch: 1, inv: 100, mut: 0, dup: 0, steps: 0 }
 
 function toolMessageWithGroup(callId: string, text: string, group?: string): Message {
   const judged = judgeMessage({

@@ -1,6 +1,10 @@
-import { createDefaultCompactionExecutor } from '@omne-harness/context-compaction'
+import {
+  createDefaultCompactionExecutor,
+  DEFAULT_COMPACTION_CONFIGURATION,
+} from '@omne-harness/context-compaction'
 import type { ModelPreparationResources } from '@omne-harness/model-contract'
 import { modelPreparationResourcesKey } from '@omne-harness/model-cordis-contract/cordis'
+import { z } from 'zod'
 import {
   CompactionModelEvidence,
   compactionModelEvidenceKey,
@@ -8,15 +12,34 @@ import {
 import { createContextCompactionRow } from './index.ts'
 import { DEFAULT_COMPACTION_BINDING } from '../../assembly/compaction-provider.ts'
 
+/** When a session hands its work on: whichever of the two is reached first. */
+const rowConfig = z.strictObject({
+  handoff: z
+    .strictObject({
+      distortionThreshold: z.number().positive().lt(1),
+      steps: z.int().positive(),
+    })
+    .optional(),
+})
+
 export const contextCompactionRow = createContextCompactionRow({
   binding: DEFAULT_COMPACTION_BINDING,
   inject: [modelPreparationResourcesKey],
   provides: [compactionModelEvidenceKey],
-  executor(ctx, store, access) {
+  Config: rowConfig,
+  executor(ctx, store, access, config) {
+    const { handoff } = config as z.output<typeof rowConfig>
     const executor = createDefaultCompactionExecutor({
       store,
       resources: ctx.get(modelPreparationResourcesKey) as ModelPreparationResources<unknown>,
       access,
+      configuration: {
+        ...DEFAULT_COMPACTION_CONFIGURATION,
+        ...(handoff && {
+          handoffDistortionThreshold: handoff.distortionThreshold,
+          handoffSteps: handoff.steps,
+        }),
+      },
     })
     new CompactionModelEvidence(ctx, executor)
     return executor

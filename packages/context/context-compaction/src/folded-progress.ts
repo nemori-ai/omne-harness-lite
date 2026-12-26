@@ -3,7 +3,32 @@ import { retainPercentOf, type StateFoldedWzConfiguration } from './default-conf
 import { isPriorFolded, type FoldEntry, type FoldGenre } from './folded-entries.ts'
 import { evaluateOnlineHandoffSensor, type OnlineHandoffSensorReading } from './handoff-sensor.ts'
 
-export type FoldMeta = Readonly<{ epoch: number; inv: number; mut: number; dup: number }>
+export type FoldMeta = Readonly<{
+  epoch: number
+  inv: number
+  mut: number
+  dup: number
+  steps: number
+}>
+
+const META_RE =
+  /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+(?:\.\d+)?) dup=(\d+) steps=(\d+)\]$/
+
+export const metaLineOf = ({ epoch, inv, mut, dup, steps }: FoldMeta): string =>
+  `[OMNE_FOLD_META epoch=${epoch} inv=${inv} mut=${mut} dup=${dup} steps=${steps}]`
+
+export function readMetaLine(line: string): FoldMeta | null {
+  const matched = META_RE.exec(line)
+  if (matched === null) return null
+  const [epoch, inv, mut, dup, steps] = matched.slice(1).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+  ]
+  return { epoch, inv, mut, dup, steps }
+}
 
 export function sensorReadingOf(args: {
   genre: FoldGenre
@@ -27,6 +52,8 @@ export function sensorReadingOf(args: {
     totalHighPriorityTokens: Math.max(1, invariantTokens),
     duplicateSymbolVersionsMax: Math.max(1, Math.round(progress.dup * 0.25)),
     epsilon: configuration.handoffDistortionThreshold,
+    steps: progress.steps,
+    handoffSteps: configuration.handoffSteps,
   })
 }
 
@@ -53,7 +80,6 @@ const MILESTONE_KEYWORDS = [
 ]
 
 const SYMBOL_RE = /[A-Za-z0-9_.-]+\/[A-Za-z0-9_./-]+\.[A-Za-z0-9]+/g
-const META_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+(?:\.\d+)?) dup=(\d+)\]$/
 
 function isMilestone(entry: FoldEntry): boolean {
   if (entry.calls.length === 0) return true
@@ -71,14 +97,7 @@ export function readPriorFoldState(entries: readonly FoldEntry[]): {
     if (!isPriorFolded(entry)) continue
     blocks += 1
     for (const line of entry.text.split(/\r?\n/u)) {
-      const matched = META_RE.exec(line.trim())
-      if (matched === null) continue
-      meta = {
-        epoch: Number(matched[1]),
-        inv: Number(matched[2]),
-        mut: Number(matched[3]),
-        dup: Number(matched[4]),
-      }
+      meta = readMetaLine(line.trim()) ?? meta
     }
   }
   return { meta, blocks }
@@ -124,6 +143,7 @@ export function advanceFoldProgress(
 ): FoldMeta {
   let userTokens = 0
   let mutTokens = 0
+  let steps = 0
   const symbols = new Set<string>()
   const priorTexts: string[] = []
   for (const entry of summarized) {
@@ -131,6 +151,7 @@ export function advanceFoldProgress(
       priorTexts.push(entry.text)
       continue
     }
+    if (entry.role === 'assistant') steps += 1
     const hot = hotTokensOf(entry)
     userTokens += hot.user
     mutTokens += hot.mut
@@ -144,5 +165,6 @@ export function advanceFoldProgress(
     inv: previous.inv + epochUserCapped + idxStep,
     mut: previous.mut * 0.16 + epochMutCapped,
     dup: duplicatesOf(previous.dup, symbols, priorTexts),
+    steps: previous.steps + steps,
   }
 }

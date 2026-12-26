@@ -156,8 +156,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     })
   })
 
-  it('gives the Agent a call limit a goal can use its rounds under: 2000 calls a run, 500 steps at four calls a step', () => {
-    expect(configOf(layer, 'agent-host')).toMatchObject({ maxLoopCalls: 2000 })
+  it('hands the work on after 2000 steps, and stops a run that cannot hand on at twice as many, at four calls a step', () => {
+    expect(configOf(layer, 'context-compaction')).toEqual({
+      handoff: { distortionThreshold: 0.05, steps: 2000 },
+    })
+    expect(configOf(layer, 'agent-host')).toMatchObject({ maxLoopCalls: 16_000 })
     expect(configOf(layer, 'agent-host')).not.toHaveProperty('maxRunSteps')
   })
 

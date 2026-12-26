@@ -97,7 +97,7 @@ describe('folded encoder helpers', () => {
 
   it('parses carried meta, grouped ledgers, spines and map lines from prior folded entries', () => {
     const lines = [
-      '  [OMNE_FOLD_META epoch=14 inv=2630 mut=512 dup=3]  ',
+      '  [OMNE_FOLD_META epoch=14 inv=2630 mut=512 dup=3 steps=0]  ',
       '### session="ses_a"',
       'e3: first user statement',
       'e12: second statement',
@@ -116,12 +116,12 @@ describe('folded encoder helpers', () => {
     const nonPrior = plain(
       'ref_user_02',
       'user',
-      'e98: not ledger\n[OMNE_FOLD_META epoch=99 inv=9 mut=9 dup=9]',
+      'e98: not ledger\n[OMNE_FOLD_META epoch=99 inv=9 mut=9 dup=9 steps=0]',
       5,
     )
     const parsed = parsePriorArtifacts([priorText(lines), nonPrior])
     expect(parsed.blocks).toBe(1)
-    expect(parsed.meta).toEqual({ epoch: 14, inv: 2630, mut: 512, dup: 3 })
+    expect(parsed.meta).toEqual({ epoch: 14, inv: 2630, mut: 512, dup: 3, steps: 0 })
     expect(parsed.carriedMax).toBe(14)
     expect([...parsed.ledger.keys()]).toEqual([3, 12, 14])
     expect(parsed.ledger.get(3)).toMatchObject({ archive: 'ses_a', text: 'first user statement' })
@@ -267,24 +267,25 @@ describe('folded encoder helpers', () => {
 
 describe('prior artifact line anchors', () => {
   it('reads back the fractional mutation estimate an epoch leaves, so the next epoch keeps its progress', () => {
-    const text = ['[OMNE_WZ_SPINE_V3]', '[OMNE_FOLD_META epoch=2 inv=6556 mut=112.88 dup=0]'].join(
-      '\n',
-    )
+    const text = [
+      '[OMNE_WZ_SPINE_V3]',
+      '[OMNE_FOLD_META epoch=2 inv=6556 mut=112.88 dup=0 steps=0]',
+    ].join('\n')
     const parsed = parsePriorArtifacts([priorText(text)])
-    expect(parsed.meta).toEqual({ epoch: 2, inv: 6556, mut: 112.88, dup: 0 })
+    expect(parsed.meta).toEqual({ epoch: 2, inv: 6556, mut: 112.88, dup: 0, steps: 0 })
   })
 
   it('only accepts whole meta lines and multi-digit counters', () => {
     const parsed = parsePriorArtifacts([
       priorText(
         [
-          '[OMNE_FOLD_META epoch=3 inv=40 mut=50 dup=12]',
-          'note [OMNE_FOLD_META epoch=91 inv=1 mut=1 dup=1]',
-          '[OMNE_FOLD_META epoch=92 inv=1 mut=1 dup=1] trailing',
+          '[OMNE_FOLD_META epoch=3 inv=40 mut=50 dup=12 steps=0]',
+          'note [OMNE_FOLD_META epoch=91 inv=1 mut=1 dup=1 steps=0]',
+          '[OMNE_FOLD_META epoch=92 inv=1 mut=1 dup=1 steps=0] trailing',
         ].join('\n'),
       ),
     ])
-    expect(parsed.meta).toEqual({ epoch: 3, inv: 40, mut: 50, dup: 12 })
+    expect(parsed.meta).toEqual({ epoch: 3, inv: 40, mut: 50, dup: 12, steps: 0 })
   })
 
   it('only accepts whole session group headers and leading map lines', () => {
@@ -336,7 +337,7 @@ describe('prior artifact line anchors', () => {
 })
 
 describe('encodeFoldedState', () => {
-  const meta = { epoch: 1, inv: 100, mut: 0, dup: 0 }
+  const meta = { epoch: 1, inv: 100, mut: 0, dup: 0, steps: 0 }
 
   it('emits every epistemic rule line and never adds empty sections', () => {
     const { input, summarized } = summarizedFor([

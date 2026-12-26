@@ -13,6 +13,7 @@ it('ships the bounded state-folded-wz default configuration', () => {
     mapMaxPercent: 2.0,
     receiptMaxShare: 0.14,
     handoffDistortionThreshold: 0.05,
+    handoffSteps: 2000,
   })
   expect(Object.isFrozen(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
   expect(isDefaultCompactionConfiguration(DEFAULT_COMPACTION_CONFIGURATION)).toBe(true)
@@ -30,6 +31,9 @@ it.each([
   ['receipt share above one', { receiptMaxShare: 1.01 }],
   ['zero threshold', { handoffDistortionThreshold: 0 }],
   ['threshold at one', { handoffDistortionThreshold: 1 }],
+  ['zero steps', { handoffSteps: 0 }],
+  ['steps that are no whole number', { handoffSteps: 1.5 }],
+  ['missing steps', { handoffSteps: undefined }],
   ['non-finite retain', { trajectoryRetainPercent: Number.POSITIVE_INFINITY }],
   ['NaN threshold', { handoffDistortionThreshold: Number.NaN }],
   ['string receipt share', { receiptMaxShare: '0.14' }],
