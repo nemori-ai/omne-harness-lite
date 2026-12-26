@@ -4,7 +4,10 @@ import {
   canonicalRecordText,
   isLasting,
   keepText,
+  keysInOrder,
   lastingCopy,
+  objectText,
+  oncePerLasting,
 } from '@omne-harness/canonical-json/record'
 import { keepText as marked, textOnce } from '../src/kept-text.ts'
 
@@ -109,5 +112,80 @@ describe('a lasting copy', () => {
     open.a[0]!.b = 2
     expect(copy).toEqual({ a: [{ b: 1 }] })
     expect(isLasting(copy)).toBe(true)
+  })
+})
+
+describe('what is worked out once', () => {
+  const counted = () => {
+    let count = 0
+    const of = oncePerLasting(value => `${String((count += 1))}:${strict(value)}`)
+    return { of, count: () => count }
+  }
+
+  it('is worked out once of a value that can never change, and apart for each function', () => {
+    const [one, other] = [counted(), counted()]
+    const value = frozen({ a: [1] })
+    expect([one.of(value), one.of(value), other.of(value)]).toEqual(Array(3).fill('1:{"a":[1]}'))
+    expect(one.of(frozen({ a: [1] }))).toBe('2:{"a":[1]}')
+  })
+
+  it('is worked out each time of one that can, however little of it is open', () => {
+    const { of } = counted()
+    const value = Object.freeze({ a: { b: 1 } })
+    expect(of(value)).toBe('1:{"a":{"b":1}}')
+    value.a.b = 2
+    expect(of(value)).toBe('2:{"a":{"b":2}}')
+    expect([of('x'), of('x'), of(null)]).toEqual(['3:"x"', '4:"x"', '5:null'])
+  })
+
+  it('is kept from when the value was frozen through, not from before', () => {
+    const { of, count } = counted()
+    const value = { a: { b: 1 } }
+    of(value)
+    frozen(value)
+    expect([of(value), of(value)]).toEqual(Array(2).fill('2:{"a":{"b":1}}'))
+    expect(count()).toBe(2)
+  })
+
+  it('leaves a refusal to the function, and asks it again', () => {
+    const { of, count } = counted()
+    const value = frozen([Number.NaN])
+    for (let round = 0; round < 2; round += 1) expect(() => of(value)).toThrow('no canonical JSON')
+    expect(count()).toBe(2)
+  })
+})
+
+describe('the keys in order', () => {
+  const byUnits = (value: object) => Object.keys(value).toSorted()
+
+  it('are those sort gives, few or many, whatever order they were put in', () => {
+    const key = fc.oneof(fc.string({ unit: 'binary', maxLength: 4 }), fc.nat(40).map(String))
+    fc.assert(
+      fc.property(fc.uniqueArray(key, { maxLength: 60 }), keys => {
+        const value = Object.fromEntries(keys.map(each => [`${each}`, 1]))
+        expect(keysInOrder(value)).toEqual(byUnits(value))
+      }),
+    )
+  })
+
+  it('are a list of their own: the value keeps the order it had', () => {
+    const value = { b: 1, a: 2 }
+    keysInOrder(value)
+    expect(Object.keys(value)).toEqual(['b', 'a'])
+  })
+})
+
+describe('the text of an object', () => {
+  it('reads each member once, in the order of the keys, and leaves out what has no text', () => {
+    const read: string[] = []
+    const value = new Proxy(
+      { b: 1, c: null, a: 'x' },
+      { get: (of, key) => (read.push(String(key)), Reflect.get(of, key)) },
+    )
+    expect(
+      objectText(value, member => (member === null ? undefined : JSON.stringify(member))),
+    ).toBe('{"a":"x","b":1}')
+    expect(read).toEqual(['a', 'b', 'c'])
+    expect(objectText({ a: 1 }, () => undefined)).toBe('{}')
   })
 })

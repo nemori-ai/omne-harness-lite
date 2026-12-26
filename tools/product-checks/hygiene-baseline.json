@@ -549,7 +549,7 @@
       },
       "packages/tool/tool-host-local/src/author-generations.ts": {
         "count": 1,
-        "longest": 221
+        "longest": 220
       },
       "packages/tool/tool-host-local/src/bindings.ts": {
         "count": 1,
@@ -601,7 +601,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-publication.ts": {
         "count": 1,
-        "longest": 337
+        "longest": 336
       },
       "packages/tool/tool-host-local/src/scheduled-environment.ts": {
         "count": 1,

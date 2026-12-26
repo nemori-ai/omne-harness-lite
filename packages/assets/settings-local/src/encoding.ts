@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { oncePerLasting } from '@omne-harness/canonical-json/record'
 import canonicalize from 'canonicalize'
 import type { SettingsTarget } from '@omne-harness/settings'
 import type { JsonValue, StorageScope } from '@omne-harness/sql-contract'
@@ -15,9 +16,9 @@ export function json(value: unknown): JsonValue {
 export function equal(left: unknown, right: unknown): boolean {
   return canonical(left) === canonical(right)
 }
-export function digest(value: unknown): string {
-  return createHash('sha256').update(canonical(value)).digest('hex')
-}
+export const digest = oncePerLasting(value =>
+  createHash('sha256').update(canonical(value)).digest('hex'),
+)
 export function stateKey(scope: StorageScope, target: SettingsTarget): string {
   return canonical([scope, target])
 }

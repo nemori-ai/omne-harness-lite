@@ -104,6 +104,7 @@ flowchart LR
 - **一份事实只存一处，寿命跟着用途。** 别的领域按引用找它；共用、不变的内容按内容存一次；用途结束就释放。规则在[横切概念](docs/architecture/cross-cutting-concepts.md#存一次寿命跟着用途)。
 - **换会话不换工作。** 会话会把工作接续交接给下一个会话。替这份工作记的东西以工作线为键，用时才问工作现在在哪里；问、送、停只经 `WorkLines` 一处。规则在[横切概念](docs/architecture/cross-cutting-concepts.md#替一份工作记的东西)。
 - **上限先分清约束的是一件工作的大小，还是一段时间里被持有的东西。** 被持有的写明在哪里占、在哪里还、满了怎样答复，每条收场路径都归还；发行缺省里的这类上限都登记，没登记 `lint:rules` 就红。规则在[横切概念](docs/architecture/cross-cutting-concepts.md#上限与占用)。
+- **进程替工作持有的，工作收场就还。** 往活得比工作久的地方放一样东西，同时写下谁在哪件事之后拿出来：有进有出，等完就摘监听，还就全还，不早还。缓存有上限，上限大过同时在干活的会话数。规则在[横切概念](docs/architecture/cross-cutting-concepts.md#进程替工作持有的东西)，查内存见 `perf-evaluation`。
 - **结果不知道就是不知道。** 按原来的那次操作认回。不重新发一次，不写成成功或失败。
 - **领域不认识调用它的是谁。** 源码依赖只朝内；提出需要的一方声明端口，另一方来适配。
 - **「知道」走 Runtime Context，「决定」走直连的窄端口。** Runtime Context 只供数据，值归生产者，读不到不变成空。
@@ -246,7 +247,7 @@ pqw 技能里写「从项目接入点取」的地方都读这一节；没填的�
 | 产品、概念或对象治理 | 起草产品加载 `product-design`，改词条加载 `ubiquitous-language`；只消费已有正文不加载 | 对人、找差异、拆 |
 | 文档、AGENTS 或技能维护 | 文档加载 pqw `clear-writing`，AGENTS 加载 pqw `write-agents-md`，技能加载官方 `skill-creator`；改了源、锚点或路径之后，核对入向链接与生成物 | 拆、找差异 |
 | 研发流程、发卡、合入与发行 | 环节做法读 pqw 技能；发卡、合入、提升与接受加载 `omne-card`；环境准备见 [CONTRIBUTING](CONTRIBUTING.md#开始工作) | 转手、证、对人 |
-| 量性能、比两个提交、判一处改动有没有让读写量变差 | 加载 `perf-evaluation`：选套件、跑、比、读报告都在里面；命令是 `pnpm run perf`。判定与可比性归 [`tools/perf-harness/SPEC.md`](tools/perf-harness/SPEC.md)，套件与代价模型归 [`benchmarks/SPEC.md`](benchmarks/SPEC.md)。读完报告的结局与每道门就停 | 证、找差异 |
+| 量性能、比两个提交、判一处改动有没有让读写量变差、查内存为什么越占越多 | 加载 `perf-evaluation`：选套件、跑、比、读报告都在里面；命令是 `pnpm run perf`。判定与可比性归 [`tools/perf-harness/SPEC.md`](tools/perf-harness/SPEC.md)，套件与代价模型归 [`benchmarks/SPEC.md`](benchmarks/SPEC.md)。读完报告的结局与每道门就停 | 证、找差异 |
 | 对照业界做法量差距：复量做法记分板、看 0.1.x → 0.2.0 的泛目标函数收敛到哪、核或改一条判定、加一批外部做法 | 加载 `practice-scorecard`：去哪看、怎样验一条判定、怎样计分与和上次比都在里面；命令是 `node tools/practice-scorecard/src/cli.mjs`。量表的形状与计分规则归 [`tools/practice-scorecard/SPEC.md`](tools/practice-scorecard/SPEC.md)。它不是门禁，只在有人要量时跑。跑完 `score --base` 得出变化就停 | 证、找差异 |
 | Cordis 来源、生命周期或 API | 加载手册的来源核对，优先[官方资料](https://github.com/deepseek-ai/deepseek-harness/tree/master/docs)，固定采用版本；未覆盖行为保留假设并以源码或验证补足 | 证、找差异 |
 

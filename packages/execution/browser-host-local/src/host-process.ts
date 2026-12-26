@@ -125,8 +125,10 @@ export class HostProcess {
       const timer = setTimeout(() => resolve('the host was not ready in time'), HOST_READY_MS)
       const settle = (why: string | undefined) => {
         clearTimeout(timer)
+        signal.removeEventListener('abort', giveUp)
         resolve(why)
       }
+      const giveUp = () => settle('starting was given up')
       ready = protocol =>
         settle(
           protocol === HOST_PROTOCOL
@@ -135,7 +137,7 @@ export class HostProcess {
         )
       child.once('error', failure => settle(`the host did not start: ${failure.message}`))
       void host.ended.then(ended => settle(`the host ended while starting: ${exitReason(ended)}`))
-      signal.addEventListener('abort', () => settle('starting was given up'), { once: true })
+      signal.addEventListener('abort', giveUp, { once: true })
     })
     if (failed === undefined) return host
     await host.stop()

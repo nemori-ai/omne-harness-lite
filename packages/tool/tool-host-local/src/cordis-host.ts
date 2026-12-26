@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/tool-cordis-contract/cordis'
 import type { ToolBindingRegistry } from '@omne-harness/tool-contract/provider'
 import { createLocalToolGenerations, type LocalToolGenerationsInput } from './author-generations.ts'
+import { orElse } from './or-else.ts'
 
 export type LocalToolHostPluginInput<P, E, B extends ContentBlock> = Omit<
   LocalToolGenerationsInput<P, E, B>,
@@ -95,21 +96,20 @@ export function createLocalToolHostPlugin<P, E, B extends ContentBlock>(
             dependency: 'toolGenerations',
             diagnostic: 'author activation retired',
           })
-        const stopped = new Promise<ReturnType<typeof unavailable>>(resolve => {
-          if (!active) return resolve(unavailable())
+        const retirement = new AbortController()
+        if (active)
           caller.effect(
             () => () => {
               active = false
-              resolve(unavailable())
+              retirement.abort()
             },
             'toolGenerations.loaderFor',
           )
-        })
         const loader = generations.loaderFor(authority)
         return {
           load: async request => {
             if (!active || !current()) return unavailable()
-            const answer = await Promise.race([loader.load(request), stopped])
+            const answer = await orElse(loader.load(request), retirement.signal, unavailable())
             return active && current() ? answer : unavailable()
           },
         }

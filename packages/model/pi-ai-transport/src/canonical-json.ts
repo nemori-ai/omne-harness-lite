@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { oncePerLasting } from '@omne-harness/canonical-json/record'
 
 export class RecordPurityError extends Error {
   override readonly name = 'RecordPurityError'
@@ -66,6 +67,6 @@ export function canonicalJson(value: unknown): string {
   return valueText(value, '$', new Set())
 }
 
-export function canonicalDigest(value: unknown): string {
-  return createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex')
-}
+export const canonicalDigest = oncePerLasting(value =>
+  createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex'),
+)
