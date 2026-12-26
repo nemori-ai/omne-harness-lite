@@ -54,16 +54,18 @@ export function Menu({
 /** Why the words cannot go as they are, with the way to send them as plain words; hidden while the menu is open. */
 export function Blocked({
   assist,
+  isReady,
   onLiteral,
 }: {
   readonly assist: Assist
+  readonly isReady: boolean
   readonly onLiteral: () => void
 }) {
   if (assist.blocked === null || assist.menu !== null) return null
   return (
     <p className="omne-composer-blocked" role="status">
       {assist.blocked}
-      <Button type="button" variant="link" size="compact" onClick={onLiteral}>
+      <Button type="button" variant="link" size="compact" disabled={!isReady} onClick={onLiteral}>
         按原样发送
       </Button>
     </p>

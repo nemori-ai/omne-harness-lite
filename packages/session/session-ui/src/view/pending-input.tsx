@@ -60,7 +60,7 @@ function InputNote({
   readonly onResend: () => void
 }) {
   if (input.notice === null || SENT_NOT_TAKEN.has(input.status)) return null
-  const failed = input.status === 'refused' || input.status === 'not-committed'
+  const failed = input.status === 'refused'
   return (
     <p className="omne-message-note" data-tone={failed ? 'danger' : undefined} role="status">
       {input.notice.text}

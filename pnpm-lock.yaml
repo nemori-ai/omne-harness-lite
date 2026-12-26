@@ -10399,6 +10399,9 @@ importers:
       '@omne-harness/message':
         specifier: workspace:*
         version: link:../../common/message
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../session-contract
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.64.1

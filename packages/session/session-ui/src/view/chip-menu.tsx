@@ -23,9 +23,11 @@ export function useChipMenu(
   const attach = async ({ chip, file }: Asked): Promise<void> => {
     const { pointed } = chip
     say(null)
-    const done = await drafts.holderOf(session)?.attach(file, pointed)
+    const holder = drafts.holderOf(session)
+    const done = await holder?.attach(file, pointed)
     if (done !== undefined && 'id' in done) {
-      if (field.current === null) drafts.holderOf(session)?.keep(done.id, false)
+      if (field.current === null || drafts.holderOf(session) !== holder)
+        holder?.keep(done.id, false)
       else field.current.leaveFor(done.id, chip)
     } else if (done?.reason !== null)
       say(`${pointed.shown} 没有换成附件：${done?.reason ?? '现在加不了附件'}`)

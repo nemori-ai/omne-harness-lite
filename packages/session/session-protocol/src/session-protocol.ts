@@ -501,7 +501,11 @@ export const sessionProtocol = defineProtocol({
       effect: 'read',
       limit: 'small',
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
-      outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
+      outcomes: {
+        succeeded: ruleCodec(object({ command: { rule: boolean, optional: true, since: 31 } })),
+        'not-committed': empty,
+        unknown: true,
+      },
       countsAsAccess: true,
     },
     'withdraw-input': {

@@ -53,6 +53,7 @@
   },
   "devDependencies": {
     "@omne-harness/message": "workspace:*",
+    "@omne-harness/session-contract": "workspace:*",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/dom": "catalog:",

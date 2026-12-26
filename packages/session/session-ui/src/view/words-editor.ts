@@ -30,7 +30,7 @@ import {
   type Told,
   type Words,
 } from '../model/words.ts'
-import { carriedIn, carry } from './carried-words.ts'
+import { carriedIn, carry, DRAGGED } from './carried-words.ts'
 import { isPointedDrag } from './dropped-things.ts'
 import { exchanged, exchanging, stoodAt, type Exchanged } from './exchanged-chips.ts'
 import { carriedOver, chipsField, chipsUndone, putChips } from './pointed-chips.ts'
@@ -405,10 +405,10 @@ export class WordsEditor {
 
   #onCarrying(): Handlers {
     const chosen = () => this.#view.state.selection.main
-    const take = (data: DataTransfer | null): boolean => {
+    const take = (data: DataTransfer | null, by?: typeof DRAGGED): boolean => {
       const { from, to, empty } = chosen()
       if (data === null || empty) return false
-      carry(data, cutOf(this.read(), from, to))
+      carry(data, cutOf(this.read(), from, to), by)
       return true
     }
     return {
@@ -426,7 +426,7 @@ export class WordsEditor {
         return carried !== null || data.files.length > 0
       },
       dragstart: event => {
-        take(event.dataTransfer)
+        take(event.dataTransfer, DRAGGED)
         this.#dragged = true
         return false
       },
@@ -436,7 +436,7 @@ export class WordsEditor {
       drop: event => {
         const { dataTransfer: data } = event
         if (data === null || data.files.length > 0 || isPointedDrag(data)) return true
-        const carried = carriedIn(data)
+        const carried = carriedIn(data, DRAGGED)
         if (carried === null) return false
         const at = this.#view.posAtCoords(event, false)
         this.#take(carried, () => this.#move(carried, at))

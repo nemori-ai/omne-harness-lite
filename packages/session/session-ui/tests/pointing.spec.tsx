@@ -2,8 +2,10 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { providedOn } from '@omne-harness/shell-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
+import { sessionComposerIntakeKey } from '../src/module.tsx'
 import { sessionPointingKey, sessionPreviewKey, type Pointed } from '../src/cordis.ts'
 import type { FileViewer, PreviewFile, SeenFile } from '../src/model/preview-files.ts'
+import type { ComposerDraftStore } from '../src/model/composer-drafts.ts'
 import type { WireEntry } from '../src/model/content.ts'
 import { pointedFile } from '../src/model/pointed-file.ts'
 import { POINTED_DRAG } from '../src/model/pointing-desk.ts'
@@ -234,6 +236,23 @@ describe('what it takes a while to know', () => {
     expect(asked.body).toMatchObject({ session: 'ses_other', at: { path: '/srv/docs' } })
     asked.answer({ outcome: 'succeeded', body: { thing: null } })
     expect(await located).toBeNull()
+  })
+
+  it('for the words being written then goes into no others', async () => {
+    const { pointing, shell } = await opened()
+    const drafts = providedOn(shell, sessionComposerIntakeKey) as ComposerDraftStore
+    const then = { tenant: TENANT, session: 'ses_a', draft: drafts.read('ses_a').draft }
+    type('看')
+    act(() => void expect(pointing.point([FILE], then)).toBe(true))
+    expect(written()).toBe('看 @docs ')
+    act(() => void drafts.take('ses_a'))
+    type('下一句')
+    const why = '那一句已经不在写了，没有指给它'
+    for (const each of [then, { ...then, session: 'ses_b' }]) {
+      expect(pointing.point([FILE], each)).toBe(why)
+      expect(pointing.exchange('a1', FILE, each)).toBe(why)
+    }
+    expect(written()).toBe('下一句')
   })
 
   it('leaves what an input method is writing alone, and goes in once it is done', async () => {

@@ -1,5 +1,5 @@
 import type { UserAttachment } from '@omne-harness/session-protocol'
-import { DeviceWrites, type DeviceDrafts } from './device-writes.ts'
+import { DeviceWrites, within, type DeviceDrafts } from './device-writes.ts'
 import {
   NO_DRAFT,
   readDraft,
@@ -10,6 +10,8 @@ import {
   type SentWords,
 } from './kept-draft.ts'
 import type { MentionRefusal } from './notices.ts'
+import { fateFound, fateOf, type SentFate } from './sent-fate.ts'
+import type { SendAnswer, SendQueryAnswer } from './session-machine.ts'
 import {
   chipsBetween,
   hasRoomFor,
@@ -35,9 +37,8 @@ export type DraftSays = Readonly<{ note: string | null; lost: readonly string[];
 
 export type NotTaken = Readonly<{ why: string | null; mention?: MentionRefusal; isUnsure?: true }>
 
-/** One message on its way. `why`: it was not taken, and that is why. `isOut`: its answer is still to come to this page.
- * `isFromBefore`: it was sent by a page that is gone. */
-export type UnderWay = SentWords & Readonly<{ isOut: boolean; isFromBefore: boolean }>
+/** `isOut`: its answer is still to come to this page. */
+export type UnderWay = SentWords & Readonly<{ isOut: boolean }>
 
 type Held = {
   draft: KeptDraft
@@ -47,7 +48,8 @@ type Held = {
   says: DraftSays
   field: DraftField | null
   readonly out: Set<string>
-  readonly fromBefore: Set<string>
+  /** Taken away here, and not yet from the device: what they carried is still to be written elsewhere. */
+  readonly gone: Set<string>
   readonly orders: Map<string, number>
   readonly writes: DeviceWrites
   reading: Promise<void>
@@ -71,15 +73,6 @@ const without = (all: readonly string[], names: readonly string[]): readonly str
     return at === -1 ? left : left.toSpliced(at, 1)
   }, all)
 
-const within = (ms: number, done: Promise<unknown>): Promise<boolean> =>
-  new Promise(resolve => {
-    const waiting = setTimeout(() => resolve(false), ms)
-    void done.then(() => {
-      clearTimeout(waiting)
-      resolve(true)
-    })
-  })
-
 const sameWords = (one: Words, other: Words): boolean =>
   one.text === other.text && one.chips === other.chips
 
@@ -102,14 +95,14 @@ function marked({ words, mentions = [] }: SentWords, { mention, why, movedTo }: 
 
 export type Outbox = Readonly<{
   sent: (session: string, sent: SentWords) => void
-  resent: (session: string, from: string, ids: Pick<SentWords, 'acceptId' | 'inputId'>) => void
-  /** It is about to be handed to the connection: resolves once that is written down, or cannot be. */
-  leaving: (session: string, acceptId: string) => Promise<void>
-  answered: (session: string, acceptId: string) => void
+  /** It is about to be handed over: resolves once it is on this device, or cannot be. */
+  leaving: (session: string, sent: SentWords) => Promise<void>
+  answered: (session: string, acceptId: string, answer: SendAnswer) => void
+  found: (session: string, acceptId: string, answer: SendQueryAnswer) => void
   taken: (session: string, acceptId: string) => void
-  refused: (session: string, acceptId: string, why: string) => void
-  notCommitted: (session: string, acceptId: string, why: string) => void
-  putBack: (session: string, acceptId: string, notTaken: NotTaken) => void
+  resent: (session: string, from: string, ids: Pick<SentWords, 'acceptId' | 'inputId'>) => void
+  /** False: there is nothing of it here to put back. */
+  putBack: (session: string, acceptId: string, notTaken: NotTaken) => boolean
   underWay: (session: string) => Promise<readonly UnderWay[]>
 }>
 
@@ -192,51 +185,51 @@ export class DraftDesk {
     this.#keepSent(account, session, sent.acceptId)
   }
 
+  async leaving(account: string, session: string, sent: SentWords): Promise<void> {
+    const held = this.#of(account, session)
+    const { acceptId } = sent
+    if (held.sent.every(each => each.acceptId !== acceptId)) this.sent(account, session, sent)
+    held.out.add(acceptId)
+    await held.writes.landed(sentKeyOf(account, session, acceptId))
+  }
+
   resent(
     account: string,
     session: string,
     from: string,
     ids: Pick<SentWords, 'acceptId' | 'inputId'>,
   ): void {
-    const held = this.#of(account, session)
-    held.out.add(ids.acceptId)
-    held.sent = held.sent.map(each => {
-      const { why: _why, hasLeft: _hasLeft, ...same } = each
-      return each.acceptId === from ? { ...same, ...ids } : each
-    })
-    this.#keepSent(account, session, from)
-    this.#keepSent(account, session, ids.acceptId)
+    const { why: _why, ...unsent } = this.#without(account, session, from, true) ?? {}
+    if ('words' in unsent) this.sent(account, session, { ...unsent, ...ids })
   }
 
-  async leaving(account: string, session: string, acceptId: string): Promise<void> {
+  answered(account: string, session: string, acceptId: string, answer: SendAnswer): void {
     const held = this.#of(account, session)
-    held.sent = held.sent.map(each =>
-      each.acceptId === acceptId ? { ...each, hasLeft: true as const } : each,
-    )
-    this.#keepSent(account, session, acceptId)
-    await within(this.#patience, held.writes.landed(sentKeyOf(account, session, acceptId)))
+    held.out.delete(acceptId)
+    const sent = held.sent.find(each => each.acceptId === acceptId)
+    if (sent !== undefined)
+      this.#settle(account, session, sent, fateOf(answer, sent.isUnsure === true))
   }
 
-  answered(account: string, session: string, acceptId: string): void {
-    this.#of(account, session).out.delete(acceptId)
+  found(account: string, session: string, acceptId: string, answer: SendQueryAnswer): void {
+    const { sent } = this.#of(account, session)
+    const asked = sent.find(each => each.acceptId === acceptId)
+    if (asked !== undefined) this.#settle(account, session, asked, fateFound(answer))
   }
 
   taken(account: string, session: string, acceptId: string): void {
-    this.#without(account, session, acceptId)
+    this.#without(account, session, acceptId, true)
   }
 
-  refused(account: string, session: string, acceptId: string, why: string): void {
+  #settle(account: string, session: string, sent: SentWords, fate: SentFate): void {
+    const { acceptId } = sent
+    if (fate.kind === 'taken') return this.taken(account, session, acceptId)
+    if (fate.kind === 'back') return void this.putBack(account, session, acceptId, fate)
     const held = this.#of(account, session)
-    if (held.sent.every(each => each.acceptId !== acceptId || each.why === why)) return
-    held.sent = held.sent.map(each => (each.acceptId === acceptId ? { ...each, why } : each))
+    const now: SentWords =
+      fate.kind === 'unsent' ? { ...sent, why: fate.notice.text } : { ...sent, isUnsure: true }
+    held.sent = held.sent.map(each => (each === sent ? now : each))
     this.#keepSent(account, session, acceptId)
-  }
-
-  /** It was asked after and is known not to be taken: one sent by this page is shown so where it was said. */
-  notCommitted(account: string, session: string, acceptId: string, why: string): void {
-    if (this.#of(account, session).fromBefore.has(acceptId))
-      this.putBack(account, session, acceptId, { why: null })
-    else this.refused(account, session, acceptId, why)
   }
 
   putBack(
@@ -244,10 +237,10 @@ export class DraftDesk {
     session: string,
     acceptId: string,
     { why, mention, isUnsure }: NotTaken,
-  ): void {
+  ): boolean {
     const held = this.#of(account, session)
     const back = this.#without(account, session, acceptId)
-    if (back === undefined) return
+    if (back === undefined) return false
     if (mention === undefined) this.#giveBack(held, [back], why)
     else {
       const given = marked(back, mention)
@@ -255,16 +248,16 @@ export class DraftDesk {
     }
     if (isUnsure) this.#say(held, { note: UNSURE })
     this.#put(account, session, held.draft)
+    return true
   }
 
   readonly outbox = (account: string): Outbox => ({
     sent: (...told) => this.sent(account, ...told),
-    resent: (...told) => this.resent(account, ...told),
     leaving: (...told) => this.leaving(account, ...told),
     answered: (...told) => this.answered(account, ...told),
+    found: (...told) => this.found(account, ...told),
     taken: (...told) => this.taken(account, ...told),
-    refused: (...told) => this.refused(account, ...told),
-    notCommitted: (...told) => this.notCommitted(account, ...told),
+    resent: (...told) => this.resent(account, ...told),
     putBack: (...told) => this.putBack(account, ...told),
     underWay: session => this.underWay(account, session),
   })
@@ -272,22 +265,20 @@ export class DraftDesk {
   async underWay(account: string, session: string): Promise<readonly UnderWay[]> {
     const held = this.#of(account, session)
     await held.reading
-    return held.sent.map(each => ({
-      ...each,
-      isOut: held.out.has(each.acceptId),
-      isFromBefore: held.fromBefore.has(each.acceptId),
-    }))
+    return held.sent.map(each => ({ ...each, isOut: held.out.has(each.acceptId) }))
   }
 
   readonly allKept = async (): Promise<boolean> => {
     const all = [...this.#held.values()]
-    const isInTime = await within(
-      this.#patience,
-      Promise.all(all.flatMap(({ reading, writes }) => [reading, writes.settled()])),
+    const kept = await Promise.all(
+      all.map(async held => {
+        const { reading, writes } = held
+        const inTime = await Promise.all([within(this.#patience, reading), writes.settled()])
+        if (inTime.every(Boolean)) return this.#isKept(held)
+        return isBare(held.draft) && held.sent.length === 0
+      }),
     )
-    return all.every(held =>
-      isInTime ? this.#isKept(held) : isBare(held.draft) && held.sent.length === 0,
-    )
+    return kept.every(Boolean)
   }
 
   #of(account: string, session: string): Held {
@@ -303,7 +294,7 @@ export class DraftDesk {
       says: QUIET,
       field: null,
       out: new Set(),
-      fromBefore: new Set(),
+      gone: new Set(),
       orders: new Map(),
       writes: new DeviceWrites(this.#device, tell, this.#patience),
       reading: Promise.resolve(),
@@ -332,11 +323,6 @@ export class DraftDesk {
     held.standing = found === null || before === null ? 'sealed' : 'read'
     const kept = found ?? NO_DRAFT
     const { words, attachments, unfinished } = held.draft
-    const all = (before ?? []).map(({ sent }) => sent)
-    for (const { sent, order } of before ?? []) {
-      held.fromBefore.add(sent.acceptId)
-      held.orders.set(sent.acceptId, order)
-    }
     held.draft = {
       words: inFront(kept.words, words),
       attachments: [...kept.attachments, ...attachments],
@@ -344,13 +330,15 @@ export class DraftDesk {
     }
     this.#say(held, { lost: kept.unfinished })
     if (kept.words.text !== '' || kept.attachments.length > 0) held.field?.putBack(kept)
-    const isStillOut = ({ why, hasLeft }: SentWords): boolean =>
-      why === undefined && hasLeft === true
-    held.sent = [...all.filter(isStillOut), ...held.sent]
-    const back = all.filter(each => !isStillOut(each))
+    for (const { sent, order } of before ?? []) held.orders.set(sent.acceptId, order)
+    held.sent = [...(before ?? []).map(({ sent }) => sent), ...held.sent]
+    if (held.standing === 'sealed') return
+    const back = (before ?? []).flatMap(({ sent }) => (sent.why === undefined ? [] : [sent]))
+    for (const { acceptId } of back) this.#without(account, session, acceptId)
     this.#giveBack(held, back, back.at(-1)?.why ?? null)
-    for (const { acceptId } of back) held.writes.put(sentKeyOf(account, session, acceptId), null)
     this.#put(account, session, held.draft)
+    for (const key of held.gone) held.writes.put(key, null)
+    held.gone.clear()
   }
 
   async #sentBefore(account: string, session: string, device: DeviceDrafts) {
@@ -389,13 +377,21 @@ export class DraftDesk {
     if (back.length > 0) this.#say(held, { note: why === null ? NOT_SENT : `${NOT_SENT}：${why}` })
   }
 
-  #without(account: string, session: string, acceptId: string): SentWords | undefined {
+  #without(
+    account: string,
+    session: string,
+    acceptId: string,
+    isElsewhere = false,
+  ): SentWords | undefined {
     const held = this.#of(account, session)
     const gone = held.sent.find(each => each.acceptId === acceptId)
     held.out.delete(acceptId)
+    held.orders.delete(acceptId)
     if (gone === undefined) return undefined
     held.sent = held.sent.filter(each => each !== gone)
-    this.#keepSent(account, session, acceptId)
+    const key = sentKeyOf(account, session, acceptId)
+    if (isElsewhere || held.standing === 'read') held.writes.put(key, null)
+    else if (held.standing === 'reading') held.gone.add(key)
     return gone
   }
 
@@ -403,12 +399,10 @@ export class DraftDesk {
   #keepSent(account: string, session: string, acceptId: string): void {
     const held = this.#of(account, session)
     const sent = held.sent.find(each => each.acceptId === acceptId)
+    if (sent === undefined) return
     const order = held.orders.get(acceptId) ?? Math.max(0, ...held.orders.values()) + 1
     held.orders.set(acceptId, order)
-    held.writes.put(
-      sentKeyOf(account, session, acceptId),
-      sent === undefined ? null : writtenSent(sent, order),
-    )
+    held.writes.put(sentKeyOf(account, session, acceptId), writtenSent(sent, order))
   }
 
   #put(account: string, session: string, draft: KeptDraft): void {

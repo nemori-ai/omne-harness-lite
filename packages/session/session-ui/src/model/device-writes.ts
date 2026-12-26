@@ -9,6 +9,15 @@ export type DeviceDrafts = Readonly<{
   ) => Promise<void>
 }>
 
+export const within = (ms: number, done: Promise<unknown>): Promise<boolean> =>
+  new Promise(resolve => {
+    const waiting = setTimeout(() => resolve(false), ms)
+    void done.then(() => {
+      clearTimeout(waiting)
+      resolve(true)
+    })
+  })
+
 type Values = ReadonlyMap<string, unknown>
 
 const holdsAny = (...all: readonly Values[]): boolean =>
@@ -50,25 +59,27 @@ export class DeviceWrites {
     if (!this.#isRunning) void this.#run(this.#device)
   }
 
-  /** Once the device has what is written under the key now, or has refused it. */
-  landed(key: string): Promise<void> {
+  /** Once the device has what is written under the key now, has refused it, or takes too long. */
+  landed(key: string): Promise<boolean> {
     return this.#until(() => !this.#due.has(key) && !this.#writing.has(key))
   }
 
-  settled(): Promise<void> {
+  settled(): Promise<boolean> {
     return this.#until(() => !this.#isRunning)
   }
 
-  #until(isSo: () => boolean): Promise<void> {
-    return new Promise(resolve => {
-      const look = (): void => {
-        if (!isSo()) return
-        this.#waiting.delete(look)
-        resolve()
-      }
-      this.#waiting.add(look)
-      look()
-    })
+  async #until(isSo: () => boolean): Promise<boolean> {
+    if (isSo()) return true
+    let look = (): void => undefined
+    const isInTime = await within(
+      this.#patience,
+      new Promise<void>(resolve => {
+        look = () => (isSo() ? resolve() : undefined)
+        this.#waiting.add(look)
+      }),
+    )
+    this.#waiting.delete(look)
+    return isInTime
   }
 
   async #run(device: DeviceDrafts): Promise<void> {

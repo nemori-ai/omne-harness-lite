@@ -178,6 +178,15 @@ describe('a thing in the words, and a copy of it beside them (step 4 of mention)
     expect([written(), w.kept]).toEqual(['不看了', [['a1', false]]])
   })
 
+  it('for other words by the time the copy is kept, the thing stands and the copy is not sent', async () => {
+    const w = await halfWritten()
+    await press('@cart.ts')
+    await swap()
+    w.letGo()
+    await w.answered({ id: 'a1' })
+    expect([chips(), w.kept]).toEqual([['@cart.ts'], [['a1', false]]])
+  })
+
   it('the menu is there by the key beside it as well; a directory, or with nobody to attach to, has none', async () => {
     const w = await writing()
     point(CART)

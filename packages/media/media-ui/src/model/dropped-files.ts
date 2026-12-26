@@ -1,14 +1,15 @@
 export type At = Readonly<{ tenant: string; session: string }>
+/** One draft of a session: once it is sent or left, what comes late for it is for nothing any more. */
+export type Writing = At & Readonly<{ draft: string }>
 
 /** Whoever knows sessions points an agent at what is where the session works; the shape of a thing is its own. */
 export type Pointing = Readonly<{
-  /** Null when it is nowhere the session works, or that is not known. */
   locate: (at: string, within?: At) => Promise<unknown>
-  exchange: (attached: string, thing: never) => true | string
-  /** Into the words of the session they were let go of in. `names`: what stood among its files for them meanwhile. */
+  exchange: (attached: string, thing: never, writing: Writing) => true | string
+  /** `names`: what stood among the files of the session for them meanwhile; they go into its words, on show or not. */
   point: (
     things: readonly never[],
-    late: At & Readonly<{ names: readonly string[] }>,
+    late: (At & Readonly<{ names: readonly string[] }>) | Writing,
   ) => true | string
   attach: (directory: string) => Promise<boolean>
 }>

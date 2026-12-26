@@ -10,7 +10,7 @@ import {
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
 import { CallControls, type CallSaid } from './model/call-controls.ts'
-import type { DraftDesk } from './model/draft-desk.ts'
+import type { ComposerDraftStore } from './model/composer-drafts.ts'
 import { ComposerHandles, composerOf, type SendWay } from './model/composer-handles.ts'
 import { createModelChoiceAsk, PermissionChoiceAskContext } from './model/model-choice-ask.ts'
 import { attachDirectory } from './model/pointing-ports.ts'
@@ -38,7 +38,7 @@ export function sessionKeys(
     choice: places,
     picking,
   }: Readonly<{ choice: SessionActionDeps['places']; picking: PlacePicking }>,
-  drafts: DraftDesk,
+  drafts: ComposerDraftStore,
 ) {
   const permission = createModelChoiceAsk()
   const handles = new ComposerHandles()

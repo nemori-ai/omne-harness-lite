@@ -69,7 +69,6 @@ export function sendRefusal(answer: Readonly<{ outcome: string; body?: unknown }
       return refused(answer.outcome, '没有发出：', statedReason(answer))
   }
 }
-export const NOT_COMMITTED: Notice = { kind: 'refused', text: '确认过了：这条消息没有发出。' }
 
 /** The tenant the shell handed over does not read: nothing was sent, and nothing on this side can mend it. */
 export const TENANT_UNREAD = '读不出当前账户，重新登录再试'

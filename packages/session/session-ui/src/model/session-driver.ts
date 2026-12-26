@@ -1,4 +1,4 @@
-import { committedMessages, isRefusedForGood } from './session-sends.ts'
+import { committedMessages, isUnsent } from './session-sends.ts'
 import type { CreateChoice, CreatePlace, MadeAnswer } from './session-start.ts'
 import type { Together } from './attached-here.ts'
 import type { KeptItem } from './place-memory.ts'
@@ -6,7 +6,8 @@ import { listedFiles, type ListedFiles } from './file-preview.ts'
 import type { SenderSeen } from './composer-assistant.ts'
 import type { Outbox, UnderWay } from './draft-desk.ts'
 import type { SentMention } from './looking-at.ts'
-import { mentionRefusal, NOT_COMMITTED, sendRefusal } from './notices.ts'
+import type { Plain } from './plain.ts'
+import { saidAgain } from './said-again.ts'
 import type { MentionQuery } from './mention-list.ts'
 import { mentionsIn, type Words as Written } from './words.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -246,7 +247,15 @@ const CALLS: Calls = {
     { client, tenant, outbox },
   ) =>
     notSent(async () => {
-      await outbox.leaving(session, acceptId)
+      await outbox.leaving(session, {
+        acceptId,
+        inputId,
+        words: saidAgain(text, mentions as unknown as Plain, []),
+        attachments,
+        ...(mentions === undefined ? {} : { mentions }),
+        ...(seen === undefined ? {} : { seen }),
+        ...(how === undefined ? {} : { how }),
+      })
       const body = {
         tenant,
         session,
@@ -307,18 +316,17 @@ const CALLS: Calls = {
 
 const NO_OUTBOX: Outbox = {
   sent: () => undefined,
-  resent: () => undefined,
   leaving: async () => undefined,
   answered: () => undefined,
+  found: () => undefined,
   taken: () => undefined,
-  refused: () => undefined,
-  notCommitted: () => undefined,
-  putBack: () => undefined,
+  resent: () => undefined,
+  putBack: () => false,
   underWay: async () => [],
 }
 
 function shownUnderWay(held: UnderWay, messageId: string): PendingInput {
-  const { acceptId, inputId, words, attachments, why, isOut, isFromBefore } = held
+  const { acceptId, inputId, words, attachments, why, isOut, isUnsure } = held
   const mentions = held.mentions ?? mentionsIn(words, () => false)
   return {
     acceptId,
@@ -329,7 +337,7 @@ function shownUnderWay(held: UnderWay, messageId: string): PendingInput {
     ...(mentions.length === 0 ? {} : { mentions }),
     status: why !== undefined ? 'refused' : isOut ? 'sending' : 'confirming',
     notice: why === undefined ? null : { kind: 'refused', text: why },
-    ...(isFromBefore ? { isFromBefore } : {}),
+    ...(isUnsure ? { isUnsure } : {}),
   }
 }
 
@@ -428,14 +436,6 @@ export class SessionDriver {
     if (!this.#isUnderWay(ids.acceptId)) outbox.putBack(session, ids.acceptId, { why: null })
   }
 
-  #isAgain(acceptId: string): boolean {
-    const { session } = this.#state
-    return (
-      session.kind === 'open' &&
-      session.inputs.some(input => input.acceptId === acceptId && input.isAgain === true)
-    )
-  }
-
   #isUnderWay(acceptId: string): boolean {
     const { session } = this.#state
     return session.kind === 'open' && session.inputs.some(input => input.acceptId === acceptId)
@@ -523,9 +523,9 @@ export class SessionDriver {
     const ids = { inputId: this.#deps.newId(), acceptId: this.#deps.newId() }
     const messageId = await userMessageId(ids.inputId)
     const { session } = this.#state
+    if (!isUnsent(session, acceptId)) return
+    this.#deps.outbox.resent(session.session, acceptId, ids)
     this.dispatch({ kind: 'resend', from: acceptId, ...ids, messageId })
-    if (session.kind === 'open' && this.#isUnderWay(ids.acceptId))
-      this.#deps.outbox.resent(session.session, acceptId, ids)
   }
 
   async sendAgain(acceptId: string): Promise<void> {
@@ -544,8 +544,9 @@ export class SessionDriver {
   takeBack(acceptId: string): void {
     const { session } = this.#state
     if (session.kind !== 'open') return
-    this.#deps.outbox.putBack(session.session, acceptId, { why: null, isUnsure: true })
-    this.dispatch({ kind: 'take-back', acceptId })
+    const { outbox } = this.#deps
+    if (outbox.putBack(session.session, acceptId, { why: null, isUnsure: true }))
+      this.dispatch({ kind: 'take-back', acceptId })
   }
 
   cancel(urgency: Urgency = 'graceful'): void {
@@ -588,33 +589,17 @@ export class SessionDriver {
   }
 
   #account(event: WorkspaceEvent): void {
-    if (event.kind !== 'send-answered' && event.kind !== 'send-confirmed') return
-    const { session, acceptId, answer } = event
     const { outbox } = this.#deps
-    outbox.answered(session, acceptId)
-    if (answer.outcome === 'succeeded') return outbox.taken(session, acceptId)
-    if (event.kind === 'send-confirmed') {
-      if (answer.outcome === 'not-committed')
-        outbox.notCommitted(session, acceptId, NOT_COMMITTED.text)
-      return
-    }
-    const mention = mentionRefusal(answer)
-    const refusal = sendRefusal(answer)
-    if (mention !== undefined) return outbox.putBack(session, acceptId, { why: null, mention })
-    if (this.#isAgain(acceptId)) {
-      if (isRefusedForGood(answer))
-        outbox.putBack(session, acceptId, { why: refusal?.text ?? null })
-      return
-    }
-    if (refusal !== null) outbox.refused(session, acceptId, refusal.text)
+    if (event.kind === 'send-answered') outbox.answered(event.session, event.acceptId, event.answer)
+    if (event.kind === 'send-confirmed') outbox.found(event.session, event.acceptId, event.answer)
   }
 
-  #follow(was: State, { session, inputs }: Open): void {
+  #follow(was: State, { session, inputs, content }: Open): void {
     if (was.kind !== 'open' || was.session !== session) return void this.#takeUp(session)
-    if (was.inputs === inputs) return
-    const left = new Set(inputs.map(input => input.acceptId))
-    for (const { acceptId } of was.inputs)
-      if (!left.has(acceptId)) this.#deps.outbox.taken(session, acceptId)
+    if (was.inputs === inputs || was.content === content) return
+    const committed = committedMessages(content)
+    for (const { acceptId, messageId } of was.inputs)
+      if (committed.has(messageId)) this.#deps.outbox.taken(session, acceptId)
   }
 
   async #takeUp(session: string): Promise<void> {

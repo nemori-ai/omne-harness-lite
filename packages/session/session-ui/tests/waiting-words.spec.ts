@@ -9,6 +9,7 @@ import {
   type HistoryEntry,
   type WireEntry,
 } from '../src/model/content.ts'
+import { settleMentions, type Mention } from '@omne-harness/session-contract'
 import { userMessage, type UserAttachment } from '@omne-harness/session-protocol'
 import { deliveredEntry, plainEntry, userEntry } from './fixtures/frames.ts'
 
@@ -31,36 +32,46 @@ describe('words that wait, written again', () => {
     })
   })
 
-  it('point at the same things, with what was chosen in them, and leave what was put there for the agent', () => {
-    const text = '看 @shop/cart.ts:9-12 和 @docs'
-    const forAgent = (layer: string, said: string) => ({
-      kind: 'text',
-      text: said,
-      visibility: { toHuman: false, toModel: true },
-      origin: { name: 'session.mentions', layer, version: '1', digest: 'd' },
-    })
-    const held = { source: 'files', version: 'v1', by: 'person' }
-    const payload = {
-      message: {
-        blocks: [
-          { kind: 'text', text },
-          forAgent('mentions', '"@shop/cart.ts:9-12"  文件'),
-          forAgent('quotes', '"@shop/cart.ts:9-12"：人选中的原文。\na\nb'),
-        ],
+  it('point at the same things, with what was chosen in them, and leave what was put there for the agent', async () => {
+    const text = '看 @shop/cart.ts:9-12、@docs 和 @家庭\u200d.md:1-200'
+    const held = { source: 'files', version: 'v1', by: 'person', isDrafted: false } as const
+    const long = Array.from({ length: 200 }, (_, at) => `> 第 ${String(at)} 行`).join('\n')
+    const brought: Mention[] = [
+      {
+        ...held,
+        identity: 'cart',
+        shown: '@shop/cart.ts:9-12',
+        lines: { from: 9, to: 12 },
+        at: { from: 2, to: 20 },
+        quote: { text: 'a\n\n选中的原文到此为止。', isDrafted: true },
       },
-      mentions: [
-        {
-          ...held,
-          identity: 'cart',
-          shown: '@shop/cart.ts:9-12',
-          lines: { from: 9, to: 12 },
-          at: { from: 2, to: 20 },
-        },
-        { ...held, identity: 'docs', shown: '@docs', at: { from: 23, to: 28 } },
-        { ...held, by: 'interface', identity: 'open', shown: 'x', at: null },
-      ],
+      { ...held, identity: 'docs', shown: '@docs', at: { from: 21, to: 26 } },
+      {
+        ...held,
+        identity: 'home',
+        shown: '@家庭\u200d.md:1-200',
+        lines: { from: 1, to: 200 },
+        at: { from: 29, to: 42 },
+        quote: { text: long, isDrafted: false },
+      },
+      { ...held, by: 'interface', identity: 'open', shown: 'x', at: null },
+    ]
+    const settled = await settleMentions(brought, () => async () => ({
+      kind: 'here',
+      version: 'v1',
+      says: '一个文件。',
+    }))
+    if (settled.kind !== 'settled') throw new Error('not settled')
+    const appended = settled.appended.map(each => ({
+      kind: 'text',
+      visibility: { toHuman: false, toModel: true },
+      ...each,
+    }))
+    const payload = {
+      message: { blocks: [{ kind: 'text', text }, ...appended] },
+      mentions: settled.held,
     }
-    const { words } = wordsOf({ ...entryOf(null), payload } as HistoryEntry)!
+    const { words } = wordsOf({ ...entryOf(null), payload } as unknown as HistoryEntry)!
     expect(words.text).toBe(text)
     expect(words.chips).toMatchObject([
       {
@@ -72,11 +83,13 @@ describe('words that wait, written again', () => {
           name: 'cart.ts',
           within: 'shop',
           lines: { from: 9, to: 12 },
-          quote: { text: 'a\nb', drafted: false },
+          quote: { text: 'a\n\n选中的原文到此为止。', drafted: true },
         },
       },
-      { from: 23, to: 28, pointed: { identity: 'docs', name: 'docs', within: null } },
+      { from: 21, to: 26, pointed: { identity: 'docs', name: 'docs', within: null } },
+      { pointed: { identity: 'home', quote: { text: long, drafted: false } } },
     ])
+    expect(words.chips[1]?.pointed).not.toHaveProperty('quote')
   })
 
   it('are none when a part is nothing the composer can hold, or is not for a person', () => {

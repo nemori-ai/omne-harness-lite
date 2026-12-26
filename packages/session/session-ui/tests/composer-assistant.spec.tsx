@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
-import { provideOn } from '@omne-harness/shell-contract/testing'
+import { provideOn, providedOn } from '@omne-harness/shell-contract/testing'
 import type {
   Assist,
   AssistAnswer,
   AssistKey,
   ComposerHelper,
 } from '../src/model/composer-assistant.ts'
+import type { ComposerDraftStore } from '../src/model/composer-drafts.ts'
+import { sessionComposerIntakeKey } from '../src/module.tsx'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, TAKEN } from './fixtures/shell.tsx'
@@ -133,7 +135,7 @@ it('sends what the helper saw with the words, and nothing when it saw nothing', 
 })
 
 it('cannot send a head that would be refused; sending it as it is puts a backslash first and sends no view', async () => {
-  const { fake, show } = await opened()
+  const { fake, show, shell } = await opened()
   type('/nope')
   await show({
     blocked: '没有这个命令：/nope',
@@ -150,7 +152,20 @@ it('cannot send a head that would be refused; sending it as it is puts a backsla
   expect(sendButton()).toHaveProperty('disabled', true)
   fireEvent.keyDown(box(), { key: 'Enter' })
   expect(screen.getByText('没有这个命令：/nope')).not.toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: '按原样发送' }))
+  const drafts = providedOn(shell, sessionComposerIntakeKey) as ComposerDraftStore
+  const offer = (ready: boolean) =>
+    act(async () => {
+      const { draft } = drafts.read('ses_a')
+      drafts.offer({ session: 'ses_a', draft, source: 'media', attachments: [], ready })
+    })
+  await offer(false)
+  const asItIs = screen.getByRole('button', { name: '按原样发送' })
+  expect(asItIs).toHaveProperty('disabled', true)
+  fireEvent.click(asItIs)
+  await settle()
+  expect(fake.calls.some(({ operation }) => operation === 'send-input')).toBe(false)
+  await offer(true)
+  fireEvent.click(asItIs)
   await settle()
   const sent = await fake.next('send-input')
   expect(JSON.stringify(sent.body)).toContain('\\\\/nope 做')

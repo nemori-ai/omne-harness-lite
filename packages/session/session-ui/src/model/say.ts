@@ -39,7 +39,6 @@ const SENT_OR_NOT: Readonly<Record<InputStatus, Fate>> = {
   accepted: (open, _, said) => sent(open, said),
   unknown: () => UNKNOWN,
   refused: (_, input) => failed(input.notice?.text ?? NOT_SENT),
-  'not-committed': (_, input) => failed(input.notice?.text ?? NOT_SENT),
 }
 
 function fateIn(open: Open, said: Said): SayAnswer | null {

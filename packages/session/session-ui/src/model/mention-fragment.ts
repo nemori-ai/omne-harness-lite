@@ -36,8 +36,6 @@ export function placesAfter(places: readonly number[], text: string, next: strin
   })
 }
 
-const NAME = /^[\w./-]*/u
-
 /** Where it is once the text around it changed; what goes on with the name at its end is a part of it. */
 export function fragmentAfter(
   { from, to }: Fragment,
@@ -62,5 +60,5 @@ export function fragmentAfter(
 function goesOn(typed: string, name: string): number {
   let same = 0
   while (same < Math.min(typed.length, name.length) && typed[same] === name[same]) same += 1
-  return Math.max(same, NAME.exec(typed)?.[0].length ?? 0)
+  return same
 }

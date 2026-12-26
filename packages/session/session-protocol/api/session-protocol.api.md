@@ -2042,7 +2042,9 @@ export declare const sessionProtocol: {
         };
         readonly 'query-send-input': {
             readonly outcomes: {
-                readonly succeeded: import("@omne-harness/public-contract").Codec<{}>;
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly command?: boolean;
+                }>;
                 readonly 'not-committed': import("@omne-harness/public-contract").Codec<{}>;
                 readonly unknown: true;
                 readonly "basis-unavailable": true;

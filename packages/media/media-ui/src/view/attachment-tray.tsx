@@ -21,6 +21,7 @@ import {
   type Dropped,
   type OutsideDirectory,
   type Pointing,
+  type Writing,
 } from '../model/dropped-files.ts'
 import { documentType, pictureType } from '../model/document-types.ts'
 import {
@@ -174,11 +175,12 @@ function droppedIn(data: DataTransfer | null): readonly Dropped<File>[] {
   }))
 }
 
+type Late = Parameters<Pointing['point']>[1]
 type Said = Readonly<{ outside: readonly OutsideDirectory[]; said: string | null }>
 const NOTHING_SAID: Said = { outside: [], said: null }
 
 function useDrops(tray: AttachmentTray | null, props: AttachmentTrayProps) {
-  const { scope, session, pointing, pathOf } = props
+  const { scope, session, draft, pointing, pathOf } = props
   const here = { tenant: scope, session }
   const [saidIn, setSaid] = useState<ReadonlyMap<string, Said>>(new Map())
   const say = (to: string, next: (now: Said) => Partial<Said>): void =>
@@ -186,10 +188,9 @@ function useDrops(tray: AttachmentTray | null, props: AttachmentTrayProps) {
       const now = all.get(to) ?? NOTHING_SAID
       return new Map([...all, [to, { ...now, ...next(now) }]])
     })
-  const pointAt = (at: At, things: readonly unknown[], names: readonly string[] = []): void => {
-    const late = { ...at, names }
+  const pointAt = (late: Late, things: readonly unknown[]): void => {
     const done = things.length === 0 ? true : pointing?.()?.point(things as readonly never[], late)
-    say(at.session, () => ({ said: typeof done === 'string' ? done : null }))
+    say(late.session, () => ({ said: typeof done === 'string' ? done : null }))
   }
   const pick = ({ file, path }: Dropped<File>): PickedFile => pickedOf(file, path)
   const take = (all: readonly Known<File>[], at: At): void => {
@@ -198,9 +199,8 @@ function useDrops(tray: AttachmentTray | null, props: AttachmentTrayProps) {
     const things = all.flatMap(each => (each.kind === 'thing' ? [each] : []))
     const names = things.map(({ name }) => name)
     pointAt(
-      at,
+      { ...at, names },
       things.map(({ thing }) => thing),
-      names,
     )
   }
   const drop = (dropped: readonly Dropped<File>[]): void => {
@@ -219,12 +219,12 @@ function useDrops(tray: AttachmentTray | null, props: AttachmentTrayProps) {
     )
   }
   const attachDirectory = async (path: string): Promise<void> => {
-    const at = here
+    const writing = { ...here, draft }
     const now = pointing?.() ?? null
     if (now === null || !(await now.attach(path))) return
     say(session, ({ outside }) => ({ outside: outside.filter(each => each.path !== path) }))
-    const thing = await now.locate(path, at)
-    if (thing != null) pointAt(at, [thing])
+    const thing = await now.locate(path, writing)
+    if (thing != null) pointAt(writing, [thing])
   }
   return { drop, attachDirectory, ...(saidIn.get(session) ?? NOTHING_SAID) }
 }
@@ -418,6 +418,7 @@ function ScreenshotButton({
 type ChipProps = Readonly<{
   item: Attachment
   pointing: (() => Pointing | null) | undefined
+  writing: Writing
   onRemove: () => void
   onRetry: () => void
 }>
@@ -428,12 +429,13 @@ const isUnderWay = ({ kind }: Attachment['state']): boolean =>
 function PointInstead({
   item: { id, name, from },
   pointing,
-}: Readonly<{ item: Attachment; pointing: () => Pointing | null }>) {
+  writing,
+}: Readonly<{ item: Attachment; pointing: () => Pointing | null; writing: Writing }>) {
   const [isThere, find] = useState(false)
   const [said, say] = useState<string | null>(null)
   const locate = async (): Promise<unknown> => {
     const thing = await pointing()
-      ?.locate(from as never)
+      ?.locate(from as never, writing)
       .catch(() => null)
     find(thing != null)
     return thing ?? null
@@ -449,7 +451,9 @@ function PointInstead({
   const exchange = async (): Promise<void> => {
     const thing = await locate()
     const done =
-      thing === null ? '它现在不在挂着的工作区里' : pointing()?.exchange(id, thing as never)
+      thing === null
+        ? '它现在不在挂着的工作区里'
+        : pointing()?.exchange(id, thing as never, writing)
     say(typeof done === 'string' ? done : null)
   }
   return (
@@ -469,7 +473,7 @@ function PointInstead({
   )
 }
 
-function Chip({ item, pointing, onRemove, onRetry }: ChipProps) {
+function Chip({ item, pointing, writing, onRemove, onRetry }: ChipProps) {
   const { state } = item
   const retryable = state.kind === 'failed' && (state.ref !== undefined || state.again === true)
   return (
@@ -480,7 +484,7 @@ function Chip({ item, pointing, onRemove, onRetry }: ChipProps) {
       <span className="omne-media-chip-name">{item.name}</span>
       <ChipStatus item={item} />
       {item.from === undefined || pointing === undefined || isUnderWay(state) ? null : (
-        <PointInstead item={item} pointing={pointing} />
+        <PointInstead item={item} pointing={pointing} writing={writing} />
       )}
       {retryable ? (
         <IconButton type="button" size="icon-compact" label={`重试 ${item.name}`} onClick={onRetry}>
@@ -524,6 +528,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
                 key={item.id}
                 item={item}
                 pointing={props.pointing}
+                writing={{ tenant: props.scope, session: props.session, draft: props.draft }}
                 onRemove={() => {
                   tray?.remove(item.id)
                   picker.current?.focus()
