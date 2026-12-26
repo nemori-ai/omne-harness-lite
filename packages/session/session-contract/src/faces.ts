@@ -485,6 +485,8 @@ export type HistoryPage = Readonly<{
   next: string | null
   exhausted: boolean
   annotations: readonly HistoryEntry[]
+  /** Which session of the thread the first entry of the page was written in; absent for the first session. */
+  segment?: number
   from?: SessionId
 }>
 export type ModelViewBasis = Readonly<{ epoch: string; upper: string }>

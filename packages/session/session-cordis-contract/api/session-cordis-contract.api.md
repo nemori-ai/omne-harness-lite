@@ -731,552 +731,412 @@
 ## 声明文件 `adopted-request.d.ts`
 
 ```ts
-import type { Access } from '@omne-harness/legal-identity'
-import type { Adoption, DurableEvidence, SessionId } from '@omne-harness/session-contract'
+import type { Access } from '@omne-harness/legal-identity';
+import type { Adoption, DurableEvidence, SessionId } from '@omne-harness/session-contract';
 export type SessionAdoptedRequest = Readonly<{
-  order: string
-  execution: string
-  reference: string
-  fixed: DurableEvidence
-  coverage: DurableEvidence | null
-  schema: Adoption
-  record: unknown
-}>
-export type SessionAdoptedRequestRead =
-  | Readonly<{
-      kind: 'value'
-      value: SessionAdoptedRequest | null
-    }>
-  | Readonly<{
-      kind: 'denied'
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-      diagnostic: string
-    }>
+    order: string;
+    execution: string;
+    reference: string;
+    fixed: DurableEvidence;
+    coverage: DurableEvidence | null;
+    schema: Adoption;
+    record: unknown;
+}>;
+export type SessionAdoptedRequestRead = Readonly<{
+    kind: 'value';
+    value: SessionAdoptedRequest | null;
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export type SessionRequestChoice = Readonly<{
-  message: string
-  block: string
-  choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note' | 'heard-note'
-  mediaType: string | null
-}>
-export type SessionRequestChoicesRead =
-  | Readonly<{
-      kind: 'value'
-      value: readonly SessionRequestChoice[] | null
-    }>
-  | Readonly<{
-      kind: 'denied'
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-      diagnostic: string
-    }>
+    message: string;
+    block: string;
+    choice: 'original' | 'derived' | 'transcript' | 'slice-note' | 'media-note' | 'heard-note';
+    mediaType: string | null;
+}>;
+export type SessionRequestChoicesRead = Readonly<{
+    kind: 'value';
+    value: readonly SessionRequestChoice[] | null;
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export interface SessionAdoptedRequests<P> {
-  readAdoptedRequest(
-    input: Readonly<{
-      access: Access<P>
-      session: SessionId
-      reference?: string
-      inherited?: true
-    }>,
-  ): Promise<SessionAdoptedRequestRead>
-  readRequestChoices(
-    input: Readonly<{
-      access: Access<P>
-      session: SessionId
-      reference: string
-    }>,
-  ): Promise<SessionRequestChoicesRead>
+    readAdoptedRequest(input: Readonly<{
+        access: Access<P>;
+        session: SessionId;
+        reference?: string;
+        inherited?: true;
+    }>): Promise<SessionAdoptedRequestRead>;
+    readRequestChoices(input: Readonly<{
+        access: Access<P>;
+        session: SessionId;
+        reference: string;
+    }>): Promise<SessionRequestChoicesRead>;
 }
-export type SessionContentRead<T> =
-  | Readonly<{
-      kind: 'value'
-      value: T
-    }>
-  | Readonly<{
-      kind: 'denied'
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-      diagnostic: string
-    }>
+export type SessionContentRead<T> = Readonly<{
+    kind: 'value';
+    value: T;
+}> | Readonly<{
+    kind: 'denied';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export interface SessionRequestContents<P> {
-  keep(
-    input: Readonly<{
-      access: Access<P>
-      session: SessionId
-      text: string
-    }>,
-  ): Promise<SessionContentRead<string>>
-  read(
-    input: Readonly<{
-      access: Access<P>
-      session: SessionId
-      digest: string
-    }>,
-  ): Promise<SessionContentRead<string | null>>
+    keep(input: Readonly<{
+        access: Access<P>;
+        session: SessionId;
+        text: string;
+    }>): Promise<SessionContentRead<string>>;
+    read(input: Readonly<{
+        access: Access<P>;
+        session: SessionId;
+        digest: string;
+    }>): Promise<SessionContentRead<string | null>>;
 }
 ```
 
 ## 声明文件 `context-blocks.d.ts`
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
-import {
-  type ContextBlockKey,
-  type ProducerRef,
-  type SuppliedBlockDescriptor,
-} from '@omne-harness/runtime-context-contract'
-import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract'
-import { PointService, type ScopeOf } from './point-service.ts'
-export declare const SESSION_CONTEXT_BLOCKS_POINT = 'session.context-blocks'
-export declare const SESSION_BLOCK_BYTES = 8192
-export type SessionBlockWork = Pick<
-  WorkSnapshot,
-  'residents' | 'inherited' | 'contextScopes' | 'segment' | 'creation'
->
+import type { Context } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { type ContextBlockKey, type ProducerRef, type SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract';
+import type { SessionAccess, WorkSnapshot } from '@omne-harness/session-contract';
+import { PointService, type ScopeOf } from './point-service.ts';
+export declare const SESSION_CONTEXT_BLOCKS_POINT = "session.context-blocks";
+export declare const SESSION_BLOCK_BYTES = 8192;
+export type SessionBlockWork = Pick<WorkSnapshot, 'residents' | 'inherited' | 'contextScopes' | 'segment' | 'creation'>;
 export type BornSessionBlock = Readonly<{
-  key: ContextBlockKey
-  producer: ProducerRef
-  declaration: SuppliedBlockDescriptor<ContextBlockKey, unknown>
-}>
+    key: ContextBlockKey;
+    producer: ProducerRef;
+    declaration: SuppliedBlockDescriptor<ContextBlockKey, unknown>;
+}>;
 export type SessionContextBlock = Readonly<{
-  read(access: SessionAccess<unknown>, work: SessionBlockWork): Promise<unknown>
-  born?: BornSessionBlock
-}>
+    read(access: SessionAccess<unknown>, work: SessionBlockWork): Promise<unknown>;
+    born?: BornSessionBlock;
+}>;
 export type StandingSessionBlock = Readonly<{
-  key: ContextBlockKey
-  block: SessionContextBlock | 'conflict'
-}>
-export declare const SESSION_CONTEXT_BLOCKS_EXAMPLE =
-  '{"point":"session.context-blocks","key":"notes.focus","data":{"from":"focus"}}'
-export declare const SESSION_CONTEXT_BLOCKS_TRIAL =
-  'Publish it, keep a value under <from>/<session> in the port storage, then send words to that session: the model is told the block. Change the value and send again: one change is told.'
+    key: ContextBlockKey;
+    block: SessionContextBlock | 'conflict';
+}>;
+export declare const SESSION_CONTEXT_BLOCKS_EXAMPLE = "{\"point\":\"session.context-blocks\",\"key\":\"notes.focus\",\"data\":{\"from\":\"focus\"}}";
+export declare const SESSION_CONTEXT_BLOCKS_TRIAL = "Publish it, keep a value under <from>/<session> in the port storage, then send words to that session: the model is told the block. Change the value and send again: one change is told.";
 export declare class SessionContextBlocksService extends PointService {
-  static readonly provide = 'sessionContextBlocks'
-  constructor(ctx: Context, scopeOf: ScopeOf)
-  register(key: ContextBlockKey, block: SessionContextBlock): void
-  current(tenant: TenantId): readonly StandingSessionBlock[] | null
+    static readonly provide = "sessionContextBlocks";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(key: ContextBlockKey, block: SessionContextBlock): void;
+    current(tenant: TenantId): readonly StandingSessionBlock[] | null;
 }
-export declare const sessionContextBlocksKey = 'sessionContextBlocks'
+export declare const sessionContextBlocksKey = "sessionContextBlocks";
 ```
 
 ## 声明文件 `context-facts.d.ts`
 
 ```ts
-import type { TenantId } from '@omne-harness/legal-identity'
-import type { CommitRef, ContextBlockKey, ScopeRef } from '@omne-harness/runtime-context-contract'
-import type { SessionId } from '@omne-harness/session-contract'
-export type StepCommittedBlocks =
-  | Readonly<{
-      kind: 'known'
-      keys: readonly ContextBlockKey[]
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-    }>
-  | Readonly<{
-      kind: 'unknown'
-    }>
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { CommitRef, ContextBlockKey, ScopeRef } from '@omne-harness/runtime-context-contract';
+import type { SessionId } from '@omne-harness/session-contract';
+export type StepCommittedBlocks = Readonly<{
+    kind: 'known';
+    keys: readonly ContextBlockKey[];
+}> | Readonly<{
+    kind: 'unavailable';
+}> | Readonly<{
+    kind: 'unknown';
+}>;
 export interface SessionReplayFacts {
-  stepCommittedBlocks(scope: ScopeRef, through: CommitRef | null): Promise<StepCommittedBlocks>
+    stepCommittedBlocks(scope: ScopeRef, through: CommitRef | null): Promise<StepCommittedBlocks>;
 }
-export type SessionScopeLookupAnswer =
-  | Readonly<{
-      kind: 'known'
-      tenant: TenantId
-      session: SessionId
-      generation: string
-    }>
-  | Readonly<{
-      kind: 'unknown'
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-    }>
+export type SessionScopeLookupAnswer = Readonly<{
+    kind: 'known';
+    tenant: TenantId;
+    session: SessionId;
+    generation: string;
+}> | Readonly<{
+    kind: 'unknown';
+}> | Readonly<{
+    kind: 'unavailable';
+}>;
 export interface SessionScopeLookup {
-  lookup(scope: ScopeRef): Promise<SessionScopeLookupAnswer>
+    lookup(scope: ScopeRef): Promise<SessionScopeLookupAnswer>;
 }
 ```
 
 ## 声明文件 `cordis.d.ts`
 
 ```ts
-import { type Context, Service } from '@deepseek-ai/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
-import type {
-  DerivedAdmission,
-  DerivedInputKind,
-  SessionDerivedInputs,
-} from '@omne-harness/session-contract'
-import type {
-  AgentDrivePort,
-  SessionAdoptionSource,
-  SessionDelegatedTransactions,
-  SessionPrincipalBindingSource,
-  SessionScopeOwnerSource,
-  SessionWorkPrincipals,
-  DurableEvidence,
-  ScopeReleasePort,
-  SessionAccessCheck,
-  SessionCallControl,
-  SessionCallStates,
-  SessionCallerClass,
-  SessionClock,
-  SessionContextInput,
-  SessionDirectory,
-  SessionEvidenceBridge,
-  SessionFaces,
-  SessionId,
-  SessionIdentityBridge,
-  SessionIdleInput,
-  SessionInternalPrincipals,
-  SessionNotifier,
-  SessionRevision,
-  SessionTransactionPort,
-} from '@omne-harness/session-contract'
-import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts'
-import type { SessionExecutionLog } from './execution-log.ts'
-import type { SessionCursorSigning } from './cursor-signing.ts'
-import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts'
-import type { SessionContextBlocksService } from './context-blocks.ts'
-import type {
-  SessionBeforeIntakeService,
-  SessionInputSourcesService,
-  SessionUtteranceResolverService,
-} from './points.ts'
-import type { SessionMentionSourcesService } from './mention-sources.ts'
-export * from './history-search.ts'
+import { type Context, Service } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { DerivedAdmission, DerivedInputKind, SessionDerivedInputs } from '@omne-harness/session-contract';
+import type { AgentDrivePort, SessionAdoptionSource, SessionDelegatedTransactions, SessionPrincipalBindingSource, SessionScopeOwnerSource, SessionWorkPrincipals, DurableEvidence, ScopeReleasePort, SessionAccessCheck, SessionCallControl, SessionCallStates, SessionCallerClass, SessionClock, SessionContextInput, SessionDirectory, SessionEvidenceBridge, SessionFaces, SessionId, SessionIdentityBridge, SessionIdleInput, SessionInternalPrincipals, SessionNotifier, SessionRevision, SessionTransactionPort } from '@omne-harness/session-contract';
+import type { SessionAdoptedRequests, SessionRequestContents } from './adopted-request.ts';
+import type { SessionExecutionLog } from './execution-log.ts';
+import type { SessionCursorSigning } from './cursor-signing.ts';
+import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts';
+import type { SessionContextBlocksService } from './context-blocks.ts';
+import type { SessionBeforeIntakeService, SessionInputSourcesService, SessionUtteranceResolverService } from './points.ts';
+import type { SessionMentionSourcesService } from './mention-sources.ts';
+export * from './history-search.ts';
 export type SessionIntercept = Readonly<{
-  caller: SessionCallerClass
-}>
+    caller: SessionCallerClass;
+}>;
 export declare abstract class SessionService<P = unknown> extends Service<SessionIntercept> {
-  static readonly provide = 'session'
-  constructor(ctx: Context)
-  abstract readonly work: SessionFaces<P>['work']
-  abstract readonly management: SessionFaces<P>['management']
-  abstract readonly reconciliation: SessionFaces<P>['reconciliation']
-  abstract readonly history: SessionFaces<P>['history']
-  get directory(): SessionDirectory<P> | undefined
+    static readonly provide = "session";
+    constructor(ctx: Context);
+    abstract readonly work: SessionFaces<P>['work'];
+    abstract readonly management: SessionFaces<P>['management'];
+    abstract readonly reconciliation: SessionFaces<P>['reconciliation'];
+    abstract readonly history: SessionFaces<P>['history'];
+    get directory(): SessionDirectory<P> | undefined;
 }
-export declare const sessionKey = 'session'
-export declare abstract class SessionAccessCheckService<P = unknown>
-  extends Service
-  implements SessionAccessCheck<P>
-{
-  static readonly provide = 'sessionAccessCheck'
-  constructor(ctx: Context)
-  abstract readonly check: SessionAccessCheck<P>['check']
+export declare const sessionKey = "session";
+export declare abstract class SessionAccessCheckService<P = unknown> extends Service implements SessionAccessCheck<P> {
+    static readonly provide = "sessionAccessCheck";
+    constructor(ctx: Context);
+    abstract readonly check: SessionAccessCheck<P>['check'];
 }
-export declare const sessionAccessCheckKey = 'sessionAccessCheck'
-export declare abstract class SessionTransactionPortService<P = unknown>
-  extends Service
-  implements SessionTransactionPort<P>
-{
-  static readonly provide = 'sessionTransactions'
-  constructor(ctx: Context)
-  abstract readonly commit: SessionTransactionPort<P>['commit']
-  abstract readonly readWork: SessionTransactionPort<P>['readWork']
-  abstract readonly readCurrentScope: SessionTransactionPort<P>['readCurrentScope']
-  abstract readonly readCall: SessionTransactionPort<P>['readCall']
-  abstract readonly readInput: SessionTransactionPort<P>['readInput']
-  abstract readonly queryOperation: SessionTransactionPort<P>['queryOperation']
-  abstract readonly queryControlOperation: SessionTransactionPort<P>['queryControlOperation']
-  abstract readonly readModelSelection: SessionTransactionPort<P>['readModelSelection']
-  abstract readonly commitEntries: SessionTransactionPort<P>['commitEntries']
-  readonly commitLog?: NonNullable<SessionTransactionPort<P>['commitLog']>
-  abstract readonly history: SessionTransactionPort<P>['history']
-  abstract readonly pending: SessionTransactionPort<P>['pending']
-  readonly directory?: NonNullable<SessionTransactionPort<P>['directory']>
-  abstract readonly references: SessionTransactionPort<P>['references']
-  abstract readonly releasedScopes: SessionTransactionPort<P>['releasedScopes']
+export declare const sessionAccessCheckKey = "sessionAccessCheck";
+export declare abstract class SessionTransactionPortService<P = unknown> extends Service implements SessionTransactionPort<P> {
+    static readonly provide = "sessionTransactions";
+    constructor(ctx: Context);
+    abstract readonly commit: SessionTransactionPort<P>['commit'];
+    abstract readonly readWork: SessionTransactionPort<P>['readWork'];
+    abstract readonly readCurrentScope: SessionTransactionPort<P>['readCurrentScope'];
+    abstract readonly readCall: SessionTransactionPort<P>['readCall'];
+    abstract readonly readInput: SessionTransactionPort<P>['readInput'];
+    abstract readonly queryOperation: SessionTransactionPort<P>['queryOperation'];
+    abstract readonly queryControlOperation: SessionTransactionPort<P>['queryControlOperation'];
+    abstract readonly readModelSelection: SessionTransactionPort<P>['readModelSelection'];
+    abstract readonly commitEntries: SessionTransactionPort<P>['commitEntries'];
+    readonly commitLog?: NonNullable<SessionTransactionPort<P>['commitLog']>;
+    abstract readonly history: SessionTransactionPort<P>['history'];
+    abstract readonly pending: SessionTransactionPort<P>['pending'];
+    readonly directory?: NonNullable<SessionTransactionPort<P>['directory']>;
+    abstract readonly references: SessionTransactionPort<P>['references'];
+    abstract readonly releasedScopes: SessionTransactionPort<P>['releasedScopes'];
 }
-export declare const sessionTransactionsKey = 'sessionTransactions'
-export declare abstract class SessionInternalPrincipalsService<P = unknown>
-  extends Service
-  implements SessionInternalPrincipals<P>
-{
-  static readonly provide = 'sessionPrincipals'
-  constructor(ctx: Context)
-  abstract readonly coordinator: SessionInternalPrincipals<P>['coordinator']
-  abstract readonly maintainer: SessionInternalPrincipals<P>['maintainer']
+export declare const sessionTransactionsKey = "sessionTransactions";
+export declare abstract class SessionInternalPrincipalsService<P = unknown> extends Service implements SessionInternalPrincipals<P> {
+    static readonly provide = "sessionPrincipals";
+    constructor(ctx: Context);
+    abstract readonly coordinator: SessionInternalPrincipals<P>['coordinator'];
+    abstract readonly maintainer: SessionInternalPrincipals<P>['maintainer'];
 }
-export declare const sessionPrincipalsKey = 'sessionPrincipals'
-export declare abstract class SessionDelegatedTransactionsService<P = unknown>
-  extends Service
-  implements SessionDelegatedTransactions<P>
-{
-  static readonly provide = 'sessionDelegatedTransactions'
-  constructor(ctx: Context)
-  abstract readonly bind: SessionDelegatedTransactions<P>['bind']
+export declare const sessionPrincipalsKey = "sessionPrincipals";
+export declare abstract class SessionDelegatedTransactionsService<P = unknown> extends Service implements SessionDelegatedTransactions<P> {
+    static readonly provide = "sessionDelegatedTransactions";
+    constructor(ctx: Context);
+    abstract readonly bind: SessionDelegatedTransactions<P>['bind'];
 }
-export declare const sessionDelegatedTransactionsKey = 'sessionDelegatedTransactions'
-export declare abstract class SessionWorkPrincipalsService<P = unknown>
-  extends Service
-  implements SessionWorkPrincipals<P>
-{
-  static readonly provide = 'sessionWorkPrincipals'
-  constructor(ctx: Context)
-  abstract readonly forSession: SessionWorkPrincipals<P>['forSession']
+export declare const sessionDelegatedTransactionsKey = "sessionDelegatedTransactions";
+export declare abstract class SessionWorkPrincipalsService<P = unknown> extends Service implements SessionWorkPrincipals<P> {
+    static readonly provide = "sessionWorkPrincipals";
+    constructor(ctx: Context);
+    abstract readonly forSession: SessionWorkPrincipals<P>['forSession'];
 }
-export declare const sessionWorkPrincipalsKey = 'sessionWorkPrincipals'
-export declare abstract class SessionPrincipalBindingsService
-  extends Service
-  implements SessionPrincipalBindingSource
-{
-  static readonly provide = 'sessionPrincipalBindings'
-  constructor(ctx: Context)
-  abstract readonly read: SessionPrincipalBindingSource['read']
+export declare const sessionWorkPrincipalsKey = "sessionWorkPrincipals";
+export declare abstract class SessionPrincipalBindingsService extends Service implements SessionPrincipalBindingSource {
+    static readonly provide = "sessionPrincipalBindings";
+    constructor(ctx: Context);
+    abstract readonly read: SessionPrincipalBindingSource['read'];
 }
-export declare const sessionPrincipalBindingsKey = 'sessionPrincipalBindings'
-export declare abstract class SessionScopeOwnersService
-  extends Service
-  implements SessionScopeOwnerSource
-{
-  static readonly provide = 'sessionScopeOwners'
-  constructor(ctx: Context)
-  abstract readonly lookup: SessionScopeOwnerSource['lookup']
+export declare const sessionPrincipalBindingsKey = "sessionPrincipalBindings";
+export declare abstract class SessionScopeOwnersService extends Service implements SessionScopeOwnerSource {
+    static readonly provide = "sessionScopeOwners";
+    constructor(ctx: Context);
+    abstract readonly lookup: SessionScopeOwnerSource['lookup'];
 }
-export declare const sessionScopeOwnersKey = 'sessionScopeOwners'
-export declare abstract class SessionIdentityBridgeService<P = unknown>
-  extends Service
-  implements SessionIdentityBridge<P>
-{
-  static readonly provide = 'sessionIdentity'
-  constructor(ctx: Context)
-  abstract readonly prepare: SessionIdentityBridge<P>['prepare']
+export declare const sessionScopeOwnersKey = "sessionScopeOwners";
+export declare abstract class SessionIdentityBridgeService<P = unknown> extends Service implements SessionIdentityBridge<P> {
+    static readonly provide = "sessionIdentity";
+    constructor(ctx: Context);
+    abstract readonly prepare: SessionIdentityBridge<P>['prepare'];
 }
-export declare const sessionIdentityKey = 'sessionIdentity'
-export declare abstract class SessionEvidenceBridgeService<P = unknown>
-  extends Service
-  implements SessionEvidenceBridge<P>
-{
-  static readonly provide = 'sessionEvidence'
-  constructor(ctx: Context)
-  abstract readonly prepare: SessionEvidenceBridge<P>['prepare']
+export declare const sessionIdentityKey = "sessionIdentity";
+export declare abstract class SessionEvidenceBridgeService<P = unknown> extends Service implements SessionEvidenceBridge<P> {
+    static readonly provide = "sessionEvidence";
+    constructor(ctx: Context);
+    abstract readonly prepare: SessionEvidenceBridge<P>['prepare'];
 }
-export declare const sessionEvidenceKey = 'sessionEvidence'
+export declare const sessionEvidenceKey = "sessionEvidence";
 export declare abstract class SessionClockService extends Service implements SessionClock {
-  static readonly provide = 'sessionClock'
-  constructor(ctx: Context)
-  abstract readonly sample: SessionClock['sample']
-  abstract readonly waitUntil: SessionClock['waitUntil']
+    static readonly provide = "sessionClock";
+    constructor(ctx: Context);
+    abstract readonly sample: SessionClock['sample'];
+    abstract readonly waitUntil: SessionClock['waitUntil'];
 }
-export declare const sessionClockKey = 'sessionClock'
-export declare abstract class SessionIdleInputService<P = unknown>
-  extends Service
-  implements SessionIdleInput<P>
-{
-  static readonly provide = 'sessionIdleInput'
-  constructor(ctx: Context)
-  abstract readonly inspect: SessionIdleInput<P>['inspect']
-  abstract readonly prepare: SessionIdleInput<P>['prepare']
+export declare const sessionClockKey = "sessionClock";
+export declare abstract class SessionIdleInputService<P = unknown> extends Service implements SessionIdleInput<P> {
+    static readonly provide = "sessionIdleInput";
+    constructor(ctx: Context);
+    abstract readonly inspect: SessionIdleInput<P>['inspect'];
+    abstract readonly prepare: SessionIdleInput<P>['prepare'];
 }
-export declare const sessionIdleInputKey = 'sessionIdleInput'
-export declare abstract class SessionContextInputService<P = unknown>
-  extends Service
-  implements SessionContextInput<P>
-{
-  static readonly provide = 'sessionContextInput'
-  constructor(ctx: Context)
-  abstract readonly prepare: SessionContextInput<P>['prepare']
+export declare const sessionIdleInputKey = "sessionIdleInput";
+export declare abstract class SessionContextInputService<P = unknown> extends Service implements SessionContextInput<P> {
+    static readonly provide = "sessionContextInput";
+    constructor(ctx: Context);
+    abstract readonly prepare: SessionContextInput<P>['prepare'];
 }
-export declare const sessionContextInputKey = 'sessionContextInput'
+export declare const sessionContextInputKey = "sessionContextInput";
 export declare abstract class SessionNotifierService extends Service implements SessionNotifier {
-  static readonly provide = 'sessionNotifier'
-  constructor(ctx: Context)
-  abstract readonly committed: SessionNotifier['committed']
+    static readonly provide = "sessionNotifier";
+    constructor(ctx: Context);
+    abstract readonly committed: SessionNotifier['committed'];
 }
-export declare const sessionNotifierKey = 'sessionNotifier'
+export declare const sessionNotifierKey = "sessionNotifier";
 export declare abstract class AgentDrivePortService extends Service implements AgentDrivePort {
-  static readonly provide = 'sessionAgentDrive'
-  constructor(ctx: Context)
-  abstract readonly invoke: AgentDrivePort['invoke']
-  abstract readonly submit: AgentDrivePort['submit']
-  abstract readonly resume: AgentDrivePort['resume']
-  abstract readonly control: AgentDrivePort['control']
-  abstract readonly detach: AgentDrivePort['detach']
-  abstract readonly handOver: AgentDrivePort['handOver']
-  abstract readonly recordResult: AgentDrivePort['recordResult']
-  abstract readonly close: AgentDrivePort['close']
-  abstract readonly query: AgentDrivePort['query']
-  abstract readonly inspect: AgentDrivePort['inspect']
-  abstract readonly prewarm: AgentDrivePort['prewarm']
+    static readonly provide = "sessionAgentDrive";
+    constructor(ctx: Context);
+    abstract readonly invoke: AgentDrivePort['invoke'];
+    abstract readonly submit: AgentDrivePort['submit'];
+    abstract readonly resume: AgentDrivePort['resume'];
+    abstract readonly control: AgentDrivePort['control'];
+    abstract readonly detach: AgentDrivePort['detach'];
+    abstract readonly handOver: AgentDrivePort['handOver'];
+    abstract readonly recordResult: AgentDrivePort['recordResult'];
+    abstract readonly close: AgentDrivePort['close'];
+    abstract readonly query: AgentDrivePort['query'];
+    abstract readonly inspect: AgentDrivePort['inspect'];
+    abstract readonly prewarm: AgentDrivePort['prewarm'];
 }
-export declare const sessionAgentDriveKey = 'sessionAgentDrive'
+export declare const sessionAgentDriveKey = "sessionAgentDrive";
 export declare abstract class ScopeReleasePortService extends Service implements ScopeReleasePort {
-  static readonly provide = 'sessionScopeRelease'
-  constructor(ctx: Context)
-  abstract readonly release: ScopeReleasePort['release']
+    static readonly provide = "sessionScopeRelease";
+    constructor(ctx: Context);
+    abstract readonly release: ScopeReleasePort['release'];
 }
-export declare const sessionScopeReleaseKey = 'sessionScopeRelease'
-export declare abstract class SessionCallControlService
-  extends Service
-  implements SessionCallControl
-{
-  static readonly provide = 'sessionCallControl'
-  constructor(ctx: Context)
-  abstract readonly control: SessionCallControl['control']
+export declare const sessionScopeReleaseKey = "sessionScopeRelease";
+export declare abstract class SessionCallControlService extends Service implements SessionCallControl {
+    static readonly provide = "sessionCallControl";
+    constructor(ctx: Context);
+    abstract readonly control: SessionCallControl['control'];
 }
-export declare const sessionCallControlKey = 'sessionCallControl'
-export declare abstract class SessionCallStatesService
-  extends Service
-  implements SessionCallStates
-{
-  static readonly provide = 'sessionCallStates'
-  constructor(ctx: Context)
-  abstract readonly read: SessionCallStates['read']
+export declare const sessionCallControlKey = "sessionCallControl";
+export declare abstract class SessionCallStatesService extends Service implements SessionCallStates {
+    static readonly provide = "sessionCallStates";
+    constructor(ctx: Context);
+    abstract readonly read: SessionCallStates['read'];
 }
-export declare const sessionCallStatesKey = 'sessionCallStates'
+export declare const sessionCallStatesKey = "sessionCallStates";
 export type SessionTenantSource = Readonly<{
-  enumerate(): Promise<
-    | Readonly<{
-        ok: readonly TenantId[]
-      }>
-    | Readonly<{
+    enumerate(): Promise<Readonly<{
+        ok: readonly TenantId[];
+    }> | Readonly<{
         failure: Readonly<{
-          kind: 'unavailable' | 'denied'
-          diagnostic: string
-        }>
-      }>
-  >
-}>
-export declare abstract class SessionTenantSourceService
-  extends Service
-  implements SessionTenantSource
-{
-  static readonly provide = 'sessionTenants'
-  constructor(ctx: Context)
-  abstract readonly enumerate: SessionTenantSource['enumerate']
+            kind: 'unavailable' | 'denied';
+            diagnostic: string;
+        }>;
+    }>>;
+}>;
+export declare abstract class SessionTenantSourceService extends Service implements SessionTenantSource {
+    static readonly provide = "sessionTenants";
+    constructor(ctx: Context);
+    abstract readonly enumerate: SessionTenantSource['enumerate'];
 }
-export declare const sessionTenantsKey = 'sessionTenants'
-export declare abstract class SessionAdoptionSourceService<P = unknown>
-  extends Service
-  implements SessionAdoptionSource<P>
-{
-  static readonly provide = 'sessionAdoptionSource'
-  constructor(ctx: Context)
-  abstract readonly prepare: SessionAdoptionSource<P>['prepare']
-  readonly plan?: NonNullable<SessionAdoptionSource<P>['plan']>
+export declare const sessionTenantsKey = "sessionTenants";
+export declare abstract class SessionAdoptionSourceService<P = unknown> extends Service implements SessionAdoptionSource<P> {
+    static readonly provide = "sessionAdoptionSource";
+    constructor(ctx: Context);
+    abstract readonly prepare: SessionAdoptionSource<P>['prepare'];
+    readonly plan?: NonNullable<SessionAdoptionSource<P>['plan']>;
 }
-export declare const sessionAdoptionSourceKey = 'sessionAdoptionSource'
-export declare abstract class SessionReplayFactsService
-  extends Service
-  implements SessionReplayFacts
-{
-  static readonly provide = 'sessionReplayFacts'
-  constructor(ctx: Context)
-  abstract readonly stepCommittedBlocks: SessionReplayFacts['stepCommittedBlocks']
+export declare const sessionAdoptionSourceKey = "sessionAdoptionSource";
+export declare abstract class SessionReplayFactsService extends Service implements SessionReplayFacts {
+    static readonly provide = "sessionReplayFacts";
+    constructor(ctx: Context);
+    abstract readonly stepCommittedBlocks: SessionReplayFacts['stepCommittedBlocks'];
 }
-export declare const sessionReplayFactsKey = 'sessionReplayFacts'
-export declare abstract class SessionScopeLookupService
-  extends Service
-  implements SessionScopeLookup
-{
-  static readonly provide = 'sessionScopeLookup'
-  constructor(ctx: Context)
-  abstract readonly lookup: SessionScopeLookup['lookup']
+export declare const sessionReplayFactsKey = "sessionReplayFacts";
+export declare abstract class SessionScopeLookupService extends Service implements SessionScopeLookup {
+    static readonly provide = "sessionScopeLookup";
+    constructor(ctx: Context);
+    abstract readonly lookup: SessionScopeLookup['lookup'];
 }
-export declare const sessionScopeLookupKey = 'sessionScopeLookup'
-export declare abstract class SessionCursorSigningService
-  extends Service
-  implements SessionCursorSigning
-{
-  static readonly provide = 'sessionCursorSigning'
-  constructor(ctx: Context)
-  abstract readonly sign: SessionCursorSigning['sign']
-  abstract readonly verify: SessionCursorSigning['verify']
+export declare const sessionScopeLookupKey = "sessionScopeLookup";
+export declare abstract class SessionCursorSigningService extends Service implements SessionCursorSigning {
+    static readonly provide = "sessionCursorSigning";
+    constructor(ctx: Context);
+    abstract readonly sign: SessionCursorSigning['sign'];
+    abstract readonly verify: SessionCursorSigning['verify'];
 }
-export declare const sessionCursorSigningKey = 'sessionCursorSigning'
-export declare abstract class SessionAdoptedRequestsService<P = unknown>
-  extends Service
-  implements SessionAdoptedRequests<P>
-{
-  static readonly provide = 'sessionAdoptedRequests'
-  constructor(ctx: Context)
-  abstract readonly readAdoptedRequest: SessionAdoptedRequests<P>['readAdoptedRequest']
-  abstract readonly readRequestChoices: SessionAdoptedRequests<P>['readRequestChoices']
+export declare const sessionCursorSigningKey = "sessionCursorSigning";
+export declare abstract class SessionAdoptedRequestsService<P = unknown> extends Service implements SessionAdoptedRequests<P> {
+    static readonly provide = "sessionAdoptedRequests";
+    constructor(ctx: Context);
+    abstract readonly readAdoptedRequest: SessionAdoptedRequests<P>['readAdoptedRequest'];
+    abstract readonly readRequestChoices: SessionAdoptedRequests<P>['readRequestChoices'];
 }
-export declare const sessionAdoptedRequestsKey = 'sessionAdoptedRequests'
-export declare abstract class SessionRequestContentsService<P = unknown>
-  extends Service
-  implements SessionRequestContents<P>
-{
-  static readonly provide = 'sessionRequestContents'
-  constructor(ctx: Context)
-  abstract readonly keep: SessionRequestContents<P>['keep']
-  abstract readonly read: SessionRequestContents<P>['read']
+export declare const sessionAdoptedRequestsKey = "sessionAdoptedRequests";
+export declare abstract class SessionRequestContentsService<P = unknown> extends Service implements SessionRequestContents<P> {
+    static readonly provide = "sessionRequestContents";
+    constructor(ctx: Context);
+    abstract readonly keep: SessionRequestContents<P>['keep'];
+    abstract readonly read: SessionRequestContents<P>['read'];
 }
-export declare const sessionRequestContentsKey = 'sessionRequestContents'
-export declare abstract class SessionExecutionLogService
-  extends Service
-  implements SessionExecutionLog
-{
-  static readonly provide = 'sessionExecutionLog'
-  constructor(ctx: Context)
-  abstract readonly openTenant: SessionExecutionLog['openTenant']
-  abstract readonly unsettled: SessionExecutionLog['unsettled']
+export declare const sessionRequestContentsKey = "sessionRequestContents";
+export declare abstract class SessionExecutionLogService extends Service implements SessionExecutionLog {
+    static readonly provide = "sessionExecutionLog";
+    constructor(ctx: Context);
+    abstract readonly openTenant: SessionExecutionLog['openTenant'];
+    abstract readonly unsettled: SessionExecutionLog['unsettled'];
 }
-export declare const sessionExecutionLogKey = 'sessionExecutionLog'
-export * from './points.ts'
-export * from './mention-sources.ts'
-export * from './context-blocks.ts'
-export * from './listed-work.ts'
-export declare abstract class SessionDerivedInputsService
-  extends Service
-  implements SessionDerivedInputs
-{
-  static readonly provide = 'sessionDerivedInputs'
-  constructor(ctx: Context)
-  abstract admission(kind: DerivedInputKind): DerivedAdmission | null
+export declare const sessionExecutionLogKey = "sessionExecutionLog";
+export * from './points.ts';
+export * from './mention-sources.ts';
+export * from './context-blocks.ts';
+export * from './listed-work.ts';
+export declare abstract class SessionDerivedInputsService extends Service implements SessionDerivedInputs {
+    static readonly provide = "sessionDerivedInputs";
+    constructor(ctx: Context);
+    abstract admission(kind: DerivedInputKind): DerivedAdmission | null;
 }
-export declare const sessionDerivedInputsKey = 'sessionDerivedInputs'
+export declare const sessionDerivedInputsKey = "sessionDerivedInputs";
 declare module '@deepseek-ai/cordis' {
-  interface Context {
-    session: SessionService<unknown>
-    sessionInputSources: SessionInputSourcesService
-    sessionBeforeIntake: SessionBeforeIntakeService
-    sessionContextBlocks: SessionContextBlocksService
-    sessionUtteranceResolver: SessionUtteranceResolverService
-    sessionMentionSources: SessionMentionSourcesService
-    sessionDerivedInputs: SessionDerivedInputsService
-    sessionAccessCheck: SessionAccessCheckService<unknown>
-    sessionTransactions: SessionTransactionPortService<unknown>
-    sessionPrincipals: SessionInternalPrincipalsService<unknown>
-    sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>
-    sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>
-    sessionPrincipalBindings: SessionPrincipalBindingsService
-    sessionScopeOwners: SessionScopeOwnersService
-    sessionIdentity: SessionIdentityBridgeService<unknown>
-    sessionEvidence: SessionEvidenceBridgeService<unknown>
-    sessionClock: SessionClockService
-    sessionIdleInput: SessionIdleInputService<unknown>
-    sessionContextInput: SessionContextInputService<unknown>
-    sessionNotifier: SessionNotifierService
-    sessionAgentDrive: AgentDrivePortService
-    sessionScopeRelease: ScopeReleasePortService
-    sessionCallControl: SessionCallControlService
-    sessionCallStates: SessionCallStatesService
-    sessionTenants: SessionTenantSourceService
-    sessionAdoptionSource: SessionAdoptionSourceService<unknown>
-    sessionCursorSigning: SessionCursorSigningService
-    sessionReplayFacts: SessionReplayFactsService
-    sessionScopeLookup: SessionScopeLookupService
-    sessionAdoptedRequests: SessionAdoptedRequestsService<unknown>
-    sessionRequestContents: SessionRequestContentsService<unknown>
-    sessionExecutionLog: SessionExecutionLogService
-  }
-  interface Events {
-    'session-cordis-contract/committed'(
-      tenant: TenantId,
-      session: SessionId,
-      revision: SessionRevision,
-      source: DurableEvidence,
-      kinds: readonly string[],
-    ): void
-  }
+    interface Context {
+        session: SessionService<unknown>;
+        sessionInputSources: SessionInputSourcesService;
+        sessionBeforeIntake: SessionBeforeIntakeService;
+        sessionContextBlocks: SessionContextBlocksService;
+        sessionUtteranceResolver: SessionUtteranceResolverService;
+        sessionMentionSources: SessionMentionSourcesService;
+        sessionDerivedInputs: SessionDerivedInputsService;
+        sessionAccessCheck: SessionAccessCheckService<unknown>;
+        sessionTransactions: SessionTransactionPortService<unknown>;
+        sessionPrincipals: SessionInternalPrincipalsService<unknown>;
+        sessionDelegatedTransactions: SessionDelegatedTransactionsService<unknown>;
+        sessionWorkPrincipals: SessionWorkPrincipalsService<unknown>;
+        sessionPrincipalBindings: SessionPrincipalBindingsService;
+        sessionScopeOwners: SessionScopeOwnersService;
+        sessionIdentity: SessionIdentityBridgeService<unknown>;
+        sessionEvidence: SessionEvidenceBridgeService<unknown>;
+        sessionClock: SessionClockService;
+        sessionIdleInput: SessionIdleInputService<unknown>;
+        sessionContextInput: SessionContextInputService<unknown>;
+        sessionNotifier: SessionNotifierService;
+        sessionAgentDrive: AgentDrivePortService;
+        sessionScopeRelease: ScopeReleasePortService;
+        sessionCallControl: SessionCallControlService;
+        sessionCallStates: SessionCallStatesService;
+        sessionTenants: SessionTenantSourceService;
+        sessionAdoptionSource: SessionAdoptionSourceService<unknown>;
+        sessionCursorSigning: SessionCursorSigningService;
+        sessionReplayFacts: SessionReplayFactsService;
+        sessionScopeLookup: SessionScopeLookupService;
+        sessionAdoptedRequests: SessionAdoptedRequestsService<unknown>;
+        sessionRequestContents: SessionRequestContentsService<unknown>;
+        sessionExecutionLog: SessionExecutionLogService;
+    }
+    interface Events {
+        'session-cordis-contract/committed'(tenant: TenantId, session: SessionId, revision: SessionRevision, source: DurableEvidence, kinds: readonly string[]): void;
+    }
 }
 ```
 
@@ -1284,387 +1144,311 @@ declare module '@deepseek-ai/cordis' {
 
 ```ts
 export type SessionCursorSignature = Readonly<{
-  keyId: string
-  signature: Uint8Array
-}>
-export type SessionCursorSignResult =
-  | Readonly<{
-      kind: 'signed'
-      value: SessionCursorSignature
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-    }>
-export type SessionCursorVerifyResult =
-  | Readonly<{
-      kind: 'valid'
-    }>
-  | Readonly<{
-      kind: 'invalid'
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-    }>
+    keyId: string;
+    signature: Uint8Array;
+}>;
+export type SessionCursorSignResult = Readonly<{
+    kind: 'signed';
+    value: SessionCursorSignature;
+}> | Readonly<{
+    kind: 'unavailable';
+}>;
+export type SessionCursorVerifyResult = Readonly<{
+    kind: 'valid';
+}> | Readonly<{
+    kind: 'invalid';
+}> | Readonly<{
+    kind: 'unavailable';
+}>;
 export interface SessionCursorSigning {
-  sign(payload: Uint8Array): Promise<SessionCursorSignResult>
-  verify(
-    input: Readonly<{
-      payload: Uint8Array
-      signature: SessionCursorSignature
-    }>,
-  ): Promise<SessionCursorVerifyResult>
+    sign(payload: Uint8Array): Promise<SessionCursorSignResult>;
+    verify(input: Readonly<{
+        payload: Uint8Array;
+        signature: SessionCursorSignature;
+    }>): Promise<SessionCursorVerifyResult>;
 }
 ```
 
 ## 声明文件 `execution-log.d.ts`
 
 ```ts
-import type { TenantId } from '@omne-harness/legal-identity'
-export type SessionExecutionLogOpened =
-  | Readonly<{
-      kind: 'opened'
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-      diagnostic: string
-    }>
-export type SessionExecutionLogUnsettled =
-  | Readonly<{
-      kind: 'read'
-      executions: readonly string[]
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-      diagnostic: string
-    }>
+import type { TenantId } from '@omne-harness/legal-identity';
+export type SessionExecutionLogOpened = Readonly<{
+    kind: 'opened';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type SessionExecutionLogUnsettled = Readonly<{
+    kind: 'read';
+    executions: readonly string[];
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export interface SessionExecutionLog {
-  openTenant(tenant: TenantId): Promise<SessionExecutionLogOpened>
-  unsettled(tenant: TenantId, session: string): Promise<SessionExecutionLogUnsettled>
+    openTenant(tenant: TenantId): Promise<SessionExecutionLogOpened>;
+    unsettled(tenant: TenantId, session: string): Promise<SessionExecutionLogUnsettled>;
 }
 ```
 
 ## 声明文件 `history-search.d.ts`
 
 ```ts
-import { type Context, Service } from '@deepseek-ai/cordis'
-import type {
-  HistoryIndex,
-  HistoryLogReader,
-  HistorySearch,
-  SearchCursorSeal,
-} from '@omne-harness/session-search'
+import { type Context, Service } from '@deepseek-ai/cordis';
+import type { HistoryIndex, HistoryLogReader, HistorySearch, SearchCursorSeal } from '@omne-harness/session-search';
 export declare abstract class SessionHistoryIndexService extends Service {
-  static readonly provide = 'sessionHistoryIndex'
-  constructor(ctx: Context)
-  abstract readonly index: HistoryIndex
+    static readonly provide = "sessionHistoryIndex";
+    constructor(ctx: Context);
+    abstract readonly index: HistoryIndex;
 }
-export declare const sessionHistoryIndexKey = 'sessionHistoryIndex'
+export declare const sessionHistoryIndexKey = "sessionHistoryIndex";
 export declare abstract class SessionHistoryLogService extends Service {
-  static readonly provide = 'sessionHistoryLog'
-  constructor(ctx: Context)
-  abstract readonly log: HistoryLogReader
+    static readonly provide = "sessionHistoryLog";
+    constructor(ctx: Context);
+    abstract readonly log: HistoryLogReader;
 }
-export declare const sessionHistoryLogKey = 'sessionHistoryLog'
+export declare const sessionHistoryLogKey = "sessionHistoryLog";
 export declare abstract class SessionSearchCursorsService extends Service {
-  static readonly provide = 'sessionSearchCursors'
-  constructor(ctx: Context)
-  abstract readonly seal: SearchCursorSeal
+    static readonly provide = "sessionSearchCursors";
+    constructor(ctx: Context);
+    abstract readonly seal: SearchCursorSeal;
 }
-export declare const sessionSearchCursorsKey = 'sessionSearchCursors'
-export declare abstract class SessionSearchService<P = unknown>
-  extends Service
-  implements HistorySearch<P>
-{
-  static readonly provide = 'sessionSearch'
-  constructor(ctx: Context)
-  abstract readonly search: HistorySearch<P>['search']
+export declare const sessionSearchCursorsKey = "sessionSearchCursors";
+export declare abstract class SessionSearchService<P = unknown> extends Service implements HistorySearch<P> {
+    static readonly provide = "sessionSearch";
+    constructor(ctx: Context);
+    abstract readonly search: HistorySearch<P>['search'];
 }
-export declare const sessionSearchKey = 'sessionSearch'
+export declare const sessionSearchKey = "sessionSearch";
 declare module '@deepseek-ai/cordis' {
-  interface Context {
-    sessionHistoryIndex: SessionHistoryIndexService
-    sessionHistoryLog: SessionHistoryLogService
-    sessionSearchCursors: SessionSearchCursorsService
-    sessionSearch: SessionSearchService<unknown>
-  }
+    interface Context {
+        sessionHistoryIndex: SessionHistoryIndexService;
+        sessionHistoryLog: SessionHistoryLogService;
+        sessionSearchCursors: SessionSearchCursorsService;
+        sessionSearch: SessionSearchService<unknown>;
+    }
 }
 ```
 
 ## 声明文件 `index.d.ts`
 
 ```ts
-export type * from '@omne-harness/session-contract'
-export type * from './cursor-signing.ts'
-export type * from './context-facts.ts'
-export type * from './adopted-request.ts'
-export type * from './execution-log.ts'
+export type * from '@omne-harness/session-contract';
+export type * from './cursor-signing.ts';
+export type * from './context-facts.ts';
+export type * from './adopted-request.ts';
+export type * from './execution-log.ts';
 ```
 
 ## 声明文件 `listed-work.d.ts`
 
 ```ts
-import type {
-  ContextBlockKey,
-  StaticContribution,
-  SupplyAnswer,
-} from '@omne-harness/runtime-context-contract'
-import type { TenantId } from '@omne-harness/legal-identity'
-import { z } from 'zod'
-export declare const listedWorkSchema: z.ZodReadonly<
-  z.ZodArray<
-    z.ZodReadonly<
-      z.ZodObject<
-        {
-          line: z.ZodString
-          says: z.ZodNullable<z.ZodString>
-        },
-        z.core.$strict
-      >
-    >
-  >
->
-export type ListedWork = z.infer<typeof listedWorkSchema>
-export declare const DRIVEN_WORK_NEED = 'session.driven-work'
+import type { ContextBlockKey, StaticContribution, SupplyAnswer } from '@omne-harness/runtime-context-contract';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { z } from 'zod';
+export declare const listedWorkSchema: z.ZodReadonly<z.ZodArray<z.ZodReadonly<z.ZodObject<{
+    line: z.ZodString;
+    says: z.ZodNullable<z.ZodString>;
+}, z.core.$strict>>>>;
+export type ListedWork = z.infer<typeof listedWorkSchema>;
+export declare const DRIVEN_WORK_NEED = "session.driven-work";
 export type ListedWorkSource = Readonly<{
-  key: ContextBlockKey
-  need: string
-  purpose: string
-  read(tenant: TenantId): Promise<SupplyAnswer<ListedWork>>
-}>
-export declare function listedWorkContribution(source: ListedWorkSource): StaticContribution
+    key: ContextBlockKey;
+    need: string;
+    purpose: string;
+    read(tenant: TenantId): Promise<SupplyAnswer<ListedWork>>;
+}>;
+export declare function listedWorkContribution(source: ListedWorkSource): StaticContribution;
 ```
 
 ## 声明文件 `mention-sources.d.ts`
 
 ```ts
-import type { Context } from '@deepseek-ai/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
-import type {
-  CheckMention,
-  Mention,
-  MentionChecks,
-  SessionAccess,
-  SessionId,
-} from '@omne-harness/session-contract'
-import { PointService, type ScopeOf } from './point-service.ts'
-export declare const SESSION_MENTION_SOURCES_POINT = 'session.mention-sources'
-export declare const MENTION_SAYS_MOST = 16000
+import type { Context } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { CheckMention, Mention, MentionChecks, SessionAccess, SessionId } from '@omne-harness/session-contract';
+import { PointService, type ScopeOf } from './point-service.ts';
+export declare const SESSION_MENTION_SOURCES_POINT = "session.mention-sources";
+export declare const MENTION_SAYS_MOST = 16000;
 export type MentionRoot = Readonly<{
-  workspace: string
-  instance: string
-  name: string
-  directory: string
-  within: string | null
-  isMain: boolean
-  isWritable: boolean
-}>
+    workspace: string;
+    instance: string;
+    name: string;
+    directory: string;
+    within: string | null;
+    isMain: boolean;
+    isWritable: boolean;
+}>;
 export type MentionGiven<P = unknown> = Readonly<{
-  principal: P
-  tenant: TenantId
-  session: SessionId
-  roots: readonly MentionRoot[]
-  signal: AbortSignal
-}>
-export type FoundMention =
-  | Readonly<{
-      kind: 'here'
-      version: string | null
-      isChanged: boolean
-      isUnsure?: boolean
-      lines?: number
-    }>
-  | Readonly<{
-      kind: 'gone'
-      movedTo?: string
-    }>
-  | Readonly<{
-      kind: 'unavailable'
-      diagnostic: string
-    }>
+    principal: P;
+    tenant: TenantId;
+    session: SessionId;
+    roots: readonly MentionRoot[];
+    signal: AbortSignal;
+}>;
+export type FoundMention = Readonly<{
+    kind: 'here';
+    version: string | null;
+    isChanged: boolean;
+    isUnsure?: boolean;
+    lines?: number;
+}> | Readonly<{
+    kind: 'gone';
+    movedTo?: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
 export type MentionSource<P = unknown> = Readonly<{
-  title: string
-  icon: string
-  check(given: MentionGiven<P>, mention: Mention): Promise<FoundMention>
-  write(
-    given: MentionGiven<P>,
-    mention: Mention,
-    found: Extract<
-      FoundMention,
-      {
-        kind: 'here'
-      }
-    >,
-  ): string | Promise<string>
-  find?(given: MentionGiven<P>, asked: unknown): Promise<unknown>
-  locate?(given: MentionGiven<P>, path: string): Promise<unknown>
-}>
+    title: string;
+    icon: string;
+    check(given: MentionGiven<P>, mention: Mention): Promise<FoundMention>;
+    write(given: MentionGiven<P>, mention: Mention, found: Extract<FoundMention, {
+        kind: 'here';
+    }>): string | Promise<string>;
+    find?(given: MentionGiven<P>, asked: unknown): Promise<unknown>;
+    locate?(given: MentionGiven<P>, path: string): Promise<unknown>;
+}>;
 export type MentionHost = Readonly<{
-  given(
-    access: SessionAccess<unknown>,
-    signal: AbortSignal,
-  ): Promise<
-    | MentionGiven
-    | Readonly<{
-        unavailable: string
-      }>
-  >
-}>
-export declare class SessionMentionSourcesService
-  extends PointService
-  implements MentionChecks<unknown>
-{
-  static readonly provide = 'sessionMentionSources'
-  private host
-  constructor(ctx: Context, scopeOf: ScopeOf)
-  workFor(host: MentionHost): void
-  register(name: string, source: MentionSource): void
-  open(access: SessionAccess<unknown>, signal: AbortSignal): CheckMention
-  private source
+    given(access: SessionAccess<unknown>, signal: AbortSignal): Promise<MentionGiven | Readonly<{
+        unavailable: string;
+    }>>;
+}>;
+export declare class SessionMentionSourcesService extends PointService implements MentionChecks<unknown> {
+    static readonly provide = "sessionMentionSources";
+    private host;
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    workFor(host: MentionHost): void;
+    register(name: string, source: MentionSource): void;
+    open(access: SessionAccess<unknown>, signal: AbortSignal): CheckMention;
+    private source;
 }
-export declare const sessionMentionSourcesKey = 'sessionMentionSources'
+export declare const sessionMentionSourcesKey = "sessionMentionSources";
 ```
 
 ## 声明文件 `point-service.d.ts`
 
 ```ts
-import { Service, type Context } from '@deepseek-ai/cordis'
-import { type Contract, type Scope } from '@omne-harness/dynamis'
-import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
-export type ScopeOf = (tenant: TenantId) => Scope
+import { Service, type Context } from '@deepseek-ai/cordis';
+import { type Contract, type Scope } from '@omne-harness/dynamis';
+import { type DynamisService } from '@omne-harness/dynamis-cordis/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+export type ScopeOf = (tenant: TenantId) => Scope;
 export declare abstract class PointService extends Service {
-  protected readonly tree: DynamisService
-  protected readonly scopeOf: ScopeOf
-  protected constructor(ctx: Context, provide: string, contract: Contract, scopeOf: ScopeOf)
-  protected putItem(point: string, key: string, item: object): void
+    protected readonly tree: DynamisService;
+    protected readonly scopeOf: ScopeOf;
+    protected constructor(ctx: Context, provide: string, contract: Contract, scopeOf: ScopeOf);
+    protected putItem(point: string, key: string, item: object): void;
 }
 ```
 
 ## 声明文件 `points.d.ts`
 
 ```ts
-import type { Context, Plugin } from '@deepseek-ai/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
-import {
-  type InputSourceDeclaration,
-  type InputSourceLookup,
-  type InputSourceName,
-  type InputSources,
-  type IntakeProcessor,
-  type UtteranceResolver,
-} from '@omne-harness/session-contract'
-import { PointService, type ScopeOf } from './point-service.ts'
-export type { ScopeOf } from './point-service.ts'
-export declare const SESSION_INPUT_SOURCES_POINT = 'session.input-sources'
-export declare const SESSION_BEFORE_INTAKE_POINT = 'session.before-intake'
-export declare const SESSION_UTTERANCE_RESOLVER_POINT = 'session.utterance-resolver'
+import type { Context, Plugin } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import { type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSources, type IntakeProcessor, type UtteranceResolver } from '@omne-harness/session-contract';
+import { PointService, type ScopeOf } from './point-service.ts';
+export type { ScopeOf } from './point-service.ts';
+export declare const SESSION_INPUT_SOURCES_POINT = "session.input-sources";
+export declare const SESSION_BEFORE_INTAKE_POINT = "session.before-intake";
+export declare const SESSION_UTTERANCE_RESOLVER_POINT = "session.utterance-resolver";
 export declare class SessionInputSourcesService extends PointService implements InputSources {
-  static readonly provide = 'sessionInputSources'
-  constructor(ctx: Context, scopeOf: ScopeOf)
-  register(declaration: InputSourceDeclaration): void
-  lookup(name: InputSourceName, tenant: TenantId): InputSourceLookup
-  official(name: InputSourceName): InputSourceLookup
-  private read
+    static readonly provide = "sessionInputSources";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(declaration: InputSourceDeclaration): void;
+    lookup(name: InputSourceName, tenant: TenantId): InputSourceLookup;
+    official(name: InputSourceName): InputSourceLookup;
+    private read;
 }
-export declare const sessionInputSourcesKey = 'sessionInputSources'
+export declare const sessionInputSourcesKey = "sessionInputSources";
 export declare class SessionBeforeIntakeService extends PointService {
-  static readonly provide = 'sessionBeforeIntake'
-  constructor(ctx: Context, scopeOf: ScopeOf)
-  register(processor: IntakeProcessor<unknown>): void
-  current(tenant: TenantId): readonly IntakeProcessor<unknown>[] | null
+    static readonly provide = "sessionBeforeIntake";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(processor: IntakeProcessor<unknown>): void;
+    current(tenant: TenantId): readonly IntakeProcessor<unknown>[] | null;
 }
-export declare const sessionBeforeIntakeKey = 'sessionBeforeIntake'
+export declare const sessionBeforeIntakeKey = "sessionBeforeIntake";
 export declare class SessionUtteranceResolverService extends PointService {
-  static readonly provide = 'sessionUtteranceResolver'
-  constructor(ctx: Context, scopeOf: ScopeOf)
-  register(resolver: UtteranceResolver<unknown>): void
-  current(tenant: TenantId): UtteranceResolver<unknown> | null
+    static readonly provide = "sessionUtteranceResolver";
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    register(resolver: UtteranceResolver<unknown>): void;
+    current(tenant: TenantId): UtteranceResolver<unknown> | null;
 }
-export declare const sessionUtteranceResolverKey = 'sessionUtteranceResolver'
+export declare const sessionUtteranceResolverKey = "sessionUtteranceResolver";
 export type SessionPointsConfiguration = Readonly<{
-  scopeOf: ScopeOf
-}>
-export declare const sessionInputSourcesPlugin: Plugin.Object
-export declare const sessionBeforeIntakePlugin: Plugin.Object
+    scopeOf: ScopeOf;
+}>;
+export declare const sessionInputSourcesPlugin: Plugin.Object;
+export declare const sessionBeforeIntakePlugin: Plugin.Object;
 ```
 
 ## 声明文件 `testing.d.ts`
 
 ```ts
-import { type TenantId } from '@omne-harness/legal-identity'
-import type {
-  SessionId,
-  SessionPrincipalBindingSource,
-  SessionWorkPrincipals,
-} from '@omne-harness/session-contract'
-import { type ConformanceCase } from '@omne-harness/session-contract/testing'
-import type { SessionCursorSigning } from './cursor-signing.ts'
+import { type TenantId } from '@omne-harness/legal-identity';
+import type { SessionId, SessionPrincipalBindingSource, SessionWorkPrincipals } from '@omne-harness/session-contract';
+import { type ConformanceCase } from '@omne-harness/session-contract/testing';
+import type { SessionCursorSigning } from './cursor-signing.ts';
 export interface FixedSessionCursorSigningControls {
-  rotate(): void
-  setUnavailable(unavailable: boolean): void
-  unload(): void
+    rotate(): void;
+    setUnavailable(unavailable: boolean): void;
+    unload(): void;
 }
 export interface FixedSessionCursorSigning extends SessionCursorSigning {
-  readonly durability: 'none'
-  readonly controls: FixedSessionCursorSigningControls
+    readonly durability: 'none';
+    readonly controls: FixedSessionCursorSigningControls;
 }
-export declare function createFixedSessionCursorSigning(): FixedSessionCursorSigning
+export declare function createFixedSessionCursorSigning(): FixedSessionCursorSigning;
 export interface SessionCursorSigningFixture {
-  readonly signing: SessionCursorSigning
-  readonly controls: FixedSessionCursorSigningControls
+    readonly signing: SessionCursorSigning;
+    readonly controls: FixedSessionCursorSigningControls;
 }
-export declare function sessionCursorSigningConformance(): readonly ConformanceCase<SessionCursorSigningFixture>[]
-type BindingRead = Awaited<ReturnType<SessionPrincipalBindingSource['read']>>
-type WorkRequest = Parameters<SessionWorkPrincipals<unknown>['forSession']>[0]
+export declare function sessionCursorSigningConformance(): readonly ConformanceCase<SessionCursorSigningFixture>[];
+type BindingRead = Awaited<ReturnType<SessionPrincipalBindingSource['read']>>;
+type WorkRequest = Parameters<SessionWorkPrincipals<unknown>['forSession']>[0];
 type SessionRef = Readonly<{
-  tenant: TenantId
-  session: SessionId
-}>
-export type SessionPrincipalBindingsScript =
-  | BindingRead
-  | Readonly<{
-      kind: 'throw'
-      error: unknown
-    }>
+    tenant: TenantId;
+    session: SessionId;
+}>;
+export type SessionPrincipalBindingsScript = BindingRead | Readonly<{
+    kind: 'throw';
+    error: unknown;
+}>;
 export interface MemorySessionPrincipalBindings extends SessionPrincipalBindingSource {
-  readonly durability: 'none'
-  readonly controls: Readonly<{
-    bind(tenant: TenantId, session: SessionId): void
-    answerNext(script: SessionPrincipalBindingsScript): void
-    asked(): readonly SessionRef[]
-  }>
+    readonly durability: 'none';
+    readonly controls: Readonly<{
+        bind(tenant: TenantId, session: SessionId): void;
+        answerNext(script: SessionPrincipalBindingsScript): void;
+        asked(): readonly SessionRef[];
+    }>;
 }
-export declare function createMemorySessionPrincipalBindings(
-  bound?: readonly SessionRef[],
-): MemorySessionPrincipalBindings
+export declare function createMemorySessionPrincipalBindings(bound?: readonly SessionRef[]): MemorySessionPrincipalBindings;
 export interface MemorySessionWorkPrincipals<P> extends SessionWorkPrincipals<P> {
-  readonly durability: 'none'
-  readonly controls: Readonly<{
-    failNextIssue(): void
-    asked(): readonly WorkRequest[]
-  }>
+    readonly durability: 'none';
+    readonly controls: Readonly<{
+        failNextIssue(): void;
+        asked(): readonly WorkRequest[];
+    }>;
 }
-export declare function createMemorySessionWorkPrincipals<P>(
-  input: Readonly<{
-    bindings: SessionPrincipalBindingSource
-    issue(request: WorkRequest): P
-  }>,
-): MemorySessionWorkPrincipals<P>
+export declare function createMemorySessionWorkPrincipals<P>(input: Readonly<{
+    bindings: SessionPrincipalBindingSource;
+    issue(request: WorkRequest): P;
+}>): MemorySessionWorkPrincipals<P>;
 export interface SessionPrincipalBindingsFixture {
-  readonly source: SessionPrincipalBindingSource
-  readonly bound: SessionRef
-  readonly otherTenant: TenantId
+    readonly source: SessionPrincipalBindingSource;
+    readonly bound: SessionRef;
+    readonly otherTenant: TenantId;
 }
-export declare function sessionPrincipalBindingsConformance(): readonly ConformanceCase<SessionPrincipalBindingsFixture>[]
+export declare function sessionPrincipalBindingsConformance(): readonly ConformanceCase<SessionPrincipalBindingsFixture>[];
 export interface SessionWorkPrincipalsFixture<P> {
-  readonly principals: SessionWorkPrincipals<P>
-  readonly bound: SessionRef
-  readonly otherTenant: TenantId
-  answerNextRead?(script: SessionPrincipalBindingsScript): void
-  failNextIssue?(): void
+    readonly principals: SessionWorkPrincipals<P>;
+    readonly bound: SessionRef;
+    readonly otherTenant: TenantId;
+    answerNextRead?(script: SessionPrincipalBindingsScript): void;
+    failNextIssue?(): void;
 }
-export declare function sessionWorkPrincipalsConformance<P>(): readonly ConformanceCase<
-  SessionWorkPrincipalsFixture<P>
->[]
-export {}
+export declare function sessionWorkPrincipalsConformance<P>(): readonly ConformanceCase<SessionWorkPrincipalsFixture<P>>[];
+export {};
 ```
