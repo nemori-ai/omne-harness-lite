@@ -92,6 +92,7 @@ const drawn = (page: Page) =>
 const open = async (page: Page, name: string): Promise<void> => {
   await tab(page, '文件').click()
   await rowOf(page, name).click()
+  await expect(side(page).getByRole('tab', { name, exact: true, selected: true })).toBeVisible()
 }
 
 async function drawAs(page: Page, title: string): Promise<void> {
