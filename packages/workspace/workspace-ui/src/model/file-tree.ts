@@ -2,7 +2,8 @@ import type { WorkspaceFileEntryBody } from '@omne-harness/workspace-protocol'
 import type { AttachedPlace } from '../ports.ts'
 import { Directory } from './directory.ts'
 import { movedTo, type Move } from './change-names.ts'
-import { draftedPaths, NO_DRAFTS, type DraftMarks } from './file-drafts.ts'
+import type { DraftKeeping } from './draft-keeping.ts'
+import { draftsIn, NO_DRAFTS, type DraftMarks } from './file-drafts.ts'
 import { directoryOf, pathBelow, ROOT, stepTo } from './file-identity.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import type { FreshMarks } from './fresh-marks.ts'
@@ -49,8 +50,15 @@ export type DirectoryNote =
 export type TreeRow =
   | Readonly<{ kind: 'root'; root: FileRoot }>
   | Readonly<{ kind: 'entry'; root: FileRoot; path: string; entry: WorkspaceFileEntryBody }>
-  /** The file is gone, and a draft of it is left. `name`: from the directory the row is in. */
-  | Readonly<{ kind: 'left'; root: FileRoot; path: string; name: string }>
+  /** The file is gone, and a draft of it is left. `name`: from its directory. `isTaken`: another file has its path. */
+  | Readonly<{
+      kind: 'left'
+      root: FileRoot
+      path: string
+      name: string
+      apart: string | null
+      isTaken: boolean
+    }>
   | Readonly<{ kind: 'making'; root: FileRoot; path: string }>
   | Readonly<{ kind: 'note'; directory: string; note: DirectoryNote }>
   | Readonly<{ kind: 'gone' }>
@@ -62,7 +70,6 @@ const noteId = (directory: string): string => directory + APART
 const makingId = (directory: string): string => directory + APART + APART
 
 const TOP = ''
-const nothing = (): void => undefined
 
 function noteOf({ view }: Directory): DirectoryNote | null {
   const { entries, more, standing } = view
@@ -79,6 +86,7 @@ export type FileTreeGiven = Readonly<{
   memory: TreeMemory
   fresh: FreshMarks
   drafts?: DraftMarks
+  keeping?: Pick<DraftKeeping, 'readThrough'>
 }>
 
 type Opened = Readonly<{ root: FileRoot; path: string; directory: Directory }>
@@ -100,15 +108,17 @@ export class FileTree {
   private readonly memory: TreeMemory
   private readonly fresh: FreshMarks
   private readonly drafts: DraftMarks
+  private readonly keeping: FileTreeGiven['keeping']
 
   constructor(
-    { reads, memory, fresh, drafts = NO_DRAFTS }: FileTreeGiven,
+    { reads, memory, fresh, drafts = NO_DRAFTS, keeping }: FileTreeGiven,
     roots: readonly FileRoot[],
   ) {
     this.reads = reads
     this.memory = memory
     this.fresh = fresh
     this.drafts = drafts
+    this.keeping = keeping
     this.roots = roots
     const [only] = roots
     this.top = roots.length === 1 && only !== undefined ? idOf(only, only.path) : TOP
@@ -125,15 +135,12 @@ export class FileTree {
     )
   }
 
-  watch(watch: WatchInstance, moved: (root: FileRoot, move: Move) => void = nothing): () => void {
+  watch(watch: WatchInstance): () => void {
     const usable = this.roots.filter(root => root.shut === null)
     const stops = usable.map(root =>
       watch(root.at, {
         heard: change => {
-          for (const move of change?.moved ?? []) {
-            this.follow(root, move)
-            moved(root, move)
-          }
+          for (const move of change?.moved ?? []) this.follow(root, move)
           this.readAgain(root)
         },
         behind: why => this.fellBehind(root, why),
@@ -279,7 +286,9 @@ export class FileTree {
     if (opened?.directory.isWhole !== true) return
     const { reads, fresh } = this
     const names = opened.directory.view.entries.map(({ name }) => name)
-    void letGoneGo({ reads, fresh }, { at: opened.root.at, path: opened.path, names })
+    const read = { at: opened.root.at, path: opened.path, names }
+    void letGoneGo({ reads, fresh }, read)
+    void this.keeping?.readThrough(read)
   }
 
   private fellBehind(root: FileRoot, why: string | null): void {
@@ -383,16 +392,16 @@ export class FileTree {
     const { entries } = directory.view
     const start = pathBelow(path, '')
     const kinds = new Map(entries.map(({ name, kind }) => [name, kind]))
-    return draftedPaths(this.drafts, root.at)
-      .filter(file => file.startsWith(start))
-      .flatMap(file => {
+    return draftsIn(this.drafts, root.at)
+      .filter(draft => draft.path.startsWith(start))
+      .flatMap(({ path: file, apart }) => {
         const name = file.slice(start.length)
         const [first = '', ...rest] = name.split('/')
         const kind = kinds.get(first)
-        const isThere = rest.length === 0 ? kind !== undefined : kind === 'directory'
-        if (isThere) return []
-        const child = `${id}${APART}${APART}${name}`
-        this.rows.set(child, { kind: 'left', root, path: file, name })
+        const isTaken = rest.length === 0 && kind !== undefined
+        if (rest.length === 0 ? isTaken && apart === null : kind === 'directory') return []
+        const child = [id, '', name, ...(apart === null ? [] : [apart])].join(APART)
+        this.rows.set(child, { kind: 'left', root, path: file, name, apart, isTaken })
         return [child]
       })
   }

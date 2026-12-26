@@ -45,7 +45,7 @@ import { useRowHeight } from './row-height.ts'
 
 const OVERSCAN = 8
 
-export type OpenedAt = Readonly<{ root: string; path: string }>
+export type OpenedAt = Readonly<{ root: string; path: string; apart: string | null }>
 
 export type Revealed = Readonly<{ id: string | null; near?: boolean; takesFocus?: boolean }>
 
@@ -118,7 +118,9 @@ function Aside({
   if (row.kind === 'left')
     return (
       <>
-        <span className="workspace-file-aside">文件没了，草稿还在</span>
+        <span className="workspace-file-aside">
+          {row.isTaken ? '原来那份的草稿' : '文件没了，草稿还在'}
+        </span>
         <DraftDot />
       </>
     )
@@ -202,7 +204,7 @@ export function FileTreeView({
   opening: OpenedAt | null
   reveal: Revealed | null
   onRevealed: () => void
-  onOpen: (root: FileRoot, path: string) => void
+  onOpen: (root: FileRoot, path: string, apart: string | null) => void
   doing: RowDoing
 }>) {
   const version = useSyncExternalStore(tree.told.subscribe, tree.told.count)
@@ -216,7 +218,7 @@ export function FileTreeView({
 
   const press = (row: TreeRow): void => {
     if (row.kind === 'left' || (row.kind === 'entry' && row.entry.kind === 'file'))
-      onOpen(row.root, row.path)
+      onOpen(row.root, row.path, apartOf(row))
     if (row.kind === 'note' && row.note.kind === 'not-read') tree.retry(row.directory)
   }
   const open: HotkeyConfig<TreeRow> = {
@@ -315,7 +317,7 @@ export function FileTreeView({
             <Row
               key={item.getKey()}
               item={item}
-              style={{ height: rowHeight, transform: `translateY(${String(start)}px)` }}
+              style={{ minHeight: rowHeight, transform: `translateY(${String(start)}px)` }}
               selected={isAt(item.getItemData(), selected)}
               busy={isAt(item.getItemData(), opening)}
               drafted={hasDraft(item.getItemData(), drafted)}
@@ -337,6 +339,8 @@ const isComing = (row: TreeRow): boolean =>
 const indentOf = (level: number): string =>
   `calc(var(--omne-space-inline) + ${String(level)} * var(--omne-space-block))`
 
+const apartOf = (row: TreeRow): string | null => (row.kind === 'left' ? row.apart : null)
+
 const hasDraft = (row: TreeRow, drafted: ReadonlyMap<string, unknown>): boolean =>
   row.kind === 'entry' && drafted.has(identityOf({ at: row.root.at, path: row.path }))
 
@@ -344,7 +348,8 @@ const isAt = (row: TreeRow, at: OpenedAt | null): boolean =>
   at !== null &&
   (row.kind === 'entry' || row.kind === 'left') &&
   row.root.key === at.root &&
-  row.path === at.path
+  row.path === at.path &&
+  apartOf(row) === at.apart
 
 function Row({
   item,
@@ -407,7 +412,10 @@ function Row({
 }
 
 function titleOf(row: TreeRow, fresh: boolean): string | undefined {
-  if (row.kind === 'left') return `${row.path}：文件不在了，这台设备上还有它没存的改动`
+  if (row.kind === 'left')
+    return row.isTaken
+      ? `${row.path}：原来的文件不在了，现在这里是另一个；这是给原来那份打的字，没有存`
+      : `${row.path}：文件不在了，这台设备上还有它没存的改动`
   const changed = isFolder(row) ? '里面有刚改过的' : '刚改过'
   if (row.kind !== 'entry') return fresh ? `${textOf(row)}：${changed}` : undefined
   const { entry, path } = row

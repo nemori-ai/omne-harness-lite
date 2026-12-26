@@ -2,9 +2,12 @@ import type { WorkspaceFileEntryBody } from '@omne-harness/workspace-protocol'
 import { isIn, type Move } from './change-names.ts'
 import { writtenPath } from './elsewhere-ask.ts'
 import { directoryOf, pathBelow } from './file-identity.ts'
+import { draftsIn, type DraftMarks } from './file-drafts.ts'
 import type { FileReads } from './file-reads.ts'
+import type { WatchedInstance } from './file-watch.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
 import { Listeners } from './listeners.ts'
+import type { TreeDoubts } from './tree-doubts.ts'
 import type { Seen, TreeEnd, TreeWrite, TreeWrites } from './tree-writes.ts'
 import { NO_WRITING, treeRefusal } from './words.ts'
 
@@ -20,8 +23,10 @@ export type Asked = Readonly<{
   isBusy: boolean
 }>
 
-/** `again`: nobody knows yet what became of it, and it can be asked. */
-export type Said = Readonly<{ text: string; again: boolean }>
+export type Inside =
+  | Readonly<{ kind: 'reading' }>
+  | Readonly<{ kind: 'unread' }>
+  | Readonly<{ kind: 'read'; count: number; isMore: boolean; hasGit: boolean }>
 
 /** What is where now: to be shown, and in the case of a move for whatever was there to follow. */
 export type Acted = Readonly<{
@@ -31,19 +36,13 @@ export type Acted = Readonly<{
   move: Move | null
 }>
 
-type Doing = Readonly<{ kind: ActKind; root: FileRoot; path: string; to: string }>
+export type Doing = Readonly<{ kind: ActKind; at: WatchedInstance; path: string; to: string }>
 
 const NOT_DONE: Readonly<Record<ActKind, string>> = {
   make: '没有建成',
   rename: '没有改名',
   move: '没有移动',
   remove: '没有删除',
-}
-const NOT_KNOWN: Readonly<Record<ActKind, string>> = {
-  make: '不知道建成没有',
-  rename: '不知道改了名没有',
-  move: '不知道移动了没有',
-  remove: '不知道删掉没有',
 }
 
 function whyNot({ kind, to }: Doing, end: Exclude<TreeEnd, { kind: 'done' | 'unknown' }>): string {
@@ -61,6 +60,23 @@ function whyNot({ kind, to }: Doing, end: Exclude<TreeEnd, { kind: 'done' | 'unk
     case 'never-seen':
       return '服务没有收到，再试一次'
   }
+}
+
+export const notDoneWords = (doing: Doing, end: Parameters<typeof whyNot>[1]): string =>
+  `${NOT_DONE[doing.kind]}：${whyNot(doing, end)}`
+
+/** What goes with a thing when it is removed. `drafts`: of files in it, or of itself. */
+export function lossWords(inside: Inside | null, drafts: number): string {
+  const lost = '找不回来'
+  if (inside === null) return drafts === 0 ? lost : `有草稿没存，${lost}`
+  if (inside.kind === 'reading') return '在看里面有什么…'
+  const typed = drafts === 0 ? [] : [`${String(drafts)} 份草稿没存`]
+  if (inside.kind === 'unread') return ['看不了里面有什么', ...typed, lost].join('，')
+  const { count, isMore, hasGit } = inside
+  const things = isMore ? `不止 ${String(count)} 样` : `有 ${String(count)} 样`
+  if (count > 0) return [`里面${things}${hasGit ? '和版本记录' : ''}`, ...typed, lost].join('，')
+  if (hasGit) return ['里面是版本记录', ...typed, lost].join('，')
+  return typed.length === 0 ? '里面是空的' : ['里面是空的', ...typed].join('，')
 }
 
 /** Where what a person wrote leads; or why it leads nowhere, in words; null when there is nothing to do. */
@@ -81,19 +97,49 @@ function goalOf({ kind, path, text }: Asked): Readonly<{ to: string } | { why: s
   return { to: pathBelow(kind === 'make' ? path : directoryOf(path), name) }
 }
 
+export const actedBy = (root: FileRoot, { kind, path, to }: Doing): Acted => ({
+  kind,
+  root,
+  path: to,
+  move: kind === 'rename' || kind === 'move' ? { from: path, to } : null,
+})
+
 /** What a person changes in the tree, one thing at a time: asked where it stands, then done over what was seen there. */
 export class TreeActs {
   readonly told = new Listeners()
   asked: Asked | null = null
-  said: Said | null = null
+  said: string | null = null
+  inside: Inside | null = null
+  readonly doubts: TreeDoubts
   readonly #writes: TreeWrites
-  readonly #reads: Pick<FileReads, 'read' | 'look'>
+  readonly #reads: FileReads
+  readonly #drafts: DraftMarks
   #seen: Promise<Seen | string> = Promise.resolve('')
-  #unknown: Readonly<{ doing: Doing; id: string }> | null = null
 
-  constructor(writes: TreeWrites, reads: Pick<FileReads, 'read' | 'look'>) {
-    this.#writes = writes
+  constructor({
+    changes,
+    reads,
+    drafts,
+    doubts,
+  }: Readonly<{
+    changes: TreeWrites
+    reads: FileReads
+    drafts: DraftMarks
+    doubts: TreeDoubts
+  }>) {
+    this.#writes = changes
     this.#reads = reads
+    this.#drafts = drafts
+    this.doubts = doubts
+  }
+
+  get loss(): string {
+    if (this.asked === null) return ''
+    const { root, path } = this.asked
+    const typed = draftsIn(this.#drafts, root.at).filter(
+      draft => draft.apart === null && isIn(draft.path, path),
+    )
+    return lossWords(this.inside, typed.length)
   }
 
   isOffered({ writable, shut }: FileRoot): boolean {
@@ -105,9 +151,10 @@ export class TreeActs {
     if (this.asked?.isBusy === true) return
     if (entry !== null) this.#seen = this.#seenAs(root, path, entry)
     const text = kind === 'make' ? '' : kind === 'move' ? path : nameOf(path)
-    this.#unknown = null
     this.said = null
+    this.inside = null
     this.#set({ kind, root, path, text, isBusy: false })
+    if (kind === 'remove' && entry?.kind === 'directory') void this.#lookInside(root, path)
   }
 
   readonly type = (text: string): void => {
@@ -130,22 +177,37 @@ export class TreeActs {
     if ('why' in goal) return (this.#say(goal.why), null)
     this.said = null
     this.#set({ ...asked, isBusy: true })
-    const doing: Doing = { kind: asked.kind, root: asked.root, path: asked.path, to: goal.to }
+    const { kind, root } = asked
+    const doing: Doing = { kind, at: root.at, path: asked.path, to: goal.to }
     const write = await this.#writeOf(doing)
     if (typeof write === 'string') {
       this.#set(null)
       return (this.#say(`${NOT_DONE[doing.kind]}：${write}`), null)
     }
     const path = doing.kind === 'make' ? doing.to : doing.path
-    return this.#settle(doing, await this.#writes.change({ at: doing.root.at, path }, write))
+    return this.#settle(root, doing, await this.#writes.change({ at: root.at, path }, write))
   }
 
-  readonly askAgain = async (): Promise<Acted | null> => {
-    const unknown = this.#unknown
-    if (unknown === null) return null
-    this.#unknown = null
-    const { doing, id } = unknown
-    return this.#settle(doing, await this.#writes.outcomeOf(doing.root.at, id))
+  async #lookInside(root: FileRoot, path: string): Promise<void> {
+    const mine = this.asked
+    this.inside = { kind: 'reading' }
+    this.told.tell()
+    const { at } = root
+    const [list, git] = await Promise.all([
+      this.#reads.list({ at, path }, null),
+      this.#reads.look({ at, path: pathBelow(path, '.git') }),
+    ])
+    if (this.asked?.path !== mine?.path || this.asked?.kind !== 'remove') return
+    this.inside =
+      list.kind === 'read'
+        ? {
+            kind: 'read',
+            count: list.value.entries.length,
+            isMore: list.value.next !== null,
+            hasGit: git.kind === 'read',
+          }
+        : { kind: 'unread' }
+    this.told.tell()
   }
 
   async #writeOf({ kind, to }: Doing): Promise<TreeWrite | string> {
@@ -155,29 +217,26 @@ export class TreeActs {
     return kind === 'remove' ? { kind, seen } : { kind: 'move', to, seen }
   }
 
-  async #settle(doing: Doing, end: TreeEnd): Promise<Acted | null> {
-    const { kind, root, path, to } = doing
+  async #settle(root: FileRoot, doing: Doing, end: TreeEnd): Promise<Acted | null> {
+    const { kind, path } = doing
     if (end.kind === 'done') {
       this.said = null
       this.#set(null)
-      const move = kind === 'rename' || kind === 'move' ? { from: path, to } : null
-      return { kind, root, path: to, move }
+      return actedBy(root, doing)
     }
     if (end.kind === 'unknown') {
-      this.#unknown = end.id === null ? null : { doing, id: end.id }
-      this.#set(null)
-      const why = end.id === null ? '服务也说不出，看一眼现在的样子' : '没有收到答复'
-      return (this.#say(`${NOT_KNOWN[kind]}：${why}`, end.id !== null), null)
+      this.doubts.add(doing, end.id)
+      return (this.#set(null), null)
     }
     if (end.kind === 'conflict' && end.path === path && kind !== 'make')
       return (await this.#changedMeanwhile(doing), null)
     const isAskedOn = kind !== 'remove' && this.asked !== null
     this.#set(isAskedOn && this.asked !== null ? { ...this.asked, isBusy: false } : null)
-    return (this.#say(`${NOT_DONE[kind]}：${whyNot(doing, end)}`), null)
+    return (this.#say(notDoneWords(doing, end)), null)
   }
 
-  async #changedMeanwhile({ kind, root, path }: Doing): Promise<void> {
-    const there = await this.#reads.look({ at: root.at, path })
+  async #changedMeanwhile({ kind, at, path }: Doing): Promise<void> {
+    const there = await this.#reads.look({ at, path })
     this.#set(null)
     const name = `「${nameOf(path)}」`
     this.#say(
@@ -194,8 +253,8 @@ export class TreeActs {
     return read.kind === 'gone' ? `「${nameOf(path)}」 已经不在了` : read.reason
   }
 
-  #say(text: string, again = false): void {
-    this.said = { text: `${text}。`, again }
+  #say(text: string): void {
+    this.said = `${text}。`
     this.told.tell()
   }
 

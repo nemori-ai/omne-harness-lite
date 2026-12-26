@@ -1,0 +1,390 @@
+// @vitest-environment happy-dom
+import type { FileSource } from '@omne-harness/file-view-contract'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { draftsHere, identity } from './fixtures/drafts-here.ts'
+import { stubAnimation } from './fixtures/dom-stubs.ts'
+import type { RecordedFile } from './fixtures/fake-files.ts'
+import { filesBeside, idle } from './fixtures/files-beside.tsx'
+import { stubSight } from './fixtures/in-sight.ts'
+
+beforeEach(() => {
+  stubAnimation()
+  stubSight()
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+type Past = NonNullable<NonNullable<Parameters<typeof filesBeside>[1]>['past']>
+const moved = (from: string, path: string): RecordedFile => ({ kind: 'moved', from, path })
+const removed = (path: string): RecordedFile => ({ kind: 'removed', path })
+const written = (path: string): RecordedFile => ({ kind: 'written', path })
+const textOf = async (source: FileSource) => {
+  const read = await source.read()
+  return read.kind === 'read' ? new TextDecoder().decode(read.bytes) : read.kind
+}
+
+const row = (name: string) => screen.getByRole('treeitem', { name })
+/** Every row of a file, with what it says of a draft. */
+const rows = () =>
+  [...document.querySelectorAll('[data-kind=entry], [data-kind=left]')].map(each => {
+    const said = each.querySelector('.workspace-file-aside')?.textContent ?? ''
+    const hasDot = within(each as HTMLElement).queryByRole('img', { name: '有没存的改动' }) !== null
+    return [each.querySelector('.workspace-file-name')?.textContent, hasDot, said]
+  })
+const opens = async (at: HTMLElement) => {
+  fireEvent.click(at)
+  await idle()
+}
+
+const renames = async (from: string, to: string) => {
+  const more = within(row(from)).getByRole('button', { name: `${from} 能做的操作` })
+  act(() => more.focus())
+  fireEvent.keyDown(more, { key: 'Enter' })
+  await idle()
+  fireEvent.click(screen.getByRole('menuitem', { name: '改名' }))
+  await idle()
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: to } })
+  fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
+  await idle()
+}
+
+async function setup(
+  files: Parameters<typeof filesBeside>[0],
+  given: Parameters<typeof filesBeside>[1] = {},
+) {
+  const drafts = (given.drafts ?? draftsHere()) as ReturnType<typeof draftsHere>
+  const beside = await filesBeside(files, { ...given, drafts })
+  const { fake } = beside
+  /** Done on the disk and in the record; nobody who listens is told. */
+  const does = {
+    move(from: string, to: string) {
+      for (const path of fake.below(from)) {
+        fake.write(to + path.slice(from.length), fake.held(path)!)
+        fake.remove(path)
+      }
+      fake.unheard('agent', moved(from, to))
+    },
+    remove(path: string) {
+      for (const each of fake.below(path)) fake.remove(each)
+      fake.unheard('agent', removed(path))
+    },
+    write(path: string, content: string) {
+      fake.write(path, content)
+      fake.unheard('agent', written(path))
+    },
+  }
+  const heard = async () => {
+    act(() => fake.tell())
+    await idle()
+    beside.pass()
+    await idle()
+  }
+  const typed = async (path: string) => {
+    await opens(row(path))
+    const tab = drafts.tab(beside.shown.at(-1)!)
+    act(() => drafts.type(tab.source.identity, `my words in ${path}`))
+    await idle()
+    return tab
+  }
+  return { ...beside, drafts, does, heard, typed }
+}
+
+describe('a file that went elsewhere while nothing was heard', () => {
+  it('has its tab and its draft along once it is heard again, though it went there in two steps', async () => {
+    const { does, heard, typed, drafts } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    const tab = await typed('a.ts')
+    does.move('a.ts', 'lib/a.ts')
+    does.move('lib', 'src')
+    await heard()
+    expect(tab.source.identity).toBe(identity('src/a.ts'))
+    expect(tab.source.facts().doubt).toBeUndefined()
+    expect(drafts.words()).toEqual(['src/a.ts: my words in a.ts'])
+    expect(tab.news.filter(({ kind }) => kind === 'moved')).toHaveLength(1)
+  })
+
+  it('is followed after the connection was lost, without the person doing anything', async () => {
+    const { does, fake, typed } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    act(() => fake.offline(true))
+    does.move('a.ts', 'b.ts')
+    await idle()
+    fake.offline(false)
+    await vi.waitFor(() => expect(tab.source.identity).toBe(identity('b.ts')), 5_000)
+    await idle()
+    expect(tab.source.facts().doubt).toBeUndefined()
+  })
+
+  it('and whose record cannot be read is said to be gone, and followed once it can', async () => {
+    const { does, fake, heard, typed } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    does.move('a.ts', 'b.ts')
+    fake.refuse('read-changes', () => true)
+    await heard()
+    expect(tab.source.facts().doubt).toBe('这个文件不在了，看到的是它最后的样子。')
+    fake.refuse('read-changes', () => false)
+    await heard()
+    expect(tab.source.identity).toBe(identity('b.ts'))
+  })
+
+  it('takes a draft along that nobody has open', async () => {
+    const drafts = draftsHere('a.ts', 'src/b.ts')
+    const { does, heard } = await setup({ 'a.ts': 'a', 'src/b.ts': 'b' }, { drafts })
+    does.move('a.ts', 'c.ts')
+    does.move('src/b.ts', 'lib/b.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['c.ts: a.ts', 'lib/b.ts: src/b.ts'])
+  })
+})
+
+describe('what a person moved here', () => {
+  it('takes its tab and its draft along by itself, though no record can be read; the record later moves nothing twice', async () => {
+    const drafts = draftsHere('b.ts')
+    const { fake, heard, typed } = await setup({ 'a.ts': 'a', 'b.ts': 'b' }, { drafts })
+    const tab = await typed('a.ts')
+    fake.refuse('read-changes', () => true)
+    await renames('a.ts', 'c.ts')
+    await renames('b.ts', 'd.ts')
+    expect(tab.source.identity).toBe(identity('c.ts'))
+    expect(drafts.words()).toEqual(['c.ts: my words in a.ts', 'd.ts: b.ts'])
+    fake.unheard('person', moved('a.ts', 'c.ts'))
+    fake.unheard('person', moved('b.ts', 'd.ts'))
+    fake.refuse('read-changes', () => false)
+    await heard()
+    expect(tab.source.identity).toBe(identity('c.ts'))
+    expect(drafts.words()).toEqual(['c.ts: my words in a.ts', 'd.ts: b.ts'])
+  })
+})
+
+describe('what a person moved here, and is told of twice', () => {
+  it('stays with its draft where it went: the answer, the record and whoever tells of it count once', async () => {
+    const drafts = draftsHere('src/b.ts')
+    const { fake, typed } = await setup({ 'a.ts': 'a', 'src/b.ts': 'b' }, { drafts })
+    fake.writing.changedInTree = file => fake.record('person', file)
+    const tab = await typed('a.ts')
+    await renames('a.ts', 'c.ts')
+    await renames('src', 'lib')
+    expect(tab.source.identity).toBe(identity('c.ts'))
+    expect(drafts.words()).toEqual(['c.ts: my words in a.ts', 'lib/b.ts: src/b.ts'])
+    expect(tab.news.filter(({ kind }) => kind === 'moved')).toHaveLength(1)
+  })
+})
+
+describe('another file that comes where one with a draft was', () => {
+  it('does not get that draft: both stand in the tree, and each opens as what it is', async () => {
+    const { does, heard, typed, drafts, shown } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    ;(await typed('a.ts')).close()
+    does.remove('a.ts')
+    await heard()
+    does.move('b.ts', 'a.ts')
+    await heard()
+    expect(drafts.words()).toEqual(['a.ts (apart): my words in a.ts'])
+    expect(rows()).toEqual([
+      ['a.ts', false, ''],
+      ['a.ts', true, '原来那份的草稿'],
+    ])
+    const [there, left] = screen.getAllByRole('treeitem', { name: 'a.ts' })
+    await opens(there!)
+    expect(await textOf(shown.at(-1)!)).toBe('b')
+    expect(drafts.read().has(shown.at(-1)!.identity)).toBe(false)
+    await opens(left!)
+    const apart = shown.at(-1)!
+    expect(drafts.read().has(apart.identity)).toBe(true)
+    expect(await textOf(apart)).toBe('gone')
+    expect(apart.facts()).toMatchObject({ name: 'a.ts', origin: 'a.ts（原来那份）' })
+    const { access } = apart.facts()
+    const request = { id: 'x/1', content: 'mine', expected: 'any' }
+    expect(access.kind === 'writable' && (await access.save(request)).kind).toBe('refused')
+    expect(apart.saveElsewhere).toBeDefined()
+  })
+
+  it('is not put together with what is typed in the tab that is open: the tab keeps the words', async () => {
+    const { does, heard, typed, drafts } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    const tab = await typed('a.ts')
+    does.remove('a.ts')
+    does.move('b.ts', 'a.ts')
+    await heard()
+    expect(tab.news.map(({ kind }) => kind)).toEqual(['moved'])
+    expect(drafts.words()).toEqual(['a.ts (apart): my words in a.ts'])
+    expect(drafts.read().has(tab.source.identity)).toBe(true)
+    expect(await textOf(tab.source)).toBe('gone')
+  })
+
+  it('brings its own draft along, when it has one', async () => {
+    const drafts = draftsHere('a.ts', 'b.ts')
+    const { does, heard } = await setup({ 'a.ts': 'a', 'b.ts': 'b' }, { drafts })
+    does.remove('a.ts')
+    does.move('b.ts', 'a.ts')
+    await heard()
+    expect(drafts.words().toSorted()).toEqual(['a.ts (apart): a.ts', 'a.ts: b.ts'])
+  })
+
+  it('in a directory that came where another was is another too', async () => {
+    const drafts = draftsHere('src/a.ts')
+    const { does, heard, typed } = await setup({ 'src/a.ts': 'a', 'lib/a.ts': 'b' }, { drafts })
+    does.move('src/a.ts', 'old.ts')
+    does.write('src/a.ts', 'c')
+    await heard()
+    expect(drafts.words()).toEqual(['old.ts: src/a.ts'])
+    await opens(row('src'))
+    ;(await typed('a.ts')).close()
+    does.remove('src')
+    does.move('lib', 'src')
+    await heard()
+    expect(drafts.words().toSorted()).toEqual([
+      'old.ts: src/a.ts',
+      'src/a.ts (apart): my words in a.ts',
+    ])
+  })
+
+  it('while the application was closed is told from it by the record, as far as that was read here', async () => {
+    const device = new Map<string, string>()
+    const store = () => ({
+      getItem: (key: string) => device.get(key) ?? null,
+      setItem: (key: string, value: string) => void device.set(key, value),
+    })
+    const drafts = draftsHere()
+    const { does, fake, typed } = await setup(
+      { 'a.ts': 'a', 'b.ts': 'b', 'c.ts': 'c' },
+      { drafts, store },
+    )
+    does.write('c.ts', 'cc')
+    ;(await typed('a.ts')).close()
+    act(() => fake.tell())
+    await idle()
+    cleanup()
+    does.remove('a.ts')
+    does.move('b.ts', 'a.ts')
+    // The device says only later which drafts it has.
+    const late = draftsHere()
+    await setup({}, { drafts: late, store, fake })
+    late.type(identity('a.ts'), 'my words in a.ts')
+    await idle()
+    expect(late.words()).toEqual(['a.ts (apart): my words in a.ts'])
+  })
+
+  it('may be anywhere in a record that was never read here: a draft that was left is set apart', async () => {
+    const past: Past = fake => fake.unheard('agent', moved('a.ts', 'b.ts'), written('a.ts'))
+    const drafts = draftsHere('a.ts', 'c.ts')
+    await setup({ 'a.ts': 'a', 'b.ts': 'b', 'c.ts': 'c' }, { drafts, past })
+    expect(drafts.words().toSorted()).toEqual(['a.ts (apart): a.ts', 'c.ts: c.ts'])
+  })
+
+  it('is found out before a file with a draft is opened, though nobody read the record until then', async () => {
+    const { does, openHere, shown, typed, drafts } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    ;(await typed('a.ts')).close()
+    does.remove('a.ts')
+    does.move('b.ts', 'a.ts')
+    await openHere('a.ts')
+    expect(await textOf(shown.at(-1)!)).toBe('b')
+    expect(drafts.read().has(shown.at(-1)!.identity)).toBe(false)
+  })
+
+  it('is not mistaken for it when two files changed places: neither draft goes to a file it is not of', async () => {
+    const drafts = draftsHere('a.ts', 'b.ts')
+    const { fake, heard } = await setup({ 'a.ts': 'a', 'b.ts': 'b' }, { drafts })
+    fake.write('a.ts', 'b')
+    fake.write('b.ts', 'a')
+    fake.unheard('agent', moved('a.ts', 't.ts'), moved('b.ts', 'a.ts'), moved('t.ts', 'b.ts'))
+    await heard()
+    expect(drafts.words().toSorted()).toEqual(['a.ts: b.ts', 'b.ts (apart): a.ts'])
+  })
+
+  it('is what the person themselves puts there: the tab goes on with that', async () => {
+    const { fake, heard, typed, drafts, asks } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    fake.remove('a.ts')
+    await heard()
+    const answer = tab.source.saveElsewhere!('my words')
+    const ask = asks.at(-1)!
+    await idle()
+    const saving = ask.put()
+    await saving
+    await heard()
+    expect(await answer).toMatchObject({ kind: 'saved' })
+    expect(tab.news.filter(({ kind }) => kind === 'moved')).toEqual([])
+    expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
+  })
+
+  it('without a record is told by what it holds: the same is the same file, anything else is another', async () => {
+    const { fake, heard, typed, drafts } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    const tab = await typed('a.ts')
+    fake.remove('a.ts')
+    await heard()
+    expect(tab.source.facts().doubt).toMatch(/不在了/u)
+    fake.write('a.ts', 'a')
+    await heard()
+    expect([tab.source.facts().doubt, drafts.words()]).toEqual([
+      undefined,
+      ['a.ts: my words in a.ts'],
+    ])
+    tab.close()
+    await heard()
+    expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
+    const again = await typed('a.ts')
+    fake.remove('a.ts')
+    await heard()
+    fake.write('a.ts', 'b')
+    await heard()
+    expect(drafts.words()).toEqual(['a.ts (apart): my words in a.ts'])
+    expect(await textOf(again.source)).toBe('gone')
+  })
+
+  it('without a record, and with nothing open, is another once the tree has shown the first to be gone', async () => {
+    const drafts = draftsHere('a.ts')
+    const { fake, heard } = await setup({ 'a.ts': 'a' }, { drafts })
+    fake.remove('a.ts')
+    await heard()
+    expect(rows()).toEqual([['a.ts', true, '文件没了，草稿还在']])
+    fake.write('a.ts', 'b')
+    await heard()
+    expect(rows()).toEqual([
+      ['a.ts', false, ''],
+      ['a.ts', true, '原来那份的草稿'],
+    ])
+  })
+})
+
+describe('what is no reason to take a draft from its file', () => {
+  it('a tab without one shows what is there now', async () => {
+    const { does, heard, shown } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    await opens(row('a.ts'))
+    const tab = draftsHere().tab(shown[0]!)
+    does.remove('a.ts')
+    does.move('b.ts', 'a.ts')
+    await heard()
+    expect(tab.source.identity).toBe(identity('a.ts'))
+    expect(await textOf(tab.source)).toBe('b')
+    expect(tab.source.facts().doubt).toBeUndefined()
+  })
+
+  it('what happened there before the file was opened', async () => {
+    const past: Past = fake => {
+      fake.unheard('agent', removed('a.ts'))
+      fake.unheard('agent', moved('a.ts', 'b.ts'))
+      fake.unheard('agent', written('a.ts'))
+      fake.refuse('read-changes', () => true)
+    }
+    const { fake, heard, typed, drafts } = await setup({ 'a.ts': 'a', 'b.ts': 'b' }, { past })
+    const tab = await typed('a.ts')
+    fake.refuse('read-changes', () => false)
+    await heard()
+    expect(tab.source.identity).toBe(identity('a.ts'))
+    tab.close()
+    await idle()
+    expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
+  })
+
+  it('a change of the same file, by whomever: that is for the two to be put together', async () => {
+    const { does, fake, heard, typed, drafts } = await setup({ 'a.ts': 'a' })
+    const tab = await typed('a.ts')
+    does.write('a.ts', 'theirs')
+    fake.tell({ files: ['a.ts'], moved: [], by: { kind: 'named', name: 'agent', who: 'agent' } })
+    await heard()
+    expect(tab.news).toEqual([{ kind: 'changed', by: 'agent' }])
+    expect(await textOf(tab.source)).toBe('theirs')
+    expect(drafts.words()).toEqual(['a.ts: my words in a.ts'])
+  })
+})

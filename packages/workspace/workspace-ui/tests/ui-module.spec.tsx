@@ -210,9 +210,10 @@ it('opens a file the conversation names beside its session, and says its workspa
   })
   const opener = providedOn(shell, workspaceFileOpenerKey) as WorkspaceFileOpener
   const file = { workspace: 'wsp_1', instance: 'wsi_1', path: 'src/cart.ts' }
-  for (const name of [null, 'shop']) {
-    opener.open({ scope: TENANT, session: 'ses_a' }, { ...file, name })
-    await act(tick)
-  }
+  const at = { scope: TENANT, session: 'ses_a' }
+  for (const name of [null, 'shop']) expect(await opener.open(at, { ...file, name })).toBeNull()
   expect(shown).toEqual(['src/cart.ts', 'shop · src/cart.ts'])
+  const gone = { ...file, path: 'src/gone.ts', name: null }
+  expect(await opener.open(at, gone)).toBe('打不开 src/gone.ts：它已经不在了。')
+  expect(await opener.open({ ...at, scope: '?' }, gone)).toMatch(/^打不开 src\/gone.ts：/u)
 })

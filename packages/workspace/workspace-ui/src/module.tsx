@@ -16,12 +16,13 @@ import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from '.
 import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
 import { fileWrites } from './model/file-writes.ts'
-import { FreshMarks } from './model/fresh-marks.ts'
+import { followedFiles } from './model/followed-files.ts'
 import { createFileOpener, type FileOpener } from './model/open-file.ts'
 import { SaveNames } from './model/save-names.ts'
-import { sharedFileWatch } from './model/shared-watch.ts'
+import { TreeDoubts } from './model/tree-doubts.ts'
 import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { treeWrites } from './model/tree-writes.ts'
+import { notOpenedWords } from './model/words.ts'
 import { workspaceParts } from './parts.ts'
 import type { AttachedReader, FilePlace } from './ports.ts'
 import type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'
@@ -98,18 +99,24 @@ function filesBesideSession(
     hearing: Reader<SaveHearing>
     store: WorkspaceUiOptions['store']
   }>,
-): FileOpener {
+): Readonly<{ open: FileOpener; stop: () => void }> {
   const reads = fileReads(client)
-  const watch = sharedFileWatch(client)
   const names = new SaveNames(now)
   const writes = fileWrites(client, names)
   const changes = treeWrites(client, names, () => writesFiles(shell))
   const drafts = draftsOf(given.viewer)
-  const fresh = new FreshMarks(client, given.store)
+  const { stop, ...followed } = followedFiles({
+    client,
+    reads,
+    drafts,
+    store: given.store,
+    tenant: () => readTenantText(shell.scope.get() ?? ''),
+  })
+  const { fresh } = followed
   const open = createFileOpener({
     reads,
     writes,
-    watch,
+    ...followed,
     after,
     place: () => given.place.get(),
     choices: tenant => writablePlaces(given.choices, tenant),
@@ -123,10 +130,12 @@ function filesBesideSession(
     seen: file => void fresh.look(file),
     saved: (file, version) => void fresh.saved(file, version),
     hasDraft: identity => drafts.read().has(identity),
-    hearing: ({ scope, session }, { at: { workspace, instance }, path }) =>
-      given.hearing.get()?.begin(scope, session, { workspace, instance, path }),
+    hearing: ({ scope, session }, { at: { workspace, instance }, path }, isLate) =>
+      given.hearing.get()?.begin(scope, session, { workspace, instance, path }, isLate),
   })
-  const kit = { reads, changes, watch, open, drafts, fresh, memory: treeMemory(given.store) }
+  const doubts = new TreeDoubts(changes)
+  const memory = treeMemory(given.store)
+  const kit = { reads, changes, doubts, ...followed, open, drafts, memory }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,
@@ -143,7 +152,7 @@ function filesBesideSession(
         />
       ),
   })
-  return open
+  return { open, stop }
 }
 
 /** The workspaces page, placed always; the list of instances only while `workspace/v1` is served; the files beside
@@ -172,7 +181,7 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
             <WorkspacesPage client={client} tenant={scope} onChange={choices.touch} />
           ),
       })
-      const open =
+      const beside =
         files === undefined
           ? null
           : filesBesideSession(shell, client, files.side, {
@@ -183,14 +192,16 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
               hearing,
               store,
             })
-      if (open === null) return
+      if (beside === null) return undefined
       provide(workspaceFileOpenerKey, {
-        open(from, { workspace, instance, name, path }) {
+        async open(from, { workspace, instance, name, path }) {
           const tenant = readTenantText(from.scope)
-          if (tenant === undefined) return
+          if (tenant === undefined) return notOpenedWords(path, '不知道现在登录的是谁')
           const root = { at: { tenant, workspace, instance }, name: name ?? '' }
-          void open(root, path, name !== null, from)
+          const opened = await beside.open(root, path, name !== null, from)
+          return opened.kind === 'not-opened' ? notOpenedWords(path, opened.reason) : null
         },
       })
+      return beside.stop
     },
   })

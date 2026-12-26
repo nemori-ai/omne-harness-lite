@@ -1,62 +1,17 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
 import { EMPTY_CONTENT, mergeHistory, type WireEntry } from '../src/model/content.ts'
 import { conversationItems, type Item } from '../src/model/conversation.ts'
-import type { Plain } from '../src/model/plain.ts'
-import { saveHearingOf } from '../src/model/save-hearing.ts'
 import type { SessionWorkspaces } from '../src/model/session-workspaces.ts'
+import { ToldFilesOpened, type ToldFileOpener } from '../src/view/others-changed.tsx'
 import { ItemView } from '../src/view/parts.tsx'
-import { assistantEntry, plainEntry, userEntry } from './fixtures/frames.ts'
+import './fixtures/dom.ts'
+import { assistantEntry, userEntry } from './fixtures/frames.ts'
+import { change, file, taken, told } from './fixtures/told-entries.ts'
 
 afterEach(cleanup)
 
-const TENANT =
-  '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
-const AT = { workspace: 'wsp_1', instance: 'wsi_1' }
-
-const file = (path: string, lines: Plain = [{ start: 9, count: 1 }], more: object = {}) => ({
-  path,
-  how: 'changed',
-  lines,
-  ...more,
-})
-const change = (id: string, files: readonly object[], more: object = {}) =>
-  ({ id, ...AT, by: { kind: 'person' }, name: null, files, ...more }) as unknown as Plain
-
-/** The reminder as it was put into the session, and what a step wrote as it took it. */
-function told(at: number, input: string, changes: readonly Plain[]): readonly WireEntry[] {
-  const message = {
-    id: `msg_${input}`,
-    role: 'system_reminder',
-    blocks: [
-      {
-        kind: 'text',
-        id: 'b',
-        visibility: { toHuman: true, toModel: true },
-        text: 'The words of the reminder.',
-      },
-    ],
-  }
-  const source = { name: 'session.workspace-changes', label: 'x', role: 'system_reminder' }
-  return [
-    plainEntry(String(at), String(at), 'message.system_reminder', { message }),
-    plainEntry(String(at + 1), String(at), 'intake.routed', {
-      input,
-      source,
-      othersChanged: changes as Plain[],
-    }),
-  ]
-}
-const taken = (at: number, input: string): WireEntry =>
-  plainEntry(String(at), String(at), 'message.delivered', {
-    input,
-    message: {
-      id: `msg_${input}`,
-      role: 'system_reminder',
-      blocks: [{ kind: 'text', id: 'b', visibility: { toHuman: true, toModel: true }, text: 'x' }],
-    },
-  })
 const itemsOf = (entries: readonly WireEntry[]): readonly Item[] =>
   conversationItems(mergeHistory(EMPTY_CONTENT, entries), false)
 const shown = (entries: readonly WireEntry[]): string => {
@@ -126,6 +81,8 @@ describe('agent 感知到别人改了什么', () => {
     [{}, file('a.ts', null, { how: 'removed' }), '你删了 a.ts'],
     [{}, file('b.ts', null, { how: 'moved', from: 'a.ts' }), '你把 a.ts 移到了 b.ts'],
     [{ by: { kind: 'unknown' } }, file('a.ts', null, { how: 'removed' }), 'a.ts 不在了'],
+    [{ by: { kind: 'unknown' } }, file('a.ts', null, { how: 'returned' }), 'a.ts 又放回来了'],
+    [{ name: 'shop' }, file('a.ts', null, { how: 'returned' }), '你把 shop · a.ts 又放回来了'],
   ])('%#：%o', (more, one, words) => {
     const entries = [...told(10, 'oc_1', [change('c1', [one], more)]), taken(12, 'oc_1')]
     expect(shown(entries)).toBe(`agent 感知到：${words}`)
@@ -151,67 +108,62 @@ describe('agent 感知到别人改了什么', () => {
   })
 })
 
-describe('人刚存上的文件旁写它什么时候会知道', () => {
-  const saved = { ...AT, path: 'a.ts' }
-  function page(isTouched: boolean) {
-    const listeners = new Set<() => void>()
-    const state = { entries: [] as readonly WireEntry[], run: { kind: 'running' } as object }
-    const released = vi.fn()
-    const driver = {
-      getState: () => ({
-        session: {
-          kind: 'open',
-          session: 'ses_a',
-          run: state.run,
-          content: mergeHistory(EMPTY_CONTENT, state.entries),
-        },
-      }),
-      subscribe: (listener: () => void) => {
-        listeners.add(listener)
-        return () => listeners.delete(listener)
-      },
-      touchedFile: async () => isTouched,
-    }
-    const hearing = saveHearingOf({
-      acquire: () => ({ driver, release: released }),
-      peek: () => driver,
-    } as unknown as SessionWorkspaces)
-    const become = (next: Partial<typeof state>) => {
-      Object.assign(state, next)
-      for (const listener of listeners) listener()
-    }
-    return { hearing, become, released, listeners }
+describe('点它里面的文件名', () => {
+  function page(open: ToldFileOpener['open']) {
+    const entries = [
+      ...told(10, 'oc_1', [
+        change('c1', [file('a.ts'), file('b.ts', null, { how: 'returned' })]),
+        change('c2', [file('c.ts', null, { how: 'removed' })]),
+      ]),
+      taken(12, 'oc_1'),
+    ]
+    const driver = { getState: () => ({ session: { kind: 'open', session: 'ses_a' } }) }
+    const opener = { open }
+    render(
+      <ToldFilesOpened
+        opener={{ get: () => opener, subscribe: () => () => undefined }}
+        workspaces={{ peek: () => driver } as unknown as SessionWorkspaces}
+        scope="t"
+      >
+        {itemsOf(entries).map(item => (
+          <ItemView key={item.key} item={item} />
+        ))}
+      </ToldFilesOpened>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: '等 3 处' }))
   }
-  const settle = () => new Promise(resolve => setTimeout(resolve, 0))
+  const notices = () =>
+    [...document.querySelectorAll('[data-inline-notice]')].map(each => each.textContent)
 
-  it('在跑写下一步，歇着写下一轮，取走后撤掉；存之前就取走过的不算', async () => {
-    const { hearing, become, released, listeners } = page(true)
-    const earlier = [...told(1, 'oc_0', [change('c0', [file('a.ts')])]), taken(3, 'oc_0')]
-    become({ entries: earlier })
-    const said: (string | null)[] = []
-    hearing.begin(TENANT, 'ses_a', saved).saved(words => said.push(words))
-    await settle()
-    become({ run: { kind: 'idle' } })
-    const put = [...earlier, ...told(10, 'oc_1', [change('c1', [file('a.ts')])])]
-    become({ entries: put })
-    become({ entries: put, run: { kind: 'running' } })
-    become({ entries: [...put, taken(12, 'oc_1')] })
-    expect(said).toEqual(['agent 下一步会知道', 'agent 下一轮会知道', 'agent 下一步会知道', null])
-    expect(released).toHaveBeenCalledTimes(1)
-    expect(listeners.size).toBe(0)
+  it('打得开就打开；打不开就在这一行下面写原因，再点一次重新来', async () => {
+    const answers = ['打不开 a.ts：它已经不在了。', null]
+    const asked: string[] = []
+    page(async (_at, { path }) => {
+      asked.push(path)
+      return answers.shift() ?? null
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'a.ts' }))
+    expect(await screen.findByText('打不开 a.ts：它已经不在了。')).toBeTruthy()
+    expect(notices()).toHaveLength(1)
+    fireEvent.click(screen.getByRole('button', { name: 'a.ts' }))
+    expect(notices()).toEqual([])
+    await Promise.resolve()
+    expect([asked, notices()]).toEqual([['a.ts', 'a.ts'], []])
   })
 
-  it('它没碰过的文件什么都不写；不再看着就不再说', async () => {
-    const untouched = page(false)
-    const said: (string | null)[] = []
-    untouched.hearing.begin(TENANT, 'ses_a', saved).saved(words => said.push(words))
-    await settle()
-    expect(said).toEqual([])
-    expect(untouched.released).toHaveBeenCalledTimes(1)
-    const left = page(true)
-    left.hearing.begin(TENANT, 'ses_a', saved).saved(words => said.push(words))()
-    await settle()
-    expect(said).toEqual([])
-    expect(left.released).toHaveBeenCalledTimes(1)
+  it('放回来的点得开，删掉的点不开；先问的那一个答得晚，不盖掉后来的', async () => {
+    const waiting = new Map<string, (said: string | null) => void>()
+    page((_at, { path }) => new Promise(resolve => waiting.set(path, resolve)))
+    expect(screen.queryByRole('button', { name: 'c.ts' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'a.ts' }))
+    fireEvent.click(screen.getByRole('button', { name: 'b.ts' }))
+    const answers = (path: string) =>
+      act(async () => {
+        waiting.get(path)!(`打不开 ${path}：连不上服务。`)
+        await new Promise(resolve => setTimeout(resolve, 0))
+      })
+    await answers('b.ts')
+    await answers('a.ts')
+    expect(notices()).toEqual(['打不开 b.ts：连不上服务。'])
   })
 })

@@ -1464,6 +1464,22 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  /* The name of the file stays whole: what gives way is where it is, then what the call is for. */
+  .omne-process-preview[data-file] {
+    display: inline-grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, max-content) auto;
+    min-width: min-content;
+    text-overflow: clip;
+  }
+  .omne-process-act,
+  .omne-process-file {
+    white-space: pre;
+  }
+  .omne-process-act,
+  .omne-process-place {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .omne-told-rest {
     margin: calc(var(--omne-space-inline) / 2) 0 0;
     padding: 0;
@@ -1473,6 +1489,9 @@
     line-height: var(--omne-leading-wrapped);
     text-align: center;
     overflow-wrap: anywhere;
+  }
+  .omne-told-why {
+    margin-top: var(--omne-space-inline);
   }
   .omne-told-more {
     flex: none;

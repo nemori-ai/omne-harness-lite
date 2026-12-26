@@ -22,6 +22,7 @@ export type RecordedFile =
   | Readonly<{ kind: 'written'; path: string; version?: string }>
   | Readonly<{ kind: 'removed'; path: string }>
   | Readonly<{ kind: 'moved'; from: string; path: string }>
+type Who = 'person' | 'agent' | 'another-participant'
 /** So few that a test reads on over several pages. */
 const CHANGES_AT_ONCE = 2
 
@@ -40,6 +41,13 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   let opened = 0
   const recorded: unknown[] = []
 
+  const keep = (who: Who, ...files: readonly RecordedFile[]) =>
+    void recorded.push({
+      position: recorded.length + 1,
+      by: { kind: who },
+      files: files.map(file => (file.kind === 'written' ? { version: null, ...file } : file)),
+    })
+  const isDirectory = (path: string) => [...held.keys()].some(at => at.startsWith(inside(path)))
   const inside = (path: string) => (path === '.' ? '' : `${path}/`)
   const namesIn = (path: string) => {
     const start = inside(path)
@@ -48,7 +56,8 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       if (!at.startsWith(start)) continue
       const [name = '', ...rest] = at.slice(start.length).split('/')
       const kind = typeof content === 'object' && 'kind' in content ? content.kind : 'file'
-      if (name !== '') names.set(name, rest.length > 0 ? 'directory' : kind)
+      // As the service has it: what git keeps is not listed, and can be looked at.
+      if (name !== '' && name !== '.git') names.set(name, rest.length > 0 ? 'directory' : kind)
     }
     return [...names].sort(([a], [b]) => (a < b ? -1 : 1))
   }
@@ -72,7 +81,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
         if (typeof refused === 'object' && 'refused' in refused)
           return { outcome: 'invalid', body: { reason: refused.refused } }
         const all = namesIn(path)
-        if (all.length === 0 && path !== '.' && !held.has(path)) return absent
+        if (!isDirectory(path) && path !== '.' && !held.has(path)) return absent
         const { after } = body
         const left = after === undefined ? all : all.filter(([name]) => name > after)
         const entries = left.slice(0, page).map(([name, kind]) => ({
@@ -109,7 +118,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
       answer('look-at-file', body, path => {
         const content = held.get(path)
         const saving = writing.saving === null ? {} : { saving: writing.saving }
-        if (content === undefined && namesIn(path).length > 0)
+        if (content === undefined && isDirectory(path))
           return {
             outcome: 'succeeded',
             body: { kind: 'directory', modifiedMs: 1, ignored: false, ...saving },
@@ -234,19 +243,19 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     write: (path: string, content: string | Special) => void held.set(path, content),
     remove: (path: string) => void held.delete(path),
     held: (path: string) => held.get(path),
+    below: (path: string) =>
+      [...held.keys()].filter(at => at === path || at.startsWith(inside(path))),
     writing,
     /** Says that files may have changed, to whoever observes, and which when that is known. */
     tell: (change?: FakeChange) => {
       for (const each of heard) each(undefined, change)
     },
+    /** It is recorded, and nobody who listens is told. */
+    unheard: keep,
     /** A change that went through the service: it is recorded and told of. */
-    record(who: 'person' | 'agent' | 'another-participant', ...files: readonly RecordedFile[]) {
+    record(who: Who, ...files: readonly RecordedFile[]) {
       const by = { kind: who }
-      recorded.push({
-        position: recorded.length + 1,
-        by,
-        files: files.map(file => (file.kind === 'written' ? { version: null, ...file } : file)),
-      })
+      keep(who, ...files)
       const moved = files.flatMap(file =>
         'from' in file ? [{ from: file.from, to: file.path }] : [],
       )

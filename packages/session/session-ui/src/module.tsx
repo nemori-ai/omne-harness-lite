@@ -611,7 +611,6 @@ function providedWorkspaces(
   }
   const workspaces = new SessionWorkspaces({ client, starts })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
-  provide(sessionSaveHearingKey, saveHearingOf(workspaces))
   taken.push(readOnReturn(workspaces))
   return workspaces
 }
@@ -815,6 +814,8 @@ const apply = (
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
+  const resources = { resources: place.resources, archived: standing }
+  provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)

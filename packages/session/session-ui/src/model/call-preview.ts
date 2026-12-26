@@ -1,6 +1,18 @@
 import { isRecord, type Plain } from './plain.ts'
 
+/** What a call does. `lead`: its command, and the first words it was given when they name no file. `name`: the end of
+ * the path it was given, which tells the file, after `place`; `whole` is all of that path. */
+export type CallPreview = Readonly<{
+  lead: string
+  place: string
+  name: string
+  whole: string | null
+}>
+
 const MOST = 120
+/** What of a longer name is always there to be seen: its end, that tells what kind of file it is too. */
+const NAME_KEPT = 22
+
 const firstLine = (text: string): string =>
   text.trimStart().split(/\r\n|[\r\n\u2028\u2029]/u)[0] ?? ''
 
@@ -9,15 +21,20 @@ function cut(text: string): string {
   return points.length > MOST ? `${points.slice(0, MOST - 1).join('')}…` : text
 }
 
-/** What a call does, from its arguments as they stand: its command and the first words it was given. */
-export function callPreview(args: Plain): string {
-  if (!isRecord(args)) return ''
-  const { command, intent: _, params, ...rest } = args
+const isSaid = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
+
+/** From the arguments of a call as they stand. */
+export function callPreview(args: Plain): CallPreview {
+  const { command, intent: _, params, ...rest } = isRecord(args) ? args : {}
   const given = isRecord(params ?? null) ? (params as typeof rest) : rest
-  const words = Object.values(given).find(
-    (value): value is string => typeof value === 'string' && value.trim() !== '',
-  )
-  return [typeof command === 'string' ? command : '', cut(firstLine(words ?? ''))]
-    .filter(part => part !== '')
-    .join(' ')
+  const act = typeof command === 'string' ? command : ''
+  const path = given['path']
+  if (isSaid(path)) {
+    const whole = firstLine(path)
+    const end = [...(/[^\\/]*[\\/]?$/u.exec(whole)?.[0] ?? '')].slice(-NAME_KEPT).join('')
+    return { lead: act, place: whole.slice(0, whole.length - end.length), name: end, whole }
+  }
+  const words = cut(firstLine(Object.values(given).find(isSaid) ?? ''))
+  const lead = [act, words].filter(part => part !== '').join(' ')
+  return { lead, place: '', name: '', whole: null }
 }

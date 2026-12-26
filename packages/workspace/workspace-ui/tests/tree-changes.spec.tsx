@@ -1,15 +1,11 @@
 // @vitest-environment happy-dom
 import type { FileSource } from '@omne-harness/file-view-contract'
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NO_DRAFTS, type DraftMarks } from '../src/model/file-drafts.ts'
-import { treeMemory } from '../src/model/tree-memory.ts'
-import type { Attached, AttachedReader } from '../src/ports.ts'
-import { FilesTab } from '../src/view/files-tab.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
-import { fakeFiles, place, TENANT, tenant } from './fixtures/fake-files.ts'
+import { place } from './fixtures/fake-files.ts'
+import { filesBeside, idle } from './fixtures/files-beside.tsx'
 import { stubSight } from './fixtures/in-sight.ts'
-import { openerOf } from './fixtures/opener.ts'
 
 beforeEach(() => {
   stubAnimation()
@@ -21,52 +17,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const idle = (ms = 40) =>
-  act(async () => {
-    for (let round = 0; round < 4; round += 1) await new Promise(done => setTimeout(done, ms / 4))
-  })
-
-async function setup(
-  files: Parameters<typeof fakeFiles>[0],
-  given: Readonly<{ places?: readonly object[]; isOld?: boolean; drafts?: DraftMarks }> = {},
-) {
-  const { places = [place()], isOld = false, drafts = NO_DRAFTS } = given
-  const fake = fakeFiles(files)
-  const shown: FileSource[] = []
-  const { reads, changes, watch, open, fresh } = openerOf(fake, {
-    isOld,
-    drafts,
-    place: () => ({
-      here:
-        () =>
-        ({ source }) => (shown.push(source), 'opened'),
-    }),
-  })
-  const now = { kind: 'attached', through: null, places } as unknown as Attached
-  const attached: AttachedReader = {
-    read: () => now,
-    subscribe: () => () => undefined,
-    choose: () => true,
-  }
-  render(
-    <>
-      <FilesTab
-        kit={{ reads, changes, watch, open, drafts, fresh, memory: treeMemory() }}
-        attached={attached}
-        scope={TENANT}
-        tenant={tenant}
-        session="ses_a"
-      />
-      <button>外面</button>
-    </>,
-  )
-  await idle()
-  const written = () =>
-    fake.asked
-      .filter(({ operation }) => operation === 'write-file')
-      .map(({ body }) => body['write'])
-  return { fake, shown, written }
-}
+const setup = filesBeside
 
 const rows = () =>
   [...document.querySelectorAll('[role=treeitem]')].map(
@@ -270,7 +221,7 @@ describe('removing', () => {
     const { fake, written } = await setup({ 'src/cart.ts': 'a', 'a.md': 'b' })
     await chooses('src', '删除')
     const group = within(row('src'))
-    expect(group.getByText('找不回来')).toBeTruthy()
+    expect(group.getByText('里面有 1 样，找不回来')).toBeTruthy()
     expect(document.activeElement).toBe(group.getByRole('button', { name: '取消' }))
     fireEvent.click(group.getByRole('button', { name: '取消' }))
     await idle()
@@ -320,7 +271,7 @@ describe('removing', () => {
     await chooses('a.md', '删除')
     fireEvent.click(within(row('a.md')).getByRole('button', { name: '删除' }))
     await idle()
-    expect(said()).toBe('不知道删掉没有：没有收到答复。')
+    expect(screen.getByText('不知道「a.md」删掉没有：没有收到答复。')).toBeTruthy()
     fake.refuse('query-write-file', () => false)
     await press('再问一次')
     expect([said(), rows(), written().length]).toEqual([null, ['b.md'], 1])

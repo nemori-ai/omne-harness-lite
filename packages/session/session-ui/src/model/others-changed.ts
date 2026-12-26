@@ -11,14 +11,21 @@ export type ToldFile = Readonly<{
   name: string | null
   path: string
   from: string | null
-  how: 'changed' | 'moved' | 'removed'
+  how: 'changed' | 'moved' | 'removed' | 'returned'
+  /** The digest of all that was in it after this change; null when that was not told. */
+  version: string | null
   lines: readonly Span[] | null
   who: Who
 }>
 export type ToldChange = Readonly<{ id: string; files: readonly ToldFile[] }>
 
 const WHO: ReadonlySet<string> = new Set<Who>(['person', 'agent', 'participant', 'unknown'])
-const HOW: ReadonlySet<string> = new Set<ToldFile['how']>(['changed', 'moved', 'removed'])
+const HOW: ReadonlySet<string> = new Set<ToldFile['how']>([
+  'changed',
+  'moved',
+  'removed',
+  'returned',
+])
 
 const spanOf = (value: Plain): readonly Span[] => {
   if (!isRecord(value)) return []
@@ -40,6 +47,7 @@ function fileOf(
       path,
       how: how as ToldFile['how'],
       from: textOf(value['from']) ?? null,
+      version: textOf(value['version']) ?? null,
       lines: lines === null ? null : listOf(lines).flatMap(spanOf),
     },
   ]
@@ -72,19 +80,6 @@ export function toldBy(
 export const inputOf = ({ payload }: HistoryEntry): string | undefined =>
   isRecord(payload) ? textOf(payload['input']) : undefined
 
-/** The changes the agent has taken in, as far as the log read holds them. */
-export function heardIn(entries: readonly HistoryEntry[]): readonly ToldChange[] {
-  const told = new Map<string, readonly ToldChange[]>()
-  const heard = new Map<string, ToldChange>()
-  for (const entry of entries) {
-    const found = toldBy(entry)
-    if (found !== null) told.set(found.input, found.changes)
-    if (entry.kind !== 'message.delivered') continue
-    for (const change of told.get(inputOf(entry) ?? '') ?? []) heard.set(change.id, change)
-  }
-  return [...heard.values()]
-}
-
 const said = ({ start, count }: Span): string =>
   count === 1 ? String(start + 1) : `${String(start + 1)}–${String(start + count)}`
 
@@ -114,6 +109,10 @@ export function wordsOf(file: ToldFile): Readonly<{ before: string; after: strin
       return actor === null
         ? { before: '', after: ' 不在了' }
         : { before: `${actor}删了 `, after: '' }
+    case 'returned':
+      return actor === null
+        ? { before: '', after: ' 又放回来了' }
+        : { before: `${actor}把 `, after: ' 又放回来了' }
     case 'moved': {
       const was = placeSaid(file, from ?? '')
       return actor === null

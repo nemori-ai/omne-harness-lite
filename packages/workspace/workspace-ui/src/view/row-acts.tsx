@@ -135,7 +135,7 @@ export function RowActs({
           key={round}
           tone="danger"
           size="compact"
-          consequence="找不回来"
+          consequence={acts.loss}
           confirmLabel={entry.kind === 'directory' ? '整个删除' : '删除'}
           pending={isRemoving}
           onConfirm={() => void go().then(() => setRound(round + 1))}

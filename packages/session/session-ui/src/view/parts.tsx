@@ -198,12 +198,22 @@ function CallEnd({ part }: { readonly part: ToolCallPart }) {
 
 function CallName({ name, args }: { readonly name: string; readonly args: Plain }) {
   const intent = intentOf(args)
-  const preview = callPreview(args)
+  const { lead, place, name: file, whole } = callPreview(args)
   return (
     <>
       <code className="omne-process-name">{name}</code>
       {intent === null ? null : <span className="omne-process-intent">{intent}</span>}
-      {preview === '' ? null : <code className="omne-process-preview">{preview}</code>}
+      {whole === null ? (
+        lead === '' ? null : (
+          <code className="omne-process-preview">{lead}</code>
+        )
+      ) : (
+        <code className="omne-process-preview" data-file title={whole}>
+          <span className="omne-process-act">{lead === '' ? '' : `${lead} `}</span>
+          <span className="omne-process-place">{place}</span>
+          <span className="omne-process-file">{file}</span>
+        </code>
+      )}
     </>
   )
 }

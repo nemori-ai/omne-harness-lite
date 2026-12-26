@@ -1,10 +1,11 @@
 import type { Reader } from '@omne-harness/shell-contract'
-import { Button, DisclosureContent, DisclosureTrigger } from '@omne-harness/ui-kit'
+import { Button, DisclosureContent, DisclosureTrigger, InlineNotice } from '@omne-harness/ui-kit'
 import {
   createContext,
   useContext,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -12,16 +13,17 @@ import {
 import { placeSaid, wordsOf, type ToldFile } from '../model/others-changed.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
 
-/** Opens a file of a workspace beside the session it is asked in. Whoever knows workspaces gives it. */
+/** Opens a file of a workspace beside the session it is asked in, or answers why not, in words for a person. Whoever
+ * knows workspaces gives it. */
 export interface ToldFileOpener {
   open(
     at: Readonly<{ scope: string; session: string }>,
     file: Readonly<{ workspace: string; instance: string; name: string | null; path: string }>,
-  ): void
+  ): Promise<string | null>
 }
 
 /** Without it the names of the files are words. */
-const OpenToldFileContext = createContext<((file: ToldFile) => void) | null>(null)
+const OpenToldFileContext = createContext<((file: ToldFile) => Promise<string | null>) | null>(null)
 
 export function ToldFilesOpened({
   opener,
@@ -39,26 +41,38 @@ export function ToldFilesOpened({
     () =>
       given === undefined || scope === undefined
         ? null
-        : (file: ToldFile): void => {
+        : async (file: ToldFile): Promise<string | null> => {
             const state = workspaces.peek(scope)?.getState().session
-            if (state?.kind === 'open') given.open({ scope, session: state.session }, file)
+            return state?.kind === 'open'
+              ? given.open({ scope, session: state.session }, file)
+              : null
           },
     [given, workspaces, scope],
   )
   return <OpenToldFileContext.Provider value={open}>{children}</OpenToldFileContext.Provider>
 }
 
-function One({ file }: { readonly file: ToldFile }) {
-  const open = useContext(OpenToldFileContext)
+function One({
+  file,
+  onOpen,
+}: {
+  readonly file: ToldFile
+  readonly onOpen: ((file: ToldFile) => void) | null
+}) {
   const { before, after } = wordsOf(file)
   const name = placeSaid(file, file.path)
   return (
     <>
       {before}
-      {open === null || file.how === 'removed' ? (
+      {onOpen === null || file.how === 'removed' ? (
         name
       ) : (
-        <Button variant="link" size="compact" className="omne-told-link" onClick={() => open(file)}>
+        <Button
+          variant="link"
+          size="compact"
+          className="omne-told-link"
+          onClick={() => onOpen(file)}
+        >
           {name}
         </Button>
       )}
@@ -67,10 +81,27 @@ function One({ file }: { readonly file: ToldFile }) {
   )
 }
 
+/** Why the file asked for last was not opened. */
+function useOpened() {
+  const open = useContext(OpenToldFileContext)
+  const [why, setWhy] = useState<string | null>(null)
+  const latest = useRef(0)
+  const ask = (file: ToldFile): void => {
+    latest.current += 1
+    const mine = latest.current
+    setWhy(null)
+    void open?.(file).then(said => {
+      if (mine === latest.current) setWhy(said)
+    })
+  }
+  return { why, ask: open === null ? null : ask }
+}
+
 /** Where the agent took in that somebody else changed its files. */
 export function OthersChanged({ files }: { readonly files: readonly ToldFile[] }) {
   const [isOpen, setOpen] = useState(false)
   const rest = useId()
+  const { why, ask } = useOpened()
   const [first] = files
   if (first === undefined) return null
   return (
@@ -78,7 +109,7 @@ export function OthersChanged({ files }: { readonly files: readonly ToldFile[] }
       <div className="omne-marker">
         <span>
           agent 感知到：
-          <One file={first} />
+          <One file={first} onOpen={ask} />
         </span>
         {files.length === 1 ? null : (
           <DisclosureTrigger
@@ -98,13 +129,18 @@ export function OthersChanged({ files }: { readonly files: readonly ToldFile[] }
             <ul className="omne-told-rest">
               {files.slice(1).map((file, at) => (
                 <li key={`${String(at)}:${file.path}`}>
-                  <One file={file} />
+                  <One file={file} onOpen={ask} />
                 </li>
               ))}
             </ul>
           )}
         </DisclosureContent>
       </div>
+      {why === null ? null : (
+        <InlineNotice tone="caution" className="omne-told-why">
+          <p>{why}</p>
+        </InlineNotice>
+      )}
     </div>
   )
 }

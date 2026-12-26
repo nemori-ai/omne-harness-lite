@@ -119,6 +119,9 @@ const REFUSED_READS: Readonly<Record<string, string>> = {
 /** Why a read of the workspaces did not succeed, as a person reads it; never the outcome's own code. */
 export const readRefusal = (outcome: string): string => REFUSED_READS[outcome] ?? '原因不明'
 
+export const notOpenedWords = (path: string, reason: string): string =>
+  `打不开 ${path}：${reason}。`
+
 /** Why there is no room to change a file: nothing is written over that could not be kept if it had to be. */
 export const noRoomWords = (
   room: Readonly<

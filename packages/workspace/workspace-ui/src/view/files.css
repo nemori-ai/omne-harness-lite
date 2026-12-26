@@ -195,6 +195,19 @@
   .workspace-file-acts .omne-inline-confirm {
     flex-wrap: nowrap;
   }
+  /* What is asked before something is removed is read whole: where the row is too narrow it goes on over the next one,
+     and no row moves under the pointer. */
+  .workspace-file:has([data-armed='true']) {
+    z-index: 1;
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-block: var(--spacing);
+    background-color: var(--omne-surface-panel);
+  }
+  .workspace-file-acts:has([data-armed='true']) {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .workspace-file-aside + .workspace-file-acts,
   .workspace-file-fresh + .workspace-file-acts,
   .workspace-files-of > button {

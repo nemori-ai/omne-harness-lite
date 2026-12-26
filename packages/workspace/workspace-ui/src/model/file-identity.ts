@@ -15,23 +15,27 @@ export function stepTo(path: string, directory: string): string {
   return end === -1 ? path : path.slice(0, end)
 }
 
-type Named = Readonly<{ workspace: string; instance: string; path: string }>
+type Named = Readonly<{ workspace: string; instance: string; path: string; apart: string | null }>
 
 const KIND = 'workspace'
 
-/** By what an open file and its draft are known, on every device and for as long as the file stays where it is. */
-export const identityOf = ({ at, path }: FileAt): string =>
-  JSON.stringify([KIND, at.workspace, at.instance, path])
+/** By what an open file and its draft are known, on every device and for as long as the file stays where it is.
+ * `apart`: not the file that is at the path now, but one that was there before, of which only a draft is left. */
+export const identityOf = ({ at, path }: FileAt, apart: string | null = null): string =>
+  JSON.stringify([KIND, at.workspace, at.instance, path, ...(apart === null ? [] : [apart])])
 
 /** The file an identity is of; null when it is of something else. */
 export function fileOf(identity: string): Named | null {
   try {
-    const [kind, workspace, instance, path] = JSON.parse(identity) as readonly unknown[]
+    const [kind, workspace, instance, path, apart = null] = JSON.parse(
+      identity,
+    ) as readonly unknown[]
     return kind === KIND &&
       typeof workspace === 'string' &&
       typeof instance === 'string' &&
-      typeof path === 'string'
-      ? { workspace, instance, path }
+      typeof path === 'string' &&
+      (apart === null || typeof apart === 'string')
+      ? { workspace, instance, path, apart }
       : null
   } catch {
     return null

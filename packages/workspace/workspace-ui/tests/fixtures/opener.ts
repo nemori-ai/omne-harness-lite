@@ -2,7 +2,8 @@ import type { ElsewhereAsk, PlaceChoice } from '../../src/model/elsewhere-ask.ts
 import type { DraftMarks } from '../../src/model/file-drafts.ts'
 import { fileReads } from '../../src/model/file-reads.ts'
 import { fileWrites } from '../../src/model/file-writes.ts'
-import { FreshMarks } from '../../src/model/fresh-marks.ts'
+import { followedFiles } from '../../src/model/followed-files.ts'
+import { NO_DRAFTS } from '../../src/model/file-drafts.ts'
 import {
   createFileOpener,
   type FileOpener,
@@ -10,15 +11,15 @@ import {
   type SessionAt,
 } from '../../src/model/open-file.ts'
 import { SaveNames } from '../../src/model/save-names.ts'
-import { sharedFileWatch } from '../../src/model/shared-watch.ts'
 import type { TextStore } from '../../src/model/tree-memory.ts'
+import { TreeDoubts } from '../../src/model/tree-doubts.ts'
 import { treeWrites } from '../../src/model/tree-writes.ts'
 import type { FilePlace } from '../../src/ports.ts'
-import { TENANT, type fakeFiles } from './fake-files.ts'
+import { TENANT, tenant, type fakeFiles } from './fake-files.ts'
 
 const BESIDE: SessionAt = { scope: TENANT, session: 'ses_a' }
 type Opened = Parameters<FileOpener>
-type OpenArguments = [Opened[0], Opened[1], Opened[2], SessionAt?]
+type OpenArguments = [Opened[0], Opened[1], Opened[2], SessionAt?, Opened[4]?]
 
 /** The opener as the module puts it together, over a fake service and a clock that stands still until it is moved. */
 export function openerOf(
@@ -40,12 +41,13 @@ export function openerOf(
   const names = new SaveNames(() => (clock.now += 1))
   const writes = fileWrites(client, names)
   const changes = treeWrites(client, names, () => given.isOld !== true)
-  const watch = sharedFileWatch(client)
-  const fresh = new FreshMarks(client, given.store)
+  const { drafts = NO_DRAFTS, store } = given
+  const followed = followedFiles({ client, reads, drafts, store, tenant: () => tenant })
+  const { fresh } = followed
   const opener = createFileOpener({
     reads,
     writes,
-    watch,
+    ...followed,
     place: given.place,
     after(_ms, run) {
       waiting.add(run)
@@ -58,15 +60,15 @@ export function openerOf(
     hasDraft: identity => given.drafts?.read().has(identity) ?? false,
     ...(given.hearing === undefined ? {} : { hearing: given.hearing }),
   })
-  const open = (...[root, path, several, from = BESIDE]: OpenArguments) =>
-    opener(root, path, several, from)
+  const open = (...[root, path, several, from = BESIDE, apart]: OpenArguments) =>
+    opener(root, path, several, from, apart)
   return {
     open,
     reads,
     writes,
     changes,
-    watch,
-    fresh,
+    doubts: new TreeDoubts(changes),
+    ...followed,
     clock,
     /** The wait for a name of whoever made a change is over. */
     pass: () => {

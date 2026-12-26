@@ -410,6 +410,18 @@ it('收着的调用行说出它要做什么：工具名后接调用自带的意�
   expect(region.textContent).toContain('command')
 })
 
+it('动了哪个文件：文件名单占一格，不与目录一起截；停在上面有全路径，不论正文是不是先写的', () => {
+  const path = 'packages/很深/的/目录/cart.ts'
+  const block = toolCallBlock('c1', 'Files', { command: 'write', params: { text: 'a', path } })
+  render(
+    <ItemView item={first(itemsOf([messageEntry('1', '1', 'assistant', [block])]), 'message')} />,
+  )
+  const preview = line(/Files/).querySelector('.omne-process-preview')
+  expect([preview?.textContent, preview?.getAttribute('title')]).toEqual([`write ${path}`, path])
+  expect(preview?.querySelector('.omne-process-file')?.textContent).toBe('cart.ts')
+  expect(preview?.querySelector('.omne-process-place')?.textContent).toBe('packages/很深/的/目录/')
+})
+
 it('没配上调用的结果：名字是「工具结果」，调用编号不在行上', () => {
   render(
     <ItemView
