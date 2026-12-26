@@ -7620,6 +7620,9 @@ importers:
       '@omne-harness/shape':
         specifier: workspace:*
         version: link:../../common/shape
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract
@@ -10068,6 +10071,9 @@ importers:
       '@omne-harness/session-search':
         specifier: workspace:*
         version: link:../session-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       zod:
         specifier: 'catalog:'
         version: 4.6.5
@@ -11738,6 +11744,12 @@ importers:
       '@omne-harness/line-changes':
         specifier: workspace:*
         version: link:../../common/line-changes
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract
@@ -11831,6 +11843,9 @@ importers:
       '@omne-harness/line-changes':
         specifier: workspace:*
         version: link:../../common/line-changes
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -12015,9 +12030,15 @@ importers:
       '@omne-harness/session-cordis-contract':
         specifier: workspace:*
         version: link:../../session/session-cordis-contract
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

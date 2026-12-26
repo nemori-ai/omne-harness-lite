@@ -44,9 +44,11 @@ it('exports exactly the message runtime names, with no mint function and no part
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'LOG_MESSAGE_ROLES',
+    'MENTIONS_LAYER',
     'ON_SCREEN_LAYER',
     'REPLAY_PREFIX_MAX_LENGTH',
     'REPLAY_TAG_MAX_LENGTH',
+    'behindHeader',
     'isReplayTag',
     'judgeCompaction',
     'judgeMessage',

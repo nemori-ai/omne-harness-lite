@@ -1,9 +1,15 @@
+import type { Context } from '@deepseek-ai/cordis'
+import { createDeliveredSource, DELIVERED_MENTION_SOURCE } from '@omne-harness/media-adapters'
 import { mediaIntakePlugin } from '@omne-harness/media-adapters/cordis'
 import { mediaKey } from '@omne-harness/media-cordis-contract/cordis'
-import { sessionBeforeIntakeKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  sessionBeforeIntakeKey,
+  sessionMentionSourcesKey,
+} from '@omne-harness/session-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
+import { deliveredPorts } from './delivered.ts'
 
-/** Media's processor before Session's intake. Without this row an input that refers to media is not accepted. */
+/** What media brings to the input of a session: the processor before its intake, and its delivered files as things to point at. Without this row an input that refers to media is not accepted. */
 export const mediaIntakeRow = defineRow({
   row: 'media-intake',
   implementation: 'real',
@@ -14,5 +20,16 @@ export const mediaIntakeRow = defineRow({
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'none' },
-  plugin: mediaIntakePlugin,
+  plugin: {
+    ...mediaIntakePlugin,
+    apply(ctx: Context) {
+      mediaIntakePlugin.apply(ctx)
+      ctx.inject([sessionMentionSourcesKey], child =>
+        child.sessionMentionSources.register(
+          DELIVERED_MENTION_SOURCE,
+          createDeliveredSource(deliveredPorts(child)),
+        ),
+      )
+    },
+  },
 })

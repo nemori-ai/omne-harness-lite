@@ -18,7 +18,11 @@ type ResultBody<N extends Name, K extends keyof Outcomes<N>> = ValueOf<Outcomes<
 
 type Empty = Readonly<Record<string, never>>
 type Instant = RuleValue<{ readonly kind: 'instant' }>
-type Limited = { readonly resource: 'pending-inputs' | 'input-bytes'; readonly limit: number }
+type Limited = {
+  readonly resource: 'pending-inputs' | 'input-bytes'
+  readonly limit: number
+  readonly mention?: number
+}
 
 type JsonObject = Extract<JsonValue, { readonly kind: 'object' }>
 type Target = { readonly tenant: TenantId; readonly session: string }

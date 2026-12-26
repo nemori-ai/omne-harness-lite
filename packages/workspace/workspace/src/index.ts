@@ -21,3 +21,4 @@ export {
   type FileChangesDependencies,
 } from './file-changes.ts'
 export { createFileWrites, type FileWrites, type FileWritesDependencies } from './file-writes.ts'
+export { createNameIndex, type NameIndex, type NameIndexDependencies } from './name-index.ts'

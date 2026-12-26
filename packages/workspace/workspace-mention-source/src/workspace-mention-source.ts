@@ -1,6 +1,12 @@
 import { join } from 'node:path'
 import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
 import { quotedName, type Mention } from '@omne-harness/session-contract'
+import { identityOf, namedBy, rootOf, topOf, type Named } from './identity.ts'
+import { COMPARED_BYTES, located } from './locating.ts'
+import { movedFrom } from './moved.ts'
+import type { MentionPorts } from './ports.ts'
+import { searched } from './searching.ts'
+import { inside, shelf } from './shelf.ts'
 import type {
   FoundMention,
   MentionGiven,
@@ -9,6 +15,7 @@ import type {
 } from '@omne-harness/session-cordis-contract/cordis'
 import {
   FILE_PAGES,
+  relativePath,
   type FileAt,
   type FileRefusal,
   type FilesAnswer,
@@ -16,46 +23,8 @@ import {
   type WorkspaceFiles,
 } from '@omne-harness/workspace-contract'
 
-export const WORKSPACE_MENTION_SOURCE = 'workspace'
-
-export type MentionedFiles<P> = Pick<WorkspaceFiles<P>, 'look' | 'read'>
-
 /** Up to here lines are counted; a longer file is told without how many it has. */
 const COUNTED_BYTES = 4 * 1024 * 1024
-/** Up to here a file is read to tell whether it changed since. Of a longer one it is told only where it is known already. */
-const COMPARED_BYTES = 64 * 1024 * 1024
-
-type Named = Readonly<{ workspace: string; instance: string; path: string | null }>
-
-/** As the interface names an open file: `["workspace", workspace, instance, path]`; without a path, the workspace itself. */
-function namedBy(identity: string): Named | null {
-  try {
-    const parts: unknown = JSON.parse(identity)
-    if (!Array.isArray(parts) || !parts.every(part => typeof part === 'string')) return null
-    const [kind, workspace, instance, path = null, ...more] = parts as string[]
-    return kind !== WORKSPACE_MENTION_SOURCE ||
-      workspace === undefined ||
-      instance === undefined ||
-      more.length > 0
-      ? null
-      : { workspace, instance, path }
-  } catch {
-    return null
-  }
-}
-
-const isWithin = (path: string | null, within: string | null): boolean =>
-  within === null || path === within || path?.startsWith(`${within}/`) === true
-
-function rootOf({ roots }: Pick<MentionGiven, 'roots'>, named: Named): MentionRoot | undefined {
-  return roots.find(
-    root =>
-      root.workspace === named.workspace &&
-      root.instance === named.instance &&
-      isWithin(named.path, root.within),
-  )
-}
-
 /** What is refused for where it is, or for who asks. Any other refusal says that it cannot be read, not that it is gone. */
 const OUT_OF_REACH: ReadonlySet<FileRefusal> = new Set(['no-access', 'bad-path', 'through-link'])
 const UNREAD = 'it cannot be read now'
@@ -81,7 +50,7 @@ function missed(answer: Exclude<FilesAnswer<unknown>, { kind: 'read' }>): FoundM
 }
 
 async function linesOf<P>(
-  files: MentionedFiles<P>,
+  files: Pick<WorkspaceFiles<P>, 'read'>,
   access: Access<P>,
   at: FileAt,
   signal: AbortSignal,
@@ -134,25 +103,42 @@ function toldOf(
   return `${parts.join('，')}。${since}${end}`
 }
 
+function directoryOf(given: Pick<MentionGiven, 'roots'>, identity: string) {
+  const name = namedBy(identity)
+  const root = name === null ? undefined : rootOf(given, name)
+  if (name === null || root === undefined) return undefined
+  const directory = name.path === null ? topOf(root) : relativePath(name.path)
+  return directory === null ? undefined : { root, directory }
+}
+
 /** What is in the workspaces of a session, to point at. It looks as the session, in the roots the session gives and nowhere else. */
-export function workspaceMentionSource<P>(
-  files: () => MentionedFiles<P> | undefined,
-): MentionSource<P> {
+export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource<P> {
   async function look(
-    { principal, tenant, signal }: MentionGiven<P>,
-    { workspace, instance, path }: Named,
+    { principal, tenant, roots, signal }: MentionGiven<P>,
+    named: Named,
     mention: Mention,
   ): Promise<FoundMention> {
-    const reads = files()
+    const { workspace, instance, path } = named
+    const reads = ports.files()
     if (reads === undefined) return { kind: 'unavailable', diagnostic: 'no files can be read now' }
     const parsed = workspaceCodec.parse(workspace)
     if (!parsed.ok || path === null) return GONE
     const access = { principal, tenant }
     const at = { workspace: parsed.value, instance: instance as InstanceId, path }
     const looked = await reads.look(access, at)
-    if (looked.kind !== 'read') return missed(looked)
+    if (looked.kind !== 'read') {
+      const answer = missed(looked)
+      if (answer.kind !== 'gone') return answer
+      // Looked for whatever the reason, so that the time it takes does not tell which it was.
+      const movedTo = await movedFrom(ports, { principal, tenant, signal }, at)
+      const isTold = looked.kind === 'absent' && movedTo !== null
+      return isTold && rootOf({ roots }, { ...named, path: movedTo }) !== undefined
+        ? { kind: 'gone', movedTo: identityOf(named, movedTo) }
+        : GONE
+    }
     const file = looked.value
-    if (file.kind !== 'file') return file.kind === 'directory' ? here(null, false) : GONE
+    if (file.kind === 'link') return { ...here(null, false), isUnsure: true }
+    if (file.kind === 'directory') return here(null, false)
     const lines = mention.lines === undefined ? undefined : await linesOf(reads, access, at, signal)
     if (file.version === undefined && file.bytes > COMPARED_BYTES)
       return { ...here(null, false, lines), isUnsure: true }
@@ -165,6 +151,22 @@ export function workspaceMentionSource<P>(
   return {
     title: '工作区里的东西',
     icon: 'folder',
+    async find(given, asked) {
+      const [files, names] = [ports.files(), ports.names()]
+      if (files === undefined || names === undefined) throw new Error('no files can be read now')
+      const soon = AbortSignal.timeout(await ports.withinMs(given))
+      const signal = AbortSignal.any([given.signal, soon])
+      const looking = { ...given, signal }
+      const isBlank = asked.words.trim() === ''
+      if (asked.within === null && isBlank) return shelf(files, looking, asked)
+      const within = asked.within === null ? null : directoryOf(given, asked.within)
+      if (within === undefined) return { things: [] }
+      if (within !== null && isBlank)
+        return inside(files, looking, within.root, within.directory, asked.after)
+      const { attachable } = ports
+      return searched({ files, names, attachable, given: looking, asked, within })
+    },
+    locate: (given, at) => located(ports, given, at),
     async check(given, mention) {
       const named = namedBy(mention.identity)
       if (named === null || rootOf(given, named) === undefined) return GONE

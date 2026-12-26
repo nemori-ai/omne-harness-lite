@@ -1826,6 +1826,7 @@ export declare const sessionProtocol: {
                 }>;
                 readonly limited: import("@omne-harness/public-contract").Codec<{
                     readonly limit: number;
+                    readonly mention?: number;
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1903,6 +1904,7 @@ export declare const sessionProtocol: {
                 }>;
                 readonly limited: import("@omne-harness/public-contract").Codec<{
                     readonly limit: number;
+                    readonly mention?: number;
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
@@ -1977,6 +1979,7 @@ export declare const sessionProtocol: {
                 }>;
                 readonly limited: import("@omne-harness/public-contract").Codec<{
                     readonly limit: number;
+                    readonly mention?: number;
                     readonly resource: "input-bytes" | "pending-inputs";
                 }>;
                 readonly invalid: import("@omne-harness/public-contract").Codec<{

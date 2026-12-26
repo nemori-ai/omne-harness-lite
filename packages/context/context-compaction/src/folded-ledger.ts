@@ -2,7 +2,13 @@ import type { RecordEntryRef } from '@omne-harness/message'
 import { isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
 
-export type LedgerItem = { ordinal: number; archive: string | null; text: string }
+export type LedgerItem = {
+  ordinal: number
+  archive: string | null
+  text: string
+  /** What the statement points at, a line for each: never cut with it. */
+  pointsAt?: readonly string[]
+}
 
 const SKIP_LEDGER_PREFIXES = [
   '<task-notification>',
@@ -12,6 +18,8 @@ const SKIP_LEDGER_PREFIXES = [
   'A session-scoped Stop hook',
 ]
 export const LEDGER_LINE_RE = /^e(\d+): (.*)$/u
+export const POINTS_AT_RE = /^e(\d+) points at (.*)$/u
+const POINTS_AT_MOST = 1_500
 
 export function isSkipUserText(text: string): boolean {
   if (text.length === 0 || text === '[Request interrupted by user]') return true
@@ -85,7 +93,8 @@ export function buildUserLedger(
   budgetTokens: number,
 ): string {
   if (items.length === 0 && before.said + before.sent === 0) return ''
-  const lineOf = (item: LedgerItem) => `e${item.ordinal}: ${item.text}`
+  const lineOf = ({ ordinal, text, pointsAt = [] }: LedgerItem) =>
+    [`e${ordinal}: ${text}`, ...pointsAt.map(at => `e${ordinal} points at ${at}`)].join('\n')
   const sizes = new Map(items.map(item => [item, estimateTokens(lineOf(item)) + 1] as const))
   const groups = new Set(items.map(item => item.archive ?? '')).size
   const room = Math.max(120, budgetTokens - estimateTokens(LEDGER_HEADER) - 90 - groups * 10)
@@ -140,12 +149,16 @@ export function collectLedger(
   for (const item of priorLedger.values()) if (isSent(item)) sent.set(item.text, item.ordinal)
   for (const entry of summarized) {
     if (isPriorFolded(entry) || (entry.role !== 'user' && entry.delivered !== true)) continue
-    const raw = flattenText(entry.text)
-    if (isSkipUserText(raw)) continue
+    const { words, at } = entry.pointing ?? { words: entry.text, at: [] }
+    const raw = flattenText(words)
+    if (isSkipUserText(raw) && at.length === 0) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const said = clipUserText(raw, genre)
     if (entry.role === 'user') {
-      ledger.set(ordinal, { ordinal, archive, text: said })
+      const pointsAt = at.map(line =>
+        line.length <= POINTS_AT_MOST ? line : `${line.slice(0, POINTS_AT_MOST)} ...`,
+      )
+      ledger.set(ordinal, { ordinal, archive, text: said, ...(at.length > 0 && { pointsAt }) })
       continue
     }
     const text = `${SENT_MARK} ${said}`

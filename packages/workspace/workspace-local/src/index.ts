@@ -27,6 +27,11 @@ export {
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
 export {
+  DEFAULT_MENTION_SEARCH_MS,
+  mentionSearchMsOf,
+  workspaceMentionSearchSettings,
+} from './mention-search.ts'
+export {
   outsideFilesIn,
   workspaceOutsideFilesItems,
   workspaceOutsideFilesSettings,

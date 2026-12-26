@@ -131,6 +131,30 @@ export function withoutLooking(command: SessionCommand): SessionCommand | null {
     : ({ ...command, input: { ...command.input, mentions: byPerson } } as SessionCommand)
 }
 
+function longestQuote(command: SessionCommand): number | null {
+  const bytes = mentionsOf(command).map(({ by, quote }) =>
+    by === 'person' ? Buffer.byteLength(quote?.text ?? '') : 0,
+  )
+  const most = Math.max(0, ...bytes)
+  return most === 0 ? null : bytes.indexOf(most)
+}
+
+export function asBrought<T>(
+  command: SessionCommand,
+  answer: Outcome<T, SessionFailure>,
+): Outcome<T, SessionFailure> {
+  if (!('failure' in answer)) return answer
+  const { failure } = answer
+  if (failure.kind === 'limited' && failure.resource === 'input-bytes') {
+    const mention = longestQuote(command)
+    return mention === null ? answer : fail({ ...failure, mention })
+  }
+  if (failure.kind !== 'invalid' || failure.mention === undefined) return answer
+  const byPerson = mentionsOf(command).flatMap(({ by }, at) => (by === 'person' ? [at] : []))
+  const mention = byPerson[failure.mention.mention] ?? failure.mention.mention
+  return fail({ ...failure, mention: { ...failure.mention, mention } })
+}
+
 async function answerOf(resolve: () => Promise<Resolution>): Promise<Resolution> {
   try {
     return await resolve()

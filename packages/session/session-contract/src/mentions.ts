@@ -1,4 +1,4 @@
-import { ON_SCREEN_LAYER, type Message } from '@omne-harness/message'
+import { MENTIONS_LAYER, ON_SCREEN_LAYER, type Message } from '@omne-harness/message'
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import type { SessionAccess } from './identity.ts'
 import { digestOf } from './operations.ts'
@@ -115,7 +115,8 @@ const named = (name: string, layer: string, text: string): MentionText => ({
   text,
   origin: { name, layer, version: '1', digest: digestOf(text) },
 })
-const byName = (text: string): MentionText => named('session.mentions', 'mentions', text)
+const byName = (text: string): MentionText => named('session.mentions', MENTIONS_LAYER, text)
+const quoted = (text: string): MentionText => named('session.mentions', 'quotes', text)
 const onScreen = (text: string): MentionText => named('session.on-screen', ON_SCREEN_LAYER, text)
 
 const DRAFTED = '人有没存的改动，读到的是存着的那一版。'
@@ -210,6 +211,7 @@ export async function settleMentions(
       }
     }
   }
-  const words = lines.length === 0 ? [] : [lines.join('\n'), ...quotes]
-  return { kind: 'settled', held, appended: [...words.map(byName), ...seen.map(onScreen)] }
+  const words = lines.length === 0 ? [] : [byName(lines.join('\n'))]
+  const appended = [...words, ...quotes.map(quoted), ...seen.map(onScreen)]
+  return { kind: 'settled', held, appended }
 }

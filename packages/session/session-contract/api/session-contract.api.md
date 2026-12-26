@@ -2378,6 +2378,7 @@ export type SessionFailure = Readonly<{
     kind: 'limited';
     resource: 'pending-inputs' | 'input-bytes';
     limit: number;
+    mention?: number;
 }> | Readonly<{
     kind: 'denied';
     action: string;
@@ -5376,8 +5377,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:637a67d80ce1903c4ffd7a52f272a5c6b0c10856d6005cb13b3113a6f8f7f67d";
-export declare const SESSION_RELEASE_DIGEST = "sha256:637a67d80ce1903c4ffd7a52f272a5c6b0c10856d6005cb13b3113a6f8f7f67d";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:81aad3534dd92cee5ac75913a6621137bd83cb8a194bad10a1a7e0640de3908f";
+export declare const SESSION_RELEASE_DIGEST = "sha256:81aad3534dd92cee5ac75913a6621137bd83cb8a194bad10a1a7e0640de3908f";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
