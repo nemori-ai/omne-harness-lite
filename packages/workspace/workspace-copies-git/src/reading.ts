@@ -4,7 +4,7 @@ import type {
   CheckpointRead,
   RelativePath,
 } from '@omne-harness/workspace-contract'
-import { entryLines, fileOf, partsOf, stateOf, treeEntries } from './index-entries.ts'
+import { entriesAt, entryLines, fileOf, fitCommand, partsOf, stateOf } from './index-entries.ts'
 import { expectKept, lines, textOf, type PrivateRepository } from './private-repository.ts'
 
 /** `diff-tree -r -z`: for each file its modes, objects and what became of it, then its path, or both when it was renamed. */
@@ -47,7 +47,7 @@ export async function read(
   mostBytes: number,
 ): Promise<CheckpointRead> {
   await expectKept(repository, [checkpoint])
-  const entry = (await treeEntries(repository, checkpoint, [path])).find(each => each.path === path)
+  const entry = (await entriesAt(repository, checkpoint, [path])).at(0)
   if (entry === undefined) return { kind: 'absent' }
   const { isExecutable, isLink } = fileOf(entry.state)
   const { object } = partsOf(entry.state)
@@ -102,8 +102,6 @@ export async function contents(
   return { kind: 'contents', contents: fits.map(fit => (fit ? read.next().value! : null)) }
 }
 
-/** Longer than this, the paths would not fit the command. */
-const PATHS_GIVEN = 500
 const FOUND_NONE = 1
 
 export async function withLine(
@@ -115,7 +113,7 @@ export async function withLine(
   await expectKept(repository, [checkpoint])
   if (paths.length === 0) return { kind: 'found', paths: [] }
   const pattern = `^${beginning.replace(/[\\.*[\]^$]/gu, String.raw`\$&`)}`
-  const among = paths.length > PATHS_GIVEN ? [] : paths
+  const among = fitCommand(paths) ? paths : []
   const args = ['grep', '-l', '-z', '-a', '-G', '-e', pattern, checkpoint, '--', ...among]
   const run = await repository.ask(args)
   if (run.code === FOUND_NONE) return { kind: 'found', paths: [] }
