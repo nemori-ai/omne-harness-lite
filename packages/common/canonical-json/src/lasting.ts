@@ -16,15 +16,23 @@ function lastingMember(value: object, key: string | symbol): boolean {
   if (key === 'length' && Array.isArray(value)) return true
   const held = Object.getOwnPropertyDescriptor(value, key)
   if (held === undefined || !('value' in held) || held.enumerable !== true) return false
-  return lastingScalar(held.value) || isLasting(held.value)
+  return lastingScalar(held.value) || lastsThrough(held.value)
+}
+
+function lastsThrough(value: unknown): value is object {
+  if (typeof value !== 'object' || value === null) return false
+  if (lasting.has(value)) return true
+  return (
+    Object.isFrozen(value) &&
+    plain(value) &&
+    Reflect.ownKeys(value).every(key => lastingMember(value, key))
+  )
 }
 
 /** Whether the value can never read otherwise than now: plain JSON data, frozen through, with no accessor. */
 export function isLasting(value: unknown): value is object {
-  if (typeof value !== 'object' || value === null) return false
-  if (lasting.has(value)) return true
-  if (!Object.isFrozen(value) || !plain(value)) return false
-  if (!Reflect.ownKeys(value).every(key => lastingMember(value, key))) return false
+  if (!lastsThrough(value)) return false
+  // Only what was asked for: a table of every object inside would take more memory than the values.
   lasting.add(value)
   return true
 }

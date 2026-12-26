@@ -347,7 +347,7 @@ export class LoopDrive<P, B extends ContentBlock> {
     const view = folded.ok
     this.news.revision = read.ok.revision
     this.lastRead = read.ok
-    this.reached = view.calls.length
+    this.reached = this.models.letGo(view)
     this.news.awaitsPerson = view.cards.some(card => card.state === 'presented')
     const cancelling = read.ok.controls.some(control => control.command.kind === 'cancel')
     this.closingOut = this.closes || cancelling || view.state.kind !== 'open'
