@@ -1,0 +1,104 @@
+import type { CopyLandings, LandingDeps, LandingStep } from '@omne-harness/workspace'
+import type {
+  CopyFinished,
+  InstanceAt,
+  InstanceId,
+  LineFinished,
+} from '@omne-harness/workspace-contract'
+import { Stopped } from './disk.ts'
+import { ALICE, line, op, type World } from './world.ts'
+
+/** What the lines of one tenant say, and what the one who does the landings makes of it. */
+export function linesOf(here: World) {
+  let passes = 0
+  const newPass = () => `pass-${(passes += 1)}`
+
+  const finish = async (
+    of: string,
+    pass: string,
+    uncheckedFor: string | null = null,
+  ): Promise<LineFinished> => {
+    const asked = { pass: op(pass), about: `what ${of} did`, uncheckedFor }
+    const answer = await here.service.finish(ALICE, line(of), asked)
+    if (answer.kind !== 'asked') throw new Error(JSON.stringify(answer))
+    return answer
+  }
+
+  /** Everything that can be done for the source now. */
+  async function work(
+    { instance }: Readonly<{ instance: InstanceId }>,
+    landings: CopyLandings = here.landings(),
+  ): Promise<readonly LandingStep[]> {
+    const steps: LandingStep[] = []
+    for (let at = 0; at < 60; at += 1) {
+      const step = await landings.step(instance)
+      steps.push(step)
+      if (step.kind === 'idle' || step.kind === 'hindered' || step.kind === 'waiting') return steps
+    }
+    throw new Error(`no end: ${JSON.stringify(steps.slice(-3))}`)
+  }
+
+  /** The line says it is done and hears what became of it. */
+  async function land(
+    of: string,
+    at: InstanceAt,
+    landings?: CopyLandings,
+    uncheckedFor: string | null = null,
+  ): Promise<CopyFinished> {
+    const pass = newPass()
+    await finish(of, pass, uncheckedFor)
+    await work(at, landings)
+    const { copies } = await finish(of, pass, uncheckedFor)
+    return copies.at(-1)!.finished
+  }
+  return { finish, work, land, newPass }
+}
+
+export type Effect = Readonly<{ of: 'file' | 'commit'; when: 'before' | 'midway' | 'after' }>
+
+/** One who does the landings and dies at the nth of its effects: whatever it would do after that never comes to be. */
+export function dyingAt(here: World, nth: number, onlyFiles = false) {
+  const effects: Effect[] = []
+  let isDead = false
+  const live = <T>(work: () => T): T => {
+    if (isDead) throw new Stopped('dead')
+    return work()
+  }
+  const pass = (effect: Effect) => {
+    if (onlyFiles && effect.of !== 'file') return
+    effects.push(effect)
+    if (effects.length !== nth) return
+    isDead = true
+    throw new Stopped('dead')
+  }
+  const { store, contents } = here.deps
+  const all = here.disk.contents
+  const deps: Partial<LandingDeps> = {
+    store: {
+      ...store,
+      async onCopies(script, command) {
+        live(() => pass({ of: 'commit', when: 'before' }))
+        const answer = await store.onCopies(script, command)
+        pass({ of: 'commit', when: 'after' })
+        return answer
+      },
+    },
+    contents: {
+      ...contents,
+      look: at => live(() => all.look(at)),
+      readOverwritten: (...asked) => live(() => all.readOverwritten(...asked)),
+      async write(at, asked) {
+        live(() => pass({ of: 'file', when: 'before' }))
+        here.disk.hooks.exchanged = async () => pass({ of: 'file', when: 'midway' })
+        try {
+          const answer = await all.write(at, asked)
+          pass({ of: 'file', when: 'after' })
+          return answer
+        } finally {
+          delete here.disk.hooks.exchanged
+        }
+      },
+    },
+  }
+  return { landings: here.landings(deps), effects, isDead: () => isDead }
+}

@@ -17,9 +17,14 @@ import { promisify } from 'node:util'
 import type { Access } from '@omne-harness/legal-identity'
 import {
   createCopies,
+  createFileChanges,
+  createFileNews,
   createGovernance,
+  createInstances,
+  createLandings,
   createManagementTypes,
   type CopiesDependencies,
+  type LandingDeps,
 } from '@omne-harness/workspace'
 import { fakeAccess, fakeAuthority, fakeMinting } from '@omne-harness/workspace/testing'
 import {
@@ -92,7 +97,9 @@ export const line = (name: string) => lineOfWork(name) as LineOfWork
 const CART = '1\n2\n3\n4\n5\n6\n7\n8\n9\n'
 
 /** Copies over real repositories, real files and the scripts of the store as it runs them. */
-export async function world(over: Partial<CopiesDependencies<string>> = {}) {
+type Over = Partial<CopiesDependencies<string>> & Partial<Pick<LandingDeps, 'permits' | 'checks'>>
+
+export async function world({ permits, checks, ...over }: Over = {}) {
   const base = await realpath(await mkdtemp(join(tmpdir(), 'workspace-copies-')))
   const clock = { now: 1_000 }
   const store = createInProcessStore()
@@ -142,6 +149,32 @@ export async function world(over: Partial<CopiesDependencies<string>> = {}) {
     return answer.value
   }
 
+  const news = createFileNews((instance, after) =>
+    store.changes({ instance, after: after ?? 0, limit: 30, atMs: clock.now }),
+  )
+  const changes = createFileChanges<string>({
+    instances: createInstances(deps),
+    store,
+    news,
+    contents: disk.contents,
+    now: () => clock.now,
+    keepMs: async () => 1_000_000,
+    after: () => () => undefined,
+    diagnose: each => void found.push(each),
+  })
+  /** As a process that takes the landings up: it knows nothing but what is on record. */
+  const landings = (instead: Partial<LandingDeps> = {}) =>
+    createLandings({
+      ...deps,
+      contents: disk.contents,
+      changes,
+      permits: permits ?? { mayWrite: async () => ({ kind: 'allowed' }) },
+      checks: checks ?? {
+        check: async () => ({ kind: 'unchecked', reason: 'nobody runs checks here' }),
+      },
+      ...instead,
+    })
+
   const service = createCopies(deps)
   const rootOf = (at: InstanceAt, isReadOnly = false): RootOfWork => ({ ...at, isReadOnly })
   const build = (
@@ -178,6 +211,8 @@ export async function world(over: Partial<CopiesDependencies<string>> = {}) {
     wanted,
     deps,
     service,
+    changes,
+    landings,
     register,
     rootOf,
     build,

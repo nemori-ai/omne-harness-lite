@@ -71,7 +71,10 @@ it('finds the files with a line that begins so, among those named', async () => 
 it('counts the bytes of a checkpoint', async () => {
   await put(here.source, { a: 'x'.repeat(100), 'b/c': 'y'.repeat(23) })
   const { checkpoint } = await here.record()
-  expect(done(await here.checkpoints.bytesIn(checkpoint)).bytes).toBe(123)
+  expect(done(await here.checkpoints.bytesIn(checkpoint, null)).bytes).toBe(123)
+  await put(here.source, { a: 'z'.repeat(7) })
+  const after = (await here.record()).checkpoint
+  expect(done(await here.checkpoints.bytesIn(after, checkpoint)).bytes).toBe(7)
 })
 
 it('lays some files over a copy: a link, a file and one that is gone', async () => {

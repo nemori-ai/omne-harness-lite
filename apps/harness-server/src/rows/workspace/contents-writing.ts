@@ -107,11 +107,24 @@ async function freeAt(ways: HostWays, at: ContentsAt, moving?: Met): Promise<Fre
   return { kind: 'free', path: join(parent.path, name), parent: parent.path }
 }
 
-async function putNew(ways: HostWays, at: ContentsAt, bytes: Uint8Array): Promise<Tried> {
+type Program = Asked<'put'>['program']
+
+async function putNew(
+  ways: HostWays,
+  at: ContentsAt,
+  bytes: Uint8Array,
+  program: Program,
+): Promise<Tried> {
   const free = await freeAt(ways, at)
   if (free.kind !== 'free') return free
   const { files, request } = await reach(ways, at, free.path, free.parent)
-  const answer = await files.write({ ...request, mode: 'create', bytes, expected: 'absent' })
+  const answer = await files.write({
+    ...request,
+    mode: 'create',
+    bytes,
+    expected: 'absent',
+    ...(program && { executable: program.becomes }),
+  })
   return checkedAnswer(at, answer, versionOf(bytes))
 }
 
@@ -126,12 +139,26 @@ async function fileThere(ways: HostWays, at: ContentsAt): Promise<Met | Tried> {
 async function putOver(
   ways: HostWays,
   at: ContentsAt,
-  { bytes, digest }: Readonly<{ bytes: Uint8Array; digest: ContentVersion }>,
+  {
+    bytes,
+    digest,
+    program,
+  }: Readonly<{
+    bytes: Uint8Array
+    digest: ContentVersion
+    program: Program
+  }>,
 ): Promise<Tried> {
   const there = await fileThere(ways, at)
   if (there.kind !== 'met') return there
   const { files, request } = await reach(ways, at, there.path)
-  const answer = await files.write({ ...request, mode: 'replace', bytes, expected: { digest } })
+  const answer = await files.write({
+    ...request,
+    mode: 'replace',
+    bytes,
+    expected: { digest, ...(program && { executable: program.was }) },
+    ...(program && { executable: program.becomes }),
+  })
   return checkedAnswer(at, answer, versionOf(bytes))
 }
 
@@ -224,8 +251,8 @@ function attempt(ways: HostWays, at: ContentsAt, asked: ContentsWrite): Promise<
   switch (asked.kind) {
     case 'put':
       return asked.over === 'absent'
-        ? putNew(ways, at, asked.bytes)
-        : putOver(ways, at, { bytes: asked.bytes, digest: asked.over })
+        ? putNew(ways, at, asked.bytes, asked.program)
+        : putOver(ways, at, { bytes: asked.bytes, digest: asked.over, program: asked.program })
     case 'make-directory':
       return makeDirectory(ways, at)
     case 'move':

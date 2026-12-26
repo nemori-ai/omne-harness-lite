@@ -152,6 +152,7 @@ export interface Checkpoints {
   ): Promise<Readonly<{ kind: 'found'; paths: readonly RelativePath[] }> | CopyTrouble>
   bytesIn(
     checkpoint: CheckpointId,
+    beside: CheckpointId | null,
   ): Promise<Readonly<{ kind: 'counted'; bytes: number }> | CopyTrouble>
   /** Into a directory that was laid out here, over what is there: for what no write on a condition can make. */
   layFiles(

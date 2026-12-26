@@ -105,7 +105,7 @@ export function createGitCheckpoints(options: GitCheckpointsOptions): CopyStore 
       },
       withLine: (checkpoint, beginning, paths) =>
         inIt(repository => withLine(repository, checkpoint, beginning, paths)),
-      bytesIn: checkpoint => inIt(repository => bytesOf(repository, checkpoint)),
+      bytesIn: (checkpoint, beside) => inIt(repository => bytesOf(repository, checkpoint, beside)),
       layFiles: asked => inIt(repository => layFiles(repository, copiesDirectory, asked)),
       hold: (line, checkpoints) =>
         inIt(async repository => {

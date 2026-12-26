@@ -1,0 +1,262 @@
+import { rename, rm } from 'node:fs/promises'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type {
+  CheckEnd,
+  CopyChecks,
+  CopyFinished,
+  InstanceAt,
+} from '@omne-harness/workspace-contract'
+import { dyingAt } from './lines.ts'
+import { smallShop, withLine, type SmallShop } from './small-shop.ts'
+import { ALICE, filesOf, op, put, TERMS, type World } from './world.ts'
+
+let here: World
+let lines: SmallShop['lines']
+let root: string
+let at: InstanceAt
+let fee: SmallShop['fee']
+let shop: SmallShop
+const runs: Parameters<CopyChecks['check']>[0][] = []
+let answer: () => Promise<CheckEnd | Readonly<{ kind: 'running' }>>
+beforeEach(async () => {
+  runs.length = 0
+  answer = async () => ({ kind: 'passed' })
+  shop = await smallShop({
+    checks: {
+      check: asked => {
+        runs.push(asked)
+        return answer()
+      },
+    },
+  })
+  ;({ here, lines, root, at, fee } = shop)
+})
+afterEach(() => here.clear())
+
+const endOf = (finished: CopyFinished) => (finished.kind === 'ended' ? finished.end : finished)
+const settings = (copies: object) => ({ '.omne/workspace.json': JSON.stringify({ copies }) })
+const FEE = { 'src/cart.ts': withLine(2, 'fee') }
+
+describe('a landing with a check', () => {
+  beforeEach(() => put(fee.directory, { ...FEE, ...settings({ check: 'pnpm test' }) }))
+
+  it('writes what was checked, by the command as it is about to be written', async () => {
+    await put(root, { 'src/other.ts': 'other\n' })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({ command: 'pnpm test', line: 'fee', timeoutMs: TERMS.checkMs })
+    expect(await shop.landings()).toMatchObject([
+      { checked: { kind: 'passed', command: 'pnpm test' }, files: { count: 2 } },
+    ])
+    expect(await filesOf(root)).toMatchObject({ ...FEE, 'src/other.ts': 'other\n' })
+  })
+
+  it('has what is written on this machine alone decide first', async () => {
+    const local = { copies: { check: 'make check' } }
+    await put(root, { '.omne.local/workspace.json': JSON.stringify(local) })
+    await put(fee.directory, { '.omne.local/workspace.json': '{"copies":{"check":null}}' })
+    await lines.land('fee', at)
+    expect(runs.map(({ command }) => command)).toEqual(['make check'])
+  })
+
+  it('waits for it, and lets others go on once it takes too long', async () => {
+    answer = async () => ({ kind: 'running' })
+    await lines.finish('fee', 'one')
+    const engine = here.landings()
+    const steps = await lines.work(at, engine)
+    const untilMs = here.clock.now + TERMS.checkMs + 60_000
+    expect(steps.at(-1)).toEqual({ kind: 'waiting', untilMs })
+    expect(await engine.due(5)).toEqual({ sources: [], nextMs: untilMs })
+    here.clock.now = untilMs - 1
+    expect((await lines.work(at, engine)).at(-1)?.kind).toBe('waiting')
+    here.clock.now += TERMS.checkMs + 120_000
+    expect(await lines.work(at, engine)).toEqual([{ kind: 'idle' }])
+    expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
+      end: { kind: 'called-away' },
+    })
+    answer = async () => ({ kind: 'passed' })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+  })
+
+  it('goes back to the agent when it fails, and is over when it fails the same way again', async () => {
+    answer = async () => ({ kind: 'failed', said: '1 failed' })
+    const rework = { kind: 'check-failed', command: 'pnpm test', said: '1 failed' }
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'sent-back', rework })
+    expect(endOf(await lines.land('fee', at))).toEqual({
+      kind: 'stopped',
+      stop: { kind: 'given-up', rework },
+      landing: null,
+    })
+    expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })
+    expect(await filesOf(root)).not.toMatchObject(FEE)
+  })
+
+  it('that could not be run lands only with a reason, and says so', async () => {
+    answer = async () => ({ kind: 'unchecked', reason: 'timed out' })
+    const why = 'the server it needs is down'
+    expect(endOf(await lines.land('fee', at))).toMatchObject({
+      rework: { kind: 'unchecked', reason: 'timed out' },
+    })
+    expect(endOf(await lines.land('fee', at, undefined, why))).toMatchObject({ kind: 'landed' })
+    expect(await shop.landings()).toMatchObject([{ checked: { kind: 'unchecked', reason: why } }])
+  })
+
+  it('is checked again when something wrote in the copy meanwhile, and goes back the second time', async () => {
+    let writes = 0
+    answer = async () => {
+      await put(fee.directory, { 'src/log.txt': `${(writes += 1)}\n` })
+      return { kind: 'passed' }
+    }
+    expect(endOf(await lines.land('fee', at))).toMatchObject({
+      rework: { kind: 'still-changing', files: { first: ['src/log.txt'] } },
+    })
+    expect(runs).toHaveLength(2)
+    expect(await filesOf(root)).not.toMatchObject(FEE)
+  })
+
+  it('goes back when the settings it is about to write cannot be read', async () => {
+    await put(fee.directory, { '.omne/workspace.json': '{' })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({
+      rework: { kind: 'settings-unreadable', file: '.omne/workspace.json' },
+    })
+  })
+})
+
+it('never writes marks that came into the copy after it said it was done', async () => {
+  await put(fee.directory, FEE)
+  await lines.finish('fee', 'one')
+  await put(fee.directory, { 'src/price.ts': '<<<<<<< in this copy (fee)\na\n' })
+  await lines.work(at)
+  expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
+    end: { rework: { kind: 'markers-left', files: { first: ['src/price.ts'] } } },
+  })
+  expect(await filesOf(root)).not.toMatchObject(FEE)
+})
+
+it('ends after as many times as the tenant says, however much the source goes on changing', async () => {
+  await put(fee.directory, FEE)
+  for (let times = 1; times < TERMS.giveUpAfter; times += 1) {
+    await put(root, { 'src/other.ts': `${times}\n` })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({
+      kind: 'sent-back',
+      timesSentBack: times,
+    })
+  }
+  await put(root, { 'src/other.ts': 'again\n' })
+  expect(endOf(await lines.land('fee', at))).toMatchObject({
+    kind: 'stopped',
+    stop: { kind: 'given-up', rework: { kind: 'brought-in' } },
+  })
+})
+
+describe('a source that cannot be reached', () => {
+  beforeEach(() => put(fee.directory, FEE))
+
+  it('ends the landing when it is gone, and the copy still can land once it is back', async () => {
+    await rename(root, `${root}-away`)
+    expect(endOf(await lines.land('fee', at))).toMatchObject({
+      stop: { kind: 'source-gone', reason: 'not-found' },
+    })
+    await rename(`${root}-away`, root)
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+  })
+
+  it('is asked again while it only cannot be read, and not for ever', async () => {
+    let isAway = true
+    const engine = here.landings({
+      permits: {
+        mayWrite: async () =>
+          isAway ? { kind: 'unavailable', diagnostic: 'asleep' } : { kind: 'allowed' },
+      },
+    })
+    await lines.finish('fee', 'one')
+    expect(await lines.work(at, engine)).toEqual([{ kind: 'hindered', reason: 'asleep' }])
+    here.clock.now += TERMS.awayMs - 1
+    expect((await lines.work(at, engine)).at(-1)?.kind).toBe('hindered')
+    here.clock.now += 1
+    expect(await lines.work(at, engine)).toMatchObject([
+      { kind: 'ended', end: { stop: { kind: 'source-away', reason: 'asleep' } } },
+      { kind: 'idle' },
+    ])
+    isAway = false
+    expect(endOf(await lines.land('fee', at, engine))).toMatchObject({ kind: 'landed' })
+  })
+
+  it('ends it when the tenant takes no part any more', async () => {
+    await lines.finish('fee', 'one')
+    here.authority.tenantIs(() => 'not-member')
+    expect((await lines.work(at))[0]).toMatchObject({ end: { stop: { kind: 'not-permitted' } } })
+    expect(await filesOf(root)).not.toMatchObject(FEE)
+  })
+
+  it.each([
+    ['as far as it came', false, 1],
+    ['all it was to write, for how far it came nobody can see any more', true, 2],
+  ])('goes away for good while it is written: on record is %s', async (_, isStopped, count) => {
+    await put(fee.directory, { 'src/new.ts': 'new\n' })
+    if (isStopped) {
+      await lines.finish('fee', 'one')
+      await lines.work(at, dyingAt(here, 4, true).landings)
+      await rename(root, `${root}-away`)
+      await lines.work(at)
+    } else {
+      here.disk.hooks.after = async () => {
+        delete here.disk.hooks.after
+        await rename(root, `${root}-away`)
+      }
+      expect(endOf(await lines.land('fee', at))).toMatchObject({ stop: { kind: 'source-gone' } })
+    }
+    expect(await shop.landings()).toMatchObject([{ isPartly: true, files: { count } }])
+    expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'unfinished' })
+    await rename(`${root}-away`, root)
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+    expect(await filesOf(root)).toMatchObject({ ...FEE, 'src/new.ts': 'new\n' })
+  })
+
+  it('or a copy whose directory was removed', async () => {
+    await lines.finish('fee', 'one')
+    await rm(fee.directory, { recursive: true })
+    expect((await lines.work(at))[0]).toMatchObject({ end: { stop: { kind: 'copy-gone' } } })
+  })
+})
+
+describe('an attempt that is over', () => {
+  beforeEach(() => put(fee.directory, FEE))
+  const callAway = () => here.service.callAway(ALICE, 'fee' as never, op('one'))
+
+  it('stops what is not on record, and the next one goes on in its turn', async () => {
+    await lines.finish('fee', 'one')
+    await callAway()
+    expect(await lines.work(at)).toEqual([{ kind: 'idle' }])
+    expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })
+    expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
+      end: { kind: 'called-away' },
+    })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+  })
+
+  it('does not stop what is: it is written, and its record is there', async () => {
+    await lines.finish('fee', 'one')
+    here.disk.hooks.before = async () => {
+      delete here.disk.hooks.before
+      await callAway()
+    }
+    await lines.work(at)
+    expect(await filesOf(root)).toMatchObject(FEE)
+    expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
+      end: { kind: 'landed' },
+    })
+  })
+})
+
+it('wakes whoever does the landings when a line says it is done, and answers it without looking again', async () => {
+  await put(fee.directory, FEE)
+  here.wanted.length = 0
+  await lines.finish('fee', 'one')
+  expect(here.wanted).toEqual([at.instance])
+  await rename(fee.directory, `${fee.directory}-away`)
+  expect((await lines.finish('fee', 'one')).copies[0]?.finished).toMatchObject({
+    kind: 'waiting',
+    ahead: 0,
+  })
+})

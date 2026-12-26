@@ -74,23 +74,30 @@ function batchOf(said: Buffer, count: number): readonly Uint8Array[] {
   })
 }
 
+async function sizesOf(
+  repository: PrivateRepository,
+  states: readonly string[],
+): Promise<readonly number[]> {
+  const input = Buffer.from(states.map(state => `${partsOf(state).object}\n`).join(''))
+  const { stdout } = await repository.git(['cat-file', '--batch-check=%(objectsize)'], { input })
+  const told = stdout.toString('utf8').split('\n').slice(0, states.length)
+  const sizes = told.map(Number)
+  const lost = sizes.findIndex(Number.isNaN)
+  if (lost >= 0) throw new Error(`no content of a file is kept: ${told[lost]}`)
+  return sizes
+}
+
 export async function contents(
   repository: PrivateRepository,
   states: readonly string[],
   mostBytes: number,
 ): Promise<Readonly<{ kind: 'contents'; contents: readonly (Uint8Array | null)[] }>> {
-  const objects = states.map(state => partsOf(state).object)
-  if (objects.length === 0) return { kind: 'contents', contents: [] }
-  const asked = (all: readonly string[]) => Buffer.from(all.map(each => `${each}\n`).join(''))
-  const sizes = await repository.git(['cat-file', '--batch-check=%(objectsize)'], {
-    input: asked(objects),
-  })
-  const told = sizes.stdout.toString('utf8').split('\n')
-  // One that is missing is told of in words, so it is asked for and found out below.
-  const fits = objects.map((_, at) => !(Number(told[at]) > mostBytes))
-  const wanted = objects.filter((_, at) => fits[at])
+  if (states.length === 0) return { kind: 'contents', contents: [] }
+  const fits = (await sizesOf(repository, states)).map(size => size <= mostBytes)
+  const wanted = states.filter((_, at) => fits[at])
   if (wanted.length === 0) return { kind: 'contents', contents: fits.map(() => null) }
-  const { stdout } = await repository.git(['cat-file', '--batch'], { input: asked(wanted) })
+  const input = Buffer.from(wanted.map(state => `${partsOf(state).object}\n`).join(''))
+  const { stdout } = await repository.git(['cat-file', '--batch'], { input })
   const read = batchOf(stdout, wanted.length)[Symbol.iterator]()
   return { kind: 'contents', contents: fits.map(fit => (fit ? read.next().value! : null)) }
 }
@@ -120,8 +127,17 @@ export async function withLine(
 export async function bytesIn(
   repository: PrivateRepository,
   checkpoint: CheckpointId,
+  beside: CheckpointId | null,
 ): Promise<Readonly<{ kind: 'counted'; bytes: number }>> {
   await expectKept(repository, [checkpoint])
+  if (beside !== null) {
+    const { changes } = await compare(repository, beside, checkpoint)
+    const states = changes.flatMap(change =>
+      change.kind === 'removed' ? [] : [change.after.state],
+    )
+    const sizes = await sizesOf(repository, states)
+    return { kind: 'counted', bytes: sizes.reduce((all, bytes) => all + bytes, 0) }
+  }
   const { stdout } = await repository.git(['ls-tree', '-r', '-l', '-z', checkpoint])
   const sizes = entryLines(stdout).map(({ parts }) => Number(parts.at(-1)))
   return { kind: 'counted', bytes: sizes.reduce((all, bytes) => all + bytes, 0) }

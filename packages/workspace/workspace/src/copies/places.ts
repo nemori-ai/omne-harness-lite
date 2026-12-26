@@ -43,8 +43,9 @@ export function workspaceOf(text: string) {
 }
 
 /** Where an instance is now, for work that goes on for a tenant while nobody of it is there: every rule is asked again. */
-export function createPlaces<P>(
-  deps: Pick<WorkspaceDependencies<P>, 'store' | 'types' | 'authority'>,
+export function createPlaces(
+  deps: Pick<WorkspaceDependencies<never>, 'store' | 'types'> &
+    Readonly<{ authority: Pick<WorkspaceDependencies<never>['authority'], 'isTenant'> }>,
 ): Places {
   return {
     async find(tenant, workspace, instance) {

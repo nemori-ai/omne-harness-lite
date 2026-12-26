@@ -6,33 +6,27 @@ import {
   ROOT_PATH,
   type CheckpointId,
   type CopiesBuilt,
-  type CopyBuilding,
   type CopyLeftOut,
-  type CopyNotBuilt,
   type CopySettings,
   type CopyTerms,
   type LineOfWork,
   type OperationId,
-  type RelativePath,
   type RootInCopy,
   type RootOfWork,
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
-import { digestOf, recognise, tenantText, unavailable, workspaceText } from '../gate.ts'
-import { BUILD_WITHIN_MS, type CopyClosing } from './closing.ts'
+import { digestOf, tenantText, unavailable, workspaceText } from '../gate.ts'
+import type { CopyClosing } from './closing.ts'
 import { lineOf, type CopyDeps } from './dependencies.ts'
+import { createLayingOut, NotBuilt, type BuildTold, type LayingOut } from './laying-out.ts'
 import type { Place, Places } from './places.ts'
 import { cover, type Covered, type RootPlaced } from './roots.ts'
 import { settingsIn } from './settings-of-copy.ts'
-import { committed, Hindered, kept, readIn } from './trouble.ts'
-import { viewOf } from './view.ts'
+import { Hindered, kept, readIn } from './trouble.ts'
 
 /** What git writes beside the files, and what is written while they are laid out. */
 const ROOM_BESIDE = 64 * 1024 * 1024
-const LOCAL = '.omne.local' as RelativePath
-const OLDEST_TOLD = 5
-const TOO_MANY = reason('too-many-copies')
 
 export type BuildAsked = Readonly<{
   operation: OperationId
@@ -40,17 +34,7 @@ export type BuildAsked = Readonly<{
   name: string
   roots: readonly RootOfWork[]
 }>
-export type BuildTold = Readonly<{ building?: (now: CopyBuilding) => void; signal?: AbortSignal }>
-
 class Conflict extends Error {}
-class NotBuilt extends Error {
-  readonly refusal: CopyNotBuilt
-  constructor(refusal: CopyNotBuilt) {
-    super(refusal.why)
-    this.refusal = refusal
-  }
-}
-
 type Building = Readonly<{
   tenant: string
   asked: BuildAsked
@@ -67,12 +51,13 @@ type OneBuilt = Readonly<{
 
 const askedName = (name: string) => name.replace(/\s+/gu, ' ').trim()
 
-export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClosing) {
-  const { store, copies, directories, now } = deps
+/** A name of its own for each copy of the group, the same whenever the group is asked for. */
+const operationOf = (operation: OperationId, { at }: Place) =>
+  operationId(`copy-${digestOf([operation, at.instance])}`)!
 
-  /** A name of its own for each copy of the group, the same whenever the group is asked for. */
-  const operationOf = (operation: OperationId, { at }: Place) =>
-    operationId(`copy-${digestOf([operation, at.instance])}`)!
+function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
+  const { store, copies, directories, now } = deps
+  const { begin, expectWanted, giveUp, layOut } = laying
 
   async function settingsFor(
     { tenant }: Building,
@@ -100,84 +85,6 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
     if (missingBytes > 0) throw new NotBuilt({ why: 'no-room', missingBytes })
   }
 
-  function expectWanted({ signal }: BuildTold, untilMs = Number.POSITIVE_INFINITY): void {
-    if (signal?.aborted === true || now() > untilMs) throw new NotBuilt({ why: 'stopped' })
-  }
-
-  /** Those that are done with make room before anybody is refused. */
-  async function begin(
-    { tenant, terms }: Building,
-    command: Parameters<typeof store.onCopies<'begin-copy'>>[1],
-  ): Promise<CopyRecord> {
-    const commit = async () => committed(await store.onCopies('begin-copy', command))
-    let begun = await commit()
-    if (begun.kind === 'not-performed' && begun.reason === TOO_MANY)
-      if ((await closing.closeDone(tenant)) > 0) begun = await commit()
-    if (begun.kind === 'done') return readIn(await store.copy(begun.value.copy))!
-    if (begun.kind !== 'not-performed') throw new Hindered('never', begun.kind)
-    if (begun.reason !== TOO_MANY) throw new Hindered('never', begun.reason)
-    const oldest = (await closing.openOf(tenant))
-      .toSorted((one, other) => one.changedAtMs - other.changedAtMs)
-      .slice(0, OLDEST_TOLD)
-      .map(viewOf)
-    throw new NotBuilt({ why: 'too-many', most: terms.most, oldest })
-  }
-
-  async function giveUp(record: CopyRecord, why: string): Promise<void> {
-    try {
-      const closed = await closing.close({
-        copy: record.copy,
-        tenant: record.origin.tenant,
-        why: { kind: 'not-built', reason: why },
-        keepMs: 0,
-        asOf: null,
-      })
-      if (closed.kind !== 'closed') return
-      await closing.clear(closed.copy)
-      await copies.checkpointsOf(record.workspace).release(lineOf.copy(record.copy))
-    } catch (error) {
-      deps.diagnose(
-        `the copy ${record.copy} that was not built is left: ${(error as Error).message}`,
-      )
-    }
-  }
-
-  /** From here on there is a record of it, so that whatever is made can be taken away again. */
-  async function layOut(
-    building: Building,
-    { place }: RootPlaced,
-    record: CopyRecord,
-    settings: CopySettings,
-  ): Promise<readonly RelativePath[]> {
-    const { told } = building
-    const untilMs = now() + BUILD_WITHIN_MS
-    const checkpoints = copies.checkpointsOf(record.workspace)
-    const { directory, origin } = record
-    const source = place.root.root
-    kept(await checkpoints.hold(lineOf.copy(record.copy), [origin.start]))
-    told.building?.({ source: origin.source, at: 'laying-out' })
-    const of = place.as === 'working-copy' ? source : null
-    const laid = kept(await checkpoints.lay({ checkpoint: origin.start, directory, of }))
-    if (laid.kind === 'occupied') throw new Hindered('now', 'the place for the copy is taken')
-    expectWanted(told, untilMs)
-    told.building?.({ source: origin.source, at: 'bringing' })
-    const paths = [LOCAL, ...settings.bring.filter(path => path !== LOCAL)]
-    const left = await directories.bring({ from: source, to: directory, paths })
-    const recognised = await recognise(place.type, directory)
-    if ('unavailable' in recognised) throw new Hindered('now', recognised.unavailable)
-    if ('refused' in recognised) throw new Hindered('never', recognised.refused)
-    expectWanted(told, untilMs)
-    const { material, occupancy } = recognised.ok
-    const {
-      copy,
-      origin: { tenant },
-    } = record
-    const stored = { copy, tenant, node: deps.node, address: directory, occupancy, material }
-    const built = committed(await store.onCopies('copy-built', { ...stored, atMs: now() }))
-    if (built.kind !== 'built') throw new Hindered('never', built.kind)
-    return left.filter(path => path !== LOCAL)
-  }
-
   async function knownFor(
     { tenant }: Building,
     operation: OperationId,
@@ -194,7 +101,7 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
     return record
   }
 
-  async function buildOne(building: Building, { outer }: Covered): Promise<OneBuilt> {
+  return async function buildOne(building: Building, { outer }: Covered): Promise<OneBuilt> {
     const { tenant, asked, told, terms } = building
     const { place } = outer
     const source = place.at.instance
@@ -218,9 +125,9 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
     expectWanted(told)
     const start = recorded.checkpoint
     const settings = await settingsFor(building, place, workspace, start)
-    await expectRoom(kept(await checkpoints.bytesIn(start)).bytes)
+    await expectRoom(kept(await checkpoints.bytesIn(start, null)).bytes)
     const copy = deps.minting.instance()
-    const record = await begin(building, {
+    const record = await begin(terms, {
       tenant,
       operation,
       digest,
@@ -233,7 +140,7 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
       atMs: now(),
     })
     try {
-      const notBrought = await layOut(building, outer, record, settings)
+      const notBrought = await layOut(told, place, record, settings)
       await checkpoints.release(line)
       const repositories = recorded.repositoriesLeftOut
       return {
@@ -247,6 +154,12 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
       throw error
     }
   }
+}
+
+export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClosing) {
+  const { store, copies } = deps
+  const laying = createLayingOut(deps, closing)
+  const buildOne = createOneBuilding(deps, places, laying)
 
   /** Where the roots of one copy are in it. A root that is not in its checkpoint is not there at all. */
   async function rootsIn({ inside }: Covered, built: OneBuilt): Promise<readonly RootInCopy[]> {
@@ -295,7 +208,7 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
       }
     } catch (error) {
       for (const { record, isNew } of built)
-        if (isNew) await giveUp(record, 'another was not built')
+        if (isNew) await laying.giveUp(record, 'another was not built')
       throw error
     }
     return {
