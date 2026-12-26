@@ -46,3 +46,4 @@ export type {
   WorkspaceTargetCheck,
   WorkspaceTargets,
 } from './ports.ts'
+export { readDeliveredFiles, type Delivered } from './list-delivered-files.ts'

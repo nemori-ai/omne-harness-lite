@@ -58,7 +58,7 @@ export const assistantSaid = history =>
 export async function newSessionSaying(d, page, take, text, name) {
   const before = sessionIds(d)
   await page.getByRole('button', { name: '新建会话' }).click()
-  const box = page.getByRole('textbox', { name: '输入消息' })
+  const box = page.getByRole('combobox', { name: '输入消息' })
   await expect(box).toBeVisible({ timeout: 30_000 })
   await box.fill(text)
   take.mark(`人：${text}`)

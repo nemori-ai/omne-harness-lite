@@ -10,6 +10,7 @@ import {
 import type { CallControls } from './call-controls.ts'
 import type { ComposerHandles, SendWay } from './composer-handles.ts'
 import { callStanding, conversationItems } from './conversation.ts'
+import { NOTHING_TO_POINT_AT, type PointingDesk } from './pointing-desk.ts'
 import type { SessionDriver } from './session-driver.ts'
 import { underWay, type Open, type Run } from './session-machine.ts'
 import type { ResourceChoice } from './session-resources.ts'
@@ -18,6 +19,7 @@ export type SessionActionDeps = Readonly<{
   scope: () => string | undefined
   driver: () => SessionDriver | undefined
   composer: ComposerHandles
+  pointing: PointingDesk
   calls: CallControls
   show: (page: string) => void
   pages: Readonly<{ conversation: string; search: string }>
@@ -276,6 +278,19 @@ function moves(deps: SessionActionDeps): readonly ActionItem[] {
       keys: at('global', 'Mod+L'),
       available: composing,
       run: toComposer(handle => handle.focus()),
+    }),
+    ui('session.point', '指给 agent', VIEW, 36, {
+      keys: at('global', 'Mod+Shift+L'),
+      available: () => {
+        const can = deps.pointing.can()
+        return can === true && deps.pointing.atHand().length === 0 ? NOTHING_TO_POINT_AT : can
+      },
+      run: () => {
+        const things = deps.pointing.atHand()
+        deps.show(deps.pages.conversation)
+        const done = deps.pointing.point(things)
+        if (done !== true) throw new Error(done)
+      },
     }),
     ui('session.start-command', '回到输入框敲一条命令', VIEW, 31, {
       keys: at('page', '/'),

@@ -12,6 +12,7 @@ import type {
 import { createFakeClient, type FakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
+import { type, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -151,7 +152,7 @@ async function opened(fake: FakeClient, answer: object): Promise<void> {
 
 const line = () => document.querySelector<HTMLElement>('.omne-attached')!
 const chips = () => within(line()).queryAllByRole('button')
-const composer = () => screen.getByRole('textbox', { name: '输入消息' })
+const composer = () => screen.getByRole('combobox', { name: '输入消息' })
 const field = () => screen.getByRole('combobox', { name: '换或挂工作区' })
 const rows = () => screen.getAllByRole('option').map(option => option.textContent)
 const active = () => {
@@ -307,7 +308,7 @@ describe('changing where the session works', () => {
   it('Mod+O, two letters, Enter: the picker is gone, the line shows where it goes and the caret is back in the words half written, before any answer', async () => {
     const { fake, shell } = await mounted()
     await opened(fake, IN_BLOG)
-    fireEvent.change(composer(), { target: { value: '写到一半' } })
+    type('写到一半')
     composer().focus()
     await modO(shell)
     expect(document.activeElement).toBe(field())
@@ -325,7 +326,7 @@ describe('changing where the session works', () => {
     expect([line().textContent, line().getAttribute('aria-busy')]).toEqual(['shop', 'true'])
     expect(actionOf(shell).available()).toBe('正在换过去')
     expect(document.activeElement).toBe(composer())
-    expect((composer() as HTMLTextAreaElement).value).toBe('写到一半')
+    expect(written()).toBe('写到一半')
     moved.answer(DONE)
     await settle()
     await answerSelection(fake, IN_SHOP)

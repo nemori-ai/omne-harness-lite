@@ -22,7 +22,7 @@ export function Attached({
           <IconButton
             label="去掉带回来的附件"
             size="icon-compact"
-            onClick={() => drafts.giveBack(session, [])}
+            onClick={() => drafts.takeOff(session)}
           >
             <CloseIcon aria-hidden="true" />
           </IconButton>

@@ -1,4 +1,5 @@
 import {
+  AS_TEXT,
   shownContent,
   wayToKeep,
   type FileSource,
@@ -23,9 +24,11 @@ import { noteOf, NOT_UTF8, statusOf, type FileNote } from '../model/file-words.t
 import { OpenFile, type FileOnShow, type OpenedFile } from '../model/open-file.ts'
 import { isFileLink } from '../model/preview-document.ts'
 import type { SeenNow } from '../model/sights.ts'
+import { storedLines } from '../model/stored-lines.ts'
 import { sizeWords } from '../model/size-words.ts'
 import type { ViewOffer } from '../model/view-offer.ts'
-import type { FileDraftPort, FileViewGiven } from '../view-point.ts'
+import type { Chosen, FileDraftPort, FileViewGiven, GoTo } from '../view-point.ts'
+import { PointBeside, PointButton } from './point-button.tsx'
 import { DraftedText, isUndecodable } from './drafted-text.tsx'
 import { useKeepWords } from './fallback-preview.tsx'
 import { FileBar, KeepButton, ReadOnlyWord, type Keeping } from './file-bar.tsx'
@@ -48,6 +51,8 @@ export type ShownFile = Readonly<{
   actions?: ReactNode
   /** What its owner asks the person about it, under the head. */
   ask?: ReactNode
+  point?: ((seen: SeenNow) => void) | undefined
+  goTo?: GoTo | undefined
 }>
 
 export type FileViewProps = ShownFile &
@@ -254,14 +259,51 @@ function useSaidByView(id: number, { now }: Way) {
 function useSeenNow(
   { source, facts, opened }: Pick<Drawing, 'source' | 'facts' | 'opened'>,
   isDrafted: boolean,
+  told: Chosen | null,
 ): SeenNow {
   const { identity } = source
   const { name, origin } = facts
-  const version = opened?.state.read.version ?? facts.version
+  const state = opened?.state ?? null
+  const version = state?.read.version ?? facts.version
+  const chosen = useMemo(() => chosenOf(told, state), [told, state])
   return useMemo(
-    () => ({ identity, name, origin, version, isDrafted }),
-    [identity, name, origin, version, isDrafted],
+    () => ({ identity, name, origin, version, isDrafted, chosen }),
+    [identity, name, origin, version, isDrafted, chosen],
   )
+}
+
+function useSteadyGoTo(goTo: GoTo | undefined): GoTo | null {
+  const held = useRef(goTo)
+  if (held.current?.turn !== goTo?.turn) held.current = goTo
+  return held.current ?? null
+}
+
+function useStandsAtLines(way: Way, goTo: GoTo | null, isOver: boolean): void {
+  const seen = useRef<object | null>(null)
+  const { toldAsText, turnTo } = way
+  const isDrawn = !drawsText(way)
+  useEffect(() => {
+    if (goTo === null || seen.current === goTo.turn || toldAsText !== 'yes' || isOver) return
+    seen.current = goTo.turn
+    if (isDrawn) turnTo(AS_TEXT)
+  }, [goTo, toldAsText, turnTo, isDrawn, isOver])
+}
+
+function chosenOf(told: Chosen | null, state: OpenedFile['state'] | null): SeenNow['chosen'] {
+  if (told?.lines === undefined || state === null) return told && { ...told, isDrafted: false }
+  const [stored, shown] = [state.read.content, shownContent(state)]
+  if (typeof stored !== 'string' || typeof shown !== 'string') return { ...told, isDrafted: false }
+  return { ...told, ...storedLines(stored, shown, told.lines) }
+}
+
+function useChoice(id: number, { nowKey }: Way) {
+  const of = `${String(id)} ${nowKey ?? ''}`
+  const [held, hold] = useState<Readonly<{ of: string; chosen: Chosen | null }>>({
+    of,
+    chosen: null,
+  })
+  const choose = useCallback((chosen: Chosen | null): void => hold({ of, chosen }), [of])
+  return { told: held.of === of ? held.chosen : null, choose }
 }
 
 type BodyProps = Drawing &
@@ -348,6 +390,8 @@ export function FileView({
   moved,
   actions,
   ask,
+  point,
+  goTo,
   host = NO_HOST,
   maxBytes = VIEW_MAX_BYTES,
   desk: lent,
@@ -368,17 +412,28 @@ export function FileView({
   const way = useWay({ id, source, facts, opened, desk, isKept, offer, maxBytes, asleep })
   const isDrafted = (opened !== null && opened.state.kind !== 'clean') || isKept
   const { ownsSave, setOwnsSave, isUndrawn, needText } = useSaidByView(id, way)
-  const isResting = useSight(desk, bar, useSeenNow(shown, isDrafted))
+  const { told, choose } = useChoice(id, way)
+  const seen = useSeenNow(shown, isDrafted, told)
+  const isResting = useSight(desk, bar, seen)
   const { isReadWhole, isOver } = useReading(shown, way, {
     isResting,
     maxBytes,
     isUndrawn,
   })
+  const lines = useSteadyGoTo(goTo)
+  useStandsAtLines(way, lines, isOver)
   const isEdited = opened !== null && editsOf(way) && !isUndecodable(shownContent(opened.state))
   useSavable(desk, file, bar, isEdited)
   const drawing = { ...shown, id, way, isReadWhole }
   const isTypedIn = isEdited && accessOf(opened, facts).isEditable
-  const lending = { isTypedIn, host, follow, ownsSave: setOwnsSave }
+  const lending = {
+    isTypedIn,
+    host,
+    follow,
+    ownsSave: setOwnsSave,
+    choose,
+    goTo: lines,
+  }
   const { given, asWritten } = useGiven(drawing, lending)
   return (
     <>
@@ -389,9 +444,13 @@ export function FileView({
         setTools={setTools}
         openWith={<OpenWith ways={way.ways} now={way.nowKey} />}
         actions={ownsSave ? null : actions}
+        point={point && <PointButton onPoint={() => point({ ...seen, chosen: null })} />}
         keeping={isEdited ? <KeepingPlace file={file} opened={opened} facts={facts} /> : null}
       />
       {isResting ? null : <Notice {...shown} way={way} isEdited={isEdited} isDrafted={isDrafted} />}
+      {point === undefined || seen.chosen === null || isResting ? null : (
+        <PointBeside bar={bar} chosen={seen.chosen} onPoint={() => point(seen)} />
+      )}
       {ask === undefined ? null : <div className="omne-file-asked">{ask}</div>}
       {said === null ? null : <p role="status">{said}</p>}
       <OriginalKeptContext.Provider value={actions !== undefined}>

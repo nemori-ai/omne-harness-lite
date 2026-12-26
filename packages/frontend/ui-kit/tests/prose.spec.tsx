@@ -2,7 +2,7 @@
 import { serializeTable } from '@ai-markdown/core/components'
 import { act, cleanup, fireEvent, render, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { PROSE_TRANSLATIONS, Prose } from '../src/index.ts'
+import { pieceMark, PROSE_TRANSLATIONS, Prose } from '../src/index.ts'
 import { codeFileName, saveFile } from '../src/prose/save-file.ts'
 import { tableHtml, tableMarkdown } from '../src/prose/table.tsx'
 
@@ -816,4 +816,17 @@ it('marks a code block wider than its room, so the bar under it stays outside th
   await settle()
   expect(container.querySelector<HTMLPreElement>('.omne-code pre')?.dataset['wide']).toBe('true')
   vi.restoreAllMocks()
+})
+
+it('draws a piece where its mark stands in the text, and a mark of none as the link it is', async () => {
+  const { container } = render(
+    <Prose
+      text={`看 ${pieceMark(0)} **对吗**，再看 ${pieceMark(1)} [别处](https://a.example)`}
+      pieces={[<button key="a">第一样</button>, <em key="b">第二样</em>]}
+    />,
+  )
+  const link = await within(container).findByRole('link', { name: '别处' })
+  expect(link.getAttribute('href')).toBe('https://a.example')
+  expect(within(container).getByRole('button').textContent).toBe('第一样')
+  expect(container.textContent?.trim()).toBe('看 第一样 对吗，再看 第二样 别处')
 })

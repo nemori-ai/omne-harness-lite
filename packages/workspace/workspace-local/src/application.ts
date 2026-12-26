@@ -6,6 +6,8 @@ import {
   createFileWrites,
   createGovernance,
   createInstances,
+  createNameIndex,
+  forgetting,
   createSources,
   type FileChangesDependencies,
   type FileNewsFeed,
@@ -26,11 +28,14 @@ import type {
   WorkspaceFileWrites,
   WorkspaceGovernance,
   WorkspaceInstances,
+  WorkspaceNames,
   WorkspaceSources,
 } from '@omne-harness/workspace-contract'
 import { CHANGE_BOUNDS } from '@omne-harness/workspace-contract'
 import { createMinting } from './minting.ts'
 import { createSqlWorkspaceStore, type WorkspaceSqlOptions } from './storage/store.ts'
+
+const NAMES_MOST_BYTES = 64 * 1024 * 1024
 
 export type WorkspaceLocalOptions<P> = Readonly<{
   sql: WorkspaceSqlOptions
@@ -61,6 +66,7 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   files: WorkspaceFiles<P>
   fileNews: FileNewsFeed
   fileChanges: WorkspaceFileChanges<P>
+  names: WorkspaceNames<P>
   close(): Promise<void>
 }>
 
@@ -112,15 +118,23 @@ export function createWorkspaceLocalApplication<P>(
     now: clock.now,
     parts: { ...parts, after: clock.after },
   })
-  return {
-    governance: createGovernance(deps),
+  const names = createNameIndex({
     instances,
+    contents,
+    news: fileNews,
+    now: clock.now,
+    mostBytes: NAMES_MOST_BYTES,
+  })
+  return {
+    ...forgetting(names, { governance: createGovernance(deps), instances }),
     catalog: createCatalog(deps),
     sources: createSources({ ...deps, ...options.sources }),
     files: createFiles({ instances, contents, writes: atHolder(writes) }),
     fileNews,
     fileChanges,
+    names,
     async close() {
+      names.close()
       await fileChanges.noteOwed()
       await writes.close()
       await fileChanges.close()

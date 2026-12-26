@@ -1,9 +1,14 @@
 import type { UserAttachment } from '@omne-harness/session-protocol'
 import type { HistoryEntry } from './content.ts'
+import { saidAgain } from './said-again.ts'
+import type { Words as Said } from './words.ts'
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
 
 /** What a person wrote, as the composer can hold it again. */
-export type Words = Readonly<{ text: string; attachments: readonly UserAttachment[] }>
+export type Words = Readonly<{
+  words: Said
+  attachments: readonly UserAttachment[]
+}>
 
 /** The words that wait in line at a position Session names: undefined when none do, null when the composer cannot hold them. */
 export type InLine = (position: string) => Words | null | undefined
@@ -22,13 +27,19 @@ function attachmentOf(block: { readonly [key: string]: Plain }): UserAttachment 
 const hidden = ({ visibility }: { readonly [key: string]: Plain }): boolean =>
   isRecord(visibility) && visibility['toHuman'] === false
 
-/** The words of a message, whole; null when a part of it is nothing the composer can hold. */
+/** The words of a message, whole, without what was put after them for the agent; null when a part of it is nothing the
+ * composer can hold. */
 export function wordsOf(entry: HistoryEntry): Words | null {
-  const message = isRecord(entry.payload) ? entry.payload['message'] : undefined
+  const { message, mentions } = isRecord(entry.payload) ? entry.payload : {}
   if (!isRecord(message)) return null
   const said: string[] = []
+  const quotes: string[] = []
   const attachments: UserAttachment[] = []
   for (const block of listOf(message['blocks'])) {
+    if (isRecord(block) && isRecord(block['origin'])) {
+      if (block['origin']['layer'] === 'quotes') quotes.push(textOf(block['text']) ?? '')
+      continue
+    }
     if (!isRecord(block) || hidden(block)) return null
     const text = block['kind'] === 'text' ? textOf(block['text']) : undefined
     if (text !== undefined) {
@@ -39,5 +50,5 @@ export function wordsOf(entry: HistoryEntry): Words | null {
     if (attachment === null) return null
     attachments.push(attachment)
   }
-  return { text: said.join('\n'), attachments }
+  return { words: saidAgain(said.join('\n'), mentions, quotes), attachments }
 }

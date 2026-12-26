@@ -164,3 +164,36 @@ it('words that fit are taken though what is on screen would make them too long, 
     kind: 'limited',
   })
 })
+
+it('words too long say which of the things pointed at quotes the most, counted as they were brought', async () => {
+  const w = await service(HERE)
+  w.h.view.onCommit(async () => ({
+    failure: { kind: 'limited', resource: 'input-bytes', limit: 9 },
+  }))
+  const quoting = (text: string) => ({ ...byPerson, at: null, quote: { text, isDrafted: false } })
+  const failed = async (mentions: readonly Mention[], operation: string) =>
+    failureOf(await w.send(mentions, operation))
+  expect(await failed([mention(), quoting('a'), quoting('很长的一段')], 'a')).toEqual({
+    kind: 'limited',
+    resource: 'input-bytes',
+    limit: 9,
+    mention: 2,
+  })
+  expect(await failed([byPerson], 'b')).toEqual({
+    kind: 'limited',
+    resource: 'input-bytes',
+    limit: 9,
+  })
+})
+
+it('one that went while the words were made lighter is named by its place among all that were brought', async () => {
+  const w = await service(HERE)
+  w.h.view.onCommit(async () => {
+    w.check.mockResolvedValue({ kind: 'gone' })
+    return { failure: { kind: 'limited', resource: 'input-bytes', limit: 9 } }
+  })
+  expect(failureOf(await w.send([mention(), byPerson]))).toMatchObject({
+    kind: 'invalid',
+    mention: { mention: 1, why: 'gone' },
+  })
+})

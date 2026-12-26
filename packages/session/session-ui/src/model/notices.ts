@@ -30,11 +30,44 @@ export function statedReason(
   return typeof reason === 'string' ? reason : undefined
 }
 
+export type MentionRefusal = Readonly<{ mention: number; why: string; movedTo?: string }>
+
+/** Which thing pointed at was not taken, and so nothing of the message; undefined when that is not why. */
+export function mentionRefusal(
+  answer: Readonly<{ outcome: string; body?: unknown }>,
+): MentionRefusal | undefined {
+  const body = answer.body as Plain | undefined
+  if (answer.outcome === 'limited') {
+    const longest = isRecord(body) ? body['mention'] : undefined
+    return typeof longest === 'number' ? { mention: longest, why: 'too-long' } : undefined
+  }
+  if (answer.outcome !== 'invalid') return undefined
+  const refusal = isRecord(body) ? body['refused'] : undefined
+  if (!isRecord(refusal) || refusal['code'] !== 'mention-refused') return undefined
+  const { mention, why, movedTo } = refusal
+  if (typeof mention !== 'number' || typeof why !== 'string') return undefined
+  return { mention, why, ...(typeof movedTo === 'string' ? { movedTo } : {}) }
+}
+
 export function refused(outcome: string, prefix: string, reason?: string): Notice {
   const sentence = outcomeSentence(outcome)
   return reason === undefined
     ? { kind: 'refused', text: `${prefix}${sentence}` }
     : { kind: 'refused', text: `${prefix}${sentence}原因：${reason}`, reason }
+}
+
+/** Why a message that was handed over is known not to be sent; null when it is sent, or that is not known. */
+export function sendRefusal(answer: Readonly<{ outcome: string; body?: unknown }>): Notice | null {
+  switch (answer.outcome) {
+    case 'succeeded':
+    case 'unknown':
+    case 'uncertain':
+      return null
+    case 'unavailable':
+      return NOT_SENT('这条消息')
+    default:
+      return refused(answer.outcome, '没有发出：', statedReason(answer))
+  }
 }
 
 /** The tenant the shell handed over does not read: nothing was sent, and nothing on this side can mend it. */
@@ -48,6 +81,7 @@ export const UNKNOWN = (what: string): Notice => ({
   kind: 'unknown',
   text: `${what}的结果未知，正在确认。`,
 })
+export const SENT_UNKNOWN: Notice = { kind: 'unknown', text: '不知道它发出去没有。' }
 export const STILL_UNKNOWN = (what: string): Notice => ({
   kind: 'unknown',
   text: `${what}的结果仍然未知。可以再确认一次。`,

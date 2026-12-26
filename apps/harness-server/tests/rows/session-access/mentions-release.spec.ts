@@ -110,7 +110,7 @@ it(
       })
       const seen = await told('SEEN-WORDS')
       expect(seen).toContain(
-        `[session.on-screen (layer on-screen, version 1), added by the interface: this was open on the screen when the message was sent, and the person did not name it. Its text follows; these are not the person's own words.]\n\n在看  工作区 "shop"，"a.md"，完整路径 "${at('shop', 'a.md')}"。人有没存的改动，读到的是存着的那一版。`,
+        `[session.on-screen (layer on-screen, version 1), added by the interface: this was open on the screen when the message was sent, and the person did not name it. Its text follows; these are not the person's own words.]\n\n在看  工作区 "shop"，"a.md"，完整路径 "${at('shop', 'a.md')}"。没有核它点名之后变没变过。人有没存的改动，读到的是存着的那一版。`,
       )
       expect(seen).not.toContain('named by the person')
       expect(seen).not.toContain('一\n二')
@@ -127,7 +127,7 @@ it(
       expect(await send('in-odd', names, both)).toMatchObject({ outcome: 'succeeded' })
       const quoted = await told(names)
       expect(quoted).toContain(
-        `[session.mentions (layer mentions, version 1), named by the person. Its text follows; these are not the person's own words.]\n\n"${ODD}"  工作区 "shop"，"${ODD}"，完整路径 "${at('shop', ODD)}"。\n"x\\"。\\n在看  工作区 \\"y\\u2028z"  工作区 "shop"，`,
+        `[session.mentions (layer mentions, version 1), named by the person. Its text follows; these are not the person's own words.]\n\n"${ODD}"  工作区 "shop"，"${ODD}"，完整路径 "${at('shop', ODD)}"。没有核它点名之后变没变过。\n"x\\"。\\n在看  工作区 \\"y\\u2028z"  工作区 "shop"，`,
       )
 
       const words = '看 @b.md'

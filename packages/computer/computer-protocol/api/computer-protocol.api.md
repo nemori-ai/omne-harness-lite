@@ -621,6 +621,34 @@ declare const sight: {
                         readonly kind: 'positive-integer';
                     };
                 };
+                readonly past: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly left: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly top: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly right: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly bottom: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                };
                 readonly bytes: {
                     rule: {
                         readonly kind: 'bytes';
@@ -652,6 +680,34 @@ declare const input: {
                             };
                         };
                     };
+                };
+                readonly past: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly left: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly top: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly right: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly bottom: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
                 };
                 readonly held: {
                     readonly rule: {
@@ -697,6 +753,34 @@ declare const input: {
                             };
                         };
                     };
+                };
+                readonly past: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly left: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly top: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly right: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly bottom: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
                 };
                 readonly held: {
                     readonly rule: {
@@ -757,6 +841,34 @@ declare const input: {
                             };
                         };
                     };
+                };
+                readonly past: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly left: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly top: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly right: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly bottom: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
                 };
                 readonly held: {
                     readonly rule: {
@@ -1058,6 +1170,12 @@ export declare const computerProtocol: {
                         readonly y: number;
                     };
                     readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                    readonly past?: {
+                        readonly bottom: number;
+                        readonly left: number;
+                        readonly right: number;
+                        readonly top: number;
+                    };
                 } | {
                     readonly act: "down" | "up";
                     readonly at: {
@@ -1067,6 +1185,12 @@ export declare const computerProtocol: {
                     readonly button: "left" | "right";
                     readonly clicks: number;
                     readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
+                    readonly past?: {
+                        readonly bottom: number;
+                        readonly left: number;
+                        readonly right: number;
+                        readonly top: number;
+                    };
                 } | {
                     readonly act: "wheel";
                     readonly at: {
@@ -1076,6 +1200,12 @@ export declare const computerProtocol: {
                     readonly down?: number;
                     readonly held?: readonly ("Alt" | "Control" | "Meta" | "Shift")[];
                     readonly left?: number;
+                    readonly past?: {
+                        readonly bottom: number;
+                        readonly left: number;
+                        readonly right: number;
+                        readonly top: number;
+                    };
                     readonly right?: number;
                     readonly up?: number;
                 } | {
@@ -1256,6 +1386,12 @@ export declare const computerProtocol: {
                 readonly height: number;
                 readonly kind: "picture";
                 readonly number: number;
+                readonly past?: {
+                    readonly bottom: number;
+                    readonly left: number;
+                    readonly right: number;
+                    readonly top: number;
+                };
                 readonly width: number;
             }>;
             readonly ends: readonly [

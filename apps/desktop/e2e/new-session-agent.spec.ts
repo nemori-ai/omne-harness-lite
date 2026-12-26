@@ -93,7 +93,7 @@ test('新建会话时选 Agent：列出发行自带的与租户自己带来的�
 
   await test.step('the session made is of the definition picked, and it answers', async () => {
     await page.getByRole('button', { name: '新建会话' }).click()
-    await page.getByRole('textbox', { name: '输入消息' }).fill('say hello')
+    await page.getByRole('combobox', { name: '输入消息' }).fill('say hello')
     await page.getByRole('button', { name: '发送' }).click()
     await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
       timeout: 60_000,

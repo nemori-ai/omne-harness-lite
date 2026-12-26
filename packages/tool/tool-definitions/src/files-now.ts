@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { lineCount } from '@omne-harness/line-changes'
 import type { FileDigest, FileIdentity } from '@omne-harness/execution-environment-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 import type { ChangedNow, SeenFiles, SinceSeen } from './seen-files.ts'
@@ -10,7 +11,6 @@ import type { Undone } from './text.ts'
 export const READ_PAGE_MAX_BYTES = 1024 * 1024
 
 const HEAD_BYTES = 64 * 1024
-const NEWLINE = 10
 const ATTEMPTS = 3
 
 export function seenBy(
@@ -55,15 +55,15 @@ function createReading(kept: number) {
   const hash = createHash('sha256')
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
   const pages: Uint8Array[] = []
-  let [sizeBytes, ends, last] = [0, 0, NEWLINE]
+  const counted = lineCount()
+  let sizeBytes = 0
   let [isText, hasNul] = [true, false]
   return {
     take(page: Uint8Array, eof: boolean): void {
       hash.update(page)
       if (sizeBytes <= Math.max(kept, HEAD_BYTES)) pages.push(page)
       sizeBytes += page.byteLength
-      for (let at = page.indexOf(NEWLINE); at >= 0; at = page.indexOf(NEWLINE, at + 1)) ends += 1
-      last = page.at(-1) ?? last
+      counted.add(page)
       hasNul ||= page.includes(0)
       try {
         if (isText) decoder.decode(page, { stream: !eof })
@@ -80,7 +80,7 @@ function createReading(kept: number) {
         bytes: sizeBytes <= kept ? held : null,
         isText,
         hasNul,
-        lineCount: ends + (last === NEWLINE ? 0 : 1),
+        lineCount: counted.lines(),
         head: isText ? linesOf(decoded(held.subarray(0, HEAD_BYTES))) : [],
       }
     },

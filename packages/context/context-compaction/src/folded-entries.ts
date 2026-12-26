@@ -1,7 +1,16 @@
 import type { VisibleHistoryEntry } from '@omne-harness/agent-contract'
-import type { Message, RecordEntryRef, ToolCallPart, ToolResultPart } from '@omne-harness/message'
+import {
+  behindHeader,
+  MENTIONS_LAYER,
+  ON_SCREEN_LAYER,
+  type Message,
+  type RecordEntryRef,
+  type ToolCallPart,
+  type ToolResultPart,
+} from '@omne-harness/message'
 import { describeCall, type CallDescription } from '@omne-harness/tool-contract'
 import { estimateTokens } from './folded-text.ts'
+import { pointingAt, type Pointing } from './pointing.ts'
 
 export type FoldCall = Readonly<{
   callId: string
@@ -32,19 +41,23 @@ export type FoldEntry = Readonly<{
   delivered?: true
   media?: readonly string[]
   tokens: number
+  pointing?: Readonly<{ words: string; at: Pointing }>
   /** The last entry a compaction covers. */
   coveredTo?: RecordEntryRef
 }>
 
 const VISIBLE = { toModel: true } as const
 
-function modelTextBlocks(message: Message): string[] {
-  const texts: string[] = []
+type ModelText = Readonly<{ text: string; mayBePasted: boolean }>
+
+function modelTexts(message: Message): ModelText[] {
+  const texts: ModelText[] = []
   for (const block of message.blocks) {
     if (!('visibility' in block) || block.visibility.toModel !== VISIBLE.toModel) continue
-    if (block.kind === 'text') texts.push(block.text)
+    const mayBePasted = block.visibility.toHuman
+    if (block.kind === 'text') texts.push({ text: block.text, mayBePasted })
     else if (block.kind === 'voice' && 'ref' in block && block.transcript !== null)
-      texts.push(block.transcript)
+      texts.push({ text: block.transcript, mayBePasted })
   }
   return texts
 }
@@ -59,7 +72,27 @@ function mediaOf(message: Message): string[] {
 }
 
 export function textOfMessage(message: Message): string {
-  return modelTextBlocks(message).join('\n')
+  return modelTexts(message)
+    .map(({ text }) => text)
+    .join('\n')
+}
+
+const QUOTES_LAYER = 'quotes'
+
+function pointingOf(message: Message): FoldEntry['pointing'] {
+  if (message.role !== 'user') return undefined
+  const words: string[] = []
+  const lines: string[] = []
+  let onScreen: string | null = null
+  for (const { text, mayBePasted } of modelTexts(message)) {
+    const put = mayBePasted ? null : behindHeader(text)
+    if (put?.layer === MENTIONS_LAYER)
+      lines.push(...put.text.split('\n').filter(line => line !== ''))
+    else if (put?.layer === ON_SCREEN_LAYER) onScreen = put.text
+    else if (put?.layer !== QUOTES_LAYER) words.push(text)
+  }
+  const at = pointingAt(lines, onScreen)
+  return at === null ? undefined : { words: words.join('\n'), at }
 }
 
 type JsonValue = ToolCallPart['arguments']
@@ -136,6 +169,7 @@ function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
   const callText = calls.map(call => `${call.name} ${call.arguments}`).join(' ')
   const role = message.role as FoldRole
   const result = resultOf(message)
+  const pointing = pointingOf(message)
   const media = role === 'user' ? mediaOf(message) : []
   const tokens = estimateTokens(`${text}${callText.length > 0 ? ` ${callText}` : ''}`)
   return {
@@ -152,6 +186,7 @@ function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
     ...(entry.delivered === undefined ? {} : { delivered: entry.delivered }),
     ...(media.length === 0 ? {} : { media }),
     tokens,
+    ...(pointing === undefined ? {} : { pointing }),
     ...(message.role === 'compaction' ? { coveredTo: message.covers.to } : {}),
   }
 }

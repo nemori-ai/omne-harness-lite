@@ -22,8 +22,21 @@ import {
   type Content,
 } from './content.ts'
 import type { SenderSeen } from './composer-assistant.ts'
+import {
+  isEmpty,
+  onResend,
+  onSend,
+  onSendAnswered,
+  onSendAgain,
+  onTakeBack,
+  onSendConfirmed,
+  onUnderWay,
+  pending,
+  sending,
+  uncommittedInputs,
+} from './session-sends.ts'
 import type { SentMention } from './looking-at.ts'
-import { NOT_SENT, refused, statedReason, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
+import { NOT_SENT, refused, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
 import {
   askOlder,
   NO_OLDER,
@@ -33,7 +46,7 @@ import {
   olderUnread,
   type Older,
 } from './older-pages.ts'
-import { compareDecimal, isRecord, textOf } from './plain.ts'
+import { compareDecimal } from './plain.ts'
 import {
   NO_WAITING,
   readWaiting,
@@ -68,13 +81,7 @@ export type Notice = Readonly<{
   reason?: string
 }>
 
-export type InputStatus =
-  | 'sending'
-  | 'accepted'
-  | 'confirming'
-  | 'unknown'
-  | 'not-committed'
-  | 'refused'
+export type InputStatus = 'sending' | 'accepted' | 'confirming' | 'unknown' | 'refused'
 export type PendingInput = Readonly<{
   acceptId: string
   inputId: string
@@ -84,6 +91,8 @@ export type PendingInput = Readonly<{
   mentions?: readonly SentMention[]
   status: InputStatus
   notice: Notice | null
+  isUnsure?: true
+  isFromBefore?: true
 }>
 
 export type Run =
@@ -163,6 +172,7 @@ export type Event =
   | Readonly<{ kind: 'create-confirmed'; createCallId: string; answer: CreateQueryAnswer }>
   | Readonly<{
       kind: 'send'
+      session?: string
       text: string
       attachments?: readonly UserAttachment[]
       mentions?: readonly SentMention[]
@@ -174,7 +184,9 @@ export type Event =
     }>
   | Readonly<{ kind: 'say'; to: SayTo; words: Words }>
   | Readonly<{ kind: 'send-answered'; session: string; acceptId: string; answer: SendAnswer }>
-  | Readonly<{ kind: 'send-confirm'; acceptId: string }>
+  | Readonly<{ kind: 'send-again'; acceptId: string; seen?: SenderSeen; how?: SendHow }>
+  | Readonly<{ kind: 'take-back'; acceptId: string }>
+  | Readonly<{ kind: 'under-way'; session: string; inputs: readonly PendingInput[] }>
   | Readonly<{ kind: 'resend'; from: string; acceptId: string; inputId: string; messageId: string }>
   | Readonly<{ kind: 'send-confirmed'; session: string; acceptId: string; answer: SendQueryAnswer }>
   | Readonly<{ kind: 'cancel'; controlId: string; urgency?: Urgency }>
@@ -240,28 +252,6 @@ export function reconnectDelay(attempt: number): number {
 
 const same = (state: State): Step => ({ state, effects: [] })
 
-function pending(words: Words): PendingInput {
-  return { ...words, attachments: words.attachments ?? [], status: 'sending', notice: null }
-}
-
-const isEmpty = (text: string, attachments: readonly UserAttachment[] = []): boolean =>
-  text.trim().length === 0 && attachments.length === 0
-
-function sending(session: string, input: PendingInput, seen?: SenderSeen, how?: SendHow): Effect {
-  const { acceptId, inputId, text, attachments, mentions } = input
-  return {
-    kind: 'send-input',
-    session,
-    acceptId,
-    inputId,
-    text,
-    attachments,
-    ...(mentions === undefined ? {} : { mentions }),
-    ...(seen === undefined ? {} : { seen }),
-    ...(how === undefined ? {} : { how }),
-  }
-}
-
 function opened(session: string, first: Words | null = null): Step {
   const inputs = first === null ? [] : [pending(first)]
   const waiting = readWaiting(NO_WAITING, session)
@@ -309,7 +299,9 @@ const HANDLERS: Handlers = {
   say: (state, event) => onSay(state, event.to, event.words),
   'send-answered': (state, event) => afterSend(state, onSendAnswered(state, event)),
   'send-confirmed': (state, event) => onSendConfirmed(state, event),
-  'send-confirm': (state, event) => onSendConfirm(state, event.acceptId),
+  'send-again': (state, event) => onSendAgain(state, event),
+  'take-back': (state, event) => onTakeBack(state, event.acceptId),
+  'under-way': (state, event) => onUnderWay(state, event),
   resend: (state, event) => onResend(state, event),
   cancel: (state, event) => onCancel(state, event.controlId, event.urgency ?? 'graceful'),
   'cancel-answered': (state, event) => onCancelAnswered(state, event),
@@ -479,130 +471,6 @@ function onCreateConfirmed(
   return event.answer.outcome === 'succeeded'
     ? opened(event.answer.body.session, state.first)
     : same({ ...state, confirm: 'unknown', notice: STILL_UNKNOWN('建会话') })
-}
-
-function onSend(state: State, event: Extract<Event, { kind: 'send' }>): Step {
-  if (state.kind !== 'open' || isEmpty(event.text, event.attachments)) return same(state)
-  const { acceptId, inputId, messageId, text, attachments = [], mentions } = event
-  const input = pending({
-    text,
-    acceptId,
-    inputId,
-    messageId,
-    attachments,
-    ...(mentions !== undefined && { mentions }),
-  })
-  return {
-    state: { ...state, inputs: [...state.inputs, input] },
-    effects: [sending(state.session, input, event.seen, event.how)],
-  }
-}
-
-function updateInput(
-  state: Open,
-  acceptId: string,
-  change: Pick<PendingInput, 'status' | 'notice'>,
-): Open {
-  return {
-    ...state,
-    inputs: state.inputs.map(input =>
-      input.acceptId === acceptId ? { ...input, ...change } : input,
-    ),
-  }
-}
-
-function holding(
-  state: State,
-  session: string | null,
-  acceptId: string,
-  status: InputStatus,
-): Open | null {
-  if (state.kind !== 'open' || (session !== null && state.session !== session)) return null
-  const input = state.inputs.find(held => held.acceptId === acceptId)
-  return input?.status === status ? state : null
-}
-
-function askSend(state: Open, acceptId: string): Step {
-  return {
-    state: updateInput(state, acceptId, { status: 'confirming', notice: UNKNOWN('发送') }),
-    effects: [{ kind: 'query-send-input', session: state.session, acceptId }],
-  }
-}
-
-function onSendAnswered(state: State, event: Extract<Event, { kind: 'send-answered' }>): Step {
-  const open = holding(state, event.session, event.acceptId, 'sending')
-  if (open === null) return same(state)
-  const outcome = event.answer.outcome
-  switch (outcome) {
-    case 'succeeded':
-      return (event.answer.body as Readonly<{ operation?: unknown }> | undefined)?.operation !==
-        undefined
-        ? same({ ...open, inputs: open.inputs.filter(input => input.acceptId !== event.acceptId) })
-        : same(updateInput(open, event.acceptId, { status: 'accepted', notice: null }))
-    case 'unknown':
-    case 'uncertain':
-      return askSend(open, event.acceptId)
-    case 'unavailable':
-      return same(
-        updateInput(open, event.acceptId, { status: 'refused', notice: NOT_SENT('这条消息') }),
-      )
-    default:
-      return same(
-        updateInput(open, event.acceptId, {
-          status: 'refused',
-          notice: refused(outcome, '没有发出：', statedReason(event.answer)),
-        }),
-      )
-  }
-}
-
-function onSendConfirmed(state: State, event: Extract<Event, { kind: 'send-confirmed' }>): Step {
-  const open = holding(state, event.session, event.acceptId, 'confirming')
-  if (open === null) return same(state)
-  switch (event.answer.outcome) {
-    case 'succeeded':
-      return same(updateInput(open, event.acceptId, { status: 'accepted', notice: null }))
-    case 'not-committed':
-      return same(
-        updateInput(open, event.acceptId, {
-          status: 'not-committed',
-          notice: { kind: 'refused', text: '确认过了：这条消息没有发出。' },
-        }),
-      )
-    default:
-      return same(
-        updateInput(open, event.acceptId, { status: 'unknown', notice: STILL_UNKNOWN('发送') }),
-      )
-  }
-}
-
-const NOT_SENT_STATUS: ReadonlySet<InputStatus> = new Set(['refused', 'not-committed'])
-
-function onResend(state: State, event: Extract<Event, { kind: 'resend' }>): Step {
-  if (state.kind !== 'open') return same(state)
-  const failed = state.inputs.find(input => input.acceptId === event.from)
-  if (failed === undefined || !NOT_SENT_STATUS.has(failed.status)) return same(state)
-  const { acceptId, inputId, messageId } = event
-  const input = pending({
-    text: failed.text,
-    attachments: failed.attachments,
-    ...(failed.mentions !== undefined && { mentions: failed.mentions }),
-    acceptId,
-    inputId,
-    messageId,
-  })
-  return {
-    state: {
-      ...state,
-      inputs: state.inputs.map(held => (held.acceptId === event.from ? input : held)),
-    },
-    effects: [sending(state.session, input)],
-  }
-}
-
-function onSendConfirm(state: State, acceptId: string): Step {
-  const open = holding(state, null, acceptId, 'unknown')
-  return open === null ? same(state) : askSend(open, acceptId)
 }
 
 function onCancel(state: State, controlId: string, urgency: Urgency): Step {
@@ -952,24 +820,4 @@ function historyDone(merged: Open, upper: string): Open {
         ? settleLive(read, merged.revision)
         : read,
   }
-}
-
-/** The ids of the messages of a person the history read so far holds. */
-export function committedMessages(content: Content): ReadonlySet<string> {
-  const committed = new Set<string>()
-  for (const entry of content.entries) {
-    if (entry.kind !== 'message.user' || !isRecord(entry.payload)) continue
-    const message = entry.payload['message']
-    const id = isRecord(message) ? textOf(message['id']) : undefined
-    if (id !== undefined) committed.add(id)
-  }
-  return committed
-}
-
-function uncommittedInputs(
-  content: Content,
-  inputs: readonly PendingInput[],
-): readonly PendingInput[] {
-  const committed = committedMessages(content)
-  return inputs.filter(input => !committed.has(input.messageId))
 }

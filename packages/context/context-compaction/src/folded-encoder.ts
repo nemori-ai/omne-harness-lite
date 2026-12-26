@@ -17,6 +17,7 @@ import {
 import { MAP_HEADER, buildMap, collectMap, type MapItem } from './folded-map.ts'
 import { buildStatements, latestStatements, statementsIn, type Statement } from './folded-recent.ts'
 import { scoreAssistantSignal } from './folded-receipts.ts'
+import { readPointing } from './pointing.ts'
 import { atOnce } from './stretches.ts'
 import {
   CHANGES_HEADER,
@@ -124,6 +125,14 @@ function applyLedgerLine(state: PriorCarry, line: string): boolean {
   return true
 }
 
+function applyPointsAtLine(state: PriorCarry, line: string): boolean {
+  const read = readPointing(line, ordinal => state.ledger.get(ordinal)?.pointing)
+  const item = read === null ? undefined : state.ledger.get(read.ordinal)
+  if (read === null || item === undefined) return false
+  item.pointing = read.pointing
+  return true
+}
+
 function applyLeftOutLine(state: PriorCarry, line: string): boolean {
   const matched = LEFT_OUT_RE.exec(line)
   if (matched === null) return false
@@ -170,7 +179,7 @@ function applyPriorLine(state: PriorCarry, line: string): void {
   if (applyMetaLine(state, trimmed) || applyLabelsLine(state, trimmed)) return
   if (applyGroupLine(state, trimmed)) return
   if (applyLeftOutLine(state, trimmed)) return
-  if (applyLedgerLine(state, line)) return
+  if (applyLedgerLine(state, line) || applyPointsAtLine(state, line)) return
   if (applySpineLine(state, trimmed)) return
   applyMapLine(state, trimmed)
 }

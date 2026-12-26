@@ -1,8 +1,14 @@
 import type { RecordEntryRef } from '@omne-harness/message'
 import { isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens, flattenText } from './folded-text.ts'
+import { POINTING_TOKENS, pointingLines, shrunk, withoutScreen, type Pointing } from './pointing.ts'
 
-export type LedgerItem = { ordinal: number; archive: string | null; text: string }
+export type LedgerItem = {
+  ordinal: number
+  archive: string | null
+  text: string
+  pointing?: Pointing
+}
 
 const SKIP_LEDGER_PREFIXES = [
   '<task-notification>',
@@ -85,8 +91,8 @@ export function buildUserLedger(
   budgetTokens: number,
 ): string {
   if (items.length === 0 && before.said + before.sent === 0) return ''
-  const lineOf = (item: LedgerItem) => `e${item.ordinal}: ${item.text}`
-  const sizes = new Map(items.map(item => [item, estimateTokens(lineOf(item)) + 1] as const))
+  const least = new Map(items.map(item => [item, atLeast(item)] as const))
+  const sizes = new Map([...least].map(([item, form]) => [item, sizeOf(form)] as const))
   const groups = new Set(items.map(item => item.archive ?? '')).size
   const room = Math.max(120, budgetTokens - estimateTokens(LEDGER_HEADER) - 90 - groups * 10)
   // What a person said goes first; what was sent to the agent has what that leaves.
@@ -94,7 +100,12 @@ export function buildUserLedger(
   const sent = items.filter(isSent)
   const kept = new Set(choose(said, sizes, room, before))
   const taken = [...kept].reduce((sum, item) => sum + (sizes.get(item) ?? 0), 0)
-  const keptSent = choose(sent, sizes, room - taken)
+  const { forms, left } = widened(
+    [...kept].map(item => [item, least.get(item) ?? item]),
+    room - taken,
+  )
+  const lineOf = (item: LedgerItem) => linesOf(forms.get(item) ?? item)
+  const keptSent = choose(sent, sizes, left)
   const dropped = said.filter(item => !kept.has(item))
   const leftOut = leftOutAfter(before, dropped, sent.length - keptSent.length)
   for (const item of keptSent) kept.add(item)
@@ -104,6 +115,37 @@ export function buildUserLedger(
     ...(leftOut.said + leftOut.sent === 0 ? [] : [leftOutLine(leftOut)]),
     ...(ledgerUsesHeaders(items) ? groupedLines(shown, lineOf) : shown.map(lineOf)),
   ].join('\n')
+}
+
+const linesOf = ({ ordinal, text, pointing }: LedgerItem): string =>
+  [`e${ordinal}: ${text}`, ...pointingLines(ordinal, pointing)].join('\n')
+const sizeOf = (item: LedgerItem): number => estimateTokens(linesOf(item)) + 1
+
+const atLeast = (item: LedgerItem): LedgerItem =>
+  item.pointing === undefined
+    ? item
+    : { ...item, pointing: shrunk(item.pointing, POINTING_TOKENS.least) }
+
+/** What the statements leave of the room goes to what they point at, the newest first, and then to what was on the screen. */
+function widened(kept: readonly (readonly [LedgerItem, LedgerItem])[], room: number) {
+  const forms = new Map(kept)
+  let left = room
+  const widen = (item: LedgerItem, form: LedgerItem): void => {
+    const more = sizeOf(form) - sizeOf(forms.get(item) ?? item)
+    if (more > left) return
+    left -= more
+    forms.set(item, form)
+  }
+  const pointing = kept.flatMap(([item]) => (item.pointing === undefined ? [] : [item]))
+  const newest = pointing.toSorted((one, other) => other.ordinal - one.ordinal)
+  for (const item of newest)
+    widen(item, { ...item, pointing: shrunk(item.pointing!, POINTING_TOKENS.most) })
+  for (const item of newest) {
+    const { onScreen } = item.pointing!
+    const { pointing: now } = forms.get(item)!
+    if (onScreen !== undefined) widen(item, { ...item, pointing: { ...now!, onScreen } })
+  }
+  return { forms, left }
 }
 
 function leftOutAfter(before: LeftOut, dropped: readonly LedgerItem[], sent: number): LeftOut {
@@ -140,13 +182,14 @@ export function collectLedger(
   for (const item of priorLedger.values()) if (isSent(item)) sent.set(item.text, item.ordinal)
   for (const entry of summarized) {
     if (isPriorFolded(entry) || (entry.role !== 'user' && entry.delivered !== true)) continue
-    const raw = flattenText(entry.text)
+    const { words, at } = entry.pointing ?? { words: entry.text, at: undefined }
+    const raw = flattenText(words)
     const media = entry.media ?? []
-    if (isSkipUserText(raw) && media.length === 0) continue
+    if (isSkipUserText(raw) && at === undefined && media.length === 0) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
     const said = [clipUserText(raw, genre), ...media].filter(part => part !== '').join(' ')
     if (entry.role === 'user') {
-      ledger.set(ordinal, { ordinal, archive, text: said })
+      ledger.set(ordinal, { ordinal, archive, text: said, ...(at && { pointing: at }) })
       continue
     }
     const text = `${SENT_MARK} ${said}`
@@ -155,5 +198,16 @@ export function collectLedger(
     sent.set(text, ordinal)
     ledger.set(ordinal, { ordinal, archive, text })
   }
-  return [...ledger.values()].sort((left, right) => left.ordinal - right.ordinal)
+  return screenOnce([...ledger.values()].sort((left, right) => left.ordinal - right.ordinal))
+}
+
+function screenOnce(items: readonly LedgerItem[]): LedgerItem[] {
+  let last: string | undefined
+  return items.map(({ pointing, ...item }) => {
+    if (pointing === undefined) return item
+    const isSame = pointing.onScreen !== undefined && pointing.onScreen === last
+    last = pointing.onScreen ?? last
+    const told = isSame ? withoutScreen(pointing) : pointing
+    return told === null ? item : { ...item, pointing: told }
+  })
 }

@@ -14,6 +14,7 @@ import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { testDrafts, testSource } from './fixtures/preview-files.ts'
 import { stubRoom } from './fixtures/room.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
+import { point, type } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -29,7 +30,7 @@ const settle = () =>
 
 /** What is in front, as whoever draws files says: the file, its version, and whether it has a draft. */
 function sight() {
-  type Seen = Readonly<{ identity: string; version: string; isDrafted: boolean }>
+  type Seen = NonNullable<ReturnType<NonNullable<FileViewer['front']>['read']>>
   const listeners = new Set<() => void>()
   let now: Seen | null = null
   const front: NonNullable<FileViewer['front']> = {
@@ -41,7 +42,10 @@ function sight() {
   }
   const see = (identity: string | null, over: Partial<Seen> = {}) =>
     act(() => {
-      now = identity === null ? null : { identity, version: 'sha256:1', isDrafted: false, ...over }
+      now =
+        identity === null
+          ? null
+          : { identity, version: 'sha256:1', isDrafted: false, chosen: null, ...over }
       for (const listener of listeners) listener()
     })
   return { front, see }
@@ -115,9 +119,7 @@ async function opened(
     await settle()
   }
   const say = async (words: string) => {
-    fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), {
-      target: { value: words },
-    })
+    type(words)
     fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await settle()
     return fake.next('send-input')
@@ -148,6 +150,33 @@ it('what is on show goes along with the words, at its version and with whether i
   expect(document.querySelector('.omne-message[data-role=user]')?.textContent).toContain(
     '在看 结算流程.excalidraw',
   )
+})
+
+it('with 64 things pointed at there is no room for it: it says so, and does not go along', async () => {
+  const w = await opened()
+  await w.show(fileOf('a.md'))
+  const things = Array.from({ length: 64 }, (_, at) => {
+    const name = `f${String(at)}`
+    return {
+      source: 'workspace',
+      identity: name,
+      version: null,
+      shown: `@${name}`,
+      kind: '文件',
+      icon: 'file',
+      name,
+      within: null,
+    }
+  })
+  point(...things.slice(1))
+  expect(chip()).toBe('在看 a.md')
+  point(...things.slice(0, 1))
+  expect(chip()).toBe('指满了，这一句不带正看着的「a.md」')
+  fireEvent.click(screen.getByRole('button', { name: '发送' }))
+  await settle()
+  const { mentions } = (await w.fake.next('send-input')).body as { mentions: { by: string }[] }
+  expect(new Set(mentions.map(({ by }) => by))).toEqual(new Set(['person']))
+  expect(mentions).toHaveLength(64)
 })
 
 it('follows what is looked at, and is not there for what nobody can point at, or once nothing is in front', async () => {

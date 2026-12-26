@@ -6,6 +6,7 @@ import {
   runtimeContextReaderEligibilityKey,
   runtimeContextTenantScopeKey,
 } from '@omne-harness/runtime-context-cordis-contract/cordis'
+import { createPassagesSource, PASSAGES_MENTION_SOURCE } from '@omne-harness/session-adapters'
 import {
   contributedSeats,
   createSessionContextHolder,
@@ -126,9 +127,14 @@ const plugin: Plugin.Object = {
         return modes.settle(tenant, { session, scope, work: { ...snapshot, residents }, seats })
       },
     })
-    ctx.inject([sessionMentionSourcesKey], child =>
-      child.sessionMentionSources.workFor(mentionHost(child)),
-    )
+    ctx.inject([sessionMentionSourcesKey], child => {
+      child.sessionMentionSources.workFor(mentionHost(child))
+      const reader = child.intercept(sessionKey, { caller: 'reader' })
+      child.sessionMentionSources.register(
+        PASSAGES_MENTION_SOURCE,
+        createPassagesSource(() => reader.get(sessionKey, false)?.history),
+      )
+    })
     await ctx.plugin(bundle.holder)
     await ctx.plugin(bundle.replay)
     await ctx.plugin(bundle.facts)
