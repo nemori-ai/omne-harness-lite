@@ -4,11 +4,7 @@ import type { BrowserChoices } from '@omne-harness/browser-access'
 import { browserTabWhere } from '@omne-harness/browser-host-local'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { encodeToolInvocationRef, readSecretReference } from '@omne-harness/tool-contract'
-import {
-  decodeToolInvocationRef,
-  type ToolExecutionScope,
-} from '@omne-harness/tool-contract/provider'
-import { toolRuntimeKey } from '@omne-harness/tool-cordis-contract/cordis'
+import type { ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   attachBrowserHandoff,
   attachBrowserKeeping,
@@ -18,7 +14,6 @@ import {
   BROWSER_SHARED_LOGIN,
   returnAfterMsOf,
   type BrowserKeepingPort,
-  type CardWaits,
 } from '@omne-harness/browser-tools'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
 import { sessionCommandReadsOf } from '../../entry/session-interaction.ts'
@@ -30,6 +25,7 @@ import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { FORM_SECRET_KEEPER } from '../tool-hitl/bridge.ts'
 import { formSecretOf } from '../tool-hitl/form-secret-resolver.ts'
 import { answered } from '../tool-bindings/answered.ts'
+import { cardWaitsOf } from '../tool-hitl/hand-over-cards.ts'
 import { toolHitlHolder } from '../tool-hitl/holder.ts'
 import { personStanding, type PersonStandingInput } from '../tool-hitl/person-standing.ts'
 import type { ReleaseCall, ToolCompanion } from '../tool-bindings/companion.ts'
@@ -154,18 +150,4 @@ export const browserCompanion: ToolCompanion = {
       return seat === undefined ? undefined : browserTabWhere(seat, tenant, tab, refs)
     }),
   attachToCall: attachReleaseBrowserHandoff,
-}
-
-export function cardWaitsOf(ctx: Context) {
-  return async (principal: unknown, tenant: TenantId, token: string): Promise<CardWaits> => {
-    const reference = decodeToolInvocationRef(token)
-    const runtime = ctx.get(toolRuntimeKey, false)
-    if (runtime === undefined || 'failure' in reference) return 'unknown'
-    const contact = await runtime.queries
-      .contact({ principal, tenant, reference: reference.ok })
-      .catch(() => undefined)
-    if (contact === undefined || 'failure' in contact) return 'unknown'
-    if (contact.ok.kind === 'holding') return 'yes'
-    return contact.ok.kind === 'unknown' ? 'unknown' : 'no'
-  }
 }

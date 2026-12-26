@@ -75,6 +75,7 @@ export async function chainBasisOf<P>(
       prefix: receipt.wire.prefix,
       continued: typeof touched === 'string' ? { ...continued, at: touched } : continued,
       ...(unaccepted.length === 0 ? {} : { unaccepted }),
+      ...(record.requestBytes === undefined ? {} : { requestBytes: record.requestBytes }),
     }
   } catch {
     return UNREADABLE

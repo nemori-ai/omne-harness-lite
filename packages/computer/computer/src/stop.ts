@@ -25,6 +25,7 @@ type Deps = Readonly<{
   timers: Timers
   cut: Cutting
   tell: TellStopped
+  changed: () => void
 }>
 
 /** The locks a person put on everything, kept in step with the disk and with the program that acts. */
@@ -66,7 +67,9 @@ export class StopLocks {
 
   private apply(event: LockEvent): void {
     const { state, effects } = stepLocks(this.state, event)
+    const before = this.may
     this.state = state
+    if (this.may !== before) this.deps.changed()
     for (const effect of effects) this.follow(effect)
   }
   private follow(effect: LockEffect): void {

@@ -47,8 +47,9 @@ function world(policy: Partial<DesktopPolicy> = {}) {
     timers,
     tell: async scope => {
       told.push(scope)
-      return hears.now
+      return hears.now ? 'heard' : 'not-told'
     },
+    close: async () => true,
     owner: async () => 'mine',
     given: [],
     tenant: { changes: async () => [], denied: async () => [] },

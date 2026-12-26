@@ -28,6 +28,8 @@ export const modelHostConfig = z.strictObject({
       jitter: z.number().min(0).max(1),
     }),
     replayResend: z.strictObject({ max: count(0) }),
+    /** How often a request its upstream refused for its size goes again, each time within two thirds of what was refused. */
+    sizeResend: z.strictObject({ max: count(0) }),
   }),
   results: z.strictObject({
     maxConcurrentCalls: count(1),

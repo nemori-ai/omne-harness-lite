@@ -9,7 +9,7 @@ import {
 import type { GuidanceHistory } from './guidance-history.ts'
 import type { ModelViewBasis, SessionId } from '@omne-harness/session-contract'
 import type { BlockId, TextContentBlock } from '@omne-harness/content-block'
-import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
@@ -65,6 +65,7 @@ export type ModelReminders<P> = Readonly<{
   prepare(input: ModelReminderInput<P>): Promise<Outcome<PreparedReminders, ModelReminderFailure>>
   /** Drops what was told in this scope, after a compaction changed what the model sees. */
   forget(input: Readonly<{ tenant: TenantId; scope: ScopeRef }>): void
+  letGo(input: Readonly<{ tenant: TenantId; session: SessionId }>): void
 }>
 
 export type ModelReminderPorts<P> = Readonly<{
@@ -81,6 +82,8 @@ export type ModelReminderPorts<P> = Readonly<{
 }>
 
 type Told = Readonly<{
+  tenant: TenantId
+  session: SessionId | undefined
   window?: GuidanceHistory
   eligibility: EligibilityId
   reader: ContextReader
@@ -306,6 +309,8 @@ export function createModelReminders<P>(ports: ModelReminderPorts<P>): ModelRemi
           viewRevision: String(snapshot.viewRevision),
           advance: () =>
             told.set(key, {
+              tenant: input.tenant,
+              session: input.session,
               eligibility: eligibility.ok,
               reader,
               snapshot,
@@ -347,6 +352,10 @@ export function createModelReminders<P>(ports: ModelReminderPorts<P>): ModelRemi
     forget(input) {
       const key = keyOf(input.tenant, input.scope)
       if (key !== null) drop(key)
+    },
+    letGo({ tenant, session }) {
+      for (const [key, last] of told)
+        if (last.session === session && tenantEquals(last.tenant, tenant)) drop(key)
     },
   }
 }

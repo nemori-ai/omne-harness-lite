@@ -9,6 +9,7 @@ import type {
   ScopeRef,
   SnapshotResult,
 } from '@omne-harness/runtime-context-contract'
+import type { SessionId } from '@omne-harness/session-contract'
 import { createModelReminders } from '@omne-harness/session-adapters/cordis'
 
 const org = organizationCodec.parse(`org_${'1'.repeat(26)}`)
@@ -16,6 +17,7 @@ const acc = accountCodec.parse(`acc_${'1'.repeat(26)}`)
 if (!org.ok || !acc.ok) throw new Error('fixture identity')
 const tenant = mintTenant(org.value, acc.value)
 const scope = { ref: 'session-scope:1' } as ScopeRef
+const session = 'session-1' as SessionId
 
 function block(revision: number, value: unknown): BlockEntry {
   const key = 'session.modes' as BlockEntry['key']
@@ -114,7 +116,8 @@ function world() {
     setChanges: (next: ChangesResult) => (changes = next),
     setEligibility: (next: ReaderEligibilityResult) => (eligibility = next),
     refuseBind: (next: typeof refusal) => (refusal = next),
-    prepare: (at = '7') => reminders.prepare({ principal: 'coordinator', tenant, scope, at }),
+    prepare: (at = '7') =>
+      reminders.prepare({ principal: 'coordinator', tenant, session, scope, at }),
   }
 }
 
@@ -171,6 +174,17 @@ describe('the reminders of the model (T4)', () => {
     w.reminders.forget({ tenant, scope })
     expect(texts(await w.prepare())[0]).toContain('the current values')
     expect(w.reads).toEqual(['snapshot', 'snapshot', 'snapshot', 'snapshot'])
+  })
+
+  it('a session let go is told in full again, another session is not', async () => {
+    const w = world()
+    const told = await w.prepare()
+    if ('ok' in told) told.ok.advance()
+    w.reminders.letGo({ tenant, session: 'another' as SessionId })
+    await w.prepare()
+    expect(w.reads.at(-1)).toBe('changes:c1')
+    w.reminders.letGo({ tenant, session })
+    expect(texts(await w.prepare())[0]).toContain('the current values')
   })
 
   it('an invalidated cursor or a reissued eligibility reads a new full snapshot', async () => {

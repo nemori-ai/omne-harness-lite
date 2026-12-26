@@ -115,8 +115,7 @@ export class WordsEditor {
     return { text: doc.toString(), chips: this.#view.state.field(chipsField) }
   }
 
-  /** Tells whether nothing was written and the caret not moved since. */
-  readonly stillness = (): (() => boolean) => {
+  readonly isStillSince = (): (() => boolean) => {
     const { doc, selection } = this.#view.state
     return () => this.#view.state.doc.eq(doc) && this.#view.state.selection.eq(selection)
   }

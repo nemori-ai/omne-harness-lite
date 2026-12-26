@@ -39,6 +39,7 @@ export type Live = Readonly<{
 export type LiveStatus =
   | Readonly<{ kind: 'gap'; reason: 'buffer' | 'source-history' }>
   | Readonly<{ kind: 'refreshing' }>
+  | Readonly<{ kind: 'asking-again'; nth: number; why: 'limited' | 'unreachable' | 'failing' }>
   | null
 
 /** What a reply had written when its run was cancelled or failed and the log kept none of it: the view keeps it. */

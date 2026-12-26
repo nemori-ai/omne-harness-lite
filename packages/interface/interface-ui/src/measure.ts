@@ -5,17 +5,26 @@ import {
   type Structure,
   type Until,
 } from '@omne-harness/interface-protocol'
-import { PART_ATTRIBUTE } from '@omne-harness/shell-contract'
+import { FOR_PERSON, PART_ATTRIBUTE } from '@omne-harness/shell-contract'
 
 const MOST = 300
 const TEXT = 80
 const PART = PART_ATTRIBUTE
+const PRIVATE = `[${Object.keys(FOR_PERSON)[0]!}]`
 const LAYERS = PART_ROLES.map(role => `[role="${role}"]`).join(',')
 
 export type MeasureOptions = Readonly<{ part?: string; page?: string | null }>
 
+/** What it says, but for what is drawn for the person alone. */
+function saidIn(element: Element): string {
+  if (element.closest(PRIVATE) !== null) return ''
+  if (element.querySelector(PRIVATE) === null) return element.textContent ?? ''
+  const open = element.cloneNode(true) as Element
+  for (const kept of open.querySelectorAll(PRIVATE)) kept.remove()
+  return open.textContent ?? ''
+}
 const textOf = (element: Element): string =>
-  (element.textContent ?? '').replace(/\s+/gu, ' ').trim().slice(0, TEXT)
+  saidIn(element).replace(/\s+/gu, ' ').trim().slice(0, TEXT)
 
 const whole = (value: number): number => Math.max(0, Math.round(value))
 
@@ -38,6 +47,7 @@ function visible(element: Element, width: number, height: number): boolean {
 }
 
 function labelOf(element: Element): string {
+  if (element.closest(PRIVATE) !== null) return ''
   const named = element.getAttribute('aria-label')
   if (named !== null) return named
   const by = element.getAttribute('aria-labelledby')

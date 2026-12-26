@@ -1,0 +1,5 @@
+{
+  "name": "trial-shell",
+  "private": true,
+  "main": "main.cjs"
+}

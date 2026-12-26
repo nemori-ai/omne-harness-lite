@@ -37,4 +37,4 @@ export type {
   StepRefusal,
   TabInfo,
 } from './facility.ts'
-export { barredHold, type TabHold } from './hold.ts'
+export { barredHold, type Hold as TabHold } from '@omne-harness/handover'

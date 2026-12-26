@@ -76,6 +76,7 @@ export type ModelFault = Readonly<{
   diagnostic: string
   upstreamStatus: string | null
   throttled?: true
+  retryAfterMs?: string
   unsent?: true
   exhausted?: true
   made?: true

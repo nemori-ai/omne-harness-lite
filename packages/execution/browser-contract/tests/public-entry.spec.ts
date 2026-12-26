@@ -1,7 +1,6 @@
 import { expect, it } from 'vitest'
 
 const rootEntry = await import('@omne-harness/browser-contract')
-const holdEntry = await import('@omne-harness/browser-contract/hold')
 const testingEntry = await import('@omne-harness/browser-contract/testing')
 
 it('the root entry exports the browser facility, its sign-in rules and the password mask', () => {
@@ -23,10 +22,6 @@ it('the root entry exports the browser facility, its sign-in rules and the passw
       'signInFieldOf',
     ].sort(),
   )
-})
-
-it('the hold entry exports the one rule of a hold alone', () => {
-  expect(Object.keys(holdEntry)).toEqual(['barredHold'])
 })
 
 it('the testing entry exports the scripted browser, its site and the conformance suite', () => {

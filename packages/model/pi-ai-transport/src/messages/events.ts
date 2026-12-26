@@ -11,7 +11,13 @@ export type MessagesEvent =
   | Readonly<{ type: 'message_stop' }>
   | Readonly<{ type: 'ping' }>
   | Readonly<{ type: 'skipped'; name: string }>
-  | Readonly<{ type: 'error'; errorType: string | null; words: string | null }>
+  | Readonly<{
+      type: 'error'
+      /** The name the gateway gives it, beside the supplier's own `errorType`. */
+      named: string | null
+      errorType: string | null
+      words: string | null
+    }>
 
 export type StartedBlock =
   | Readonly<{ type: 'text'; text: string }>
@@ -186,9 +192,15 @@ export function readEvent(value: JsonValue): EventRead {
       return { ok: { type: 'ping' } }
     case 'error': {
       const error = membersOf(members.get('error'))
-      if (error === null) return { ok: { type: 'error', errorType: null, words: null } }
+      if (error === null)
+        return { ok: { type: 'error', named: null, errorType: null, words: null } }
       return {
-        ok: { type: 'error', errorType: textOf(error, 'type'), words: textOf(error, 'message') },
+        ok: {
+          type: 'error',
+          named: textOf(error, 'error_type'),
+          errorType: textOf(error, 'type'),
+          words: textOf(error, 'message'),
+        },
       }
     }
     default: {

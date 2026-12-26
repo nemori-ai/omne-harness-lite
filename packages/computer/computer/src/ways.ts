@@ -89,8 +89,20 @@ const WAYS: Ways = {
     at: null,
     proves: 'itself',
   }),
-  menu: ({ path }) => ({ step: { do: 'menu', path }, at: null, proves: 'itself' }),
+  menu: ({ path, on }, { spots, element, turn }) =>
+    on === null
+      ? { step: { do: 'menu', path }, at: null, proves: 'itself' }
+      : {
+          step: { do: 'menu-of', at: spots[0]!, path, turn },
+          at: element?.id ?? null,
+          proves: 'itself',
+        },
   window: ({ to }) => ({ step: { do: 'window', to }, at: null, proves: 'kept' }),
+  hover: (_, { spots, element }) => ({
+    step: { do: 'hover', at: spots[0]! },
+    at: element?.id ?? null,
+    proves: 'itself',
+  }),
   drag: (_, { spots, element, turn }) =>
     opensMenu(element)
       ? 'opens-menu'

@@ -2,20 +2,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec, tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
-  CommitInput,
-  CommitRef,
   ContextBlockKey,
   EligibilityId,
   ReaderEligibilityRequest,
   ReaderEligibilityResult,
-  RegistrationChange,
   RegistrationRevision,
-  ReplayBlock,
-  ReplayMaterial,
-  ReplayRef,
   RuntimeContextOperations,
   ScopeRef,
-  StepRef,
 } from '@omne-harness/runtime-context-contract'
 import {
   RuntimeContextReaderEligibilityService,
@@ -25,10 +18,7 @@ import {
   CONTEXT_SCOPE_KINDS,
   contextScopesOf,
   type HistoryEntry,
-  type HistoryPage,
-  type SessionAccess,
   type SessionContextScope,
-  type SessionFailure,
   type SessionId,
   type SessionRevision,
 } from '@omne-harness/session-contract'
@@ -43,22 +33,36 @@ import {
   sessionKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import type { SessionCoordinatorPrincipalFailure } from './agent-drive.ts'
+import { fold, upTo } from './context-commits.ts'
+import { foldedSessions } from './context-folds.ts'
+import { letGoWhenTold } from './context-let-go.ts'
+import {
+  describe,
+  readEntries,
+  recordReader,
+  type ReadRecords,
+  type SessionContextTranslation,
+} from './context-record-log.ts'
 import { readableBy, under, type ParentScope, type Registered } from './context-scope-readers.ts'
+import {
+  ScopeReplay,
+  STOPPED,
+  SYNCED,
+  UNMINTED,
+  type ScopesRead,
+  type ScopeState,
+  type Synced,
+} from './context-replay.ts'
 import { followedLog, holdsOpen, readThroughOf, sessionChains } from './followed-log.ts'
 
 const LOGGER = 'session-adapters/context-holder'
 const SCOPE_INDEX_ENTRIES = 4096
 const SCOPE_MINTING_KINDS: readonly string[] = ['session.created', 'session.unarchived']
 const PAGE_BYTES = 65536
-const MAX_PAGES = 10000
 
-export interface SessionContextTranslation {
-  readonly kinds: readonly string[]
-  commitOf(
-    entry: HistoryEntry,
-    session: Readonly<{ tenant: TenantId }>,
-  ): Outcome<RecordedCommit | null, string>
-}
+export type { RecordedCommit } from './context-commits.ts'
+
+export type { SessionContextTranslation } from './context-record-log.ts'
 
 export type SessionContextHolderInput<P> = Readonly<{
   coordinator(
@@ -80,29 +84,6 @@ export type SessionContextHolderInput<P> = Readonly<{
 }>
 
 type Bound = Readonly<{ tenant: TenantId; session: SessionId }>
-type WithoutAfter<C> = C extends { readonly after: unknown } ? Omit<C, 'after'> : C
-
-export type RecordedCommit = WithoutAfter<CommitInput>
-
-type ContextRecord = Readonly<{ entry: HistoryEntry; input: RecordedCommit }>
-
-type Folded = Readonly<{
-  material: ReplayMaterial
-  final: ReadonlyMap<ContextBlockKey, Registered>
-  stepCommitted: readonly ContextBlockKey[]
-}>
-
-type ScopeState =
-  | Readonly<{ phase: 'failed'; replay: ReplayRef | null }>
-  | Readonly<{
-      phase: 'open' | 'ended'
-      replay: ReplayRef
-      recovery: number
-      covered: ReadonlySet<string>
-      final: ReadonlyMap<ContextBlockKey, Registered>
-      revision: RegistrationRevision
-    }>
-
 type ScopeView =
   | Readonly<{ kind: 'unseen' }>
   | Readonly<{ kind: 'other-tenant' }>
@@ -115,8 +96,6 @@ type ScopeView =
       revision: RegistrationRevision
       final: ReadonlyMap<ContextBlockKey, Registered>
     }>
-
-type ScopesRead = (bound: Bound) => Promise<Outcome<readonly SessionContextScope[], string>>
 
 type Known = Extract<SessionScopeLookupAnswer, { kind: 'known' }>
 
@@ -131,150 +110,22 @@ type Shared<P> = Readonly<{
   input: SessionContextHolderInput<P>
   index: Map<string, Bound>
   known: Map<string, Known>
-  link: { replay: ReplayFiber | undefined; facts: FactsFiber | undefined }
+  link: {
+    replay: ReplayFiber | undefined
+    facts: FactsFiber | undefined
+    /** Drops the eligibilities handed out in a scope this process let go. */
+    forget?: (scope: string) => void
+  }
   recoveries: { next: number }
   learning: Set<Promise<void>>
   indexing: Map<string, Promise<Outcome<void, string>>>
   unindexed: Map<string, Readonly<{ bound: Bound; diagnostic: string }>>
 }>
 
-function describe(cause: unknown): string {
-  try {
-    return cause instanceof Error ? cause.message : String(cause)
-  } catch {
-    return 'a thrown value that has no text'
-  }
-}
-
 function tenantText(tenant: TenantId): string | undefined {
   const encoded = tenantCodec.encode(tenant)
   return encoded.ok ? encoded.value : undefined
 }
-
-function targetOf(input: RecordedCommit): Readonly<{ scope: ScopeRef; tenant: TenantId }> {
-  switch (input.kind) {
-    case 'registration':
-      return { scope: input.change.scope, tenant: input.change.tenant }
-    case 'step':
-      return { scope: input.stepCommit.scope, tenant: input.tenant }
-    case 'scope':
-      return { scope: input.scope, tenant: input.tenant }
-    default: {
-      const exhaustive: never = input
-      return exhaustive
-    }
-  }
-}
-
-function chained(records: readonly ContextRecord[], index: number): CommitInput {
-  const input = records[index]?.input
-  if (input === undefined) throw new RangeError(`no record at ${index}`)
-  if (input.kind === 'scope') return input
-  return { ...input, after: records[index - 1]?.input.commit ?? null }
-}
-
-function endsScope(input: RecordedCommit): boolean {
-  return input.scopeEnded === true
-}
-
-function applyChange(final: Map<ContextBlockKey, Registered>, change: RegistrationChange): void {
-  switch (change.kind) {
-    case 'add':
-      final.set(change.key, {
-        bindings: change.bindings,
-        checkpointed:
-          change.declaration?.kind === 'stateful' &&
-          change.declaration.persistence === 'checkpointed',
-      })
-      return
-    case 'update': {
-      const existing = final.get(change.key)
-      if (existing !== undefined) final.set(change.key, { ...existing, bindings: change.bindings })
-      return
-    }
-    case 'remove':
-      final.delete(change.key)
-      return
-    default: {
-      const exhaustive: never = change
-      return exhaustive
-    }
-  }
-}
-
-function fold(records: readonly ContextRecord[]): Folded {
-  const registrations: { commit: CommitRef; change: RegistrationChange }[] = []
-  const final = new Map<ContextBlockKey, Registered>()
-  type Latest = Readonly<{ position: number; commit: CommitRef; step: StepRef; value: unknown }>
-  const latest = new Map<ContextBlockKey, Latest>()
-  let end: ReplayMaterial['end'] = null
-  records.forEach(({ input }, position) => {
-    switch (input.kind) {
-      case 'registration':
-        registrations.push({ commit: input.commit, change: input.change })
-        applyChange(final, input.change)
-        if (input.change.kind === 'remove') latest.delete(input.change.key)
-        break
-      case 'step':
-        for (const block of input.stepCommit.committed)
-          latest.set(block.key, {
-            position,
-            commit: input.commit,
-            step: input.stepCommit.step,
-            value: block.value,
-          })
-        break
-      case 'scope':
-        break
-      default: {
-        const exhaustive: never = input
-        return exhaustive
-      }
-    }
-    if (end === null && endsScope(input)) end = { commit: input.commit }
-  })
-  const stepCommitted = [...final]
-    .filter(([key, registered]) => registered.checkpointed && latest.has(key))
-    .map(([key]) => key)
-
-  const groups: { commit: CommitRef; step: StepRef; position: number; blocks: ReplayBlock[] }[] = []
-  for (const key of stepCommitted) {
-    const value = latest.get(key)
-    if (value === undefined) continue
-    let group = groups.find(item => item.position === value.position)
-    if (group === undefined) {
-      group = { commit: value.commit, step: value.step, position: value.position, blocks: [] }
-      groups.push(group)
-    }
-    group.blocks.push({ key, value: value.value, updates: [] })
-  }
-  groups.sort((left, right) => left.position - right.position)
-  return {
-    material: {
-      registrations,
-      checkpoints: groups.map(({ commit, step, blocks }) => ({ commit, step, blocks })),
-      end,
-    },
-    final,
-    stepCommitted,
-  }
-}
-
-function upTo(
-  records: readonly ContextRecord[],
-  through: CommitRef | null,
-): readonly ContextRecord[] | undefined {
-  if (through === null) return []
-  for (let at = records.length - 1; at >= 0; at--)
-    if (records[at]?.input.commit.commit === through.commit) return records.slice(0, at + 1)
-  return undefined
-}
-
-type ScopeRecords = Readonly<{ scope: ScopeRef; records: readonly ContextRecord[] }>
-
-type Read<P> =
-  | Readonly<{ kind: 'read'; principal: P; scopes: ReadonlyMap<string, ScopeRecords> }>
-  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 type Logger = ReturnType<Context['logger']>
 
@@ -311,44 +162,6 @@ function sessionKeyOf(bound: Bound): string | undefined {
   return tenant === undefined ? undefined : JSON.stringify([tenant, bound.session])
 }
 
-async function pageOf(
-  call: () => Promise<Outcome<HistoryPage, SessionFailure>>,
-): Promise<Outcome<HistoryPage, string>> {
-  try {
-    const answer = await call()
-    return 'ok' in answer ? answer : fail(`the history read answered ${answer.failure.kind}`)
-  } catch (cause) {
-    return fail(`the history read threw: ${describe(cause)}`)
-  }
-}
-
-async function readEntries<P>(
-  ctx: Context,
-  access: SessionAccess<P>,
-  kinds: readonly string[],
-  pageBytes: number,
-): Promise<Outcome<readonly HistoryEntry[], string>> {
-  const entries: HistoryEntry[] = []
-  let page = await pageOf(() =>
-    ctx[sessionKey].history.begin({
-      ...access,
-      kinds,
-      from: null,
-      direction: 'forward',
-      pageBytes,
-    }),
-  )
-  for (let pages = 1; ; pages++) {
-    if ('failure' in page) return page
-    entries.push(...page.ok.entries)
-    if (page.ok.exhausted) return succeed(entries)
-    const cursor = page.ok.next
-    if (cursor === null || pages >= MAX_PAGES)
-      return fail('the history read ended before it was exhausted')
-    page = await pageOf(() => ctx[sessionKey].history.next({ ...access, cursor }))
-  }
-}
-
 function scopesReader<P>(ctx: Context, shared: Shared<P>): ScopesRead {
   const pageBytes = shared.input.pageBytes ?? PAGE_BYTES
   return async bound => {
@@ -357,7 +170,7 @@ function scopesReader<P>(ctx: Context, shared: Shared<P>): ScopesRead {
     const access = { principal: principal.ok, tenant: bound.tenant, session: bound.session }
     const entries: HistoryEntry[] = []
     for (const kind of CONTEXT_SCOPE_KINDS) {
-      const read = await readEntries(ctx, access, [kind], pageBytes)
+      const read = await readEntries(ctx, access, { kinds: [kind], pageBytes, after: null })
       if ('failure' in read) return read
       entries.push(...read.ok)
     }
@@ -414,65 +227,13 @@ function indexScopes<P>(
   return indexed
 }
 
-function recordReader<P>(
-  ctx: Context,
-  shared: Shared<P>,
-  logger: Logger,
-): (bound: Bound) => Promise<Read<P>> {
-  const { input } = shared
-  const pageBytes = input.pageBytes ?? PAGE_BYTES
-
-  function groupByScope(
-    entries: readonly HistoryEntry[],
-    bound: Bound,
-  ): Outcome<Map<string, { scope: ScopeRef; records: ContextRecord[] }>, string> {
-    const scopes = new Map<string, { scope: ScopeRef; records: ContextRecord[] }>()
-    for (const entry of entries) {
-      let translated: Outcome<RecordedCommit | null, string>
-      try {
-        translated = input.translation.commitOf(entry, { tenant: bound.tenant })
-      } catch (cause) {
-        translated = fail(`the translation threw: ${describe(cause)}`)
-      }
-      if ('failure' in translated) return fail(`entry ${entry.id}: ${translated.failure}`)
-      const commit = translated.ok
-      if (commit === null) continue
-      const target = targetOf(commit)
-      if (!tenantEquals(target.tenant, bound.tenant))
-        return fail(`entry ${entry.id} names another tenant than its session`)
-      const group = scopes.get(target.scope.ref) ?? { scope: target.scope, records: [] }
-      group.records.push({ entry, input: commit })
-      scopes.set(target.scope.ref, group)
-    }
-    return succeed(scopes)
-  }
-
-  async function readRecords(bound: Bound): Promise<Read<P>> {
-    const principal = await principalOf(input, bound)
-    if ('failure' in principal) return { kind: 'unavailable', diagnostic: principal.failure }
-    const access = { principal: principal.ok, tenant: bound.tenant, session: bound.session }
-    const entries = await readEntries(ctx, access, input.translation.kinds, pageBytes)
-    if ('failure' in entries) return { kind: 'unavailable', diagnostic: entries.failure }
-    const scopes = groupByScope(entries.ok, bound)
-    if ('failure' in scopes) return defect(scopes.failure)
-    return { kind: 'read', principal: principal.ok, scopes: scopes.ok }
-  }
-
-  function defect(diagnostic: string): Read<P> {
-    logger.error(`translation defect: ${diagnostic}`)
-    return { kind: 'unavailable', diagnostic: `translation defect: ${diagnostic}` }
-  }
-
-  return readRecords
-}
-
-type Synced =
-  | Readonly<{ kind: 'synced' }>
-  | Readonly<{ kind: 'ended' }>
-  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
-
-const SYNCED = { kind: 'synced' } as const
-const STOPPED = { kind: 'unavailable', diagnostic: 'the replay sub-plugin has stopped' } as const
+const recordsOf = <P>(ctx: Context, { input }: Shared<P>, logger: Logger): ReadRecords<P> =>
+  recordReader(ctx, {
+    translation: input.translation,
+    pageBytes: input.pageBytes ?? PAGE_BYTES,
+    principalOf: bound => principalOf(input, bound),
+    defect: line => logger.error(line),
+  })
 
 function viewOfState(state: ScopeState | undefined, closed: boolean, bound: Bound): ScopeView {
   if (closed) return STOPPED
@@ -498,206 +259,69 @@ function viewOfState(state: ScopeState | undefined, closed: boolean, bound: Boun
   }
 }
 
+async function locateScope<P>(
+  shared: Shared<P>,
+  settled: () => Promise<void>,
+  readScopes: ScopesRead,
+  scope: ScopeRef,
+  tenant: TenantId,
+): Promise<Bound | Readonly<{ diagnostic: string }> | undefined> {
+  const { index } = shared
+  await Promise.all([settled(), ...shared.learning])
+  const found = index.get(scope.ref)
+  if (found !== undefined) return found
+  const failures: string[] = []
+  for (const [key, { bound }] of Array.from(shared.unindexed)) {
+    if (!tenantEquals(bound.tenant, tenant)) continue
+    const indexed = await indexScopes(shared, bound, key, readScopes, false)
+    if ('failure' in indexed) failures.push(indexed.failure)
+  }
+  const after = index.get(scope.ref)
+  if (after !== undefined || failures.length === 0) return after
+  return {
+    diagnostic: `the open scopes of a session could not be indexed: ${failures.join('; ')}`,
+  }
+}
+
 function startReplay<P>(ctx: Context, shared: Shared<P>): void {
   const holder: RuntimeContextOperations<unknown> = ctx[runtimeContextKey]
   const logger = ctx.logger(LOGGER)
   const { index, input } = shared
-  const readRecords = recordReader(ctx, shared, logger)
+  const readRecords = recordsOf(ctx, shared, logger)
   const readScopes = scopesReader(ctx, shared)
-  const states = new Map<string, ScopeState>()
   const { serialize, settled } = sessionChains()
   const followed = followedLog()
   let closed = false
+  const replay = new ScopeReplay<P>({
+    holder,
+    logger,
+    readRecords,
+    readScopes,
+    keyOf: sessionKeyOf,
+    under: (scope, tenant) => under(input.parentScope, scope, tenant),
+    remember: (ref, bound) => remember(shared, ref, bound),
+    nextRecovery: () => ++shared.recoveries.next,
+    ...(input.registrationApplied === undefined ? {} : { applied: input.registrationApplied }),
+    stopped: () => closed,
+  })
+  const { states, settledThrough } = replay
 
-  async function notifyRegistration(bound: Bound, scope: ScopeRef): Promise<void> {
-    const state = states.get(scope.ref)
-    if (closed || state === undefined || state.phase === 'failed') return
-    try {
-      await input.registrationApplied?.({
-        ...bound,
-        scope,
-        keys: Object.freeze([...state.final.keys()]),
-        ended: state.phase === 'ended',
-      })
-    } catch {
-      logger.warn('registration applied notification failed')
-    }
-  }
-
-  async function recover(
-    principal: P,
-    bound: Bound,
-    scope: ScopeRef,
-    records: readonly ContextRecord[],
-    previous: ScopeState | undefined,
-  ): Promise<void> {
-    const folded = fold(records)
-    const through = records.at(-1)?.input.commit ?? null
-    const supersedes = previous?.replay ?? null
-    let failedReplay = supersedes
-    try {
-      const begun = await holder.beginReplay(principal, {
-        scope: under(shared.input.parentScope, scope, bound.tenant),
-        tenant: bound.tenant,
-        through,
-        supersedes,
-      })
-      if (closed) return
-      if (begun.kind !== 'replaying') {
-        logger.warn(`beginReplay of ${scope.ref} answered ${begun.kind}`)
-        states.set(scope.ref, { phase: 'failed', replay: failedReplay })
-        return
-      }
-      failedReplay = begun.replay
-      const finished = await holder.finishReplay(principal, {
-        replay: begun.replay,
-        material: folded.material,
-      })
-      if (closed) return
-      if (finished.kind !== 'ready') {
-        logger.warn(`finishReplay of ${scope.ref} answered ${finished.kind}`)
-        states.set(scope.ref, { phase: 'failed', replay: failedReplay })
-        return
-      }
-      states.set(scope.ref, {
-        phase: finished.state,
-        replay: begun.replay,
-        recovery: ++shared.recoveries.next,
-        covered: new Set(records.map(record => record.input.commit.commit)),
-        final: folded.final,
-        revision: finished.registrationRevision,
-      })
-      await notifyRegistration(bound, scope)
-    } catch (cause) {
-      logger.warn(`the recovery of ${scope.ref} threw: ${describe(cause)}`)
-      if (!closed) states.set(scope.ref, { phase: 'failed', replay: failedReplay })
-    }
-  }
-
-  async function catchUp(
-    principal: P,
-    bound: Bound,
-    scope: ScopeRef,
-    records: readonly ContextRecord[],
-  ): Promise<void> {
-    for (const [index, record] of records.entries()) {
-      const state = states.get(scope.ref)
-      if (state === undefined || state.phase !== 'open') return
-      if (state.covered.has(record.input.commit.commit)) continue
-      let answer: Awaited<ReturnType<typeof holder.applyCommit>>
-      try {
-        answer = await holder.applyCommit(principal, chained(records, index))
-      } catch (cause) {
-        logger.warn(`applyCommit of ${record.input.commit.commit} threw: ${describe(cause)}`)
-        return
-      }
-      if (closed) return
-      switch (answer.kind) {
-        case 'applied': {
-          const final = new Map(state.final)
-          if (record.input.kind === 'registration') applyChange(final, record.input.change)
-          states.set(scope.ref, {
-            ...state,
-            phase: endsScope(record.input) ? 'ended' : 'open',
-            covered: new Set([...state.covered, record.input.commit.commit]),
-            final,
-            revision: answer.registrationRevision,
-          })
-          if (record.input.kind === 'registration' || endsScope(record.input))
-            await notifyRegistration(bound, scope)
-          continue
-        }
-        case 'invalid':
-          if (answer.reason === 'out-of-order')
-            return recover(principal, bound, scope, records, state)
-          logger.error(`applyCommit of ${record.input.commit.commit} answered ${answer.reason}`)
-          return
-        case 'refused':
-          if (answer.reason === 'replay-incomplete')
-            return recover(principal, bound, scope, records, state)
-          if (answer.reason === 'scope-ended') states.set(scope.ref, { ...state, phase: 'ended' })
-          else
-            logger.warn(
-              `applyCommit of ${record.input.commit.commit} was refused: ${answer.reason}`,
-            )
-          return
-        case 'unavailable':
-        case 'unknown':
-          return
-        default: {
-          const exhaustive: never = answer
-          return exhaustive
-        }
-      }
-    }
-  }
-
-  async function apply(read: Extract<Read<P>, { kind: 'read' }>, bound: Bound): Promise<Synced> {
-    for (const [ref, { scope, records }] of read.scopes) {
-      if (closed) return STOPPED
-      remember(shared, ref, bound)
-      const state = states.get(ref)
-      if (state === undefined || state.phase === 'failed')
-        await recover(read.principal, bound, scope, records, state)
-      else if (state.phase === 'open') await catchUp(read.principal, bound, scope, records)
-    }
-    return SYNCED
-  }
-
-  async function sync(bound: Bound): Promise<Synced> {
-    const read = await readRecords(bound)
-    if (read.kind === 'unavailable') return read
-    return apply(read, bound)
-  }
-
-  async function syncFor(bound: Bound, wanted: ScopeRef): Promise<Synced> {
-    const read = await readRecords(bound)
-    if (read.kind === 'unavailable') return read
-    const applied = await apply(read, bound)
-    if (applied.kind !== 'synced' || read.scopes.has(wanted.ref)) return applied
-    const listed = await readScopes(bound)
-    if (closed) return STOPPED
-    if ('failure' in listed)
-      return { kind: 'unavailable', diagnostic: `the session scopes: ${listed.failure}` }
-    const binding = listed.ok.find(item => item.scope === wanted.ref)
-    if (binding === undefined)
-      return { kind: 'unavailable', diagnostic: 'the session does not list the scope' }
-    if (binding.ended !== null) return { kind: 'ended' }
-    const state = states.get(wanted.ref)
-    if (state === undefined || state.phase === 'failed')
-      await recover(read.principal, bound, wanted, [], state)
-    return SYNCED
-  }
-
-  async function locate(
-    scope: ScopeRef,
-    tenant: TenantId,
-  ): Promise<Bound | Readonly<{ diagnostic: string }> | undefined> {
-    await Promise.all([settled(), ...shared.learning])
-    const found = index.get(scope.ref)
-    if (found !== undefined) return found
-    const failures: string[] = []
-    for (const [key, { bound }] of Array.from(shared.unindexed)) {
-      if (!tenantEquals(bound.tenant, tenant)) continue
-      const indexed = await indexScopes(shared, bound, key, readScopes, false)
-      if ('failure' in indexed) failures.push(indexed.failure)
-    }
-    const after = index.get(scope.ref)
-    if (after !== undefined || failures.length === 0) return after
-    return {
-      diagnostic: `the open scopes of a session could not be indexed: ${failures.join('; ')}`,
-    }
-  }
-
+  const locate = (scope: ScopeRef, tenant: TenantId) =>
+    locateScope(shared, settled, readScopes, scope, tenant)
   const viewOf = (scope: ScopeRef, bound: Bound) =>
     viewOfState(states.get(scope.ref), closed, bound)
-  const readThrough = readThroughOf(followed, serialize, sync, SYNCED as Synced)
+  const readThrough = readThroughOf(
+    followed,
+    serialize,
+    bound => replay.sync(bound),
+    SYNCED as Synced,
+  )
 
   const fiber: ReplayFiber = {
     async recoverSession(bound, scope, at) {
       if (closed) return STOPPED
       const key = sessionKeyOf(bound)
-      if (key === undefined) return { kind: 'unavailable', diagnostic: 'unminted tenant' }
+      if (key === undefined) return UNMINTED
       const owned = (owner = index.get(scope.ref)): boolean =>
         owner?.session === bound.session && tenantEquals(owner.tenant, bound.tenant)
       // An open scope replayed here is current once the log has been read through the revision the step begins on.
@@ -722,11 +346,11 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
       }
       if (!tenantEquals(bound.tenant, tenant)) return { kind: 'other-tenant' }
       const key = sessionKeyOf(bound)
-      if (key === undefined) return { kind: 'unavailable', diagnostic: 'unminted tenant' }
+      if (key === undefined) return UNMINTED
       const known = states.get(scope.ref)
       if (known === undefined || known.phase === 'failed') {
         const target = bound
-        const result = await serialize(key, () => syncFor(target, scope))
+        const result = await serialize(key, () => replay.syncFor(target, scope))
         if (result.kind !== 'synced') return result
       }
       return viewOf(scope, bound)
@@ -746,6 +370,19 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
       () => undefined,
       cause => logger.warn(`the sync of a session failed: ${describe(cause)}`),
     )
+  })
+  letGoWhenTold(ctx, {
+    index,
+    states,
+    serialize,
+    followed,
+    settledThrough,
+    keyOf: sessionKeyOf,
+    coordinator: bound => principalOf(input, bound),
+    parentScope: input.parentScope,
+    forget: ref => shared.link.forget?.(ref),
+    stopped: () => closed,
+    warn: line => logger.warn(line),
   })
   ctx.effect(() => {
     shared.link.replay = fiber
@@ -776,7 +413,7 @@ class SessionScopeLookupProvider extends SessionScopeLookupService {
 }
 
 type HistoryLink<P> = {
-  read: ((bound: Bound) => Promise<Read<P>>) | undefined
+  read: ReadRecords<P> | undefined
   scopes: ScopesRead | undefined
 }
 
@@ -785,7 +422,7 @@ function createFactsHistoryPlugin<P>(shared: Shared<P>, link: HistoryLink<P>) {
     name: 'session-ad03-facts-history',
     inject: { [sessionKey]: { caller: 'reader' as const } },
     apply(sub: Context) {
-      const read = recordReader(sub, shared, sub.logger(LOGGER))
+      const read = recordsOf(sub, shared, sub.logger(LOGGER))
       const scopes = scopesReader(sub, shared)
       link.read = read
       link.scopes = scopes
@@ -802,8 +439,10 @@ async function startFacts<P>(ctx: Context, shared: Shared<P>): Promise<void> {
   const { index, input } = shared
   const history: HistoryLink<P> = { read: undefined, scopes: undefined }
   const NOT_RUNNING = 'the history sub-plugin of the facts plugin is not running'
-  const readRecords = (bound: Bound): Promise<Read<P>> =>
-    history.read?.(bound) ?? Promise.resolve({ kind: 'unavailable', diagnostic: NOT_RUNNING })
+  const readRecords: ReadRecords<P> = (bound, after) =>
+    history.read?.(bound, after) ??
+    Promise.resolve({ kind: 'unavailable', diagnostic: NOT_RUNNING })
+  const folds = foldedSessions(readRecords, sessionKeyOf)
   const readScopes: ScopesRead = async bound => {
     const answer = await (history.scopes?.(bound) ?? Promise.resolve(fail(NOT_RUNNING)))
     return closed ? fail('the facts plugin has stopped') : answer
@@ -813,10 +452,9 @@ async function startFacts<P>(ctx: Context, shared: Shared<P>): Promise<void> {
   let closed = false
 
   async function learnRecords(bound: Bound): Promise<void> {
-    const read = await readRecords(bound)
-    if (read.kind === 'unavailable')
-      logger.warn(`the scopes of a session were not indexed: ${read.diagnostic}`)
-    else if (!closed) for (const ref of read.scopes.keys()) remember(shared, ref, bound)
+    const read = await folds.current(bound, scopes => [...scopes.keys()])
+    if ('failure' in read) logger.warn(`the scopes of a session were not indexed: ${read.failure}`)
+    else if (!closed) for (const ref of read.ok) remember(shared, ref, bound)
   }
 
   async function learnScopes(bound: Bound, key: string, minted: boolean): Promise<void> {
@@ -853,11 +491,18 @@ async function startFacts<P>(ctx: Context, shared: Shared<P>): Promise<void> {
       if (closed) return UNAVAILABLE
       const bound = index.get(scope.ref)
       if (bound === undefined) return UNAVAILABLE
-      const read = await readRecords(bound)
-      if (read.kind === 'unavailable' || closed) return UNAVAILABLE
-      const records = upTo(read.scopes.get(scope.ref)?.records ?? [], through)
+      const read = await folds.current(bound, scopes => {
+        const folding = scopes.get(scope.ref)
+        if (through === null) return []
+        return folding?.last?.commit === through.commit ? folding.stepCommitted() : undefined
+      })
+      if ('failure' in read || closed) return UNAVAILABLE
+      if (read.ok !== undefined) return { kind: 'known', keys: read.ok }
+      const all = await readRecords(bound, null)
+      if (all.kind === 'unavailable' || closed) return UNAVAILABLE
+      const records = upTo(all.scopes.get(scope.ref)?.records ?? [], through)
       if (records === undefined) return UNKNOWN
-      return { kind: 'known', keys: fold(records).stepCommitted }
+      return { kind: 'known', keys: fold(records).stepCommitted() }
     },
   }
   const fiber: FactsFiber = {
@@ -899,6 +544,7 @@ async function startFacts<P>(ctx: Context, shared: Shared<P>): Promise<void> {
     void work.finally(() => learning.delete(work))
     return work
   })
+  ctx.on('session-cordis-contract/let-go', (tenant, session) => folds.forget({ tenant, session }))
   ctx.effect(() => {
     shared.link.facts = fiber
     return () => {
@@ -937,9 +583,16 @@ class SessionReaderEligibilityProvider<P> extends RuntimeContextReaderEligibilit
     super(scope)
     this.scope = scope
     this.shared = shared
-    scope.effect(() => () => {
-      this.closed = true
-      this.held.clear()
+    const forget = (ref: string): void => {
+      for (const key of this.held.keys()) if (key.startsWith(`${ref}\u0000`)) this.held.delete(key)
+    }
+    scope.effect(() => {
+      shared.link.forget = forget
+      return () => {
+        this.closed = true
+        this.held.clear()
+        if (shared.link.forget === forget) delete shared.link.forget
+      }
     })
   }
 

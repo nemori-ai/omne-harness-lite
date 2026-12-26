@@ -1,19 +1,16 @@
 import type { BrowserHoldView, BrowserQuestion, BrowserSight } from '@omne-harness/browser-protocol'
+import { operates, type HoldFact, type LiveLink } from '@omne-harness/ui-kit'
 import type { Told } from './answers.ts'
 
 type Of<K extends BrowserSight['kind']> = Extract<BrowserSight, { kind: K }>
-export type Picture = Of<'picture'>
 export type Face = Omit<Of<'face'>, 'kind'>
 export type Place = NonNullable<Of<'caret'>['place']>
 export type Asked = Readonly<{ ask: number; question: BrowserQuestion }>
 
-/** `away`: nobody is told what the page is now, so what is shown is not it. */
-export type Link = 'reading' | 'live' | 'away' | 'closed' | 'refused'
-
 /** One tab as whoever looks at it knows it. */
 export type TabSightState = Readonly<{
-  link: Link
-  hold: BrowserHoldView | null
+  link: LiveLink
+  hold: HoldFact | null
   face: Face | null
   agent: Omit<Of<'agent'>, 'kind'> | null
   cursor: string
@@ -33,9 +30,15 @@ export const NOTHING_SEEN: TabSightState = {
   notice: null,
 }
 
-/** The person has their hands in the page: anything else they do to it does nothing. */
-export const operates = (hold: BrowserHoldView | null): boolean =>
-  hold?.holder === 'person' && hold.operating && !hold.locked
+export const factOf = (hold: BrowserHoldView): HoldFact =>
+  hold.holder === 'agent'
+    ? { holder: 'agent', locked: hold.locked }
+    : {
+        holder: 'person',
+        locked: hold.locked,
+        operating: hold.operating,
+        asked: hold.why === 'card',
+      }
 
 const savedNotice = ({ name, whole }: Of<'saved'>): Told =>
   whole
@@ -45,12 +48,14 @@ const savedNotice = ({ name, whole }: Of<'saved'>): Told =>
 /** What is known after one more thing was seen. A picture changes nothing here: it is drawn, not kept. */
 export function seen(state: TabSightState, sight: BrowserSight): TabSightState {
   switch (sight.kind) {
-    case 'held':
+    case 'held': {
+      const hold = factOf(sight.hold)
       return {
         ...state,
-        hold: sight.hold,
-        ...(operates(sight.hold) ? { agent: null } : { asked: null, caret: null }),
+        hold,
+        ...(operates(hold) ? { agent: null } : { asked: null, caret: null }),
       }
+    }
     case 'face': {
       const { kind: _kind, ...face } = sight
       const went = state.face !== null && state.face.url !== face.url

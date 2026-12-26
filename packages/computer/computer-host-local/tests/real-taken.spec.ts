@@ -31,7 +31,8 @@ async function world(does: string, box?: string) {
     const { window } = opened.value.window
     const act = (steps: readonly ActStep[]) =>
       desktop.act('mine', 's', { allowed: APP, window, steps, look: false })
-    const field = await refOf('s', window, 'text field')
+    // In a field of many lines what ends with a return goes key by key, which takes some seconds.
+    const field = await refOf('s', window, 'text area')
     const write: ActStep = { do: 'fill', on: field, text: LONG, where: 'all', finish: 'enter' }
     const holds = () =>
       subject.window.lines().findLast(({ kind }) => kind === 'state')?.['holds'] as Holds
@@ -44,7 +45,8 @@ async function world(does: string, box?: string) {
 const front = () => {
   const told = (...words: string[]) =>
     execFileSync('/usr/bin/lsappinfo', words, { encoding: 'utf8' }).trim()
-  return told('info', '-only', 'pid', told('front'))
+  // One version of the system puts spaces about the sign, and another does not.
+  return Number(/pid"?\s*=\s*(\d+)/u.exec(told('info', '-only', 'pid', told('front')))?.[1])
 }
 
 describe('what comes up while the agent is at work', { skip: !MAY_USE_THE_SCREEN }, () => {
@@ -85,9 +87,9 @@ describe('what comes up while the agent is at work', { skip: !MAY_USE_THE_SCREEN
         await sleep(2000)
         process.kill(subject.pid, 'SIGUSR1')
         expect(await acting).toMatchObject({ value: { stopped: 'seat' } })
-        await expect.poll(front, { timeout: 3000 }).toContain(`=${String(person.pid)}`)
+        await expect.poll(front, { timeout: 3000 }).toBe(person.pid)
         await sleep(1000)
-        expect(front()).toContain(`=${String(person.pid)}`)
+        expect(front()).toBe(person.pid)
         await expect.poll(() => Object.values(account.ways)).toEqual(['front'])
         const fronts = witness.lines().filter(({ kind }) => kind === 'front')
         expect(fronts.some(line => line['pid'] !== person.pid)).toBe(true)
@@ -119,12 +121,12 @@ describe('the menu bar of an application', { skip: !MAY_USE_THE_SCREEN }, () => 
   it('has no menu of the system in it', { timeout: 60_000 }, async () => {
     const { act, end } = await world('nothing')
     try {
-      const acted = await act([{ do: 'menu', path: ['Apple', 'About This Mac'] }])
+      const acted = await act([{ do: 'menu', path: ['Apple', 'About This Mac'], on: null }])
       expect(acted).toMatchObject({
         value: { steps: [{ end: 'refused', why: 'no-such-choice' }] },
       })
       expect(JSON.stringify(acted)).not.toContain('"Apple"')
-      expect(await act([{ do: 'menu', path: ['File', 'Mark'] }])).toMatchObject({
+      expect(await act([{ do: 'menu', path: ['File', 'Mark'], on: null }])).toMatchObject({
         kind: 'given',
       })
     } finally {
@@ -135,6 +137,17 @@ describe('the menu bar of an application', { skip: !MAY_USE_THE_SCREEN }, () => 
 
 describe('a drag that is stopped half way', { skip: !MAY_USE_THE_SCREEN }, () => {
   const [DOWN, UP, DRAGGED] = [1, 2, 6]
+  /** Along the strip of the window, by a picture of it that is just taken. */
+  const along = async (
+    desktop: ReturnType<typeof realDesktop>['desktop'],
+    window: string,
+  ): Promise<ActStep> => {
+    const input = { allowed: APP, window, scope: null, longSide: 800 }
+    const shot = await desktop.shot('mine', 's', input)
+    if (shot.kind === 'refused') throw new Error(JSON.stringify(shot.refusal))
+    const dense = shot.value.image.width / 460
+    return { do: 'drag', from: [250 * dense, 362 * dense], to: [430 * dense, 362 * dense] }
+  }
   it.each([
     ['by the person', 'SIGUSR1'],
     ['with the helper', 'SIGTERM'],
@@ -142,13 +155,16 @@ describe('a drag that is stopped half way', { skip: !MAY_USE_THE_SCREEN }, () =>
     const { desktop, subject, act, end } = await world('nothing')
     try {
       const { window } = (await opened(desktop)).value.window
-      await desktop.shot('mine', 's', { allowed: APP, window, scope: null, longSide: 800 })
+      const drag = await along(desktop, window)
       const pid = helperPid()
       const came = () => subject.window.lines().filter(({ kind }) => kind === 'came')
-      const acting = act([{ do: 'drag', from: [40, 380], to: [420, 380] }])
-      while (!came().some(line => line['type'] === DRAGGED)) await sleep(5)
+      const acting = act([drag])
+      while (!came().some(line => line['type'] === DRAGGED)) {
+        const said = await Promise.race([acting, sleep(5)])
+        if (said !== undefined) throw new Error(JSON.stringify(said))
+      }
       process.kill(pid, signal)
-      await acting
+      process.stdout.write(`${JSON.stringify(await acting)}\n`)
       await expect.poll(() => came().at(-1)?.['type'], { timeout: 4000 }).toBe(UP)
       // The one far off every window only wakes the application.
       const downs = came().filter(line => line['type'] === DOWN && Number(line['x']) > 0)
@@ -168,10 +184,13 @@ describe('a drag that is stopped half way', { skip: !MAY_USE_THE_SCREEN }, () =>
       let next: ReturnType<typeof realDesktop> | undefined
       try {
         const { window } = (await opened(desktop)).value.window
-        await desktop.shot('mine', 's', { allowed: APP, window, scope: null, longSide: 800 })
+        const drag = await along(desktop, window)
         const came = () => subject.window.lines().filter(({ kind }) => kind === 'came')
-        const acting = act([{ do: 'drag', from: [40, 380], to: [420, 380] }])
-        while (!came().some(line => line['type'] === DRAGGED)) await sleep(5)
+        const acting = act([drag])
+        while (!came().some(line => line['type'] === DRAGGED)) {
+          const said = await Promise.race([acting, sleep(5)])
+          if (said !== undefined) throw new Error(JSON.stringify(said))
+        }
         process.kill(helperPid(), 'SIGKILL')
         await acting
         await sleep(300)

@@ -1,8 +1,10 @@
 import type { DesktopScreen } from '@omne-harness/computer-contract'
 export type { Cell } from './seat.ts'
+import type { DesktopLive } from './live.ts'
 import type { DesktopHands, HandAnswer, HandStep, Touch } from './hands.ts'
 import { HandsLost } from './hands.ts'
 import type { DesktopAccount, Kept } from './account.ts'
+import type { KeptSide } from './sides.ts'
 import type { DesktopGuard, GuardEvent } from './guard.ts'
 import type { Timers } from './timers.ts'
 import type {
@@ -12,6 +14,7 @@ import type {
   Readiness,
   SeenElement,
   ShownWindow,
+  Whereabouts,
 } from './eyes.ts'
 
 export type ScriptedWindow = {
@@ -24,6 +27,7 @@ export type ScriptedWindow = {
   building?: boolean
   asks?: boolean
   document?: string
+  onAnotherDesktop?: boolean
 }
 export type ScriptedApp = {
   facts: AppFacts
@@ -40,6 +44,7 @@ export type ScriptedDesktop = {
   apps: ScriptedApp[]
   personRests: boolean
   comesForward: boolean
+  staged: 'staged' | 'in-place' | 'gone'
   personGives: boolean
   screens: readonly DesktopScreen[]
   /** What is on the screens beside the windows of the applications, such as the background or a box of the system. */
@@ -47,6 +52,7 @@ export type ScriptedDesktop = {
   files: Record<string, FileFacts>
   /** What comes between the question to start or to hand over and the system: whatever stops it answers `halted`. */
   opening: ((batch: string) => Promise<'halted' | void>) | undefined
+  personAt: Whereabouts
   readonly asked: string[]
 }
 
@@ -99,16 +105,56 @@ export function scriptedDesktop(apps: ScriptedApp[]): ScriptedDesktop {
     apps,
     personRests: true,
     comesForward: false,
+    staged: 'staged',
     personGives: true,
     screens: [SCREEN],
     around: [],
     files: {},
     opening: undefined,
+    personAt: null,
     asked: [],
   }
 }
 
-export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
+export type ScriptedLive = DesktopLive &
+  Readonly<{
+    asked: string[]
+    answers: { watch: Awaited<ReturnType<DesktopLive['watch']>> }
+    shows(window: string, picture: Readonly<{ number: number; alone?: boolean }>): void
+    ends(window: string): void
+  }>
+export function scriptedLive(): ScriptedLive {
+  let heard: Parameters<DesktopLive['listen']>[0] = () => undefined
+  const asked: string[] = []
+  const answers: ScriptedLive['answers'] = { watch: 'comes' }
+  return {
+    asked,
+    answers,
+    listen: hears => void (heard = hears),
+    async watch(window, pixels) {
+      asked.push(`watch ${window} ${String(pixels)}`)
+      return answers.watch
+    },
+    async unwatch(window) {
+      asked.push(`unwatch ${window}`)
+    },
+    seen: (window, picture) => void asked.push(`seen ${window} ${String(picture)}`),
+    shows(window, { number, alone = false }) {
+      const codec = alone ? 'avc1.42e01f' : null
+      const bytes = new Uint8Array([number])
+      heard(window, {
+        kind: 'picture',
+        picture: { number, codec, width: 80, height: 60, past: null, bytes },
+      })
+    },
+    ends: window => heard(window, { kind: 'over' }),
+  }
+}
+
+export function scriptedEyes(
+  desktop: ScriptedDesktop,
+  live: DesktopLive = scriptedLive(),
+): DesktopEyes {
   const holding = (id: string) => {
     for (const app of desktop.apps)
       for (const window of app.windows)
@@ -125,6 +171,7 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
   }
   const note = (what: string) => void desktop.asked.push(what)
   return {
+    live,
     readiness: async () => desktop.readiness,
     async guide(permissions) {
       note(`guide ${permissions.join(' ')}`)
@@ -140,7 +187,8 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       if (app === undefined) return 'gone'
       if (app.withheld === true) return 'withheld'
       if (app.hangs === true) return 'no-answer'
-      return app.windows.map(({ id, title, onScreen = true, asks = false, document = null }) => ({
+      const listed = app.windows.filter(({ onAnotherDesktop }) => onAnotherDesktop !== true)
+      return listed.map(({ id, title, onScreen = true, asks = false, document = null }) => ({
         id,
         title,
         width: 800,
@@ -151,6 +199,11 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
         number: `n${id}`,
       }))
     },
+    mayBeThere: async (run, number) =>
+      desktop.apps.some(
+        app => app.run === run && app.windows.some(({ id }) => `n${id}` === number),
+      ),
+    whereabouts: async () => desktop.personAt,
     async site(id) {
       note(`site ${id}`)
       const found = holding(id)
@@ -209,6 +262,10 @@ export function scriptedEyes(desktop: ScriptedDesktop): DesktopEyes {
       app.run = `${key}#started`
       return { run: app.run, cameForward: desktop.comesForward }
     },
+    async stage(run, asksForWindow) {
+      note(`stage ${run}${asksForWindow ? '' : ' for a file'}`)
+      return desktop.staged
+    },
     file: async path => desktop.files[path] ?? 'gone',
     async openFile(key, { path, id }, batch) {
       if ((await desktop.opening?.(batch)) === 'halted') return 'halted'
@@ -230,9 +287,11 @@ export type ScriptedHands = DesktopHands &
   Readonly<{
     did: HandStep[]
     halted: string[]
+    used: string[]
     hears: (touch: Touch) => void
     touch: (what: string) => void
   }> & {
+    takes: () => Promise<'done' | 'gone' | 'not-taken'>
     next: ((step: HandStep) => HandAnswer | 'lost' | 'late' | Promise<HandAnswer>) | undefined
   }
 export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
@@ -251,22 +310,32 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
   const hands: ScriptedHands = {
     did: [],
     halted: [],
+    used: [],
+    takes: async () => 'done',
     next: undefined,
     hears: touch => hear(touch),
     touch: what => hear({ ...last, what }),
     touched: heard => void (hear = heard),
-    async act({ window, step, batch, number }) {
+    async act({ window, step, batch, number, marks }) {
       last = { batch, number }
       hands.did.push(step)
+      const place = marks && { at: [2500, 5000] as const }
       const answer = await hands.next?.(step)
       if (answer === 'lost' || answer === 'late') throw new HandsLost(answer === 'lost')
       if (answer !== undefined) return answer
-      if (step.do !== 'type') return { kind: 'sent', kept: false }
+      if (step.do !== 'type') return { kind: 'sent', kept: false, ...place }
       write(step, window)
-      return { kind: 'sent', kept: step.finish !== 'stay' }
+      return { kind: 'sent', kept: step.finish !== 'stay', ...place }
     },
     async halt(batch) {
       hands.halted.push(batch)
+    },
+    async use(window, inputs) {
+      hands.used.push([window, ...inputs.map(input => input.act)].join(' '))
+      return hands.takes()
+    },
+    async leaves(window) {
+      hands.used.push(`${window} left`)
     },
   }
   return hands
@@ -274,27 +343,37 @@ export function scriptedHands(desktop: ScriptedDesktop): ScriptedHands {
 
 export function memoryAccount(windows: Record<string, string> = {}): DesktopAccount & {
   windows: typeof windows
+  sides: Record<string, KeptSide>
   locks: Record<string, readonly string[]>
   ways: Record<string, string>
 } {
+  const sides: Record<string, KeptSide> = {}
   const ways: Record<string, string> = {}
   const locks: Record<string, readonly string[]> = {}
   return {
     windows,
+    sides,
     locks,
     ways,
     read: async (): Promise<Kept> => ({
       windows: { ...windows },
+      sides: { ...sides },
       locks: { ...locks },
       ways: Object.keys(ways),
     }),
     async way(way, touched) {
-      ways[way] = touched
+      if (touched === null) delete ways[way]
+      else ways[way] = touched
       return true
     },
     async window(window, owner) {
       if (owner === null) delete windows[window]
       else windows[window] = owner
+      return true
+    },
+    async side(window, side) {
+      if (side === null) delete sides[window]
+      else sides[window] = side
       return true
     },
     async lock(lock, owed) {
@@ -308,7 +387,7 @@ export function memoryAccount(windows: Record<string, string> = {}): DesktopAcco
 export type ScriptedGuard = DesktopGuard & {
   readonly marks: Set<string>
   readonly box: Set<string>
-  shown: Readonly<{ windows: number; apps: readonly string[] }>
+  shown: Parameters<DesktopGuard['shows']>[0]
   press(lock: string): void
   lift(): void
   lose(): void
@@ -326,7 +405,7 @@ export function scriptedGuard(): ScriptedGuard {
   return {
     marks,
     box,
-    shown: { windows: 0, apps: [] },
+    shown: { windows: 0, apps: [], runs: [] },
     listen: heard => void (hear = heard),
     boxed: async () => box.size > 0,
     start: async () => {
@@ -380,6 +459,7 @@ export const scriptedActing = (desktop: ScriptedDesktop) => ({
   hands: scriptedHands(desktop),
   guard: scriptedGuard(),
   account: memoryAccount(),
-  tell: async () => true,
+  tell: async () => 'heard' as const,
+  close: async () => true,
   timers: quickTimers(),
 })

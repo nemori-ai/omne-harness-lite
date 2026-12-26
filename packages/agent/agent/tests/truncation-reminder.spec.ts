@@ -9,7 +9,7 @@ import {
   type LoopIssueTarget,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { brokenReplies, owedTruncationReminder } from '../src/engine/reading.ts'
+import { repliesBrokenInARow, owedTruncationReminder } from '../src/engine/reading.ts'
 import { execution } from './journal-support.ts'
 
 const ADOPTED: LoopRecordEntry = {
@@ -177,7 +177,7 @@ describe('how many replies broke off in a row', () => {
   const row = (...entries: LoopRecordEntry[]) => {
     const view = foldLoopRecord([ADOPTED, ...entries])
     if (!('ok' in view)) throw new Error(`${view.failure.rule} at ${view.failure.at}`)
-    return brokenReplies(view.ok, [ADOPTED, ...entries])
+    return repliesBrokenInARow(view.ok, [ADOPTED, ...entries])
   }
 
   it('counts the last ones only: any other answer of the main model starts it again', () => {

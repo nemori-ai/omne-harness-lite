@@ -1,4 +1,4 @@
-import type { ActStep, Modifier } from '@omne-harness/computer-contract'
+import type { ActStep, Modifier, PersonInput } from '@omne-harness/computer-contract'
 
 /** `size`: of the window when the picture was taken, for a place in one of another size is another place. */
 export type HandSpot =
@@ -24,6 +24,8 @@ export type HandStep =
   | (On<'rows'> & Readonly<{ how: 'add' | 'range' }>)
   | (On<'action'> & Readonly<{ name: string }>)
   | Readonly<{ do: 'menu'; path: readonly string[] }>
+  | Readonly<{ do: 'hover'; at: HandSpot }>
+  | Readonly<{ do: 'menu-of'; at: HandSpot; path: readonly string[]; turn: boolean }>
   | Readonly<{
       do: 'scroll'
       element: string | null
@@ -48,12 +50,18 @@ export type HandRefusal =
   | 'for-the-person'
   | 'out-of-view'
   | 'opens-menu'
+  | 'one-at-a-time'
   | 'no-such-choice'
+export type StepPlace = readonly [number, number]
 export type HandAnswer =
-  | Readonly<{ kind: 'sent'; kept: boolean }>
+  | Readonly<{ kind: 'sent'; kept: boolean; at?: StepPlace }>
   | Readonly<{ kind: 'already' }>
   | Readonly<{ kind: 'refused'; why: HandRefusal; has?: readonly string[]; more?: number }>
-  | Readonly<{ kind: 'broken-off'; why: 'person-using' | 'halted' | 'locked' | null }>
+  | Readonly<{
+      kind: 'broken-off'
+      why: 'person-using' | 'halted' | 'locked' | null
+      at?: StepPlace
+    }>
 
 export class HandsLost extends Error {
   readonly gone: boolean
@@ -67,11 +75,19 @@ export type Touch = Readonly<{ batch: string; number: number; what: string }>
 /** The one program that acts. Nothing here may be asked again: a step whose answer is lost was perhaps carried out. */
 export interface DesktopHands {
   act(
-    order: Readonly<{ window: string; batch: string; number: number; step: HandStep }>,
+    order: Readonly<{
+      window: string
+      batch: string
+      number: number
+      step: HandStep
+      marks?: true
+    }>,
   ): Promise<HandAnswer>
   /** Answers once no key of this batch can come any more, whether it was under way or still waited. An application that is
    * started or handed a file under this name is not, unless the system was asked already. */
   halt(batch: string): Promise<void>
+  use(window: string, inputs: readonly PersonInput[]): Promise<'done' | 'gone' | 'not-taken'>
+  leaves(window: string): Promise<void>
   /** Heard while the step is done or shortly after it; what it took is given back. */
   touched(heard: (touch: Touch) => void): void
 }

@@ -17,11 +17,13 @@ import {
   ReadBlock,
   SaveReceipt,
   type NoticeFact,
+  useReadAgain,
+  type Heard,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
 import { useId, useRef, useState } from 'react'
 import { clearNotice, keptNotice, rememberedRead, sent, sitesRead } from '../model/answers.ts'
-import type { BrowserClient, BrowserWatch } from '../model/watch.ts'
+import type { BrowserClient } from '../model/client.ts'
 import {
   browserLoginSite,
   browserLoginState,
@@ -29,9 +31,8 @@ import {
   browserRemembered,
   browserRememberedRow,
 } from '../parts.ts'
-import { useRead } from './use-read.ts'
 
-type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: BrowserWatch }>
+type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: Heard }>
 type Answer = Readonly<{ outcome: string; body?: unknown }>
 
 /** What the browser keeps for the tenant: the accounts it remembers and the login state its sessions share. */
@@ -52,7 +53,7 @@ export function BrowserPage(reach: Reach) {
 
 function Remembered({ client, tenant, watch }: Reach) {
   const title = useId()
-  const [read, again] = useRead(watch, async () =>
+  const [read, again] = useReadAgain(watch, async () =>
     rememberedRead(await sent(() => client['list-remembered']({ tenant }))),
   )
   const [notice, setNotice] = useState<NoticeFact | null>(null)
@@ -182,7 +183,7 @@ function Site({ site, how, usedAt }: BrowserSiteView) {
 
 function LoginState({ client, tenant, watch }: Reach) {
   const title = useId()
-  const [read, again] = useRead(watch, async () =>
+  const [read, again] = useReadAgain(watch, async () =>
     sitesRead(await sent(() => client['list-sites']({ tenant }))),
   )
   const trigger = useRef<HTMLButtonElement>(null)

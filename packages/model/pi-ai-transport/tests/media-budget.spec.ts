@@ -6,7 +6,12 @@ import type { PreparedTransport } from '@omne-harness/model-contract/provider'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { PiTransportLimits } from '../src/config.ts'
 import type { PiChatBinding, PiFamilyContributions } from '../src/family.ts'
-import { MEDIA_OMITTED_TEXT, SOUND_OMITTED_TEXT } from '../src/media-fit.ts'
+import {
+  IMAGE_PART_OVERHEAD_BYTES,
+  MEDIA_OMITTED_TEXT,
+  SOUND_OMITTED_TEXT,
+  base64Bytes,
+} from '../src/media-fit.ts'
 import type { PiMediaReader } from '../src/media.ts'
 import { openNetwork, type NetworkInternals } from '../src/network.ts'
 import { createPiTransport, type PiTransport } from '../src/transport.ts'
@@ -146,11 +151,16 @@ afterEach(async () => {
 function setup(
   limit: number | undefined,
   requestBytes?: number,
-  faults: Readonly<{ unreadable?: string; refuseEncode?: boolean; imageCount?: number }> = {},
+  faults: Readonly<{
+    unreadable?: string
+    refuseEncode?: boolean
+    imageCount?: number
+    carried?: number
+  }> = {},
 ): {
   reads: string[]
   encodes(): number
-  prepare(request?: LlmModelRequest): Promise<PreparedTransport>
+  prepare(request?: LlmModelRequest, requestBytes?: string): Promise<PreparedTransport>
 } {
   const probe: Probe = {
     encoded: 0,
@@ -188,6 +198,7 @@ function setup(
   const limits: PiTransportLimits = {
     ...BASE_LIMITS,
     ...(limit === undefined ? {} : { maxRequestBytes: limit }),
+    ...(faults.carried === undefined ? {} : { carriedMediaBytes: faults.carried }),
   }
   const built = createPiTransport({
     now: () => Date.now(),
@@ -208,8 +219,11 @@ function setup(
   return {
     reads,
     encodes: () => probe.encoded,
-    async prepare(request = PICTURES) {
-      const prepared = await built.transport.prepare(request, SUPPLIER, { unaccepted: [] })
+    async prepare(request = PICTURES, requestBytes) {
+      const prepared = await built.transport.prepare(request, SUPPLIER, {
+        unaccepted: [],
+        ...(requestBytes === undefined ? {} : { requestBytes }),
+      })
       if (!('ok' in prepared)) throw new Error(`prepare failed: ${JSON.stringify(prepared)}`)
       return prepared.ok
     },
@@ -407,7 +421,7 @@ describe('the whole-request limit of an LLM request', () => {
     await sent.close()
   })
 
-  it('never leaves out a document: it is read whole, and only the images make room', async () => {
+  it('a document stands on the one line with the images: a cell of the oldest makes room, whoever sent them', async () => {
     const pdf = { storage: 'tests', key: 'pdf', mediaType: 'application/pdf', bytes: '9000' }
     const document = judgeContentBlock(documentBlock('d', { ...pdf, digest: 'f'.repeat(64) }))
     if (!('ok' in document)) throw new Error('the test built a refused document block')
@@ -415,20 +429,33 @@ describe('the whole-request limit of an LLM request', () => {
     const { reads, prepare } = setup(24_000)
     const sent = await materializeOf(await prepare(request))
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    // The document takes 12000 of 24000 in base64: five eighths are kept for it, and 9000 take one image.
-    expect(reads).toEqual(['pdf', 'b', 'a'])
-    expect(sent.receipt.media?.map(each => each.reference.key)).toEqual(['pdf', 'b'])
-    expect(sent.receipt.omitted?.map(each => each.reference.key)).toEqual(['a'])
+    expect(reads).toEqual(['b', 'pdf', 'a'])
+    expect(sent.receipt.media?.map(each => each.reference.key)).toEqual(['b'])
+    expect(sent.receipt.omitted?.map(each => each.reference.key)).toEqual(['a', 'pdf'])
     await sent.close()
   })
 
-  it('takes the limit the profile declares over the one the deployment gives', async () => {
-    const { reads, prepare } = setup(100, 20_000_000)
-    const sent = await materializeOf(await prepare())
-    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
-    expect(reads).toHaveLength(3)
-    expect(Object.hasOwn(sent.receipt, 'omitted')).toBe(false)
-    await sent.close()
+  it.each([
+    ['the deployment', 100, 20_000_000],
+    ['the profile', 20_000_000, 100],
+  ])('is held to the smaller of the two limits: %s', async (_whose, deployment, profile) => {
+    const { prepare } = setup(deployment, profile)
+    expect(await materializeOf(await prepare())).toMatchObject({
+      failure: { kind: 'over-limit', limit: '100' },
+    })
+  })
+
+  it('one request is held to less when a larger one was refused', async () => {
+    const { prepare } = setup(undefined, 20_000_000)
+    const kept = async (requestBytes?: string) => {
+      const sent = await materializeOf(await prepare(PICTURES, requestBytes))
+      if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+      await sent.close()
+      return sent.receipt.media?.map(each => each.reference.key)
+    }
+    expect(await kept()).toEqual(['a', 'b', 'c'])
+    expect(await kept('16000')).toEqual(['c'])
+    expect(await kept()).toEqual(['a', 'b', 'c'])
   })
 
   it('sends without a limit when neither the profile nor the deployment gives one', async () => {
@@ -437,6 +464,37 @@ describe('the whole-request limit of an LLM request', () => {
     if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
     expect(reads).toHaveLength(3)
     await sent.close()
+  })
+})
+
+describe('the media from earlier that ride along with each request', () => {
+  const one = IMAGE_PART_OVERHEAD_BYTES + base64Bytes(ORIGINAL)
+  const kept = async (carried: number, ...keys: readonly string[]) => {
+    const { prepare } = setup(20_000_000, undefined, { carried })
+    const sent = await materializeOf(await prepare(pictures(...keys)))
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    await sent.close()
+    return sent.receipt.media?.map(each => each.reference.key)
+  }
+
+  it('past their budget the oldest are left out, though the request would take them all', async () => {
+    expect(await kept(4 * one, 'a', 'b', 'c', 'd')).toEqual(['a', 'b', 'c', 'd'])
+    expect(await kept(4 * one, 'a', 'b', 'c', 'd', 'e')).toEqual(['c', 'd', 'e'])
+  })
+
+  it('leaves out a cell at a time, so the requests between two cuts each begin as the one before', async () => {
+    const starts: (string | undefined)[] = []
+    const keys: string[] = []
+    for (let index = 0; index < 12; index += 1) {
+      keys.push(`k${index}`)
+      starts.push((await kept(4 * one, ...keys))?.[0])
+    }
+    expect(new Set(starts).size).toBeLessThanOrEqual(5)
+    expect(starts).toEqual([...starts].sort((a, b) => Number(a?.slice(1)) - Number(b?.slice(1))))
+  })
+
+  it('the newest goes whenever the request takes it, however small the budget', async () => {
+    expect(await kept(1, 'a', 'b')).toEqual(['b'])
   })
 })
 
@@ -565,11 +623,14 @@ describe('sounds a tool gave back share the line of the images (#2483)', () => {
     await sent.close()
   })
 
-  it('never leaves out what a person sent: a sound of theirs that does not fit fails as before', async () => {
+  it('what a person sent and the request cannot take is left out and named, and the request goes', async () => {
     const { prepare } = setup(16_000)
     const sent = await materializeOf(await prepare(heard(['said', 20_000, 'user'])))
-    if (!('failure' in sent)) throw new Error('expected a refusal, not a send')
-    expect(sent.failure).toMatchObject({ kind: 'over-limit', metric: 'request-bytes' })
+    if ('failure' in sent) throw new Error(`expected a send: ${JSON.stringify(sent.failure)}`)
+    expect(sent.receipt.omitted).toMatchObject([
+      { reference: { key: 'said' }, placeholder: SOUND_OMITTED_TEXT },
+    ])
+    await sent.close()
   })
 
   it('counts images only against the image count', async () => {

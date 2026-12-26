@@ -107,6 +107,7 @@ describe('implementation has no Cordis', () => {
     }
     expect(manifest.dependencies).toEqual({
       '@omne-harness/agent-contract': 'workspace:*',
+      '@omne-harness/canonical-json': 'workspace:*',
       '@omne-harness/content-block': 'workspace:*',
       '@omne-harness/legal-identity': 'workspace:*',
       '@omne-harness/model-contract': 'workspace:*',

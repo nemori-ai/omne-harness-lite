@@ -68,7 +68,7 @@ const OWN_GRANTS: OwnGrants = Object.freeze({
   [WORKSPACE_COMPONENT]: record(WORKSPACE_COMPONENT, ['session-input']),
   [LIVE_COMPONENT]: record(LIVE_COMPONENT, ['session-input']),
   [BROWSER_COMPONENT]: record(BROWSER_COMPONENT, ['session-input', 'session-interrupt']),
-  [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-interrupt']),
+  [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-input', 'session-interrupt']),
   [SESSION_CONTINUITY_HANDOFF_COMPONENT]: record(SESSION_CONTINUITY_HANDOFF_COMPONENT, [
     'session-create',
     'session-input',

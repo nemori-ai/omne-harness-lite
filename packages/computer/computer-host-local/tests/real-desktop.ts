@@ -70,14 +70,18 @@ export function realDesktop(
   sending?: (step: HandStep) => void,
   policy: Partial<DesktopPolicy> = {},
 ) {
-  const helper = new Helper({ launch: launchBySystem(TRIAL, box) })
+  const helper = new Helper({
+    launch: launchBySystem(TRIAL, box),
+    log: line => void process.stdout.write(`${line}\n`),
+  })
   const account = memoryAccount()
   const desktop = new Desktop({
     eyes: helperEyes(helper),
     hands: watched(helperHands(helper), seen, sending),
     guard: box === undefined ? scriptedGuard() : helperGuard(helper, box),
     account,
-    tell: async () => true,
+    tell: async () => 'heard',
+    close: async () => true,
     timers: systemTimers,
     owner: async () => 'mine',
     given: [],

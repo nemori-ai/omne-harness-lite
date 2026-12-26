@@ -46,6 +46,9 @@ export class Probe extends RuntimeContextService {
   prepareRegistration(...args: Parameters<RuntimeContextOperations['prepareRegistration']>) {
     return this.memory.prepareRegistration(...args)
   }
+  letGo(...args: Parameters<RuntimeContextOperations['letGo']>) {
+    return this.memory.letGo(...args)
+  }
   issueEligibility(...args: Parameters<RuntimeContextOperations['issueEligibility']>) {
     return this.memory.issueEligibility(...args)
   }

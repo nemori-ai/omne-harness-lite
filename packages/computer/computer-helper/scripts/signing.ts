@@ -103,12 +103,14 @@ function makeCertificate(as: Signing): void {
   }
 }
 
-export function signApp(app: string, as: Signing): void {
+/** `first`: this machine has given the program no permission yet, and somebody said so: only then may one be made that is
+ * not made by itself. What is there already is never replaced. */
+export function signApp(app: string, as: Signing, first = false): void {
   const password = join(as.keys, 'pass')
   if (!existsSync(password)) {
-    if (!as.madeHere)
+    if (!as.madeHere && !first)
       throw new Error(
-        `no signing keychain at ${as.keys}: the permissions the person gave would be lost`,
+        `no signing keychain at ${as.keys}: the permissions the person gave would be lost. On a machine that gave none yet, build it with --first-here`,
       )
     makeCertificate(as)
   }

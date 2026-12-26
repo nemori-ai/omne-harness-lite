@@ -112,7 +112,13 @@ function continuedCall(closed: Closed, value: unknown, field: string): Checked<C
 /** What a fixed request carries of the call it continues: read once, by its caller, when it was fixed. */
 export function chainBasis(kit: ShapeKit, value: unknown, field: string): Checked<ChainBasis> {
   const { closed, adoption } = kit
-  const head = closed(value, ['kind'], field, ['supplier', 'prefix', 'continued', 'unaccepted'])
+  const head = closed(value, ['kind'], field, [
+    'supplier',
+    'prefix',
+    'continued',
+    'unaccepted',
+    'requestBytes',
+  ])
   if ('failure' in head) return head
   if (head.ok.kind === 'unreadable')
     return Object.keys(head.ok).length === 1
@@ -125,11 +131,15 @@ export function chainBasis(kit: ShapeKit, value: unknown, field: string): Checke
   if ('failure' in read) return read
   const continued = continuedCall(closed, head.ok.continued, `${field}/continued`)
   if ('failure' in continued) return continued
+  const { requestBytes } = head.ok
+  if (requestBytes !== undefined && !decimal(requestBytes))
+    return rejected(`${field}/requestBytes`, 'value')
   const known = {
     kind: 'known',
     supplier: supplier.ok,
     prefix: read.ok,
     continued: continued.ok,
+    ...(requestBytes === undefined ? {} : { requestBytes }),
   } as const
   if (!Object.hasOwn(head.ok, 'unaccepted')) return succeed(known)
   const unaccepted = messageIds(head.ok['unaccepted'], `${field}/unaccepted`)

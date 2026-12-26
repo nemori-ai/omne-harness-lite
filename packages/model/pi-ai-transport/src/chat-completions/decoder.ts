@@ -25,6 +25,7 @@ import {
   type StateTooLarge,
 } from '../reply-budget.ts'
 import { said, statusFault } from '../termination.ts'
+import { codeFault } from '../upstream-codes.ts'
 import {
   readChunk,
   type Chunk,
@@ -281,7 +282,7 @@ function reduce(
   phase: Streaming | Draining | Finished,
   chunk: Chunk,
 ): StepResult {
-  if (chunk.error !== null) return inBandError(chunk.error.code, chunk.error.words)
+  if (chunk.error !== null) return { fault: faultOf(chunk.error) }
   const serving = servingOf(input.record, phase.serving, chunk)
   if ('fault' in serving) return serving
   switch (phase.kind) {
@@ -310,10 +311,10 @@ function servingOf(
   return { ok: fixed }
 }
 
-function inBandError(code: number | null, words: string | null): Refusal {
-  const diagnostic = 'in-band-error'
-  if (code !== null) return { fault: said(statusFault(code, diagnostic), words) }
-  return { fault: said({ cause: 'unclassified', diagnostic, upstreamStatus: null }, words) }
+function faultOf({ code, named, words }: NonNullable<Chunk['error']>): ModelFault {
+  return typeof code === 'number'
+    ? said(statusFault(code, 'in-band-error'), words)
+    : codeFault([named, code], words)
 }
 
 type Serves = Streaming & Readonly<{ serving: Serving }>

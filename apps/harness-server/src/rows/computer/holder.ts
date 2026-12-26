@@ -6,7 +6,8 @@ import {
   systemTimers,
   type DesktopAccount,
   type Exclusion,
-  type TellStopped,
+  type CloseCard,
+  type TellAgent,
   type TenantSays,
 } from '@omne-harness/computer'
 import {
@@ -37,25 +38,30 @@ export const DESKTOP_TOPIC = 'computer.desktop'
 export const DESKTOP_ASK_MS = 200_000
 
 const RISE_AGAIN_MS = 5_000
+const CHANGES_MS = 50
 
 type Asking = Readonly<{ tenant: string; call: DesktopCall }>
 
 export type OfferedDesktop = Readonly<{
   open(): OpenDesktop
   account(): DesktopAccount
-  tell: TellStopped
+  tell: TellAgent
+  close: CloseCard
   tenant: string | undefined
-  /** What the assembly keeps the agent from, and what the tenant says of it. */
   given: readonly Exclusion[]
   says: TenantSays
   clock: () => string
   deadlineMs?: number
 }>
 
-const holders = new WeakMap<Context, DesktopHolder>()
+export type OfferedHolder = DesktopHolder &
+  Readonly<{
+    /** Hears whenever the windows of the tenant may be others, whichever process holds the desktop. */
+    subscribe(tenant: string, changed: () => void): () => void
+  }>
+const holders = new WeakMap<Context, OfferedHolder>()
 
-/** The desktop the host row of this tree offers; undefined while there is none. */
-export const desktopHolderOf = (ctx: Context): DesktopHolder | undefined => holders.get(ctx.root)
+export const desktopHolderOf = (ctx: Context): OfferedHolder | undefined => holders.get(ctx.root)
 
 /** The tenants of this deployment, while the services that tell them are there. */
 function tenantsOf(ctx: Context): () => Promise<readonly string[]> {
@@ -76,7 +82,8 @@ function tenantsOf(ctx: Context): () => Promise<readonly string[]> {
 function holdHere(
   offered: OfferedDesktop,
   locality: Locality,
-  tenants: () => Promise<readonly string[]>,
+  owner: () => Promise<string | undefined>,
+  changed: () => void,
 ) {
   let held: Readonly<{ desktop: Desktop; close: () => Promise<void> }> | undefined
   const letGo = () => {
@@ -85,18 +92,20 @@ function holdHere(
     held = undefined
   }
   const take = () => {
-    const { close, ...parts } = offered.open()
+    const { close: letsGo, ...parts } = offered.open()
     const desktop = new Desktop({
       ...parts,
       account: offered.account(),
       tell: offered.tell,
-      owner: desktopOwner(offered.tenant, tenants),
+      close: offered.close,
+      owner,
       given: offered.given,
       tenant: offered.says,
       now: offered.clock,
       mark: randomBytes(3).toString('hex'),
     })
-    return { desktop, close }
+    desktop.person.onChange(changed)
+    return { desktop, close: letsGo }
   }
   const rise = async (desktop: Desktop): Promise<void> => {
     if (held?.desktop !== desktop || (await desktop.begin())) return
@@ -131,9 +140,67 @@ function holdHere(
   return { handle, withdraw }
 }
 
+const CHANGED_TOPIC = 'computer.changed'
+type Told = Readonly<{ slot: string; tenant: string }>
+/** Said to every process, for any of them may serve whoever looks on; a burst of changes is one. */
+function changesOf(tenants: () => Promise<string | undefined>) {
+  const listening = new Map<string, Set<() => void>>()
+  let others: ((tenant: string) => void) | undefined
+  let owed = false
+  const hear = (tenant: string) => {
+    for (const changed of listening.get(tenant) ?? []) changed()
+  }
+  return {
+    subscribe(tenant: string, changed: () => void) {
+      const mine = listening.get(tenant) ?? new Set<() => void>()
+      listening.set(tenant, mine.add(changed))
+      return () => {
+        mine.delete(changed)
+        if (mine.size === 0) listening.delete(tenant)
+      }
+    },
+    tell() {
+      if (owed) return
+      owed = true
+      systemTimers.after(CHANGES_MS, () => {
+        owed = false
+        void tenants().then(tenant => {
+          if (tenant === undefined) return
+          hear(tenant)
+          others?.(tenant)
+        })
+      })
+    },
+    over(locality: Locality) {
+      const body = locality.body<Told, true>(
+        CHANGED_TOPIC,
+        ({ slot }) => ({ kind: 'slot', slot }),
+        {
+          answer: async ({ tenant }) => (hear(tenant), true),
+          read: () => true,
+          drop: () => undefined,
+        },
+      )
+      const says = (tenant: string) => {
+        for (const slot of locality.slots())
+          if (slot !== locality.selfSlot()) void body.ask({ slot, tenant }).catch(() => undefined)
+      }
+      others = says
+      return () => {
+        if (others === says) others = undefined
+        body.withdraw()
+      }
+    },
+  }
+}
+
 export function offerDesktop(ctx: Context, offered: OfferedDesktop): DesktopHolder {
   let body: BodyHandle<Asking, unknown> | undefined
-  const holder: DesktopHolder = {
+  const tenants = tenantsOf(ctx)
+  const owner = desktopOwner(offered.tenant, tenants)
+  const changes = changesOf(owner)
+  const holder: OfferedHolder = {
+    subscribe: changes.subscribe,
     async ask(tenant, call): Promise<DesktopReply> {
       const text = tenantCodec.encode(tenant)
       if (!text.ok || body === undefined) return { kind: 'unavailable' }
@@ -155,13 +222,15 @@ export function offerDesktop(ctx: Context, offered: OfferedDesktop): DesktopHold
       if (holders.get(ctx.root) === holder) holders.delete(ctx.root)
     }
   }, 'computer.holder-record')
-  const tenants = tenantsOf(ctx)
   ctx.inject([localityKey], child => {
     child.effect(() => {
-      const { handle, withdraw } = holdHere(offered, child.get(localityKey) as Locality, tenants)
+      const locality = child.get(localityKey) as Locality
+      const quiet = changes.over(locality)
+      const { handle, withdraw } = holdHere(offered, locality, owner, changes.tell)
       body = handle
       return () => {
         if (body === handle) body = undefined
+        quiet()
         withdraw()
       }
     }, 'computer.holder')

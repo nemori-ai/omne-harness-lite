@@ -65,7 +65,7 @@ describe('stopping the agent in a real page', () => {
         expect(outcomes.slice(0, -1).every(({ kind }) => kind === 'done')).toBe(true)
         expect(outcomes.length).toBeLessThan(steps.length)
       } else expect(report).toMatchObject({ kind: 'rejected', reason: 'conflict' })
-      if (round % 2 === 0) person.giveBack(tab, null)
+      if (round % 2 === 0) person.giveBack(tab, 'done')
       else await person.unlock(tab)
     }
     expect(Math.max(...took)).toBeLessThan(500)
@@ -87,7 +87,7 @@ describe('stopping the agent in a real page', () => {
         { act: 'text', text: 'by hand' },
       ],
     })
-    person.giveBack(tab, null)
+    person.giveBack(tab, 'done')
     const read = await world.instance.read('a', {
       tab,
       what: 'structure',

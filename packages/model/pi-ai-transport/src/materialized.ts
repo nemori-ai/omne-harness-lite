@@ -58,6 +58,7 @@ export type MaterializeInput = Readonly<{
   unaccepted: TransportDispatch['unaccepted']
   continued?: TransportDispatch['continued']
   keepAlive?: TransportDispatch['keepAlive']
+  requestBytes?: number
   send: PiRequestSend
   signal: AbortSignal
 }>
@@ -108,6 +109,11 @@ type MaterializedPhase =
   | Readonly<{ kind: 'started'; exchange: HttpExchange | null }>
   | Readonly<{ kind: 'closed'; done: Promise<void> }>
 
+function least(...limits: readonly (number | undefined)[]): number | undefined {
+  const given = limits.filter(limit => limit !== undefined)
+  return given.length === 0 ? undefined : Math.min(...given)
+}
+
 export async function materialize(
   input: MaterializeInput,
 ): Promise<Outcome<MaterializedHandle, MaterializeFailure>> {
@@ -120,7 +126,7 @@ export async function materialize(
     if (signal.aborted) return { failure: capacityUnavailable('cancelled') }
     const others = await send.media(config.media, signal)
     if (!('ok' in others)) return others
-    const limit = send.requestBytes ?? config.limits.maxRequestBytes
+    const limit = least(send.requestBytes, config.limits.maxRequestBytes, input.requestBytes)
     const continued = continuedMarks(input.continued, config.now())
     const fitted = await fitPlaces({
       send,
@@ -130,7 +136,7 @@ export async function materialize(
       continued,
       keepAlive: input.keepAlive,
       signal,
-      limit,
+      limits: { request: limit, carried: config.limits.carriedMediaBytes },
     })
     if ('failure' in fitted) return fitted
     const { encoded, body, omitted } = fitted.ok
@@ -231,10 +237,12 @@ function placeReader(
   }
 }
 
-/** The first place whose bytes, with those of every newer one, the request takes; none before `from` is read. */
+type ByteLimits = Readonly<{ request: number | undefined; carried: number | undefined }>
+
+/** The first place that fits with every newer one; none before `from` is read. The newest is bound by the request alone. */
 async function fittingFrom(
   from: number,
-  limit: number,
+  limits: ByteLimits,
   input: Readonly<{
     send: PiRequestSend
     places: readonly FitPlace[]
@@ -246,14 +254,18 @@ async function fittingFrom(
   const { send, places, others, unaccepted, readPlace } = input
   const bare = send.encode(others, unaccepted, new Set(places.map(place => place.block)))
   if ('failure' in bare) return { failure: bare.failure }
-  const budget = imageBudget(limit, serializeBody(bare.ok.body).byteLength)
+  const most =
+    limits.request === undefined
+      ? Number.POSITIVE_INFINITY
+      : imageBudget(limits.request, serializeBody(bare.ok.body).byteLength)
+  const carried = Math.min(most, limits.carried ?? most)
   let kept = 0
   let fitting = places.length
   for (const [index, place] of [...places.entries()].slice(from).reverse()) {
     const one = await readPlace(place)
     if (!('ok' in one)) return one
     kept += IMAGE_PART_OVERHEAD_BYTES + base64Bytes(one.ok.bytes.byteLength)
-    if (kept > budget) break
+    if (kept > (index === places.length - 1 ? most : carried)) break
     fitting = index
   }
   return { ok: fitting }
@@ -271,7 +283,7 @@ function afterImages(places: readonly FitPlace[], images: number): number {
 
 /** Where the kept places begin: at a cut place, with no more images than the model takes and no more bytes than fit. */
 async function cutFor(
-  limit: number | undefined,
+  bytes: ByteLimits,
   input: Parameters<typeof fittingFrom>[2],
 ): Promise<Outcome<number, MaterializeFailure>> {
   const { places } = input
@@ -281,17 +293,20 @@ async function cutFor(
     ...(imageCount === undefined
       ? []
       : [{ takes: places.map(place => (place.image ? 1 : 0)), most: imageCount }]),
-    ...(limit === undefined
+    ...(bytes.request === undefined
       ? []
-      : [{ takes: places.map(place => place.weight), most: imageRoom(limit) }]),
+      : [{ takes: places.map(place => place.weight), most: imageRoom(bytes.request) }]),
+    ...(bytes.carried === undefined
+      ? []
+      : [{ takes: places.map(place => place.weight), most: bytes.carried }]),
   ]
   const line = sharedLine(limits)
   const counted = cutOf({
     ...line,
     needed: afterImages(places, imagesOverCount(images, imageCount)),
   })
-  if (limit === undefined) return { ok: counted }
-  const fitting = await fittingFrom(counted, limit, input)
+  if (bytes.request === undefined && bytes.carried === undefined) return { ok: counted }
+  const fitting = await fittingFrom(counted, bytes, input)
   if (!('ok' in fitting)) return fitting
   return { ok: cutOf({ ...line, needed: fitting.ok }) }
 }
@@ -317,16 +332,17 @@ async function fitPlaces(
     continued: ContinuedMarks | undefined
     keepAlive: true | undefined
     signal: AbortSignal
-    limit: number | undefined
+    limits: ByteLimits
   }>,
 ): Promise<Outcome<Fitted, MaterializeFailure>> {
-  const { send, others, unaccepted, limit, continued } = input
-  const places = limit === undefined ? send.places.filter(place => place.image) : send.places
+  const { send, others, unaccepted, limits, continued } = input
+  const unbound = limits.request === undefined && limits.carried === undefined
+  const places = unbound ? send.places.filter(place => place.image) : send.places
   const readPlace = placeReader(send, input.read, input.signal)
   const cut =
     places.length === 0
       ? { ok: 0 }
-      : await cutFor(limit, { send, places, others, unaccepted, readPlace })
+      : await cutFor(limits, { send, places, others, unaccepted, readPlace })
   if (!('ok' in cut)) return cut
   const left = places.slice(0, cut.ok)
   const leaving = new Set<FitPlace>(left)
@@ -461,6 +477,7 @@ function exchangeOf(
     onResponseBody: config.onResponseBody,
     connectRetries: () => connectRetries,
     resources: config.network,
+    requestBytes: held.body.byteLength,
   })
   return { exchange, facts }
 }
