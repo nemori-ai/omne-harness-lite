@@ -1,6 +1,7 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { readTenantText } from '@omne-harness/public-contract'
+import { fakeConventions } from './fake-conventions.ts'
 import { fakeWrites, versionOf, type FakeChange } from './fake-writes.ts'
 
 export { versionOf } from './fake-writes.ts'
@@ -36,6 +37,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
   const asked: Asked[] = []
   const heard = new Set<(end?: unknown, change?: FakeChange) => void>()
   const writing = fakeWrites(held)
+  const conventions = fakeConventions(held)
   let offline = false
   const refusals = new Map<string, (body: Record<string, unknown>) => boolean>()
   let opened = 0
@@ -130,10 +132,12 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
         return { outcome: 'succeeded', body: look }
       }),
     ...Object.fromEntries(
-      Object.entries(writing.operations).map(([operation, make]) => [
-        operation,
-        (body: Record<string, unknown>) => answer(operation, body, () => make(body as never)),
-      ]),
+      Object.entries({ ...writing.operations, ...conventions.operations }).map(
+        ([operation, make]) => [
+          operation,
+          (body: Record<string, unknown>) => answer(operation, body, () => make(body as never)),
+        ],
+      ),
     ),
     'find-files': (
       body: Record<string, unknown> & {
@@ -246,6 +250,7 @@ export function fakeFiles(files: Record<string, string | Special>, page = 500) {
     below: (path: string) =>
       [...held.keys()].filter(at => at === path || at.startsWith(inside(path))),
     writing,
+    conventions,
     /** Says that files may have changed, to whoever observes, and which when that is known. */
     tell: (change?: FakeChange) => {
       for (const each of heard) each(undefined, change)

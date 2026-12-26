@@ -16,14 +16,31 @@ export type {
   WorkspaceChoiceListing,
   WorkspaceChoices,
 } from './model/choices.ts'
+export {
+  CONVENTION_VIEW,
+  conventionView,
+  type ConventionDone,
+  type ConventionFile,
+  type ConventionFiles,
+  type ConventionFind,
+  type ConventionFound,
+  type ConventionListener,
+  type ConventionListing,
+  type ConventionRead,
+  type ConventionShowing,
+  type ConventionViewSubject,
+} from './convention-point.ts'
 export type {
+  AccountPreferences,
   Attached,
   AttachedPlace,
   AttachedReader,
   FilePlace,
   MentionOpener,
   MentionOpenSink,
+  ShownSurface,
   SideOpener,
+  SurfacePlace,
   PointedThing,
   Pointing,
 } from './ports.ts'

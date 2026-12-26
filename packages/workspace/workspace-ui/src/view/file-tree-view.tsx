@@ -42,6 +42,7 @@ import {
 } from '../model/file-tree.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
+import { ConventionMark, turnedDownItems, useConvention } from './convention-mark.tsx'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
 import {
   actedOf,
@@ -193,7 +194,9 @@ const keysOnRows: FeatureImplementation<TreeRow> = {
 const isPressOnRow = ({ target, currentTarget }: MouseEvent<Element>): boolean =>
   target instanceof Element &&
   currentTarget.contains(target) &&
-  target.closest('.workspace-file-acts, .workspace-file-field') === null
+  target.closest(
+    '.workspace-file-acts, .workspace-file-field, .workspace-file-badge, .workspace-file-line',
+  ) === null
 
 const isFocusElsewhere = (tree: Element | null): boolean => {
   const { activeElement } = document
@@ -202,6 +205,12 @@ const isFocusElsewhere = (tree: Element | null): boolean => {
 
 const takesFocus = ({ takesFocus: isTaken = false }: Revealed, tree: Element | null): boolean =>
   isTaken === 'always' || (isTaken && !isFocusElsewhere(tree))
+
+/** A row is as high as a control, and higher only for what is said on lines of its own. */
+function heightOf(element: Element, rowHeight: number): number {
+  const { height } = element.getBoundingClientRect()
+  return height - rowHeight < 1 ? rowHeight : height
+}
 
 /** The tree: only the rows in sight are drawn. */
 export function FileTreeView({
@@ -277,6 +286,8 @@ export function FileTreeView({
     count: items.length,
     getScrollElement: () => scroller.current,
     estimateSize: () => rowHeight,
+    getItemKey: index => ids[index] ?? index,
+    measureElement: element => heightOf(element, rowHeight),
     overscan: OVERSCAN,
     // The row that has the focus stays drawn, so the keyboard finds its way back to it.
     rangeExtractor: range => {
@@ -293,7 +304,15 @@ export function FileTreeView({
 
   const { remembered, remember } = useRememberedTop(tree, memory)
   const start = reveal === null ? remembered : null
-  const onScroll = useKeptPlace({ scroller, ids, rowHeight, remembered: start, remember })
+  const onScroll = useKeptPlace({
+    scroller,
+    ids,
+    rowHeight,
+    startOf: index => virtual.measurementsCache[index]?.start ?? index * rowHeight,
+    rowAt: offset => virtual.getVirtualItemForOffset(offset) ?? { index: 0, start: 0 },
+    remembered: start,
+    remember,
+  })
   useLayoutEffect(() => {
     if (reveal === null) return
     const at = reveal.id === null ? 0 : ids.indexOf(reveal.id)
@@ -338,6 +357,8 @@ export function FileTreeView({
           return item === undefined ? null : (
             <Row
               key={item.getKey()}
+              index={index}
+              measure={virtual.measureElement}
               item={item}
               style={{ minHeight: rowHeight, transform: `translateY(${String(start)}px)` }}
               selected={isAt(item.getItemData(), selected)}
@@ -373,8 +394,17 @@ const isAt = (row: TreeRow, at: OpenedAt | null): boolean =>
   row.path === at.path &&
   apartOf(row) === at.apart
 
+const placeOf = (row: TreeRow): Readonly<{ root: FileRoot; path: string }> | null =>
+  isFolder(row) && row.kind === 'root'
+    ? { root: row.root, path: row.root.path }
+    : isFolder(row) && row.kind === 'entry'
+      ? row
+      : null
+
 function Row({
   item,
+  index,
+  measure,
   style,
   selected,
   busy,
@@ -384,6 +414,8 @@ function Row({
   doing,
 }: Readonly<{
   item: ItemInstance<TreeRow>
+  index: number
+  measure: (element: Element | null) => void
   style: CSSProperties
   selected: boolean
   busy: boolean
@@ -394,23 +426,39 @@ function Row({
 }>) {
   const row = item.getItemData()
   const text = textOf(row)
-  const given = item.getProps() as Readonly<{ onClick: (event: MouseEvent) => void }>
+  const { ref, ...given } = item.getProps() as Readonly<{
+    onClick: (event: MouseEvent) => void
+    ref: (element: HTMLElement | null) => void
+  }>
+  const taking = useRef(ref)
+  taking.current = ref
+  const [measured] = useState(() => (element: HTMLElement | null) => {
+    taking.current(element)
+    measure(element)
+  })
   const acted = actedOf(row, doing)
   const pointed = usePointAt(thingOf(row))
+  const convention = useConvention(placeOf(row))
   const [menu, setMenu] = useState<MenuPoint | null>(null)
   const taken = useRef<(() => void) | undefined>(undefined)
   useEffect(() => () => taken.current?.(), [])
   const { asked } = doing.acts
   const field = asked !== null && isAsked(row, asked) ? asked : null
-  const first: AskedAt['first'] =
-    pointed === null
-      ? null
-      : begin => <DropdownMenuItem onSelect={begin(pointed.point)}>指给 agent</DropdownMenuItem>
+  const first: AskedAt['first'] = begin => (
+    <>
+      {turnedDownItems(convention, begin)}
+      {pointed === null ? null : (
+        <DropdownMenuItem onSelect={begin(pointed.point)}>指给 agent</DropdownMenuItem>
+      )}
+    </>
+  )
   const askedAt = menu === null ? null : { at: menu, first, shut: () => setMenu(null) }
   const hasMenu = field === null && (acted !== null || pointed !== null)
   return (
     <div
       {...given}
+      ref={measured}
+      data-index={index}
       {...workspaceFile.props}
       aria-selected={selected}
       data-control={row.kind === 'note' && row.note.kind !== 'not-read' ? undefined : 'row'}
@@ -451,6 +499,13 @@ function Row({
       ) : (
         <span className="workspace-file-name">{text}</span>
       )}
+      {convention === null || field !== null ? null : (
+        <ConventionMark
+          convention={convention}
+          tabIndex={item.isFocused() ? 0 : -1}
+          onExplain={() => item.expand()}
+        />
+      )}
       <Aside row={row} busy={busy || field?.isBusy === true} drafted={drafted} />
       {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
       {pointed === null || field !== null ? null : (
@@ -467,6 +522,7 @@ function Row({
           tabIndex={item.isFocused() ? 0 : -1}
           doing={doing}
           askedAt={askedAt}
+          convention={convention}
         />
       )}
     </div>

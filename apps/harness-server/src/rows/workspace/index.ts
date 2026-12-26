@@ -1,7 +1,7 @@
 import { isAbsolute } from 'node:path'
 import { z } from 'zod'
 import { fileSavingSettings } from '@omne-harness/file-view-contract'
-import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
+import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { PrincipalVerifier, TenantStandingSource } from '@omne-harness/identity'
 import { principalVerifierKey, tenantStandingKey } from '@omne-harness/identity/cordis'
 import { combinationManifest, manifestDigest, type SqlStorage } from '@omne-harness/sql-contract'
@@ -48,6 +48,7 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { conventionPorts } from './conventions.ts'
+import { recipeBoxExemplar } from './exemplar.ts'
 import { mentionPorts } from './mentions.ts'
 import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
@@ -140,6 +141,7 @@ export const workspaceRow = defineRow({
     })
     await provider.await()
     offerFileNews(ctx)
+    ;(ctx.get(dynamisKey) as DynamisService).put([recipeBoxExemplar])
     // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(
       independentSettingsPlugin('workspace-outside-files-settings', workspaceOutsideFilesSettings),
