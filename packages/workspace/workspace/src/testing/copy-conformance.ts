@@ -554,7 +554,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual((await next(120)).over, over)
     assert.deepEqual((await next(120)).over, over)
     assert.deepEqual(taken(await store.landingsDue(120, 5)).sources, [SOURCE])
-    await act('let-go', { source: SOURCE, landings: [landing('landing-1')] })
+    await act('holds-let-go', { source: SOURCE, landings: [landing('landing-1')] })
     assert.deepEqual((await next(120)).over, [])
     assert.deepEqual(taken(await store.landingsDue(120, 5)).sources, [])
     const owed = taken(await store.tellingsOwed(5))

@@ -85,7 +85,7 @@ export function createLandings(deps: LandingDeps): CopyLandings {
       kept(await deps.copies.checkpointsOf(workspace).release(lineOf.landing(landing)))
     }
     const landings = over.map(({ landing }) => landing)
-    committed(await store.onCopies('let-go', { source, landings }))
+    committed(await store.onCopies('holds-let-go', { source, landings }))
   }
 
   async function onward(landing: InPlace, signal?: AbortSignal): Promise<LandingStep> {

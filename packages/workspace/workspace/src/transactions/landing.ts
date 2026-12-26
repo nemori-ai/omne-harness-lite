@@ -558,9 +558,9 @@ export function tellingTaken(txn: WorkspaceTxn, { telling }: Readonly<{ telling:
   return ACTED
 }
 
-export type LetGoCommand = Readonly<{ source: InstanceId; landings: readonly LandingId[] }>
+export type HoldsLetGoCommand = Readonly<{ source: InstanceId; landings: readonly LandingId[] }>
 
-export function letGo(txn: WorkspaceTxn, { source, landings }: LetGoCommand): Acted {
+export function holdsLetGo(txn: WorkspaceTxn, { source, landings }: HoldsLetGoCommand): Acted {
   const standing = standingAt(txn, source)
   const over = standing.over.filter(({ landing }) => !landings.includes(landing))
   if (over.length < standing.over.length) putStandingOf(txn, { ...standing, over })
