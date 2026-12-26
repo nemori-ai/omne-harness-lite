@@ -7,6 +7,7 @@ it('the public entry exports the value parsers, the paths of files, who made a c
   expect(Object.keys(root).sort()).toEqual([
     'CHANGE_BOUNDS',
     'CODE_CONVENTION',
+    'CONVENTION_BOUNDS',
     'CONVENTION_NAME',
     'EMPTY_QUEUE',
     'FILE_PAGES',
