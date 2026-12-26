@@ -203,10 +203,11 @@ describe('a child session and the record of it in its parent commit together', (
     await parent.create()
     const before = await parent.read()
     const kid = parent.peer('child-1')
-    const created = await kid.create(childCreation('session-1'))
-    expect(created.state.relation).toEqual({ kind: 'child', parent: parentId, basis })
-    expect(created.state.tree).toEqual({ root: parentId, depth: 1 })
-    expect(created.state.attendance).toBe('unattended')
+    await kid.create(childCreation('session-1'))
+    const created = await kid.read()
+    expect(created.relation).toEqual({ kind: 'child', parent: parentId, basis })
+    expect(created.tree).toEqual({ root: parentId, depth: 1 })
+    expect(created.attendance).toBe('unattended')
     const after = await parent.read()
     expect(after.children).toEqual([sessionId('child-1')])
     expect(BigInt(after.revision)).toBe(BigInt(before.revision) + 1n)
@@ -230,12 +231,12 @@ describe('a child session and the record of it in its parent commit together', (
     const first = root.peer('child-1')
     await first.create(childCreation('session-1'))
     const second = root.peer('child-2')
-    const grandchild = await second.create(childCreation('child-1'))
-    expect(grandchild.state.tree).toEqual({ root: parentId, depth: 2 })
+    await second.create(childCreation('child-1'))
+    expect((await second.read()).tree).toEqual({ root: parentId, depth: 2 })
     expect((await first.read()).children).toEqual([sessionId('child-2')])
     const third = root.peer('child-3')
-    const deepest = await third.create(childCreation('child-2'))
-    expect(deepest.state.tree).toEqual({ root: parentId, depth: 3 })
+    await third.create(childCreation('child-2'))
+    expect((await third.read()).tree).toEqual({ root: parentId, depth: 3 })
     const fourth = root.peer('child-4')
     const refused = await fourth.commit({
       kind: 'create',
@@ -289,11 +290,10 @@ describe('a child session and the record of it in its parent commit together', (
     await origin.create()
     const before = await origin.read()
     const next = origin.peer('handoff-1')
-    const created = await next.create(
-      creation({ relation: { kind: 'handoff', origin: parentId, basis } }),
-    )
-    expect(created.state.relation).toEqual({ kind: 'handoff', origin: parentId, basis })
-    expect(created.state.tree).toBeUndefined()
+    await next.create(creation({ relation: { kind: 'handoff', origin: parentId, basis } }))
+    const created = await next.read()
+    expect(created.relation).toEqual({ kind: 'handoff', origin: parentId, basis })
+    expect(created.tree).toBeUndefined()
     expect(await origin.read()).toEqual(before)
   })
 })
@@ -332,8 +332,8 @@ describe('what a snapshot says of its standing, and what the parent log takes', 
       tree: { root: parentId, depth: 0 },
     })
     const kid = parent.peer('child-1')
-    const created = await kid.create(childCreation('session-1'))
-    expect(standingOf(created.state)).toEqual({
+    await kid.create(childCreation('session-1'))
+    expect(standingOf(await kid.read())).toEqual({
       relation: { kind: 'child', parent: parentId, basis },
       attendance: 'unattended',
       tree: { root: parentId, depth: 1 },
@@ -345,8 +345,8 @@ describe('what a snapshot says of its standing, and what the parent log takes', 
     await parent.create()
     expect(closingOf(await parent.read())).toBe('custody')
     const kid = parent.peer('child-1')
-    const created = await kid.create(childCreation('session-1', { closing: 'withdraw' }))
-    expect(closingOf(created.state)).toBe('withdraw')
+    await kid.create(childCreation('session-1', { closing: 'withdraw' }))
+    expect(closingOf(await kid.read())).toBe('withdraw')
     await kid.accept('in-1')
     await kid.control('archive')
     expect(closingOf(await kid.read())).toBe('withdraw')

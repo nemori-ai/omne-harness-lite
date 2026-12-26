@@ -436,17 +436,14 @@ const variants: readonly Variant<Fixture>[] = [
     })),
   },
   {
-    name: 'create answers another session',
-    fails: [NAMES.create],
+    name: 'create answers another commit',
+    fails: [NAMES.create, NAMES.recall, NAMES.query],
     fixture: variant(real => ({
       commit: (async input => {
         const answer = await real.commit(input)
         if (input.command.kind === 'create' && 'ok' in answer) {
-          const created = answer.ok as { state: { session: string } }
-          return succeed({
-            ...created,
-            state: { ...created.state, session: `${created.state.session}-other` },
-          })
+          const { receipt } = answer.ok as { receipt: { revision: string } }
+          return succeed({ receipt: { ...receipt, revision: `${receipt.revision}0` } })
         }
         return answer
       }) as Port['commit'],

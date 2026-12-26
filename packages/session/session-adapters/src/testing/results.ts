@@ -18,7 +18,7 @@ export function resultOf(
   const kind = command.kind
   switch (command.kind) {
     case 'create':
-      return receipt => ({ receipt, state: snapshot })
+      return receipt => ({ receipt })
     case 'startRun': {
       if (snapshot.run.kind !== 'active' || snapshot.run.advance === null)
         throw new Error('startRun committed without an active Run')

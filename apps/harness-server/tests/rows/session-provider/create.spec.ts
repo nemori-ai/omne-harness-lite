@@ -176,19 +176,14 @@ describe('the real session-provider row: create over the real session-ad12 row',
     expect(tree.state('session-provider')).toMatchObject({ state: 'ACTIVE', missing: [] })
   })
 
-  it(
-    '`management.create` answers a receipt and the new dormant session',
-    { timeout: 60_000 },
-    async () => {
-      const tree = await start({ contextInput: 'real' })
-      const created = await createOf(tree, 'sess-real')
-      expect(created).toEqual({ ok: expect.anything() })
-      if (!('ok' in created)) throw new Error('unreachable')
-      expect(created.ok.receipt.operation).toBe(operationId('create-sess-real'))
-      expect(created.ok.state.session).toBe(sessionId('sess-real'))
-      expect(created.ok.state.lifecycle).toBe('dormant')
-    },
-  )
+  it('`management.create` answers the receipt alone', { timeout: 60_000 }, async () => {
+    const tree = await start({ contextInput: 'real' })
+    const created = await createOf(tree, 'sess-real')
+    expect(created).toEqual({ ok: expect.anything() })
+    if (!('ok' in created)) throw new Error('unreachable')
+    expect(created.ok.receipt.operation).toBe(operationId('create-sess-real'))
+    expect(created.ok).toEqual({ receipt: expect.anything() })
+  })
 
   it(
     'with the S0 stub in the place of session-ad12 the same `create` is unavailable, naming `sessionContextInput`',

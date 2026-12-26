@@ -28,16 +28,8 @@ export const SessionCommitBasisSchema = z.discriminatedUnion('kind', [
 ])
 export type SessionCommitBasis = z.infer<typeof SessionCommitBasisSchema>
 
-export const SessionBasisCommandsSchema = z.strictObject({
-  commands: z
-    .array(
-      z.strictObject({
-        participant: z.literal('session'),
-        facts: z.record(z.string(), z.json()),
-      }),
-    )
-    .length(1),
-})
+/** What the ordinary basis is told: the digest of the one Session command it stands for, not the command again. */
+export const SessionOrdinaryFactsSchema = z.strictObject({ commandsDigest: digest })
 
 export function sessionCommitDigest(commands: readonly FactCommandV2[]): string {
   return `sha256:${sha256(canonicalText(commands))}`
@@ -52,7 +44,7 @@ export function sessionCommitCommands(
   const own = commands.filter(command => command.participant === 'session')
   if (own.length === 0) return commands
   if (own.length !== 1) throw new TypeError('more than one Session participation in one write')
-  const facts = SessionBasisCommandsSchema.parse({ commands: own })
+  const facts = { commandsDigest: sessionCommitDigest(own) }
   return [...commands, { participant: SESSION_ORDINARY_BASIS, facts }]
 }
 

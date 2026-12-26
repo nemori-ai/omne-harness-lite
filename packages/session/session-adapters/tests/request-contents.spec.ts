@@ -49,6 +49,34 @@ describe('the texts the request records of a tenant name by digest', () => {
     expect(digests?.filter(each => each === digestOf(TEXT))).toEqual([digestOf(TEXT)])
   })
 
+  it('are kept in parts where one commit does not hold them, and read back as they were', async () => {
+    const s = await sqlScene('request-contents-parts')
+    const asked = { access: s.access, session: s.access.session }
+    const refused: string[] = []
+    const storage = {
+      ...s.storage,
+      commit: (input: Parameters<typeof s.storage.commit>[0]) => {
+        if (JSON.stringify(input.commands).length < 300_000) return s.storage.commit(input)
+        refused.push(input.identity.operation)
+        const { identity } = input
+        const kind = 'rejected_before_accept' as const
+        return Promise.resolve({ kind, identity, reason: 'command_limit' as const, diagnostic: '' })
+      },
+    } as typeof s.storage
+    const text = JSON.stringify(
+      Array.from({ length: 9_000 }, (_, at) => `the tool number ${at}, "said"`),
+    )
+    const contents = createRequestContents(options(s, { storage }))
+    expect(await contents.keep({ ...asked, text })).toEqual({
+      kind: 'value',
+      value: digestOf(text),
+    })
+    expect(refused).toEqual([`request-content:${digestOf(text)}`])
+    expect(
+      await createRequestContents(options(s)).read({ ...asked, digest: digestOf(text) }),
+    ).toEqual({ kind: 'value', value: text })
+  })
+
   it('are held in memory up to a size, the last asked for: one let go is read from the store again', async () => {
     const s = await sqlScene('request-contents-bounded')
     const asked = { access: s.access, session: s.access.session }

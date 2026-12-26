@@ -7,7 +7,6 @@ import type {
   HistoryEntry,
   InputId,
   SessionControlReceipt,
-  SessionCreation,
   SessionId,
   SessionOperationId,
   SessionRevision,
@@ -34,15 +33,10 @@ export type EntryDraft = Readonly<{ kind: string; payload: Payload }>
 const entryId = (position: number): EntryId => `entry-${position + 1}` as EntryId
 
 export class SessionRecord {
-  readonly creation: SessionCreation
   readonly operations = new Map<SessionOperationId, OperationRecord>()
   readonly inputs = new Set<InputId>()
   private readonly entries: HistoryEntry[] = []
   private committed = 0
-
-  constructor(creation: SessionCreation) {
-    this.creation = creation
-  }
 
   get revision(): SessionRevision {
     return String(this.committed) as SessionRevision
