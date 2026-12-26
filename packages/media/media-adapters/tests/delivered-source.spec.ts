@@ -159,6 +159,6 @@ it('writes for the model where it is and how to read it, and nothing of what it 
   const { source } = setup([named])
   const found = { kind: 'here', version: 'v', isChanged: false } as const
   expect(await source.write(given, mention(ref('a')), found)).toBe(
-    `这次对话交付的文件 "报告\\"。\\n在看.md"，text/markdown，12 字节，2026-12-26T09:30:00.000Z 交付，内容引用 ${referenceText(ref('a'))}。用 \`Files\` 的 \`open\` 读它，或用 \`save\` 存成文件再用。`,
+    `这次对话交付的文件 "报告\\"。\\n在看.md"，内容引用 ${referenceText(ref('a'))}，text/markdown，12 字节，2026-12-26T09:30:00.000Z 交付。用 \`Files\` 的 \`open\` 读它，或用 \`save\` 存成文件再用。`,
   )
 })

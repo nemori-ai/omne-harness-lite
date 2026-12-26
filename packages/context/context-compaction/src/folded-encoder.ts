@@ -7,7 +7,6 @@ import type { FoldMeta } from './folded-progress.ts'
 import {
   LEDGER_HEADER,
   LEDGER_LINE_RE,
-  POINTS_AT_RE,
   LEFT_OUT_RE,
   NOTHING_LEFT_OUT,
   buildUserLedger,
@@ -18,6 +17,7 @@ import {
 import { MAP_HEADER, buildMap, collectMap, type MapItem } from './folded-map.ts'
 import { buildStatements, latestStatements, statementsIn, type Statement } from './folded-recent.ts'
 import { scoreAssistantSignal } from './folded-receipts.ts'
+import { readPointing } from './pointing.ts'
 import { atOnce } from './stretches.ts'
 import {
   CHANGES_HEADER,
@@ -132,10 +132,10 @@ function applyLedgerLine(state: PriorCarry, line: string): boolean {
 }
 
 function applyPointsAtLine(state: PriorCarry, line: string): boolean {
-  const matched = POINTS_AT_RE.exec(line)
-  const item = matched === null ? undefined : state.ledger.get(Number(matched[1]))
-  if (matched === null || item === undefined) return false
-  item.pointsAt = [...(item.pointsAt ?? []), matched[2] ?? '']
+  const read = readPointing(line, ordinal => state.ledger.get(ordinal)?.pointing)
+  const item = read === null ? undefined : state.ledger.get(read.ordinal)
+  if (read === null || item === undefined) return false
+  item.pointing = read.pointing
   return true
 }
 

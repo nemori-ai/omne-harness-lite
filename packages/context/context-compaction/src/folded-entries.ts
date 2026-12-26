@@ -10,6 +10,7 @@ import {
 } from '@omne-harness/message'
 import { describeCall, type CallDescription } from '@omne-harness/tool-contract'
 import { estimateTokens } from './folded-text.ts'
+import { pointingAt, type Pointing } from './pointing.ts'
 
 export type FoldCall = Readonly<{
   callId: string
@@ -39,26 +40,31 @@ export type FoldEntry = Readonly<{
   readOnly?: true
   delivered?: true
   tokens: number
-  pointing?: Readonly<{ words: string; at: readonly string[] }>
+  pointing?: Readonly<{ words: string; at: Pointing }>
   /** The last entry a compaction covers. */
   coveredTo?: RecordEntryRef
 }>
 
 const VISIBLE = { toModel: true } as const
 
-function modelTextBlocks(message: Message): string[] {
-  const texts: string[] = []
+type ModelText = Readonly<{ text: string; mayBePasted: boolean }>
+
+function modelTexts(message: Message): ModelText[] {
+  const texts: ModelText[] = []
   for (const block of message.blocks) {
     if (!('visibility' in block) || block.visibility.toModel !== VISIBLE.toModel) continue
-    if (block.kind === 'text') texts.push(block.text)
+    const mayBePasted = block.visibility.toHuman
+    if (block.kind === 'text') texts.push({ text: block.text, mayBePasted })
     else if (block.kind === 'voice' && 'ref' in block && block.transcript !== null)
-      texts.push(block.transcript)
+      texts.push({ text: block.transcript, mayBePasted })
   }
   return texts
 }
 
 export function textOfMessage(message: Message): string {
-  return modelTextBlocks(message).join('\n')
+  return modelTexts(message)
+    .map(({ text }) => text)
+    .join('\n')
 }
 
 const QUOTES_LAYER = 'quotes'
@@ -66,14 +72,17 @@ const QUOTES_LAYER = 'quotes'
 function pointingOf(message: Message): FoldEntry['pointing'] {
   if (message.role !== 'user') return undefined
   const words: string[] = []
-  const at: string[] = []
-  for (const text of modelTextBlocks(message)) {
-    const put = behindHeader(text)
-    if (put?.layer === MENTIONS_LAYER || put?.layer === ON_SCREEN_LAYER)
-      at.push(...put.text.split('\n').filter(line => line !== ''))
+  const lines: string[] = []
+  let onScreen: string | null = null
+  for (const { text, mayBePasted } of modelTexts(message)) {
+    const put = mayBePasted ? null : behindHeader(text)
+    if (put?.layer === MENTIONS_LAYER)
+      lines.push(...put.text.split('\n').filter(line => line !== ''))
+    else if (put?.layer === ON_SCREEN_LAYER) onScreen = put.text
     else if (put?.layer !== QUOTES_LAYER) words.push(text)
   }
-  return at.length === 0 ? undefined : { words: words.join('\n'), at }
+  const at = pointingAt(lines, onScreen)
+  return at === null ? undefined : { words: words.join('\n'), at }
 }
 
 type JsonValue = ToolCallPart['arguments']

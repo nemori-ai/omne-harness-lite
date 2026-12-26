@@ -136,7 +136,7 @@ export function createDeliveredSource<P>(ports: DeliveredPorts<P>): MentionSourc
       if (file === undefined) throw new Error(UNREAD)
       const { name, ref, atMs } = file
       const when = atMs === null ? '' : `，${new Date(atMs).toISOString()} 交付`
-      return `这次对话交付的文件 ${quotedName(name)}，${ref.mediaType}，${ref.bytes} 字节${when}，内容引用 ${identity}。用 \`Files\` 的 \`open\` 读它，或用 \`save\` 存成文件再用。`
+      return `这次对话交付的文件 ${quotedName(name)}，内容引用 ${identity}，${ref.mediaType}，${ref.bytes} 字节${when}。用 \`Files\` 的 \`open\` 读它，或用 \`save\` 存成文件再用。`
     },
   }
 }

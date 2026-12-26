@@ -166,7 +166,7 @@ const mentionSourcesContract: Contract = Object.freeze({
         ),
         write: Object.freeze(
           asks(
-            `the one line the model reads: where the thing is, and no content of it; at most ${String(MENTION_SAYS_MOST)} characters, a longer one counts as not to be checked. Put a name somebody chose in quotes, as JSON.stringify does`,
+            `the one line the model reads: where the thing is, and no content of it; at most ${String(MENTION_SAYS_MOST)} characters, a longer one counts as not to be checked. Only its first two parts, up to the second "，", are kept after a compaction: put there what the thing is known by. Put a name somebody chose in quotes, as JSON.stringify does`,
             [
               { name: 'mention', says: MENTION },
               { name: 'found', says: 'what `check` answered' },
