@@ -153,7 +153,8 @@ function facilityFailure(reason: string) {
 }
 
 /** On the way down from the verified root there was no such directory: an entered one may be removed since, and holds no rules then. */
-const NO_DIRECTORY: ReadonlySet<string> = new Set(['unresolved', 'notDirectory'])
+const isNoDirectory = (failure: string): boolean =>
+  failure === 'unresolved' || failure === 'notDirectory'
 
 type FoundFile = { object: { token: string }; size: number; directory: string }
 type Captured = { file: FoundFile; result: ReturnType<typeof readBody> }
@@ -168,7 +169,7 @@ async function readSource(
 ) {
   const found = await lookup(path)
   if (!found.ok)
-    return NO_DIRECTORY.has(found.failure)
+    return isNoDirectory(found.failure)
       ? { kind: 'absent' as const }
       : facilityFailure(found.failure)
   if (found.value === null) return { kind: 'absent' as const }
