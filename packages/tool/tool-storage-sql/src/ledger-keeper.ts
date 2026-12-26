@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto'
+import { HeldOnce } from '@omne-harness/canonical-json/record'
 import {
   INITIAL_REVISION,
   recordKey,
@@ -23,7 +25,7 @@ import {
 } from './due-index.ts'
 import { READ_OUTPUT_BYTES } from './worker/schema.ts'
 import { DefinitionMemory } from './definition-memory.ts'
-import { bytesOfRecord, stored } from './stored-record.ts'
+import { bytesOfRecord, stored, withTool } from './stored-record.ts'
 
 const KEPT_DOMAINS = 512
 
@@ -99,9 +101,12 @@ export function judged(
   }
 }
 
+type Keep = (record: LedgerRecord) => LedgerRecord
+
 function applied(
   snapshot: Snapshot,
   writes: readonly LedgerWrite[],
+  keep: Keep,
 ): Readonly<{ records: ReadonlyMap<string, LedgerRecord>; bytes: number }> | null {
   const next = new Map(snapshot.records)
   let bytes = snapshot.bytes
@@ -112,7 +117,7 @@ function applied(
       const key = recordKey(write.record)
       const before = next.get(key)
       if (before !== undefined) bytes -= bytesOfRecord(before)
-      const kept = stored(write.record)
+      const kept = keep(write.record)
       added ||= before === undefined
       next.set(key, kept)
       bytes += bytesOfRecord(kept)
@@ -130,6 +135,7 @@ export function afterCommit(
   held: Snapshot | undefined,
   input: LedgerCommitInput,
   answer: LedgerCommit,
+  keep: Keep = stored,
 ): Snapshot | null {
   switch (answer.kind) {
     case 'committed': {
@@ -139,7 +145,7 @@ export function afterCommit(
           ? { revision: input.expected, records: new Map(), whole: true, bytes: 0 }
           : null)
       if (base === null || base.revision !== input.expected) return null
-      const next = applied(base, input.writes)
+      const next = applied(base, input.writes, keep)
       if (next === null || next.bytes > SNAPSHOT_BYTES) return null
       return {
         revision: input.revision,
@@ -213,11 +219,19 @@ class Crossings {
 export class LedgerKeeper {
   readonly crossings = new Crossings()
   readonly definitions = new DefinitionMemory()
+  readonly #tools = new HeldOnce()
   readonly #kept = new Map<string, Snapshot>()
   readonly #due = new Map<string, DueIndex>()
   /** Domains with a commit answered unknown: that write may still land at any later time. */
   readonly #doubted = new Set<string>()
   #doubtful = false
+
+  readonly stored = (record: LedgerRecord): LedgerRecord =>
+    withTool(stored(record), tool => {
+      if (this.#tools.has(tool)) return tool
+      const digest = createHash('sha256').update(JSON.stringify(tool)).digest('base64')
+      return this.#tools.once(digest, tool)
+    })
 
   get(domain: string): Snapshot | undefined {
     return this.#kept.get(domain)
@@ -275,7 +289,7 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
     const mark = keeper.crossings.mark()
     const answer = await raw.read(domain)
     if (answer.kind !== 'complete') return answer
-    const handed = { ...answer, records: answer.records.map(stored) }
+    const handed = { ...answer, records: answer.records.map(keeper.stored) }
     if (!keeper.crossings.crossed(key, mark)) keeper.set(key, snapshotOf(handed))
     return handed
   }
@@ -288,7 +302,10 @@ export function keeping(keeper: LedgerKeeper, raw: Raw): Raw {
     const mark = keeper.crossings.mark()
     const answer = await raw.readRecord(domain, record)
     if (answer.kind !== 'complete') return answer
-    const handed = { ...answer, record: answer.record === null ? null : stored(answer.record) }
+    const handed = {
+      ...answer,
+      record: answer.record === null ? null : keeper.stored(answer.record),
+    }
     if (!keeper.crossings.crossed(key, mark))
       keeper.set(key, judged(keeper.get(key), handed, record))
     return handed
