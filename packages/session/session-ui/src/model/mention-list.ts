@@ -19,7 +19,6 @@ export type Option = Readonly<{
   id: string
   thing: Thing
   attach: Unattached['attach'] | null
-  /** The name of a file of it that answers the words. */
   holds?: string
 }>
 

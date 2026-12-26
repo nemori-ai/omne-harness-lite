@@ -49,7 +49,7 @@ export function useChipMenu(
         const { pointed, from, to } = chip
         const { source, identity, version, shown } = pointed
         const at = { from, to }
-        const isStill = field.current?.stillness() ?? (() => false)
+        const isStill = field.current?.isStillSince() ?? (() => false)
         say(null)
         const file = await pointing?.copy({ source, identity, version, shown, at })
         if (!isStill()) return
