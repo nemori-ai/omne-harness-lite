@@ -287,6 +287,7 @@ describe('where the work of a session stands, read along its line', () => {
         line: 'ses_master',
         usable: true,
         quiet: false,
+        free: false,
         run: 'run-2',
         adopted: { name: 'coding', version: expect.any(String) },
       },

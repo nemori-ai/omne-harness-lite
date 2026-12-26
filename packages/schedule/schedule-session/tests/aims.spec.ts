@@ -187,6 +187,12 @@ describe('a session that exists', () => {
     expect(w.sent('stop')).toMatchObject([{ input: { how: 'cancel' } }])
   })
 
+  it('takes no work while an input waits in it for a person, though nothing opens a round by itself', async () => {
+    const w = world({}, undefined, { quiet: true, free: false })
+    expect(await w.of.existing.start(jobOf('existing'))).toMatchObject({ busy: true })
+    expect(w.sent('set')).toEqual([])
+  })
+
   it('does not ask who opened the round when the setting was recalled', async () => {
     const w = world({ set: async () => ({ kind: 'set', start: null }) })
     expect(await w.of.existing.start(jobOf('existing'))).toMatchObject({ kind: 'started' })

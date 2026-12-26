@@ -19,6 +19,10 @@ const { tenant } = memoryAccess('system')
 const [S1, S2, S3] = ['s-1', 's-2', 's-3'].map(sessionId) as [SessionId, SessionId, SessionId]
 const SOURCE = inputSourceName('test.notice')
 const RUNNING = { kind: 'active', run: 'run-1' }
+const FAILED_AND_WAITS = {
+  run: { kind: 'terminal', terminal: { run: 'run-1', outcome: 'failed' } },
+  awaitingPerson: true,
+}
 
 const session = (id: SessionId, more: object = {}): WorkSnapshot =>
   ({
@@ -113,6 +117,8 @@ describe('the work of a session, asked from any session of its line', () => {
     ['waiting', { pending: ['in-1'] }],
     ['waiting', { backgroundPlaceholders: [{}] }],
     ['quiet', { pending: ['in-1'], quietInputs: ['in-1'] }],
+    ['quiet', { ...FAILED_AND_WAITS, pending: ['in-1'] }],
+    ['quiet', { ...FAILED_AND_WAITS, backgroundPlaceholders: [{}] }],
     ['archived', { lifecycle: 'archived' }],
     ['frozen', { frozen: {} }],
   ])('stands %s', async (stands, more) => {
@@ -252,6 +258,12 @@ describe('a stop of the work of a session', () => {
     expect(leaving.stopped).toMatchObject([{ session: S1 }])
     expect(await lines(TWO).work.stop(stop)).toBe('stopped')
     expect(await lines({}).work.stop(stop)).toBe('stopped')
+  })
+
+  it('is over when the Run failed and gave its input back: only a person opens the next one', async () => {
+    const stood = (more: object) => lines({ ...TWO, [S2]: after(S2, [S1], more) }).work.stop(stop)
+    expect(await stood({ ...FAILED_AND_WAITS, pending: ['in-1'] })).toBe('stopped')
+    expect(await stood({ ...FAILED_AND_WAITS, backgroundPlaceholders: [{}] })).toBe('later')
   })
 
   it('is asked again while an input is to open a Run, or the answer is not known', async () => {

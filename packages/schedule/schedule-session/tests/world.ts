@@ -8,6 +8,7 @@ import {
   createExistingSessionExecutor,
   createNewSessionExecutor,
   type ExecutorCalls,
+  type SessionStanding,
 } from '@omne-harness/schedule-session'
 
 export const TENANT = 'tenant-1'
@@ -39,6 +40,7 @@ export function world(
     kind: 'read',
     value: { jobId: 'job-0', session: 'session-0' },
   }),
+  stands: Partial<SessionStanding> = {},
 ) {
   const asked: Asked[] = []
   const created: unknown[] = []
@@ -70,7 +72,15 @@ export function world(
       },
       standing: async ({ session }) => ({
         kind: 'read',
-        value: { line: session, usable: true, quiet: true, run: null, adopted },
+        value: {
+          line: session,
+          usable: true,
+          quiet: true,
+          free: true,
+          run: null,
+          adopted,
+          ...stands,
+        },
       }),
       stop: async () => 'stopped',
       roundAfter: async ({ session, after }) => ({

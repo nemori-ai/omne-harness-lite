@@ -664,6 +664,39 @@ describe('agent work in a session that exists, on the release tree', () => {
   )
 
   it(
+    'when the round of the Job fails before it says a word, the goal of the Job ends aborted and the Job fails: the input given back to the person does not keep it running',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const refuses: GatewayScript = () => 'refuse'
+      await onReleaseTreeRuns(
+        {
+          ...TREE,
+          script: answeringDecisions(refuses, () => ({ criterion: 'holds' })),
+          time: fastTime(),
+        },
+        [
+          async tree => {
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
+            const session = String((bodyOf(made) as { session: string }).session)
+            const jobId = await startIn(tree, session, 'f-1')
+            const done = await jobOf(tree, jobId, job => job['state'] === 'concluded')
+            expect([done['outcome'], done['reason']]).toEqual(['failed', 'aborted'])
+            expect(done['where']).toMatchObject({ account: { outcome: 'aborted' } })
+            const entries = await historyOf(tree, session)
+            expect(count(entries, 'run.started')).toBe(1)
+          },
+        ],
+      )
+    },
+  )
+
+  it(
     'a session that already has a goal in progress blocks the Job with that reason; once that goal ended the Job starts there',
     { tags: ['slow'], timeout: 300_000 },
     async () => {

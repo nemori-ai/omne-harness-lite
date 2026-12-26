@@ -617,6 +617,22 @@ describe('where the starting input of the session is', () => {
   )
 
   it.each([
+    ['an input that opens no run', { pending: ['input-1'], quietInputs: ['input-1'] }],
+    [
+      'the input a failed run gave back, for a person to go on with',
+      { pending: ['input-1'], awaitingPerson: true },
+    ],
+  ] as const)('is over with only %s left', async (_name, child) => {
+    const completed: InputFate = { kind: 'answered', run: RUN, terminal: 'completed' }
+    const { answer } = await fateOf(
+      completed,
+      [page([ended(RUN), said('done')])],
+      child as unknown as Partial<WorkSnapshot>,
+    )
+    expect(answer).toEqual({ kind: 'read', value: { kind: 'ended', reply: 'done' } })
+  })
+
+  it.each([
     ['failed', { kind: 'failed', detail: 'the run failed' }],
     ['cancelled', { kind: 'cancelled', detail: 'the run was cancelled' }],
   ] as const)('answers by the latest run when it %s', async (outcome, expected) => {
@@ -725,7 +741,9 @@ describe('where the starting input of the session is', () => {
       })
       script.works.set(identities.session, { kind: 'unavailable' })
       expect(await sessions.startFate(TENANT, start)).toEqual({ kind: 'unavailable' })
-      Object.assign(port, { work: () => Promise.reject(new Error('down')) })
+      Object.assign(port, {
+        lines: { ...port.lines, standing: () => Promise.reject(new Error('down')) },
+      })
       expect(await sessions.startFate(TENANT, start)).toEqual({ kind: 'unavailable' })
     })
   })

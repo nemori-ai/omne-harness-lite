@@ -12,7 +12,7 @@ import type {
   RunId,
   RunState,
   SessionId,
-  WorkSnapshot,
+  WorkStands,
 } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
 import {
@@ -29,11 +29,7 @@ import { UNAVAILABLE, called, read, sessionId } from './support.ts'
 const FAILED: InputFate = Object.freeze({ kind: 'failed', detail: 'the run failed' })
 const CANCELLED: InputFate = Object.freeze({ kind: 'cancelled', detail: 'the run was cancelled' })
 
-/** No run going, no input waiting and no call in the background: nothing will move the session by itself. */
-const quiet = (work: WorkSnapshot): boolean =>
-  work.run.kind !== 'active' &&
-  work.pending.length === 0 &&
-  (work.backgroundPlaceholders ?? []).length === 0
+const GOES_ON: ReadonlySet<WorkStands> = new Set(['running', 'waiting'])
 
 type Start = 'absent' | 'unknown' | Readonly<{ legal: LegalTenant; fate: SessionInputFate }>
 
@@ -131,17 +127,24 @@ export function createFollowing(
     return read(outcome === 'completed' ? { kind: 'ended', reply } : endedBy(end.value, located))
   }
 
-  /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
-  const givenBack = async (
+  /** What a session came to once nothing moves it by itself; until then its work goes on. */
+  const onceAtRest = async (
     legal: LegalTenant,
     session: SessionId,
+    came: () => Promise<PortRead<InputFate>>,
   ): Promise<PortRead<InputFate>> => {
-    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read') return UNAVAILABLE
-    if (work.value === null) return read({ kind: 'absent' })
-    if (work.value.run.kind === 'active') return read({ kind: 'running' })
-    return failedOr(await latestEnd(legal, session), { kind: 'waiting' })
+    const at = await calls.lines.standing({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (at.kind === 'none') return read({ kind: 'absent' })
+    if (at.kind === 'unavailable') return UNAVAILABLE
+    if (at.kind === 'on-the-way' || GOES_ON.has(at.stands)) return read({ kind: 'running' })
+    return came()
   }
+
+  /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
+  const givenBack = (legal: LegalTenant, session: SessionId): Promise<PortRead<InputFate>> =>
+    onceAtRest(legal, session, async () =>
+      failedOr(await latestEnd(legal, session), { kind: 'waiting' }),
+    )
 
   const workflowFate = async (
     legal: LegalTenant,
@@ -169,12 +172,8 @@ export function createFollowing(
     if (fate.terminal === 'active') return read({ kind: 'running' })
     if (fate.terminal === 'cancelled') return read(CANCELLED)
     if (fate.terminal === 'failed') return failedOr(await latestEnd(legal, session), FAILED)
-    // The work can go on past its first run: it is over when the session is quiet.
-    const work = await calls.work({ tenant: legal, session }).catch(() => UNAVAILABLE)
-    if (work.kind !== 'read') return UNAVAILABLE
-    if (work.value === null) return read({ kind: 'absent' })
-    if (!quiet(work.value)) return read({ kind: 'running' })
-    return byLatestEnd(legal, session, false)
+    // The work can go on past its first run.
+    return onceAtRest(legal, session, () => byLatestEnd(legal, session, false))
   }
 
   const settled = async (legal: LegalTenant, session: SessionId, run: string) => {
