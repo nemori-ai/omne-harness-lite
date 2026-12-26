@@ -34,6 +34,8 @@ import { createReleaseAvailability } from './availability.ts'
 import { releaseCatalogViewOf } from './catalog-view.ts'
 import type { FixedToolRequest } from '@omne-harness/tool-contract'
 import { entrySourceScope } from '../../entry/tool-entry-sources.ts'
+import { putSessionConditions } from '../../entry/command-conditions-point.ts'
+import { officialBindOf } from '../../entry/official-tools.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { SEARCH_RANKING } from '../../entry/search-ranking.ts'
 import { createReleaseToolsCapability } from './tools-capability.ts'
@@ -52,7 +54,6 @@ import { bindReleaseSessions } from './sessions.ts'
 import { bindReleaseAgents } from './agents.ts'
 import { bindReleaseModels } from './models.ts'
 import { bindReleaseUsage } from './usage.ts'
-import { bindReleaseGoal } from './goal.ts'
 import { bindReleaseSwitchWorkspace } from './switch-workspace.ts'
 import { bindReleaseLoops } from './loops.ts'
 import { bindReleaseExtensionPoints } from './extension-points.ts'
@@ -80,7 +81,6 @@ const DOMAIN_TOOLS = [
   ['DynamicWorkflow', bindReleaseAgents],
   ['Models', bindReleaseModels],
   ['Usage', bindReleaseUsage],
-  ['Goal', bindReleaseGoal],
   ['SwitchWorkspace', bindReleaseSwitchWorkspace],
   ['Loops', bindReleaseLoops],
   ['OmneExtensionPoints', bindReleaseExtensionPoints],
@@ -162,6 +162,10 @@ function boundCapability(ctx: Context, attachments: Attachments): NonNullable<In
         : withSkills
     const domain = DOMAIN_TOOLS.find(([name]) => isReleaseToolRequest(release, input.request, name))
     if (domain !== undefined) return domain[1](ctx, input, withWeb)
+    const { name } = input.request.availability.definition
+    const official = officialBindOf(ctx, name)
+    if (official !== undefined && isReleaseToolRequest(release, input.request, name))
+      return official(ctx, input, withWeb)
     const held = heldKeyOfRequest(input.request)
     return held === undefined
       ? withWeb
@@ -245,6 +249,7 @@ const bindingsPlugin: Plugin.Object = {
   Config: toolBindingsConfig,
   apply(ctx: Context, raw: unknown) {
     const config = toolBindingsConfig.parse(raw)
+    putSessionConditions(ctx)
     const tools =
       config.tools === undefined ? null : createReleaseToolsCapability(ctx, config.tools)
     const holder = toolRuntimeHolder(ctx)

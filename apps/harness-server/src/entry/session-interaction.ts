@@ -1,27 +1,34 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { sessionInteractionBinding } from '@omne-harness/session-adapters/cordis'
-import { goalStandingOf } from '../rows/goal/examines.ts'
 import {
   publishedViewPortsOf,
   readPublishedView,
   type PublishedViewPorts,
 } from '../rows/session-ad03/published-view.ts'
-import type { SessionInteractionRead } from './command-conditions.ts'
+import type { SessionCommandReads, SessionInteractionRead } from './command-conditions.ts'
+import { conditionsOf } from './command-conditions-point.ts'
+import { listedWorkOf } from './listed-work.ts'
 
-/** The facts a session publishes about who attends it, with whether a goal drives it, read for one access.
+type PortsOf = (ctx: Context) => PublishedViewPorts | null
+
+/** The facts a session publishes about who attends it, read for one access.
  * `portsOf` is how the context reaches the session views: a tool binding reads them without the session modes. */
-export function sessionInteractionOf(
-  ctx: Context,
-  portsOf: (ctx: Context) => PublishedViewPorts | null = publishedViewPortsOf,
-): SessionInteractionRead {
+function sessionInteractionOf(ctx: Context, portsOf: PortsOf): SessionInteractionRead {
   return async access => {
     const ports = portsOf(ctx)
     if (ports === null) return fail('the Session or Runtime Context services are absent')
     const view = await readPublishedView(ports, access, sessionInteractionBinding)
-    if ('failure' in view) return view
-    const standing = await goalStandingOf(ctx, access, access.session)
-    if ('failure' in standing) return standing
-    return succeed({ ...view.ok.interaction, ...standing.ok })
+    return 'failure' in view ? view : succeed(view.ok.interaction)
   }
 }
+
+/** All that says which commands a session can use now, taken from the tree at each read. */
+export const sessionCommandReadsOf = (
+  ctx: Context,
+  portsOf: PortsOf = publishedViewPortsOf,
+): SessionCommandReads => ({
+  interaction: sessionInteractionOf(ctx, portsOf),
+  listed: listedWorkOf(ctx),
+  conditions: conditionsOf(ctx),
+})

@@ -1,5 +1,6 @@
 import { Worker } from 'node:worker_threads'
 import { threadEntry } from './worker-code.ts'
+import { THREAD_HEAP } from './thread-heap.ts'
 import type { StatementDelta } from './worker/statements.ts'
 import type {
   WalState,
@@ -61,7 +62,7 @@ export class WriterClient {
       closingFlag: this.closingFlag.buffer as SharedArrayBuffer,
     }
     const { url, argv } = threadEntry('writer', env.catalog.workerCode)
-    this.worker = new Worker(url, { workerData, argv: [...argv] })
+    this.worker = new Worker(url, { workerData, argv: [...argv], resourceLimits: THREAD_HEAP })
     this.worker.on('message', (envelope: WorkerEnvelope | WorkerEvent) => {
       if (envelope.generation !== this.generation) return
       if ('event' in envelope) {

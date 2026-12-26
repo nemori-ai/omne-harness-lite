@@ -65,7 +65,7 @@ export type Version = z.infer<typeof VersionSchema>
 
 const REPO = resolve(import.meta.dirname, '..', '..', '..', '..', '..')
 /** Where the release holds the definition its examinations run with, from the root of the repository. */
-export const EXAMINER_FILE = 'packages/goal/goal-local/agents/examiner/AGENT.md'
+export const EXAMINER_FILE = 'packages/goal/goal-plugin/agents/examiner/AGENT.md'
 
 /** An AGENT.md as the release writes one: the fields of its frontmatter, which are JSON, and the text the agent works by. */
 export type AgentFile = Readonly<{ fields: Readonly<Record<string, unknown>>; text: string }>

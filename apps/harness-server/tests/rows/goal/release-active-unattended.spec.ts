@@ -18,7 +18,7 @@ import {
   toolCallsByRequest,
   toolResults,
 } from '../../support/release-tree.ts'
-import { blockIn } from '../../support/reminder-blocks.ts'
+import { saidIn as blockIn } from '../../support/reminder-blocks.ts'
 import { treeOf } from '../media-intake/support.ts'
 import { reminders } from './journey.ts'
 

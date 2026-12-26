@@ -22,11 +22,14 @@ function cloneArray(value: readonly unknown[]): unknown[] {
 }
 
 function cloneRecord(value: Readonly<Record<string, unknown>>): Record<string, unknown> {
-  return Object.fromEntries(
-    Object.keys(value)
-      .map(key => [key, cloneJson(value[key])] as const)
-      .filter(([, item]) => item !== OMIT),
-  )
+  // Spread first: every key is then the copy's own, so writing `__proto__` does not reach the prototype.
+  const copy: Record<string, unknown> = { ...value }
+  for (const key of Object.keys(copy)) {
+    const item = cloneJson(copy[key])
+    if (item === OMIT) delete copy[key]
+    else copy[key] = item
+  }
+  return copy
 }
 
 function cloneJson(value: unknown): unknown {

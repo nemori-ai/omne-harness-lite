@@ -119,13 +119,13 @@ module.exports = {
     {
       name: 'one-place-lists-official-plugins',
       comment:
-        'The application names the official Plugins it brings in one place, so one can be taken away: nothing else imports the package of one. packages/plugin/docs/specs/official-plugins.md「一份官方 Plugin 的定义」',
+        'The application names the official Plugins it brings in one place, so one can be taken away: nothing else imports the package of one, but for what a package gives to the cases of the application. packages/plugin/docs/specs/official-plugins.md「一份官方 Plugin 的定义」',
       severity: 'error',
       from: {
         path: '^(packages|apps|tools|benchmarks)/([^/]+/[^/]+)/',
-        pathNot: '^apps/harness-server/src/official-plugins\\.ts$',
+        pathNot: '^apps/harness-server/src/official-plugins(\\.ts$|/)',
       },
-      to: { path: `^(${OFFICIAL_PLUGINS.join('|')})/`, pathNot: '^$1/$2/' },
+      to: { path: `^(${OFFICIAL_PLUGINS.join('|')})/`, pathNot: '^$1/$2/|/(src|dist)/testing\\.' },
     },
     {
       name: 'only-the-control-port-swaps',

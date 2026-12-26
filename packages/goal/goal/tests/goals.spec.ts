@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  GoalLineIdSchema,
+  impliedKey,
   renderBody,
   STALL_LIMIT,
   type GoalRecord,
@@ -984,5 +986,51 @@ describe('the words of the person in the history of a goal confirmed on a card',
     const set = value(await goals.write(OWNER, direct()))
     expect(set.history[0]).toMatchObject({ words: '把首页降下来' })
     expect(set.history[0]).not.toHaveProperty('wordsAt')
+  })
+})
+
+describe('what the goals of a tenant mean for its sessions now', () => {
+  const none = { kind: 'read', value: { drives: [], examiners: [] } }
+
+  it('names the work a goal in progress drives; a paused goal and the goal a round implies drive nothing', async () => {
+    const { goals, direct, store } = world()
+    expect(await goals.standings(TENANT)).toEqual(none)
+    const set = value(await goals.write(OWNER, direct()))
+    const implied = { ...set, session: impliedKey(GoalLineIdSchema.parse(JOB)) }
+    await store.commit(TENANT, { session: implied.session, expected: 0, next: implied })
+    expect(await goals.standings(TENANT)).toEqual({
+      kind: 'read',
+      value: { drives: [SESSION], examiners: [] },
+    })
+    expect(await goals.standings('tenant-2')).toEqual(none)
+    value(await goals.command(OWNER, { session: SESSION, command: { kind: 'pause' } }))
+    expect(await goals.standings(TENANT)).toEqual(none)
+  })
+
+  it('names the session that examines for a goal until that goal is settled, and is not known while the goals cannot be read', async () => {
+    const { goals, direct, store } = world()
+    const set = value(await goals.write(OWNER, direct()))
+    const examined = { ...set, version: 9, examination: { ...set.examination, examiner: 'exam-1' } }
+    const expected = store.rows(TENANT)[0]?.version ?? 0
+    await store.commit(TENANT, { session: set.session, expected, next: examined })
+    expect(await goals.standings(TENANT)).toEqual({
+      kind: 'read',
+      value: { drives: [SESSION], examiners: ['exam-1'] },
+    })
+    const of = async (line: string) => {
+      const read = await goals.of(TENANT, line)
+      return read.kind === 'read' ? read.value : read.kind
+    }
+    expect(await of(SESSION)).toEqual({ examines: false, has: true })
+    expect(await of('exam-1')).toEqual({ examines: true, has: false })
+    expect(await of(JOB)).toEqual({ examines: false, has: false })
+    store.readable(false)
+    expect(await goals.standings(TENANT)).toEqual({ kind: 'unavailable' })
+    expect(await of(SESSION)).toBe('unavailable')
+    store.readable(true)
+    value(await goals.command(OWNER, { session: SESSION, command: { kind: 'cancel' } }))
+    expect(await goals.standings(TENANT)).toEqual(none)
+    expect(await of(SESSION)).toEqual({ examines: false, has: true })
+    expect(await of('exam-1')).toEqual({ examines: false, has: false })
   })
 })

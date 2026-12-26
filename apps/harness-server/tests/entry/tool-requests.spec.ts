@@ -54,6 +54,7 @@ import { toolRuntimeHolder } from '../../src/rows/tool-runtime/holder.ts'
 import { runToolScope } from '../../src/rows/tool-runtime/scope.ts'
 import { TEST_CONSTRUCTION, entryOf, releaseFixture, tree } from '../rows/tool-host/support.ts'
 import { fixtureTenant, okOf } from './support.ts'
+import { commandReads, factsRead } from '../support/command-reads.ts'
 
 const SCOPE = okOf(decodeScopeRef({ ref: 'session-scope:tool-b-test' }), 'scope')
 const TENANT_A = fixtureTenant('a')
@@ -140,8 +141,12 @@ async function world() {
     release: () => releaseOf(fixture.root),
     operatorSettings: () => ({}),
     tenantSettings: async () => succeed({}),
-    interaction: async () =>
-      succeed({ attendance: 'attended', humanInteraction: true, child: false, deepest: false }),
+    commands: factsRead({
+      attendance: 'attended',
+      humanInteraction: true,
+      child: false,
+      deepest: false,
+    }),
     workingDirectory: async () =>
       succeed({ state: 'default', directory: '/srv/default', files: {} }),
   }
@@ -1013,10 +1018,13 @@ describe('the conditions of a command: Ask runs only while the session lets the 
     const reads: unknown[] = []
     const source = createReleaseToolRequests({
       ...ports,
-      interaction: async access => {
-        reads.push(access)
-        const value = interaction()
-        return value === null ? fail('the publication is not there') : succeed(facts(value))
+      commands: {
+        ...commandReads(async () => fail('not asked')),
+        interaction: async access => {
+          reads.push(access)
+          const value = interaction()
+          return value === null ? fail('the publication is not there') : succeed(facts(value))
+        },
       },
     })
     const call = (name: string, args: string) => actionInput(principalA, TENANT_A, name, args)

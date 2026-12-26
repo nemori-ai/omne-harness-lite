@@ -7,8 +7,5 @@ export function storageKeyOf(items: BrowserStorage): string {
 
 /** The seed fills only keys the page has not written; keys the page already has stay as they are. */
 export function fillMissing(existing: BrowserStorage, seed: BrowserStorage): BrowserStorage {
-  const merged: Record<string, string> = { ...existing }
-  for (const [key, value] of Object.entries(seed))
-    if (!Object.hasOwn(merged, key)) merged[key] = value
-  return merged
+  return { ...seed, ...existing }
 }

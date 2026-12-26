@@ -20,6 +20,7 @@ import {
   type Refused,
   type Walker,
 } from './journey.ts'
+import { commandReads } from '../support/command-reads.ts'
 
 const MODEL = 'anthropic/m'
 const NONE = { declared: 0, expired: 0, upstream: 0, unexplained: 0 }
@@ -207,15 +208,14 @@ describe('the walk of the journey', () => {
 describe('the calls of a journey that were refused', () => {
   const closed = async (definition: unknown, command: string | null): Promise<string> => {
     const verdict = await judgeCallConditions(
-      {
-        interaction: async () =>
-          succeed({
-            attendance: 'unattended',
-            humanInteraction: false,
-            child: false,
-            deepest: true,
-          }),
-      },
+      commandReads(async () =>
+        succeed({
+          attendance: 'unattended',
+          humanInteraction: false,
+          child: false,
+          deepest: true,
+        }),
+      ),
       { principal: 'p', tenant: 't', session: 's' } as never,
       definition as ToolDefinition,
       command,

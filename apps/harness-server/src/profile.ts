@@ -58,10 +58,12 @@ const serveManifests: ReadonlyMap<RowId, RowManifest> = new Map(
   ]),
 )
 
-export const serveVisibility: Visibility = new Map(
-  trustedScopes.map(scope => [scope.row, [...scope.names]]),
-)
+export const serveVisibility: Visibility = new Map([
+  ...trustedScopes.map(scope => [scope.row, [...scope.names]] as const),
+  ...officialVisibility(),
+])
 
+import { officialVisibility } from './official-declared.ts'
 import { RELEASE_ALLOWLIST } from './release-plugins.ts'
 
 export function serveProfile(

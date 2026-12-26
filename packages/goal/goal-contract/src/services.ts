@@ -1,5 +1,6 @@
 import type { CriterionId, ExitId } from './body.ts'
 import type { JudgeModel } from './judge/material.ts'
+import type { GoalLineId } from './line.ts'
 import type { CardBase, CardRefusal, GoalRecord } from './record.ts'
 import type { Refusal } from './transition.ts'
 import type { BodyIssue } from './validate.ts'
@@ -110,6 +111,23 @@ export interface GoalChecking {
   compacted(caller: GoalCaller, session: string): Promise<Outcome<string | null, GoalRefusal>>
   /** What the agent is told as a round begins: the goal in progress, when this is the first round of a session that took the work over. */
   begun(caller: GoalCaller, session: string): Promise<Outcome<string | null, GoalRefusal>>
+}
+
+export type GoalStandings = Readonly<{
+  drives: readonly GoalLineId[]
+  examiners: readonly string[]
+}>
+
+export type WorkWithGoals = Readonly<{ examines: boolean; has: boolean }>
+
+export interface GoalStanding {
+  of(
+    tenant: string,
+    line: string,
+  ): Promise<Readonly<{ kind: 'read'; value: WorkWithGoals }> | Readonly<{ kind: 'unavailable' }>>
+  standings(
+    tenant: string,
+  ): Promise<Readonly<{ kind: 'read'; value: GoalStandings }> | Readonly<{ kind: 'unavailable' }>>
 }
 
 export interface GoalReconciling {

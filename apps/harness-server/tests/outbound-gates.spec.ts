@@ -6,7 +6,6 @@ import type { RequestJournal } from '@omne-harness/session-access'
 import type { StorageSyncResult } from '@omne-harness/sql-contract'
 import { StorageSyncService } from '@omne-harness/sql-contract/cordis'
 import { OutboundRefused, outboundGateOf, scopeOfTenant } from '../src/outbound-gate.ts'
-import { afterGate, type Runner } from '../src/rows/goal-session/rerun.ts'
 import { removingOnDisk } from '../src/rows/media-storage-local/index.ts'
 import { leavingOnDisk } from '../src/rows/session-access/index.ts'
 import { deriveTransactionDomain } from '../src/rows/session-storage/directory.ts'
@@ -135,23 +134,6 @@ describe('what is written outside storage on the strength of a commit waits for 
 })
 
 describe('an effect a row starts itself waits for the gate', () => {
-  it('a goal command runs only after the gate, and does not run when it refuses', async () => {
-    const ran: string[] = []
-    const runner: Runner = command => (ran.push(command), Promise.resolve({ exit: 0, tail: '' }))
-    const held = gate()
-    const gated = afterGate(runner, held.pass)
-    const first = gated('true', { cwd: '/', timeoutMs: 1 })
-    await turn()
-    expect(ran).toEqual([])
-    held.open()
-    expect(await first).toEqual({ exit: 0, tail: '' })
-    const second = gated('false', { cwd: '/', timeoutMs: 1 })
-    await turn()
-    held.refuse()
-    expect((await second).exit).toBeNull()
-    expect(ran).toEqual(['true'])
-  })
-
   it('the web port of plugins sends nothing when the gate refuses', async () => {
     const port = webPort({} as never, () => Promise.reject(new Error('not on disk')))({} as never)
     const refused = { outcome: 'unavailable', reason: 'storage-not-on-disk' }

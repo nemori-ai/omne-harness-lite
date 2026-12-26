@@ -101,10 +101,10 @@ export declare const browserBlockSchema: Readonly<{
         version: 1;
         vendor: string;
         validate: (value: unknown) => {
-            value?: never;
             issues: {
                 message: string;
             }[];
+            value?: never;
         } | {
             issues?: never;
             value: BrowserBlockValue;
@@ -119,10 +119,10 @@ export declare const executionBrowserBlock: Readonly<{
             version: 1;
             vendor: string;
             validate: (value: unknown) => {
-                value?: never;
                 issues: {
                     message: string;
                 }[];
+                value?: never;
             } | {
                 issues?: never;
                 value: BrowserBlockValue;
@@ -147,10 +147,10 @@ export declare const executionBrowserBindings: readonly Readonly<{
                 version: 1;
                 vendor: string;
                 validate: (value: unknown) => {
-                    value?: never;
                     issues: {
                         message: string;
                     }[];
+                    value?: never;
                 } | {
                     issues?: never;
                     value: BrowserBlockValue;

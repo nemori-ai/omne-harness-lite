@@ -147,6 +147,36 @@
 
 发行缺省里的占用上限登记在 `apps/harness-server/src/local/held-limits.json`，一个字段一条，写明上面四件事与守它的用例；由别的数算出的写推出关系，专卡在修的写卡号与卡关闭时这条登记怎样处理。名字像占用上限而实际不是的，也登记，写明理由。`pnpm run lint:rules` 的 `held-limits-registered` 核登记全不全、点名的代码位置与用例在不在；它不证明每条路径都归还，那由点名的用例证明。成员代码里没有进发行配置的上限，由各成员的规格按本节写明。
 
+### 进程替工作持有的东西
+
+进程活得比它做的任何一件工作都久。它替一件工作留下的每一样，例如登记表里的一条、信号上的一个监听、一个定时器、一个循环，没有还掉就留到重启。留在进程里的条数等于进来的速率乘以一条待多久（利特尔法则），所以一条待多久没有上界，总数就没有上界，每条再小也一样。
+
+往活得比工作久的地方放一样东西之前，先分清它是哪一种：
+
+| 种 | 例 | 怎样走 |
+| --- | --- | --- |
+| 替一件工作持有的 | 一次调用的绑定、备好的执行环境、流的读者 | 工作收场、再没有人会问它时，由推进它的那一段归还 |
+| 省一次重算的 | 会话的工作副本、读过的正文、来源集合 | 有上限，超出时挤掉最久没用的；正在用的不挤；挤掉的能从拥有者那里重建 |
+| 进程自己的 | 插件的登记 | 条数由装配定，不随工作涨 |
+
+替工作持有的，守下面七条：
+
+1. **有进就有出。** 写下放进去的那一行时，同时写下哪件事发生后由谁拿出来。
+2. **归还的条件用收场之后还成立的事实判。** 不用收场那一步自己会抹掉的痕迹，例如「列着一个已经结束的执行」。
+3. **收场告知持有它的那一份。** 一个进程里一张登记表只造一份。
+4. **键是不变的身份。** 不用每次新造的对象作键，那样去重次次认不出来。
+5. **还就全还。** 要留着答重复询问的，只留答得出的那几个字段。闭包会拽住外层的全部变量，长寿的地方不放在大函数里就地写的闭包。
+6. **等完就摘。** 在活得更久的信号上等，等到了、中止了、抛出了都把监听摘下来；短的等待不与活得更久的承诺反复赛跑，每赛一次就在那个承诺上多留一份结果。读流的人离开也算等完，里层的循环要跟着收。用 `time-source` 的 `sleep`、`waitUntil`、`unlessAborted`，不各写一份。
+7. **不早还。** 执行还活着、结果还没确认、来源还可能断，都不还。
+
+省重算的，上限要大过同时在干活的工作数。许多会话一起推进时，上限小于这个数，每一步都会把别人马上要用的挤掉再重算，内存省下来，速度掉下去。
+
+守着这几条的有三道：
+
+- 结构的模型在[持有与归还](verification/holding/formal-mapping.md)，每一种漏法各有一份改坏的配置。
+- `pnpm run lint:rules` 的 `long-wait-comes-off` 报出没有摘的监听，与同外面的承诺赛跑的等待。
+- 发行应用的一条真进程用例让许多会话各做完一件事，按创建它的函数数工作进程还持有多少，每多一个会话就多留下、又没登记的，用例变红（见[发行应用规格](../../apps/harness-server/SPEC.md#实验装配)）。
+
 ## 时间、顺序与版本
 
 时间点、持续时长、业务期限和计划时间分别建模。对外表示声明单位、精度、时区及允许范围，跨表示转换检查溢出和精度损失。公共时间值由共享契约维护，业务拥有者继续决定到期边界、时间来源及异常时的行为。
@@ -425,7 +455,7 @@ Web 搜索配置的定义点 `web.search-configurations` 与适配器的实现�
 
 会话的受理前处理 `session.before-intake` 放一列有次序的处理件，现在由媒体领域放一项。解析器 `session.utterance-resolver` 只放一项，由命令领域放，官方的一项带锁。两个点都开着，读者按发问的租户读；没有列进表里，规则归[会话的规格](../../packages/session/SPEC.md)与[命令的规格](../../packages/slash-command/SPEC.md#解析受理的解析一步)。
 
-服务端各领域另有这些点，都没有列进表里，规则归各自的规格：开着的有工作区的内容约定 `workspace.conventions`、会话的点名来源 `session.mention-sources`、会话贡献块 `session.context-blocks`（十一问的答案归[它的规格](../../packages/session/docs/specs/contributed-blocks.md)）、媒体的转换引擎 `media.engines`、日程的程序 `schedule.programs`、Loop 拓展件的内建实现 `loop-extension.builtins`、通话的输入来源 `live.intake-sources`，读者按发问的租户读，整个部署的一项带锁；关着的有字节存储 `media.stores`（`one-per-process`），用量来源 `usage.sources`、执行环境的提供者 `execution.providers` 与设施 `execution.facilities`、系统拓展 `harness.system-extensions`、工具等待的决定路由 `tool.decision-routes`（`judges-or-records`），工作区的管理类型 `workspace.types`、备着而没装的 Plugin `plugin.stock`、日程的执行方 `schedule.executors` 与成果承接者 `schedule.carriers`（`grants-itself`）。
+服务端各领域另有这些点，都没有列进表里，规则归各自的规格：开着的有工作区的内容约定 `workspace.conventions`、会话的点名来源 `session.mention-sources`、会话贡献块 `session.context-blocks`（十一问的答案归[它的规格](../../packages/session/docs/specs/contributed-blocks.md)）、媒体的转换引擎 `media.engines`、日程的程序 `schedule.programs`、Loop 拓展件的内建实现 `loop-extension.builtins`、通话的输入来源 `live.intake-sources`、命令能不能用的条件 `harness.command-conditions`（规则归[应用的规格](../../apps/harness-server/SPEC.md)），读者按发问的租户读，整个部署的一项带锁；关着的有字节存储 `media.stores`（`one-per-process`），用量来源 `usage.sources`、执行环境的提供者 `execution.providers` 与设施 `execution.facilities`、系统拓展 `harness.system-extensions`、工具等待的决定路由 `tool.decision-routes`（`judges-or-records`），工作区的管理类型 `workspace.types`、备着而没装的 Plugin `plugin.stock`、日程的执行方 `schedule.executors`、成果承接者 `schedule.carriers` 与给工作设目的的一方 `schedule.aims`（`grants-itself`）。
 
 ## 交接的共同契约
 
@@ -499,7 +529,7 @@ Web 搜索配置的定义点 `web.search-configurations` 与适配器的实现�
 - **DP-03 异步状态不可混同。** 已提交、运行、空闲、完成和结果可归属是不同的状态。等待与结果归属有明确的观察范围。
 - **DP-04 释放以可观察的终态为准。** abort、kill 或 unregister 只是停止请求。释放契约写明返回时哪些子任务、监听器、定时器、文件和服务已经停止。先关闭新入口，再处理在途的工作。
 - **DP-05 回调故障有边界地隔离。** 独立观察者（listener、hook、disposer）的失败不吞掉，也不让调度跳过后面的观察者或留下半清理的状态。校验、授权和命令回调按契约必须失败的，不套用「捕获后继续」。
-- **DP-06 所有权可追踪。** 每个注册、监听、任务、effect、临时资源和外部句柄，都说得出创建者、释放责任和失效时机。Promise 要等待、返回或显式托管，`void` 不代替拒绝处理。持续服务的路径不阻塞事件循环。
+- **DP-06 所有权可追踪。** 每个注册、监听、任务、effect、临时资源和外部句柄，都说得出创建者、释放责任和失效时机，怎样归还见[进程替工作持有的东西](#进程替工作持有的东西)。Promise 要等待、返回或显式托管，`void` 不代替拒绝处理。持续服务的路径不阻塞事件循环。
 - **DP-07 外部输出不声称可逆。** 网络发送、模型调用、已提交的写入和单调分配，不因为有 disposer 就能回滚。恢复、补偿、幂等和撤销分别核对。
 - **DP-08 不把环境交给不可信的执行。** 子进程、插件和工具只拿到明确授权的环境变量、凭据、目录和能力。临时文件用私有目录、不可预测的名字和严格的权限。动态加载不是安全边界。
 - **DP-09 失败阻止假状态提交。** 组合、重载和依赖刷新只提交完整的新状态，或按契约报告失败。不普遍承诺旧的运行态可以恢复。

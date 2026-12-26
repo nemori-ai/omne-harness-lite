@@ -17,4 +17,3 @@ export {
   type Examiner,
   type JudgeSetting,
 } from './judge-setting.ts'
-export { OFFICIAL_AGENTS } from './official-agents.ts'

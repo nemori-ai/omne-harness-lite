@@ -20,13 +20,13 @@ import { COST_LOOKUP_OWNER } from '@omne-harness/model-host-local'
 import type { ModelCommandsEvidence, ModelInitialExecution } from '@omne-harness/model/commands'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { DEFAULT_COMPACTION_CONSUMER } from '@omne-harness/context-compaction'
-import { GOAL_DECISIONS_CONSUMER, verifyDecisionHandoff } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER, verifyModelsHandoff } from '@omne-harness/model-tools'
 import { BROWSER_DECISIONS_CONSUMER, verifyRerankHandoff } from '@omne-harness/browser-decisions'
 import {
   TRANSCRIPTION_CONSUMER,
   verifyTranscriptionHandoff,
 } from '@omne-harness/media-engine-transcribe'
+import { officialModelConsumers } from '../official-declared.ts'
 import type { CompactionModelEvidence } from './compaction-evidence.ts'
 
 export type EvidenceSources = Readonly<{
@@ -67,15 +67,16 @@ export function createModelEvidence(
         sources.compaction?.()?.verify(given) ??
         unavailable('compaction-evidence', 'provider-not-attached')
       )
-    if (given.consumer.owner === GOAL_DECISIONS_CONSUMER) {
-      const proof = verifyDecisionHandoff(given)
-      return proof === null
-        ? fail<ModelFailure>({
-            kind: 'handoff-invalid',
-            reason: 'not the proof of this decision call',
-          })
-        : succeed(proof)
-    }
+    const official = officialModelConsumers().find(({ owner }) => owner === given.consumer.owner)
+    if (official !== undefined)
+      return official.verify(given).then(proof =>
+        proof === null
+          ? fail<ModelFailure>({
+              kind: 'handoff-invalid',
+              reason: `not the proof of this call of ${official.owner}`,
+            })
+          : succeed(proof),
+      )
     if (given.consumer.owner === BROWSER_DECISIONS_CONSUMER) {
       const proof = verifyRerankHandoff(given)
       return proof === null

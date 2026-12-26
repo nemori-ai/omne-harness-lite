@@ -190,7 +190,7 @@ describe('R9 release tree, in process: the principal that reaches the Session fa
     expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
     expect(run.of('startup-result')[0]).toMatchObject({
       accepting: true,
-      implementations: { real: 153, 'contract-double': 0, 's0-double': 1 },
+      implementations: { real: 147, 'contract-double': 0, 's0-double': 1 },
     })
     const LET_THROUGH = { access: 'allowed', subject: { kind: 'member', actor: 'server-entry' } }
     const of = (kind: string) => value.entries.filter(entry => entry.kind === kind)

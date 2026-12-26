@@ -16,7 +16,7 @@ import {
   type BrowserKeepingPort,
 } from '@omne-harness/browser-tools'
 import { invocationSourceIdentities } from '@omne-harness/tool-host-local'
-import { sessionInteractionOf } from '../../entry/session-interaction.ts'
+import { sessionCommandReadsOf } from '../../entry/session-interaction.ts'
 import { hostBrowserSeat } from './browser.ts'
 import { rememberedAtOf, rememberedSecrets, type RememberedSecrets } from './remembered-secrets.ts'
 import { settingsSecretCustodyKey } from '../secret-custody/index.ts'
@@ -94,7 +94,7 @@ function keepingOf(ctx: Context, call: ReleaseCall): BrowserKeepingPort {
       ),
       forms: formSecretOf(toolHitlHolder(ctx), call.tenant),
       owners: toolHitlHolder(ctx).scopeOwners(),
-      interaction: sessionInteractionOf(ctx, publishedViewReadsOf),
+      commands: sessionCommandReadsOf(ctx, publishedViewReadsOf),
     })
   return {
     remembered: origin => answered(() => now().remembered(origin), 'unavailable' as const),

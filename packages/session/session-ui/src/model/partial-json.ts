@@ -69,8 +69,8 @@ function listAt(text: string, from: number): Read {
 }
 
 function mapAt(text: string, from: number): Read {
-  const fields: Record<string, Plain> = {}
-  const cut = (): Read => ({ value: fields, at: text.length, whole: false })
+  const fields: [string, Plain][] = []
+  const cut = (): Read => ({ value: Object.fromEntries(fields), at: text.length, whole: false })
   let at = past(text, from + 1)
   while (at < text.length && text[at] !== '}') {
     if (text[at] !== '"') return cut()
@@ -78,12 +78,12 @@ function mapAt(text: string, from: number): Read {
     at = past(text, name.at)
     if (!name.whole || text[at] !== ':') return cut()
     const field = valueAt(text, past(text, at + 1))
-    if (field.value !== undefined) fields[name.value as string] = field.value
+    if (field.value !== undefined) fields.push([name.value as string, field.value])
     if (!field.whole) return cut()
     at = past(text, field.at)
     if (text[at] === ',') at = past(text, at + 1)
   }
-  return { value: fields, at: at + 1, whole: at < text.length }
+  return { value: Object.fromEntries(fields), at: at + 1, whole: at < text.length }
 }
 
 function valueAt(text: string, at: number): Read {

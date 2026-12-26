@@ -421,7 +421,6 @@ describe('the startup snapshot', () => {
       '@omne-harness/interface-tools',
       '@omne-harness/session-tools',
       '@omne-harness/dispatch-tools',
-      '@omne-harness/goal-tools',
       '@omne-harness/workspace-tools',
       '@omne-harness/plugin-tools',
       '@omne-harness/assets-tools',
@@ -431,6 +430,7 @@ describe('the startup snapshot', () => {
       '@omne-harness/computer-tools',
       '@omne-harness/model-tools',
       '@omne-harness/usage-tools',
+      '@omne-harness/goal-tools',
     ])
   })
 

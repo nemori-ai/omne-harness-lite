@@ -30,8 +30,11 @@
     "@omne-harness/assets-cordis-contract": "workspace:*",
     "@omne-harness/dynamis": "workspace:*",
     "@omne-harness/dynamis-cordis": "workspace:*",
+    "@omne-harness/model-contract": "workspace:*",
     "@omne-harness/plugin-host-local": "workspace:*",
-    "@omne-harness/plugin-protocol": "workspace:*"
+    "@omne-harness/plugin-protocol": "workspace:*",
+    "@omne-harness/sql-contract": "workspace:*",
+    "@omne-harness/tool-contract": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "catalog:",

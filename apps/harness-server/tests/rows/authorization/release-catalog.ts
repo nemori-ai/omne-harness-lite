@@ -83,6 +83,7 @@ function definitionOf(release: Trusted, entry: ToolReleaseManifest['entries'][nu
   const module = release.modules[entry.module.export as keyof Trusted['modules']]
   const construction = constructionTree(CONSTRUCTION[entry.asset.name])
   if (construction === undefined) throw new Error(`${entry.asset.name}: construction`)
+  if (module === undefined) throw new Error(`${entry.asset.name}: module`)
   const created = module.createAuthor(construction)
   if ('failure' in created) throw new Error(`${entry.asset.name}: ${created.failure.field}`)
   const judged = judgeToolDefinition(deriveDefinition(governanceOf(entry), created.ok.facts))

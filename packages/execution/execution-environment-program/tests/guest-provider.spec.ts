@@ -55,3 +55,14 @@ describe('the threads of the guest modules', () => {
     ).toEqual({ kind: 'closed' })
   })
 })
+
+it('a value a guest gives out keeps a member named __proto__, and a member left undefined stays out', async () => {
+  const modules = await createGuestModules()
+  const text = '{"__proto__":{"a":1},"b":2}'
+  const source = `export const kept = JSON.parse(${JSON.stringify(text)})\nexport const less = { a: undefined, b: 1 }`
+  const told = await modules.load('t1', unit(source))
+  await modules.close()
+  if (told.kind !== 'loaded') throw new Error(told.kind)
+  expect(JSON.stringify(told.exports['kept'])).toBe(text)
+  expect(JSON.stringify(told.exports['less'])).toBe('{"b":1}')
+})

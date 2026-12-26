@@ -17,18 +17,24 @@ import type {
   ScheduleWork,
 } from '@omne-harness/schedule-contract'
 import {
+  SCHEDULE_AIMS_POINT,
+  ScheduleAimsService,
   ScheduleCarriersService,
   ScheduleExecutorsService,
   ScheduleProgramsService,
   scheduleFeaturesOn,
 } from '@omne-harness/schedule-cordis-contract/cordis'
 import { createProgramExecutor } from '@omne-harness/schedule-local'
+import { listingOf } from '../../entry/official-listing.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 
 export type Carriers = Readonly<{
   programs: ScheduleProgramsService
   executors: ScheduleExecutorsService
   results: ScheduleCarriersService
+  aims: ScheduleAimsService
+  /** Whether this deployment lists somebody who gives work its aim, up or not. */
+  aimsListed(): boolean
 }>
 
 /** The scope the programs of a Job are read in: the layer of the tenant the Job belongs to. */
@@ -57,12 +63,14 @@ export function featureSource(ctx: Context): ScheduleFeatureSource {
   }
 }
 
-/** The three registration points, each provided on the row's context. */
+/** The registration points, each provided on the row's context. */
 export function createCarriers(ctx: Context): Carriers {
   return {
     programs: new ScheduleProgramsService(ctx, scheduleTenantScope),
     executors: new ScheduleExecutorsService(ctx),
     results: new ScheduleCarriersService(ctx),
+    aims: new ScheduleAimsService(ctx),
+    aimsListed: () => listingOf(ctx).keysAt(SCHEDULE_AIMS_POINT).includes(''),
   }
 }
 
@@ -91,19 +99,20 @@ export function programExecutorOf(carriers: Carriers): ScheduleJobExecutor {
 
 function present(carriers: Carriers, need: ScheduleCarrierNeed, tenant: string | null): boolean {
   if (need.kind === 'executor') return carriers.executors.get(need.ref) !== undefined
+  if (need.kind === 'aims') return carriers.aims.get() !== undefined
   if (need.kind === 'program') return carriers.programs.get(need.ref, tenant) !== undefined
   return carriers.results.has(need)
 }
 
-/** The carriers a purpose of this tenant selects that are not registered now, by name; null reads the deployment's programs. */
+/** The carriers a purpose of this tenant selects that are not registered now, by name; a null tenant reads the deployment's programs. Null while one the deployment lists is not up: whether it is missing is not known. */
 export function missingCarriers(
   carriers: Carriers,
   purpose: SchedulePurpose,
   tenant: string | null,
-): readonly string[] {
-  return carriersOf(purpose)
-    .filter(need => !present(carriers, need, tenant))
-    .map(needText)
+): readonly string[] | null {
+  const missing = carriersOf(purpose).filter(need => !present(carriers, need, tenant))
+  if (carriers.aimsListed() && missing.some(({ kind }) => kind === 'aims')) return null
+  return missing.map(needText)
 }
 
 export function executorOf(

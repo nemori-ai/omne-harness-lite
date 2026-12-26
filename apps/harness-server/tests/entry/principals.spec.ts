@@ -33,6 +33,7 @@ import {
   sessionWorkIssuerOf,
   verifierOf,
 } from '../../src/entry/principals.ts'
+import { officialGrants } from '../../src/official-declared.ts'
 import { fixtureEnv, fixtureTenant, got, heldValues, principalOf } from './support.ts'
 
 const TRUSTED = [principalIssuerKey]
@@ -187,7 +188,9 @@ describe('system principals against the release action matrix (验收 2)', () =>
       [TENANT_DOMAIN_SCANNER_COMPONENT]: systemOf(issuer, TENANT_DOMAIN_SCANNER_COMPONENT),
       [ENTRY_COMPONENTS.sessionMaintainer]: maintainer,
       [ENTRY_COMPONENTS.dispatch]: systemOf(issuer, ENTRY_COMPONENTS.dispatch),
-      [ENTRY_COMPONENTS.goal]: systemOf(issuer, ENTRY_COMPONENTS.goal),
+      ...Object.fromEntries(
+        Object.keys(officialGrants()).map(component => [component, systemOf(issuer, component)]),
+      ),
       [ENTRY_COMPONENTS.schedule]: systemOf(issuer, ENTRY_COMPONENTS.schedule),
       [ENTRY_COMPONENTS.drb]: systemOf(issuer, ENTRY_COMPONENTS.drb),
       [ENTRY_COMPONENTS.browser]: systemOf(issuer, ENTRY_COMPONENTS.browser),
@@ -273,7 +276,6 @@ describe('system principals against the release action matrix (验收 2)', () =>
       'computer',
       'dispatch',
       'drb',
-      'goal',
       'governanceDirectoryPrincipals',
       'governanceInstallationPrincipals',
       'live',

@@ -471,3 +471,18 @@ describe('the login state a tenant’s sessions share, in the secret custody', (
     ])
   })
 })
+
+it('gives back a page storage whole, a key named __proto__ too, and none that holds more than text', async () => {
+  const custody = vault()
+  const kept = keptTenantIdentity(
+    () => custody,
+    alice,
+    () => undefined,
+  )
+  const text = '{"__proto__":"x","a":"b"}'
+  await kept.putStorage('https://a.test', JSON.parse(text) as Record<string, string>)
+  seed(custody, storageKey('https://b.test'), '{"a":1}')
+  const read = (await kept.loadStorage()) as Map<string, unknown>
+  expect(JSON.stringify(read.get('https://a.test'))).toBe(text)
+  expect(read.has('https://b.test')).toBe(false)
+})

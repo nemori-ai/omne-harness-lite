@@ -32,6 +32,7 @@ const tenant = fixtureTenant('a')
 const scope = { ref: 'scope-1' } as ScopeRef
 const session = 'ses-1' as never
 const work = {
+  creation: {} as never,
   residents: [],
   contextScopes: [
     { generation: '1', scope: 'scope-1', operation: 'op-1' as SessionOperationId, ended: null },

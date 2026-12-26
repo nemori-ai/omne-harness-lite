@@ -18,8 +18,6 @@ type StatementTally = {
 }
 export type CommandBytes = Readonly<{ participant: string; bytes: number }>
 
-const SEPARATOR = '\u0000'
-
 const commitSlot = (result: CommitResultV2): keyof Omit<CommitTally, 'bytes'> => {
   switch (result.kind) {
     case 'committed':
@@ -43,47 +41,115 @@ function slotOf<T>(slots: Map<string, T>, key: string, empty: () => T): T {
   return made
 }
 
-const byKey = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number =>
+/** How many domains have rows of their own: the ones used longest ago are added up under `EARLIER`. */
+export const DOMAINS_APART = 512
+export const EARLIER = '(earlier domains)'
+
+type DomainTally = {
+  commits: CommitTally | null
+  queries: QueryTally | null
+  readonly reads: Map<string, ReadTally>
+  readonly participants: Map<string, ParticipantTally>
+  readonly statements: Map<string, Map<string, StatementTally>>
+}
+
+const noReads = (): ReadTally => ({ read: 0, unavailable: 0, cancelled: 0, kept: 0 })
+const noParticipants = (): ParticipantTally => ({ committed: 0, operations: 0, bytes: 0 })
+const noQueries = (): QueryTally => ({ answered: 0, unknown: 0 })
+const noCommits = (): CommitTally => ({
+  committed: 0,
+  operations: 0,
+  recalled: 0,
+  rolledBack: 0,
+  unknown: 0,
+  conflicted: 0,
+  rejected: 0,
+  bytes: 0,
+})
+const noStatements = (domain: string, owner: string, sql: string): StatementTally => ({
+  domain,
+  owner,
+  sql,
+  executed: 0,
+  micros: 0,
+  rows: 0,
+  changes: 0,
+  fullscanSteps: 0,
+  vmSteps: 0,
+  writtenBytes: 0,
+  plan: [],
+})
+
+function add<T extends object>(to: T, from: Partial<T>): void {
+  for (const [name, count] of Object.entries(from))
+    if (typeof count === 'number') (to as Record<string, number>)[name]! += count
+}
+
+const noTallies = (): DomainTally => ({
+  commits: null,
+  queries: null,
+  reads: new Map(),
+  participants: new Map(),
+  statements: new Map(),
+})
+
+function addStatement(
+  to: DomainTally,
+  domain: string,
+  { owner, sql, ...counts }: Omit<StatementDelta, 'plan'>,
+  plan: readonly string[] | null,
+): void {
+  const owned = slotOf(to.statements, owner, () => new Map())
+  const tally = slotOf(owned, sql, () => noStatements(domain, owner, sql))
+  add(tally, counts)
+  if (plan !== null && tally.plan.length === 0) tally.plan = plan
+}
+
+function addAll<T extends object>(
+  to: Map<string, T>,
+  from: ReadonlyMap<string, T>,
+  empty: () => T,
+): void {
+  for (const [key, tally] of from) add(slotOf(to, key, empty), tally)
+}
+
+function addDomain(to: DomainTally, from: DomainTally): void {
+  if (from.commits !== null) add((to.commits ??= noCommits()), from.commits)
+  if (from.queries !== null) add((to.queries ??= noQueries()), from.queries)
+  addAll(to.reads, from.reads, noReads)
+  addAll(to.participants, from.participants, noParticipants)
+  for (const statements of from.statements.values())
+    for (const tally of statements.values()) addStatement(to, EARLIER, tally, tally.plan)
+}
+
+const byName = ([a]: readonly [string, unknown], [b]: readonly [string, unknown]): number =>
   a < b ? -1 : 1
 
 /** What the provider counted at its own port since it was created: only ever growing, read by taking a copy. */
 export class Readings {
-  readonly #reads = new Map<string, ReadTally>()
-  readonly #commits = new Map<string, CommitTally>()
-  readonly #participants = new Map<string, ParticipantTally>()
-  readonly #queries = new Map<string, QueryTally>()
-  readonly #statements = new Map<string, StatementTally>()
+  /** The one used last comes last. */
+  readonly #domains = new Map<string, DomainTally>()
+  #earlier: DomainTally | null = null
+
+  #of(domain: string): DomainTally {
+    const tally = this.#domains.get(domain) ?? noTallies()
+    this.#domains.delete(domain)
+    this.#domains.set(domain, tally)
+    if (this.#domains.size > DOMAINS_APART) this.#foldOldest()
+    return tally
+  }
+
+  #foldOldest(): void {
+    for (const [domain, tally] of this.#domains) {
+      this.#domains.delete(domain)
+      addDomain((this.#earlier ??= noTallies()), tally)
+      return
+    }
+  }
 
   /** `kept`: answered from what an earlier read of the domain answered, with no read of the store. */
   read(domain: string, handler: string, kind: ReadResult['kind'] | 'kept'): void {
-    const tally = slotOf(this.#reads, `${domain}${SEPARATOR}${handler}`, () => ({
-      read: 0,
-      unavailable: 0,
-      cancelled: 0,
-      kept: 0,
-    }))
-    tally[kind] += 1
-  }
-
-  #commitsOf(domain: string): CommitTally {
-    return slotOf(this.#commits, domain, () => ({
-      committed: 0,
-      operations: 0,
-      recalled: 0,
-      rolledBack: 0,
-      unknown: 0,
-      conflicted: 0,
-      rejected: 0,
-      bytes: 0,
-    }))
-  }
-
-  #participantOf(domain: string, participant: string): ParticipantTally {
-    return slotOf(this.#participants, `${domain}${SEPARATOR}${participant}`, () => ({
-      committed: 0,
-      operations: 0,
-      bytes: 0,
-    }))
+    slotOf(this.#of(domain).reads, handler, noReads)[kind] += 1
   }
 
   /** One operation was answered. `staged` says it joined a write set: the commit is counted when the set settles. */
@@ -94,7 +160,8 @@ export class Readings {
     result: CommitResultV2,
     staged: boolean = false,
   ): void {
-    const tally = this.#commitsOf(domain)
+    const of = this.#of(domain)
+    const tally = (of.commits ??= noCommits())
     const slot = commitSlot(result)
     if (slot !== 'committed') {
       tally[slot] += 1
@@ -104,7 +171,7 @@ export class Readings {
     tally.bytes += bytes
     if (!staged) tally.committed += 1
     for (const command of commands) {
-      const each = this.#participantOf(domain, command.participant)
+      const each = slotOf(of.participants, command.participant, noParticipants)
       each.operations += 1
       each.bytes += command.bytes
       if (!staged) each.committed += 1
@@ -114,65 +181,53 @@ export class Readings {
   /** A write set was committed: one commit of the domain and of each participant that ran in it. */
   settled(domain: string, participants: readonly string[], operations: number): void {
     if (operations === 0) return
-    this.#commitsOf(domain).committed += 1
-    for (const participant of participants) this.#participantOf(domain, participant).committed += 1
+    const of = this.#of(domain)
+    ;(of.commits ??= noCommits()).committed += 1
+    for (const participant of participants)
+      slotOf(of.participants, participant, noParticipants).committed += 1
   }
 
   statements(domain: string, deltas: readonly StatementDelta[]): void {
-    for (const { owner, sql, plan, ...delta } of deltas) {
-      const tally = slotOf(
-        this.#statements,
-        `${domain}${SEPARATOR}${owner}${SEPARATOR}${sql}`,
-        (): StatementTally => ({
-          domain,
-          owner,
-          sql,
-          executed: 0,
-          micros: 0,
-          rows: 0,
-          changes: 0,
-          fullscanSteps: 0,
-          vmSteps: 0,
-          writtenBytes: 0,
-          plan: [],
-        }),
-      )
-      tally.executed += delta.executed
-      tally.micros += delta.micros
-      tally.rows += delta.rows
-      tally.changes += delta.changes
-      tally.fullscanSteps += delta.fullscanSteps
-      tally.vmSteps += delta.vmSteps
-      tally.writtenBytes += delta.writtenBytes
-      if (plan !== null && tally.plan.length === 0) tally.plan = plan
-    }
+    for (const delta of deltas) addStatement(this.#of(domain), domain, delta, delta.plan)
   }
 
   query(domain: string, kind: QueryResultV2['kind']): void {
-    const tally = slotOf(this.#queries, domain, () => ({ answered: 0, unknown: 0 }))
+    const tally = (this.#of(domain).queries ??= noQueries())
     tally[kind === 'unknown' ? 'unknown' : 'answered'] += 1
   }
 
   snapshot(): Omit<StorageReadings, 'syncs'> {
-    const pair = (key: string): readonly [string, string] => {
-      const at = key.indexOf(SEPARATOR)
-      return [key.slice(0, at), key.slice(at + 1)]
-    }
+    const domains: (readonly [string, DomainTally])[] = [...this.#domains]
+    if (this.#earlier !== null) domains.push([EARLIER, this.#earlier])
+    domains.sort(byName)
+    const statements = domains.flatMap(([, { statements: owners }]) =>
+      [...owners]
+        .sort(byName)
+        .flatMap(([, owned]) => [...owned].sort(byName).map(([, tally]) => ({ ...tally }))),
+    )
     return {
-      reads: [...this.#reads].sort(byKey).map(([key, tally]): StorageReadCount => {
-        const [domain, handler] = pair(key)
-        const { kept, ...counted } = tally
-        return { domain, handler, ...counted, ...(kept === 0 ? {} : { kept }) }
-      }),
-      commits: [...this.#commits].sort(byKey).map(([domain, tally]) => ({ domain, ...tally })),
-      participants: [...this.#participants].sort(byKey).map(([key, tally]) => {
-        const [domain, participant] = pair(key)
-        return { domain, participant, ...tally }
-      }),
-      queries: [...this.#queries].sort(byKey).map(([domain, tally]) => ({ domain, ...tally })),
-      ...(this.#statements.size === 0
-        ? {}
-        : { statements: [...this.#statements].sort(byKey).map(([, tally]) => ({ ...tally })) }),
+      reads: domains.flatMap(([domain, { reads }]) =>
+        [...reads].sort(byName).map(([handler, { kept, ...counted }]): StorageReadCount => ({
+          domain,
+          handler,
+          ...counted,
+          ...(kept === 0 ? {} : { kept }),
+        })),
+      ),
+      commits: domains.flatMap(([domain, { commits }]) =>
+        commits === null ? [] : [{ domain, ...commits }],
+      ),
+      participants: domains.flatMap(([domain, { participants }]) =>
+        [...participants].sort(byName).map(([participant, tally]) => ({
+          domain,
+          participant,
+          ...tally,
+        })),
+      ),
+      queries: domains.flatMap(([domain, { queries }]) =>
+        queries === null ? [] : [{ domain, ...queries }],
+      ),
+      ...(statements.length === 0 ? {} : { statements }),
     }
   }
 }

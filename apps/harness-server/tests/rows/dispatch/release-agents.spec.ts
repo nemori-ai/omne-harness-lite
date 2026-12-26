@@ -14,7 +14,7 @@ import {
   toolLedgerText,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { blockIn } from '../../support/reminder-blocks.ts'
+import { blockIn, hasBlock } from '../../support/reminder-blocks.ts'
 import {
   DISPATCHED,
   call,
@@ -247,7 +247,7 @@ describe('the Agents tool on the release tree', () => {
         const noPerson = 'no person can be asked for an answer in this session now'
         expect(closed).toContainEqual({ tool: 'Ask', command: 'ask', reason: noPerson })
         expect(closed.map(each => `${each.tool} ${each.command}`)).not.toContain('Agents report')
-        expect(blockIn(seen.child, 'goal.examining')).toMatchObject({ examining: false })
+        expect(hasBlock(seen.child, 'goal.examining')).toBe(false)
 
         // A person reads the conversation it started with through the command line, under its source.
         const read = [

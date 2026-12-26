@@ -282,7 +282,7 @@ function readParameters(
   )
 }
 
-function readShape(value: unknown, field: string): Outcome<ToolShape, ResidentKeyFailure> {
+export function readShape(value: unknown, field: string): Outcome<ToolShape, ResidentKeyFailure> {
   const kind = kindOf(value, field)
   if ('failure' in kind) return kind
   if (kind.ok === 'function') {

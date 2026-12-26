@@ -1,12 +1,12 @@
+import { createGoalAims } from '@omne-harness/goal-schedule'
 import { ScheduleWorkSchema, type ScheduleExecutorJob } from '@omne-harness/schedule-contract'
 import { createExistingSessionExecutor, type ExecutorCalls } from '@omne-harness/schedule-session'
 import type { SessionId } from '@omne-harness/session-contract'
-import { ownRound, standingOf, startInputOf } from '../../../src/rows/schedule-session/calls.ts'
+import { standingOf } from '../../../src/rows/schedule-session/calls.ts'
 import { AGENT, FILES, goalsOver, plain } from './goals.ts'
 import type { Domain, MakesDomain } from './play.ts'
 import { LEGAL, TENANT, type SessionWorld } from './sessions.ts'
 
-const SCHEDULE = { tenant: TENANT, subject: 'schedule' }
 const OWNER = { kind: 'tenant', tenantId: TENANT, ownerId: 'owner-1' } as const
 const UNAVAILABLE = { kind: 'unavailable' } as const
 
@@ -16,7 +16,12 @@ function callsOver({ lines }: SessionWorld, goals: Goals): ExecutorCalls {
   const stand = (session: string) =>
     lines.standing({ tenant: LEGAL, session: session as SessionId })
   const unused = async () => UNAVAILABLE
+  const aims = createGoalAims({
+    goals: () => goals,
+    rules: async () => ({ maxExaminations: 3, job: 'rerun' }),
+  })
   return {
+    principal: 'schedule',
     sessions: {
       definition: unused,
       selectable: unused,
@@ -34,29 +39,15 @@ function callsOver({ lines }: SessionWorld, goals: Goals): ExecutorCalls {
           request,
           urgency: urgency === 'forced' ? 'force' : 'graceful',
         }),
-      async opened({ session, request }) {
+      async roundGoing({ session }) {
         const at = await stand(session)
         if (at.kind !== 'work') return UNAVAILABLE
         const { run } = at.work
-        const start = startInputOf(LEGAL, at.session, request)
-        return { kind: 'read', value: run.kind === 'active' ? ownRound(run.initial, start) : null }
+        const value = run.kind === 'active' ? { session: at.session, inputs: run.initial } : null
+        return { kind: 'read', value }
       },
     },
-    goals: {
-      read: ({ session }) => goals.read(SCHEDULE, session),
-      set: ({ session, operation, by, draft }) =>
-        goals.write(SCHEDULE, {
-          session,
-          operation,
-          by,
-          proposal: { kind: 'set', draft },
-          words: null,
-          draftedBy: 'creator',
-        }),
-      command: ({ session, command }) =>
-        goals.command(SCHEDULE, { session, command: { kind: command } }),
-      rules: async () => ({ kind: 'read', value: { maxExaminations: 3, job: 'rerun' } }),
-    },
+    aims: () => aims,
   }
 }
 

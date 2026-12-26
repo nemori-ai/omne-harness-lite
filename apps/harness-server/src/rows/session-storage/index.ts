@@ -483,6 +483,7 @@ function storageOptionsOf(
       admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null,
     },
     ...(config.tenantBudget ? { budget: tenantBudgetOf(ctx, config) } : {}),
+    ...(config.warmSessions === undefined ? {} : { workCache: { sessions: config.warmSessions } }),
     // Without the service the commit has no time; it is never the wall clock of this process.
     clock: {
       sample: () =>

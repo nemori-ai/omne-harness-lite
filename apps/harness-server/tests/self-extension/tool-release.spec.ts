@@ -30,8 +30,8 @@ describe('a tool an agent wrote, on the release tree', () => {
         expect(said).toMatch(/tool wordcount\s+sha256:[0-9a-f]{64}\s+enabled/u)
         const placed = await ask([points('tree', { under: 'tool.tools' })])
         expect(placed).toMatch(/^\s+wordcount\n\s+tenant-assets#1\s+\[[^\]\n]*this tenant\]$/mu)
-        // The tools of the release are held as before, each by the deployment and by this tenant.
-        expect(placed.match(/governance#1\s+\[[^\]\n]*deployment\]/gu)).toHaveLength(
+        // The tools of the release are held as before, each by the deployment and by this tenant; an official Plugin puts its own.
+        expect(placed.match(/\S+#1\s+\[[^\]\n]*deployment\]/gu)).toHaveLength(
           RELEASE.entries.length,
         )
         expect(placed.match(/tenant-assets#1\s+\[[^\]\n]*this tenant\]/gu)).toHaveLength(

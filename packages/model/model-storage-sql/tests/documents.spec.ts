@@ -459,3 +459,15 @@ describe('the parse keeps the read consistent', () => {
     })
   })
 })
+
+it.each(['{"__proto__":{"a":1},"b":2}', '{"__proto__":1,"b":{"__proto__":null}}'])(
+  'keeps a member named __proto__ of a stored document, written and read back: %s',
+  text => {
+    const revision = JSON.parse(text) as never
+    const document = documentOf()
+    const read = ok(
+      parse(outputOf({ ...document, initiator: { ...document.initiator, revision } })),
+    )
+    expect(JSON.stringify(read.record?.document.initiator.revision)).toBe(text)
+  },
+)
