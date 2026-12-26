@@ -148,7 +148,8 @@ final class SeatWatch: @unchecked Sendable {
   /// When the person last went through the applications by the keyboard, or chose what they had searched for.
   private var (switched, sought) = (-Double.infinity, -Double.infinity)
   private var gaveBack = 0.0
-  private var unknown = (pid: pid_t(0), since: 0.0)
+  /// Whoever is in front that nobody acts in and that the person was not known to have gone to.
+  private var stranger = (pid: pid_t(0), since: 0.0)
   private var keyboard: pid_t?
   private var (copies, copiesSeen) = (0, 0)
   /// The windows a person has before them, as they were told of last, and when the front was looked at last.
@@ -287,11 +288,10 @@ final class SeatWatch: @unchecked Sendable {
   /// One that is in front and that nobody acts in: the person's, unless they did nothing that could have brought it.
   private func judged(_ front: pid_t, _ gone: Bool, _ now: Double) -> Stranger {
     if gone { return .persons }
-    guard let app = NSRunningApplication(processIdentifier: front) else {
-      // Known to the system in a moment, or never.
-      if front != unknown.pid { unknown = (front, now) }
-      return isRunning(front) && now - unknown.since < 0.3 ? .unknown : .persons
-    }
+    if front != stranger.pid { stranger = (front, now) }
+    let here = now - stranger.since
+    // Known to the system in a moment, or never.
+    guard let app = NSRunningApplication(processIdentifier: front) else { return isRunning(front) && here < 0.3 ? .unknown : .persons }
     let path = app.bundleURL?.resolvingSymlinksInPath()
     let born = app.launchDate.map { now + $0.timeIntervalSinceNow } ?? 0
     return lock.withLock {
@@ -299,7 +299,9 @@ final class SeatWatch: @unchecked Sendable {
       // A return may have chosen it, and one that the person started comes when it is ready.
       let started = now - born < 10 && (born < began || went.contains { (-0.3...1.5).contains(born - $0) })
       let chosen = now - (went.last ?? 0) < 1
-      return app.activationPolicy != .regular || chosen || started ? .persons : .brought
+      if app.activationPolicy != .regular || chosen || started { return .persons }
+      // That they pressed for it is told on another way, and may come a moment after it did.
+      return here < 0.05 ? .unknown : .brought
     }
   }
 
@@ -320,11 +322,12 @@ final class SeatWatch: @unchecked Sendable {
     let isStrange = lock.withLock {
       front != 0 && front != person && all[front] == nil && !opening.values.contains { $0.pid == front }
     }
-    let stranger = isStrange ? judged(front, wentTo(front), now) : nil
+    if !isStrange { stranger.pid = 0 }
+    let whose = isStrange ? judged(front, wentTo(front), now) : nil
     let (taken, back, isAgain) = lock.withLock {
       let isAgain = now - gaveBack < 0.3
       var taken = Taken()
-      comes(stranger, front, now, &taken)
+      comes(whose, front, now, &taken)
       for path in opening.keys { comes(path, front, order, wentTo, safe, now, &taken) }
       for target in all.keys { comes(target, front, order, wentTo(target), safe, now, &taken) }
       // What they copied cannot be given back unread, only told of.
@@ -342,8 +345,8 @@ final class SeatWatch: @unchecked Sendable {
       raises(back)
     }
   }
-  private func comes(_ stranger: Stranger?, _ front: pid_t, _ now: Double, _ taken: inout Taken) {
-    switch stranger {
+  private func comes(_ whose: Stranger?, _ front: pid_t, _ now: Double, _ taken: inout Taken) {
+    switch whose {
     case nil, .unknown: return
     case .opened(let path): opening[path]?.pid = front
     case .brought:

@@ -43,3 +43,30 @@ it(
     }
   },
 )
+
+it(
+  'lets the person go where they pressed to, also where it is heard after they are there',
+  { skip: !MAY_ADD_A_SCREEN, timeout: 120_000 },
+  async () => {
+    const program = trialProgram('fronted.swift')
+    const [agent, theirs] = [0, 1].map(() =>
+      spawn(program.executable, ['grabs'], { stdio: 'ignore' }),
+    )
+    const goes = (told: 'told' | 'untold') =>
+      JSON.parse(
+        program.said([String(agent!.pid), 'goes', String(theirs!.pid), told], {
+          front: true,
+          withinMs: 20_000,
+        }),
+      ) as unknown
+    try {
+      // One that has only just begun is theirs whatever they did.
+      await sleep(11_000)
+      expect(goes('told')).toEqual({ came: true, stayed: true, touched: 0 })
+      expect(goes('untold')).toEqual({ came: true, stayed: false, touched: 1 })
+    } finally {
+      for (const one of [agent, theirs]) one!.kill('SIGKILL')
+      program.ends()
+    }
+  },
+)

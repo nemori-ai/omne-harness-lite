@@ -18,6 +18,7 @@ import Carbon
       speck.orderFrontRegardless()
       return withExtendedLifetime(speck) { app.run() }
     }
+    if CommandLine.arguments[2] == "goes" { return goes(from: pid_t(CommandLine.arguments[1])!, to: pid_t(CommandLine.arguments[3])!, isTold: CommandLine.arguments[4] == "told") }
     let (agent, isGuarded, isPinyin) = (
       pid_t(CommandLine.arguments[1])!, CommandLine.arguments[2] == "guarded", CommandLine.arguments[3] == "pinyin"
     )
@@ -72,6 +73,33 @@ import Carbon
       }
     }.start()
     app.run()
+  }
+  /// Another application comes to the front just after a step in the one that is acted in. `isTold`: it is heard a moment
+  /// later that the person pressed for it.
+  static func goes(from agent: pid_t, to other: pid_t, isTold: Bool) {
+    let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 420, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
+    var touched = 0
+    let seat = SeatWatch(NSPasteboard(name: .init("fronted"))) { _ in touched += 1 }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+      window.makeKeyAndOrderFront(nil)
+      app.activate(ignoringOtherApps: true)
+    }
+    Thread {
+      usleep(2_500_000)
+      seat.begins("one", 1, on: agent)
+      usleep(100_000)
+      seat.acts(on: agent)
+      kill(other, SIGUSR1)
+      for _ in 0..<400 where frontPid() != other { usleep(500) }
+      let isThere = frontPid() == other
+      usleep(20_000)
+      if isTold { seat.personWent() }
+      usleep(500_000)
+      let said: [String: Any] = ["came": isThere, "stayed": frontPid() == other, "touched": touched]
+      print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
+      exit(0)
+    }.start()
+    withExtendedLifetime(window) { app.run() }
   }
   static let codes = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz", [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6] as [CGKeyCode]))
   /// Only while one of the two is in front: a key must never reach anything of whoever sits here.
