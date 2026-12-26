@@ -58,7 +58,10 @@ describe('declaring a directory', () => {
     expect(shop.text(SHARED)).toBe('{}')
   })
 
-  it('writes nothing when it is said already', async () => {
+  it('writes nothing when it is said already, in whichever file', async () => {
+    const mine = world({ [LOCAL]: FRESH })
+    expect(await declare(mine)).toEqual({ kind: 'declared', changed: false })
+    expect(mine.made).toEqual([])
     const shop = world({ [SHARED]: FRESH })
     expect(await declare(shop)).toEqual({ kind: 'declared', changed: false })
     expect(shop.made).toEqual([])

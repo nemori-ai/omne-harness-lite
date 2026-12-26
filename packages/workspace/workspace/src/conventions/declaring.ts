@@ -3,6 +3,7 @@ import {
   conventionsIn,
   isNotSettings,
   pathSegments,
+  readDeclarations,
   relativePath,
   withConvention,
   type ConventionName,
@@ -18,7 +19,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { rootOf, type Root } from '../instance-place.ts'
 import type { ConventionsDependencies } from './dependencies.ts'
-import { FILE_OF, readSettings } from './settings-files.ts'
+import { FILE_OF, readBothTexts, readSettings } from './settings-files.ts'
 
 type Declaring<P> = Readonly<{
   access: Access<P>
@@ -95,17 +96,23 @@ export function createDeclaring<P>({
     return wasWritten === true || (await isSaid(declaring)) === true ? DECLARED : NOT_KNOWN
   }
 
-  /** What is on this machine goes first: a shared declaration under another one there would do nothing. */
-  async function isOverridden({ root, path, asked }: Declaring<P>): Promise<boolean> {
-    if (asked.into === 'local') return false
-    const local = await readSettings(contents, root, 'local')
-    if (local.kind !== 'read' || local.text === null) return false
-    try {
-      const said = conventionsIn(local.text)
-      return said.has(path) && said.get(path) !== asked.convention
-    } catch {
-      return false
-    }
+  /** What the two files say together. What is on this machine goes first: a shared declaration under another one
+   * there would do nothing. */
+  async function saidAlready({
+    root,
+    path,
+    asked,
+  }: Declaring<P>): Promise<Declared | NotDeclared | NotReached | null> {
+    const read = await readBothTexts(contents, root)
+    if (read.kind !== 'texts') return read.kind === 'unreadable' ? not(read) : read
+    const { texts } = read
+    const said = readDeclarations(texts)
+    if (said.kind === 'unreadable') return not(said)
+    if (said.declared.some(each => each.path === path && each.convention === asked.convention))
+      return { kind: 'declared', changed: false }
+    const isUnderLocal =
+      asked.into === 'shared' && texts.local !== null && conventionsIn(texts.local).has(path)
+    return isUnderLocal ? not({ kind: 'overridden' }) : null
   }
 
   async function triedOf(
@@ -193,7 +200,8 @@ export function createDeclaring<P>({
   async function written(
     declaring: Declaring<P>,
   ): Promise<Exclude<Tried, { kind: 'met-another' }>> {
-    if (await isOverridden(declaring)) return not({ kind: 'overridden' })
+    const already = await saidAlready(declaring)
+    if (already !== null) return already
     for (const part of ROUNDS) {
       const tried = await round(declaring, part)
       if (tried.kind !== 'met-another') return tried
