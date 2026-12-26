@@ -116,13 +116,28 @@ export async function world({ permits, checks, ...over }: Over = {}) {
   const wanted: InstanceId[] = []
   const directory = join(base, 'copies')
   await mkdir(directory)
-  const copies = createGitCheckpoints({
+  const checkpoints = createGitCheckpoints({
     person: null,
     scratchDirectory: join(base, 'merging'),
     repositoriesDirectory: join(base, 'kept'),
     copiesDirectory: directory,
     namesLeftOut: ['.omne-held-*'],
   })
+  /** Directories that nothing can record now. */
+  const unreadable = new Set<string>()
+  const copies: typeof checkpoints = {
+    ...checkpoints,
+    checkpointsOf(workspace) {
+      const all = checkpoints.checkpointsOf(workspace)
+      return {
+        ...all,
+        record: async (asked, signal) =>
+          unreadable.has(asked.directory)
+            ? { kind: 'unavailable', reason: 'busy' }
+            : all.record(asked, signal),
+      }
+    },
+  }
   const deps: CopiesDependencies<string> = {
     authority,
     store,
@@ -208,6 +223,7 @@ export async function world({ permits, checks, ...over }: Over = {}) {
     terms,
     inUse,
     busy,
+    unreadable,
     found,
     wanted,
     deps,

@@ -102,6 +102,23 @@ it('names what keeps a line from being landed by the first copy that has somethi
   })
 })
 
+it('says of a copy that cannot be read why it stopped, or that nothing can be told, and never that nothing changed', () => {
+  const left = { unread: 'no-repository' } as never
+  const gone = { kind: 'source-gone', reason: 'absent' }
+  expect(landingNow([stands(OPEN, { left, why: gone })])).toMatchObject({
+    kind: 'stopped',
+    reason: 'the source is not there: absent',
+    parts: [{ left: null }],
+  })
+  const unknown = { kind: 'unknown', reason: 'the copy cannot be read: no-repository' }
+  expect(landingNow([stands(OPEN, { left })])).toMatchObject(unknown)
+  const closed = { kind: 'closed', keptUntilMs: 1 }
+  expect(landingNow([stands(closed, { left, why: { kind: 'discarded' } })])).toMatchObject({
+    kind: 'unknown',
+    reason: 'the copy was discarded',
+  })
+})
+
 it('names no more than ten files of a copy, and how many there are', () => {
   const many = files(...Array.from({ length: 30 }, (_, index) => `f${String(index)}`))
   const now = landingNow([stands(OPEN, { landed: many })])

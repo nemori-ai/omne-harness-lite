@@ -9,7 +9,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Taking } from '../copy-txn.ts'
-import { recordSide, type LandingDeps, type WithCopy } from './dependencies.ts'
+import { recordCopy, type LandingDeps, type WithCopy } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { givingBack } from './given-back.ts'
 import { asideSince } from './put-aside.ts'
@@ -54,9 +54,10 @@ export async function takeIn(
       await giveBack(file, answer.overwritten)
     if (answer.kind === 'cannot') left.set(file.path, answer.why)
     else if (answer.kind === 'no-room') left.set(file.path, 'file-system')
-    else if (answer.kind === 'gone') throw new Hindered('never', 'the copy is not there any more')
+    else if (answer.kind === 'gone')
+      throw new Hindered('never', 'the copy is not there any more', 'copy')
     else if (answer.kind === 'away' || answer.kind === 'unknown')
-      throw new Hindered('now', `${file.path} in the copy could not be written`)
+      throw new Hindered('now', `${file.path} could not be written`, 'copy')
     return answer.kind
   }
 
@@ -94,7 +95,7 @@ export async function takeIn(
 
   if (taking.sinceMs !== undefined) await giveBackUntold(taking.sinceMs)
   for (let tries = 1; ; tries += 1) {
-    const { checkpoint: now } = kept(await recordSide(landing, inCopy, line, taking.left))
+    const { checkpoint: now } = await recordCopy(landing, inCopy, line, taking.left)
     const target = await targetFrom(now)
     const files = (await between(checkpoints, now, target)).filter(({ path }) => !left.has(path))
     if (files.length === 0) break

@@ -278,6 +278,7 @@ describe('a report of work in copies (DP-17)', () => {
     [landing('landed'), 'failed'],
     [landing('sent-back'), 'failed'],
     [landing('open'), 'failed'],
+    [landing('unknown'), 'failed'],
   ])('ends with its run when that failed, unless %j', async (now, state) => {
     const w = isolated()
     const dispatch = await w.begun()

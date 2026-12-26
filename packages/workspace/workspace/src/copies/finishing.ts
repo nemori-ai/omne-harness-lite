@@ -32,6 +32,9 @@ const passFor = (pass: OperationId, { copy }: CopyRecord) =>
 
 type Looked = Readonly<{ hasChanges: boolean; marked: readonly RelativePath[] }>
 
+/** Whoever does the landings looks at it again, and is the one who gives up once that is no use: so this one ends as well. */
+const UNREAD: Looked = { hasChanges: true, marked: [] }
+
 export function createFinishing(deps: CopyDeps, places: Places) {
   const { store, copies, now } = deps
 
@@ -50,7 +53,7 @@ export function createFinishing(deps: CopyDeps, places: Places) {
   async function look(record: CopyRecord): Promise<Looked> {
     const { copy, workspace, origin } = record
     const found = await places.find(origin.tenant, workspace, copy)
-    if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there any more')
+    if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there')
     const { root, as } = found.place
     const checkpoints = copies.checkpointsOf(workspace)
     const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
@@ -71,7 +74,10 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     const answered = await known(record, pass)
     if (answered !== null) return answered
     const { copy, origin } = record
-    const { hasChanges, marked } = await look(record)
+    const { hasChanges, marked } = await look(record).catch((error: unknown) => {
+      deps.diagnose(`${copy} asks to land unread: ${String(error)}`)
+      return UNREAD
+    })
     const answer = committed(
       await store.onCopies('ask-to-land', {
         ...asked,

@@ -1,7 +1,7 @@
 import type { LandingEnd, LandingStop } from '@omne-harness/workspace-contract'
 import { lineOf } from '../copies/dependencies.ts'
 import type { Place, Places } from '../copies/places.ts'
-import { Hindered } from '../copies/trouble.ts'
+import { Hindered, ofCopy } from '../copies/trouble.ts'
 import { NOT_IN_PLACE, type Commits } from './commits.ts'
 import { Stop, type InPlace, type LandingDeps } from './dependencies.ts'
 import type { Remembered } from './remembered.ts'
@@ -12,7 +12,8 @@ export async function placeOf(
   which: 'source' | 'copy',
 ): Promise<Place> {
   const instance = which === 'source' ? origin.source : copy
-  const found = await places.find(origin.tenant, workspace, instance)
+  const find = () => places.find(origin.tenant, workspace, instance)
+  const found = await (which === 'copy' ? ofCopy(find) : find())
   if (found.kind === 'place') return found.place
   throw new Stop(found.kind === 'gone' ? { ...found, kind: `${which}-gone` } : found)
 }
@@ -75,8 +76,9 @@ export function createEnding(
     const counted = remembered.of(landing.ask.landing)
     counted.awaySinceMs ??= now()
     const isOver = now() - counted.awaySinceMs >= landing.ask.terms.awayMs
+    const side = error instanceof Hindered ? error.side : 'source'
     return isOver && reason !== NOT_IN_PLACE
-      ? stopBlind(landing, { kind: 'source-away', reason })
+      ? stopBlind(landing, { kind: `${side}-away`, reason })
       : null
   }
 

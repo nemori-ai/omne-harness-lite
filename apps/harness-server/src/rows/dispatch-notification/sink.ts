@@ -24,6 +24,7 @@ const DELIVERED: Readonly<Record<CameIn, string>> = {
   all: '交付了',
   some: '只写进去一部分',
   none: '停下了，没合进去',
+  unknown: '合进去没有还不知道',
 }
 
 const checkedText = ({ checked }: LandedPart): string => {
@@ -35,7 +36,12 @@ const checkedText = ({ checked }: LandedPart): string => {
 function changesOf(landing: Landing): string {
   if (landing.kind === 'no-changes') return '没有改动文件。'
   const parts = landing.parts.map(part => {
-    const left = part.left.count === 0 ? '' : `，还有 ${String(part.left.count)} 个只在副本里`
+    const left =
+      part.left === null
+        ? '，副本读不了，还剩几个不知道'
+        : part.left.count === 0
+          ? ''
+          : `，还有 ${String(part.left.count)} 个只在副本里`
     return `${part.source}：合进来 ${String(part.landed.count)} 个文件${checkedText(part)}${left}。`
   })
   const why = landing.reason === null ? [] : [`卡在：${landing.reason}`]

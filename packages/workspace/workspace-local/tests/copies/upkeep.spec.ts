@@ -22,7 +22,7 @@ const standing = async (of: string, by = ALICE) => {
     state: copy.state.kind,
     landed: landed.files,
     checked: landed.checked?.kind ?? null,
-    left: left.first,
+    left: 'unread' in left ? left : left.first,
   }))
 }
 

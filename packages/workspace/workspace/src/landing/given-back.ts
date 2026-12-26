@@ -1,6 +1,6 @@
 import { Hindered, kept } from '../copies/trouble.ts'
 import { SIDES } from '../copies/dependencies.ts'
-import { recordSide, type LandingDeps, type WithCopy } from './dependencies.ts'
+import { recordCopy, type LandingDeps, type WithCopy } from './dependencies.ts'
 import type { FileCame, FileGiven } from './file-writing.ts'
 import { theirsAside } from './put-aside.ts'
 import { composed, placed, statesIn } from './rounds.ts'
@@ -19,7 +19,7 @@ export const givingBack = (
     const { inCopy, checkpoints, line } = landing
     const [was, came] = [stateOf(from), stateOf(to)]
     for (let tries = 1; ; tries += 1) {
-      const { checkpoint: now } = kept(await recordSide(landing, inCopy, line))
+      const { checkpoint: now } = await recordCopy(landing, inCopy, line)
       const aside = { file: { path, from, to }, id }
       const theirs = await theirsAside(contents, landing, inCopy.root, now, aside)
       const present = (await statesIn(landing, now, [path])).get(path) ?? null
@@ -49,6 +49,6 @@ export const givingBack = (
         return
       }
       if (kind !== 'elsewhere' || tries >= TRIES)
-        throw new Hindered('now', `what was written to ${path} in the copy is not back there yet`)
+        throw new Hindered('now', `what was written to ${path} is not back there yet`, 'copy')
     }
   }

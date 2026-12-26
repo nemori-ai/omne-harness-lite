@@ -9,6 +9,7 @@ import type {
 } from '@omne-harness/workspace-contract'
 import type { CopyDeps } from '../copies/dependencies.ts'
 import type { Place } from '../copies/places.ts'
+import { kept, ofCopy } from '../copies/trouble.ts'
 import type { CopyRecord, LandingAsk, WorkInHand } from '../copy-txn.ts'
 
 export type LandingDeps = Pick<
@@ -43,6 +44,11 @@ export class Stop extends Error {
     this.stop = stop
   }
 }
+
+export const recordCopy = (
+  landing: Pick<Landing, 'checkpoints'>,
+  ...asked: [place: Place, line: string, beside?: CheckpointId]
+) => ofCopy(async () => kept(await recordSide(landing, ...asked)))
 
 export const recordSide = (
   { checkpoints }: Pick<Landing, 'checkpoints'>,

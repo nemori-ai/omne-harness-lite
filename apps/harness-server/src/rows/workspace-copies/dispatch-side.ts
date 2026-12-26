@@ -166,7 +166,7 @@ const partOf = ({ copy, sourceAt, landed, left }: CopyStands): LandedPart => ({
   source: sourceAt,
   copy: copy.copy,
   landed: namedHere(landed.files),
-  left: namedHere(left),
+  left: 'unread' in left ? null : namedHere(left),
   checked: landed.checked,
 })
 
@@ -176,9 +176,12 @@ function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
       return 'sent-back'
     case 'unfinished':
       return 'stopped'
-    default:
+    default: {
+      const isStopped = copy.why !== null && copy.state.kind !== 'closed'
+      if ('unread' in left) return isStopped ? 'stopped' : 'unknown'
       if (left.count === 0) return null
-      return copy.why === null || copy.state.kind === 'closed' ? 'open' : 'stopped'
+      return isStopped ? 'stopped' : 'open'
+    }
   }
 }
 
@@ -190,7 +193,9 @@ export function landingNow(copies: readonly CopyStands[]): LandingNow {
     const { why } = held.copy
     const { putAside } = held
     const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
-    const reason = why === null ? null : `${whyText(why)}${told}`.slice(0, REASON_MOST)
+    const unread = 'unread' in held.left ? `the copy cannot be read: ${held.left.unread}` : null
+    const said = why === null ? unread : whyText(why)
+    const reason = said === null ? null : `${said}${told}`.slice(0, REASON_MOST)
     return { kind: heldBy(held)!, reason, parts }
   }
   const isLanded = parts.some(({ landed }) => landed.count > 0)

@@ -3,7 +3,7 @@ import { SIDES } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
 import type { AsideKept, CopyRecord } from '../copy-txn.ts'
 import type { WorkspaceStore } from '../store.ts'
-import { recordSide, type WithCopy } from './dependencies.ts'
+import { recordCopy, recordSide, type WithCopy } from './dependencies.ts'
 import { peopleIn } from './people-files.ts'
 import { clashing, withWhatWasRemoved, type Asked } from './rework.ts'
 import { composed, placed, statesIn, type Trees } from './rounds.ts'
@@ -44,7 +44,7 @@ export async function mergedNow(
   const { base } = copy.origin
   const { checkpoint: from } = kept(await recordSide(landing, source, line, base))
   const { checkpoint: people, apart } = await peopleIn(landing, from, aside)
-  const recorded = kept(await recordSide(landing, inCopy, line, base))
+  const recorded = await recordCopy(landing, inCopy, line, base)
   const { checkpoint: left, ignoredSince } = recorded
   // What the copy ignores does not come into it, whatever became of it in the source.
   const forCopy = async (into: CheckpointId) =>

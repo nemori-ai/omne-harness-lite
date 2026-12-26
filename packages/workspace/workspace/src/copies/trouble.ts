@@ -4,9 +4,19 @@ import type { StoreAnswer, StoreRead } from '../store.ts'
 /** What is needed cannot be had: `now` it cannot, or it `never` will by asking again. */
 export class Hindered extends Error {
   readonly is: 'now' | 'never'
-  constructor(is: 'now' | 'never', why: string) {
+  readonly side: 'source' | 'copy'
+  constructor(is: 'now' | 'never', why: string, side: 'source' | 'copy' = 'source') {
     super(why)
     this.is = is
+    this.side = side
+  }
+}
+
+export async function ofCopy<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    throw error instanceof Hindered ? new Hindered(error.is, error.message, 'copy') : error
   }
 }
 

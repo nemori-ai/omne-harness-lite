@@ -127,8 +127,10 @@ export function whyText(why: CopyWhy): string {
 export const BROUGHT_IN_HEAD = 'Your changes are not in the source yet: '
 export const NOT_LANDED_HEAD = 'Your changes were not taken into the source: '
 
-const KEPT =
-  'Your copy is kept, with your work in it, and whoever asked for the work is told the same. Say so when you report; do not write to the source yourself.'
+const KEPT = 'Your copy is kept, with your work in it. '
+const TOLD =
+  'Whoever asked for the work is told the same. Say so when you report; do not write to the source yourself.'
+const isThere = ({ kind }: LandingStop) => kind !== 'copy-gone' && kind !== 'copy-away'
 
 /** What the agent does next: it looks at the two together once, and says again that it is done. */
 export const broughtInText = (files: FilesNamed): string =>
@@ -190,5 +192,9 @@ export function notLandedText({ copies }: LineFinished): string | null {
     .flatMap(({ landing }) => landing ?? [])
     .map(landing => ` Some of its files are in the source already.${recordText(landing)}`)
     .join('')
-  return `${NOT_LANDED_HEAD}${found.map(({ why }) => why).join('; ')}.${partly} ${KEPT}`
+  const isKept = copies.every(
+    ({ finished }) =>
+      finished.kind !== 'ended' || finished.end.kind !== 'stopped' || isThere(finished.end.stop),
+  )
+  return `${NOT_LANDED_HEAD}${found.map(({ why }) => why).join('; ')}.${partly} ${isKept ? KEPT : ''}${TOLD}`
 }

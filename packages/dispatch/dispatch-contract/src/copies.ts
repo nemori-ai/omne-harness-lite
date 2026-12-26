@@ -69,15 +69,23 @@ const landedPartSchema = z
     source: words,
     copy: words,
     landed: filesNamedSchema,
-    left: filesNamedSchema,
+    left: filesNamedSchema.nullable(),
     checked: checkedSchema.nullable(),
   })
   .readonly()
 export type LandedPart = z.infer<typeof landedPartSchema>
 
-const LANDING_ENDS = ['landed', 'no-changes', 'sent-back', 'stopped', 'put-off', 'open'] as const
+const LANDING_ENDS = [
+  'landed',
+  'no-changes',
+  'sent-back',
+  'stopped',
+  'put-off',
+  'open',
+  'unknown',
+] as const
 
-/** How the changes of a line of work stand to their sources, as the records of landing tell it. `put-off`: the agent said not to land them. `open`: nobody lands them now. */
+/** How the changes of a line of work stand to their sources, as the records of landing tell it. `put-off`: the agent said not to land them. `open`: nobody lands them now. `unknown`: a copy cannot be read, so whether anything is left in it cannot be told; `left` is null there. */
 export const landingSchema = z
   .strictObject({
     kind: z.enum(LANDING_ENDS),
@@ -89,10 +97,11 @@ export type Landing = z.infer<typeof landingSchema>
 
 export type LandingNow = Landing | Readonly<{ kind: 'landing' }>
 
-export type CameIn = 'all' | 'some' | 'none'
+export type CameIn = 'all' | 'some' | 'none' | 'unknown'
 
 export function cameIn({ kind, parts }: Landing): CameIn {
   if (kind === 'landed' || kind === 'no-changes') return 'all'
+  if (kind === 'unknown') return kind
   return parts.some(({ landed }) => landed.count > 0) ? 'some' : 'none'
 }
 
@@ -114,12 +123,17 @@ function checkText({ checked }: LandedPart): string {
   }
 }
 
+function leftText(left: LandedPart['left'], copy: string): string {
+  if (left === null) return `What is still only in the copy ${copy} cannot be read.`
+  return left.count === 0 ? '' : `Still only in the copy ${copy}: ${filesText(left)}.`
+}
+
 function partText(part: LandedPart): string {
   const { source, copy, landed, left } = part
   const said = [
     landed.count === 0 ? 'nothing of it is there.' : `${filesText(landed)}.`,
     landed.count === 0 ? '' : checkText(part),
-    left.count === 0 ? '' : `Still only in the copy ${copy}: ${filesText(left)}.`,
+    leftText(left, copy),
   ]
   return `- In ${source}: ${said.filter(text => text !== '').join(' ')}`
 }
@@ -131,6 +145,7 @@ const HEADS: Readonly<Record<Landing['kind'], string>> = {
   stopped: 'Its changes were not taken into the source',
   'put-off': 'Its changes were not taken into the source, because its agent said not yet',
   open: 'Its changes are not in the source',
+  unknown: 'Whether all of its changes are in the source is not known',
 }
 
 /** What became of the changes, for whoever dispatched the work: told from the records of landing, never from what the agent says. */

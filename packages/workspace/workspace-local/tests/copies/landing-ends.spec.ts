@@ -85,7 +85,7 @@ describe('a landing with a part in the source ends', () => {
       last = await landings.step(at.instance)
       here.clock.now += TERMS.awayMs
     }
-    expect(last).toMatchObject({ kind: 'ended', end: { stop: { kind: 'source-away' } } })
+    expect(last).toMatchObject({ kind: 'ended', end: { stop: { kind: 'copy-away' } } })
   })
 
   it('although it goes on being hindered while it is written', async () => {

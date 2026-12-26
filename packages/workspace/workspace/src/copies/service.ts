@@ -105,14 +105,16 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
         const mine = await seen(access, copy)
         if ('kind' in mine) return mine
         const { record } = mine
-        const { origin, workspace, state, last } = record
+        const { origin, workspace, state, last, why } = record
         const checkpoints = copies.checkpointsOf(workspace)
         const found =
           state.kind === 'building' || state.kind === 'closed'
             ? null
             : await places.find(origin.tenant, workspace, copy)
+        if (found !== null && found.kind !== 'place')
+          return unavailable(found.kind === 'gone' ? found.reason : found.kind)
         const now =
-          found?.kind !== 'place'
+          found === null
             ? last
             : kept(
                 await checkpoints.record({
@@ -122,6 +124,8 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
                   beside: origin.base,
                 }),
               ).checkpoint
+        if (now === null && state.kind === 'closed' && why?.kind !== 'not-built')
+          return unavailable('nothing was kept of it')
         const changes =
           now === null ? [] : kept(await checkpoints.compare(origin.base, now)).changes
         return { kind: 'read', copy: viewOf(record), changes } as const

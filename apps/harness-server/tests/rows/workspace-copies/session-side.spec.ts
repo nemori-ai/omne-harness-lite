@@ -141,6 +141,14 @@ it('ends the round of a line that clashed, with the file and whose it is in its 
   )
 })
 
+it('does not say that a copy is kept which is not there', async () => {
+  const stop = { kind: 'copy-gone', reason: 'absent' }
+  const stopped = { kind: 'ended', end: { kind: 'stopped', stop, landing: null } } as never
+  const text = JSON.stringify((await world({ finishing: [of(stopped)] }).end()).message)
+  expect(text).toContain('the copy is not there: absent')
+  expect(text).not.toContain('is kept')
+})
+
 it('has the agent look once more at what came with the source, as an input of the same round', async () => {
   const brought = sentBack({ kind: 'brought-in', files: FEE })
   const { end, seen } = world({ finishing: [of(brought)] })

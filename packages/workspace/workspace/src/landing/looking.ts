@@ -6,6 +6,7 @@ import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
 import { createChecking } from './checking.ts'
 import type { Commits } from './commits.ts'
 import {
+  recordCopy,
   recordSide,
   Stop,
   type InPlace,
@@ -113,7 +114,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { base } = copy.origin
     if (work === null || work.aside.length === 0 || base !== work.people) return
     const { checkpoint: people } = await peopleIn(landing, work.into, work.aside)
-    const { checkpoint: left } = kept(await recordSide(landing, inCopy, line, base))
+    const { checkpoint: left } = await recordCopy(landing, inCopy, line, base)
     const names = namesIn(copy)
     const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
     const into = merge.kind === 'merged' ? merge.checkpoint : merge.marked
