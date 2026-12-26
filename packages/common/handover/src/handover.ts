@@ -149,8 +149,7 @@ function wake(state: Handover, token: string, answered: boolean, now: number): H
   if (held === undefined) return replied(state, token, true)
   if (held.token !== token) return refuse(state, 'not-yours')
   if (!answered) {
-    if (held.operating || held.why === 'person')
-      return still({ ...state, hold: kept(held), touchedAt: now, closing: null })
+    if (held.operating) return still({ ...state, hold: kept(held), touchedAt: now, closing: null })
     if (held.locked) return refuse(state, 'not-yours')
   }
   const hold: Hold = { holder: 'agent', locked: held.locked }
@@ -188,7 +187,7 @@ function closed(
   if (state.closing?.token !== token) return still(state)
   const next = { ...state, closing: null, notBefore: now + againMs }
   const held = person(state.hold)
-  if (!well || held?.token !== token) return still(next)
+  if (!well || held === undefined) return still(next)
   if (state.closing.touched) return still({ ...next, hold: kept(held) })
   if (state.outer || held.locked) return still(next)
   return still({ ...next, ...HEARD, hold: AGENT_HOLD, turn: state.turn + 1 })

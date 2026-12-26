@@ -112,7 +112,51 @@ describe('who has it after each turn', () => {
   })
 })
 
+describe('a hand of before', () => {
+  const all = (locked: boolean) => ({ kind: 'outer', locked, now }) as const
+  it.each<[string, readonly HandoverEvent[]]>([
+    ['the person had it meanwhile', [take, heard(1, false), back()]],
+    ['the person had it meanwhile and the agent stopped', [take, heard(1), back()]],
+    ['it was locked meanwhile', [lock, unlock]],
+    ['all was locked meanwhile', [all(true), all(false)]],
+    ['its card was answered', [ask, wake(true, 'c2')]],
+    ['nobody came to its card', [ask, due, { ...closed(true), token: 'c2' }]],
+  ])('is none once %s', (_, events) => {
+    const from = at(agent())
+    const { state } = run(from, ...events)
+    expect(inHand(from, from.turn)).toBe(true)
+    expect(inHand(state, state.turn)).toBe(true)
+    expect(state.turn).toBeGreaterThan(from.turn)
+    expect(inHand(state, from.turn)).toBe(false)
+  })
+  it('stays one while nothing changes', () => {
+    const { turn } = run(at(agent()), all(true)).state
+    expect(run(at(agent()), all(true), all(true)).state.turn).toBe(turn)
+    expect(run(at(agent()), all(true), all(false)).state.turn).toBe(turn)
+  })
+})
+
+describe('a lock taken off', () => {
+  it('changes nothing where there is none', () => {
+    const from = at(taken())
+    expect(run(from, unlock).state).toBe(from)
+  })
+  it.each<[string, Hold, boolean, boolean]>([
+    ['the agent has it, and knows better than to wait', agent(true), true, false],
+    ['the person has it, and the agent waits on', taken(true), true, true],
+    ['the person has it, and nobody waits', taken(true), false, false],
+  ])('while %s', (_, hold, interrupted, waits) => {
+    expect(run(at(hold, { interrupted }), unlock).state.interrupted).toBe(waits)
+  })
+})
+
 describe('a card that is closed because nobody came', () => {
+  it('is not closed twice, and not before its time', () => {
+    const { state } = run(at(asked()), due)
+    expect(dueAt(state)).toBeNull()
+    expect(run(at(asked()), { kind: 'due', now: HOUR - 1 }).effects).toEqual([])
+    expect(run(at(asked()), { kind: 'due', now: HOUR }).effects).toHaveLength(1)
+  })
   it.each<[string, Hold, readonly HandoverEvent[], Hold]>([
     ['is closed', asked(), [closed(true)], agent()],
     ['had a person who left', asked(false, true), [closed(true)], agent()],
@@ -212,6 +256,21 @@ describe('what the agent is told', () => {
       'of its return though it was at rest when it heard of the second take over',
       [take, heard(1), back(), take, heard(3, false), back()],
       ['taken', 'returned', 'taken', 'returned'],
+    ],
+    [
+      'nothing more of a return it heard of',
+      [take, heard(1), back(), heard(2), take, heard(3, false), back()],
+      ['taken', 'returned', 'taken'],
+    ],
+    [
+      'nothing of a return where the lock before it was all it heard of',
+      [take, heard(1), back(), lock, heard(3, false), take, heard(4, false), back()],
+      ['taken', 'returned', 'locked', 'taken'],
+    ],
+    [
+      'by its card where that wakes it first',
+      [take, heard(1), ask, back(), wake(true, 'c2')],
+      ['taken'],
     ],
     ['of its return after long', [take, heard(1), due], ['taken', 'returned']],
     ['of the lock once', [lock, lock], ['locked']],
