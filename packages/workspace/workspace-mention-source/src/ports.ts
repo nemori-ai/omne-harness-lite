@@ -1,9 +1,13 @@
 import type { Access } from '@omne-harness/legal-identity'
+import type { MentionGiven } from '@omne-harness/session-cordis-contract/cordis'
 import type {
   WorkspaceFileChanges,
   WorkspaceFiles,
   WorkspaceNames,
 } from '@omne-harness/workspace-contract'
+
+/** Once `signal` aborts a search gives what it has; by `late` even one that does not answer is waited for no more. */
+export type Looking<P> = MentionGiven<P> & Readonly<{ late: AbortSignal }>
 
 /** An instance a session may attach, as it would be named once it is. */
 export type Attachable = Readonly<{

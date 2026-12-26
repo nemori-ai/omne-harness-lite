@@ -1,7 +1,9 @@
+import { workspaceEquals, type WorkspaceId } from '@omne-harness/legal-identity'
 import { unlessAborted } from '@omne-harness/time-source'
 import {
   relativePath,
   type FileNewsListener,
+  type InstanceAt,
   type InstanceId,
   type RelativePath,
   type WorkspaceContents,
@@ -27,7 +29,7 @@ export type NameIndexDependencies<P> = Readonly<{
 
 export type NameIndex<P> = WorkspaceNames<P> &
   Readonly<{
-    forget(instance: InstanceId): void
+    forget(gone: Readonly<{ instance: InstanceId }> | Readonly<{ workspace: WorkspaceId }>): void
     heldBytes(): number
     close(): void
   }>
@@ -76,9 +78,9 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
     }
   }
 
-  function open(key: string, instance: InstanceId, start: RelativePath, root: Root): Held {
-    const index = newHeld(instance, start, root)
-    index.unsubscribe = deps.news.subscribe(instance, listenerOf(key, index))
+  function open(key: string, at: InstanceAt, start: RelativePath, root: Root): Held {
+    const index = newHeld(at, start, root)
+    index.unsubscribe = deps.news.subscribe(at.instance, listenerOf(key, index))
     return index
   }
 
@@ -110,7 +112,7 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
       if (place.kind !== 'root') return place
       const { root, rootIdentity } = place.root
       const key = JSON.stringify([at.instance, root, rootIdentity, start])
-      const index = held.get(key) ?? open(key, at.instance, start, place.root)
+      const index = held.get(key) ?? open(key, at, start, place.root)
       index.root = place.root
       held.delete(key)
       held.set(key, index)
@@ -126,8 +128,14 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
         return error.answer.kind === 'replaced' ? INSTANCE_REPLACED : error.answer
       }
     },
-    forget(instance) {
-      for (const [key, index] of held) if (index.instance === instance) drop(key, index)
+    forget(gone) {
+      for (const [key, index] of held)
+        if (
+          'instance' in gone
+            ? index.instance === gone.instance
+            : workspaceEquals(index.workspace, gone.workspace)
+        )
+          drop(key, index)
     },
     heldBytes,
     close() {

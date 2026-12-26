@@ -177,7 +177,7 @@ it('does not hold up what is found for a slow one, which is given the whole time
     files: source({ find: async () => things('f') }),
   })
   const both = find()
-  await vi.advanceTimersByTimeAsync(300)
+  await vi.advanceTimersByTimeAsync(600)
   expect(await both).toMatchObject({
     notes: { kind: 'unavailable', why: 'late' },
     files: { kind: 'found' },
@@ -188,12 +188,31 @@ it('does not hold up what is found for a slow one, which is given the whole time
   expect(await alone).toMatchObject({ notes: { kind: 'found' } })
 })
 
+it('takes what a slow one has when it is told to stop', async () => {
+  const slow: NonNullable<MentionSource['find']> = async ({ signal }) => {
+    await new Promise<void>(resolve => {
+      signal.addEventListener('abort', () => resolve(), { once: true })
+    })
+    return { ...things('half'), end: { kind: 'more', after: 'p', stopped: 'time' } }
+  }
+  const { find } = await world({
+    notes: source({ find: slow }),
+    files: source({ find: async () => things('f') }),
+  })
+  const both = find()
+  await vi.advanceTimersByTimeAsync(300)
+  expect(await both).toMatchObject({
+    notes: { kind: 'found', things: [{ name: 'half' }], end: { kind: 'more' } },
+    files: { kind: 'found' },
+  })
+})
+
 it('waits for no source for ever', async () => {
   const { find, service } = await world({
     notes: source({ find: () => new Promise(() => {}), locate: () => new Promise(() => {}) }),
   })
   const [found, located] = [find(), service.locate(access(), { path: '/a' }, over)]
-  await vi.advanceTimersByTimeAsync(2_500)
+  await vi.advanceTimersByTimeAsync(3_300)
   expect(await found).toEqual({ notes: { kind: 'unavailable', why: 'late' } })
   expect(await located).toEqual({ kind: 'unavailable' })
 })
@@ -239,6 +258,17 @@ it('locates by the first source that knows the place, and by name asks the one n
   expect(await at({ source: 'notes', identity: 'f' })).toEqual({ kind: 'located', found: null })
   expect(await at({ source: 'pointed', identity: 'f' })).toEqual({ kind: 'unavailable' })
   expect(await at({ source: 'nobody', identity: 'f' })).toEqual({ kind: 'located', found: null })
+})
+
+it('one of a tenant does not take what one of the deployment knows', async () => {
+  const theirs = vi.fn(async () => ({ identity: 'x', name: 'x' }))
+  const { service, put } = await world({
+    files: source({ locate: async () => ({ identity: 'f', name: 'f' }) }),
+  })
+  await put('a-first', source({ locate: theirs }), ['tenant', 't1'])
+  const located = await service.locate(access(), { path: '/f' }, over)
+  expect(located).toMatchObject({ kind: 'located', found: { source: 'files' } })
+  expect(theirs).not.toHaveBeenCalled()
 })
 
 it('one that cannot tell is not told as nothing being there', async () => {

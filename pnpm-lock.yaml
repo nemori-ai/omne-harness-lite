@@ -12012,6 +12012,9 @@ importers:
       '@omne-harness/text-search':
         specifier: workspace:*
         version: link:../../common/text-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract

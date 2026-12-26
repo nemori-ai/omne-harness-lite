@@ -216,6 +216,35 @@ describe('roots that lie in each other', () => {
     expect(missing).toEqual([{ name: 'app', reason: 'unavailable' }])
   })
 
+  it('give every file once and none twice, however they lie in each other', async () => {
+    const places = ['a', 'b', 'c']
+    const all = places.flatMap(one => [
+      `${one}/f1.ts`,
+      ...places.flatMap(two => [`${one}/${two}/f2.ts`, `${one}/${two}/deep/f3.ts`]),
+    ])
+    for (let picked = 1; picked < 1 << 6; picked++) {
+      const inner = ['a', 'b', 'a/a', 'a/b', 'b/c', 'a/a/deep'].filter(
+        (_, at) => picked & (1 << at),
+      )
+      const instances: Record<string, Instance> = { 'i-shop': { files: files(...all) } }
+      const roots = [SHOP]
+      for (const [at, directory] of inner.entries()) {
+        const name = `r${String(at)}`
+        const under = all.filter(path => path.startsWith(`${directory}/`))
+        const own = under.map(path => path.slice(directory.length + 1))
+        instances[`i-${name}`] = { files: files(...own) }
+        roots.push(root(at + 2, name, { directory: `/home/shop/${directory}` }))
+      }
+      const { find } = setup(instances, [], given(roots.toReversed()))
+      const found = (await find({ words: 'f .ts' })).things.map(({ identity: of }) => {
+        const [, , instance, path] = JSON.parse(of) as [string, string, string, string]
+        const { directory } = roots.find(each => each.instance === instance)!
+        return `${directory}/${path}`.slice('/home/shop/'.length)
+      })
+      expect(found.toSorted(), inner.join(' ')).toEqual(all.toSorted())
+    }
+  })
+
   it('show a file of one directory attached twice once', async () => {
     const twice = root(1, 'shop', { workspace: wsp(3), instance: 'i-same' })
     const { find } = setup(
@@ -283,6 +312,77 @@ describe('what is not all', () => {
     expect(seen.slice(0, 60).every(name => name.startsWith('b'))).toBe(true)
   })
 
+  it('is not held up by a root that never answers, which is named', async () => {
+    const ports = world({ 'i-shop': { files: files('cart.ts', 'src/a.ts') } })
+    const never = () => new Promise<never>(() => {})
+    const [names, held] = [ports.names()!, ports.files()!]
+    const source = workspaceMentionSource({
+      ...ports,
+      withinMs: async () => 10,
+      attachable: never,
+      names: () => ({
+        find: (access, at, ...rest) =>
+          at.instance === 'i-docs' ? never() : names.find(access, at, ...rest),
+      }),
+      files: () => ({
+        ...held,
+        look: (access, at) => (at.instance === 'i-docs' ? never() : held.look(access, at)),
+        list: (access, at, ...rest) =>
+          at.instance === 'i-docs' ? never() : held.list(access, at, ...rest),
+      }),
+    })
+    const both = given([SHOP, DOCS])
+    const typed = await source.find!(both, asking({ words: 'cart' }))
+    expect(typed.things.map(({ name }) => name)).toEqual(['cart.ts'])
+    expect(typed.missing).toEqual([
+      { name: 'docs', reason: 'unavailable' },
+      { name: '没挂上的工作区', reason: 'unavailable' },
+    ])
+    const shown = await source.find!(both, asking())
+    expect(shown.things.map(({ name }) => name)).toEqual(['shop', 'src', 'docs'])
+    expect(shown.missing).toEqual([{ name: 'docs', reason: 'unavailable' }])
+  })
+
+  it('gives what was read when its time was over', async () => {
+    const ports = world({ 'i-shop': { files: files('cart.ts'), isPartial: true } })
+    const names = ports.names()!
+    const source = workspaceMentionSource({
+      ...ports,
+      withinMs: async () => 10,
+      names: () => ({
+        find: async (access, at, finding, signal) => {
+          await new Promise<void>(resolve => {
+            signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+          return names.find(access, at, finding, signal)
+        },
+      }),
+    })
+    const { things, end, missing } = await source.find!(given([SHOP]), asking({ words: 'c' }))
+    expect([things.length, end?.kind, missing]).toEqual([1, 'more', []])
+  })
+
+  it('gives what was read when it is told to stop', async () => {
+    const ports = world({ 'i-shop': { files: files('cart.ts'), isPartial: true } })
+    const names = ports.names()!
+    const source = workspaceMentionSource({
+      ...ports,
+      names: () => ({
+        find: async (access, at, finding, signal) => {
+          await new Promise<void>(resolve => {
+            signal.addEventListener('abort', () => resolve(), { once: true })
+          })
+          return names.find(access, at, finding, signal)
+        },
+      }),
+    })
+    const stop = new AbortController()
+    const looking = source.find!({ ...given([SHOP]), signal: stop.signal }, asking({ words: 'c' }))
+    setTimeout(() => stop.abort(), 5)
+    const { things, missing } = await looking
+    expect([things.length, missing]).toEqual([1, []])
+  })
+
   it('takes a place it cannot read for the start', async () => {
     const { names } = setup({ 'i-shop': { files: files('cart.ts') } }, [], given([SHOP]))
     for (const after of ['', '{', '{"best":7}'])
@@ -324,6 +424,16 @@ describe('workspaces that are not attached', () => {
       ['blog', 'coupon.md'],
       ['wiki', 'list.md'],
     ])
+  })
+
+  it('are asked for again while they are being read, but not without end when they are too large to hold', async () => {
+    const wikiFiles = files(...Array.from({ length: 80 }, (_, at) => `page-${String(at)}.md`))
+    const end = async (over: Partial<Instance>) => {
+      const held = { ...instances, 'i-wiki': { files: wikiFiles, ...over } }
+      return (await setup(held, [wiki]).find({ words: 'page', used })).end
+    }
+    expect(await end({ isPartial: true })).toMatchObject({ kind: 'more', stopped: 'time' })
+    expect(await end({ isWalked: true })).toEqual({ kind: 'all' })
   })
 
   it('that cannot be used now, or never were, are not told of', async () => {

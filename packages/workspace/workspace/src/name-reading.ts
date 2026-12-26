@@ -1,7 +1,9 @@
+import type { WorkspaceId } from '@omne-harness/legal-identity'
 import {
   FILE_PAGES,
   relativePath,
   type ContentsAnswer,
+  type InstanceAt,
   type InstanceId,
   type RelativePath,
   type WorkspaceContents,
@@ -16,6 +18,7 @@ const LOOKS_AT_ONCE = 64
 const SETTLE_MS = 2_000
 
 export type Held = {
+  readonly workspace: WorkspaceId
   readonly instance: InstanceId
   readonly start: RelativePath
   root: Root
@@ -34,7 +37,12 @@ export type Held = {
   unsubscribe: () => void
 }
 
-export const newHeld = (instance: InstanceId, start: RelativePath, root: Root): Held => ({
+export const newHeld = (
+  { workspace, instance }: InstanceAt,
+  start: RelativePath,
+  root: Root,
+): Held => ({
+  workspace,
   instance,
   start,
   root,

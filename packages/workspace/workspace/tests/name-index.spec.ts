@@ -380,10 +380,16 @@ describe('the room it takes', () => {
     ])
   })
 
-  it('is given back when the instance is no more, when its news end, and at the end', async () => {
+  it('is given back when the instance or its workspace is no more, when its news end, and at the end', async () => {
     const { paths, index, listeners } = setup({ [SHOP]: many('shop', 5), [DOCS]: many('docs', 5) })
     await paths('')
-    index.forget(SHOP)
+    index.forget({ instance: DOCS })
+    index.forget({ workspace: fakeWorkspaceId(2) })
+    expect(listeners.size).toBe(1)
+    index.forget({ instance: SHOP })
+    expect([index.heldBytes(), listeners.size]).toEqual([0, 0])
+    await paths('')
+    index.forget({ workspace: fakeWorkspaceId(1) })
     expect([index.heldBytes(), listeners.size]).toEqual([0, 0])
     await paths('')
     listeners.get(SHOP)!.closed()
