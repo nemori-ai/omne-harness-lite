@@ -1,4 +1,5 @@
 import type { CanonicalValue } from './index.ts'
+import { keysInOrder } from './keys-in-order.ts'
 
 export function writeCanonicalTs(value: CanonicalValue): string {
   if (value === null) return 'null'
@@ -14,7 +15,7 @@ export function writeCanonicalTs(value: CanonicalValue): string {
     return `${out}]`
   }
   const object = value as { readonly [key: string]: CanonicalValue }
-  const keys = Object.keys(object).sort()
+  const keys = keysInOrder(object)
   let out = '{'
   for (let index = 0; index < keys.length; index += 1) {
     if (index > 0) out += ','

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { keysInOrder } from '@omne-harness/canonical-json/record'
 import { digestText, type DigestPiece, type DigestState } from '@omne-harness/prefix-digest'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
@@ -49,6 +50,12 @@ function member(value: object, key: string): string {
   return `${JSON.stringify(key)}:${canonical(descriptor.value)}`
 }
 
+function recordText(value: object): string {
+  let text = '{'
+  for (const key of keysInOrder(value)) text += `${text === '{' ? '' : ','}${member(value, key)}`
+  return `${text}}`
+}
+
 const COMMA: DigestPiece = Object.freeze({ key: Object.freeze({}), text: () => ',' })
 
 type Split = Readonly<{ head: string; pieces: readonly DigestPiece[]; tail: string; first: object }>
@@ -92,10 +99,7 @@ function canonicalObject(value: object): string {
   const split = isJudgedModelRequest(value) ? splitOf(value) : null
   const text =
     split === null
-      ? `{${Object.keys(value)
-          .sort()
-          .map(key => member(value, key))
-          .join(',')}}`
+      ? recordText(value)
       : `${split.head}${split.pieces.map(piece => piece.text()).join('')}${split.tail}`
   if (isJudgedModelRequest(value)) judgedTexts.set(value, text)
   return text

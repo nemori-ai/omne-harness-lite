@@ -81,7 +81,7 @@ describe('the texts of the messages of a request', () => {
 
   it('write each judged message once, request after request', () => {
     const judged = [user(1), user(2), user(3)].map(message => must(judgeModelMessage(message)))
-    const read = vi.spyOn(Object, 'entries')
+    const read = vi.spyOn(Object, 'keys')
     const first = messageTexts(judged)
     expect(messageTexts(judged)).toEqual(first)
     expect(messageTexts(judged.slice(0, 2))).toEqual(first.slice(0, 2))
@@ -113,7 +113,7 @@ describe('the texts of the messages of a request', () => {
     const before = [user(1), user(2)]
     const adopted = adoptedAfter(before)
     const messages = [...before, user(3)]
-    const read = vi.spyOn(Object, 'entries')
+    const read = vi.spyOn(Object, 'keys')
     const made = factsOf(messages)
     expect(lineageFor(access, [], messages, { adopted, ...made })).toHaveProperty('continues')
     for (const message of messages)
