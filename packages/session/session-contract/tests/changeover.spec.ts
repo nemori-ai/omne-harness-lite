@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   GOES_ON_SOURCE,
   inSegment,
+  loopSelection,
   originalModelRows,
   requiredWorkEntries,
   residentsNow,
@@ -16,7 +17,7 @@ import { wasDelivered } from '../src/model-provenance.ts'
 import { applyWorkspaceVisit } from '../src/workspace-visit.ts'
 import { reminderEntries } from '../src/background-outcome.ts'
 import { creation, evidence, ordinaryInput } from '../src/testing.ts'
-import { OPERATIONS, type Node } from './changeover-operations.ts'
+import { OPERATIONS, OTHER_LOOP, RUN_LOOP, type Node } from './changeover-operations.ts'
 import { origin } from './changeover-search.ts'
 import { REAL, committed, type Session } from './changeover-session.ts'
 
@@ -127,6 +128,22 @@ describe('what goes on with the work', () => {
     const next = after(...took).snapshot.goingOn!
     expect(next.input).not.toBe(first.goingOn!.input)
     expect(next.runs).toHaveLength(2)
+  })
+
+  it('goes on in the loop of the Run that handed off, not in one that was chosen meanwhile', () => {
+    const { snapshot } = after('call-other', 'handoff', 'completed')
+    expect(loopSelection(snapshot)).toMatchObject({ name: OTHER_LOOP })
+    expect(snapshot.goingOn?.loop).toMatchObject({ name: RUN_LOOP })
+  })
+
+  it('takes no place that an input of somebody could take', () => {
+    const decoded = decodeEntry(after('handoff', 'completed').rows.at(-1)!)
+    expect('ok' in decoded && decoded.ok).toMatchObject({
+      kind: 'intake.routed',
+      destination: 'next-run',
+      run: null,
+      source: { entry: 'trusted', countsTowardCapacity: false },
+    })
   })
 
   it('is for the model alone, where the baton is for the person as well', () => {
