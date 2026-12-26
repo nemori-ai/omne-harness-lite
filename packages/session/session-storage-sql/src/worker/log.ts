@@ -5,6 +5,7 @@ import {
   projectSessionLog,
   reduce,
   type HistoryEntry,
+  type RoutedInput,
   type SessionFailure,
   type SessionInputScope,
   type SessionLogCommitObservation,
@@ -52,6 +53,8 @@ export type LogBatch = Readonly<{
   history?: SessionHistory
   answer: SessionLogReceipt
   decision: HistoryBasis
+  /** The input that goes on with the work, where the end of its Run opened the next session. */
+  admitted: readonly Extract<RoutedInput, { kind: 'ordinary' }>[]
 }>
 
 export type LogJudgment =
@@ -234,6 +237,7 @@ function batchOf(
   projected: Readonly<{
     prepared: WorkSnapshot
     entries: readonly HistoryEntry[]
+    admitted: LogBatch['admitted']
     history: SessionHistory
     focus: HistoryFocus
   }>,
@@ -279,6 +283,7 @@ function batchOf(
         recovered: false,
       },
       decision: { scope: projected.history.reads.scope, focus: projected.focus },
+      admitted: projected.admitted,
     },
   }
 }
@@ -344,6 +349,7 @@ export function judgeLog(
   return batchOf(port, start, observation, digest, {
     prepared,
     entries: decision.entries as unknown as HistoryEntry[],
+    admitted: decision.admitted ?? [],
     history,
     focus,
   })

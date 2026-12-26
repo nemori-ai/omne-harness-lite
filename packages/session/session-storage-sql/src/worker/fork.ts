@@ -7,6 +7,7 @@ import {
 } from '@omne-harness/session-contract'
 import { modelViewPrefix } from '../model-view-identity.ts'
 import { readViewShape } from './model-view-shape.ts'
+import { segmentAt } from './segments.ts'
 import { big, oneRow, rowsOf, text, type Executor, type Row, type Scope } from './support.ts'
 
 // The one place that knows a view may stand on rows of another session: a segment says the rows up
@@ -199,23 +200,45 @@ const COUNT = /^[1-9][0-9]*$/u
 const most = (values: readonly bigint[]): bigint =>
   values.reduce((left, right) => (right > left ? right : left))
 
-/** No entry of the rows up to the point lies above: its last entry, the summary of the epoch, the fork. */
-function floorOf(last: Row | undefined, epoch: string, fork: Fork | undefined): bigint {
-  const anchor = COUNT.test(epoch.slice('epoch:'.length))
-    ? BigInt(epoch.slice('epoch:'.length))
-    : 0n
-  return most([BigInt(text(last?.['entry'] ?? '0')), anchor, fork?.position ?? 0n])
+/** The entry an epoch began with; 0 for the first one. */
+export function anchorOf(epoch: string): bigint {
+  const anchor = epoch.slice('epoch:'.length)
+  return COUNT.test(anchor) ? BigInt(anchor) : 0n
 }
 
-export const originOfSource = (port: Executor, source: Scope): string => {
+/** No entry of the rows up to the point lies above: its last entry, the summary of the epoch, the fork. */
+const floorOf = (last: Row | undefined, epoch: string, fork: Fork | undefined): bigint =>
+  most([BigInt(text(last?.['entry'] ?? '0')), anchorOf(epoch), fork?.position ?? 0n])
+
+/** The first entry of the context an epoch is of: a source that went through several sessions has one for each. */
+export function originOfSource(port: Executor, source: Scope, epoch: string): string {
   const head = oneRow(
     port,
     'SELECT origin FROM sl_compaction_head WHERE tenant = ? AND session = ? LIMIT 1',
     [source.tenant, source.session],
   )
   if (head === undefined) throw new SegmentUnreadable('the source of a fork has no compaction head')
-  return text(head['origin'])
+  const current = text(head['origin'])
+  const began = segmentAt(port, source, anchorOf(epoch))?.from
+  if (began !== undefined) return String(began)
+  // The head tells of the current session; before any other was opened, that is the first one.
+  return segmentAt(port, source, BigInt(current)) === null
+    ? current
+    : (forkOf(port, source)?.origin ?? firstOf(port, source))
 }
+
+function firstOf(port: Executor, { tenant, session }: Scope): string {
+  const first = oneRow(
+    port,
+    'SELECT position FROM sl_entry WHERE tenant = ? AND session = ? ORDER BY position LIMIT 1',
+    [tenant, session],
+  )
+  if (first === undefined) throw new SegmentUnreadable('the source of a fork has no entry')
+  return text(first['position'])
+}
+
+const epochIn = ({ tenant, session }: Scope, point: ForkPoint): string =>
+  point.epoch.slice(modelViewPrefix(tenant, session).length)
 
 export function forkFacts(
   port: Executor,
@@ -224,7 +247,8 @@ export function forkFacts(
   point: ForkPoint,
 ): ForkFacts | null {
   try {
-    originOfSource(port, { tenant, session: source.session })
+    const scope = { tenant, session: source.session }
+    originOfSource(port, scope, epochIn(scope, point))
     return factsOf(port, tenant, source, point)
   } catch (error) {
     if (error instanceof SegmentUnreadable) return null
@@ -295,9 +319,9 @@ export function startFork(
   const fork = command.kind === 'create' ? command.input.creation.fork : undefined
   if (fork === undefined) return
   const source = { tenant: scope.tenant, session: fork.source }
-  const epoch = fork.point.epoch.slice(modelViewPrefix(scope.tenant, fork.source).length)
+  const epoch = epochIn(source, fork.point)
   const upper = BigInt(fork.point.upper)
-  const origin = carried?.origin ?? originOfSource(port, source)
+  const origin = carried?.origin ?? originOfSource(port, source, epoch)
   port.execute(
     'INSERT INTO sl_fork (tenant, session, src_session, src_epoch, upper, position, origin) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [scope.tenant, scope.session, fork.source, epoch, upper, BigInt(fork.point.position), origin],

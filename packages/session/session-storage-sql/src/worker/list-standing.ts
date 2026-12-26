@@ -2,7 +2,6 @@ import {
   relationToReference,
   type DirectoryStanding,
   type ListedWorkspace,
-  type ReferenceStanding,
   type RelationToReference,
   type SessionId,
   type SessionListItem,
@@ -38,7 +37,6 @@ export type StandingFilter = Readonly<{
 export type StandingQuery = Readonly<{
   filter?: StandingFilter
   reference?: string
-  earlier?: readonly string[]
 }>
 
 const nullable = (cell: Row[string] | undefined): SessionId | null =>
@@ -59,69 +57,48 @@ export function referenceOf(
   port: Executor,
   tenant: string,
   session: string,
-  earlier: readonly string[] = [],
-): ReferenceStanding | null {
+): DirectoryStanding | null {
   const row = oneRow(
     port,
     `SELECT ${PLACE} FROM sl_session_list WHERE tenant = ? AND session = ? LIMIT 1`,
     [tenant, session],
   )
-  return row === undefined ? null : { ...placeOf(row), earlier: earlier as readonly SessionId[] }
+  return row === undefined ? null : placeOf(row)
 }
 
-type Predicate = (reference: ReferenceStanding, p: string) => Clause
+type Predicate = (reference: DirectoryStanding, p: string) => Clause
 
 const among = (values: readonly string[]) => `(${values.map(() => '?').join(', ')})`
-const ownOf = ({ session, earlier = [] }: ReferenceStanding) => [session, ...earlier]
-const rootsOf = ({ root, earlier = [] }: ReferenceStanding) => [root, ...earlier]
-const within = (column: string, values: readonly SessionId[]) => `${column} IN ${among(values)}`
-const noneOf = (column: string, values: readonly SessionId[]) =>
-  `(${column} IS NULL OR ${column} NOT IN ${among(values)})`
 
 /** Each value as a predicate over the columns. An end the reference lacks is NULL: `=` then matches nothing. */
 const TO_REFERENCE: Readonly<Record<RelationToReference, Predicate>> = {
   self: (ref, p) => [`${p}session = ?`, [ref.session]],
   parent: (ref, p) => [`${p}session = ?`, [ref.parent]],
-  child: (ref, p) => [within(`${p}parent`, ownOf(ref)), ownOf(ref)],
+  child: (ref, p) => [`${p}parent = ?`, [ref.session]],
   sibling: (ref, p) => [`${p}parent = ? AND ${p}session <> ?`, [ref.parent, ref.session]],
   upper: (ref, p) => [
-    `${within(`${p}root`, rootsOf(ref))} AND ${p}depth < ? AND ${p}session IS NOT ?`,
-    [...rootsOf(ref), BigInt(ref.depth), ref.parent],
+    `${p}root = ? AND ${p}depth < ? AND ${p}session IS NOT ?`,
+    [ref.root, BigInt(ref.depth), ref.parent],
   ],
   lower: (ref, p) => [
-    `${within(`${p}root`, rootsOf(ref))} AND ${p}depth > ? AND ${noneOf(`${p}parent`, ownOf(ref))}`,
-    [...rootsOf(ref), BigInt(ref.depth), ...ownOf(ref)],
+    `${p}root = ? AND ${p}depth > ? AND ${p}parent IS NOT ?`,
+    [ref.root, BigInt(ref.depth), ref.session],
   ],
   rest: (ref, p) => [
-    `${within(`${p}root`, rootsOf(ref))} AND ${p}depth = ? AND ${p}session NOT IN ${among(ownOf(ref))} AND (${p}parent IS NULL OR ${p}parent IS NOT ?)`,
-    [...rootsOf(ref), BigInt(ref.depth), ...ownOf(ref), ref.parent],
+    `${p}root = ? AND ${p}depth = ? AND ${p}session <> ? AND ${p}parent IS NOT ?`,
+    [ref.root, BigInt(ref.depth), ref.session, ref.parent],
   ],
-  'handed-off': (ref, p) => [
-    `${p}root NOT IN ${among(rootsOf(ref))} AND ${within(`${p}origin`, ownOf(ref))}`,
-    [...rootsOf(ref), ...ownOf(ref)],
-  ],
-  'handed-from': (ref, p) => [
-    `${p}session <> ? AND (${p}session IN ${among(ownOf(ref))} OR (${p}root NOT IN ${among(rootsOf(ref))} AND ${p}session = ?))`,
-    [ref.session, ...ownOf(ref), ...rootsOf(ref), ref.origin],
-  ],
+  'handed-off': (ref, p) => [`${p}root <> ? AND ${p}origin = ?`, [ref.root, ref.session]],
+  'handed-from': (ref, p) => [`${p}root <> ? AND ${p}session = ?`, [ref.root, ref.origin]],
   unrelated: (ref, p) => [
-    `${p}root NOT IN ${among(rootsOf(ref))} AND ${noneOf(`${p}origin`, ownOf(ref))} AND ${p}session IS NOT ?`,
-    [...rootsOf(ref), ...ownOf(ref), ref.origin],
+    `${p}root <> ? AND ${p}origin IS NOT ? AND ${p}session IS NOT ?`,
+    [ref.root, ref.session, ref.origin],
   ],
-}
-
-const INDEX_OF: Readonly<Partial<Record<RelationToReference, string>>> = {
-  child: 'sl_session_list_parent_idx',
-  lower: 'sl_session_list_root_idx',
 }
 
 /** The index a filter of several values is told to use: left alone, the order by activity would win and read every session of the tenant. */
-export function indexOf(filter: StandingFilter, reference: ReferenceStanding | null) {
-  if (filter.drbs !== undefined) return 'sl_session_list_drb_idx'
-  return (reference?.earlier ?? []).length === 0 || filter.toReference === undefined
-    ? undefined
-    : INDEX_OF[filter.toReference]
-}
+export const indexOf = (filter: StandingFilter) =>
+  filter.drbs === undefined ? undefined : 'sl_session_list_drb_idx'
 
 const EQUALS = [
   ['kind', 'relation_kind'],
@@ -133,7 +110,7 @@ const EQUALS = [
 
 export function standingClauses(
   filter: StandingFilter,
-  reference: ReferenceStanding | null,
+  reference: DirectoryStanding | null,
   alias = '',
 ): readonly Clause[] {
   const clauses: Clause[] = []
@@ -208,7 +185,7 @@ export function selectsOf(
   }
 }
 
-export function standingOfRow(row: Row, reference: ReferenceStanding | null) {
+export function standingOfRow(row: Row, reference: DirectoryStanding | null) {
   const place = placeOf(row)
   const kind = text(row['relation_kind'])
   const workspaces = listedOf(row)

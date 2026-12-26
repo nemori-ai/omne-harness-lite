@@ -1,4 +1,4 @@
-import type { ResidentTool, WorkSnapshot } from '@omne-harness/session-contract'
+import { residentsNow, type ResidentTool, type WorkSnapshot } from '@omne-harness/session-contract'
 import type { ParticipantPort } from '@omne-harness/sql-contract/worker'
 import { canonicalText, encodeValue, sha256 } from '../codec.ts'
 import { encodeCompact } from '../compact-codec.ts'
@@ -13,8 +13,9 @@ const sameShape = (one: ResidentRow, other: ResidentRow): boolean =>
 function residentRows(snapshot: WorkSnapshot | null): ReadonlyMap<string, ResidentRow> {
   const rows = new Map<string, ResidentRow>()
   if (snapshot === null || snapshot.lifecycle === 'archived') return rows
-  for (const pair of snapshot.residentKeys ?? []) {
-    const resident = snapshot.residents.find(item => item.capability === pair.capability)
+  const { residentKeys, residents } = residentsNow(snapshot)
+  for (const pair of residentKeys) {
+    const resident = residents.find(item => item.capability === pair.capability)
     if (resident !== undefined)
       rows.set(JSON.stringify([pair.key, pair.capability]), {
         key: pair.key,

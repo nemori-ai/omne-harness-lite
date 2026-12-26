@@ -1,0 +1,36 @@
+import { plant } from './history-rows.ts'
+import { big, oneRow, type Executor, type Scope } from './support.ts'
+
+const BEGINS_AN_EPOCH = ['message.compaction', 'session.model-projected', 'session.opened'] as const
+
+/** The session of a thread that was current at a position. Null: the first one, which no entry opens. */
+export function segmentAt(
+  port: Executor,
+  scope: Scope,
+  position: bigint,
+): Readonly<{ from: bigint; ordinal: number }> | null {
+  const row = oneRow(
+    port,
+    `SELECT position, revision, entry FROM sl_entry
+      WHERE tenant = ? AND session = ? AND kind = 'session.opened' AND position <= ?
+      ORDER BY position DESC LIMIT 1`,
+    [scope.tenant, scope.session, position],
+  )
+  if (row === undefined) return null
+  const { ordinal } = plant(row).data
+  if (typeof ordinal !== 'number')
+    throw new TypeError('a session was opened without its place in the thread')
+  return { from: big(row['position']), ordinal }
+}
+
+/** The epoch of the model view that stood right before a position. */
+export function epochBefore(port: Executor, scope: Scope, position: bigint): string {
+  const last = `COALESCE((SELECT MAX(position) FROM sl_entry
+    WHERE tenant = ? AND session = ? AND kind = ? AND position < ?), 0)`
+  const row = oneRow(
+    port,
+    `SELECT MAX(${BEGINS_AN_EPOCH.map(() => last).join(', ')}) AS p LIMIT 1`,
+    BEGINS_AN_EPOCH.flatMap(kind => [scope.tenant, scope.session, kind, position]),
+  )
+  return `epoch:${String(big(row?.['p'] ?? 0n))}`
+}

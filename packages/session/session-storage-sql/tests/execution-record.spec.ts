@@ -218,6 +218,21 @@ async function cancel(a: App, work: WorkSnapshot, by: 'cancel-run' | 'archive' =
   )
 }
 
+/** The Run ends as its unit is paused: what it did not take waits for the next one. */
+async function pause(a: App, { run }: WorkSnapshot) {
+  if (run.kind !== 'active') throw new Error('no active Run')
+  const input = {
+    tenant: TENANT_A,
+    session: SESSION,
+    operation: operationId('pause'),
+    run: run.run,
+    expected: run.revision,
+    bounded: { kind: 'unit-paused', interruptions: 3, traced: null },
+  } as const
+  const command = { kind: 'finishRun', input } as const
+  ok(await a.port.commit({ access: a.access(TENANT_A), command, guards: [] }))
+}
+
 describe('the materials of the Session log combination', () => {
   const materials = sessionStorageMaterials({
     readOutputLimitBytes: FIXTURE_READ_OUTPUT_LIMIT_BYTES,
@@ -752,7 +767,8 @@ describe('the source basis of open and submit', () => {
   it('open of the next Run is denied on the run.started entry of the Run before it, though both record the same first input', async () => {
     const a = await app()
     const { grant: before, work } = await running(a)
-    await cancel(a, work)
+    await pause(a, work)
+    await admitted(a, 'input-2')
     const next = ok<{ receipt: { source: DurableEvidence } }>(
       await a.port.commit({
         access: a.access(TENANT_A),
