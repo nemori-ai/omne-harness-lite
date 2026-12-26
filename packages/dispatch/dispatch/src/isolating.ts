@@ -96,9 +96,25 @@ export async function isolationJudged(
 }
 
 const NOT_LAID = { kind: 'session-failed', cause: 'copies-not-laid' } as const
+/** Longer than laying takes, and than what is in its way for a while stays there. */
+const LAY_WITHIN_MS = 10 * 60_000
 
-/** Every copy, and then the place that has them. Null: not known yet, so the same is asked again. */
+/** Every copy, and then the place that has them. Null: not known yet, so the same is asked again, but not for ever. */
 export async function laidFor(
+  ports: IsolationPorts | null,
+  dispatch: Dispatch,
+  now: string,
+): Promise<DispatchEvent | null> {
+  const laid = await laidOnce(ports, dispatch)
+  if (laid !== null || Date.parse(now) - Date.parse(dispatch.acceptedAt) < LAY_WITHIN_MS)
+    return laid
+  return {
+    ...NOT_LAID,
+    detail: 'it was tried for ten minutes, and each time something was in the way',
+  }
+}
+
+async function laidOnce(
   ports: IsolationPorts | null,
   { id, tenant, session, dispatcher, name, place, isolation }: Dispatch,
 ): Promise<DispatchEvent | null> {

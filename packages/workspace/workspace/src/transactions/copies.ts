@@ -144,6 +144,8 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
     changedAtMs: atMs,
   }
   txn.updateCopy(closed)
+  if (record.state.kind === 'building' && command.why.kind === 'not-built')
+    txn.forgetOperation(record.origin.tenant, 'copy', { copy })
   if (txn.instance(copy) !== null) txn.setInstanceState(copy, 'dissociated')
   const standing = txn.standing(record.origin.source)
   if (standing !== null) putStandingOf(txn, withoutCopy(standing, record))

@@ -54,6 +54,7 @@ export function createLayingOut(deps: CopyDeps, closing: CopyClosing) {
   }
 
   async function giveUp(record: CopyRecord, why: string): Promise<void> {
+    deps.diagnose(`the copy ${record.copy} was not built: ${why}`)
     try {
       const closed = await closing.close({
         copy: record.copy,

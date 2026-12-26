@@ -66,6 +66,12 @@ export function memoryTxn(facts: WorkspaceFacts): WorkspaceTxn {
     insertOperation(record) {
       facts.operations.set(pair(record.tenant, record.operation), record)
     },
+    forgetOperation(tenant, kind, value) {
+      const given = JSON.stringify(value)
+      for (const [key, record] of facts.operations)
+        if (record.tenant === tenant && record.kind === kind)
+          if (JSON.stringify(record.value) === given) facts.operations.delete(key)
+    },
     workspace: workspace => facts.workspaces.get(workspace) ?? null,
     insertWorkspace(record) {
       facts.workspaces.set(record.workspace, record)

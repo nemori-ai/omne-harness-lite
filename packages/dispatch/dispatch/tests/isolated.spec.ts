@@ -95,6 +95,23 @@ describe('work that asks for copies of its own (DP-16)', () => {
     },
   )
 
+  it('gives up when they are not laid ten minutes after it was taken on', async () => {
+    const w = isolated()
+    const never: LayAnswer[] = Array.from({ length: 9 }, () => ({ kind: 'unavailable' }))
+    w.isolation.layNext(...never)
+    const { id } = await w.begun()
+    w.clock.advance(9 * 60_000)
+    await w.pass()
+    expect((await read(w, id)).state).toBe('accepted')
+    w.clock.advance(60_000)
+    await w.pass()
+    expect(await read(w, id)).toMatchObject({
+      state: 'failed',
+      failure: { cause: 'copies-not-laid' },
+    })
+    expect(w.sessions.created).toEqual([])
+  })
+
   it('discards the copies when the place or the session cannot be made, and keeps asking until they are gone', async () => {
     const w = isolated()
     w.isolation.placeNext({ kind: 'refused', reason: 'the DRB changed' })

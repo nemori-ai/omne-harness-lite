@@ -14,3 +14,18 @@ export function takingTurns(most: number) {
     }
   }
 }
+
+/** One at a time for each key, in the order they came. Nothing is kept of a key nobody works on. */
+export function takingTurnsBy() {
+  const last = new Map<string, Promise<unknown>>()
+  return async <T>(key: string, work: () => Promise<T>): Promise<T> => {
+    const mine = (last.get(key) ?? Promise.resolve()).then(work)
+    const over = mine.catch(() => undefined)
+    last.set(key, over)
+    try {
+      return await mine
+    } finally {
+      if (last.get(key) === over) last.delete(key)
+    }
+  }
+}

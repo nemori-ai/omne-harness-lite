@@ -95,6 +95,12 @@ export type SessionSidePorts = Readonly<{
   lines: Pick<WorkPort, 'lineOf' | 'send'>
   /** What the round says of itself at its end. */
   replyOf(at: Readonly<{ tenant: TenantId; session: SessionId }>): Promise<string>
+  /** Whether the running round has the input now, and takes it with its next step. */
+  handedIn(
+    at: Readonly<{ tenant: TenantId; session: SessionId }>,
+    input: string,
+    signal: AbortSignal,
+  ): Promise<boolean>
   warn(line: string): void
 }>
 
@@ -152,7 +158,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
   }
 
   /** What came with the source is told as an input, so that the round takes one more step for it. */
-  async function broughtIn(at: At, { copies }: LineFinished, input: Passed) {
+  async function broughtIn(at: At, { copies }: LineFinished, input: Passed, signal: AbortSignal) {
     const files = copies.flatMap(({ finished }) =>
       finished.kind === 'ended' &&
       finished.end.kind === 'sent-back' &&
@@ -175,10 +181,16 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
         source: LANDING_SOURCE,
       }),
     })
-    return sent.kind === 'arrived' ? VETO : unresolved(input)
+    if (sent.kind !== 'arrived') return unresolved(input)
+    const taker = { tenant: at.tenant, session: sent.session }
+    return (await ports.handedIn(taker, sent.input, signal)) ? VETO : unresolved(input)
   }
 
-  async function before(at: At, input: Passed): Promise<ExtensionInvocationResult> {
+  async function before(
+    at: At,
+    input: Passed,
+    signal: AbortSignal,
+  ): Promise<ExtensionInvocationResult> {
     const line = await lineAt(at)
     if (line === 'none') return OBSERVED
     if (line === 'unavailable') return unresolved(input)
@@ -188,7 +200,7 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     if (answer.kind === 'not-permitted') return OBSERVED
     if (!answer.isOver) return unresolved(input)
     remember(at.session)
-    const sentOn = await broughtIn(at, answer, input)
+    const sentOn = await broughtIn(at, answer, input, signal)
     if (sentOn !== null) return sentOn
     const text = notLandedText(answer)
     if (text === null) return OBSERVED
@@ -199,12 +211,12 @@ export function createSessionSide(ports: SessionSidePorts): SessionSide {
     extension: {
       name: LANDING_EXTENSION,
       members: [MEMBER],
-      async invoke({ principal, tenant }, _member, input) {
+      async invoke({ principal, tenant }, _member, input, signal) {
         const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
         if (session === undefined || !isComplete(input.subject)) return OBSERVED
         const { execution, passage } = input as Passed
         try {
-          return await before({ principal, tenant, session }, { execution, passage })
+          return await before({ principal, tenant, session }, { execution, passage }, signal)
         } catch (error) {
           ports.warn(`the end of a round in ${session} waits: ${String(error)}`)
           return unresolved({ execution, passage })

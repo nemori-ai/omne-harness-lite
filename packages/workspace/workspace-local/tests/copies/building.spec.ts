@@ -284,6 +284,42 @@ describe('a copy is not built', () => {
   })
 })
 
+describe('a copy that something kept from being built', () => {
+  it('is built when the same is asked again, and what was begun first is gone', async () => {
+    const { directories } = here.deps
+    let isInTheWay = true
+    await here.clear()
+    here = await world({
+      directories: {
+        ...directories,
+        bring: async asked => {
+          if (isInTheWay) throw new Error('too many files are open')
+          return directories.bring(asked)
+        },
+      },
+    })
+    const { root, at } = await here.shop()
+    const ask = async () => here.build('fee', [here.rootOf(at)], { operation: 'same' })
+    expect(await ask()).toMatchObject({ kind: 'unavailable' })
+    expect(await copiesOnDisk()).toEqual([])
+    isInTheWay = false
+    const answer = await ask()
+    expect(answer.kind).toBe('built')
+    expect(await ask()).toEqual(answer)
+    expect(await copiesOnDisk()).toHaveLength(1)
+    expect((await git(root, 'worktree', 'list')).split('\n')).toHaveLength(2)
+  })
+
+  it('is not built again once it was discarded', async () => {
+    const { at } = await here.shop()
+    const ask = async () => here.build('fee', [here.rootOf(at)], { operation: 'same' })
+    const first = await ask()
+    const copy = first.kind === 'built' ? first.roots[0]!.copy! : null
+    expect(await here.service.discard(ALICE, copy!)).toMatchObject({ kind: 'closed' })
+    expect(await ask()).toEqual({ kind: 'refused', refusal: { why: 'stopped' } })
+  })
+})
+
 describe('what is left of a copy', () => {
   it('goes once whoever built it is gone, wherever it stopped', async () => {
     const { root, at } = await here.shop()

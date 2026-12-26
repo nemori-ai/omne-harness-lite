@@ -43,10 +43,17 @@ function world(
     line?: 'none' | 'unavailable'
     sent?: WorkSent
     isAway?: boolean
+    handedIn?: () => Promise<boolean>
   }>,
 ) {
   const { finishing = [], line } = options
-  const seen = { passes: [] as string[], sent: [] as string[], away: 0, warned: [] as string[] }
+  const seen = {
+    passes: [] as string[],
+    sent: [] as string[],
+    waited: [] as string[],
+    away: 0,
+    warned: [] as string[],
+  }
   const copies = {
     finish: async (_access: unknown, _line: unknown, { pass }: { pass: string }) => {
       seen.passes.push(pass)
@@ -64,10 +71,14 @@ function world(
       async send(request) {
         const { message } = request.input('in_1' as never, 'ses_1' as SessionId)
         seen.sent.push(JSON.stringify(message))
-        return options.sent ?? ({ kind: 'arrived' } as never)
+        return options.sent ?? ({ kind: 'arrived', session: 'ses_1', input: 'in_1' } as never)
       },
     },
     replyOf: async () => 'all of it is done',
+    handedIn: async (_at, input) => {
+      seen.waited.push(input)
+      return (await options.handedIn?.()) ?? true
+    },
     warn: text => seen.warned.push(text),
   })
   const [member] = side.extension.members
@@ -126,6 +137,20 @@ it('has the agent look once more at what came with the source, as an input of th
   expect(seen.sent[0]).toContain('src/fee.ts')
   const later = world({ finishing: [of(brought)], sent: { kind: 'unavailable' } as never })
   expect(await later.end()).toEqual({ kind: 'invocationUnresolved' })
+})
+
+it('goes on only once the round has what it is to look at, or it would ask the model with nothing new', async () => {
+  const brought = sentBack({ kind: 'brought-in', files: FEE })
+  const arriving = Promise.withResolvers<boolean>()
+  const { end, seen } = world({ finishing: [of(brought)], handedIn: () => arriving.promise })
+  let answer: unknown = null
+  const ended = end().then(given => (answer = given))
+  await expect.poll(() => seen.waited).toEqual(['in_1'])
+  expect(answer).toBeNull()
+  arriving.resolve(true)
+  expect(await ended).toMatchObject({ kind: 'veto' })
+  const untold = world({ finishing: [of(brought)], handedIn: async () => false })
+  expect(await untold.end()).toEqual({ kind: 'invocationUnresolved' })
 })
 
 it('asks once more by another name when the attempt was called away while this round still waits for it', async () => {

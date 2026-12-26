@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { segmentsBelow } from '@omne-harness/execution-environment-contract'
 import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import { access, tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { untilHandedIn } from '@omne-harness/session-adapters'
 import type { SessionId, WorkSnapshot } from '@omne-harness/session-contract'
 import {
   sessionContextBlocksKey,
@@ -10,6 +11,7 @@ import {
   type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { telemetryKey } from '@omne-harness/telemetry-cordis-contract/cordis'
+import { sleep } from '@omne-harness/time-source'
 import {
   instanceId,
   LOCAL_SETTINGS,
@@ -192,7 +194,21 @@ export const workspaceCopiesRow = defineRow({
     const lines = workPortOf(ctx, system)
     const reading = readingOf(ctx)
 
-    const side = createSessionSide({ copies, lines, replyOf: reading.replyOf, warn })
+    const time = runTimeOf(ctx)
+    const side = createSessionSide({
+      copies,
+      lines,
+      replyOf: reading.replyOf,
+      handedIn({ tenant, session }, input, signal) {
+        const readWork = async () => {
+          const work = await reading.workOf(tenant, session)
+          return work === null ? { failure: 'unavailable' } : { ok: work }
+        }
+        const pause = async (ms: number, until: AbortSignal) => void (await sleep(time, ms, until))
+        return untilHandedIn({ readWork, pause }, input, signal)
+      },
+      warn,
+    })
     new SessionCopies(ctx, side.beforeStep)
     ;(ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry).contribute(side.extension)
     ctx.inject([sessionInputSourcesKey], child => {

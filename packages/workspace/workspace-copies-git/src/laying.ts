@@ -26,11 +26,15 @@ import {
   type PrivateRepository,
 } from './private-repository.ts'
 import { indexOf, namingHere, foldsCase } from './recording.ts'
+import { takingTurnsBy } from './taking-turns.ts'
 
 /** Written before the directory is registered and taken away after it no longer is. */
 type Registration = Readonly<{ of: string; common: string; identity: string }>
 
 const LOCK = ['--lock', '--reason', 'an isolated copy of omne: it is taken away there']
+
+/** Git reads every registration of a repository to write one, and fails on one that is half written. */
+const registering = takingTurnsBy()
 
 const noteOf = ({ place }: PrivateRepository, directory: string): string =>
   join(place, 'registrations', nameOf(directory))
@@ -116,7 +120,7 @@ async function register(
   const registration: Registration = { of, ...theirs }
   await writeFile(note, JSON.stringify(registration), { flush: true })
   const add = ['worktree', 'add', '--quiet', '--detach', '--no-checkout', ...LOCK]
-  await repository.theirs(of, [...add, directory, commit])
+  await registering(theirs.identity, () => repository.theirs(of, [...add, directory, commit]))
   await repository.theirs(directory, ['read-tree', 'HEAD'])
   await leaveOutWhatTheyDo(repository, of, directory)
   const { stdout } = await repository.theirs(directory, ['ls-files', '-s', '-z'])
@@ -200,13 +204,15 @@ export async function takeDown(
   const { of, identity } = JSON.parse(text) as Registration
   const theirs = await repositoryOf(repository, of)
   if (theirs?.identity !== identity) return { kind: 'taken-down', registration: 'held' }
-  const { stdout } = await repository.theirs(of, ['worktree', 'list', '--porcelain', '-z'])
-  const listed = lines(stdout).flatMap(line =>
-    line.startsWith('worktree ') ? [line.slice(9)] : [],
-  )
   const real = join(await realpath(copiesDirectory), relative(copiesDirectory, directory))
-  for (const each of listed.filter(place => place === directory || place === real))
-    await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
+  await registering(identity, async () => {
+    const { stdout } = await repository.theirs(of, ['worktree', 'list', '--porcelain', '-z'])
+    const listed = lines(stdout).flatMap(line =>
+      line.startsWith('worktree ') ? [line.slice(9)] : [],
+    )
+    for (const each of listed.filter(place => place === directory || place === real))
+      await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
+  })
   await rm(note, { force: true })
   return { kind: 'taken-down', registration: 'none' }
 }

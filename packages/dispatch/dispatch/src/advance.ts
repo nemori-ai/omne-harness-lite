@@ -103,7 +103,7 @@ export function createAdvance(deps: AdvanceDependencies) {
   const ports = () => isolation?.() ?? null
 
   async function lay(dispatch: Dispatch): Promise<unknown> {
-    const event = await laidFor(ports(), dispatch)
+    const event = await laidFor(ports(), dispatch, clock.now())
     return event === null ? undefined : apply(dispatch, event)
   }
 

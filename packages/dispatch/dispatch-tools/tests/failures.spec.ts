@@ -458,6 +458,11 @@ describe('what the model reads of a dispatch that ended without a report', () =>
     ).toBe(
       `Agents dispatch: the dispatch ${ID} never started, because its session could not be made: archived. Nothing of the work was done.`,
     )
+    expect(
+      await ended({ state: 'failed', failure: { cause: 'copies-not-laid', detail: 'no room' } }),
+    ).toBe(
+      `Agents dispatch: the dispatch ${ID} never started, because its copy could not be laid: no room. Nothing of the work was done.`,
+    )
     expect(await ended({ state: 'withdrawn', stop: 'requested' })).toBe(
       `Agents dispatch: the dispatch ${ID} ended without a report: withdrawn. What it did until then stands, and its session ${SESSION} still exists. It was taken back: do not dispatch it again unless you are asked to.`,
     )

@@ -204,6 +204,35 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await built(B), { kind: 'not-building' })
   },
 
+  async 'a copy that was not built is begun anew by the same name, and one that was discarded is not'({
+    act,
+    begin,
+    close,
+  }) {
+    const same = { operation: 'begin' }
+    assert.equal((await begin(A, 'alice', same)).kind, 'done')
+    assert.deepEqual(await begin(B, 'alice', same), {
+      kind: 'done',
+      value: { copy: A },
+      changed: false,
+    })
+    const why = { kind: 'not-built', reason: 'too many files are open' } as const
+    const given = { tenant: 'alice', copy: A, last: null, why, keepMs: 0, asOfMs: null, atMs: 2 }
+    assert.equal((await act('close-copy', given)).kind, 'closed')
+    assert.deepEqual(await begin(B, 'alice', same), {
+      kind: 'done',
+      value: { copy: B },
+      changed: true,
+    })
+    assert.equal((await act('close-copy', given)).kind, 'closed')
+    assert.equal((await close(B)).kind, 'closed')
+    assert.deepEqual(await begin(C, 'alice', same), {
+      kind: 'done',
+      value: { copy: B },
+      changed: false,
+    })
+  },
+
   async 'a tenant has so many copies at most, and a closed one gives its place back'({
     store,
     begin,
