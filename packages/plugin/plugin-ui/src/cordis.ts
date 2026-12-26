@@ -36,6 +36,7 @@ import { AsleepPlugins, type Asleep } from './asleep.ts'
 import { followWanted, type Sleep } from './follow.ts'
 import { keptDataOf } from './view/kept-data.ts'
 import { operatorRowsOf } from './view/operator-rows.ts'
+import { stockOf } from './view/stock.ts'
 import {
   elsewhereOf,
   handedEntries,
@@ -405,6 +406,7 @@ export function createPluginViewModule({ page, governance, target }: PluginViewO
                 go,
                 data: keptDataOf(bound.plugin, scope),
                 operator: operatorRowsOf(bound.plugin, scope),
+                stock: stockOf(bound.plugin, scope),
               }),
       })
       page.contribute(shell, {

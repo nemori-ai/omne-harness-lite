@@ -31,6 +31,13 @@ const HOST = '@omne-harness/agent-browser'
 
 const COMPUTER_HELPER = '@omne-harness/computer-helper'
 
+/** The plugins a tenant may install without fetching anything. One that cannot be had, or is another, stops the release. */
+const STOCK: Alongside = {
+  build: [['--filter', '@omne-harness/harness-server', 'run', 'stock']],
+  from: 'apps/harness-server/stock',
+  to: 'stock',
+}
+
 /** The native programs, on the one system that has them. */
 const NATIVE_PROGRAMS: readonly Alongside[] =
   process.platform === 'darwin'
@@ -56,7 +63,7 @@ export const SERVER_ARTIFACT: ArtifactDefinition = {
   readme:
     'The omne harness server, with its dependencies. `node dist/bin.js --version` says which build it is; install it with `harness-server versions install --from <this directory>`.\n',
   verifyScript: VERIFY,
-  alongside: NATIVE_PROGRAMS,
+  alongside: [STOCK, ...NATIVE_PROGRAMS],
 }
 
 if (import.meta.main) {

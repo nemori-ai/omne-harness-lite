@@ -1,0 +1,147 @@
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { stockedAt, stockOf } from '@omne-harness/plugin-host-local'
+import { declare, install } from '@omne-harness/dynamis'
+import { stockContract } from '@omne-harness/plugin-host-local'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import {
+  packageInStock,
+  stockEntryOf,
+  stockIn,
+  stockItemIn,
+} from '../../../src/rows/plugin-host/stock-files.ts'
+
+interface Script {
+  stock(given: {
+    app: string
+    from: string
+    stockItemIn: typeof stockItemIn
+    stockEntryOf: typeof stockEntryOf
+  }): Promise<readonly string[]>
+}
+const { stock } = (await import(
+  new URL('../../../scripts/stock.mjs', import.meta.url).href
+)) as Script
+
+let base = ''
+beforeEach(() => {
+  base = realpathSync(mkdtempSync(join(tmpdir(), 'omne-stock-spec-')))
+})
+afterEach(() => rmSync(base, { recursive: true, force: true }))
+
+function plugin(root: string, directory: string, over: object = {}): string {
+  const at = join(base, root, directory)
+  mkdirSync(join(at, 'deep'), { recursive: true })
+  const manifest = {
+    schema: 1,
+    name: directory,
+    summary: 's',
+    client: {
+      members: [
+        { point: 'file-view.views', key: '.x', id: 'x', module: 'deep/view.js', export: 'view' },
+      ],
+    },
+    ...over,
+  }
+  writeFileSync(join(at, 'plugin.json'), JSON.stringify(manifest))
+  writeFileSync(join(at, 'deep', 'view.js'), 'export const view = () => ({})\n')
+  return at
+}
+
+describe('the plugins a deployment carries', () => {
+  it('each directory is one; what cannot be kept is told of and leaves the others there', async () => {
+    plugin('stock', 'good-view')
+    plugin('stock', 'misnamed', { name: 'another' })
+    plugin('stock', 'sly-source', {
+      server: { members: [{ point: 'notification.sources', key: 's', data: {} }] },
+    })
+    mkdirSync(join(base, 'stock', 'empty'))
+    const said: string[] = []
+    const entries = await stockIn(join(base, 'stock'), line => said.push(line))
+    expect(entries.map(({ key }) => key)).toEqual(['good-view'])
+    expect(said.sort()).toEqual([
+      expect.stringContaining('empty is not kept in stock'),
+      expect.stringContaining('misnamed is not kept in stock: its manifest names another'),
+      expect.stringContaining('sly-source is not kept in stock'),
+    ])
+  })
+
+  it('no directory is no stock, without a word', async () => {
+    const said: string[] = []
+    expect(await stockIn(join(base, 'nowhere'), line => said.push(line))).toEqual([])
+    expect(said).toEqual([])
+  })
+
+  it('its files are read as a package, each only while it is what was listed', async () => {
+    const at = plugin('stock', 'good-view')
+    const empty = { serving: [], retiring: [], placed: [], unread: [] }
+    const made = install(empty, { fiber: 'stock', generation: 1 }, [
+      declare(stockContract),
+      stockEntryOf(await stockItemIn(at)),
+    ])
+    if (made.kind !== 'installed') throw new Error(made.detail)
+    const read = stockOf(made.registry)
+    if (read.kind !== 'read') throw new Error(read.reason)
+    const [one] = stockedAt(read.plugins, { key: '.x' })
+    const reader = packageInStock(one!)
+    const manifest = await reader.manifest()
+    if (!('ok' in manifest)) throw new Error('manifest')
+    const view = manifest.ok.entries.find(({ path }) => path === 'deep/view.js')!
+    const opened = await reader.open(view.path, view.digest)
+    expect('ok' in opened && new TextDecoder().decode(opened.ok)).toBe(
+      'export const view = () => ({})\n',
+    )
+    expect(await reader.open('../secret', view.digest)).toEqual({ failure: 'entry-not-found' })
+    writeFileSync(join(at, 'deep', 'view.js'), 'changed')
+    expect(await reader.open(view.path, view.digest)).toEqual({ failure: 'material-unavailable' })
+    rmSync(join(at, 'deep', 'view.js'))
+    expect(await reader.open(view.path, view.digest)).toEqual({ failure: 'material-unavailable' })
+  })
+})
+
+describe('making the stock of a release', () => {
+  const agreed = (plugins: readonly object[]) => {
+    mkdirSync(join(base, 'app', 'config'), { recursive: true })
+    writeFileSync(join(base, 'app', 'config', 'stock.json'), JSON.stringify({ plugins }))
+  }
+  const making = () =>
+    stock({ app: join(base, 'app'), from: join(base, 'built'), stockItemIn, stockEntryOf })
+
+  it('takes each at the digest that was agreed on', async () => {
+    const at = plugin('built', 'good-view')
+    const { version: digest } = await stockItemIn(at)
+    agreed([{ name: 'good-view', repository: 'o/r', version: '1.2.0', digest, archive: null }])
+    expect(await making()).toEqual(['good-view 1.2.0'])
+    expect(
+      readFileSync(join(base, 'app', 'stock', 'good-view', 'deep', 'view.js'), 'utf8'),
+    ).toContain('export const view')
+  })
+
+  it('one that is missing, is another, or cannot be kept stops it, and the stock from before stays', async () => {
+    const at = plugin('built', 'good-view')
+    const { version: digest } = await stockItemIn(at)
+    const good = { name: 'good-view', repository: 'o/r', version: '1', digest, archive: null }
+    agreed([good])
+    await making()
+    agreed([good, { ...good, name: 'gone-view' }])
+    await expect(making()).rejects.toThrow()
+    agreed([{ ...good, digest: `sha256:${'0'.repeat(64)}` }])
+    await expect(making()).rejects.toThrow(/config\/stock\.json names/u)
+    const sly = plugin('built', 'sly-source', {
+      server: { members: [{ point: 'notification.sources', key: 's', data: {} }] },
+    })
+    agreed([{ ...good, name: 'sly-source', digest: (await stockItemIn(sly)).version }])
+    await expect(making()).rejects.toThrow(/cannot be kept in stock/u)
+    expect((await stockIn(join(base, 'app', 'stock'), () => undefined)).map(e => e.key)).toEqual([
+      'good-view',
+    ])
+  })
+
+  it('a plugin no release of its repository was agreed on for cannot be fetched', async () => {
+    agreed([{ name: 'x', repository: 'o/r', version: '1', digest: 'd', archive: null }])
+    await expect(
+      stock({ app: join(base, 'app'), stockItemIn, stockEntryOf } as never),
+    ).rejects.toThrow('no release of o/r is agreed on yet')
+  })
+})

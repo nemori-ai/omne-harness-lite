@@ -154,6 +154,9 @@
     "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
       "name": 1
     },
+    "packages/plugin/plugin-ui/src/view/stock-section.tsx | {wordOf(plugin)}": {
+      "commit": 1
+    },
     "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
       "commit": 1
     },

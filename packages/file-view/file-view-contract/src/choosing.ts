@@ -5,7 +5,6 @@ export type OfferedView = ViewName &
   Readonly<{
     key: string
     official: boolean
-    /** One that is there to be picked, and is not what a file opens in. */
     spare: boolean
   }>
 
@@ -27,7 +26,6 @@ const order = (left: string, right: string): number => (left < right ? -1 : left
 
 export type Choosing<V extends OfferedView> =
   | Readonly<{ kind: 'view'; view: V }>
-  /** `isPicked`: the person asked for the text. Otherwise nothing else can draw the file. */
   | Readonly<{ kind: 'text'; isPicked: boolean }>
   | Readonly<{ kind: 'ask'; among: readonly V[] }>
   | Readonly<{ kind: 'none' }>
@@ -53,7 +51,6 @@ export function chooseView<V extends OfferedView>(
   return tier.length === 1 ? { kind: 'view', view: first } : { kind: 'ask', among: tier }
 }
 
-/** What an open file goes on in once what is offered changed, and what else it could now be drawn as. */
 export type Going<V extends OfferedView> = Readonly<{ now: Choosing<V>; offer: V | null }>
 
 /** Nobody's file changes under their hands: what is still there stays, and so does the text with a draft in it. */

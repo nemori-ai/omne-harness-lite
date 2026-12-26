@@ -9,17 +9,14 @@ import { defineChoicePoint, type ChoiceItem } from '@omne-harness/shell-contract
 import type { ComponentType, ReactNode } from 'react'
 import type { FileViewHost } from './host.ts'
 
-/** The file as a view knows it: how it can be saved stays with the shell. */
 export type SeenFile = Omit<SourceFacts, 'access' | 'doubt' | 'remark' | 'mediaType'> &
   Readonly<{
     identity: string
-    /** By the name of the file when that tells it, else as its source says. */
     mediaType: string
   }>
 
 /** What the person has typed in the file and not saved. Another object once it changed, by them or by others. */
 export type FileDraftPort = Readonly<{
-  /** Text, or the bytes when it is not UTF-8. */
   content: FileContent
   /** False while the source takes nothing: then nothing typed is kept. */
   isEditable: boolean
@@ -31,15 +28,11 @@ export type FileViewGiven = Readonly<{
   /** All of the file, checked to be the version `file` names; none for a view that reads by parts. */
   bytes: Uint8Array | null
   read: (range: FileRange) => Promise<SourceRead>
-  /** Only for a view that says it `edits`. */
   draft: FileDraftPort | null
-  /** Its children stand on the one row over the file: the controls of the view. */
   Tools: ComponentType<Readonly<{ children: ReactNode }>>
   /** Where the person was: a few words of the view's own, handed back when it is drawn anew. */
   place: Readonly<{ was: string | null; keep: (place: string) => void }>
-  /** Told true while the view has a way of its own to save what it shows. */
   ownsSave: (owns: boolean) => void
-  /** Follows a link found in the file. */
   follow: (href: string) => void
   host: FileViewHost
 }>
@@ -48,7 +41,6 @@ export type FileViewSays = Readonly<{
   /** `whole`, when it says nothing: it is given all of the file, and none of one too large to preview. */
   reads?: 'whole' | 'parts'
   edits?: boolean
-  /** False for what cannot be merged line by line: then one change is a change of all of it. */
   mergesByLines?: boolean
   /** It is there to be picked, and is not what a file opens in. */
   spare?: boolean

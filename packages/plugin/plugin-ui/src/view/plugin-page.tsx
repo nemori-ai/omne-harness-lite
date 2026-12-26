@@ -8,8 +8,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   EmptyState,
-  FactList,
-  FactRow,
   GlideMenu,
   IconButton,
   ImpactPanel,
@@ -56,7 +54,10 @@ import type { KeptDataFace } from './kept-data.ts'
 import { ClearPanel, KeptSection, useKept } from './kept-section.tsx'
 import type { OperatorRowsFace } from './operator-rows.ts'
 import { OperatorSection } from './operator-section.tsx'
+import { CodeList, Reaches } from './reach-lists.tsx'
 import { causeOf, standingWords } from './standing-words.ts'
+import { StockSection } from './stock-section.tsx'
+import type { StockFace } from './stock.ts'
 
 export const PLUGIN_CATEGORY = 'plugin'
 
@@ -71,6 +72,7 @@ type PluginPageProps = Readonly<{
   go: Go
   data?: KeptDataFace | undefined
   operator?: OperatorRowsFace | undefined
+  stock?: StockFace | undefined
 }>
 
 /** The page of the plugins: each one's home, where it is enabled, disabled and removed whole, and its settings changed. */
@@ -81,6 +83,7 @@ export function PluginPage({
   go,
   data,
   operator,
+  stock,
 }: PluginPageProps): JSX.Element | null {
   const [view, setView] = useState<PluginView | null>(null)
   useEffect(() => {
@@ -101,6 +104,7 @@ export function PluginPage({
       go={go}
       data={data}
       operator={operator}
+      stock={stock}
     />
   )
 }
@@ -118,9 +122,21 @@ type BodyProps = Readonly<{
   go: Go
   data: KeptDataFace | undefined
   operator?: OperatorRowsFace | undefined
+  stock?: StockFace | undefined
 }>
 
-function PluginBody({ view, declared, pointAt, go, data, operator }: BodyProps): JSX.Element {
+const heldWord = (entries: readonly PluginEntry[]): string =>
+  entries.map(({ row }) => `${row.name} ${String(row.enabled)}`).join('\n')
+
+function PluginBody({
+  view,
+  declared,
+  pointAt,
+  go,
+  data,
+  operator,
+  stock,
+}: BodyProps): JSX.Element {
   const snapshot = useSyncExternalStore(view.subscribe, view.getSnapshot)
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
   const list = useRef<HTMLUListElement>(null)
@@ -183,6 +199,9 @@ function PluginBody({ view, declared, pointAt, go, data, operator }: BodyProps):
             </ul>
           </GlideMenu>
         </div>
+      )}
+      {entry !== undefined || stock === undefined ? null : (
+        <StockSection stock={stock} held={heldWord(listed.entries)} installed={view.read} />
       )}
       {entry !== undefined && (
         <PluginReading
@@ -920,36 +939,6 @@ const KEPT = {
   enable: undefined,
   remove: '不会保留：它的设置与权限随之退出；移除不能撤销。',
 } as const
-
-function CodeList({ places }: Readonly<{ places: readonly PlacedMember[] }>): JSX.Element {
-  if (places.length === 0) return <p>它只带数据，没有会运行的代码。</p>
-  return (
-    <ul className="plugin-view-taken-back">
-      {places.map(place => (
-        <li key={`${place.point}\n${place.key}\n${place.id ?? ''}`}>
-          {memberName(place)}：{place.side === 'server' ? '在服务端跑' : '在客户端跑'}
-        </li>
-      ))}
-    </ul>
-  )
-}
-
-function Reaches({
-  hosts,
-}: Readonly<{ hosts: readonly string[] | undefined }>): JSX.Element | null {
-  if (hosts === undefined || hosts.length === 0) return null
-  return (
-    <FactList>
-      <FactRow term="会连">
-        <ul className="plugin-view-hosts">
-          {hosts.map(host => (
-            <li key={host}>{host}</li>
-          ))}
-        </ul>
-      </FactRow>
-    </FactList>
-  )
-}
 
 function TakenBackList({ lines }: Readonly<{ lines: readonly TakenBack[] | null }>): JSX.Element {
   if (lines === null) return <p>这一次说不出会收回什么。</p>

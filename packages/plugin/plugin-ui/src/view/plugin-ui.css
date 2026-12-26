@@ -7,6 +7,36 @@
     font-size: var(--omne-text-caption);
   }
 
+  .plugin-stock,
+  .plugin-stock-list {
+    display: grid;
+    gap: var(--omne-space-inline);
+  }
+
+  .plugin-stock-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .plugin-stock-list > li {
+    display: flex;
+    gap: var(--omne-space-inline);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .plugin-stock-list > li > span {
+    display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .plugin-stock-list span span {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+
   .plugin-skin-list {
     display: grid;
     margin: 0;

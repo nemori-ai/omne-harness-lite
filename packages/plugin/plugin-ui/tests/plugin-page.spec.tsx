@@ -1303,3 +1303,38 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /alpha/u }))
   })
 })
+
+it('offers what the application came with beside what is held, and not while one is being read', async () => {
+  const fake = viewOf(null, true)
+  const stock = {
+    read: async () => ({
+      kind: 'read' as const,
+      plugins: [
+        {
+          name: 'excalidraw-view',
+          summary: '看 Excalidraw 的图',
+          version: 'v',
+          standing: 'absent' as const,
+          places: [],
+          needs: [],
+          hosts: [],
+        },
+      ],
+    }),
+    install: vi.fn(),
+  }
+  render(
+    <PluginPage
+      governance={fake.governance}
+      tenant="t"
+      pointAt={undefined}
+      go={() => undefined}
+      stock={stock}
+    />,
+  )
+  await screen.findByRole('button', { name: '装上「excalidraw-view」' })
+  const row = document.querySelector<HTMLElement>('[data-plugin-row]')
+  if (row === null) throw new Error('nothing is held')
+  fireEvent.click(row)
+  await waitFor(() => expect(screen.queryByRole('heading', { name: '可以装上的' })).toBeNull())
+})

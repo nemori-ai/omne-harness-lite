@@ -1,0 +1,11 @@
+{
+  "plugins": [
+    {
+      "name": "excalidraw-view",
+      "repository": "nemori-ai/omne-excalidraw-view-plugin",
+      "version": "0.1.0",
+      "digest": "sha256:646ce5bff13285620cc317e0b206502e0ceb002f27a2254cfff80140a0f784ee",
+      "archive": null
+    }
+  ]
+}

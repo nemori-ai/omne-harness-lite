@@ -143,6 +143,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           'workspace.types': 'grants-itself',
           'model.providers': 'the category model-provider is not created through the general entry',
           'plugin.plugins': 'a plugin does not hold a plugin',
+          'plugin.stock': 'grants-itself',
           'plugin.skins': 'a plugin does not hold a skin',
         })
 

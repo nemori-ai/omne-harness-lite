@@ -41,7 +41,6 @@ function stands(name: string, state: SideState): AsleepPlugin | null {
   }
 }
 
-/** What an entry of the assets names, once its page was read; undefined until then. */
 const placesOf = ({ detail }: PluginEntry) =>
   detail?.kind === 'read'
     ? (detail.asset.effect?.places ?? [])
@@ -71,7 +70,6 @@ export class AsleepPlugins implements Asleep {
     this.changed()
   }
 
-  /** What is to be loaded, or how it stands, may be another by now. */
   changed(isListed = false): void {
     if (isListed) this.#view?.read()
     for (const listener of Array.from(this.#listeners)) listener()

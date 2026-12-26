@@ -16,27 +16,30 @@ import { author, bound, json, world } from './world.ts'
 
 /** The declaration as the design wrote it, word for word; the return line of each command is mechanical. */
 const PURPOSE =
-  "Manage what extends this system for the acting tenant, in every category the system has now: publish one from a directory or a body, ask what it would change, see whether it is in effect, enable, disable, remove. Write the files in a directory first, then publish here; the app's own files are not edited."
+  "Manage what extends this system for the acting tenant, in every category the system has now: publish one from a directory or a body, ask what it would change, see whether it is in effect, enable, disable, remove. Some extensions came with this deployment, ready to install: when a kind of file cannot be drawn here, or something is missing, look there first, with list, available true and the file ending as key. Write the files in a directory first, then publish here; the app's own files are not edited."
 const MENU = [
   'Call with {"command": <name>, "params": {…fields}}. In signatures, ? marks an optional field and a|b lists the allowed values.',
-  'help {name?=help|categories|list|show|export|impact|publish|enable|disable|remove|result|settings|configure|clear-data, category?} - Read command usage. With publish and a category: the layout that category asks for.',
+  'help {name?=help|categories|list|show|export|impact|publish|install|enable|disable|remove|result|settings|configure|clear-data, category?} - Read command usage. With publish and a category: the layout that category asks for.',
   'categories {} - List supported extension categories and how each one is authored.',
-  'list {category, after?, limit?} - List extensions held by this tenant in one category.',
+  'list {category?, after?, limit?, available?, key?} - List extensions held by this tenant in one category. With available true: those that came with this deployment and are ready to install; key finds one by what it is for, such as a file ending.',
   'show {category, name} - Inspect one held extension: version, enabled state, origin, placements with in-effect status/reasons, and any stored data.',
   'export {category, name, dir} - Write the files of a held extension into a workspace directory for editing.',
   'impact {category, dir?, name?, change?=publish|enable|disable|remove} - Preview contribution changes before publish, enable, disable, or remove.',
   'publish {id, category, name, dir?, data?, brings?=source|code|data} - Publish and hold a new version from dir or data (new holdings start enabled; existing holdings keep their enabled state).',
+  'install {id, name, replace?} - Install one that came with this deployment, found with list and available true. No files are written and nothing is fetched. replace true takes the place of another version held under the name.',
   'enable {id, category, name, brings?=source|code|data} - Enable a held extension immediately.',
   'disable {id, category, name} - Disable a held extension while keeping it.',
   'remove {id, category, name} - Remove a held extension.',
-  'result {id} - Recall the outcome of a prior publish, enable, disable, or remove by id.',
+  'result {id} - Recall the outcome of a prior publish, install, enable, disable, or remove by id.',
   'settings {category, name} - List ordinary settings and secret presence of a held extension.',
   'configure {id, category, name, item, value?, clear?} - Write or clear one ordinary setting of a held extension.',
   'clear-data {category, name} - Delete all tenant data stored by one extension in a category whose extensions keep data, even if no longer held (irreversible).',
 ]
 const GUIDE = [
-  'Give every publish, enable, disable and remove an id of your own. The same id with the same input is one change, however often you send it; result says what became of it.',
+  'Give every publish, install, enable, disable and remove an id of your own. The same id with the same input is one change, however often you send it; result says what became of it.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
+  'Before you write one, or say that there is none, ask list with available true and a key, such as .drawio, for what came with this deployment. install takes one of those by its name.',
+  'After an install, publish or enable, ask show before you say it is done: each place in effect, and nothing that went wrong. While a client has not told yet, it is not known; ask again in a moment.',
   'Read impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
   'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',
@@ -89,6 +92,7 @@ describe('the OmneExtensions declaration', () => {
       result: 'read',
       export: 'export',
       publish: undefined,
+      install: 'run-code',
       enable: undefined,
       disable: 'change',
       remove: 'change',
@@ -193,11 +197,11 @@ describe('a call the declaration does not allow', () => {
   it('an unknown command is refused with the menu and the rules', () => {
     const { definition } = author()
     if (definition.kind !== 'commands') throw new Error('commands')
-    const call = decodeCommandCallText(definition, JSON.stringify({ command: 'install' }))
+    const call = decodeCommandCallText(definition, JSON.stringify({ command: 'fetch' }))
     if (!('failure' in call)) throw new Error('refused')
     const text = describeCommandCallRejection(definition, call.failure)
     expect(text.split('\n').slice(0, 3)).toEqual([
-      'OmneExtensions: there is no command "install".',
+      'OmneExtensions: there is no command "fetch".',
       MENU[0],
       `${MENU[1]}${RETURNS}`,
     ])

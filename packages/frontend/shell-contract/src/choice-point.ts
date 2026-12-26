@@ -9,10 +9,8 @@ import type { ReactNode } from 'react'
 import { choiceContract, type DrawingField } from './placement.ts'
 import type { Declared, PointDeclarer } from './point.ts'
 
-/** Who put a drawing: the application itself, or a plugin of the tenant by its name. */
 export type PutBy = Readonly<{ kind: 'official' }> | Readonly<{ kind: 'plugin'; name: string }>
 
-/** Why the drawing that was named is not what is drawn. */
 export type NotDrawn =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'conflict'; by: readonly PutBy[] }>
@@ -52,7 +50,6 @@ export type Choices<S = never, C = unknown> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type ChoicePutter = Readonly<{
-  /** The same drawing on each of the keys, in one step. */
   putChoice: (
     point: string,
     keys: readonly string[],
@@ -65,7 +62,6 @@ export type ChoiceReader = Readonly<{
   choicesAt: (point: string, keys: readonly string[]) => Choices
 }>
 
-/** Which of the drawings on a point: one key, and one of the ids on it. */
 export type ChoiceSpot = Readonly<{ key: string; id: string }>
 
 export type ChoiceDrawer = Readonly<{
@@ -128,7 +124,6 @@ export function defineChoicePoint<S, C = unknown>(
 
 const byText = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0)
 
-/** What stands on these keys for one asker. `putBy` says who a fiber is. */
 export function choicesOn(
   registry: Registry,
   point: string,
@@ -162,7 +157,6 @@ export function choicesOn(
   return { kind: 'read', choices, conflicts }
 }
 
-/** The drawing a host named, or why it is not there. */
 export function namedChoice(read: Choices, { key, id }: ChoiceSpot): Choice | NotDrawn {
   if (read.kind === 'unavailable') return read
   const found = read.choices.find(each => each.key === key && each.id === id)
