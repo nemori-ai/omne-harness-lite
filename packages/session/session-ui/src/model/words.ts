@@ -12,7 +12,7 @@ export type Pointed = Readonly<
     isTooLong?: true
   }>
 
-/** Why it was not taken, as it was sent last; `movedTo`: where it went, when its source knows. */
+/** Why it was not taken, as it was sent last; `movedTo`: the identity it has now, when its source knows. */
 export type Refusal = Readonly<{ text: string; movedTo?: string }>
 
 /** A thing pointed at where it stands in the words, by UTF-16 units: the words there are what it shows. */
@@ -58,6 +58,19 @@ export const toldApart = (pointed: Pointed, chips: readonly Chip[]): Pointed => 
   return isTaken && within !== null && !shown.startsWith(whole)
     ? { ...pointed, shown: shown.replace(`@${name}`, () => whole) }
     : pointed
+}
+
+export const pointedAnew = (was: Pointed, now: Pointed): Pointed => {
+  const { lines, place, quote, isTooLong, shown, name } = was
+  const after = shown.slice(shown.lastIndexOf(name) + name.length)
+  return {
+    ...now,
+    shown: `${now.shown}${after}`,
+    ...(lines === undefined ? {} : { lines }),
+    ...(place === undefined ? {} : { place }),
+    ...(quote === undefined ? {} : { quote }),
+    ...(isTooLong === undefined ? {} : { isTooLong }),
+  }
 }
 
 export const startOf = ({ text }: Pick<Words, 'text'>): number =>

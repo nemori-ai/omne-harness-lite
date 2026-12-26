@@ -205,6 +205,9 @@
     "packages/session/session-ui/src/view/composer-menu.tsx | 按原样发送": {
       "commit": 1
     },
+    "packages/session/session-ui/src/view/moved-things.tsx | 换成新的": {
+      "choice": 1
+    },
     "packages/session/session-ui/src/view/others-changed.tsx | {name}": {
       "name": 1
     },

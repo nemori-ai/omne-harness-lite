@@ -48,6 +48,7 @@ import {
 } from './mention-picker.tsx'
 import { DraftNotes, useKeptDraft } from './kept-draft.tsx'
 import type { WordsEditor } from './words-editor.ts'
+import { MovedThings } from './moved-things.tsx'
 import { isReachable, WordsField } from './words-field.tsx'
 
 const KEYS: Readonly<Record<string, AssistKey>> = {
@@ -350,6 +351,7 @@ export function Composer({
         onLiteral={() => send(rewritten(words, helper?.literal(words.text) ?? words.text), null)}
       />
       <DraftNotes says={says} />
+      <MovedThings words={words} driver={driver} session={session} field={field} />
       <div className="omne-composer-actions">
         {alongside.chip}
         <Attached drafts={drafts} session={session} picked={attachments(session, draft.draft)} />

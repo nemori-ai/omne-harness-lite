@@ -53,6 +53,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   gone: '不在了，或这个会话碰不到',
   'no-source': '这一种现在点不了',
   unavailable: '这一种现在核不了，可以再发',
+  'too-long': '选中的原文太长，选短一些再发',
 }
 
 function marked({ words, mentions = [] }: SentWords, { mention, why, movedTo }: MentionRefusal) {

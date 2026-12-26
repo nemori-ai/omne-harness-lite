@@ -15,6 +15,7 @@ import {
   isBlank,
   joined,
   MOST_POINTED,
+  pointedAnew,
   toldApart,
   NO_WORDS,
   startOf,
@@ -162,6 +163,16 @@ export class WordsEditor {
 
   rewriteAt(from: number, to: number, text: string): void {
     this.replace(from, to, wordsOf(text))
+  }
+
+  exchange({ source, identity }: Pick<Pointed, 'source' | 'identity'>, now: Pointed): void {
+    for (const { from, to, pointed, refusal } of this.read().chips.toReversed()) {
+      if (refusal === undefined || pointed.source !== source || pointed.identity !== identity)
+        continue
+      const [chip] = chipsBetween('', [pointedAnew(pointed, now)], '').chips
+      if (chip !== undefined)
+        this.replace(from, to, { text: chip.pointed.shown, chips: [chip] }, null)
+    }
   }
 
   version({ source, identity }: Pick<Pointed, 'source' | 'identity'>, version: string): void {

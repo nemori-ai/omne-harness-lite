@@ -36,7 +36,12 @@ export type MentionRefusal = Readonly<{ mention: number; why: string; movedTo?: 
 export function mentionRefusal(
   answer: Readonly<{ outcome: string; body?: unknown }>,
 ): MentionRefusal | undefined {
-  const body = answer.outcome === 'invalid' ? (answer.body as Plain | undefined) : undefined
+  const body = answer.body as Plain | undefined
+  if (answer.outcome === 'limited') {
+    const longest = isRecord(body) ? body['mention'] : undefined
+    return typeof longest === 'number' ? { mention: longest, why: 'too-long' } : undefined
+  }
+  if (answer.outcome !== 'invalid') return undefined
   const refusal = isRecord(body) ? body['refused'] : undefined
   if (!isRecord(refusal) || refusal['code'] !== 'mention-refused') return undefined
   const { mention, why, movedTo } = refusal

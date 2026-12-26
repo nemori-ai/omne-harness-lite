@@ -328,6 +328,80 @@ describe('a thing pointed at that is not taken (MN-3)', () => {
     expect(notes()).toEqual([])
   })
 
+  it('of what is too long together, the longest of them is marked (protocol revision 31)', async () => {
+    const { send } = await application()
+    type('看')
+    point(CART)
+    point(OLD)
+    ;(await send()).answer({
+      outcome: 'limited',
+      body: { resource: 'input-bytes', limit: 65_536, mention: 0 },
+    })
+    await settle()
+    expect([written(), chips(), bubbles()]).toEqual([
+      '看 @cart.ts @old.ts ',
+      ['@cart.ts!', '@old.ts'],
+      [],
+    ])
+    expect(notes()).toEqual(['这一句没有发出去：@cart.ts 选中的原文太长，选短一些再发'])
+  })
+
+  const MOVED = {
+    ...REFUSED,
+    body: { ...REFUSED.body, refused: { ...REFUSED.body.refused, movedTo: 'new' } },
+  }
+  const NEW = {
+    source: 'workspace',
+    identity: 'new',
+    version: null,
+    shown: '@new.ts',
+    name: 'new.ts',
+    kind: 'file',
+    icon: 'file',
+    workspace: 'shop',
+    directory: 'src',
+    match: null,
+    why: null,
+    opens: false,
+  }
+
+  it('moved, it can be exchanged for the one it is now, at the same lines', async () => {
+    const { fake, send } = await application()
+    type('看')
+    point(CART)
+    point({ ...OLD, shown: '@old.ts:8-9', lines: { from: 8, to: 9 } })
+    ;(await send()).answer(MOVED)
+    await settle()
+    const asked = await fake.next('locate-mention')
+    expect(asked.body).toMatchObject({ at: { source: 'workspace', identity: 'new' } })
+    expect(screen.queryByRole('button', { name: '换成新的' })).toBeNull()
+    asked.answer({ outcome: 'succeeded', body: { thing: NEW } })
+    await settle()
+    fireEvent.click(screen.getByRole('button', { name: '换成新的' }))
+    await settle()
+    expect([written(), chips()]).toEqual(['看 @cart.ts @new.ts:8-9 ', ['@cart.ts', '@new.ts:8-9']])
+    expect(screen.queryByRole('button', { name: '换成新的' })).toBeNull()
+    expect((await send()).body).toMatchObject({
+      mentions: [{ identity: 'cart' }, { identity: 'new', lines: { from: 8, to: 9 } }],
+    })
+  })
+
+  it.each([
+    ['is not there either', { outcome: 'succeeded', body: { thing: null } }],
+    ['cannot be asked after', { outcome: 'basis-unavailable' }],
+  ])('moved to what %s, only the reason stands', async (_, answer) => {
+    const { fake, send } = await application()
+    type('看')
+    point(CART)
+    point(OLD)
+    ;(await send()).answer(MOVED)
+    await settle()
+    ;(await fake.next('locate-mention')).answer(answer)
+    await settle()
+    expect(screen.queryByRole('button', { name: '换成新的' })).toBeNull()
+    expect(notes()).toEqual(['这一句没有发出去：@old.ts 不在了，或这个会话碰不到'])
+  })
+
   it('and does so though another session was open when it was refused', async () => {
     const { fake, send } = await application()
     type('看')
