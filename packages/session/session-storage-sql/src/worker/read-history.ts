@@ -25,22 +25,26 @@ type Page = Readonly<{
 
 /** Backward the edge alone bounds a page (never past upper+1); with upper too, the planner walked down from upper. */
 export function pageQuery(page: Page): Readonly<{ sql: string; params: readonly SqlValue[] }> {
-  const { forward, edge, upper, kinds } = page
-  const kindClause = kinds.length > 0 ? `AND kind IN (${kinds.map(() => '?').join(', ')})` : ''
+  const { bind, forward, edge, upper, kinds } = page
+  const bounds = forward ? 'position > ? AND position <= ?' : 'position <= ?'
+  const order = `ORDER BY position ${forward ? 'ASC' : 'DESC'}`
+  const within = [...bind, ...(forward ? [edge, upper] : [edge - 1n])]
+  const most = BigInt(PAGE_ROWS + 1)
+  // A page of each kind by its index, then the first of them all: several kinds in one IN walked back to the rarest.
+  const ofKind = `SELECT position FROM (SELECT position FROM sl_entry
+    WHERE tenant = ? AND session = ? AND ${bounds} AND kind = ? ${order} LIMIT ?)`
+  const named = `position IN (${kinds.map(() => ofKind).join(' UNION ALL ')})`
   return {
     sql: `SELECT position, entry, bytes,
         (SELECT at FROM sl_commit_time WHERE tenant = sl_entry.tenant AND session = sl_entry.session
           AND commit_seq = sl_entry.revision LIMIT 1) AS at
       FROM sl_entry
-      WHERE tenant = ? AND session = ? AND ${forward ? 'position > ? AND position <= ?' : 'position <= ?'}
-        ${kindClause}
-      ORDER BY position ${forward ? 'ASC' : 'DESC'} LIMIT ?`,
-    params: [
-      ...page.bind,
-      ...(forward ? [edge, upper] : [edge - 1n]),
-      ...kinds,
-      BigInt(PAGE_ROWS + 1),
-    ],
+      WHERE tenant = ? AND session = ? AND ${kinds.length === 0 ? bounds : named}
+      ${order} LIMIT ?`,
+    params:
+      kinds.length === 0
+        ? [...within, most]
+        : [...bind, ...kinds.flatMap(kind => [...within, kind, most]), most],
   }
 }
 
