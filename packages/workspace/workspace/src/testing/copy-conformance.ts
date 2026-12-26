@@ -5,7 +5,9 @@ import {
   type InstanceId,
   type LandingId,
   type LineOfWork,
+  type LandingStop,
   type OperationId,
+  type Rework,
   type TypeName,
 } from '@omne-harness/workspace-contract'
 import type { LandingTerms, OwedTelling, WorkInHand } from '../copy-txn.ts'
@@ -30,7 +32,10 @@ const TERMS: LandingTerms = {
   holdMs: 100,
   checkMs: 60,
   keepMs: 1_000,
+  awayMs: 1_000,
 }
+const CLASH: Rework = { kind: 'markers-left', files: { count: 1, first: [file] } }
+const GONE: LandingStop = { kind: 'source-gone', reason: 'not-found' }
 
 const taken = <T>(answer: { kind: string; value?: T }): T => {
   assert.equal(answer.kind === 'committed' || answer.kind === 'read', true, JSON.stringify(answer))
@@ -112,7 +117,15 @@ async function shop(make: () => Promise<WorkspaceStore>) {
     })
   const next = (atMs = 10) => act('next-turn', { source: SOURCE, atMs })
   const close = (copy: InstanceId, tenant = 'alice') =>
-    act('close-copy', { tenant, copy, last: point('9'), reason: null, keepMs: 50, atMs: 20 })
+    act('close-copy', {
+      tenant,
+      copy,
+      last: point('9'),
+      why: { kind: 'discarded' },
+      keepMs: 50,
+      asOfMs: null,
+      atMs: 20,
+    })
   const copy = async (of: InstanceId) => {
     const found = taken(await store.copy(of))
     assert.ok(found)
@@ -124,12 +137,14 @@ async function shop(make: () => Promise<WorkspaceStore>) {
 const work = (name: string, over: Partial<WorkInHand> = {}): WorkInHand => ({
   source: SOURCE,
   landing: landing(name),
+  at: 'writing',
   seen: point('4'),
   people: point('4'),
   into: point('5'),
   aside: [],
   rounds: [],
   hasWritten: false,
+  baseIfStopped: null,
   files: { count: 1, first: [file] },
   checked: { kind: 'passed', command: 'pnpm test' },
   recordedAtMs: 12,
@@ -138,6 +153,8 @@ const work = (name: string, over: Partial<WorkInHand> = {}): WorkInHand => ({
 const noted = (name: string) => ({
   source: SOURCE,
   landing: landing(name),
+  at: 'between' as const,
+  baseIfStopped: null,
   aside: [],
   rounds: [{ before: point('4'), after: point('5') }],
   hasWritten: true,
@@ -161,7 +178,7 @@ async function land({ act, ask, next }: Shop, copy: InstanceId, name: string, at
   const id = `landing-${name}`
   await act('record-work', { work: work(id), base: point('4'), atMs })
   await act('note-work', noted(id))
-  return act('end-landing', { ...of(id, atMs), reason: null, tell: [] })
+  return act('end-landing', { ...of(id, atMs), stop: null, tell: [] })
 }
 
 const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
@@ -297,7 +314,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual((await copy(A)).state, { kind: 'landing', isRecorded: true })
     assert.deepEqual((await next()).work, work('landing-1'))
     await act('note-work', noted('landing-1'))
-    const ended = await act('end-landing', { ...of('landing-1'), reason: null, tell: [] })
+    const ended = await act('end-landing', { ...of('landing-1'), stop: null, tell: [] })
     assert.deepEqual(ended, { kind: 'ended', landing: 'landing-1' })
 
     assert.deepEqual((await copy(A)).state, { kind: 'open' })
@@ -339,6 +356,8 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await ask(A, '1', { hasChanges: false }), { kind: 'nothing-to-land' })
     assert.deepEqual(await ask(A, '1', { tenant: 'bob' }), { kind: 'not-permitted' })
     assert.deepEqual(await ask(B, '1'), { kind: 'not-permitted' })
+    const marked = { kind: 'refused', reason: 'markers-left' }
+    assert.deepEqual(await ask(A, '1', { hasMarkers: true }), marked)
     assert.equal((await next()).acting, null)
   },
 
@@ -353,10 +372,10 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await lay(A)
     await lay(B)
     const back = (name: string, cause: string, atMs = 20) =>
-      act('send-back', { ...of(name, atMs), cause, base: point('3') })
+      act('send-back', { ...of(name, atMs), cause, rework: CLASH, base: point('3') })
     await ask(A, '1')
     await next()
-    const first = { kind: 'sent-back', cause: 'clash', isInPlace: false, timesSentBack: 1 }
+    const first = { kind: 'sent-back', rework: CLASH, isInPlace: false, timesSentBack: 1 }
     assert.deepEqual(await back('landing-1', 'clash'), { kind: 'sent-back', end: first })
     assert.deepEqual(await ask(A, '1'), { kind: 'ended', end: first })
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: false })
@@ -381,6 +400,78 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: false })
   },
 
+  async 'what the source brings is known until it is in the copy'({ act, lay, ask, next, copy }) {
+    await lay(A)
+    await ask(A, '1')
+    const taking = { left: point('6'), into: point('7'), base: point('8'), rework: null }
+    const note = () => act('note-taking', { ...of('landing-1'), taking })
+    assert.deepEqual(await note(), { kind: 'not-in-place' })
+    await next()
+    assert.deepEqual(await note(), { kind: 'acted' })
+    const known = async () => {
+      const { acting } = await next()
+      return acting?.kind === 'landing' ? acting.ask.taking : undefined
+    }
+    assert.deepEqual(await known(), taking)
+    await act('call-away', { tenant: 'alice', copy: A, pass: pass('1'), atMs: 14 })
+    await ask(A, '2')
+    assert.deepEqual(await known(), taking)
+    assert.deepEqual(await act('taken-in', { ...of('landing-1'), base: point('8') }), {
+      kind: 'acted',
+    })
+    assert.equal(await known(), null)
+    assert.equal((await copy(A)).origin.base, point('8'))
+  },
+
+  async 'a half that ends is counted from where what was put aside still comes'({
+    act,
+    lay,
+    ask,
+    next,
+    copy,
+  }) {
+    await lay(A)
+    await ask(A, '1')
+    await next()
+    await act('record-work', { work: work('landing-1'), base: point('4'), atMs: 12 })
+    await act('note-work', { ...noted('landing-1'), baseIfStopped: point('3') })
+    await act('end-landing', { ...of('landing-1'), stop: GONE, tell: [] })
+    const { state, why, origin } = await copy(A)
+    assert.deepEqual([state, why, origin.base], [{ kind: 'unfinished' }, GONE, point('3')])
+  },
+
+  async 'a copy that changed since it was looked at is not closed'({ act, lay, copy }) {
+    await lay(A)
+    const { changedAtMs } = await copy(A)
+    const close = (asOfMs: number) =>
+      act('close-copy', {
+        tenant: 'alice',
+        copy: A,
+        last: null,
+        why: { kind: 'all-landed' },
+        keepMs: 5,
+        asOfMs,
+        atMs: 9,
+      })
+    assert.deepEqual(await close(changedAtMs - 1), { kind: 'changed-since' })
+    assert.equal((await close(changedAtMs)).kind, 'closed')
+  },
+
+  async 'the directory of a copy is owed until it is cleared'({ store, act, lay, close }) {
+    await lay(A)
+    await lay(B)
+    const clear = () => act('copy-cleared', { copy: A, atMs: 30 })
+    const laidOut = async (limit = 5) =>
+      taken(await store.copiesLaidOut(limit)).map(each => each.copy)
+    assert.deepEqual(await clear(), { kind: 'not-closed' })
+    await close(A)
+    assert.deepEqual(await laidOut(), [A, B])
+    assert.deepEqual(await laidOut(1), [A])
+    assert.deepEqual(await clear(), { kind: 'cleared' })
+    assert.deepEqual(await clear(), { kind: 'cleared' })
+    assert.deepEqual(await laidOut(), [B])
+  },
+
   async 'one that is sent back for the same again is stopped and says so'({
     act,
     lay,
@@ -392,12 +483,16 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     for (const name of ['1', '2']) {
       await ask(A, name)
       await next()
-      await act('send-back', { ...of('landing-1'), cause: 'clash', base: null })
+      await act('send-back', { ...of('landing-1'), cause: 'clash', rework: CLASH, base: null })
     }
-    const end = { kind: 'stopped', reason: 'clash', landing: null }
+    const end = {
+      kind: 'stopped',
+      stop: { kind: 'given-up', rework: CLASH },
+      landing: null,
+    }
     assert.deepEqual(await ask(A, '2'), { kind: 'ended', end })
-    const { state, reason } = await copy(A)
-    assert.deepEqual([state, reason], [{ kind: 'open' }, 'clash'])
+    const { state, why } = await copy(A)
+    assert.deepEqual([state, why], [{ kind: 'open' }, end.stop])
     assert.equal((await next()).acting, null)
   },
 
@@ -414,7 +509,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await next()
     await act('record-work', { work: work('landing-1'), base: null, atMs: 12 })
     await act('note-work', noted('landing-1'))
-    await act('send-back', { ...of('landing-1', 20), cause: 'clash', base: null })
+    await act('send-back', { ...of('landing-1', 20), cause: 'clash', rework: CLASH, base: null })
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: true })
     await next(120)
     assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
@@ -425,7 +520,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await ask(A, '2', { landing: landing('landing-2') })
     assert.deepEqual((await copy(A)).state, { kind: 'landing', isRecorded: true })
     await next(130)
-    await act('end-landing', { ...of('landing-2', 130), reason: 'read-only', tell: [] })
+    await act('end-landing', { ...of('landing-2', 130), stop: GONE, tell: [] })
     assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
   },
 
@@ -456,7 +551,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await act('record-work', { work: work('landing-b'), base: null, atMs: 13 })
     assert.deepEqual(await away(B, 'b'), { kind: 'goes-on' })
     await ask(A, '2')
-    await act('end-landing', { ...of('landing-b'), reason: null, tell: [] })
+    await act('end-landing', { ...of('landing-b'), stop: null, tell: [] })
     const turn = await next()
     assert.deepEqual(
       turn.acting?.kind === 'landing' && [turn.acting.ask.landing, turn.acting.ask.pass],
@@ -564,7 +659,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await ask(A, '1')
     await next()
     const tell = [tellingOf('t2', 2), tellingOf('t1', 1)]
-    await act('end-landing', { ...of('landing-1'), reason: 'no-permission', tell })
+    await act('end-landing', { ...of('landing-1'), stop: GONE, tell })
     const owed = async (limit = 5) =>
       taken(await store.tellingsOwed(limit)).map(each => each.telling)
     assert.deepEqual(await owed(), ['t1', 't2'])

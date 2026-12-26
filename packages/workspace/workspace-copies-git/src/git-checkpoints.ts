@@ -24,7 +24,6 @@ export type GitCheckpointsOptions = GitCopiesOptions &
     repositoriesDirectory: string
     /** Copies are laid out below it, and nowhere else. */
     copiesDirectory: string
-    /** For one command of git: the first checkpoint of a large directory is one. */
     checkpointTimeoutMs?: number
     /** Whose own list of what every repository ignores counts too. Nothing else is taken from there. */
     person?: PersonalPlaces

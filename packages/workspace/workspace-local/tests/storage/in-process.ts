@@ -85,6 +85,7 @@ export function createInProcessStore(): InProcessStore {
     changesFrom: (instance, atMs) => read('changes-from', instance, String(atMs)),
     copy: copy => read('copy', copy),
     copiesIn: workspace => read('copies-in', workspace),
+    copiesLaidOut: limit => read('copies-laid-out', String(limit)),
     copiesFor: (tenant, line) => read('copies-for', tenant, line),
     sourceAt: source => read('source-at', source),
     landings: (source, before, limit) =>

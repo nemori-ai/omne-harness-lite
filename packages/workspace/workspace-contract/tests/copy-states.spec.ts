@@ -142,6 +142,8 @@ it('does not land a copy that changed nothing, nor one whose clashes still stand
     expect(became({ kind: 'rework', isPartly }, 'finish', { ...FACTS, hasMarkers: true })).toBe(
       '(markers-left)',
     )
+  for (const kind of ['open', 'unfinished'] as const)
+    expect(became({ kind }, 'finish', { ...FACTS, hasMarkers: true })).toBe('(markers-left)')
 })
 
 it.each([

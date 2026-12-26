@@ -56,6 +56,15 @@ describe('a checkpoint', () => {
     expect(await here.text(checkpoint, 'src/cart.ts')).toMatch(/^one, not committed/u)
   })
 
+  it('leaves out what belongs to the machine where the project ignores it too', async () => {
+    await shop(here)
+    await put(here.source, { '.gitignore': '.omne.local\n*.log\n', '.omne.local/secret': 'x\n' })
+    for (const as of ['plain', 'working-copy'] as const) {
+      const { checkpoint } = await here.record(here.source, 'source', as)
+      expect((await paths(checkpoint)).filter(path => path.startsWith('.omne'))).toEqual([])
+    }
+  })
+
   it('is the same one for the same content, whoever records it and whenever', async () => {
     await put(here.source, { a: '1\n', 'b/c': '2\n' })
     const first = await here.record()

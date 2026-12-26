@@ -71,6 +71,8 @@ export function copyReads(
   return {
     copy: async copy => read(() => now().copies.get(copy) ?? null),
     copiesIn: async workspace => read(() => records(record => record.workspace === workspace)),
+    copiesLaidOut: async limit =>
+      read(() => records(({ isCleared }) => !isCleared).slice(0, limit)),
     copiesFor: async (tenant, line) =>
       read(() => records(({ origin }) => origin.tenant === tenant && origin.line === line)),
     sourceAt: async source =>

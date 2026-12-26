@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { lstat, open, realpath } from 'node:fs/promises'
 import { dirname, join, resolve, sep } from 'node:path'
-import { reason, type TypeAnswer } from '@omne-harness/workspace-contract'
+import { reason, type Checkout, type TypeAnswer } from '@omne-harness/workspace-contract'
 
 /** The directory every working copy of one repository shares, and what tells it from another there later. */
 export type Repository = Readonly<{ commonDirectory: string; identity: string }>
@@ -108,6 +108,36 @@ export async function readWorkingCopy(root: string): Promise<TypeAnswer<WorkingC
     const stat = await lstat(common, { bigint: true })
     return {
       ok: { repository: { commonDirectory: common, identity: `${stat.dev}:${stat.ino}` }, head },
+    }
+  } catch (error) {
+    return { unavailable: error instanceof Unreadable ? error.message : codeOf(error) }
+  }
+}
+
+const BEGUN: readonly (readonly [string, NonNullable<Checkout['underWay']>])[] = [
+  ['rebase-merge', 'rebase'],
+  ['rebase-apply', 'rebase'],
+  ['MERGE_HEAD', 'merge'],
+  ['CHERRY_PICK_HEAD', 'cherry-pick'],
+  ['REVERT_HEAD', 'revert'],
+]
+const BRANCHES = 'refs/heads/'
+
+export async function readCheckout(root: string): Promise<TypeAnswer<Checkout>> {
+  try {
+    const gitDirectory = await gitDirectoryOf(root)
+    if (gitDirectory === null) return NOT_ONE
+    const head = await text(join(gitDirectory, 'HEAD'))
+    if (head === null) return NOT_ONE
+    const name = SYMBOLIC.exec(head)?.[1]
+    const begun = await Promise.all(
+      BEGUN.map(([entry]) => present(lstat(join(gitDirectory, entry)))),
+    )
+    return {
+      ok: {
+        branch: name?.startsWith(BRANCHES) === true ? name.slice(BRANCHES.length) : (name ?? null),
+        underWay: BEGUN.find((_, at) => begun[at] !== null)?.[1] ?? null,
+      },
     }
   } catch (error) {
     return { unavailable: error instanceof Unreadable ? error.message : codeOf(error) }

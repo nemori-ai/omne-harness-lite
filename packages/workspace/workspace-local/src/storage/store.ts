@@ -105,6 +105,7 @@ export function createSqlWorkspaceStore(options: WorkspaceSqlOptions): Workspace
     changesFrom: (instance, atMs) => read('changes-from', instance, String(atMs)),
     copy: copy => read('copy', copy),
     copiesIn: workspace => read('copies-in', workspace),
+    copiesLaidOut: limit => ofAll('copies-laid-out', String(limit)),
     copiesFor: (tenant, line) => read('copies-for', tenant, line),
     sourceAt: source => read('source-at', source),
     landings: (source, before, limit) =>

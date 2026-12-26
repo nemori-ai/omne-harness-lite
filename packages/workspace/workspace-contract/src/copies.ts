@@ -35,7 +35,6 @@ export type CopyTrouble =
   | Readonly<{ kind: 'unavailable'; reason: string }>
   | Readonly<{ kind: 'gone'; checkpoint: CheckpointId }>
 
-/** A checkpoint stays for as long as one line holds it. */
 export type HoldingLine = string
 
 export type DirectoryKind = 'plain' | 'working-copy'
@@ -94,7 +93,6 @@ export type FileInPlace = Readonly<{ path: RelativePath }> &
   (
     | Readonly<{ kind: 'as-in'; checkpoint: CheckpointId }>
     | Readonly<{ kind: 'content'; bytes: Uint8Array; isExecutable: boolean }>
-    /** One that a comparison told of, and that a line still holds; null for no file. */
     | Readonly<{ kind: 'state'; state: string | null }>
   )
 
@@ -129,7 +127,6 @@ export interface Checkpoints {
       left: CheckpointId
       right: CheckpointId
       line: HoldingLine
-      /** What the marks of a clash call the two sides. */
       names?: Readonly<{ left: string; right: string }>
     }>,
   ): Promise<CheckpointMerge | CopyTrouble>
@@ -141,7 +138,6 @@ export interface Checkpoints {
     path: RelativePath,
     mostBytes: number,
   ): Promise<CheckpointRead | CopyTrouble>
-  /** Each in its place, null for one that is larger. */
   contents(
     states: readonly string[],
     mostBytes: number,
@@ -149,7 +145,6 @@ export interface Checkpoints {
     | Readonly<{ kind: 'contents'; contents: readonly (Uint8Array | null)[] }>
     | Exclude<CopyTrouble, { kind: 'gone' }>
   >
-  /** The files with a line that begins with this, of those named. */
   withLine(
     checkpoint: CheckpointId,
     beginning: string,

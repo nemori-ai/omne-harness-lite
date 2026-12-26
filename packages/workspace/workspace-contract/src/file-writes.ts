@@ -135,7 +135,12 @@ export interface WorkspaceFileWrites<P> {
 }
 
 export type ContentsWrite =
-  | Readonly<{ kind: 'put'; bytes: Uint8Array; over: ContentVersion | 'absent' }>
+  | Readonly<{
+      kind: 'put'
+      bytes: Uint8Array
+      over: ContentVersion | 'absent'
+      program?: Readonly<{ was: boolean; becomes: boolean }>
+    }>
   | Readonly<{ kind: 'make-directory' }>
   | Readonly<{ kind: 'move'; to: RelativePath; seen: Seen }>
   | Readonly<{ kind: 'remove'; seen: Seen }>

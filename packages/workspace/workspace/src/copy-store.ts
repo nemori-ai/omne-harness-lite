@@ -15,11 +15,14 @@ export type CopyScripts = Readonly<{
   'begin-copy': [copies.BeginCopyCommand, copies.BeginCopyResult]
   'copy-built': [copies.CopyBuiltCommand, copies.CopyBuiltResult]
   'close-copy': [copies.CloseCopyCommand, copies.CloseCopyResult]
+  'copy-cleared': [copies.CopyClearedCommand, copies.CopyClearedResult]
   'change-base': [copies.ChangeBaseCommand, copies.ChangeBaseResult]
   'ask-to-land': [landing.AskToLandCommand, landing.AskToLandResult]
   'call-away': [landing.CallAwayCommand, ReturnType<typeof landing.callAway>]
   'next-turn': [landing.NextTurnCommand, landing.NextTurnResult]
   'wait-for-session': [landing.WaitForSessionCommand, landing.Acted | landing.NotInPlace]
+  'note-taking': [landing.NoteTakingCommand, landing.Acted | landing.NotInPlace]
+  'taken-in': [landing.TakenInCommand, landing.Acted | landing.NotInPlace]
   'record-work': [landing.RecordWorkCommand, landing.Acted | landing.NotInPlace]
   'note-work': [landing.NoteWorkCommand, landing.Acted | landing.NotInPlace]
   'send-back': [landing.SendBackCommand, landing.SendBackResult]
@@ -44,6 +47,8 @@ export interface CopyRecords {
 
   copy(copy: string): Promise<StoreRead<CopyRecord | null>>
   copiesIn(workspace: string): Promise<StoreRead<readonly CopyRecord[]>>
+  /** Whose directory may be there still, whatever their state. */
+  copiesLaidOut(limit: number): Promise<StoreRead<readonly CopyRecord[]>>
   copiesFor(tenant: string, line: string): Promise<StoreRead<readonly CopyRecord[]>>
   sourceAt(
     source: string,

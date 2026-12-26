@@ -6,9 +6,10 @@ export default {
   ...COPIES_MIGRATION,
   up(port) {
     for (const statement of [
-      'CREATE TABLE ws_copies (copy TEXT PRIMARY KEY, workspace TEXT NOT NULL, tenant TEXT NOT NULL, line TEXT NOT NULL, source TEXT NOT NULL, start TEXT NOT NULL, base TEXT NOT NULL, name TEXT NOT NULL, branch TEXT, directory TEXT NOT NULL, state TEXT NOT NULL, is_open INTEGER NOT NULL, reason TEXT, last TEXT, changed_ms INTEGER NOT NULL)',
+      'CREATE TABLE ws_copies (copy TEXT PRIMARY KEY, workspace TEXT NOT NULL, tenant TEXT NOT NULL, line TEXT NOT NULL, source TEXT NOT NULL, start TEXT NOT NULL, base TEXT NOT NULL, name TEXT NOT NULL, branch TEXT, directory TEXT NOT NULL, state TEXT NOT NULL, is_open INTEGER NOT NULL, why TEXT, last TEXT, changed_ms INTEGER NOT NULL, is_cleared INTEGER NOT NULL)',
       'CREATE INDEX ws_copies_open ON ws_copies(tenant, workspace) WHERE is_open = 1',
       'CREATE INDEX ws_copies_workspace ON ws_copies(workspace, is_open)',
+      'CREATE INDEX ws_copies_laid_out ON ws_copies(is_cleared) WHERE is_cleared = 0',
       'CREATE INDEX ws_copies_line ON ws_copies(tenant, line)',
       'CREATE TABLE ws_landing_sources (source TEXT PRIMARY KEY, standing TEXT NOT NULL, due_ms INTEGER)',
       'CREATE INDEX ws_landing_sources_due ON ws_landing_sources(due_ms, source) WHERE due_ms IS NOT NULL',

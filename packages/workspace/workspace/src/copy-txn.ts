@@ -2,13 +2,15 @@ import type {
   CheckpointId,
   CopyOrigin,
   CopyState,
+  CopyWhy,
+  FilesNamed,
   InstanceId,
   LandingId,
   LandingLimits,
   LandingQueue,
   LineOfWork,
   OperationId,
-  RelativePath,
+  Rework,
   SetAside,
 } from '@omne-harness/workspace-contract'
 
@@ -19,13 +21,22 @@ export type CopyRecord = Readonly<{
   branch: string | null
   directory: string
   state: CopyState
-  reason: string | null
+  why: CopyWhy | null
   last: CheckpointId | null
   changedAtMs: number
+  isCleared: boolean
 }>
 
-/** Taken from the settings of the tenant when its line says it is done, and kept until that landing ends. */
-export type LandingTerms = LandingLimits & Readonly<{ checkMs: number; keepMs: number }>
+export type LandingTerms = LandingLimits &
+  Readonly<{ checkMs: number; keepMs: number; awayMs: number }>
+
+/** What the source brought is on its way into the copy: from how the copy was, to how it is to be. After a stop it goes on from here. */
+export type Taking = Readonly<{
+  left: CheckpointId
+  into: CheckpointId
+  base: CheckpointId
+  rework: Readonly<{ cause: string; asked: Rework }> | null
+}>
 
 export type LandingAsk = Readonly<{
   copy: InstanceId
@@ -36,6 +47,7 @@ export type LandingAsk = Readonly<{
   about: string
   uncheckedFor: string | null
   askedAtMs: number
+  taking: Taking | null
 }>
 
 export type UndoAsk = Readonly<{
@@ -59,22 +71,24 @@ export type CheckedBy =
   | Readonly<{ kind: 'no-check' }>
   | Readonly<{ kind: 'unchecked'; reason: string }>
 
-/** The source before and after the writing of one round: which files it wrote is what differs. */
 export type RoundCheckpoints = Readonly<{ before: CheckpointId; after: CheckpointId }>
 
-export type FilesNamed = Readonly<{ count: number; first: readonly RelativePath[] }>
+export type AsideKept = SetAside & Readonly<{ kept: string }>
 
 /** On record before the first file is written. What is to be written is what differs between `seen` and `into`. */
 export type WorkInHand = Readonly<{
   source: InstanceId
   landing: LandingId
-  /** The source as it was looked at, and as it would be without this landing. */
+  /** `between`: the last round is over and among the rounds, and the source is to be looked at again. */
+  at: 'writing' | 'between'
   seen: CheckpointId
   people: CheckpointId
   into: CheckpointId
-  aside: readonly SetAside[]
+  aside: readonly AsideKept[]
   rounds: readonly RoundCheckpoints[]
   hasWritten: boolean
+  /** What the copy is counted from if it ends here, half done: with what was put aside not in it, so that it still comes. */
+  baseIfStopped: CheckpointId | null
   files: FilesNamed
   checked: CheckedBy
   recordedAtMs: number

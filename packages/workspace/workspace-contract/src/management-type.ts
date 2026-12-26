@@ -13,6 +13,11 @@ export type TypeAnswer<T> =
   | Readonly<{ refused: Reason; final?: true }>
   | Readonly<{ unavailable: string }>
 
+export type Checkout = Readonly<{
+  branch: string | null
+  underWay: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null
+}>
+
 export type Admission =
   | Readonly<{ kind: 'admitted' }>
   | Readonly<{ kind: 'refused'; reason: Reason }>
@@ -28,6 +33,9 @@ export interface ManagementType {
 
   /** A look now: still there, still the same one, where its root is, what version it is at. */
   inspect(material: Material): Promise<TypeAnswer<Inspection>>
+
+  /** Only a type whose directories are working copies has it. */
+  checkout?(directory: string): Promise<TypeAnswer<Checkout>>
 }
 
 /** Types are contributions: releasing one withdraws only that one. */

@@ -72,8 +72,12 @@ const TABLE: { readonly [K in CopyState['kind']]: Row<K> } = {
   },
   open: {
     look: looks('look'),
-    finish: (_state, { hasChanges }) =>
-      hasChanges ? go('queue', { kind: 'landing', isRecorded: false }) : unchanged(),
+    finish: (_state, { hasChanges, hasMarkers }) =>
+      hasChanges && hasMarkers
+        ? refused('markers-left')()
+        : hasChanges
+          ? go('queue', { kind: 'landing', isRecorded: false })
+          : unchanged(),
     'take-in': looks('take-in'),
     'go-back': looks('record-and-go-back'),
     discard: closes('close'),
@@ -105,7 +109,10 @@ const TABLE: { readonly [K in CopyState['kind']]: Row<K> } = {
   },
   unfinished: {
     look: looks('look-with-unwritten'),
-    finish: () => go('write-on', { kind: 'landing', isRecorded: true }),
+    finish: (_state, { hasMarkers }) =>
+      hasMarkers
+        ? refused('markers-left')()
+        : go('write-on', { kind: 'landing', isRecorded: true }),
     'take-in': unchanged,
     'go-back': refused('partly-in-source'),
     discard: closes('close'),

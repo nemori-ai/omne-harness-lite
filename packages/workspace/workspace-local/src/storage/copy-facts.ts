@@ -10,6 +10,7 @@ import type {
 import type {
   CheckpointId,
   CopyState,
+  CopyWhy,
   InstanceId,
   LineOfWork,
 } from '@omne-harness/workspace-contract'
@@ -21,7 +22,7 @@ type Row = QueryRows['rows'][number]
 const orNull = (cell: unknown): string | null => (cell === null ? null : text(cell))
 
 const COPY =
-  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, reason, last, changed_ms FROM ws_copies'
+  'SELECT copy, workspace, tenant, line, source, start, base, name, branch, directory, state, why, last, changed_ms, is_cleared FROM ws_copies'
 const copyOf = (row: Row): CopyRecord => ({
   copy: text(row[0]) as InstanceId,
   workspace: text(row[1]),
@@ -36,10 +37,13 @@ const copyOf = (row: Row): CopyRecord => ({
   branch: orNull(row[8]),
   directory: text(row[9]),
   state: JSON.parse(text(row[10])) as CopyState,
-  reason: orNull(row[11]),
+  why: row[11] === null ? null : (JSON.parse(text(row[11])) as CopyWhy),
   last: orNull(row[12]) as CheckpointId | null,
   changedAtMs: count(row[13]),
+  isCleared: count(row[14]) === 1,
 })
+
+const whyOf = (why: CopyWhy | null) => (why === null ? null : JSON.stringify(why))
 
 /** The first cell as what was written there, or null without a row. */
 function stored<T>(port: SqlPort, sql: string, params: readonly SqlValue[]): T | null {
@@ -63,12 +67,13 @@ export function copyFacts(port: SqlPort): CopyTxn {
       branch,
       directory,
       state,
-      reason,
+      why,
       last,
       changedAtMs,
+      isCleared,
     }) =>
       run(
-        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, reason, last, changed_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO ws_copies (copy, workspace, tenant, line, source, start, base, name, branch, directory, state, is_open, why, last, changed_ms, is_cleared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [
           copy,
           workspace,
@@ -82,22 +87,24 @@ export function copyFacts(port: SqlPort): CopyTxn {
           directory,
           JSON.stringify(state),
           state.kind === 'closed' ? 0 : 1,
-          reason,
+          whyOf(why),
           last,
           changedAtMs,
+          isCleared ? 1 : 0,
         ],
       ),
-    updateCopy: ({ copy, origin, state, reason, last, changedAtMs }) =>
+    updateCopy: ({ copy, origin, state, why, last, changedAtMs, isCleared }) =>
       run(
-        'UPDATE ws_copies SET line = ?, base = ?, state = ?, is_open = ?, reason = ?, last = ?, changed_ms = ? WHERE copy = ?',
+        'UPDATE ws_copies SET line = ?, base = ?, state = ?, is_open = ?, why = ?, last = ?, changed_ms = ?, is_cleared = ? WHERE copy = ?',
         [
           origin.line,
           origin.base,
           JSON.stringify(state),
           state.kind === 'closed' ? 0 : 1,
-          reason,
+          whyOf(why),
           last,
           changedAtMs,
+          isCleared ? 1 : 0,
           copy,
         ],
       ),
@@ -161,6 +168,10 @@ export const copyReads = {
   copy: (port: SqlPort, copy: string) => copyFacts(port).copy(copy),
   'copies-in': (port: SqlPort, workspace: string) =>
     select(port, `${COPY} WHERE workspace = ? ORDER BY rowid`, [workspace]).map(copyOf),
+  'copies-laid-out': (port: SqlPort, limit: string) =>
+    port
+      .execute(`${COPY} WHERE is_cleared = 0 ORDER BY rowid LIMIT ?`, [Number(limit)])
+      .rows.map(copyOf),
   'copies-for': (port: SqlPort, tenant: string, line: string) =>
     select(port, `${COPY} WHERE tenant = ? AND line = ? ORDER BY rowid`, [tenant, line]).map(
       copyOf,

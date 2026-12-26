@@ -101,7 +101,14 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             ...asked,
             pass: `pass-${(made += 1)}` as OperationId,
             landing: `landing-${made}` as LandingId,
-            terms: { holdAfter: 2, giveUpAfter: 4, holdMs: 5, checkMs: 5, keepMs: 1_000 },
+            terms: {
+              holdAfter: 2,
+              giveUpAfter: 4,
+              holdMs: 5,
+              checkMs: 5,
+              keepMs: 1_000,
+              awayMs: 1,
+            },
             about: '',
             uncheckedFor: null,
             hasChanges: true,
@@ -114,12 +121,14 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             work: {
               source: SOURCE,
               landing,
+              at: 'writing',
               seen: point('1'),
               people: point('1'),
               into: point('2'),
               aside: [],
               rounds: [],
               hasWritten: false,
+              baseIfStopped: null,
               files,
               checked: { kind: 'no-check' },
               recordedAtMs: atMs,
@@ -130,26 +139,39 @@ it('no order of commits leaves a copy, its turn and its work telling different t
         else if (act === 'note')
           await store.onCopies('note-work', {
             ...of,
+            at: 'between',
+            baseIfStopped: null,
             aside: [],
             rounds: [],
             hasWritten: true,
             files,
           })
         else if (act === 'back')
-          await store.onCopies('send-back', { ...of, cause: `cause-${made}`, base: null })
+          await store.onCopies('send-back', {
+            ...of,
+            cause: `cause-${made}`,
+            rework: { kind: 'markers-left', files },
+            base: null,
+          })
         else if (act === 'end' && acting?.kind === 'undoing')
           await store.onCopies('end-undoing', { ...of, isEntangled: which === 0, tell: [] })
         else if (act === 'end' || act === 'stop')
           await store.onCopies('end-landing', {
             ...of,
-            reason: act === 'end' ? null : 'stopped',
+            stop: act === 'end' ? null : { kind: 'not-permitted' },
             tell: [],
           })
         else if (act === 'away') {
           const pass = standing?.asks.find(ask => ask.copy === copy)?.pass
           if (pass != null) await store.onCopies('call-away', { ...asked, pass })
         } else if (act === 'close')
-          await store.onCopies('close-copy', { ...asked, last: null, reason: null, keepMs: 1 })
+          await store.onCopies('close-copy', {
+            ...asked,
+            last: null,
+            why: { kind: 'discarded' },
+            keepMs: 1,
+            asOfMs: null,
+          })
         else if (act === 'undo') {
           const found = await store.landings(SOURCE, null, 9)
           const target = found.kind === 'read' ? found.value[which] : undefined

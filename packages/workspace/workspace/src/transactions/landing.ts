@@ -18,9 +18,12 @@ import {
   type CheckpointId,
   type CopyRefusal,
   type InstanceId,
+  type LandingEnd,
   type LandingExit,
   type LandingId,
+  type LandingStop,
   type OperationId,
+  type Rework,
 } from '@omne-harness/workspace-contract'
 import type {
   CopyRecord,
@@ -28,18 +31,12 @@ import type {
   LandingTerms,
   OwedTelling,
   SourceStanding,
+  Taking,
   UndoAsk,
   WorkInHand,
 } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, standingAt } from './landing-standing.ts'
-
-/** What one attempt of a run to come to its end was answered: the same attempt is answered the same again. */
-export type PassEnd =
-  | Readonly<{ kind: 'landed'; landing: LandingId }>
-  | Readonly<{ kind: 'sent-back'; cause: string; isInPlace: boolean; timesSentBack: number }>
-  | Readonly<{ kind: 'stopped'; reason: string; landing: LandingId | null }>
-  | Readonly<{ kind: 'called-away' }>
 
 export type AskToLandCommand = Readonly<{
   tenant: string
@@ -55,7 +52,7 @@ export type AskToLandCommand = Readonly<{
 }>
 export type AskToLandResult =
   | Readonly<{ kind: 'waiting'; landing: LandingId; ahead: number }>
-  | Readonly<{ kind: 'ended'; end: PassEnd }>
+  | Readonly<{ kind: 'ended'; end: LandingEnd }>
   | Readonly<{ kind: 'nothing-to-land' }>
   | Readonly<{ kind: 'refused'; reason: CopyRefusal }>
   | Readonly<{ kind: 'not-permitted' | 'conflict' }>
@@ -67,7 +64,7 @@ function concludePass(
   txn: WorkspaceTxn,
   tenant: string,
   { pass, copy }: LandingAsk,
-  end: PassEnd,
+  end: LandingEnd,
 ): void {
   if (pass === null) return
   txn.insertOperation({ tenant, operation: pass, kind: 'land', digest: copy, value: end })
@@ -78,7 +75,7 @@ export function askForLanding(txn: WorkspaceTxn, command: AskToLandCommand): Ask
   const answered = txn.operation(tenant, pass)
   if (answered !== null)
     return answered.kind === 'land' && answered.digest === copy
-      ? { kind: 'ended', end: answered.value as PassEnd }
+      ? { kind: 'ended', end: answered.value as LandingEnd }
       : { kind: 'conflict' }
   const record = txn.copy(copy)
   if (record === null || record.origin.tenant !== tenant) return { kind: 'not-permitted' }
@@ -105,12 +102,13 @@ export function askForLanding(txn: WorkspaceTxn, command: AskToLandCommand): Ask
     about,
     uncheckedFor,
     askedAtMs: known?.askedAtMs ?? atMs,
+    taking: known?.taking ?? null,
   }
   const queue = askToLand(standing.queue, copy)
   const asks = [...standing.asks.filter(each => each.copy !== copy), ask]
   putStandingOf(txn, { ...standing, queue, asks })
   if (decision.kind === 'do')
-    setCopy(txn, record, { state: decision.next, reason: null, changedAtMs: atMs })
+    setCopy(txn, record, { state: decision.next, why: null, changedAtMs: atMs })
   return waiting(queue, landing)
 }
 
@@ -177,10 +175,10 @@ function landingInPlace(txn: WorkspaceTxn, source: InstanceId, landing: LandingI
 function endLanding(
   txn: WorkspaceTxn,
   { standing, ask, copy }: Landing,
-  exit: Exclude<LandingExit, 'sent-back'>,
-  reason: string | null,
+  stop: LandingStop | null,
   atMs: number,
 ): LandingId | null {
+  const exit: LandingExit = stop === null ? 'landed' : 'stopped'
   const { source } = standing
   const work = txn.workInHand(source)
   const isPartly = exit !== 'landed' && work?.hasWritten === true
@@ -204,11 +202,12 @@ function endLanding(
   txn.endWork(source)
   putStandingOf(txn, withoutCopy(standing, copy.copy))
   const wasPartly = copy.state.kind === 'landing' && copy.state.isRecorded && work === null
+  const base = exit === 'landed' ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
   setCopy(txn, copy, {
     state: copyAfterLanding(exit, isPartly || wasPartly),
-    reason,
+    why: stop,
     changedAtMs: atMs,
-    ...(exit === 'landed' && work !== null && { origin: { ...copy.origin, base: work.into } }),
+    ...(base !== null && { origin: { ...copy.origin, base } }),
   })
   return landed
 }
@@ -249,6 +248,8 @@ export function nextTurn(txn: WorkspaceTxn, { source, atMs }: NextTurnCommand): 
   }
 }
 
+const OUT_OF_TIME: LandingStop = { kind: 'out-of-time' }
+
 function expireAt(txn: WorkspaceTxn, source: InstanceId, atMs: number): void {
   const standing = standingAt(txn, source)
   const { queue, expired } = expirePlace(standing.queue, atMs)
@@ -259,7 +260,7 @@ function expireAt(txn: WorkspaceTxn, source: InstanceId, atMs: number): void {
   if (copy.state.kind === 'landing')
     concludePass(txn, copy.origin.tenant, ask, { kind: 'called-away' })
   if (expired.isPartly) {
-    endLanding(txn, { standing, ask, copy }, 'stopped', 'out-of-time', atMs)
+    endLanding(txn, { standing, ask, copy }, OUT_OF_TIME, atMs)
     return
   }
   const asks = standing.asks.map(each => (each === ask ? { ...ask, pass: null } : each))
@@ -267,7 +268,7 @@ function expireAt(txn: WorkspaceTxn, source: InstanceId, atMs: number): void {
   if (copy.state.kind === 'landing')
     setCopy(txn, copy, {
       state: copyAfterLanding('stopped', copy.state.isRecorded),
-      reason: 'out-of-time',
+      why: OUT_OF_TIME,
       changedAtMs: atMs,
     })
 }
@@ -282,6 +283,37 @@ export function waitForSession(
   if (found === null) return NOT_IN_PLACE
   const { standing, copy } = found
   putStandingOf(txn, { ...standing, queue: waitInPlace(standing.queue, copy.copy, untilMs) })
+  return ACTED
+}
+
+const withAsk = ({ standing, ask }: Landing, change: Partial<LandingAsk>): SourceStanding => ({
+  ...standing,
+  asks: standing.asks.map(each => (each === ask ? { ...ask, ...change } : each)),
+})
+
+export type NoteTakingCommand = OfLanding & Readonly<{ taking: Taking }>
+
+/** Before the first file of the copy is written: after a stop it is known how the copy was. */
+export function noteTaking(
+  txn: WorkspaceTxn,
+  { source, landing, taking }: NoteTakingCommand,
+): Acted | NotInPlace {
+  const found = landingInPlace(txn, source, landing)
+  if (found === null) return NOT_IN_PLACE
+  putStandingOf(txn, withAsk(found, { taking }))
+  return ACTED
+}
+
+export type TakenInCommand = OfLanding & Readonly<{ base: CheckpointId }>
+
+export function takenIn(
+  txn: WorkspaceTxn,
+  { source, landing, base, atMs }: TakenInCommand,
+): Acted | NotInPlace {
+  const found = landingInPlace(txn, source, landing)
+  if (found === null) return NOT_IN_PLACE
+  putStandingOf(txn, withAsk(found, { taking: null }))
+  setCopy(txn, found.copy, { origin: { ...found.copy.origin, base }, changedAtMs: atMs })
   return ACTED
 }
 
@@ -315,7 +347,7 @@ export function recordWork(
 }
 
 export type NoteWorkCommand = Readonly<{ source: InstanceId; landing: LandingId }> &
-  Pick<WorkInHand, 'aside' | 'rounds' | 'hasWritten' | 'files'>
+  Pick<WorkInHand, 'at' | 'aside' | 'rounds' | 'hasWritten' | 'files' | 'baseIfStopped'>
 
 export function noteWork(
   txn: WorkspaceTxn,
@@ -327,11 +359,12 @@ export function noteWork(
   return ACTED
 }
 
-export type SendBackCommand = OfLanding & Readonly<{ cause: string; base: CheckpointId | null }>
-export type SendBackResult = Readonly<{ kind: 'sent-back'; end: PassEnd }> | NotInPlace
+export type SendBackCommand = OfLanding &
+  Readonly<{ cause: string; rework: Rework; base: CheckpointId | null }>
+export type SendBackResult = Readonly<{ kind: 'sent-back'; end: LandingEnd }> | NotInPlace
 
 export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): SendBackResult {
-  const { source, landing, cause, base, atMs } = command
+  const { source, landing, cause, rework, base, atMs } = command
   const found = landingInPlace(txn, source, landing)
   if (found === null) return NOT_IN_PLACE
   const { standing, ask } = found
@@ -348,23 +381,23 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
     ask.terms,
   )
   if (outcome === 'given-up') {
-    const half = endLanding(txn, { ...found, copy }, 'stopped', cause, atMs)
-    const end: PassEnd = { kind: 'stopped', reason: cause, landing: half }
+    const stop: LandingStop = { kind: 'given-up', rework }
+    const half = endLanding(txn, { ...found, copy }, stop, atMs)
+    const end: LandingEnd = { kind: 'stopped', stop, landing: half }
     concludePass(txn, tenant, ask, end)
     return { kind: 'sent-back', end }
   }
   if (work !== null && !isPartly) txn.endWork(source)
-  const asks = standing.asks.map(each => (each === ask ? { ...ask, pass: null } : each))
-  putStandingOf(txn, { ...standing, queue, asks })
+  putStandingOf(txn, { ...withAsk(found, { pass: null, taking: null }), queue })
   setCopy(txn, copy, {
     state: copyAfterLanding('sent-back', isPartly),
-    reason: cause,
+    why: rework,
     changedAtMs: atMs,
   })
   const turn = queue.turns.find(each => each.copy === copy.copy)
-  const end: PassEnd = {
+  const end: LandingEnd = {
     kind: 'sent-back',
-    cause,
+    rework,
     isInPlace: outcome === 'rework-in-place',
     timesSentBack: turn?.timesSentBack ?? 0,
   }
@@ -400,21 +433,21 @@ export function callAway(
 
 export type EndLandingCommand = OfLanding &
   Readonly<{
-    reason: string | null
+    stop: LandingStop | null
     tell: readonly OwedTelling[]
   }>
 export type EndLandingResult = Readonly<{ kind: 'ended'; landing: LandingId | null }> | NotInPlace
 
 export function endOfLanding(txn: WorkspaceTxn, command: EndLandingCommand): EndLandingResult {
-  const { source, landing, reason, atMs } = command
+  const { source, landing, stop, atMs } = command
   const found = landingInPlace(txn, source, landing)
   if (found === null) return NOT_IN_PLACE
-  const landed = endLanding(txn, found, reason === null ? 'landed' : 'stopped', reason, atMs)
+  const landed = endLanding(txn, found, stop, atMs)
   command.tell.forEach(txn.insertTelling)
-  const end: PassEnd =
-    reason === null
+  const end: LandingEnd =
+    stop === null
       ? { kind: 'landed', landing: landed ?? landing }
-      : { kind: 'stopped', reason, landing: landed }
+      : { kind: 'stopped', stop, landing: landed }
   concludePass(txn, found.copy.origin.tenant, found.ask, end)
   return { kind: 'ended', landing: landed }
 }

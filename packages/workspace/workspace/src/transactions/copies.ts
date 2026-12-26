@@ -8,6 +8,7 @@ import {
   type CopyFacts,
   type CopyOrigin,
   type CopyRefusal,
+  type CopyWhy,
   type InstanceId,
   type Json,
 } from '@omne-harness/workspace-contract'
@@ -48,9 +49,10 @@ export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCo
       branch,
       directory,
       state: { kind: 'building' },
-      reason: null,
+      why: null,
       last: null,
       changedAtMs: atMs,
+      isCleared: false,
     })
     return { kind: 'done', value: { copy }, changed: true }
   })
@@ -95,13 +97,16 @@ export type CloseCopyCommand = Readonly<{
   tenant: string
   copy: InstanceId
   last: CheckpointId | null
-  reason: string | null
+  why: CopyWhy
   keepMs: number
+  /** Closed only as it was when it was looked at; null: however it is. */
+  asOfMs: number | null
   atMs: number
 }>
 export type CloseCopyResult =
   | Readonly<{ kind: 'closed'; copy: CopyRecord }>
   | Readonly<{ kind: 'not-permitted' }>
+  | Readonly<{ kind: 'changed-since' }>
   | Readonly<{ kind: 'refused'; reason: CopyRefusal }>
 
 const factsAt = (atMs: number, keepMs: number): CopyFacts => ({
@@ -119,11 +124,12 @@ function mayGovern(txn: WorkspaceTxn, record: CopyRecord, tenant: string): boole
   )
 }
 
-/** A landing that has nothing on record goes with it. */
 export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCopyResult {
   const { copy, tenant, atMs, keepMs } = command
   const record = txn.copy(copy)
   if (record === null || !mayGovern(txn, record, tenant)) return { kind: 'not-permitted' }
+  if (command.asOfMs !== null && command.asOfMs !== record.changedAtMs)
+    return { kind: 'changed-since' }
   const decision = onCopy(record.state, 'discard', factsAt(atMs, keepMs))
   if (decision.kind === 'refused') return decision
   if (decision.kind === 'unchanged') return { kind: 'closed', copy: record }
@@ -131,7 +137,7 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
     ...record,
     state: decision.next,
     last: command.last ?? record.last,
-    reason: command.reason,
+    why: command.why,
     changedAtMs: atMs,
   }
   txn.updateCopy(closed)
@@ -166,4 +172,14 @@ export function changeBase(txn: WorkspaceTxn, command: ChangeBaseCommand): Chang
     changedAtMs: command.atMs,
   })
   return { kind: 'changed' }
+}
+
+export type CopyClearedCommand = Readonly<{ copy: InstanceId; atMs: number }>
+export type CopyClearedResult = Readonly<{ kind: 'cleared' | 'not-closed' }>
+
+export function clearedCopy(txn: WorkspaceTxn, { copy }: CopyClearedCommand): CopyClearedResult {
+  const record = txn.copy(copy)
+  if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
+  if (!record.isCleared) txn.updateCopy({ ...record, isCleared: true })
+  return { kind: 'cleared' }
 }

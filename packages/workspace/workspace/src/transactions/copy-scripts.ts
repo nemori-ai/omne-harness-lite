@@ -1,6 +1,6 @@
 import type { CopyScriptName, CopyScripts } from '../copy-store.ts'
 import type { WorkspaceTxn } from '../txn.ts'
-import { beginCopy, changeBase, closeCopy, copyBuilt } from './copies.ts'
+import { beginCopy, changeBase, clearedCopy, closeCopy, copyBuilt } from './copies.ts'
 import {
   askForLanding,
   askForUndoing,
@@ -8,9 +8,11 @@ import {
   endOfLanding,
   endOfUndoing,
   nextTurn,
+  noteTaking,
   noteWork,
   recordWork,
   sendBackToAgent,
+  takenIn,
   tellingTaken,
   waitForSession,
 } from './landing.ts'
@@ -24,11 +26,14 @@ export const COPY_SCRIPTS: {
   'begin-copy': beginCopy,
   'copy-built': copyBuilt,
   'close-copy': closeCopy,
+  'copy-cleared': clearedCopy,
   'change-base': changeBase,
   'ask-to-land': askForLanding,
   'call-away': callAway,
   'next-turn': nextTurn,
   'wait-for-session': waitForSession,
+  'note-taking': noteTaking,
+  'taken-in': takenIn,
   'record-work': recordWork,
   'note-work': noteWork,
   'send-back': sendBackToAgent,

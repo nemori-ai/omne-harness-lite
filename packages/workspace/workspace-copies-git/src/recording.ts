@@ -23,7 +23,8 @@ import {
 
 /** What belongs to this machine alone is never recorded, whether it is ignored or not. */
 const LOCAL = '.omne.local'
-/** Without it every file becomes a file of its own in the store, which takes several times as long. */
+/** Patterns and not the name: git takes a name that is ignored for one that was to be added, and fails. */
+const NOT_LOCAL = ['.omne.loca[l]', '.omne.loca[l]/**'].map(each => `:(top,exclude,glob)${each}`)
 const INTO_ONE_PACK = ['-c', 'core.bigFileThreshold=1']
 const NO_COMMIT = /^error: '(.+?)\/?' does not have a commit checked out$/u
 
@@ -124,7 +125,7 @@ async function addAll(
   signal: AbortSignal | undefined,
 ): Promise<readonly string[]> {
   const left = names.map(name => `:(top,exclude,glob)**/${name}`)
-  const paths = ['.', `:(top,exclude,literal)${LOCAL}`, ...left]
+  const paths = ['.', ...NOT_LOCAL, ...left]
   const args = ['add', '--all', '--ignore-errors', '--', ...paths]
   const run = await repository.ask(args, {
     index,
