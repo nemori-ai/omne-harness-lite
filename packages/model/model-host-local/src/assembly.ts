@@ -144,16 +144,16 @@ const sendResourcesOf = <P, N extends ClosableNetwork>(
 
 function timerSleep(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((done, stopped) => {
-    const timer = setTimeout(done, ms)
+    const stop = (): void => {
+      clearTimeout(timer)
+      stopped(new Error('stopped'))
+    }
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', stop)
+      done()
+    }, ms)
     timer.unref()
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        stopped(new Error('stopped'))
-      },
-      { once: true },
-    )
+    signal.addEventListener('abort', stop, { once: true })
   })
 }
 

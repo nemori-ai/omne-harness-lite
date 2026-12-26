@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Generation } from '@omne-harness/mcp-contract'
 import type { ConnectionView } from '../src/internal/entry.ts'
-import { InFlightCalls, type InFlightKey, type Reservation } from '../src/internal/in-flight.ts'
+import {
+  ENDED_KEPT,
+  InFlightCalls,
+  type InFlightKey,
+  type Reservation,
+} from '../src/internal/in-flight.ts'
 import { settled } from './doubles/deferred.ts'
 import { correlationKeyOf, generationOf } from '@omne-harness/mcp-contract/testing'
 import { away, home } from './doubles/identities.ts'
@@ -217,5 +222,29 @@ describe('Reservation.conclude', () => {
     givenBack.conclude()
     givenBack.recordSent(connectionAt(generationOf(1)), generationOf(1))
     expect(calls.cancel(bobCall)).toBe('unknown')
+  })
+})
+
+describe('what is kept of calls that ended', () => {
+  const callOf = (at: number): InFlightKey => ({
+    ...aliceCall,
+    correlationKey: correlation(`n${at}`),
+  })
+
+  it('is the latest of them: an older one is told as a call never made, one still under way never is', () => {
+    const calls = new InFlightCalls()
+    const underWay = sentOn(calls, bobCall)
+    for (let at = 0; at <= ENDED_KEPT; at += 1) sentOn(calls, callOf(at)).conclude()
+    expect(calls.cancel(callOf(0))).toBe('unknown')
+    expect(calls.cancel(callOf(1))).toBe('no-call-in-flight')
+    expect(calls.cancel(callOf(ENDED_KEPT))).toBe('no-call-in-flight')
+    expect(calls.cancel(bobCall)).toBe('signalled')
+    underWay.conclude()
+  })
+
+  it('is not a call given up before it was sent', () => {
+    const calls = new InFlightCalls()
+    reserved(calls, aliceCall).place.conclude()
+    expect(calls.cancel(aliceCall)).toBe('unknown')
   })
 })

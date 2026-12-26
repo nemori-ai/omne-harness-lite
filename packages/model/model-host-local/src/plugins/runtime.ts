@@ -103,6 +103,8 @@ function keyOf(target: Target): string | undefined {
   return text.ok ? JSON.stringify([text.value, target.call]) : undefined
 }
 
+export const RECORDS_KEPT = 1024
+
 export function createMemoryResultPushLedger(): ResultPushLedger {
   const records = new Map<string, ResultPushRecord>()
   let held = false
@@ -124,7 +126,12 @@ export function createMemoryResultPushLedger(): ResultPushLedger {
     write(record) {
       const key = keyOf(record)
       if (key === undefined) throw new TypeError('model result push: the tenant is not minted')
+      records.delete(key)
       records.set(key, record)
+      for (const [oldest, held] of records) {
+        if (records.size <= RECORDS_KEPT) return
+        if (!unfinished(held)) records.delete(oldest)
+      }
     },
     records: () => [...records.values()],
   }

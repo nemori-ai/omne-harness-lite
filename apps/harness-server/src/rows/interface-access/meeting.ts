@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Inspections } from '@omne-harness/interface-access'
 import type { UnitPeers } from '@omne-harness/sqlite-provider'
+import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import { ABSENT, createBody, matchAsked } from '../../locality/index.ts'
 import { packedBytes as packed, unpackedBytes as unpacked } from '../../bytes-across.ts'
 
@@ -32,12 +33,6 @@ function askingPeers(peers: Peers) {
   })
 }
 
-const stoppedBy = (signal: AbortSignal | undefined): Promise<'stopped'> =>
-  new Promise(done => {
-    if (signal?.aborted === true) done('stopped')
-    else signal?.addEventListener('abort', () => done('stopped'), { once: true })
-  })
-
 export function meetingInspect(peers: Peers, here: InspectHere): InspectHere {
   const body = createBody<Asking, Answer>(
     askingPeers(peers),
@@ -62,9 +57,10 @@ export function meetingInspect(peers: Peers, here: InspectHere): InspectHere {
     const id = randomUUID()
     const withdraw = () => void cancel.ask({ tenant, id }).catch(() => undefined)
     signal?.addEventListener('abort', withdraw, { once: true })
-    const reply = await Promise.race([body.ask({ tenant, asked, id }), stoppedBy(signal)])
+    const asking = body.ask({ tenant, asked, id })
+    const reply = signal === undefined ? await asking : await unlessAborted(asking, signal)
     signal?.removeEventListener('abort', withdraw)
-    if (reply === 'stopped' || signal?.aborted === true) return { kind: 'cancelled' }
+    if (reply === ABORTED || signal?.aborted === true) return { kind: 'cancelled' }
     return matchAsked<Answer, Promise<Answer>>(reply, {
       answered: async answer => answer,
       absent: () => here(tenant, asked, signal),
