@@ -27,6 +27,7 @@ import {
 import { closeSourceOnEarlyEnd } from './iteration.ts'
 import { readSseEvents, SseProtocolError } from './sse.ts'
 import { terminationOf, type SendEnd } from './termination.ts'
+import { namedFault, sizeFault } from './upstream-codes.ts'
 import { wordsOfBody } from './upstream-words.ts'
 
 export type SendInput = Readonly<{
@@ -39,6 +40,7 @@ export type SendInput = Readonly<{
   carried: readonly CarriedState[]
   onResponseBody?: (() => void) | undefined
   connectRetries?: (() => readonly ConnectRetryReason[]) | undefined
+  requestBytes?: number
 }>
 
 /** The response header in which the place keeping the account names the request; null where none is known. */
@@ -92,6 +94,13 @@ async function* readSend(input: SendInput): AsyncGenerator<SentFact, void, undef
 }
 
 const UTF8 = new TextDecoder('utf-8', { fatal: false })
+const SECONDS = /^\d{1,7}(?:\.\d{1,6})?$/u
+
+function retryAfterOf(headers: ResponseHeaders): string | null {
+  const value = headers['retry-after']
+  if (typeof value !== 'string' || !SECONDS.test(value.trim())) return null
+  return String(Math.ceil(Number(value) * 1000))
+}
 
 // Only a body read whole is shown to the engine; the status decides the rest. A refusal of
 // reasoning state the request did not carry is an invalid request (T2, fourth row).
@@ -179,14 +188,16 @@ async function* decodeSend(
     case 'http-error': {
       const refusal = refusalOf(decoder, result, carried)
       yield* refusedFacts(refusal, carried)
+      const body = result.errorBody.kind === 'complete' ? UTF8.decode(result.errorBody.bytes) : null
       return {
         kind: 'http-error',
         status: result.status,
-        fault: refusal?.fault ?? null,
-        words:
-          result.errorBody.kind === 'complete'
-            ? wordsOfBody(UTF8.decode(result.errorBody.bytes))
-            : null,
+        fault:
+          refusal?.fault ??
+          sizeFault(result.status, body, input.requestBytes) ??
+          (body === null ? null : namedFault(result.status, body)),
+        words: body === null ? null : wordsOfBody(body),
+        retryAfterMs: retryAfterOf(result.headers),
       }
     }
     case 'ok':

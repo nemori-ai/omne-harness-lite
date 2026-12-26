@@ -95,6 +95,7 @@ function parse(value: unknown): SqlModelRecordsConfig {
       resultPageTargetBytes: count(limits['resultPageTargetBytes'], 'limits.resultPageTargetBytes'),
       readIdleMs: count(limits['readIdleMs'], 'limits.readIdleMs'),
       unacknowledgedResults: count(limits['unacknowledgedResults'], 'limits.unacknowledgedResults'),
+      ...(limits['sends'] === undefined ? {} : { sends: count(limits['sends'], 'limits.sends') }),
     },
     requestChunkBytes: count(input['requestChunkBytes'], 'requestChunkBytes'),
     combinationVersion: text(input['combinationVersion'], 'combinationVersion'),

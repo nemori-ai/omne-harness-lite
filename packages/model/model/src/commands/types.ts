@@ -134,6 +134,8 @@ export type ModelCommandsLimits = Readonly<{
   resultPageTargetBytes: number
   readIdleMs: number
   unacknowledgedResults: number
+  /** How often a call may go out to its supplier before it has content; absent: twice. */
+  sends?: number
 }>
 export type ResultPaging = Pick<ModelCommandsLimits, 'resultPageParts' | 'resultPageTargetBytes'>
 export type ModelCommandsCoreOptions<P> = Readonly<{

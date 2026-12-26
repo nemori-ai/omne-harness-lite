@@ -241,6 +241,7 @@ export type LiveDevice = Readonly<{
 }>
 export type TransportDispatch = Readonly<{
   unaccepted: readonly MessageId[]
+  requestBytes?: string
   continued?: ContinuedPrefix
   device?: LiveDevice
   keepAlive?: true
@@ -294,6 +295,7 @@ export type RetryDecision =
   | Readonly<{ kind: 'stop'; fault: ModelFault }>
   | Readonly<{ kind: 'retry'; supplier: Supplier; notBefore: string; basis: Adoption }>
   | Readonly<{ kind: 'resend-unaccepted'; supplier: Supplier }>
+  | Readonly<{ kind: 'resend-smaller'; supplier: Supplier; requestBytes: string }>
 export type RetryPosition = Readonly<{
   operation: ModelOperationId
   dispatch: DispatchId

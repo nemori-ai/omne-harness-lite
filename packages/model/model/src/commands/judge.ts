@@ -40,7 +40,8 @@ import type {
   ProviderDiagnostic,
   TransportFact,
 } from '@omne-harness/model-contract/provider'
-import { countsAsTry } from './attempts.ts'
+import { allowedSends, countsAsTry } from './attempts.ts'
+import { refusedBytes } from '../refused-size.ts'
 import { canonical, decimal, digest, invalid } from './value.ts'
 import type { CallDocument, DispatchDocument, EvidenceContext, TenantDocuments } from './types.ts'
 
@@ -247,7 +248,11 @@ export function retryable(call: CallDocument, dispatch: DispatchDocument): Model
   )
     return invalid('firstContent', 'not-none-proven')
   const termination = dispatch.logicalTerminal
-  if (termination?.kind !== 'failed' || NOT_RETRYABLE_CAUSES.includes(termination.fault.cause))
+  if (
+    termination?.kind !== 'failed' ||
+    (NOT_RETRYABLE_CAUSES.includes(termination.fault.cause) &&
+      refusedBytes(termination.fault) === null)
+  )
     return invalid('dispatch', 'not-retryable')
   return null
 }
@@ -321,6 +326,21 @@ function resendFailure(positioned: DispatchDocument, supplier: Supplier) {
     ? invalid('decision', 'replay-resend')
     : null
 }
+function smallerFailure(
+  positioned: DispatchDocument,
+  decision: Extract<RetryDecision, { kind: 'resend-smaller' }>,
+) {
+  const terminal = positioned.logicalTerminal
+  const refused = terminal?.kind === 'failed' ? refusedBytes(terminal.fault) : null
+  const asked = Number(decision.requestBytes)
+  return refused === null ||
+    !Number.isSafeInteger(asked) ||
+    asked <= 0 ||
+    asked >= refused ||
+    digest(decision.supplier) !== digest(positioned.record.supplier)
+    ? invalid('decision', 'size-resend')
+    : null
+}
 export function retryChoiceFailure(
   call: CallDocument,
   request: FixedRequestHead,
@@ -328,6 +348,7 @@ export function retryChoiceFailure(
   decision: RetryDecision,
 ): ModelFailure | null {
   if (decision.kind === 'resend-unaccepted') return resendFailure(positioned, decision.supplier)
+  if (decision.kind === 'resend-smaller') return smallerFailure(positioned, decision)
   if (decision.kind === 'retry') {
     // The resend does not take a place of the ordinary retries.
     const dispatchCount = call.dispatches.filter(d => countsAsTry(d.record)).length
@@ -340,7 +361,7 @@ export function retryChoiceFailure(
     const supplier = request.suppliers[index]
     if (
       !supplier ||
-      (!request.fallback && dispatchCount >= 2) ||
+      (!request.fallback && dispatchCount >= allowedSends(call)) ||
       digest(supplier) !== digest(decision.supplier)
     )
       return invalid('supplier', 'retry-bound')

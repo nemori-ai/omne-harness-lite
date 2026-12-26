@@ -16,10 +16,15 @@ import type { CallDocument, DispatchDocument } from './types.ts'
 
 const NO_MESSAGES = messagesWitness([])
 
+const SENDS = 2
+
+export const allowedSends = (call: CallDocument): number => call.state.attempts?.allowed ?? SENDS
+
 export function initialAttempts(
   request: Pick<FixedRequestHead, 'fallback' | 'suppliers'>,
+  sends: number = SENDS,
 ): DispatchProgress {
-  const allowed = request.fallback ? request.suppliers.length : 2
+  const allowed = request.fallback ? request.suppliers.length : sends
   return { allowed, made: 0, last: null, notBefore: null }
 }
 function progress(call: CallDocument, change: Partial<DispatchProgress>): void {
@@ -49,6 +54,23 @@ export function unacceptedOf(
         : []
   return [...new Set(inherited)]
 }
+/** The size a dispatch is held to: what the policy just said, else what its call, or the chain before it, was held to.
+ *  A compaction starts the history anew, so it starts from the configured limit again. */
+export function heldTo(call: CallDocument, supplier: Supplier): string | undefined {
+  if (call.retry?.kind === 'resend-smaller') return call.retry.requestBytes
+  const before = call.dispatches.findLast(d =>
+    sameAdoption(d.record.supplier.adoption, supplier.adoption),
+  )
+  if (before !== undefined) return before.record.requestBytes
+  const chain = call.request?.kind === 'llm' ? call.request.chain : undefined
+  const basis = chain?.basis
+  return basis?.kind === 'known' &&
+    chain?.change !== 'compaction' &&
+    sameAdoption(basis.supplier, supplier.adoption)
+    ? basis.requestBytes
+    : undefined
+}
+
 export const freshDispatch = (call: CallDocument, dispatch: DispatchId): boolean =>
   'ok' in decodeDispatchId(dispatch) &&
   !call.dispatches.some(({ record }) => record.dispatch === dispatch)
@@ -61,8 +83,9 @@ export type DispatchPlan = Readonly<{
 }>
 
 /** Whether a dispatch takes one of the places the retry policy counts. */
-export const countsAsTry = (record: Readonly<{ replayResend?: true; batch?: true }>): boolean =>
-  record.replayResend !== true && record.batch !== true
+export const countsAsTry = (
+  record: Readonly<{ replayResend?: true; sizeResend?: true; batch?: true }>,
+): boolean => record.replayResend !== true && record.sizeResend !== true && record.batch !== true
 
 /** The next dispatch of the call starts: its record, a cleared retry record, the running state. A keep-alive leaves the call as it stands. */
 export function beginDispatch(
@@ -73,6 +96,8 @@ export function beginDispatch(
 ): void {
   const unaccepted = unacceptedOf(call, input.supplier, keepAlive)
   const replayResend = keepAlive !== true && call.retry?.kind === 'resend-unaccepted'
+  const requestBytes = heldTo(call, input.supplier)
+  const sizeResend = keepAlive !== true && call.retry?.kind === 'resend-smaller'
   const { request } = call
   call.dispatches.push({
     record: {
@@ -87,6 +112,8 @@ export function beginDispatch(
       messages: request?.kind === 'llm' ? request.witness : NO_MESSAGES,
       ...(unaccepted.length === 0 ? {} : { unaccepted }),
       ...(replayResend ? { replayResend: true as const } : {}),
+      ...(requestBytes === undefined ? {} : { requestBytes }),
+      ...(sizeResend ? { sizeResend: true as const } : {}),
       ...(keepAlive === undefined ? {} : { keepAlive }),
       ...(input.batch === undefined ? {} : { batch: input.batch }),
       instants: { ...NO_INSTANTS, prepared },

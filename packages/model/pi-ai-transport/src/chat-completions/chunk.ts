@@ -34,7 +34,11 @@ export type Choice = Readonly<{ finish: string | null; atLimit: boolean; delta: 
 export type Chunk = Readonly<{
   model: string | null
   provider: string | null
-  error: Readonly<{ code: number | null; words: string | null }> | null
+  error: Readonly<{
+    code: number | string | null
+    named: string | null
+    words: string | null
+  }> | null
   choice: Choice | null
   usage: GatewayUsage | null
 }>
@@ -86,16 +90,20 @@ function chunkOf(value: JsonValue): Chunk {
   }
 }
 
-function errorOf(value: JsonValue): Readonly<{ code: number | null; words: string | null }> {
-  if (value.kind !== 'object') return { code: null, words: null }
+function errorOf(value: JsonValue): NonNullable<Chunk['error']> {
+  if (value.kind !== 'object') return { code: null, named: null, words: null }
   const members = memberMap(value)
   const message = members.get('message')
   const words = message?.kind === 'string' ? message.value : null
+  const metadata = members.get('metadata')
+  const type = metadata?.kind === 'object' ? memberMap(metadata).get('error_type') : undefined
+  const named = type?.kind === 'string' ? type.value : null
   const code = members.get('code')
+  if (code?.kind === 'string') return { code: code.value, named, words }
   if (code === undefined || code.kind !== 'number' || !DECIMAL.test(code.lexeme))
-    return { code: null, words }
+    return { code: null, named, words }
   const number = Number(code.lexeme)
-  return { code: Number.isSafeInteger(number) ? number : null, words }
+  return { code: Number.isSafeInteger(number) ? number : null, named, words }
 }
 
 function choiceOf(value: JsonValue | undefined): Choice | null {

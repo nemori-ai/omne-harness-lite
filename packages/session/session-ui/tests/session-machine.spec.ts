@@ -803,6 +803,28 @@ describe('观察的帧', () => {
     expect(asOpen(ended).run).toEqual({ kind: 'idle' })
     expect(asOpen(ended).content.liveStatus).toBeNull()
   })
+  it.each([
+    ['429', 'limited'],
+    ['503', 'failing'],
+    [null, 'unreachable'],
+  ])('模型服务没接住（状态 %s）：标成在自动再试，再试发出后收掉', (upstreamStatus, why) => {
+    const told = (from: State, attempts: object, revision: string) =>
+      step(from, {
+        kind: 'frame',
+        session: S,
+        generation: 1,
+        frame: { ...stateFrame('run_1', revision), attempts } as never,
+      }).state
+    const last = { cause: 'upstream-unavailable', upstreamStatus }
+    const waiting = told(
+      running(),
+      { allowed: 8, made: 2, last, notBefore: '2026-12-26T00:00:05Z' },
+      '7',
+    )
+    expect(asOpen(waiting).content.liveStatus).toEqual({ kind: 'asking-again', nth: 3, why })
+    const sent = told(waiting, { allowed: 8, made: 3, last, notBefore: null }, '8')
+    expect(asOpen(sent).content.liveStatus).toBeNull()
+  })
   it('gap：标在进行中的回复上，跟着来的 refreshing 不改它，下一个快照清掉', () => {
     const gap = step(running(), {
       kind: 'frame',
