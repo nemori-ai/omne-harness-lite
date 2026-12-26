@@ -293,13 +293,16 @@ final class SeatWatch: @unchecked Sendable {
     // Known to the system in a moment, or never.
     guard let app = NSRunningApplication(processIdentifier: front) else { return isRunning(front) && here < 0.3 ? .unknown : .persons }
     let path = app.bundleURL?.resolvingSymlinksInPath()
-    let born = app.launchDate.map { now + $0.timeIntervalSinceNow } ?? 0
+    let born = now - (age(of: front) ?? .infinity)
+    let beginners = now - born < 10 ? beginners(of: front) : []
     return lock.withLock {
       if let path, opening[path] != nil { return .opened(path) }
       // A return may have chosen it, and one that the person started comes when it is ready.
       let started = now - born < 10 && (born < began || went.contains { (-0.3...1.5).contains(born - $0) })
       let chosen = now - (went.last ?? 0) < 1
-      if app.activationPolicy != .regular || chosen || started { return .persons }
+      // One that comes as it begins was brought by whoever began it, and somebody else may begin one at any time.
+      let isOthers = !beginners.isEmpty && !beginners.contains { all[$0] != nil }
+      if app.activationPolicy != .regular || chosen || started || isOthers { return .persons }
       // That they pressed for it is told on another way, and may come a moment after it did.
       return here < 0.05 ? .unknown : .brought
     }

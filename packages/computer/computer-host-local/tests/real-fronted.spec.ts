@@ -45,14 +45,14 @@ it(
 )
 
 it(
-  'lets the person go where they pressed to, also where it is heard after they are there',
+  'tells whom it was that brought another to the front',
   { skip: !MAY_ADD_A_SCREEN, timeout: 120_000 },
   async () => {
     const program = trialProgram('fronted.swift')
     const [agent, theirs] = [0, 1].map(() =>
       spawn(program.executable, ['grabs'], { stdio: 'ignore' }),
     )
-    const goes = (told: 'told' | 'untold') =>
+    const goes = (told: 'told' | 'untold' | 'agents' | 'others') =>
       JSON.parse(
         program.said([String(agent!.pid), 'goes', String(theirs!.pid), told], {
           front: true,
@@ -64,6 +64,9 @@ it(
       await sleep(11_000)
       expect(goes('told')).toEqual({ came: true, stayed: true, touched: 0 })
       expect(goes('untold')).toEqual({ came: true, stayed: false, touched: 1 })
+      expect(goes('agents')).toEqual({ came: true, stayed: false, touched: 1 })
+      // Somebody else began that one: neither is it sent away nor is it any doing of the agent's.
+      expect(goes('others')).toEqual({ came: true, stayed: true, touched: 0 })
     } finally {
       for (const one of [agent, theirs]) one!.kill('SIGKILL')
       program.ends()

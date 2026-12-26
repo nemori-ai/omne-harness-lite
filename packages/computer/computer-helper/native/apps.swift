@@ -181,9 +181,24 @@ struct Run {
 /// Asked of the system itself: what keeps the list of applications says for some moments that it knows none, while another
 /// comes to the front.
 func isRunning(_ pid: pid_t) -> Bool { beginning(of: pid) != nil }
-private func beginning(of pid: pid_t) -> UInt64? {
+private func beginning(of pid: pid_t) -> UInt64? { inKernel(pid).map { $0.pbi_start_tvsec * 1_000_000 + $0.pbi_start_tvusec } }
+private func inKernel(_ pid: pid_t) -> proc_bsdinfo? {
   var info = proc_bsdinfo()
   let size = Int32(MemoryLayout<proc_bsdinfo>.size)
-  guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
-  return info.pbi_start_tvsec * 1_000_000 + info.pbi_start_tvusec
+  return proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size ? info : nil
+}
+/// Seconds since it began. The workspace knows this only of those that were begun by way of it.
+func age(of pid: pid_t) -> Double? {
+  beginning(of: pid).map { max(0, Date().timeIntervalSince1970 - Double($0) / 1_000_000) }
+}
+
+private let numberFor: (@convention(c) (CFAllocator?, pid_t) -> Unmanaged<CFTypeRef>?)? = skyLight("_LSASNCreateWithPid")
+private let itemOf: (@convention(c) (Int32, CFTypeRef, CFString) -> Unmanaged<CFTypeRef>?)? = skyLight("_LSCopyApplicationInformationItem")
+/// Who began it, the nearest first, and who began those; empty where the system does not say.
+func beginners(of pid: pid_t) -> [pid_t] {
+  func item(_ of: CFTypeRef?, _ name: String) -> CFTypeRef? { of.flatMap { itemOf?(-2, $0, name as CFString)?.takeRetainedValue() } }
+  if let asked = item(numberFor?(nil, pid)?.takeRetainedValue(), "LSParentASN"), let one = item(asked, "pid") as? pid_t { return [one] }
+  var (all, at) = ([pid_t](), pid)
+  while all.count < 16, let above = inKernel(at).map({ pid_t($0.pbi_ppid) }), above > 1 { (all, at) = (all + [above], above) }
+  return all
 }

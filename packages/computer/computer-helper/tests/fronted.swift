@@ -1,24 +1,31 @@
 import AppKit
 import Carbon
 
-/// `grabs`: an application that comes to the front whenever it is told to. Otherwise the person types in a window of this
+/// `grabs`: an application that comes to the front whenever it is told to, or begins another that does so once. Otherwise the person types in a window of this
 /// one, as from the keyboard itself, while that one takes the front again and again.
 @main struct Asked {
   static let app = NSApplication.shared
   static func main() {
     app.setActivationPolicy(.regular)
-    if CommandLine.arguments[1] == "grabs" {
-      signal(SIGUSR1, SIG_IGN)
+    if ["grabs", "comes"].contains(CommandLine.arguments[1]) {
+      for sent in [SIGUSR1, SIGUSR2] { signal(sent, SIG_IGN) }
       let told = DispatchSource.makeSignalSource(signal: SIGUSR1, queue: .main)
       told.setEventHandler { app.activate(ignoringOtherApps: true) }
       told.resume()
+      let begins = DispatchSource.makeSignalSource(signal: SIGUSR2, queue: .main)
+      begins.setEventHandler { _ = try? Process.run(Bundle.main.executableURL!, arguments: ["comes"]) }
+      begins.resume()
+      if CommandLine.arguments[1] == "comes" {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { app.activate(ignoringOtherApps: true) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(0) }
+      }
       // The system lets nothing to the front that shows no window.
       let speck = NSWindow(contentRect: NSRect(x: 10, y: 10, width: 60, height: 60), styleMask: [.borderless], backing: .buffered, defer: false)
       speck.alphaValue = 0.02
       speck.orderFrontRegardless()
       return withExtendedLifetime(speck) { app.run() }
     }
-    if CommandLine.arguments[2] == "goes" { return goes(from: pid_t(CommandLine.arguments[1])!, to: pid_t(CommandLine.arguments[3])!, isTold: CommandLine.arguments[4] == "told") }
+    if CommandLine.arguments[2] == "goes" { return goes(from: pid_t(CommandLine.arguments[1])!, to: pid_t(CommandLine.arguments[3])!, CommandLine.arguments[4]) }
     let (agent, isGuarded, isPinyin) = (
       pid_t(CommandLine.arguments[1])!, CommandLine.arguments[2] == "guarded", CommandLine.arguments[3] == "pinyin"
     )
@@ -74,9 +81,9 @@ import Carbon
     }.start()
     app.run()
   }
-  /// Another application comes to the front just after a step in the one that is acted in. `isTold`: it is heard a moment
-  /// later that the person pressed for it.
-  static func goes(from agent: pid_t, to other: pid_t, isTold: Bool) {
+  /// Another application comes to the front just after a step in the one that is acted in. `told`: it is heard a moment
+  /// later that the person pressed for it. `agents` and `others`: it only begins now, and by whom.
+  static func goes(from agent: pid_t, to other: pid_t, _ how: String) {
     let window = NSWindow(contentRect: NSRect(x: 60, y: 60, width: 420, height: 120), styleMask: [.titled], backing: .buffered, defer: false)
     var touched = 0
     let seat = SeatWatch(NSPasteboard(name: .init("fronted"))) { _ in touched += 1 }
@@ -89,13 +96,21 @@ import Carbon
       seat.begins("one", 1, on: agent)
       usleep(100_000)
       seat.acts(on: agent)
-      kill(other, SIGUSR1)
-      for _ in 0..<400 where frontPid() != other { usleep(500) }
-      let isThere = frontPid() == other
+      switch how {
+      case "agents": kill(agent, SIGUSR2)
+      case "others": kill(other, SIGUSR2)
+      default: kill(other, SIGUSR1)
+      }
+      let end = ProcessInfo.processInfo.systemUptime + 1.4
+      while frontPid() == getpid(), ProcessInfo.processInfo.systemUptime < end {
+        seat.acts(on: agent)
+        usleep(500)
+      }
+      let there = frontPid()
       usleep(20_000)
-      if isTold { seat.personWent() }
+      if how == "told" { seat.personWent() }
       usleep(500_000)
-      let said: [String: Any] = ["came": isThere, "stayed": frontPid() == other, "touched": touched]
+      let said: [String: Any] = ["came": there != getpid(), "stayed": frontPid() == there, "touched": touched]
       print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
       exit(0)
     }.start()
