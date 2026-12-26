@@ -1,4 +1,4 @@
-// How full the context of a session was at its last main request: the input of the latest settled,
+// How full a context was at its last main request: the input of the latest settled,
 // accounted main dispatch whose three input items are known, over the window of that dispatch.
 import { decimalOf, lexemeOf, plus, ZERO } from './decimal.ts'
 import type { ContextOccupancy, UsageFact } from './values.ts'

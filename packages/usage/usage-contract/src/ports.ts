@@ -60,11 +60,14 @@ export interface UsageSource<P> {
 
 /** A session as consumer scopes, one per owner of its work. A session of another tenant is absent. */
 export interface UsageSessionScope<P> {
-  resolve(
-    input: Access<P> & Readonly<{ session: string }>,
-  ): Promise<
+  resolve(input: Access<P> & Readonly<{ session: string }>): Promise<
     Outcome<
-      | Readonly<{ kind: 'found'; consumers: readonly UsageConsumer[] }>
+      | Readonly<{
+          kind: 'found'
+          consumers: readonly UsageConsumer[]
+          /** What it consumed as an agent since its context last began anew; null while it has not run since. */
+          current: UsageConsumer | null
+        }>
       | Readonly<{ kind: 'absent' }>,
       UsagePortFailure
     >

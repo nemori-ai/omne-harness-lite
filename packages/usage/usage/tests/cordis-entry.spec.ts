@@ -29,7 +29,9 @@ const empty: UsageSource<unknown> = {
 
 class FixedScope extends UsageSessionScopeService<unknown> {
   readonly resolve: UsageSessionScopeService<unknown>['resolve'] = () =>
-    Promise.resolve({ ok: { kind: 'found', consumers: [{ owner: 'agent', works: ['exec-1'] }] } })
+    Promise.resolve({
+      ok: { kind: 'found', consumers: [{ owner: 'agent', works: ['exec-1'] }], current: null },
+    })
 }
 
 describe('the usage entry for Cordis', () => {

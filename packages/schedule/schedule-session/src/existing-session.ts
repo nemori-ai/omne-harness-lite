@@ -80,12 +80,12 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
     if (start === null) return UNAVAILABLE
     const going = await sessions.roundGoing(at(ids)).catch(() => UNAVAILABLE)
     if (going.kind !== 'read' || going.value === null) return going
-    const own = aims.opened({ tenant: ids.tenant, start, ...going.value })
+    const own = aims.opened({ ...at(ids), start, inputs: going.value })
     return own === null ? UNAVAILABLE : ({ kind: 'read', value: own } as const)
   }
 
   /** Sets the aim of the Job. A round another input opened is not the Job's: the aim just set is cancelled and the Job waits. */
-  async function begin({ ids, work, job }: Carried, { standing }: Facts) {
+  async function begin({ ids, work, job }: Carried) {
     const set = await aims.set(ids, job, work.instruction)
     if (set.kind === 'taken') return later(HAS_AIM)
     if (set.kind === 'refused') return never(set.reason)
@@ -98,7 +98,7 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
         : unknown('whether the goal set in a round of another was cancelled is not known')
     }
     const running = opened.kind === 'read' ? opened.value === true : await inSession.running(ids)
-    return { kind: 'started', executionRef: standing.line, running } as const
+    return { kind: 'started', executionRef: ids.session, running } as const
   }
 
   return {
@@ -136,10 +136,10 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
       if (facts === 'no-session') return never(ABSENT)
       const { standing, found } = facts
       if (found.kind === 'own')
-        return { kind: 'started', executionRef: standing.line, running: standing.run !== null }
+        return { kind: 'started', executionRef: taken.ids.session, running: standing.run !== null }
       if (!standing.usable) return never(CLOSED)
       const block = blockOf(facts)
-      if (block === null) return begin(taken, facts)
+      if (block === null) return begin(taken)
       return block === BUSY ? whenQuiet(block) : later(block)
     },
 

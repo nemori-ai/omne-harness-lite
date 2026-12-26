@@ -226,7 +226,9 @@ describe('a usage query over the registered sources (C22)', () => {
       fact('model', `${work}-u`, null, work),
     ])
     const model = source('model', facts, { limits: { page: 3, works: 2 } })
-    const scope = scopeOf({ ok: { kind: 'found', consumers: [{ owner: 'agent', works }] } })
+    const scope = scopeOf({
+      ok: { kind: 'found', consumers: [{ owner: 'agent', works }], current: null },
+    })
     const answer = await usageOver([model.self], scope.scope, {
       page: 10,
       pages: 50,
@@ -265,6 +267,7 @@ describe('a usage query over the registered sources (C22)', () => {
           { owner: 'agent', works: ['exec-1'] },
           { owner: 'compactor', works: ['{"task":"compaction/k"}'] },
         ],
+        current: null,
       },
     })
     expect(
@@ -292,6 +295,7 @@ describe('a usage query over the registered sources (C22)', () => {
           { owner: 'agent', works: ['exec-1'], session: 's-1' },
           { owner: 'agent', works: ['exec-2', 'exec-3'], session: 's-2' },
         ],
+        current: null,
       },
     })
     const answer = await usageOver([model.self], scope.scope).query(
@@ -310,7 +314,9 @@ describe('a usage query over the registered sources (C22)', () => {
       limits: { page: 10, works: 2 },
     })
     const works = ['exec-1', 'exec-2', 'exec-3', 'exec-4']
-    const scope = scopeOf({ ok: { kind: 'found', consumers: [{ owner: 'agent', works }] } })
+    const scope = scopeOf({
+      ok: { kind: 'found', consumers: [{ owner: 'agent', works }], current: null },
+    })
     await usageOver([model.self], scope.scope).query(
       query({ scope: { kind: 'session', session: 's-1' } }),
     )
@@ -378,7 +384,7 @@ describe('a usage query of a session', () => {
 
   it('reads no source for a session with no execution yet, and names the sources it would have read', async () => {
     const model = source('model', [fact('model', 'm1', hour(1))])
-    const scope = scopeOf({ ok: { kind: 'found', consumers: [] } })
+    const scope = scopeOf({ ok: { kind: 'found', consumers: [], current: null } })
     expect(await usageOver([model.self], scope.scope).query(session)).toMatchObject({
       ok: { total: { units: 0 }, coverage: { sources: ['model'] } },
     })
@@ -613,7 +619,7 @@ describe('the records of a scope, page by page (C24)', () => {
       fact('model', 'theirs', hour(1), 'exec-9'),
     ])
     const found = scopeOf({
-      ok: { kind: 'found', consumers: [{ owner: 'agent', works: ['exec-1'] }] },
+      ok: { kind: 'found', consumers: [{ owner: 'agent', works: ['exec-1'] }], current: null },
     })
     const answer = await records(usageOver([model.self], found.scope), {
       scope: { kind: 'session', session: 's-1' },
@@ -631,9 +637,10 @@ describe('the records of a scope, page by page (C24)', () => {
 })
 
 describe('the context occupancy of a session (C23)', () => {
+  const ALL = [{ owner: 'agent', works: ['exec-0', 'exec-1'] }]
   it('answers a source that cannot answer by its name, and no occupancy', async () => {
     const found = scopeOf({
-      ok: { kind: 'found', consumers: [{ owner: 'agent', works: ['exec-1'] }] },
+      ok: { kind: 'found', consumers: ALL, current: { owner: 'agent', works: ['exec-1'] } },
     })
     const broken = source('model', [], { fails: { kind: 'denied' } })
     expect(
@@ -641,7 +648,7 @@ describe('the context occupancy of a session (C23)', () => {
     ).toEqual({ failure: { kind: 'denied', dependency: { kind: 'source', name: 'model' } } })
   })
 
-  it('reads every unit of the session scope without a range and answers by the rows of T9', async () => {
+  it('reads the units of the context the session has now without a range and answers by the rows of T9', async () => {
     const usageOf = (input: string) => [
       { name: 'input', state: 'known' as const, lexeme: input, unit: 'token' },
       { name: 'cache-read', state: 'known' as const, lexeme: '0', unit: 'token' },
@@ -654,7 +661,7 @@ describe('the context occupancy of a session (C23)', () => {
     }
     const model = source('model', [dispatch])
     const found = scopeOf({
-      ok: { kind: 'found', consumers: [{ owner: 'agent', works: ['exec-1'] }] },
+      ok: { kind: 'found', consumers: ALL, current: { owner: 'agent', works: ['exec-1'] } },
     })
     expect(
       await usageOver([model.self], found.scope).occupancy({ principal, tenant, session: 's-1' }),
@@ -678,9 +685,9 @@ describe('the context occupancy of a session (C23)', () => {
     ).toEqual({
       failure: { kind: 'not-found', what: 'session' },
     })
-    const empty = scopeOf({ ok: { kind: 'found', consumers: [] } })
+    const anew = scopeOf({ ok: { kind: 'found', consumers: ALL, current: null } })
     expect(
-      await usageOver([model.self], empty.scope).occupancy({ principal, tenant, session: 's-1' }),
+      await usageOver([model.self], anew.scope).occupancy({ principal, tenant, session: 's-1' }),
     ).toEqual({
       ok: { kind: 'none-yet' },
     })

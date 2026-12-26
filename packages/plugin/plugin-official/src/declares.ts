@@ -28,8 +28,6 @@ export type OfficialTool = Readonly<{
   export: string
   capabilities: readonly string[]
   construction: Readonly<Record<string, unknown>>
-  /** Its commands change what is kept for the work of a session, so only the session that goes on with that work uses them. */
-  forTheWork?: true
 }>
 
 export type OfficialModelConsumer = Readonly<{
