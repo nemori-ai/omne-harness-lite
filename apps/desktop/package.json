@@ -108,6 +108,7 @@
   },
   "devDependencies": {
     "@electron/fuses": "catalog:",
+    "@omne-harness/file-view-contract": "workspace:*",
     "@omne-harness/utc-instant": "workspace:*",
     "@playwright/test": "catalog:",
     "@tailwindcss/vite": "catalog:",

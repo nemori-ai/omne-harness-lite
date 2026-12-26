@@ -17,7 +17,7 @@ import {
   type Trouble,
   type TroubleMoment,
 } from '@omne-harness/shell-contract'
-import { ShellService } from '@omne-harness/shell-contract/cordis'
+import { ShellService, type Thrown } from '@omne-harness/shell-contract/cordis'
 import { Arranged, Attached } from './attached.tsx'
 import { Drawn } from './drawn.tsx'
 import { TenantSpotFrame, encodeSpot, splitSpot } from './item.tsx'
@@ -304,7 +304,7 @@ export class DesktopShell extends ShellService {
   protected override fallingBack<D>(
     pick: () => D | undefined,
     put: (drawing: D) => ReactNode,
-    fallback: () => ReactNode,
+    fallback: (thrown?: Thrown) => ReactNode,
     at?: DrawnAt,
   ): ReactNode {
     return createElement(Drawn<D & object>, {
@@ -314,7 +314,7 @@ export class DesktopShell extends ShellService {
       fallback,
       ...(at !== undefined && {
         fell: (drawing: D, error: unknown) => {
-          this.toldSpot({ point: at.point, key: at.key, id: '' }, 'draw')(error)
+          this.toldSpot({ id: '', ...at }, 'draw')(error)
           this.fellBackAt(at, () => pick() === drawing)
         },
       }),

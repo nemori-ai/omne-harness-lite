@@ -76,6 +76,9 @@
     "packages/file-view/file-view-ui/src/view/file-bar.tsx | 在存/保存": {
       "commit": 1
     },
+    "packages/file-view/file-view-ui/src/view/open-with.tsx | {title}": {
+      "choice": 1
+    },
     "packages/file-view/file-view-ui/src/view/two-versions.tsx | {label}": {
       "choice": 1
     },

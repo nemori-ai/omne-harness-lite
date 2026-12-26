@@ -41,3 +41,19 @@ export {
 export { reopened, storedDraft, type StoredDraft } from './stored-draft.ts'
 export { wayToKeep, type WayToKeep } from './way-to-keep.ts'
 export { textEdits, type TextEdit, type TextPosition } from './text-edits.ts'
+export { hasEnding, pickKeysOf, VIEW_KEY, viewKeysOf, type NamedFile } from './view-keys.ts'
+export {
+  AS_TEXT,
+  candidatesOf,
+  chooseView,
+  goOn,
+  pickFor,
+  readPicks,
+  sameView,
+  writtenPicks,
+  type Choosing,
+  type Going,
+  type OfferedView,
+  type PickedViews,
+  type ViewName,
+} from './choosing.ts'

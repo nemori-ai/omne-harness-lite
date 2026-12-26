@@ -1,15 +1,37 @@
 import { needPoint, serviceKey, type ServiceKey } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
-import type { FileViewHost } from './host.ts'
+import type { AsleepPlugins, FileViewHost } from './host.ts'
 import type { DeviceDrafts } from './model/device-drafts.ts'
 import type { DraftMarks } from './model/draft-shelf.ts'
 import { FileDesk } from './model/file-desk.ts'
 import { heldUntilKept } from './model/held-window.ts'
+import type { DeviceText } from './model/picks.ts'
 import { followSettings, type SettingsKeeper } from './model/saving-settings.ts'
+import type { FrontFile } from './model/sights.ts'
+import { offerOf } from './model/view-offer.ts'
+import { fileViews } from './view-point.ts'
+import { OFFICIAL_VIEWS } from './view/official-views.tsx'
 import { FileView, type ShownFile } from './view/file-view.tsx'
 
-export type { FileViewHost, PdfData, PrintDocument, RunDocument } from './host.ts'
+export type {
+  AddressOf,
+  AsleepPlugin,
+  AsleepPlugins,
+  FileViewHost,
+  PdfData,
+  PrintDocument,
+  RunDocument,
+} from './host.ts'
+export type { DeviceText } from './model/picks.ts'
+export type { FrontFile, SeenNow } from './model/sights.ts'
+export {
+  fileViews,
+  type FileDraftPort,
+  type FileView as FileDrawing,
+  type FileViewGiven,
+  type FileViewSays,
+} from './view-point.ts'
 export { databaseDrafts, type DeviceDrafts } from './model/device-drafts.ts'
 export type { DraftMarks, DraftPlace } from './model/draft-shelf.ts'
 export type { ShownFile } from './view/file-view.tsx'
@@ -18,6 +40,7 @@ export type { ShownFile } from './view/file-view.tsx'
 export type FileViewer = Readonly<{
   draw: (file: ShownFile) => ReactNode
   drafts: DraftMarks
+  front: FrontFile
 }>
 
 export const fileViewerKey = serviceKey<FileViewer>('file-view.viewer')
@@ -32,6 +55,8 @@ export type FileViewUiOptions = FileViewHost &
     leaving?: (allKept: () => Promise<boolean>) => () => void
     /** Whoever keeps what a person set. Without it, or while it is not there, the defaults hold. */
     settings?: ServiceKey<SettingsKeeper>
+    picks?: DeviceText
+    asleep?: ServiceKey<AsleepPlugins>
   }>
 
 const contributeSave = (shell: ShellService, desk: FileDesk): void => {
@@ -52,19 +77,37 @@ export function createFileViewUiModule({
   drafts,
   leaving,
   settings,
+  picks,
+  asleep,
   ...host
 }: FileViewUiOptions = {}) {
   return defineUiModule({
     name: 'file-view-ui',
-    needs: { keeper: needPoint(settings, { optional: true }) },
-    apply(shell, { keeper }, provide) {
+    needs: {
+      keeper: needPoint(settings, { optional: true }),
+      asleep: needPoint(asleep, { optional: true }),
+    },
+    apply(shell, { keeper, asleep: sleepers }, provide) {
+      fileViews.declare(shell)
+      for (const { keys, view } of OFFICIAL_VIEWS) fileViews.put(shell, keys, view, { lock: true })
+      const offer = offerOf(shell)
       const limit = maxBytes === undefined ? {} : { maxBytes }
       const { mostWrites, stop } = followSettings(keeper, shell.scope)
-      const desk = new FileDesk({ drafts, mostWrites, person: shell.scope })
+      const desk = new FileDesk({ drafts, mostWrites, person: shell.scope, picks })
       contributeSave(shell, desk)
       provide(fileViewerKey, {
-        draw: file => <FileView {...file} host={host} desk={desk} {...limit} />,
+        draw: file => (
+          <FileView
+            {...file}
+            host={host}
+            desk={desk}
+            offer={offer}
+            asleep={sleepers.get()}
+            {...limit}
+          />
+        ),
         drafts: desk.marks,
+        front: desk.sights.front,
       })
       const letGo =
         typeof window === 'undefined' ? undefined : heldUntilKept(window, desk.isEveryonesKept)

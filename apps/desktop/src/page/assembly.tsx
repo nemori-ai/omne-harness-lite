@@ -95,7 +95,11 @@ import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measureFramed, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
-import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
+import {
+  asleepPluginsKey,
+  createPluginUiModule,
+  createPluginViewModule,
+} from '@omne-harness/plugin-ui/cordis'
 import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
 import * as React from 'react'
@@ -157,10 +161,12 @@ import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 import {
+  FILE_VIEWS_KEY,
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
   PLACES_KEY,
   storedTenantTexts,
+  storedText,
   type TenantTexts,
 } from './shell/tenant-text.ts'
 import { hostScreen } from './screen-source.ts'
@@ -179,10 +185,12 @@ function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
   return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
 }
 
-function fileViewHost(viewing: boolean): FileViewUiOptions {
+function fileViewHost(store: PageOptions['store'], viewing: boolean): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
+    asleep: asleepPluginsKey,
+    picks: storedText(store, FILE_VIEWS_KEY),
     ...(viewing || typeof indexedDB === 'undefined'
       ? {}
       : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
@@ -485,7 +493,7 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule({ ...fileViewHost(viewing), settings: assetGovernanceKey }),
+    createFileViewUiModule({ ...fileViewHost(store, viewing), settings: assetGovernanceKey }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),
@@ -506,6 +514,7 @@ function pageModules(
       looks: looks ?? storedTenantTexts(store, LOOK_KEY),
       reports: !viewing,
       code: guestCode(),
+      governance: assetGovernanceKey,
     }),
     ...(viewing ? [] : [inspectionModule(view)]),
   ]

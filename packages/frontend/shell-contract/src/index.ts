@@ -102,6 +102,21 @@ export {
   type PartsRead,
 } from './part.ts'
 export { serviceKey, type ServiceKey } from './service-key.ts'
+export {
+  defineChoicePoint,
+  type Choice,
+  type ChoiceConflict,
+  type ChoiceDrawer,
+  type ChoiceDrawing,
+  type ChoiceItem,
+  type ChoicePoint,
+  type ChoicePutter,
+  type ChoiceReader,
+  type Choices,
+  type ChoiceSpot,
+  type NotDrawn,
+  type PutBy,
+} from './choice-point.ts'
 export type {
   Declared,
   DrawingItem,

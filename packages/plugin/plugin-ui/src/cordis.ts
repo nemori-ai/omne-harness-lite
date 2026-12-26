@@ -32,6 +32,7 @@ import {
   type Trouble,
 } from '@omne-harness/shell-contract'
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
+import { AsleepPlugins, type Asleep } from './asleep.ts'
 import { followWanted, type Sleep } from './follow.ts'
 import { keptDataOf } from './view/kept-data.ts'
 import { operatorRowsOf } from './view/operator-rows.ts'
@@ -63,11 +64,13 @@ export type PluginUiOptions = Readonly<{
   clientId?: () => string
   reports?: boolean
   clock?: Clock
+  governance?: ServiceKey<PluginGovernance>
 }>
 
 type Running = Readonly<{ quiet: () => void; stop: () => Promise<void> }>
 
 const wearKey: ServiceKey<Wear> = serviceKey('plugin-ui.wear')
+export const asleepPluginsKey: ServiceKey<Asleep> = serviceKey('plugin-ui.asleep')
 
 const isSkin = (listed: Listed): boolean => listed.kind === 'skin'
 
@@ -132,6 +135,29 @@ const labelOf = (fiber: string, skins: ReadonlySet<string> | undefined): string 
   return skins?.has(name) === true ? `皮肤「${name}」` : `插件「${name}」`
 }
 
+function markHeld(
+  shell: ShellService,
+  {
+    marked,
+    held,
+    skins,
+  }: Readonly<{
+    marked: Set<string>
+    held: ReadonlySet<string>
+    skins: ReadonlySet<string> | undefined
+  }>,
+): void {
+  for (const fiber of marked) {
+    if (held.has(fiber)) continue
+    marked.delete(fiber)
+    shell.markStart(fiber, 'gone')
+  }
+  for (const fiber of held) {
+    marked.add(fiber)
+    shell.markStart(fiber, 'held', labelOf(fiber, skins))
+  }
+}
+
 function fellOf(
   shell: ShellService,
   membersOf: ReadonlyMap<string, readonly Member[]>,
@@ -162,7 +188,7 @@ function loadFor(
   client: ClientOf<PluginProtocol>,
   text: string | undefined,
   options: PluginUiOptions,
-  wear: Wear,
+  { wear, asleep }: Readonly<{ wear: Wear; asleep: AsleepPlugins }>,
 ): Running | undefined {
   const tenant = readTenantText(text ?? '')
   if (tenant === undefined || text === undefined) return undefined
@@ -173,6 +199,7 @@ function loadFor(
     floor = NO_FLOOR,
     clientId = () => crypto.randomUUID(),
     looks: _looks,
+    governance: _governance,
     reports = true,
     clock = systemClock,
     ...pace
@@ -207,17 +234,7 @@ function loadFor(
   })
   const [seen, seenFailures] = [new Map<string, string>(), new Map<string, string>()]
   const ownerOf = (trouble: Trouble): string | undefined => ownerIn(shell, loader, trouble)
-  const mark = (held: ReadonlySet<string>): void => {
-    for (const fiber of marked) {
-      if (held.has(fiber)) continue
-      marked.delete(fiber)
-      shell.markStart(fiber, 'gone')
-    }
-    for (const fiber of held) {
-      marked.add(fiber)
-      shell.markStart(fiber, 'held', labelOf(fiber, skins))
-    }
-  }
+  const mark = (held: ReadonlySet<string>): void => markHeld(shell, { marked, held, skins })
   const settleWear = (): void => {
     if (skins !== undefined)
       wear.settle(skins, loader.states(), tokensOf(shell, skins), fellOf(shell, membersOf))
@@ -234,6 +251,7 @@ function loadFor(
     if (!standing.loading) floor.settle(text)
     settleWear()
     reporter.touch()
+    asleep.changed()
   }
   const telling = (): Reported => {
     const described = shell.described()
@@ -277,6 +295,10 @@ function loadFor(
     shell.subscribe('pages', told),
   ]
   loader.watch(settle)
+  asleep.follow(text, {
+    states: loader.states,
+    membersOf: name => membersOf.get(name) ?? [],
+  })
   const stopFollowing = followWanted({
     client,
     tenant,
@@ -288,6 +310,7 @@ function loadFor(
       if (renewed) loader.renewed()
       listed = true
       settle()
+      asleep.changed(true)
     },
     ...pace,
   })
@@ -302,6 +325,7 @@ function loadFor(
       await stopFollowing()
       mark(new Set())
       wear.close()
+      asleep.follow(null, null)
       await loader.stop()
       if (listed) floor.settle(text)
     },
@@ -311,8 +335,13 @@ function loadFor(
 export function createPluginUiModule(options: PluginUiOptions = {}): Plugin.Object {
   return defineUiModule({
     name: 'plugin-ui',
-    needs: { plugin: needProtocol<ClientOf<PluginProtocol>>(pluginProtocol) },
-    apply(shell, { plugin: client }, provide) {
+    needs: {
+      plugin: needProtocol<ClientOf<PluginProtocol>>(pluginProtocol),
+      governance: needPoint(options.governance, { optional: true }),
+    },
+    apply(shell, { plugin: client, governance }, provide) {
+      const asleep = new AsleepPlugins(() => governance.get())
+      provide(asleepPluginsKey, asleep)
       const wear = createWear({
         wear: look => shell.wear(look),
         store: options.looks ?? memoryLookStore(),
@@ -327,7 +356,7 @@ export function createPluginUiModule(options: PluginUiOptions = {}): Plugin.Obje
         turning = turning.then(async () => {
           await running?.stop()
           running = undefined
-          if (wanted === text) running = loadFor(shell, client, text, options, wear)
+          if (wanted === text) running = loadFor(shell, client, text, options, { wear, asleep })
         })
       }
       const unsubscribe = shell.scope.subscribe(turn)

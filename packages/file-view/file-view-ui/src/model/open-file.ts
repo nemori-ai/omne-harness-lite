@@ -128,6 +128,19 @@ export class OpenFile {
     if (isWanted && this.#life !== null && this.#shown.content.kind !== 'open') void this.#open()
   }
 
+  rest(): void {
+    const { source, content } = this.#shown
+    if (content.kind !== 'open' || content.state.kind !== 'clean') return
+    this.#isWanted = false
+    this.#show({ source, content: OPENING })
+  }
+
+  readonly mergeByLines = (mergesByLines: boolean): void => {
+    const { content } = this.#shown
+    if (content.kind === 'open' && content.state.mergesByLines !== mergesByLines)
+      this.#step({ kind: 'drawn', mergesByLines })
+  }
+
   attach(surface: Surface): () => void {
     this.#surface = surface
     return () => {

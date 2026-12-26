@@ -107,7 +107,7 @@ const newCard = (): HTMLElement => {
   return card
 }
 
-function OpenOverlap({
+export function OpenOverlap({
   file,
   state,
   open,

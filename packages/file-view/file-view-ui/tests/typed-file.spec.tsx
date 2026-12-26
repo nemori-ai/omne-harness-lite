@@ -112,7 +112,7 @@ it('text that is not UTF-8 can be read and not typed in, and what is no text at 
   cleanup()
   const strange = { mediaType: 'application/x-strange' }
   await shown(await LivingFile.of('a.strange', gbk, strange))
-  expect(screen.getByText('这种格式不能预览。')).not.toBeNull()
+  expect(screen.getByText('还没有能画这种文件的 Plugin。')).not.toBeNull()
 })
 
 it('tells who changed which lines, without a word about a draft where there is none', async () => {
