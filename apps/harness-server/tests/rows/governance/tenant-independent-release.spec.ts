@@ -120,6 +120,11 @@ it('a login principal lists the independent settings with their defaults apart f
           { value: { kind: 'set', value: 14 }, source: 'default' },
         ],
         [
+          'workspace/mention-search/within',
+          '用 @ 找工作区里的东西',
+          { value: { kind: 'set', value: 1_000 }, source: 'default' },
+        ],
+        [
           'workspace/outside-files/access',
           '工作区之外的文件',
           { value: { kind: 'set', value: 'none' }, source: 'default' },
