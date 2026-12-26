@@ -2763,6 +2763,9 @@ importers:
       '@napi-rs/keyring':
         specifier: 'catalog:'
         version: 2.1.2
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/identity':
         specifier: workspace:*
         version: link:../../identity/identity
@@ -3990,6 +3993,9 @@ importers:
       '@omne-harness/agent-cordis-contract':
         specifier: workspace:*
         version: link:../../agent/agent-cordis-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
@@ -4103,6 +4109,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -4155,6 +4164,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -7955,6 +7967,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -8035,6 +8050,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -8130,6 +8148,9 @@ importers:
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../assets/assets-cordis-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
@@ -8729,6 +8750,9 @@ importers:
 
   packages/model/pi-ai-transport:
     dependencies:
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block

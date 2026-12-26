@@ -1,16 +1,24 @@
+import { objectText } from '@omne-harness/canonical-json/record'
+
 const keptValues = new WeakSet<object>()
 const keptForms = new WeakMap<object, string>()
+
+function formOfArray(value: readonly unknown[]): string {
+  let form = '['
+  for (let index = 0; index < value.length; index += 1) {
+    if (index > 0) form += ','
+    if (index in value) form += canonical(value[index])
+  }
+  return `${form}]`
+}
 
 function formOf(value: object): string {
   if (ArrayBuffer.isView(value)) {
     return `bytes(${[...new Uint8Array(value.buffer, value.byteOffset, value.byteLength)].join(',')})`
   }
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (Array.isArray(value)) return formOfArray(value)
   if (value instanceof Set) return `set(${[...value].map(canonical).sort().join(',')})`
-  const members = Object.entries(value)
-    .filter(([, member]) => member !== undefined)
-    .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
-  return `{${members.map(([key, member]) => `${JSON.stringify(key)}:${canonical(member)}`).join(',')}}`
+  return objectText(value, member => (member === undefined ? undefined : canonical(member)))
 }
 
 export function canonical(value: unknown): string {
