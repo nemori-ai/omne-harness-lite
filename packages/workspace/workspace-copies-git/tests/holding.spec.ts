@@ -29,7 +29,7 @@ it('keeps a checkpoint as long as one line holds it, and gives its place back af
   const large = Array.from({ length: 20_000 }, () => Math.random().toString(36)).join('\n')
   await put(here.source, { large })
   const first = (await here.record(here.source, 'a')).checkpoint
-  done(await here.checkpoints.hold('b', [first]))
+  done(await here.checkpoints.hold('b', [first, first]))
   await put(here.source, { large: 'small now\n' })
   const second = (await here.record(here.source, 'a')).checkpoint
 

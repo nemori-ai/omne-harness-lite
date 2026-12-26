@@ -13,7 +13,7 @@ const isLinked = ({ from, to }: FileBetween) => from?.isLink === true || to?.isL
 /** Writes into the copy what the source brought, whoever writes there meanwhile, and answers what the copy is counted from then. After a stop it is asked again and goes on. */
 export async function takeIn(
   { contents }: Pick<LandingDeps, 'contents'>,
-  landing: WithCopy,
+  landing: Omit<WithCopy, 'source'>,
   taking: Taking,
 ): Promise<CheckpointId> {
   const { checkpoints, inCopy, copy, line } = landing

@@ -49,7 +49,10 @@ export function createClosing(deps: CopyDeps, places: Places): CopyClosing {
   }: Parameters<CopyClosing['close']>[0]): Promise<CloseCopyResult> {
     const record = asOf ?? readIn(await store.copy(copy))
     if (record === null) return { kind: 'not-permitted' }
-    return committed(
+    const { source } = record.origin
+    const { standing } = readIn(await store.sourceAt(source))
+    const ask = standing?.asks.find(each => each.copy === copy)
+    const answer = committed(
       await store.onCopies('close-copy', {
         copy,
         tenant,
@@ -60,6 +63,11 @@ export function createClosing(deps: CopyDeps, places: Places): CopyClosing {
         atMs: now(),
       }),
     )
+    if (answer.kind === 'closed' && ask !== undefined) {
+      await copies.checkpointsOf(record.workspace).release(lineOf.landing(ask.landing))
+      deps.landingAsked?.(source)
+    }
+    return answer
   }
 
   /** The copy as it is now; null when its directory is gone or not whole. */

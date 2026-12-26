@@ -250,6 +250,14 @@ export async function world({ permits, checks, ...over }: Over = {}) {
       await put(root, files)
       return { root, at: await register(root) }
     },
+    /** Whatever no line holds is gone at once, as it would be in an hour. */
+    async collect(): Promise<void> {
+      const kept = join(base, 'kept')
+      for (const name of await readdir(kept)) {
+        if (name === 'home') continue
+        await git(join(kept, name, 'store.git'), 'gc', '--quiet', '--prune=now', '--no-cruft')
+      }
+    },
     clear: () => rm(base, { recursive: true, force: true }),
   }
 }

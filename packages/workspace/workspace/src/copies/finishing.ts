@@ -23,6 +23,8 @@ const termsOf = (terms: CopyTerms): LandingTerms => {
   return { holdAfter, giveUpAfter, holdMs, checkMs, awayMs, keepMs }
 }
 
+const ABOUT_LENGTH = 2_000
+
 /** One attempt of the line is one of each of its copies. */
 const passFor = (pass: OperationId, { copy }: CopyRecord) =>
   operationId(`pass-${digestOf([pass, copy])}`)!
@@ -75,6 +77,7 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     const answer = committed(
       await store.onCopies('ask-to-land', {
         ...asked,
+        about: asked.about.slice(0, ABOUT_LENGTH),
         pass,
         tenant: origin.tenant,
         copy,

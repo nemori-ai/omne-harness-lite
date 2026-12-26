@@ -511,7 +511,14 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await act('note-work', noted('landing-1'))
     await act('send-back', { ...of('landing-1', 20), cause: 'clash', rework: CLASH, base: null })
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: true })
-    await next(120)
+    const expired = { landing: 'landing-1', workspace: 'wsp_1' }
+    assert.deepEqual((await next(120)).expired, expired)
+    assert.equal((await next(120)).expired, null)
+    const owed = taken(await store.tellingsOwed(5))
+    assert.deepEqual(
+      owed.map(({ what, landing: of_ }) => [what, of_]),
+      [['unfinished', 'landing-1']],
+    )
     assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
     const half = taken(await store.landing('landing-1'))
     assert.deepEqual([half?.isPartly, half?.rounds.length], [true, 1])

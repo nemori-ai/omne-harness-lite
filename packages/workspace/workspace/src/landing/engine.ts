@@ -32,7 +32,7 @@ export function createLandings(deps: LandingDeps): CopyLandings {
   const { store, now } = deps
   const places = createPlaces(deps)
   const commits = createCommits(deps)
-  const look = createLooking(deps, places, commits)
+  const { look, keepAside } = createLooking(deps, places, commits)
   const write = createRoundWriting(deps, commits)
   /** Of this process alone. A round that is not among them was begun by another, so it is found out how far that one came. */
   const begun = new Set<string>()
@@ -53,8 +53,11 @@ export function createLandings(deps: LandingDeps): CopyLandings {
     }
     return { kind: 'ended', copy: landing.copy.copy, end }
   }
-  const end = async (landing: InPlace, stop: LandingStop | null) =>
-    ended(landing, await commits.end(landing, stop))
+  async function end(landing: InPlace, stop: LandingStop | null): Promise<LandingStep> {
+    if (stop !== null && stop.kind !== 'copy-gone' && (landing.work?.aside.length ?? 0) > 0)
+      await keepAside(landing, await placeOf(landing, 'copy'))
+    return ended(landing, await commits.end(landing, stop))
+  }
 
   async function placeOf(landing: InPlace, which: 'source' | 'copy') {
     const { origin, workspace, copy } = landing.copy
@@ -65,11 +68,12 @@ export function createLandings(deps: LandingDeps): CopyLandings {
   }
 
   async function writeOn(landing: Writing, signal?: AbortSignal): Promise<LandingStep> {
-    const over = await write(landing, begun.delete(nameOf(landing.work)), signal)
-    if (over === 'done') return end(landing, null)
-    if (over !== 'again') return end(landing, over)
+    const { work, end: over } = await write(landing, begun.delete(nameOf(landing.work)), signal)
+    const after = { ...landing, work }
+    if (over === 'done') return end(after, null)
+    if (over !== 'again') return end(after, over)
     return (countedOf(landing).rounds += 1) >= MOST_ROUNDS
-      ? end(landing, { kind: 'source-keeps-changing' })
+      ? end(after, { kind: 'source-keeps-changing' })
       : MORE
   }
 
@@ -92,14 +96,15 @@ export function createLandings(deps: LandingDeps): CopyLandings {
 
   /** How far the last round came cannot be seen any more, so all of it counts as written: a part of it may be there. */
   async function stopBlind(landing: InPlace, stop: LandingStop): Promise<LandingStep> {
-    const { work, checkpoints, ask } = landing
+    const { checkpoints, ask } = landing
+    let { work } = landing
     if (work?.at === 'writing') {
       const round = { before: work.people, after: work.into }
       await checkpoints.hold(lineOf.landed(ask.landing), [round.before, round.after])
       const rounds = [...work.rounds, round]
-      await commits.noteWork(landing, work, { at: 'between', rounds, hasWritten: true })
+      work = await commits.noteWork(landing, work, { at: 'between', rounds, hasWritten: true })
     }
-    return end(landing, stop)
+    return end({ ...landing, work }, stop)
   }
 
   async function hindered(landing: InPlace, { is, message }: Hindered): Promise<LandingStep> {
@@ -126,6 +131,11 @@ export function createLandings(deps: LandingDeps): CopyLandings {
     async step(source, signal) {
       try {
         const turn = committed(await store.onCopies('next-turn', { source, atMs: now() }))
+        if (turn.expired !== null) {
+          const { landing, workspace } = turn.expired
+          counts.delete(landing)
+          await deps.copies.checkpointsOf(workspace).release(lineOf.landing(landing))
+        }
         if (turn.acting === null) return { kind: 'idle' }
         if (turn.acting.kind === 'undoing')
           return { kind: 'hindered', reason: 'nobody undoes a landing here yet' }

@@ -340,3 +340,30 @@ describe('nothing of the source changes when it can be told before', () => {
     expect(await filesOf(root)).toEqual(before)
   })
 })
+
+it('keeps whatever a copy or a record still needs, however often the rest is collected', async () => {
+  const both = { 'src/cart.ts': linesWith([2, 'fee'], [8, 'theirs']) }
+  await put(fee.directory, { 'src/cart.ts': linesWith([2, 'fee']) })
+  await here.collect()
+  await put(root, { 'src/cart.ts': linesWith([8, 'theirs']) })
+  expect(reworkOf(await lines.land('fee', at))).toMatchObject({ kind: 'brought-in' })
+  await here.collect()
+  const first = landed(await lines.land('fee', at))
+  await here.collect()
+  await put(fee.directory, { 'src/late.ts': 'late\n' })
+  landed(await lines.land('fee', at))
+  expect(await filesOf(root)).toMatchObject({ ...both, 'src/late.ts': 'late\n' })
+  await here.service.discard(ALICE, fee.copy)
+  await here.collect()
+
+  const checkpoints = here.copies.checkpointsOf((await here.recordOf(fee.copy)).workspace)
+  const { start, base } = (await here.recordOf(fee.copy)).origin
+  const { last } = await here.recordOf(fee.copy)
+  expect(await checkpoints.compare(start, base)).toMatchObject({ kind: 'compared' })
+  expect(await checkpoints.compare(base, last!)).toEqual({ kind: 'compared', changes: [] })
+  const record = (await landings()).find(({ landing }) => landing === first)
+  for (const { before, after } of record!.rounds)
+    expect(await checkpoints.compare(before, after)).toMatchObject({
+      changes: [{ path: 'src/cart.ts' }],
+    })
+})

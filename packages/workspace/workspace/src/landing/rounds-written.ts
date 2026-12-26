@@ -6,6 +6,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { lineOf } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
+import type { WorkInHand } from '../copy-txn.ts'
 import type { Commits } from './commits.ts'
 import { Stop, type LandingDeps } from './dependencies.ts'
 import { expectBranch } from './expecting.ts'
@@ -14,7 +15,7 @@ import { roundAhead, roundsKept } from './rounds.ts'
 import { tellOfRound } from './telling.ts'
 import { baseWithout, createRound, type Writing } from './writing.ts'
 
-export type RoundOver = 'done' | 'again' | LandingStop
+export type RoundOver = Readonly<{ work: WorkInHand; end: 'done' | 'again' | LandingStop }>
 
 function branchStop(landing: Writing): LandingStop | null {
   try {
@@ -45,7 +46,7 @@ export const createRoundWriting =
     if (all.length > 0) kept(await checkpoints.hold(lineOf.landed(ask.landing), all))
     await tellOfRound(deps, landing, done, ahead.files)
     const paths = roundsOf(done).flatMap(each => each.map(({ path }) => path))
-    await commits.noteWork(landing, work, {
+    const next = await commits.noteWork(landing, work, {
       at: 'between',
       rounds,
       aside,
@@ -53,5 +54,6 @@ export const createRoundWriting =
       files: named([...new Set(paths)]),
       baseIfStopped: await baseWithout(landing, work.people, work.into, aside),
     })
-    return stopBefore ?? stopped ?? (endOfRound(done).kind === 'done' ? 'done' : 'again')
+    const end = endOfRound(done).kind === 'done' ? 'done' : 'again'
+    return { work: next, end: stopBefore ?? stopped ?? end }
   }

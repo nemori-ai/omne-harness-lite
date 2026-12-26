@@ -64,6 +64,9 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       const next = { ...work, ...came }
       const { at, aside, rounds, hasWritten, files, baseIfStopped } = next
       const noted = { at, aside, rounds, hasWritten, files, baseIfStopped }
+      // Its time may be up without anybody here: then the copy is counted from there at once.
+      if (baseIfStopped !== null)
+        kept(await landing.checkpoints.hold(lineOf.copy(landing.copy.copy), [baseIfStopped]))
       inPlace(committed(await store.onCopies('note-work', { ...of(landing), ...noted })))
       return next
     },
@@ -82,17 +85,7 @@ export const createCommits = ({ store, now }: Pick<LandingDeps, 'store' | 'now'>
       const { copy, ask } = landing
       const { work } = readIn(await store.sourceAt(copy.origin.source))
       const base = stop === null ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
-      const isPartly = stop !== null && work?.hasWritten === true
-      const unfinished = {
-        telling: `${ask.landing}:unfinished`,
-        source: copy.origin.source,
-        landing: ask.landing,
-        tenant: copy.origin.tenant,
-        line: copy.origin.line,
-        what: 'unfinished' as const,
-        sinceMs: now(),
-      }
-      const command = { ...of(landing), stop, tell: isPartly ? [unfinished] : [] }
+      const command = { ...of(landing), stop, tell: [] }
       const ended = await countedFrom(landing, base, async () =>
         inPlace(committed(await store.onCopies('end-landing', command))),
       )

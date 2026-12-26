@@ -1,11 +1,17 @@
 import type { CheckpointId, LandingEnd } from '@omne-harness/workspace-contract'
 import { MARKS, SIDES } from '../copies/dependencies.ts'
-import type { Places } from '../copies/places.ts'
+import type { Place, Places } from '../copies/places.ts'
 import { kept } from '../copies/trouble.ts'
-import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
+import type { CheckedBy, CopyRecord, Taking, WorkInHand } from '../copy-txn.ts'
 import { createChecking } from './checking.ts'
 import type { Commits } from './commits.ts'
-import { recordSide, type Landing, type LandingDeps, type WithCopy } from './dependencies.ts'
+import {
+  recordSide,
+  type InPlace,
+  type Landing,
+  type LandingDeps,
+  type WithCopy,
+} from './dependencies.ts'
 import { expectBranch, expectWritable } from './expecting.ts'
 import { peopleIn } from './people-files.ts'
 import { asked, broughtIn, clashing, named, withWhatWasRemoved, type Asked } from './rework.ts'
@@ -24,6 +30,10 @@ type Sides = Readonly<{ from: CheckpointId; people: CheckpointId; into: Checkpoi
 /** Longer than the check, so that how the check ended is heard of first. */
 const CHECK_GRACE_MS = 60_000
 const MOST_CHANGED = 2
+const namesIn = ({ origin }: CopyRecord) => ({
+  left: `${SIDES.copy} (${origin.name})`,
+  right: SIDES.source,
+})
 const MORE: Looked = { kind: 'more' }
 
 /** The source goes into the copy, and what comes of it is seen there: what clashes or fails never is in the source. */
@@ -53,8 +63,8 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { checkpoint: from } = kept(await recordSide(landing, source, line))
     const { checkpoint: people, apart } = await peopleIn(landing, from, aside)
     const { checkpoint: left } = kept(await recordSide(landing, inCopy, line))
-    const names = { left: `${SIDES.copy} (${copy.origin.name})`, right: SIDES.source }
     const { base } = copy.origin
+    const names = namesIn(copy)
     const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
     if (merge.kind === 'merged' && apart.length === 0)
       return { sides: { from, people, into: merge.checkpoint }, left, rework: null, apart }
@@ -102,11 +112,26 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     return { kind: 'on-record', landing: { ...landing, copy: counted, work } }
   }
 
+  /** What was put aside is nowhere but there when a landing ends before it was seen in the copy: it is taken into it then. */
+  async function keepAside(landing: InPlace, inCopy: Place): Promise<void> {
+    const { copy, work, checkpoints, line } = landing
+    const { base } = copy.origin
+    if (work === null || work.aside.length === 0 || base !== work.people) return
+    const { checkpoint: people } = await peopleIn(landing, work.into, work.aside)
+    const { checkpoint: left } = kept(await recordSide(landing, inCopy, line))
+    const names = namesIn(copy)
+    const merge = kept(await checkpoints.merge({ base, left, right: people, line, names }))
+    const into = merge.kind === 'merged' ? merge.checkpoint : merge.marked
+    const taking = { left, into, base: people, rework: null }
+    await commits.noteTaking(landing, taking)
+    const taken = await takeIn(deps, { ...landing, inCopy }, taking)
+    await commits.takenIn(landing, taken)
+    const baseIfStopped = await baseWithout(landing, taken, work.into, work.aside)
+    await commits.noteWork(landing, work, { baseIfStopped })
+  }
+
   /** `timesChanged`: how often the copy was found changed while this landing was checked. */
-  return async function look(
-    landing: WithCopy,
-    counted: { timesChanged: number },
-  ): Promise<Looked> {
+  async function look(landing: WithCopy, counted: { timesChanged: number }): Promise<Looked> {
     const { ask, checkpoints } = landing
     if (ask.taking !== null) return take(landing, ask.taking)
     expectBranch(landing)
@@ -148,4 +173,6 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
         return record(landing, sides, checked.by)
     }
   }
+
+  return { look, keepAside }
 }

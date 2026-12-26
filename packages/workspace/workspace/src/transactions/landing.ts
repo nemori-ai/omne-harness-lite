@@ -172,6 +172,20 @@ function landingInPlace(txn: WorkspaceTxn, source: InstanceId, landing: LandingI
   return ask?.landing !== landing || copy === null ? null : { standing, ask, copy }
 }
 
+const unfinished = (
+  { origin: { source, tenant, line } }: CopyRecord,
+  landing: LandingId,
+  sinceMs: number,
+): OwedTelling => ({
+  telling: `${landing}:unfinished`,
+  source,
+  landing,
+  tenant,
+  line,
+  what: 'unfinished',
+  sinceMs,
+})
+
 function endLanding(
   txn: WorkspaceTxn,
   { standing, ask, copy }: Landing,
@@ -199,6 +213,7 @@ function endLanding(
     isPartly,
     atMs,
   )
+  if (isPartly) txn.insertTelling(unfinished(copy, ask.landing, atMs))
   txn.endWork(source)
   putStandingOf(txn, withoutCopy(standing, copy.copy))
   const wasPartly = copy.state.kind === 'landing' && copy.state.isRecorded && work === null
@@ -219,49 +234,55 @@ const ACTED: Acted = { kind: 'acted' }
 const NOT_IN_PLACE: NotInPlace = { kind: 'not-in-place' }
 
 export type NextTurnCommand = Readonly<{ source: InstanceId; atMs: number }>
+type Expiry = Readonly<{ landing: LandingId; workspace: string }>
 export type NextTurnResult = Readonly<{
   acting:
     | Readonly<{ kind: 'landing'; ask: LandingAsk; copy: CopyRecord }>
     | Readonly<{ kind: 'undoing'; ask: UndoAsk }>
     | null
   work: WorkInHand | null
+  expired: Expiry | null
 }>
 
 /** Takes the place back when its time is up, and hands it to the next. Asked again it answers the same. */
 export function nextTurn(txn: WorkspaceTxn, { source, atMs }: NextTurnCommand): NextTurnResult {
-  expireAt(txn, source, atMs)
+  const expired = expireAt(txn, source, atMs)
   const standing = standingAt(txn, source)
   const queue = giveTurn(standing.queue)
   if (queue !== standing.queue) putStandingOf(txn, { ...standing, queue })
   const acting = actingIn(queue)
   const work = txn.workInHand(source)
-  if (acting === null) return { acting: null, work: null }
+  if (acting === null) return { acting: null, work: null, expired }
   if (acting.kind === 'undoing') {
     const ask = standing.undoings.find(({ operation }) => operation === acting.operation)
-    return { acting: ask === undefined ? null : { kind: 'undoing', ask }, work }
+    return { acting: ask === undefined ? null : { kind: 'undoing', ask }, work, expired }
   }
   const ask = standing.asks.find(each => each.copy === acting.copy)
   const copy = txn.copy(acting.copy)
   return {
     acting: ask === undefined || copy === null ? null : { kind: 'landing', ask, copy },
     work,
+    expired,
   }
 }
 
 const OUT_OF_TIME: LandingStop = { kind: 'out-of-time' }
 
-function expireAt(txn: WorkspaceTxn, source: InstanceId, atMs: number): void {
+function expireAt(txn: WorkspaceTxn, source: InstanceId, atMs: number): Expiry | null {
   const standing = standingAt(txn, source)
   const { queue, expired } = expirePlace(standing.queue, atMs)
-  if (expired === null) return
+  if (expired === null) return null
   const ask = standing.asks.find(each => each.copy === expired.copy)
   const copy = txn.copy(expired.copy)
-  if (ask === undefined || copy === null) return putStandingOf(txn, { ...standing, queue })
+  if (ask === undefined || copy === null) {
+    putStandingOf(txn, { ...standing, queue })
+    return null
+  }
   if (copy.state.kind === 'landing')
     concludePass(txn, copy.origin.tenant, ask, { kind: 'called-away' })
   if (expired.isPartly) {
     endLanding(txn, { standing, ask, copy }, OUT_OF_TIME, atMs)
-    return
+    return { landing: ask.landing, workspace: copy.workspace }
   }
   const asks = standing.asks.map(each => (each === ask ? { ...ask, pass: null } : each))
   putStandingOf(txn, { ...standing, queue, asks })
@@ -271,6 +292,7 @@ function expireAt(txn: WorkspaceTxn, source: InstanceId, atMs: number): void {
       why: OUT_OF_TIME,
       changedAtMs: atMs,
     })
+  return null
 }
 
 export type WaitForSessionCommand = OfLanding & Readonly<{ untilMs: number | null }>

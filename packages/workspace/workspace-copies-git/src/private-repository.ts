@@ -191,7 +191,9 @@ export async function hold(
   line: string,
   checkpoints: readonly CheckpointId[],
 ): Promise<void> {
-  const input = checkpoints.map(each => `update ${heldBy(line, each)}\0${each}\0\0`).join('')
+  const input = [...new Set(checkpoints)]
+    .map(each => `update ${heldBy(line, each)}\0${each}\0\0`)
+    .join('')
   await repository.git(['update-ref', '--stdin', '-z'], { input: Buffer.from(input) })
 }
 

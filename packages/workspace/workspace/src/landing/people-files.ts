@@ -57,8 +57,10 @@ export async function peopleIn(
     for (const { base, right } of merges)
       state = state === null ? null : await merged(path, base, state.state, right)
     if (state === null) {
-      apart.push(each)
-      state = (await merged(path, written.into, written.people, now)) ?? { state: now }
+      const without = (await merged(path, written.into, written.people, now)) ?? { state: now }
+      state = await merged(path, written.now, without.state, each.theirs)
+      if (state === null) apart.push(each)
+      state ??= without
     }
     files.push({ path, kind: 'state', ...state })
   }
