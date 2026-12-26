@@ -477,6 +477,7 @@
 - `checkedResolver` · 包 `@omne-harness/session-contract`
 - `childRecorded` · 包 `@omne-harness/session-contract`
 - `closingOf` · 包 `@omne-harness/session-contract`
+- `commandControlOf` · 包 `@omne-harness/session-contract`
 - `commandDigest` · 包 `@omne-harness/session-contract`
 - `commandInput` · 包 `@omne-harness/session-contract`
 - `commitWithinBudget` · 包 `@omne-harness/session-contract`

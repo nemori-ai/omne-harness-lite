@@ -136,6 +136,7 @@ export {
   deriveDriveOperation,
   deriveIngressOperation,
   deriveSessionOperation,
+  commandControlOf,
   ingressOperations,
   withdrawalOf,
   type DriveOperationElements,

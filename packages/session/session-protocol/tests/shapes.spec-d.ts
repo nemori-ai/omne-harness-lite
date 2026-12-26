@@ -92,7 +92,7 @@ type SessionSuccessBodies = {
       readonly detail: string | null
     }
   }
-  'query-send-input': Empty
+  'query-send-input': { readonly command?: boolean }
   'read-history': {
     readonly entries: readonly {
       readonly entryId: string

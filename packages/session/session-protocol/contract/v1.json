@@ -30,7 +30,7 @@
     "28": "sha256:4381df72e98a57438cb10b6fef430ab2e75811ecf114c43947c354b8e2806b09",
     "29": "sha256:3bc3186c213a351a67fa209980f80559757dbaf040b592b650f07ca1b53f7caa",
     "30": "sha256:3990688fda64ebd2a31da96a87121782fc21ac8ae42c1e8ea6187c2d31c57c4d",
-    "31": "sha256:f5161816985f51733aee651b4246c2701b229859497ce06bfc40f9197e700232"
+    "31": "sha256:ab65915eeff40714b0c540f2de8482c9ed162bbde8ce4a5c9067b292e74f0c0b"
   },
   "major": 1,
   "name": "session",
@@ -2917,7 +2917,15 @@
           },
           "protocol-rejected": true,
           "succeeded": {
-            "fields": {},
+            "fields": {
+              "command": {
+                "optional": true,
+                "rule": {
+                  "kind": "boolean"
+                },
+                "since": 31
+              }
+            },
             "kind": "object"
           },
           "unknown": true

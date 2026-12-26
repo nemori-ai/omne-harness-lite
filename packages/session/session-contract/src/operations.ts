@@ -286,7 +286,9 @@ export function ingressOperations(
   }
 }
 
-/** The withdrawal of an input, from its message operation alone: an accept knows only that one. */
+/** What a command calls the operation it asks for, from the message operation alone: asked again it is the same one. */
+export const commandControlOf = (message: string): string => `command:${message}`
+
 export function withdrawalOf(message: SessionOperationId): SessionOperationId {
   return deriveIngressOperation(INGRESS_FAMILIES.withdraw, [message])
 }
