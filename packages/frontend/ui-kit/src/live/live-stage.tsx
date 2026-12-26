@@ -73,15 +73,21 @@ export function LiveStage({
   )
 }
 
+const ROOM_FOR_WORDS = 0.7
+
 export function AgentMark({
   left,
   top,
   children = 'agent',
   ...facts
 }: Readonly<{ left: number; top: number; children?: ReactNode }> & DataAttributes) {
-  const where = { left: `${String(left * 100)}%`, top: `${String(top * 100)}%` }
+  const isBefore = left > ROOM_FOR_WORDS
+  const where = {
+    ...(isBefore ? { right: `${String(100 - left * 100)}%` } : { left: `${String(left * 100)}%` }),
+    top: `${String(top * 100)}%`,
+  }
   return (
-    <span className="omne-live-agent" style={where} {...facts}>
+    <span className="omne-live-agent" data-before={isBefore} style={where} {...facts}>
       {children}
     </span>
   )

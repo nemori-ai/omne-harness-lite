@@ -92,8 +92,12 @@
   background: var(--omne-accent);
   color: var(--omne-accent-ink);
   font-size: var(--omne-text-caption);
+  white-space: nowrap;
   pointer-events: none;
   transition: transform var(--omne-motion-feedback) var(--omne-motion-ease);
+}
+.omne-live-agent[data-before='true'] {
+  border-radius: var(--omne-radius-pill) 0 var(--omne-radius-pill) var(--omne-radius-pill);
 }
 .omne-live-agent:is([data-end='sent'], [data-end='unknown']) {
   background: var(--omne-caution-fill);
