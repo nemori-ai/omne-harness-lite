@@ -204,6 +204,37 @@ describe('what others changed, brought into a session before a step', () => {
     expect(work.pending.filter(input => input.startsWith('oc_'))).toHaveLength(1)
   })
 
+  it('keeps who did it only as far as this tenant may know: another participant has no name and no session', async () => {
+    const w = await working()
+    const bys: NewsChange['by'][] = [
+      { kind: 'another-participant' },
+      { kind: 'named', reference: 'session:ses_other', name: 'agent' },
+      { kind: 'named', reference: 'program', name: 'a program' },
+      { kind: 'unknown' },
+    ]
+    const facts: ProducerFact[] = []
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        news: async () =>
+          news(
+            4,
+            bys.map((by, at) => change(`c${at}`, { by })),
+          ),
+        receive:
+          async () =>
+          ({ fact }) => (facts.push(fact), w.receive(fact)),
+      }),
+    )
+    expect(await bringIn(w.access, running())).toBe('told')
+    const [fact] = facts
+    expect(fact?.kind === 'others-changed' && fact.changes.map(({ by }) => by)).toEqual([
+      { kind: 'participant' },
+      { kind: 'agent', session: 'ses_other' },
+      { kind: 'agent', session: null },
+      { kind: 'unknown' },
+    ])
+  })
+
   it('tells nothing of a workspace that is not attached any more, and does not count it as told', async () => {
     const w = await working([DOCS])
     const attached: AttachedInstance[] = [SHOP]

@@ -80,6 +80,18 @@ it('goes by the action rules of the deployment before any permission', async () 
   expect(await mayRead(allow, { rules: against })).toBe(false)
 })
 
+it('does not read where the session has no such tool, or its name is that of another', async () => {
+  const seen: unknown[] = []
+  const catalog = (answer: unknown) => ({
+    catalog: () => ({ inspect: async (input: unknown) => (seen.push(input), answer) }),
+  })
+  expect(await mayRead(allow, catalog({ ok: { kind: 'absent' } }))).toBe(false)
+  expect(seen).toMatchObject([{ principal, tenant, name: 'Files', command: 'read' }])
+  expect(await mayRead(allow, catalog({ failure: { kind: 'unavailable' } }))).toBe('unavailable')
+  const replaced = { resolve: async () => ({ ok: { kind: 'forwarded' } }) }
+  expect(await mayRead(allow, { resolution: replaced })).toBe(false)
+})
+
 it('cannot tell while what it goes by is away, and does not take that for a no', async () => {
   expect(await mayRead({ kind: 'unavailable', diagnostic: 'now' })).toBe('unavailable')
   const passing = { kind: 'undecidable', diagnostic: 'now', passing: true } as const
