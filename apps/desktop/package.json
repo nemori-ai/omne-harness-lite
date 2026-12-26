@@ -26,6 +26,7 @@
     "verify:build": "node scripts/verify-build.ts",
     "verify:release": "node scripts/verify-release.ts",
     "test:e2e": "playwright test",
+    "test:stock": "playwright test --config playwright.stock.config.ts",
     "typecheck": "tsc -p tsconfig.test.json && tsc -p tsconfig.e2e.json",
     "test": "vitest run",
     "test:fast": "vitest run --mode fast",
