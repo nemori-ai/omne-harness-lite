@@ -1,0 +1,151 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:22:42.940Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/goal/goal-access/src/cordis.ts",
+      "name": "createGoalAccessPlugin.apply.lines",
+      "namespace": "createGoalAccessPlugin.apply",
+      "startLine": 21,
+      "endLine": 21,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          18,
+          24
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-access/src/cordis.ts",
+      "name": "createGoalAccessPlugin.apply.changes",
+      "namespace": "createGoalAccessPlugin.apply",
+      "startLine": 22,
+      "endLine": 22,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          18,
+          24
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-access/src/cordis.ts",
+      "name": "createGoalAccessPlugin",
+      "namespace": "",
+      "startLine": 13,
+      "endLine": 27,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          12,
+          13
+        ],
+        [
+          15,
+          15
+        ],
+        [
+          18,
+          24
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-access/src/cordis.ts",
+      "name": "createGoalAccessPlugin.apply",
+      "namespace": "createGoalAccessPlugin",
+      "startLine": 17,
+      "endLine": 25,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          18,
+          24
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-access/src/cordis.ts",
+      "name": "createGoalAccessPlugin.apply.goals",
+      "namespace": "createGoalAccessPlugin.apply",
+      "startLine": 19,
+      "endLine": 19,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          18,
+          24
+        ]
+      ]
+    }
+  ],
+  "uncovered": [],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 5,
+    "maxCyclomatic": 1,
+    "maxCognitive": 0,
+    "maxCrap": 2,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

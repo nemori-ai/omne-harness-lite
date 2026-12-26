@@ -1,0 +1,10 @@
+{"at":1798323967840,"args":"serve","code":0,"workers":4,"open":[]}
+{"at":1798324030922,"args":"serve","code":0,"workers":4,"open":[["worker",2,"agent-host","incomplete","agent-instance-943a4898-3443-4deb-8d50-91739e52cfa2: quiesce left 1 execution(s) unresolved: run_1946847096e70d1d9e269b22843f58aa3af4b1d1dad62c1c497574a392cb6741/execution"]]}
+{"at":1798324140357,"args":"serve","code":0,"workers":4,"open":[["worker",3,"session-provider","incomplete","the session instance did not stop within 10000 ms"]]}
+{"at":1798324218417,"args":"serve","code":0,"workers":4,"open":[]}
+{"at":1798324239131,"args":"serve","code":0,"workers":4,"open":[]}
+{"at":1798324618753,"args":"serve","code":0,"workers":4,"open":[["worker",2,"plugin-server","not-registered",null],["worker",2,"plugin-notification","not-registered",null],["worker",2,"plugin-outbound","not-registered",null]]}
+{"at":1798324766036,"args":"serve","code":0,"workers":4,"open":[["worker",2,"agent-host","incomplete","agent-instance-9d697230-d3c2-4c96-928c-7071a007c582: quiesce left 1 execution(s) unresolved: run_c0de809fc2c86722ecaa98798475942f6beae559993b4abc3257c85407c405b9/execution"]]}
+{"at":1798324913807,"args":"serve","code":0,"workers":4,"open":[["worker",1,"governance","incomplete","1 governance runtime(s) retain closing responsibility [{\"kind\":\"pending\",\"phase\":\"isolation\",\"inFlight\":0}]"],["worker",2,"governance","incomplete","1 governance runtime(s) retain closing responsibility [{\"kind\":\"pending\",\"phase\":\"isolation\",\"inFlight\":0}]"],["worker",3,"session-provider","incomplete","the session instance did not stop within 10000 ms"]]}
+{"at":1798324986433,"args":"serve","code":0,"workers":4,"open":[]}
+{"at":1798325021500,"args":"serve","code":0,"workers":4,"open":[]}

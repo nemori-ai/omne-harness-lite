@@ -1,0 +1,840 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:40:04.232Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": ".meta_harness/optimization/authoring/bench/run.mjs",
+      "name": "one",
+      "namespace": "",
+      "startLine": 207,
+      "endLine": 516,
+      "cyclomatic": 35,
+      "cognitive": 32,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 35,
+        "cognitive": 32
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          329,
+          329
+        ],
+        [
+          433,
+          433
+        ],
+        [
+          458,
+          458
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/browser-use/bench/product/run.mjs",
+      "name": "one",
+      "namespace": "",
+      "startLine": 276,
+      "endLine": 491,
+      "cyclomatic": 30,
+      "cognitive": 38,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 30,
+        "cognitive": 38
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          345,
+          345
+        ]
+      ]
+    },
+    {
+      "path": "tools/joint-a/end-to-end.mjs",
+      "name": "s1",
+      "namespace": "",
+      "startLine": 201,
+      "endLine": 294,
+      "cyclomatic": 23,
+      "cognitive": 27,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 23,
+        "cognitive": 27
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          210,
+          210
+        ]
+      ]
+    },
+    {
+      "path": "tools/joint-a/refusal.mjs",
+      "name": "run",
+      "namespace": "",
+      "startLine": 88,
+      "endLine": 160,
+      "cyclomatic": 20,
+      "cognitive": 12,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 20,
+        "cognitive": 12
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          99,
+          99
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/official-tools-use/bench/evalsets/run.mjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 231,
+      "cyclomatic": 18,
+      "cognitive": 16,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 18,
+        "cognitive": 16
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          8,
+          9
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          75,
+          76
+        ],
+        [
+          94,
+          94
+        ],
+        [
+          110,
+          111
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/official-tools-use/bench/run/deploy.mjs",
+      "name": "deploy.up",
+      "namespace": "deploy",
+      "startLine": 206,
+      "endLine": 304,
+      "cyclomatic": 16,
+      "cognitive": 14,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 16,
+        "cognitive": 14
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          235,
+          236
+        ],
+        [
+          253,
+          254
+        ],
+        [
+          283,
+          284
+        ],
+        [
+          303,
+          303
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/authoring/bench/run.mjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 517,
+      "cyclomatic": 15,
+      "cognitive": 19,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 15,
+        "cognitive": 19
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          4,
+          4
+        ],
+        [
+          24,
+          24
+        ],
+        [
+          329,
+          329
+        ],
+        [
+          433,
+          433
+        ],
+        [
+          458,
+          458
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/browser-use/bench/product/run.mjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 495,
+      "cyclomatic": 10,
+      "cognitive": 11,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 11
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          27,
+          27
+        ],
+        [
+          345,
+          345
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 135,
+      "cyclomatic": 7,
+      "cognitive": 6,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          4,
+          4
+        ],
+        [
+          28,
+          51
+        ],
+        [
+          59,
+          65
+        ],
+        [
+          78,
+          84
+        ],
+        [
+          86,
+          87
+        ],
+        [
+          88,
+          89
+        ],
+        [
+          90,
+          96
+        ]
+      ]
+    },
+    {
+      "path": ".dependency-cruiser.cjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 188,
+      "cyclomatic": 6,
+      "cognitive": 10,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 4
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          4,
+          5
+        ],
+        [
+          12,
+          32
+        ],
+        [
+          119,
+          129
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/official-tools-use/bench/evalsets/run.mjs",
+      "name": "up",
+      "namespace": "",
+      "startLine": 76,
+      "endLine": 112,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 9
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          75,
+          76
+        ],
+        [
+          94,
+          94
+        ],
+        [
+          110,
+          111
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/authoring/bench/distribution.mjs",
+      "name": "benchDistribution",
+      "namespace": "",
+      "startLine": 11,
+      "endLine": 24,
+      "cyclomatic": 4,
+      "cognitive": 5,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 16
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          18,
+          22
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/authoring/bench/distribution.mjs",
+      "name": "openSession",
+      "namespace": "",
+      "startLine": 27,
+      "endLine": 42,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          26,
+          43
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/authoring/bench/run.mjs",
+      "name": "one.ask",
+      "namespace": "one",
+      "startLine": 327,
+      "endLine": 350,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          329,
+          329
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadDefinitions",
+      "namespace": "",
+      "startLine": 29,
+      "endLine": 50,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          28,
+          51
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct.boundToolsText",
+      "namespace": "loadProduct",
+      "startLine": 88,
+      "endLine": 100,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 4
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          88,
+          89
+        ],
+        [
+          90,
+          96
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/official-tools-use/bench/run/deploy.mjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 480,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          3,
+          3
+        ],
+        [
+          19,
+          19
+        ],
+        [
+          235,
+          236
+        ],
+        [
+          253,
+          254
+        ],
+        [
+          283,
+          284
+        ],
+        [
+          303,
+          303
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct",
+      "namespace": "",
+      "startLine": 53,
+      "endLine": 103,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 5
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          59,
+          65
+        ],
+        [
+          78,
+          84
+        ],
+        [
+          86,
+          87
+        ],
+        [
+          88,
+          89
+        ],
+        [
+          90,
+          96
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct.definitionOf",
+      "namespace": "loadProduct",
+      "startLine": 61,
+      "endLine": 65,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          59,
+          65
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/official-tools-use/bench/agent/general.mjs",
+      "name": "publishGeneral",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 32,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          32
+        ]
+      ]
+    },
+    {
+      "path": "tools/joint-a/support.mjs",
+      "name": "operatorLayer",
+      "namespace": "",
+      "startLine": 178,
+      "endLine": 233,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          227,
+          228
+        ]
+      ]
+    },
+    {
+      "path": ".dependency-cruiser.cjs",
+      "name": "membersIn",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 17,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          12,
+          32
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct.definition",
+      "namespace": "loadProduct",
+      "startLine": 78,
+      "endLine": 81,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          78,
+          84
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct.openingDefinition",
+      "namespace": "loadProduct",
+      "startLine": 82,
+      "endLine": 86,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          78,
+          84
+        ],
+        [
+          86,
+          87
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct.definitionSummary",
+      "namespace": "loadProduct",
+      "startLine": 87,
+      "endLine": 87,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          86,
+          87
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/official-tools-use/bench/agent/general.mjs",
+      "name": "generalAgent",
+      "namespace": "",
+      "startLine": 8,
+      "endLine": 22,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          32
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": ".meta_harness/design/product/agent-progression/design.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": ".meta_harness/optimization/authoring/README.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "docs/architecture/runtime/application-assembly.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "docs/architecture/runtime/runtime-contract-handoff.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "docs/domains/assembly-and-handoff/adoption-coordination.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/agent/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/context/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/plugin/docs/specs/official-plugins.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 26,
+    "maxCyclomatic": 35,
+    "maxCognitive": 38,
+    "maxCrap": null,
+    "coverageProvided": false,
+    "explain": [],
+    "overLineNotWorse": 7
+  }
+}

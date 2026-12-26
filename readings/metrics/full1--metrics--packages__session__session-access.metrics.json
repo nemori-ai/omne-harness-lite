@@ -1,0 +1,174 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:33:45.887Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/session/session-access/src/create-session.ts",
+      "name": "createSession",
+      "namespace": "",
+      "startLine": 176,
+      "endLine": 213,
+      "cyclomatic": 8,
+      "cognitive": 6,
+      "coverage": 0.9167,
+      "coverageReason": null,
+      "crap": 8.037,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 6
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          194,
+          195
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-access/src/create-session.ts",
+      "name": "namedDefinition",
+      "namespace": "",
+      "startLine": 153,
+      "endLine": 174,
+      "cyclomatic": 8,
+      "cognitive": 7,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 8,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          157,
+          161
+        ],
+        [
+          164,
+          164
+        ],
+        [
+          170,
+          173
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-access/src/cordis.ts",
+      "name": "createSessionAccessPlugin.apply.handlers.defaultDefinition",
+      "namespace": "createSessionAccessPlugin.apply.handlers",
+      "startLine": 148,
+      "endLine": 148,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          148,
+          148
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-access/src/tenant-reads.ts",
+      "name": "readSessionDefaults",
+      "namespace": "",
+      "startLine": 13,
+      "endLine": 21,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          20,
+          20
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-access/src/contribution.ts",
+      "name": "createSessionContribution",
+      "namespace": "",
+      "startLine": 168,
+      "endLine": 312,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          224,
+          230
+        ],
+        [
+          232,
+          237
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/session/session-access/src/ports.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/session/session-access/tests/fixtures/world.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/session/session-access/tests/operations.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 5,
+    "maxCyclomatic": 8,
+    "maxCognitive": 7,
+    "maxCrap": 8.037,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,205 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:22:41.590Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/goal/goal/src/standing.ts",
+      "name": "createStanding.standings",
+      "namespace": "createStanding",
+      "startLine": 24,
+      "endLine": 33,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 4.128,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          35
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal/src/standing.ts",
+      "name": "createStanding.of",
+      "namespace": "createStanding",
+      "startLine": 15,
+      "endLine": 22,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          35
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal/src/testing/memory-store.ts",
+      "name": "liveIn",
+      "namespace": "",
+      "startLine": 31,
+      "endLine": 39,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          31,
+          39
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal/src/testing/store-conformance.ts",
+      "name": "run",
+      "namespace": "",
+      "startLine": 284,
+      "endLine": 306,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "unsure",
+      "worse": false,
+      "changedLines": [
+        [
+          282,
+          307
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal/src/goals.ts",
+      "name": "createGoals",
+      "namespace": "",
+      "startLine": 63,
+      "endLine": 196,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          63,
+          65
+        ],
+        [
+          182,
+          183
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal/src/standing.ts",
+      "name": "createStanding",
+      "namespace": "",
+      "startLine": 13,
+      "endLine": 35,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          35
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal/src/testing/memory-store.ts",
+      "name": "createMemoryGoalStore.live",
+      "namespace": "createMemoryGoalStore",
+      "startLine": 97,
+      "endLine": 97,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          97,
+          97
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/goal/goal/src/store.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/goal/goal/tests/goals.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal/tests/observing.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal/tests/standing.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 7,
+    "maxCyclomatic": 4,
+    "maxCognitive": 4,
+    "maxCrap": 4.128,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

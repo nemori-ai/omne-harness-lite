@@ -1,0 +1,456 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:32:54.374Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "membersPlugin.apply",
+      "namespace": "membersPlugin",
+      "startLine": 147,
+      "endLine": 164,
+      "cyclomatic": 5,
+      "cognitive": 6,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "ownEntry",
+      "namespace": "",
+      "startLine": 117,
+      "endLine": 134,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "officialPlugin.plugin.apply",
+      "namespace": "officialPlugin.plugin",
+      "startLine": 177,
+      "endLine": 197,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/package.ts",
+      "name": "filesIn",
+      "namespace": "",
+      "startLine": 9,
+      "endLine": 21,
+      "cyclomatic": 4,
+      "cognitive": 6,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          36
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/package.ts",
+      "name": "packageOf.open",
+      "namespace": "packageOf",
+      "startLine": 30,
+      "endLine": 34,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          36
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "broughtBy",
+      "namespace": "",
+      "startLine": 88,
+      "endLine": 114,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "officialPlugin",
+      "namespace": "",
+      "startLine": 169,
+      "endLine": 200,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "messageOf",
+      "namespace": "",
+      "startLine": 56,
+      "endLine": 57,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "writtenAs",
+      "namespace": "",
+      "startLine": 62,
+      "endLine": 69,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "manifestOf",
+      "namespace": "",
+      "startLine": 71,
+      "endLine": 81,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "membersPlugin",
+      "namespace": "",
+      "startLine": 137,
+      "endLine": 166,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "membersPlugin.apply.putting",
+      "namespace": "membersPlugin.apply",
+      "startLine": 149,
+      "endLine": 155,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/package.ts",
+      "name": "packageOf",
+      "namespace": "",
+      "startLine": 24,
+      "endLine": 36,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          36
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "isMade",
+      "namespace": "",
+      "startLine": 59,
+      "endLine": 59,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "isDirectory",
+      "namespace": "",
+      "startLine": 60,
+      "endLine": 60,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "refused",
+      "namespace": "",
+      "startLine": 83,
+      "endLine": 86,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/cordis.ts",
+      "name": "officialPlugin.plugin.apply.load",
+      "namespace": "officialPlugin.plugin.apply",
+      "startLine": 183,
+      "endLine": 187,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          200
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-official/src/package.ts",
+      "name": "packageOf.manifest",
+      "namespace": "packageOf",
+      "startLine": 29,
+      "endLine": 29,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          36
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/plugin/plugin-official/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/plugin/plugin-official/tests/cordis-entry.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-official/tests/official-plugin.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-official/tests/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-official/tests/whole-or-nothing.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-official/tsconfig.build.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/plugin/plugin-official/tsconfig.test.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/plugin/plugin-official/vitest.config.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 18,
+    "maxCyclomatic": 5,
+    "maxCognitive": 6,
+    "maxCrap": 5,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

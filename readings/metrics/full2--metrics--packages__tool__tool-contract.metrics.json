@@ -1,0 +1,135 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:24:27.063Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/tool/tool-contract/src/resident-key.ts",
+      "name": "readShape",
+      "namespace": "",
+      "startLine": 285,
+      "endLine": 319,
+      "cyclomatic": 16,
+      "cognitive": 20,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 18.048,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 16,
+        "cognitive": 20
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          285,
+          285
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-contract/src/stand-in.ts",
+      "name": "standInDefinition",
+      "namespace": "",
+      "startLine": 34,
+      "endLine": 83,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.8571,
+      "coverageReason": null,
+      "crap": 5.0729,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          83
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-contract/src/stand-in.ts",
+      "name": "contractOf",
+      "namespace": "",
+      "startLine": 20,
+      "endLine": 31,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          83
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-contract/src/stand-in.ts",
+      "name": "standInDefinition.parametersOf",
+      "namespace": "standInDefinition",
+      "startLine": 37,
+      "endLine": 40,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          83
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/tool/tool-contract/api/tool-contract.api.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/tool/tool-contract/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/tool/tool-contract/tests/public-entry.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-contract/tests/stand-in.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 4,
+    "maxCyclomatic": 16,
+    "maxCognitive": 20,
+    "maxCrap": 18.048,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 1
+  }
+}

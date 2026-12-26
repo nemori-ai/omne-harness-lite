@@ -1,0 +1,61 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:22:38.514Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/context/agent-context/src/requests.ts",
+      "name": "promptGroupOf",
+      "namespace": "",
+      "startLine": 113,
+      "endLine": 142,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          133,
+          133
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/context/agent-context/src/opening.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/context/agent-context/tests/opening.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 5,
+    "maxCognitive": 4,
+    "maxCrap": 5,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

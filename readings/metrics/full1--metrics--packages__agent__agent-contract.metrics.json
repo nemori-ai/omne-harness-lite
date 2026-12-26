@@ -1,0 +1,535 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:09:16.840Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/agent/agent-contract/src/body-contract.ts",
+      "name": "decode",
+      "namespace": "",
+      "startLine": 125,
+      "endLine": 152,
+      "cyclomatic": 13,
+      "cognitive": 12,
+      "coverage": 0.9231,
+      "coverageReason": null,
+      "crap": 13.0769,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 11,
+        "cognitive": 10
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          146,
+          149
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "inheritProblem",
+      "namespace": "",
+      "startLine": 30,
+      "endLine": 49,
+      "cyclomatic": 11,
+      "cognitive": 10,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 11,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/effect.ts",
+      "name": "definitionPlaces",
+      "namespace": "",
+      "startLine": 93,
+      "endLine": 146,
+      "cyclomatic": 12,
+      "cognitive": 16,
+      "coverage": 0.7188,
+      "coverageReason": null,
+      "crap": 15.2036,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 12,
+        "cognitive": 16
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          141,
+          141
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/layout.ts",
+      "name": "project",
+      "namespace": "",
+      "startLine": 98,
+      "endLine": 138,
+      "cyclomatic": 12,
+      "cognitive": 10,
+      "coverage": 0.8077,
+      "coverageReason": null,
+      "crap": 13.0241,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 14,
+        "cognitive": 13
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          99,
+          100
+        ],
+        [
+          111,
+          115
+        ],
+        [
+          119,
+          119
+        ],
+        [
+          123,
+          128
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/judge-definition.ts",
+      "name": "acceptDefinition",
+      "namespace": "",
+      "startLine": 171,
+      "endLine": 208,
+      "cyclomatic": 10,
+      "cognitive": 10,
+      "coverage": 0.8571,
+      "coverageReason": null,
+      "crap": 10.2915,
+      "band": "warn",
+      "baseline": {
+        "cyclomatic": 15,
+        "cognitive": 14
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          183,
+          183
+        ],
+        [
+          204,
+          205
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "defaultModelProblem",
+      "namespace": "",
+      "startLine": 52,
+      "endLine": 63,
+      "cyclomatic": 8,
+      "cognitive": 7,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 8,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/judge-definition.ts",
+      "name": "writtenProblem",
+      "namespace": "",
+      "startLine": 164,
+      "endLine": 169,
+      "cyclomatic": 6,
+      "cognitive": 2,
+      "coverage": 0.6429,
+      "coverageReason": null,
+      "crap": 7.6399,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          139,
+          170
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "adoptedReferences",
+      "namespace": "",
+      "startLine": 70,
+      "endLine": 91,
+      "cyclomatic": 6,
+      "cognitive": 7,
+      "coverage": 0.875,
+      "coverageReason": null,
+      "crap": 6.0703,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/loop-definition.ts",
+      "name": "nameOf",
+      "namespace": "",
+      "startLine": 179,
+      "endLine": 188,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 5
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          184,
+          185
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "order",
+      "namespace": "",
+      "startLine": 67,
+      "endLine": 67,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 0.375,
+      "coverageReason": null,
+      "crap": 5.1973,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/effect.ts",
+      "name": "definitionImpact",
+      "namespace": "",
+      "startLine": 52,
+      "endLine": 90,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 4.25,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          79,
+          79
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/judge-definition.ts",
+      "name": "writtenLoops",
+      "namespace": "",
+      "startLine": 156,
+      "endLine": 161,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 4.125,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          139,
+          170
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "fieldsOf",
+      "namespace": "",
+      "startLine": 22,
+      "endLine": 25,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/judge-definition.ts",
+      "name": "writtenDefaults",
+      "namespace": "",
+      "startLine": 140,
+      "endLine": 154,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 3.3333,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          139,
+          170
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/layout.ts",
+      "name": "typeProblem",
+      "namespace": "",
+      "startLine": 43,
+      "endLine": 47,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          44,
+          46
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/body-contract.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 362,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          14,
+          14
+        ],
+        [
+          19,
+          19
+        ],
+        [
+          42,
+          44
+        ],
+        [
+          46,
+          47
+        ],
+        [
+          52,
+          52
+        ],
+        [
+          77,
+          78
+        ],
+        [
+          146,
+          149
+        ],
+        [
+          203,
+          228
+        ],
+        [
+          246,
+          247
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "same",
+      "namespace": "",
+      "startLine": 65,
+      "endLine": 66,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-contract/src/inheritance.ts",
+      "name": "unknownField",
+      "namespace": "",
+      "startLine": 26,
+      "endLine": 27,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          91
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/agent/agent-contract/api/agent-contract.api.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/agent/agent-contract/src/definition.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/agent/agent-contract/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/agent/agent-contract/src/loop-name.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/agent/agent-contract/tests/effect.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/agent/agent-contract/tests/export-set.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/agent/agent-contract/tests/inheritance.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/agent/agent-contract/tests/layout.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/agent/agent-contract/tests/loop-definition.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 18,
+    "maxCyclomatic": 13,
+    "maxCognitive": 16,
+    "maxCrap": 15.2036,
+    "coverageProvided": true,
+    "explain": [
+      "decode",
+      "inheritProblem"
+    ],
+    "overLineNotWorse": 3
+  }
+}

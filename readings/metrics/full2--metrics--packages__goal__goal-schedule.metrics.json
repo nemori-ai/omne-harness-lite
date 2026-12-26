@@ -1,0 +1,356 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:22:56.159Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.stop",
+      "namespace": "createGoalAims",
+      "startLine": 120,
+      "endLine": 126,
+      "cyclomatic": 7,
+      "cognitive": 3,
+      "coverage": 0.6,
+      "coverageReason": null,
+      "crap": 10.136,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.set",
+      "namespace": "createGoalAims",
+      "startLine": 90,
+      "endLine": 111,
+      "cyclomatic": 8,
+      "cognitive": 7,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 8.512,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.noteOf",
+      "namespace": "createGoalAims",
+      "startLine": 72,
+      "endLine": 77,
+      "cyclomatic": 7,
+      "cognitive": 4,
+      "coverage": 0.7143,
+      "coverageReason": null,
+      "crap": 8.1429,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "foundIn",
+      "namespace": "",
+      "startLine": 50,
+      "endLine": 62,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": 0.6875,
+      "coverageReason": null,
+      "crap": 7.0986,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.find",
+      "namespace": "createGoalAims",
+      "startLine": 113,
+      "endLine": 118,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.check",
+      "namespace": "createGoalAims",
+      "startLine": 80,
+      "endLine": 88,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 4.25,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "endOf",
+      "namespace": "",
+      "startLine": 41,
+      "endLine": 46,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.opened",
+      "namespace": "createGoalAims",
+      "startLine": 128,
+      "endLine": 135,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 3.3333,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "refusalText",
+      "namespace": "",
+      "startLine": 37,
+      "endLine": 38,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "issuesText",
+      "namespace": "",
+      "startLine": 30,
+      "endLine": 35,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "setBy",
+      "namespace": "",
+      "startLine": 48,
+      "endLine": 48,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims",
+      "namespace": "",
+      "startLine": 65,
+      "endLine": 137,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/aims.ts",
+      "name": "createGoalAims.callerOf",
+      "namespace": "createGoalAims",
+      "startLine": 66,
+      "endLine": 69,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          137
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/goal/goal-schedule/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-schedule/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tests/aims.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tests/existing-session.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tests/new-session.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tests/work-line.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tests/world.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tsconfig.build.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-schedule/tsconfig.test.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-schedule/vitest.config.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 13,
+    "maxCyclomatic": 8,
+    "maxCognitive": 7,
+    "maxCrap": 10.136,
+    "coverageProvided": true,
+    "explain": [
+      "createGoalAims.stop"
+    ],
+    "overLineNotWorse": 0
+  }
+}

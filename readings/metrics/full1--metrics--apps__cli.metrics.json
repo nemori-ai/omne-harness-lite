@@ -1,0 +1,123 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:36:44.810Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "apps/cli/src/commands.ts",
+      "name": "runSession",
+      "namespace": "",
+      "startLine": 222,
+      "endLine": 252,
+      "cyclomatic": 15,
+      "cognitive": 13,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 15,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 15,
+        "cognitive": 13
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          244,
+          244
+        ]
+      ]
+    },
+    {
+      "path": "apps/cli/src/definition-refusal.ts",
+      "name": "definitionRefusal",
+      "namespace": "",
+      "startLine": 4,
+      "endLine": 10,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          10
+        ]
+      ]
+    },
+    {
+      "path": "apps/cli/src/commands.ts",
+      "name": "createSession.build.note",
+      "namespace": "createSession.build",
+      "startLine": 308,
+      "endLine": 308,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          308,
+          308
+        ]
+      ]
+    },
+    {
+      "path": "apps/cli/src/present.ts",
+      "name": "present",
+      "namespace": "",
+      "startLine": 2,
+      "endLine": 5,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          5
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "apps/cli/tests/session-owner-tenant.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 4,
+    "maxCyclomatic": 15,
+    "maxCognitive": 13,
+    "maxCrap": 15,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 1
+  }
+}

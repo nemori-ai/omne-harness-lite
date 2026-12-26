@@ -1,0 +1,98 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:35:48.789Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/skills/skill-host-local/examples/publish-journey.ts",
+      "name": "runPublishJourney.official",
+      "namespace": "runPublishJourney",
+      "startLine": 189,
+      "endLine": 221,
+      "cyclomatic": 8,
+      "cognitive": 10,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 9
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          191,
+          191
+        ],
+        [
+          210,
+          210
+        ]
+      ]
+    },
+    {
+      "path": "packages/skills/skill-host-local/examples/publish-demo.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 53,
+      "cyclomatic": 5,
+      "cognitive": 5,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          36,
+          38
+        ],
+        [
+          44,
+          44
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/skills/skill-host-local/src/official-skills.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/skills/skill-host-local/tests/decisions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/skills/skill-host-local/tests/publish-journey.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 8,
+    "maxCognitive": 10,
+    "maxCrap": null,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

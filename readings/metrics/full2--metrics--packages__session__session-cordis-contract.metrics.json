@@ -1,0 +1,94 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:23:53.129Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [
+    "改动函数在报告里全部零命中，可能没跑到或报告过旧"
+  ],
+  "functions": [
+    {
+      "path": "packages/session/session-cordis-contract/src/listed-work.ts",
+      "name": "listedWorkContribution",
+      "namespace": "",
+      "startLine": 29,
+      "endLine": 60,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          60
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-cordis-contract/src/listed-work.ts",
+      "name": "listedWorkContribution.supply",
+      "namespace": "listedWorkContribution",
+      "startLine": 55,
+      "endLine": 55,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          60
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/session/session-cordis-contract/api/session-cordis-contract.api.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/session/session-cordis-contract/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/session/session-cordis-contract/src/context-blocks.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/session/session-cordis-contract/src/cordis.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/session/session-cordis-contract/tests/cordis-entry.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 1,
+    "maxCognitive": 0,
+    "maxCrap": 2,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

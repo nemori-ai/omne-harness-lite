@@ -1,0 +1,160 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:38:14.081Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "apps/desktop/src/page/assembly.tsx",
+      "name": "inspectionModule.draw",
+      "namespace": "inspectionModule",
+      "startLine": 348,
+      "endLine": 360,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          346,
+          371
+        ]
+      ]
+    },
+    {
+      "path": "apps/desktop/src/page/assembly.tsx",
+      "name": "inspectionModule.see.page",
+      "namespace": "inspectionModule.see",
+      "startLine": 363,
+      "endLine": 365,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          346,
+          371
+        ]
+      ]
+    },
+    {
+      "path": "apps/desktop/src/page/assembly.tsx",
+      "name": "pageModules",
+      "namespace": "",
+      "startLine": 379,
+      "endLine": 502,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          490,
+          490
+        ],
+        [
+          500,
+          500
+        ]
+      ]
+    },
+    {
+      "path": "apps/desktop/src/page/assembly.tsx",
+      "name": "inspectionModule.see.root",
+      "namespace": "inspectionModule.see",
+      "startLine": 362,
+      "endLine": 362,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          346,
+          371
+        ]
+      ]
+    },
+    {
+      "path": "apps/desktop/src/page/assembly.tsx",
+      "name": "inspectionModule",
+      "namespace": "",
+      "startLine": 346,
+      "endLine": 370,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          346,
+          371
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "apps/desktop/e2e/new-session-agent.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/desktop/tests/client-parts.txt",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/desktop/tests/client-tree.txt",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 5,
+    "maxCyclomatic": 5,
+    "maxCognitive": 4,
+    "maxCrap": 30,
+    "coverageProvided": true,
+    "explain": [
+      "inspectionModule.draw",
+      "inspectionModule.see.page"
+    ],
+    "overLineNotWorse": 0
+  }
+}

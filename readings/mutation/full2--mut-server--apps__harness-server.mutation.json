@@ -1,0 +1,1 @@
+{"base": "31fe06324680172c91dae70382cf04085202804f", "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42", "summary": {"total": 0, "killed": 0, "survived": 0, "uncovered": 0, "notRun": 0, "planned": 0, "timedOut": 0, "carried": 0, "score": null, "valid": false, "invalidReason": "沙箱预检超时"}, "survivors": [], "runtimeErrors": [], "sites": []}

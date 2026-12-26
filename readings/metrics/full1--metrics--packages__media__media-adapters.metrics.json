@@ -1,0 +1,417 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:32:04.073Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "converterBodyContract.summarize",
+      "namespace": "converterBodyContract",
+      "startLine": 154,
+      "endLine": 164,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          154,
+          164
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-definitions.ts",
+      "name": "createConverterDefinitions.forKind",
+      "namespace": "createConverterDefinitions",
+      "startLine": 40,
+      "endLine": 68,
+      "cyclomatic": 11,
+      "cognitive": 10,
+      "coverage": 0.8846,
+      "coverageReason": null,
+      "crap": 11.1859,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          40,
+          45
+        ],
+        [
+          52,
+          55
+        ],
+        [
+          59,
+          59
+        ],
+        [
+          63,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "parseConverterBody",
+      "namespace": "",
+      "startLine": 72,
+      "endLine": 86,
+      "cyclomatic": 7,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 7,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 7
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          73,
+          74
+        ],
+        [
+          78,
+          79
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-setting.ts",
+      "name": "converterChoicesIn",
+      "namespace": "",
+      "startLine": 50,
+      "endLine": 59,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 0.7857,
+      "coverageReason": null,
+      "crap": 6.3542,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-definitions.ts",
+      "name": "createConverterDefinitions.resolve",
+      "namespace": "createConverterDefinitions",
+      "startLine": 71,
+      "endLine": 85,
+      "cyclomatic": 6,
+      "cognitive": 7,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 6.288,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 4
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          72,
+          75
+        ],
+        [
+          77,
+          81
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 205,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          12,
+          12
+        ],
+        [
+          27,
+          28
+        ],
+        [
+          32,
+          33
+        ],
+        [
+          36,
+          36
+        ],
+        [
+          41,
+          41
+        ],
+        [
+          50,
+          51
+        ],
+        [
+          73,
+          74
+        ],
+        [
+          78,
+          79
+        ],
+        [
+          96,
+          96
+        ],
+        [
+          146,
+          147
+        ],
+        [
+          150,
+          151
+        ],
+        [
+          154,
+          164
+        ],
+        [
+          169,
+          170
+        ],
+        [
+          174,
+          175
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "judge",
+      "namespace": "",
+      "startLine": 169,
+      "endLine": 172,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          169,
+          170
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "typed",
+      "namespace": "",
+      "startLine": 174,
+      "endLine": 178,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          174,
+          175
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "converterBodyContract.deriveDeclarations",
+      "namespace": "converterBodyContract",
+      "startLine": 146,
+      "endLine": 149,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 0
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          146,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-category.ts",
+      "name": "converterBodyContract.references",
+      "namespace": "converterBodyContract",
+      "startLine": 150,
+      "endLine": 153,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 0
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          150,
+          151
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-adapters/src/converter-definitions.ts",
+      "name": "createConverterDefinitions",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 87,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          37,
+          38
+        ],
+        [
+          40,
+          45
+        ],
+        [
+          52,
+          55
+        ],
+        [
+          59,
+          59
+        ],
+        [
+          63,
+          64
+        ],
+        [
+          72,
+          75
+        ],
+        [
+          77,
+          81
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/media/media-adapters/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/media/media-adapters/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/media/media-adapters/tests/converter-category.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/media/media-adapters/tests/converter-definitions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/media/media-adapters/tests/converter-setting.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/media/media-adapters/tests/public-entry.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 11,
+    "maxCyclomatic": 11,
+    "maxCognitive": 10,
+    "maxCrap": 12,
+    "coverageProvided": true,
+    "explain": [
+      "converterBodyContract.summarize",
+      "createConverterDefinitions.forKind"
+    ],
+    "overLineNotWorse": 0
+  }
+}

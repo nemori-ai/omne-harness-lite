@@ -1,0 +1,39 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:23:44.797Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [],
+  "uncovered": [
+    {
+      "path": "packages/schedule/schedule-contract/src/aims.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/schedule/schedule-contract/src/executor.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/schedule/schedule-contract/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 0,
+    "maxCyclomatic": 0,
+    "maxCognitive": 0,
+    "maxCrap": null,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,126 @@
+{
+ "2677-run.harness-server.fast.1": {
+  "passed": 48,
+  "failed": 3,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/aa-rows.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 17,
+    "failed_cases": [
+     {
+      "name": "AA row snapshot the formal AA matches the committed snapshot",
+      "why": "AssertionError: expected 'aa-rows: mismatch\\nscope session-prov…' to be '' // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-storage/principal-bindings.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 8,
+    "failed_cases": [
+     {
+      "name": "the binding suite of session-cordis-contract on the release row D-AUTH r4 4.1: an established session reads bound, with its own tenant and session and a source",
+      "why": "Error: tree not started: {\"kind\":\"entry-failed\",\"exitCode\":3,\"name\":\"storageHost\",\"error\":{},\"deadline\":true}"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/storage/session-storage.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 23,
+    "failed_cases": [
+     {
+      "name": "tenant registration (acceptance 1) before the first create the tenant is unregistered; the create registers it in its own domain; the lookup then answers ready",
+      "why": "Error: tree not started: {\"kind\":\"entry-failed\",\"exitCode\":3,\"name\":\"storageHost\",\"error\":{},\"deadline\":true}"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-run.session-adapters.fast.1": {
+  "passed": 9,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/session/session-adapters/tests/compaction-inputs.spec.ts",
+    "status": "failed",
+    "passed": 9,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "gives way to the other work of the process while it goes through a long history",
+      "why": "AssertionError: expected 0 to be greater than 0"
+     }
+    ]
+   }
+  ]
+ },
+ "2678-deploy.harness-server.fast.1": {
+  "passed": 48,
+  "failed": 3,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/aa-rows.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 17,
+    "failed_cases": [
+     {
+      "name": "AA row snapshot the formal AA matches the committed snapshot",
+      "why": "AssertionError: expected 'aa-rows: mismatch\\nscope session-prov…' to be '' // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-storage/principal-bindings.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 8,
+    "failed_cases": [
+     {
+      "name": "the binding suite of session-cordis-contract on the release row D-AUTH r4 4.1: an established session reads bound, with its own tenant and session and a source",
+      "why": "Error: tree not started: {\"kind\":\"entry-failed\",\"exitCode\":3,\"name\":\"storageHost\",\"error\":{},\"deadline\":true}"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/storage/session-storage.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 23,
+    "failed_cases": [
+     {
+      "name": "tenant registration (acceptance 1) before the first create the tenant is unregistered; the create registers it in its own domain; the lookup then answers ready",
+      "why": "Error: tree not started: {\"kind\":\"entry-failed\",\"exitCode\":3,\"name\":\"storageHost\",\"error\":{},\"deadline\":true}"
+     }
+    ]
+   }
+  ]
+ },
+ "2678-deploy.session-adapters.fast.1": {
+  "passed": 9,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/session/session-adapters/tests/compaction-inputs.spec.ts",
+    "status": "failed",
+    "passed": 9,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "gives way to the other work of the process while it goes through a long history",
+      "why": "AssertionError: expected 0 to be greater than 0"
+     }
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,171 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:31:54.332Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": ".dependency-cruiser.cjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 188,
+      "cyclomatic": 6,
+      "cognitive": 10,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 10
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          122,
+          122
+        ],
+        [
+          126,
+          126
+        ],
+        [
+          128,
+          128
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct",
+      "namespace": "",
+      "startLine": 53,
+      "endLine": 102,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          75,
+          76
+        ],
+        [
+          82,
+          83
+        ]
+      ]
+    },
+    {
+      "path": ".meta_harness/optimization/live-delegation/bench/lib/product.mjs",
+      "name": "loadProduct.openingDefinition",
+      "namespace": "loadProduct",
+      "startLine": 81,
+      "endLine": 85,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "未提供报告",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          82,
+          83
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": ".meta_harness/design/product/agent-progression/design.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": ".meta_harness/design/product/runtime-context/design.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": ".meta_harness/design/ubiquitous_language/terms/record-and-context.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "docs/architecture/cross-cutting-concepts.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "docs/architecture/runtime/application-assembly.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/agent/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/context/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/plugin/docs/specs/official-plugins.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/schedule/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/storage/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/tool/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "pnpm-lock.yaml",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 3,
+    "maxCyclomatic": 6,
+    "maxCognitive": 10,
+    "maxCrap": null,
+    "coverageProvided": false,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

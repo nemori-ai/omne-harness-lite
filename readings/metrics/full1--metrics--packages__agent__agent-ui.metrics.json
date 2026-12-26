@@ -1,0 +1,61 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:19.339Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/agent/agent-ui/src/model/definition-choices.ts",
+      "name": "createAgentDefinitionChoices.list",
+      "namespace": "createAgentDefinitionChoices",
+      "startLine": 32,
+      "endLine": 53,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 5
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          39,
+          45
+        ],
+        [
+          48,
+          48
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/agent/agent-ui/tests/definition-choices.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 6,
+    "maxCognitive": 5,
+    "maxCrap": 6,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,3567 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:22:53.854Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.backward",
+      "namespace": "sessionCallsOf",
+      "startLine": 53,
+      "endLine": 74,
+      "cyclomatic": 8,
+      "cognitive": 11,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 72,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.asSession",
+      "namespace": "examinerCallsOf",
+      "startLine": 68,
+      "endLine": 75,
+      "cyclomatic": 5,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.historyOf",
+      "namespace": "sessionCallsOf",
+      "startLine": 45,
+      "endLine": 52,
+      "cyclomatic": 5,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.pageAfter",
+      "namespace": "sessionCallsOf",
+      "startLine": 85,
+      "endLine": 105,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.head",
+      "namespace": "sessionCallsOf",
+      "startLine": 109,
+      "endLine": 120,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.firstRun",
+      "namespace": "sessionCallsOf",
+      "startLine": 130,
+      "endLine": 136,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "mountGoalAccess.lines.lineOf",
+      "namespace": "mountGoalAccess.lines",
+      "startLine": 31,
+      "endLine": 38,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 20,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "reminderIn",
+      "namespace": "",
+      "startLine": 55,
+      "endLine": 62,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 20,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.where",
+      "namespace": "sessionCallsOf",
+      "startLine": 122,
+      "endLine": 128,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 20,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cards.ts",
+      "name": "createGoalCards.answered",
+      "namespace": "createGoalCards",
+      "startLine": 18,
+      "endLine": 41,
+      "cyclomatic": 15,
+      "cognitive": 11,
+      "coverage": 0.9333,
+      "coverageReason": null,
+      "crap": 15.0667,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 215,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "checkOf.sessionOf",
+      "namespace": "checkOf",
+      "startLine": 127,
+      "endLine": 131,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/core.ts",
+      "name": "goalCore.apply.ports.owns",
+      "namespace": "goalCore.apply.ports",
+      "startLine": 37,
+      "endLine": 37,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.creationOf",
+      "namespace": "examinerCallsOf",
+      "startLine": 77,
+      "endLine": 84,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.create",
+      "namespace": "examinerCallsOf",
+      "startLine": 93,
+      "endLine": 102,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/parts.ts",
+      "name": "GoalPartsService.mount",
+      "namespace": "GoalPartsService",
+      "startLine": 49,
+      "endLine": 58,
+      "cyclomatic": 3,
+      "cognitive": 7,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          66
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateClosures.told",
+      "namespace": "lateClosures",
+      "startLine": 40,
+      "endLine": 41,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateHistory.calls",
+      "namespace": "lateHistory",
+      "startLine": 62,
+      "endLine": 62,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateHistory.said",
+      "namespace": "lateHistory",
+      "startLine": 63,
+      "endLine": 63,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateDecisions.ask",
+      "namespace": "lateDecisions",
+      "startLine": 68,
+      "endLine": 68,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide.apply.examiner",
+      "namespace": "goalSessionSide.apply",
+      "startLine": 35,
+      "endLine": 38,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "goalBlock.read",
+      "namespace": "goalBlock",
+      "startLine": 83,
+      "endLine": 93,
+      "cyclomatic": 11,
+      "cognitive": 7,
+      "coverage": 0.9583,
+      "coverageReason": null,
+      "crap": 11.0088,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "allowed",
+      "namespace": "",
+      "startLine": 148,
+      "endLine": 161,
+      "cyclomatic": 10,
+      "cognitive": 9,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 10,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "wordsOf",
+      "namespace": "",
+      "startLine": 34,
+      "endLine": 40,
+      "cyclomatic": 7,
+      "cognitive": 4,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 8.8148,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "ownWordsOf",
+      "namespace": "",
+      "startLine": 43,
+      "endLine": 51,
+      "cyclomatic": 7,
+      "cognitive": 4,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 8.8148,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher.subscribe",
+      "namespace": "createGoalChangePublisher",
+      "startLine": 32,
+      "endLine": 43,
+      "cyclomatic": 7,
+      "cognitive": 8,
+      "coverage": 0.7,
+      "coverageReason": null,
+      "crap": 8.323,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "describeCall",
+      "namespace": "",
+      "startLine": 42,
+      "endLine": 59,
+      "cyclomatic": 8,
+      "cognitive": 8,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 8,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "standingOf",
+      "namespace": "",
+      "startLine": 111,
+      "endLine": 122,
+      "cyclomatic": 6,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 6.5625,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "drivesItself",
+      "namespace": "",
+      "startLine": 18,
+      "endLine": 31,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 6.1667,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "exitOf",
+      "namespace": "",
+      "startLine": 13,
+      "endLine": 22,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 0.8571,
+      "coverageReason": null,
+      "crap": 6.105,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "writtenOf",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 30,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 0.8571,
+      "coverageReason": null,
+      "crap": 6.105,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "createGoalAuthority.decide",
+      "namespace": "createGoalAuthority",
+      "startLine": 132,
+      "endLine": 143,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher.changedTenant",
+      "namespace": "createGoalChangePublisher",
+      "startLine": 29,
+      "endLine": 31,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "mountGoalAccess",
+      "namespace": "",
+      "startLine": 26,
+      "endLine": 43,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "goalPlugin.reconcile",
+      "namespace": "goalPlugin",
+      "startLine": 194,
+      "endLine": 195,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "reminderIn.begins",
+      "namespace": "reminderIn",
+      "startLine": 57,
+      "endLine": 57,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.checkPlace",
+      "namespace": "examinerCallsOf",
+      "startLine": 88,
+      "endLine": 92,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.cancelRun",
+      "namespace": "examinerCallsOf",
+      "startLine": 103,
+      "endLine": 111,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.archive",
+      "namespace": "examinerCallsOf",
+      "startLine": 112,
+      "endLine": 115,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.backInPart",
+      "namespace": "sessionCallsOf",
+      "startLine": 75,
+      "endLine": 82,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.pageAfter.first",
+      "namespace": "sessionCallsOf.pageAfter",
+      "startLine": 92,
+      "endLine": 95,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide.apply.limitMs",
+      "namespace": "goalSessionSide.apply",
+      "startLine": 55,
+      "endLine": 58,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/tool.ts",
+      "name": "bindGoalCall",
+      "namespace": "",
+      "startLine": 10,
+      "endLine": 25,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          25
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/tool.ts",
+      "name": "bindGoalCall.context",
+      "namespace": "bindGoalCall",
+      "startLine": 17,
+      "endLine": 22,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          25
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "standingsOf",
+      "namespace": "",
+      "startLine": 29,
+      "endLine": 34,
+      "cyclomatic": 5,
+      "cognitive": 2,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 5.1157,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "goalEntrance.admit",
+      "namespace": "goalEntrance",
+      "startLine": 13,
+      "endLine": 21,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.9,
+      "coverageReason": null,
+      "crap": 5.025,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "noteOf",
+      "namespace": "",
+      "startLine": 72,
+      "endLine": 77,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 4.128,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "shellRunner",
+      "namespace": "",
+      "startLine": 43,
+      "endLine": 70,
+      "cyclomatic": 3,
+      "cognitive": 6,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 4.125,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "askedIn",
+      "namespace": "",
+      "startLine": 72,
+      "endLine": 80,
+      "cyclomatic": 4,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "openedIn",
+      "namespace": "",
+      "startLine": 82,
+      "endLine": 89,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCreation",
+      "namespace": "",
+      "startLine": 34,
+      "endLine": 55,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "releaseJudging.config",
+      "namespace": "releaseJudging",
+      "startLine": 30,
+      "endLine": 35,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "fieldsOf",
+      "namespace": "",
+      "startLine": 8,
+      "endLine": 9,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "rerunIn",
+      "namespace": "",
+      "startLine": 101,
+      "endLine": 119,
+      "cyclomatic": 4,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher.changed",
+      "namespace": "createGoalChangePublisher",
+      "startLine": 26,
+      "endLine": 28,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/check-subject.ts",
+      "name": "checkedPrincipal",
+      "namespace": "",
+      "startLine": 11,
+      "endLine": 13,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          13
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examining.ts",
+      "name": "createExamining.hand",
+      "namespace": "createExamining",
+      "startLine": 37,
+      "endLine": 47,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          56
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "underModel",
+      "namespace": "",
+      "startLine": 48,
+      "endLine": 53,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "wroteFile",
+      "namespace": "",
+      "startLine": 32,
+      "endLine": 33,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "pathOf",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 38,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateLines.read",
+      "namespace": "lateLines",
+      "startLine": 24,
+      "endLine": 24,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateSessions.facts",
+      "namespace": "lateSessions",
+      "startLine": 30,
+      "endLine": 30,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateSessions.asked",
+      "namespace": "lateSessions",
+      "startLine": 31,
+      "endLine": 31,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateSessions.wake",
+      "namespace": "lateSessions",
+      "startLine": 32,
+      "endLine": 32,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateSessions.running",
+      "namespace": "lateSessions",
+      "startLine": 33,
+      "endLine": 33,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateSessions.begins",
+      "namespace": "lateSessions",
+      "startLine": 34,
+      "endLine": 34,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateExamining.hand",
+      "namespace": "lateExamining",
+      "startLine": 47,
+      "endLine": 47,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateExamining.calls",
+      "namespace": "lateExamining",
+      "startLine": 48,
+      "endLine": 48,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateExamining.ended",
+      "namespace": "lateExamining",
+      "startLine": 49,
+      "endLine": 49,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateExamining.cancel",
+      "namespace": "lateExamining",
+      "startLine": 50,
+      "endLine": 50,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateExamining.close",
+      "namespace": "lateExamining",
+      "startLine": 51,
+      "endLine": 51,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateCalls.cited",
+      "namespace": "lateCalls",
+      "startLine": 57,
+      "endLine": 57,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher.told",
+      "namespace": "createGoalChangePublisher",
+      "startLine": 15,
+      "endLine": 21,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher.tell",
+      "namespace": "createGoalChangePublisher",
+      "startLine": 22,
+      "endLine": 24,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher.close",
+      "namespace": "createGoalChangePublisher",
+      "startLine": 44,
+      "endLine": 50,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/closure-sink.ts",
+      "name": "closureEvent",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 35,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/drive.ts",
+      "name": "beforeHandedOn",
+      "namespace": "",
+      "startLine": 66,
+      "endLine": 70,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          89
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examining.ts",
+      "name": "toRun",
+      "namespace": "",
+      "startLine": 15,
+      "endLine": 18,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          56
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examining.ts",
+      "name": "createExamining.work",
+      "namespace": "createExamining",
+      "startLine": 26,
+      "endLine": 34,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          56
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examining.ts",
+      "name": "createExamining.idle",
+      "namespace": "createExamining",
+      "startLine": 52,
+      "endLine": 54,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          56
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "releaseJudging.examination",
+      "namespace": "releaseJudging",
+      "startLine": 36,
+      "endLine": 40,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/observed.ts",
+      "name": "textOf",
+      "namespace": "",
+      "startLine": 10,
+      "endLine": 10,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "createGoalAuthority",
+      "namespace": "",
+      "startLine": 126,
+      "endLine": 145,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "afterGate",
+      "namespace": "",
+      "startLine": 18,
+      "endLine": 27,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "environment",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 41,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "shellRunner.end",
+      "namespace": "shellRunner",
+      "startLine": 64,
+      "endLine": 67,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "inCopy",
+      "namespace": "",
+      "startLine": 80,
+      "endLine": 98,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "listOf",
+      "namespace": "",
+      "startLine": 37,
+      "endLine": 43,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "goalConditions",
+      "namespace": "",
+      "startLine": 63,
+      "endLine": 77,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "mountGoalAccess.goals",
+      "namespace": "mountGoalAccess",
+      "startLine": 28,
+      "endLine": 28,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "mountGoalAccess.entrance",
+      "namespace": "mountGoalAccess",
+      "startLine": 29,
+      "endLine": 29,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "mountGoalAccess.lines",
+      "namespace": "mountGoalAccess",
+      "startLine": 30,
+      "endLine": 39,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "mountGoalAccess.changes",
+      "namespace": "mountGoalAccess",
+      "startLine": 40,
+      "endLine": 40,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/closure-sink.ts",
+      "name": "goalClosuresSide.apply",
+      "namespace": "goalClosuresSide",
+      "startLine": 49,
+      "endLine": 54,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "member",
+      "namespace": "",
+      "startLine": 72,
+      "endLine": 77,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "make",
+      "namespace": "",
+      "startLine": 108,
+      "endLine": 111,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "checkOf",
+      "namespace": "",
+      "startLine": 124,
+      "endLine": 134,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "checkOf.checking",
+      "namespace": "checkOf",
+      "startLine": 126,
+      "endLine": 126,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "checkOf.callerOf",
+      "namespace": "checkOf",
+      "startLine": 132,
+      "endLine": 132,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "goalPlugin",
+      "namespace": "",
+      "startLine": 137,
+      "endLine": 214,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cordis.ts",
+      "name": "goalPlugin.goals",
+      "namespace": "goalPlugin",
+      "startLine": 202,
+      "endLine": 202,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          214
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/core.ts",
+      "name": "goalCore",
+      "namespace": "",
+      "startLine": 22,
+      "endLine": 59,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/core.ts",
+      "name": "goalCore.apply",
+      "namespace": "goalCore",
+      "startLine": 25,
+      "endLine": 58,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/core.ts",
+      "name": "goalCore.apply.report",
+      "namespace": "goalCore.apply",
+      "startLine": 34,
+      "endLine": 34,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/core.ts",
+      "name": "goalCore.apply.ports.whoAsks",
+      "namespace": "goalCore.apply.ports",
+      "startLine": 39,
+      "endLine": 39,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/core.ts",
+      "name": "goalCore.apply.report",
+      "namespace": "goalCore.apply",
+      "startLine": 55,
+      "endLine": 55,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          59
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/decisions-side.ts",
+      "name": "goalDecisionsSide",
+      "namespace": "",
+      "startLine": 15,
+      "endLine": 33,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/decisions-side.ts",
+      "name": "goalDecisionsSide.apply",
+      "namespace": "goalDecisionsSide",
+      "startLine": 18,
+      "endLine": 32,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/decisions-side.ts",
+      "name": "goalDecisionsSide.apply.model",
+      "namespace": "goalDecisionsSide.apply",
+      "startLine": 21,
+      "endLine": 21,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/decisions-side.ts",
+      "name": "goalDecisionsSide.apply.preparation",
+      "namespace": "goalDecisionsSide.apply",
+      "startLine": 22,
+      "endLine": 25,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/declares.ts",
+      "name": "storage",
+      "namespace": "",
+      "startLine": 9,
+      "endLine": 9,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          30
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/declares.ts",
+      "name": "verify",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 26,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          30
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf",
+      "namespace": "",
+      "startLine": 58,
+      "endLine": 117,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "examinerCallsOf.faceOf",
+      "namespace": "examinerCallsOf",
+      "startLine": 63,
+      "endLine": 66,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/parts.ts",
+      "name": "GoalPartsService.constructor",
+      "namespace": "GoalPartsService",
+      "startLine": 43,
+      "endLine": 46,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          66
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateClosures",
+      "namespace": "",
+      "startLine": 38,
+      "endLine": 43,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateHistory",
+      "namespace": "",
+      "startLine": 60,
+      "endLine": 65,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf",
+      "namespace": "",
+      "startLine": 37,
+      "endLine": 142,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.reader",
+      "namespace": "sessionCallsOf",
+      "startLine": 43,
+      "endLine": 43,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.drives",
+      "namespace": "sessionCallsOf",
+      "startLine": 121,
+      "endLine": 121,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.opened",
+      "namespace": "sessionCallsOf",
+      "startLine": 129,
+      "endLine": 129,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.reminderWith",
+      "namespace": "sessionCallsOf",
+      "startLine": 137,
+      "endLine": 137,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.asked",
+      "namespace": "sessionCallsOf",
+      "startLine": 138,
+      "endLine": 138,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.resultsAfter",
+      "namespace": "sessionCallsOf",
+      "startLine": 139,
+      "endLine": 139,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-calls.ts",
+      "name": "sessionCallsOf.callsAfter",
+      "namespace": "sessionCallsOf",
+      "startLine": 140,
+      "endLine": 140,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide",
+      "namespace": "",
+      "startLine": 26,
+      "endLine": 71,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide.apply",
+      "namespace": "goalSessionSide",
+      "startLine": 29,
+      "endLine": 70,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide.apply.workPrincipals",
+      "namespace": "goalSessionSide.apply",
+      "startLine": 31,
+      "endLine": 31,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide.apply.checking",
+      "namespace": "goalSessionSide.apply",
+      "startLine": 48,
+      "endLine": 48,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/session-side.ts",
+      "name": "goalSessionSide.apply.report",
+      "namespace": "goalSessionSide.apply",
+      "startLine": 49,
+      "endLine": 49,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/tool.ts",
+      "name": "bindGoalCall.goals",
+      "namespace": "bindGoalCall",
+      "startLine": 16,
+      "endLine": 16,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          25
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "examinationOf",
+      "namespace": "",
+      "startLine": 56,
+      "endLine": 64,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0.3333,
+      "coverageReason": null,
+      "crap": 1.2963,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/access.ts",
+      "name": "goalEntrance",
+      "namespace": "",
+      "startLine": 11,
+      "endLine": 23,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/cards.ts",
+      "name": "createGoalCards",
+      "namespace": "",
+      "startLine": 16,
+      "endLine": 43,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/changes.ts",
+      "name": "createGoalChangePublisher",
+      "namespace": "",
+      "startLine": 13,
+      "endLine": 52,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          52
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/check-subject.ts",
+      "name": "checkSubject",
+      "namespace": "",
+      "startLine": 4,
+      "endLine": 8,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          13
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/closure-sink.ts",
+      "name": "createGoalClosureSink.told",
+      "namespace": "createGoalClosureSink",
+      "startLine": 42,
+      "endLine": 42,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/closure-sink.ts",
+      "name": "goalClosuresSide",
+      "namespace": "",
+      "startLine": 46,
+      "endLine": 55,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examiner-calls.ts",
+      "name": "absent",
+      "namespace": "",
+      "startLine": 17,
+      "endLine": 19,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/examining.ts",
+      "name": "createExamining",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 56,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          56
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "basisOf",
+      "namespace": "",
+      "startLine": 18,
+      "endLine": 19,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "examinationSettingsFor",
+      "namespace": "",
+      "startLine": 22,
+      "endLine": 25,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/judging.ts",
+      "name": "releaseJudging",
+      "namespace": "",
+      "startLine": 28,
+      "endLine": 42,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateSessions",
+      "namespace": "",
+      "startLine": 28,
+      "endLine": 36,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateExamining",
+      "namespace": "",
+      "startLine": 45,
+      "endLine": 53,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/rerun.ts",
+      "name": "shellRunner.keep",
+      "namespace": "shellRunner",
+      "startLine": 52,
+      "endLine": 52,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          119
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "drivenWork",
+      "namespace": "",
+      "startLine": 46,
+      "endLine": 52,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "examiningWork",
+      "namespace": "",
+      "startLine": 54,
+      "endLine": 60,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/standing.ts",
+      "name": "goalBlock",
+      "namespace": "",
+      "startLine": 82,
+      "endLine": 94,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/testing.ts",
+      "name": "lineId",
+      "namespace": "",
+      "startLine": 7,
+      "endLine": 7,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          15
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/testing.ts",
+      "name": "workSession",
+      "namespace": "",
+      "startLine": 8,
+      "endLine": 8,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          15
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/testing.ts",
+      "name": "lineThrough",
+      "namespace": "",
+      "startLine": 11,
+      "endLine": 15,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          15
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/closure-sink.ts",
+      "name": "createGoalClosureSink",
+      "namespace": "",
+      "startLine": 38,
+      "endLine": 43,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "范围内没有记录",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateLines",
+      "namespace": "",
+      "startLine": 23,
+      "endLine": 25,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "范围内没有记录",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateCalls",
+      "namespace": "",
+      "startLine": 56,
+      "endLine": 58,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "范围内没有记录",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/ports.ts",
+      "name": "lateDecisions",
+      "namespace": "",
+      "startLine": 67,
+      "endLine": 69,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "范围内没有记录",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          161
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/goal/goal-plugin/agents/examiner/AGENT.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-plugin/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/closure-source.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/config.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/goal/goal-plugin/src/host.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/cards.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/changes.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/drive.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/entrance.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/examiner-calls.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/examiner-model.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/examining.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/judging.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/observed.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/ports.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/rerun.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/sink.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tests/standing.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tsconfig.build.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-plugin/tsconfig.test.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/goal/goal-plugin/vitest.config.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 156,
+    "maxCyclomatic": 15,
+    "maxCognitive": 11,
+    "maxCrap": 72,
+    "coverageProvided": true,
+    "explain": [
+      "sessionCallsOf.backward",
+      "examinerCallsOf.asSession",
+      "sessionCallsOf.historyOf",
+      "sessionCallsOf.pageAfter",
+      "sessionCallsOf.head",
+      "sessionCallsOf.firstRun",
+      "mountGoalAccess.lines.lineOf",
+      "reminderIn",
+      "sessionCallsOf.where",
+      "createGoalCards.answered",
+      "<module>",
+      "checkOf.sessionOf",
+      "goalCore.apply.ports.owns",
+      "examinerCallsOf.creationOf",
+      "examinerCallsOf.create",
+      "GoalPartsService.mount",
+      "lateClosures.told",
+      "lateHistory.calls",
+      "lateHistory.said",
+      "lateDecisions.ask",
+      "goalSessionSide.apply.examiner",
+      "goalBlock.read"
+    ],
+    "overLineNotWorse": 0
+  }
+}

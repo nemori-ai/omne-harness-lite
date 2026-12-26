@@ -1,0 +1,92 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:23:43.418Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/schedule/schedule/src/dispatch/prepare.ts",
+      "name": "admitCommand",
+      "namespace": "",
+      "startLine": 230,
+      "endLine": 335,
+      "cyclomatic": 29,
+      "cognitive": 29,
+      "coverage": 0.6316,
+      "coverageReason": null,
+      "crap": 71.0561,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 28,
+        "cognitive": 28
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          264,
+          265
+        ],
+        [
+          268,
+          268
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule/src/dispatch/carriers.ts",
+      "name": "workNeeds",
+      "namespace": "",
+      "startLine": 18,
+      "endLine": 22,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          21,
+          21
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/schedule/schedule/tests/dispatch/carriers.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/schedule/schedule/tests/dispatch/prepare.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 29,
+    "maxCognitive": 29,
+    "maxCrap": 71.0561,
+    "coverageProvided": true,
+    "explain": [
+      "admitCommand"
+    ],
+    "overLineNotWorse": 0
+  }
+}

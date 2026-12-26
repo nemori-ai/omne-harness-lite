@@ -1,0 +1,90 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:31:55.826Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/interface/interface-tools/src/structure.ts",
+      "name": "structureLines",
+      "namespace": "",
+      "startLine": 44,
+      "endLine": 80,
+      "cyclomatic": 11,
+      "cognitive": 13,
+      "coverage": 0.7619,
+      "coverageReason": null,
+      "crap": 12.6332,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 11,
+        "cognitive": 13
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          48,
+          48
+        ]
+      ]
+    },
+    {
+      "path": "packages/interface/interface-tools/src/refusals.ts",
+      "name": "pagesNow",
+      "namespace": "",
+      "startLine": 53,
+      "endLine": 56,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          55,
+          55
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/interface/interface-tools/src/author.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/interface/interface-tools/src/protocol.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/interface/interface-tools/tests/app-view.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 11,
+    "maxCognitive": 13,
+    "maxCrap": 12.6332,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 1
+  }
+}

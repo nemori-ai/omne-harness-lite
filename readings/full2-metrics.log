@@ -1,0 +1,39 @@
+结构读数 d59d24cee · 基线 31fe06324 · 快慢两层 · 圈复杂度与 CRAP 线 warn 10／alert 12
+范围：改动成员 25 个、改动函数 478 个；成员外改动 16 个文件，只量复杂度
+变差 35 个（逐条交代）；过线没变差 11 个；拿不准的基线 1 个
+! sessionCallsOf.backward packages/goal/goal-plugin/src/session-calls.ts:53 圈复杂度 8 CRAP 72.0
+! examinerCallsOf.asSession packages/goal/goal-plugin/src/examiner-calls.ts:68 圈复杂度 5 CRAP 30.0
+! sessionCallsOf.historyOf packages/goal/goal-plugin/src/session-calls.ts:45 圈复杂度 5 CRAP 30.0
+另有 32 个变差，见各成员 JSON
+无断言用例 0 个；未覆盖的改动文件 191 个；覆盖率警告 2 条
+覆盖率那趟测试没通过：apps/harness-server（slow 退出 1）
+没有 test 脚本、CRAP 记无覆盖：成员外
+限制：依赖方向、环与新增边不在本读数，看 pnpm run lint:deps
+
+每成员读数 JSON（摘要在 ~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/summary.md）：
+- packages/agent/agent-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__agent__agent-contract.metrics.json
+- packages/context/agent-context：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__context__agent-context.metrics.json
+- packages/execution/browser-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__execution__browser-contract.metrics.json
+- packages/goal/goal：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal.metrics.json
+- packages/goal/goal-access：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-access.metrics.json
+- packages/goal/goal-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-contract.metrics.json
+- packages/goal/goal-cordis-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-cordis-contract.metrics.json
+- packages/goal/goal-local：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-local.metrics.json
+- packages/goal/goal-plugin：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-plugin.metrics.json
+- packages/goal/goal-schedule：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-schedule.metrics.json
+- packages/goal/goal-ui：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__goal__goal-ui.metrics.json
+- packages/official-agents/official-agents：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__official-agents__official-agents.metrics.json
+- packages/plugin/plugin-official：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__plugin__plugin-official.metrics.json
+- packages/schedule/schedule：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__schedule__schedule.metrics.json
+- packages/schedule/schedule-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__schedule__schedule-contract.metrics.json
+- packages/schedule/schedule-cordis-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__schedule__schedule-cordis-contract.metrics.json
+- packages/schedule/schedule-session：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__schedule__schedule-session.metrics.json
+- packages/schedule/schedule-ui：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__schedule__schedule-ui.metrics.json
+- packages/session/session-cordis-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__session__session-cordis-contract.metrics.json
+- packages/storage/sqlite-provider：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__storage__sqlite-provider.metrics.json
+- packages/tool/tool-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/packages__tool__tool-contract.metrics.json
+- apps/desktop：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/apps__desktop.metrics.json
+- apps/harness-server：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/apps__harness-server.metrics.json
+- tools/product-checks：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/tools__product-checks.metrics.json
+- .meta_harness/optimization/goal/bench：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/.meta_harness__optimization__goal__bench.metrics.json
+- 成员外：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full2/metrics/成员外.metrics.json

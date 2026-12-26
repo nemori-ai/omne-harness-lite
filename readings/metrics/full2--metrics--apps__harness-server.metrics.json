@@ -1,0 +1,4893 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:29:21.073Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "apps/harness-server/src/rows/tool-bindings/index.ts",
+      "name": "boundCapability",
+      "namespace": "",
+      "startLine": 125,
+      "endLine": 177,
+      "cyclomatic": 19,
+      "cognitive": 25,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 19,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 17,
+        "cognitive": 22
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          165,
+          168
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/model/evidence.ts",
+      "name": "createModelEvidence.proven",
+      "namespace": "createModelEvidence",
+      "startLine": 64,
+      "endLine": 120,
+      "cyclomatic": 16,
+      "cognitive": 17,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 17.1852,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 16,
+        "cognitive": 16
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          70,
+          79
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/runtime-context-tenant-scope/listed-work.ts",
+      "name": "listsOf",
+      "namespace": "",
+      "startLine": 33,
+      "endLine": 51,
+      "cyclomatic": 12,
+      "cognitive": 13,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          75
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/eval/cli.ts",
+      "name": "serve",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 50,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          42,
+          46
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-runtime/who-asks.ts",
+      "name": "whoAsks",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 30,
+      "cyclomatic": 11,
+      "cognitive": 7,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 11,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          30
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/lab/cli.ts",
+      "name": "serve",
+      "namespace": "",
+      "startLine": 279,
+      "endLine": 388,
+      "cyclomatic": 12,
+      "cognitive": 12,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 156,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 12,
+        "cognitive": 12
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          310,
+          311
+        ],
+        [
+          369,
+          369
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/lab/cli.ts",
+      "name": "serveChild",
+      "namespace": "",
+      "startLine": 250,
+      "endLine": 277,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 30,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          266,
+          266
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/local/operator-defaults.ts",
+      "name": "localOperatorLayer",
+      "namespace": "",
+      "startLine": 785,
+      "endLine": 930,
+      "cyclomatic": 18,
+      "cognitive": 17,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 18,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 20,
+        "cognitive": 19
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          883,
+          884
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/lab/cli.ts",
+      "name": "withLabRows",
+      "namespace": "",
+      "startLine": 212,
+      "endLine": 223,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 12,
+      "band": "warn",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          215,
+          215
+        ],
+        [
+          219,
+          221
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/index.ts",
+      "name": "body",
+      "namespace": "",
+      "startLine": 297,
+      "endLine": 432,
+      "cyclomatic": 6,
+      "cognitive": 8,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 10.5,
+      "band": "warn",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 8
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          299,
+          299
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions-point.ts",
+      "name": "conditionsOf",
+      "namespace": "",
+      "startLine": 175,
+      "endLine": 193,
+      "cyclomatic": 9,
+      "cognitive": 15,
+      "coverage": 0.8889,
+      "coverageReason": null,
+      "crap": 9.1111,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          193
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "verifyHeld",
+      "namespace": "",
+      "startLine": 126,
+      "endLine": 152,
+      "cyclomatic": 9,
+      "cognitive": 10,
+      "coverage": 0.9,
+      "coverageReason": null,
+      "crap": 9.081,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 10
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          148,
+          149
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "partShuts",
+      "namespace": "",
+      "startLine": 39,
+      "endLine": 59,
+      "cyclomatic": 9,
+      "cognitive": 10,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 9,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          39,
+          58
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-hitl/person-standing.ts",
+      "name": "personStanding",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 29,
+      "cyclomatic": 9,
+      "cognitive": 6,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 9,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 6
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          25,
+          28
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-host/held-recorded.ts",
+      "name": "recordedHeldTool",
+      "namespace": "",
+      "startLine": 23,
+      "endLine": 44,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": 0.5714,
+      "coverageReason": null,
+      "crap": 8.8338,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          28,
+          35
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "locatePackage",
+      "namespace": "",
+      "startLine": 553,
+      "endLine": 571,
+      "cyclomatic": 7,
+      "cognitive": 8,
+      "coverage": 0.7,
+      "coverageReason": null,
+      "crap": 8.323,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 8
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          553,
+          553
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "latestConcludedPrior",
+      "namespace": "",
+      "startLine": 333,
+      "endLine": 349,
+      "cyclomatic": 8,
+      "cognitive": 7,
+      "coverage": 0.9375,
+      "coverageReason": null,
+      "crap": 8.0156,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 7
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          336,
+          336
+        ],
+        [
+          346,
+          346
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.directoryOf",
+      "namespace": "goalHost",
+      "startLine": 140,
+      "endLine": 148,
+      "cyclomatic": 8,
+      "cognitive": 6,
+      "coverage": 0.95,
+      "coverageReason": null,
+      "crap": 8.008,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "standingOf",
+      "namespace": "",
+      "startLine": 67,
+      "endLine": 88,
+      "cyclomatic": 8,
+      "cognitive": 10,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 8,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          61,
+          87
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "executorCallsOf.sessions.roundAfter",
+      "namespace": "executorCallsOf.sessions",
+      "startLine": 284,
+      "endLine": 298,
+      "cyclomatic": 7,
+      "cognitive": 5,
+      "coverage": 0.7857,
+      "coverageReason": null,
+      "crap": 7.4821,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 5
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          284,
+          284
+        ],
+        [
+          285,
+          286
+        ],
+        [
+          287,
+          288
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-bindings/index.ts",
+      "name": "bindingsPlugin.apply",
+      "namespace": "bindingsPlugin",
+      "startLine": 250,
+      "endLine": 312,
+      "cyclomatic": 7,
+      "cognitive": 7,
+      "coverage": 0.9375,
+      "coverageReason": null,
+      "crap": 7.012,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 7
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          252,
+          252
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "closedCommands",
+      "namespace": "",
+      "startLine": 150,
+      "endLine": 170,
+      "cyclomatic": 7,
+      "cognitive": 17,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 7,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          143,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "importReleaseModules",
+      "namespace": "",
+      "startLine": 501,
+      "endLine": 524,
+      "cyclomatic": 6,
+      "cognitive": 7,
+      "coverage": 0.7857,
+      "coverageReason": null,
+      "crap": 6.3542,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 7
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          506,
+          506
+        ],
+        [
+          508,
+          509
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "priorOf",
+      "namespace": "",
+      "startLine": 351,
+      "endLine": 370,
+      "cyclomatic": 6,
+      "cognitive": 3,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 6.288,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          351,
+          351
+        ],
+        [
+          352,
+          353
+        ],
+        [
+          354,
+          354
+        ],
+        [
+          369,
+          369
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "listingAmong",
+      "namespace": "",
+      "startLine": 99,
+      "endLine": 110,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": 0.875,
+      "coverageReason": null,
+      "crap": 6.0703,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "judgeCallConditions",
+      "namespace": "",
+      "startLine": 126,
+      "endLine": 144,
+      "cyclomatic": 6,
+      "cognitive": 7,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          127,
+          127
+        ],
+        [
+          132,
+          141
+        ],
+        [
+          143,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/runtime-context-tenant-scope/listed-work.ts",
+      "name": "listedWorkIn",
+      "namespace": "",
+      "startLine": 54,
+      "endLine": 67,
+      "cyclomatic": 6,
+      "cognitive": 10,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          75
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/serve-support.ts",
+      "name": "assembledTree",
+      "namespace": "",
+      "startLine": 200,
+      "endLine": 241,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 5
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          217,
+          217
+        ],
+        [
+          226,
+          228
+        ],
+        [
+          232,
+          235
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "heldDefinitionNow",
+      "namespace": "",
+      "startLine": 479,
+      "endLine": 490,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          478,
+          479
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/eval/cli.ts",
+      "name": "pluginsOf",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 31,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          23,
+          26
+        ],
+        [
+          28,
+          29
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/lab/cli.ts",
+      "name": "pluginsOf",
+      "namespace": "",
+      "startLine": 235,
+      "endLine": 247,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          235,
+          235
+        ],
+        [
+          239,
+          240
+        ],
+        [
+          242,
+          242
+        ],
+        [
+          245,
+          246
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "composeManifest",
+      "namespace": "",
+      "startLine": 670,
+      "endLine": 750,
+      "cyclomatic": 5,
+      "cognitive": 8,
+      "coverage": 0.7,
+      "coverageReason": null,
+      "crap": 5.675,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 6
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          680,
+          681
+        ],
+        [
+          683,
+          683
+        ],
+        [
+          685,
+          685
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "releaseOf",
+      "namespace": "",
+      "startLine": 271,
+      "endLine": 284,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          269,
+          285
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "releaseDefinitionOf",
+      "namespace": "",
+      "startLine": 460,
+      "endLine": 465,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          464,
+          476
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialGrants",
+      "namespace": "",
+      "startLine": 45,
+      "endLine": 60,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.agentNow",
+      "namespace": "goalHost",
+      "startLine": 124,
+      "endLine": 131,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "officialRow.start",
+      "namespace": "officialRow",
+      "startLine": 21,
+      "endLine": 26,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/settings/index.ts",
+      "name": "createReleaseSettingsRegistry.holdings",
+      "namespace": "createReleaseSettingsRegistry",
+      "startLine": 201,
+      "endLine": 212,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 4
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          208,
+          210
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/storage/material-file.ts",
+      "name": "installedManifest",
+      "namespace": "",
+      "startLine": 62,
+      "endLine": 69,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          53,
+          70
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "reasonOf",
+      "namespace": "",
+      "startLine": 112,
+      "endLine": 113,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 4.25,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          99,
+          113
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/settings/index.ts",
+      "name": "createReleaseSettingsRegistry.sync",
+      "namespace": "createReleaseSettingsRegistry",
+      "startLine": 186,
+      "endLine": 194,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 4.25,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          191,
+          191
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "ungranted",
+      "namespace": "",
+      "startLine": 63,
+      "endLine": 74,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 4.128,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/listed-work.ts",
+      "name": "listedWorkOf",
+      "namespace": "",
+      "startLine": 34,
+      "endLine": 36,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 4.125,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          48
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/session-interaction.ts",
+      "name": "sessionInteractionOf",
+      "namespace": "",
+      "startLine": 17,
+      "endLine": 24,
+      "cyclomatic": 3,
+      "cognitive": 4,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 4.125,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          17,
+          17
+        ],
+        [
+          22,
+          22
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.drivesByDefault",
+      "namespace": "goalHost",
+      "startLine": 132,
+      "endLine": 137,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 4.125,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/authorization/grants.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 131,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 4.125,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          2,
+          2
+        ],
+        [
+          11,
+          12
+        ],
+        [
+          21,
+          21
+        ],
+        [
+          26,
+          27
+        ],
+        [
+          36,
+          38
+        ],
+        [
+          41,
+          41
+        ],
+        [
+          52,
+          53
+        ],
+        [
+          61,
+          62
+        ],
+        [
+          80,
+          94
+        ],
+        [
+          97,
+          97
+        ],
+        [
+          99,
+          99
+        ],
+        [
+          114,
+          114
+        ],
+        [
+          116,
+          117
+        ],
+        [
+          121,
+          121
+        ],
+        [
+          123,
+          125
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/listed-work.ts",
+      "name": "attendanceOf",
+      "namespace": "",
+      "startLine": 39,
+      "endLine": 48,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          48
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "recordedReleaseDefinition",
+      "namespace": "",
+      "startLine": 468,
+      "endLine": 477,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          464,
+          476
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-requests.ts",
+      "name": "closedBySession",
+      "namespace": "",
+      "startLine": 402,
+      "endLine": 418,
+      "cyclomatic": 4,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          409,
+          409
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialStorage",
+      "namespace": "",
+      "startLine": 30,
+      "endLine": 34,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.decidedCards",
+      "namespace": "goalHost",
+      "startLine": 150,
+      "endLine": 154,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "refusedBy",
+      "namespace": "",
+      "startLine": 129,
+      "endLine": 135,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          128,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "aimsNow",
+      "namespace": "",
+      "startLine": 313,
+      "endLine": 316,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          312,
+          317
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule/carriers.ts",
+      "name": "present",
+      "namespace": "",
+      "startLine": 100,
+      "endLine": 105,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          102,
+          102
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/storage/material-file.ts",
+      "name": "hrefOf",
+      "namespace": "",
+      "startLine": 71,
+      "endLine": 80,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 5
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          72,
+          72
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-host/release-author.ts",
+      "name": "constructionOf",
+      "namespace": "",
+      "startLine": 63,
+      "endLine": 70,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          67,
+          68
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/runtime-context-tenant-scope/listed-work.ts",
+      "name": "requestOf",
+      "namespace": "",
+      "startLine": 22,
+      "endLine": 29,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          75
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-tools.ts",
+      "name": "standOfficialTool",
+      "namespace": "",
+      "startLine": 9,
+      "endLine": 18,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 3.0417,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          26
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/official-tools.ts",
+      "name": "keepLoaded.attempt",
+      "namespace": "keepLoaded",
+      "startLine": 29,
+      "endLine": 35,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 3.0417,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "executorCallsOf.sessions.roundGoing",
+      "namespace": "executorCallsOf.sessions",
+      "startLine": 299,
+      "endLine": 305,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 3.0417,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          299,
+          301
+        ],
+        [
+          303,
+          304
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "sourceOf",
+      "namespace": "",
+      "startLine": 61,
+      "endLine": 62,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          61,
+          87
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "locateReleasePackages",
+      "namespace": "",
+      "startLine": 576,
+      "endLine": 586,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          577,
+          584
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialTools",
+      "namespace": "",
+      "startLine": 13,
+      "endLine": 18,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialModelConsumers",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 28,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "withOfficialConfig",
+      "namespace": "",
+      "startLine": 86,
+      "endLine": 96,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/authorization/grants.ts",
+      "name": "releaseMaintenanceGrants.inForce",
+      "namespace": "releaseMaintenanceGrants",
+      "startLine": 114,
+      "endLine": 117,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          114,
+          114
+        ],
+        [
+          116,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/authorization/grants.ts",
+      "name": "releaseMaintenanceGrants.source.read",
+      "namespace": "releaseMaintenanceGrants.source",
+      "startLine": 119,
+      "endLine": 127,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          121,
+          121
+        ],
+        [
+          123,
+          125
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/official-tools.ts",
+      "name": "keepLoaded.load",
+      "namespace": "keepLoaded",
+      "startLine": 36,
+      "endLine": 45,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule/carriers.ts",
+      "name": "missingCarriers",
+      "namespace": "",
+      "startLine": 108,
+      "endLine": 116,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          112,
+          115
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/s0/stubs.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 801,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          54,
+          54
+        ],
+        [
+          66,
+          67
+        ],
+        [
+          118,
+          119
+        ],
+        [
+          135,
+          136
+        ],
+        [
+          136,
+          137
+        ],
+        [
+          237,
+          237
+        ],
+        [
+          271,
+          271
+        ],
+        [
+          738,
+          739
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-listing.ts",
+      "name": "holdListing",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 17,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          20
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-principals.ts",
+      "name": "OfficialPrincipalsService.of",
+      "namespace": "OfficialPrincipalsService",
+      "startLine": 16,
+      "endLine": 20,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          38
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "rootIn",
+      "namespace": "",
+      "startLine": 446,
+      "endLine": 450,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          442,
+          450
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 513,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          8,
+          9
+        ],
+        [
+          34,
+          34
+        ],
+        [
+          148,
+          149
+        ],
+        [
+          261,
+          262
+        ],
+        [
+          269,
+          285
+        ],
+        [
+          464,
+          476
+        ],
+        [
+          478,
+          479
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "combinationOf",
+      "namespace": "",
+      "startLine": 50,
+      "endLine": 56,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.callerOf",
+      "namespace": "goalHost",
+      "startLine": 157,
+      "endLine": 160,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 111,
+      "cyclomatic": 2,
+      "cognitive": 3,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-access/index.ts",
+      "name": "sessionLoopsOf.loopAttendance",
+      "namespace": "sessionLoopsOf",
+      "startLine": 191,
+      "endLine": 195,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 4
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          192,
+          194
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/browser/tool-bindings.ts",
+      "name": "keepingOf.now",
+      "namespace": "keepingOf",
+      "startLine": 89,
+      "endLine": 102,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          101,
+          101
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/closed-commands.ts",
+      "name": "closedByLists",
+      "namespace": "",
+      "startLine": 54,
+      "endLine": 63,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          52,
+          63
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions-point.ts",
+      "name": "conditionsOfSession",
+      "namespace": "",
+      "startLine": 147,
+      "endLine": 150,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          193
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "once",
+      "namespace": "",
+      "startLine": 90,
+      "endLine": 97,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          90,
+          95
+        ],
+        [
+          96,
+          97
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "closedAnswer",
+      "namespace": "",
+      "startLine": 115,
+      "endLine": 118,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          115,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "commandsOf",
+      "namespace": "",
+      "startLine": 146,
+      "endLine": 147,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          143,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-listing.ts",
+      "name": "listingOf",
+      "namespace": "",
+      "startLine": 20,
+      "endLine": 20,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          20
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-tools.ts",
+      "name": "officialBindOf",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 22,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          26
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-tools.ts",
+      "name": "awayTools",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 26,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          26
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "scanPackage",
+      "namespace": "",
+      "startLine": 540,
+      "endLine": 545,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          540,
+          540
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release-manifest.ts",
+      "name": "scanArtifacts",
+      "namespace": "",
+      "startLine": 547,
+      "endLine": 551,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          549,
+          549
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-release.ts",
+      "name": "wholeReleaseOf",
+      "namespace": "",
+      "startLine": 262,
+      "endLine": 267,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          261,
+          262
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialPackages",
+      "namespace": "",
+      "startLine": 20,
+      "endLine": 23,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialRules",
+      "namespace": "",
+      "startLine": 36,
+      "endLine": 37,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-declared.ts",
+      "name": "officialVisibility",
+      "namespace": "",
+      "startLine": 39,
+      "endLine": 42,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.system",
+      "namespace": "goalHost",
+      "startLine": 75,
+      "endLine": 75,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.settingBasis",
+      "namespace": "goalHost",
+      "startLine": 95,
+      "endLine": 98,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "officialRow",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 61,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "listingAmong.keysAt",
+      "namespace": "listingAmong",
+      "startLine": 107,
+      "endLine": 107,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/authorization/row.ts",
+      "name": "withOfficialRules",
+      "namespace": "",
+      "startLine": 117,
+      "endLine": 121,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          116,
+          122
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/official-tools.ts",
+      "name": "ReleaseOfficialTools.bring",
+      "namespace": "ReleaseOfficialTools",
+      "startLine": 65,
+      "endLine": 72,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "executorCallsOf.legal",
+      "namespace": "executorCallsOf",
+      "startLine": 221,
+      "endLine": 224,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          224,
+          225
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/closed-commands.ts",
+      "name": "sessionClosedCommands",
+      "namespace": "",
+      "startLine": 38,
+      "endLine": 51,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          43,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 73,
+      "endLine": 130,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          76,
+          77
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad14/index.ts",
+      "name": "loopAttendanceOf",
+      "namespace": "",
+      "startLine": 49,
+      "endLine": 59,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          52,
+          57
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/slash-command/index.ts",
+      "name": "slashCommandPlugin.apply",
+      "namespace": "slashCommandPlugin",
+      "startLine": 81,
+      "endLine": 113,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          86,
+          86
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/storage/material-file.ts",
+      "name": "manifestFrom",
+      "namespace": "",
+      "startLine": 53,
+      "endLine": 59,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          53,
+          70
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/lab/cli.ts",
+      "name": "serve.persist",
+      "namespace": "serve",
+      "startLine": 305,
+      "endLine": 314,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          310,
+          311
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/closed-commands.ts",
+      "name": "sessionClosedCommands.reads.listed",
+      "namespace": "sessionClosedCommands.reads",
+      "startLine": 46,
+      "endLine": 46,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          43,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-hitl/person-standing.ts",
+      "name": "personStandingOf",
+      "namespace": "",
+      "startLine": 32,
+      "endLine": 39,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 1.125,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          38,
+          38
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions-point.ts",
+      "name": "conditionEntry",
+      "namespace": "",
+      "startLine": 153,
+      "endLine": 162,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          193
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions-point.ts",
+      "name": "putSessionConditions",
+      "namespace": "",
+      "startLine": 165,
+      "endLine": 171,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          193
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions-point.ts",
+      "name": "ofTenant",
+      "namespace": "",
+      "startLine": 173,
+      "endLine": 173,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          193
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "factHolds",
+      "namespace": "",
+      "startLine": 31,
+      "endLine": 32,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          31,
+          32
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "EVERYBODY",
+      "namespace": "",
+      "startLine": 65,
+      "endLine": 65,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          61,
+          87
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "conditionsIn",
+      "namespace": "",
+      "startLine": 100,
+      "endLine": 109,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          99,
+          113
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/command-conditions.ts",
+      "name": "conditionsIn.now.facts",
+      "namespace": "conditionsIn.now",
+      "startLine": 107,
+      "endLine": 107,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          99,
+          113
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/listed-work.ts",
+      "name": "unavailable",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 14,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          48
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/listed-work.ts",
+      "name": "ListedWorkService.constructor",
+      "namespace": "ListedWorkService",
+      "startLine": 19,
+      "endLine": 21,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          48
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-listing.ts",
+      "name": "NONE.keysAt",
+      "namespace": "NONE",
+      "startLine": 10,
+      "endLine": 10,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          20
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-listing.ts",
+      "name": "NONE.supplies",
+      "namespace": "NONE",
+      "startLine": 10,
+      "endLine": 10,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          20
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-principals.ts",
+      "name": "OfficialPrincipalsService.constructor",
+      "namespace": "OfficialPrincipalsService",
+      "startLine": 12,
+      "endLine": 15,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          38
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/official-principals.ts",
+      "name": "officialPrincipals.install",
+      "namespace": "officialPrincipals",
+      "startLine": 32,
+      "endLine": 37,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          38
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/principals.ts",
+      "name": "createEntryPrincipals",
+      "namespace": "",
+      "startLine": 101,
+      "endLine": 126,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          115,
+          116
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/session-interaction.ts",
+      "name": "sessionCommandReadsOf",
+      "namespace": "",
+      "startLine": 27,
+      "endLine": 34,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          25,
+          34
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-requests.ts",
+      "name": "releaseToolRequestsOf",
+      "namespace": "",
+      "startLine": 705,
+      "endLine": 725,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          714,
+          714
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/local/operator-defaults.ts",
+      "name": "modelRecords",
+      "namespace": "",
+      "startLine": 255,
+      "endLine": 332,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          268,
+          270
+        ],
+        [
+          272,
+          272
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "localityOf",
+      "namespace": "",
+      "startLine": 58,
+      "endLine": 58,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.whoAsks",
+      "namespace": "goalHost",
+      "startLine": 74,
+      "endLine": 74,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.workPrincipals",
+      "namespace": "goalHost",
+      "startLine": 76,
+      "endLine": 76,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.actForMember",
+      "namespace": "goalHost",
+      "startLine": 77,
+      "endLine": 77,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.storage",
+      "namespace": "goalHost",
+      "startLine": 79,
+      "endLine": 94,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.storage.registration",
+      "namespace": "goalHost.storage",
+      "startLine": 86,
+      "endLine": 86,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.storage.combination",
+      "namespace": "goalHost.storage",
+      "startLine": 87,
+      "endLine": 87,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.storage.listing",
+      "namespace": "goalHost.storage",
+      "startLine": 88,
+      "endLine": 88,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.tenantJob",
+      "namespace": "goalHost",
+      "startLine": 99,
+      "endLine": 104,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.elsewhere",
+      "namespace": "goalHost",
+      "startLine": 105,
+      "endLine": 114,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.clock",
+      "namespace": "goalHost",
+      "startLine": 115,
+      "endLine": 120,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.clock.now",
+      "namespace": "goalHost.clock",
+      "startLine": 116,
+      "endLine": 116,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.clock.elapsed",
+      "namespace": "goalHost.clock",
+      "startLine": 118,
+      "endLine": 118,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.clock.wait",
+      "namespace": "goalHost.clock",
+      "startLine": 119,
+      "endLine": 119,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.beforeOutbound",
+      "namespace": "goalHost",
+      "startLine": 121,
+      "endLine": 121,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.work",
+      "namespace": "goalHost",
+      "startLine": 123,
+      "endLine": 123,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.initialization",
+      "namespace": "goalHost",
+      "startLine": 138,
+      "endLine": 138,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.checkedPlace",
+      "namespace": "goalHost",
+      "startLine": 139,
+      "endLine": 139,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.deciderOf",
+      "namespace": "goalHost",
+      "startLine": 155,
+      "endLine": 155,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.closedBy",
+      "namespace": "goalHost",
+      "startLine": 156,
+      "endLine": 156,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.holdCall",
+      "namespace": "goalHost",
+      "startLine": 161,
+      "endLine": 161,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.extend",
+      "namespace": "goalHost",
+      "startLine": 163,
+      "endLine": 165,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/goal.ts",
+      "name": "goalHost.tell",
+      "namespace": "goalHost",
+      "startLine": 166,
+      "endLine": 166,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          169
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/loads.ts",
+      "name": "OFFICIAL_LOADS.official-agents",
+      "namespace": "OFFICIAL_LOADS",
+      "startLine": 5,
+      "endLine": 6,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          8
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins/loads.ts",
+      "name": "OFFICIAL_LOADS.goal",
+      "namespace": "OFFICIAL_LOADS",
+      "startLine": 7,
+      "endLine": 7,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          8
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "officialRow.body",
+      "namespace": "officialRow",
+      "startLine": 37,
+      "endLine": 46,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "officialRow.body.stop",
+      "namespace": "officialRow.body",
+      "startLine": 41,
+      "endLine": 44,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "officialRow.plugin.apply",
+      "namespace": "officialRow.plugin",
+      "startLine": 54,
+      "endLine": 56,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-rows.ts",
+      "name": "listingAmong.supplies",
+      "namespace": "listingAmong",
+      "startLine": 108,
+      "endLine": 108,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          110
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "name": "scheduleNotificationRow",
+      "namespace": "",
+      "startLine": 29,
+      "endLine": 30,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          30,
+          31
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "name": "dispatchNotificationRow",
+      "namespace": "",
+      "startLine": 31,
+      "endLine": 32,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          30,
+          31
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "name": "modelToolsSessionRow",
+      "namespace": "",
+      "startLine": 96,
+      "endLine": 97,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          97,
+          98
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "name": "notificationSessionRow",
+      "namespace": "",
+      "startLine": 98,
+      "endLine": 99,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          97,
+          98
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "name": "scheduleSessionRow",
+      "namespace": "",
+      "startLine": 100,
+      "endLine": 101,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          101,
+          102
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "name": "systemExtensionsRow",
+      "namespace": "",
+      "startLine": 102,
+      "endLine": 103,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          101,
+          102
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/authorization/grants.ts",
+      "name": "record",
+      "namespace": "",
+      "startLine": 41,
+      "endLine": 50,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          41,
+          41
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/authorization/row.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 127,
+      "endLine": 177,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          165,
+          165
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/index.ts",
+      "name": "installToolCategory",
+      "namespace": "",
+      "startLine": 168,
+      "endLine": 191,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          172,
+          172
+        ],
+        [
+          186,
+          188
+        ],
+        [
+          190,
+          190
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/official-tools.ts",
+      "name": "officialToolItem",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 18,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/official-tools.ts",
+      "name": "keepLoaded",
+      "namespace": "",
+      "startLine": 23,
+      "endLine": 54,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/governance/official-tools.ts",
+      "name": "ReleaseOfficialTools.constructor",
+      "namespace": "ReleaseOfficialTools",
+      "startLine": 60,
+      "endLine": 63,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/runtime-context-tenant-scope/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 18,
+      "endLine": 22,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          21,
+          21
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/runtime-context-tenant-scope/listed-work.ts",
+      "name": "TenantListedWork.constructor",
+      "namespace": "TenantListedWork",
+      "startLine": 71,
+      "endLine": 74,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          75
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "executorCallsOf",
+      "namespace": "",
+      "startLine": 213,
+      "endLine": 310,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          224,
+          225
+        ],
+        [
+          226,
+          226
+        ],
+        [
+          284,
+          284
+        ],
+        [
+          285,
+          286
+        ],
+        [
+          287,
+          288
+        ],
+        [
+          299,
+          301
+        ],
+        [
+          303,
+          304
+        ],
+        [
+          307,
+          308
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "executorCallsOf.aims",
+      "namespace": "executorCallsOf",
+      "startLine": 307,
+      "endLine": 307,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          307,
+          308
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/calls.ts",
+      "name": "executorCallsOf.prior",
+      "namespace": "executorCallsOf",
+      "startLine": 308,
+      "endLine": 308,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          307,
+          308
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule/carriers.ts",
+      "name": "createCarriers",
+      "namespace": "",
+      "startLine": 67,
+      "endLine": 75,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          72,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule/carriers.ts",
+      "name": "createCarriers.aimsListed",
+      "namespace": "createCarriers",
+      "startLine": 73,
+      "endLine": 73,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          72,
+          73
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/closed-commands.ts",
+      "name": "sessionClosedCommands.reads.interaction",
+      "namespace": "sessionClosedCommands.reads",
+      "startLine": 45,
+      "endLine": 45,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          43,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/settings/index.ts",
+      "name": "createReleaseSettingsRegistry",
+      "namespace": "",
+      "startLine": 151,
+      "endLine": 215,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          152,
+          152
+        ],
+        [
+          191,
+          191
+        ],
+        [
+          208,
+          210
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/storage/production-catalog.ts",
+      "name": "catalogOf",
+      "namespace": "",
+      "startLine": 47,
+      "endLine": 71,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          56,
+          57
+        ],
+        [
+          63,
+          63
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/system-extensions/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 227,
+      "endLine": 230,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          228,
+          229
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/serve-support.ts",
+      "name": "assembledTree.prepareRoot",
+      "namespace": "assembledTree",
+      "startLine": 232,
+      "endLine": 235,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          232,
+          235
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/scripts/tool-release.mjs",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 131,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          22,
+          32
+        ],
+        [
+          35,
+          36
+        ],
+        [
+          61,
+          61
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/scripts/tool-release.mjs",
+      "name": "compute",
+      "namespace": "",
+      "startLine": 33,
+      "endLine": 70,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          35,
+          36
+        ],
+        [
+          61,
+          61
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/scripts/tool-release.mjs",
+      "name": "officialProbes.halved",
+      "namespace": "officialProbes",
+      "startLine": 24,
+      "endLine": 27,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          22,
+          32
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/scripts/server-bundle.mjs",
+      "name": "together",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 38,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          35,
+          36
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/scripts/tool-release.mjs",
+      "name": "officialProbes",
+      "namespace": "",
+      "startLine": 23,
+      "endLine": 31,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "报告里没有这个文件",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          22,
+          32
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "apps/harness-server/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/config/s0.distribution.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/config/serve.distribution.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/config/tool-release.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/docs/specs/eval.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/docs/specs/notification.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/scripts/tool-probes.mjs",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/assembly/context-definitions.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/assembly/session-context-initialization.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/cordis.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/entry/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/entry/session-modes-authority.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-permission-release.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/eval/goal.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/eval/rows.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/plugin-tree.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/profile.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-session/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-provider/work-voice.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-host/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/usage/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/s0/aa-rows.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/command-conditions-point.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/command-conditions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/listed-work.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/principals.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/session-modes-authority.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/session-modes-installation.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/tool-permission-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/tool-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/tool-requests.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/live-matrix/journey.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/local/operator-defaults.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/official-goal-host.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/official-rows.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/outbound-gates.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/r9/arrival.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/r9/flow.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/r9/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/role-loads.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows-manifest.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/released.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/authorization/grant-tightening.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/authorization/grants.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/authorization/release-catalog.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/external-rows/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal-access/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release-active-unattended.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release-examine.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release-grants.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release-plugin.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/governance/official-tools.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/governance/tenant-runtime.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/official-agents-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-host/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-server/every-point-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-storage/block-form.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/agent-work.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/aims-away-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/calls.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule/carriers.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-ad03/tenant-blocks.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-diagnostics/flow.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-provider/one-way-to-the-work.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/browser-keeping.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-hitl/release-unattended.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-host/preload.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-host/residents-preload.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-runtime/composition.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-runtime/who-asks.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-resident-tool-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/tool-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/serve-process.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/serve.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/command-reads.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/official-plugins.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/release-plugins.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/release-tree.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/reminder-blocks.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/test-agents.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/unseen/jobs.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 183,
+    "maxCyclomatic": 19,
+    "maxCognitive": 25,
+    "maxCrap": 156,
+    "coverageProvided": true,
+    "explain": [
+      "boundCapability",
+      "createModelEvidence.proven",
+      "listsOf",
+      "serve",
+      "whoAsks"
+    ],
+    "overLineNotWorse": 5
+  }
+}

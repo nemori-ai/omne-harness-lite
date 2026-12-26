@@ -1,0 +1,575 @@
+{
+ "2677-run.harness-server.slow.1": {
+  "passed": 55,
+  "failed": 25,
+  "skipped": 9,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/official-layer-reach.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：租户与 agent 够不着官方层装着什么（C13、AS-10、HS-58） 以租户的登录调每一个开放的操作、以 agent 的身份调每一个工具的每一条命令：官方的每一行还是原来那一代",
+      "why": "Error: connect ECONNRESET 127.0.0.1:57812"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/serve-process.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 10,
+    "failed_cases": [
+     {
+      "name": "serve process loads the release tree, waits, stops when stdin closes, exit 0",
+      "why": "AssertionError: expected { real: 148, …(2) } to deeply equal { real: 147, …(2) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/swap-groups-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：每组真换一行（C504） 订阅、带句柄、受信键与 plugin-server 各换一次：照重跑换上，服务不停，实际重跑的等于预演",
+      "why": "AssertionError: notification: expected { kind: 'result', …(3) } to match object { outcome: 'swapped', …(1) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1]]: expected [ [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/matrix/matrix-d.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the interruption-and-return matrix, block D: every protocol cell ends as its expectation says",
+      "why": "AssertionError: expected [ { id: 'D-1', …(3) } ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/r9/arrival.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 1,
+    "failed_cases": [
+     {
+      "name": "R9 release tree, in process: the principal that reaches the Session face the session log of the real session row records each create and input with the member subject server-entry acted for and the access verdict that let it through",
+      "why": "AssertionError: expected { kind: 'startup-result', …(12) } to match object { accepting: true, …(1) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/r9/flow.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "R9 release tree as real processes serve accepts on the real rows, a login reaches a session, another tenant is denied, a restart keeps the login, no secret is printed",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/self-extension/workspace-layer-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a tool and a definition kept in the workspace, on the release tree are not there in the turn that wrote them, are there from the next turn on, and are not there for a session elsewhere",
+      "why": "AssertionError: expected 'done OmneExtensions help publish\\nUsa…' to contain 'a session is made with it by its name…'"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/session/commit-notices.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "failed_cases": [
+     {
+      "name": "the commit notices of one turn with a tool call every revision of the session log has exactly one notice, with its kinds",
+      "why": "AssertionError: expected [ …(26) ] to deeply equal [ …(21) ]"
+     },
+     {
+      "name": "the commit notices of one turn with a tool call the same commit again is recalled and tells nothing more",
+      "why": "AssertionError: expected [ '30', '31' ] to deeply equal [ '30' ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/two-mib-reply-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 1,
+    "failed_cases": [
+     {
+      "name": "a reply above 2 MiB on the release tree is decoded, kept in pieces in the log and the tool ledger, its three calls admitted and answered, and sent back whole in the next request",
+      "why": "AssertionError: expected 0 to be greater than 2097152"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "passed": 12,
+    "why": ""
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/c-gaps.spec.ts",
+    "status": "failed",
+    "passed": 6,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group c placement gaps (plugin, assets, mcp, governance, interface) K4-4: lets two tenants held on different workers begin OAuth MCP connections concurrently without port 8788 collision",
+      "why": "AssertionError: expected [ 'basis-unavailable', …(1) ] to deeply equal [ 'succeeded', 'succeeded' ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/e-gaps.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/f-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 9,
+    "why": ""
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/workspace-files.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "failed_cases": [
+     {
+      "name": "files of a workspace changed in another worker process are told to an observer when a call settles, and when another tenant commits to the workspaces: together",
+      "why": "Error: STACK_TRACE_ERROR"
+     },
+     {
+      "name": "files of a workspace changed in another worker process are told to an observer when a call settles, and when another tenant commits to the workspaces: apart",
+      "why": "Error: STACK_TRACE_ERROR"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/agent-host/swap-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：一轮在跑时换 agent-host（C17） 一个工具调用在等时换：这一轮接手一次之后跑到结束；那个命令只跑了一次；依赖它的行没有重跑；起不来的一版被拒",
+      "why": "AssertionError: expected { kind: 'result', …(3) } to match object { outcome: 'swapped' }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/asset-categories/every-category-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "every creatable category states all four pieces within 4 KB, non-creatable categories explain why, and every category refuses missing or mistyped required fields naming file and place (C105, C109, C203)",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/assets-access/assets.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "passed": 2,
+    "failed_cases": [
+     {
+      "name": "assets/v1 asset operations on the release tree a login uploads a Skill in parts, sees it, disables, enables and removes it, makes the name again as a new holding; an observer follows; another tenant is denied",
+      "why": "AssertionError: expected { Object (outcome, body) } to match object { Object (outcome, body) }"
+     },
+     {
+      "name": "assets/v1 asset operations on the release tree the omne command creates a Skill from a directory, lists, shows, disables and removes it, and makes it again",
+      "why": "AssertionError: expected 'NAME               ENABLED  ORIGIN   …' to match /^NAME +ENABLED +ORIGIN +VERSION +TITL…/"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/goal/release-active-unattended.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "an active goal in an attended session on the release tree replaces the loop with its unattended graph, closes Ask while keeping human input and panel controls open, includes progress summary on continue, and restores attended loop once paused",
+      "why": "AssertionError: expected { closed: [ { …(3) }, …(5) ], …(1) } to deeply equal { examining: false, closed: [ …(6) ] }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/goal/release-examine.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 8,
+    "failed_cases": [
+     {
+      "name": "a criterion examined by a session of its own, on the release tree the examiner is handed the brief the system wrote and nothing the working agent said, plays, and hands in what it saw: with everything right the goal is achieved at once and nobody is sent on; its Goal declares every command, and each session is told the ones it cannot use",
+      "why": "AssertionError: expected { closed: [ { …(3) }, …(5) ], …(1) } to deeply equal { examining: false, closed: [ …(5) ] }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/live/leg-release.spec.ts",
+    "status": "failed",
+    "passed": 5,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a leg on the release tree (C303) refuses a direct call whose reference names no leg of this process as unavailable, and the upstream makes no session",
+      "why": "AssertionError: expected [ 'session.live-call', …(1) ] to deeply equal [ 'session.live-call', …(1) ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/model-access/preferences.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a tenant chooses which models of the provider are on (C4, C5, C10) a model turned off is not sent a request, and a session cannot select it",
+      "why": "AssertionError: expected 2 to be 1 // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/models/background-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a Models question in the background, on the release tree (C5, C6, C7) goes there as the agent asks, as a person does, for a new message and by the wait the tenant set, and comes back once",
+      "why": "Error: STACK_TRACE_ERROR"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/plugin-server/shapes-hold-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "every point of the server tree declares a shape that is well formed, and a member left short is named at that field",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/slash-command-access/catalog.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "slash-command/1 on the release tree with the Skill source row left out the list says it is missing, not empty",
+      "why": "AssertionError: expected [ 'prompt', 'system', 'system', …(5) ] to deeply equal [ 'prompt', 'system', 'system', …(4) ]"
+     }
+    ]
+   }
+  ]
+ },
+ "2678-deploy.harness-server.slow.1": {
+  "passed": 55,
+  "failed": 25,
+  "skipped": 9,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/official-layer-reach.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：租户与 agent 够不着官方层装着什么（C13、AS-10、HS-58） 以租户的登录调每一个开放的操作、以 agent 的身份调每一个工具的每一条命令：官方的每一行还是原来那一代",
+      "why": "Error: read ECONNRESET"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/serve-process.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 10,
+    "failed_cases": [
+     {
+      "name": "serve process loads the release tree, waits, stops when stdin closes, exit 0",
+      "why": "AssertionError: expected { real: 148, …(2) } to deeply equal { real: 147, …(2) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/swap-groups-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：每组真换一行（C504） 订阅、带句柄、受信键与 plugin-server 各换一次：照重跑换上，服务不停，实际重跑的等于预演",
+      "why": "AssertionError: notification: expected { kind: 'result', …(3) } to match object { outcome: 'swapped', …(1) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1],[\"packages/storage/sqlite-provider/domains new Map\",3],[\"packages/tool/tool-storage-sql/ledger-keeper applied Map\",3],[\"packages/tool/tool-storage-sql/ledger-keeper inKeyOrder Map\",9]]: expected [ [ …(2) ], ["
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/r9/arrival.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 1,
+    "failed_cases": [
+     {
+      "name": "R9 release tree, in process: the principal that reaches the Session face the session log of the real session row records each create and input with the member subject server-entry acted for and the access verdict that let it through",
+      "why": "AssertionError: expected { kind: 'startup-result', …(12) } to match object { accepting: true, …(1) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/r9/flow.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "R9 release tree as real processes serve accepts on the real rows, a login reaches a session, another tenant is denied, a restart keeps the login, no secret is printed",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/matrix/matrix-d.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the interruption-and-return matrix, block D: every protocol cell ends as its expectation says",
+      "why": "AssertionError: expected [ { id: 'D-1', …(3) } ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/session/commit-notices.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "failed_cases": [
+     {
+      "name": "the commit notices of one turn with a tool call every revision of the session log has exactly one notice, with its kinds",
+      "why": "AssertionError: expected [ …(26) ] to deeply equal [ …(21) ]"
+     },
+     {
+      "name": "the commit notices of one turn with a tool call the same commit again is recalled and tells nothing more",
+      "why": "AssertionError: expected [ '30', '31' ] to deeply equal [ '30' ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/self-extension/workspace-layer-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a tool and a definition kept in the workspace, on the release tree are not there in the turn that wrote them, are there from the next turn on, and are not there for a session elsewhere",
+      "why": "AssertionError: expected 'done OmneExtensions help publish\\nUsa…' to contain 'a session is made with it by its name…'"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/two-mib-reply-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 1,
+    "failed_cases": [
+     {
+      "name": "a reply above 2 MiB on the release tree is decoded, kept in pieces in the log and the tool ledger, its three calls admitted and answered, and sent back whole in the next request",
+      "why": "AssertionError: expected 0 to be greater than 2097152"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "passed": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/c-gaps.spec.ts",
+    "status": "passed",
+    "passed": 7
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/e-gaps.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/f-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 9,
+    "why": ""
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/workspace-files.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "failed_cases": [
+     {
+      "name": "files of a workspace changed in another worker process are told to an observer when a call settles, and when another tenant commits to the workspaces: together",
+      "why": "Error: STACK_TRACE_ERROR"
+     },
+     {
+      "name": "files of a workspace changed in another worker process are told to an observer when a call settles, and when another tenant commits to the workspaces: apart",
+      "why": "Error: STACK_TRACE_ERROR"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/agent-host/swap-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：一轮在跑时换 agent-host（C17） 一个工具调用在等时换：这一轮接手一次之后跑到结束；那个命令只跑了一次；依赖它的行没有重跑；起不来的一版被拒",
+      "why": "AssertionError: expected { kind: 'result', …(3) } to match object { outcome: 'swapped' }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/asset-categories/every-category-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "every creatable category states all four pieces within 4 KB, non-creatable categories explain why, and every category refuses missing or mistyped required fields naming file and place (C105, C109, C203)",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/assets-access/assets.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "passed": 2,
+    "failed_cases": [
+     {
+      "name": "assets/v1 asset operations on the release tree a login uploads a Skill in parts, sees it, disables, enables and removes it, makes the name again as a new holding; an observer follows; another tenant is denied",
+      "why": "AssertionError: expected { Object (outcome, body) } to match object { Object (outcome, body) }"
+     },
+     {
+      "name": "assets/v1 asset operations on the release tree the omne command creates a Skill from a directory, lists, shows, disables and removes it, and makes it again",
+      "why": "AssertionError: expected 'NAME               ENABLED  ORIGIN   …' to match /^NAME +ENABLED +ORIGIN +VERSION +TITL…/"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/goal/release-active-unattended.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "an active goal in an attended session on the release tree replaces the loop with its unattended graph, closes Ask while keeping human input and panel controls open, includes progress summary on continue, and restores attended loop once paused",
+      "why": "AssertionError: expected { closed: [ { …(3) }, …(5) ], …(1) } to deeply equal { examining: false, closed: [ …(6) ] }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/goal/release-examine.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 8,
+    "failed_cases": [
+     {
+      "name": "a criterion examined by a session of its own, on the release tree the examiner is handed the brief the system wrote and nothing the working agent said, plays, and hands in what it saw: with everything right the goal is achieved at once and nobody is sent on; its Goal declares every command, and each session is told the ones it cannot use",
+      "why": "AssertionError: expected { closed: [ { …(3) }, …(5) ], …(1) } to deeply equal { examining: false, closed: [ …(5) ] }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/live/leg-release.spec.ts",
+    "status": "failed",
+    "passed": 5,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a leg on the release tree (C303) refuses a direct call whose reference names no leg of this process as unavailable, and the upstream makes no session",
+      "why": "AssertionError: expected [ 'session.live-call', …(1) ] to deeply equal [ 'session.live-call', …(1) ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/model-access/preferences.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a tenant chooses which models of the provider are on (C4, C5, C10) a model turned off is not sent a request, and a session cannot select it",
+      "why": "AssertionError: expected 2 to be 1 // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/models/background-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a Models question in the background, on the release tree (C5, C6, C7) goes there as the agent asks, as a person does, for a new message and by the wait the tenant set, and comes back once",
+      "why": "Error: STACK_TRACE_ERROR"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/plugin-server/shapes-hold-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "every point of the server tree declares a shape that is well formed, and a member left short is named at that field",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/slash-command-access/catalog.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "slash-command/1 on the release tree with the Skill source row left out the list says it is missing, not empty",
+      "why": "AssertionError: expected [ 'prompt', 'system', 'system', …(5) ] to deeply equal [ 'prompt', 'system', 'system', …(4) ]"
+     }
+    ]
+   }
+  ]
+ }
+}

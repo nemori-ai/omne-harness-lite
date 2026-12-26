@@ -1,0 +1,79 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:56.976Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/assets/settings/src/definition.ts",
+      "name": "judging",
+      "namespace": "",
+      "startLine": 42,
+      "endLine": 47,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          39,
+          48
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/settings/src/definition.ts",
+      "name": "compiled",
+      "namespace": "",
+      "startLine": 52,
+      "endLine": 64,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          60,
+          60
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/assets/settings/tests/value-validator.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 3,
+    "maxCognitive": 2,
+    "maxCrap": 3,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

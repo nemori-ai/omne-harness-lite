@@ -1,0 +1,257 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:24.881Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/assets/assets/src/publishing.ts",
+      "name": "createTenantPublishing.judged",
+      "namespace": "createTenantPublishing",
+      "startLine": 183,
+      "endLine": 200,
+      "cyclomatic": 9,
+      "cognitive": 8,
+      "coverage": 0.9375,
+      "coverageReason": null,
+      "crap": 9.0198,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 8
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          192,
+          193
+        ],
+        [
+          195,
+          196
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/evaluate.ts",
+      "name": "choose",
+      "namespace": "",
+      "startLine": 77,
+      "endLine": 95,
+      "cyclomatic": 7,
+      "cognitive": 11,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 7,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 11
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          90,
+          90
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/effect.ts",
+      "name": "stood",
+      "namespace": "",
+      "startLine": 95,
+      "endLine": 103,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.9,
+      "coverageReason": null,
+      "crap": 5.025,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          100,
+          101
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/evaluate.ts",
+      "name": "lockOf",
+      "namespace": "",
+      "startLine": 112,
+      "endLine": 123,
+      "cyclomatic": 5,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          112,
+          120
+        ],
+        [
+          122,
+          122
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/held.ts",
+      "name": "heldPoint",
+      "namespace": "",
+      "startLine": 82,
+      "endLine": 114,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          112,
+          112
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/evaluate.ts",
+      "name": "blockedBy",
+      "namespace": "",
+      "startLine": 102,
+      "endLine": 110,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          107,
+          107
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/publishing.ts",
+      "name": "publishRefusal",
+      "namespace": "",
+      "startLine": 109,
+      "endLine": 119,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          117,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets/src/official.ts",
+      "name": "officialAssetRef",
+      "namespace": "",
+      "startLine": 34,
+      "endLine": 35,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 1.125,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          33,
+          36
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/assets/assets/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/assets/assets/tests/evaluate.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/assets/assets/tests/held.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/assets/assets/tests/management.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/assets/assets/tests/public-entry.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/assets/assets/tests/publishing.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 8,
+    "maxCyclomatic": 9,
+    "maxCognitive": 11,
+    "maxCrap": 9.0198,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

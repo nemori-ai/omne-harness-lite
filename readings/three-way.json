@@ -1,0 +1,1994 @@
+{
+ "2677-base.agent-host-local.1": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.agent-host-local.2": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.agent-host-local.3": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.agent-host-local.4": {
+  "passed": 36,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 7,
+    "failed_cases": [
+     {
+      "name": "a loop execution that Session cancels ends cancelled without waking its decider again; the call its node waits for in the background is not stopped, and the result that comes after goes to the conversation",
+      "why": "AssertionError: expected -1 to be greater than 0"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "waits on Session pending input without replacing the completion candidate",
+      "why": "AssertionError: expected [ 'in-1', 'in-2' ] to deeply equal [ 'in-3' ]"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-base.agent-host-local.5": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.agent-host-local.6": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.agent-host-local.7": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.agent-host-local.8": {
+  "passed": 35,
+  "failed": 3,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 7,
+    "failed_cases": [
+     {
+      "name": "a loop execution that Session cancels ends cancelled without waking its decider again; the call its node waits for in the background is not stopped, and the result that comes after goes to the conversation",
+      "why": "AssertionError: expected -1 to be greater than 0"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "failed",
+    "passed": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the nodes of a live call, on a held call (C216) refuses to say into a call not open yet, and cannot end it yet",
+      "why": "AssertionError: expected '[{\"id\":\"msg_in-1000000000000000000\",\"…' to contain 'opened refused unavailable'"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "Tool results that come back before the Agent waits for them, after 20 ms: the Run completes, and the session log binds each call before its delivery and delivers before it processes",
+      "why": "Error: the condition never held"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-base.harness-server.1": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-base.harness-server.2": {
+  "passed": 21,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "runs the default folded provider with no summary model call and resumes the same Run after its compaction",
+      "why": "AssertionError: expected 170933 to be less than 107738"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-base.harness-server.3": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-base.harness-server.4": {
+  "passed": 20,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "runs the default folded provider with no summary model call and resumes the same Run after its compaction",
+      "why": "AssertionError: expected 170933 to be less than 107738"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "failed",
+    "passed": 4,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-base.harness-server.5": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-base.harness-server.6": {
+  "passed": 19,
+  "failed": 3,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "runs the default folded provider with no summary model call and resumes the same Run after its compaction",
+      "why": "AssertionError: expected 170933 to be less than 107738"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "failed",
+    "passed": 7,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the Agents tool on the release tree takes back the open dispatch of a session that is archived, and archives the session it dispatched with it",
+      "why": "AssertionError: expected 'completed' to be 'interrupted' // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "failed",
+    "passed": 4,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-base.harness-server.7": {
+  "passed": 20,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 7,
+    "failed_cases": [
+     {
+      "name": "the Agents tool on the release tree spawns an agent whose session is forked from the conversation as it was when the work was dispatched",
+      "why": "AssertionError: expected 6 to be 7 // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the schedule row on the release tree with a probe program registered by a row, a due minute after a restart becomes a Job that runs and succeeds, without any schedule call; omne reads the history, the Job, and starts one directly",
+      "why": "AssertionError: {\"result\":\"response\",\"outcome\":\"basis-unavailable\",\"body\":{},\"request\":{\"messageId\":\"7da548f0-fc8b-4e49-a9f0-70d8bfb22d85\",\"tenant\":\"{\\\"organization\\\":\\\"org_z69xbky0067f9bnndhgnfb9cbb\\\",\\\"account\\\":\\\"acc_g9w360zrvx2ptjkkcjenkmxe3g\\\"}\"}}"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-base.harness-server.8": {
+  "passed": 17,
+  "failed": 3,
+  "skipped": 2,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "failed",
+    "skipped": 2,
+    "why": "Hook timed out in 300000ms.\nIf this is a long-running hook, pass a timeout value as the last argument or configure it globally with \"hookTimeout\"."
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "failed",
+    "passed": 7,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the Agents tool on the release tree takes back the open dispatch of a session that is archived, and archives the session it dispatched with it",
+      "why": "AssertionError: expected 'completed' to be 'interrupted' // Object.is equality"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "passed": 3,
+    "failed_cases": [
+     {
+      "name": "a control ends a suspended Ask on the release tree cancel-run while the card waits: the card is closed as cancelled, the call settles interrupted, the entry goes, and a lost invalidation answer is recalled",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     },
+     {
+      "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-run.agent-host-local.1": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.2": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.3": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.4": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.5": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.6": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.7": {
+  "passed": 37,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 7,
+    "failed_cases": [
+     {
+      "name": "a loop execution that Session cancels ends cancelled without waking its decider again; the call its node waits for in the background is not stopped, and the result that comes after goes to the conversation",
+      "why": "AssertionError: expected -1 to be greater than 0"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.8": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.harness-server.1": {
+  "passed": 21,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the schedule row on the release tree with a probe program registered by a row, a due minute after a restart becomes a Job that runs and succeeds, without any schedule call; omne reads the history, the Job, and starts one directly",
+      "why": "AssertionError: expected { kind: 'lapse', …(8) } to match object { …(3) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-run.harness-server.2": {
+  "passed": 20,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 3,
+    "failed_cases": [
+     {
+      "name": "the release tree and the history search (C10, C11, C15) builds the index behind the logs once a session has talked, and keeps it at their heads",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "failed",
+    "passed": 4,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-run.harness-server.3": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-run.harness-server.4": {
+  "passed": 20,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "failed",
+    "failed": 2,
+    "passed": 3,
+    "failed_cases": [
+     {
+      "name": "a control ends a suspended Ask on the release tree cancel-run while the card waits: the card is closed as cancelled, the call settles interrupted, the entry goes, and a lost invalidation answer is recalled",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     },
+     {
+      "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-run.harness-server.5": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-run.harness-server.6": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-run.harness-server.7": {
+  "passed": 19,
+  "failed": 1,
+  "skipped": 2,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "failed",
+    "skipped": 2,
+    "why": "Hook timed out in 300000ms.\nIf this is a long-running hook, pass a timeout value as the last argument or configure it globally with \"hookTimeout\"."
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "failed",
+    "passed": 7,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the Agents tool on the release tree delegates work to a child session, returns its one report as the result of the call, and lists and shows the dispatch",
+      "why": "AssertionError: expected 'done Agents targets\\n{\"targets\":[{\"ag…' to match /\"session\":\"2b76ab7feec5b565a89c34c4f…/u"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2677-run.harness-server.8": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.agent-host-local.1": {
+  "passed": 37,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 7,
+    "failed_cases": [
+     {
+      "name": "a loop execution that Session cancels ends cancelled without waking its decider again; the call its node waits for in the background is not stopped, and the result that comes after goes to the conversation",
+      "why": "AssertionError: expected -1 to be greater than 0"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.2": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.3": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.4": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.5": {
+  "passed": 37,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 7,
+    "failed_cases": [
+     {
+      "name": "a loop execution that Session cancels ends cancelled without waking its decider again; the call its node waits for in the background is not stopped, and the result that comes after goes to the conversation",
+      "why": "AssertionError: expected -1 to be greater than 0"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.6": {
+  "passed": 37,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "failed",
+    "passed": 8,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "C2: a batch of two actions, each waiting on a person, loses its live drive after any commit judges, asks and sends each once in all and goes on from its record the same",
+      "why": "Error: the condition never held"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.7": {
+  "passed": 37,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "failed",
+    "passed": 8,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "C4: a loop execution that compacts loses its live drive after any commit compacts once in all, asks the model once more after it, and goes on from its record the same",
+      "why": "Error: the condition never held"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.agent-host-local.8": {
+  "passed": 38,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/call-life.spec.ts",
+    "status": "passed",
+    "passed": 6
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-cancel.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-live.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-early-result.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-finish-refusal.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678.harness-server.1": {
+  "passed": 21,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 3,
+    "failed_cases": [
+     {
+      "name": "the release tree and the history search (C10, C11, C15) builds the index behind the logs once a session has talked, and keeps it at their heads",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.harness-server.2": {
+  "passed": 21,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "failed",
+    "passed": 1,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the schedule row on the release tree with a probe program registered by a row, a due minute after a restart becomes a Job that runs and succeeds, without any schedule call; omne reads the history, the Job, and starts one directly",
+      "why": "AssertionError: {\"result\":\"response\",\"outcome\":\"basis-unavailable\",\"body\":{},\"request\":{\"messageId\":\"9ea7de62-dca8-41fc-b72a-c0a2ac8d4fa4\",\"tenant\":\"{\\\"organization\\\":\\\"org_2q9g57a9728yfjxms4xe1b1hrm\\\",\\\"account\\\":\\\"acc_npeyqcv7eenyc9r4dk5cq0sqzh\\\"}\"}}"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.harness-server.3": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.harness-server.4": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.harness-server.5": {
+  "passed": 20,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 3,
+    "failed_cases": [
+     {
+      "name": "the release tree and the history search (C10, C11, C15) builds the index behind the logs once a session has talked, and keeps it at their heads",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "failed",
+    "passed": 4,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+      "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+     }
+    ]
+   }
+  ]
+ },
+ "2678.harness-server.6": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.harness-server.7": {
+  "passed": 21,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "passed": 3,
+    "failed_cases": [
+     {
+      "name": "the release tree and the history search (C10, C11, C15) builds the index behind the logs once a session has talked, and keeps it at their heads",
+      "why": "AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ },
+ "2678.harness-server.8": {
+  "passed": 22,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/local/moved-install.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+    "status": "passed",
+    "passed": 4
+   },
+   {
+    "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+    "status": "passed",
+    "passed": 5
+   }
+  ]
+ }
+}

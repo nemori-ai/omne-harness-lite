@@ -1,0 +1,184 @@
+{
+ "2677-run.agent-host-local.slow.1": {
+  "passed": 26,
+  "failed": 2,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-first-fault.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-withdraw.spec.ts",
+    "status": "failed",
+    "passed": 14,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a loop execution whose closing disposition is withdraw, cancelled with a call out in the background a session that says nothing hands the call to custody at once, as before: no cause, no withdrawal (C303)",
+      "why": "AssertionError: expected [ { kind: 'issued', call: 2, …(1) } ] to match object [ { kind: 'cancelled' }, …(2) ]"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-tool-replay.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "answers saved to a Tool result pushed again for its settled execution, and keeps it out of the next Run",
+      "why": "Error: the condition never held"
+     }
+    ]
+   }
+  ]
+ },
+ "2677-run.agent-host-local.slow.2": {
+  "passed": 28,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-first-fault.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-withdraw.spec.ts",
+    "status": "passed",
+    "passed": 15
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-tool-replay.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2677-run.agent-host-local.slow.3": {
+  "passed": 28,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-first-fault.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-withdraw.spec.ts",
+    "status": "passed",
+    "passed": 15
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-tool-replay.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678-deploy.agent-host-local.slow.1": {
+  "passed": 27,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-first-fault.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-withdraw.spec.ts",
+    "status": "failed",
+    "passed": 14,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a loop execution whose closing disposition is withdraw, cancelled with a call out in the background a session that says nothing hands the call to custody at once, as before: no cause, no withdrawal (C303)",
+      "why": "AssertionError: expected [ { kind: 'issued', call: 2, …(1) } ] to match object [ { kind: 'cancelled' }, …(2) ]"
+     }
+    ]
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-tool-replay.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678-deploy.agent-host-local.slow.2": {
+  "passed": 28,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-first-fault.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-withdraw.spec.ts",
+    "status": "passed",
+    "passed": 15
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-tool-replay.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ },
+ "2678-deploy.agent-host-local.slow.3": {
+  "passed": 28,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-crash-matrix.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-first-fault.spec.ts",
+    "status": "passed",
+    "passed": 3
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/loop-withdraw.spec.ts",
+    "status": "passed",
+    "passed": 15
+   },
+   {
+    "file": "packages/agent/agent-host-local/tests/line-through/w2-tool-replay.spec.ts",
+    "status": "passed",
+    "passed": 1
+   }
+  ]
+ }
+}

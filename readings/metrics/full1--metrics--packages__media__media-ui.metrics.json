@@ -1,0 +1,313 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:32:20.138Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/media/media-ui/src/cordis.tsx",
+      "name": "createMediaUiModule.apply",
+      "namespace": "createMediaUiModule",
+      "startLine": 113,
+      "endLine": 219,
+      "cyclomatic": 13,
+      "cognitive": 6,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 182,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          201,
+          217
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "KindRow",
+      "namespace": "",
+      "startLine": 66,
+      "endLine": 104,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 6.288,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/model/converter-choices.ts",
+      "name": "choicesOf",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 56,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 0.875,
+      "coverageReason": null,
+      "crap": 6.0703,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/model/converter-choices.ts",
+      "name": "namesIn",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 32,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "ConverterChoices",
+      "namespace": "",
+      "startLine": 107,
+      "endLine": 147,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 4.128,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/model/converter-choices.ts",
+      "name": "kindOf",
+      "namespace": "",
+      "startLine": 22,
+      "endLine": 23,
+      "cyclomatic": 3,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "kindText",
+      "namespace": "",
+      "startLine": 61,
+      "endLine": 61,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/model/converter-choices.ts",
+      "name": "withName",
+      "namespace": "",
+      "startLine": 59,
+      "endLine": 71,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "officialText",
+      "namespace": "",
+      "startLine": 64,
+      "endLine": 64,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "idle.subscribe",
+      "namespace": "idle",
+      "startLine": 49,
+      "endLine": 49,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "idle.getSnapshot",
+      "namespace": "idle",
+      "startLine": 50,
+      "endLine": 50,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/media/media-ui/src/view/converter-choices.tsx",
+      "name": "idle.close",
+      "namespace": "idle",
+      "startLine": 51,
+      "endLine": 51,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": null,
+      "coverageReason": "范围内没有记录",
+      "crap": null,
+      "band": "无覆盖",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          147
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/media/media-ui/src/parts.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/media/media-ui/src/view/media-ui.css",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/media/media-ui/tests/converter-choices.spec.tsx",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/media/media-ui/tests/media-ui.spec.tsx",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 12,
+    "maxCyclomatic": 13,
+    "maxCognitive": 6,
+    "maxCrap": 182,
+    "coverageProvided": true,
+    "explain": [
+      "createMediaUiModule.apply"
+    ],
+    "overLineNotWorse": 0
+  }
+}

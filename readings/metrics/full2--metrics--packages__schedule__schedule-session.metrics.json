@@ -1,0 +1,1390 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:23:47.049Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.check",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 112,
+      "endLine": 127,
+      "cyclomatic": 9,
+      "cognitive": 9,
+      "coverage": 0.25,
+      "coverageReason": null,
+      "crap": 43.1719,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 7
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          113,
+          113
+        ],
+        [
+          115,
+          119
+        ],
+        [
+          124,
+          124
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "createNewSessionExecutor.check",
+      "namespace": "createNewSessionExecutor",
+      "startLine": 101,
+      "endLine": 116,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": 0.4,
+      "coverageReason": null,
+      "crap": 13.776,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          102,
+          102
+        ],
+        [
+          104,
+          108
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "createNewSessionExecutor.start",
+      "namespace": "createNewSessionExecutor",
+      "startLine": 118,
+      "endLine": 144,
+      "cyclomatic": 11,
+      "cognitive": 9,
+      "coverage": 0.7895,
+      "coverageReason": null,
+      "crap": 12.129,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 7
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          119,
+          119
+        ],
+        [
+          121,
+          122
+        ],
+        [
+          139,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "newSessionAcceptance",
+      "namespace": "",
+      "startLine": 64,
+      "endLine": 85,
+      "cyclomatic": 10,
+      "cognitive": 16,
+      "coverage": 0.4706,
+      "coverageReason": null,
+      "crap": 24.8382,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 16
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          64,
+          68
+        ],
+        [
+          78,
+          78
+        ],
+        [
+          81,
+          81
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "checkNewResources",
+      "namespace": "",
+      "startLine": 39,
+      "endLine": 61,
+      "cyclomatic": 7,
+      "cognitive": 8,
+      "coverage": 0.3333,
+      "coverageReason": null,
+      "crap": 21.5185,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 8
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          40,
+          40
+        ],
+        [
+          45,
+          45
+        ],
+        [
+          53,
+          54
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.start",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 129,
+      "endLine": 144,
+      "cyclomatic": 9,
+      "cognitive": 8,
+      "coverage": 0.625,
+      "coverageReason": null,
+      "crap": 13.2715,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 8
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          130,
+          130
+        ],
+        [
+          132,
+          134
+        ],
+        [
+          137,
+          140
+        ],
+        [
+          142,
+          142
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "existingSessionAcceptance",
+      "namespace": "",
+      "startLine": 53,
+      "endLine": 70,
+      "cyclomatic": 8,
+      "cognitive": 12,
+      "coverage": 0.7143,
+      "coverageReason": null,
+      "crap": 9.4927,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 12
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          54,
+          55
+        ],
+        [
+          57,
+          57
+        ],
+        [
+          63,
+          63
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "seen",
+      "namespace": "",
+      "startLine": 70,
+      "endLine": 84,
+      "cyclomatic": 8,
+      "cognitive": 8,
+      "coverage": 0.7143,
+      "coverageReason": null,
+      "crap": 9.4927,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 9
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          71,
+          72
+        ],
+        [
+          76,
+          77
+        ],
+        [
+          81,
+          83
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession.describe",
+      "namespace": "jobInSession",
+      "startLine": 141,
+      "endLine": 150,
+      "cyclomatic": 8,
+      "cognitive": 4,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 9,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 7
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          144,
+          149
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession.requestStop",
+      "namespace": "jobInSession",
+      "startLine": 121,
+      "endLine": 139,
+      "cyclomatic": 7,
+      "cognitive": 7,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 8.8148,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 8
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          125,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.begin",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 88,
+      "endLine": 102,
+      "cyclomatic": 8,
+      "cognitive": 8,
+      "coverage": 0.9286,
+      "coverageReason": null,
+      "crap": 8.0233,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 11
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          78,
+          93
+        ],
+        [
+          95,
+          95
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "acceptanceOf",
+      "namespace": "",
+      "startLine": 53,
+      "endLine": 66,
+      "cyclomatic": 8,
+      "cognitive": 12,
+      "coverage": 0.9286,
+      "coverageReason": null,
+      "crap": 8.0233,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 8
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          52,
+          65
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "carried",
+      "namespace": "",
+      "startLine": 38,
+      "endLine": 45,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          38,
+          39
+        ],
+        [
+          44,
+          44
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "blockOf",
+      "namespace": "",
+      "startLine": 48,
+      "endLine": 51,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.7143,
+      "coverageReason": null,
+      "crap": 5.5831,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          47,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.openedHere",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 79,
+      "endLine": 85,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 5.3906,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          78,
+          93
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.priorOf",
+      "namespace": "aimsOfJobs",
+      "startLine": 30,
+      "endLine": 36,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "writtenRefusal",
+      "namespace": "",
+      "startLine": 39,
+      "endLine": 50,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          37,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession.factsOf",
+      "namespace": "jobInSession",
+      "startLine": 88,
+      "endLine": 94,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          92,
+          93
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession.began",
+      "namespace": "jobInSession",
+      "startLine": 103,
+      "endLine": 108,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          103,
+          109
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "refusalOf",
+      "namespace": "",
+      "startLine": 33,
+      "endLine": 36,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          32,
+          36
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/identities.ts",
+      "name": "identitiesOf",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 38,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          35,
+          36
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession.aborted",
+      "namespace": "jobInSession",
+      "startLine": 96,
+      "endLine": 101,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 2
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          97,
+          99
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession.inspect",
+      "namespace": "jobInSession",
+      "startLine": 114,
+      "endLine": 119,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          115,
+          115
+        ],
+        [
+          117,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "refusalOf",
+      "namespace": "",
+      "startLine": 27,
+      "endLine": 30,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          26,
+          30
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "carried",
+      "namespace": "",
+      "startLine": 32,
+      "endLine": 37,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          32,
+          32
+        ],
+        [
+          35,
+          35
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.missing",
+      "namespace": "aimsOfJobs",
+      "startLine": 39,
+      "endLine": 43,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "withoutAims",
+      "namespace": "",
+      "startLine": 31,
+      "endLine": 35,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          31,
+          34
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.opened",
+      "namespace": "aimsOfJobs",
+      "startLine": 65,
+      "endLine": 75,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.describe",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 107,
+      "endLine": 110,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          108,
+          108
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.inspect",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 146,
+      "endLine": 150,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          147,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor.requestStop",
+      "namespace": "createExistingSessionExecutor",
+      "startLine": 152,
+      "endLine": 155,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          153,
+          153
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "createNewSessionExecutor.describe",
+      "namespace": "createNewSessionExecutor",
+      "startLine": 96,
+      "endLine": 99,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          97,
+          97
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "createNewSessionExecutor.inspect",
+      "namespace": "createNewSessionExecutor",
+      "startLine": 146,
+      "endLine": 150,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          147,
+          147
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "createNewSessionExecutor.requestStop",
+      "namespace": "createNewSessionExecutor",
+      "startLine": 152,
+      "endLine": 155,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          153,
+          153
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.asked",
+      "namespace": "aimsOfJobs",
+      "startLine": 25,
+      "endLine": 29,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs",
+      "namespace": "",
+      "startLine": 18,
+      "endLine": 77,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.at",
+      "namespace": "aimsOfJobs",
+      "startLine": 19,
+      "endLine": 24,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.check",
+      "namespace": "aimsOfJobs",
+      "startLine": 44,
+      "endLine": 48,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.find",
+      "namespace": "aimsOfJobs",
+      "startLine": 49,
+      "endLine": 49,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.set",
+      "namespace": "aimsOfJobs",
+      "startLine": 50,
+      "endLine": 58,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/aims.ts",
+      "name": "aimsOfJobs.stop",
+      "namespace": "aimsOfJobs",
+      "startLine": 59,
+      "endLine": 63,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/existing-session.ts",
+      "name": "createExistingSessionExecutor",
+      "namespace": "",
+      "startLine": 73,
+      "endLine": 157,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          74,
+          76
+        ],
+        [
+          78,
+          93
+        ],
+        [
+          95,
+          95
+        ],
+        [
+          105,
+          105
+        ],
+        [
+          108,
+          108
+        ],
+        [
+          113,
+          113
+        ],
+        [
+          115,
+          119
+        ],
+        [
+          124,
+          124
+        ],
+        [
+          130,
+          130
+        ],
+        [
+          132,
+          134
+        ],
+        [
+          137,
+          140
+        ],
+        [
+          142,
+          142
+        ],
+        [
+          147,
+          147
+        ],
+        [
+          153,
+          153
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/identities.ts",
+      "name": "aimOperationOf",
+      "namespace": "",
+      "startLine": 18,
+      "endLine": 18,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          17,
+          19
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "at",
+      "namespace": "",
+      "startLine": 29,
+      "endLine": 29,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          29,
+          30
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/job-in-session.ts",
+      "name": "jobInSession",
+      "namespace": "",
+      "startLine": 87,
+      "endLine": 158,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          87,
+          87
+        ],
+        [
+          92,
+          93
+        ],
+        [
+          97,
+          99
+        ],
+        [
+          103,
+          109
+        ],
+        [
+          113,
+          113
+        ],
+        [
+          115,
+          115
+        ],
+        [
+          117,
+          117
+        ],
+        [
+          125,
+          129
+        ],
+        [
+          144,
+          149
+        ],
+        [
+          152,
+          152
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/new-session.ts",
+      "name": "createNewSessionExecutor",
+      "namespace": "",
+      "startLine": 88,
+      "endLine": 157,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          89,
+          91
+        ],
+        [
+          94,
+          94
+        ],
+        [
+          97,
+          97
+        ],
+        [
+          102,
+          102
+        ],
+        [
+          104,
+          108
+        ],
+        [
+          119,
+          119
+        ],
+        [
+          121,
+          122
+        ],
+        [
+          139,
+          142
+        ],
+        [
+          147,
+          147
+        ],
+        [
+          153,
+          153
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/outcome.ts",
+      "name": "endOf",
+      "namespace": "",
+      "startLine": 6,
+      "endLine": 11,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          5,
+          11
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/schedule/schedule-session/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/index.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/schedule/schedule-session/src/ports.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/schedule/schedule-session/tests/aims.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/schedule/schedule-session/tests/public-entry.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/schedule/schedule-session/tests/world.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 47,
+    "maxCyclomatic": 11,
+    "maxCognitive": 16,
+    "maxCrap": 43.1719,
+    "coverageProvided": true,
+    "explain": [
+      "createExistingSessionExecutor.check",
+      "createNewSessionExecutor.check",
+      "createNewSessionExecutor.start"
+    ],
+    "overLineNotWorse": 3
+  }
+}

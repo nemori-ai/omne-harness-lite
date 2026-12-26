@@ -1,0 +1,60 @@
+结构读数 356c6a567 · 基线 5ec6ab51a · 快慢两层 · 圈复杂度与 CRAP 线 warn 10／alert 12
+范围：改动成员 46 个、改动函数 273 个；成员外改动 21 个文件，只量复杂度
+变差 13 个（逐条交代）；过线没变差 26 个；拿不准的基线 0 个
+! decode packages/agent/agent-contract/src/body-contract.ts:125 圈复杂度 13 CRAP 13.1
+! inheritProblem packages/agent/agent-contract/src/inheritance.ts:30 圈复杂度 11 CRAP 11.0
+! standingText packages/assets/assets-ui/src/view/asset-page.tsx:259 圈复杂度 8 CRAP 21.0
+另有 10 个变差，见各成员 JSON
+无断言用例 0 个；未覆盖的改动文件 387 个；覆盖率警告 0 条
+覆盖率那趟测试没通过：packages/agent/agent-host-local（slow 退出 1）、apps/harness-server（slow 退出 1）
+没有 test 脚本、CRAP 记无覆盖：成员外
+限制：依赖方向、环与新增边不在本读数，看 pnpm run lint:deps
+
+每成员读数 JSON（摘要在 ~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/summary.md）：
+- packages/agent/agent-access：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__agent__agent-access.metrics.json
+- packages/agent/agent-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__agent__agent-contract.metrics.json
+- packages/agent/agent-host-local：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__agent__agent-host-local.metrics.json
+- packages/agent/agent-protocol：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__agent__agent-protocol.metrics.json
+- packages/agent/agent-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__agent__agent-tools.metrics.json
+- packages/agent/agent-ui：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__agent__agent-ui.metrics.json
+- packages/assets/assets：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__assets__assets.metrics.json
+- packages/assets/assets-cordis-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__assets__assets-cordis-contract.metrics.json
+- packages/assets/assets-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__assets__assets-tools.metrics.json
+- packages/assets/assets-ui：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__assets__assets-ui.metrics.json
+- packages/assets/settings：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__assets__settings.metrics.json
+- packages/canvas/canvas-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__canvas__canvas-tools.metrics.json
+- packages/context/agent-context：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__context__agent-context.metrics.json
+- packages/dispatch/dispatch-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__dispatch__dispatch-tools.metrics.json
+- packages/drb/drb-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__drb__drb-tools.metrics.json
+- packages/execution/browser-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__execution__browser-tools.metrics.json
+- packages/goal/goal-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__goal__goal-contract.metrics.json
+- packages/goal/goal-local：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__goal__goal-local.metrics.json
+- packages/interface/interface-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__interface__interface-tools.metrics.json
+- packages/media/media-access：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__media__media-access.metrics.json
+- packages/media/media-adapters：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__media__media-adapters.metrics.json
+- packages/media/media-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__media__media-contract.metrics.json
+- packages/media/media-protocol：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__media__media-protocol.metrics.json
+- packages/media/media-ui：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__media__media-ui.metrics.json
+- packages/model/model-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__model__model-tools.metrics.json
+- packages/official-agents/official-agents：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__official-agents__official-agents.metrics.json
+- packages/plugin/plugin-host-local：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__plugin__plugin-host-local.metrics.json
+- packages/plugin/plugin-official：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__plugin__plugin-official.metrics.json
+- packages/plugin/plugin-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__plugin__plugin-tools.metrics.json
+- packages/plugin/plugin-ui：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__plugin__plugin-ui.metrics.json
+- packages/schedule/schedule-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__schedule__schedule-tools.metrics.json
+- packages/session/session-access：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__session__session-access.metrics.json
+- packages/session/session-adapters：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__session__session-adapters.metrics.json
+- packages/session/session-contract：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__session__session-contract.metrics.json
+- packages/session/session-protocol：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__session__session-protocol.metrics.json
+- packages/skills/skill-host-local：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__skills__skill-host-local.metrics.json
+- packages/tool/tool：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__tool__tool.metrics.json
+- packages/tool/tool-definitions：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__tool__tool-definitions.metrics.json
+- packages/usage/usage-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__usage__usage-tools.metrics.json
+- packages/workspace/workspace-tools：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/packages__workspace__workspace-tools.metrics.json
+- apps/cli：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/apps__cli.metrics.json
+- apps/desktop：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/apps__desktop.metrics.json
+- apps/harness-server：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/apps__harness-server.metrics.json
+- tools/product-checks：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/tools__product-checks.metrics.json
+- benchmarks：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/benchmarks.metrics.json
+- .meta_harness/optimization/goal/bench：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/.meta_harness__optimization__goal__bench.metrics.json
+- 成员外：~/PQW/omne-harness-lite/.worktrees/2678/tmp/2678/full1/metrics/成员外.metrics.json

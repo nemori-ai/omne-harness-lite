@@ -1,0 +1,153 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:33:23.162Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/plugin/plugin-ui/src/view/plugin-page.tsx",
+      "name": "PluginReading",
+      "namespace": "",
+      "startLine": 439,
+      "endLine": 584,
+      "cyclomatic": 32,
+      "cognitive": 29,
+      "coverage": 0.9643,
+      "coverageReason": null,
+      "crap": 32.0466,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 30,
+        "cognitive": 25
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          467,
+          468
+        ],
+        [
+          476,
+          477
+        ],
+        [
+          478,
+          478
+        ],
+        [
+          493,
+          519
+        ],
+        [
+          531,
+          531
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-ui/src/view/plugin-page.tsx",
+      "name": "PluginBody",
+      "namespace": "",
+      "startLine": 123,
+      "endLine": 202,
+      "cyclomatic": 26,
+      "cognitive": 27,
+      "coverage": 0.9375,
+      "coverageReason": null,
+      "crap": 26.165,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 25,
+        "cognitive": 26
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          173,
+          175
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-ui/src/view/plugin-page.tsx",
+      "name": "onEscape",
+      "namespace": "",
+      "startLine": 587,
+      "endLine": 592,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          586,
+          624
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-ui/src/view/plugin-page.tsx",
+      "name": "EnabledSwitch",
+      "namespace": "",
+      "startLine": 594,
+      "endLine": 623,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          586,
+          624
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/plugin/plugin-ui/src/view/plugin-port.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/plugin/plugin-ui/tests/plugin-page.spec.tsx",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-ui/tests/skin-page.spec.tsx",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 4,
+    "maxCyclomatic": 32,
+    "maxCognitive": 29,
+    "maxCrap": 32.0466,
+    "coverageProvided": true,
+    "explain": [
+      "PluginReading",
+      "PluginBody"
+    ],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:22:45.695Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [
+    "改动函数在报告里全部零命中，可能没跑到或报告过旧"
+  ],
+  "functions": [
+    {
+      "path": "packages/goal/goal-cordis-contract/src/cordis.ts",
+      "name": "GoalStandingService.constructor",
+      "namespace": "GoalStandingService",
+      "startLine": 55,
+      "endLine": 57,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          52,
+          62
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/goal/goal-cordis-contract/tests/public-entry.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 1,
+    "maxCognitive": 0,
+    "maxCrap": 2,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

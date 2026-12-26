@@ -1,0 +1,54 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:23:51.277Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/schedule/schedule-ui/src/model/jobs.ts",
+      "name": "blockedText",
+      "namespace": "",
+      "startLine": 116,
+      "endLine": 126,
+      "cyclomatic": 5,
+      "cognitive": 8,
+      "coverage": 0.125,
+      "coverageReason": null,
+      "crap": 21.748,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 6
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          119,
+          119
+        ]
+      ]
+    }
+  ],
+  "uncovered": [],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 5,
+    "maxCognitive": 8,
+    "maxCrap": 21.748,
+    "coverageProvided": true,
+    "explain": [
+      "blockedText"
+    ],
+    "overLineNotWorse": 0
+  }
+}

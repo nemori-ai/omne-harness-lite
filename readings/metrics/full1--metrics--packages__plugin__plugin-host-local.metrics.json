@@ -1,0 +1,146 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:32:46.430Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/plugin/plugin-host-local/src/category-effect.ts",
+      "name": "pluginEffect.placement.of",
+      "namespace": "pluginEffect.placement",
+      "startLine": 402,
+      "endLine": 429,
+      "cyclomatic": 14,
+      "cognitive": 10,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 14,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 13,
+        "cognitive": 9
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          411,
+          411
+        ],
+        [
+          420,
+          420
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-host-local/src/held.ts",
+      "name": "listedPlugins",
+      "namespace": "",
+      "startLine": 200,
+      "endLine": 224,
+      "cyclomatic": 7,
+      "cognitive": 9,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 7,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 9
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          209,
+          209
+        ],
+        [
+          218,
+          218
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-host-local/src/category-effect.ts",
+      "name": "sameLayer",
+      "namespace": "",
+      "startLine": 197,
+      "endLine": 203,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          199,
+          201
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-host-local/src/held.ts",
+      "name": "chosen",
+      "namespace": "",
+      "startLine": 118,
+      "endLine": 128,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          125,
+          127
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/plugin/plugin-host-local/tests/category-effect.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-host-local/tests/held.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 4,
+    "maxCyclomatic": 14,
+    "maxCognitive": 10,
+    "maxCrap": 14,
+    "coverageProvided": true,
+    "explain": [
+      "pluginEffect.placement.of"
+    ],
+    "overLineNotWorse": 0
+  }
+}

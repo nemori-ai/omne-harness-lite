@@ -1,0 +1,116 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:34.016Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/assets/assets-tools/src/commands.ts",
+      "name": "list",
+      "namespace": "",
+      "startLine": 114,
+      "endLine": 143,
+      "cyclomatic": 11,
+      "cognitive": 8,
+      "coverage": 0.6875,
+      "coverageReason": null,
+      "crap": 14.6926,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 11,
+        "cognitive": 8
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          130,
+          135
+        ],
+        [
+          139,
+          139
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets-tools/src/text.ts",
+      "name": "assetHead",
+      "namespace": "",
+      "startLine": 71,
+      "endLine": 84,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 0.5556,
+      "coverageReason": null,
+      "crap": 9.1605,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          77,
+          77
+        ]
+      ]
+    },
+    {
+      "path": "packages/assets/assets-tools/src/text.ts",
+      "name": "originText",
+      "namespace": "",
+      "startLine": 67,
+      "endLine": 68,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 2.0625,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          67,
+          69
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/assets/assets-tools/src/author.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/assets/assets-tools/tests/commands.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/assets/assets-tools/tests/declaration.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 3,
+    "maxCyclomatic": 11,
+    "maxCognitive": 8,
+    "maxCrap": 14.6926,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 1
+  }
+}

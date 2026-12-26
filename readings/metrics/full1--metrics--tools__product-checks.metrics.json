@@ -1,0 +1,240 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:37:58.729Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "tools/product-checks/src/rules/tool-text-stands-alone.ts",
+      "name": "violationsIn",
+      "namespace": "",
+      "startLine": 69,
+      "endLine": 86,
+      "cyclomatic": 10,
+      "cognitive": 10,
+      "coverage": 0.9091,
+      "coverageReason": null,
+      "crap": 10.0751,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          103
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/tool-text-stands-alone.ts",
+      "name": "ownTools",
+      "namespace": "",
+      "startLine": 58,
+      "endLine": 64,
+      "cyclomatic": 5,
+      "cognitive": 7,
+      "coverage": 0.9375,
+      "coverageReason": null,
+      "crap": 5.0061,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          103
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/tool-text-stands-alone.ts",
+      "name": "toolTextStandsAlone.check",
+      "namespace": "toolTextStandsAlone",
+      "startLine": 93,
+      "endLine": 102,
+      "cyclomatic": 5,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          103
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/extension-surface-no-concrete-names.ts",
+      "name": "collectMatches",
+      "namespace": "",
+      "startLine": 116,
+      "endLine": 130,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 7
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          123,
+          123
+        ],
+        [
+          125,
+          126
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/extension-surface-no-concrete-names.ts",
+      "name": "extensionSurfaceNoConcreteNames.check",
+      "namespace": "extensionSurfaceNoConcreteNames",
+      "startLine": 157,
+      "endLine": 163,
+      "cyclomatic": 3,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          160,
+          160
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/tool-text-stands-alone.ts",
+      "name": "releasedIn",
+      "namespace": "",
+      "startLine": 45,
+      "endLine": 56,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 2.0185,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          103
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/extension-surface-no-concrete-names.ts",
+      "name": "scanPrompt",
+      "namespace": "",
+      "startLine": 147,
+      "endLine": 150,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          147,
+          150
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/tool-text-stands-alone.ts",
+      "name": "blankComments",
+      "namespace": "",
+      "startLine": 66,
+      "endLine": 67,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          103
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "tools/product-checks/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "tools/product-checks/src/hygiene/documents.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "tools/product-checks/src/repository.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "tools/product-checks/tests/extension-surface-no-concrete-names.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "tools/product-checks/tests/hygiene-documents.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "tools/product-checks/tests/tool-text-stands-alone.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 8,
+    "maxCyclomatic": 10,
+    "maxCognitive": 10,
+    "maxCrap": 10.0751,
+    "coverageProvided": true,
+    "explain": [
+      "violationsIn"
+    ],
+    "overLineNotWorse": 0
+  }
+}

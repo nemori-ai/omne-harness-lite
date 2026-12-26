@@ -1,0 +1,267 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:30:20.118Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "officialPluginNamedOnce.check",
+      "namespace": "officialPluginNamedOnce",
+      "startLine": 101,
+      "endLine": 128,
+      "cyclomatic": 15,
+      "cognitive": 26,
+      "coverage": 0.9643,
+      "coverageReason": null,
+      "crap": 15.0102,
+      "band": "alert",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "ownedBy",
+      "namespace": "",
+      "startLine": 55,
+      "endLine": 75,
+      "cyclomatic": 11,
+      "cognitive": 15,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 11,
+      "band": "warn",
+      "baseline": null,
+      "trend": "new",
+      "worse": true,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "definitionOf",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 43,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 0.9286,
+      "coverageReason": null,
+      "crap": 6.0131,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "groupOf",
+      "namespace": "",
+      "startLine": 30,
+      "endLine": 33,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "unlistedInterface",
+      "namespace": "",
+      "startLine": 78,
+      "endLine": 88,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "writtenName",
+      "namespace": "",
+      "startLine": 91,
+      "endLine": 94,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "textOf",
+      "namespace": "",
+      "startLine": 50,
+      "endLine": 53,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 3.1406,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "fieldOf",
+      "namespace": "",
+      "startLine": 45,
+      "endLine": 48,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "ownedBy.brings",
+      "namespace": "ownedBy",
+      "startLine": 69,
+      "endLine": 69,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    },
+    {
+      "path": "tools/product-checks/src/rules/official-plugin-named-once.ts",
+      "name": "officialPluginNamedOnce.check.report",
+      "namespace": "officialPluginNamedOnce.check",
+      "startLine": 110,
+      "endLine": 111,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          129
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "tools/product-checks/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "tools/product-checks/src/repository.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "tools/product-checks/src/rules/outbound-effects-registered.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "tools/product-checks/tests/official-plugin-named-once.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 10,
+    "maxCyclomatic": 15,
+    "maxCognitive": 26,
+    "maxCrap": 15.0102,
+    "coverageProvided": true,
+    "explain": [
+      "officialPluginNamedOnce.check",
+      "ownedBy"
+    ],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:27.734Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/assets/assets-cordis-contract/src/cordis.ts",
+      "name": "AssetCategoriesService.bring",
+      "namespace": "AssetCategoriesService",
+      "startLine": 484,
+      "endLine": 501,
+      "cyclomatic": 3,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 5
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          487,
+          492
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/assets/assets-cordis-contract/api/assets-cordis-contract.api.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/assets/assets-cordis-contract/tests/brought.spec-d.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 3,
+    "maxCognitive": 5,
+    "maxCrap": 3,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

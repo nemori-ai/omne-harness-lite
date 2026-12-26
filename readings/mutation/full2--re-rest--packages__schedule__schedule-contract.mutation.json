@@ -1,0 +1,1 @@
+{"base": "31fe06324680172c91dae70382cf04085202804f", "head": "3fd4ff28758c623a997f4ccb5214edf795fe84fb", "summary": {"total": 0, "killed": 0, "survived": 0, "uncovered": 0, "notRun": 0, "planned": 0, "timedOut": 0, "carried": 0, "score": null, "valid": false, "invalidReason": "没有位点"}, "survivors": [], "runtimeErrors": [], "sites": []}

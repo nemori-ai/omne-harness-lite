@@ -1,0 +1,111 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:38:46.067Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "benchmarks/src/suites/cache-built.ts",
+      "name": "topologyOf",
+      "namespace": "",
+      "startLine": 146,
+      "endLine": 157,
+      "cyclomatic": 5,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          153,
+          153
+        ]
+      ]
+    },
+    {
+      "path": "benchmarks/src/suites/cache.ts",
+      "name": "agentMd",
+      "namespace": "",
+      "startLine": 791,
+      "endLine": 799,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          793,
+          793
+        ]
+      ]
+    },
+    {
+      "path": "benchmarks/src/suites/cache.ts",
+      "name": "scenariosOf",
+      "namespace": "",
+      "startLine": 877,
+      "endLine": 1233,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          942,
+          944
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "benchmarks/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "benchmarks/tests/cache.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 3,
+    "maxCyclomatic": 5,
+    "maxCognitive": 1,
+    "maxCrap": 5,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

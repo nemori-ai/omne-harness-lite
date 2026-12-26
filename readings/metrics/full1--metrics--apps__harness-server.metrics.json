@@ -1,0 +1,3045 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T19:36:55.991Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "apps/harness-server/src/rows/adoption-sources/sources.ts",
+      "name": "namedEntry",
+      "namespace": "",
+      "startLine": 423,
+      "endLine": 446,
+      "cyclomatic": 9,
+      "cognitive": 7,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 10.2656,
+      "band": "warn",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 6
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          431,
+          433
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/web-search/index.ts",
+      "name": "readSearchConfiguration",
+      "namespace": "",
+      "startLine": 41,
+      "endLine": 148,
+      "cyclomatic": 35,
+      "cognitive": 31,
+      "coverage": 0.8243,
+      "coverageReason": null,
+      "crap": 41.6416,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 35,
+        "cognitive": 31
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          113,
+          113
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-effect.ts",
+      "name": "heldThere",
+      "namespace": "",
+      "startLine": 57,
+      "endLine": 72,
+      "cyclomatic": 8,
+      "cognitive": 6,
+      "coverage": 0.4286,
+      "coverageReason": null,
+      "crap": 19.9417,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 7
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          68,
+          68
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-loops/catalog.ts",
+      "name": "heldLoops",
+      "namespace": "",
+      "startLine": 61,
+      "endLine": 84,
+      "cyclomatic": 9,
+      "cognitive": 14,
+      "coverage": 0.9167,
+      "coverageReason": null,
+      "crap": 9.0469,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 8,
+        "cognitive": 11
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          73,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/local/operator-defaults.ts",
+      "name": "externalRowInserts",
+      "namespace": "",
+      "startLine": 662,
+      "endLine": 674,
+      "cyclomatic": 9,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 9,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          667,
+          670
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.adopted",
+      "namespace": "createDefinitionReading",
+      "startLine": 126,
+      "endLine": 141,
+      "cyclomatic": 8,
+      "cognitive": 9,
+      "coverage": 0.875,
+      "coverageReason": null,
+      "crap": 8.125,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 5
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          127,
+          135
+        ],
+        [
+          140,
+          140
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.definitionReferences",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 137,
+      "endLine": 149,
+      "cyclomatic": 5,
+      "cognitive": 6,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 8.125,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 6
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          146,
+          146
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/served-definitions.ts",
+      "name": "readServed",
+      "namespace": "",
+      "startLine": 48,
+      "endLine": 76,
+      "cyclomatic": 6,
+      "cognitive": 6,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 7.3333,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 5
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          60,
+          69
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentAdoptionsImpl.resolve",
+      "namespace": "AgentAdoptionsImpl",
+      "startLine": 202,
+      "endLine": 229,
+      "cyclomatic": 7,
+      "cognitive": 6,
+      "coverage": 0.8571,
+      "coverageReason": null,
+      "crap": 7.1429,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          226,
+          227
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.named",
+      "namespace": "createDefinitionReading",
+      "startLine": 108,
+      "endLine": 125,
+      "cyclomatic": 7,
+      "cognitive": 6,
+      "coverage": 0.9167,
+      "coverageReason": null,
+      "crap": 7.0284,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 5
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          109,
+          112
+        ],
+        [
+          124,
+          124
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/plugin-tree.ts",
+      "name": "loadTree",
+      "namespace": "",
+      "startLine": 86,
+      "endLine": 104,
+      "cyclomatic": 7,
+      "cognitive": 6,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 7,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 5
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          96,
+          97
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.visibleTo",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 106,
+      "endLine": 119,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 0.875,
+      "coverageReason": null,
+      "crap": 6.0703,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 12
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          110,
+          116
+        ],
+        [
+          118,
+          118
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/adoption-sources/sources.ts",
+      "name": "creationMismatch",
+      "namespace": "",
+      "startLine": 102,
+      "endLine": 115,
+      "cyclomatic": 6,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          108,
+          109
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-access/index.ts",
+      "name": "agentDefinitionsOf.visible",
+      "namespace": "agentDefinitionsOf",
+      "startLine": 94,
+      "endLine": 112,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          106,
+          106
+        ],
+        [
+          108,
+          108
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/portrait.ts",
+      "name": "agentPortraitOf.factsOf",
+      "namespace": "agentPortraitOf",
+      "startLine": 135,
+      "endLine": 167,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          141,
+          141
+        ],
+        [
+          144,
+          146
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-access/index.ts",
+      "name": "pluginOf.newSessionDefaults",
+      "namespace": "pluginOf",
+      "startLine": 50,
+      "endLine": 55,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          50,
+          52
+        ],
+        [
+          54,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-access/index.ts",
+      "name": "definitionsOf",
+      "namespace": "",
+      "startLine": 230,
+      "endLine": 239,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          237,
+          237
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/official-definitions.ts",
+      "name": "createOfficialDefinitions",
+      "namespace": "",
+      "startLine": 19,
+      "endLine": 62,
+      "cyclomatic": 5,
+      "cognitive": 8,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 5.9259,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          62
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/official-definitions.ts",
+      "name": "createOfficialDefinitions.read",
+      "namespace": "createOfficialDefinitions",
+      "startLine": 27,
+      "endLine": 48,
+      "cyclomatic": 5,
+      "cognitive": 7,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 5.9259,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          62
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/plugin-host/held-ports.ts",
+      "name": "heldPluginPorts.body",
+      "namespace": "heldPluginPorts",
+      "startLine": 10,
+      "endLine": 15,
+      "cyclomatic": 5,
+      "cognitive": 2,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 5.9259,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 1
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          11,
+          12
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/adoption-sources/sources.ts",
+      "name": "initializationGuardOf",
+      "namespace": "",
+      "startLine": 240,
+      "endLine": 271,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 5.1157,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          254,
+          254
+        ],
+        [
+          266,
+          266
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.holds",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 99,
+      "endLine": 105,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 5.1157,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          98,
+          105
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-access/index.ts",
+      "name": "readOf",
+      "namespace": "",
+      "startLine": 52,
+      "endLine": 83,
+      "cyclomatic": 5,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          59,
+          60
+        ],
+        [
+          60,
+          61
+        ],
+        [
+          73,
+          74
+        ],
+        [
+          75,
+          75
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-effect.ts",
+      "name": "definitionEffectOf.factsOf",
+      "namespace": "definitionEffectOf",
+      "startLine": 100,
+      "endLine": 118,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.625,
+      "coverageReason": null,
+      "crap": 4.8438,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          105,
+          111
+        ],
+        [
+          117,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.officialNow",
+      "namespace": "createDefinitionReading",
+      "startLine": 56,
+      "endLine": 65,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 4.5926,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          55,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.heldBy",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 161,
+      "endLine": 170,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.7,
+      "coverageReason": null,
+      "crap": 4.432,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          164,
+          165
+        ],
+        [
+          167,
+          167
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/index.ts",
+      "name": "plugin.apply.brought",
+      "namespace": "plugin.apply",
+      "startLine": 36,
+      "endLine": 39,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 4.25,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          31,
+          46
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/tenant-assets/layers.ts",
+      "name": "officialAt",
+      "namespace": "",
+      "startLine": 96,
+      "endLine": 104,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 4.0741,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          96,
+          96
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/media-converters/index.ts",
+      "name": "ConverterDefinitions.constructor.choicesOf",
+      "namespace": "ConverterDefinitions.constructor",
+      "startLine": 34,
+      "endLine": 40,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 0.9,
+      "coverageReason": null,
+      "crap": 4.016,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          32,
+          41
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-effect.ts",
+      "name": "definitionEffectOf.official",
+      "namespace": "definitionEffectOf",
+      "startLine": 91,
+      "endLine": 99,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          90,
+          99
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/entry.ts",
+      "name": "startingModelOf",
+      "namespace": "",
+      "startLine": 55,
+      "endLine": 74,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.heldFound",
+      "namespace": "createDefinitionReading",
+      "startLine": 80,
+      "endLine": 94,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          80,
+          81
+        ],
+        [
+          93,
+          99
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.listingOf",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 121,
+      "endLine": 129,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 11,
+        "cognitive": 15
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          126,
+          128
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.unusableTo",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 131,
+      "endLine": 135,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 5
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          132,
+          133
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.loopStandingOf",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 151,
+      "endLine": 159,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          158,
+          158
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-effect.ts",
+      "name": "residentsOf",
+      "namespace": "",
+      "startLine": 75,
+      "endLine": 87,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 3.3333,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          81,
+          81
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/config-schema.ts",
+      "name": "distributionSchema",
+      "namespace": "",
+      "startLine": 77,
+      "endLine": 109,
+      "cyclomatic": 3,
+      "cognitive": 5,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 5
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          91,
+          92
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts",
+      "name": "mappedDefinitionFor",
+      "namespace": "",
+      "startLine": 143,
+      "endLine": 151,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          150,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts",
+      "name": "startableDefinitionFor",
+      "namespace": "",
+      "startLine": 154,
+      "endLine": 162,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          150,
+          161
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/entry.ts",
+      "name": "residentReferencesOf",
+      "namespace": "",
+      "startLine": 35,
+      "endLine": 40,
+      "cyclomatic": 3,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/entry.ts",
+      "name": "definitionEntry",
+      "namespace": "",
+      "startLine": 77,
+      "endLine": 94,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.found",
+      "namespace": "createDefinitionReading",
+      "startLine": 66,
+      "endLine": 78,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          55,
+          78
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/index.ts",
+      "name": "plugin.apply.readable",
+      "namespace": "plugin.apply",
+      "startLine": 32,
+      "endLine": 35,
+      "cyclomatic": 3,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          31,
+          46
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.brought",
+      "namespace": "createDefinitionReading",
+      "startLine": 104,
+      "endLine": 107,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          103,
+          107
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 25,
+      "endLine": 47,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          25,
+          25
+        ],
+        [
+          31,
+          46
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/goal-session/calls.ts",
+      "name": "sessionCallsOf.drives",
+      "namespace": "sessionCallsOf",
+      "startLine": 126,
+      "endLine": 130,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          128,
+          128
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/media-converters/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 60,
+      "endLine": 66,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          64,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/assets/official-packages.ts",
+      "name": "officialPackages",
+      "namespace": "",
+      "startLine": 19,
+      "endLine": 36,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-mappings.ts",
+      "name": "mappedOf",
+      "namespace": "",
+      "startLine": 130,
+      "endLine": 140,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          130,
+          130
+        ],
+        [
+          134,
+          135
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/entry.ts",
+      "name": "writtenDefinitionOf",
+      "namespace": "",
+      "startLine": 43,
+      "endLine": 50,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.broughtIn",
+      "namespace": "createDefinitionReading",
+      "startLine": 97,
+      "endLine": 100,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          93,
+          99
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/served-definitions.ts",
+      "name": "directoryServed.keep",
+      "namespace": "directoryServed",
+      "startLine": 82,
+      "endLine": 88,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          82,
+          82
+        ],
+        [
+          84,
+          86
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/goal/index.ts",
+      "name": "goalRowWith.body",
+      "namespace": "goalRowWith",
+      "startLine": 90,
+      "endLine": 186,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          170,
+          175
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-access/index.ts",
+      "name": "sessionAccessRowWith.defaultDefinition",
+      "namespace": "sessionAccessRowWith",
+      "startLine": 269,
+      "endLine": 269,
+      "cyclomatic": 2,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          269,
+          269
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 73,
+      "endLine": 130,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          87,
+          87
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-conditions/index.ts",
+      "name": "defaultModesOf",
+      "namespace": "",
+      "startLine": 21,
+      "endLine": 49,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 5
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          20,
+          21
+        ],
+        [
+          22,
+          22
+        ],
+        [
+          25,
+          25
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/assets/official-holdings.ts",
+      "name": "officialItem",
+      "namespace": "",
+      "startLine": 38,
+      "endLine": 44,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          42,
+          43
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/assets/official-packages.ts",
+      "name": "bringOfficialPackages",
+      "namespace": "",
+      "startLine": 39,
+      "endLine": 49,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          49
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins.ts",
+      "name": "OFFICIAL_PLUGINS.official-agents.load",
+      "namespace": "OFFICIAL_PLUGINS.official-agents",
+      "startLine": 14,
+      "endLine": 14,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          44
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/official-plugins.ts",
+      "name": "officialRow",
+      "namespace": "",
+      "startLine": 20,
+      "endLine": 29,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          44
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/adoption-sources/sources.ts",
+      "name": "planOf",
+      "namespace": "",
+      "startLine": 213,
+      "endLine": 223,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          213,
+          214
+        ],
+        [
+          216,
+          222
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/adoption-sources/sources.ts",
+      "name": "requirementsOf",
+      "namespace": "",
+      "startLine": 225,
+      "endLine": 238,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 4
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          225,
+          225
+        ],
+        [
+          227,
+          237
+        ],
+        [
+          238,
+          239
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/definition-effect.ts",
+      "name": "definitionEffectOf",
+      "namespace": "",
+      "startLine": 90,
+      "endLine": 158,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          90,
+          99
+        ],
+        [
+          105,
+          111
+        ],
+        [
+          117,
+          117
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading",
+      "namespace": "",
+      "startLine": 54,
+      "endLine": 143,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          53,
+          54
+        ],
+        [
+          55,
+          78
+        ],
+        [
+          80,
+          81
+        ],
+        [
+          93,
+          99
+        ],
+        [
+          103,
+          107
+        ],
+        [
+          109,
+          112
+        ],
+        [
+          124,
+          124
+        ],
+        [
+          127,
+          135
+        ],
+        [
+          140,
+          140
+        ],
+        [
+          143,
+          144
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/held-definitions.ts",
+      "name": "createDefinitionReading.modesFor",
+      "namespace": "createDefinitionReading",
+      "startLine": 103,
+      "endLine": 103,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          103,
+          107
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/portrait.ts",
+      "name": "agentPortraitOf.factsOf.held",
+      "namespace": "agentPortraitOf.factsOf",
+      "startLine": 141,
+      "endLine": 144,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          141,
+          141
+        ],
+        [
+          144,
+          146
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "standsFor",
+      "namespace": "",
+      "startLine": 60,
+      "endLine": 63,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          59,
+          64
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentDefinitionCatalogImpl.constructor",
+      "namespace": "AgentDefinitionCatalogImpl",
+      "startLine": 92,
+      "endLine": 97,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          92,
+          92
+        ],
+        [
+          94,
+          94
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "DefinitionMappingsImpl.constructor",
+      "namespace": "DefinitionMappingsImpl",
+      "startLine": 180,
+      "endLine": 188,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          180,
+          180
+        ],
+        [
+          182,
+          184
+        ],
+        [
+          188,
+          189
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/services.ts",
+      "name": "AgentAdoptionsImpl.constructor",
+      "namespace": "AgentAdoptionsImpl",
+      "startLine": 197,
+      "endLine": 200,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          197,
+          197
+        ],
+        [
+          198,
+          199
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-loops/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 35,
+      "endLine": 40,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          37,
+          37
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/media-converters/index.ts",
+      "name": "ConverterDefinitions.constructor",
+      "namespace": "ConverterDefinitions",
+      "startLine": 29,
+      "endLine": 42,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          32,
+          41
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/plugin-host/held-ports.ts",
+      "name": "heldPluginPorts",
+      "namespace": "",
+      "startLine": 6,
+      "endLine": 16,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          7,
+          7
+        ],
+        [
+          11,
+          12
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-access/index.ts",
+      "name": "pluginOf",
+      "namespace": "",
+      "startLine": 44,
+      "endLine": 57,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          44,
+          44
+        ],
+        [
+          50,
+          52
+        ],
+        [
+          54,
+          55
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/schedule-access/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 72,
+      "endLine": 72,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          72,
+          72
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-conditions/index.ts",
+      "name": "plugin.apply",
+      "namespace": "plugin",
+      "startLine": 62,
+      "endLine": 68,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          65,
+          65
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-provider/faces.ts",
+      "name": "snapshotOf",
+      "namespace": "",
+      "startLine": 152,
+      "endLine": 184,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          164,
+          164
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/skills/official-skills.ts",
+      "name": "officialSkills",
+      "namespace": "",
+      "startLine": 14,
+      "endLine": 16,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 2
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          14,
+          16
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/skills/official-skills.ts",
+      "name": "bringOfficialSkills",
+      "namespace": "",
+      "startLine": 19,
+      "endLine": 29,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          19,
+          19
+        ],
+        [
+          22,
+          29
+        ]
+      ]
+    },
+    {
+      "path": "apps/harness-server/src/rows/skills/official-skills.ts",
+      "name": "officialSkillPorts",
+      "namespace": "",
+      "startLine": 32,
+      "endLine": 44,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          33,
+          33
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "apps/harness-server/SPEC.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/config/serve.distribution.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/config/tool-release.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/src/assets/converters.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/entry/session-interaction.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/entry/tool-requests.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/eval/goal.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/release-plugins.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/adoption-sources/residents.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/agent-adoptions/config.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/goal/examining-block.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/plugin-access/held-source.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/session-ad03/closed-commands.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/skills/portrait.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/rows/tool-hitl/person-standing.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "apps/harness-server/src/s0/aa-rows.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/tests/assembly/context-definitions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/assembly/model-result-receivers.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/assembly/official-agents.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/assets/converters.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/assets/official-holdings.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/e2e-identity/flow.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/command-conditions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/fixtures/program-signatures.txt",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/resident-bytes.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/session-modes-installation.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/entry/tool-requests.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/eval/eval-process.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/eval/goal-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/eval/rows.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/governance/tenant-settings-support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/lab-daemon.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/placement-gaps/a-support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/placement-gaps/b-support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/placement-gaps/e-support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/placement-gaps/f-gaps.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/lab/quiet.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/live-matrix/journey.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/local/daemon-workers.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/local/operator-defaults.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/local/serve-local.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/r9/arrival.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/r9/flow.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/row-swaps.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoption-sources/create-residents.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoption-sources/resident-endpoints.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoption-sources/resident-entries-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoption-sources/resident-entries.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoption-sources/resident-skills.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/adoptions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/definition-catalog.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/definition-mappings.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/definitions.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/held-definitions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/initialization-guard.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/released.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/run-adoption.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/served-definitions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/adoptions/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-access/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/adopt-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/agent-node-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/agent-node-spawn-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/cancel-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/code-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/live-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/live-walk-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/named-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/official-walk-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/publish-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/read-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/run-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/select-node-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/select-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/structured-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/tool-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/agent-loops/walk-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/asset-categories/every-category-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/asset-categories/official-names-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/asset-categories/short-body-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/assets-access/asset-portraits.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/assets-access/assets.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/authorization/release-card-flow.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/authorization/release-system-part.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/browser-access/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/calendar-access/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch-session/default-models.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-loop.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-messages.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-models.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-said.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-workflow-definition.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/dispatch/release-workflow.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-notification/tree.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-resources/dispatch-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-resources/mail-tree.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-resources/schedule-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-session/archive-tree.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-session/drb-tool-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-session/handoff-fate-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/drb-session/reach-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/external-rows/public-gaps.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/external-rows/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal-session/examiner-calls.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release-active-unattended.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/goal/release-examine.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/governance/agent-permission-bound.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/governance/permission-basis-read.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/governance/tenant-independent-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live-access/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/hangup-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/intake-port-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/intake-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/leg-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/plugin-before-open-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/plugin-source-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/points-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/live/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-converters/named.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-converters/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-intake/snapshot-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/file-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/heard-audio-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/reads-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/switch-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/tool-sounds-over-limit-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-model-source/voice-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/media-tool-store/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/model-request-interfaces-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/audio-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/avatar-inputs-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/calls-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/fal-upload-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/generate-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/generate-stop-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/image-inputs-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/queue-restart-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/restart-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/song-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/video-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/models/video-restart-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/official-agents-entries-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/official-agents-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-access/held-source.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-host/held-ports.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-host/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-notification/standing.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-server/c16-members-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-server/floor-process.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-server/recent-failures-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-server/skills-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/plugin-storage/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/release-compaction-handoff.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-notification/handoff-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/creation.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/parity-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/schedule-session/results-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/screen-tool/release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/server-entry/release-hitl.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-access/release-reasoning-effort.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-access/workspace-changes-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-ad10/index.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-conditions/default-modes.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-conditions/starting-model-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-diagnostics/flow.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-diagnostics/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-provider/create-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/session-storage/release-run-start.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/skills/official-skills.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/slash-command-access/official.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/storage/release-bytes.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/storage/release-depth.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/switch-workspace-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/telemetry/measure.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tenant-assets/drb-layer-order-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tenant-assets/held-on-the-registry.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tenant-assets/registry-sources.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/browser-keeping.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/extensions-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/extensions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/schedules-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/skin-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-bindings/usage-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-hitl/release-unattended.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-runtime/composition.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-runtime/release-tool-delivery.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-runtime/web-delivery.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/tool-runtime/web-settings-e2e.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/two-mib-reply-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/web-search/released-destination.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/working-directory-tools-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/workspace-guidance-failure.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/workspace-guidance-native-prefix-permissions.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/rows/workspace-skills-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/adoption-note-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-definition-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-dispatch-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-many-references-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-resident-endpoint-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-resident-skill-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-resident-tool-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/agent-session-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/effect-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/noter.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/official-names-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/resident-endpoint-later-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/resident-rejudge-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/resident-skill-later-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/skill-catalog-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/support.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/tenants-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/tool-use-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/self-extension/workspace-layer-release.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/serve-process.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/serve-support.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/serve.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/skills/skills-session.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/lab-placement.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/planned-model.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/release-plugins.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/release-tree.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/system-part.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/test-agents.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "apps/harness-server/tests/support/workspace-guidance.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 80,
+    "maxCyclomatic": 35,
+    "maxCognitive": 31,
+    "maxCrap": 41.6416,
+    "coverageProvided": true,
+    "explain": [
+      "namedEntry"
+    ],
+    "overLineNotWorse": 2
+  }
+}

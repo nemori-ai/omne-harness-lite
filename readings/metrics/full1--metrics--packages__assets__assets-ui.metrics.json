@@ -1,0 +1,59 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:52.237Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/assets/assets-ui/src/view/asset-page.tsx",
+      "name": "standingText",
+      "namespace": "",
+      "startLine": 259,
+      "endLine": 271,
+      "cyclomatic": 8,
+      "cognitive": 8,
+      "coverage": 0.4118,
+      "coverageReason": null,
+      "crap": 21.0267,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 6
+      },
+      "trend": "up",
+      "worse": true,
+      "changedLines": [
+        [
+          264,
+          264
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/assets/assets-ui/tests/asset-list.spec.tsx",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 8,
+    "maxCognitive": 8,
+    "maxCrap": 21.0267,
+    "coverageProvided": true,
+    "explain": [
+      "standingText"
+    ],
+    "overLineNotWorse": 0
+  }
+}

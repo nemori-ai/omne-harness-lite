@@ -1,0 +1,173 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:33:05.270Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/plugin/plugin-tools/src/commands.ts",
+      "name": "find",
+      "namespace": "",
+      "startLine": 129,
+      "endLine": 197,
+      "cyclomatic": 23,
+      "cognitive": 48,
+      "coverage": 0.871,
+      "coverageReason": null,
+      "crap": 24.1365,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 23,
+        "cognitive": 48
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          146,
+          151
+        ],
+        [
+          159,
+          159
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-tools/src/exemplars.ts",
+      "name": "exemplarsUsingPoint",
+      "namespace": "",
+      "startLine": 72,
+      "endLine": 91,
+      "cyclomatic": 4,
+      "cognitive": 4,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 4
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          78,
+          78
+        ],
+        [
+          88,
+          88
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-tools/src/exemplars.ts",
+      "name": "exemplarShown",
+      "namespace": "",
+      "startLine": 106,
+      "endLine": 115,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 3,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          113,
+          113
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-tools/src/rules.ts",
+      "name": "categoryExample",
+      "namespace": "",
+      "startLine": 133,
+      "endLine": 139,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          137,
+          137
+        ]
+      ]
+    },
+    {
+      "path": "packages/plugin/plugin-tools/src/exemplars.ts",
+      "name": "exemplarsUsingPort",
+      "namespace": "",
+      "startLine": 93,
+      "endLine": 104,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          101,
+          101
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/plugin/plugin-tools/src/author.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/plugin/plugin-tools/tests/declaration.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/plugin/plugin-tools/tests/rules.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 5,
+    "maxCyclomatic": 23,
+    "maxCognitive": 48,
+    "maxCrap": 24.1365,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 1
+  }
+}

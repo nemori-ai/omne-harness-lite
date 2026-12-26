@@ -1,0 +1,78 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:32:35.952Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/official-agents/official-agents/src/cordis.ts",
+      "name": "definition",
+      "namespace": "",
+      "startLine": 5,
+      "endLine": 10,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          1,
+          18
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/official-agents/official-agents/agents/coding/AGENT.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/official-agents/agents/general-purpose/AGENT.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/official-agents/package.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/official-agents/tests/official-agents.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/official-agents/official-agents/tsconfig.build.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/official-agents/tsconfig.test.json",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/official-agents/official-agents/vitest.config.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 1,
+    "maxCognitive": 0,
+    "maxCrap": 1,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

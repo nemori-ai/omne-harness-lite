@@ -1,0 +1,387 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:23:45.950Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "entryOf",
+      "namespace": "",
+      "startLine": 268,
+      "endLine": 277,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          268,
+          278
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.item.check",
+      "namespace": "putAims.item",
+      "startLine": 459,
+      "endLine": 459,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.item.find",
+      "namespace": "putAims.item",
+      "startLine": 460,
+      "endLine": 460,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.item.opened",
+      "namespace": "putAims.item",
+      "startLine": 461,
+      "endLine": 461,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.item.set",
+      "namespace": "putAims.item",
+      "startLine": 462,
+      "endLine": 462,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "DeploymentPoint.putItem.placed",
+      "namespace": "DeploymentPoint.putItem",
+      "startLine": 289,
+      "endLine": 289,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          289,
+          289
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "fn",
+      "namespace": "",
+      "startLine": 397,
+      "endLine": 405,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims",
+      "namespace": "",
+      "startLine": 450,
+      "endLine": 469,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.kept",
+      "namespace": "putAims",
+      "startLine": 452,
+      "endLine": 457,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.kept.over",
+      "namespace": "putAims.kept",
+      "startLine": 454,
+      "endLine": 454,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.item.stop",
+      "namespace": "putAims.item",
+      "startLine": 463,
+      "endLine": 463,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.drain",
+      "namespace": "putAims",
+      "startLine": 465,
+      "endLine": 465,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "putAims.put",
+      "namespace": "putAims",
+      "startLine": 467,
+      "endLine": 467,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "ScheduleAimsService.constructor",
+      "namespace": "ScheduleAimsService",
+      "startLine": 477,
+      "endLine": 479,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "ScheduleAimsService.register",
+      "namespace": "ScheduleAimsService",
+      "startLine": 481,
+      "endLine": 483,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    },
+    {
+      "path": "packages/schedule/schedule-cordis-contract/src/cordis.ts",
+      "name": "ScheduleAimsService.get",
+      "namespace": "ScheduleAimsService",
+      "startLine": 485,
+      "endLine": 487,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          397,
+          490
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/schedule/schedule-cordis-contract/tests/points.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 16,
+    "maxCyclomatic": 2,
+    "maxCognitive": 1,
+    "maxCrap": 2,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

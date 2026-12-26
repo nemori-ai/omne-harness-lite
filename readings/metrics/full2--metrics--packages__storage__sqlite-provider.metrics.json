@@ -1,0 +1,61 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:24:18.130Z",
+  "base": "31fe06324680172c91dae70382cf04085202804f",
+  "baseGiven": "31fe06324680172c91dae70382cf04085202804f",
+  "head": "d59d24ceef91ca960eb8fdaed52fc55c79fbeb42",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/storage/sqlite-provider/src/worker/migrate.ts",
+      "name": "markerFault",
+      "namespace": "",
+      "startLine": 42,
+      "endLine": 59,
+      "cyclomatic": 6,
+      "cognitive": 8,
+      "coverage": 0.9,
+      "coverageReason": null,
+      "crap": 6.036,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 6
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          43,
+          46
+        ],
+        [
+          53,
+          53
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/storage/sqlite-provider/tests/domain.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 1,
+    "maxCyclomatic": 6,
+    "maxCognitive": 8,
+    "maxCrap": 6.036,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,558 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:36:27.192Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/tool/tool-definitions/src/web-failures.ts",
+      "name": "webFailure",
+      "namespace": "",
+      "startLine": 23,
+      "endLine": 111,
+      "cyclomatic": 25,
+      "cognitive": 9,
+      "coverage": 0.9333,
+      "coverageReason": null,
+      "crap": 25.1852,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 25,
+        "cognitive": 9
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          96,
+          96
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/files-publish.ts",
+      "name": "publishFile",
+      "namespace": "",
+      "startLine": 41,
+      "endLine": 130,
+      "cyclomatic": 12,
+      "cognitive": 11,
+      "coverage": 0.625,
+      "coverageReason": null,
+      "crap": 19.5938,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 12,
+        "cognitive": 11
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          67,
+          70
+        ],
+        [
+          74,
+          74
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/skills.ts",
+      "name": "skillsFailure",
+      "namespace": "",
+      "startLine": 62,
+      "endLine": 104,
+      "cyclomatic": 13,
+      "cognitive": 7,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 13,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 13,
+        "cognitive": 7
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          82,
+          82
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/shell-failures.ts",
+      "name": "terminalFailure",
+      "namespace": "",
+      "startLine": 61,
+      "endLine": 100,
+      "cyclomatic": 10,
+      "cognitive": 3,
+      "coverage": 0.8462,
+      "coverageReason": null,
+      "crap": 10.3641,
+      "band": "warn",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          95,
+          95
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/files.ts",
+      "name": "readPage",
+      "namespace": "",
+      "startLine": 215,
+      "endLine": 252,
+      "cyclomatic": 9,
+      "cognitive": 9,
+      "coverage": 0.8333,
+      "coverageReason": null,
+      "crap": 9.375,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 9
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          239,
+          239
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/shell-failures.ts",
+      "name": "commandFailure",
+      "namespace": "",
+      "startLine": 19,
+      "endLine": 47,
+      "cyclomatic": 9,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 9,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          42,
+          42
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/web.ts",
+      "name": "createWebAuthor",
+      "namespace": "",
+      "startLine": 228,
+      "endLine": 289,
+      "cyclomatic": 7,
+      "cognitive": 9,
+      "coverage": 0.7,
+      "coverageReason": null,
+      "crap": 8.323,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 9
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          271,
+          271
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/background-calls.ts",
+      "name": "createBackgroundCallsAuthor",
+      "namespace": "",
+      "startLine": 381,
+      "endLine": 427,
+      "cyclomatic": 5,
+      "cognitive": 5,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 8.125,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 5
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          408,
+          408
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/skills.ts",
+      "name": "createSkillsAuthor",
+      "namespace": "",
+      "startLine": 271,
+      "endLine": 329,
+      "cyclomatic": 6,
+      "cognitive": 7,
+      "coverage": 0.625,
+      "coverageReason": null,
+      "crap": 7.8984,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 6,
+        "cognitive": 7
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          310,
+          310
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/code.ts",
+      "name": "hint",
+      "namespace": "",
+      "startLine": 184,
+      "endLine": 190,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          186,
+          186
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/tools-protocol.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 208,
+      "cyclomatic": 4,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 4,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          58,
+          58
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/files-open.ts",
+      "name": "wholeFile",
+      "namespace": "",
+      "startLine": 175,
+      "endLine": 186,
+      "cyclomatic": 3,
+      "cognitive": 2,
+      "coverage": 0.6667,
+      "coverageReason": null,
+      "crap": 3.3333,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 3,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          183,
+          183
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/web.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 300,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 0.5,
+      "coverageReason": null,
+      "crap": 2.5,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          159,
+          159
+        ],
+        [
+          271,
+          271
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/commands.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 533,
+      "cyclomatic": 2,
+      "cognitive": 2,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 2
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          417,
+          417
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/files.ts",
+      "name": "createFilesAuthor",
+      "namespace": "",
+      "startLine": 49,
+      "endLine": 92,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          70,
+          70
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/media-failures.ts",
+      "name": "pictureFailure",
+      "namespace": "",
+      "startLine": 61,
+      "endLine": 78,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          65,
+          65
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/shell.ts",
+      "name": "createShellAuthor",
+      "namespace": "",
+      "startLine": 83,
+      "endLine": 105,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          95,
+          95
+        ],
+        [
+          99,
+          99
+        ]
+      ]
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/code.ts",
+      "name": "exceeded",
+      "namespace": "",
+      "startLine": 192,
+      "endLine": 199,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          195,
+          195
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/tool/tool-definitions/src/files-edits.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/files-failures.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/skills-protocol.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/tool/tool-definitions/src/tools.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/code.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-behavior.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-failures.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-open-media.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-open.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-publish-pages.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-publish.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/files-save.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/public-entry.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/screen.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/skills.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/told-failures.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/tool/tool-definitions/tests/web.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 18,
+    "maxCyclomatic": 25,
+    "maxCognitive": 11,
+    "maxCrap": 25.1852,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 4
+  }
+}

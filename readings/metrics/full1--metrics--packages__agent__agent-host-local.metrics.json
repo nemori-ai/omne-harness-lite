@@ -1,0 +1,83 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:30:00.065Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/agent/agent-host-local/src/portrait.ts",
+      "name": "recipe",
+      "namespace": "",
+      "startLine": 101,
+      "endLine": 130,
+      "cyclomatic": 7,
+      "cognitive": 5,
+      "coverage": 0.75,
+      "coverageReason": null,
+      "crap": 7.7656,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 4,
+        "cognitive": 3
+      },
+      "trend": "up",
+      "worse": false,
+      "changedLines": [
+        [
+          102,
+          103
+        ],
+        [
+          119,
+          122
+        ]
+      ]
+    },
+    {
+      "path": "packages/agent/agent-host-local/src/portrait.ts",
+      "name": "inherited",
+      "namespace": "",
+      "startLine": 96,
+      "endLine": 99,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 0,
+      "coverageReason": null,
+      "crap": 6,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          94,
+          100
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/agent/agent-host-local/tests/portrait.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 7,
+    "maxCognitive": 5,
+    "maxCrap": 7.7656,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

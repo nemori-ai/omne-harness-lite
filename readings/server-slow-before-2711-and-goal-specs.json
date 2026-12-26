@@ -1,0 +1,111 @@
+{
+ "2677-base": {
+  "passed": 40,
+  "failed": 5,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/official-layer-reach.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：租户与 agent 够不着官方层装着什么（C13、AS-10、HS-58） 以租户的登录调每一个开放的操作、以 agent 的身份调每一个工具的每一条命令：官方的每一行还是原来那一代",
+      "why": "Error: connect ECONNRESET 127.0.0.1:54300"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/swap-groups-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：每组真换一行（C504） 订阅、带句柄、受信键与 plugin-server 各换一次：照重跑换上，服务不停，实际重跑的等于预演",
+      "why": "AssertionError: notification: expected { kind: 'result', …(3) } to match object { outcome: 'swapped', …(1) }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/matrix/matrix-d.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "the interruption-and-return matrix, block D: every protocol cell ends as its expectation says",
+      "why": "AssertionError: expected [ { id: 'D-2', …(3) } ] to deeply equal []"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/two-mib-reply-release.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "passed": 12
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/c-gaps.spec.ts",
+    "status": "passed",
+    "passed": 7
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/e-gaps.spec.ts",
+    "status": "passed",
+    "passed": 8
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/f-gaps.spec.ts",
+    "status": "passed",
+    "passed": 9
+   },
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/workspace-files.spec.ts",
+    "status": "passed",
+    "passed": 2
+   },
+   {
+    "file": "apps/harness-server/tests/rows/agent-host/swap-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "发行树：一轮在跑时换 agent-host（C17） 一个工具调用在等时换：这一轮接手一次之后跑到结束；那个命令只跑了一次；依赖它的行没有重跑；起不来的一版被拒",
+      "why": "AssertionError: expected { kind: 'result', …(3) } to match object { outcome: 'swapped' }"
+     }
+    ]
+   },
+   {
+    "file": "apps/harness-server/tests/rows/models/background-release.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a Models question in the background, on the release tree (C5, C6, C7) goes there as the agent asks, as a person does, for a new message and by the wait the tenant set, and comes back once",
+      "why": "Error: STACK_TRACE_ERROR"
+     }
+    ]
+   }
+  ]
+ },
+ "2678": {
+  "passed": 10,
+  "failed": 0,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/rows/goal/release-active-unattended.spec.ts",
+    "status": "passed",
+    "passed": 1
+   },
+   {
+    "file": "apps/harness-server/tests/rows/goal/release-examine.spec.ts",
+    "status": "passed",
+    "passed": 9
+   }
+  ]
+ }
+}

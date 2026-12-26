@@ -1,0 +1,79 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:31:11.191Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/context/agent-context/src/opening.ts",
+      "name": "withoutMechanics",
+      "namespace": "",
+      "startLine": 54,
+      "endLine": 70,
+      "cyclomatic": 8,
+      "cognitive": 8,
+      "coverage": 0.8,
+      "coverageReason": null,
+      "crap": 8.512,
+      "band": "ok",
+      "baseline": null,
+      "trend": "new",
+      "worse": false,
+      "changedLines": [
+        [
+          53,
+          71
+        ]
+      ]
+    },
+    {
+      "path": "packages/context/agent-context/src/opening.ts",
+      "name": "openingDefinitionSections",
+      "namespace": "",
+      "startLine": 72,
+      "endLine": 78,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          75,
+          77
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/context/agent-context/tests/opening.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 8,
+    "maxCognitive": 8,
+    "maxCrap": 8.512,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}

@@ -1,0 +1,264 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:35:42.213Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/session/session-contract/src/decide-initialization.ts",
+      "name": "successfulFacts",
+      "namespace": "",
+      "startLine": 124,
+      "endLine": 200,
+      "cyclomatic": 30,
+      "cognitive": 23,
+      "coverage": 0.8906,
+      "coverageReason": null,
+      "crap": 31.1776,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 31,
+        "cognitive": 23
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          134,
+          134
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/initialization-plan.ts",
+      "name": "initializationPlan",
+      "namespace": "",
+      "startLine": 159,
+      "endLine": 178,
+      "cyclomatic": 12,
+      "cognitive": 10,
+      "coverage": 0.85,
+      "coverageReason": null,
+      "crap": 12.486,
+      "band": "alert",
+      "baseline": {
+        "cyclomatic": 12,
+        "cognitive": 10
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          159,
+          160
+        ],
+        [
+          164,
+          164
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/initialization-schema.ts",
+      "name": "consequence",
+      "namespace": "",
+      "startLine": 127,
+      "endLine": 155,
+      "cyclomatic": 9,
+      "cognitive": 6,
+      "coverage": 0.8125,
+      "coverageReason": null,
+      "crap": 9.5339,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 10,
+        "cognitive": 6
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          131,
+          132
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/initialization-plan.ts",
+      "name": "sourcePlan",
+      "namespace": "",
+      "startLine": 102,
+      "endLine": 157,
+      "cyclomatic": 9,
+      "cognitive": 7,
+      "coverage": 0.8571,
+      "coverageReason": null,
+      "crap": 9.2362,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 9,
+        "cognitive": 7
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          151,
+          152
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/initialization-requirements.ts",
+      "name": "requirements",
+      "namespace": "",
+      "startLine": 25,
+      "endLine": 46,
+      "cyclomatic": 6,
+      "cognitive": 4,
+      "coverage": 0.9167,
+      "coverageReason": null,
+      "crap": 6.0208,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 4
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          30,
+          31
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/initialization-plan.ts",
+      "name": "planItem",
+      "namespace": "",
+      "startLine": 44,
+      "endLine": 56,
+      "cyclomatic": 4,
+      "cognitive": 2,
+      "coverage": 0.625,
+      "coverageReason": null,
+      "crap": 4.8438,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 5,
+        "cognitive": 2
+      },
+      "trend": "down",
+      "worse": false,
+      "changedLines": [
+        [
+          47,
+          47
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/testing-provider-conformance.ts",
+      "name": "sessionIdentityBridgeConformance",
+      "namespace": "",
+      "startLine": 38,
+      "endLine": 117,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          80,
+          80
+        ]
+      ]
+    },
+    {
+      "path": "packages/session/session-contract/src/testing-values.ts",
+      "name": "creation",
+      "namespace": "",
+      "startLine": 113,
+      "endLine": 125,
+      "cyclomatic": 1,
+      "cognitive": 0,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 1,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 1,
+        "cognitive": 0
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          116,
+          117
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/session/session-contract/api/session-contract.api.md",
+      "reason": "不是 TypeScript 或 JavaScript 源码"
+    },
+    {
+      "path": "packages/session/session-contract/src/release-digests.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/session/session-contract/src/values.ts",
+      "reason": "改动行不在任何函数里（只改了顶层声明）"
+    },
+    {
+      "path": "packages/session/session-contract/tests/decide-reduce.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/session/session-contract/tests/initialization-behavior.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/session/session-contract/tests/initialization-integrity.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/session/session-contract/tests/initialization-plan.spec.ts",
+      "reason": "测试文件不度量"
+    },
+    {
+      "path": "packages/session/session-contract/tests/management-behavior.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 8,
+    "maxCyclomatic": 30,
+    "maxCognitive": 23,
+    "maxCrap": 31.1776,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 2
+  }
+}

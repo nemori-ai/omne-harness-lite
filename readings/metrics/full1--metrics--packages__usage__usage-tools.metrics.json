@@ -1,0 +1,82 @@
+{
+  "kind": "pqw-metrics",
+  "generatedAt": "2026-12-26T17:36:31.239Z",
+  "base": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "baseGiven": "5ec6ab51a8e606e655ba628604bd6abe8f88d1ff",
+  "head": "356c6a567f7f91ccd8f9db05b05c7c52a83dbc94",
+  "thresholds": {
+    "cyclomaticWarn": 10,
+    "cyclomaticAlert": 12,
+    "crapAlert": 12,
+    "crapWarn": 10
+  },
+  "warnings": [],
+  "functions": [
+    {
+      "path": "packages/usage/usage-tools/src/author.ts",
+      "name": "failureOf",
+      "namespace": "",
+      "startLine": 90,
+      "endLine": 117,
+      "cyclomatic": 7,
+      "cognitive": 3,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 7,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 7,
+        "cognitive": 3
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          95,
+          99
+        ]
+      ]
+    },
+    {
+      "path": "packages/usage/usage-tools/src/protocol.ts",
+      "name": "<module>",
+      "namespace": "",
+      "startLine": 1,
+      "endLine": 212,
+      "cyclomatic": 2,
+      "cognitive": 1,
+      "coverage": 1,
+      "coverageReason": null,
+      "crap": 2,
+      "band": "ok",
+      "baseline": {
+        "cyclomatic": 2,
+        "cognitive": 1
+      },
+      "trend": "same",
+      "worse": false,
+      "changedLines": [
+        [
+          100,
+          100
+        ]
+      ]
+    }
+  ],
+  "uncovered": [
+    {
+      "path": "packages/usage/usage-tools/tests/author.spec.ts",
+      "reason": "测试文件不度量"
+    }
+  ],
+  "testsWithoutAssertions": [],
+  "summary": {
+    "count": 2,
+    "maxCyclomatic": 7,
+    "maxCognitive": 3,
+    "maxCrap": 7,
+    "coverageProvided": true,
+    "explain": [],
+    "overLineNotWorse": 0
+  }
+}
