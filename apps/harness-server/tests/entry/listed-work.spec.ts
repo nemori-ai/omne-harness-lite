@@ -19,7 +19,7 @@ const NEED = DRIVEN_WORK_NEED
 type Entry = Readonly<{ kind: string; value?: unknown }>
 type World = Readonly<{
   entries?: readonly Entry[] | 'unbound' | 'denied' | 'throws'
-  absent?: true
+  absent?: 'scope' | 'principals'
 }>
 function tree({ entries = [], absent }: World): Context {
   const read = async () => {
@@ -29,8 +29,8 @@ function tree({ entries = [], absent }: World): Context {
     return succeed({ entries: entries === 'unbound' ? [] : entries, missing })
   }
   const services: Record<string, object> = {
-    ...(absent === undefined && { [runtimeContextTenantScopeKey]: { read } }),
-    [tenantScopePrincipalsKey]: { forTenant: () => ({}) },
+    ...(absent !== 'scope' && { [runtimeContextTenantScopeKey]: { read } }),
+    ...(absent !== 'principals' && { [tenantScopePrincipalsKey]: { forTenant: () => ({}) } }),
   }
   const ctx = { get: (key: string) => services[key] } as unknown as Context
   return Object.assign(ctx, { root: ctx })
@@ -52,13 +52,35 @@ describe('whether the work of a session is on a list', () => {
     expect(await listed({ entries: [list('s-0'), list('s-1')] })).toMatchObject({ kind: 'listed' })
   })
 
+  it('is asked of the scope of the tenant, as its coordinator and for that need alone, by the same request each time', async () => {
+    const asked: unknown[][] = []
+    const read = async (...input: unknown[]) => {
+      asked.push(input)
+      return succeed({ entries: [], missing: { blocks: [], needs: [] } })
+    }
+    const services: Record<string, object> = {
+      [runtimeContextTenantScopeKey]: { read },
+      [tenantScopePrincipalsKey]: { forTenant: (of: unknown) => ({ of }) },
+    }
+    const ctx = { get: (key: string) => services[key] } as unknown as Context
+    const of = listedWorkIn(Object.assign(ctx, { root: ctx }))
+    await of(AT, NEED)
+    await of(AT, NEED)
+    await of(AT, 'x.other')
+    const request = (need: string) => ({ consumer: 'coordinator', blocks: [], needs: [need] })
+    expect(asked[0]).toEqual([{ of: AT.tenant }, AT.tenant, request(NEED)])
+    expect(asked[1]?.[2]).toBe(asked[0]?.[2])
+    expect(asked[2]?.[2]).toEqual(request('x.other'))
+  })
+
   it.each<[string, World]>([
     ['a list has no value', { entries: [{ kind: 'none' }] }],
     ['a list cannot be read', { entries: [list('s-1'), { kind: 'unknown' }] }],
     ['a list is not in shape', { entries: [{ kind: 'value', value: ['s-1'] }] }],
     ['the scope refuses', { entries: 'denied' }],
     ['the scope throws', { entries: 'throws' }],
-    ['the scope is not here', { absent: true }],
+    ['the scope is not here', { absent: 'scope' }],
+    ['who reads it is not here', { absent: 'principals' }],
   ])('is not known, and never no, while %s', async (_why, world) => {
     expect(await listed(world)).toMatchObject({ kind: 'unavailable' })
   })

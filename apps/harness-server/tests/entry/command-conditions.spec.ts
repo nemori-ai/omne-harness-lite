@@ -205,6 +205,15 @@ describe('a call is judged by the conditions its command declares', () => {
     })
   })
 
+  it('gives the reason of the list where the session and a list both shut a condition', async () => {
+    const { read } = reads(QUIET, DRIVEN)
+    const verdict = await judgeCallConditions(read, access, tool, 'ask')
+    expect(verdict).toMatchObject({
+      kind: 'closed',
+      answer: expect.stringContaining('an active goal drives without asking the person'),
+    })
+  })
+
   it('names every condition that does not hold, and says "this tool" for a tool without commands', async () => {
     const both = {
       kind: 'commands',
@@ -236,6 +245,15 @@ describe('a call is judged by the conditions its command declares', () => {
     expect(await judgeCallConditions(read, access, tool, 'ask')).toEqual({
       kind: 'unreadable',
       diagnostic: 'the standing of the session is unreadable: the session is gone',
+    })
+  })
+
+  it('answers unreadable, neither open nor closed, while a condition itself is not known', async () => {
+    const { read } = reads(ATTENDED)
+    const conditions = () => ({ kind: 'unavailable', diagnostic: 'not here now' }) as const
+    expect(await judgeCallConditions({ ...read, conditions }, access, tool, 'ask')).toEqual({
+      kind: 'unreadable',
+      diagnostic: 'the condition "person-answers" is not here now',
     })
   })
 })

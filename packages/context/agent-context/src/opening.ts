@@ -1,7 +1,6 @@
 import {
   OPENING_INSTRUCTIONS_JOINT,
   type Failure,
-  type InstructionSection,
   type Opening,
   type RequestPreparation,
 } from '@omne-harness/agent-contract'
@@ -40,41 +39,6 @@ function firstSentenceOf(description: string): string {
       .find(Boolean) ?? ''
   const dot = /\.\s/.exec(line)
   return dot === null ? line : line.slice(0, dot.index + 1)
-}
-
-const WORKER_MECHANICS: ReadonlySet<string> = new Set([
-  'understanding the task',
-  'understanding the code',
-  'doing the work',
-  'changing the code',
-  'working with tools and skills',
-])
-
-/** The text without its parts under a first-level heading that says how a worker works. A heading inside a fence is text. */
-function withoutMechanics(text: string): string {
-  let kept = true
-  let fence: string | undefined
-  const lines = text.split('\n')
-  const left = lines.filter(line => {
-    const mark = /^ {0,3}(`{3,}|~{3,})/u.exec(line)?.[1]
-    if (fence !== undefined) {
-      if (mark?.startsWith(fence) === true) fence = undefined
-      return kept
-    }
-    fence = mark
-    const heading = /^# +(.+?)[ #]*$/u.exec(line)?.[1]
-    if (heading !== undefined) kept = !WORKER_MECHANICS.has(heading.toLowerCase())
-    return kept
-  })
-  return left.length === lines.length ? text : left.join('\n').trimEnd()
-}
-
-export function openingDefinitionSections(
-  sections: readonly InstructionSection[],
-): readonly InstructionSection[] {
-  return sections
-    .map(({ id, text }) => ({ id, text: withoutMechanics(text) }))
-    .filter(({ text }) => text !== '')
 }
 
 /** Projects a concise capability summary from the tools actually bound on this session. */

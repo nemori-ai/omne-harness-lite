@@ -46,7 +46,7 @@ async function carried(aims: AimsOfJobs, job: ScheduleExecutorJob): Promise<Carr
 
 /** Why the Job cannot open a round of its own in the session now; null when it can. An aim of another that goes on is told before a busy session. */
 function blockOf({ standing, found }: Facts): string | null {
-  if (found.kind === 'another' || (found.kind === 'own' && found.aim.end === null)) return HAS_AIM
+  if (found.kind === 'another') return HAS_AIM
   return standing.quiet ? null : BUSY
 }
 

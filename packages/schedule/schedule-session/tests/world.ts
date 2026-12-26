@@ -39,6 +39,7 @@ export function world(
     kind: 'read',
     value: { jobId: 'job-0', session: 'session-0' },
   }),
+  answers: Partial<ExecutorCalls['sessions']> = {},
 ) {
   const asked: Asked[] = []
   const created: unknown[] = []
@@ -75,6 +76,7 @@ export function world(
       stop: async () => 'stopped',
       roundAfter: async () => ({ kind: 'read', value: 'run-1' }),
       roundGoing: async () => ({ kind: 'read', value: ['in-1'] }),
+      ...answers,
     },
     aims: () => (typeof there === 'string' ? there : noted),
     ...(prior !== undefined && { prior }),
