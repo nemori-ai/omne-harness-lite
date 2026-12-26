@@ -132,7 +132,7 @@ describe('session-diagnostics-access row', () => {
           await until(() => availability.frames.length >= 1, 'the snapshot', 10_000)
           expect(availability.frames[0]?.protocols).toContainEqual({
             name: 'session-diagnostics',
-            major: 3,
+            major: 4,
           })
         } finally {
           availability.close()
