@@ -795,7 +795,6 @@ const WHY: Readonly<Partial<Record<CallStanding, 'denied' | 'cancelled' | 'ended
 export const toolCallWhy = (part: ToolCallView): 'denied' | 'cancelled' | 'ended' | null =>
   WHY[callStanding(part)] ?? null
 
-/** The words of the result of a call; null while there is none. */
 export function toolResultText(
   part: ToolCallView,
   notOfTheTool: (block: string | undefined) => boolean = () => false,

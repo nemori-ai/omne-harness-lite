@@ -410,7 +410,6 @@ export class OpenFile {
     for (const each of todo) this.#do(each, isOwn)
   }
 
-  /** What was typed goes along to where the file is now, or goes away when nothing of it is left. */
   #carry(from: FileSource, to: FileSource, { state }: DraftStep): void {
     const draft = storedDraft(state)
     const isMine = this.#shelf.has(from.identity, this)

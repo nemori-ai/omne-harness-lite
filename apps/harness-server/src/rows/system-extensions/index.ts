@@ -212,7 +212,6 @@ const names = z.array(z.string().min(1))
 /** `declared` comes before what the official Plugins bring, `last` after it. */
 export const systemExtensionsConfig = z.strictObject({ declared: names, last: names })
 
-/** The registry of the trusted system extensions, with the names this release declares. */
 export const systemExtensionsRow = defineRow({
   row: 'system-extensions',
   implementation: 'real',
