@@ -11,7 +11,10 @@ export function canonical(value: unknown): string {
 export function digestOfText(text: string): string {
   return createHash('sha256').update(text).digest('base64url')
 }
-export const digest = oncePerLasting(value => digestOfText(canonical(value)))
+const digestOnce = oncePerLasting(value => digestOfText(canonical(value)))
+export function digest(value: unknown): string {
+  return digestOnce(value)
+}
 export function adoptionDigest(value: unknown): string {
   return createHash('sha256').update(canonical(value)).digest('hex')
 }

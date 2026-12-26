@@ -10,7 +10,11 @@ export function canonicalText(value: unknown): string {
   return canonicalRecordText(value)
 }
 
-export const digestOf = oncePerLasting(value => hash('sha256', canonicalText(value), 'hex'))
+const digestOnce = oncePerLasting(value => hash('sha256', canonicalText(value), 'hex'))
+
+export function digestOf(value: unknown): string {
+  return digestOnce(value)
+}
 
 export type EffectiveArguments = Readonly<{ digest: string }>
 
