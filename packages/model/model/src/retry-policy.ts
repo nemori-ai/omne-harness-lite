@@ -15,6 +15,7 @@ import type {
 import type { Outcome } from '@omne-harness/operation-result'
 import { decideRetry, type RetryPolicy } from '@omne-harness/retry'
 import { digest } from './commands/value.ts'
+import { refusedBytes } from './refused-size.ts'
 
 const OWNER = 'model-retry-policy'
 const unavailable = (diagnostic: string) =>
@@ -32,6 +33,7 @@ function evidenceOf(position: RetryPosition, decision: RetryDecision): DurableEv
 }
 
 export type ReplayResend = Readonly<{ max: number }>
+export type SizeResend = Readonly<{ max: number }>
 
 function resendOrStop<P>(input: Decide<P>, bound: ReplayResend, stop: RetryDecision) {
   const resends = input.dispatches.filter(d => d.replayResend === true).length
@@ -40,6 +42,21 @@ function resendOrStop<P>(input: Decide<P>, bound: ReplayResend, stop: RetryDecis
   const left = new Set(refused.unaccepted ?? [])
   if (!(refused.notAccepted ?? []).some(message => !left.has(message))) return stop
   return { kind: 'resend-unaccepted', supplier: refused.supplier } satisfies RetryDecision
+}
+
+/** Within two thirds of the refused size: the oldest media are left out, and of two alike the newer still goes. */
+function smallerOrStop<P>(input: Decide<P>, bound: SizeResend, stop: RetryDecision): RetryDecision {
+  const bytes = refusedBytes(input.failure)
+  const refused = input.dispatches.find(d => d.dispatch === input.position.dispatch)
+  const resends = input.dispatches.filter(d => d.sizeResend === true).length
+  const media = refused?.materialization?.receipt.media ?? []
+  if (bytes === null || refused === undefined || resends >= bound.max || media.length === 0)
+    return stop
+  return {
+    kind: 'resend-smaller',
+    supplier: refused.supplier,
+    requestBytes: String(Math.floor((bytes * 2) / 3)),
+  }
 }
 
 /** How long ago the call first failed: its earliest dispatch end; 0 when none is known. */
@@ -55,25 +72,23 @@ function sinceFirstFailure(dispatches: Decide<unknown>['dispatches'], now: strin
 
 function decisionOf<P>(
   input: Decide<P>,
-  options: Pick<DefaultRetryPolicyOptions, 'policy' | 'replayResend' | 'random'>,
+  options: Pick<DefaultRetryPolicyOptions, 'policy' | 'replayResend' | 'sizeResend' | 'random'>,
   now: string,
 ): RetryDecision {
   const { request, dispatches, failure } = input
   const tries = dispatches.filter(countsAsTry)
   const stop: RetryDecision = { kind: 'stop', fault: failure }
   if (failure.cause === 'replay-rejected') return resendOrStop(input, options.replayResend, stop)
+  if (failure.cause === 'input-over-limit') return smallerOrStop(input, options.sizeResend, stop)
   const sent = tries.length
   const supplier = request.fallback ? request.suppliers[sent] : request.suppliers[0]
-  if (
-    !faultIsTransient(failure.cause) ||
-    supplier === undefined ||
-    (!request.fallback && sent >= 2)
-  )
-    return stop
+  if (!faultIsTransient(failure.cause) || supplier === undefined) return stop
   const elapsedMs = sinceFirstFailure(tries, now)
   const next = decideRetry(options.policy, { failures: sent, elapsedMs }, options.random)
   if (next.kind === 'exhausted') return stop
-  const notBefore = new Date(Date.parse(now) + next.delayMs).toISOString()
+  const delayMs = Math.max(next.delayMs, Number(failure.retryAfterMs ?? 0))
+  if (elapsedMs + delayMs > options.policy.maxElapsedMs) return stop
+  const notBefore = new Date(Date.parse(now) + delayMs).toISOString()
   return { kind: 'retry', supplier, notBefore, basis: request.retryPolicy } satisfies RetryDecision
 }
 
@@ -81,12 +96,13 @@ type DefaultRetryPolicyOptions = Readonly<{
   adoption: Adoption
   policy: RetryPolicy
   replayResend: ReplayResend
+  sizeResend: SizeResend
   clock: Pick<ModelClock, 'now'>
   random: () => number
 }>
 
 // The default policy of the product: with fallback each allowed supplier at most once in the
-// declared order, without it the original supplier once more after the delay.
+// declared order, without it the original supplier again after each delay, as often as the policy says.
 export function createDefaultRetryPolicy<P>(
   options: DefaultRetryPolicyOptions,
 ): ModelRetryPolicy<P> {

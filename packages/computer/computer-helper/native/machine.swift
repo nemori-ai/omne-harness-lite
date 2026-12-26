@@ -2,7 +2,8 @@ import AppKit
 import ApplicationServices
 import ScreenCaptureKit
 
-let trialBundle = "ai.nemori.trial.helper"
+/// Built for trials: it does what a test asks for, and never what a person was not asked about.
+let trial = Bundle.main.bundleIdentifier == "ai.nemori.trial.helper"
 
 /// Held by one helper of a login user at a time, whichever server started it; it goes when the process goes. The one built
 /// for trials has its own, and so stands in nobody's way.
@@ -15,7 +16,7 @@ final class DesktopLock {
     let home = FileManager.default.homeDirectoryForCurrentUser
     let place = home.appendingPathComponent("Library/Application Support/omne-computer", isDirectory: true)
     try? FileManager.default.createDirectory(at: place, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    let name = Bundle.main.bundleIdentifier == trialBundle ? "trial.lock" : "desktop.lock"
+    let name = trial ? "trial.lock" : "desktop.lock"
     let opened = open(place.appendingPathComponent(name).path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
     guard opened >= 0 else { return false }
     guard flock(opened, LOCK_EX | LOCK_NB) == 0 else {
@@ -97,10 +98,14 @@ private final class Flag: @unchecked Sendable {
   var app: NSRunningApplication?
 }
 
-/// Starts an application behind what the person has, once their hands rest, and sends it back if it comes forward. With a
-/// file, one that runs already is handed it the same way. Stopped by the name of its batch until the system is asked.
+@MainActor private func runningNow(_ path: URL) -> NSRunningApplication? {
+  NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath() == path }
+}
+/// Starts an application where nobody looks, and sends it back if it comes forward. With a file, one that runs already is
+/// handed it the same way. Where it has to be done before the person, it waits until their hands rest. Stopped by the name
+/// of its batch until the system is asked.
 @MainActor func start(
-  _ app: AppFacts, _ file: FileToOpen?, _ batch: String, _ lanes: Lanes, _ stops: Stops, _ seat: SeatWatch, waitMs: Double,
+  _ app: AppFacts, _ file: FileToOpen?, _ batch: String, _ lanes: Lanes, _ stops: Stops, _ seat: SeatWatch, _ stage: Stage, waitMs: Double,
   restSeconds: Double = 2
 ) async throws -> Started {
   func goes(_ verdict: Stops.Verdict) throws {
@@ -109,17 +114,22 @@ private final class Flag: @unchecked Sendable {
   try goes(stops.begins(batch))
   defer { stops.ends(batch) }
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
-  while handsRestedFor() < restSeconds {
+  // Before anything of it can show: a display takes a while to come.
+  let isApart = await Task.detached { stage.screen.opens() }.value != nil
+  let isTheirs = runningNow(app.path).flatMap { Run($0) }.map { !stage.has($0) } ?? false
+  while !isApart || isTheirs, handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
     try? await Task.sleep(for: .milliseconds(100))
     try goes(stops.verdict(batch))
   }
   try goes(stops.verdict(batch))
-  let running = NSWorkspace.shared.runningApplications.first { $0.bundleURL?.resolvingSymlinksInPath() == app.path }
+  let running = runningNow(app.path)
   // Where the person is, nothing is opened over what they have.
   if let running, running.processIdentifier == frontPid() { throw StartRefused.personHere }
   let quietly = NSWorkspace.OpenConfiguration()
   quietly.activates = false
+  // Its windows are for the screen of the agents, and nobody sees them on the way there.
+  quietly.hides = running == nil
   quietly.addsToRecentItems = false
   // Better nothing than a question of the system over what the person does.
   if file != nil { quietly.promptsUserIfNeeded = false }
@@ -136,7 +146,11 @@ private final class Flag: @unchecked Sendable {
     }
     handed.isOver = true
   }
-  while !handed.isOver { try? await Task.sleep(for: .milliseconds(10)) }
+  while !handed.isOver {
+    // Known to the system before it says that it is open, and its first window may come in between.
+    if running == nil, let new = runningNow(app.path).flatMap({ Run($0) }) { stage.expects(new) }
+    try? await Task.sleep(for: .milliseconds(2))
+  }
   // It was handed over: nothing more comes of it that a stop could keep back.
   stops.ends(batch)
   let now = { ProcessInfo.processInfo.systemUptime }
@@ -144,6 +158,7 @@ private final class Flag: @unchecked Sendable {
     try? await Task.sleep(for: .milliseconds(500))
     throw StartRefused.failed
   }
+  if running == nil { stage.expects(run) }
   seat.opens(app.path, run.pid)
   // An application that comes forward by itself does so just after it shows a window, some of them more than once.
   let (since, until) = (now(), now() + 8)

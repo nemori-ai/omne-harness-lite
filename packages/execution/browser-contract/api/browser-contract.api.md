@@ -36,9 +36,9 @@
 - `SignInFieldName` · `facility.d.ts`
 - `StepOutcome` · `facility.d.ts`
 - `StepRefusal` · `facility.d.ts`
-- `TabHold` · `hold.d.ts`
+- `TabHold` = `Hold` · 包 `@omne-harness/handover`
 - `TabInfo` · `facility.d.ts`
-- `barredHold` · `hold.d.ts`
+- `barredHold` · 包 `@omne-harness/handover`
 - `browserBlockSchema` · `blocks.d.ts`
 - `browserBlockValueOf` · `blocks.d.ts`
 - `browserFacility` · `facility.d.ts`
@@ -46,11 +46,6 @@
 - `executionBrowserBlock` · `blocks.d.ts`
 - `isSignInSubmit` · `facility.d.ts`
 - `signInFieldOf` · `facility.d.ts`
-
-## 入口 `./hold` · `hold.d.ts`
-
-- `TabHold` · `hold.d.ts`
-- `barredHold` · `hold.d.ts`
 
 ## 入口 `./testing` · `testing/index.d.ts`
 
@@ -74,7 +69,7 @@
 
 ```ts
 import type { BrowserTabId } from './facility.ts';
-import type { TabHold } from './hold.ts';
+import type { Hold as TabHold } from '@omne-harness/handover';
 export declare const BROWSER_BLOCK_KEY = "execution.browser";
 export declare const BROWSER_BLOCK_TITLE_CHARS = 80;
 export declare const BROWSER_BLOCK_URL_CHARS = 2048;
@@ -210,7 +205,7 @@ export declare const BROWSER_BLOCK_SCHEMA_JSON: Readonly<{
 ## 声明文件 `facility.d.ts`
 
 ```ts
-import type { TabHold } from './hold.ts';
+import type { Hold as TabHold } from '@omne-harness/handover';
 import { type FacilityDescriptor, type FacilityRequest, type FacilityResult } from '@omne-harness/execution-environment-contract';
 import type { FillValue } from '@omne-harness/tool-contract';
 export type BrowserTabId = string;
@@ -441,33 +436,13 @@ declare module '@omne-harness/execution-environment-contract' {
 export declare const browserFacility: FacilityDescriptor<'browser'>;
 ```
 
-## 声明文件 `hold.d.ts`
-
-```ts
-export type TabHold = {
-    readonly holder: 'agent';
-    readonly locked: boolean;
-} | ({
-    readonly holder: 'person';
-    readonly locked: boolean;
-    readonly operating: boolean;
-} & ({
-    readonly why: 'card';
-    readonly token: string;
-} | {
-    readonly why: 'person';
-    readonly token: string | null;
-}));
-export declare const barredHold: (hold: TabHold) => boolean;
-```
-
 ## 声明文件 `index.d.ts`
 
 ```ts
 export { browserFacility, isSignInSubmit, PASSWORD_MASK, signInFieldOf } from './facility.ts';
 export { BROWSER_BLOCK_KEY, BROWSER_BLOCK_SCHEMA_JSON, BROWSER_BLOCK_TITLE_CHARS, BROWSER_BLOCK_URL_CHARS, browserBlockSchema, browserBlockValueOf, executionBrowserBindings, executionBrowserBlock, type BrowserBlockTab, type BrowserBlockValue, } from './blocks.ts';
 export type { ActReport, BrowserDestination, BrowserIdentity, BrowserFacility, BrowserStep, BrowserTabId, BrowserTarget, ElementRef, FillValue, Matches, OutlineItem, PageBrief, PageChallenge, PageEvent, PageFrame, PageViewport, ReadNode, ReadPage, ScrollDirection, SignInFacts, SignInFieldName, StepOutcome, StepRefusal, TabInfo, } from './facility.ts';
-export { barredHold, type TabHold } from './hold.ts';
+export { barredHold, type Hold as TabHold } from '@omne-harness/handover';
 ```
 
 ## 声明文件 `testing/browser-conformance.d.ts`

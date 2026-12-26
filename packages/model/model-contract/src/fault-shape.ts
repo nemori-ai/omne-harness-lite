@@ -59,6 +59,12 @@ function reportedProblem(value: unknown): string | null {
 const throttledFits = (cause: string, fault: ReadonlyMap<string, unknown>): boolean =>
   !fault.has('throttled') || (cause === 'upstream-unavailable' && fault.get('throttled') === true)
 
+function waitFits(cause: string, fault: ReadonlyMap<string, unknown>): boolean {
+  if (!fault.has('retryAfterMs')) return true
+  const wait = fault.get('retryAfterMs')
+  return cause === 'upstream-unavailable' && typeof wait === 'string' && DECIMAL.test(wait)
+}
+
 /** Why a failure cause taken from outside is not one this contract describes; null when it is. */
 export function faultProblem(value: unknown): string | null {
   const fault = fields(value, [
@@ -68,6 +74,7 @@ export function faultProblem(value: unknown): string | null {
     'replayCarried',
     'reported',
     'throttled',
+    'retryAfterMs',
     'medium',
     ...MARKS,
   ])
@@ -79,6 +86,7 @@ export function faultProblem(value: unknown): string | null {
   if (status !== null && !(typeof status === 'string' && STATUS.test(status)))
     return 'upstream-status'
   if (!throttledFits(cause, fault)) return 'throttled'
+  if (!waitFits(cause, fault)) return 'retry-after'
   const mark = MARKS.find(name => fault.has(name) && fault.get(name) !== true)
   if (mark !== undefined) return mark
   if (fault.has('medium') && generationReference(fault.get('medium')) === null) return 'medium'

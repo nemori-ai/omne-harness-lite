@@ -45,23 +45,37 @@ struct Signs {
 }
 
 /// The signs of the layout the person has now. Only the main thread may ask the system for it, and hears of another.
-final class Layout: @unchecked Sendable {
+final class Layout: NSObject, @unchecked Sendable {
   static let now = Layout()
   private let lock = NSLock()
   private var signs: Signs?
+  private var (hasMethod, hasAny) = (true, true)
+  /// Whether an input method hears the keys first, as with Chinese; taken to be so until it is known.
+  var goesByMethod: Bool { lock.withLock { hasMethod } }
+  /// Whether the person has one to go over to at any moment.
+  var mayGoByMethod: Bool { lock.withLock { hasAny } }
 
+  /// The system keeps such news from a program that is not in front, as this one never is, unless it is asked not to.
   @MainActor func follow() {
     read()
-    let changed = Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String)
-    DistributedNotificationCenter.default().addObserver(forName: changed, object: nil, queue: .main) { _ in
-      MainActor.assumeIsolated { Layout.now.read() }
+    for news in [kTISNotifySelectedKeyboardInputSourceChanged, kTISNotifyEnabledKeyboardInputSourcesChanged] {
+      DistributedNotificationCenter.default().addObserver(
+        self, selector: #selector(changed), name: Notification.Name(news! as String), object: nil, suspensionBehavior: .deliverImmediately)
     }
   }
+  @objc private func changed() { DispatchQueue.main.async { MainActor.assumeIsolated { self.read() } } }
   /// An input method for another script lies over a layout with Latin letters, by which commands go.
   @MainActor private func read() {
     guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue() else { return }
     let read = Signs(source)
-    lock.withLock { signs = read }
+    let kind = TISCopyCurrentKeyboardInputSource().flatMap { TISGetInputSourceProperty($0.takeRetainedValue(), kTISPropertyInputSourceType) }
+    let isPlain = kind.map { CFEqual(Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue(), kTISTypeKeyboardLayout) } ?? false
+    let keyboards = [kTISPropertyInputSourceCategory: kTISCategoryKeyboardInputSource] as CFDictionary
+    let all = TISCreateInputSourceList(keyboards, false)?.takeRetainedValue() as? [TISInputSource] ?? []
+    let isAny = all.contains { one in
+      TISGetInputSourceProperty(one, kTISPropertyInputSourceType).map { !CFEqual(Unmanaged<CFString>.fromOpaque($0).takeUnretainedValue(), kTISTypeKeyboardLayout) } ?? false
+    }
+    lock.withLock { (signs, hasMethod, hasAny) = (read, !isPlain, isAny) }
   }
   func code(of sign: Character, withCommand held: Bool) -> CGKeyCode? {
     lock.withLock { signs }?.code(of: sign, withCommand: held)

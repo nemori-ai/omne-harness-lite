@@ -60,6 +60,7 @@ function tenantOf(action: HolderAction<unknown>): TenantId | undefined {
       return action.material.tenant
     case 'begin-replay':
     case 'finish-replay':
+    case 'let-go':
       return action.tenant
     case 'revoke':
       return undefined

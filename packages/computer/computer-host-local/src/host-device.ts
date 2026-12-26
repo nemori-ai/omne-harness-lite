@@ -1,10 +1,14 @@
-import type { Desktop } from '@omne-harness/computer'
+import { HandsLost, type Desktop } from '@omne-harness/computer'
 import {
   desktopFacility,
   type Answer,
   type AppDirectory,
   type DesktopFacility,
   type ElementRef,
+  type HandedBack,
+  type LockAt,
+  type PersonBatch,
+  type PersonDesktop,
   type ScreenPart,
   type WindowRef,
 } from '@omne-harness/computer-contract'
@@ -28,9 +32,18 @@ type Input<O extends Operation> = Omit<
 export type DesktopCall =
   | { [O in Operation]: Readonly<{ op: O; scope: string; input: Input<O> }> }[Operation]
   | Readonly<{ op: 'release'; scope: string }>
+  | Readonly<{ op: 'standing'; scope: string }>
   | Readonly<{ op: 'identify'; app: string; window: WindowRef | null }>
   | Readonly<{ op: 'names'; window: WindowRef; elements: readonly ElementRef[] }>
-  | Readonly<{ op: 'screens' | 'keep-out' }>
+  | Readonly<{ op: 'screens' | 'keep-out' | 'ways-off' | 'person-desktop' }>
+  | Readonly<{ op: 'reopen'; way: string; app: string | null }>
+  | Readonly<{ op: 'take'; window: string; returnAfterMs: number | null }>
+  | Readonly<{ op: 'use'; window: string; batch: PersonBatch }>
+  | Readonly<{ op: 'lock' | 'unlock'; at: LockAt }>
+  | Readonly<{ op: 'give-back'; window: string; did: HandedBack['did'] }>
+  | Readonly<{ op: 'replied'; window: string; token: string; heard: boolean }>
+  | Readonly<{ op: 'watch'; window: string; pixels: number }>
+  | Readonly<{ op: 'sights' | 'unwatch'; watch: number }>
   | Readonly<{
       op: 'screen-picture'
       input: Readonly<{ screen: string; part: ScreenPart | null }>
@@ -61,7 +74,7 @@ export async function answerDesktop(
         : { kind: 'unknown' }
     return answered(await perform(desktop, tenant, call))
   } catch (error) {
-    if (error instanceof StartUnknown) return { kind: 'unknown' }
+    if (error instanceof StartUnknown || error instanceof HandsLost) return { kind: 'unknown' }
     // It went on after an application was started or handed a file, or before: from here nobody can tell.
     if (error instanceof HelperLost && call.op === 'open') return { kind: 'unknown' }
     if (error instanceof HelperLost) return answered(NO_HELPER)
@@ -74,6 +87,16 @@ const scopeOf = (tenant: string, scope: string) => JSON.stringify([tenant, scope
 export function readScope(text: string): Readonly<{ tenant: string; scope: string }> | undefined {
   const [tenant, scope] = JSON.parse(text) as readonly unknown[]
   return typeof tenant === 'string' && typeof scope === 'string' ? { tenant, scope } : undefined
+}
+
+/** The scopes as sessions know them; one the holder kept for another tenant is not told. */
+function personDesktop(answer: Answer<PersonDesktop>, tenant: string): Answer<PersonDesktop> {
+  if (answer.kind === 'refused') return answer
+  const windows = answer.value.windows.flatMap(window => {
+    const of = readScope(window.scope)
+    return of?.tenant === tenant ? [{ ...window, scope: of.scope }] : []
+  })
+  return { kind: 'given', value: { ...answer.value, windows } }
 }
 
 async function perform(
@@ -92,6 +115,30 @@ async function perform(
       return desktop.screenPicture(tenant, call.input)
     case 'keep-out':
       return desktop.keepOut(tenant)
+    case 'ways-off':
+      return desktop.waysOff(tenant)
+    case 'reopen':
+      return desktop.reopen(tenant, call.way, call.app)
+    case 'person-desktop':
+      return personDesktop(await desktop.person.windows(tenant), tenant)
+    case 'take':
+      return desktop.person.take(tenant, call.window, call.returnAfterMs)
+    case 'use':
+      return desktop.person.use(tenant, call.window, call.batch)
+    case 'lock':
+      return desktop.person.lock(tenant, call.at)
+    case 'unlock':
+      return desktop.person.unlock(tenant, call.at)
+    case 'give-back':
+      return desktop.person.giveBack(tenant, call.window, call.did)
+    case 'replied':
+      return desktop.person.replied(tenant, call)
+    case 'watch':
+      return desktop.person.watch(tenant, call.window, call.pixels)
+    case 'sights':
+      return desktop.person.sights(tenant, call.watch)
+    case 'unwatch':
+      return desktop.person.unwatch(tenant, call.watch)
   }
   const scope = scopeOf(tenant, call.scope)
   switch (call.op) {
@@ -107,10 +154,16 @@ async function perform(
       return desktop.shot(tenant, scope, call.input)
     case 'act':
       return desktop.act(tenant, scope, call.input)
+    case 'give':
+      return desktop.give(tenant, scope, call.input)
+    case 'takeBack':
+      return desktop.takeBack(tenant, scope, call.input)
     case 'stop':
       return desktop.stop(tenant, scope)
     case 'guide':
       return desktop.guide(tenant, call.input.permissions)
+    case 'standing':
+      return desktop.standing(tenant, scope)
     case 'done':
       return desktop.done(tenant, scope, call.input.window)
   }
@@ -138,6 +191,8 @@ function facilityOf(
     read: over('read'),
     shot: over('shot'),
     act: over('act'),
+    give: over('give'),
+    takeBack: over('takeBack'),
     stop: over('stop'),
     guide: over('guide'),
     done: over('done'),

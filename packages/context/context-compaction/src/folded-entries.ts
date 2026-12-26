@@ -39,6 +39,7 @@ export type FoldEntry = Readonly<{
   outcome?: NonNullable<ToolResultPart['outcome']>
   readOnly?: true
   delivered?: true
+  media?: readonly string[]
   tokens: number
   pointing?: Readonly<{ words: string; at: Pointing }>
   /** The last entry a compaction covers. */
@@ -59,6 +60,15 @@ function modelTexts(message: Message): ModelText[] {
       texts.push({ text: block.transcript, mayBePasted })
   }
   return texts
+}
+
+function mediaOf(message: Message): string[] {
+  return message.blocks.flatMap(block => {
+    if (!('visibility' in block) || !block.visibility.toModel || !('ref' in block)) return []
+    if (block.kind !== 'image' && block.kind !== 'voice' && block.kind !== 'file') return []
+    const { storage, key, mediaType, bytes, digest } = block.ref
+    return [`[${block.kind} ${JSON.stringify({ storage, key, mediaType, bytes, digest })}]`]
+  })
 }
 
 export function textOfMessage(message: Message): string {
@@ -160,6 +170,7 @@ function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
   const role = message.role as FoldRole
   const result = resultOf(message)
   const pointing = pointingOf(message)
+  const media = role === 'user' ? mediaOf(message) : []
   const tokens = estimateTokens(`${text}${callText.length > 0 ? ` ${callText}` : ''}`)
   return {
     ref: entry.ref,
@@ -173,6 +184,7 @@ function madeOf(entry: VisibleHistoryEntry, index: number): FoldEntry {
     ...(result?.outcome === undefined ? {} : { outcome: result.outcome }),
     ...(result?.readOnly === undefined ? {} : { readOnly: result.readOnly }),
     ...(entry.delivered === undefined ? {} : { delivered: entry.delivered }),
+    ...(media.length === 0 ? {} : { media }),
     tokens,
     ...(pointing === undefined ? {} : { pointing }),
     ...(message.role === 'compaction' ? { coveredTo: message.covers.to } : {}),

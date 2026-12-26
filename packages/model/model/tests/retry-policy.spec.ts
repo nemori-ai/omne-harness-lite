@@ -37,6 +37,7 @@ function policy(overrides: Partial<Parameters<typeof createDefaultRetryPolicy>[0
     adoption: request.retryPolicy,
     policy: { maxAttempts: 3, maxElapsedMs: 60_000, delaysMs: [1000, 5000], jitter: 0 },
     replayResend: { max: 1 },
+    sizeResend: { max: 3 },
     clock: createManualModelClock(NOW, 4).clock,
     random: () => 0,
     ...overrides,
@@ -73,9 +74,30 @@ describe('the default retry policy', () => {
     })
   })
 
-  it('without fallback: stops after the second dispatch, whatever the configured attempts', async () => {
-    const decided = await decisionOf(policy(), ask({}, 2))
-    expect(decided.decision).toEqual({ kind: 'stop', fault: fault503 })
+  it('without fallback: goes on to the original supplier by the table, as often as is configured', async () => {
+    const again = await decisionOf(policy(), ask({}, 2))
+    expect(again.decision).toMatchObject({ kind: 'retry', supplier: first })
+    expect((await decisionOf(policy(), ask({}, 3))).decision).toEqual({
+      kind: 'stop',
+      fault: fault503,
+    })
+  })
+
+  it('waits as long as the upstream asked, never shorter than the table', async () => {
+    const wait = async (retryAfterMs: string) => {
+      const failure: ModelFault = { ...fault503, throttled: true, retryAfterMs } as ModelFault
+      return (await decisionOf(policy(), ask({ failure }))).decision
+    }
+    expect(await wait('7000')).toMatchObject({ notBefore: '2026-10-19T00:00:07.000Z' })
+    expect(await wait('10')).toMatchObject({ notBefore: '2026-10-19T00:00:01.000Z' })
+  })
+
+  it('stops at once when the upstream asks for a wait past the time the call has', async () => {
+    const failure = { ...fault503, throttled: true, retryAfterMs: '86400000' } as ModelFault
+    expect((await decisionOf(policy(), ask({ failure }))).decision).toEqual({
+      kind: 'stop',
+      fault: failure,
+    })
   })
 
   it('with fallback: goes to the next supplier in the declared order, each at most once', async () => {
@@ -341,7 +363,49 @@ describe('the default retry policy after a refusal of reasoning state', () => {
       resending(1),
       ask({ dispatches: [earlier(), earlier(true), failed(first, { unaccepted: [A] })] }),
     )
-    expect(spent.decision).toEqual({ kind: 'stop', fault: fault503 })
+    expect(spent.decision).toMatchObject({
+      kind: 'retry',
+      notBefore: '2026-10-19T00:00:05.000Z',
+    })
+  })
+})
+
+describe('the default retry policy after a refusal of the size', () => {
+  const refused: ModelFault = {
+    cause: 'input-over-limit',
+    diagnostic: 'http-413',
+    upstreamStatus: '413',
+    reported: { metric: 'request-bytes', limit: null, actual: '30001' },
+  }
+  const went = (media: readonly unknown[] = [{}], over: object = {}) =>
+    ({
+      dispatch: position.dispatch,
+      supplier: second,
+      materialization: { receipt: { media } },
+      ...over,
+    }) as unknown as DispatchRecord
+  const decide = async (dispatches: readonly DispatchRecord[], failure: ModelFault = refused) =>
+    (await decisionOf(policy(), ask({ failure, dispatches }))).decision
+
+  it('sends it again to that supplier at once, within two thirds of what was refused', async () => {
+    expect(await decide([went()])).toEqual({
+      kind: 'resend-smaller',
+      supplier: second,
+      requestBytes: '20000',
+    })
+  })
+
+  it('stops when it carried no media to leave out, or was found too large on this side', async () => {
+    expect(await decide([went([])])).toEqual({ kind: 'stop', fault: refused })
+    const here = { ...refused, upstreamStatus: null } as ModelFault
+    expect(await decide([went()], here)).toEqual({ kind: 'stop', fault: here })
+  })
+
+  it('stops after as many as are configured', async () => {
+    const resent = { dispatch: 'mdisp_earlier', supplier: second, sizeResend: true }
+    const three = Array.from({ length: 3 }, () => resent as unknown as DispatchRecord)
+    expect(await decide([...three.slice(1), went()])).toMatchObject({ kind: 'resend-smaller' })
+    expect(await decide([...three, went()])).toEqual({ kind: 'stop', fault: refused })
   })
 })
 

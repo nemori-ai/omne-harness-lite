@@ -1,3 +1,4 @@
+import type { WayOff } from '@omne-harness/computer-contract'
 import type { DesktopAccount } from './account.ts'
 import type { AppFacts, SeenElement } from './eyes.ts'
 import type { HandStep } from './hands.ts'
@@ -55,6 +56,26 @@ export class WaysOff {
   }
   read(rows: readonly string[]): void {
     for (const row of rows) this.rows.add(row)
+  }
+  listed(apps: readonly AppFacts[]): readonly WayOff[] {
+    const rows = [...this.rows].map(row => JSON.parse(row) as readonly string[])
+    const cells = [...new Set(rows.map(([cell]) => cell as Cell))].sort()
+    return cells.flatMap((way): readonly WayOff[] => {
+      const off = apps.filter(app => this.off(app, way))
+      const own = off.filter(app => this.rows.has(rowOf(app, way)))
+      // Off where it touched nothing itself: it is so in every application.
+      if (own.length < off.length) return [{ way, app: null }]
+      return own.map(({ key, name }) => ({ way, app: { key, name } }))
+    })
+  }
+  async reopen(way: string, app: string | null): Promise<boolean> {
+    for (const row of this.rows) {
+      const [cell, , key] = JSON.parse(row) as readonly string[]
+      if (cell !== way || (app !== null && key !== app)) continue
+      if (!(await this.account.way(row, null).catch(() => false))) return false
+      this.rows.delete(row)
+    }
+    return true
   }
   off(app: Tried, cell: Cell): boolean {
     return isOff(this.rows, app, cell)

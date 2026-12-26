@@ -37,4 +37,5 @@ export {
   routeRetryPolicies,
   verifyRetryDecision,
   type ReplayResend,
+  type SizeResend,
 } from './retry-policy.ts'

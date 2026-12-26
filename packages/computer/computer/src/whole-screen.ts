@@ -9,24 +9,38 @@ import { placeOf, seenIn, sitesDenied } from './pictured.ts'
 import type { Exclusion } from './rules.ts'
 
 type Asked = Readonly<{ screen: DesktopScreen; part: ScreenPart }>
-type Kept = Readonly<{ listed: readonly Exclusion[]; denied: readonly Denied[] }>
+type Kept = Readonly<{
+  listed: readonly Exclusion[]
+  denied: readonly Denied[]
+  /** Whether a window of an application is not for the agents to see now, for the person has it or locked it. */
+  theirs: (window: Pick<SeenWindow, 'number'> & Readonly<{ run: string }>) => boolean
+}>
 
 /** The windows are judged first and only those that may be seen are drawn: nothing that comes up meanwhile gets in. */
 export async function pictureOfScreen(
   eyes: DesktopEyes,
   { screen, part }: Asked,
-  { listed, denied }: Kept,
+  kept: Kept,
 ): Promise<ScreenPicture | 'gone'> {
+  const { listed, denied } = kept
+  const theirs = (window: ShownWindow) =>
+    window.of === 'app' &&
+    window.run !== null &&
+    kept.theirs({ run: window.run, number: window.window })
   const windows = await eyes.shown()
   const hidden = await showingDenied(eyes, windows, denied)
   const never = new Set(denied.filter(({ site }) => site === null).map(({ app }) => app))
   const placed = windows.map(window => ({
     window,
-    place: hidden.has(window.window) ? 'left-out' : placeOf(window, listed, never),
+    place:
+      hidden.has(window.window) || theirs(window) ? 'left-out' : placeOf(window, listed, never),
   }))
-  const drawn = placed.filter(({ place }) => place === 'drawn').map(({ window }) => window.window)
-  const frame = await eyes.frame(screen.id, part, drawn)
+  const drawn = placed.filter(({ place }) => place === 'drawn').map(({ window }) => window)
+  const names = drawn.map(({ window }) => window)
+  const frame = await eyes.frame(screen.id, part, names)
   if (frame === 'gone') return frame
+  // One they took meanwhile is in it: it is thrown away, and taken again without that one.
+  if (drawn.some(theirs)) return pictureOfScreen(eyes, { screen, part }, kept)
   const missing = placed.filter(
     ({ window, place }) => place === 'left-out' && seenIn(window, screen, part),
   )

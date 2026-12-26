@@ -3,22 +3,26 @@ import {
   EmptyState,
   IconButton,
   AddIcon,
+  calling,
+  shownOf,
+  type Looks,
   NoticeLine,
   ReadBlock,
   ReadingIcon,
   ViewIcon,
   type NoticeFact,
+  useReadAgain,
+  type Heard,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { sent, tabsRead, turnNotice, type Answer, type SessionTabs } from '../model/answers.ts'
-import { calling, openedByPerson, shownOf, type Looks } from '../model/looks.ts'
-import type { BrowserClient, BrowserWatch } from '../model/watch.ts'
+import { openedByPerson, TABS } from '../model/looks.ts'
+import type { BrowserClient } from '../model/client.ts'
 import { browserSession } from '../parts.ts'
 import { LiveTab } from './live-tab.tsx'
 import { TabStrip } from './tab-strip.tsx'
-import { useRead } from './use-read.ts'
 
-type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: BrowserWatch }>
+type Reach = Readonly<{ client: BrowserClient; tenant: TenantId; watch: Heard }>
 
 /** The browser of a session: the tabs it and those it sent out have open, and the one being looked at as it is now. It
  *  goes where the agent goes until the person picks a tab. */
@@ -28,7 +32,7 @@ export function SessionBrowser({
   ...reach
 }: Reach & Readonly<{ session: string; looks: Looks }>) {
   const { client, tenant, watch } = reach
-  const [read, again] = useRead(watch, async () =>
+  const [read, again] = useReadAgain(watch, async () =>
     tabsRead(await sent(() => client['list-tabs']({ tenant, session }))),
   )
   const [notice, setNotice] = useState<NoticeFact | null>(null)
@@ -80,7 +84,7 @@ function Tabs({
   }>) {
   const picked = useSyncExternalStore(looks.subscribe, () => looks.of(session))
   const before = useRef({ tabs, shown: null as string | null })
-  const shown = shownOf(tabs, picked, before.current.shown)
+  const shown = shownOf(tabs, picked, before.current.shown, TABS)
   const opened = openedByPerson(tabs, before.current.tabs)
   useEffect(() => {
     before.current = { tabs, shown: shown?.tab ?? null }
@@ -105,7 +109,7 @@ function Tabs({
         {missing}
       </>
     )
-  const call = calling(tabs, shown.tab)
+  const call = calling(tabs, shown.tab, TABS)
   const elsewhere = picked !== null && call !== undefined && call.tab !== shown.tab
   return (
     <>
@@ -138,7 +142,8 @@ function Tabs({
         view={shown}
         onOpen={onOpen}
         onTurned={(turn, answer) => {
-          if (answer.outcome === 'succeeded')
+          // They may have gone to another tab while they waited for the answer.
+          if (answer.outcome === 'succeeded' && looks.of(session) === picked)
             // Taken, the tab is where the person is; given back, they go where the agent goes again.
             looks.pick(session, turn === 'done' || turn === 'cannot' ? null : shown.tab)
           onSettled({ outcome: 'succeeded' })

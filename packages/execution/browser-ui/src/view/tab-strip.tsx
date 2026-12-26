@@ -4,12 +4,13 @@ import {
   Button,
   CloseIcon,
   IconButton,
+  operates,
   SlideStrip,
   StateWord,
   type StateLabel,
 } from '@omne-harness/ui-kit'
 import { siteOf } from '../model/answers.ts'
-import { operates } from '../model/tab-sight.ts'
+import { factOf } from '../model/tab-sight.ts'
 import { browserTab } from '../parts.ts'
 
 export const nameOf = ({ title, url }: Pick<BrowserTabView, 'title' | 'url'>): string =>
@@ -73,7 +74,7 @@ export function TabStrip({
                 )}
                 {state === null ? null : <StateWord state={state} />}
               </Button>
-              {active && operates(hold) ? (
+              {active && operates(factOf(hold)) ? (
                 <IconButton label="关掉这一页" size="icon-compact" onClick={() => onClose(tab)}>
                   <CloseIcon aria-hidden="true" />
                 </IconButton>

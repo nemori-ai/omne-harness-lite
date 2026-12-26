@@ -557,6 +557,7 @@ describe('the default policy with fallback over three suppliers', () => {
       adoption: request.retryPolicy,
       policy: { maxAttempts: 5, maxElapsedMs: 1000, delaysMs: [0], jitter: 0 },
       replayResend: { max: 1 },
+      sizeResend: { max: 3 },
       clock: { now: () => START },
       random: () => 0,
     })
@@ -757,6 +758,7 @@ describe('a refusal of the reasoning state the dispatch carried', () => {
       adoption: request.retryPolicy,
       policy: { maxAttempts: 5, maxElapsedMs: 1000, delaysMs: [0], jitter: 0 },
       replayResend: { max },
+      sizeResend: { max: 3 },
       clock: { now: () => START },
       random: () => 0,
     })

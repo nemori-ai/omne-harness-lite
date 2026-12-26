@@ -45,7 +45,10 @@ export const modelRecordsAppConfig = z
         maxDecisionBytes: count.optional(),
         maxProductBytes: count.optional(),
         maxDownloadBytes: count.optional(),
-        maxRequestBytes: count.optional(),
+        /** The most bytes of one request, never above what its model takes; `per-model`: what its model takes. */
+        maxRequestBytes: z.union([count, z.literal('per-model')]).optional(),
+        /** The bytes of media from earlier that go along with each request; absent: as many as the request takes. */
+        carriedMediaBytes: count.optional(),
         maxErrorBodyBytes: count,
         json: jsonLimits,
       }),

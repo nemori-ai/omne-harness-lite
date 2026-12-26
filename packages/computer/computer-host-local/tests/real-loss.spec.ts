@@ -80,7 +80,7 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
       const place = realpathSync(mkdtempSync(join(tmpdir(), 'computer-frozen-')))
       const stage = new Stage()
       let holder: ReturnType<typeof spawn> | undefined
-      const said: { kind: string; answer?: unknown }[] = []
+      const said: { kind: string; answer?: object }[] = []
       try {
         await stage.person({ seconds: 80 })
         const subject = await stage.subject({ trial: 'subject', seconds: 80, left: 340, top: 120 })
@@ -115,8 +115,14 @@ describe('what a loss leaves behind', { skip: !MAY_USE_THE_SCREEN }, () => {
         const ups = subject.window.lines().filter(({ kind }) => kind === 'key-up')
         expect(ups).toHaveLength(keys().length)
         expect(told.ms ?? 0).toBeLessThan(1000)
-        for (const { answer } of said.slice(2))
-          expect(answer).toMatchObject({ refusal: { why: 'locked' } })
+        // Two were handed in at once, and either may have been first.
+        const locked = { refusal: { why: 'locked' } }
+        const [stopped, ...others] = said
+          .slice(1)
+          .map(({ answer }) => answer)
+          .toSorted((one, other) => Number('refusal' in one!) - Number('refusal' in other!))
+        expect(stopped).toMatchObject({ value: { stopped: 'locked' } })
+        for (const answer of others) expect(answer).toMatchObject(locked)
       } finally {
         process.stdout.write(`${JSON.stringify(said)}\n`)
         holder?.kill('SIGCONT')

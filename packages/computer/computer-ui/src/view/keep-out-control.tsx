@@ -1,11 +1,6 @@
-import {
-  KEEP_OUT_SETTING,
-  type ComputerProtocol,
-  type KeepOutAnswer,
-} from '@omne-harness/computer-protocol'
+import { KEEP_OUT_SETTING, type KeepOutAnswer } from '@omne-harness/computer-protocol'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
-import type { ClientOf } from '@omne-harness/sdk/core'
 import {
   AddIcon,
   ChoiceList,
@@ -24,6 +19,7 @@ import {
 } from '@omne-harness/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
 import { keepOutRead } from '../model/answers.ts'
+import type { ComputerClient } from '../model/client.ts'
 import {
   addable,
   changesIn,
@@ -35,8 +31,7 @@ import {
   type Entry,
 } from '../model/keep-out.ts'
 import { computerDenied, computerKeepOut, computerKeepOutRow } from '../parts.ts'
-
-export type ComputerClient = ClientOf<ComputerProtocol>
+import { WaysOff } from './ways-off.tsx'
 
 /** What the settings page hands the control of one setting. */
 export type KeepOutSubject = Readonly<{
@@ -66,12 +61,12 @@ function useKeepOut(client: ComputerClient, tenant: TenantId) {
       live = false
     }
   }, [client, tenant, asked])
-  return [read, useCallback(() => setAsked(count => count + 1), [])] as const
+  return [read, useCallback(() => setAsked(count => count + 1), []), asked] as const
 }
 
 /** The applications an agent keeps out of: who put each there, one more, and those the person answered 始终禁止 to. */
 export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
-  const [read, again] = useKeepOut(client, tenant)
+  const [read, again, round] = useKeepOut(client, tenant)
   const changes = changesIn(subject.value)
   const told = read.kind === 'read' ? read.value : undefined
   const entries = entriesOf(changes, told?.given, told?.lookOnly)
@@ -112,6 +107,7 @@ export function KeepOutControl({ client, tenant, subject, openDenied }: Props) {
           </>
         )}
       </ReadBlock>
+      <WaysOff client={client} tenant={tenant} disabled={subject.disabled} round={round} />
     </div>
   )
 }

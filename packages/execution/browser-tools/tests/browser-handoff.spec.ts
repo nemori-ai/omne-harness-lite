@@ -8,6 +8,7 @@ import {
 import { createIndependentToolScope } from '@omne-harness/tool'
 import { readToolRegistration } from '@omne-harness/tool-contract/binding'
 import type { ToolDecision } from '@omne-harness/tool-contract'
+import type { CardWaits } from '@omne-harness/tool-definitions/authoring'
 import { segmentContextOf, type ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import {
   attachBrowserHandoff,
@@ -15,7 +16,6 @@ import {
   createBrowserAuthor,
   type Browser,
   type BrowserAuthorEnvironment,
-  type CardWaits,
 } from '../src/index.ts'
 import { writeJsonText } from '@omne-harness/json-text'
 import { runTold, segmentText, value } from './run-author.ts'

@@ -79,10 +79,16 @@ export function windowAccount(
       const taken = takenSchema.safeParse(await asked({ do: 'take' }))
       if (!taken.success) return undefined
       term = taken.data.term
-      const { windows, locks, ways } = taken.data
-      return { windows: Object.fromEntries(windows), locks: Object.fromEntries(locks), ways }
+      const { windows, sides, locks, ways } = taken.data
+      return {
+        windows: Object.fromEntries(windows),
+        sides: Object.fromEntries(sides),
+        locks: Object.fromEntries(locks),
+        ways,
+      }
     },
     window: (window, owner) => write(at => ({ do: 'keep', term: at, window, owner })),
+    side: (window, side) => write(at => ({ do: 'side', term: at, window, side })),
     lock: (lock, owed) => write(at => ({ do: 'lock', term: at, lock, owed: owed && [...owed] })),
     way: (way, touched) => write(at => ({ do: 'way', term: at, way, touched })),
   }

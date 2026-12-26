@@ -87,6 +87,7 @@ export type {
   OrdinaryHolderAction,
   BeginReplayAction,
   FinishReplayAction,
+  LetGoAction,
   HolderAction,
   HolderDecision,
   ProducerAction,
@@ -106,6 +107,8 @@ export type {
   AppliedCommit,
   BeginReplayResult,
   FinishReplayResult,
+  LetGoInput,
+  LetGoResult,
 } from './replay.js'
 export type {
   ScopeText,

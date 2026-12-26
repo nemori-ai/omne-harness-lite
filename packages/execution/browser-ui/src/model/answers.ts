@@ -76,7 +76,7 @@ export function sitesRead(answer: Answer): BlockRead<KeptSites> {
 
 const NOT_ALLOWED: NoticeFact = { kind: 'refused', text: '你现在不能这样做。' }
 const SAID: Readonly<Record<string, NoticeFact>> = {
-  'card-waits': { kind: 'refused', text: '答复没有交成，这一页还在你手里，再交还一次。' },
+  'card-waits': { kind: 'refused', text: '答复没有交成，这一页已经还给 agent，再答一次那张卡。' },
   'no-room': { kind: 'refused', text: '打开的网页已经到上限了，先关掉几页。' },
   'session-ended': { kind: 'refused', text: '这个会话已经收起来了，打不开新网页。' },
   invalid: { kind: 'refused', text: '这个网址打不开。' },

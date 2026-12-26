@@ -129,6 +129,7 @@ export class RuntimeContextProvider extends RuntimeContextService<unknown> {
   readonly applyCommit: RuntimeContextService<unknown>['applyCommit']
   readonly beginReplay: RuntimeContextService<unknown>['beginReplay']
   readonly finishReplay: RuntimeContextService<unknown>['finishReplay']
+  readonly letGo: RuntimeContextService<unknown>['letGo']
   readonly bind: RuntimeContextService<unknown>['bind']
 
   constructor(
@@ -184,6 +185,7 @@ export class RuntimeContextProvider extends RuntimeContextService<unknown> {
     this.applyCommit = (...args) => mechanism.applyCommit(...args)
     this.beginReplay = (...args) => mechanism.beginReplay(...args)
     this.finishReplay = (...args) => mechanism.finishReplay(...args)
+    this.letGo = (...args) => mechanism.letGo(...args)
     this.bind = function (this: RuntimeContextProvider, eligibility) {
       const declared: unknown = this[Service.resolveConfig]().consumer
       return mechanism.bind(eligibility, isConsumer(declared) ? { consumer: declared } : {})

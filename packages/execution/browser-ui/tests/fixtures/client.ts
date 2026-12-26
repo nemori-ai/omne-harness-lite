@@ -1,7 +1,7 @@
 import type { TenantId } from '@omne-harness/public-contract'
 import type { BrowserSight, BrowserTabView } from '@omne-harness/browser-protocol'
 import { parseInstant } from '@omne-harness/utc-instant'
-import type { BrowserClient } from '../../src/model/watch.ts'
+import type { BrowserClient } from '../../src/model/client.ts'
 
 export const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}' as unknown as TenantId

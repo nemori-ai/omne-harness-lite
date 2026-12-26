@@ -32,7 +32,7 @@ import {
   type Usage,
 } from './events.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { said } from '../termination.ts'
+import { codeFault } from '../upstream-codes.ts'
 import type { PairedText } from '../reasoning-residue.ts'
 import { sealThinking } from './reasoning.ts'
 import type { MessagesLimits, MessagesRecord, ThinkingBlock } from './vocabulary.ts'
@@ -161,7 +161,8 @@ function accept(
   const event = read.ok
   if (event.type === 'ping') return { phase, facts: [] }
   if (event.type === 'skipped') return { phase, facts: skippedEvent(skipped, event.name) }
-  if (event.type === 'error') return inBandError(event.errorType, event.words)
+  if (event.type === 'error')
+    return { fault: codeFault([event.named, event.errorType], event.words) }
   if (phase.kind === 'finished') return afterFinish(phase, event)
   if (phase.kind === 'draining') return drained(phase, event)
   return stream(input, phase, event)
@@ -615,21 +616,6 @@ function costOf(usage: Usage | null, accounting: RouteAccounting): CallAccountRe
   const lexeme = plainDecimal(usage.cost)
   if (lexeme !== null) return [{ state: 'known', lexeme, unit: costUnit, source: 'billable' }]
   return [{ state: 'unknown', unit: costUnit, source: 'billable' }]
-}
-
-function inBandError(errorType: string | null, words: string | null): Refusal {
-  const cause =
-    errorType === 'overloaded_error' ||
-    errorType === 'api_error' ||
-    errorType === 'rate_limit_error'
-      ? 'upstream-unavailable'
-      : errorType === 'invalid_request_error' || errorType === 'request_too_large'
-        ? 'input-rejected'
-        : errorType === 'authentication_error' || errorType === 'permission_error'
-          ? 'credential'
-          : 'unclassified'
-  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
-  return { fault: errorType === 'rate_limit_error' ? { ...fault, throttled: true } : fault }
 }
 
 function blockId(index: string): BlockId {

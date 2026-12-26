@@ -1,16 +1,36 @@
-import type { BrowserHoldView, BrowserTabView } from '@omne-harness/browser-protocol'
+import type { BrowserTabView } from '@omne-harness/browser-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
-import { InlineNotice, NoticeLine } from '@omne-harness/ui-kit'
+import {
+  drawnOn,
+  HoldRow,
+  InlineNotice,
+  NoticeLine,
+  operates,
+  useNudge,
+  type HoldTurn,
+  type HoldWords,
+} from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { sent, turnNotice, type Answer, type Told } from '../model/answers.ts'
-import { operates } from '../model/tab-sight.ts'
-import type { BrowserClient } from '../model/watch.ts'
+import type { BrowserClient } from '../model/client.ts'
+import { factOf } from '../model/tab-sight.ts'
 import { goesOn, WatchedTab, type Screen } from '../model/watched-tab.ts'
-import { HoldBar, type Turn } from './hold-bar.tsx'
+import { browserHoldBar } from '../parts.ts'
 import { PageBar } from './page-bar.tsx'
 import { PageStage } from './page-stage.tsx'
 
-const NUDGE_MS = 1_200
+const LOCK = '锁住之后谁都动不了这一页，也不会自动交回，只有你能解开'
+const WORDS: HoldWords = {
+  busy: 'agent 正在操作，你在旁观',
+  idle: '你在旁观，agent 随时可以用这一页',
+  asked: 'agent 请你帮忙，按「接管」就能动手',
+  mine: '你已接管，agent 停手了',
+  lockedAgent: '锁着，agent 碰不了这一页',
+  lockedMine: '锁着，谁都动不了，也不会自动交回',
+  take: 'agent 立刻停手，这一页归你操作',
+  lock: LOCK,
+  halt: `马上停住 agent。${LOCK}`,
+}
 const NOT_COPIED: Told = { kind: 'refused', text: '没能放进你的剪贴板。' }
 const NOT_PASTED: Told = { kind: 'refused', text: '读不到你的剪贴板，按 ⌘V 粘贴。' }
 
@@ -23,7 +43,7 @@ export function ToldLine({ told }: Readonly<{ told: Told }>) {
   )
 }
 
-function turnOver(client: BrowserClient, turn: Turn, at: { tenant: TenantId; tab: string }) {
+function turnOver(client: BrowserClient, turn: HoldTurn, at: { tenant: TenantId; tab: string }) {
   return sent<Answer>(() => {
     switch (turn) {
       case 'take':
@@ -38,21 +58,6 @@ function turnOver(client: BrowserClient, turn: Turn, at: { tenant: TenantId; tab
   })
 }
 
-/** Points out the button that lets the person in, for as long as one takes to see it. */
-function useNudge() {
-  const button = useRef<HTMLButtonElement>(null)
-  const over = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(over.current), [])
-  const nudge = () => {
-    const { current } = button
-    if (current === null) return
-    current.dataset['nudged'] = ''
-    clearTimeout(over.current)
-    over.current = setTimeout(() => delete current.dataset['nudged'], NUDGE_MS)
-  }
-  return { button, nudge }
-}
-
 /** One tab as it is now, and everything the person does with it. */
 export function LiveTab({
   client,
@@ -64,42 +69,34 @@ export function LiveTab({
   client: BrowserClient
   tenant: TenantId
   view: BrowserTabView
-  onTurned: (turn: Turn, answer: Answer) => void
+  onTurned: (turn: HoldTurn, answer: Answer) => void
   onOpen: (url: string) => void
 }>) {
   const { tab } = view
   const canvas = useRef<HTMLCanvasElement>(null)
   const keys = useRef<HTMLTextAreaElement>(null)
   const [told, setTold] = useState<Told | null>(null)
-  const [waiting, setWaiting] = useState<Turn | null>(null)
+  const [waiting, setWaiting] = useState<HoldTurn | null>(null)
   const { button, nudge } = useNudge()
   const copy = (text: string) => {
     void navigator.clipboard.writeText(text).catch(() => setTold(NOT_COPIED))
   }
   const [watched] = useState(() => {
     const screen: Screen = {
-      draw(image, { width, height }) {
-        const { current } = canvas
-        if (current === null) return
-        if (current.width !== width || current.height !== height)
-          Object.assign(current, { width, height })
-        current
-          .getContext('2d', { alpha: false, desynchronized: true })
-          ?.drawImage(image, 0, 0, width, height)
-      },
+      draw: drawnOn(canvas),
       copied: copy,
     }
     return new WatchedTab({ client, tenant, tab, screen })
   })
   useEffect(() => () => watched.leave(), [watched])
   const state = useSyncExternalStore(watched.subscribe, watched.getState)
-  const hold: BrowserHoldView = state.hold ?? view.hold
+  const hold = state.hold ?? factOf(view.hold)
   const mine = operates(state.hold) && state.link === 'live'
   useEffect(() => {
     if (mine) keys.current?.focus({ preventScroll: true })
   }, [mine])
   const over = state.link === 'closed' || state.link === 'refused'
-  const turn = async (which: Turn) => {
+  const turn = async (which: HoldTurn) => {
     setWaiting(which)
     setTold(null)
     const answer = await turnOver(client, which, { tenant, tab })
@@ -119,11 +116,13 @@ export function LiveTab({
     <>
       <PageBar face={state.face} mine={mine} onDo={input => watched.do(input)} onLeave={back} />
       {over ? null : (
-        <HoldBar
+        <HoldRow
           hold={hold}
           busy={view.busy}
+          words={WORDS}
           waiting={waiting}
-          take={button}
+          way={button}
+          {...browserHoldBar.props}
           onTurn={which => void turn(which)}
         />
       )}

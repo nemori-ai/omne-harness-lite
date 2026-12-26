@@ -66,24 +66,49 @@ describe('the menu of the helper', () => {
 
   it('shows what is in use to one that is there, and to the next one as it comes', async () => {
     const { guard, asked, starts } = world()
-    guard.shows({ windows: 1, apps: ['Notes'] })
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
     expect(starts).toEqual([])
     await guard.start()
-    guard.shows({ windows: 1, apps: ['Notes'] })
-    guard.shows({ windows: 0, apps: [] })
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
+    guard.shows({ windows: 0, apps: [], runs: [] })
     await expect.poll(() => asked).toEqual(['shows ["Notes"]', 'shows []'])
   })
 
   it('stays while a window is in use or a lock stands, and goes once neither is so', async () => {
     const { guard, heard } = world(WELL, { idleMs: 30 })
-    guard.shows({ windows: 1, apps: ['Notes'] })
+    guard.shows({ windows: 1, apps: ['Notes'], runs: ['r'] })
     await guard.start()
     await guard.mark('l1')
-    guard.shows({ windows: 0, apps: [] })
+    guard.shows({ windows: 0, apps: [], runs: [] })
     await new Promise(done => setTimeout(done, 120))
     expect(heard.map(({ kind }) => kind)).toEqual(['here'])
     await guard.clear('l1')
     await expect.poll(() => heard.map(({ kind }) => kind)).toEqual(['here', 'lost'])
+  })
+
+  it('comes back at once where the last one left applications on the screen of the agents', async () => {
+    const { guard, asked, starts, box } = world()
+    await guard.start()
+    writeFileSync(`${box}.stage`, '[]')
+    starts[0]!.destroy()
+    await expect.poll(() => starts).toHaveLength(2)
+    await expect.poll(() => asked.filter(ask => ask.startsWith('readiness'))).toHaveLength(1)
+    // One that goes again as soon as it came is not started over and over.
+    starts[1]!.destroy()
+    await new Promise(done => setTimeout(done, 100))
+    expect(starts).toHaveLength(2)
+  })
+
+  it('is left alone where nothing was left, and where it was sent away and is still seeing to it', async () => {
+    const [left, idle] = [world(), world(WELL, { idleMs: 30 })]
+    await left.guard.start()
+    left.starts[0]!.destroy()
+    writeFileSync(`${idle.box}.stage`, '[]')
+    await idle.guard.unbox('l1')
+    for (const { heard } of [left, idle])
+      await expect.poll(() => heard.at(-1)).toEqual({ kind: 'lost' })
+    await new Promise(done => setTimeout(done, 100))
+    for (const { starts } of [left, idle]) expect(starts).toHaveLength(1)
   })
 
   it('is no helper of ours that speaks before it says who it is', async () => {

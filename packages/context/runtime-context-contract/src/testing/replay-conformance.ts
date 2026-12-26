@@ -17,6 +17,9 @@ export const REPLAY_OBLIGATIONS = [
   'replay-cannot-reopen-ended',
   'refresh-after-replay',
   'out-of-order-recovered-by-replay',
+  'let-go-leaves-nothing',
+  'let-go-then-recovered',
+  'let-go-by-an-old-recovery',
 ] as const
 type ReplayCase = (typeof REPLAY_OBLIGATIONS)[number]
 const replayCases = {
@@ -31,6 +34,9 @@ const replayCases = {
   'replay-cannot-reopen-ended': replayCannotReopenEnded,
   'refresh-after-replay': refreshAfterReplay,
   'out-of-order-recovered-by-replay': outOfOrderRecoveredByReplay,
+  'let-go-leaves-nothing': letGoLeavesNothing,
+  'let-go-then-recovered': letGoThenRecovered,
+  'let-go-by-an-old-recovery': letGoByAnOldRecovery,
 } satisfies Record<ReplayCase, <P>(fixture: RuntimeContextFixture<P>) => Promise<void>>
 export function replayConformance<P>(): readonly ConformanceCase<RuntimeContextFixture<P>>[] {
   return REPLAY_OBLIGATIONS.map(name => ({ name, clause: 'RC-09', run: replayCases[name] }))
@@ -510,4 +516,89 @@ async function outOfOrderRecoveredByReplay<P>(fixture: RuntimeContextFixture<P>)
   })
   assert.ok(retried.kind === 'applied')
   assert.equal(retried.registrationRevision, 2)
+}
+
+async function currentReplay<P>(s: Awaited<ReturnType<typeof started<P>>>) {
+  const begun = await s.subject.beginReplay(s.principal, {
+    scope: s.scope,
+    tenant: s.tenant,
+    through: null,
+    supersedes: null,
+  })
+  assert.ok(begun.kind === 'replaying')
+  return begun.replay
+}
+
+const registered = (s: Readonly<{ scope: ScopeRef; tenant: Parameters<typeof openScope>[4] }>) => ({
+  registrations: [{ commit: { commit: 'registration' }, change: addChange(s.scope, s.tenant) }],
+  checkpoints: [],
+  end: null,
+})
+
+async function letGoLeavesNothing<P>(fixture: RuntimeContextFixture<P>) {
+  const s = await started(fixture)
+  await s.handle.publish({ scope: s.scope, tenant: s.tenant, value: 6 })
+  assert.equal(await snapshotValue(s.reader), 6)
+  const replay = await currentReplay(s)
+  const input = { scope: s.scope, tenant: s.tenant, replay }
+  assert.deepEqual(await s.subject.letGo(s.principal, input), { kind: 'let-go' })
+  assert.deepEqual(await s.reader.snapshot(), { kind: 'refused', reason: 'unauthorized' })
+  assert.deepEqual(await s.subject.bind(s.eligibility.id), {
+    kind: 'refused',
+    reason: 'unauthorized',
+  })
+  assert.deepEqual(await s.subject.issueEligibility(s.principal, s.material), {
+    kind: 'refused',
+    reason: 'replay-incomplete',
+  })
+  const finished = await s.subject.finishReplay(s.principal, { replay, material: registered(s) })
+  assert.deepEqual(finished, { kind: 'refused', reason: 'unauthorized' })
+  assert.deepEqual(await s.subject.letGo(s.principal, input), { kind: 'let-go' })
+}
+
+async function letGoThenRecovered<P>(fixture: RuntimeContextFixture<P>) {
+  const s = await started(fixture)
+  const replay = await currentReplay(s)
+  const gone = await s.subject.letGo(s.principal, { scope: s.scope, tenant: s.tenant, replay })
+  assert.deepEqual(gone, { kind: 'let-go' })
+  const begun = await s.subject.beginReplay(s.principal, {
+    scope: s.scope,
+    tenant: s.tenant,
+    through: { commit: 'registration' },
+    supersedes: null,
+  })
+  assert.ok(begun.kind === 'replaying')
+  const ready = await s.subject.finishReplay(s.principal, {
+    replay: begun.replay,
+    material: registered(s),
+  })
+  assert.ok(ready.kind === 'ready')
+  assert.equal(ready.registrationRevision, 1)
+  await s.handle.publish({ scope: s.scope, tenant: s.tenant, value: 7 })
+  const issued = await s.subject.issueEligibility(s.principal, s.material)
+  assert.ok(issued.kind === 'issued')
+  const bound = await s.subject.bind(issued.eligibility.id)
+  assert.ok(bound.kind === 'bound')
+  assert.equal(await snapshotValue(bound.reader), 7)
+}
+
+async function letGoByAnOldRecovery<P>(fixture: RuntimeContextFixture<P>) {
+  const s = await started(fixture)
+  const old = await currentReplay(s)
+  const begun = await s.subject.beginReplay(s.principal, {
+    scope: s.scope,
+    tenant: s.tenant,
+    through: { commit: 'registration' },
+    supersedes: old,
+  })
+  assert.ok(begun.kind === 'replaying')
+  assert.deepEqual(
+    await s.subject.letGo(s.principal, { scope: s.scope, tenant: s.tenant, replay: old }),
+    { kind: 'invalid', reason: 'replay-conflict' },
+  )
+  const ready = await s.subject.finishReplay(s.principal, {
+    replay: begun.replay,
+    material: registered(s),
+  })
+  assert.ok(ready.kind === 'ready')
 }

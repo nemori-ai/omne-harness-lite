@@ -22,6 +22,18 @@ export const SUBJECT = windowed('Subject')
 export const MODERN: App = { ...windowed('Modern'), source: 'modern' }
 /** Comes to the front by itself when it starts, as many applications do. */
 export const FORWARD = windowed('Forward')
+export const BOXES: App = {
+  name: 'Trial Boxes',
+  bundle: 'test.computer-testbed.boxes',
+  source: 'boxes',
+  hidden: false,
+}
+export const ENGINE: App = {
+  name: 'Trial Shell',
+  bundle: 'test.computer-testbed.engine',
+  source: 'engine',
+  hidden: false,
+}
 
 /** Where `scripts/build.ts` puts it. */
 export const appPath = (app: App): string =>

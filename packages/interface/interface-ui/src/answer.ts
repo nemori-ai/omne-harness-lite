@@ -5,6 +5,7 @@ import type {
   SeenResult,
 } from '@omne-harness/interface-protocol'
 import { measureFramed, type FramedAt } from './framed.ts'
+import { boxesForPerson, paintedOver } from './for-person.ts'
 import { waitFor } from './measure.ts'
 
 /** The host application draws the named page in the mode, or says why it cannot. */
@@ -39,6 +40,19 @@ async function drawn(
   }
 }
 
+/** It may move while the picture is taken: painted over is where it was, and where it is after. */
+async function taken(
+  root: Document,
+  capture: NonNullable<SeeNow['capture']>,
+  box: Box | undefined,
+): Promise<Picture | undefined> {
+  const before = boxesForPerson(root)
+  const picture = await capture(box)
+  if (picture === undefined) return undefined
+  const { innerWidth: w = 1, innerHeight: h = 1 } = root.defaultView ?? {}
+  return paintedOver(picture, [...before, ...boxesForPerson(root)], box ?? { x: 0, y: 0, w, h })
+}
+
 /** What the person sees now, read without changing the page: after what was waited for came or its time ran out. */
 async function seen(
   asked: InspectionNow,
@@ -57,7 +71,7 @@ async function seen(
   if (asked.want === 'structure') return { result: { kind: 'structure', structure }, met }
   if (see.capture === undefined) return { result: UNSUPPORTED, met }
   const box = asked.part === undefined ? undefined : structure.parts[0]?.box
-  const picture = await see.capture(box).catch(() => undefined)
+  const picture = await taken(root, see.capture, box).catch(() => undefined)
   if (picture === undefined) return { result: UNSETTLED, met }
   return { result: { kind: 'image', ...picture, structure }, met }
 }

@@ -258,7 +258,11 @@ function mountRecords(ctx: Context, config: ModelRecordsConfig, input: ModelReco
           ...(sendStage.transportLimits.maxDownloadBytes === undefined
             ? {}
             : { maxDownloadBytes: sendStage.transportLimits.maxDownloadBytes }),
-          ...(sendStage.transportLimits.maxRequestBytes === undefined
+          ...(sendStage.transportLimits.carriedMediaBytes === undefined
+            ? {}
+            : { carriedMediaBytes: sendStage.transportLimits.carriedMediaBytes }),
+          ...(sendStage.transportLimits.maxRequestBytes === undefined ||
+          sendStage.transportLimits.maxRequestBytes === 'per-model'
             ? {}
             : { maxRequestBytes: sendStage.transportLimits.maxRequestBytes }),
         },

@@ -17,6 +17,7 @@ describe('the config of the model-host row', () => {
       adoption: base.retry.adoption,
       policy,
       replayResend: base.retry.replayResend,
+      sizeResend: base.retry.sizeResend,
     })
   })
 

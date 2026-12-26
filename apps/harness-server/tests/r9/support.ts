@@ -166,6 +166,7 @@ export function modelRowsOperatorConfig(options: {
       adoption: profiles.retryPolicy,
       policy: { maxAttempts: 2, maxElapsedMs: 30_000, delaysMs: [50], jitter: 0 },
       replayResend: { max: 1 },
+      sizeResend: { max: 3 },
     },
     results: {
       maxConcurrentCalls: 4,

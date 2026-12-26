@@ -2,6 +2,7 @@ import type { Allowed } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
 import { runsWhenOpened } from '../src/files.ts'
 import { Desktop, type HandRefusal } from '../src/index.ts'
+import type { Heard } from '../src/sides.ts'
 import {
   appFacts,
   memoryAccount,
@@ -37,6 +38,7 @@ function world(more: (its: Parts) => object = () => ({})) {
     owner: async () => 'mine',
     given: [],
     tenant: { changes: async () => [], denied: async () => [] },
+    close: async () => true,
     now: () => '',
     mark: 'm',
     ...more(its),
@@ -69,7 +71,10 @@ function parts() {
     },
   ])
   const told: string[] = []
-  const tell = async (scope: string) => told.push(scope) > 0
+  const tell = async (scope: string): Promise<Heard> => {
+    told.push(scope)
+    return 'heard'
+  }
   const [guard, account, hands] = [scriptedGuard(), memoryAccount(), scriptedHands(paper)]
   return { paper, told, tell, guard, account, hands, timers: quickTimers() }
 }
@@ -88,6 +93,7 @@ describe('what the hands say they did not do', () => {
     ['for-the-person', 'for-the-person'],
     ['out-of-view', 'out-of-view'],
     ['opens-menu', 'opens-menu'],
+    ['one-at-a-time', 'one-at-a-time'],
     ['no-such-choice', 'no-such-choice'],
   ])('is told as it was: %s', async (why, end) => {
     const { hands, open, press } = world()
@@ -207,7 +213,8 @@ describe('a stop, where one part of it fails the first time', () => {
       },
       tell: async (scope: string) => {
         told.push(scope)
-        return scope === 's' || told.filter(one => one === 't').length > 1
+        const well = scope === 's' || told.filter(one => one === 't').length > 1
+        return well ? ('heard' as const) : ('not-told' as const)
       },
     }))
     paper.apps.push({
