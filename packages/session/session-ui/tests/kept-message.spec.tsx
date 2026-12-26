@@ -234,24 +234,6 @@ describe('what is sent and not known to be taken', () => {
     expect(two.fake.calls.some(({ operation }) => operation === 'send-input')).toBe(false)
   })
 
-  it('goes back to where it was written once it is known not to be taken, before what is written now', async () => {
-    const one = await application()
-    type('看')
-    point(CART)
-    await one.send()
-    await one.close()
-    const two = await application(one.kept)
-    type('别的')
-    ;(await two.fake.next('query-send-input')).answer({ outcome: 'not-committed', body: {} })
-    await settle()
-    expect([written(), chips(), notes()]).toEqual([
-      '看 @cart.ts \n\n别的',
-      ['@cart.ts'],
-      ['这一句没有发出去'],
-    ])
-    expect(bubbles()).toEqual([])
-  })
-
   it('stays where it was said while nobody knows, for the person to ask again', async () => {
     const one = await application()
     type('说不准的 ')
@@ -259,7 +241,7 @@ describe('what is sent and not known to be taken', () => {
     await one.send()
     await one.close()
     const two = await application(one.kept)
-    ;(await two.fake.next('query-send-input')).answer({ outcome: 'unknown' })
+    ;(await two.fake.next('query-send-input')).answer({ outcome: 'not-committed', body: {} })
     await settle()
     expect(bubbles().join()).toContain('说不准的 @cart.ts')
     expect(screen.getByRole('button', { name: '打开 cart.ts' })).toBeTruthy()
@@ -351,9 +333,9 @@ describe('what was sent and nobody can tell of, once the application is open aga
     return { ...two, first, press }
   }
 
-  it('is not handed over before it is written down that it is; closed before that, it is back where it was written', async () => {
+  it('is not handed over before it is on this device; told by the connection not to be, it is back where it was written', async () => {
     const one = await application()
-    type('没出过门的 ')
+    type('没交出去的 ')
     point(CART)
     await settle()
     const release = one.kept.holdWrites()
@@ -362,20 +344,14 @@ describe('what was sent and nobody can tell of, once the application is open aga
     expect(bubbles()).toHaveLength(1)
     expect(one.fake.calls.some(({ operation }) => operation === 'send-input')).toBe(false)
     release()
-    const { body } = await one.fake.next('send-input')
+    ;(await one.fake.next('send-input')).answer({ outcome: 'unavailable' })
     await one.close()
-    const [record] = [...one.kept.kept.entries()].filter(([key]) =>
-      key.includes(acceptId({ body })),
-    )
-    expect(record?.[1]).toMatchObject({ hasLeft: true })
-    const { hasLeft: _, ...stayed } = record![1] as { hasLeft: true }
-    one.kept.kept.set(record![0], stayed)
     const two = await application(one.kept)
     expect([written(), chips(), bubbles(), notes()]).toEqual([
-      '没出过门的 @cart.ts ',
+      '没交出去的 @cart.ts ',
       ['@cart.ts'],
       [],
-      ['这一句没有发出去'],
+      ['这一句没有发出去：连不上服务，这条消息没有发出去。'],
     ])
     expect(two.fake.calls.some(({ operation }) => operation === 'query-send-input')).toBe(false)
   })

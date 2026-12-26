@@ -81,13 +81,7 @@ export type Notice = Readonly<{
   reason?: string
 }>
 
-export type InputStatus =
-  | 'sending'
-  | 'accepted'
-  | 'confirming'
-  | 'unknown'
-  | 'not-committed'
-  | 'refused'
+export type InputStatus = 'sending' | 'accepted' | 'confirming' | 'unknown' | 'refused'
 export type PendingInput = Readonly<{
   acceptId: string
   inputId: string
@@ -97,8 +91,8 @@ export type PendingInput = Readonly<{
   mentions?: readonly SentMention[]
   status: InputStatus
   notice: Notice | null
+  isUnsure?: true
   isFromBefore?: true
-  isAgain?: true
 }>
 
 export type Run =

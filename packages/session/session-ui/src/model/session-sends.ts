@@ -1,15 +1,14 @@
 import type { UserAttachment } from '@omne-harness/session-protocol'
 import type { SenderSeen } from './composer-assistant.ts'
 import type { Content } from './content.ts'
-import { mentionRefusal, NOT_COMMITTED, sendRefusal, SENT_UNKNOWN, UNKNOWN } from './notices.ts'
-import { isRecord, textOf, type Plain } from './plain.ts'
+import { isRecord, textOf } from './plain.ts'
+import { fateFound, fateOf, type SentFate } from './sent-fate.ts'
 import type {
   Effect,
   Event,
   InputStatus,
   Open,
   PendingInput,
-  SendAnswer,
   SendHow,
   State,
   Step,
@@ -66,7 +65,7 @@ export function onSend(state: State, event: Extract<Event, { kind: 'send' }>): S
 function updateInput(
   state: Open,
   acceptId: string,
-  change: Pick<PendingInput, 'status' | 'notice'>,
+  change: Pick<PendingInput, 'status' | 'notice' | 'isUnsure'>,
 ): Open {
   return {
     ...state,
@@ -92,72 +91,55 @@ function holding(
   return input?.status === status ? state : null
 }
 
-function askSend(state: Open, acceptId: string): Step {
-  return {
-    state: updateInput(state, acceptId, { status: 'confirming', notice: UNKNOWN('发送') }),
-    effects: [{ kind: 'query-send-input', session: state.session, acceptId }],
+/** One that was sent by a page that is gone may stand further back than the history read here goes. */
+function settled(state: Open, acceptId: string, fate: SentFate, isSeen = false): Step {
+  switch (fate.kind) {
+    case 'taken':
+      return same(
+        fate.isCommand || isSeen
+          ? without(state, acceptId)
+          : updateInput(state, acceptId, { status: 'accepted', notice: null }),
+      )
+    case 'back':
+      return same(without(state, acceptId))
+    case 'unsent':
+      return same(updateInput(state, acceptId, { status: 'refused', notice: fate.notice }))
+    case 'unsure':
+      return {
+        state: updateInput(state, acceptId, {
+          status: fate.isToAsk ? 'confirming' : 'unknown',
+          notice: fate.notice,
+          isUnsure: true,
+        }),
+        effects: fate.isToAsk
+          ? [{ kind: 'query-send-input', session: state.session, acceptId }]
+          : [],
+      }
   }
 }
 
 export function onSendAnswered(
   state: State,
-  event: Extract<Event, { kind: 'send-answered' }>,
+  { session, acceptId, answer }: Extract<Event, { kind: 'send-answered' }>,
 ): Step {
-  const open = holding(state, event.session, event.acceptId, 'sending')
-  if (open === null) return same(state)
-  const outcome = event.answer.outcome
-  const asked = open.inputs.find(input => input.acceptId === event.acceptId)
-  if (asked?.isAgain === true && outcome !== 'succeeded')
-    return same(
-      isRefusedForGood(event.answer)
-        ? without(open, event.acceptId)
-        : updateInput(open, event.acceptId, stillUnknown(event.answer)),
-    )
-  switch (outcome) {
-    case 'succeeded':
-      return (event.answer.body as Readonly<{ operation?: unknown }> | undefined)?.operation !==
-        undefined
-        ? same(without(open, event.acceptId))
-        : same(updateInput(open, event.acceptId, { status: 'accepted', notice: null }))
-    case 'unknown':
-    case 'uncertain':
-      return askSend(open, event.acceptId)
-    default:
-      return mentionRefusal(event.answer) === undefined
-        ? same(
-            updateInput(open, event.acceptId, {
-              status: 'refused',
-              notice: sendRefusal(event.answer),
-            }),
-          )
-        : same(without(open, event.acceptId))
-  }
+  const open = holding(state, session, acceptId, 'sending')
+  const input = inputIn(open, acceptId)
+  return open === null
+    ? same(state)
+    : settled(open, acceptId, fateOf(answer, input?.isUnsure === true))
 }
 
 export function onSendConfirmed(
   state: State,
-  event: Extract<Event, { kind: 'send-confirmed' }>,
+  { session, acceptId, answer }: Extract<Event, { kind: 'send-confirmed' }>,
 ): Step {
-  const open = holding(state, event.session, event.acceptId, 'confirming')
-  if (open === null) return same(state)
-  const { outcome } = event.answer
-  const isSettled = outcome === 'succeeded' || outcome === 'not-committed'
-  const asked = open.inputs.find(input => input.acceptId === event.acceptId)
-  if (isSettled && asked?.isFromBefore) return same(without(open, event.acceptId))
-  switch (outcome) {
-    case 'succeeded':
-      return same(updateInput(open, event.acceptId, { status: 'accepted', notice: null }))
-    case 'not-committed':
-      return same(
-        updateInput(open, event.acceptId, {
-          status: 'not-committed',
-          notice: NOT_COMMITTED,
-        }),
-      )
-    default:
-      return same(updateInput(open, event.acceptId, { status: 'unknown', notice: SENT_UNKNOWN }))
-  }
+  const open = holding(state, session, acceptId, 'confirming')
+  const isSeen = inputIn(open, acceptId)?.isFromBefore === true
+  return open === null ? same(state) : settled(open, acceptId, fateFound(answer), isSeen)
 }
+
+const inputIn = (state: Open | null, acceptId: string): PendingInput | undefined =>
+  state?.inputs.find(input => input.acceptId === acceptId)
 
 /** Those of this session not seen to be taken: each not known to be settled is asked after. */
 export function onUnderWay(state: State, event: Extract<Event, { kind: 'under-way' }>): Step {
@@ -165,7 +147,11 @@ export function onUnderWay(state: State, event: Extract<Event, { kind: 'under-wa
   const known = new Set(state.inputs.map(input => input.acceptId))
   const inputs = uncommittedInputs(
     state.content,
-    event.inputs.filter(input => !known.has(input.acceptId)),
+    event.inputs
+      .filter(input => !known.has(input.acceptId))
+      .map(input =>
+        input.status === 'confirming' ? { ...input, isUnsure: true, isFromBefore: true } : input,
+      ),
   )
   if (inputs.length === 0) return same(state)
   return {
@@ -176,12 +162,13 @@ export function onUnderWay(state: State, event: Extract<Event, { kind: 'under-wa
   }
 }
 
-const NOT_SENT_STATUS: ReadonlySet<InputStatus> = new Set(['refused', 'not-committed'])
+export const isUnsent = (state: State, acceptId: string): state is Open =>
+  holding(state, null, acceptId, 'refused') !== null
 
 export function onResend(state: State, event: Extract<Event, { kind: 'resend' }>): Step {
-  if (state.kind !== 'open') return same(state)
-  const failed = state.inputs.find(input => input.acceptId === event.from)
-  if (failed === undefined || !NOT_SENT_STATUS.has(failed.status)) return same(state)
+  if (!isUnsent(state, event.from)) return same(state)
+  const failed = inputIn(state, event.from)
+  if (failed === undefined) return same(state)
   const { acceptId, inputId, messageId } = event
   const input = pending({
     text: failed.text,
@@ -200,27 +187,12 @@ export function onResend(state: State, event: Extract<Event, { kind: 'resend' }>
   }
 }
 
-/** The answer to a request that may have been taken before tells that it was not only when it is about what it says. */
-const FOR_GOOD: ReadonlySet<string> = new Set(['invalid', 'archived', 'frozen', 'not-found'])
-
-export function isRefusedForGood(answer: Readonly<{ outcome: string; body?: unknown }>): boolean {
-  if (answer.outcome !== 'limited') return FOR_GOOD.has(answer.outcome)
-  const limit = answer.body as Plain | undefined
-  return isRecord(limit) && limit['resource'] === 'input-bytes'
-}
-
-function stillUnknown(answer: SendAnswer): Pick<PendingInput, 'status' | 'notice'> {
-  const why = sendRefusal(answer)
-  const text = why === null ? SENT_UNKNOWN.text : `${SENT_UNKNOWN.text}再发一次时：${why.text}`
-  return { status: 'unknown', notice: { ...SENT_UNKNOWN, text } }
-}
-
 /** The same request once more: it is known by its id, and is taken once however often it comes. */
 export function onSendAgain(state: State, event: Extract<Event, { kind: 'send-again' }>): Step {
   const open = holding(state, null, event.acceptId, 'unknown')
-  const input = open?.inputs.find(({ acceptId }) => acceptId === event.acceptId)
+  const input = inputIn(open, event.acceptId)
   if (open === null || input === undefined) return same(state)
-  const again: PendingInput = { ...input, status: 'sending', notice: null, isAgain: true }
+  const again: PendingInput = { ...input, status: 'sending', notice: null }
   return {
     state: { ...open, inputs: open.inputs.map(held => (held === input ? again : held)) },
     effects: [sending(open.session, again, event.seen, event.how)],

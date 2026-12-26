@@ -6,8 +6,8 @@ import type { SenderSeen } from './composer-assistant.ts'
 import type { SendHow } from './session-machine.ts'
 import type { Words } from './words.ts'
 
-/** One message that was sent, as it was: sent again it is the same request. `hasLeft`: it was handed to the connection,
- * so it may be taken though nobody can say so. `why`: it is known not to be taken. */
+/** One message that was sent, as it was: sent again it is the same request. It may have been taken, but with a `why`:
+ * then it is known not to be. `isUnsure`: that was so of an earlier try, whatever comes of a later one. */
 export type SentWords = Readonly<{
   acceptId: string
   inputId: string
@@ -17,7 +17,7 @@ export type SentWords = Readonly<{
   seen?: SenderSeen
   how?: SendHow
   why?: string
-  hasLeft?: true
+  isUnsure?: true
 }>
 
 /** `unfinished`: the names of files whose upload has not ended, which nothing here can take up again. */
@@ -74,7 +74,7 @@ export function readSent(value: unknown): Readonly<{ sent: SentWords; order: num
     ...(how === 'first' ? { how: 'first' as const } : {}),
     ...(how === 'after' ? { how: 'after' as const } : {}),
     ...(why === undefined ? {} : { why }),
-    ...(read['hasLeft'] === true ? { hasLeft: true as const } : {}),
+    ...(read['isUnsure'] === true ? { isUnsure: true as const } : {}),
   }
   return { sent, order: Number(order) || 0 }
 }

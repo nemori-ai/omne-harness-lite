@@ -31,12 +31,12 @@ describe('what is kept on the device', () => {
     const [one, other] = [windowOn(kept), windowOn(kept)]
     await wait()
     one.out.sent('s', sentOf('a1', '甲说的'))
-    await one.out.leaving('s', 'a1')
+    await one.out.leaving('s', sentOf('a1', '甲说的'))
     other.write('乙在写')
     await wait()
     const next = windowOn(kept)
     expect(await next.out.underWay('s')).toMatchObject([
-      { acceptId: 'a1', isFromBefore: true, words: { text: '甲说的' } },
+      { acceptId: 'a1', isOut: false, words: { text: '甲说的' } },
     ])
     expect(next.draft()).toBe('乙在写')
   })
@@ -95,14 +95,14 @@ describe('what is kept on the device', () => {
     kept.holdWrites()
     one.out.sent('s', sentOf('a1', '发出'))
     const began = performance.now()
-    await one.out.leaving('s', 'a1')
+    await one.out.leaving('s', sentOf('a1', '发出'))
     expect(performance.now() - began).toBeGreaterThanOrEqual(PATIENCE - 5)
     const full = memoryDrafts()
     full.state.isFull = true
     const other = windowOn(full)
     await wait()
     other.out.sent('s', sentOf('a2', '发出'))
-    await other.out.leaving('s', 'a2')
+    await other.out.leaving('s', sentOf('a2', '发出'))
     expect(other.says().isKept).toBe(false)
     full.state.isFull = false
     other.write('有地方了')
