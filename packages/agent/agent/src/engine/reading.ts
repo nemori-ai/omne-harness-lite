@@ -12,6 +12,7 @@ import type {
   LoopRecordEntry,
   LoopRecordView,
 } from '@omne-harness/agent-contract'
+import { overGrowing } from '@omne-harness/canonical-json/record'
 
 import { truncationReminder } from '../truncation-reminder.ts'
 
@@ -74,42 +75,82 @@ type Member = Extract<LoopRecordEntry, { kind: 'agent-member' }>
 type Output = Readonly<{ kind?: unknown; reason?: unknown; terminal?: unknown }>
 const outputOf = (entry: Member) => (entry.conclusion as Readonly<{ output?: Output }>).output
 
-/** Each stop a member asked as cancelled: not an end of its own but a cancel request, keyed by the member (Agent SPEC 293). */
-export function stopsAsked(
-  entries: readonly LoopRecordEntry[],
-): readonly Readonly<{ key: string; output: LoopData }>[] {
-  return entries.flatMap(entry => {
-    if (entry.kind !== 'agent-member') return []
-    const output = outputOf(entry)
-    if (output?.kind !== 'stop' || output.terminal !== 'cancelled') return []
-    const served = entry.action === null ? '' : `-${entry.action}`
-    const key = `loop-${entry.call}-${entry.point}${served}-stop-${entry.index}`
-    return [{ key, output: output as LoopData }]
-  })
+type StopAsked = Readonly<{ key: string; output: LoopData }>
+type Reply = Readonly<{
+  call: number
+  answer: 'received' | 'rejected' | 'truncated'
+  broken: boolean
+}>
+type Injected = Readonly<{
+  entry: Member | Extract<LoopRecordEntry, { kind: 'member' }>
+  message: Message
+}>
+
+type Noticed = {
+  readonly stops: StopAsked[]
+  readonly replies: Reply[]
+  readonly injected: Injected[]
+  aside: Aside | null
+  handedOff: boolean
 }
+
+const noticedIn = overGrowing<LoopRecordEntry, Noticed>(
+  () => ({ stops: [], replies: [], injected: [], aside: null, handedOff: false }),
+  (so, entry) => {
+    if (entry.kind === 'fed') noticeAnswer(so, entry)
+    if (entry.kind === 'agent-member') noticeStop(so, entry)
+    if (entry.kind !== 'agent-member' && entry.kind !== 'member') return
+    const message = injected(entry.conclusion)
+    if (message !== null) so.injected.push({ entry, message })
+  },
+)
+
+function noticeAnswer(
+  so: Noticed,
+  { call, answer }: Extract<LoopRecordEntry, { kind: 'fed' }>,
+): void {
+  if (answer.kind === 'handed-off') so.handedOff = true
+  if (answer.kind === 'received' || answer.kind === 'rejected' || answer.kind === 'truncated') {
+    const broken = answer.kind === 'truncated' && answer.source === 'stream-broken'
+    so.replies.push({ call, answer: answer.kind, broken })
+  }
+  if (answer.kind === 'failed')
+    so.aside ??= {
+      ...answer.cause,
+      diagnostic: `call ${call}: ${answer.diagnostic}`,
+      from: call,
+    }
+}
+
+function noticeStop(so: Noticed, entry: Member): void {
+  const output = outputOf(entry)
+  if (output?.kind !== 'stop') return
+  if (output.terminal !== 'cancelled') {
+    so.aside ??= {
+      kind: 'extension-stop',
+      from: entry.call,
+      diagnostic: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
+    }
+    return
+  }
+  const served = entry.action === null ? '' : `-${entry.action}`
+  const key = `loop-${entry.call}-${entry.point}${served}-stop-${entry.index}`
+  so.stops.push({ key, output: output as LoopData })
+}
+
+/** Each stop a member asked as cancelled: not an end of its own but a cancel request, keyed by the member (Agent SPEC 293). */
+export const stopsAsked = (entries: readonly LoopRecordEntry[]): readonly StopAsked[] => [
+  ...noticedIn(entries).stops,
+]
 
 export const handedOff = (entries: readonly LoopRecordEntry[]): boolean =>
-  entries.some(entry => entry.kind === 'fed' && entry.answer.kind === 'handed-off')
+  noticedIn(entries).handedOff
 
-export function asideOf(entries: readonly LoopRecordEntry[]): Aside | null {
-  for (const entry of entries) {
-    if (entry.kind === 'fed' && entry.answer.kind === 'failed')
-      return {
-        ...entry.answer.cause,
-        diagnostic: `call ${entry.call}: ${entry.answer.diagnostic}`,
-        from: entry.call,
-      }
-    if (entry.kind !== 'agent-member') continue
-    const output = outputOf(entry)
-    if (output?.kind === 'stop' && output.terminal !== 'cancelled')
-      return {
-        kind: 'extension-stop',
-        from: entry.call,
-        diagnostic: `${entry.point}: an extension stopped the execution: ${String(output.reason ?? 'no reason')}`,
-      }
-  }
-  return null
-}
+export const asideOf = (entries: readonly LoopRecordEntry[]): Aside | null =>
+  noticedIn(entries).aside
+
+export const lastReplyRejected = (entries: readonly LoopRecordEntry[]): boolean =>
+  noticedIn(entries).replies.at(-1)?.answer === 'rejected'
 
 const BEFORE_THE_REQUEST: readonly AgentPoint[] = [
   'execution_started',
@@ -164,17 +205,19 @@ export function owedTruncationReminder(
   }
 }
 
-export function brokenReplies(view: LoopRecordView, entries: readonly LoopRecordEntry[]): number {
-  const sources = entries.flatMap(entry => {
-    if (entry.kind !== 'fed') return []
-    const { answer } = entry
-    const heard =
-      answer.kind === 'received' || answer.kind === 'rejected' || answer.kind === 'truncated'
-    if (!heard || !isMainModel(view, entry.call)) return []
-    return [answer.kind === 'truncated' ? answer.source : null]
-  })
-  const whole = sources.findLastIndex(source => source !== 'stream-broken')
-  return sources.length - 1 - whole
+export function repliesBrokenInARow(
+  view: LoopRecordView,
+  entries: readonly LoopRecordEntry[],
+): number {
+  const { replies } = noticedIn(entries)
+  let broken = 0
+  for (let at = replies.length - 1; at >= 0; at -= 1) {
+    const reply = replies[at]!
+    if (!isMainModel(view, reply.call)) continue
+    if (!reply.broken) break
+    broken += 1
+  }
+  return broken
 }
 
 function isMainModel(view: LoopRecordView, at: number): boolean {
@@ -192,18 +235,13 @@ export function owedReminder(
   view: LoopRecordView,
   entries: readonly LoopRecordEntry[],
 ): OwedReminder | null {
-  for (const entry of entries) {
+  for (const { entry, message } of noticedIn(entries).injected) {
     if (entry.kind === 'member') {
       const pass = view.calls[entry.call - 1]
-      const message = injected(entry.conclusion)
-      if (pass?.kind !== 'pass' || !pass.fed || message === null) continue
-      if (pass.reminded.includes(entry.index)) continue
+      if (pass?.kind !== 'pass' || !pass.fed || pass.reminded.includes(entry.index)) continue
       return injectedReminder(entry.call, pass.point, null, entry.index, message)
     }
-    if (entry.kind !== 'agent-member') continue
     const { call, point, action, index } = entry
-    const message = injected(entry.conclusion)
-    if (message === null) continue
     const pass = view.passes.find(
       item => item.call === call && item.point === point && item.action === action,
     )

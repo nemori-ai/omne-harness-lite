@@ -117,13 +117,14 @@ function atHead(text: string, lookup: Lookup): Command | Refusal | null {
 export function recognize(text: string, lookup: Lookup, taken: readonly Span[] = []): Recognition {
   const mask = codeMask(text)
   for (const [from, to] of taken) mask.fill(1, from, to)
-  const isTaken = taken.some(([from, to]) => from <= firstInk(text) && firstInk(text) < to)
-  const head = isTaken ? null : atHead(text, lookup)
-  if (head !== null) return head
+  const isTaken = ([start, end]: Span) => taken.some(([from, to]) => start < to && from < end)
+  const head = atHead(text, lookup)
+  if (head !== null && !isTaken(head.span)) return head
   const references: Reference[] = []
   const notes: Note[] = []
   const seen = new Set<string>()
   for (const { name, span } of candidates(text, mask, firstInk(text))) {
+    if (isTaken(span)) continue
     const entry = lookup.mid.get(name)
     const other = lookup.head.get(name)
     if (entry === undefined) {

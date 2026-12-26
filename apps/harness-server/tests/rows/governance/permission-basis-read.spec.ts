@@ -13,6 +13,7 @@ import {
   PERMISSION_BASIS,
   permissionBasisParticipant,
 } from '../../../dist/rows/governance/permission-basis.js'
+import type { ReadingExecution } from '../../../src/rows/authorization/current-tool-permission.ts'
 import { createPermissionBasisRead } from '../../../src/rows/governance/permission-basis-read.ts'
 import {
   agentPermissionOperation,
@@ -169,7 +170,8 @@ it('reads the basis of a real Agent action without a commit, and reads none once
         },
         running: {
           async of({ execution, ...access }) {
-            const loop = await original.view.loopJournal.loadLoop({ ...access, execution })
+            const of = execution ?? request.execution
+            const loop = await original.view.loopJournal.loadLoop({ ...access, execution: of })
             return 'ok' in loop ? succeed(loop.ok.definition) : loop
           },
         },
@@ -251,7 +253,7 @@ it('reads the basis of a real Agent action without a commit, and reads none once
     expect(sessionReads).toBe(readsOfPass + 2)
 
     // A reading for the session is judged by the same layers as its Agent's action, and holds no once authorization.
-    const reading = (execution = request.execution): ToolPermissionContext => ({
+    const reading = (execution: ReadingExecution = request.execution): ToolPermissionContext => ({
       ...action(),
       operation: readingPermissionOperation(execution),
       origin: { kind: 'session-reading', execution },
@@ -259,6 +261,8 @@ it('reads the basis of a real Agent action without a commit, and reads none once
     const asReading = await read.readCurrent(reading())
     expect(current(asReading.reading).evaluation).toEqual(basis.evaluation)
     expect(asReading.consumer).toBeNull()
+    const atRest = await read.readCurrent(reading(null))
+    expect(current(atRest.reading).evaluation).toEqual(basis.evaluation)
     expect(await read.readCurrent(reading('exec-of-nobody' as never))).toMatchObject({
       reading: { kind: 'denied' },
     })

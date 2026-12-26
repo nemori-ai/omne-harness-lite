@@ -196,7 +196,7 @@ test('形在桌面上时开始一轮、让它问一个问题：桌面层的形�
   await page.getByRole('button', { name: '新建会话' }).click()
   await liftOut(page)
   const desk = await onDesk(app)
-  await page.getByRole('textbox', { name: '输入消息' }).fill(`${ASK_MARKER}: which port?`)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(`${ASK_MARKER}: which port?`)
   await page.getByRole('button', { name: '发送' }).click()
   const figure = desk.locator('main.desk')
   await expect.poll(() => figure.getAttribute('data-doing'), { timeout: 15_000 }).not.toBe('idle')

@@ -28,7 +28,10 @@
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/session-cordis-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
-    "@omne-harness/workspace-contract": "workspace:*"
+    "@omne-harness/text-search": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
+    "@omne-harness/workspace-contract": "workspace:*",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

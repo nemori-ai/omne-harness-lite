@@ -176,7 +176,7 @@ test('通话：按下接通，通话中显示麦克风、时长、静音与挂�
     )
   }
 
-  const box = page.getByRole('textbox', { name: '输入消息' })
+  const box = page.getByRole('combobox', { name: '输入消息' })
   const send = async (words: string) => {
     await box.fill(words)
     await composer.getByRole('button', { name: '发送' }).click()

@@ -474,6 +474,25 @@ export declare const agentLoopsPoint: Readonly<{
 }>;
 ```
 
+## 声明文件 `entry-tables.d.ts`
+
+```ts
+type Kept = {
+    readonly id: string;
+    readonly instanceKey: string;
+    readonly operationKey: string;
+};
+export declare const nothing: () => undefined;
+export declare function entryTables<E extends Kept>(): {
+    records: Map<string, E>;
+    live: Map<string, E>;
+    operations: Map<string, E>;
+    generations: Map<string, number>;
+    keepWithdrawn(entry: E): void;
+};
+export {};
+```
+
 ## 声明文件 `index.d.ts`
 
 ```ts

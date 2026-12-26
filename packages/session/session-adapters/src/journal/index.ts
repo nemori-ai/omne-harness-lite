@@ -37,6 +37,7 @@ export {
   settled,
   materialHeld,
   materialReleased,
+  LOOP_FAMILY,
   releasedMaterials,
   viewItems,
   viewOfItems,

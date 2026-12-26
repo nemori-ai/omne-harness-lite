@@ -97,6 +97,9 @@ export function createPiTransport(config: PiTransportConfig): PiTransport {
       route,
       supplier,
       unaccepted: Object.freeze([...dispatch.unaccepted]),
+      ...(dispatch.requestBytes === undefined
+        ? {}
+        : { requestBytes: Number(dispatch.requestBytes) }),
       ...(dispatch.continued === undefined ? {} : { continued: dispatch.continued }),
       ...(dispatch.keepAlive === undefined ? {} : { keepAlive: dispatch.keepAlive }),
       device: dispatch.device,
@@ -167,6 +170,7 @@ function createPrepared(
     route: CheckedRoute
     supplier: Supplier
     unaccepted: TransportDispatch['unaccepted']
+    requestBytes?: number
     continued?: TransportDispatch['continued']
     keepAlive?: TransportDispatch['keepAlive']
     device: TransportDispatch['device']
@@ -195,6 +199,7 @@ function createPrepared(
       unaccepted,
       ...(continued === undefined ? {} : { continued }),
       ...(input.keepAlive === undefined ? {} : { keepAlive: input.keepAlive }),
+      ...(input.requestBytes === undefined ? {} : { requestBytes: input.requestBytes }),
       send,
       signal: either,
     })

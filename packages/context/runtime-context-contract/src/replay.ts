@@ -35,6 +35,16 @@ export type ReplayMaterial = Readonly<{
 
 export type FinishReplayInput = Readonly<{ replay: ReplayRef; material: ReplayMaterial }>
 
+/** `replay` names the recovery the holder made: a scope recovered again since is not let go by an old ask. */
+export type LetGoInput = Readonly<{ scope: ScopeRef; tenant: TenantId; replay: ReplayRef }>
+
+export type LetGoResult =
+  | Readonly<{ kind: 'let-go' }>
+  | Readonly<{ kind: 'invalid'; reason: 'replay-conflict' | 'malformed-input' }>
+  | Readonly<{ kind: 'refused'; reason: 'unauthorized' | 'closed' | 'callerMismatch' }>
+  | CheckUnavailable
+  | CheckUnknown
+
 export type ReplayPrevious = Readonly<{
   checkpoint: CommitRef | null
   registrationRevision: RegistrationRevision

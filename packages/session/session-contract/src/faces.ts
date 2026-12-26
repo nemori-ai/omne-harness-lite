@@ -66,7 +66,12 @@ import type {
 import type { InputFate } from './input-fate.ts'
 import type { PendingPage, WaitingCall } from './intake-reads.ts'
 export type SessionFailure =
-  | Readonly<{ kind: 'limited'; resource: 'pending-inputs' | 'input-bytes'; limit: number }>
+  | Readonly<{
+      kind: 'limited'
+      resource: 'pending-inputs' | 'input-bytes'
+      limit: number
+      mention?: number
+    }>
   | Readonly<{ kind: 'denied'; action: string }>
   | Readonly<{ kind: 'invalid'; field: string; reason: string; mention?: MentionRefusal }>
   | Readonly<{ kind: 'todo-not-found'; item: TodoItemId }>

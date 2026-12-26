@@ -72,10 +72,11 @@ type AgentActionOrigin = Readonly<{
     Parameters<ActionAdmission<unknown>['admit']>[0],
     'advance' | 'execution' | 'passage' | 'action' | 'original'
   >
-type ReadingOrigin = Readonly<{ kind: 'session-reading'; execution: AgentExecutionId }>
+export type ReadingExecution = AgentExecutionId | null
+type ReadingOrigin = Readonly<{ kind: 'session-reading'; execution: ReadingExecution }>
 
 export const readingPermissionOperation = (
-  execution: AgentExecutionId,
+  execution: ReadingExecution,
 ): PermissionBasisRequest['operation'] => ({
   owner: 'session-reading',
   operationId: `reading/${digestOf([execution])}`,

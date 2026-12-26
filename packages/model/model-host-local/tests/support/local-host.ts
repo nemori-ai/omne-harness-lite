@@ -296,6 +296,7 @@ export function assembleLocalHost(input: LocalHostInput) {
           adoption: request.retryPolicy,
           policy: input.retry,
           replayResend: { max: 1 },
+          sizeResend: { max: 3 },
           clock: CLOCK,
           random: () => 0,
         })

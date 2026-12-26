@@ -1,4 +1,5 @@
 import { inputRefusal, mentions } from './mention-rules.ts'
+import { mentionReads } from './mention-search-rules.ts'
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { touchedAnswer, touchedFile } from './touched-rules.ts'
@@ -114,6 +115,7 @@ const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
     limit: { rule: { kind: 'positive-integer' } },
+    mention: { rule: { kind: 'count' }, optional: true, since: 31 },
   }),
 )
 
@@ -499,7 +501,11 @@ export const sessionProtocol = defineProtocol({
       effect: 'read',
       limit: 'small',
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
-      outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
+      outcomes: {
+        succeeded: ruleCodec(object({ command: { rule: boolean, optional: true, since: 31 } })),
+        'not-committed': empty,
+        unknown: true,
+      },
       countsAsAccess: true,
     },
     'withdraw-input': {
@@ -551,6 +557,7 @@ export const sessionProtocol = defineProtocol({
       outcomes: { succeeded: ruleCodec(touchedAnswer), invalid: empty },
       since: 29,
     },
+    ...mentionReads,
     'read-waiting-calls': {
       ...loginRead,
       body: ruleCodec(object(target)),

@@ -10,6 +10,7 @@ import {
   isLoopRecord,
   loopCustodyKept,
   loopFold,
+  loopJudged,
   loopOwedActions,
   loopCompacting,
   loopUnprocessed,
@@ -185,9 +186,6 @@ function loopHeld(item: MaterialView, view: ExecutionView, key: string): boolean
   )
 }
 
-const loopJudged = (view: ExecutionView): number =>
-  view.loop.reduce((last, item) => Math.max(last, item.pub), 0)
-
 export const materialHeld = (item: MaterialView, view: ExecutionView, key: string): boolean =>
   loopExecution(view)
     ? item.pub > loopJudged(view) || loopHeld(item, view, key)
@@ -217,6 +215,7 @@ const resultOpen = (item: ResultView, view: ExecutionView): boolean =>
   owed(item) || callHeld(item.consumption, view)
 
 export const EXEC_FAMILY = 'exec'
+export const LOOP_FAMILY = 'loop'
 
 const ITEM_FAMILIES: readonly ItemFamily[] = [
   {
@@ -247,7 +246,7 @@ const ITEM_FAMILIES: readonly ItemFamily[] = [
   },
   { family: 'voided', holder: list(at('voided'), keyOf, byPubOrd), open: always },
   {
-    family: 'loop',
+    family: LOOP_FAMILY,
     holder: {
       ...list(at('loop'), item => String(item.index), byPubOrd),
       appendOnlyWithUniqueKeys: true,
@@ -422,9 +421,10 @@ function written(
 
 export type ViewItem = Readonly<{ family: string; item: string; open: boolean; body: unknown }>
 
-export function viewItems(view: ExecutionView): ViewItem[] {
+export function viewItems(view: ExecutionView, but?: typeof LOOP_FAMILY): ViewItem[] {
   const items: ViewItem[] = [{ family: EXEC_FAMILY, item: '', open: true, body: execBody(view) }]
   for (const family of ITEM_FAMILIES) {
+    if (family.family === but) continue
     const { holder } = family
     const entries: Iterable<readonly [string, Entry]> =
       holder.kind === 'table'

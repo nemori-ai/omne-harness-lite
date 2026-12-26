@@ -8,12 +8,15 @@ import {
 import { useTree } from '@headless-tree/react'
 import {
   DisclosureIcon,
+  DropdownMenuItem,
   FileIcon,
   FolderIcon,
   LoadingIndicator,
   LoadingState,
   RetryIcon,
+  menuPointOf,
   StatusPill,
+  type MenuPoint,
 } from '@omne-harness/ui-kit'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -40,14 +43,27 @@ import {
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
-import { actedOf, isAsked, NameField, RowActs, type RowDoing } from './row-acts.tsx'
+import {
+  actedOf,
+  isAsked,
+  MenuAt,
+  NameField,
+  RowActs,
+  type AskedAt,
+  type RowDoing,
+} from './row-acts.tsx'
+import { PointAt, thingOf, usePointAt } from './point-at.tsx'
 import { useRowHeight } from './row-height.ts'
 
 const OVERSCAN = 8
 
 export type OpenedAt = Readonly<{ root: string; path: string; apart: string | null }>
 
-export type Revealed = Readonly<{ id: string | null; near?: boolean; takesFocus?: boolean }>
+export type Revealed = Readonly<{
+  id: string | null
+  near?: boolean
+  takesFocus?: boolean | 'always'
+}>
 
 const isFolder = (row: TreeRow): boolean =>
   row.kind === 'root'
@@ -184,6 +200,9 @@ const isFocusElsewhere = (tree: Element | null): boolean => {
   return activeElement !== document.body && tree?.contains(activeElement) !== true
 }
 
+const takesFocus = ({ takesFocus: isTaken = false }: Revealed, tree: Element | null): boolean =>
+  isTaken === 'always' || (isTaken && !isFocusElsewhere(tree))
+
 /** The tree: only the rows in sight are drawn. */
 export function FileTreeView({
   tree,
@@ -278,12 +297,15 @@ export function FileTreeView({
   useLayoutEffect(() => {
     if (reveal === null) return
     const at = reveal.id === null ? 0 : ids.indexOf(reveal.id)
-    if (at === -1) return
+    if (at === -1) {
+      if (reveal.id !== null) tree.readTowards(reveal.id)
+      return
+    }
     setFocused(reveal.id)
     virtual.scrollToIndex(at, { align: reveal.near === true ? 'auto' : 'center' })
-    if (reveal.takesFocus === true && !isFocusElsewhere(scroller.current)) instance.updateDomFocus()
+    if (takesFocus(reveal, scroller.current)) instance.updateDomFocus()
     onRevealed()
-  }, [reveal, ids, virtual, instance, onRevealed])
+  }, [reveal, ids, version, tree, virtual, instance, onRevealed])
 
   useEffect(() => {
     const view = scroller.current
@@ -374,8 +396,18 @@ function Row({
   const text = textOf(row)
   const given = item.getProps() as Readonly<{ onClick: (event: MouseEvent) => void }>
   const acted = actedOf(row, doing)
+  const pointed = usePointAt(thingOf(row))
+  const [menu, setMenu] = useState<MenuPoint | null>(null)
+  const taken = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => taken.current?.(), [])
   const { asked } = doing.acts
   const field = asked !== null && isAsked(row, asked) ? asked : null
+  const first: AskedAt['first'] =
+    pointed === null
+      ? null
+      : begin => <DropdownMenuItem onSelect={begin(pointed.point)}>指给 agent</DropdownMenuItem>
+  const askedAt = menu === null ? null : { at: menu, first, shut: () => setMenu(null) }
+  const hasMenu = field === null && (acted !== null || pointed !== null)
   return (
     <div
       {...given}
@@ -388,7 +420,24 @@ function Row({
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
       title={titleOf(row, fresh !== undefined)}
       onClick={event => (isPressOnRow(event) ? given.onClick(event) : undefined)}
-      onFocus={() => item.setFocused()}
+      onFocus={() => {
+        item.setFocused()
+        if (pointed !== null) taken.current = pointed.pointing.offer(() => [pointed.thing])
+      }}
+      onBlur={() => taken.current?.()}
+      onContextMenu={event => {
+        if (!hasMenu || !isPressOnRow(event)) return
+        event.preventDefault()
+        item.setFocused()
+        setMenu(menuPointOf(event))
+      }}
+      draggable={pointed !== null && field === null}
+      onDragStart={event => {
+        if (pointed === null) return
+        event.dataTransfer.setData(pointed.pointing.drag, JSON.stringify([pointed.thing]))
+        event.dataTransfer.setData('text/plain', pointed.thing.shown)
+        event.dataTransfer.effectAllowed = 'copy'
+      }}
     >
       <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
       {isComing(row) ? (
@@ -404,8 +453,21 @@ function Row({
       )}
       <Aside row={row} busy={busy || field?.isBusy === true} drafted={drafted} />
       {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
+      {pointed === null || field !== null ? null : (
+        <PointAt {...pointed} tabIndex={item.isFocused() ? 0 : -1} />
+      )}
+      {askedAt === null || acted !== null ? null : (
+        <MenuAt at={askedAt.at} name={text} onShut={askedAt.shut}>
+          {next => askedAt.first?.(next)}
+        </MenuAt>
+      )}
       {acted === null || field !== null ? null : (
-        <RowActs acted={acted} tabIndex={item.isFocused() ? 0 : -1} doing={doing} />
+        <RowActs
+          acted={acted}
+          tabIndex={item.isFocused() ? 0 : -1}
+          doing={doing}
+          askedAt={askedAt}
+        />
       )}
     </div>
   )

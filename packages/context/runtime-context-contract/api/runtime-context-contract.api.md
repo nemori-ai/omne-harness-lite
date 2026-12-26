@@ -56,6 +56,9 @@
 - `IssueEligibilityResult` · `operations.d.ts`
 - `JudgeRegistrationContext` · `judge.d.ts`
 - `JudgedRegistration` · `judge.d.ts`
+- `LetGoAction` · `authority.d.ts`
+- `LetGoInput` · `replay.d.ts`
+- `LetGoResult` · `replay.d.ts`
 - `MissingCause` · `reader.d.ts`
 - `MissingItem` · `reader.d.ts`
 - `Necessity` · `need.d.ts`
@@ -228,7 +231,13 @@ export type FinishReplayAction = Readonly<{
     previous: ReplayPrevious;
     appliedCommits: readonly AppliedCommit[];
 }>;
-export type HolderAction<P = unknown> = OrdinaryHolderAction<P> | BeginReplayAction | FinishReplayAction;
+export type LetGoAction = Readonly<{
+    kind: 'let-go';
+    scope: ScopeRef;
+    tenant: TenantId;
+    replay: ReplayRef;
+}>;
+export type HolderAction<P = unknown> = OrdinaryHolderAction<P> | LetGoAction | BeginReplayAction | FinishReplayAction;
 export type HolderDecision<P> = AuthorityDecision<P> | Readonly<{
     kind: 'invalid';
     reason: 'checkpoint-conflict' | 'replay-incomplete';
@@ -343,9 +352,9 @@ export type { Necessity, ContextNeed, Translation, NeedBinding, NeedBindingRef }
 export type { StaticBlock, StaticRegistration, StaticScopeFailure, StaticReaderRequest, StaticReaderGrant, StaticRead, StaticScopeHolder, StaticContribution, } from './static-scope.js';
 export type { BlockDescriptorBase, SuppliedBlockDescriptor, StatefulBlockDescriptor, ContextBlockDescriptor, DescriptorCatalog, } from './descriptor.js';
 export type { SupplyAnswer, SupplyInput, SupplyCallback, ProducerRegistration, PublishInput, PublishResult, InvalidateTarget, InvalidateResult, ProducerHandle, } from './producer.js';
-export type { ScopeBinding, ScopeBindingSource, AuthorityDecision, OrdinaryHolderAction, BeginReplayAction, FinishReplayAction, HolderAction, HolderDecision, ProducerAction, RuntimeContextAuthority, CheckCause, CheckUnavailable, CheckUnknown, } from './authority.js';
+export type { ScopeBinding, ScopeBindingSource, AuthorityDecision, OrdinaryHolderAction, BeginReplayAction, FinishReplayAction, LetGoAction, HolderAction, HolderDecision, ProducerAction, RuntimeContextAuthority, CheckCause, CheckUnavailable, CheckUnknown, } from './authority.js';
 export type { RuntimeContextTrust } from './trust.js';
-export type { ReplayRef, BeginReplayInput, ReplayBlock, ReplayMaterial, FinishReplayInput, ReplayPrevious, AppliedCommit, BeginReplayResult, FinishReplayResult, } from './replay.js';
+export type { ReplayRef, BeginReplayInput, ReplayBlock, ReplayMaterial, FinishReplayInput, ReplayPrevious, AppliedCommit, BeginReplayResult, FinishReplayResult, LetGoInput, LetGoResult, } from './replay.js';
 export type { ScopeText, BlockValue, RegistrationRevision, ViewRevision, BlockRevision, Generation, CommitRef, ProducerRef, StepRef, UpdateOriginRef, } from './shared.js';
 export { decodeScopeRef, decodeContextBlockKey } from './decode.js';
 export type { ScopeRefRejection, ContextBlockKeyRejection } from './decode.js';
@@ -452,7 +461,7 @@ import type { RegistrationChange, EligibilityId, Eligibility, EligibilityMateria
 import type { ProducerRegistration, ProducerHandle } from './producer.js';
 import type { RegistrationRevision, ViewRevision, CommitRef } from './shared.js';
 import type { CheckUnavailable, CheckUnknown } from './authority.js';
-import type { BeginReplayInput, BeginReplayResult, FinishReplayInput, FinishReplayResult } from './replay.js';
+import type { BeginReplayInput, BeginReplayResult, FinishReplayInput, FinishReplayResult, LetGoInput, LetGoResult } from './replay.js';
 export type RegisterProducerResult<K extends ContextBlockKey = ContextBlockKey> = Readonly<{
     kind: 'registered';
     handle: ProducerHandle<K>;
@@ -532,6 +541,7 @@ export interface HolderOperations<P = unknown> {
     applyCommit(principal: P, input: CommitInput): Promise<ApplyCommitResult>;
     beginReplay(principal: P, input: BeginReplayInput): Promise<BeginReplayResult>;
     finishReplay(principal: P, input: FinishReplayInput): Promise<FinishReplayResult>;
+    letGo(principal: P, input: LetGoInput): Promise<LetGoResult>;
 }
 export type BindResult = Readonly<{
     kind: 'bound';
@@ -964,6 +974,20 @@ export type FinishReplayInput = Readonly<{
     replay: ReplayRef;
     material: ReplayMaterial;
 }>;
+export type LetGoInput = Readonly<{
+    scope: ScopeRef;
+    tenant: TenantId;
+    replay: ReplayRef;
+}>;
+export type LetGoResult = Readonly<{
+    kind: 'let-go';
+}> | Readonly<{
+    kind: 'invalid';
+    reason: 'replay-conflict' | 'malformed-input';
+}> | Readonly<{
+    kind: 'refused';
+    reason: 'unauthorized' | 'closed' | 'callerMismatch';
+}> | CheckUnavailable | CheckUnknown;
 export type ReplayPrevious = Readonly<{
     checkpoint: CommitRef | null;
     registrationRevision: RegistrationRevision;
@@ -1200,7 +1224,10 @@ export declare const RUNTIME_CONTEXT_OBLIGATIONS: readonly [
     "replay-capacity-unavailable",
     "replay-cannot-reopen-ended",
     "refresh-after-replay",
-    "out-of-order-recovered-by-replay"
+    "out-of-order-recovered-by-replay",
+    "let-go-leaves-nothing",
+    "let-go-then-recovered",
+    "let-go-by-an-old-recovery"
 ];
 export type RuntimeContextObligation = (typeof RUNTIME_CONTEXT_OBLIGATIONS)[number];
 export declare function runtimeContextConformance<P>(): readonly ConformanceCase<RuntimeContextFixture<P>>[];
@@ -1322,6 +1349,14 @@ export declare function createHolder<P>(world: World<P>, supplier: Supplier<P>):
 };
 export declare function storeRegistration<P>(world: World<P>, change: RegistrationChange, s: ScopeState): void;
 export {};
+```
+
+## 声明文件 `testing/memory-let-go.d.ts`
+
+```ts
+import type { LetGoInput, LetGoResult } from '../index.js';
+import { type World } from './memory-world.js';
+export declare function createLetGo<P>(world: World<P>): (principal: P, raw: LetGoInput) => Promise<LetGoResult>;
 ```
 
 ## 声明文件 `testing/memory-producer.d.ts`
@@ -1579,7 +1614,10 @@ export declare const REPLAY_OBLIGATIONS: readonly [
     'replay-capacity-unavailable',
     'replay-cannot-reopen-ended',
     'refresh-after-replay',
-    'out-of-order-recovered-by-replay'
+    'out-of-order-recovered-by-replay',
+    'let-go-leaves-nothing',
+    'let-go-then-recovered',
+    'let-go-by-an-old-recovery'
 ];
 export declare function replayConformance<P>(): readonly ConformanceCase<RuntimeContextFixture<P>>[];
 ```

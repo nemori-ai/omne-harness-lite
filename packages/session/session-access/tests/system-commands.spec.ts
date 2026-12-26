@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
-import type { SessionFailure } from '@omne-harness/session-contract'
+import {
+  commandControlOf,
+  ingressOperations,
+  type SessionFailure,
+} from '@omne-harness/session-contract'
+import { tenantTextOf } from '../src/derivation.ts'
 import {
   DEFINITION,
   createWorld,
@@ -54,7 +59,8 @@ type Asked =
 
 /** The request as the session's own command source gives it: the fields target the session and carry a control identity. */
 const requested = (name: string, args: string, asked: Asked, session: string): SessionFailure => {
-  const target = { tenant: ALICE.tenant, session, controlId: 'command:accept-op' }
+  const { message } = ingressOperations(tenantTextOf(ALICE.tenant), session, 'accept-1')
+  const target = { tenant: ALICE.tenant, session, controlId: commandControlOf(message) }
   const operation =
     'invalid' in asked
       ? asked
@@ -78,8 +84,15 @@ async function command(name: string, args: string, asked: Asked, before?: (world
     message: said(`/${name} ${args}`),
   })
   const methods = world.session.controls.calls().map(call => call.method)
-  return { answer, methods, world }
+  return { answer, methods, world, session }
 }
+
+const asked = async ({ world, session }: Readonly<{ world: World; session: string }>) =>
+  ops(world)['query-send-input'](as(loginIdentity(ALICE)), {
+    tenant: ALICE.tenant,
+    session,
+    acceptId: 'accept-1',
+  })
 
 const refused = (reason: string) => ({
   outcome: 'invalid',
@@ -100,6 +113,26 @@ describe('a system command does its own operation after it is written into the s
       'recordCommand',
       'change',
     ])
+  })
+
+  it('asked after by the id it was sent under, it is told to be a command that was done', async () => {
+    const done = await command('model', MODEL, {
+      operation: 'select-model',
+      fields: { model: MODEL },
+    })
+    expect(await asked(done)).toEqual({ outcome: 'succeeded', body: { command: true } })
+  })
+
+  it('written into the session and not done, it is not told to be done: nobody can say', async () => {
+    const loop = { operation: 'select-loop', fields: { loop: 'pass-mid' } }
+    const refusal = await command('loop', 'pass-mid', loop, world =>
+      world.loops.answer({ kind: 'refused', reason: 'unknown-name', detail: null }),
+    )
+    const wrong = await command('model', '', { invalid: 'name one model' })
+    for (const each of [refusal, wrong]) {
+      expect(each.methods).toContain('recordCommand')
+      expect(await asked(each)).toEqual({ outcome: 'unknown' })
+    }
   })
 
   it('/model with no model or with two is refused, written but not done', async () => {

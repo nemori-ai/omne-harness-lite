@@ -37,6 +37,7 @@ it('publishes original Session mode changes through a coordinator Cordis fiber a
     readonly applyCommit = runtime.applyCommit
     readonly beginReplay = runtime.beginReplay
     readonly finishReplay = runtime.finishReplay
+    readonly letGo = runtime.letGo
     readonly bind = runtime.bind
   }
   class Scopes extends SessionScopeLookupService {

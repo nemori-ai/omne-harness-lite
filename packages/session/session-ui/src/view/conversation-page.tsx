@@ -1,3 +1,4 @@
+import type { LiveStatus } from '../model/content.ts'
 import type { Placeless } from '../model/session-start.ts'
 import {
   BackIcon,
@@ -66,6 +67,7 @@ import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
 import { EarlierSessionContext, usePlace } from './use-place.ts'
+import { isListedFrozen, wasFrozen } from '../model/frozen.ts'
 import { shownBy } from '../model/session-list.ts'
 import { useRenaming, useTitle } from './session-title.tsx'
 import type { Older } from '../model/older-pages.ts'
@@ -99,6 +101,7 @@ import { TranscriptRow, usePublication } from './transcript-arrivals.tsx'
 import { OpenHistoryContext, useOpenHistory } from './open-history.ts'
 import { useSession } from './use-session.ts'
 import { WaitingNotice, waitingAnchor } from './waiting-notice.tsx'
+import { PointAtSaid } from './said-passage.tsx'
 import { useShownEntry, useShownSide } from './shown-entry.ts'
 import { sessionBackdrop, sessionHeader, sessionHeaderTitle, sessionTranscript } from '../parts.ts'
 
@@ -635,11 +638,12 @@ function OpenSession({
 }
 
 function useFrozen(state: Open, driver: SessionDriver): boolean {
-  const list = useSyncExternalStore(driver.subscribe, () => driver.getState().list)
   const { entries } = state.content
-  const written = useMemo(() => entries.some(entry => entry.kind === 'session.frozen'), [entries])
-  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
-  return written || listed?.lifecycle === 'frozen'
+  const written = useMemo(() => wasFrozen(entries), [entries])
+  const listed = useSyncExternalStore(driver.subscribe, () =>
+    isListedFrozen(driver.getState(), state.session),
+  )
+  return written || listed
 }
 
 const NOTHING_TO_STOP = () => {}
@@ -845,10 +849,9 @@ function Conversation({
     },
     [content.entries, committed],
   )
-  const found = useShownEntry(epoch, scroller, entries, loaded, startOf, {
-    further,
-    load: loadOlder,
-  })
+  const back = { further, load: loadOlder, leaveEnd: follow.leaveEnd }
+  const rowSaying = useCallback((message: string) => rowOfMessage(committed, message), [committed])
+  const found = useShownEntry(epoch, scroller, entries, loaded, startOf, back, rowSaying)
   const shown = useShownOnce(loaded)
   const notice = noticeOf(waiting, driver, shown, retried, queue, failure)
   const earlier = useContext(EarlierSessionContext)
@@ -903,9 +906,7 @@ function Conversation({
       {holding ? null : (
         <CallFoldsContext.Provider value={folds}>
           {rows}
-          {content.liveStatus?.kind === 'gap' ? (
-            <p className="omne-live-status">回复有一段没收到，正在重新取……</p>
-          ) : null}
+          <LiveStatusLine status={content.liveStatus} />
         </CallFoldsContext.Provider>
       )}
       {dock === undefined ? null : <div className="omne-session-dock">{dock}</div>}
@@ -914,10 +915,36 @@ function Conversation({
   return (
     <>
       {transcript}
+      <PointAtSaid within={scroller} />
       <WayToEnd away={follow.away} toEnd={follow.toEnd} />
     </>
   )
 }
+
+const rowOfMessage = (items: readonly Item[], message: string): string | null =>
+  items.find(item => item.kind === 'message' && item.message === message)?.key ?? null
+
+function LiveStatusLine({ status }: { readonly status: LiveStatus }) {
+  if (status === null || status.kind === 'refreshing') return null
+  return (
+    <p className="omne-live-status" role="status">
+      {liveStatusText(status)}
+    </p>
+  )
+}
+
+const WHY_AGAIN = {
+  limited: '模型服务正在限流',
+  unreachable: '连不上模型服务',
+  failing: '模型服务暂时答不了',
+} as const
+
+const liveStatusText = (
+  status: Exclude<LiveStatus, null | Readonly<{ kind: 'refreshing' }>>,
+): string =>
+  status.kind === 'gap'
+    ? '回复有一段没收到，正在重新取……'
+    : `${WHY_AGAIN[status.why]}，过一会儿自动再试第 ${status.nth} 次……`
 
 const sentLast = (inputs: readonly PendingInput[]): string | null => inputs.at(-1)?.acceptId ?? null
 

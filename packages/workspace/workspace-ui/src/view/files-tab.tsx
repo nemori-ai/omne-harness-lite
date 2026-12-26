@@ -11,6 +11,7 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
@@ -25,6 +26,7 @@ import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
 import type { FileTrails } from '../model/file-trails.ts'
 import type { FreshMarks } from '../model/fresh-marks.ts'
 import type { FileOpener, OpenedFile } from '../model/open-file.ts'
+import type { ShownInTree } from '../model/shown-in-tree.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
 import { actedBy, TreeActs, type Acted, type Asked } from '../model/tree-acts.ts'
 import { isSameInstance, type Doubt, type TreeDoubts } from '../model/tree-doubts.ts'
@@ -54,10 +56,12 @@ export type FilesKit = Readonly<{
   keeping: DraftKeeping
   fresh: FreshMarks
   memory: TreeMemory
+  shown: ShownInTree
 }>
 
 type Kit = Omit<FilesKit, 'open'> &
   Readonly<{
+    session: string
     open: (
       root: FileRoot,
       path: string,
@@ -83,6 +87,7 @@ export function FilesTab({
   const beside = useMemo(
     () => ({
       ...kit,
+      session,
       open: (root: FileRoot, path: string, several: boolean, apart: string | null) =>
         kit.open(root, path, several, { scope, session }, apart),
     }),
@@ -247,7 +252,7 @@ function useDoing(
     const { kind, root, path } = acted
     if (kind === 'remove') {
       if (next !== null) goTo(next)
-    } else if (root.path === ROOT || isIn(path, root.path)) {
+    } else if (hasIn(root, path)) {
       show.select({ root: root.key, path, apart: null })
       tree.reveal(root, directoryOf(path))
       goTo(tree.idOf(root, path))
@@ -312,6 +317,11 @@ function Files({
     setAsked('')
     setReveal({ id: tree.reveal(root, path) })
   }
+  useShown(kit, roots, (root, path) => {
+    setAsked('')
+    const id = tree.reveal(root, path)
+    setReveal({ id: id === tree.top ? null : id, takesFocus: 'always' })
+  })
   return (
     <div ref={element} className="workspace-files-of-session">
       <WorkspaceLine roots={roots} through={through} doing={doing} />
@@ -365,6 +375,29 @@ function Files({
       )}
     </div>
   )
+}
+
+const hasIn = (root: FileRoot, path: string): boolean => root.path === ROOT || isIn(path, root.path)
+
+function useShown(
+  { shown, session }: Pick<Kit, 'shown' | 'session'>,
+  roots: readonly FileRoot[],
+  show: (root: FileRoot, path: string) => void,
+): void {
+  const latest = useRef({ roots, show })
+  latest.current = { roots, show }
+  useEffect(() => {
+    const look = (): void => {
+      const file = shown.take(session)
+      if (file === null) return
+      const root = latest.current.roots.find(
+        each => isSameInstance(each.at, file.at) && hasIn(each, file.path),
+      )
+      if (root !== undefined) latest.current.show(root, file.path)
+    }
+    look()
+    return shown.told.subscribe(look)
+  }, [shown, session])
 }
 
 function Doubts({

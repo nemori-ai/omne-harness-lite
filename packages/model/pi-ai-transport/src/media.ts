@@ -158,16 +158,15 @@ export function isImagePlace(place: MediaPlace): boolean {
   return place.block.kind === 'image'
 }
 
-function isToolMedium(place: MediaPlace): boolean {
+function isSoundOrFile(place: MediaPlace): boolean {
   return (
-    place.role === 'tool' &&
     (place.block.kind === 'voice' || place.block.kind === 'file') &&
     !isVideoReference(place.reference)
   )
 }
 
 export function isFitPlace(place: MediaPlace): boolean {
-  return isImagePlace(place) || isToolMedium(place)
+  return isImagePlace(place) || isSoundOrFile(place)
 }
 
 export type FitPlace = ImagePlace & Readonly<{ image: boolean }>

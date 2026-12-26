@@ -8,6 +8,7 @@ import type {
   WorkspaceFiles,
   WorkspaceGovernance,
   WorkspaceInstances,
+  WorkspaceNames,
   WorkspaceSources,
 } from '@omne-harness/workspace-contract'
 import {
@@ -88,7 +89,10 @@ class LocalSources extends WorkspaceSourcesService {
   }
 }
 
-type Contents = Pick<WorkspaceLocalApplication<unknown>, 'files' | 'fileNews' | 'fileChanges'>
+type Contents = Pick<
+  WorkspaceLocalApplication<unknown>,
+  'files' | 'fileNews' | 'fileChanges' | 'names'
+>
 
 class LocalContents extends WorkspaceContentsService {
   readonly list: WorkspaceFiles<unknown>['list']
@@ -102,7 +106,8 @@ class LocalContents extends WorkspaceContentsService {
   readonly merge: WorkspaceFiles<unknown>['merge']
   readonly news: WorkspaceFileNews
   readonly changes: WorkspaceFileChanges<unknown>
-  constructor(ctx: Context, { files, fileNews, fileChanges }: Contents) {
+  readonly names: WorkspaceNames<unknown>
+  constructor(ctx: Context, { files, fileNews, fileChanges, names }: Contents) {
     super(ctx)
     this.list = files.list
     this.look = files.look
@@ -115,6 +120,7 @@ class LocalContents extends WorkspaceContentsService {
     this.merge = files.merge
     this.news = fileNews
     this.changes = fileChanges
+    this.names = names
   }
 }
 

@@ -1218,6 +1218,9 @@ importers:
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../packages/common/legal-identity
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../packages/common/line-changes
       '@omne-harness/live':
         specifier: workspace:*
         version: link:../../packages/live/live
@@ -1936,6 +1939,9 @@ importers:
       '@omne-harness/agent-contract':
         specifier: workspace:*
         version: link:../agent-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -7665,6 +7671,9 @@ importers:
       '@omne-harness/shape':
         specifier: workspace:*
         version: link:../../common/shape
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
       '@omne-harness/tool-contract':
         specifier: workspace:*
         version: link:../../tool/tool-contract
@@ -10113,6 +10122,9 @@ importers:
       '@omne-harness/session-search':
         specifier: workspace:*
         version: link:../session-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       zod:
         specifier: 'catalog:'
         version: 4.6.5
@@ -10383,6 +10395,15 @@ importers:
 
   packages/session/session-ui:
     dependencies:
+      '@codemirror/commands':
+        specifier: 'catalog:'
+        version: 6.11.2
+      '@codemirror/state':
+        specifier: 'catalog:'
+        version: 6.7.6
+      '@codemirror/view':
+        specifier: 'catalog:'
+        version: 6.44.2
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
@@ -10426,6 +10447,15 @@ importers:
       '@omne-harness/message':
         specifier: workspace:*
         version: link:../../common/message
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../session-contract
+      '@playwright/test':
+        specifier: 'catalog:'
+        version: 1.64.1
+      '@tailwindcss/vite':
+        specifier: 'catalog:'
+        version: 4.3.3(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -10441,12 +10471,18 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.3.0(@types/react@19.3.0)
+      '@vitejs/plugin-react':
+        specifier: 'catalog:'
+        version: 6.3.0(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      vite:
+        specifier: 'catalog:'
+        version: 8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vitest:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -11164,6 +11200,9 @@ importers:
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
+      '@omne-harness/line-changes':
+        specifier: workspace:*
+        version: link:../../common/line-changes
       '@omne-harness/modality':
         specifier: workspace:*
         version: link:../../common/modality
@@ -11762,6 +11801,12 @@ importers:
       '@omne-harness/line-changes':
         specifier: workspace:*
         version: link:../../common/line-changes
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract
@@ -11855,6 +11900,9 @@ importers:
       '@omne-harness/line-changes':
         specifier: workspace:*
         version: link:../../common/line-changes
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -12039,9 +12087,18 @@ importers:
       '@omne-harness/session-cordis-contract':
         specifier: workspace:*
         version: link:../../session/session-cordis-contract
+      '@omne-harness/text-search':
+        specifier: workspace:*
+        version: link:../../common/text-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/workspace-contract':
         specifier: workspace:*
         version: link:../workspace-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

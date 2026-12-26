@@ -25,9 +25,11 @@ function withinPage(asked: number | undefined, most: number): number | null {
   return Number.isSafeInteger(asked) && asked > 0 ? Math.min(asked, most) : null
 }
 
-function rangeOf({ from = 0, bytes }: Partial<FileRange>): FileRange | null {
+function rangeOf({ from = 0, bytes, countsLines }: Partial<FileRange>): FileRange | null {
   const part = withinPage(bytes, FILE_PAGES.partBytes)
-  return part === null || !Number.isSafeInteger(from) || from < 0 ? null : { from, bytes: part }
+  return part === null || !Number.isSafeInteger(from) || from < 0
+    ? null
+    : { from, bytes: part, ...(countsLines && { countsLines }) }
 }
 
 export type FilesDependencies<P> = Readonly<{
