@@ -1,9 +1,9 @@
 // @module-tag slow
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt } from '@omne-harness/workspace-contract'
-import { dyingAt } from './lines.ts'
+import { dyingAt, linesOf } from './lines.ts'
 import { DONE, smallShop, WHOLE, withLine, type SmallShop } from './small-shop.ts'
-import { filesOf, put, type World } from './world.ts'
+import { filesOf, put, world, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -128,4 +128,42 @@ describe('a person writes in the instant the system writes the same file', () =>
     },
     240_000,
   )
+
+  it('and it is about to end, for the branch is another one: they wrote it, so it comes with the copy', async () => {
+    for (let nth = 1; ; nth += 1) {
+      await here.clear()
+      here = await world()
+      lines = linesOf(here)
+      const repository = await here.shop()
+      const copy = await here.copyOf('fee', repository.at)
+      await put(copy.directory, { 'src/cart.ts': withLine(2, 'fee') })
+      let isWritten = false
+      here.disk.hooks.between = async () => {
+        if (isWritten) return
+        isWritten = true
+        await put(repository.root, {
+          'src/cart.ts': withLine(8, 'a person'),
+          '.git/MERGE_HEAD': `${'0'.repeat(40)}\n`,
+        })
+      }
+      await lines.finish('fee', 'one')
+      const dying = dyingAt(here, nth)
+      await lines.work(repository.at, dying.landings)
+      delete here.disk.hooks.between
+      const left = await here.store.sourceAt(repository.at.instance)
+      const work = left.kind === 'read' ? left.value.work : null
+      // It was put aside, and who asked for the write died before that was on record.
+      const isUntold = here.disk.kept.size === 1 && work?.at === 'writing' && !work.aside.length
+      await lines.work(repository.at)
+      if (isWritten) await put(repository.root, { '.git/MERGE_HEAD': null })
+      if (isWritten && !isUntold) {
+        for (let times = 0; times < 3; times += 1) await lines.land('fee', repository.at)
+        expect([nth, (await filesOf(repository.root))['src/cart.ts']]).toEqual([
+          nth,
+          withLine(8, 'a person', withLine(2, 'fee')),
+        ])
+      }
+      if (!dying.isDead()) break
+    }
+  }, 400_000)
 })

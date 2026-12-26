@@ -69,7 +69,12 @@ describe('a person writes in the instant the system writes the same file', () =>
     await lines.work(at)
     const { state, why } = await here.recordOf(fee.copy)
     expect([state, why]).toEqual([{ kind: 'unfinished' }, { kind: 'out-of-time' }])
-    expect(await shop.landings()).toMatchObject([{ isPartly: true, files: { count: 3 } }])
+    const kept = await shop.landings()
+    expect(kept).toMatchObject([{ isPartly: true, files: { count: 3 } }])
+    await here.copies
+      .checkpointsOf((await here.recordOf(fee.copy)).workspace)
+      .release(`landed ${kept[0]!.landing}`)
+    await here.collect()
     expect(await settled()).toMatchObject({ kind: 'landed' })
     expect((await filesOf(root))['src/cart.ts']).toBe(withLine(8, 'a person', withLine(2, 'fee')))
   })

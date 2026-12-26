@@ -13,7 +13,7 @@ import { expectBranch } from './expecting.ts'
 import { named } from './rework.ts'
 import { roundAhead, roundsKept } from './rounds.ts'
 import { tellOfRound } from './telling.ts'
-import { baseWithout, createRound, type Writing } from './writing.ts'
+import { createRound, type Writing } from './writing.ts'
 
 export type RoundOver = Readonly<{ work: WorkInHand; end: 'done' | 'again' | LandingStop }>
 
@@ -52,7 +52,7 @@ export const createRoundWriting =
       aside,
       hasWritten: hasWritten(done),
       files: named([...new Set(paths)]),
-      baseIfStopped: await baseWithout(landing, work.people, work.into, aside),
+      baseIfStopped: null,
     })
     const end = endOfRound(done).kind === 'done' ? 'done' : 'again'
     return { work: next, end: stopBefore ?? stopped ?? end }

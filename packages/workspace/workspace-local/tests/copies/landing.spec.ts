@@ -349,6 +349,7 @@ it('keeps whatever a copy or a record still needs, however often the rest is col
   expect(reworkOf(await lines.land('fee', at))).toMatchObject({ kind: 'brought-in' })
   await here.collect()
   const first = landed(await lines.land('fee', at))
+  const checkpoints = here.copies.checkpointsOf((await here.recordOf(fee.copy)).workspace)
   await here.collect()
   await put(fee.directory, { 'src/late.ts': 'late\n' })
   landed(await lines.land('fee', at))
@@ -356,7 +357,6 @@ it('keeps whatever a copy or a record still needs, however often the rest is col
   await here.service.discard(ALICE, fee.copy)
   await here.collect()
 
-  const checkpoints = here.copies.checkpointsOf((await here.recordOf(fee.copy)).workspace)
   const { start, base } = (await here.recordOf(fee.copy)).origin
   const { last } = await here.recordOf(fee.copy)
   expect(await checkpoints.compare(start, base)).toMatchObject({ kind: 'compared' })
@@ -366,4 +366,16 @@ it('keeps whatever a copy or a record still needs, however often the rest is col
     expect(await checkpoints.compare(before, after)).toMatchObject({
       changes: [{ path: 'src/cart.ts' }],
     })
+})
+
+it('needs no record that is not kept any more to land again', async () => {
+  await put(fee.directory, { 'src/cart.ts': linesWith([2, 'fee']) })
+  const landing = landed(await lines.land('fee', at))
+  await here.copies
+    .checkpointsOf((await here.recordOf(fee.copy)).workspace)
+    .release(`landed ${String(landing)}`)
+  await here.collect()
+  await put(fee.directory, { 'src/late.ts': 'late\n' })
+  landed(await lines.land('fee', at))
+  expect(await filesOf(root)).toHaveProperty(['src/late.ts'], 'late\n')
 })

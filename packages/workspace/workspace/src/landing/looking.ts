@@ -40,19 +40,24 @@ const MORE: Looked = { kind: 'more' }
 export function createLooking(deps: LandingDeps, places: Places, commits: Commits) {
   const checking = createChecking({ ...deps, places })
 
-  async function sendBack(landing: WithCopy, base: CheckpointId, rework: Asked): Promise<Looked> {
+  /** Before the copy is counted from there: if the landing ends after that, what was put aside still has to come from the copy. */
+  async function noteBase(landing: Landing, base: CheckpointId): Promise<void> {
     const { work, source, line } = landing
-    if (work !== null && work.aside.length > 0) {
-      const { checkpoint } = kept(await recordSide(landing, source, line))
-      const baseIfStopped = await baseWithout(landing, base, checkpoint, work.aside)
-      await commits.noteWork(landing, work, { baseIfStopped })
-    }
+    if (work === null || work.aside.length === 0) return
+    const { checkpoint } = kept(await recordSide(landing, source, line))
+    const baseIfStopped = await baseWithout(landing, base, checkpoint, work.aside)
+    await commits.noteWork(landing, work, { baseIfStopped })
+  }
+
+  async function sendBack(landing: WithCopy, base: CheckpointId, rework: Asked): Promise<Looked> {
+    await noteBase(landing, base)
     return { kind: 'sent-back', end: await commits.sendBack(landing, base, rework) }
   }
 
   async function take(landing: WithCopy, taking: Taking): Promise<Looked> {
     const base = await takeIn(deps, landing, taking)
     if (taking.rework !== null) return sendBack(landing, base, taking.rework)
+    await noteBase(landing, base)
     await commits.takenIn(landing, base)
     return MORE
   }
@@ -125,9 +130,9 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const taking = { left, into, base: people, rework: null }
     await commits.noteTaking(landing, taking)
     const taken = await takeIn(deps, { ...landing, inCopy }, taking)
-    await commits.takenIn(landing, taken)
     const baseIfStopped = await baseWithout(landing, taken, work.into, work.aside)
     await commits.noteWork(landing, work, { baseIfStopped })
+    await commits.takenIn(landing, taken)
   }
 
   /** `timesChanged`: how often the copy was found changed while this landing was checked. */
