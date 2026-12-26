@@ -32,6 +32,7 @@ import {
 } from './participants.ts'
 import {
   DIRECTORY_ATTACHED_MIGRATION,
+  DIRECTORY_DRB_MIGRATION,
   DIRECTORY_PINNED_MIGRATION,
   SESSION_DIRECTORY,
   SESSION_DIRECTORY_MIGRATION,
@@ -146,6 +147,10 @@ const directoryMigrationRef = Object.freeze({
 const attachedMigrationRef = Object.freeze({
   owner: DIRECTORY_ATTACHED_MIGRATION.owner,
   id: DIRECTORY_ATTACHED_MIGRATION.id,
+})
+const drbMigrationRef = Object.freeze({
+  owner: DIRECTORY_DRB_MIGRATION.owner,
+  id: DIRECTORY_DRB_MIGRATION.id,
 })
 const directoryCacheMigrationRef = Object.freeze({
   owner: DIRECTORY_CACHE_MIGRATION.owner,
@@ -452,16 +457,16 @@ export const HANDLERS: readonly Handler[] = [
   {
     handler: 'session.list',
     file: 'read-session-list',
-    tables: ['sl_session_list'],
-    migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 4 + LISTED_WORKSPACE_ROWS,
+    tables: ['sl_session_list', 'sl_pending_idx'],
+    migrations: [drbMigrationRef],
+    maxRowsRead: 2 * SESSION_LIST_SCAN_ROWS + 4 + LISTED_WORKSPACE_ROWS,
   },
   {
     handler: 'session.list-archived',
     file: 'read-archived-sessions',
-    tables: ['sl_session_list', 'sl_session_archive'],
-    migrations: [attachedMigrationRef],
-    maxRowsRead: SESSION_LIST_SCAN_ROWS + 3,
+    tables: ['sl_session_list', 'sl_session_archive', 'sl_pending_idx'],
+    migrations: [drbMigrationRef],
+    maxRowsRead: 2 * SESSION_LIST_SCAN_ROWS + 3,
   },
 
   {
@@ -498,7 +503,7 @@ export const HANDLERS: readonly Handler[] = [
       'sl_scope_idx',
       'sl_execution_session',
     ],
-    migrations: [attachedMigrationRef],
+    migrations: [drbMigrationRef],
     maxRowsRead: 600,
   },
   {
@@ -732,6 +737,7 @@ function storageMigrations(): MigrationDescriptor[] {
     migrationOf(DIRECTORY_ATTACHED_MIGRATION, 'directory-attached-migration', [
       DIRECTORY_PINNED_MIGRATION,
     ]),
+    migrationOf(DIRECTORY_DRB_MIGRATION, 'directory-drb-migration', [attachedMigrationRef]),
     migrationOf(COMPACTION_INDEX_MIGRATION, 'compaction-index-migration', [migrationRef]),
     migrationOf(MODEL_VIEW_SHAPE_MIGRATION, 'model-view-shape-migration', [
       migrationRef,

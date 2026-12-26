@@ -470,6 +470,7 @@ test('background-call names one Tool call and answers requested or background', 
         readonly progress: 'requested' | 'accepted' | 'proven'
       } | null
       readonly lastLine: string | null
+      readonly openedIn?: { readonly workspace: string; readonly instance: string } | null
     }[]
   }>()
 })

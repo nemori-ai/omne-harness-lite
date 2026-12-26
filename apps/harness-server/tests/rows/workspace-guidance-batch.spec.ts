@@ -15,7 +15,7 @@ import {
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
 import { createAuthorEnvironment } from '../../../../packages/tool/tool-host-local/src/author-environment.ts'
-import { directoryVisitOf } from '../../../../packages/tool/tool-host-local/src/directory-visits.ts'
+import { directoryVisitsOf } from '../../../../packages/tool/tool-host-local/src/directory-visits.ts'
 import {
   createHostFilesEngine,
   hostObjectToken,
@@ -167,7 +167,8 @@ it
         : mode === 'partial'
           ? [join(f.root, 'one')]
           : undefined
-    expect(directoryVisitOf(environment)?.directories).toEqual(directories)
+    const visited = directories === undefined ? undefined : [directories]
+    expect(directoryVisitsOf(environment)?.map(each => each.directories)).toEqual(visited)
     const actual = captured[0]!
     if (mode === 'rejected') {
       expect(result).toMatchObject({ kind: 'rejected', reason: 'conflict' })
@@ -183,8 +184,8 @@ it
     const recoveredBy = f.environment()
     const recovered = await recoveredBy.files.recoverBatch({ batch: actual.value.batch })
     expect(recovered).toMatchObject({ kind: 'done', value: { published: actual.value.published } })
-    expect(directoryVisitOf(recoveredBy)).toBeUndefined()
-    expect(directoryVisitOf(environment)?.directories).toEqual(directories)
+    expect(directoryVisitsOf(recoveredBy)).toBeUndefined()
+    expect(directoryVisitsOf(environment)?.map(each => each.directories)).toEqual(visited)
     expect(commitBatch).toHaveBeenCalledTimes(1)
   },
 )

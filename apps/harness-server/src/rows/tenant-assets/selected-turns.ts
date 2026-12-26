@@ -17,6 +17,7 @@ export type SelectedTurn =
       state: 'adopted'
       revision: number
       members: readonly SelectedMember[]
+      lacking: boolean
     }>
   | Readonly<{ state: 'not-applicable' | 'unreadable'; reason: string }>
 
@@ -68,23 +69,28 @@ export function layoutsNow(ports: MemberPorts, asker: string): readonly SourceLa
   return layoutsOf(contracts)
 }
 
-/** Adopts each workspace member under its own key of the turn; the reason when one cannot be read. */
+/** Why no member could be adopted, or the ones whose sources could not be read: those are left out of the turn. */
+export type MembersAdopted =
+  | Readonly<{ kind: 'failed'; reason: string }>
+  | Readonly<{ kind: 'adopted'; lacking: readonly string[] }>
+
 export async function adoptMembers(
   ports: MemberPorts,
   access: Access<unknown>,
   members: readonly SelectedMember[],
   key: string,
-): Promise<string | null> {
+): Promise<MembersAdopted> {
   const workspaces = members.flatMap(member => (member.kind === 'workspace' ? [member] : []))
-  if (workspaces.length === 0) return null
+  const lacking: string[] = []
+  if (workspaces.length === 0) return { kind: 'adopted', lacking }
   const sources = ports.sources()
   const layouts = layoutsNow(ports, tenantText(access.tenant))
-  if (sources === undefined || layouts === undefined) return 'the workspace sources are absent'
+  if (sources === undefined || layouts === undefined)
+    return { kind: 'failed', reason: 'the workspace sources are absent' }
   for (const { workspace, instance, key: source } of workspaces) {
     const input = { workspace, instance, key: memberKey(key, source), layouts }
     const adopted = await sources.adopt(access, input)
-    if (adopted.kind === 'unavailable')
-      return `the workspace sources of ${source} answered unavailable`
+    if (adopted.kind === 'unavailable') lacking.push(source)
   }
-  return null
+  return { kind: 'adopted', lacking }
 }

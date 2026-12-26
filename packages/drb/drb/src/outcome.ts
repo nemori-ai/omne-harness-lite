@@ -1,4 +1,4 @@
-import type { Outcome } from '@omne-harness/drb-contract'
+import type { AdjustResult, Outcome } from '@omne-harness/drb-contract'
 import type { Refusal } from '@omne-harness/drb-contract'
 import type { StoreAnswer, StoreRead } from './store.ts'
 
@@ -8,6 +8,17 @@ export const unavailable = (reason: string): Outcome<never> => ({
   kind: 'basis-unavailable',
   reason,
 })
+export function adjustRefused({
+  refusal,
+  current,
+  through,
+}: Extract<AdjustResult, { kind: 'refused' }>): Outcome<never> {
+  const detail = {
+    ...(current === undefined ? {} : { current }),
+    ...(through === undefined ? {} : { through }),
+  }
+  return refused({ ...refusal, detail })
+}
 export const UNKNOWN: Outcome<never> = { kind: 'unknown' }
 
 /** What a commit that did not commit is to the caller: rolled back is not done, unknown stays unknown. */

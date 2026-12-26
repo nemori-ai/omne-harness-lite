@@ -4,6 +4,7 @@ import {
   type OriginalHistory,
 } from './guidance-originals.ts'
 import {
+  scopesListed,
   workspaceGuidanceScopeSchema,
   workspaceGuidanceBodySchema,
   workspaceGuidanceManifestSchema,
@@ -26,13 +27,13 @@ export type GuidanceHistory = Readonly<{
 }>
 
 /** A retained fragment can still belong to its attested scope when the scope text was clipped. */
-function visibleScope(text: string): WorkspaceGuidanceScope | null | undefined {
+function visibleScopes(text: string): readonly WorkspaceGuidanceScope[] | undefined {
   try {
     const value: unknown = JSON.parse(text)
     const body = workspaceGuidanceBodySchema.safeParse(value)
-    if (body.success) return body.data.scope
+    if (body.success) return [body.data.scope]
     const manifest = workspaceGuidanceManifestSchema.safeParse(value)
-    return manifest.success ? manifest.data.scope : undefined
+    return manifest.success ? scopesListed(manifest.data) : undefined
   } catch {
     return undefined
   }
@@ -95,7 +96,7 @@ export async function readGuidanceHistory<P>(
         kind: 'unavailable',
         diagnostic: 'the Session model view changed during preparation',
       })
-    const authored = new Map<string, WorkspaceGuidanceScope>()
+    const authored = new Map<string, readonly WorkspaceGuidanceScope[]>()
     for (const row of page.ok.rows) {
       const summary = row.message.role === 'compaction'
       if (summary) summaries.add(row.message.covers.to)
@@ -132,13 +133,14 @@ export async function readGuidanceHistory<P>(
             for (const id of source.blocks) {
               const block = blocks.get(id)
               if (block?.kind !== 'text' || !block.visibility.toModel) continue
-              const claimed = visibleScope(block.text)
-              if (claimed !== undefined && JSON.stringify(claimed) !== JSON.stringify(scope.data))
+              const claimed = visibleScopes(block.text)
+              const said = JSON.stringify(scope.data)
+              if (claimed?.every(each => JSON.stringify(each) !== said) === true)
                 return fail({
                   kind: 'unavailable',
                   diagnostic: 'workspace guidance author provenance conflicts with the block',
                 })
-              authored.set(id, scope.data)
+              authored.set(id, [...(authored.get(id) ?? []), scope.data])
             }
           }
         } catch {

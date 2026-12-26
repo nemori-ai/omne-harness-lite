@@ -10,7 +10,9 @@ import {
   CONSUMERS_MIGRATION,
   FOLLOW_MIGRATION,
   HANDLER,
+  HOLDERS_MIGRATION,
   MIGRATION,
+  ONLY_FOR_MIGRATION,
   PARTICIPANT,
   PROTOCOL,
   ROW_LIMIT,
@@ -35,6 +37,8 @@ export function drbSqlMaterials(): DrbSqlMaterials {
   const migration = file('migration')
   const consumers = file('migration-consumers')
   const follow = file('migration-follow')
+  const onlyFor = file('migration-only-for')
+  const holders = file('migration-holders')
   const reader = file('read')
   return {
     participants: [
@@ -65,6 +69,18 @@ export function drbSqlMaterials(): DrbSqlMaterials {
         checksum: follow.digest,
         requires: [CONSUMERS_MIGRATION],
       },
+      {
+        ...ONLY_FOR_MIGRATION,
+        moduleUrl: onlyFor.moduleUrl,
+        checksum: onlyFor.digest,
+        requires: [FOLLOW_MIGRATION],
+      },
+      {
+        ...HOLDERS_MIGRATION,
+        moduleUrl: holders.moduleUrl,
+        checksum: holders.digest,
+        requires: [ONLY_FOR_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -74,7 +90,13 @@ export function drbSqlMaterials(): DrbSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: ALL_TABLES,
-        requiresMigrations: [MIGRATION, CONSUMERS_MIGRATION, FOLLOW_MIGRATION],
+        requiresMigrations: [
+          MIGRATION,
+          CONSUMERS_MIGRATION,
+          FOLLOW_MIGRATION,
+          ONLY_FOR_MIGRATION,
+          HOLDERS_MIGRATION,
+        ],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

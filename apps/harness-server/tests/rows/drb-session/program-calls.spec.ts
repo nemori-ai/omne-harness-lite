@@ -55,6 +55,25 @@ describe("DRB's program calls over the tool runtime", () => {
     })
   })
 
+  it('asks as the tenant when the system asks, who has no principal of its own', async () => {
+    const asked: unknown[] = []
+    const calls = drbProgramCalls(
+      () => ({
+        async lookup(input: unknown) {
+          asked.push(input)
+          return { ok: { kind: 'not-accepted' } } as never
+        },
+      }),
+      {
+        call: async () => ({ kind: 'unavailable', reason: NO_ROUTE }),
+        ofTenant: tenant => ({ for: tenant }),
+      },
+    )
+    const system = { tenant: ASKER.tenant, principal: null }
+    expect(await calls.unsettled(system, [REF])).toEqual({ kind: 'read', value: [] })
+    expect(asked).toMatchObject([{ principal: { for: TENANT } }])
+  })
+
   it('answers unavailable when the call cannot be read, never as nothing', async () => {
     expect(await port(new Error('away')).calls.outcome(ASKER, REF)).toEqual({
       kind: 'unavailable',

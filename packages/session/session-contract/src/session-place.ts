@@ -9,7 +9,7 @@ import type {
 
 export type SessionPlace = Pick<
   SessionCreation,
-  'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached'
+  'workspace' | 'workspaceAttachment' | 'drb' | 'emptied' | 'attached' | 'carried'
 >
 
 const NOWHERE = Object.freeze({ workspace: null, workspaceAttachment: null })
@@ -52,11 +52,12 @@ const sameWorkspace = (one: AttachedWorkspace, other: AttachedWorkspace) =>
 const sameAttached = (one: readonly AttachedWorkspace[], other: readonly AttachedWorkspace[]) =>
   one.length === other.length && one.every((each, index) => sameWorkspace(each, other[index]!))
 
-/** Whether a change leaves a session where it stands. A DRB can stay selected while the workspaces in it change; what was not written down is written by the same choice made again. */
+/** Whether a change leaves a session where it stands: one that lets go of something does not. A DRB can stay selected while the workspaces in it change; what was not written down is written by the same choice made again. */
 export function standsAlready(
   snapshot: Pick<WorkSnapshot, 'creation' | 'changes'>,
   change: Extract<DeclarationChange, { kind: 'workspace' }>,
 ): boolean {
+  if ((change.frees ?? []).length > 0) return false
   const next = placeOf({ creation: snapshot.creation, changes: [change] })
   if (!samePlace(placeOf(snapshot), next)) return false
   const attached = writtenAttached(snapshot)

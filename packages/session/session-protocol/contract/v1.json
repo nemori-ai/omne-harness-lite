@@ -25,11 +25,12 @@
     "23": "sha256:bf53ea0cf225ebc1b56badacc6d7f79ad0bc10172ce15f02c40a6b992838e902",
     "24": "sha256:c8240606512e37f32dfbf02d4b7de2527afc4421381ef036783d0a7056f98283",
     "25": "sha256:4989b2778f0b517a68894154c72b70ad3a9277a68c3583e6d8e2024c22ec08a7",
-    "26": "sha256:4a4f44979a4223ddb3276c9099930c19bac58f69370938f3645e758a27330d53"
+    "26": "sha256:4a4f44979a4223ddb3276c9099930c19bac58f69370938f3645e758a27330d53",
+    "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf"
   },
   "major": 1,
   "name": "session",
-  "revision": 26,
+  "revision": 27,
   "rules": {
     "observations": {
       "observe-session": {
@@ -1819,6 +1820,33 @@
                           ]
                         }
                       },
+                      "openedIn": {
+                        "optional": true,
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "instance": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                },
+                                "workspace": {
+                                  "rule": {
+                                    "kind": "text"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "kind": "null"
+                            }
+                          ]
+                        },
+                        "since": 27
+                      },
                       "producer": {
                         "rule": {
                           "fields": {
@@ -3436,6 +3464,41 @@
                 },
                 "since": 24
               },
+              "held": {
+                "optional": true,
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "attached": {
+                        "rule": {
+                          "kind": "boolean"
+                        }
+                      },
+                      "directories": {
+                        "rule": {
+                          "item": {
+                            "kind": "text"
+                          },
+                          "kind": "array"
+                        }
+                      },
+                      "mark": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "name": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                },
+                "since": 27
+              },
               "reason": {
                 "rule": {
                   "kind": "one-of",
@@ -3562,6 +3625,56 @@
                     "unusable"
                   ]
                 }
+              },
+              "unwritable": {
+                "optional": true,
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "name": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "why": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "untold"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "fields": {
+                        "kept": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "most": {
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "why": {
+                          "rule": {
+                            "kind": "literal",
+                            "values": [
+                              "too-many"
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    }
+                  ]
+                },
+                "since": 27
               }
             },
             "kind": "object"
@@ -4846,6 +4959,23 @@
               "rule": {
                 "kind": "text"
               }
+            },
+            "emptied": {
+              "optional": true,
+              "rule": {
+                "kind": "boolean"
+              },
+              "since": 27
+            },
+            "frees": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "kind": "text"
+                },
+                "kind": "array"
+              },
+              "since": 27
             },
             "resource": {
               "rule": {

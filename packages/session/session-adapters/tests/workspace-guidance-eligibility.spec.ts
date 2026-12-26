@@ -4,6 +4,7 @@ import {
   createStepDirectory,
   type WorkingDirectoryTargets,
 } from '../src/cordis/working-directory-step.ts'
+import { guided } from './guided.ts'
 import {
   emptyGuidanceIndex,
   extendGuidanceIndex,
@@ -66,7 +67,6 @@ it('preserves legal history when a physical instance is unavailable, and disting
 
 it('tracks scope metadata separately from complete source bodies and retains both workspace identities', () => {
   const scope = {
-    state: 'attached' as const,
     ...source,
     sources: [{ path: 'AGENTS.md', digest: 'digest', text: 'A' }],
   }
@@ -76,8 +76,8 @@ it('tracks scope metadata separately from complete source bodies and retains bot
     if (first === undefined) throw new Error('missing test blocks')
     return { id: 'msg_history' as Message['id'], role: 'system_reminder', blocks: [first, ...rest] }
   }
-  const a = guidanceBlocks(scope, [], partition)
-  const b = guidanceBlocks({ ...scope, ...other }, [], partition)
+  const a = guidanceBlocks(guided(scope), [], partition)
+  const b = guidanceBlocks(guided({ ...scope, ...other }), [], partition)
   const index = extendGuidanceIndex(emptyGuidanceIndex(), [held(a), held(b)], partition)
   expect(index.scopes).toEqual([source, other])
   const metadata = extendGuidanceIndex(emptyGuidanceIndex(), [held(a.slice(0, 1))], partition)
@@ -154,10 +154,9 @@ it('rechecks retained bytes independently of the original scope attestation', as
   const partition = 'tenant/session'
   const scope = {
     ...source,
-    state: 'attached' as const,
     sources: [{ path: 'AGENTS.md', digest: 'digest', text: 'complete project instructions' }],
   }
-  const [manifest, body] = guidanceBlocks(scope, [], partition)
+  const [manifest, body] = guidanceBlocks(guided(scope), [], partition)
   if (!manifest || !body) throw new Error('expected manifest and body')
   const reminder = (text: string): Message => ({
     id: 'msg_original' as Message['id'],
@@ -193,8 +192,8 @@ it('rechecks retained bytes independently of the original scope attestation', as
   ]) {
     const result = await read(visible)
     if ('failure' in result) throw new Error(JSON.stringify(result.failure))
-    expect(result.ok.index.sourceScopes.get(body.id)).toEqual(source)
-    expect(missingGuidanceBlocks(scope, result.ok.index, partition)).toEqual(
+    expect(result.ok.index.sourceScopes.get(body.id)).toEqual([source])
+    expect(missingGuidanceBlocks(guided(scope), result.ok.index, partition)).toEqual(
       visible === body.text ? [] : [body],
     )
   }

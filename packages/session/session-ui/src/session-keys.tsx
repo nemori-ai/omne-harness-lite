@@ -16,8 +16,8 @@ import { sessionActions, type SessionActionDeps } from './model/session-actions.
 import type { SessionWorkspaces } from './model/session-workspaces.ts'
 import { CallControlContext, type CallControlSlot } from './view/block-slot.ts'
 import { ComposerKeysContext, type ComposerKeys } from './view/composer.tsx'
+import { MAC } from './view/mac.ts'
 
-const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 const WAYS: Readonly<Record<string, SendWay>> = {
   'session.send': 'send',
   'session.send-first': 'first',

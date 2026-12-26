@@ -12,6 +12,7 @@ import {
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
+import { marksCarriedBy } from '../session-ad03/working-directory.ts'
 import { namedWorkOf, workReadsOf } from '../session-provider/work-port.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 
@@ -62,7 +63,7 @@ async function readAsMaintainer(
   if (service === undefined || issued === undefined) return undefined
   if ('failure' in issued) return issued.failure.kind === 'denied' ? null : undefined
   const access = { principal: issued.ok, tenant, session }
-  const read = await service.work.readWork(access)
+  const read = await service.work.readWork({ ...access, opensAtRest: true })
   return 'ok' in read ? { access, work: read.ok } : undefined
 }
 
@@ -80,6 +81,30 @@ export async function sessionReachOf(
   const at = await namedWorkOf(workReadsOf(ctx)).standing(tenant, session)
   if (at.kind === 'work') return reachOf(at.work)
   return at.kind === 'none' ? 'absent' : 'unknown'
+}
+
+const markOf = (carried: unknown): unknown => (carried as Readonly<{ mark?: unknown }> | null)?.mark
+
+export function keptBeside(kept: readonly string[], now: readonly unknown[]): readonly string[] {
+  const carried = now.map(markOf)
+  const others = kept.filter(each => !carried.includes(markOf(JSON.parse(each))))
+  return [...others, ...now.map(each => JSON.stringify(each))]
+}
+
+export async function sessionMarksOf(
+  ctx: Context,
+  tenant: string,
+  session: string,
+  kept: readonly string[],
+): Promise<readonly string[] | 'unknown'> {
+  const at = await namedWorkOf(workReadsOf(ctx)).standing(tenant, session)
+  if (at.kind === 'none') return kept
+  if (at.kind !== 'work') return 'unknown'
+  const legal = tenantCodec.parse(tenant)
+  const read = legal.ok ? await readAsMaintainer(ctx, legal.value, at.session) : undefined
+  if (read === undefined || read === null) return 'unknown'
+  const carried = await marksCarriedBy(ctx, read.access, read.work)
+  return carried === null ? 'unknown' : keptBeside(kept, carried)
 }
 
 /** What a new session takes from the session a tool call is in: its definition, its modes now and the resource it selects. Undefined: one of them cannot be read now. */

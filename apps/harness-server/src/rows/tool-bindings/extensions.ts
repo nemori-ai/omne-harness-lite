@@ -29,13 +29,13 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionAccess } from '@omne-harness/session-contract'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
 import {
+  mainRootOf,
   pinnedFiles,
   pinnedRoots,
   type FixedToolRequest,
   type ToolCallDirectory,
 } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
-import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
@@ -43,7 +43,7 @@ import { publishStandingOf } from '../tenant-assets/held-standing.ts'
 import { pinnedDirectory } from '../../entry/tool-requests.ts'
 import { classify } from '../authorization/principals.ts'
 import { publishedViewReadsOf, readHeldNeed } from '../session-ad03/published-view.ts'
-import { admittedDirectory } from '../tool-runtime/environment.ts'
+import { admittedDirectory, standingSourcesOf } from '../tool-runtime/call-standing.ts'
 import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
 import { heldSettingsOf } from './extension-settings.ts'
 import { extensionRevisionOf } from './extension-points.ts'
@@ -178,13 +178,17 @@ async function admittedIn(
 ): ReturnType<ExtensionsPorts['workingDirectory']> {
   if (directory === undefined) return 'absent'
   if (directory === null) return 'unavailable'
-  const admitted = await admittedDirectory(() => ctx.get(workspaceInstancesKey, false), {
+  const admitted = await admittedDirectory(standingSourcesOf(ctx), {
     principal: access.principal,
     tenant: access.tenant,
     request: { directory },
   })
   if (!('ok' in admitted)) return 'unavailable'
-  return admitted.ok == null ? 'absent' : { path: admitted.ok.path, files: pinnedFiles(directory) }
+  const main = mainRootOf(directory)
+  const isLost = main !== undefined && !admitted.ok.standing.some(({ path }) => path === main.path)
+  return directory.path === null || isLost
+    ? 'absent'
+    : { path: directory.path, files: pinnedFiles(admitted.ok.directory) }
 }
 
 function extensionsPortsOf(

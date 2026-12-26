@@ -346,6 +346,29 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
     ])
   })
 
+  it('the directories a call entered are told for each workspace with the batch of the call, also of a result kept before it could enter several', async () => {
+    const visit = { workspace: 'w', instance: 'a', generation: '0', directories: ['/a'] }
+    const several = [visit, { ...visit, instance: 'b', directories: ['/b'] }]
+    for (const [name, more, told] of [
+      ['entered', { directoryVisits: several }, several],
+      ['entered-one', { directoryVisit: visit }, [visit]],
+    ] as const) {
+      const s = await toolScene(name)
+      const { material: _material, ...draft } = s.result
+      const entered = materialOf(s.access.tenant, draft, value => {
+        const { delivery } = value as { delivery: { value: object } }
+        return withDelivery(value, { value: { ...delivery.value, ...more } })
+      })
+      await receive(s, s.result, name, entered)
+      const f = await assembled(s)
+      ok(await f.consume())
+      const [interpreted] = f.commits[0]?.observation.items[0]?.interpretation ?? []
+      const batch = expect.any(String) as string
+      expect(interpreted).toMatchObject({ directoryVisits: told.map(each => ({ ...each, batch })) })
+      expect(interpreted).not.toHaveProperty('directoryVisit')
+    }
+  })
+
   it('a result that tells of no file, only that something may be missing, says nothing of files', async () => {
     const s = await toolScene('unsure')
     const { material: _material, ...draft } = s.result

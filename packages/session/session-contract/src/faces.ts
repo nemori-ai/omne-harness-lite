@@ -376,6 +376,7 @@ export type ProducerFact =
       kind: 'execution'
       producer: ProducerRef
       source: DurableEvidence
+      directoryVisits?: readonly import('./values.ts').WorkspaceDirectoryVisit[]
       directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit
       fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[]
     }>
@@ -570,6 +571,7 @@ export type SessionListItem = Readonly<{
   attendance: Attendance
   definition: string
   workspaces?: readonly ListedWorkspace[]
+  selects?: Readonly<{ drb: string | null; working: boolean }>
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
@@ -580,6 +582,7 @@ export type SessionListFilter = Readonly<{
   attendance?: Attendance
   definition?: string
   workspace?: string
+  drbs?: readonly string[] | 'any'
   toReference?: RelationToReference
 }>
 export type SessionListPage = Readonly<{

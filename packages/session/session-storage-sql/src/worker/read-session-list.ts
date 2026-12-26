@@ -5,6 +5,7 @@ import {
   ITEM_COLUMN_NAMES,
   listedOf,
   referenceOf,
+  selectsOf,
   someUnknown,
   standingClauses,
   standingOfRow,
@@ -169,6 +170,7 @@ export default handler('session.list', (raw, port) => {
   if (input.reference !== undefined && reference === null) return { reference: 'absent' }
   const rows = page(port, input, reference)
   const shown = rows.slice(0, input.limit)
+  const selects = selectsOf(port, input.tenant, input.filter, shown)
   const items = shown.map(row => ({
     session: text(row['session']),
     createdAt: nullable(row['created_at']),
@@ -179,6 +181,7 @@ export default handler('session.list', (raw, port) => {
     backgroundCalls: Number(row['background_calls']),
     archivedAt: null,
     archivedBy: null,
+    ...selects(row),
     ...standingOfRow(row, reference),
   }))
   const last = shown.at(-1)

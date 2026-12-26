@@ -64,6 +64,13 @@ describe('Session reads the state of a background call from Tool, and keeps none
     expect(
       await states({ phase: 'running', controls: [], label: { ...LABEL, note } }, { kind: 'none' }),
     ).toEqual(succeed({ phase: 'running', stop: null, lastLine: null, note }))
+    const openedIn = { workspace: 'wsp_a', instance: 'wsi_a' }
+    expect(
+      await states(
+        { phase: 'running', controls: [], label: { ...LABEL, openedIn } },
+        { kind: 'none' },
+      ),
+    ).toEqual(succeed({ phase: 'running', stop: null, lastLine: null, openedIn }))
     for (const [progress, stop] of [
       ['pending', 'pending'],
       ['accepted', 'accepted'],

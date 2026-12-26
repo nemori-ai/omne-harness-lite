@@ -24,6 +24,7 @@ import {
 } from './model/preview-files.ts'
 import type { WebPreviewProps } from './view/preview.tsx'
 import type { InLine } from './model/waiting-words.ts'
+import type { AttachedSource } from './model/attached-here.ts'
 import { ArchiveStore, archivedStanding } from './model/archive.ts'
 import { BlockReads, type BlockReadsSource, type ReadsPoint } from './model/block-reads.ts'
 import { writeConversationSubject } from './model/conversation-subject.ts'
@@ -57,9 +58,11 @@ import {
   type PaperPickerSubject,
 } from './model/paper.ts'
 import { PermissionModeStore } from './model/permission-mode.ts'
+import { shownBy } from './model/session-list.ts'
 import { SessionNames } from './model/session-names.ts'
 import { PlaceChanges } from './model/place-change.ts'
-import { PlaceMemory, resourceOf, type PlaceTexts } from './model/place-memory.ts'
+import { PlaceMemory, startOf, startOfOne, type PlaceTexts } from './model/place-memory.ts'
+import type { CreatePlace } from './model/session-start.ts'
 import { SessionPlaces } from './model/session-place.ts'
 import type { SessionsWaiting } from './model/sessions-waiting.ts'
 import { SessionWorkStore } from './model/session-work.ts'
@@ -152,6 +155,7 @@ export type SessionUiOptions = Readonly<{
   placeTexts?: PlaceTexts
   pickDirectory?: () => Promise<string | null>
   drbChoices?: ServiceKey<DrbChoiceSource>
+  attachedPlaces?: ServiceKey<AttachedSource>
   placeTab?: string
   drbPlace?: (drb: string) => Readonly<{ page: string; subject?: string }>
   blockReads?: ServiceKey<BlockReadsSource>
@@ -544,6 +548,7 @@ const needsOf = (options: SessionUiOptions) => ({
   workspaceChoices: needPoint(options.workspaceChoices, { optional: true }),
   definitionChoices: needPoint(options.definitionChoices, { optional: true }),
   drbChoices: needPoint(options.drbChoices, { optional: true }),
+  attachedPlaces: needPoint(options.attachedPlaces, { optional: true }),
   blockReads: needPoint(options.blockReads, { optional: true }),
   assistant: needPoint(options.composerAssistant, { optional: true }),
   pictureIntake: needPoint(options.pictureIntake, { optional: true }),
@@ -584,14 +589,21 @@ function readOnReturn(workspaces: SessionWorkspaces): () => void {
 function providedWorkspaces(
   client: Given[1]['session'],
   provide: Given[2],
-  memory: PlaceMemory,
+  { memory, store, changes }: PlacePicking,
   taken: (() => void)[],
 ): SessionWorkspaces {
   const newPlace = (tenant: string) => {
     const { last } = memory.read(tenant)
-    return (last === null ? null : resourceOf(last)) ?? undefined
+    if (last === null) return {}
+    return store.isOneOnly() ? startOfOne(last) : startOf(last)
   }
-  const workspaces = new SessionWorkspaces({ client, newPlace })
+  const starts = {
+    newPlace,
+    together: store.together.bind(store),
+    leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
+      changes.leftOut({ tenant, session }, resourceName, leftOut),
+  }
+  const workspaces = new SessionWorkspaces({ client, starts })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(readOnReturn(workspaces))
   return workspaces
@@ -667,10 +679,19 @@ function providedPlaces(
   return { picking, choice, place: { id: options.placeTab, resources } }
 }
 
+const titlesIn =
+  (workspaces: SessionWorkspaces) =>
+  (tenant: string, session: string): string | null => {
+    const list = workspaces.peek(tenant)?.getState().list
+    const listed = list === undefined ? null : shownBy(list)
+    return listed?.sessions.find(each => each.session === session)?.title ?? null
+  }
+
 function attachedLine(
   { picking, choice }: Omit<ReturnType<typeof providedPlaces>, 'place'>,
-  work: SessionWorkStore,
+  stores: Readonly<{ work: SessionWorkStore; background: BackgroundCallsStore }>,
   onOpenDrb: ((drb: string) => void) | undefined,
+  titleOf: (tenant: string, session: string) => string | null,
   scope: string | undefined,
 ): NonNullable<ConversationPageProps['attached']> {
   return (session, now) =>
@@ -679,9 +700,10 @@ function attachedLine(
         {...picking}
         {...now}
         choice={choice}
-        work={work}
+        {...stores}
         tenant={scope}
         session={session}
+        titleOf={each => titleOf(scope, each)}
         {...(onOpenDrb === undefined ? {} : { onOpenDrb })}
       />
     )
@@ -726,6 +748,7 @@ const apply = (
     workspaceChoices,
     definitionChoices,
     drbChoices,
+    attachedPlaces,
     blockReads,
     assistant,
     pictureIntake,
@@ -753,9 +776,10 @@ const apply = (
     attachWhile(workspaceChoices, source => places.attach(source)),
     attachWhile(definitionChoices, source => listed.definitions.attach(source)),
     attachWhile(drbChoices, source => places.attachDrbs(source)),
+    attachWhile(attachedPlaces, source => places.attachPlaces(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide, placed.picking.memory, taken)
+  const workspaces = providedWorkspaces(client, provide, placed.picking, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,
@@ -829,7 +853,13 @@ const apply = (
                 }
                 more={verbsDrawer(verbs, workspaces, scope)}
                 waitingCalls={waitingCalls}
-                attached={attachedLine(placed, held, drbOpenerOf(shell, options.drbPlace), scope)}
+                attached={attachedLine(
+                  placed,
+                  { work: held, background },
+                  drbOpenerOf(shell, options.drbPlace),
+                  titlesIn(workspaces),
+                  scope,
+                )}
                 placeless={placelessNotice(placed.picking.memory, scope)}
                 call={call}
                 archived={standing}

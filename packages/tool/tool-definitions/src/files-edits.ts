@@ -7,6 +7,7 @@ import type {
 } from '@omne-harness/execution-environment-contract'
 import { given, type CallFailure, type CallProblem } from '@omne-harness/tool-contract/provider'
 import { asideNote, fileFailure, namedPath, outside, type FileAsk } from './files-failures.ts'
+import { pathSaid } from './files-paths.ts'
 import type { Answer, Failed } from './program-side.ts'
 import type { ExactEdit } from './protocol.ts'
 import {
@@ -286,7 +287,7 @@ async function editOne(reach: Reach, item: Prepared, applied: string): Promise<A
     const { version, kept, leftover } = result.value
     const effect = writeEffectOf(result.value)
     const aside = `${kept === undefined ? '' : setAsideNote(kept.id, 'this file')}${leftoverNote(leftover)}${isGuarded ? '' : UNGUARDED}`
-    const text = `${confirmation(result, value => `path=${JSON.stringify(path)} ${identityText(value)} write_effect=${effect}`)}${aside}\n${applied}`
+    const text = `${confirmation(result, value => `${pathSaid('path', path, directory)} ${identityText(value)} write_effect=${effect}`)}${aside}\n${applied}`
     return {
       text,
       data: {

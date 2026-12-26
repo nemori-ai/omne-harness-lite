@@ -103,6 +103,7 @@ export type {
 
 export { terminalFacility } from './facilities/terminal.ts'
 export type {
+  AttachedTerminal,
   TerminalFacility,
   TerminalInformation,
   TerminalRef,

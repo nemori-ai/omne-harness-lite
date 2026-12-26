@@ -161,8 +161,9 @@ export type HeldWorkingDirectory =
   | Readonly<{ state: 'default' | 'attached'; directory: string }>
   | Readonly<{
       state: 'drb'
-      directory: string
+      directory: string | null
       roots: readonly Readonly<{ member: string; directory: string }>[]
+      reason: string | null
     }>
   | Readonly<{ state: 'unusable'; reason: string }>
   | Readonly<{ state: 'unread'; reason: string }>
@@ -176,6 +177,17 @@ export type AttachedNow = Readonly<{
 
 export type SilentMember = Readonly<{ member: string; name: string }>
 
+export type HeldReading = Readonly<{
+  mark: string
+  name: string
+  directories: readonly string[]
+  attached: boolean
+}>
+
+export type Unwritable =
+  | Readonly<{ why: 'untold'; name: string }>
+  | Readonly<{ why: 'too-many'; kept: number; most: number }>
+
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
@@ -183,6 +195,8 @@ export type ResourceSelectionReading =
       directory: HeldWorkingDirectory
       attached?: readonly AttachedNow[]
       silent?: readonly SilentMember[]
+      held?: readonly HeldReading[]
+      unwritable?: Unwritable
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>

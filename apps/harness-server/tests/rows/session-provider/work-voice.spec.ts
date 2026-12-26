@@ -39,6 +39,7 @@ describe('whether the agent of a session changes what is kept for its work', () 
       'Jobs',
       'Notifications',
       'Schedules',
+      'SwitchWorkspace',
     ])
   })
 })

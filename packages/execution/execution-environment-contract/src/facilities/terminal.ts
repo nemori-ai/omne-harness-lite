@@ -14,10 +14,18 @@ export type TerminalInformation = {
   readonly observedCwd: string
 }
 
+/** Where a retained terminal was opened and where it stands now; `openedWith` is what its opener keeps with it. */
+export type AttachedTerminal = {
+  readonly terminal: TerminalRef
+  readonly startedIn: string
+  readonly observedCwd: string
+  readonly openedWith?: string
+}
+
 export interface TerminalRetention<P> {
   attach(
     request: FacilityRequest<P> & { readonly terminal: TerminalRef },
-  ): Promise<FacilityResult<{ readonly terminal: TerminalRef }>>
+  ): Promise<FacilityResult<AttachedTerminal>>
   detach(
     request: FacilityRequest<P> & { readonly terminal: TerminalRef },
   ): Promise<FacilityResult<{ readonly status: 'confirmed' | 'unconfirmed' }>>
@@ -33,6 +41,8 @@ export interface TerminalFacility<P> {
       readonly env: Readonly<Record<string, string>>
       readonly geometry?: { readonly columns: number; readonly rows: number }
       readonly retain?: 'scope'
+      /** Given back to who attaches the terminal later; nothing here reads it. */
+      readonly openedWith?: string
     },
   ): Promise<FacilityResult<{ readonly terminal: TerminalRef }>>
   execute(

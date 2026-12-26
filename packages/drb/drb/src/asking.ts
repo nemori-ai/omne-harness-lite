@@ -5,10 +5,12 @@ import {
   innerAvailability,
   NO_CONTRIBUTION,
   standingOf,
+  titleOf,
   type Asker,
   type Availability,
   type ChangesAnswer,
   type Contribution,
+  type DirectoryRoot,
   type Drb,
   type DrbId,
   type KindView,
@@ -27,7 +29,7 @@ export type Asking = Readonly<{
   changes(ref: ResourceRef): Promise<ChangesAnswer>
   /** The same answer, or null when the kind is not there, threw or ran out of time: not answering is not saying no. */
   changesTold(ref: ResourceRef): Promise<ChangesAnswer | null>
-  contributes(ref: ResourceRef): Promise<Contribution | null>
+  contributes(ref: ResourceRef): Promise<Contribution | Readonly<{ unread: string }>>
   kind(ref: ResourceRef): ResourceKind | null
   /** The kinds a member can be now, DRB itself first. Undefined: the point cannot be read. */
   kinds(): readonly KindView[] | undefined
@@ -48,6 +50,12 @@ const stated = (value: unknown, states: readonly string[]): boolean =>
 const listed = (value: unknown, key: string): boolean =>
   Array.isArray((value as Record<string, unknown>)[key])
 
+const isRoot = (root: unknown): boolean => {
+  if (typeof root !== 'object' || root === null) return false
+  const { directory, name, writable } = root as Partial<DirectoryRoot>
+  return typeof directory === 'string' && typeof name === 'string' && typeof writable === 'boolean'
+}
+
 /** What each question of the resource protocol takes back. A kind that answers otherwise is read as not answering. */
 const FITS = {
   availability: (value: unknown) =>
@@ -55,9 +63,12 @@ const FITS = {
   supported: (value: unknown) =>
     stated(value, ['unsupported']) || (stated(value, ['supported']) && listed(value, 'value')),
   changes: (value: unknown) => stated(value, ['observable', 'query-only', 'unsupported']),
-  contributes: (value: unknown) =>
-    value === null ||
-    (typeof value === 'object' && listed(value, 'roots') && listed(value, 'layer')),
+  contributes: (value: unknown, directory: boolean) =>
+    typeof value === 'object' &&
+    value !== null &&
+    listed(value, 'roots') &&
+    listed(value, 'layer') &&
+    (value as Contribution).roots.every(root => directory && isRoot(root)),
 } as const
 
 const slow = (name: string, ms: number) =>
@@ -96,7 +107,7 @@ function innerKind(live: ReadonlyMap<DrbId, Drb>): Pick<Asking, 'resolve' | 'ava
       const drb = of(ref)
       return drb === undefined
         ? { state: 'not-found' }
-        : { state: 'found', title: drb.definition.title, describe: drb.definition.purpose }
+        : { state: 'found', title: titleOf(drb.definition), describe: drb.definition.purpose }
     },
     availability: async ref => innerAvailability(standingOf(of(ref))),
   }
@@ -184,12 +195,12 @@ export function askingOf(
     contributes: ref =>
       ref.kind === DRB_KIND
         ? Promise.resolve(NO_CONTRIBUTION)
-        : ask<Contribution | null>(
+        : ask<Contribution | Readonly<{ unread: string }>>(
             ref,
             each => each.contributes(ref, asker),
-            () => null,
+            reason => ({ unread: reason }),
             undefined,
-            FITS.contributes,
+            value => FITS.contributes(value, kind(ref)?.directory === true),
           ),
   }
 }

@@ -25,6 +25,7 @@ import {
 import type { ParameterContract } from '@omne-harness/tool-contract'
 import { argumentsReader } from './argument-check.ts'
 import type { ShellAuthorEnvironment } from './environment.ts'
+import { noPlace } from './files-paths.ts'
 import { STOPPED } from './media-failures.ts'
 import type { Failed } from './program-side.ts'
 import { adoption as vocabulary, tree } from './protocol.ts'
@@ -220,9 +221,9 @@ async function execute(
   if (!('ok' in placed))
     return stop(broken(`its script could not be prepared: ${placed.failure.reason}`))
   const place: ScriptPlace = placed.ok
-  const { directory } = environment
+  const { directory, noDirectory } = environment
   if (directory === undefined)
-    return stop(closed('this call has no working directory, and the script starts in one', null))
+    return stop(closed(`${noPlace(noDirectory)}, and the script starts in one`, null))
   const { run: how, timeoutMs, effect } = construction
   const executable = place.program(how.program)
   if (executable === undefined)

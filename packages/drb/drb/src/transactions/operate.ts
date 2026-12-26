@@ -12,7 +12,7 @@ import {
   type RecordWhat,
   type Refusal,
 } from '@omne-harness/drb-contract'
-import { graphOf, type DrbTxn } from '../txn.ts'
+import { graphAround, type DrbTxn } from '../txn.ts'
 
 export type OperationCommand = Readonly<{
   drb: DrbId
@@ -98,7 +98,7 @@ function owedOperation(txn: DrbTxn, drb: DrbId, what: NoteCommand['what']): void
     operation,
     call,
     at: entry.at,
-    outers: outersOf(graphOf(txn), drb),
+    outers: outersOf(graphAround(txn, [drb]), drb),
   })
 }
 
@@ -115,7 +115,7 @@ function remark(txn: DrbTxn, drb: DrbId, by: Actor, at: Instant, what: Remark): 
   const seq = txn.appendRecord(drb, at, by, what)
   if (request !== null) txn.putRequest(`note:${drb}`, request, { intent, result: seq })
   if (standingOf(txn.drb(drb) ?? undefined) === 'awake') {
-    const outers = outersOf(graphOf(txn), drb)
+    const outers = outersOf(graphAround(txn, [drb]), drb)
     txn.putOutbox({
       id: `note:${drb}:${seq}`,
       kind: 'note',
@@ -148,7 +148,7 @@ export function noteRecord(txn: DrbTxn, { drb, by, at, what }: NoteCommand): Not
   if (key !== null) txn.putRequest(...key, { intent: key[0], result: seq })
   owedOperation(txn, drb, what)
   if (what.kind === 'checked' && standingOf(txn.drb(drb) ?? undefined) === 'awake') {
-    const outers = outersOf(graphOf(txn), drb)
+    const outers = outersOf(graphAround(txn, [drb]), drb)
     const id = `woke:${drb}:${String(seq)}`
     txn.putOutbox({ id, kind: 'woke', drb, seq, by, checks: what.members, at, outers })
   }

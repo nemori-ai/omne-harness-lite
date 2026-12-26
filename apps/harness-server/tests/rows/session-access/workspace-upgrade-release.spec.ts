@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { packText, unpackText } from '@omne-harness/sql-contract/worker'
 import { expect, it } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
+import { drbsAs } from '../drb-resources/person.ts'
 import { cliOk, plannedModel } from '../../support/planned-model.ts'
 import { onReleaseTreeRuns, sqliteFiles, type ReleaseTree } from '../../support/release-tree.ts'
 import {
@@ -53,7 +54,7 @@ function asBefore(file: string): readonly string[] {
     const columns = db.prepare('PRAGMA table_info(sl_session_list)').all()
     if (!columns.some(column => column['name'] === 'attached')) return []
     db.exec(
-      "ALTER TABLE sl_session_list DROP COLUMN attached; DELETE FROM _sql_migration WHERE owner = 'session.directory' AND id = '003-attached'; UPDATE _sql_registration SET combination_version = 'session-composite/53' WHERE combination_version LIKE 'session-composite/%'",
+      "DROP INDEX sl_session_list_drb_idx; ALTER TABLE sl_session_list DROP COLUMN selected_drb; ALTER TABLE sl_session_list DROP COLUMN attached; DELETE FROM _sql_migration WHERE owner = 'session.directory' AND id IN ('003-attached', '004-selected-drb'); UPDATE _sql_registration SET combination_version = 'session-composite/53' WHERE combination_version LIKE 'session-composite/%'",
     )
     return db
       .prepare('SELECT session FROM sl_session_list')
@@ -127,6 +128,9 @@ it(
         const narrowed = await listed(tree, shop.workspace)
         expect(narrowed).toMatchObject({ rows: { [direct]: [unnamed] }, completeness: 'partial' })
         expect(Object.keys(narrowed.rows)).toEqual([direct])
+
+        const shown = await drbsAs(tree, tree.home, 6)('show', { drb })
+        expect(shown.body['users']).toMatchObject({ value: [{ ref: through }] })
 
         const select = async (session: string, ...target: readonly string[]) =>
           cliOk(tree, [

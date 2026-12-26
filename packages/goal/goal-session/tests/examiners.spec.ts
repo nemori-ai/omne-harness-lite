@@ -278,6 +278,27 @@ describe('a batch handed to a session that examines', () => {
     expect(w.checked).toEqual([inDrb('drb_1'), inDrb('drb_1'), inDrb('drb_2')])
   })
 
+  it('a kept examining session that was made without a mark the session of the goal carries now is not used again: the batch goes into a new one', async () => {
+    const w = examiners()
+    const first = idsOf().session
+    const mark = { mark: 'root/api/repo#1', name: 'repo' }
+    const marked = { ...inDrb('drb_1'), carried: [mark] as never }
+    w.state.work = workingIn(inDrb('drb_1'))
+    w.place.check = { kind: 'read', value: { kind: 'usable', place: marked } }
+    await w.examining.hand(TENANT, batchOf())
+    const again = (request: string) =>
+      w.examining.hand(TENANT, batchOf({ request, examiner: first }))
+    w.state.works.set(first, workingIn({ ...inDrb('drb_1'), carried: [{ ...mark }] as never }))
+    expect(await again('examine/1/1/call-3')).toEqual({ kind: 'handed', examiner: first })
+    w.state.works.set(first, workingIn(inDrb('drb_1')))
+    const NEXT = 'examine/1/1/call-5'
+    expect(await again(NEXT)).toEqual({ kind: 'handed', examiner: idsOf(NEXT).session })
+    expect(w.made.map(([name, input]) => [name, input['place']])).toEqual([
+      ['create', marked],
+      ['create', marked],
+    ])
+  })
+
   it('a place no session can be made at refuses the batch with the reason, and one that is not known now leaves it not known: no session is made and no brief is sent', async () => {
     const w = examiners()
     const detail = 'the DRB drb_1: it was released'

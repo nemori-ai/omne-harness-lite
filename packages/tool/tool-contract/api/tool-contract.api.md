@@ -217,6 +217,7 @@
 - `decodeToolOperationId` · `identity.d.ts`
 - `describeCall` · `call-description.d.ts`
 - `describeCommandCallRejection` · `command-call.d.ts`
+- `directoryVisitsOf` · `results.d.ts`
 - `encodeResidentKey` · `resident-key.d.ts`
 - `encodeToolInvocationRef` · `reference.d.ts`
 - `encodeToolOperationRef` · `reference.d.ts`
@@ -255,6 +256,7 @@
 
 ## 入口 `./provider` · `provider.d.ts`
 
+- `AdmittedDirectory` · `call-directory.d.ts`
 - `AdoptionFacts` · `dynamics.d.ts`
 - `AdoptionPlan` · `dynamics.d.ts`
 - `AdoptionRules` · `adoption.d.ts`
@@ -1618,6 +1620,10 @@ import { type FilesScope, type PathStyle } from '@omne-harness/execution-environ
 import type { WorkspaceId } from '@omne-harness/legal-identity';
 import type { ToolCallDirectory, ToolCallRoot } from './definitions.ts';
 export declare function pinnedFiles(directory: ToolCallDirectory): FilesScope;
+export type AdmittedDirectory = Readonly<{
+    directory: ToolCallDirectory;
+    standing: readonly ToolCallRoot[];
+}>;
 export type PinnedInstance = Readonly<{
     id: WorkspaceId;
     instance: string;
@@ -1632,11 +1638,17 @@ export type PinnedRoots = Readonly<{
 }>;
 export declare function pinnedRoots(directory: ToolCallDirectory | undefined): PinnedRoots;
 export declare function mainRootOf(directory: ToolCallDirectory): ToolCallRoot | undefined;
-export type OwnedPath = Readonly<{
-    workspace: NonNullable<ToolCallRoot['workspace']>;
+type Placed = Readonly<{
+    root: string;
+}>;
+export type OwnedPath<W extends Placed = NonNullable<ToolCallRoot['workspace']>> = Readonly<{
+    workspace: W;
     below: readonly string[];
 }>;
-export declare function ownerOf(roots: readonly ToolCallRoot[], path: string, style: PathStyle): OwnedPath | null;
+export declare function ownerOf<W extends Placed>(roots: readonly Readonly<{
+    workspace: W | null;
+}>[], path: string, style: PathStyle): OwnedPath<W> | null;
+export {};
 ```
 
 ## 声明文件 `call-failure.d.ts`
@@ -1720,6 +1732,10 @@ export type ToolCallLabel = Readonly<{
     command: string | null;
     preview: string;
     note?: string;
+    openedIn?: Readonly<{
+        workspace: string;
+        instance: string;
+    }>;
 }>;
 export declare const PREVIEW_MAX_CHARS = 120;
 export declare const NOTE_MAX_CHARS = 600;
@@ -2321,12 +2337,20 @@ export type ToolCallRoot = Readonly<{
         instance: string;
         root: string;
     }> | null;
+    files?: FilesScope;
+    source?: string;
 }>;
 export type ToolCallDirectory = Readonly<{
     path: string;
     roots: readonly ToolCallRoot[];
     generation?: string;
     files?: FilesScope;
+}> | Readonly<{
+    path: null;
+    why: string;
+    roots: readonly ToolCallRoot[];
+    generation?: string;
+    files: FilesScope;
 }>;
 export type ToolCallFields = Readonly<{
     command: string | null;
@@ -3028,6 +3052,7 @@ export type { CallOutput, ToolBodyReadRequest, ToolBodyPage, ToolInvocationBodyR
 export type { Access, Adoption, ConsumerRef, DurableEvidence, ToolBodyId, ToolCallId, ToolCursor, ToolDeliveryId, ToolIdentity, ToolIdentityRejection, ToolInstanceId, ToolOperationId, ToolResultVersion, ToolRevision, ToolWaitId, } from './identity.ts';
 export { encodeToolInvocationRef, encodeToolOperationRef, readToolOperationRef, resolveToolInvocationRef, resolveToolOperationRef, } from './reference.ts';
 export type { ToolInvocationLocation, ToolInvocationParts, ToolInvocationRef, ToolOperationLocation, ToolOperationParts, ToolOperationRef, ToolReferenceFailure, ToolReferenceRejection, } from './reference.ts';
+export { directoryVisitsOf } from './results.ts';
 export { mainRootOf, pinnedFiles, pinnedRoots, type PinnedInstance } from './call-directory.ts';
 export type { FixedToolRequest, ParameterContract, ResourceScope, SourceLayer, ToolArguments, ToolAvailability, ToolAvailabilityReference, ToolBodyDeclaration, ToolCallFields, ToolCommandBackground, ToolCommandDeclaration, ToolCallConditions, ToolCommandRelease, ToolCommandReleaseDetail, ToolGateSelection, ToolDefinition, ToolCallDirectory, ToolCallRoot, ToolEnvironmentDeclaration, ToolGate, ToolGateCeiling, ToolGateDefault, ToolImplementationShape, ToolInvocation, ToolProgramAccess, ToolProgramDeclaration, ToolOffloadingDeclaration, ToolPublishedSchema, ToolReturnDeclaration, ToolSchemaIdentity, } from './definitions.ts';
 export type { ActiveRelation, Attachment, DeliveryState, Effect, InterruptionCause, OperationResolution, ReleasedDelivery, Reply, ResultPage, ToolCallContact, ToolFailure, ToolLookup, ToolRelation, ToolResult, ToolDirectoryVisit, ToolRenderedResult, ToolOffloadedBody, ToolBodyRetention, ToolBodyRepresentation, ToolResultData, ToolState, ToolTerminal, WaitState, } from './results.ts';
@@ -3977,7 +4002,7 @@ export { defineToolWaitContract, WAIT_REQUEST_MAX_BYTES, WAIT_RESPONSE_MAX_BYTES
 export { createDefaultParameterCodec, judgeToolArguments } from './parameter-codec.ts';
 export type { ParsedToolArguments, ToolArgumentsRejection } from './parameter-codec.ts';
 export { FILE_TOUCH_LIMIT, isToolFileTouches, tellsOfChange } from './file-touches.ts';
-export { ownerOf, type OwnedPath } from './call-directory.ts';
+export { ownerOf, type AdmittedDirectory, type OwnedPath } from './call-directory.ts';
 export { renderToolResult } from './result-rendering.ts';
 export { projectToolResult } from './result-projection.ts';
 export type { ToolAssetVersion, ToolGovernance, ToolImplementationFacts, ToolValueSchema, } from './definitions.ts';
@@ -4924,6 +4949,7 @@ export type ToolDirectoryVisit = Readonly<{
 }>;
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     content: readonly B[];
+    directoryVisits?: readonly ToolDirectoryVisit[];
     directoryVisit?: ToolDirectoryVisit;
     fileTouches?: ToolFileTouches;
     ephemeralGroup?: string;
@@ -4937,6 +4963,12 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
     }>;
     attachments: readonly Attachment[];
 }>;
+export declare const directoryVisitsOf: ({ directoryVisits, directoryVisit, }: Pick<ToolRenderedResult<ContentBlock>, 'directoryVisits' | 'directoryVisit'>) => readonly Readonly<{
+    workspace: string;
+    instance: string;
+    generation: string;
+    directories: readonly string[];
+}>[];
 export type ToolBodyRepresentation = Readonly<{
     kind: 'text';
     codec: Adoption;

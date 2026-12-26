@@ -198,7 +198,7 @@ describe('subscriptions that stood before intents were recorded', () => {
   it('are taken over as intents on the whole DRB at the first pass, written by who wrote them', async () => {
     const w = await campaign()
     w.ports.legacy.set(w.id, [{ consumer: 'session-1', origin: { call: 'call-old' } }])
-    expect((await w.services.outbox.settle(TENANT, 'subscriptions')).kind).toBe('done')
+    expect((await w.services.outbox.settle(TENANT, { kind: 'subscriptions' })).kind).toBe('done')
     expect(
       (await w.rows()).intents.map(each => [each.recipient, each.member, each.origin]),
     ).toEqual([[SESSION, null, { call: 'call-old' }]])
@@ -206,7 +206,7 @@ describe('subscriptions that stood before intents were recorded', () => {
       [whole(w.id), { call: 'call-old' }],
     ])
     w.ports.legacy.set(w.id, [{ consumer: 'session-2', origin: {} }])
-    await w.services.outbox.settle(TENANT, 'subscriptions')
+    await w.services.outbox.settle(TENANT, { kind: 'subscriptions' })
     expect((await w.rows()).intents).toHaveLength(1)
   })
 })

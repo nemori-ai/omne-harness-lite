@@ -1,7 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { withinScope } from '@omne-harness/execution-environment-contract'
+import { hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import type {
   AttachedNow,
+  HeldReading,
   HeldWorkingDirectory,
   ResourceSelections,
 } from '@omne-harness/session-access'
@@ -14,6 +17,7 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
+import { heldBy, whyUnwritable } from '../drb-session/held.ts'
 import { drbAttached, type AttachedReading } from '../drb-session/targets.ts'
 import {
   sessionWorkingDirectoryKey,
@@ -25,8 +29,12 @@ import { nameOfDirectory } from './workspace-targets.ts'
 export function heldOf(value: WorkingDirectory): HeldWorkingDirectory {
   if (value.state === 'unusable') return { state: 'unusable', reason: value.reason }
   if (value.state !== 'drb') return { state: value.state, directory: value.directory }
-  const roots = value.roots.map(({ member, directory }) => ({ member, directory }))
-  return { state: 'drb', directory: value.directory, roots }
+  const roots = value.places.flatMap(place =>
+    place.state === 'usable' ? [{ member: place.member, directory: place.directory }] : [],
+  )
+  const main = value.places.find(place => place.main)
+  const reason = main !== undefined && 'reason' in main ? main.reason : null
+  return { state: 'drb', directory: value.directory ?? null, roots, reason }
 }
 
 export type SelectionPorts = Readonly<{
@@ -41,7 +49,7 @@ const UNREAD = Object.freeze({ state: 'unread', reason: 'no-answer' } as const)
 
 function attachedDirectly(
   { workspace, attachment }: Extract<SelectedResource, { kind: 'workspace' }>,
-  held: HeldWorkingDirectory,
+  held: Exclude<HeldWorkingDirectory, { state: 'drb' }>,
   work: WorkSnapshot,
 ): AttachedNow {
   const text = workspaceCodec.encode(workspace)
@@ -59,6 +67,20 @@ function attachedDirectly(
   }
 }
 
+const heldReadings = ({ readonlyMarks = [] }: WorkingDirectory): readonly HeldReading[] =>
+  heldBy(readonlyMarks, []).map(({ mark, name, directories, attached }) => ({
+    mark,
+    name,
+    directories,
+    attached,
+  }))
+
+function keptFromWriting(value: WorkingDirectory) {
+  const { readonlyMarks = [] } = value
+  const unwritable = whyUnwritable(readonlyMarks, 'drb' in value ? value.drb : null)
+  return { held: heldReadings(value), ...(unwritable === undefined ? {} : { unwritable }) }
+}
+
 /** What a DRB that cannot be used had attached is known only as the session last wrote it down. */
 async function attachedNow(
   ports: Pick<SelectionPorts, 'drbAttached'>,
@@ -68,7 +90,10 @@ async function attachedNow(
   held: HeldWorkingDirectory,
 ): Promise<AttachedReading | undefined> {
   if (selection.kind === 'none') return { attached: [] }
-  if (selection.kind === 'workspace') return { attached: [attachedDirectly(selection, held, work)] }
+  if (selection.kind === 'workspace')
+    return held.state === 'drb'
+      ? undefined
+      : { attached: [attachedDirectly(selection, held, work)] }
   if (held.state !== 'unusable') return ports.drbAttached(access, selection.drb)
   const { reason } = held
   const attached = writtenAttached(work)?.map(workspace => ({
@@ -76,6 +101,18 @@ async function attachedNow(
     standing: { state: 'unusable', reason } as const,
   }))
   return attached === undefined ? {} : { attached }
+}
+
+/** Whether each may be written is what the step may do in it, whatever its marks say. */
+function writtenIn(value: WorkingDirectory, reading: AttachedReading): AttachedReading {
+  if (value.state === 'unusable' || reading.attached === undefined) return reading
+  const attached = reading.attached.map((each): AttachedNow => {
+    if (each.standing.state !== 'usable') return each
+    const { directory } = each.standing
+    const writable = withinScope(value.files, 'write', directory, hostPathStyle())
+    return { ...each, workspace: { ...each.workspace, writable } }
+  })
+  return { ...reading, attached }
 }
 
 /** The selection a session's work shows, with the directory a step beginning now would verify. */
@@ -97,7 +134,8 @@ export function selectionsOf(ports: SelectionPorts): ResourceSelections {
         kind: 'read',
         selection,
         directory,
-        ...attached,
+        ...('unavailable' in held ? attached : writtenIn(held, attached)),
+        ...('unavailable' in held ? {} : keptFromWriting(held)),
         revision: String(work.ok.revision),
       }
     },

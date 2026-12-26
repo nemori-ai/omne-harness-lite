@@ -28,6 +28,7 @@ const KIND = 'test.directory'
 /** A kind for this test only: a member is a directory on this machine with one operation, write, whose gate asks. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  directory: true,
   reference: 'a directory on this machine by its absolute path',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
@@ -52,7 +53,14 @@ const directoryKind: ResourceKind = {
   }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
-    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
+    roots: [
+      {
+        directory: ref.identity,
+        name: ref.identity,
+        writable: true,
+        scope: { read: [ref.identity], write: [ref.identity] },
+      },
+    ],
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
@@ -125,7 +133,7 @@ describe('S-DRB18: where a handoff went is read from the session it was handed t
         expect(made).toContain('done DRB create')
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
 
         /** A session that uses the DRB and is held by a card of its own work: nothing it is sent is taken meanwhile. */
         const held = async (file: string) => {

@@ -231,6 +231,57 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
     }
   })
 
+  it('a direct Job an agent starts keeps what its session has for reading only then, and is the same Job when it is asked again', async () => {
+    const asked = (carried?: string[]) =>
+      ({
+        kind: 'agent',
+        instruction: { purpose: '查一遍' },
+        session: {
+          mode: 'new',
+          agentDefinitionRef: 'coding',
+          modes: {
+            permission: 'never',
+            environmentAdoptionRef: 'env@1',
+            collaboration: 'auto-drive',
+          },
+          workspace: null,
+          drbRef: 'drb_1',
+          ...(carried === undefined ? {} : { carried }),
+        },
+        materials: [],
+        returnTo: null,
+        resultPolicy: DEFAULT_AGENT_RESULT_POLICY,
+      }) as const
+    const now: { marks: string[] | 'unknown' } = { marks: 'unknown' }
+    const w = await dispatchWorld({ marks: async () => now.marks, reach: async () => 'attached' })
+    try {
+      const dispatcher = w.dispatcher()
+      const jobs = w.facet(dispatcher)
+      const agent = {
+        ...context,
+        actor: { kind: 'agent', actorRef: 'coding' },
+        originatingSessionRef: 'session-own',
+      } as const
+      const start = (carried?: string[]) =>
+        jobs.start(agent, { work: asked(carried), operationKey: 'marked-1' } as never)
+      expect(await start()).toMatchObject({ error: { code: 'dependency_blocked' } })
+      now.marks = ['root/api/repo#1']
+      const made = await start(['root/made-up#9'])
+      expect(made).toMatchObject({
+        kind: 'ok',
+        value: { detail: { purpose: { work: { session: { carried: ['root/api/repo#1'] } } } } },
+      })
+      now.marks = ['root/api/repo#1', 'root/api/docs#4']
+      expect(await start()).toEqual(made)
+      now.marks = 'unknown'
+      expect(await start()).toEqual(made)
+      expect(w.rows('SELECT job_id FROM sc_jobs')).toHaveLength(1)
+      await dispatcher.close()
+    } finally {
+      await w.close()
+    }
+  })
+
   it('work the executor of its path refuses is not saved: not as a schedule, not as a direct Job', async () => {
     const asked: unknown[] = []
     const w = await dispatchWorld({

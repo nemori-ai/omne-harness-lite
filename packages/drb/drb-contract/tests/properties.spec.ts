@@ -21,6 +21,7 @@ import {
 import {
   asset,
   AT,
+  PERSON,
   contributionOf,
   DELETED,
   drb,
@@ -128,7 +129,7 @@ function run(ops: readonly Op[], outcomes: Set<string> = new Set()): Map<DrbId, 
       continue
     }
     const expected = at.definition.revision - (o.t === 'stale' ? 1 : 0)
-    const result = decideAdjust(tenant, at.id, expected, changeOf(o, at), AT)
+    const result = decideAdjust(tenant, at.id, expected, changeOf(o, at), PERSON, AT)
     outcomes.add(result.kind === 'adjusted' ? 'adjusted' : result.refusal.code)
     if (result.kind === 'adjusted') {
       expect(result.drb.definition.revision).toBe(at.definition.revision + 1)
@@ -404,12 +405,20 @@ describe('the pure decisions of DRB hold over random inputs', () => {
     for (const x of NAMES)
       for (const y of NAMES.filter(each => each !== x)) {
         const snapshot = tenantOf(...NAMES.map(each => drb(each)))
-        const first = decideAdjust(snapshot, id(x), 1, { add: [{ ref: inner(y), role: ROLE }] }, AT)
+        const first = decideAdjust(
+          snapshot,
+          id(x),
+          1,
+          { add: [{ ref: inner(y), role: ROLE }] },
+          PERSON,
+          AT,
+        )
         const second = decideAdjust(
           snapshot,
           id(y),
           1,
           { add: [{ ref: inner(x), role: ROLE }] },
+          PERSON,
           AT,
         )
         if (first.kind !== 'adjusted' || second.kind !== 'adjusted')
@@ -417,7 +426,14 @@ describe('the pure decisions of DRB hold over random inputs', () => {
         expect([first.touchesGraph, second.touchesGraph]).toEqual([true, true])
         expect(acyclic(new Map([...snapshot, [id(x), first.drb], [id(y), second.drb]]))).toBe(false)
         const written = new Map([...snapshot, [id(x), first.drb]])
-        const again = decideAdjust(written, id(y), 1, { add: [{ ref: inner(x), role: ROLE }] }, AT)
+        const again = decideAdjust(
+          written,
+          id(y),
+          1,
+          { add: [{ ref: inner(x), role: ROLE }] },
+          PERSON,
+          AT,
+        )
         expect(again.kind === 'refused' && [again.refusal.code, again.through]).toEqual([
           'cycle',
           [id(y), id(x), id(y)],

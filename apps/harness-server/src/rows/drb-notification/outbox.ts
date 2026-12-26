@@ -1,10 +1,11 @@
-import type {
-  Actor,
-  DrbId,
-  DrbServices,
-  Member,
-  OutboxItem,
-  TenantId as DrbTenantId,
+import {
+  titleOf,
+  type Actor,
+  type DrbId,
+  type DrbServices,
+  type Member,
+  type OutboxItem,
+  type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
 import {
   tenantIdSchema,
@@ -50,7 +51,7 @@ async function factsOf(services: DrbServices, tenant: DrbTenantId, drb: DrbId): 
   if (shown?.kind !== 'done') return { title: drb, by: null }
   const { definition, life } = shown.value.drb
   return {
-    title: definition.title === '' ? drb : definition.title,
+    title: titleOf(definition) || drb,
     by: life.state === 'open' ? null : life.by,
   }
 }
@@ -198,7 +199,7 @@ export type OutboxReads = Readonly<{
 }>
 
 /** Hands one item to Notification; true only when Notification took it. */
-type Handed = Exclude<OutboxItem, { kind: 'subscriptions' | 'unsubscribe-members' }>
+type Handed = Exclude<OutboxItem, { kind: 'subscriptions' | 'unsubscribe-members' | 'select' }>
 async function handOver(reads: OutboxReads, tenant: DrbTenantId, item: Handed): Promise<boolean> {
   const services = reads.services()
   if (services === undefined) return false
@@ -252,8 +253,9 @@ export async function drainOutbox(reads: OutboxReads, tenant: DrbTenantId): Prom
   const held = new Set<DrbId>()
   for (const item of pending.value) {
     if (item.kind === 'source-closed' && held.has(item.drb)) continue
-    if (item.kind === 'subscriptions' || item.kind === 'unsubscribe-members') {
-      const settled = await outbox.settle(tenant, item.kind).catch(() => null)
+    if (item.kind === 'select') await outbox.settle(tenant, item).catch(() => null)
+    else if (item.kind === 'subscriptions' || item.kind === 'unsubscribe-members') {
+      const settled = await outbox.settle(tenant, item).catch(() => null)
       if (settled?.kind === 'done') await outbox.handed(tenant, item.id)
       else if (item.kind === 'unsubscribe-members') held.add(item.drb)
     } else if (await handOver(reads, tenant, item)) await outbox.handed(tenant, item.id)
@@ -265,7 +267,7 @@ export function withFirstPass(reads: OutboxReads, drain: (tenant: DrbTenantId) =
   return async (tenant: DrbTenantId): Promise<void> => {
     const outbox = reads.services()?.outbox
     if (outbox !== undefined && !passed.has(tenant)) {
-      const first = await outbox.settle(tenant, 'subscriptions').catch(() => null)
+      const first = await outbox.settle(tenant, { kind: 'subscriptions' }).catch(() => null)
       if (first?.kind === 'done') passed.add(tenant)
     }
     await drain(tenant)

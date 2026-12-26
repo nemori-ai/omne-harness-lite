@@ -89,8 +89,11 @@ export function world(
     const handed: string[] = []
     for (const item of pending.value) {
       if (item.kind === 'source-closed' && held.has(item.drb)) continue
-      const own = item.kind === 'subscriptions' || item.kind === 'unsubscribe-members'
-      if (own && (await services.outbox.settle(TENANT, item.kind)).kind !== 'done') {
+      const own =
+        item.kind === 'subscriptions' ||
+        item.kind === 'unsubscribe-members' ||
+        item.kind === 'select'
+      if (own && (await services.outbox.settle(TENANT, item)).kind !== 'done') {
         if (item.kind === 'unsubscribe-members') held.add(item.drb)
         continue
       }

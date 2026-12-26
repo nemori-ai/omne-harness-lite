@@ -1,13 +1,13 @@
 import { createHash } from 'node:crypto'
-import { isDeepStrictEqual } from 'node:util'
 import type { Context } from '@deepseek-ai/cordis'
 import {
   admit,
   drbIdSchema,
+  readsOnly,
   tenantIdSchema,
   type DrbServices,
-  type MemberPath,
-  type SelectedMember,
+  type Given,
+  type GivenMark,
   type Selection,
   type TenantId as DrbTenantId,
 } from '@omne-harness/drb-contract'
@@ -20,11 +20,15 @@ import type {
   ResourceSelectionReading,
   SilentMember,
 } from '@omne-harness/session-access'
-import { filesReachSchema, type DrbRoot, type FilesReach } from '@omne-harness/session-adapters'
-import type { DrbDirectoryTargets } from '@omne-harness/session-adapters/cordis'
+import type { DrbDirectoryTargets, SinceLastStep } from '@omne-harness/session-adapters/cordis'
 import type { DurableEvidence } from '@omne-harness/session-contract'
-import { workspaceMemberTarget, WORKSPACE_KIND } from '@omne-harness/workspace-drb'
-import { nameOfDirectory } from '../session-access/workspace-targets.ts'
+import {
+  workspaceMemberTarget,
+  WORKSPACE_KIND,
+  type WorkspaceMemberTarget,
+} from '@omne-harness/workspace-drb'
+import { carriedOn, withheld } from './held.ts'
+import { directoriesOf, pathText } from './places.ts'
 
 type Selections = Pick<DrbServices, 'selection'>
 type Usable = Extract<Selection, { state: 'usable' }>
@@ -55,8 +59,6 @@ export function drbEvidence(drb: string, revision: number): DurableEvidence {
   }
 }
 
-const pathText = (path: MemberPath): string => path.join('/')
-
 type Asked = Readonly<{ principal: unknown; tenant: TenantId; drb: string }>
 type Read =
   | Readonly<{ kind: 'usable'; selection: Usable }>
@@ -85,58 +87,91 @@ async function selectionOf(services: Selections | undefined, asked: Asked): Prom
   }
 }
 
-type Given = Readonly<{ directory: string; scope: unknown }>
+type Marks =
+  | Readonly<{ kind: 'read'; marks: readonly GivenMark[] }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-function standingOf(
-  gave: SelectedMember['gave'],
-  root: Given | undefined,
-): AttachedNow['standing'] {
-  if (root !== undefined) return { state: 'usable', directory: root.directory }
-  return gave === 'no-answer'
-    ? { state: 'unread', reason: 'no-answer' }
-    : { state: 'unusable', reason: 'gives-nothing' }
+/** Every mark a session has met: those it carries, and those of the DRBs it went through and the one it selects. */
+async function marksOf(
+  services: Selections | undefined,
+  { principal, tenant: at }: Pick<Asked, 'principal' | 'tenant'>,
+  drb: string | null,
+  { carried, passed }: Pick<SinceLastStep, 'carried' | 'passed'>,
+): Promise<Marks> {
+  if (services === undefined)
+    return { kind: 'unavailable', diagnostic: 'the DRB provider is not installed' }
+  const tenant = drbTenantOf(at)
+  if (tenant === null) return { kind: 'unavailable', diagnostic: 'the tenant has no DRB name' }
+  const drbs = [...new Set([...passed, ...(drb === null ? [] : [drb])])].flatMap(each => {
+    const id = drbIdSchema.safeParse(each)
+    return id.success ? [id.data] : []
+  })
+  const answer = await services.selection.marks(
+    { tenant, principal },
+    drbs,
+    carried.map(({ mark }) => mark),
+  )
+  if (answer.kind === 'done') return { kind: 'read', marks: answer.value }
+  const why = answer.kind === 'basis-unavailable' ? answer.reason : 'DRB did not know'
+  return { kind: 'unavailable', diagnostic: `the marks for reading only cannot be told: ${why}` }
 }
 
-function distinctWorkspaces(members: Usable['members']) {
-  const targets = members.map(({ ref }) =>
-    ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null,
-  )
-  return targets.map((target, index) =>
-    targets.findIndex(each => isDeepStrictEqual(each, target)) < index ? null : target,
-  )
+function standingOf(gave: Given): AttachedNow['standing'] {
+  switch (gave.state) {
+    case 'unread':
+      return { state: 'unread', reason: 'no-answer' }
+    case 'given': {
+      const [root] = gave.roots
+      if (root !== undefined) return { state: 'usable', directory: root.directory }
+      return { state: 'unusable', reason: 'gives-nothing' }
+    }
+    default:
+      return { state: 'unusable', reason: 'gives-nothing' }
+  }
 }
 
-/** Every workspace a DRB has attached, in the order of its members, each named by its directory, or by its role while the directory is not known. One that gives nothing now keeps its place. */
-export function attachedBy({ members, roots }: Pick<Usable, 'members' | 'roots'>): AttachedNow[] {
-  const targets = distinctWorkspaces(members)
-  return members.flatMap(({ from, role, gave }, index): AttachedNow[] => {
+const samePlace = (a: WorkspaceMemberTarget, b: WorkspaceMemberTarget | null): boolean =>
+  a.workspace === b?.workspace && a.instance === b.instance && a.directory === b.directory
+
+const workspacesOf = (members: Usable['members']) =>
+  members.map(({ ref }) => (ref.kind === WORKSPACE_KIND ? workspaceMemberTarget(ref) : null))
+
+/** Every workspace a DRB has attached, in the order of its members, each with the name its kind gives, or its role while it gives none. One that gives nothing now keeps its place, and a place marked for reading only by one member is so for all. */
+export function attachedBy({ members }: Pick<Usable, 'members'>): AttachedNow[] {
+  const targets = workspacesOf(members)
+  return members.flatMap(({ role, gave }, index): AttachedNow[] => {
     const target = targets[index]
     if (target === null || target === undefined) return []
+    if (targets.findIndex(each => samePlace(target, each)) < index) return []
     const { workspace, instance, directory: subdirectory } = target
-    const root = roots.find(each => pathText(each.from) === pathText(from))
-    const givenBefore = gave === 'something' && root === undefined
-    if (givenBefore) return []
-    const write = root === undefined ? undefined : reachOf(root.scope)?.write
+    const root = gave.state === 'given' ? gave.roots[0] : undefined
+    const marked = members.some(
+      ({ ref }, at) => samePlace(target, targets[at] ?? null) && readsOnly(ref),
+    )
     return [
       {
         workspace: {
           workspace,
           instance,
           ...(subdirectory === null ? {} : { subdirectory }),
-          name: root === undefined ? role.name : nameOfDirectory(root.directory),
-          writable: write === undefined || write.length > 0,
-          ...(gave === 'no-answer' ? { unread: true as const } : {}),
+          name: root?.name ?? role.name,
+          writable: !marked && (root?.writable ?? true),
+          ...(gave.state === 'unread' ? { unread: true as const } : {}),
         },
-        standing: standingOf(gave, root),
+        standing: standingOf(gave),
       },
     ]
   })
 }
 
 function silentBy(members: Usable['members']): SilentMember[] {
-  const targets = distinctWorkspaces(members)
+  const targets = workspacesOf(members)
+  const isShown = (index: number) => {
+    const target = targets[index]
+    return target != null && targets.findIndex(each => samePlace(target, each)) === index
+  }
   return members
-    .filter(({ gave }, index) => gave === 'no-answer' && targets[index] === null)
+    .filter(({ gave }, index) => gave.state === 'unread' && !isShown(index))
     .map(({ from, role }) => ({ member: pathText(from), name: role.name }))
 }
 
@@ -167,12 +202,13 @@ export function drbTargetsOf(services: () => Selections | undefined): DrbTargets
       const read = await selectionOf(services(), input)
       switch (read.kind) {
         case 'usable': {
-          const { revision, roots } = read.selection
+          const { revision, members } = read.selection
+          const main = members.find(member => member.directory === true)?.gave
           return {
             kind: 'selectable',
             selected: { drb: input.drb, basis: `in-use@${String(revision)}` },
             basis: drbEvidence(input.drb, revision),
-            directory: roots[0]?.directory ?? null,
+            directory: main?.state === 'given' ? (main.roots[0]?.directory ?? null) : null,
             attached: attachedBy(read.selection).map(each => each.workspace),
           }
         }
@@ -187,69 +223,46 @@ export function drbTargetsOf(services: () => Selections | undefined): DrbTargets
   }
 }
 
-/** The reach of one root as its member gave it; null when the member gave no such shape. */
-export function reachOf(scope: unknown): FilesReach | null {
-  const parsed = filesReachSchema.safeParse(scope)
-  return parsed.success ? parsed.data : null
-}
-
-type Side = 'read' | 'write'
-
-function joinedSide(reaches: readonly FilesReach[], name: Side): readonly string[] | undefined {
-  const joined: string[] = []
-  for (const reach of reaches) {
-    const given = reach[name]
-    if (given === undefined) return undefined
-    for (const root of typeof given === 'string' ? [given] : given)
-      if (!joined.includes(root)) joined.push(root)
-  }
-  return joined
-}
-
-const excludedOf = (reaches: readonly FilesReach[], name: Side) =>
-  reaches.flatMap(reach => reach.except?.[name] ?? [])
-
-/** The reach of several roots together: a side some root leaves unlimited is unlimited; else the roots of that side in order, each once. What one of them leaves out of a side is out of it for all. */
-export function joinedReach(reaches: readonly FilesReach[]): FilesReach {
-  const read = joinedSide(reaches, 'read')
-  const write = joinedSide(reaches, 'write')
-  const except = { read: excludedOf(reaches, 'read'), write: excludedOf(reaches, 'write') }
-  return {
-    ...(read === undefined ? {} : { read }),
-    ...(write === undefined ? {} : { write }),
-    ...(except.read.length + except.write.length === 0 ? {} : { except }),
-  }
-}
-
 /** DRB's answer in the words of the step that settles a session's working directory. */
 export function drbDirectoryTargetsOf(
   services: () => Selections | undefined,
 ): DrbDirectoryTargets<unknown> {
   return {
-    async roots(input) {
+    async places(input) {
       const read = await selectionOf(services(), input)
       if (read.kind === 'unavailable') return read
       if (read.kind === 'unusable') return { kind: 'refused', reason: read.reason }
-      const { roots, members } = read.selection
-      const silent = members.filter(member => member.gave === 'no-answer')
-      if (silent.length > 0)
-        return {
-          kind: 'unavailable',
-          diagnostic: `DRB members that did not answer what they give: ${silent.map(({ from }) => pathText(from)).join(', ')}`,
-        }
-      const given: DrbRoot[] = []
-      for (const root of roots) {
-        const files = reachOf(root.scope)
-        if (files === null)
-          return {
-            kind: 'unavailable',
-            diagnostic: `the DRB member ${pathText(root.from)} gave a root whose reach is no file reach`,
-          }
-        given.push({ member: pathText(root.from), directory: root.directory, files })
+      return { kind: 'usable', ...directoriesOf(read.selection, input.before) }
+    },
+    async withhold({ principal, tenant, drb, since, standing }) {
+      const found = await marksOf(services(), { principal, tenant }, drb, since)
+      if (found.kind === 'unavailable') return found
+      const carried = carriedOn(found.marks, since, drb, standing?.writes ?? [])
+      return {
+        kind: 'settled',
+        carried,
+        standing: standing === null ? null : withheld(standing, carried, drb),
       }
-      return { kind: 'usable', roots: given, files: joinedReach(given.map(root => root.files)) }
     },
   }
+}
+
+/** What a DRB comes to by itself, for an operation done through it with no session around it: its own marks are taken out. */
+export async function ownDirectories(
+  ctx: Context,
+  input: Omit<Parameters<DrbDirectoryTargets<unknown>['places']>[0], 'before'>,
+): ReturnType<DrbDirectoryTargets<unknown>['places']> {
+  const targets = drbDirectoryTargets(ctx)
+  const stood = await targets.places({ ...input, before: [] })
+  if (stood.kind !== 'usable') return stood
+  const { places, files } = stood
+  const since = { carried: [], passed: [], moves: [] }
+  const settled = await targets.withhold({
+    ...input,
+    since,
+    standing: { places, files, writes: [] },
+  })
+  return settled.kind === 'unavailable' ? settled : { ...stood, ...settled.standing }
 }
 
 const servicesOf = (ctx: Context) => () => ctx.get(drbKey) as DrbServices | undefined

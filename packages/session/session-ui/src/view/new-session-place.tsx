@@ -1,7 +1,9 @@
 import { FolderIcon, IconButton } from '@omne-harness/ui-kit'
 import { useEffect, useState } from 'react'
-import { nameOf, placeKey, resourceOf } from '../model/place-memory.ts'
+import { standingNew } from '../model/place-actions.ts'
+import { placeSaid, startOfOne } from '../model/place-memory.ts'
 import type { ResourceChoice } from '../model/session-resources.ts'
+import { NOT_SEVERAL } from '../model/workspace-selection.ts'
 import { PlacePopover, useLastPlace, type PlacePicking } from './place-picker.tsx'
 import { useOffered } from './use-offered.ts'
 
@@ -33,9 +35,9 @@ export function NewSessionPlace({
       label={LABEL}
       tenant={tenant}
       session={null}
-      at={placeKey(last === null ? null : resourceOf(last))}
+      standing={standingNew(last, store.canStartWithSeveral())}
+      how="replace"
       words={opened?.words ?? ''}
-      verb="回车：新会话从它开始"
       notes={NOTES}
       open={opened !== null}
       onClose={() => open(null)}
@@ -54,11 +56,14 @@ export function NewSessionPlace({
   )
 }
 
-/** The name of the place new sessions start in, once a person used one. */
-export function useNewSessionPlaceName(
-  memory: PlacePicking['memory'],
+/** How the row of 新建会话 says where new sessions start, once a person used a place. */
+export function useNewSessionPlace(
+  { memory, store }: Pick<PlacePicking, 'memory' | 'store'>,
   tenant: string,
-): string | null {
+): ReturnType<typeof placeSaid> {
   const last = useLastPlace(memory, tenant)
-  return last === null ? null : nameOf(last)
+  if (last === null) return null
+  const { resourceName, leftOut } = store.isOneOnly() ? startOfOne(last) : {}
+  if (resourceName === undefined || leftOut === undefined) return placeSaid(last)
+  return { words: resourceName, hint: `${NOT_SEVERAL}：新会话只带「${resourceName}」` }
 }

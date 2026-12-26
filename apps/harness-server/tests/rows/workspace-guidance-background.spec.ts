@@ -133,7 +133,7 @@ it.each(['A', 'B'] as const)(
           expect(visit?.payload).toMatchObject({
             fact: {
               kind: 'execution',
-              directoryVisit: { workspace: first[1], instance: first[3], directories: [leaf] },
+              directoryVisits: [{ workspace: first[1], instance: first[3], directories: [leaf] }],
             },
           })
           expect(JSON.stringify(visit?.payload)).toContain(original.call)

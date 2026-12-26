@@ -12,6 +12,7 @@ import {
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef } from '@omne-harness/sql-contract'
 import { commitJournal, heardJournal, landedSessionCommand } from '../journal-commit.ts'
+import { attachedChange } from './attached-change.ts'
 import { createRegistering } from './contributed-commit.ts'
 import { openContextScope, reminderOutcome } from './model-reminder-commit.ts'
 import { workingDirectoryCommand } from './working-directory-commit.ts'
@@ -23,6 +24,11 @@ const failed = (failure: Failure): Extract<Told, { kind: 'answer' }> => ({
 })
 const down = (diagnostic: string) =>
   failed({ kind: 'unavailable', owner: 'session-log-journal', diagnostic })
+
+function after(outcome: Parameters<typeof reminderOutcome>[0], subject: string): Told {
+  const settled = reminderOutcome(outcome, subject)
+  return typeof settled === 'string' ? { kind: 'again' } : failed(settled)
+}
 
 export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPorts<P, B>) {
   const { directory } = ports
@@ -152,6 +158,13 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
     if (refreshed.kind === 'unavailable') return down(refreshed.diagnostic)
     if (refreshed.kind === 'registration')
       return register(book, domain, refreshed.changes, snapshot.revision)
+    if (refreshed.kind === 'commit' && refreshed.value.state === 'drb') {
+      const { drb } = refreshed.value
+      const change = await attachedChange(directory, { ...book, principal, snapshot, drb })
+      if ('diagnostic' in change) return down(change.diagnostic)
+      if (change.command !== null)
+        return after(await commit(book, domain, change.command), 'what the session has attached')
+    }
     const command = workingDirectoryCommand({
       tenant,
       session,
@@ -161,13 +174,8 @@ export function createModelTellingSteps<P, B extends Book>(ports: ModelTellingPo
       ...(refreshed.kind === 'guidance' ? { key: 'session.workspace-guidance' as const } : {}),
       value: refreshed.value,
     })
-    const settled = reminderOutcome(
-      await (refreshed.kind === 'guidance'
-        ? submitGuidance(book, domain, command)
-        : commit(book, domain, command)),
-      'the working directory step commit',
-    )
-    return typeof settled === 'string' ? { kind: 'again' } : failed(settled)
+    const submit = refreshed.kind === 'guidance' ? submitGuidance : commit
+    return after(await submit(book, domain, command), 'the working directory step commit')
   }
 
   return { commit, submitGuidance, recover, refresh }

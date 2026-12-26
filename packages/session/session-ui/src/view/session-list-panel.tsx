@@ -48,7 +48,7 @@ import { ListWorkspace, useNameOf, writtenName, type NameOf } from './session-li
 import { ReadOnEnd } from './read-on-end.tsx'
 import { useNewSessionDefinition, useUsualDefinition } from './definition-choice.tsx'
 import { usePlace } from './use-place.ts'
-import { NewSessionPlace, useNewSessionPlaceName } from './new-session-place.tsx'
+import { NewSessionPlace, useNewSessionPlace } from './new-session-place.tsx'
 import type { PlacePicking } from './place-picker.tsx'
 import { useSession } from './use-session.ts'
 import { sessionList, sessionListItem, sessionListNew } from '../parts.ts'
@@ -197,7 +197,7 @@ function Panel({
   const nameOf = useNameOf(picking.store, tenant)
   const belongs = usePlace(belonging, tenant, open, list.issued)
   const current = conversation ? (belongs?.conversation ?? open) : null
-  const place = useNewSessionPlaceName(picking.memory, tenant)
+  const place = useNewSessionPlace(picking, tenant)
   const agent = useNewSessionDefinition(definitions, tenant)
   const usual = useUsualDefinition(definitions, tenant)
   const states = useWaitingStates(waiting, tenant)
@@ -216,6 +216,7 @@ function Panel({
           className="omne-sessions-new"
           {...sessionListNew.props}
           disabled={state.kind === 'creating'}
+          title={place?.hint}
           onClick={() => {
             driver.createSession(
               agent.definition === undefined ? {} : { definition: agent.definition },
@@ -232,7 +233,8 @@ function Panel({
           )}
           {place === null ? null : (
             <span className="omne-sessions-new-place" aria-hidden="true">
-              {place}
+              <span>{place.words}</span>
+              {place.others === undefined ? null : ` ${place.others}`}
             </span>
           )}
         </Button>

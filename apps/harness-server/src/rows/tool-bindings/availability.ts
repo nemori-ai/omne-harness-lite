@@ -46,7 +46,7 @@ const denied = succeed({
   productsStorable: false,
 })
 
-function declaredFacilities(definition: ToolDefinition): readonly string[] | undefined {
+export function declaredFacilities(definition: ToolDefinition): readonly string[] | undefined {
   const environment = definition.declarations.environment
   if (environment === null) return []
   const value = environment.value

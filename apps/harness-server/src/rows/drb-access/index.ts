@@ -6,6 +6,7 @@ import { tenantIdSchema } from '@omne-harness/drb-contract'
 import { drbChangesKey, drbKey } from '@omne-harness/drb-cordis-contract/cordis'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { accountCodec, tenantCodec } from '@omne-harness/legal-identity'
+import { sessionIdentity } from '@omne-harness/session-access'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
 import { bothEnded, elsewhereOf } from '../work-unit/elsewhere.ts'
@@ -32,7 +33,7 @@ function principalsOf(ctx: Context): DrbPrincipals {
   }
 }
 
-/** The DRBs of a tenant may have changed: by a write of this process, or of another one. */
+/** The DRBs of a tenant, or what is attached to its sessions, may have changed: by a write of this process, or of another one. */
 export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
   const feed = ctx.get(drbChangesKey)
   if (feed === undefined) return undefined
@@ -40,7 +41,12 @@ export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
   return {
     subscribe: listener =>
       bothEnded(
-        feed.subscribe(listener),
+        bothEnded(
+          feed.subscribe(listener),
+          ctx.on('drb-cordis-contract/users-changed', (tenant, how) => {
+            if (how === 'moved') listener(tenant)
+          }),
+        ),
         elsewhere(other => {
           const tenant = tenantIdSchema.safeParse(other)
           if (tenant.success) listener(tenant.data)
@@ -51,6 +57,7 @@ export function drbChangesOf(ctx: Context): DrbChangeFeed | undefined {
 
 const plugin = createDrbAccessPlugin({
   principals: principalsOf,
+  sessions: { identityOf: sessionIdentity },
   faces: ctx => ctx.get(drbKey) as DrbFaces | undefined,
   changes: drbChangesOf,
 })

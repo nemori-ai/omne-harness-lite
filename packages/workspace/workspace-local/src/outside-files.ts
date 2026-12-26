@@ -1,14 +1,10 @@
-import {
-  evaluateSettings,
-  SettingDefinitionsSchema,
-  type SettingDefinitions,
-} from '@omne-harness/settings'
-import { onlyView } from './setting-view.ts'
+import { SettingDefinitionsSchema, type SettingDefinitions } from '@omne-harness/settings'
 
 /** Whether an agent in a session with a workspace may read, or read and write, files outside it. */
 export type OutsideFiles = 'none' | 'read' | 'read-write'
 
 const VALUES: readonly OutsideFiles[] = ['none', 'read', 'read-write']
+const DEFAULT: OutsideFiles = 'none'
 
 export const workspaceOutsideFilesItems = { access: 'access' } as const
 
@@ -58,20 +54,15 @@ export const workspaceOutsideFilesSettings: SettingDefinitions = SettingDefiniti
         ],
       },
       valueSchema: { type: 'string', enum: VALUES },
-      default: { kind: 'value', value: 'none' },
+      default: { kind: 'value', value: DEFAULT },
       merge: 'override',
       sensitivity: 'ordinary',
     },
   ],
 })
 
-/** The value a settings read gives. Null: the read does not carry a value of it. */
-export function outsideFilesOf(basis: unknown): OutsideFiles | null {
-  const view = onlyView(basis)
-  if (view === null) return null
-  const evaluated = evaluateSettings({ definition: view.definition, sources: view.state?.sources })
-  if (evaluated.kind !== 'complete') return null
-  const entry = evaluated.entries.find(item => item.itemId === workspaceOutsideFilesItems.access)
-  const value = entry?.value.kind === 'value' ? entry.value.value : undefined
+/** The value among those a tenant set, the default when it set none. Null: what it set is no value of it. */
+export function outsideFilesIn(set: Readonly<Record<string, unknown>>): OutsideFiles | null {
+  const value = set[workspaceOutsideFilesItems.access] ?? DEFAULT
   return VALUES.find(known => known === value) ?? null
 }

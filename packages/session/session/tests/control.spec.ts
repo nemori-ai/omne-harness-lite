@@ -822,10 +822,11 @@ it('受理方与协调方读到同一份后台调用：短号、标签、来源�
     succeeded(await f.h.faces('intake').work.readBackgroundCalls(f.h.access()), 'read'),
   ).toEqual([{ ...unknown, status: 'unknown', lastLine: null }])
   const asked: unknown[] = []
+  const openedIn = { workspace: 'wsp_a', instance: 'wsi_a' }
   f.h.callStates.port = {
     read: async input => {
       asked.push(input)
-      return succeed({ phase: 'running', stop: null, lastLine: 'step 3/7' })
+      return succeed({ phase: 'running', stop: null, lastLine: 'step 3/7', openedIn })
     },
   }
   const intake = succeeded(await f.h.faces('intake').work.readBackgroundCalls(f.h.access()), 'read')
@@ -833,7 +834,7 @@ it('受理方与协调方读到同一份后台调用：短号、标签、来源�
     await f.h.faces('coordinator').work.readBackgroundCalls(f.h.access()),
     'read',
   )
-  expect(intake).toEqual([{ ...unknown, status: 'running', lastLine: 'step 3/7' }])
+  expect(intake).toEqual([{ ...unknown, status: 'running', lastLine: 'step 3/7', openedIn }])
   expect(coordinator).toEqual(intake)
   expect(asked[0]).toMatchObject({ producer: binding.producer })
   for (const [state, status] of [

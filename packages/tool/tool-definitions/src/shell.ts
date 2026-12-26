@@ -1,8 +1,13 @@
-import type { ProcessHandle, TerminalRef } from '@omne-harness/execution-environment-contract'
+import type {
+  AttachedTerminal,
+  ProcessHandle,
+  TerminalRef,
+} from '@omne-harness/execution-environment-contract'
 import type { JsonValue } from '@omne-harness/json-text'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   describedAdoption,
+  given,
   isProgramCall,
   type CallFailure,
   type ToolExecutionContext,
@@ -20,14 +25,21 @@ import {
   foregroundSettings,
 } from './foreground-settings.ts'
 import { oneProblem } from './argument-check.ts'
-import { placePath, workingDirectoryOf } from './files-paths.ts'
+import { looksRelative, noPlace, placePath, workingDirectoryOf } from './files-paths.ts'
 import { STOPPED } from './media-failures.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer, Failed } from './program-side.ts'
-import { commandFailure, elsewhere, NO_TERMINALS, terminalFailure } from './shell-failures.ts'
+import {
+  commandFailure,
+  elsewhere,
+  lostTerminal,
+  NO_TERMINALS,
+  openAnother,
+  terminalFailure,
+} from './shell-failures.ts'
 import { collectProcess } from './shell-output.ts'
 import { isPosixShell, precheck } from './shell-precheck.ts'
-import { scopeFailure } from './scope-refusal.ts'
+import { scopeFailure, scopeRefusal } from './scope-refusal.ts'
 import {
   OutputStage,
   STAGING_BATCH_MS,
@@ -133,19 +145,21 @@ export const shellToolModule: ToolImplementationModule<
   createAuthor: createShellAuthor,
 }
 
-const NO_DIRECTORY: CallFailure = {
-  kind: 'invalid',
-  problems: oneProblem(
-    'cwd',
-    null,
-    'it is missing; this call has no working directory, so cwd must name the one to start in',
-  ),
+function noStartDirectory(args: Arguments, { noDirectory }: ShellAuthorEnvironment): CallFailure {
+  const named = args.optionalText('cwd')
+  const takes =
+    named === undefined
+      ? `it is missing; ${noPlace(noDirectory)}, so cwd must name the one to start in`
+      : `it takes an absolute path, because ${noPlace(noDirectory)}`
+  const got = named === undefined ? null : given(named)
+  return { kind: 'invalid', problems: oneProblem('cwd', got, takes) }
 }
 
 /** Where a command or a new terminal starts: the directory the call names, else that of the call. */
 function startDirectory(args: Arguments, { directory }: ShellAuthorEnvironment) {
   const named = args.optionalText('cwd')
   if (named === undefined) return directory
+  if (directory === undefined && looksRelative(named)) return undefined
   return placePath(named, directory === undefined ? undefined : workingDirectoryOf(directory))
 }
 
@@ -154,6 +168,7 @@ function outsideFiles(
   environment: ShellAuthorEnvironment,
   start: Readonly<{
     cwd: string
+    standsThere?: boolean
     script: string
     posix: boolean
     env: Readonly<Record<string, string>>
@@ -179,15 +194,17 @@ function scriptOutsideScope(
   args: Arguments,
   environment: ShellAuthorEnvironment,
   config: Arguments,
-  inTerminal: boolean,
+  terminal: AttachedTerminal | undefined,
 ): CallFailure | undefined {
-  const cwd = startDirectory(args, environment)
+  const standsThere = terminal !== undefined && args.optionalText('cwd') === undefined
+  const cwd = standsThere ? terminal.observedCwd : startDirectory(args, environment)
   if (cwd === undefined) return undefined
   return outsideFiles(environment, {
     cwd,
+    standsThere,
     script: args.text('script'),
     // A retained terminal runs the shell of its host; a one-shot command the configured one.
-    posix: inTerminal
+    posix: terminal
       ? !/^win/iu.test(environment.facts.os)
       : isPosixShell(config.text('executable')),
     env: { ...config.env('env'), ...args.env('env') },
@@ -206,7 +223,7 @@ async function createTerminal(
     return { failure: { kind: 'invalid', problems: oneProblem(missing, null, takes) } }
   }
   const cwd = startDirectory(args, environment)
-  if (cwd === undefined) return { failure: NO_DIRECTORY }
+  if (cwd === undefined) return { failure: noStartDirectory(args, environment) }
   const env = { ...config.env('env'), ...args.env('env') }
   const refused = outsideFiles(environment, { cwd, script: '', posix: false, env })
   if (refused !== undefined) return { failure: refused }
@@ -234,8 +251,8 @@ async function closeTerminal(
   terminal: TerminalRef,
   signal: AbortSignal,
 ): Promise<Answer> {
-  const refused = await attachFailure(facility, terminal)
-  if (refused !== undefined) return { failure: refused }
+  const attached = await attachedTo(facility, terminal)
+  if ('failure' in attached) return attached
   if (signal.aborted) return { failure: STOPPED }
   const closed = await facility.close({ terminal })
   if (closed.kind !== 'done') return { failure: terminalFailure(closed, 'close', terminal) }
@@ -327,7 +344,7 @@ async function startScript(
       : { failure: terminalFailure(started, 'execute', terminal) }
   }
   const cwd = startDirectory(args, environment)
-  if (cwd === undefined) return { failure: NO_DIRECTORY }
+  if (cwd === undefined) return { failure: noStartDirectory(args, environment) }
   const started = await environment.command.start({
     executable: config.text('executable'),
     args: [...config.strings('argsPrefix'), script],
@@ -349,12 +366,13 @@ async function executeScript(
 ): Promise<Answer> {
   const terminal = args.terminal()
   const { signal } = execution
-  if (terminal !== undefined) {
-    const refused = await attachFailure(environment.terminal, terminal)
-    if (refused !== undefined) return { failure: refused }
-    if (signal.aborted) return { failure: STOPPED }
-  }
-  const refused = scriptOutsideScope(args, environment, config, terminal !== undefined)
+  const attached =
+    terminal === undefined ? undefined : await attachedTo(environment.terminal, terminal)
+  if (attached !== undefined && 'failure' in attached) return attached
+  if (signal.aborted) return { failure: STOPPED }
+  const refused =
+    (attached && terminalClosed(environment, attached)) ??
+    scriptOutsideScope(args, environment, config, attached)
   if (refused !== undefined) return { failure: refused }
   const started = await startScript(args, environment, config, terminal)
   if ('failure' in started) return started
@@ -369,11 +387,26 @@ async function executeScript(
   return collectProcess(started, signal, config.number('resultMaxBytes', 0), { stage, program })
 }
 
-async function attachFailure(
+async function attachedTo(
   { retention }: ShellAuthorEnvironment['terminal'],
   terminal: TerminalRef,
-): Promise<CallFailure | undefined> {
-  if (retention === undefined) return NO_TERMINALS
+): Promise<AttachedTerminal | Failed> {
+  if (retention === undefined) return { failure: NO_TERMINALS }
   const attached = await retention.attach({ terminal })
-  return attached.kind === 'done' ? undefined : terminalFailure(attached, 'execute', terminal)
+  return attached.kind === 'done'
+    ? attached.value
+    : { failure: terminalFailure(attached, 'execute', terminal) }
+}
+
+/** Why a terminal opened earlier takes no command now: where it was opened may not be worked in any more. */
+function terminalClosed(
+  { scope, terminal: facility }: ShellAuthorEnvironment,
+  { terminal, startedIn }: AttachedTerminal,
+): CallFailure | undefined {
+  const refusal = scope && scopeRefusal(scope, { path: startedIn, effect: 'write', whole: false })
+  if (refusal?.cause.kind !== 'excluded' && facility.isLost(terminal))
+    return lostTerminal(terminal, startedIn)
+  if (scope === undefined || refusal === undefined) return undefined
+  const named = `terminal ${JSON.stringify(terminal.id)}, opened in ${JSON.stringify(startedIn)},`
+  return openAnother(scopeFailure(scope, refusal, named))
 }

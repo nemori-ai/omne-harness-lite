@@ -30,7 +30,7 @@ function projects(): Readonly<Record<'shop' | 'returns-admin' | 'docs-site', str
 
 const composer = (page: Page) => page.getByRole('textbox', { name: '输入消息' })
 const line = (page: Page) => page.locator('.omne-attached')
-const words = (page: Page) => page.getByRole('combobox', { name: '换工作区' })
+const words = (page: Page) => page.getByRole('combobox', { name: '换或挂工作区' })
 const marked = (page: Page): Locator => page.locator('.omne-place-list [data-selected=true]')
 const waiting = (page: Page) => page.locator('.omne-session-work-line')
 const mark = (page: Page, text: string) => page.locator('.omne-marker', { hasText: text })

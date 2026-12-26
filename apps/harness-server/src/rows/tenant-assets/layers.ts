@@ -166,11 +166,12 @@ async function turnOfAnswer(
 ): Promise<SelectedTurn> {
   if (answer.kind !== 'done') return unreadable(`the DRB answered ${answer.kind}`)
   if (answer.value.state !== 'usable') return NOTHING_ADOPTED
-  const members = membersOf(answer.value.layer)
+  const { revision, layer, lacking } = answer.value
+  const members = membersOf(layer)
   if (typeof members === 'string') return unreadable(members)
-  const failed = adopting ? await adoptMembers(workspace, access, members, key) : null
-  if (failed !== null) return unreadable(failed)
-  return { state: 'adopted', revision: answer.value.revision, members }
+  const adopted = adopting ? await adoptMembers(workspace, access, members, key) : undefined
+  if (adopted?.kind === 'failed') return unreadable(adopted.reason)
+  return { state: 'adopted', revision, members, lacking: lacking.length > 0 }
 }
 
 async function drbTurnOf(

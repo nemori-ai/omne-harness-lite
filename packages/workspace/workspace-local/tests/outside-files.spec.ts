@@ -1,30 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { evaluateSettings } from '@omne-harness/settings'
 import {
-  outsideFilesOf,
+  outsideFilesIn,
   workspaceOutsideFilesItems,
   workspaceOutsideFilesSettings,
 } from '../src/index.ts'
-
-const read = (values: readonly { itemId: string; value: unknown }[]) => ({
-  views: [
-    {
-      definition: workspaceOutsideFilesSettings,
-      state: {
-        sources: [
-          {
-            id: 'tenant',
-            values: values.map(({ itemId, value }) => ({
-              itemId,
-              value: { kind: 'value', value },
-              locked: false,
-            })),
-          },
-        ],
-      },
-    },
-  ],
-})
 
 describe('the setting for files outside the workspace', () => {
   it('declares one item with three values, none by default, of the placement and identity kind', () => {
@@ -59,17 +39,11 @@ describe('the setting for files outside the workspace', () => {
     for (const claim of ['隔离', '保证', 'isolat', 'guarantee']) expect(words).not.toContain(claim)
   })
 
-  it('reads the value a tenant set, the default when none is set, and nothing from a read it cannot use', () => {
+  it('is the value a tenant set, the default when none is set, and nothing when that is no value of it', () => {
+    const { access } = workspaceOutsideFilesItems
     for (const value of ['none', 'read', 'read-write'] as const)
-      expect(outsideFilesOf(read([{ itemId: workspaceOutsideFilesItems.access, value }]))).toBe(
-        value,
-      )
-    expect(outsideFilesOf(read([]))).toBe('none')
-    expect(outsideFilesOf(null)).toBeNull()
-    expect(outsideFilesOf({ views: [] })).toBeNull()
-    expect(outsideFilesOf({ views: [{ definition: workspaceOutsideFilesSettings }] })).toBeNull()
-    expect(
-      outsideFilesOf(read([{ itemId: workspaceOutsideFilesItems.access, value: 'all' }])),
-    ).toBeNull()
+      expect(outsideFilesIn({ [access]: value })).toBe(value)
+    expect(outsideFilesIn({})).toBe('none')
+    expect(outsideFilesIn({ [access]: 'all' })).toBeNull()
   })
 })

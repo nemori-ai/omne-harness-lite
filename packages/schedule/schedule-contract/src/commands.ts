@@ -28,6 +28,8 @@ export const SchedulePatchSchema = z.discriminatedUnion('kind', [
     kind: z.literal('executionText'),
     instruction: ScheduleInstructionSchema,
     label: ScheduleLabelSchema.nullable(),
+    /** The marks that go with the work from here on; the schedule sets them, whatever its caller wrote. */
+    carried: z.array(z.string().min(1)).optional(),
   }),
   z.strictObject({
     kind: z.literal('reminderContent'),

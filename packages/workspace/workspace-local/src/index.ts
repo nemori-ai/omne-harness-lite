@@ -22,7 +22,7 @@ export {
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
 export {
-  outsideFilesOf,
+  outsideFilesIn,
   workspaceOutsideFilesItems,
   workspaceOutsideFilesSettings,
   type OutsideFiles,

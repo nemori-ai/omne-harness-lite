@@ -51,9 +51,10 @@ function excludedFailure({ path, effect }: PathUse, by: ExcludedRoot, name: stri
     below === undefined
       ? `${name} holds ${quote(by.root)}, which is left out of this call`
       : `${name} is in ${quote(by.root)}`
-  const why = by.below === 'all' ? by.why : undefined
+  const { why } = by
   if (effect === 'read')
     return denied(`${place}: ${sentence(why ?? 'this call may not read there')}`, null)
+  if (by.below === 'deepest' && why !== undefined) return denied(`${place}: ${sentence(why)}`, null)
   if (by.below === 'all' && by.instead !== undefined) {
     const own = join(by.instead, ...(below ?? []))
     return denied(

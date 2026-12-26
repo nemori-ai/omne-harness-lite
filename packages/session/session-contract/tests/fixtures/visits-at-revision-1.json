@@ -1,0 +1,18 @@
+{
+  "fact": {
+    "directories": [
+      "/private/tmp/old-shop/shop/src"
+    ],
+    "generation": "0",
+    "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
+    "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",
+    "batch": "[\"run_7ed580786a5f918e1355c77aa4dfebf642faeb4bb6474b6909090eeb340b59f7/execution\",\"step-2\"]"
+  },
+  "snapshotVisit": {
+    "directories": [],
+    "generation": "0",
+    "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
+    "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",
+    "batch": "[\"run_7ed580786a5f918e1355c77aa4dfebf642faeb4bb6474b6909090eeb340b59f7/execution\",\"step-2\"]"
+  }
+}

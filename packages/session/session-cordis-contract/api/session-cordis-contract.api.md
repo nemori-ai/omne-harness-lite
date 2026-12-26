@@ -109,6 +109,7 @@
 - `ForkPointJudgment` · 包 `@omne-harness/session-contract`
 - `ForkPointRead` · 包 `@omne-harness/session-contract`
 - `ForkRow` · 包 `@omne-harness/session-contract`
+- `FreedMark` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
@@ -179,6 +180,7 @@
 - `NothingSelected` · 包 `@omne-harness/session-contract`
 - `OnceAuthorization` · 包 `@omne-harness/session-contract`
 - `OpenWork` · 包 `@omne-harness/session-contract`
+- `OpenedIn` · 包 `@omne-harness/session-contract`
 - `OperationAsked` · 包 `@omne-harness/session-contract`
 - `OperationJudgment` · 包 `@omne-harness/session-contract`
 - `OperationRecord` · 包 `@omne-harness/session-contract`
@@ -424,6 +426,7 @@
 - `advanceAnswerOf` · 包 `@omne-harness/session-contract`
 - `archiveCollapse` · 包 `@omne-harness/session-contract`
 - `atDeepestLayer` · 包 `@omne-harness/session-contract`
+- `attachedChangeOperation` · 包 `@omne-harness/session-contract`
 - `attachedWorkspaces` · 包 `@omne-harness/session-contract`
 - `backgroundCallView` · 包 `@omne-harness/session-contract`
 - `backgroundCalls` · 包 `@omne-harness/session-contract`
@@ -597,7 +600,7 @@
 - `withdrawalAnswer` · 包 `@omne-harness/session-contract`
 - `withdrawalOf` · 包 `@omne-harness/session-contract`
 - `withoutCommitted` · 包 `@omne-harness/session-contract`
-- `workspaceGeneration` · 包 `@omne-harness/session-contract`
+- `workspaceVisitsNow` · 包 `@omne-harness/session-contract`
 - `writtenAttached` · 包 `@omne-harness/session-contract`
 
 ## 入口 `./cordis` · `cordis.d.ts`

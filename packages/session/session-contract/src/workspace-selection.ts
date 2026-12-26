@@ -3,6 +3,7 @@ import type {
   AttachedWorkspace,
   DeclarationChange,
   SelectedDrb,
+  SessionCreation,
   WorkSnapshot,
   WorkspaceAttachment,
 } from './values.ts'
@@ -101,17 +102,28 @@ export function workspaceSelection(snapshot: Standing): WorkspaceSelection | nul
   return { workspace: selected.workspace, attachment: selected.attachment }
 }
 
-/** Returning to the same instance starts a new binding after an intervening selection. */
-export function workspaceGeneration(snapshot: Standing): string {
-  let previous = snapshot.creation.workspaceAttachment?.instance ?? null
-  let previousWorkspace = snapshot.creation.workspace
-  let generation = 0
-  for (const change of snapshot.changes ?? []) {
-    if (change.kind !== 'workspace') continue
-    const next = change.workspaceAttachment?.instance ?? null
-    if (next !== previous || change.value?.text !== previousWorkspace?.text) generation++
-    previous = next
-    previousWorkspace = change.value
-  }
-  return String(generation)
+type Instance = Readonly<{ workspace: string; instance: string }>
+
+function isAttachedIn(stood: SessionCreation | WorkspaceChange, at: Instance): boolean {
+  const same = (each: Instance) => each.workspace === at.workspace && each.instance === at.instance
+  if (stood.drb !== undefined) return stood.attached?.some(same) ?? true
+  const workspace = 'definition' in stood ? stood.workspace : stood.value
+  const instance = stood.workspaceAttachment?.instance
+  return (
+    workspace != null && instance !== undefined && same({ workspace: workspace.text, instance })
+  )
+}
+
+/** Whether an instance that was attached after so many selections has been so ever since. What a DRB has attached is written down only after it changed, so the last word on that is not the log's. */
+export function hasBeenAttached(
+  { creation, changes = [] }: Standing,
+  { generation, ...at }: Instance & Readonly<{ generation: string }>,
+): boolean {
+  const selections = changes.filter((each): each is WorkspaceChange => each.kind === 'workspace')
+  const last = selections.at(-1) ?? creation
+  return (
+    Number(generation) <= selections.length &&
+    (last.drb !== undefined || isAttachedIn(last, at)) &&
+    selections.slice(Number(generation)).every(each => isAttachedIn(each, at))
+  )
 }

@@ -89,6 +89,7 @@ export function createDrbLocalApplication(options: DrbLocalOptions): DrbLocalApp
       use: guarded(services.use, lifetime, basis),
       operate: guarded(services.operate, lifetime, basis),
       close: guarded(services.close, lifetime, basis),
+      attached: guarded(services.attached, lifetime, basis),
       selection: guarded(services.selection, lifetime, basis),
       outbox: guarded(services.outbox, lifetime, port),
     },

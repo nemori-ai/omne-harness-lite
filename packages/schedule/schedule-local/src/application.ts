@@ -100,6 +100,7 @@ export async function createScheduleLocalApplication(
             dispatcher,
             executor: options.dispatch.executor,
             reach: options.management.reach,
+            marks: options.management.marks,
           })
     const managed = dispatcher === undefined ? commands : waking(commands, dispatcher.wake)
     return {

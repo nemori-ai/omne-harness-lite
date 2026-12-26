@@ -5,9 +5,11 @@ import {
   type ReferenceStanding,
   type RelationToReference,
   type SessionId,
+  type SessionListItem,
 } from '@omne-harness/session-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
-import { big, oneRow, text, type Executor, type Row } from './support.ts'
+import { DRB_UNKNOWN } from '../session-projection.ts'
+import { big, oneRow, rowsOf, text, type Executor, type Row } from './support.ts'
 
 export const STANDING_COLUMN_NAMES = [
   'relation_kind',
@@ -18,7 +20,7 @@ export const STANDING_COLUMN_NAMES = [
   'attendance',
   'definition',
 ] as const
-export const ITEM_COLUMN_NAMES = [...STANDING_COLUMN_NAMES, 'attached'] as const
+export const ITEM_COLUMN_NAMES = [...STANDING_COLUMN_NAMES, 'attached', 'selected_drb'] as const
 const PLACE = 'session, parent, origin, root, depth'
 
 export type Clause = readonly [string, readonly SqlValue[]]
@@ -30,6 +32,7 @@ export type StandingFilter = Readonly<{
   attendance?: string
   definition?: string
   workspace?: string
+  drbs?: readonly string[] | 'any'
   toReference?: RelationToReference
 }>
 export type StandingQuery = Readonly<{
@@ -68,7 +71,7 @@ export function referenceOf(
 
 type Predicate = (reference: ReferenceStanding, p: string) => Clause
 
-const among = (values: readonly SessionId[]) => `(${values.map(() => '?').join(', ')})`
+const among = (values: readonly string[]) => `(${values.map(() => '?').join(', ')})`
 const ownOf = ({ session, earlier = [] }: ReferenceStanding) => [session, ...earlier]
 const rootsOf = ({ root, earlier = [] }: ReferenceStanding) => [root, ...earlier]
 const within = (column: string, values: readonly SessionId[]) => `${column} IN ${among(values)}`
@@ -113,10 +116,12 @@ const INDEX_OF: Readonly<Partial<Record<RelationToReference, string>>> = {
 }
 
 /** The index a filter of several values is told to use: left alone, the order by activity would win and read every session of the tenant. */
-export const indexOf = (filter: StandingFilter, reference: ReferenceStanding | null) =>
-  (reference?.earlier ?? []).length === 0 || filter.toReference === undefined
+export function indexOf(filter: StandingFilter, reference: ReferenceStanding | null) {
+  if (filter.drbs !== undefined) return 'sl_session_list_drb_idx'
+  return (reference?.earlier ?? []).length === 0 || filter.toReference === undefined
     ? undefined
     : INDEX_OF[filter.toReference]
+}
 
 const EQUALS = [
   ['kind', 'relation_kind'],
@@ -144,6 +149,11 @@ export function standingClauses(
       `INSTR(${alias}attached, ?) > 0`,
       [`"workspace":${JSON.stringify(filter.workspace)}`],
     ])
+  if (filter.drbs === 'any') clauses.push([`${alias}selected_drb > ''`, []])
+  else if (filter.drbs !== undefined) {
+    const those = [...filter.drbs, DRB_UNKNOWN]
+    clauses.push([`${alias}selected_drb IN ${among(those)}`, those])
+  }
   if (filter.toReference !== undefined && reference !== null)
     clauses.push(TO_REFERENCE[filter.toReference](reference, alias))
   return clauses
@@ -171,6 +181,31 @@ export function someUnknown(
       [tenant, ...params],
     ) !== undefined
   )
+}
+
+const WORKING_REASONS = "('run', 'inputs', 'initialization')"
+
+export function selectsOf(
+  port: Executor,
+  tenant: string,
+  filter: StandingFilter | undefined,
+  rows: readonly Row[],
+): (row: Row) => Pick<SessionListItem, 'selects'> {
+  if (filter?.drbs === undefined || rows.length === 0) return () => ({})
+  const sessions = rows.map(row => text(row['session']))
+  const working = new Set(
+    rowsOf(
+      port,
+      `SELECT DISTINCT session FROM sl_pending_idx
+        WHERE tenant = ? AND reason IN ${WORKING_REASONS} AND session IN ${among(sessions)} LIMIT ?`,
+      [tenant, ...sessions, BigInt(rows.length)],
+    ).map(row => text(row['session'])),
+  )
+  return row => {
+    const drb = text(row['selected_drb'])
+    const isWorking = working.has(text(row['session']))
+    return { selects: { drb: drb === DRB_UNKNOWN ? null : drb, working: isWorking } }
+  }
 }
 
 export function standingOfRow(row: Row, reference: ReferenceStanding | null) {

@@ -140,7 +140,7 @@ it('a call that is stopped owes nothing while it runs on, and what it changed on
 })
 
 describe('a run that is lost', () => {
-  const settleLost = (snapshot: CallSnapshot, directory = pinned) => {
+  const settleLost = (snapshot: CallSnapshot, directory: ToolCallDirectory = pinned) => {
     const { call } = snapshot
     if (call === null) throw new Error('no call')
     const request = { ...call.request, ...requestOf(inEnvironment(), directory) }

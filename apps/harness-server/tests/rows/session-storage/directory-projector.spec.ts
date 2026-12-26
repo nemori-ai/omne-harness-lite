@@ -49,6 +49,7 @@ const row = (
       pinned_at: null,
       background_calls: 0,
       attached: '[]',
+      selected_drb: '',
       ...changed,
     },
   }) satisfies SessionDirectoryOperation
