@@ -500,8 +500,10 @@ function agentSettled(
   return null
 }
 
-const passOpenAtEnd = (pass: AgentPass): boolean =>
-  pass.outcome === null && pass.point !== 'after_terminal'
+const passOpenAtEnd = (draft: Draft, { call, point, outcome }: AgentPass): boolean =>
+  outcome === null &&
+  point !== 'after_terminal' &&
+  !(point === 'before_terminal' && draft.fed.includes(call))
 
 function observed(draft: Draft, entry: LoopRecordEntry): Step {
   const observes =
@@ -837,7 +839,10 @@ function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStandin
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
+  if (
+    loopObligations(draft).length > 0 ||
+    (!cancelled && draft.passes.some(pass => passOpenAtEnd(draft, pass)))
+  )
     return 'obligations-open'
   draft.state = { kind: 'finished', outcome, standing }
   return null

@@ -32,10 +32,12 @@ const moved = (atMs: number, from: string, path: string, isDirectory = false): F
   stamp: stamp(isDirectory ? 9 : 1),
 })
 const after = (...calls: readonly (readonly FileTouch[])[]) =>
-  calls.reduce<readonly TouchedFile[]>(
-    (held, files) => touchedFilesAfter(held, { ...place, files }),
-    [],
-  )
+  calls
+    .reduce<readonly TouchedFile[]>(
+      (held, files) => touchedFilesAfter(held, { ...place, files }),
+      [],
+    )
+    .map(({ sinceMs: _since, ...file }) => file as TouchedFile)
 const known = (...of: Parameters<typeof seen>) => ({ ...place, ...seen(...of) })
 const lost = (...of: Parameters<typeof gone>) => ({ ...place, ...gone(...of) })
 const seenIn = (files: readonly TouchedFile[]) => files.filter(file => file.kind === 'seen')

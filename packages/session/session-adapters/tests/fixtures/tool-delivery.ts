@@ -121,7 +121,11 @@ const VISIBLE = { toHuman: true, toModel: true }
 export const OUTCOME_CONTENT = { kind: 'text', id: 'blk_bg_out', visibility: VISIBLE, text: 'done' }
 
 // The material of a result whose value holds content: what a background outcome reminds of.
-export const outcomeMaterial = (tenant: TenantId, draft: Draft): Material<ContentBlock> =>
+export const outcomeMaterial = (
+  tenant: TenantId,
+  draft: Draft,
+  more: Readonly<{ brief?: string }> = {},
+): Material<ContentBlock> =>
   materialOf(tenant, draft, value => ({
     ...value,
     delivery: {
@@ -131,6 +135,7 @@ export const outcomeMaterial = (tenant: TenantId, draft: Draft): Material<Conten
         data: { kind: 'none' },
         original: { kind: 'none' },
         attachments: [],
+        ...more,
       },
     },
   }))

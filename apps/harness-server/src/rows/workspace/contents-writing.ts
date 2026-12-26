@@ -91,10 +91,13 @@ async function occupied(ways: HostWays, at: ContentsAt, met: Met): Promise<Tried
 
 type Free = Readonly<{ kind: 'free'; path: string; parent: string }>
 
-async function freeAt(ways: HostWays, at: ContentsAt): Promise<Free | Tried> {
+const isItselfRespelled = (there: Met, moving: Met | undefined): boolean =>
+  moving !== undefined && there.stat.dev === moving.stat.dev && there.stat.ino === moving.stat.ino
+
+async function freeAt(ways: HostWays, at: ContentsAt, moving?: Met): Promise<Free | Tried> {
   const met = await meet(at)
-  if (met.kind === 'met') return occupied(ways, at, met)
-  if (met.kind !== 'absent') return met
+  if (met.kind === 'met' && !isItselfRespelled(met, moving)) return occupied(ways, at, met)
+  if (met.kind !== 'met' && met.kind !== 'absent') return met
   const above = pathSegments(at.path).slice(0, -1).join('/')
   const parent = await meet({ ...at, path: (above || ROOT_PATH) as RelativePath })
   if (parent.kind !== 'met') return parent
@@ -185,7 +188,7 @@ async function move(ways: HostWays, at: ContentsAt, { to, seen }: Asked<'move'>)
   if (isWithin(to, at.path)) return refused('bad-request')
   const source = await asSeen(ways, at, seen)
   if (source.kind !== 'as-seen') return source
-  const free = await freeAt(ways, { ...at, path: to })
+  const free = await freeAt(ways, { ...at, path: to }, source.met)
   if (free.kind !== 'free') return free
   const { files, request } = await reach(ways, at, source.met.path)
   const parent = await reach(ways, at, free.parent)

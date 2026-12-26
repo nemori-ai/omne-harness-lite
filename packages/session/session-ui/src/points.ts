@@ -222,19 +222,20 @@ export type SessionToolCallSubject = Readonly<{
   state: 'writing' | 'working' | 'completed' | 'failed' | 'no-result'
   why: 'denied' | 'cancelled' | 'ended' | null
   result: string | null
+  brief: string | null
   say: (words: string) => Promise<SaidFromDrawing>
 }>
 
 export const sessionToolCall: RenderPoint<SessionToolCallSubject> = defineRenderPoint({
   name: SESSION_TOOL_CALL,
-  revision: 3,
+  revision: 4,
   title: '对话里工具调用的画法',
   key: 'the name of the tool, as the server holds it on tool.tools: OmneExtensionPoints show tool.tools lists the names',
   summary:
     'How a call of one tool is drawn in the conversation: the card of the call, by the tool.',
   keysFrom: TOOL_NAMES,
   subject:
-    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; why (from revision 3), for a call with no result: denied, when the person or a permission refused it, cancelled, or ended, when its turn ended before it, and else null; result, its text (a failed one says why), or null; say(words) (from revision 3), which says words in this session as the person, and only right after they clicked or pressed a key in the drawing: the page shows them, and whether they were sent, as it does words typed below, so a drawing shows and keeps nothing of it. It answers { kind: sent | unknown } or { kind: failed, reason }',
+    'one call of the tool: session; call, its reference, or null before it has one; name; arguments, which while the call is being written are as far as they are written; state, which is writing, working, completed, failed or no-result; why (from revision 3), for a call with no result: denied, when the person or a permission refused it, cancelled, or ended, when its turn ended before it, and else null; result, its text (a failed one says why), or null; brief (from revision 4), what the tool says the call came to in one short line for a person, or null; say(words) (from revision 3), which says words in this session as the person, and only right after they clicked or pressed a key in the drawing: the page shows them, and whether they were sent, as it does words typed below, so a drawing shows and keeps nothing of it. It answers { kind: sent | unknown } or { kind: failed, reason }',
   example: TOOL_CALL_EXAMPLE,
   carries: {
     writing: {

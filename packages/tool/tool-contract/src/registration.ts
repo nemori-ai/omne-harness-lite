@@ -147,7 +147,7 @@ const author: Check<unknown> = variant('kind', {
         ),
       }),
     },
-    { ephemeralGroup: fn },
+    { ephemeralGroup: fn, brief: fn },
   ),
   structured: record({
     ...authorCommon,

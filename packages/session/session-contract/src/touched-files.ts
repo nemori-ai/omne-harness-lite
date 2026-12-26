@@ -1,6 +1,7 @@
+import type { ToldMark } from './told-files.ts'
+
 /** Null stands for what the host of the call could not tell. */
 export type FileMark = Readonly<{
-  /** The digest of the whole content. */
   version: string | null
   stamp: Readonly<{ sizeBytes: number; modifiedMs: number }> | null
 }>
@@ -12,13 +13,18 @@ export type FileTouch = Readonly<{ atMs: number; path: string }> &
     | Readonly<{ kind: 'gone'; isDirectory: boolean }>
   )
 
-type InInstance = Readonly<{ workspace: string; instance: string }>
+export type InInstance = Readonly<{ workspace: string; instance: string }>
 
 export type SessionFileTouches = InInstance & Readonly<{ files: readonly FileTouch[] }>
 
 /** As it was the last time. One that is gone keeps out what an earlier call saw and tells only later. */
 export type TouchedFile = InInstance &
-  Readonly<{ path: string; atMs: number }> &
+  Readonly<{
+    path: string
+    atMs: number
+    sinceMs?: number
+    told?: ToldMark
+  }> &
   (Readonly<{ kind: 'seen' } & FileMark> | Readonly<{ kind: 'gone'; isDirectory: boolean }>)
 
 export const TOUCHED_FILES = 1_000
@@ -29,7 +35,14 @@ const isSame = (left: FileMark['stamp'], right: FileMark['stamp']) =>
   left.sizeBytes === right.sizeBytes &&
   left.modifiedMs === right.modifiedMs
 
-const isDirectoryGone = (file: TouchedFile) => file.kind === 'gone' && file.isDirectory
+export const isDirectoryGone = (file: TouchedFile) => file.kind === 'gone' && file.isDirectory
+
+export const touchedSince = ({ sinceMs, atMs }: TouchedFile): number => sinceMs ?? atMs
+
+function bare(file: TouchedFile): TouchedFile {
+  const { sinceMs: _since, told: _told, ...left } = file
+  return left
+}
 
 const aboveOf = (path: string): readonly string[] =>
   [...path.matchAll(/\//gu)].map(({ index }) => path.slice(0, index))
@@ -46,10 +59,16 @@ function heldIn(before: readonly TouchedFile[], { workspace, instance }: InInsta
   )
   const isLater = (key: string, atMs: number) => (held.get(key)?.atMs ?? -Infinity) > atMs
 
-  function put(file: TouchedFile): void {
+  function put(file: TouchedFile, before = held.get(keyOf(file.path, false))): void {
     const key = keyOf(file.path, isDirectoryGone(file))
+    const since = Math.min(file.atMs, before === undefined ? file.atMs : touchedSince(before))
+    const told = before?.told !== undefined && before.told.atMs >= file.atMs ? before.told : null
     held.delete(key)
-    held.set(key, file)
+    held.set(key, {
+      ...bare(file),
+      ...(since < file.atMs && !isDirectoryGone(file) ? { sinceMs: since } : {}),
+      ...(told === null ? {} : { told }),
+    })
   }
 
   return {
@@ -61,8 +80,14 @@ function heldIn(before: readonly TouchedFile[], { workspace, instance }: InInsta
     hasLater: (path: string, atMs: number) =>
       isLater(keyOf(path, false), atMs) ||
       [path, ...aboveOf(path)].some(directory => isLater(keyOf(directory, true), atMs)),
-    see: (path: string, atMs: number, { version, stamp }: FileMark) =>
-      put({ kind: 'seen', workspace, instance, path, atMs, version, stamp }),
+    see: (path: string, atMs: number, { version, stamp }: FileMark, before?: TouchedFile) =>
+      put({ kind: 'seen', workspace, instance, path, atMs, version, stamp }, before),
+    touchedAt(path: string, atMs: number): void {
+      const key = keyOf(path, false)
+      const known = held.get(key)
+      if (known !== undefined && atMs < touchedSince(known))
+        held.set(key, { ...known, sinceMs: atMs })
+    },
     lose: (path: string, atMs: number) =>
       put({ kind: 'gone', workspace, instance, path, atMs, isDirectory: false }),
     loseDirectory(path: string, atMs: number): readonly TouchedFile[] {
@@ -93,6 +118,7 @@ function seeIn(
     // A part read of a file that has not changed since it was read whole.
     held.see(path, atMs, { version: version ?? (isUnchanged ? known.version : null), stamp })
   else if (isUnchanged && known.version === null) held.see(path, known.atMs, { version, stamp })
+  held.touchedAt(path, atMs)
 }
 
 function moveIn(held: Held, touch: Extract<FileTouch, { kind: 'moved' }>): void {
@@ -100,7 +126,7 @@ function moveIn(held: Held, touch: Extract<FileTouch, { kind: 'moved' }>): void 
   if (isDirectory) {
     for (const file of held.loseDirectory(from, atMs)) {
       const to = `${path}${file.path.slice(from.length)}`
-      if (file.kind === 'seen' && !held.hasLater(to, atMs)) held.see(to, atMs, file)
+      if (file.kind === 'seen' && !held.hasLater(to, atMs)) held.see(to, atMs, file, file)
     }
     return
   }
@@ -108,10 +134,12 @@ function moveIn(held: Held, touch: Extract<FileTouch, { kind: 'moved' }>): void 
   const isMadeAgain = held.hasLater(from, atMs)
   if (!isMadeAgain) held.lose(from, atMs)
   if (!held.hasLater(path, atMs))
-    held.see(path, atMs, {
-      version: version ?? (isMadeAgain ? null : (known?.version ?? null)),
-      stamp,
-    })
+    held.see(
+      path,
+      atMs,
+      { version: version ?? (isMadeAgain ? null : (known?.version ?? null)), stamp },
+      known,
+    )
 }
 
 /** The file touched last comes last. Past so many the ones before count as never touched. */

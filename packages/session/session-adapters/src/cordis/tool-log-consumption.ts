@@ -246,7 +246,7 @@ function interpretationOf(
       const { consumer } = entry
       const step = agentAction(consumer) ? stepOfToolAction(consumer.position) : null
       const batch = JSON.stringify([consumer.work, step ?? consumer.position])
-      const { fileTouches: touches } = delivery.value
+      const { fileTouches: touches, brief } = delivery.value
       const visits = directoryVisitsOf(delivery.value)
       return [
         {
@@ -274,6 +274,7 @@ function interpretationOf(
                 result: delivery.key.result,
                 ended: delivery.terminal.kind,
                 reminder: backgroundReminder(call, delivery),
+                ...(brief === undefined ? {} : { brief }),
                 source,
                 ...awaitedOf(consumer),
               },

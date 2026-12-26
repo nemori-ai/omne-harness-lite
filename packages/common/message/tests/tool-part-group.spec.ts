@@ -103,6 +103,14 @@ describe('what a result says of its call', () => {
     expect('ok' in plain && Object.keys(plain.ok).sort()).toEqual(Object.keys(result).sort())
   })
 
+  it('keeps what the call came to, in one short line', () => {
+    for (const brief of ['12 条都过', '字'.repeat(40), '𠮷'.repeat(40)])
+      expect(judgePart({ ...result, brief })).toEqual({ ok: { ...result, brief } })
+    for (const brief of ['', ' ', '字'.repeat(41), 'a\nb', '\u0085', '\ud800', 12, null])
+      expect(rejection({ ...result, brief })).toBe('brief')
+    expect(rejection({ ...call, brief: '12 条都过' })).toBe('extra')
+  })
+
   it('refuses other outcomes, and a call told not to have only read', () => {
     for (const outcome of ['completed', '', null, 1])
       expect(rejection({ ...result, outcome })).toBe('outcome')

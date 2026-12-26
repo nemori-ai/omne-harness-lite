@@ -190,6 +190,87 @@ it(
 )
 
 it(
+  'a person makes a directory, renames it, moves a file into it and removes it: each once, and the record tells of it',
+  { tags: ['slow'], timeout: 360_000 },
+  async () => {
+    const root = shop()
+    await onReleaseTree({ script }, async tree => {
+      const client = clientOf(tree)
+      const at = await registered(tree, root)
+      const watch = watchedFiles(client, at)
+      let heard = await watch.after(0, 'the opening')
+      const DONE = {
+        outcome: 'succeeded',
+        body: { version: null, overwritten: null, leftover: null },
+      }
+      const seenAs = async (path: string) => {
+        const looked = await client['look-at-file']({ ...at, path })
+        if (looked.outcome !== 'succeeded' || looked.body.kind !== 'directory')
+          throw new Error(JSON.stringify(looked))
+        return { kind: 'directory', modifiedMs: looked.body.modifiedMs } as const
+      }
+      /** Sent twice, as by a client that lost the answer, and asked about: it is made once. */
+      const once = async (path: string, asked: Write['write']) => {
+        const sent = { ...at, path, operation: operation(), write: asked }
+        expect(await client['write-file'](sent)).toEqual(DONE)
+        heard = await watch.after(heard, `${asked.kind} ${path}`)
+        const { change } = watch.frames.at(-1) as { change?: unknown }
+        expect(await client['write-file'](sent)).toEqual(DONE)
+        expect(
+          await client['query-write-file']({ ...at, operation: sent.operation }),
+        ).toMatchObject({ outcome: 'succeeded', body: { kind: 'ended', end: { kind: 'written' } } })
+        return change
+      }
+      const by = { kind: 'named', name: '你', who: 'person' }
+
+      expect(await once('lib', { kind: 'make-directory' })).toEqual({
+        files: ['lib'],
+        moved: [],
+        by,
+      })
+      const renamed = await once('lib', { kind: 'move', to: 'Shop', seen: await seenAs('lib') })
+      expect(renamed).toEqual({
+        files: ['lib', 'Shop'],
+        moved: [{ from: 'lib', to: 'Shop' }],
+        by,
+      })
+      const seen = { kind: 'file', version: sha('a\nb\nc\nd\ne\n') } as const
+      await once('src/cart.ts', { kind: 'move', to: 'Shop/cart.ts', seen })
+      expect([readdirSync(root).toSorted(), readdirSync(join(root, 'Shop'))]).toEqual([
+        ['Shop', 'src'],
+        ['cart.ts'],
+      ])
+
+      const inUse = { kind: 'move', to: 'src', seen: await seenAs('Shop') } as const
+      expect(
+        await client['write-file']({ ...at, path: 'Shop', operation: operation(), write: inUse }),
+      ).toMatchObject({ outcome: 'conflict', body: { path: 'src' } })
+      const before = await seenAs('Shop')
+      await new Promise(resolve => setTimeout(resolve, 20))
+      writeFileSync(join(root, 'Shop', 'later.ts'), '')
+      const stale: Write['write'] = { kind: 'remove', seen: before }
+      expect(
+        await client['write-file']({ ...at, path: 'Shop', operation: operation(), write: stale }),
+      ).toMatchObject({ outcome: 'conflict', body: { path: 'Shop' } })
+      await once('Shop', { kind: 'remove', seen: await seenAs('Shop') })
+      expect(readdirSync(root)).toEqual(['src'])
+
+      const read = await client['read-changes']({ ...at, after: 0 })
+      if (read.outcome !== 'succeeded') throw new Error(JSON.stringify(read))
+      expect([read.body.isWhole, read.body.changes.map(({ by: who }) => who.kind)]).toEqual([
+        true,
+        ['person', 'person', 'person'],
+      ])
+      expect(read.body.changes.flatMap(({ files }) => files)).toEqual([
+        { kind: 'moved', from: 'lib', path: 'Shop' },
+        { kind: 'moved', from: 'src/cart.ts', path: 'Shop/cart.ts' },
+        { kind: 'removed', path: 'Shop' },
+      ])
+    })
+  },
+)
+
+it(
   'after the server was started again an earlier write is told of from its record, and is not made once more',
   { tags: ['slow'], timeout: 600_000 },
   async () => {
