@@ -1,3 +1,4 @@
+import { entryTables, nothing } from './entry-tables.ts'
 import { heldPoint } from '@omne-harness/assets'
 import { randomBytes } from 'node:crypto'
 import { type Context, CordisError, Service } from '@deepseek-ai/cordis'
@@ -482,9 +483,10 @@ type Entry = {
   readonly instance: AgentInstanceId
   readonly instanceKey: string
   readonly generation: number
-  readonly fiber: Context['fiber']
+  readonly fiber: WeakRef<Context['fiber']>
+  readonly operationKey: string
   readonly inputText: string
-  readonly drop: () => unknown
+  drop: () => unknown
   state: RegistrationState
   hint: RetirementReason | undefined
   announced: Promise<void> | undefined
@@ -597,10 +599,7 @@ function mintRegistration(): AgentRegistrationId | undefined {
 }
 
 function createDirectory<P>(ctx: Context, authority: AgentPublicationAuthority<P>) {
-  const records = new Map<string, Entry>()
-  const live = new Map<string, Entry>()
-  const operations = new Map<string, Entry>()
-  const generations = new Map<string, number>()
+  const { records, live, operations, generations, keepWithdrawn } = entryTables<Entry>()
 
   const view = (record: Entry): Registration => ({
     registration: record.id,
@@ -640,6 +639,7 @@ function createDirectory<P>(ctx: Context, authority: AgentPublicationAuthority<P
     if (record.state === 'withdrawn') return undefined
     live.delete(record.instanceKey)
     record.state = 'withdrawn'
+    keepWithdrawn(record)
     return reason
   }
 
@@ -652,6 +652,7 @@ function createDirectory<P>(ctx: Context, authority: AgentPublicationAuthority<P
   }
 
   function removeWithFiber(record: Entry): void {
+    record.drop = nothing
     const reason = retire(record, record.hint ?? 'contributor-removed')
     if (reason !== undefined) void announce(record, reason)
   }
@@ -682,7 +683,7 @@ function createDirectory<P>(ctx: Context, authority: AgentPublicationAuthority<P
     if (refused !== undefined) return { kind: 'refused', failure: refused }
     const held = operations.get(keys.operation)
     if (held !== undefined)
-      return held.fiber === caller.fiber && held.inputText === keys.text
+      return held.fiber.deref() === caller.fiber && held.inputText === keys.text
         ? { kind: 'recognised', registration: view(held) }
         : { kind: 'refused', failure: { kind: 'conflict', operation: input.operation } }
     const id = mintRegistration()
@@ -698,7 +699,8 @@ function createDirectory<P>(ctx: Context, authority: AgentPublicationAuthority<P
       instance: input.instance,
       instanceKey: keys.instance,
       generation,
-      fiber: caller.fiber,
+      fiber: new WeakRef(caller.fiber),
+      operationKey: keys.operation,
       inputText: keys.text,
       drop,
       state: 'published',

@@ -567,5 +567,16 @@ declare module '@deepseek-ai/cordis' {
       source: DurableEvidence,
       kinds: readonly string[],
     ): void
+    /**
+     * This process lets go of what it keeps for one session at rest: every holder drops its share,
+     * and builds it again from the log when the session is worked on again, as after a restart. It
+     * says nothing of the session itself, which is as open as before. Work under way keeps a
+     * session from being let go; a holder that still finds some of its own under way keeps it.
+     *
+     * @mode parallel
+     * @param tenant - the tenant that owns the session.
+     * @param session - the session at rest.
+     */
+    'session-cordis-contract/let-go'(tenant: TenantId, session: SessionId): void
   }
 }

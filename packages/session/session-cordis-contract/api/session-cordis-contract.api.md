@@ -1169,6 +1169,7 @@ declare module '@deepseek-ai/cordis' {
     }
     interface Events {
         'session-cordis-contract/committed'(tenant: TenantId, session: SessionId, revision: SessionRevision, source: DurableEvidence, kinds: readonly string[]): void;
+        'session-cordis-contract/let-go'(tenant: TenantId, session: SessionId): void;
     }
 }
 ```

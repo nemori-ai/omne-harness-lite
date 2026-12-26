@@ -72,6 +72,7 @@ async function scene(
     readonly applyCommit = undefined as never
     readonly beginReplay = undefined as never
     readonly finishReplay = undefined as never
+    readonly letGo = undefined as never
     readonly bind = undefined as never
   }
   class Scopes extends SessionScopeLookupService {

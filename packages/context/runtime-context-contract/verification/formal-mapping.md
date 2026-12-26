@@ -27,7 +27,7 @@
 | `rev`、`applied`                | 作用域状态的注册修订与已应用的决定                                                                                                  |
 | `head`                          | 作用域状态的 `head`。`remember` 与 `replay.ts` 的 `install` 写入                                                                    |
 | `seen`                          | 作用域状态的 `successes`。`remember` 先清空再写入，`install` 删去不在新链头的条目                                                   |
-| `Crash`、`Replay`               | 进程重建后，持有者用 `beginReplay`、`finishReplay` 交回完整日志；安装后链头是检查点 `through`                                       |
+| `Crash`、`Replay`               | 进程重建后，持有者用 `beginReplay`、`finishReplay` 交回完整日志；安装后链头是检查点 `through`。模型只有一个作用域，所以 `letGo` 也是 `Crash` |
 | `Decide` 的 `after`             | 持有者送第 i 条记录时填入同一作用域第 i−1 条的提交身份                                                                              |
 
 假设 A1：同一身份第一次送达的输入就是已提交的那份。改写的输入只作为已应用身份的重试出现。机制分辨不出伪造的输入，这归持有者权威。
