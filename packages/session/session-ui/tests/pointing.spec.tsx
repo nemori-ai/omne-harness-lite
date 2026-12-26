@@ -4,10 +4,11 @@ import { providedOn } from '@omne-harness/shell-contract/testing'
 import { afterEach, describe, expect, it } from 'vitest'
 import { sessionPointingKey, sessionPreviewKey, type Pointed } from '../src/cordis.ts'
 import type { FileViewer, PreviewFile, SeenFile } from '../src/model/preview-files.ts'
+import type { WireEntry } from '../src/model/content.ts'
 import { pointedFile } from '../src/model/pointed-file.ts'
 import { POINTED_DRAG } from '../src/model/pointing-desk.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
-import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
+import { assistantEntry, listed, listPage, page, plainEntry } from './fixtures/frames.ts'
 import { testDrafts, testSource } from './fixtures/preview-files.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 import { caret, choose, field, type, written } from './fixtures/words.ts'
@@ -70,7 +71,7 @@ describe('what is chosen in a file as a thing to point at', () => {
   })
 })
 
-async function opened(isOpen = true) {
+async function opened(isOpen = true, more: readonly WireEntry[] = []) {
   const fake = createFakeClient()
   const mounted = await mountModule(fake.client, TENANT)
   const listeners = new Set<() => void>()
@@ -99,7 +100,7 @@ async function opened(isOpen = true) {
     await settle()
     ;(await fake.next('read-history')).answer({
       outcome: 'succeeded',
-      body: page([assistantEntry('1', '1', '内容')], '1'),
+      body: page([assistantEntry('1', '1', '内容'), ...more], '1'),
     })
     await settle()
   }
@@ -171,6 +172,15 @@ describe('pointing the agent at something from elsewhere', () => {
     const { action, pointing } = await opened(false)
     const why = '没有打开的会话，或这个会话现在不收话'
     expect([action.available(), pointing.point([FILE])]).toEqual([why, why])
+  })
+
+  it('in a session that is frozen it cannot be done, and says why', async () => {
+    const frozen = plainEntry('2', '1', 'session.frozen', { tool: 'read' })
+    const { action, pointing } = await opened(true, [frozen])
+    pointing.offer(() => [FILE])
+    const why = '会话已冻结，不能再发消息'
+    expect([action.available(), pointing.can(), pointing.point([FILE])]).toEqual([why, why, why])
+    expect(written()).toBe('')
   })
 
   it('what is dragged from where files stand is pointed at where it is dropped; anything else is not', async () => {

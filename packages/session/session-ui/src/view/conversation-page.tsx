@@ -66,6 +66,7 @@ import type { SessionDriver } from '../model/session-driver.ts'
 import type { SessionNames } from '../model/session-names.ts'
 import type { SessionPlaces } from '../model/session-place.ts'
 import { EarlierSessionContext, usePlace } from './use-place.ts'
+import { isListedFrozen, wasFrozen } from '../model/frozen.ts'
 import { shownBy } from '../model/session-list.ts'
 import { useRenaming, useTitle } from './session-title.tsx'
 import type { Older } from '../model/older-pages.ts'
@@ -636,11 +637,12 @@ function OpenSession({
 }
 
 function useFrozen(state: Open, driver: SessionDriver): boolean {
-  const list = useSyncExternalStore(driver.subscribe, () => driver.getState().list)
   const { entries } = state.content
-  const written = useMemo(() => entries.some(entry => entry.kind === 'session.frozen'), [entries])
-  const listed = shownBy(list)?.sessions.find(item => item.session === state.session)
-  return written || listed?.lifecycle === 'frozen'
+  const written = useMemo(() => wasFrozen(entries), [entries])
+  const listed = useSyncExternalStore(driver.subscribe, () =>
+    isListedFrozen(driver.getState(), state.session),
+  )
+  return written || listed
 }
 
 const NOTHING_TO_STOP = () => {}

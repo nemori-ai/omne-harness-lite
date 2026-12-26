@@ -630,6 +630,9 @@ it('a file or a directory is pointed at from its row, by the button, by the key 
   answer = '没有打开的会话，或这个会话现在不收话'
   fireEvent.click(buttonOf('src'))
   expect(within(row('src')).getByRole('status').textContent).toBe(answer)
+  act(() => row('README.md').focus())
+  cleanup()
+  expect(atHand).toBeNull()
 })
 
 it('with nobody to point, no row has a button for it, and none is dragged', async () => {

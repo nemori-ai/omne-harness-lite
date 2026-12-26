@@ -1,5 +1,6 @@
 import type { ComposerHandles } from './composer-handles.ts'
 import type { DraftDesk } from './draft-desk.ts'
+import { isListedFrozen, wasFrozen } from './frozen.ts'
 import { pointedOfThing } from './mention-list.ts'
 import type { SessionDriver } from './session-driver.ts'
 import { pointedAnew, type Pointed } from './words.ts'
@@ -29,6 +30,7 @@ export type SessionPointing = Readonly<{
 export const POINTED_DRAG = 'application/x-omne-pointed'
 
 export const NOTHING_TO_POINT_AT = '没有可以指的东西'
+const FROZEN = '会话已冻结，不能再发消息'
 const NO_FIELD = '没有打开的会话，或这个会话现在不收话'
 
 export class PointingDesk implements SessionPointing {
@@ -56,7 +58,14 @@ export class PointingDesk implements SessionPointing {
 
   readonly drag = POINTED_DRAG
 
-  readonly can = (): true | string => (this.#handles.current() === undefined ? NO_FIELD : true)
+  readonly can = (): true | string => {
+    if (this.#handles.current() === undefined) return NO_FIELD
+    const state = this.#driver()?.getState()
+    const isFrozen =
+      state?.session.kind === 'open' &&
+      (wasFrozen(state.session.content.entries) || isListedFrozen(state, state.session.session))
+    return isFrozen ? FROZEN : true
+  }
 
   readonly point = (things: readonly Pointed[], late?: LateTo): true | string => {
     const shown = this.#handles.current()
@@ -65,16 +74,19 @@ export class PointingDesk implements SessionPointing {
     if (things.length === 0) return NOTHING_TO_POINT_AT
     if (late !== undefined) this.#drafts.landed(late.tenant, late.session, late.names)
     if (isElsewhere) return this.#drafts.point(late.tenant, late.session, things)
-    if (shown === undefined) return NO_FIELD
-    const done = shown.point(things, late !== undefined)
+    const done = this.#put(things, late !== undefined)
     if (done === true) void this.#versions(things)
     return done
   }
 
+  #put(things: readonly Pointed[], isLate = false): true | string {
+    const can = this.can()
+    return can === true ? (this.#handles.current()?.point(things, isLate) ?? NO_FIELD) : can
+  }
+
   readonly drop = (things: readonly Pointed[]): true | string => {
-    const shown = this.#handles.current()
-    const done = shown?.point(things) ?? NO_FIELD
-    if (done === true) shown?.check(things)
+    const done = this.#put(things)
+    if (done === true) this.#handles.current()?.check(things)
     return done
   }
 

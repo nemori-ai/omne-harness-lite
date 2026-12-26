@@ -399,6 +399,7 @@ function Row({
   const pointed = usePointAt(thingOf(row))
   const [menu, setMenu] = useState<MenuPoint | null>(null)
   const taken = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => taken.current?.(), [])
   const { asked } = doing.acts
   const field = asked !== null && isAsked(row, asked) ? asked : null
   const first: AskedAt['first'] =
