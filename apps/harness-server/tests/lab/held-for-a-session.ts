@@ -5,7 +5,7 @@ const OF_A_SESSION: Readonly<Record<string, number>> = {
   'apps/harness-server/rows/session-storage/directory-projector slotOf Map': 8,
   'apps/harness-server/rows/session-storage/owner-domains createOwnerDomains Map': 2,
   'node_modules/@deepseek-ai/cordis/lib/index new Map': 1,
-  'packages/agent/agent-cordis-contract/cordis createDirectory Map': 3,
+  'packages/agent/agent-cordis-contract/entry-tables entryTables Map': 3,
   'packages/execution/execution-environment-host-local/host-domain createHostFilesDomain Map': 2,
   'packages/execution/execution-environment-host-local/host-files createHostFilesEngine Map': 2,
   'packages/execution/execution-environment-host-local/host-files createHostFilesEngine Set': 2,
@@ -35,7 +35,7 @@ const OF_A_SESSION: Readonly<Record<string, number>> = {
 /** What grows until a bound of its own that this many sessions do not reach: a count of sessions, of calls or of bytes. */
 const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'apps/harness-server/rows/authorization/pass-memory passMemory Map': 6,
-  'packages/agent/agent-cordis-contract/cordis createDirectory Set': 1,
+  'packages/agent/agent-cordis-contract/entry-tables entryTables Set': 1,
   'packages/context/agent-context/registrations createRegistrations Map': 1,
   'packages/context/request-context-contract/model-input nextVisibility Map': 12,
   'packages/context/request-context-cordis/cordis new Map': 1,

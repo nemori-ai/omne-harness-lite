@@ -1351,6 +1351,14 @@ export declare function storeRegistration<P>(world: World<P>, change: Registrati
 export {};
 ```
 
+## 声明文件 `testing/memory-let-go.d.ts`
+
+```ts
+import type { LetGoInput, LetGoResult } from '../index.js';
+import { type World } from './memory-world.js';
+export declare function createLetGo<P>(world: World<P>): (principal: P, raw: LetGoInput) => Promise<LetGoResult>;
+```
+
 ## 声明文件 `testing/memory-producer.d.ts`
 
 ```ts
@@ -1400,12 +1408,11 @@ export declare function createReaders<P>(world: World<P>, supplier: Supplier<P>)
 ## 声明文件 `testing/memory-replay.d.ts`
 
 ```ts
-import type { BeginReplayInput, BeginReplayResult, FinishReplayInput, FinishReplayResult, LetGoInput, LetGoResult } from '../index.js';
+import type { BeginReplayInput, BeginReplayResult, FinishReplayInput, FinishReplayResult } from '../index.js';
 import { type World } from './memory-world.js';
 export declare function createReplay<P>(world: World<P>): {
     beginReplay: (principal: P, raw: BeginReplayInput) => Promise<BeginReplayResult>;
     finishReplay: (principal: P, raw: FinishReplayInput) => Promise<FinishReplayResult>;
-    letGo: (principal: P, raw: LetGoInput) => Promise<LetGoResult>;
 };
 ```
 
