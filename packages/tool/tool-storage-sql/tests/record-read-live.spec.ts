@@ -77,3 +77,28 @@ it('reads one record beyond the full-domain byte bound and preserves the domain 
     await rm(root, { recursive: true, force: true })
   }
 }, 30_000)
+
+it('reads back a key named __proto__ as the key it was written as', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'tool-record-key-')))
+  try {
+    const app = await openStorage(root, [TENANT_A])
+    try {
+      const domain = { kind: 'host' as const, tenant: TENANT_A, key: 'keys' }
+      const text = '{"__proto__":{"x":1},"a":1}'
+      const record = { kind: 'host' as const, host: { key: 'named', value: JSON.parse(text) } }
+      const writes = [{ kind: 'put' as const, record }]
+      expect(
+        await app.store.commit({ domain, expected: revision(0), revision: revision(1), writes }),
+      ).toEqual({ kind: 'committed' })
+      const read = await app.store.readRecord(domain, 'host:named')
+      if (read.kind !== 'complete' || read.record?.kind !== 'host') throw new Error(read.kind)
+      const { value } = read.record.host as unknown as { value: Record<string, unknown> }
+      expect(JSON.stringify(value)).toBe(text)
+      expect(value['x']).toBeUndefined()
+    } finally {
+      await app.close()
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
+}, 30_000)
