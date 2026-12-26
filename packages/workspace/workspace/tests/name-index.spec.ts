@@ -506,6 +506,49 @@ describe('the room it takes', () => {
     expect(calls).toContain('find .')
   })
 
+  const HELP = 'wsi_00000000000000000000000003' as InstanceId
+  const three = () =>
+    Object.fromEntries([SHOP, DOCS, HELP].map(root => [root, many('name', 50)])) as Record<
+      InstanceId,
+      Disk
+    >
+  const roomFor = async (roots: number): Promise<number> => {
+    const { paths, index } = setup(three())
+    await paths('')
+    return index.heldBytes() * roots
+  }
+
+  it('is made only when it is needed, and then by the root searched longest ago alone', async () => {
+    const mostBytes = await roomFor(2)
+    const { paths, index, calls, listeners } = setup(three(), { mostBytes })
+    await paths('', { opening: 'o-1' })
+    await paths('', { opening: 'o-2', instance: DOCS })
+    expect([index.heldBytes(), listeners.size]).toEqual([mostBytes, 2])
+    await paths('', { opening: 'o-3' })
+    await paths('', { opening: 'o-4', instance: HELP })
+    expect(index.heldBytes()).toBe(mostBytes)
+    expect([...listeners.keys()]).toEqual([SHOP, HELP])
+    calls.length = 0
+    expect(await paths('name', { opening: 'o-3' })).toHaveLength(50)
+    expect(calls).not.toContain('find .')
+  })
+
+  it('is not taken from what is searched together: what finds none is walked over, and nothing more is held', async () => {
+    const mostBytes = await roomFor(2)
+    const { found, index, listeners } = setup(three(), { mostBytes })
+    const answers: NamesFound[] = []
+    for (const instance of [SHOP, DOCS, HELP]) answers.push(await found('name', { instance }))
+    expect(answers.map(({ isWalked, matches }) => [isWalked, [...matches].length])).toEqual([
+      [false, 50],
+      [false, 50],
+      [true, 50],
+    ])
+    expect(index.heldBytes()).toBeLessThan(mostBytes * 1.1)
+    index.forget({ instance: DOCS })
+    expect((await found('name', { instance: HELP, opening: 'o-2' })).isWalked).toBe(false)
+    expect([...listeners.keys()]).toEqual([SHOP, HELP])
+  })
+
   it('hides no file: names too many to hold are walked over, on from where it stopped', async () => {
     const { found, index } = setup({ [SHOP]: many('shop', 120) }, { page: 30, mostBytes: 2_000 })
     const seen: string[] = []
