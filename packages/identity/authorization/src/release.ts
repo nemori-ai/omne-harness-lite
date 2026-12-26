@@ -49,6 +49,8 @@ export type ReleaseFacts = Readonly<{
   gate: GateRef
   /** The ceiling the gate's owner gives it: at `ask`, a grant for the session and skipping the ask are asking a person. */
   ceiling?: 'ask' | 'deny' | undefined
+  /** Of a session that a dispatch began: what its dispatcher is released on now, at this gate and target. */
+  carried?: GrantRef | null
 }>
 
 export type ReleaseBasis = Readonly<{ verdict: string; session: string | null }>
@@ -57,7 +59,7 @@ export type ReleaseDecision =
   | Readonly<{ kind: 'release'; by: 'carrier'; basis: ReleaseBasis }>
   | Readonly<{
       kind: 'release'
-      by: 'verdict' | 'once' | 'session' | 'skip-ask'
+      by: 'verdict' | 'once' | 'session' | 'carried' | 'skip-ask'
       basis: ReleaseBasis
       grant: GrantRef
     }>
@@ -70,6 +72,12 @@ export type ReleaseDecision =
   | Readonly<{ kind: 'unavailable'; missing: 'verdict' | 'session' }>
 
 const denialOf = (policy: InquiryPolicy) => policy.denial ?? 'inquiry-policy'
+
+/** What a dispatcher can carry on of a release of its own: one given for a single action stays with that action. */
+export const carriedGrantOf = (decision: ReleaseDecision): GrantRef | null =>
+  decision.kind === 'release' && decision.by !== 'carrier' && decision.by !== 'once'
+    ? decision.grant
+    : null
 
 // The four steps in their fixed order (packages/identity/SPEC.md, 人工决定与询问处理).
 export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
@@ -101,6 +109,9 @@ export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
     const grant = { via: 'session-grant', holder, gate: held, source: granted.source } as const
     return { kind: 'release', by: 'session', basis, grant }
   }
+  const { carried = null } = facts
+  if (carried !== null && facts.ceiling !== 'ask')
+    return { kind: 'release', by: 'carried', basis, grant: carried }
   switch (session.policy.onAsk) {
     case 'deny':
       return { kind: 'refuse', reason: denialOf(session.policy), basis }

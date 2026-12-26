@@ -98,7 +98,7 @@ type Decision = Exclude<AdmissionDecision, { kind: 'need-decision' }>
 export type AskedGate = Readonly<{ capabilityId: string; enforcementKey: string; basis: string }>
 export type PermissionRelease = Readonly<
   | { by: 'carrier'; grant: null }
-  | { by: 'verdict' | 'once' | 'session' | 'skip-ask'; grant: GrantRef }
+  | { by: 'verdict' | 'once' | 'session' | 'carried' | 'skip-ask'; grant: GrantRef }
 >
 export type ToolPermissionDecision =
   | (Extract<Decision, { kind: 'allow' }> & Readonly<{ release: PermissionRelease }>)
