@@ -70,40 +70,72 @@ const NONE_LEFT = [
 const NONE_FITS =
   'When none of them does it, two ways are left: write one and publish it, or ask the person for one to publish. Say plainly that none was ready.'
 
-/** What the deployment carries and this tenant does not hold, found by what it is for. */
-export const listStocked: Handler<'list'> = async (ready, { category, after, limit, key }) => {
+type Asked = Parameters<Handler<'list'>>[1]
+
+function notForStock({ category, after, limit }: Asked): Answer | null {
   if (category !== undefined && category !== PLUGIN)
     return wrong(
       'available',
       true,
       `leave it out for ${category}: only plugin comes ready to install`,
     )
-  if (after !== undefined || limit !== undefined)
-    return wrong(
-      after === undefined ? 'limit' : 'after',
-      after ?? limit,
-      'leave it out with available: all of them are listed',
-    )
+  if (after === undefined && limit === undefined) return null
+  return wrong(
+    after === undefined ? 'limit' : 'after',
+    after ?? limit,
+    'leave it out with available: all of them are listed',
+  )
+}
+
+type Sorted = Readonly<{ free: readonly StockedPlugin[]; held: readonly string[] }>
+
+function sorted(plugins: readonly StockedPlugin[]): Sorted {
+  return {
+    free: plugins.filter(({ standing }) => standing === 'absent'),
+    held: plugins.flatMap(({ name, standing }) =>
+      standing === 'absent' ? [] : [`${name} ${HELD_AS[standing]}.`],
+    ),
+  }
+}
+
+/** Nothing is listed for just that key: all there is, as a key may only be written otherwise. */
+function allInstead(key: string, plugins: readonly StockedPlugin[]): readonly string[] {
+  const { free, held } = sorted(plugins)
+  return [
+    `Nothing this deployment carries is listed for exactly ${key}. All that it carries is below; a key is written just as it stands there.`,
+    ...plugins.flatMap(stockedLines),
+    ...held,
+    ...(free.length > 0 ? [INSTALL_ONE] : []),
+    NONE_FITS,
+  ]
+}
+
+function toInstall(key: string | undefined, plugins: readonly StockedPlugin[]): readonly string[] {
+  const { free, held } = sorted(plugins)
+  const count =
+    free.length === 0
+      ? 'no plugin'
+      : `${String(free.length)} ${free.length === 1 ? 'plugin' : 'plugins'}`
+  const asked = key === undefined ? '' : ` for ${key}`
+  const head = `This deployment carries ${count}${asked} that this tenant could install.`
+  if (free.length > 0) return [head, ...free.flatMap(stockedLines), ...held, INSTALL_ONE]
+  return [head, ...(held.length === 0 ? NONE_LEFT : held)]
+}
+
+/** What the deployment carries and this tenant does not hold, found by what it is for. */
+export const listStocked: Handler<'list'> = async (ready, asked) => {
+  const misgiven = notForStock(asked)
+  if (misgiven !== null) return misgiven
+  const { key } = asked
   const find = (by?: string) => settle(() => ready.source.stock?.()?.find(by))
   const exact = await find(key)
   const isMissed = key !== undefined && exact?.kind === 'read' && exact.plugins.length === 0
   const read = isMissed ? await find() : exact
-  if (read === undefined) return silent(AWAY)
-  if (read.kind !== 'read') return read.kind === 'denied' ? denied() : silent(AWAY)
-  const free = read.plugins.filter(({ standing }) => standing === 'absent')
-  const held = read.plugins.flatMap(({ name, standing }) =>
-    standing === 'absent' ? [] : [`${name} ${HELD_AS[standing]}.`],
-  )
-  if (isMissed && read.plugins.length > 0) {
-    const head = `Nothing this deployment carries is listed for exactly ${key}. All that it carries is below; a key is written just as it stands there.`
-    const install = free.length > 0 ? [INSTALL_ONE] : []
-    const lines = [head, ...read.plugins.flatMap(stockedLines), ...held, ...install, NONE_FITS]
-    return done('list', lines, revisionOf(ready))
-  }
-  const asked = key === undefined ? '' : ` for ${key}`
-  const head = `This deployment carries ${free.length === 0 ? 'no plugin' : `${String(free.length)} ${free.length === 1 ? 'plugin' : 'plugins'}`}${asked} that this tenant could install.`
-  const next = free.length > 0 ? [INSTALL_ONE] : held.length === 0 ? NONE_LEFT : []
-  return done('list', [head, ...free.flatMap(stockedLines), ...held, ...next], revisionOf(ready))
+  if (read?.kind === 'denied') return denied()
+  if (read?.kind !== 'read') return silent(AWAY)
+  const { plugins } = read
+  const lines = isMissed && plugins.length > 0 ? allInstead(key, plugins) : toInstall(key, plugins)
+  return done('list', lines, revisionOf(ready))
 }
 
 type Params = ArgumentsOf<'install'>['params']
