@@ -33,10 +33,11 @@ async function world() {
     await fiber
     return fiber
   }
-  const plugin = (name: string, key: string, item: object, id: string) =>
+  const plugin = (name: string, key: string, item: object, id: string, rank = 0) =>
     started.shell.host(
       `plugin:${name}`,
-      inside => void inside.putItem({ point: views.name, key, id }, item, tenantScope(ALICE), true),
+      inside =>
+        void inside.putItem({ point: views.name, key, id, rank }, item, tenantScope(ALICE), true),
       tenantScope(ALICE),
     )
   const draw = (key: string, id: string) => {
@@ -55,6 +56,14 @@ async function world() {
 }
 
 describe('a point whose host names the drawing', () => {
+  it('a rank a plugin gives its drawing moves it past no other: they stand by their ids', async () => {
+    const w = await world()
+    await w.place('notes-ui', ctx => void views.declare(ctx.shell))
+    await w.plugin('last', '.md', drawing('z'), 'z', -5)
+    await w.plugin('first', '.md', drawing('a'), 'a', 5)
+    expect(w.ids('.md')).toEqual(['.md a', '.md z'])
+  })
+
   it('several drawings with ids of their own stand on one key and are no conflict', async () => {
     const w = await world()
     await w.place('notes-ui', ctx => {
