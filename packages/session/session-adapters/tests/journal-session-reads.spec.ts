@@ -135,10 +135,11 @@ describe('whether named sources still reach, from the journal entries and the sn
     }) as unknown as WorkSnapshot
   const tool = { kind: 'received', delivery: { producer: 'tool' } } as AgentJournalEntry
   const model = { kind: 'received', delivery: { producer: 'model' } } as AgentJournalEntry
+  const after = (entries: readonly AgentJournalEntry[]) => (from: number) => entries.slice(from)
   const ask = (entries: readonly AgentJournalEntry[], held: WorkSnapshot | null) =>
     reachOf(
       held,
-      { execution: at, sources: [BACKGROUND], entries },
+      { execution: at, sources: [BACKGROUND], entriesAfter: after(entries) },
       { background: BACKGROUND, live: [] },
     )
 
@@ -153,9 +154,33 @@ describe('whether named sources still reach, from the journal entries and the sn
     })
   })
 
-  it('skips the entries the journal closed: they were consumed', () => {
-    const closed = [tool, undefined, model] as unknown as readonly AgentJournalEntry[]
-    expect(ok(ask(closed, snapshot('1')))).toBe('unreachable')
+  it('counts the place of an entry from the start of the record, not from where it began to read', () => {
+    expect(ask([tool, tool, tool], snapshot('2'))).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+    expect(ok(ask([tool, tool, tool], snapshot('3')))).toBe('unreachable')
+  })
+
+  it('asks the journal only for the entries past what Session consumed on the channel of the source', () => {
+    const asked: number[] = []
+    const question = {
+      execution: at,
+      sources: [BACKGROUND],
+      entriesAfter: (from: number) => {
+        asked.push(from)
+        return [tool, model, model].slice(from)
+      },
+    }
+    const registered = { background: BACKGROUND, live: [] }
+    expect(ok(reachOf(snapshot('1'), question, registered))).toBe('unreachable')
+    expect(asked).toEqual([1])
+  })
+
+  it('cannot tell when an entry past what Session consumed does not read', () => {
+    const question = { execution: at, sources: [BACKGROUND], entriesAfter: () => null }
+    expect(reachOf(snapshot('1'), question, { background: BACKGROUND, live: [] })).toMatchObject({
+      failure: { kind: 'unavailable', owner: 'session-log' },
+    })
   })
 
   it('waits for the live source while Model entries lie past what Session consumed of them', () => {
@@ -168,7 +193,7 @@ describe('whether named sources still reach, from the journal entries and the sn
     const judged = (entries: readonly AgentJournalEntry[]) =>
       reachOf(
         held,
-        { execution: at, sources: [live], entries },
+        { execution: at, sources: [live], entriesAfter: after(entries) },
         { background: BACKGROUND, live: [live] },
       )
     expect(ok(judged([]))).toBe('unreachable')
