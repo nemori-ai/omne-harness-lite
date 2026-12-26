@@ -332,7 +332,7 @@ describe('the permissions of the system', () => {
   it('asks the person once, goes to the settings only when they say so, and then looks', async () => {
     const of = lacking()
     const { card } = await of.call('open', { app: 'Notes' })
-    expect(JSON.stringify(card)).toContain('辅助功能')
+    expect(JSON.stringify(card)).toContain('系统与App保护覆盖')
     expect(of.paper.asked).toEqual([])
     const { text } = await of.call('open', { app: 'Notes' }, { answers: 'o1' })
     expect(text).toMatch(/^done Computer open/u)
@@ -343,7 +343,7 @@ describe('the permissions of the system', () => {
     const of = lacking()
     const { text } = await of.call('open', { app: 'Notes' }, { answers: 'o2' })
     expect(text).toBe(
-      'Computer open did not run: the system has not given omne Accessibility yet, and the person did not want to give it now. Do not ask again: take another way.',
+      'Computer open did not run: the system has not given omne System & App Protection Override (Accessibility before macOS 27) yet, and the person did not want to give it now. Do not ask again: take another way.',
     )
     expect(of.paper.asked).toEqual([])
   })
@@ -353,7 +353,7 @@ describe('the permissions of the system', () => {
     of.paper.personGives = false
     const { text } = await of.call('open', { app: 'Notes' }, { answers: 'o1' })
     expect(text).toBe(
-      'Computer open did not run: the system has not given omne Accessibility yet; the person went to give it and has not finished. First wait until they say it is done. Then send the same call again.',
+      'Computer open did not run: the system has not given omne System & App Protection Override (Accessibility before macOS 27) yet; the person went to give it and has not finished. First wait until they say it is done. Then send the same call again.',
     )
   })
 
@@ -361,7 +361,7 @@ describe('the permissions of the system', () => {
     const { text, card } = await lacking().call('open', { app: 'Notes' }, { canAsk: false })
     expect(card).toBeNull()
     expect(text).toBe(
-      'Computer open did not run: the system has not given omne Accessibility yet, and nobody can be asked for it here. Nothing in this call changes that: take another way, or tell the person.',
+      'Computer open did not run: the system has not given omne System & App Protection Override (Accessibility before macOS 27) yet, and nobody can be asked for it here. Nothing in this call changes that: take another way, or tell the person.',
     )
   })
 })

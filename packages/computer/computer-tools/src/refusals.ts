@@ -12,7 +12,7 @@ import { externalData } from '@omne-harness/tool-definitions/authoring'
 import { quote } from './act-report.ts'
 
 const PERMISSION_WORDS: Readonly<Record<Permission, string>> = {
-  accessibility: 'Accessibility',
+  accessibility: 'System & App Protection Override (Accessibility before macOS 27)',
   'screen-recording': 'Screen Recording',
 }
 

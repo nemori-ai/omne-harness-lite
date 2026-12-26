@@ -280,7 +280,7 @@ async function pictured(
 const OPEN_SETTINGS = 'o1'
 const LATER = 'o2'
 const PERMISSION_LABELS: Readonly<Record<Permission, string>> = {
-  accessibility: '辅助功能',
+  accessibility: '系统与App保护覆盖（macOS 26 及以前叫「辅助功能」）',
   'screen-recording': '录屏与系统录音',
 }
 

@@ -81,7 +81,7 @@ const LINES: Readonly<Record<Case, readonly [Refusal, string]>> = {
   ],
   'needs-permission': [
     { why: 'needs-permission', missing: ['accessibility', 'screen-recording'] },
-    'did not run: the system has not given omne Accessibility and Screen Recording yet. First ask the person to give it in System Settings, under Privacy & Security. Then send the same call again.',
+    'did not run: the system has not given omne System & App Protection Override (Accessibility before macOS 27) and Screen Recording yet. First ask the person to give it in System Settings, under Privacy & Security. Then send the same call again.',
   ],
   'app-withheld': [
     { why: 'app-withheld' },
