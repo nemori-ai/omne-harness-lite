@@ -272,6 +272,48 @@ it.each<readonly [string, string, string | Uint8Array, string]>([
   },
 )
 
+it('typed in at one place and grown too large, it is not read whole for another place, which has it once the first is closed', async () => {
+  const w = await world({ maxBytes: 40 })
+  const living = await LivingFile.of('结算.log', 'one\n')
+  const place = (name: string) => (
+    <section aria-label={name}>{w.viewer.draw({ source: watched })}</section>
+  )
+  let whole = 0
+  const own = living.source()
+  const watched = {
+    ...own,
+    read: (range?: Parameters<typeof own.read>[0]) => {
+      if (range === undefined) whole += 1
+      return own.read(range)
+    },
+  }
+  const view = render(place('这一处'))
+  await text()
+  await type(document, 'mine\n')
+  await act(() => living.write(GROWN, 'agent'))
+  whole = 0
+  view.rerender(
+    <>
+      {place('这一处')}
+      {place('另一处')}
+    </>,
+  )
+  const other = () => screen.getByRole('region', { name: '另一处' })
+  await waitFor(() =>
+    expect(other().textContent).toContain('正在另一处改着。文件现在有 41 B，太大，没有在这里打开'),
+  )
+  expect(whole).toBe(0)
+  expect(other().querySelector('.omne-media-code')).toBeNull()
+  view.rerender(
+    <>
+      {null}
+      {place('另一处')}
+    </>,
+  )
+  await waitFor(() => expect(other().querySelector('.omne-media-code')).not.toBeNull())
+  expect(whole).toBe(0)
+})
+
 it('the way to keep the original is back once a view that saved by itself is left or taken away', async () => {
   const w = await world()
   const saving = drawing('', {

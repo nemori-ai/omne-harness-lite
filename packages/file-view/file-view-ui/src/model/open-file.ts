@@ -21,6 +21,7 @@ import {
   type SourceNews,
 } from '@omne-harness/file-view-contract'
 import type { DraftShelf } from './draft-shelf.ts'
+import { tooLargeNow } from './way-words.ts'
 import { readVersion, type WholeFile } from './whole-file.ts'
 
 export type Surface = Readonly<{
@@ -85,6 +86,7 @@ export class OpenFile {
   #leaveShelf: () => void = () => undefined
   #isWanted = false
   #isReading = false
+  #isShutOut = false
   #hasNews = false
   #hasDraftNews = false
   #lastLook = 0
@@ -241,6 +243,10 @@ export class OpenFile {
   readonly #followHolder = (): void => {
     const { source, content } = this.#shown
     this.#hasDraftNews = true
+    if (this.#isShutOut && !this.#shelf.isElsewhere(source.identity, this)) {
+      this.#isShutOut = false
+      if (this.#isWanted) void this.#open()
+    }
     if (content.kind !== 'open') return
     const { other } = content
     const left = this.#shelf.leftBehind(source.identity)
@@ -304,7 +310,11 @@ export class OpenFile {
   ): Promise<DraftStep | Readonly<{ reason: string }>> {
     for (;;) {
       this.#hasNews = false
-      const { version } = source.facts()
+      const { version, bytes } = source.facts()
+      if (bytes > this.#maxBytes) {
+        this.#isShutOut = this.#shelf.isElsewhere(source.identity, this)
+        return { reason: `${this.#isShutOut ? '正在另一处改着。' : ''}${tooLargeNow(bytes)}` }
+      }
       const answer = await wholeOf(source, version)
       if (answer.kind === 'read')
         return { state: openedFile(versionRead(answer.bytes, version), true), todo: [] }

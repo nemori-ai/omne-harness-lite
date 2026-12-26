@@ -75,20 +75,28 @@ function useEditor(
   useEffect(() => {
     let live = true
     let opened: CodeEditor | undefined
+    const without = (): void => {
+      if (live) miss(true)
+    }
     void import('./code-editor.ts').then(
       ({ openCode }) =>
         latest.current.plain.whenSettled(() => {
-          if (!live || place.current === null) return
+          const { current: at } = place
+          if (!live || at === null) return
           const now = latest.current
           const person = now.plain.person()
-          const code = openCode(place.current, { ...now.code, text: drawnNow(file) }, now.hands)
+          let code: CodeEditor
+          try {
+            code = openCode(at, { ...now.code, text: drawnNow(file) }, now.hands)
+          } catch {
+            at.replaceChildren()
+            return without()
+          }
           opened = code
           flushSync(() => setEditor(code))
           code.settle(person)
         }),
-      () => {
-        if (live) miss(true)
-      },
+      without,
     )
     return () => {
       live = false
