@@ -1,4 +1,5 @@
 import type {
+  AskedIsolation,
   Dispatch,
   DispatchEvent,
   DispatchId,
@@ -36,15 +37,18 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     call: `call-${number}`,
     mode: 'delegate',
     agent: 'helper',
+    name: null,
     instruction: `work ${number}`,
     expectation: null,
     shape: null,
     context: null,
     place: null,
+    isolation: null,
     session: `conformance-child-${number}` as SessionRef,
     state: 'accepted',
     report: null,
     failure: null,
+    landing: null,
     stop: null,
     delivery: null,
     notice: null,
@@ -75,8 +79,14 @@ function read<T>(answer: StoreRead<T>, what: string): T {
 
 const ids = (rows: readonly Dispatch[]) => rows.map(row => row.id)
 
-async function accept(store: DispatchStore, dispatch: Dispatch, maxOpen = 8, tenant = T1) {
-  return committed(await store.accept(tenant, { dispatch, maxOpen }), 'accept')
+async function accept(
+  store: DispatchStore,
+  dispatch: Dispatch,
+  maxOpen = 8,
+  tenant = T1,
+  asked: AskedIsolation = 'shared',
+) {
+  return committed(await store.accept(tenant, { dispatch, asked, maxOpen }), 'accept')
 }
 
 async function apply(store: DispatchStore, id: DispatchId, event: DispatchEvent, second = 30) {
@@ -93,7 +103,71 @@ async function reported(store: DispatchStore, number: number): Promise<Dispatch>
   return result.dispatch
 }
 
+const IN_COPIES: Partial<Dispatch> = {
+  name: '运费',
+  place: 'shop',
+  isolation: {
+    roots: [
+      {
+        at: 'main',
+        name: 'shop',
+        workspace: 'wsp_1',
+        instance: 'wsi_1',
+        directory: '/src/shop',
+        writable: true,
+      },
+    ],
+    without: [],
+    notes: [],
+    copies: { kind: 'unlaid' },
+    kept: null,
+  },
+}
+
 export const storeConformanceCases: readonly StoreConformanceCase[] = [
+  {
+    name: 'judges the name of work with what is open beside it in one commit',
+    async run(open) {
+      const store = await open()
+      const refusal = (reason: string) => ({ kind: 'refused', reason })
+      const own = (number: number, change: Partial<Dispatch> = {}) =>
+        accept(store, acceptedDispatch(number, { ...IN_COPIES, ...change }), 8, T1, 'own')
+      same((await own(1)).kind, 'accepted', 'the first of the name')
+      same((await own(1)).kind, 'recalled', 'the same again')
+      same(await own(2), refusal('name-taken'), 'another of the name')
+      same((await own(3, { name: '优惠券' })).kind, 'accepted', 'another name')
+      const named = acceptedDispatch(4, { name: '别的', place: 'shop' })
+      same(await accept(store, named, 8, T1, 'unsaid'), refusal('isolation-unsaid'), 'unsaid')
+      same((await accept(store, named)).kind, 'accepted', 'said to share')
+      await apply(store, acceptedDispatch(1).id, { kind: 'withdraw', by: 'dispatcher' })
+      same((await own(5)).kind, 'accepted', 'the name of one that ended')
+    },
+  },
+  {
+    name: 'keeps a dispatch among the unfinished until its copies are discarded',
+    async run(open) {
+      const store = await open()
+      const dispatch = acceptedDispatch(1, IN_COPIES)
+      await accept(store, dispatch, 8, T1, 'own')
+      await apply(store, dispatch.id, {
+        kind: 'session-failed',
+        cause: 'copies-not-laid',
+        detail: 'full',
+      })
+      await store.recordDelivery(T1, {
+        id: dispatch.id,
+        delivery: { kind: 'wait-closed' },
+        at: at(31),
+      })
+      const left = async () => read(await store.unfinished(T1), 'unfinished').length
+      same(await left(), 1, 'the copies are still to go')
+      const dropped = { id: dispatch.id, at: at(32) }
+      const gone = committed(await store.dropCopies(T1, dropped), 'drop')
+      same(gone?.isolation?.copies, { kind: 'dropped' }, 'the copies')
+      same(await left(), 0, 'nothing is left to do')
+      same(committed(await store.dropCopies(T1, dropped), 'again')?.changedAt, at(32), 'once')
+    },
+  },
   {
     name: 'registers a dispatch once, recalls the same request and refuses another under its identity',
     async run(open) {
@@ -157,7 +231,11 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       const store = await open()
       await accept(store, acceptedDispatch(1), 2)
       await accept(store, acceptedDispatch(2), 2)
-      same(await accept(store, acceptedDispatch(3), 2), { kind: 'too-many-open' }, 'the third')
+      same(
+        await accept(store, acceptedDispatch(3), 2),
+        { kind: 'refused', reason: 'too-many-open' },
+        'the third',
+      )
       same(read(await store.dispatch(T1, acceptedDispatch(3).id), 'read'), null, 'not registered')
       same(read(await store.openOf(T1, lineNamed(PARENT)), 'openOf'), 2, 'two open')
       same((await accept(store, acceptedDispatch(1), 2)).kind, 'recalled', 'a recall at the limit')
@@ -283,18 +361,33 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       await accept(store, dispatch)
       await apply(store, dispatch.id, { kind: 'session-created' })
       const before = committed(
-        await store.confirmStop(T1, { id: dispatch.id, at: at(50), nodes: NO_NODES }),
+        await store.confirmStop(T1, {
+          id: dispatch.id,
+          at: at(50),
+          nodes: NO_NODES,
+          landing: null,
+        }),
         'stop',
       )
       same(before?.stop, null, 'no stop was asked for')
       await apply(store, dispatch.id, { kind: 'withdraw', by: 'dispatcher' })
       const confirmed = committed(
-        await store.confirmStop(T1, { id: dispatch.id, at: at(51), nodes: NO_NODES }),
+        await store.confirmStop(T1, {
+          id: dispatch.id,
+          at: at(51),
+          nodes: NO_NODES,
+          landing: null,
+        }),
         'stop',
       )
       same([confirmed?.stop, confirmed?.changedAt], ['confirmed', at(51)], 'confirmed')
       const again = committed(
-        await store.confirmStop(T1, { id: dispatch.id, at: at(52), nodes: NO_NODES }),
+        await store.confirmStop(T1, {
+          id: dispatch.id,
+          at: at(52),
+          nodes: NO_NODES,
+          landing: null,
+        }),
         'stop',
       )
       same(again?.changedAt, at(51), 'confirmed once')
@@ -302,6 +395,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         id: acceptedDispatch(9).id,
         at: at(53),
         nodes: NO_NODES,
+        landing: null,
       })
       same(committed(none, 'stop'), null, 'no row')
     },
@@ -320,7 +414,10 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
         [{ by: 'call-stopped', nodes: null }, null],
         'asked',
       )
-      committed(await store.confirmStop(T1, { id: dispatch.id, at: at(60), nodes: ENDED }), 'stop')
+      committed(
+        await store.confirmStop(T1, { id: dispatch.id, at: at(60), nodes: ENDED, landing: null }),
+        'stop',
+      )
       const stopped = read(await store.dispatch(T1, dispatch.id), 'read')
       same(
         [stopped?.stop, stopped?.interrupted, stopped?.delivery],
@@ -368,7 +465,11 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       for (const dispatch of [first, second, other]) await accept(store, dispatch)
       same(read(await store.openOf(T1, line), 'openOf'), 2, 'the count of the line')
       const third = acceptedDispatch(4, { dispatcher: next, line })
-      same(await accept(store, third, 2), { kind: 'too-many-open' }, 'the limit of the line')
+      same(
+        await accept(store, third, 2),
+        { kind: 'refused', reason: 'too-many-open' },
+        'the limit of the line',
+      )
       await apply(store, first.id, { kind: 'withdraw', by: 'dispatcher' })
       const list = async (query: Parameters<DispatchStore['list']>[1]) =>
         ids(read(await store.list(T1, query), 'list'))
@@ -430,7 +531,7 @@ export const storeConformanceCases: readonly StoreConformanceCase[] = [
       })
       const unfinished = async () => ids(read(await store.unfinished(T1), 'unfinished'))
       same(await unfinished(), [accepted.id, pending.id, stopping.id, owing.id], 'four unfinished')
-      await store.confirmStop(T1, { id: stopping.id, at: at(43), nodes: NO_NODES })
+      await store.confirmStop(T1, { id: stopping.id, at: at(43), nodes: NO_NODES, landing: null })
       same(await unfinished(), [accepted.id, pending.id, owing.id], 'the stop is finished')
       await store.recordNotice(T1, { id: owing.id, notice: 'taken', at: at(44) })
       same(await unfinished(), [accepted.id, pending.id], 'the told event is finished')

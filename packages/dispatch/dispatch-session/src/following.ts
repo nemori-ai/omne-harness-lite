@@ -12,7 +12,6 @@ import type {
   RunId,
   RunState,
   SessionId,
-  WorkStands,
 } from '@omne-harness/session-contract'
 import type { SessionCalls } from './ports.ts'
 import {
@@ -28,8 +27,6 @@ import { UNAVAILABLE, called, read, sessionId } from './support.ts'
 
 const FAILED: InputFate = Object.freeze({ kind: 'failed', detail: 'the run failed' })
 const CANCELLED: InputFate = Object.freeze({ kind: 'cancelled', detail: 'the run was cancelled' })
-
-const GOES_ON: ReadonlySet<WorkStands> = new Set(['running', 'waiting'])
 
 type Start = 'absent' | 'unknown' | Readonly<{ legal: LegalTenant; fate: SessionInputFate }>
 
@@ -136,8 +133,11 @@ export function createFollowing(
     const at = await calls.lines.standing({ tenant: legal, session }).catch(() => UNAVAILABLE)
     if (at.kind === 'none') return read({ kind: 'absent' })
     if (at.kind === 'unavailable') return UNAVAILABLE
-    if (at.kind === 'on-the-way' || GOES_ON.has(at.stands)) return read({ kind: 'running' })
-    return came()
+    if (at.kind === 'on-the-way' || at.stands === 'running') return read({ kind: 'running' })
+    if (at.stands !== 'waiting') return came()
+    const { run } = at.work
+    const isOver = run.kind === 'terminal' && run.terminal.outcome === 'completed'
+    return read({ kind: isOver ? 'between' : 'running' })
   }
 
   /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
@@ -172,7 +172,6 @@ export function createFollowing(
     if (fate.terminal === 'active') return read({ kind: 'running' })
     if (fate.terminal === 'cancelled') return read(CANCELLED)
     if (fate.terminal === 'failed') return failedOr(await latestEnd(legal, session), FAILED)
-    // The work can go on past its first run.
     return onceAtRest(legal, session, () => byLatestEnd(legal, session, false))
   }
 
@@ -184,6 +183,17 @@ export function createFollowing(
     )
     if (nodes.kind !== 'read') return UNKNOWN
     return nodes.value === null ? REQUESTED : { kind: 'stopped' as const, nodes: nodes.value }
+  }
+
+  const laterRun = async (
+    legal: LegalTenant,
+    session: SessionId,
+  ): Promise<RunId | null | undefined> => {
+    const at = await calls.lines.standing({ tenant: legal, session }).catch(() => UNAVAILABLE)
+    if (at.kind === 'none') return null
+    if (at.kind !== 'work') return undefined
+    const { run } = at.work
+    return run.kind === 'active' ? run.run : null
   }
 
   return {
@@ -224,16 +234,17 @@ export function createFollowing(
       if (found.value === null) return STOPPED
       const stands = found.value
       if (stands.at === 'waiting') return REQUESTED
-      if (stands.at === 'over') {
-        const { run } = stands
-        return workflow && run !== null ? settled(legal, to, run) : STOPPED
-      }
+      if (stands.at === 'over' && workflow)
+        return stands.run === null ? STOPPED : settled(legal, to, stands.run)
+      const run = stands.at === 'over' ? await laterRun(legal, to) : stands.run
+      if (run === undefined) return UNKNOWN
+      if (run === null) return STOPPED
       const cancelled = await called(() =>
         calls.cancelRun({
           tenant: legal,
           session: to,
-          operation: cancelOperationOf(legal, to),
-          run: stands.run,
+          operation: cancelOperationOf(legal, to, stands.at === 'over' ? run : null),
+          run,
         }),
       )
       return cancelled !== 'unknown' && 'ok' in cancelled ? REQUESTED : UNKNOWN

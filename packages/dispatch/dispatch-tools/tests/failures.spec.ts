@@ -25,6 +25,10 @@ const ARGS = {
     command: 'dispatch',
     params: { mode: 'delegate', agent: 'helper', instruction: 'w', effort: 'xhigh' },
   },
+  nameAlone: {
+    command: 'dispatch',
+    params: { mode: 'delegate', agent: 'helper', instruction: 'w', name: '运费' },
+  },
   shaped: {
     command: 'dispatch',
     params: { mode: 'delegate', agent: 'helper', instruction: 'w', shape: { type: 'string' } },
@@ -237,6 +241,36 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'archived',
     undefined,
     'Agents message did not run: that session is archived and takes no message. Sending it again will not help.',
+  ],
+  [
+    'nameAlone',
+    'name-taken',
+    undefined,
+    'Agents dispatch did not run: one thing to correct. name: another of your works in a copy has it and is still open; name what this one does; you gave "运费".',
+  ],
+  [
+    'nameAlone',
+    'isolation-unsaid',
+    undefined,
+    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, to change files in a copy of its own; false, to only read, or to change the same files as they do.',
+  ],
+  [
+    'dispatch',
+    'copies-not-laid',
+    'no room left',
+    'Agents dispatch did not run: its copy could not be laid, and nothing was started: no room left. Sending it again will not help. Instead: dispatch the works one at a time, without isolated.',
+  ],
+  [
+    'dispatch',
+    'asks-a-person',
+    'Running the check of the project (pnpm test)',
+    'Agents dispatch did not run: nobody attends that session, and it would have to ask a person: Running the check of the project (pnpm test). First do that once in this session, and when the person allows it for the session, dispatch again; or dispatch the works one at a time without isolated. Then send the same call again.',
+  ],
+  [
+    'dispatch',
+    'nothing-to-copy',
+    'this session has no workspace it may write',
+    'Agents dispatch did not run: this session has no workspace it may write. Sending it again will not help. Instead: leave isolated out.',
   ],
   [
     'message',

@@ -1,3 +1,4 @@
+import type { Isolation, LaidRoot, Landing } from './copies.ts'
 import { reportMisfit } from './shape.ts'
 import type {
   Dispatch,
@@ -12,14 +13,21 @@ import type {
 
 /** What happens to a dispatch: one event is one row of the table in the specification. */
 export type DispatchEvent =
+  | Readonly<{ kind: 'copies-laid'; roots: readonly LaidRoot[]; place: string }>
   | Readonly<{ kind: 'session-created' }>
-  | Readonly<{ kind: 'session-failed'; detail: string }>
+  | Readonly<{
+      kind: 'session-failed'
+      cause?: Extract<DispatchFailure['cause'], 'copies-not-laid'>
+      detail: string
+    }>
   | Readonly<{ kind: 'report'; text: string }>
-  | Readonly<{ kind: 'run-ended'; reply: string }>
-  | Readonly<{ kind: 'run-failed'; detail: string }>
-  | Readonly<{ kind: 'run-cancelled'; detail: string }>
+  | WorkEnded
   | Readonly<{ kind: 'withdraw'; by: Extract<Interrupter, 'dispatcher' | 'call-stopped'> }>
   | Readonly<{ kind: 'dispatcher-archived' }>
+export type WorkEnded =
+  | Readonly<{ kind: 'run-ended'; reply: string; landing?: Landing }>
+  | Readonly<{ kind: 'run-failed'; detail: string; landing?: Landing }>
+  | Readonly<{ kind: 'run-cancelled'; detail: string; landing?: Landing }>
 export type DispatchEventKind = DispatchEvent['kind']
 
 export type TransitionRefusal =
@@ -56,7 +64,18 @@ const to = (
   dispatch: Dispatch,
   at: Instant,
   change: Partial<
-    Pick<Dispatch, 'state' | 'report' | 'failure' | 'stop' | 'delivery' | 'notice' | 'interrupted'>
+    Pick<
+      Dispatch,
+      | 'state'
+      | 'report'
+      | 'failure'
+      | 'stop'
+      | 'delivery'
+      | 'notice'
+      | 'interrupted'
+      | 'isolation'
+      | 'landing'
+    >
   >,
 ): Transition => ({
   kind: 'changed',
@@ -65,19 +84,50 @@ const to = (
 
 const PENDING = Object.freeze({ kind: 'pending' as const })
 
-const reported = (dispatch: Dispatch, at: Instant, report: Report): Transition =>
-  to(dispatch, at, { state: 'reported', report, delivery: PENDING, notice: 'pending' })
+type Ended = Readonly<{ landing?: Landing }>
+const landingOf = ({ landing }: Ended) => (landing === undefined ? {} : { landing })
 
-const failed = (dispatch: Dispatch, at: Instant, failure: DispatchFailure): Transition =>
-  to(dispatch, at, { state: 'failed', failure, delivery: PENDING, notice: 'pending' })
+const reported = (dispatch: Dispatch, at: Instant, report: Report, ended: Ended = {}): Transition =>
+  to(dispatch, at, {
+    state: 'reported',
+    report,
+    ...landingOf(ended),
+    delivery: PENDING,
+    notice: 'pending',
+  })
+
+const failed = (
+  dispatch: Dispatch,
+  at: Instant,
+  failure: DispatchFailure,
+  ended: Ended = {},
+): Transition =>
+  to(dispatch, at, {
+    state: 'failed',
+    failure,
+    ...landingOf(ended),
+    delivery: PENDING,
+    notice: 'pending',
+  })
+
+const dropped = ({ isolation }: Dispatch) =>
+  isolation === null
+    ? {}
+    : { isolation: { ...isolation, copies: { kind: 'dropping' } } satisfies Isolation }
 
 const NO_NODES: InterruptedNodes = Object.freeze({ done: [], stopped: [] })
 
 /** A workflow's outcome stands when its run has settled: at once when none was started, else when the stop is confirmed. */
 const withdrawn = (dispatch: Dispatch, at: Instant, stop: Stop, by: Interrupter): Transition => {
-  if (dispatch.mode !== 'workflow')
-    return to(dispatch, at, { state: 'withdrawn', stop, delivery: PENDING })
   const settled = stop === 'not-needed'
+  if (dispatch.mode !== 'workflow')
+    return to(dispatch, at, {
+      state: 'withdrawn',
+      stop,
+      ...(settled ? dropped(dispatch) : {}),
+      // What came into the source is told with the outcome, so it waits for what is being written.
+      delivery: dispatch.isolation === null || settled ? PENDING : null,
+    })
   const interrupted = { by, nodes: settled ? NO_NODES : null }
   return to(dispatch, at, {
     state: 'withdrawn',
@@ -95,6 +145,20 @@ const unchanged = (): Transition => UNCHANGED
 const recalled = (): Transition => RECALLED
 const unreachable = (): Transition => UNREACHABLE
 
+const copiesLaid: Row<'copies-laid'> = {
+  accepted: (dispatch, { roots, place }, at) => {
+    const { isolation } = dispatch
+    if (isolation === null) return UNREACHABLE
+    if (isolation.copies.kind === 'laid') return RECALLED
+    return to(dispatch, at, { isolation: { ...isolation, copies: { kind: 'laid', roots, place } } })
+  },
+  started: recalled,
+  reported: unreachable,
+  failed: unchanged,
+  withdrawn: unchanged,
+  'handed-off': unreachable,
+}
+
 const sessionCreated: Row<'session-created'> = {
   accepted: (dispatch, _event, at) =>
     dispatch.mode === 'handoff'
@@ -109,8 +173,14 @@ const sessionCreated: Row<'session-created'> = {
 }
 
 const sessionFailed: Row<'session-failed'> = {
-  accepted: (dispatch, event, at) =>
-    failed(dispatch, at, { cause: 'session-not-created', detail: event.detail }),
+  accepted: (dispatch, { cause = 'session-not-created' as const, detail }, at) =>
+    to(dispatch, at, {
+      state: 'failed',
+      failure: { cause, detail },
+      ...dropped(dispatch),
+      delivery: PENDING,
+      notice: cause === 'copies-not-laid' ? null : 'pending',
+    }),
   started: unreachable,
   reported: unreachable,
   failed: recalled,
@@ -121,10 +191,12 @@ const sessionFailed: Row<'session-failed'> = {
 const report: Row<'report'> = {
   accepted: () => refused('not-started'),
   started: (dispatch, event, at) => {
+    const { isolation } = dispatch
     const misfit = misfitOf(dispatch, event.text)
-    return misfit === null
-      ? reported(dispatch, at, { text: event.text, origin: 'report' })
-      : refused('unfit', misfit)
+    if (misfit !== null) return refused('unfit', misfit)
+    if (isolation === null) return reported(dispatch, at, { text: event.text, origin: 'report' })
+    if (isolation.kept === event.text) return RECALLED
+    return to(dispatch, at, { isolation: { ...isolation, kept: event.text } })
   },
   reported: (dispatch, event) =>
     dispatch.report?.text === event.text ? RECALLED : refused('already-reported'),
@@ -136,10 +208,12 @@ const report: Row<'report'> = {
 const runEnded: Row<'run-ended'> = {
   accepted: unreachable,
   started: (dispatch, event, at) => {
+    const kept = dispatch.isolation?.kept ?? null
+    if (kept !== null) return reported(dispatch, at, { text: kept, origin: 'report' }, event)
     const misfit = misfitOf(dispatch, event.reply)
     return misfit === null
-      ? reported(dispatch, at, { text: event.reply, origin: 'final-reply' })
-      : failed(dispatch, at, { cause: 'report-unfit', detail: misfit.slice(0, 2000) })
+      ? reported(dispatch, at, { text: event.reply, origin: 'final-reply' }, event)
+      : failed(dispatch, at, { cause: 'report-unfit', detail: misfit.slice(0, 2000) }, event)
   },
   reported: unchanged,
   failed: unchanged,
@@ -150,7 +224,7 @@ const runEnded: Row<'run-ended'> = {
 const runFailed: Row<'run-failed'> = {
   accepted: unreachable,
   started: (dispatch, event, at) =>
-    failed(dispatch, at, { cause: 'run-failed', detail: event.detail }),
+    failed(dispatch, at, { cause: 'run-failed', detail: event.detail }, event),
   reported: unchanged,
   failed: unchanged,
   withdrawn: unchanged,
@@ -162,7 +236,7 @@ const runCancelled: Row<'run-cancelled'> = {
   started: (dispatch, event, at) =>
     dispatch.mode === 'workflow'
       ? withdrawn(dispatch, at, 'requested', 'carrier')
-      : failed(dispatch, at, { cause: 'run-cancelled', detail: event.detail }),
+      : failed(dispatch, at, { cause: 'run-cancelled', detail: event.detail }, event),
   reported: unchanged,
   failed: unchanged,
   withdrawn: unchanged,
@@ -188,6 +262,7 @@ const dispatcherArchived: Row<'dispatcher-archived'> = {
 }
 
 const TABLE: Readonly<Record<DispatchEventKind, Readonly<Record<DispatchState, Cell>>>> = {
+  'copies-laid': copiesLaid,
   'session-created': sessionCreated,
   'session-failed': sessionFailed,
   report,
@@ -198,17 +273,28 @@ const TABLE: Readonly<Record<DispatchEventKind, Readonly<Record<DispatchState, C
   'dispatcher-archived': dispatcherArchived,
 }
 
-/** The stop that was asked for is confirmed, once. An interrupted workflow's outcome stands from here, with the nodes its run ended on, and is due. */
+/** The stop that was asked for is confirmed, once. The outcome of an interrupted workflow stands from here, with the nodes its run ended on, and so does that of work in copies, with what had come into the source. */
 export function stopConfirmed(
   dispatch: Dispatch,
   nodes: InterruptedNodes,
   at: Instant,
+  landing: Landing | null = null,
 ): Dispatch | null {
   if (dispatch.stop !== 'requested') return null
-  const { interrupted } = dispatch
-  const outcome =
-    interrupted === null ? {} : { interrupted: { ...interrupted, nodes }, delivery: PENDING }
+  const { interrupted, isolation } = dispatch
+  const outcome = {
+    ...(interrupted === null ? {} : { interrupted: { ...interrupted, nodes } }),
+    ...(isolation === null ? {} : { landing }),
+    ...(dispatch.delivery === null ? { delivery: PENDING } : {}),
+  }
   return Object.freeze({ ...dispatch, stop: 'confirmed' as const, ...outcome, changedAt: at })
+}
+
+export function copiesDropped(dispatch: Dispatch, at: Instant): Dispatch | null {
+  const { isolation } = dispatch
+  if (isolation?.copies.kind !== 'dropping') return null
+  const copies = { kind: 'dropped' } as const
+  return Object.freeze({ ...dispatch, isolation: { ...isolation, copies }, changedAt: at })
 }
 
 /** One cell of the table: what this event does to a dispatch in the state it is in. Total. */

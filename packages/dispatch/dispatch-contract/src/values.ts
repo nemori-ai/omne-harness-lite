@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isolationSchema, landingSchema } from './copies.ts'
 import { reportShapeSchema } from './shape.ts'
 
 export const TEXT_CEILING = 200_000
@@ -43,6 +44,14 @@ export type DispatchState = z.infer<typeof stateSchema>
 
 const text = z.string().min(1).max(TEXT_CEILING)
 
+export const SHORT_NAME_CEILING = 12
+export const shortNameSchema = z
+  .string()
+  .regex(/^\S(?:.*\S)?$/u, 'one line, with no space around it')
+  .refine(name => [...name].length <= SHORT_NAME_CEILING, {
+    message: `at most ${String(SHORT_NAME_CEILING)} characters`,
+  })
+
 /** The one report of a dispatch: what the dispatched agent handed back, or its final reply. */
 export const reportSchema = z
   .strictObject({ text, origin: z.enum(['report', 'final-reply']) })
@@ -51,7 +60,13 @@ export type Report = z.infer<typeof reportSchema>
 
 export const failureSchema = z
   .strictObject({
-    cause: z.enum(['session-not-created', 'run-failed', 'run-cancelled', 'report-unfit']),
+    cause: z.enum([
+      'session-not-created',
+      'copies-not-laid',
+      'run-failed',
+      'run-cancelled',
+      'report-unfit',
+    ]),
     detail: z.string().max(2000),
   })
   .readonly()
@@ -152,16 +167,19 @@ export const dispatchSchema = z
     call: z.string().min(1).max(400),
     mode: modeSchema,
     agent: z.string().min(1).max(200),
+    name: shortNameSchema.nullable().default(null),
     instruction: text,
     expectation: z.string().max(4000).nullable(),
     shape: reportShapeSchema.nullable().default(null),
     /** The moment of the dispatcher's conversation a spawn copies, as the owner of the copy names it. */
     context: z.string().min(1).max(400).nullable(),
     place: text.nullable().default(null),
+    isolation: isolationSchema.nullable().default(null),
     session: sessionRefSchema,
     state: stateSchema,
     report: reportSchema.nullable(),
     failure: failureSchema.nullable(),
+    landing: landingSchema.nullable().default(null),
     stop: stopSchema.nullable(),
     delivery: deliverySchema.nullable(),
     notice: noticeSchema.nullable().default(null),

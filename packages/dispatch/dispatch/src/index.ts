@@ -1,6 +1,7 @@
 export * from './ports.ts'
 export * from './session-port.ts'
 export * from './wait-port.ts'
+export * from './copies-port.ts'
 export * from './txn.ts'
 export * from './store.ts'
 export * from './transactions.ts'

@@ -17,6 +17,7 @@ import {
   acceptDispatch,
   applyEvent,
   confirmStop,
+  dropCopies,
   recordDelivery,
   recordNotice,
 } from '../transactions.ts'
@@ -30,7 +31,7 @@ export function memoryTxn(rows: TenantDispatches): DispatchTxn {
   return {
     dispatch: id => rows.get(id) ?? null,
     ofSession: session => all().find(row => row.session === session) ?? null,
-    openOf: line => all().filter(row => row.line === line && isOpen(row)).length,
+    openOf: line => all().filter(row => row.line === line && isOpen(row)),
     insert: dispatch => void rows.set(dispatch.id, dispatch),
     replace: dispatch => void rows.set(dispatch.id, dispatch),
   }
@@ -100,9 +101,10 @@ export function createMemoryDispatchStore(): MemoryDispatchStore {
     recordDelivery: (tenant, command) => commit(tenant, txn => recordDelivery(txn, command)),
     recordNotice: (tenant, command) => commit(tenant, txn => recordNotice(txn, command)),
     confirmStop: (tenant, command) => commit(tenant, txn => confirmStop(txn, command)),
+    dropCopies: (tenant, command) => commit(tenant, txn => dropCopies(txn, command)),
     dispatch: (tenant, id: DispatchId) => read(tenant, txn => txn.dispatch(id)),
     ofSession: (tenant, session: SessionRef) => read(tenant, txn => txn.ofSession(session)),
-    openOf: (tenant, line: LineRef) => read(tenant, txn => txn.openOf(line)),
+    openOf: (tenant, line: LineRef) => read(tenant, txn => txn.openOf(line).length),
     list: (tenant, query) =>
       read(tenant, (_txn, rows) => rows.filter(row => matches(row, query)).sort(byTime)),
     unfinished: tenant => read(tenant, (_txn, rows) => rows.filter(isUnfinished).sort(byTime)),

@@ -80,7 +80,6 @@ export type FakeSessions = DispatchSessions &
     cancelled: readonly SessionRef[]
     /** The next creation answers this instead of creating. `unknown-created` creates and answers unknown. */
     createNext(answer: 'failed' | 'unknown' | 'unknown-created'): void
-    /** Creations asked from now on answer only once this is called; it says how many were asked. */
     holdCreations(): () => number
     /** The next send answers this; `unknown-sent` also puts the input in the session. `readable(false, only)` fails one kind of read. */
     sendNext(answer: 'unknown' | 'unknown-sent' | 'refused'): void

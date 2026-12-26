@@ -1,36 +1,45 @@
 import {
+  copiesDropped,
   dispatchLoopKey,
+  namingRefusal,
   stopConfirmed,
   transition,
+  type AskedIsolation,
   type Delivery,
   type Dispatch,
   type DispatchEvent,
   type DispatchId,
   type Instant,
   type InterruptedNodes,
+  type Landing,
   type Notice,
   type SessionRef,
   type TransitionRefusal,
 } from '@omne-harness/dispatch-contract'
 import type { DispatchTxn } from './txn.ts'
 
-export type AcceptCommand = Readonly<{ dispatch: Dispatch; maxOpen: number }>
+export type AcceptCommand = Readonly<{
+  dispatch: Dispatch
+  asked: AskedIsolation
+  maxOpen: number
+}>
 
 export type AcceptResult =
   | Readonly<{ kind: 'accepted'; dispatch: Dispatch }>
   | Readonly<{ kind: 'recalled'; dispatch: Dispatch }>
   | Readonly<{ kind: 'conflict' }>
-  | Readonly<{ kind: 'too-many-open' }>
+  | Readonly<{ kind: 'refused'; reason: 'too-many-open' | 'name-taken' | 'isolation-unsaid' }>
 
-const FIXED = ['dispatcher', 'call', 'mode', 'agent', 'instruction', 'expectation'] as const
+const FIXED = ['dispatcher', 'call', 'mode', 'agent', 'name', 'instruction', 'expectation'] as const
 
 /** What a request fixes, and of its loop the name or the graph. A second request under the same identity must fix the same. */
 const sameRequest = (known: Dispatch, asked: Dispatch): boolean =>
   FIXED.every(member => known[member] === asked[member]) &&
+  (known.isolation === null) === (asked.isolation === null) &&
   dispatchLoopKey(known.loop) === dispatchLoopKey(asked.loop) &&
   JSON.stringify(known.shape) === JSON.stringify(asked.shape)
 
-/** One transaction: the dispatch is registered once, and the count of open dispatches is judged with it. */
+/** One transaction: the dispatch is registered once, and what is open beside it is judged with it. */
 export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): AcceptResult {
   const { dispatch } = command
   const known = txn.dispatch(dispatch.id)
@@ -38,7 +47,10 @@ export function acceptDispatch(txn: DispatchTxn, command: AcceptCommand): Accept
     return sameRequest(known, dispatch)
       ? { kind: 'recalled', dispatch: known }
       : { kind: 'conflict' }
-  if (txn.openOf(dispatch.line) >= command.maxOpen) return { kind: 'too-many-open' }
+  const open = txn.openOf(dispatch.line)
+  if (open.length >= command.maxOpen) return { kind: 'refused', reason: 'too-many-open' }
+  const reason = namingRefusal(dispatch, command.asked, open)
+  if (reason !== null) return { kind: 'refused', reason }
   txn.insert(dispatch)
   return { kind: 'accepted', dispatch }
 }
@@ -113,12 +125,28 @@ export function recordNotice(txn: DispatchTxn, command: NoticeCommand): NoticeRe
   return { kind: 'recorded', dispatch: next }
 }
 
-export type StopCommand = Readonly<{ id: DispatchId; at: Instant; nodes: InterruptedNodes }>
+export type StopCommand = Readonly<{
+  id: DispatchId
+  at: Instant
+  nodes: InterruptedNodes
+  landing: Landing | null
+}>
 
 /** One transaction: the stop that was asked for is recorded as confirmed, once. */
 export function confirmStop(txn: DispatchTxn, command: StopCommand): Dispatch | null {
   const found = txn.dispatch(command.id)
-  const next = found === null ? null : stopConfirmed(found, command.nodes, command.at)
+  const next =
+    found === null ? null : stopConfirmed(found, command.nodes, command.at, command.landing)
+  if (next === null) return found
+  txn.replace(next)
+  return next
+}
+
+export type DropCommand = Readonly<{ id: DispatchId; at: Instant }>
+
+export function dropCopies(txn: DispatchTxn, { id, at }: DropCommand): Dispatch | null {
+  const found = txn.dispatch(id)
+  const next = found === null ? null : copiesDropped(found, at)
   if (next === null) return found
   txn.replace(next)
   return next

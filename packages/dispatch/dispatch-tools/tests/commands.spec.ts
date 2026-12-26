@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Dispatch } from '@omne-harness/dispatch-contract'
+import type { Dispatch, DispatchShown } from '@omne-harness/dispatch-contract'
 import { agentsExecutor, answerAgents } from '../src/author.ts'
 import { targetOf } from '../src/commands.ts'
 import { agentsOf, attachAgents, type BoundAgents } from '../src/port.ts'
@@ -175,6 +175,49 @@ describe('withdraw', () => {
       },
     })
     expect(w.made('withdraw')).toEqual([[CONTEXT, withdrawn.id]])
+  })
+})
+
+describe('a dispatch in copies of its own', () => {
+  const isolation = {
+    roots: [],
+    without: [],
+    notes: [],
+    copies: { kind: 'laid', roots: [], place: 'in the copy' },
+    kept: 'the freight is in',
+  } as const
+  const going = { ...reported, state: 'started', report: null, name: '运费', isolation } as const
+
+  it('is shown with its name, the report it keeps, and how its changes stand now', async () => {
+    const landed = { kind: 'landed', reason: null, parts: [] } as const
+    const said = async (now: DispatchShown['now']) => {
+      const w = world({
+        show: async () => done({ ...going, ...(now === undefined ? {} : { now }) }),
+      })
+      const params = { dispatch: going.id }
+      return valueOf(await ask(w, { command: 'show', params })).value
+    }
+    expect(await said(landed)).toMatchObject({
+      name: '运费',
+      kept: 'the freight is in',
+      changes: 'Its changes are in the source.',
+    })
+    expect(await said({ kind: 'landing' })).toMatchObject({
+      changes: 'They are being taken into the source now.',
+    })
+    expect(await said({ kind: 'unread' })).toMatchObject({
+      changes: 'How they stand to the source cannot be read now.',
+    })
+    expect(await said(undefined)).not.toHaveProperty('changes')
+  })
+
+  it('has its report only kept until the changes are in', async () => {
+    const w = world({ report: async () => done(going) })
+    const answer = await ask(w, { command: 'report', params: { text: 'the freight is in' } })
+    expect(valueOf(answer).value).toMatchObject({
+      state: 'started',
+      note: expect.stringContaining('It is handed back once your changes are in the source'),
+    })
   })
 })
 

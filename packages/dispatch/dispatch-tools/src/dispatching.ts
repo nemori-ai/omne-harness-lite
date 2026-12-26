@@ -49,6 +49,12 @@ const responseSchema = z.strictObject({
   interrupted: z
     .strictObject({ by: z.string(), done: z.array(z.string()), stopped: z.array(z.string()) })
     .nullable(),
+  copies: z
+    .strictObject({
+      changes: z.string().nullable(),
+      without: z.array(z.strictObject({ name: z.string(), reason: z.string() })),
+    })
+    .nullable(),
 }) satisfies z.ZodType<ReportWaitResponse>
 
 const STOPPED_BY: Readonly<Record<string, string>> = {
@@ -67,7 +73,10 @@ const interruptedText = (
 ): string =>
   `the workflow ${dispatch} was interrupted by ${STOPPED_BY[by] ?? by}. Nodes that finished: ${listed(done)}. Nodes stopped: ${listed(stopped)}. Its session ${session} still exists.`
 
-function unreportedText({ dispatch, session, state, failure }: Ended): string {
+const GO_ON =
+  'To have it go on from there, write to that session with Agents message: the session and the copy are the same, and its changes come in when it is done.'
+
+function unreportedText({ dispatch, session, state, failure, copies }: Ended): string {
   if (failure?.cause === 'session-not-created')
     return `the dispatch ${dispatch} never started, because its session could not be made: ${failure.detail}. Nothing of the work was done.`
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
@@ -75,7 +84,9 @@ function unreportedText({ dispatch, session, state, failure }: Ended): string {
     state === 'withdrawn'
       ? 'It was taken back: do not dispatch it again unless you are asked to.'
       : 'Read there what was done before you dispatch the work again.'
-  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists. ${next}`
+  const changes = copies?.changes ?? null
+  const kept = changes === null ? '' : `\n\n${changes}\n${GO_ON}`
+  return `the dispatch ${dispatch} ended without a report: ${end}. What it did until then stands, and its session ${session} still exists. ${next}${kept}`
 }
 
 const encoder = new TextEncoder()
@@ -97,6 +108,15 @@ function stateOf(checkpoint: Uint8Array): DispatchId | undefined {
   }
 }
 
+function copiesOf({ copies }: Ended) {
+  if (copies === null) return {}
+  const { changes, without } = copies
+  return {
+    ...(changes === null ? {} : { changes }),
+    ...(without.length === 0 ? {} : { without }),
+  }
+}
+
 /** The outcome of a dispatch as the result of the call that made it. A dispatch without a report fails the call. */
 function resultOf(command: CommandRef, outcome: Ended) {
   const { dispatch, session, state, report, interrupted } = outcome
@@ -110,6 +130,7 @@ function resultOf(command: CommandRef, outcome: Ended) {
       reportIs: ORIGINS[report.origin],
       ...(report.truncated ? { truncated: CUT } : {}),
       ...(outcome.shaped && !report.truncated ? { value: JSON.parse(report.text) as unknown } : {}),
+      ...copiesOf(outcome),
       expectation: outcome.expectation,
     })
   const end = interrupted === null ? unreportedText(outcome) : interruptedText(outcome, interrupted)
@@ -192,6 +213,7 @@ export const dispatchExecutor = dispatchingExecutor<Args>({
   closed: DISPATCH_CLOSED_RESULT,
   request({ params }, call) {
     const { mode, agent, instruction, expectation, loop, shape, model, effort } = params
+    const { name, isolated } = params
     return {
       mode,
       ...(agent === undefined ? {} : { agent }),
@@ -202,6 +224,8 @@ export const dispatchExecutor = dispatchingExecutor<Args>({
       ...(loop === undefined ? {} : { loop }),
       ...(model === undefined ? {} : { model }),
       ...(effort === undefined ? {} : { effort }),
+      ...(name === undefined ? {} : { name }),
+      ...(isolated === undefined ? {} : { isolated }),
     }
   },
 })
