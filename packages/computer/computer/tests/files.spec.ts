@@ -126,11 +126,9 @@ describe('opening a file', () => {
     expect(told(await open())).toBe('New')
   })
 
-  const [OLD, SPLASH, NEXT, NEW] = ['Old', 'Splash', 'Next', 'New'].map((title, at) => ({
-    id: String(at + 1),
-    title,
-    elements: [],
-  })) as [ScriptedWindow, ScriptedWindow, ScriptedWindow, ScriptedWindow]
+  const titled = (id: string, title: string): ScriptedWindow => ({ id, title, elements: [] })
+  const [OLD, SPLASH] = [titled('1', 'Old'), titled('2', 'Splash')]
+  const [NEXT, NEW] = [titled('3', 'Next'), titled('4', 'New')]
   const SAYS = { ...OLD, document: '/a/other.txt' }
   const SHOWS = { ...NEW, document: PLAN.path }
   it.each<
