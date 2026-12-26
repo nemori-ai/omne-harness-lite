@@ -208,8 +208,10 @@ async function dropSecondName({ source, target }: Ends, was: FileStats): Promise
   if (!(await isOneEntry(source, target))) await source.parent.remove(source.name)
 }
 
-/** Where the old name cannot be taken away the new one is, so that the file is in one place again. */
-async function dropOldName({ source, target }: Ends, was: FileStats): Promise<Failure | undefined> {
+async function dropOldNameElseNew(
+  { source, target }: Ends,
+  was: FileStats,
+): Promise<Failure | undefined> {
   try {
     await source.parent.remove(source.name)
     return undefined
@@ -241,7 +243,7 @@ async function giveName(
     return failed(requestId, changeFailure(error, isRename ? renameCodes : undefined))
   }
   try {
-    const kept = isSourceLeft ? await dropOldName(ends, was) : undefined
+    const kept = isSourceLeft ? await dropOldNameElseNew(ends, was) : undefined
     if (kept !== undefined) return failed(requestId, kept)
     if (!isSourceLeft && was.nlink > 1n) await dropSecondName(ends, was)
     await target.parent.sync()

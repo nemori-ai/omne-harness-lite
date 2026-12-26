@@ -503,6 +503,27 @@ describe('a file that changes and no record tells of it', () => {
     expect(asked).toEqual([false, false, true, true, true, false])
   })
 
+  it('makes it wait once more for another file', async () => {
+    const w = await working([SHOP, DOCS])
+    let changing: AttachedInstance = SHOP
+    let made = 0
+    const { bringIn } = createOthersChanged(
+      portsOf(w, {
+        attached: async () => [SHOP, DOCS],
+        news: async (_at, { instance }, { files: [file] }) =>
+          instance !== changing.instance || file!.onlyRecorded === true
+            ? news(0, [])
+            : written(`v${(made += 1)}`, file!),
+      }),
+    )
+    const end = () => bringIn(w.access, running(), 'end')
+    expect(await end()).toBe('told')
+    expect(await end()).toBe('nothing')
+    changing = DOCS
+    expect(await end()).toBe('told')
+    expect(await end()).toBe('nothing')
+  })
+
   it('does not make it wait again when the end joins an ask that was under way before a step', async () => {
     const w = await working()
     const came: PromiseWithResolvers<NewsOfInstance>[] = []
