@@ -19,15 +19,19 @@ export function given<T extends { kind: string }>(answer: T): Given<T> {
 }
 const has = (file: string, text: string) => existsSync(file) && readFileSync(file, 'utf8') === text
 /** Whether a file comes to hold a text within some seconds. */
-export async function comesToHold(file: string, text: string): Promise<boolean> {
+/** Whether it comes to be so within a time that is also enough for a slow machine. */
+export async function comesTo(isSo: () => boolean | Promise<boolean>): Promise<boolean> {
   return expect
-    .poll(() => has(file, text), { timeout: 3_000 })
+    .poll(isSo, { timeout: 3_000 })
     .toBe(true)
     .then(
       () => true,
       () => false,
     )
 }
+
+export const comesToHold = (file: string, text: string): Promise<boolean> =>
+  comesTo(() => has(file, text))
 
 /** Asked again while the window is on its way from one screen to the next, which takes a moment. */
 async function there<T extends { kind: string }>(ask: () => Promise<T>): Promise<Given<T>> {
