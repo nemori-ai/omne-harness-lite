@@ -11,7 +11,7 @@ import {
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { DirectoryKind, Recorded, RelativePath } from '@omne-harness/workspace-contract'
-import { indexEntries, isOtherRepository } from './index-entries.ts'
+import { indexEntries, isOtherRepository, treeOf } from './index-entries.ts'
 import {
   checkpointOf,
   isThere,
@@ -166,7 +166,7 @@ async function recordWith(
     })
   if (theirs !== null)
     await takeIgnoredTracked(repository, directory, index, theirs.tracked, found, settings)
-  const tree = (await repository.git(['write-tree'], { index })).stdout.toString('utf8').trim()
+  const tree = await treeOf(repository, index)
   const theirOthers = theirs?.tracked.filter(isOtherRepository).map(({ path }) => path) ?? []
   return {
     kind: 'recorded',
@@ -183,6 +183,7 @@ export async function record(
   asked: RecordAsked,
   signal?: AbortSignal,
 ): Promise<Recorded> {
+  if (!(await isThere(asked.directory))) throw new Error(`no directory: ${asked.directory}`)
   const known = indexOf(repository, asked.directory)
   const attempt = (from: string | null) =>
     repository.scratch(async index => {

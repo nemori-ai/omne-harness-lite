@@ -47,6 +47,9 @@ export async function treeEntries(
   }))
 }
 
+export const treeOf = async (repository: PrivateRepository, index: string): Promise<string> =>
+  (await repository.git(['write-tree'], { index })).stdout.toString('utf8').trim()
+
 /** The tree with these files as said, null for none. */
 export async function withFiles(
   repository: PrivateRepository,
@@ -64,6 +67,6 @@ export async function withFiles(
   return repository.scratch(async index => {
     await repository.git(['read-tree', tree], { index })
     await repository.git(['update-index', '-z', '--replace', '--index-info'], { index, input })
-    return (await repository.git(['write-tree'], { index })).stdout.toString('utf8').trim()
+    return treeOf(repository, index)
   })
 }
