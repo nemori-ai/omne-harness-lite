@@ -37,7 +37,7 @@ import { PreviewContext } from './preview.tsx'
 import { SawLine } from './looking-chip.tsx'
 import type { SaidBy } from '../model/said-passages.ts'
 import { SaidMessageContext, SaidPassage } from './said-passage.tsx'
-import { NO_MENTIONS, SaidMentionsContext, SaidWords } from './said-words.tsx'
+import { NO_MENTIONS, SaidBeside, SaidMentionsContext, SaidWords } from './said-words.tsx'
 import { PartDrawContext } from './part-draw.ts'
 import {
   sessionTranscriptAgentMessage,
@@ -593,6 +593,7 @@ function Message({
       <SaidMessageContext.Provider value={said}>
         <SaidMentionsContext.Provider value={item.mentions ?? NO_MENTIONS}>
           <Parts parts={item.parts} live={item.live} role={item.role} time={item.time} />
+          <SaidBeside />
         </SaidMentionsContext.Provider>
       </SaidMessageContext.Provider>
       <SawLine saw={item.saw} />

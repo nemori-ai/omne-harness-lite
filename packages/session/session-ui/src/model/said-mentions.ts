@@ -10,7 +10,8 @@ export type SaidMention = Readonly<{
   identity: string
   version: string | null
   shown: string
-  at: Span
+  /** Null for one that came beside the words. */
+  at: Span | null
   lines?: Span
   quote?: string
 }>
@@ -21,8 +22,8 @@ export function saidMentions(value: Plain | undefined): readonly SaidMention[] {
     const [source, identity, shown] = ['source', 'identity', 'shown'].map(name =>
       textOf(each[name]),
     )
-    const at = spanOf(each['at'])
-    if (!source || !identity || !shown || at === undefined) return []
+    const at = spanOf(each['at']) ?? null
+    if (!source || !identity || !shown) return []
     const lines = spanOf(each['lines'])
     const quote = isRecord(each['quote']) ? textOf(each['quote']['text']) : undefined
     return [
@@ -50,6 +51,7 @@ export function withMarks(
   let all = ''
   let after = 0
   for (const mention of mentions) {
+    if (mention.at === null) continue
     const { from, to } = mention.at
     if (from < after || text.slice(from, to) !== mention.shown) continue
     if (isInCode(text.slice(0, from), text.slice(to))) continue

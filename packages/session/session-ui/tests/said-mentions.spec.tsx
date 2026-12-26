@@ -31,6 +31,15 @@ const CART = {
 }
 const SEEN = { ...CART, by: 'interface', at: null, shown: '结算流程.excalidraw' }
 
+it('a thing pointed at beside the words stands under them, and opens as well', async () => {
+  const opened = await said(async () => 'opened', [{ ...CART, at: null, shown: '@cart.ts:12' }])
+  const chip = screen.getByRole('button', { name: /^打开 cart\.ts:12/u })
+  expect(chip.closest('.omne-message-note')?.textContent).toBe('指给它的 @cart.ts:12')
+  fireEvent.click(chip)
+  await settle()
+  expect(opened.asked).toHaveLength(1)
+})
+
 describe('where things stand in the words that were said', () => {
   const marks = (text: string, ...mentions: object[]) =>
     withMarks(text, saidMentions(mentions as never), at => `{${String(at)}}`).text
@@ -56,7 +65,7 @@ describe('where things stand in the words that were said', () => {
   })
 })
 
-const ENTRY = {
+const entryOf = (mentions: readonly object[]) => ({
   entryId: '1',
   revision: '1',
   kind: 'message.user',
@@ -74,11 +83,14 @@ const ENTRY = {
         },
       ],
     },
-    mentions: [CART, SEEN],
+    mentions: [...mentions] as never,
   }),
-}
+})
 
-async function said(opener?: () => Promise<MentionOpened>) {
+async function said(
+  opener?: () => Promise<MentionOpened>,
+  mentions: readonly object[] = [CART, SEEN],
+) {
   const fake = createFakeClient()
   const mounted = await mountModule(fake.client, TENANT)
   const drawn: DrawnFile[] = []
@@ -105,7 +117,7 @@ async function said(opener?: () => Promise<MentionOpened>) {
   await settle()
   ;(await fake.next('read-history')).answer({
     outcome: 'succeeded',
-    body: page([ENTRY], '1'),
+    body: page([entryOf(mentions)], '1'),
   })
   await settle()
   const show = () =>

@@ -44,6 +44,20 @@ function SaidChip({ mention }: Readonly<{ mention: SaidMention }>) {
   )
 }
 
+/** What came along beside the words, not in them. */
+export function SaidBeside() {
+  const beside = useContext(SaidMentionsContext).filter(({ at }) => at === null)
+  if (beside.length === 0) return null
+  return (
+    <p className="omne-message-note">
+      指给它的{' '}
+      {beside.map((mention, at) => (
+        <SaidChip key={at} mention={mention} />
+      ))}
+    </p>
+  )
+}
+
 export function SaidWords({
   text,
   live,
@@ -56,7 +70,7 @@ export function SaidWords({
   const mentions = useContext(SaidMentionsContext)
   const marked = useMemo(() => withMarks(text, mentions, pieceMark), [text, mentions])
   const pieces = useMemo(
-    () => marked.marked.map(mention => <SaidChip key={mention.at.from} mention={mention} />),
+    () => marked.marked.map((mention, at) => <SaidChip key={at} mention={mention} />),
     [marked],
   )
   return (
