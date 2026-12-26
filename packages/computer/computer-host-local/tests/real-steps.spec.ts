@@ -218,8 +218,8 @@ const CASES: readonly Case[] = [
     true,
   ],
   [
-    // It would show over what the person looks at, and be put down in whatever window is in front there.
-    'drag what the system carries, under a window of the person',
+    // The system takes the keyboard from the person as soon as it carries something.
+    'drag what the system carries',
     (_, place) => [{ do: 'drag', from: place('card'), to: place('area') }],
     [{ end: 'refused', why: 'no-quiet-way' }],
     one => one['carried'],

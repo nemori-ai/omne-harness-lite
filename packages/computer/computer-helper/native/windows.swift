@@ -81,6 +81,8 @@ final class Window: @unchecked Sendable {
   var minted = 0
   /// Of the settings of the system: the page chosen when it was last asked, and since when it is known to be.
   var page: (name: String, since: Double)?
+  /// Whether one of its pages is known for that of the permissions.
+  var tellsPermissions = false
 
   init(id: String, number: CGWindowID, run: Run, element: AXUIElement) {
     (self.id, self.number, self.run, self.element) = (id, number, run, element)

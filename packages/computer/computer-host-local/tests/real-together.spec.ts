@@ -9,6 +9,14 @@ import { describe, expect, it } from 'vitest'
 import { APP, realDesktop } from './real-desktop.ts'
 
 const OTHER: Allowed = { app: MODERN.name, class: 'ordinary', site: null }
+/** In a field of many lines what ends with a return goes key by key, which takes some seconds. */
+const slowly = (on: string): ActStep => ({
+  do: 'fill',
+  on,
+  text: 'abcdefghij'.repeat(40),
+  where: 'all',
+  finish: 'enter',
+})
 const write = (on: string, text: string, where: 'all' | 'end' = 'all'): ActStep => ({
   do: 'fill',
   on,
@@ -46,9 +54,9 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
         if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
         const { window } = opened.value.window
-        const field = await refOf('s', window, 'text field')
+        const field = await refOf('s', window, 'text area')
         const input = { allowed: APP, window, look: false }
-        const long = write(field, 'abcdefghij'.repeat(40))
+        const long = slowly(field)
         const acting = desktop.act('mine', 's', { ...input, steps: [long, long] })
         await sleep(2500)
         await helper.ask('person', {}, 1000)
@@ -93,8 +101,8 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
         if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
         const { window } = opened.value.window
-        const field = await refOf('s', window, 'text field')
-        const long = write(field, 'abcdefghij'.repeat(40))
+        const field = await refOf('s', window, 'text area')
+        const long = slowly(field)
         const input = { allowed: APP, window, look: false }
         const acting = desktop.act('mine', 's', { ...input, steps: [long, long] })
         await sleep(2500)
@@ -136,9 +144,9 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
         const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
         if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
         const { window } = opened.value.window
-        const field = await refOf('s', window, 'text field')
+        const field = await refOf('s', window, 'text area')
         const input = { allowed: APP, window, look: false }
-        const long = write(field, 'abcdefghij'.repeat(40))
+        const long = slowly(field)
         const acting = desktop.act('mine', 's', { ...input, steps: [long, long] })
         await sleep(1000)
         // What another session does in another application meanwhile takes no eye off this one.
@@ -159,8 +167,9 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
           .toEqual([expect.stringMatching(/front|keyboard/u)])
         const told = (...words: string[]) =>
           execFileSync('/usr/bin/lsappinfo', words, { encoding: 'utf8' }).trim()
-        const front = () => told('info', '-only', 'pid', told('front'))
-        await expect.poll(front, { timeout: 3000 }).toContain(`=${String(pid)}`)
+        const front = () =>
+          Number(/pid"?\s*=\s*(\d+)/u.exec(told('info', '-only', 'pid', told('front')))?.[1])
+        await expect.poll(front, { timeout: 3000 }).toBe(pid)
         await desktop.open('mine', 's', { allowed: APP, window })
         expect(await desktop.act('mine', 's', { ...input, steps: [long] })).toMatchObject({
           value: { steps: [{ end: 'refused', why: 'no-quiet-way' }] },
@@ -178,7 +187,7 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
     { timeout: 150_000 },
     async () => {
       const stage = new Stage()
-      const { helper, desktop, refOf, textOf } = realDesktop()
+      const { helper, desktop, account, refOf, textOf } = realDesktop()
       try {
         await stage.subject({ trial: 'person', second: 'yes', seconds: 140, left: 840, top: 540 })
         await stage.person({ trial: 'person', seconds: 140, left: 840, top: 120 })
@@ -212,6 +221,7 @@ describe('the desktop with others at it', { skip: !MAY_USE_THE_SCREEN }, () => {
           works('s', 'Testbed bench', 'text field'),
           works('t', 'Testbed person', 'text area'),
         ])
+        process.stdout.write(`${JSON.stringify({ off: account.ways })}\n`)
         for (const [at, { window, words, ends }] of both.entries()) {
           expect(ends).toEqual(ends.map(() => ({ end: 'done', proof: 'typed' })))
           expect(await textOf(at === 0 ? 's' : 't', window, 'text')).toContain(words)

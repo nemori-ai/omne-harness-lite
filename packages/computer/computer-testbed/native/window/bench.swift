@@ -21,6 +21,14 @@ private final class Tile: NSView {
   }
 }
 
+/// Says that it moves by itself, and leaves what comes to it to be told of.
+private final class Strip: NSView {
+  override func isAccessibilityElement() -> Bool { true }
+  override func accessibilityRole() -> NSAccessibility.Role? { .slider }
+  override func mouseDown(with _: NSEvent) {}
+  override func mouseDragged(with _: NSEvent) {}
+}
+
 /// Shows how often it changed as a row of squares, a black one for each bit set, so a picture of it tells how old it is.
 final class Ticks: NSView {
   private var n = 0
@@ -120,6 +128,7 @@ final class Composing: NSTextView {
     acts("stepper", stepper, (400, 258, 20, 28))
     acts("radio-a", radios[0], (240, 290, 90, 22))
     acts("radio-b", radios[1], (340, 290, 90, 22))
+    add("strip", Strip(), (20, 320, 420, 24))
   }
   private func texts() {
     field.delegate = self

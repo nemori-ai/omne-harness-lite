@@ -115,9 +115,12 @@ describe('files and settings of this machine', { skip: !MAY_USE_THE_SCREEN }, ()
         if (opened.kind === 'refused') throw new Error(JSON.stringify(opened.refusal))
         const { window } = opened.value.window
         const lines = async () => (await textOf('s', window, 'structure', SETTINGS)).split('\n')
-        const refOf = async (role: string, name: RegExp) => {
-          const line = (await lines()).find(each => each.trim().startsWith(role) && name.test(each))
-          return /ref=(\S+)/u.exec(line ?? '')?.[1] ?? `none ${role} ${String(name)}`
+        // A row of the sidebar is a text on one version of the system, and a button on another.
+        const refOf = async (name: RegExp) => {
+          const line = (await lines()).find(
+            each => /^\s*(?:static text|button) /u.test(each) && name.test(each),
+          )
+          return /ref=(\S+)/u.exec(line ?? '')?.[1] ?? `none ${String(name)}`
         }
         const step = async (one: ActStep) => {
           const steps = [one]
@@ -127,17 +130,17 @@ describe('files and settings of this machine', { skip: !MAY_USE_THE_SCREEN }, ()
           return acted.kind === 'given' ? acted.value.steps[0] : acted.refusal
         }
         const click = (on: string) => step({ do: 'click', on, times: 1, held: [] })
-        const there = await click(
-          await refOf('static text', /"(?:Privacy & Security|隐私与安全性)"/u),
-        )
+        const there = await click(await refOf(/"(?:Privacy & Security|隐私与安全性?)"/u))
         const page = (await lines()).slice(0, 110).join('\n')
         // A key that does nothing there, were it to come.
         const on = await step({ do: 'press', key: 'escape', held: [] })
-        const back = await click(await refOf('static text', /"(?:Sound|声音)"/u))
-        process.stdout.write(`${JSON.stringify({ there, on, back })}\n${page}\n`)
+        const back = await click(await refOf(/"(?:Sounds?|声音|声效)"/u))
+        const free = await step({ do: 'press', key: 'escape', held: [] })
+        process.stdout.write(`${JSON.stringify({ there, on, back, free })}\n${page}\n`)
         expect(there).toMatchObject({ end: expect.stringMatching(/done|sent/u) })
         expect(on).toEqual({ end: 'refused', why: 'for-the-person' })
         expect(back).toMatchObject({ end: expect.stringMatching(/done|sent/u) })
+        expect(free).toMatchObject({ end: expect.stringMatching(/done|sent/u) })
       } finally {
         await helper.close()
       }

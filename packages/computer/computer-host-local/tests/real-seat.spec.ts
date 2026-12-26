@@ -100,6 +100,8 @@ describe('starting an application', { skip: !MAY_USE_THE_SCREEN }, () => {
     try {
       const typing = stage.hand('person', { person: pid, keys: 90 })
       await typing.first('typed')
+      // The system tells of a key up to half a second late.
+      await sleep(1_000)
       expect(await eyes.start(key, 'o1', 2000)).toBe('person-here')
       expect(runs()).toEqual([])
       await typing.done()

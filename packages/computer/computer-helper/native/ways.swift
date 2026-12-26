@@ -500,13 +500,14 @@ extension Hand {
     return inOrder(onAnyLayer: true).prefix { $0.id != aim.window }.allSatisfy { !$0.frame.intersects(box) }
   }
   /// In front of all that lies over a part of it, on the screen of the agents alone: before the person nothing is moved.
-  /// There what is carried would show over their windows, so nothing is dragged under those but what only moves by itself.
+  /// There the system takes the keyboard from the person the moment that it carries something, and which part of a window
+  /// is lifted nobody can tell before: only what moves by itself is dragged.
   func comesUp(_ part: CGRect, of aim: Aim, orMoves at: CGPoint? = nil) throws {
-    if isBare(part, of: aim) { return }
     guard staysAwake else {
       if let at, try moving.contains(text(under(at, in: aim), kAXRoleAttribute) ?? "") { return }
       throw Unable.notTheKeyWindow
     }
+    if isBare(part, of: aim) { return }
     acts()
     AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
     guard shows(1_000, { isBare(part, of: aim) }) else { throw Unable.notTheKeyWindow }

@@ -61,7 +61,7 @@ describe('the stop in the menu bar', { skip: !MAY_USE_THE_SCREEN }, () => {
           } as const
           const all = await of.read('mine', 's', input)
           const field =
-            all.kind === 'given' && /text field .*?ref=(\S+)/.exec(all.value.content)?.[1]
+            all.kind === 'given' && /text area .*?ref=(\S+)/.exec(all.value.content)?.[1]
           return { window, field: field || 'no field' }
         }
         const at = await find(first.desktop)
@@ -71,7 +71,7 @@ describe('the stop in the menu bar', { skip: !MAY_USE_THE_SCREEN }, () => {
           on: at.field,
           text: LONG,
           where: 'all',
-          finish: 'leave',
+          finish: 'enter',
         }
         const input = { allowed: APP, window: at.window, look: false }
         const acting = first.desktop.act('mine', 's', { ...input, steps: [fill, fill] })

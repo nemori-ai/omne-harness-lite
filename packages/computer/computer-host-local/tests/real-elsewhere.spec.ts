@@ -13,7 +13,7 @@ const MOVES_MS = 2_500
 
 describe('a window the person has', { skip: !MAY_USE_THE_SCREEN }, () => {
   it(
-    'stays theirs on another desktop, and comes with what hangs on it',
+    'stays theirs on another desktop, and stays where it is when they take it, with what hangs on it',
     { timeout: 120_000 },
     async () => {
       const stage = new Stage()
@@ -40,11 +40,9 @@ describe('a window the person has', { skip: !MAY_USE_THE_SCREEN }, () => {
 
         order(subject, { sheet: true })
         await sleep(1_000)
-        const begun = Date.now()
         expect((await desktop.person.take('mine', window, null)).kind).toBe('given')
-        process.stdout.write(`came with a sheet on it in ${String(Date.now() - begun)} ms\n`)
         const front = await helperEyes(made.helper).whereabouts()
-        expect(front).toMatchObject({ run, number })
+        expect(front).not.toMatchObject({ run })
         order(subject, { sheet: false })
         await sleep(600)
 
