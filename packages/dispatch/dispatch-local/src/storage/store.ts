@@ -85,7 +85,7 @@ export function createSqlDispatchStore(options: DispatchSqlOptions): DispatchSto
     confirmStop: (tenant, command) => commit(tenant, 'confirmStop', command),
     dispatch: (tenant, id) => read(tenant, 'dispatch', id),
     ofSession: (tenant, session) => read(tenant, 'ofSession', session),
-    openOf: (tenant, line) => read(tenant, 'openOf', line),
+    openOf: (tenant, dispatcher) => read(tenant, 'openOf', dispatcher),
     list: (tenant, query) => read(tenant, 'list', query),
     unfinished: tenant => read(tenant, 'unfinished'),
   }

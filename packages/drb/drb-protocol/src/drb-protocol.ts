@@ -185,6 +185,7 @@ const RECORD_KINDS = [
   'left',
   'unsettled-at-release',
 ] as const
+// Published with revision 5 and written by nobody since: work stays with the session it was handed to. It goes with the next major.
 const wentOn = { session: { rule: text, optional: true, since: 5 } } as const
 const fate = oneOf(
   object({ kind: is('waiting'), returnedFrom: { rule: nullable(text) }, ...wentOn }),

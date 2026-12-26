@@ -18,13 +18,12 @@ export type PortRead<T> =
   | Readonly<{ kind: 'unavailable'; reason: string }>
 
 export type Consumer = Readonly<{ ref: string; drb: DrbId; idleSince: Instant | null }>
-export type ConsumerLine = Readonly<{ line: string; head: string }>
 export type ConsumerStands =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'there'; archived: boolean; selected: Selected }>
 /** What a person let go of: one mark, by its identity, for one directory or all it keeps (null). */
 export type Freed = Readonly<{ mark: string; allows: string | null }>
-/** The consumers (sessions) whose selected resource is one of these DRBs now; `kept` are the DRBs that an archived one still selects, which uses none until it comes back. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change, whatever became of the target since; given what the asker saw, one that changed since is left as it is. What a person let go of is written down in the same commit. What it answers holds after a stop. A consumer may hand its work on to another: `line` names the work, `head` is the one at it now. */
+/** The consumers (sessions) whose selected resource is one of these DRBs now; `kept` are the DRBs that an archived one still selects, which uses none until it comes back. The selection is theirs: `select` asks for a change under a request key, the same key again being the same change, whatever became of the target since; given what the asker saw, one that changed since is left as it is. What a person let go of is written down in the same commit. What it answers holds after a stop. */
 export interface Consumers {
   using(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<readonly Consumer[]>>
   kept(tenant: TenantId, drbs: readonly DrbId[] | 'any'): Promise<PortRead<ReadonlySet<DrbId>>>
@@ -46,7 +45,6 @@ export interface Consumers {
   ): Promise<PortRead<readonly HeldMark[]>>
   selected(tenant: TenantId, consumer: string): Promise<PortRead<Selected>>
   stands(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerStands>>
-  lineOf(tenant: TenantId, consumer: string): Promise<PortRead<ConsumerLine>>
 }
 
 export type PortAnswer =
@@ -68,12 +66,9 @@ export interface Subscriptions {
   remove(tenant: TenantId, recipient: Recipient, target: Target): Promise<PortAnswer>
 }
 
-export type HandAnswer =
-  | Exclude<PortAnswer, { kind: 'done' }>
-  | Readonly<{ kind: 'done'; to: string }>
 export interface Handoffs {
   able(asker: Asker, to: string): Promise<PortAnswer>
-  hand(asker: Asker, to: string, input: string, words: string): Promise<HandAnswer>
+  hand(asker: Asker, to: string, input: string, words: string): Promise<PortAnswer>
   fate(asker: Asker, to: string, input: string): Promise<PortRead<HandoffStanding>>
 }
 

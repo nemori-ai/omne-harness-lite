@@ -4,6 +4,7 @@ import type { JsonValue } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../../src/storage/migration.ts'
 import line from '../../src/storage/migration-line.ts'
+import byDispatcher from '../../src/storage/migration-dispatcher.ts'
 import participant from '../../src/storage/participant.ts'
 import reader from '../../src/storage/read.ts'
 
@@ -27,8 +28,10 @@ export function portOf(db: DatabaseSync) {
   }
 }
 
+export const migrations = [migration, line, byDispatcher]
+
 export function migrate(db: DatabaseSync): void {
-  for (const each of [migration, line]) each.up(portOf(db))
+  for (const each of migrations) each.up(portOf(db))
 }
 
 /**

@@ -1,6 +1,6 @@
 import type { PortRead } from '@omne-harness/dispatch'
 import type { InterruptedNodes } from '@omne-harness/dispatch-contract'
-import type { HistoryEntry, HistoryPage } from '@omne-harness/session-contract'
+import type { HistoryEntry, HistoryPage, RunTerminal } from '@omne-harness/session-contract'
 import type { Called } from './ports.ts'
 
 export const REPLY_KINDS = ['message.assistant', 'run.started', 'run.terminal'] as const
@@ -27,10 +27,19 @@ function said(entry: HistoryEntry): string {
     .join('\n')
 }
 
-const outcomeOf = (entry: HistoryEntry): string | undefined =>
-  entry.kind === 'run.terminal'
-    ? textOf(member(member(entry.payload, 'terminal'), 'outcome'))
-    : undefined
+type RunOutcome = RunTerminal['outcome']
+const OUTCOMES: { readonly [O in RunOutcome]: O } = {
+  completed: 'completed',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  'handed-off': 'handed-off',
+}
+
+function outcomeOf(entry: HistoryEntry): RunOutcome | 'unknown' | undefined {
+  if (entry.kind !== 'run.terminal') return undefined
+  const said = textOf(member(member(entry.payload, 'terminal'), 'outcome')) ?? ''
+  return Object.hasOwn(OUTCOMES, said) ? OUTCOMES[said as RunOutcome] : 'unknown'
+}
 
 type Read = (cursor: string | null, pageBytes: number) => Promise<Called<HistoryPage>>
 
@@ -38,7 +47,7 @@ const failureOf = (entry: HistoryEntry, key: 'diagnostic' | 'node'): string | nu
   textOf(member(member(member(entry.payload, 'end'), 'failure'), key)) ?? null
 
 export type RunEnd = Readonly<{
-  outcome: string
+  outcome: RunOutcome
   reason: string | null
   node: string | null
   reply: string
@@ -98,7 +107,7 @@ export async function settledNodesOf(
  * Runs of one session do not overlap: after the end of the run is seen, the next assistant message is its last. */
 export async function latestEndOf(read: Read): Promise<PortRead<RunEnd>> {
   let cursor: string | null = null
-  let outcome: string | undefined
+  let outcome: RunOutcome | undefined
   let reason: string | null = null
   let node: string | null = null
   for (let page = 0; page < PAGES; page += 1) {
@@ -108,7 +117,9 @@ export async function latestEndOf(read: Read): Promise<PortRead<RunEnd>> {
     if (answer === 'unknown' || 'failure' in answer) return { kind: 'unavailable' }
     for (const entry of answer.ok.entries) {
       if (outcome === undefined) {
-        outcome = outcomeOf(entry)
+        const said = outcomeOf(entry)
+        if (said === 'unknown') return { kind: 'unavailable' }
+        outcome = said
         reason = failureOf(entry, 'diagnostic')
         node = failureOf(entry, 'node')
       } else if (entry.kind === 'message.assistant')

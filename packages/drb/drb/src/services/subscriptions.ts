@@ -24,7 +24,7 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import type { DrbStore } from '../store.ts'
-import { graphOf, keptRecipient, lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { graphOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { serially } from './reach.ts'
 
 export type Left = Readonly<{ writes: number; removals: number }>
@@ -162,11 +162,9 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
       const standing = await subscriptions.standing(tenant, drb.id)
       if (standing.kind !== 'read') return true
       for (const { consumer, origin } of standing.value) {
-        const kept = await keptRecipient(deps, tenant, { kind: 'session', consumer })
-        if (kept.kind !== 'read') return true
         intents.push({
           drb: drb.id,
-          recipient: kept.value,
+          recipient: { kind: 'session', consumer },
           member: null,
           level: 'weak',
           origin,
@@ -187,9 +185,7 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     const selecting = new Map<string, DrbId | null | undefined>()
     for (const recipient of recipients) {
       if (recipient.kind !== 'session' || selecting.has(recipient.consumer)) continue
-      const at = await lineOf(deps, tenant, recipient.consumer)
-      const selected =
-        at.kind === 'read' ? await consumers?.selected(tenant, at.value.head) : undefined
+      const selected = await consumers?.selected(tenant, recipient.consumer)
       const drb = selected?.kind === 'read' ? selectedDrb(selected.value) : undefined
       selecting.set(recipient.consumer, drb)
     }

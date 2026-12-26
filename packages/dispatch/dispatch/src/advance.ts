@@ -61,7 +61,7 @@ export function createAdvance(deps: AdvanceDependencies) {
 
   /** `accepted`: the session is created with the permission mode the dispatching work has now. */
   async function create(dispatch: Dispatch): Promise<unknown> {
-    const row = await sessions.headRow(dispatch.tenant, dispatch.dispatcher)
+    const row = await sessions.row(dispatch.tenant, dispatch.dispatcher)
     if (row.kind !== 'read') return undefined
     if (!there(row.value)) return apply(dispatch, ARCHIVED)
     const { session } = dispatch
@@ -81,7 +81,7 @@ export function createAdvance(deps: AdvanceDependencies) {
     if (fate.kind !== 'read') return undefined
     const event = endOf(fate.value)
     if (event?.kind === 'run-ended') return apply(dispatch, event)
-    const row = await sessions.headRow(dispatch.tenant, dispatch.dispatcher)
+    const row = await sessions.row(dispatch.tenant, dispatch.dispatcher)
     if (row.kind !== 'read') return undefined
     if (!there(row.value)) return apply(dispatch, ARCHIVED)
     return event === null ? undefined : apply(dispatch, event)

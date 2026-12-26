@@ -11,6 +11,7 @@ import type {
   InputFate as SessionInputFate,
   RunId,
   RunState,
+  RunTerminal,
   SessionId,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
@@ -62,6 +63,14 @@ function standingOf(fate: SessionInputFate): Standing {
   }
 }
 
+// A run that handed off is not the end of its work: that goes on in the next session, and a stop that names the run reaches it.
+const AFTER: { readonly [O in RunTerminal['outcome']]: 'going' | 'over' } = {
+  completed: 'over',
+  failed: 'over',
+  cancelled: 'over',
+  'handed-off': 'going',
+}
+
 function standingOfRun(run: RunState): Standing {
   switch (run.kind) {
     case 'none':
@@ -69,20 +78,30 @@ function standingOfRun(run: RunState): Standing {
     case 'active':
       return { at: 'going', run: run.run }
     case 'terminal':
-      return { at: 'over', run: run.terminal.run }
+      return { at: AFTER[run.terminal.outcome], run: run.terminal.run }
   }
 }
 const REQUESTED: CancelAnswer = Object.freeze({ kind: 'requested' })
 const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
 
-const endedBy = ({ outcome, reason, node }: RunEnd, located: boolean): InputFate =>
-  outcome === 'failed'
-    ? { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
-    : CANCELLED
+/** What the end of the latest run says of the work. `located`: a failure names the node it was at. */
+function endedBy({ outcome, reason, node, reply }: RunEnd, located: boolean): InputFate {
+  switch (outcome) {
+    case 'completed':
+      return { kind: 'ended', reply }
+    case 'failed':
+      return { kind: 'failed', detail: failedDetail(reason, located ? node : null) }
+    case 'cancelled':
+      return CANCELLED
+    case 'handed-off':
+      return { kind: 'running' }
+  }
+}
 
 const failedOr = (end: PortRead<RunEnd>, otherwise: InputFate): PortRead<InputFate> => {
   if (end.kind !== 'read') return UNAVAILABLE
-  return read(end.value.outcome === 'failed' ? endedBy(end.value, false) : otherwise)
+  const ended = endedBy(end.value, false)
+  return read(ended.kind === 'failed' ? ended : otherwise)
 }
 
 /** The fate of the starting input: absent for no such input or tenant, unknown when it cannot be read now. */
@@ -126,9 +145,7 @@ export function createFollowing(
     located: boolean,
   ): Promise<PortRead<InputFate>> => {
     const end = await latestEnd(legal, session)
-    if (end.kind !== 'read') return UNAVAILABLE
-    const { outcome, reply } = end.value
-    return read(outcome === 'completed' ? { kind: 'ended', reply } : endedBy(end.value, located))
+    return end.kind === 'read' ? read(endedBy(end.value, located)) : UNAVAILABLE
   }
 
   /** A starting input a failed run gave back: no run takes it again by itself, so the work failed with that run. */
