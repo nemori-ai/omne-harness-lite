@@ -23,11 +23,8 @@ export const GUEST_PRELUDE = `(() => {
         for (let i = 0; i < v.length; i += 1) out.push(walk(v[i], path.concat([i])));
         return out;
       }
-      const out = {};
-      for (const k of keys(v)) {
-        const x = v[k];
-        if (x !== undefined) out[k] = walk(x, path.concat([k]));
-      }
+      const out = { ...v };
+      for (const k of keys(out)) if (out[k] !== undefined) out[k] = walk(out[k], path.concat([k]));
       return out;
     };
     const data = walk(value, []);

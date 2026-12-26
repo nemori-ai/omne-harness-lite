@@ -245,3 +245,17 @@ describe('an identity source that cannot answer', () => {
     expect(swapped).toMatchObject(unavailable)
   })
 })
+
+it('tells two commands apart that differ only in a member named __proto__', async () => {
+  const { system, prepare } = await assembled()
+  const material = (text: string) => {
+    const command = createCommand()
+    const extra = JSON.parse(text) as object
+    const input = { ...command.input, creation: { ...command.input.creation, extra } }
+    return prepare(system, { ...command, input } as SessionCommand)
+  }
+  const plain = await material('{"b":2}')
+  expect(plain).toHaveProperty('ok')
+  expect(await material('{"b":2}')).toEqual(plain)
+  expect(await material('{"b":2,"__proto__":{"a":1}}')).not.toEqual(plain)
+})

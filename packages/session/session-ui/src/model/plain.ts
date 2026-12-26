@@ -21,11 +21,8 @@ export function toPlain(tree: JsonTree): Plain {
       return Number(tree.lexeme)
     case 'array':
       return tree.items.map(toPlain)
-    case 'object': {
-      const result: Record<string, Plain> = {}
-      for (const entry of tree.entries) result[entry.key] = toPlain(entry.value)
-      return result
-    }
+    case 'object':
+      return Object.fromEntries(tree.entries.map(({ key, value }) => [key, toPlain(value)]))
   }
 }
 
@@ -91,14 +88,14 @@ function itemsOf(items: Plain | undefined): Plain | undefined {
 
 function entriesOf(entries: Plain | undefined): Plain | undefined {
   if (!Array.isArray(entries)) return undefined
-  const result: Record<string, Plain> = {}
+  const result: [string, Plain][] = []
   for (const entry of entries as readonly Plain[]) {
     const key = isRecord(entry) ? textOf(entry['key']) : undefined
     const value = isRecord(entry) ? plainOfTree(entry['value'] ?? null) : undefined
     if (key === undefined || value === undefined) return undefined
-    result[key] = value
+    result.push([key, value])
   }
-  return result
+  return Object.fromEntries(result)
 }
 
 const INDENT = '  '

@@ -10,6 +10,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/** Writes a member under its own name: a plain assignment to `__proto__` would change the prototype instead. */
+function put(out: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__')
+    Object.defineProperty(out, key, { value, enumerable: true, configurable: true, writable: true })
+  else out[key] = value
+}
+
 export function encodeValue(value: unknown): JsonValue {
   if (value === null || value === undefined) return null
   if (typeof value === 'string' || typeof value === 'boolean') return value
@@ -33,7 +40,7 @@ export function encodeValue(value: unknown): JsonValue {
   for (const [key, member] of Object.entries(value)) {
     if (key === TENANT || key === WORKSPACE)
       throw new TypeError(`the member name ${key} is reserved`)
-    if (member !== undefined) out[key] = encodeValue(member)
+    if (member !== undefined) put(out, key, encodeValue(member))
   }
   return out
 }
@@ -93,7 +100,7 @@ export function decodeValue(value: JsonValue): unknown {
     return parsed.value
   }
   const out: Record<string, unknown> = {}
-  for (const [key, member] of Object.entries(value)) out[key] = decodeValue(member as JsonValue)
+  for (const [key, member] of Object.entries(value)) put(out, key, decodeValue(member as JsonValue))
   return out
 }
 
@@ -125,7 +132,7 @@ export function plainOf(tree: unknown): unknown {
       const out: Record<string, unknown> = {}
       if (Array.isArray(tree['entries']))
         for (const entry of tree['entries'] as { key: string; value: unknown }[])
-          out[entry.key] = plainOf(entry.value)
+          put(out, entry.key, plainOf(entry.value))
       return out
     }
     default:

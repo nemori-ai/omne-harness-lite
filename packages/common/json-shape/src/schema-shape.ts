@@ -37,9 +37,10 @@ function shapeAt(schema: JsonValue): Shape {
   if (name === 'object') {
     // The subset takes no optional property: its `required` lists every one of them.
     const properties = member(schema, 'properties')
-    const fields: Record<string, { shape: Shape }> = {}
-    if (properties?.kind === 'object')
-      for (const { key, value } of properties.entries) fields[key] = { shape: shapeAt(value) }
+    const entries = properties?.kind === 'object' ? properties.entries : []
+    const fields = Object.fromEntries(
+      entries.map(({ key, value }) => [key, { shape: shapeAt(value) }]),
+    )
     return { kind: 'object', fields, ...says }
   }
   if (name === 'array') {
