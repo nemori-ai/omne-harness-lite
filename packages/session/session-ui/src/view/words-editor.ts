@@ -2,156 +2,29 @@ import {
   history,
   historyKeymap,
   insertNewline,
-  invertedEffects,
   isolateHistory,
   standardKeymap,
 } from '@codemirror/commands'
-import {
-  EditorState,
-  Prec,
-  StateEffect,
-  StateField,
-  type ChangeDesc,
-  type Extension,
-  type Text,
-} from '@codemirror/state'
-import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from '@codemirror/view'
-import type { AssistMark } from '../model/composer-assistant.ts'
+import { EditorState, Prec, type Extension } from '@codemirror/state'
+import { EditorView, keymap } from '@codemirror/view'
 import {
   APART,
   changeBetween,
   chipsBetween,
   cutOf,
+  isBlank,
   joined,
   NO_WORDS,
-  readAloud,
   startOf,
   wordsOf,
-  type Chip,
   type Pointed,
   type Words,
 } from '../model/words.ts'
 import { carriedIn, carry } from './carried-words.ts'
-
-const same = (one: Chip, other: Chip): boolean =>
-  one.pointed === other.pointed && one.refusal === other.refusal
-
-/** One thing in the words, drawn whole: the caret passes it, and one press takes it away. */
-class ChipFace extends WidgetType {
-  readonly chip: Chip
-  constructor(chip: Chip) {
-    super()
-    this.chip = chip
-  }
-  override eq(other: ChipFace): boolean {
-    return same(this.chip, other.chip)
-  }
-  override toDOM(): HTMLElement {
-    const { pointed, refusal } = this.chip
-    const face = document.createElement('span')
-    face.className = 'omne-pointed'
-    face.dataset['kind'] = pointed.kind
-    face.setAttribute('role', 'img')
-    const said = readAloud(pointed)
-    face.setAttribute('aria-label', refusal === undefined ? said : `${said}，${refusal.text}`)
-    if (refusal !== undefined) face.dataset['refused'] = ''
-    face.textContent = pointed.shown
-    return face
-  }
-  override ignoreEvent(): boolean {
-    return false
-  }
-}
-
-/** What is left to type, after the words: it is drawn, and is no part of them. */
-class Ghost extends WidgetType {
-  readonly words: string
-  constructor(words: string) {
-    super()
-    this.words = words
-  }
-  override eq(other: Ghost): boolean {
-    return this.words === other.words
-  }
-  override toDOM(): HTMLElement {
-    const drawn = document.createElement('span')
-    drawn.dataset['ghost'] = this.words
-    drawn.setAttribute('aria-hidden', 'true')
-    return drawn
-  }
-}
-
-const carriedOver = (chips: readonly Chip[], changes: ChangeDesc): readonly Chip[] =>
-  chips.flatMap(chip => {
-    const from = changes.mapPos(chip.from, 1)
-    const to = changes.mapPos(chip.to, -1)
-    return from < to ? [{ ...chip, from, to }] : []
-  })
-
-const stillWhole = (chips: readonly Chip[], doc: Text): readonly Chip[] =>
-  chips.filter(({ from, to, pointed }) => doc.sliceString(from, to) === pointed.shown)
-
-const putChips = StateEffect.define<readonly Chip[]>({ map: carriedOver })
-
-const chipsField = StateField.define<readonly Chip[]>({
-  create: () => [],
-  update(held, transaction) {
-    const put = transaction.effects.findLast(effect => effect.is(putChips))
-    if (put === undefined && (held.length === 0 || !transaction.docChanged)) return held
-    return stillWhole(put?.value ?? carriedOver(held, transaction.changes), transaction.newDoc)
-  },
-  provide: field => [
-    EditorView.decorations.from(field, chips =>
-      Decoration.set(
-        chips.map(chip =>
-          Decoration.replace({ widget: new ChipFace(chip) }).range(chip.from, chip.to),
-        ),
-      ),
-    ),
-    EditorView.atomicRanges.of(view =>
-      Decoration.set(
-        view.state.field(field).map(({ from, to }) => Decoration.mark({}).range(from, to)),
-      ),
-    ),
-  ],
-})
-
-/** An undo puts back the things that stood in the words as well as the words. */
-const chipsUndone = invertedEffects.of(transaction =>
-  transaction.docChanged || transaction.effects.some(effect => effect.is(putChips))
-    ? [putChips.of(transaction.startState.field(chipsField))]
-    : [],
-)
-
-type Dressing = Readonly<{ marks: readonly AssistMark[]; ghost: string }>
-const dress = StateEffect.define<Dressing>()
-
-function drawnDressing({ marks, ghost }: Dressing, length: number): DecorationSet {
-  const drawn = marks
-    .filter(({ from, to }) => from < to && to <= length)
-    .map(({ from, to, tone, label }) =>
-      Decoration.mark({ tagName: 'mark', attributes: { 'data-tone': tone, title: label } }).range(
-        from,
-        to,
-      ),
-    )
-  const left = Decoration.widget({ widget: new Ghost(ghost), side: 1 }).range(length)
-  return Decoration.set(ghost === '' ? drawn : [...drawn, left], true)
-}
-
-const dressing = StateField.define<DecorationSet>({
-  create: () => Decoration.none,
-  update(held, transaction) {
-    const put = transaction.effects.findLast(effect => effect.is(dress))
-    return put === undefined
-      ? held.map(transaction.changes)
-      : drawnDressing(put.value, transaction.newDoc.length)
-  },
-  provide: field => EditorView.decorations.from(field),
-})
+import { carriedOver, chipsField, chipsUndone, putChips } from './pointed-chips.ts'
+import { dress, dressing, LOOK, type Dressing } from './words-dress.ts'
 
 export type WordsHooks = Readonly<{
-  /** The words, the things in them or the caret are other than they were. */
   changed: (words: Words, caret: number) => void
   composing: (on: boolean) => void
   /** Whether somebody took the key: then it writes nothing. Not asked while an input method composes. */
@@ -160,35 +33,10 @@ export type WordsHooks = Readonly<{
 
 export type WordsDress = Dressing & Readonly<{ attributes: Readonly<Record<string, string>> }>
 
-const INSET = 'calc(var(--spacing) * 0.5)'
-
-const LOOK = EditorView.theme({
-  '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': {
-    fontFamily: 'inherit',
-    lineHeight: 'var(--omne-leading-reading)',
-  },
-  '.cm-content': {
-    position: 'relative',
-    padding: `${INSET} ${INSET} 0`,
-    color: 'var(--omne-ink-primary)',
-    caretColor: 'currentcolor',
-    fontSize: 'var(--omne-text-body)',
-  },
-  '.cm-line': { padding: '0' },
-  '.cm-content[data-empty]::before': {
-    position: 'absolute',
-    color: 'var(--omne-ink-faint)',
-    content: 'attr(aria-placeholder)',
-    pointerEvents: 'none',
-  },
-})
-
 type Handlers = Parameters<typeof EditorView.domEventHandlers>[0]
 
 const isBare = (state: EditorState): boolean => state.doc.length === 0
 
-/** Where words are written, with things pointed at standing whole among them. */
 export class WordsEditor {
   readonly #view: EditorView
   readonly #hooks: WordsHooks
@@ -246,8 +94,13 @@ export class WordsEditor {
     this.#view.focus()
   }
 
-  /** Written by somebody else than the person's own keys: one undo takes the whole of it back. */
-  replace(from: number, to: number, put: Words, caret = from + put.text.length): void {
+  /** Written by somebody else than the person's own keys: one undo takes the whole of it back. No `caret`: it stays. */
+  replace(
+    from: number,
+    to: number,
+    put: Words,
+    caret: number | null = from + put.text.length,
+  ): void {
     const { state } = this.#view
     const changes = state.changes({ from, to, insert: put.text })
     const placed = put.chips.map(chip => ({ ...chip, from: chip.from + from, to: chip.to + from }))
@@ -255,38 +108,43 @@ export class WordsEditor {
     this.#view.dispatch({
       changes,
       effects: putChips.of(chips.toSorted((one, other) => one.from - other.from)),
-      selection: { anchor: caret },
+      ...(caret === null ? {} : { selection: { anchor: caret }, scrollIntoView: true }),
       annotations: isolateHistory.of('full'),
       userEvent: 'input.complete',
-      scrollIntoView: true,
     })
   }
 
-  /** The words as they are to read: the things in what does not change stay. */
   rewrite(text: string, caret: number): void {
     const { from, to, insert } = changeBetween(this.read().text, text)
     this.replace(from, to, wordsOf(insert), caret)
   }
 
-  /** At the caret, whatever is selected. */
   insert(words: Words): void {
     const { from } = this.#view.state.selection.main
     this.replace(from, from, words)
   }
 
-  /** Puts words before what is written, for the person to go on at the end of it all. */
   begin(words: Words): void {
     const { text } = this.read()
     const start = startOf({ text })
     this.replace(0, start, words, words.text.length + text.length - start)
   }
 
-  /** Puts words that were written before apart from what is written now, and the caret after them. */
   putBack(words: Words): void {
+    this.replace(...this.#apart(words), words.text.length)
+  }
+
+  /** As putting back does, for whoever is writing on: the caret, and what is composed at it, stay. */
+  giveBack(words: Words): void {
+    if (isBlank(this.read())) this.start(words)
+    else this.replace(...this.#apart(words), null)
+  }
+
+  #apart(words: Words): [from: number, to: number, put: Words] {
     const { text } = this.read()
     const start = startOf({ text })
     const isAlone = start === text.length || words.text === ''
-    this.replace(0, start, isAlone ? words : joined(words, APART), words.text.length)
+    return [0, start, isAlone ? words : joined(words, APART)]
   }
 
   point(pointed: readonly Pointed[]): void {
@@ -393,7 +251,6 @@ export class WordsEditor {
     }
   }
 
-  /** What was dragged is taken from where it stood in the same step. */
   #move(carried: Words, at: number): void {
     const words = this.read()
     const { from, to } = this.#view.state.selection.main

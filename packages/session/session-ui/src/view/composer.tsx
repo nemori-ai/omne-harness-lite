@@ -1,8 +1,6 @@
 import type { KeyPress, Reader } from '@omne-harness/shell-contract'
-import { Button, GlideMenu } from '@omne-harness/ui-kit'
 import {
   createContext,
-  Fragment,
   useContext,
   useEffect,
   useId,
@@ -36,7 +34,9 @@ import { PartDrawContext } from './part-draw.ts'
 import { LookingChip, useLookingAt } from './looking-chip.tsx'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
-import { isBlank, NO_WORDS, wordsOf } from '../model/words.ts'
+import { isBlank, mentionsIn, NO_WORDS, rewritten, wordsOf, type Words } from '../model/words.ts'
+import { Blocked, Menu, optionId } from './composer-menu.tsx'
+import { DraftNotes, useKeptDraft } from './kept-draft.tsx'
 import type { WordsEditor } from './words-editor.ts'
 import { isReachable, WordsField } from './words-field.tsx'
 
@@ -84,74 +84,6 @@ function useRefusals(state: Open, helper: ComposerHelper | null): void {
       helper?.refused(reason)
     }
   }, [state.inputs, helper])
-}
-
-const optionId = (menu: string, at: number): string => `${menu}-${String(at)}`
-
-function Menu({
-  assist,
-  id,
-  onTake,
-}: {
-  readonly assist: Assist
-  readonly id: string
-  readonly onTake: (at: number) => void
-}) {
-  const menu = assist.menu
-  if (menu === null) return null
-  return (
-    <div className="omne-composer-menu">
-      <GlideMenu activeId={menu.items.length === 0 ? undefined : optionId(id, menu.selected)}>
-        <ul id={id} role="listbox" aria-label="能点名的">
-          {menu.items.map((item, n) => (
-            <Fragment key={item.id}>
-              {item.kind === menu.items[n - 1]?.kind ? null : (
-                <li role="presentation" data-group="">
-                  {item.kind}
-                </li>
-              )}
-              <li
-                id={optionId(id, n)}
-                role="option"
-                aria-selected={n === menu.selected}
-                aria-disabled={item.unavailable !== null}
-                data-glide-row=""
-                data-selected={n === menu.selected}
-                onMouseDown={event => {
-                  event.preventDefault()
-                  onTake(n)
-                }}
-              >
-                <code>{item.label}</code>
-                <span title={item.title}>{item.title}</span>
-                {item.unavailable === null ? null : <span data-why="">{item.unavailable}</span>}
-              </li>
-            </Fragment>
-          ))}
-        </ul>
-      </GlideMenu>
-      <p>{menu.note}</p>
-    </div>
-  )
-}
-
-/** Why the words cannot go as they are, with the way to send them as plain words; hidden while the menu is open. */
-function Blocked({
-  assist,
-  onLiteral,
-}: {
-  readonly assist: Assist
-  readonly onLiteral: () => void
-}) {
-  if (assist.blocked === null || assist.menu !== null) return null
-  return (
-    <p className="omne-composer-blocked" role="status">
-      {assist.blocked}
-      <Button type="button" variant="link" size="compact" onClick={onLiteral}>
-        按原样发送
-      </Button>
-    </p>
-  )
 }
 
 const CONTROLS =
@@ -253,9 +185,10 @@ function useAlongside(assist: Assist) {
   const looking = isForTheSystem(assist.seen?.command) ? null : now
   return {
     chip: looking === null ? null : <LookingChip now={looking} leaveOut={() => desk?.leaveOut()} />,
+    isDrafted: (identity: string) => desk?.isDrafted(identity) ?? false,
     take() {
       desk?.sent()
-      return looking === null ? undefined : [mentionOf(looking)]
+      return looking === null ? [] : [mentionOf(looking)]
     },
   }
 }
@@ -295,23 +228,29 @@ export function Composer({
   const field = useRef<WordsEditor>(null)
   const menuId = useId()
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
-  useEffect(() => () => drafts.drop(session), [drafts, session])
+  const says = useKeptDraft(drafts, scope, session, field)
   const { helper, assist } = useHelped(assistant, scope, state)
   const alongside = useAlongside(assist)
   const canSend =
     draft.ready && assist.blocked === null && (!isBlank(words) || draft.attachments.length > 0)
-  const send = (text: string, seen = assist.seen, how?: SendWay) => {
-    const way = how === 'send' ? undefined : how
-    void driver.send(text, drafts.take(session), seen ?? undefined, way, alongside.take())
+  const send = (written: Words, seen = assist.seen, way: SendWay = 'send') => {
+    const mentions = [...mentionsIn(written, alongside.isDrafted), ...alongside.take()]
+    void driver.send({
+      words: written,
+      attachments: drafts.take(session),
+      ...(mentions.length === 0 ? {} : { mentions }),
+      ...(seen === null ? {} : { seen }),
+      ...(way === 'send' ? {} : { how: way }),
+    })
     field.current?.start(NO_WORDS)
   }
   const sendAs = (way: SendWay): true | string => {
     if (!canSend) return assist.blocked ?? '没有要发的内容'
-    send(words.text, assist.seen, way)
+    send(words, assist.seen, way)
     return true
   }
   const submit = () => void sendAs('send')
-  const say = (text: string) => void driver.send(text, [], undefined)
+  const say = (text: string) => void driver.send({ words: wordsOf(text) })
   useComposerHandle(keys, session, field, { sendAs, say })
   useClaim(field, claim)
   const follow = (answer: AssistAnswer) => {
@@ -356,6 +295,7 @@ export function Composer({
           attributes={fieldAttributes(assist, menuId, placeholderOf(waiting))}
           changed={(next, caret) => {
             setWords(next)
+            if (scope !== undefined) drafts.desk.write(scope, session, next)
             helper?.input(next.text, caret)
           }}
           composing={on => helper?.composing(on)}
@@ -364,8 +304,9 @@ export function Composer({
       </div>
       <Blocked
         assist={assist}
-        onLiteral={() => send(helper?.literal(words.text) ?? words.text, null)}
+        onLiteral={() => send(rewritten(words, helper?.literal(words.text) ?? words.text), null)}
       />
+      <DraftNotes says={says} />
       <div className="omne-composer-actions">
         {alongside.chip}
         <Attached drafts={drafts} session={session} picked={attachments(session, draft.draft)} />

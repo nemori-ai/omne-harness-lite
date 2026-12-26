@@ -1785,6 +1785,7 @@
       min-width: 0;
     }
     .omne-composer-blocked,
+    .omne-composer-note,
     .omne-composer > .omne-attached {
       flex-basis: 100%;
       order: 1;
@@ -1792,6 +1793,11 @@
     .omne-composer > .omne-attached:has(> :is([data-inline-notice], .omne-attached-ask)) {
       max-height: 24dvh;
     }
+  }
+  .omne-composer-note {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
   }
   .omne-composer-blocked {
     display: flex;

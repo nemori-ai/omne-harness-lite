@@ -30,12 +30,41 @@ export function statedReason(
   return typeof reason === 'string' ? reason : undefined
 }
 
+export type MentionRefusal = Readonly<{ mention: number; why: string; movedTo?: string }>
+
+/** Which thing pointed at was not taken, and so nothing of the message; undefined when that is not why. */
+export function mentionRefusal(
+  answer: Readonly<{ outcome: string; body?: unknown }>,
+): MentionRefusal | undefined {
+  const body = answer.outcome === 'invalid' ? (answer.body as Plain | undefined) : undefined
+  const refusal = isRecord(body) ? body['refused'] : undefined
+  if (!isRecord(refusal) || refusal['code'] !== 'mention-refused') return undefined
+  const { mention, why, movedTo } = refusal
+  if (typeof mention !== 'number' || typeof why !== 'string') return undefined
+  return { mention, why, ...(typeof movedTo === 'string' ? { movedTo } : {}) }
+}
+
 export function refused(outcome: string, prefix: string, reason?: string): Notice {
   const sentence = outcomeSentence(outcome)
   return reason === undefined
     ? { kind: 'refused', text: `${prefix}${sentence}` }
     : { kind: 'refused', text: `${prefix}${sentence}原因：${reason}`, reason }
 }
+
+/** Why a message that was handed over is known not to be sent; null when it is sent, or that is not known. */
+export function sendRefusal(answer: Readonly<{ outcome: string; body?: unknown }>): Notice | null {
+  switch (answer.outcome) {
+    case 'succeeded':
+    case 'unknown':
+    case 'uncertain':
+      return null
+    case 'unavailable':
+      return NOT_SENT('这条消息')
+    default:
+      return refused(answer.outcome, '没有发出：', statedReason(answer))
+  }
+}
+export const NOT_COMMITTED: Notice = { kind: 'refused', text: '确认过了：这条消息没有发出。' }
 
 /** The tenant the shell handed over does not read: nothing was sent, and nothing on this side can mend it. */
 export const TENANT_UNREAD = '读不出当前账户，重新登录再试'

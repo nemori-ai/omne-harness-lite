@@ -245,6 +245,8 @@ export async function mountModule(
     readonly pickDirectory?: SessionUiOptions['pickDirectory']
     readonly preferences?: SessionUiOptions['preferences']
     readonly personalSettings?: SessionUiOptions['personalSettings']
+    readonly drafts?: SessionUiOptions['drafts']
+    readonly leaving?: SessionUiOptions['leaving']
   } = {},
 ) {
   const { root, shell } = await startShell()
@@ -263,6 +265,8 @@ export async function mountModule(
       ...(options.personalSettings === undefined
         ? {}
         : { personalSettings: options.personalSettings }),
+      ...(options.drafts === undefined ? {} : { drafts: options.drafts }),
+      ...(options.leaving === undefined ? {} : { leaving: options.leaving }),
       ...(options.passedOnCall === undefined ? {} : { passedOnCall: options.passedOnCall }),
     }),
   )

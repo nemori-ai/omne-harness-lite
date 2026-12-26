@@ -63,6 +63,7 @@ describe('一份草稿的附件区', () => {
       source: 'media',
       attachments: [],
       ready: false,
+      unfinished: ['a.png'],
     })
     await settled()
     expect(shown()).toEqual([['a.png', 'ready', 'blob:a.png']])
@@ -72,6 +73,7 @@ describe('一份草稿的附件区', () => {
       source: 'media',
       attachments: [{ kind: 'image', ref: refOf('id-1', 5) }],
       ready: true,
+      unfinished: [],
     })
     expect(offers.every(offer => offer.ready === (offer === last()))).toBe(true)
     expect(media.calls[0]?.body).toMatchObject({ upload: 'id-1', mediaType: 'image/png', bytes: 5 })

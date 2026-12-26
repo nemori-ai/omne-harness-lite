@@ -158,6 +158,7 @@ import {
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
+import { answeredAllKept, type LeavingAnswer } from './all-kept.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
 import { playedParts } from './played-parts.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
@@ -181,25 +182,25 @@ export const USAGE_REFRESH_MS = 60_000
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
 const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
+const MESSAGE_DRAFTS_DATABASE = 'omne-message-drafts'
 
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
-function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
-  Object.assign(globalThis, { omneAllKept })
-  return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
-}
+const isKeeping = (viewing: boolean): boolean => !viewing && typeof indexedDB !== 'undefined'
 
-function fileViewHost(store: PageOptions['store'], viewing: boolean): FileViewUiOptions {
+function fileViewHost(
+  store: PageOptions['store'],
+  viewing: boolean,
+  leaving: LeavingAnswer,
+): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
     asleep: asleepPluginsKey,
     picks: storedText(store, FILE_VIEWS_KEY),
     addressOf: playedParts.addressOf,
-    ...(viewing || typeof indexedDB === 'undefined'
-      ? {}
-      : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
-    ...(bridge() === undefined ? {} : { leaving: answerAllKept }),
+    ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) } : {}),
+    ...leaving,
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
@@ -400,6 +401,7 @@ function pageModules(
   floor: Assembly['floor'],
   view: ReturnType<typeof hostView>,
 ): Assembly['modules'] {
+  const leaving = bridge() === undefined ? {} : { leaving: answeredAllKept() }
   return [
     identityUiModule,
     createSessionUiModule({
@@ -428,6 +430,8 @@ function pageModules(
       personalSettings: assetsPersonalSettings,
       preferences: accountPreferencesKey,
       sessionsWaiting: sessionsWaitingKey,
+      ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, MESSAGE_DRAFTS_DATABASE) } : {}),
+      ...leaving,
     }),
     createAgentUiModule(),
     createSlashCommandUiModule({
@@ -502,7 +506,10 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule({ ...fileViewHost(store, viewing), settings: assetGovernanceKey }),
+    createFileViewUiModule({
+      ...fileViewHost(store, viewing, leaving),
+      settings: assetGovernanceKey,
+    }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),

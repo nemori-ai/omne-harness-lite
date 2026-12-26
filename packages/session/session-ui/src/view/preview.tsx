@@ -266,8 +266,7 @@ function Looking({
   const [desk] = useState(() => new LookingDesk())
   const target = tabs.find(({ key }) => key === active)?.target
   const file = target?.kind === 'file' ? target.file : null
-  const front = viewer?.front
-  useEffect(() => desk.show(file, front), [desk, file, front])
+  useEffect(() => desk.show(file, viewer), [desk, file, viewer])
   useEffect(() => () => desk.close(), [desk])
   return <LookingContext value={desk}>{children}</LookingContext>
 }

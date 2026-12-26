@@ -1,6 +1,6 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import type { FileViewer, PreviewFile } from './preview-files.ts'
+import type { DraftMarks, FileViewer, PreviewFile } from './preview-files.ts'
 
 export type SentMention = NonNullable<
   Parameters<ClientOf<SessionProtocol>['send-input']>[0]['mentions']
@@ -35,6 +35,7 @@ export class LookingDesk {
   #unwatch: () => void = () => undefined
   #now: LookingAt | null = null
   #leftOut: string | null = null
+  #drafts: DraftMarks | undefined
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
@@ -45,7 +46,9 @@ export class LookingDesk {
     this.#now === null || this.#now.identity === this.#leftOut ? null : this.#now
 
   /** `file` is the one of the tab on show, whether or not the preview is. */
-  show(file: PreviewFile | null, front: FileViewer['front'] | undefined): void {
+  show(file: PreviewFile | null, viewer: Pick<FileViewer, 'front' | 'drafts'> | undefined): void {
+    const front = viewer?.front
+    this.#drafts = viewer?.drafts
     if (front !== this.#front) {
       this.#unwatch()
       this.#front = front
@@ -53,6 +56,11 @@ export class LookingDesk {
     }
     this.#file = file
     this.#look()
+  }
+
+  /** Whether the person has changes to it on this device that are not saved. */
+  isDrafted(identity: string): boolean {
+    return this.#drafts?.read().has(identity) ?? false
   }
 
   /** Not with the next message; again once that was sent, or another file was on show. */

@@ -1,4 +1,5 @@
 import type { UserAttachment } from '@omne-harness/session-protocol'
+import { DraftDesk } from './draft-desk.ts'
 
 export type DraftOffer = Readonly<{
   session: string
@@ -7,6 +8,7 @@ export type DraftOffer = Readonly<{
   source: string
   attachments: readonly UserAttachment[]
   ready: boolean
+  unfinished?: readonly string[]
 }>
 
 /** Where a contribution to the composer gives back what the message being written will carry. */
@@ -16,9 +18,10 @@ export type Draft = Readonly<{
   draft: string
   attachments: readonly UserAttachment[]
   ready: boolean
+  unfinished: readonly string[]
 }>
 
-type Offered = Pick<DraftOffer, 'attachments' | 'ready'>
+type Offered = Pick<DraftOffer, 'attachments' | 'ready' | 'unfinished'>
 /** The attachments of words taken back: the store offers them itself, as nobody holds their files any more. */
 const NONE: readonly UserAttachment[] = Object.freeze([])
 const GIVEN_BACK = 'session.given-back'
@@ -27,12 +30,22 @@ type Held = { view: Draft; sources: Map<string, Offered> }
 export class ComposerDraftStore implements ComposerDrafts {
   readonly #held = new Map<string, Held>()
   readonly #listeners = new Set<() => void>()
+  readonly desk: DraftDesk
   #issued = 0
+
+  constructor(desk = new DraftDesk()) {
+    this.desk = desk
+  }
 
   #fresh(): Held {
     this.#issued += 1
     return {
-      view: { draft: `draft-${String(this.#issued)}`, attachments: [], ready: true },
+      view: {
+        draft: `draft-${String(this.#issued)}`,
+        attachments: [],
+        ready: true,
+        unfinished: [],
+      },
       sources: new Map(),
     }
   }
@@ -58,12 +71,14 @@ export class ComposerDraftStore implements ComposerDrafts {
   readonly offer = (offer: DraftOffer): void => {
     const held = this.#held.get(offer.session)
     if (held === undefined || held.view.draft !== offer.draft) return
-    held.sources.set(offer.source, { attachments: offer.attachments, ready: offer.ready })
+    const { source, attachments, ready, unfinished = [] } = offer
+    held.sources.set(source, { attachments, ready, unfinished })
     const offered = [...held.sources.values()]
     held.view = {
       draft: offer.draft,
       attachments: offered.flatMap(each => each.attachments),
       ready: offered.every(each => each.ready),
+      unfinished: offered.flatMap(each => each.unfinished ?? []),
     }
     for (const listener of this.#listeners) listener()
   }

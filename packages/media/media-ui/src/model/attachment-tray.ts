@@ -26,6 +26,7 @@ export type DraftOffer = Readonly<{
   source: string
   attachments: readonly Readonly<{ kind: AttachmentKind; ref: Reference }>[]
   ready: boolean
+  unfinished: readonly string[]
 }>
 export type Drafts = Readonly<{ offer(offer: DraftOffer): void }>
 
@@ -216,6 +217,7 @@ export class AttachmentTray {
           state.kind === 'ready' ? [{ kind: kindOf(state.ref.mediaType), ref: state.ref }] : [],
         ),
         ready: items.every(item => item.state.kind === 'ready'),
+        unfinished: items.flatMap(({ name, state }) => (state.kind === 'ready' ? [] : [name])),
       })
     for (const listener of this.#listeners) listener()
   }

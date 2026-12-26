@@ -1,5 +1,7 @@
 import { EditorView } from '@codemirror/view'
-import { act, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
+import { chipsBetween, type Pointed } from '../../src/model/words.ts'
+import { carry } from '../../src/view/carried-words.ts'
 
 export const field = (): HTMLElement => screen.getByRole('textbox', { name: '输入消息' })
 
@@ -27,3 +29,22 @@ export const type = (text: string): void =>
       userEvent: 'input.type',
     }),
   )
+
+export const typeAtEnd = (text: string): void =>
+  act(() => {
+    const { length } = editor().state.doc
+    editor().dispatch({
+      changes: { from: length, insert: text },
+      selection: { anchor: length + text.length },
+      userEvent: 'input.type',
+    })
+  })
+
+/** Points at something where the caret is, as every way of pointing does. */
+export function point(...pointed: readonly Pointed[]): void {
+  const carried = chipsBetween(written().slice(0, caret()[0]), pointed, '')
+  const kept: Record<string, string> = {}
+  carry({ setData: (kind: string, data: string) => (kept[kind] = data) } as never, carried)
+  const clipboardData = { files: [], getData: (kind: string) => kept[kind] ?? '' }
+  act(() => void fireEvent.paste(field(), { clipboardData }))
+}

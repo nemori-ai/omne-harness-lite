@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { NO_ASSIST, type Assist, type ComposerHelper } from '../../src/model/composer-assistant.ts'
 import { ComposerDraftStore } from '../../src/model/composer-drafts.ts'
 import { ComposerHandles } from '../../src/model/composer-handles.ts'
-import { SessionDriver } from '../../src/model/session-driver.ts'
+import { SessionDriver, type Outgoing } from '../../src/model/session-driver.ts'
 import { INITIAL, step } from '../../src/model/session-machine.ts'
 import type { Pointed } from '../../src/model/words.ts'
 import { Composer, ComposerKeysContext } from '../../src/view/composer.tsx'
@@ -17,8 +17,8 @@ if (state.kind !== 'open') throw new Error('no session is open')
 
 const sent: string[] = []
 class Recorded extends SessionDriver {
-  override async send(text: string): Promise<void> {
-    sent.push(text)
+  override async send({ words }: Outgoing): Promise<void> {
+    sent.push(words.text)
   }
 }
 const driver = new Recorded({ client: {} as never, tenant: 'tenant' as never })
@@ -59,6 +59,12 @@ const attachments = () => null
 const lab = {
   sent: () => sent,
   point: (...pointed: Pointed[]) => handles.current()?.point(pointed),
+  /** A message sent before is not taken after all. */
+  giveBack: (text: string) => {
+    const ids = { acceptId: crypto.randomUUID(), inputId: 'input' }
+    drafts.desk.sent('tenant', 'ses_a', { ...ids, words: { text, chips: [] }, attachments: [] })
+    drafts.desk.putBack('tenant', 'ses_a', ids.acceptId, { why: null })
+  },
   write: (text: string) => handles.current()?.write(text),
 }
 export type Lab = typeof lab

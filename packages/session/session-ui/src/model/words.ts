@@ -14,7 +14,6 @@ export type Refusal = Readonly<{ text: string; movedTo?: string }>
 /** A thing pointed at where it stands in the words, by UTF-16 units: the words there are what it shows. */
 export type Chip = Readonly<{ from: number; to: number; pointed: Pointed; refusal?: Refusal }>
 
-/** What is written: words, and the things pointed at in them, first to last and none over another. */
 export type Words = Readonly<{ text: string; chips: readonly Chip[] }>
 
 export const NO_WORDS: Words = Object.freeze({ text: '', chips: Object.freeze([]) })
@@ -27,7 +26,6 @@ export const isBlank = ({ text }: Pick<Words, 'text'>): boolean => text.trim() =
 const moved = (chips: readonly Chip[], by: number): readonly Chip[] =>
   chips.map(chip => ({ ...chip, from: chip.from + by, to: chip.to + by }))
 
-/** The part of the words between two places, with the things that are wholly in it. */
 export const cutOf = ({ text, chips }: Words, from: number, to: number): Words => ({
   text: text.slice(from, to),
   chips: moved(
@@ -61,7 +59,6 @@ const chipOf = (pointed: Pointed): Words => ({
   chips: [{ from: 0, to: pointed.shown.length, pointed }],
 })
 
-/** Things put between what is before and after them, each with a space on both sides. */
 export function chipsBetween(before: string, pointed: readonly Pointed[], after: string): Words {
   const space = wordsOf(' ')
   const open = before === '' || /\s$/u.test(before) ? NO_WORDS : space
@@ -83,10 +80,14 @@ export function changeBetween(text: string, next: string) {
   }
 }
 
+export function rewritten(words: Words, text: string): Words {
+  const { from, to, insert } = changeBetween(words.text, text)
+  return joined(cutOf(words, 0, from), wordsOf(insert), cutOf(words, to, words.text.length))
+}
+
 export const linesSaid = ({ from, to }: Readonly<{ from: number; to: number }>): string =>
   from === to ? `第 ${String(from)} 行` : `第 ${String(from)} 到 ${String(to)} 行`
 
-/** A chip as a screen reader says it. */
 export function readAloud({ name, lines, place, within, kind }: Pointed): string {
   const where = lines === undefined ? (place ?? null) : linesSaid(lines)
   const parts = [

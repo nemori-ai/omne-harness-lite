@@ -43,6 +43,7 @@ import { HistorySearchStore } from './model/history-search.ts'
 import { BackgroundCallsStore } from './model/background-calls.ts'
 import type { ComposerAssistant } from './model/composer-assistant.ts'
 import { ComposerDraftStore, type ComposerDrafts } from './model/composer-drafts.ts'
+import { DraftDesk, type DeviceDrafts } from './model/draft-desk.ts'
 import type { SessionComposer } from './model/composer-handles.ts'
 import {
   createModelChoiceAsk,
@@ -180,6 +181,8 @@ export type SessionUiOptions = Readonly<{
   /** Where the settings page takes what a person sets for themselves alone. */
   personalSettings?: PointSink<Readonly<Record<string, never>>>
   preferences?: ServiceKey<AccountPreferences>
+  drafts?: DeviceDrafts
+  leaving?: (allKept: () => Promise<boolean>) => () => void
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -600,10 +603,17 @@ function onReturn(read: () => void): () => void {
   }
 }
 
+function providedDrafts({ drafts: device, leaving }: SessionUiOptions, provide: Given[2]) {
+  const drafts = new ComposerDraftStore(new DraftDesk(device))
+  provide(sessionComposerIntakeKey, drafts)
+  return { drafts, stay: leaving?.(drafts.desk.allKept) ?? (() => undefined) }
+}
+
 function providedWorkspaces(
   client: Given[1]['session'],
   provide: Given[2],
   { memory, store, changes }: PlacePicking,
+  { desk }: ComposerDraftStore,
   taken: (() => void)[],
 ): SessionWorkspaces {
   const newPlace = (tenant: string) => {
@@ -617,7 +627,7 @@ function providedWorkspaces(
     leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
       changes.leftOut({ tenant, session }, resourceName, leftOut),
   }
-  const workspaces = new SessionWorkspaces({ client, starts })
+  const workspaces = new SessionWorkspaces({ client, starts, outbox: desk.outbox })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(onReturn(() => workspaces.cameBack()))
   return workspaces
@@ -824,8 +834,7 @@ const apply = (
   for (const own of [...sessionParts, ...SESSION_POINTS]) own.declare(shell)
   shell.putItem({ point: 'plugin.guest-forms', key: sessionAgentSide.name }, sessionAgentSideForm)
   const models = new ModelSelectionStore(client)
-  const drafts = new ComposerDraftStore()
-  provide(sessionComposerIntakeKey, drafts)
+  const { drafts, stay } = providedDrafts(options, provide)
   provide(sessionPickerKey, createSessionPicker(client))
   const door = providedDoor(provide)
   const reads = new BlockReads()
@@ -833,6 +842,7 @@ const apply = (
   const places = placed.picking.store
   const listed = { ...listStores(client, options), ...listReads }
   const taken = [
+    stay,
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
     attachWhile(definitionChoices, source => listed.definitions.attach(source)),
@@ -840,7 +850,7 @@ const apply = (
     attachWhile(attachedPlaces, source => places.attachPlaces(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide, placed.picking, taken)
+  const workspaces = providedWorkspaces(client, provide, placed.picking, drafts, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,

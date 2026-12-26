@@ -26,8 +26,8 @@ const CART: Pointed = {
 const SHOWN = CART.shown
 
 const box = (page: Page) => page.getByRole('textbox', { name: '输入消息' })
-const written = (page: Page) =>
-  box(page).evaluate(field => (field as HTMLElement).innerText.replace(/\n$/u, ''))
+const written = async (page: Page) =>
+  (await box(page).locator('.cm-line').allTextContents()).join('\n')
 const chips = (page: Page) => page.locator('.omne-pointed').allInnerTexts()
 const shots = process.env['OMNE_COMPOSER_SHOTS']
 const opened = async () => {
@@ -139,6 +139,18 @@ it('composing right after a command that is marked, and given up halfway, leaves
   expect(await written(page)).toBe('/plan啊')
   await page.keyboard.type('。')
   expect(await written(page)).toBe('/plan啊。')
+})
+
+it('words that come back while others are being composed stand before them, and nothing composed is lost', async () => {
+  const page = await opened()
+  const method = await inputMethod(page)
+  await page.keyboard.type('接着')
+  await method.compose('xie')
+  await page.evaluate(() => window.lab.giveBack('没发出去的'))
+  await method.compose('xie yi')
+  await method.commit('写一')
+  await page.keyboard.type('句')
+  expect(await written(page)).toBe('没发出去的\n\n接着写一句')
 })
 
 it('copied and put back here it is still one; elsewhere it is the words it shows', async () => {
