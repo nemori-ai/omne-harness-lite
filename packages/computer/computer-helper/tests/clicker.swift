@@ -34,7 +34,8 @@ import AppKit
           usleep(8_000)
         }
         pressed += 1
-        usleep(30_000)
+        // Many at once, then a while: nobody presses on without end, and what is dragged begins only once they rest a moment.
+        usleep(pressed % 10 == 0 ? 600_000 : 30_000)
       }
       usleep(400_000)
       print("{\"pressed\":\(pressed),\"heard\":\(heard),\"up\":\(let_go)}")

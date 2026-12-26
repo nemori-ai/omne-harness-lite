@@ -28,17 +28,20 @@ func slot(_ size: CGSize, in screen: CGRect, beside others: [CGRect]) -> CGRect 
 enum Staged: String { case staged, inPlace = "in-place", gone }
 
 /// `was`: before it came here; nil for one that was opened here.
-private struct Moved { let window: AXUIElement; let was: CGRect? }
+private struct Moved { let window: AXUIElement; var was: CGRect? }
 private struct Guest {
   let run: Run
   var moved: [CGWindowID: Moved] = [:]
   /// Those that are not told when others cover them, and whether they were before.
   var drawing: [CGWindowID: Bool] = [:]
-  /// Where one that is still told was last seen uncovered, and how often one was moved to be so.
-  var bare: [CGWindowID: CGRect] = [:]
+  /// Where one that is still told lies uncovered, and since when; and how often one was moved to be so.
+  var bare: [CGWindowID: (frame: CGRect, since: Double)] = [:]
   var spread: [CGWindowID: Int] = [:]
   /// How often the application was asked for one that is not known yet.
   var asked: [CGWindowID: Int] = [:]
+  /// How large each is here, seen so twice: one look may fall where the system has just made them small.
+  var seen: [CGWindowID: CGSize] = [:]
+  var sizes: [CGWindowID: CGSize] = [:]
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
@@ -57,6 +60,8 @@ final class Stage: @unchecked Sendable {
   private var closing: Date?
   /// Everybody on it is on the way from one screen to the next.
   private var isMoving = false
+  /// The displays of the person as they were looked at last, and when they last changed.
+  private var (persons, changed) = ([CGRect](), -Double.infinity)
   private let seat: SeatWatch
   private let keys: KeyGuard
   private let place: URL?
@@ -127,14 +132,21 @@ final class Stage: @unchecked Sendable {
     keeps()
     seat.acts(on: run.pid)
     AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
-    if let first = windows(of: app).first, let number = numberOf(first), let box = try? Box(first)?.frame {
-      Aim(pid: run.pid, window: number, bounds: box).becomesKey()
-    } else if forWindow {
+    if !wakes(run, app), forWindow {
       opensAgain(run, app)
     }
     return .staged
   }
 
+  /// One that takes itself for awake already, as it was before it was hidden, is not woken by being told so again.
+  private func wakes(_ run: Run, _ app: AXUIElement) -> Bool {
+    guard let first = windows(of: app).first, let number = numberOf(first), let box = try? Box(first)?.frame else { return false }
+    let aim = Aim(pid: run.pid, window: number, bounds: box)
+    aim.rests()
+    usleep(10_000)
+    aim.becomesKey()
+    return true
+  }
   /// Some make no window while they start hidden, and one of the person's may have had its last closed.
   private func opensAgain(_ run: Run, _ app: AXUIElement) {
     let shows = { [self] in !windows(of: app).isEmpty }
@@ -209,6 +221,7 @@ final class Stage: @unchecked Sendable {
       return
     }
     let (front, all) = (frontPid(), lock.withLock { Array(guests.values) })
+    if screen.persons != persons { (persons, changed) = (screen.persons, uptime()) }
     if screen.isAlone { return comesAgain(all) }
     screen.follows()
     guard let frame = screen.frame else {
@@ -237,6 +250,8 @@ final class Stage: @unchecked Sendable {
         guests[guest.run.name]?.bare = guest.bare
         guests[guest.run.name]?.spread = guest.spread
         guests[guest.run.name]?.asked = guest.asked
+        guests[guest.run.name]?.seen = guest.seen
+        guests[guest.run.name]?.sizes = guest.sizes
       }
       if guest.moved.count != before { keeps() }
     }
@@ -247,13 +262,24 @@ final class Stage: @unchecked Sendable {
   private func comesAgain(_ all: [Guest]) {
     lock.withLock { isMoving = true }
     defer { lock.withLock { isMoving = false; lock.broadcast() } }
-    for one in all { returns(one.run.name, isPersons: false, isLast: true) }
-    screen.closes()
-    usleep(700_000)
-    for one in all where Run(name: one.run.name) != nil {
-      _ = takes(one.run, forWindow: false)
-      lock.withLock { guests[one.run.name]?.wanted = one.wanted }
+    Turn.none(within: 3) {
+      for one in all { returns(one.run.name, isPersons: false, isLast: true) }
+      screen.closes()
+      usleep(700_000)
+      for one in all where Run(name: one.run.name) != nil {
+        // The system may still be putting its windows elsewhere, and then it is not out of sight in time.
+        for _ in 0..<3 where takes(one.run, forWindow: false) != .staged { usleep(300_000) }
+        lock.withLock {
+          guests[one.run.name]?.wanted = one.wanted
+          guests[one.run.name]?.sizes = one.sizes
+          for (number, known) in one.moved { guests[one.run.name]?.moved[number]?.was = known.was }
+        }
+      }
+      // Those that came last may have put the first to sleep again.
+      usleep(300_000)
+      for one in all { _ = wakes(one.run, asked(one.run)) }
     }
+    changed = uptime()
   }
 
   /// One that came where nobody looks is to be known all the same. Some are no windows to whoever asks the application.
@@ -271,6 +297,14 @@ final class Stage: @unchecked Sendable {
   private func draws(_ guest: inout Guest, over frame: CGRect) {
     let order = inOrder()
     for (at, one) in order.enumerated() where one.pid == guest.run.pid && frame.intersects(one.frame) {
+      if let was = guest.sizes[one.id], uptime() - changed < 6, let window = guest.moved[one.id]?.window,
+        one.frame.width * one.frame.height < was.width * was.height / 4
+      {
+        // Where there was no display at all, the system makes them as small as that, at once or some seconds after.
+        goes(window, one.id, was, onto: frame)
+        continue
+      }
+      if guest.seen.updateValue(one.frame.size, forKey: one.id) == one.frame.size { guest.sizes[one.id] = one.frame.size }
       let isTold = guest.drawing[one.id] == nil
       let isUnderOwn = order[..<at].contains { $0.pid == one.pid && $0.frame.contains(one.frame) }
       if isUnderOwn || isTold && isCovered(one, by: order[..<at]) {
@@ -278,10 +312,12 @@ final class Stage: @unchecked Sendable {
         guard let window = guest.moved[one.id]?.window, guest.spread[one.id, default: 0] < 20 else { continue }
         guest.spread[one.id, default: 0] += 1
         goes(window, one.id, one.frame.size, onto: frame)
-      } else if isTold, guest.bare[one.id] == one.frame {
-        guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
       } else if isTold {
-        guest.bare[one.id] = one.frame
+        if guest.bare[one.id]?.frame != one.frame { guest.bare[one.id] = (one.frame, uptime()) }
+        // Told no more before it has heard that it can be seen again, an engine of pages takes it for hidden for good.
+        if let bare = guest.bare[one.id], uptime() - bare.since > 0.5 {
+          guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
+        }
       }
     }
   }

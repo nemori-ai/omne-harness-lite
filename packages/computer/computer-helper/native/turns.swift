@@ -10,6 +10,27 @@ final class Turn: @unchecked Sendable {
   /// Where the person writes a password the system lets nobody hear the keys: what takes the keyboard would have them, and no
   /// guard could bring them back.
   private static var isDeaf: Bool { IsSecureEventInputEnabled() }
+  /// Does what has the keyboard, and has it shut the moment the system lets nobody hear the keys any more.
+  static func whileHeard(orElse shuts: @escaping @Sendable () -> Void, _ work: (_ isHeard: () -> Bool) throws -> Void) throws {
+    let (lock, ended) = (NSLock(), DispatchSemaphore(value: 0))
+    nonisolated(unsafe) var (isOver, isHeard) = (false, true)
+    Thread.detachNewThread {
+      while lock.withLock({ !isOver && isHeard }) {
+        if isDeaf {
+          lock.withLock { isHeard = false }
+          shuts()
+        }
+        usleep(4_000)
+      }
+      ended.signal()
+    }
+    defer {
+      lock.withLock { isOver = true }
+      ended.wait()
+    }
+    let stillHeard = { lock.withLock { isHeard } }
+    do { try work(stillHeard) } catch { throw stillHeard() ? error : Unable.oneAtATime }
+  }
   static let drag = Turn { pid in isUp(.draggingWindow) { $0 != pid } || isPressed(within: 0) || isWriting() }
   /// What an application let go of is put down only a while after: until then the system has a window up for it.
   static func isCarrying(_ pid: pid_t) -> Bool { isUp(.draggingWindow) { $0 == pid } }
@@ -44,6 +65,13 @@ final class Turn: @unchecked Sendable {
   /// while to be told.
   private let isTaken: (pid_t) -> Bool
   private init(_ isTaken: @escaping (pid_t) -> Bool) { self.isTaken = isTaken }
+
+  /// Does it while no agent has either: one that is hidden with its menu open has it open still, and nobody sees that it does.
+  static func none(within seconds: Double, _ work: () -> Void) {
+    let held = [drag, menu].filter { $0.one.wait(timeout: .now() + seconds) == .success }
+    defer { for turn in held { turn.one.signal() } }
+    work()
+  }
 
   /// Does what takes it once nobody else has it; `go` is asked all the while whether it is still wanted.
   /// `keepsKeys`: it takes the keyboard for a while.

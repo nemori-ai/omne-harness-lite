@@ -20,6 +20,9 @@ const having = async (sizes: readonly string[], work: (displays: Displays) => Pr
   }
 }
 
+/** What is carried while the last display goes may leave a page still for good: its window hears nothing more, and says so. */
+const WITHOUT_DRAGS = { drags: false }
+
 it(
   'goes on beside three displays while one of them goes and comes back',
   { skip: !MAY_ADD_A_SCREEN, timeout: 200_000 },
@@ -54,7 +57,7 @@ it(
         process.stdout.write(`back ${JSON.stringify(await displays.back(1))}\n`)
         await sleep(6_000)
         process.stdout.write(`last ${JSON.stringify(await displays.look())}\n`)
-      })
+      }, WITHOUT_DRAGS)
       // What was under way when it went may have come to nothing, and says so.
       expect(wrong.length).toBeLessThanOrEqual(3)
       expect(JSON.stringify(wrong)).not.toContain('"end":"done"')

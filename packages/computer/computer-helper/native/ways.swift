@@ -263,35 +263,38 @@ extension Hand {
       if spot["element"] != nil { isButton = try opensMenu(element(spot)) }
       let place = try spot["element"] != nil ? chosen(in: element(spot), aim) ?? middle(of: element(spot), in: aim) : place(spot, in: aim, opening: true)
       let before = over.all(of: number, pid)
-      var menu: AXUIElement?
-      // An application that was only just shown may close the first one again. To open it changes nothing.
-      for _ in 0..<2 where menu == nil {
-        try go()
-        // The person may have come in between.
-        guard try until(5_000, { try go(); return isFree() }) else { throw Unable.oneAtATime }
-        acts()
-        aim.mouse(isButton ? .leftMouseDown : .rightMouseDown, at: place, count: 1, flags: [])
-        usleep(12_000)
-        aim.mouse(isButton ? .leftMouseUp : .rightMouseUp, at: place, count: 1, flags: [])
-        // The window server may take half a second to tell of the windows, and more than once.
-        _ = try until(2_000) {
-          guard let up = over.all(of: number, pid).first(where: { isNew($0, before) }) else { return false }
-          menu = try OverWindows.menu(CGPoint(x: up.frame.midX, y: up.frame.midY), app)?.menu
-          guard let found = menu, try !children(of: found).isEmpty else { menu = nil; return false }
-          return true
+      try Turn.whileHeard(orElse: { for down in [true, false] { aim.key(53, down: down) } }) { isHeard in
+        var menu: AXUIElement?
+        // An application that was only just shown may close the first one again. To open it changes nothing.
+        for _ in 0..<2 where menu == nil {
+          try go()
+          // The person may have come in between.
+          guard try until(1_000, { try go(); return isFree() }) else { throw Unable.oneAtATime }
+          acts()
+          aim.mouse(isButton ? .leftMouseDown : .rightMouseDown, at: place, count: 1, flags: [])
+          usleep(12_000)
+          aim.mouse(isButton ? .leftMouseUp : .rightMouseUp, at: place, count: 1, flags: [])
+          // The window server may take half a second to tell of the windows, and more than once.
+          _ = try until(2_000) {
+            guard let up = over.all(of: number, pid).first(where: { isNew($0, before) }) else { return false }
+            menu = try OverWindows.menu(CGPoint(x: up.frame.midX, y: up.frame.midY), app)?.menu
+            guard let found = menu, try !children(of: found).isEmpty else { menu = nil; return false }
+            return true
+          }
+          if menu == nil { closes(nil, aim, before) }
         }
-        if menu == nil { closes(nil, aim, before) }
+        guard let menu else { throw Unable.unfit }
+        do {
+          let item = try item(step["path"] as? [String] ?? [], among: children(of: menu))
+          if try touches(item) { throw Unable.notTheKeyWindow }
+          guard isHeard() else { throw Unable.oneAtATime }
+          try ask(item, kAXPressAction)
+        } catch {
+          closes(menu, aim, before)
+          throw error
+        }
+        if !shows(800, { !over.all(of: number, pid).contains { isNew($0, before) } }) { closes(menu, aim, before) }
       }
-      guard let menu else { throw Unable.unfit }
-      do {
-        let item = try item(step["path"] as? [String] ?? [], among: children(of: menu))
-        if try touches(item) { throw Unable.notTheKeyWindow }
-        try ask(item, kAXPressAction)
-      } catch {
-        closes(menu, aim, before)
-        throw error
-      }
-      if !shows(800, { !over.all(of: number, pid).contains { isNew($0, before) } }) { closes(menu, aim, before) }
     } }
   }
   /// The middle of the words chosen in a text, as a person goes there: pressed elsewhere, others are chosen instead.
@@ -423,7 +426,13 @@ extension Hand {
     try reveal(step["from"] as? [String: Any] ?? [:], in: aim)
     try Turn.drag.take(pid, go) { _ in try Turn.menu.take(pid, go) { _ in
       // Until it is put down no window may come over the place.
-      func isDown() { usleep(20_000); _ = shows(2_000) { !Turn.isCarrying(pid) } }
+      func isDown() {
+        usleep(20_000)
+        // Where a display goes away meanwhile, the system lets nothing go by itself, and the window hears no press after that.
+        if shows(2_000, { !Turn.isCarrying(pid) }) { return }
+        for down in [true, false] { aim.key(53, down: down) }
+        _ = shows(1_000) { !Turn.isCarrying(pid) }
+      }
       defer { isDown() }
       for last in [false, false, true] {
         do {

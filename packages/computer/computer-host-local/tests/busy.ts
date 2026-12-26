@@ -15,7 +15,7 @@ const CLEAR = 'All Clear|Clear|全部清除|清除'
  * to what was meant. */
 export async function works(
   during: () => Promise<unknown>,
-  how: Parameters<typeof trials>[2] = {},
+  { drags = true, ...how }: Parameters<typeof trials>[2] & { drags?: boolean } = {},
 ) {
   const place = realpathSync(mkdtempSync(join(tmpdir(), 'own-displays-')))
   let isOver = false
@@ -60,10 +60,13 @@ export async function works(
           ]
           const { steps } = await act({ do: 'menu', on, path: [name] })
           await sleep(200)
-          right(
-            /value="?(\w+)/u.exec((await ref(/pop up button "Few" ([^\n]*)/u)) ?? '')?.[1] === name,
-            { nth, steps },
-          )
+          if (steps[0]?.end === 'refused' && steps[0].why === 'one-at-a-time') putOff += 1
+          else
+            right(
+              /value="?(\w+)/u.exec((await ref(/pop up button "Few" ([^\n]*)/u)) ?? '')?.[1] ===
+                name,
+              { nth, steps },
+            )
         }
       }
       const points = async () => {
@@ -78,13 +81,13 @@ export async function works(
         for (let nth = 0; !over(); nth += 1) {
           const before = log.lines().length
           const ends = [await hover(part('row')), await click(part('keep'))]
-          ends.push(await drag(part('card'), part('shelf')))
+          if (drags) ends.push(await drag(part('card'), part('shelf')))
           await sleep(500)
           const came = log.lines().slice(before)
           // Beside somebody who writes on and on nothing is dragged, and the step says so.
-          const isPutOff = ends.at(-1) === 'refused'
+          const isPutOff = ends.at(-1) === 'refused: one-at-a-time'
           if (isPutOff) putOff += 1
-          right(came.includes('keep') && (isPutOff || came.includes('dropped card')), {
+          right(came.includes('keep') && (!drags || isPutOff || came.includes('dropped card')), {
             nth,
             ends,
             came: came.slice(-4),

@@ -29,6 +29,16 @@ export async function comesToHold(file: string, text: string): Promise<boolean> 
     )
 }
 
+/** Asked again while the window is on its way from one screen to the next, which takes a moment. */
+async function there<T extends { kind: string }>(ask: () => Promise<T>): Promise<Given<T>> {
+  for (let left = 20; ; left -= 1) {
+    const answer = await ask()
+    const { refusal } = answer as { refusal?: { why: string } }
+    if (refusal?.why !== 'not-on-screen' || left === 0) return given(answer)
+    await sleep(300)
+  }
+}
+
 export async function agentIn(desktop: Real, scope: string, app: string, file?: string) {
   const known = given(await desktop.identify('mine', keyOf(app)))
   const allowed = { app: known.key, class: known.class, site: null }
@@ -37,10 +47,11 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
   const inWindow = (window: string) => {
     const at = { allowed, window }
     const read = async (what: 'text' | 'structure') =>
-      given(await desktop.read('mine', scope, { ...at, what, scope: null, cursor: null })).content
+      (await there(() => desktop.read('mine', scope, { ...at, what, scope: null, cursor: null })))
+        .content
     const ref = async (which: RegExp) => which.exec(await read('structure'))?.[1] ?? 'none'
     const act = async (...steps: ActStep[]) => {
-      const done = given(await desktop.act('mine', scope, { ...at, steps, look: false }))
+      const done = await there(() => desktop.act('mine', scope, { ...at, steps, look: false }))
       return { steps: done.steps, windows: done.change?.windows ?? [] }
     }
     /** By its name, or by its names in several languages with bars between them. */
@@ -69,14 +80,18 @@ export async function pointing(
       .image
   const dense = (await shot()).width / own.opened.window.width
   const at = ([x, y]: Spot): Spot => [x * dense, y * dense]
-  const line = log?.lines().find(each => each.startsWith('{')) ?? '{}'
-  const places = JSON.parse(line) as Record<string, Spot>
-  const part = (name: string, across = 0): Spot => [places[name]![0] + across, places[name]![1]]
+  // Told again whenever they move, as a page does that is made small for a moment.
+  const part = (name: string, across = 0): Spot => {
+    const line = log?.lines().findLast(each => each.startsWith('{')) ?? '{}'
+    const [x, y] = (JSON.parse(line) as Record<string, Spot>)[name]!
+    return [x + across, y]
+  }
   const first = async (step: ActStep) => {
     // Told that somebody has it now, an agent comes again after a while.
     for (let left = 6; ; left -= 1) {
       const said = (await own.act(step)).steps[0]!
-      if (said.end !== 'refused' || said.why !== 'one-at-a-time' || left === 0) return said.end
+      if (said.end !== 'refused') return said.end
+      if (said.why !== 'one-at-a-time' || left === 0) return `refused: ${said.why}`
       await sleep(2_000)
     }
   }

@@ -39,15 +39,19 @@ by('card').ondragend = event => says('drag ends ' + event.dataTransfer.dropEffec
 by('shelf').ondragover = event => event.preventDefault()
 by('shelf').ondrop = event => { event.preventDefault(); says('dropped ' + event.dataTransfer.getData('text/plain')) }
 by('few').onchange = () => says('few ' + by('few').value)
-onload = () => {
-  // Where the middle of each is, from the upper left corner of the window.
-  const top = outerHeight - innerHeight
-  const middle = id => { const { x, y, width, height } = by(id).getBoundingClientRect(); return [x + width / 2, top + y + height / 2] }
+// Where the middle of each is, from the upper left corner of the window: told at first, and again when they have moved.
+let bar = 0
+const tells = () => {
+  const middle = id => { const { x, y, width, height } = by(id).getBoundingClientRect(); return [x + width / 2, bar + y + height / 2] }
   says(JSON.stringify(Object.fromEntries(['menu', 'few', 'line', 'area', 'ask', 'row', 'keep', 'knob', 'card', 'shelf'].map(id => [id, middle(id)]))))
 }
+onload = () => { bar = outerHeight - innerHeight; tells() }
+let moved
+onscroll = () => { if (scrollY > 50) says('scrolled'); clearTimeout(moved); moved = setTimeout(tells, 100) }
+// Made very small for a moment, it scrolls to what has the keyboard, and stays there.
+onresize = () => { if (innerHeight > 300) scrollTo(0, 0); onscroll() }
 by('line').onchange = () => says('line ' + by('line').value)
 by('area').oninput = () => says('area ' + by('area').value)
-onscroll = () => { if (scrollY > 50) says('scrolled') }
 document.addEventListener('visibilitychange', () => says((document.hidden ? 'covered ' : 'seen ') + name))
 </script>`
 const open = () =>

@@ -50,14 +50,27 @@ it(
         const shell = async () => {
           const { ref, act } = await agent('shell', 'Trial Shell')
           await sleep(800)
-          for (let round = 0; round < 6; round += 1) {
-            const on = await ref(/button "Menu" .*?ref=(\S+)/u)
-            await act({ do: 'menu', on, path: ['Stamp'] })
-            const few = await ref(/pop up button "Few" .*?ref=(\S+)/u)
-            await act({ do: 'menu', on: few, path: [round % 2 === 0 ? 'two' : 'three'] })
+          const chosen = () =>
+            shellLog.lines().filter(line => /^(?:marked|few) /u.test(line)).length
+          const choose = async (which: RegExp, name: string) => {
+            const before = chosen()
+            const tries = []
+            // Refused, it changed nothing: an agent looks again and does it once more.
+            for (let end = 'refused'; end === 'refused' && tries.length < 4;) {
+              const [step] = (await act({ do: 'menu', on: await ref(which), path: [name] })).steps
+              tries.push(step!)
+              end = step!.end
+            }
             await sleep(100)
+            return { tries, isChosen: chosen() === before + 1 }
           }
-          return shellLog.lines().filter(line => /^(?:marked|few) /u.test(line)).length
+          const steps = []
+          for (let round = 0; round < 6; round += 1) {
+            steps.push(await choose(/button "Menu" .*?ref=(\S+)/u, 'Stamp'))
+            const next = round % 2 === 0 ? 'two' : 'three'
+            steps.push(await choose(/pop up button "Few" .*?ref=(\S+)/u, next))
+          }
+          return steps.filter(({ isChosen }) => !isChosen)
         }
         const text = async () => {
           const { ref, act } = await agent('text', 'TextEdit', paper)
@@ -85,7 +98,7 @@ it(
     )
     expect(came).toEqual({
       boxes: expect.not.arrayContaining(['unknown', 'not-done']),
-      shell: 12,
+      shell: [],
       text: {
         kept: expect.objectContaining({ end: 'refused', why: 'no-quiet-way' }),
         isBold: true,

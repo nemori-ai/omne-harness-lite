@@ -68,7 +68,8 @@ struct Hand {
   }
 
   mutating func take(_ step: [String: Any]) throws -> Came {
-    pointers.moves(window.number)
+    // What shows only under the pointer is there until it is pressed, however long that has to wait.
+    if step["do"] as? String != "click" { pointers.moves(window.number) }
     do {
       switch step["do"] as? String {
       case "click": try click(step)
@@ -256,6 +257,7 @@ struct Hand {
   }
 
   mutating func click(_ step: [String: Any]) throws {
+    defer { pointers.moves(window.number) }
     let (aim, spot) = (try aim(), step["at"] as? [String: Any] ?? [:])
     let (count, held) = (step["times"] as? Int ?? 1, flags(step["held"] as? [String] ?? []))
     if count == 1, held.isEmpty, step["turn"] as? Bool == true, spot["element"] != nil, let one = try pressable(spot) {
@@ -267,6 +269,11 @@ struct Hand {
       let place = try place(spot, in: aim)
       // What shows only under the pointer goes again before the next picture is drawn: the button is up by then.
       let isPointed = pointers.isIn(window.number)
+      if isPointed {
+        try pointers.comes(aim, place)
+        usleep(30_000)
+      }
+      pointers.moves(window.number)
       for at in 1...count {
         try go()
         sent = true
