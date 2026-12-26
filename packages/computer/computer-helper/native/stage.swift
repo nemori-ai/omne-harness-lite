@@ -45,10 +45,12 @@ private struct Guest {
   var frontSince: Double?
   /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
   var isComing = false
-  var wanted = Date(timeIntervalSinceNow: 60)
+  /// Until then somebody may be about to have a window of it.
+  var wanted = soon()
   /// Nobody has it any more, and it could not be hidden, as while a box of it asks something: it is tried again after this.
   var leaves: Double?
 }
+private func soon() -> Date { Date(timeIntervalSinceNow: 60) }
 /// On a disk while they are there: were this program killed, the system would put their windows before the person.
 private struct Kept: Codable { let run: String; let windows: [UInt32: CGRect] }
 
@@ -56,6 +58,8 @@ final class Stage: @unchecked Sendable {
   let screen = OwnScreen()
   private let lock = NSCondition()
   private var guests: [String: Guest] = [:]
+  /// Those that an agent has a window of; and those on their way back, of which nobody else may move a window meanwhile.
+  private var (had, going) = (Set<String>(), Set<String>())
   private var stirred = 0.0
   private var closing: Date?
   /// Everybody on it is on the way from one screen to the next.
@@ -110,9 +114,16 @@ final class Stage: @unchecked Sendable {
   /// Not for the main thread: a display takes its time to come.
   /// `forWindow`: one that shows none is asked for one, as when a person clicks it in the dock.
   func takes(_ run: Run, forWindow: Bool) -> Staged {
-    let known = lock.withLock { guests[run.name] }
+    let known = lock.withLock { () -> Guest? in
+      let end = Date(timeIntervalSinceNow: 8)
+      while going.contains(run.name), lock.wait(until: end) {}
+      return guests[run.name]
+    }
     if let known, !known.isComing {
-      lock.withLock { guests[run.name]?.leaves = nil }
+      lock.withLock {
+        guests[run.name]?.leaves = nil
+        guests[run.name]?.wanted = soon()
+      }
       return .staged
     }
     guard Run(name: run.name) != nil else { return .gone }
@@ -166,11 +177,15 @@ final class Stage: @unchecked Sendable {
 
   /// Those whose windows an agent has now; one that nobody has any more goes back.
   func wants(_ runs: [String]) {
-    let over = lock.withLock { () -> [Guest] in
+    lock.withLock {
+      had = Set(runs)
       for run in runs { guests[run]?.wanted = .distantPast }
-      return guests.values.filter { !runs.contains($0.run.name) && $0.wanted < Date() }
     }
-    DispatchQueue.global(qos: .userInitiated).async { [self] in for one in over { returns(one.run.name, isPersons: false) } }
+    DispatchQueue.global(qos: .userInitiated).async(execute: unwanted)
+  }
+  private func unwanted() {
+    let over = lock.withLock { guests.values.filter { !had.contains($0.run.name) && $0.wanted < Date() } }
+    for one in over { returns(one.run.name, isPersons: false) }
   }
   func endsAll() { for run in lock.withLock({ Array(guests.keys) }) { returns(run, isPersons: false, isLast: true) } }
 
@@ -189,7 +204,18 @@ final class Stage: @unchecked Sendable {
 
   /// `isLast`: the screen goes, and whatever is on it goes back as it is.
   private func returns(_ name: String, isPersons: Bool, isLast: Bool = false) {
-    guard let guest = lock.withLock({ guests.removeValue(forKey: name) }) else { return }
+    let found = lock.withLock { () -> Guest? in
+      guard let guest = guests.removeValue(forKey: name) else { return nil }
+      going.insert(name)
+      return guest
+    }
+    guard let guest = found else { return }
+    defer {
+      lock.withLock {
+        going.remove(name)
+        lock.broadcast()
+      }
+    }
     let app = asked(guest.run)
     if !isPersons, !hides(app), !isLast {
       // Back on the desktop of the person it would stand before them.
@@ -220,6 +246,7 @@ final class Stage: @unchecked Sendable {
       }
       return
     }
+    unwanted()
     let (front, all) = (frontPid(), lock.withLock { Array(guests.values) })
     if screen.persons != persons { (persons, changed) = (screen.persons, uptime()) }
     if screen.isAlone { return comesAgain(all) }

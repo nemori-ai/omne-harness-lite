@@ -2,11 +2,17 @@
 // Slow, and only by `pnpm run own-screen` in computer-testbed: what is on the screen of the agents goes back to the person
 // when they open it themselves, and is taken out of their way when the helper is killed and its screen goes with it.
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { DESKS } from '@omne-harness/computer-testbed/apps'
 import { MAY_ADD_A_SCREEN } from '@omne-harness/computer-testbed/outside'
 import { describe, expect, it } from 'vitest'
-import { trials } from './own.ts'
+import { trials, UNSEEN } from './own.ts'
 import { helpers } from './real-desktop.ts'
+
+const DESK = DESKS[0]!.name
 
 describe(
   'an application on the screen of the agents',
@@ -25,6 +31,37 @@ describe(
       expect(seen).toMatchObject({ windowsMoved: 0, displaysMoved: false })
       // Where the person is, nothing is pressed.
       expect(came['after']).toMatchObject({ steps: [{ end: 'refused', why: 'person-using' }] })
+    })
+
+    it('is handed a file at once after an agent let go of it, however long the person writes on', async () => {
+      const place = realpathSync(mkdtempSync(join(tmpdir(), 'handed-')))
+      const [one, two] = ['one.txt', 'two.txt'].map(name => join(place, name)) as [string, string]
+      for (const file of [one, two]) writeFileSync(file, '')
+      const { came, seen, person } = await trials(
+        [DESK],
+        async ({ agent, desktop, helper, noted }) => {
+          await agent('first', DESK, one)
+          await desktop.done('mine', 'first', null)
+          await sleep(1_500)
+          const ask = async <T>(what: string, input: object) =>
+            (await helper.ask(what, input, 15_000)).answer as T
+          const { app } = (await ask<{ app: { name: string; key: string } }[]>('apps', {})).find(
+            each => each.app.name === DESK,
+          )!
+          const { id } = await ask<{ id: string }>('file', { path: two })
+          await noted('handed', async () => {
+            const from = performance.now()
+            const file = { path: two, id }
+            const input = { app: app.key, file, batch: 'handed', waitMs: 6_000 }
+            const answer = await ask<string | { run: string }>('start', input)
+            return typeof answer === 'string' ? answer : performance.now() - from < 5_000
+          })
+        },
+        { typist: true },
+      )
+      expect(came).toEqual({ handed: true })
+      expect(person).toMatchObject({ lost: 0 })
+      expect(seen).toMatchObject(UNSEEN)
     })
 
     it('is out of the way again soon after the helper was killed', async () => {

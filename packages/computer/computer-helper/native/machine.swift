@@ -116,7 +116,11 @@ private final class Flag: @unchecked Sendable {
   let patience = ProcessInfo.processInfo.systemUptime + waitMs / 1000
   // Before anything of it can show: a display takes a while to come.
   let isApart = await Task.detached { stage.screen.opens() }.value != nil
-  let isTheirs = runningNow(app.path).flatMap { Run($0) }.map { !stage.has($0) } ?? false
+  // Whoever had it may have let go of it since it was brought there. Only one that the person can see stays with them.
+  var isTheirs = false
+  if let run = runningNow(app.path).flatMap({ Run($0) }) {
+    isTheirs = await Task.detached { stage.takes(run, forWindow: false) }.value == .inPlace
+  }
   while !isApart || isTheirs, handsRestedFor() < restSeconds {
     guard ProcessInfo.processInfo.systemUptime < patience else { throw StartRefused.personHere }
     try? await Task.sleep(for: .milliseconds(100))
