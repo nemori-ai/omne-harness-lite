@@ -190,6 +190,7 @@ describe('every operation of the facility', () => {
       readiness: { answer: { kind: 'ready', missing: [] } },
       apps: { answer: [{ app: NOTES, run: 'r#1' }] },
       windows: { answer: [window] },
+      stage: { answer: 'staged' },
       look: { answer: { kind: 'seen', elements: [element], complete: true, building: false } },
       picture: {
         answer: { width: 2, height: 1, part: { x: 0, y: 0, width: 2, height: 1 }, window: [2, 1] },

@@ -47,6 +47,7 @@ function scripted(answer: 'tell' | 'fail' = 'tell') {
       }
     },
     forget: () => calls.push('forget'),
+    letGo() {},
   }
   return { reminders, calls, inputs }
 }

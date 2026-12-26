@@ -1,6 +1,6 @@
 import type { NeedBinding, SuppliedBlockDescriptor } from '@omne-harness/runtime-context-contract'
 import type { BrowserTabId } from './facility.ts'
-import type { TabHold } from './hold.ts'
+import type { Hold as TabHold } from '@omne-harness/handover'
 
 export const BROWSER_BLOCK_KEY = 'execution.browser'
 export const BROWSER_BLOCK_TITLE_CHARS = 80

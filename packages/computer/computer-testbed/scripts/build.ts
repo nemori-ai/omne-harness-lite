@@ -1,9 +1,21 @@
-// node scripts/build.ts: compiles the programs of the testbed and puts their apps together in out/.
+// node scripts/build.ts [--own-screen]: compiles the programs of the testbed into out/, or only what those trials need.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { cpSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { dirname, join, resolve } from 'node:path'
 import { signApp, TRIAL } from '@omne-harness/computer-helper/signing'
-import { appPath, FORWARD, HAND, MODERN, PERSON, SUBJECT, type App } from '../src/apps.ts'
+import {
+  appPath,
+  BOXES,
+  ENGINE,
+  FORWARD,
+  HAND,
+  MODERN,
+  PERSON,
+  SUBJECT,
+  type App,
+} from '../src/apps.ts'
+import { DISPLAYS, LOAD, OUTSIDE } from '../src/outside.ts'
 
 const root = resolve(import.meta.dirname, '..')
 
@@ -31,14 +43,57 @@ function buildApp(app: App): void {
   mkdirSync(join(contents, 'MacOS'), { recursive: true })
   writeFileSync(join(contents, 'Info.plist'), plist(app))
   const executable = join(contents, 'MacOS', app.name)
-  const sources = [...swiftIn('common'), ...swiftIn(app.source)]
+  const sources = [
+    ...swiftIn('common').filter(name => app !== BOXES || name.endsWith('card.swift')),
+    ...swiftIn(app.source),
+  ]
   execFileSync('xcrun', ['swiftc', '-O', ...sources, '-o', executable], { stdio: 'inherit' })
   if (app === HAND) signApp(appPath(app), TRIAL)
-  else execFileSync('codesign', ['--force', '--sign', '-', appPath(app)], { stdio: 'inherit' })
+  else signFreely(appPath(app))
+}
+const signFreely = (app: string) =>
+  execFileSync('codesign', ['--force', '--sign', '-', app], { stdio: 'inherit' })
+
+/** The engine as it was downloaded, under a name and an identity of its own. */
+function buildEngine(): void {
+  const made = appPath(ENGINE)
+  const engine = createRequire(import.meta.url)('electron') as string
+  rmSync(made, { recursive: true, force: true })
+  // Nothing is copied where the disk can share it.
+  execFileSync('cp', ['-cR', resolve(dirname(engine), '../..'), made])
+  const executable = ENGINE.name.replaceAll(' ', '')
+  renameSync(join(made, 'Contents/MacOS/Electron'), join(made, 'Contents/MacOS', executable))
+  const said = {
+    CFBundleIdentifier: ENGINE.bundle,
+    CFBundleName: ENGINE.name,
+    CFBundleDisplayName: ENGINE.name,
+    CFBundleExecutable: executable,
+  }
+  for (const [key, value] of Object.entries(said))
+    execFileSync('plutil', ['-replace', key, '-string', value, join(made, 'Contents/Info.plist')])
+  cpSync(join(root, 'native', ENGINE.source), join(made, 'Contents/Resources/app'), {
+    recursive: true,
+  })
+  signFreely(made)
+}
+/** Programs without a window, that whoever runs the trials starts by themselves. */
+function buildTools(): void {
+  mkdirSync(dirname(OUTSIDE), { recursive: true })
+  const displays = ['-import-objc-header', join(root, '../computer-helper/native/display.h')]
+  for (const args of [
+    [...swiftIn('outside'), '-o', OUTSIDE],
+    [...swiftIn('load'), '-o', LOAD],
+    [...displays, ...swiftIn('displays'), '-o', DISPLAYS],
+  ])
+    execFileSync('xcrun', ['swiftc', '-O', ...args], { stdio: 'inherit' })
 }
 
 if (import.meta.main) {
-  if (process.platform === 'darwin')
-    for (const app of [HAND, PERSON, SUBJECT, FORWARD, MODERN]) buildApp(app)
-  else process.stdout.write('the testbed is built on macOS only: skipped\n')
+  const own = process.argv.includes('--own-screen')
+  if (process.platform === 'darwin') {
+    // Building the driver anew asks for nothing: it is signed as before. It is left alone where it is not needed.
+    for (const app of own ? [BOXES] : [HAND, PERSON, SUBJECT, FORWARD, MODERN, BOXES]) buildApp(app)
+    buildEngine()
+    buildTools()
+  } else process.stdout.write('the testbed is built on macOS only: skipped\n')
 }

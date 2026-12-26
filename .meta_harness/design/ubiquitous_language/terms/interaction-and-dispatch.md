@@ -1932,22 +1932,22 @@
 
 ### UL-take-over · 接管 · Take Over
 
-> **中**：人按下专门的按钮，把一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)拿到自己手里操作。agent 正在操作它时，手上那一下做完就停，并被告知。agent 已经把标签交给人时，人同样要按过接管才能动手。在画面上点或滚不算接管。
+> **中**：人按下专门的按钮，把一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)或一个应用窗口拿到自己手里，在它的画面里操作。agent 正在操作它时，手上那一下做完就停，并被告知。agent 已经把它交给人时，人同样要按过接管才能动手。在画面上点或滚不算接管。
 >
-> **EN**: The person presses a dedicated button to take one browser tab into their own hands. If the agent is operating the tab, it stops after the input already on its way and is told. If the agent has already given the tab to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
+> **EN**: The person presses a dedicated button to take one browser tab or one application window into their own hands and operate it in its picture. If the agent is operating it, the agent stops after the input already on its way and is told. If the agent has already given it to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）
-- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)或[窗口交接](#ul-window-handoff--窗口交接--window-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
 
 ### UL-breaker · 熔断 · Breaker
 
-> **中**：人发现 agent 在一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)里失控时按下的按钮。这个标签当场上[锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)，agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别的标签不受影响。
+> **中**：人发现 agent 在一处失控时按下的按钮。这一处是一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)、一个应用窗口、一个应用，或这台机器上的全部应用。它当场上锁（[标签锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)或[桌面锁](grounding-and-isolation.md#ul-desktop-lock--桌面锁--desktop-lock)），agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别处不受影响。
 >
-> **EN**: The button the person presses when the agent is out of control in one browser tab. The tab is locked at once. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other tabs are not affected.
+> **EN**: The button the person presses when the agent is out of control in one place: one browser tab, one application window, one application, or every application on this machine. That place is locked at once, by a tab lock or a desktop lock. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other places are not affected.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
 - **别混**：不是取消一轮工作，也不是调用外部服务时按失败率断开的那种熔断
 
 ### UL-window-handoff · 窗口交接 · Window Handoff
@@ -1958,8 +1958,8 @@
 
 - **形态**：过程
 - **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
-- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签；也不是[座位借用](grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan)：交接是请人来做，借用是请人让 agent 来做。**正文裸写「交接」不指它**
-- **注意 ①**：人不等卡片、自己接手一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签。**正文裸写「交接」不指它**
+- **注意 ①**：人不等卡片、自己[接管](#ul-take-over--接管--take-over)一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
 - **注意 ②**：卡片因工作结束而作废时没有第二次翻转：窗口留在人手里，到 agent 下一次用到它时收回，人也可以自己还
 
 ### UL-form-card · 表单卡 · Form Card

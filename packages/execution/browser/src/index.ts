@@ -20,7 +20,6 @@ export {
   type Timers,
   type TreeNode,
 } from './backend.ts'
-export { type HoldCard } from './hold.ts'
 export { createBrowserInstance } from './instance.ts'
 export type {
   BrowserInstance,

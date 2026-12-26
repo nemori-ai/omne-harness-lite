@@ -2,10 +2,10 @@ import AppKit
 import ScreenCaptureKit
 
 /// The screens of this machine, told in the way every backend of a screen tells them.
-func screens() -> [[String: Any]] {
+func screens(but own: CGDirectDisplayID?) -> [[String: Any]] {
   NSScreen.screens.compactMap { screen in
     guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-      let mode = CGDisplayCopyDisplayMode(id)
+      id != own, let mode = CGDisplayCopyDisplayMode(id)
     else { return nil }
     let frame = CGDisplayBounds(id)
     return [
@@ -104,7 +104,7 @@ private func composedByKit(_ screen: CGDirectDisplayID, _ windows: [CGWindowID],
 
 /// A part of one screen, in its pixels, with these windows alone: what came up after they were named is not in it.
 func frame(of screen: String, part: CGRect, only: [String]) async throws -> (png: Data, width: Int, height: Int) {
-  guard let id = CGDirectDisplayID(screen), screens().contains(where: { $0["id"] as? String == screen }),
+  guard let id = CGDirectDisplayID(screen), screens(but: nil).contains(where: { $0["id"] as? String == screen }),
     let mode = CGDisplayCopyDisplayMode(id)
   else { throw Refused.gone }
   let wanted = Set(only)

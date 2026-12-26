@@ -115,35 +115,18 @@ describe('an active goal in an attended session on the release tree', () => {
           expect(resultsSoFar[0]).toContain(
             'Ask: the command "ask" is not available here: an active goal drives without asking the person',
           )
+          const unasked = 'an active goal drives without asking the person'
+          const notExamining = 'this session does not examine for a goal'
           expect(blockIn(requests[0], 'goal.examining')).toEqual({
             examining: false,
             closed: [
-              {
-                tool: 'Ask',
-                command: 'ask',
-                reason: 'an active goal drives without asking the person',
-              },
-              {
-                tool: 'Ask',
-                command: 'form',
-                reason: 'an active goal drives without asking the person',
-              },
-              {
-                tool: 'Goal',
-                command: 'brief',
-                reason: 'this session does not examine for a goal',
-              },
-              {
-                tool: 'Goal',
-                command: 'submit',
-                reason: 'this session does not examine for a goal',
-              },
-              {
-                tool: 'Browser',
-                command: 'handoff',
-                reason: 'an active goal drives without asking the person',
-              },
-            ],
+              ['Ask', 'ask', unasked],
+              ['Ask', 'form', unasked],
+              ['Goal', 'brief', notExamining],
+              ['Goal', 'submit', notExamining],
+              ['Browser', 'handoff', unasked],
+              ['Computer', 'handoff', unasked],
+            ].map(([tool, command, reason]) => ({ tool, command, reason })),
           })
 
           const continueNotes = reminders(await historyOf(tree, session)).filter(text =>

@@ -85,6 +85,7 @@ export {
 } from './plugin-points.ts'
 export {
   DRAWN_BY_ATTRIBUTE,
+  FOR_PERSON,
   PARTS_POINT,
   PART_ATTRIBUTE,
   definePart,

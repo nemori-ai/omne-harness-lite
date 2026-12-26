@@ -6,7 +6,7 @@ import { createLiveAccessPlugin } from '@omne-harness/live-access/cordis'
 import { liveLegsKey } from '@omne-harness/live-cordis-contract/cordis'
 import { defineRow } from '../../row.ts'
 import { memberActingOfCall } from '../server-entry/identity.ts'
-import { principalFacts } from '../session-access/index.ts'
+import { principalFacts } from '../session-access/principal-facts.ts'
 
 /** The login text Live compares is the one Session reads off the same principal (302b). */
 function principalsOf(ctx: Context): LivePrincipals {

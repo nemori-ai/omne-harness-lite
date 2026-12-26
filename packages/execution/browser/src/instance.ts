@@ -26,9 +26,9 @@ import {
   type Timers,
   type TreeNode,
 } from './backend.ts'
+import { AGENT_HOLD, barred, handoverOf } from '@omne-harness/handover'
 import { attendedPages, typedOn } from './attended.ts'
 import type { BrowserDecisionOracle } from './decision-oracle.ts'
-import { AGENT_HOLD, givenHold, inHand, takenBackHold, takenHold } from './hold.ts'
 import type {
   BrowserInstance,
   ElementName,
@@ -64,14 +64,21 @@ import {
   refused,
   NO_SECRET,
 } from './instance-answers.ts'
-import { NOTHING_OWED } from './word.ts'
-import { capacityOf, readingOf, type Shot, type Tab } from './tab.ts'
+import { capacityOf, hasTurn, readingOf, type Shot, type Tab } from './tab.ts'
 import { BrowserProcess, quietly } from './process.ts'
 import { cursorIndexOf, originOf, stepOutcomeOf, webAddress } from './outcomes.ts'
 import { refNameOf, refOf, tabIdOf, tabNameOf } from './refs.ts'
 import { sessionIdentity, TENANT_IDENTITY, TenantIdentity } from './tenant-identity.ts'
 
 type TabUse = 'changes' | 'reads'
+/** Opened by the person: in their hands from the start, and nothing the agent has to be told of. */
+const BY_PERSON: TabHold = {
+  holder: 'person',
+  locked: false,
+  operating: true,
+  why: 'person',
+  token: null,
+}
 const CANVAS_SHARE = 0.35
 /** Between two things an agent does in a page it thinks; longer than this, it is not at work there. */
 const RESTS_AFTER_MS = 2_000
@@ -173,7 +180,7 @@ class TabbedInstance implements BrowserInstance {
     const tab = this.tabFor(scope, id)
     if (!('page' in tab)) return Promise.resolve(tab)
     return this.turn(tab, lost, use, each =>
-      barredHold(each.hold) ? Promise.resolve(heldAnswer(each.hold)) : work(each),
+      barred(each.side) ? Promise.resolve(heldAnswer(each.side.hold)) : work(each),
     )
   }
 
@@ -187,12 +194,12 @@ class TabbedInstance implements BrowserInstance {
     this.atWork(tab)
     const turn = tab.chain.then(async (): Promise<InstanceAnswer<T>> => {
       if (this.open_.get(tab.id) !== tab) return rejected('closed')
-      tab.turnEpoch = tab.epoch
+      tab.turnEpoch = tab.side.turn
       if (use === 'changes') tab.reading = null
       try {
         return await work(tab)
       } catch (error) {
-        if (error instanceof Stopped) return heldAnswer(tab.hold)
+        if (error instanceof Stopped) return heldAnswer(tab.side.hold)
         return lost === 'closed' ? rejected('closed') : UNKNOWN
       }
     })
@@ -475,7 +482,7 @@ class TabbedInstance implements BrowserInstance {
     up.driver.onOpened((opener, page) => this.adoptOpened(opener, page))
     const named = identity === 'tenant' ? TENANT_IDENTITY : sessionIdentity(scope)
     let made: Tab | undefined
-    const gate = () => made !== undefined && inHand(made)
+    const gate = () => made !== undefined && hasTurn(made)
     const page = await up.driver.open(named, gate).catch(() => undefined)
     this.pending.delete(id)
     const late =
@@ -487,21 +494,25 @@ class TabbedInstance implements BrowserInstance {
       this.process.considerIdle()
       return late ?? rejected('closed', 'the browser process ended')
     }
-    made = this.keepTab({ id, scope, identity, page, returnAfterMs }, hold)
+    made = this.keepTab({ id, scope, identity, page }, hold, returnAfterMs)
     return made
   }
 
   private keepTab(
-    of: Pick<Tab, 'id' | 'scope' | 'identity' | 'page' | 'returnAfterMs'>,
+    of: Pick<Tab, 'id' | 'scope' | 'identity' | 'page'>,
     hold: TabHold,
+    returnAfterMs: number | null,
   ): Tab {
     const tab: Tab = {
       ...of,
-      hold: AGENT_HOLD,
-      epoch: 0,
+      side: {
+        ...handoverOf(
+          hold,
+          /* wall-clock: operation-timing -- How long nobody touched it. */ performance.now(),
+        ),
+        returnAfterMs,
+      },
       turnEpoch: 0,
-      personAt: 0,
-      word: NOTHING_OWED,
       lapse: undefined,
       attended: false,
       batches: [],
@@ -526,7 +537,7 @@ class TabbedInstance implements BrowserInstance {
       tab.watch.tell(news)
       if (news.kind === 'face') this.changed()
     })
-    this.person.move(tab, hold)
+    this.person.begin(tab)
     return tab
   }
 
@@ -537,12 +548,11 @@ class TabbedInstance implements BrowserInstance {
     if (by === undefined || up === undefined || !by.attended) return undefined
     if (this.open_.size + this.pending.size >= this.policy.tabsPerTenant) return undefined
     this.opened += 1
-    const { scope, identity, returnAfterMs } = by
+    const { scope, identity, side } = by
     const id = tabIdOf(this.incarnation, up.generation, this.opened)
-    const { hold } = takenHold(AGENT_HOLD)
-    const tab = this.keepTab({ id, scope, identity, page, returnAfterMs }, hold)
+    const tab = this.keepTab({ id, scope, identity, page }, BY_PERSON, side.returnAfterMs)
     tab.attended = true
-    return () => inHand(tab)
+    return () => hasTurn(tab)
   }
 
   private touched(tab: Tab): void {
@@ -582,8 +592,7 @@ class TabbedInstance implements BrowserInstance {
     if (url !== null && !webAddress(url)) return rejected('invalidInput')
     const refused = this.refusalFor(scope)
     if (refused !== undefined) return refused
-    const { hold } = takenHold(AGENT_HOLD)
-    const made = await this.placeFor(scope, identity, hold, returnAfterMs)
+    const made = await this.placeFor(scope, identity, BY_PERSON, returnAfterMs)
     if (!('page' in made)) return made
     await this.person.take(made.id, returnAfterMs)
     if (url !== null) await quietly(made.page.use([{ act: 'visit', url }]))
@@ -593,7 +602,7 @@ class TabbedInstance implements BrowserInstance {
   async closeForPerson(id: BrowserTabId) {
     const tab = this.personTab(id)
     if (tab === undefined) return 'not-found'
-    const notice = barredHold(tab.hold) ? null : `${tab.id}/closed`
+    const notice = barred(tab.side) ? null : `${tab.id}/closed`
     this.discard(tab)
     return { scope: tab.scope, notice }
   }
@@ -698,7 +707,7 @@ class TabbedInstance implements BrowserInstance {
         outcomes.push(MOVED)
         break
       }
-      if (!inHand(each)) {
+      if (!hasTurn(each)) {
         outcomes.push(refused('stopped'))
         break
       }
@@ -806,8 +815,8 @@ class TabbedInstance implements BrowserInstance {
     const mine = [...this.open_.values()].filter(each => each.scope === scope)
     const facts = await Promise.all(
       mine.map(each =>
-        (barredHold(each.hold) ? Promise.resolve(each.known) : this.facts(each)).then(
-          at => ({ tab: each.id, ...at, hold: each.hold }),
+        (barred(each.side) ? Promise.resolve(each.known) : this.facts(each)).then(
+          at => ({ tab: each.id, ...at, hold: each.side.hold }),
           () => undefined,
         ),
       ),
@@ -820,7 +829,8 @@ class TabbedInstance implements BrowserInstance {
     const tabs = await Promise.all(
       [...this.open_.values()].map(async each => {
         const at = await each.page.facts().catch(() => undefined)
-        const { id, hold, scope } = each
+        const { id, scope } = each
+        const { hold } = each.side
         const busy = each.rests !== null && !barredHold(hold)
         return at === undefined ? undefined : { tab: id, ...at, hold, scope, busy }
       }),
@@ -835,12 +845,8 @@ class TabbedInstance implements BrowserInstance {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      if (givenHold(each.hold, token).kind === 'conflict') return heldAnswer(each.hold)
-      const brief = inHand(each) ? await this.brief(each).catch(unread) : null
-      const given = givenHold(each.hold, token)
-      if (given.kind === 'conflict') return heldAnswer(each.hold)
-      each.returnAfterMs = returnAfterMs
-      this.person.move(each, given.hold)
+      const brief = hasTurn(each) ? await this.brief(each).catch(unread) : null
+      if (this.person.ask(each, token, returnAfterMs)) return heldAnswer(each.side.hold)
       return done(brief ?? this.briefUnread(each))
     })
   }
@@ -852,15 +858,15 @@ class TabbedInstance implements BrowserInstance {
     const found = this.tabFor(scope, tab)
     if (!('page' in found)) return found
     return this.turn(found, 'unknown', 'changes', async each => {
-      const taken = takenBackHold(each.hold, { token, answered })
-      if (taken.kind === 'conflict') return heldAnswer(each.hold)
-      if (taken.kind === 'moved') {
-        this.person.move(each, taken.hold)
-        if (taken.hold.holder === 'person') return heldAnswer(taken.hold)
+      const was = each.side.hold
+      if (this.person.wake(each, token, answered)) return heldAnswer(each.side.hold)
+      const { hold } = each.side
+      if (hold.holder === 'person') return heldAnswer(hold)
+      if (was.holder === 'person') {
         this.used(each)
-        each.word = NOTHING_OWED
+        each.turnEpoch = each.side.turn
       }
-      const brief = inHand(each) ? await this.brief(each).catch(unread) : null
+      const brief = hasTurn(each) ? await this.brief(each).catch(unread) : null
       return done(brief ?? this.briefUnread(each))
     })
   }

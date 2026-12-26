@@ -8,6 +8,7 @@ export type FollowedLog = Readonly<{
   follow(key: string, revision: string): void
   /** Whether the log may hold commits not read here: `revision` is more than `step` past the one read through, or unknown. */
   behind(key: string, revision: string, step: bigint): boolean
+  forget(key: string): void
 }>
 
 const revisionOf = (revision: string): bigint | undefined =>
@@ -26,6 +27,7 @@ export function followedLog(): FollowedLog {
       const was = through.get(key)
       return at === undefined || was === undefined || at > was + step
     },
+    forget: key => void through.delete(key),
   }
 }
 
@@ -51,6 +53,9 @@ export function sessionChains() {
   return { serialize, settled }
 }
 
+export const sameSession = (left: Bound, right: Bound): boolean =>
+  left.session === right.session && tenantEquals(left.tenant, right.tenant)
+
 /** Whether this process holds an open scope of the session, and so has something a missed commit leaves stale. */
 export function holdsOpen(
   index: ReadonlyMap<string, Bound>,
@@ -58,12 +63,7 @@ export function holdsOpen(
   bound: Bound,
 ): boolean {
   for (const [ref, owner] of index)
-    if (
-      owner.session === bound.session &&
-      tenantEquals(owner.tenant, bound.tenant) &&
-      states.get(ref)?.phase === 'open'
-    )
-      return true
+    if (sameSession(owner, bound) && states.get(ref)?.phase === 'open') return true
   return false
 }
 

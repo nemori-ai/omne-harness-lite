@@ -23,7 +23,7 @@ export const doOrphanGoes = () => {
   apply({ kind: 'orphan-gone' })
 }
 export const doOpen = (scope: 'a' | 'b') => {
-  if (take()) apply({ kind: 'open', window: 'w', scope, now: 0 })
+  if (take()) apply({ kind: 'open', window: 'w', scope, now: 0, pastTheLimit: false })
 }
 export const doLooked = () => {
   if (take()) apply({ kind: 'looked', window: 'w' })

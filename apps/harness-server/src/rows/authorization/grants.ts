@@ -63,7 +63,7 @@ const OWN_GRANTS: OwnGrants = Object.freeze({
   [MODEL_TOOLS_COMPONENT]: record(MODEL_TOOLS_COMPONENT, ['session-input']),
   [LIVE_COMPONENT]: record(LIVE_COMPONENT, ['session-input']),
   [BROWSER_COMPONENT]: record(BROWSER_COMPONENT, ['session-input', 'session-interrupt']),
-  [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-interrupt']),
+  [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-input', 'session-interrupt']),
   [AGENT_HOST_COMPONENT]: record(AGENT_HOST_COMPONENT, [
     'agent-instance-publish',
     'agent-instance-quiesce',

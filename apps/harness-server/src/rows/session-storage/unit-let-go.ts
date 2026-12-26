@@ -1,5 +1,6 @@
 import { unitsOf } from '@omne-harness/sqlite-provider/cordis'
 import type { Context } from '@deepseek-ai/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
 import { sessionAtRest } from '@omne-harness/session-storage-sql/participants'
 import { sessionDomainOf, type DomainRef, type SqlStorage } from '@omne-harness/sql-contract'
 import { THREAD_IDLE_MS } from '../../local/operator-defaults.ts'
@@ -10,6 +11,7 @@ import { unitActivity, unitKeyOf } from '../../unit-activity.ts'
 import { UNIT_WATCHING_KEY, unitWatchingOf, type UnitWatching } from '../../unit-gate.ts'
 import { sessionUnsettled } from './directory-reconcile.ts'
 import type { OwnerDomains } from './owner-domains.ts'
+import { restedSessions, tellLetGo, WARM_SESSIONS, type RestedSessions } from './rested-sessions.ts'
 
 type Named = Readonly<{ tenant: string; session: string }>
 
@@ -46,6 +48,7 @@ export function bindUnitLetGo(
     domain: DomainRef,
     named: Named,
   ) => Promise<boolean> = sessionWorkEnded,
+  resting?: Pick<RestedSessions, 'rested'>,
 ): void {
   const { letGo } = unitsOf(storage)
   const sessionOfDomain = (domain: DomainRef) => {
@@ -69,7 +72,9 @@ export function bindUnitLetGo(
     },
     gone: domain => {
       const named = sessionOfDomain(domain)
-      if (named !== undefined) tell?.([`${named.tenant.toLowerCase()}/${named.session}`])
+      if (named === undefined) return
+      tell?.([`${named.tenant.toLowerCase()}/${named.session}`])
+      resting?.rested(named)
     },
   })
   ctx.effect(() => off, 'session-storage.let-go')
@@ -112,7 +117,21 @@ export function letUnitsGo(
   ctx: Context,
   storage: SqlStorage,
   sessionOf: OwnerDomains['sessionOf'],
+  warmSessions: number = WARM_SESSIONS,
 ): void {
-  bindUnitLetGo(ctx, storage, sessionOf)
+  const resting = restedSessions({
+    most: warmSessions,
+    inUse: ({ tenant, session }) =>
+      unitsOf(storage).holding({
+        scope: { kind: 'tenant', tenant },
+        transactionDomain: sessionDomainOf(tenant, session),
+      }) !== undefined || unitWatchingOf(ctx)?.watched(unitKeyOf(tenant, session)) === true,
+    letGo: tellLetGo(ctx),
+  })
+  ctx.on('session-cordis-contract/committed', (tenant, session) => {
+    const text = tenantCodec.encode(tenant)
+    if (text.ok) resting.woke({ tenant: text.value, session })
+  })
+  bindUnitLetGo(ctx, storage, sessionOf, tellsDaemon, sessionWorkEnded, resting)
   letGoOnceUnwatched(ctx, storage)
 }

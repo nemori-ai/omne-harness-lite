@@ -295,36 +295,47 @@ describe('taking a tab over, locking and closing it', () => {
 })
 
 describe('return-tab', () => {
-  const ask = reach({ kind: 'ask', token: 'k' } as const)
-  const returned = (notice: string | null) =>
-    reach({ kind: 'returned', scope: 'scope-1', notice } as const)
+  const back = (notice: string | null, did?: 'done' | 'cannot') =>
+    reach({
+      scope: 'scope-1',
+      notice,
+      reply: did === undefined ? null : { token: 'k', did, stopped: true },
+    } as const)
+  const turned = (notice: string | null) => reach({ scope: 'scope-1', notice } as const)
 
-  it('answers the card the tab was given with, for the login who gives it back, and leaves the rest to its call', async () => {
-    for (const did of ['done', 'cannot']) {
+  it('gives the tab back first, answers its card for the login who did, and leaves the rest to its call', async () => {
+    for (const did of ['done', 'cannot'] as const) {
       const w = world()
-      w.answers('giveBack', ask)
+      w.answers('giveBack', back(null, did))
+      w.answers('replied', turned(null))
       expect(await w.call('return-tab', { tab: 't1', did })).toEqual(told('told'))
       expect(w.state.cards).toEqual([{ token: 'k', did }])
-      expect(w.state.asked).toHaveLength(1)
+      expect(w.state.asked.map(({ args }) => args.slice(1))).toEqual([
+        ['t1', did],
+        ['t1', 'k', true],
+      ])
       expect(w.state.notices).toEqual([])
     }
   })
 
-  it('gives back a tab whose card is gone, and one with no card, and wakes an agent that was cut off', async () => {
+  it('wakes an agent that was cut off where its card is gone, or there was none', async () => {
     const w = world()
     w.state.card = 'gone'
     w.state.heard = 'woken'
-    w.answers('giveBack', ask, returned('n-2'))
-    w.answers('heard', reach('noted'))
-    expect(await w.call('return-tab', { tab: 't1', did: 'done' })).toEqual(told('told'))
-    expect(w.state.asked[1]?.args.slice(1)).toEqual(['t1', { token: 'k', waits: 'no' }])
+    w.answers('giveBack', back(null, 'done'), back('n-3'), back(null))
+    w.answers('replied', turned('n-2'))
+    w.answers('heard', reach('noted'), reach('noted'))
+    const again = () => w.call('return-tab', { tab: 't1', did: 'done' })
+    expect(await again()).toEqual(told('told'))
+    expect(w.state.asked[1]?.args.slice(1)).toEqual(['t1', 'k', false])
     expect(w.state.notices).toMatchObject([{ name: 'n-2', of: 'returned' }])
     expect(w.state.asked[2]?.args.slice(1)).toEqual(['t1', 'n-2', false])
-    w.answers('giveBack', returned(null))
-    expect(await w.call('return-tab', { tab: 't1', did: 'done' })).toEqual(told('not-needed'))
+    expect(await again()).toEqual(told('told'))
+    expect(w.state.notices).toMatchObject([{ name: 'n-2' }, { name: 'n-3' }])
+    expect(await again()).toEqual(told('not-needed'))
   })
 
-  it('keeps the tab with the person while nobody knows whether the card took the answer', async () => {
+  it('says so while nobody knows whether the card took the answer, and still owes it', async () => {
     for (const [card, answer] of [
       ['waits', conflict('card-waits')],
       ['unknown', { outcome: 'unknown' }],
@@ -333,22 +344,23 @@ describe('return-tab', () => {
     ] as const) {
       const w = world()
       w.state.card = card
-      w.answers('giveBack', ask)
+      w.answers('giveBack', back(null, 'done'))
       expect(await w.call('return-tab', { tab: 't1', did: 'done' })).toEqual(answer)
       expect(w.state.asked).toHaveLength(1)
     }
   })
 
-  it('answers no tab, a card that came meanwhile, and a browser that did not answer', async () => {
+  it('answers no tab, and a browser that did not answer', async () => {
     const w = world()
-    w.state.card = 'gone'
-    const back = () => w.call('return-tab', { tab: 't1', did: 'done' })
-    w.answers('giveBack', reach('not-found'), ask, reach({ kind: 'card-waits' }), ask, THROWS)
-    expect(await back()).toEqual(NOT_FOUND)
-    expect(await back()).toEqual(conflict('card-waits'))
-    expect(await back()).toEqual({ outcome: 'unknown' })
-    w.answers('giveBack', { kind: 'absent' })
-    expect(await back()).toEqual(NOT_FOUND)
+    const again = () => w.call('return-tab', { tab: 't1', did: 'done' })
+    w.answers('giveBack', reach('not-found'), THROWS, { kind: 'absent' })
+    expect(await again()).toEqual(NOT_FOUND)
+    expect(await again()).toEqual({ outcome: 'unknown' })
+    expect(await again()).toEqual(NOT_FOUND)
+    w.answers('giveBack', back(null, 'done'), back(null, 'done'))
+    w.answers('replied', reach('not-found'), THROWS)
+    expect(await again()).toEqual(NOT_FOUND)
+    expect(await again()).toEqual({ outcome: 'unknown' })
   })
 })
 

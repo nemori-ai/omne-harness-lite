@@ -4,6 +4,7 @@ import {
   createBrowserInstance,
   DEFAULT_BROWSER_POLICY,
   type BrowserBackend,
+  type GivenBack,
   type Lapse,
 } from '@omne-harness/browser'
 import {
@@ -119,7 +120,11 @@ describe('taking a tab over and locking it', () => {
     await turn()
     await turn()
     const taking = person.take(tab, null)
-    expect(person.giveBack(tab, null)).toMatchObject({ kind: 'returned' })
+    expect(person.giveBack(tab, 'done')).toEqual({
+      scope: 'a',
+      notice: `${tab}/2/returned`,
+      reply: null,
+    })
     go()
     await taking
     expect(await acting).toMatchObject({ value: { stopped: true } })
@@ -148,7 +153,7 @@ describe('taking a tab over and locking it', () => {
     await person.take(tab, null)
     for (const each of await tries())
       expect(each).toEqual({ kind: 'rejected', reason: 'conflict', why: 'the person has the tab' })
-    person.giveBack(tab, null)
+    person.giveBack(tab, 'done')
     expect(await act([PRESS])).toMatchObject({ kind: 'done' })
   })
 
@@ -193,20 +198,46 @@ describe('taking a tab over and locking it', () => {
     expect(w.fake.live()[0]?.used).toEqual([{ act: 'text', text: 'a' }])
   })
 
-  it('gives a tab with a card back only once that card waits no more', async () => {
-    const { person, tab, give, seen } = await world()
+  it('gives a tab with a card back at once, and owes the card its answer until it was heard', async () => {
+    const { instance, person, tab, give, seen } = await world()
     await give('t1')
     await person.take(tab, null)
     await person.lock(tab)
-    expect(person.giveBack(tab, null)).toEqual({ kind: 'ask', token: 't1' })
-    expect((await seen())?.hold).toMatchObject({
-      holder: 'person',
-      locked: false,
-      operating: false,
-    })
-    expect(person.giveBack(tab, { token: 't1', waits: 'yes' })).toEqual({ kind: 'card-waits' })
-    expect(person.giveBack(tab, { token: 't1', waits: 'no' })).toMatchObject({ kind: 'returned' })
+    const reply = { token: 't1', did: 'done', stopped: false }
+    expect(person.giveBack(tab, 'done')).toEqual({ scope: 'a', notice: null, reply })
     expect((await seen())?.hold).toEqual({ holder: 'agent', locked: false })
+    expect(person.giveBack(tab, 'cannot')).toMatchObject({ reply })
+    await person.lock(tab)
+    expect(await instance.takeBack('a', { tab, token: 't1', answered: true })).toMatchObject({
+      kind: 'done',
+      value: { stopped: true },
+    })
+    expect((await seen())?.hold).toEqual({ holder: 'agent', locked: true })
+    expect(person.replied(tab, 't1', true)).toEqual({ scope: 'a', notice: `${tab}/3/locked` })
+    expect(person.giveBack(tab, 'done')).toMatchObject({ reply: null })
+  })
+
+  it('says that a tab came back where nobody waits for the card, if the agent had stopped for it', async () => {
+    const { person, tab, give } = await world()
+    await person.take(tab, null)
+    await give('t1')
+    expect(person.giveBack(tab, 'done')).toMatchObject({ notice: null, reply: { stopped: true } })
+    expect(person.replied(tab, 't1', false)).toEqual({ scope: 'a', notice: `${tab}/3/returned` })
+  })
+
+  it('takes no lock off with "I cannot", and nothing from a person who is at it when the card is dead', async () => {
+    const { instance, person, tab, give, seen } = await world()
+    await give('t1')
+    await person.lock(tab)
+    person.giveBack(tab, 'cannot')
+    expect((await seen())?.hold).toEqual({ holder: 'agent', locked: true })
+    await person.unlock(tab)
+    await give('t2')
+    await person.take(tab, null)
+    expect(await instance.takeBack('a', { tab, token: 't2', answered: false })).toMatchObject({
+      reason: 'conflict',
+    })
+    expect((await seen())?.hold).toMatchObject({ holder: 'person', operating: true, token: null })
   })
 
   it('names what the agent is to be told, by the same name until it was heard', async () => {
@@ -217,12 +248,12 @@ describe('taking a tab over and locking it', () => {
     expect(await person.take(tab, null)).toEqual(taken)
     person.heard(tab, taken.notice, true)
     expect(await person.take(tab, null)).toEqual({ scope: 'a', notice: null })
-    const back = { kind: 'returned', scope: 'a', notice: `${tab}/1/returned` }
-    expect(person.giveBack(tab, null)).toEqual(back)
-    expect(person.giveBack(tab, null)).toEqual(back)
+    const back = { scope: 'a', notice: `${tab}/2/returned`, reply: null }
+    expect(person.giveBack(tab, 'done')).toEqual(back)
+    expect(person.giveBack(tab, 'done')).toEqual(back)
     person.heard(tab, back.notice, false)
-    expect(person.giveBack(tab, null)).toEqual({ ...back, notice: null })
-    expect(await person.lock(tab)).toEqual({ scope: 'a', notice: `${tab}/2/locked` })
+    expect(person.giveBack(tab, 'done')).toEqual({ ...back, notice: null })
+    expect(await person.lock(tab)).toEqual({ scope: 'a', notice: `${tab}/3/locked` })
   })
 
   it('says a page the agent went to was not read when the person takes it the moment it is there', async () => {
@@ -235,7 +266,7 @@ describe('taking a tab over and locking it', () => {
 
   it('tells the agent nothing of a lock on a tab the person has, nor of a person when a tab it has is given back', async () => {
     const { person, tab, act } = await world()
-    expect(person.giveBack(tab, null)).toEqual({ kind: 'returned', scope: 'a', notice: null })
+    expect(person.giveBack(tab, 'done')).toEqual({ scope: 'a', notice: null, reply: null })
     expect(await act([PRESS])).toMatchObject({ value: { events: [] } })
     const taken = await person.take(tab, null)
     if (taken === 'not-found' || taken.notice === null) throw new Error('nothing to tell')
@@ -246,16 +277,22 @@ describe('taking a tab over and locking it', () => {
   it('tells an agent of a tab that came back unless it is known not to have been at work', async () => {
     const { person, tab } = await world()
     const taken = await person.take(tab, null)
-    const back = { kind: 'returned', scope: 'a', notice: `${tab}/1/returned` }
-    expect(person.giveBack(tab, null)).toEqual(back)
+    const back = { scope: 'a', notice: `${tab}/2/returned`, reply: null }
+    expect(person.giveBack(tab, 'done')).toEqual(back)
     if (taken === 'not-found' || taken.notice === null) throw new Error('nothing to tell')
     person.heard(tab, taken.notice, true)
-    expect(person.giveBack(tab, null)).toEqual(back)
-    const again = await person.take(tab, null)
-    expect(again).not.toEqual(taken)
-    if (again === 'not-found' || again.notice === null) throw new Error('nothing to tell')
-    person.heard(tab, again.notice, false)
-    expect(person.giveBack(tab, null)).toMatchObject({ notice: null })
+    expect(person.giveBack(tab, 'done')).toEqual(back)
+    const again = async () => {
+      const told = await person.take(tab, null)
+      if (told === 'not-found' || told.notice === null) throw new Error('nothing to tell')
+      person.heard(tab, told.notice, false)
+      const { notice } = person.giveBack(tab, 'done') as GivenBack
+      return notice
+    }
+    const told = await again()
+    expect(told).toBe(`${tab}/4/returned`)
+    person.heard(tab, told!, false)
+    expect(await again()).toBeNull()
   })
 
   it('finds no tab once the holder let go, the tripwire was touched or its scope was released', async () => {
@@ -265,7 +302,7 @@ describe('taking a tab over and locking it', () => {
       expect(await w.person.take(w.tab, null)).toBe('not-found')
       expect(await w.person.lock(w.tab)).toBe('not-found')
       expect(await w.person.unlock(w.tab)).toBe('not-found')
-      expect(w.person.giveBack(w.tab, null)).toBe('not-found')
+      expect(w.person.giveBack(w.tab, 'done')).toBe('not-found')
       expect(await reaches(w)).toBe(false)
       await ending
     }
@@ -301,7 +338,7 @@ describe('taking a tab over and locking it', () => {
     expect(await after(() => person.take(tab, null))).toBe(1)
     expect(await after(() => person.lock(tab))).toBe(1)
     expect(await after(() => person.unlock(tab))).toBe(1)
-    expect(await after(() => person.giveBack(tab, null))).toBe(1)
+    expect(await after(() => person.giveBack(tab, 'done'))).toBe(1)
     expect(await after(() => instance.list())).toBe(0)
     expect(await after(() => instance.tabs('a', { close: null }))).toBe(0)
     expect(await after(() => instance.find('a', { tab, query: 'Name', role: null }))).toBe(0)
@@ -335,7 +372,7 @@ describe('a tab nobody touches', () => {
     await vi.advanceTimersByTimeAsync(29 * MINUTE)
     expect(heard).toEqual([])
     await vi.advanceTimersByTimeAsync(MINUTE)
-    expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: null, notice: `${w.tab}/1/returned` }])
+    expect(heard).toEqual([{ tab: w.tab, scope: 'a', token: null, notice: `${w.tab}/2/returned` }])
     expect((await w.seen())?.hold).toEqual({ holder: 'agent', locked: false })
     expect(await w.act([PRESS])).toMatchObject({ value: { events: [{ kind: 'person-used' }] } })
   })

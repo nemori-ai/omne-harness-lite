@@ -45,14 +45,7 @@ function bodyPeersOf(holders: SessionHolders | undefined): BodyPeers | undefined
         : told
     },
     answer: () => () => undefined,
-    async holderOf(domain) {
-      if (domain.scope.kind !== 'tenant') return null
-      const prefix = `session/${domain.scope.tenant}/`
-      const session = domain.transactionDomain.startsWith(prefix)
-        ? domain.transactionDomain.slice(prefix.length)
-        : ''
-      return holders.holderOf(domain.scope.tenant, session)
-    },
+    holderOf: unit => holders.holderOf(unit),
   }
 }
 

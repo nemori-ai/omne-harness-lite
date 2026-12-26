@@ -361,6 +361,8 @@ export function pageAssembly(options: PageOptions): Assembly {
   }
 }
 
+const BESIDE = { releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }
+
 function inspectionModule(view: ReturnType<typeof hostView>) {
   return createInterfaceUiModule({
     draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
@@ -445,8 +447,8 @@ function pageModules(
       inboxSections,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-    createBrowserUiModule({ releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }),
-    createComputerUiModule({ settingControl: assetsControl }),
+    createBrowserUiModule(BESIDE),
+    createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
     createNotificationUiModule({
       sessions: sessionPickerKey,

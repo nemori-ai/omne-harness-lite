@@ -1,4 +1,5 @@
 import type { BrowserAnswer, BrowserInput, BrowserQuestion } from '@omne-harness/browser-protocol'
+import { FOR_PERSON } from '@omne-harness/shell-contract'
 import {
   Button,
   formatBytes,
@@ -37,6 +38,7 @@ function Sheet({
       role="alertdialog"
       aria-label={says}
       {...browserQuestion.props}
+      {...FOR_PERSON}
       onKeyDown={event => {
         if (event.key !== 'Escape') return
         event.stopPropagation()
@@ -169,6 +171,7 @@ function Hung({
         aria-label={label}
         onCloseAutoFocus={event => event.preventDefault()}
         {...browserQuestion.props}
+        {...FOR_PERSON}
       >
         {children}
       </PopoverContent>

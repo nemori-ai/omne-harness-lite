@@ -45,6 +45,7 @@ it.each(['committed', 'not-submitted'] as const)(
           }
         },
         forget: () => undefined,
+        letGo() {},
       }
       const identities: SqlIdentity[] = []
       let lost = false
@@ -170,6 +171,7 @@ it('C3/C6 two Session reminder preparers re-read after a conditional commit conf
           }
         },
         forget: () => undefined,
+        letGo() {},
       }
       return createSessionLogJournal({
         storage,

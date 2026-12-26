@@ -7,9 +7,7 @@ export {
 export {
   attachBrowserHandoff,
   browserHandoffOf,
-  HANDED_BACK,
   type BrowserHandoffPort,
-  type CardWaits,
 } from './browser-handoff.ts'
 export {
   attachBrowserKeeping,

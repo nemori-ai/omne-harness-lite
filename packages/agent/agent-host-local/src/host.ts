@@ -432,7 +432,7 @@ export function createHost(input: HostInput): Host {
         (error: unknown) => fail(unavailable(OWNER, `quiesce rejected: ${describe(error)}`)),
       )
       .then(async (result): Promise<Quiesced> => {
-        if (notDrained(result, entry.failedRuns) === undefined) await retire(entry)
+        if (notDrained(result, entry.failedRuns) === undefined) await cancel(entry)
         else if (entry.status === 'reclaiming') {
           entry.status = 'published'
           if (restore && !closing && !stopped) {
@@ -556,7 +556,7 @@ export function createHost(input: HostInput): Host {
 
   async function cancel(entry: InstanceRecord): Promise<void> {
     await retire(entry)
-    if (entry.registrations.length === 0) records.delete(entry.key)
+    if (entry.slot !== null || entry.registrations.length === 0) records.delete(entry.key)
   }
 
   const directory: AgentDirectory<unknown> = {

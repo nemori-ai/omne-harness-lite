@@ -237,3 +237,10 @@ exports[`limitOf > says who keeps the agent from it: 'too-many-windows' 1`] = `
   "changeable": false,
 }
 `;
+
+exports[`limitOf > says who keeps the agent from it: 'with-person' 1`] = `
+{
+  "by": "person",
+  "changeable": true,
+}
+`;

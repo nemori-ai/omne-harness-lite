@@ -11,6 +11,7 @@ import type { RuntimeContextDiagnostic } from './diagnostics.js'
 import { createHolder } from './holder.js'
 import { createSupplier } from './producer.js'
 import { createReaders, type BindCaller } from './reader.js'
+import { createLetGo } from './let-go.js'
 import { createReplay } from './replay.js'
 import { createWorld } from './world.js'
 
@@ -39,6 +40,7 @@ export function createRuntimeContext<P = unknown>(
   const supplier = createSupplier(world)
   const holder = createHolder(world, supplier)
   const replay = createReplay(world)
+  const letGo = createLetGo(world)
   const readers = createReaders(world, supplier)
   return {
     registerProducer: supplier.registerProducer,
@@ -50,6 +52,7 @@ export function createRuntimeContext<P = unknown>(
     applyCommit: (principal, input) => world.track(holder.applyCommit(principal, input)),
     beginReplay: (principal, input) => world.track(replay.beginReplay(principal, input)),
     finishReplay: (principal, input) => world.track(replay.finishReplay(principal, input)),
+    letGo: (principal, input) => world.track(letGo(principal, input)),
     bind: readers.bind,
     close: () => world.close(),
   }

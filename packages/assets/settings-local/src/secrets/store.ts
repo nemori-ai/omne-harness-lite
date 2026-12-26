@@ -4,7 +4,6 @@ import {
   fsyncSync,
   mkdirSync,
   openSync,
-  readFileSync,
   readdirSync,
   renameSync,
   statSync,
@@ -31,7 +30,6 @@ import {
   VAULT_ID_BYTES,
   bindingContext,
   isMintedScope,
-  loadState,
   sameKey,
   sameScope,
   storeState,
@@ -40,8 +38,15 @@ import {
   type StoredSecret,
 } from './records.ts'
 import { MASTER_KEY_BYTES, openSecret, sealSecret } from './sealing.ts'
+import {
+  errorCode,
+  readVaultFile,
+  vaultFileReader,
+  type FileRead,
+  type UnavailableCause,
+} from './vault-file.ts'
 
-export type UnavailableCause = 'missing' | 'corrupt' | 'io' | 'key' | 'unprotected'
+export type { UnavailableCause } from './vault-file.ts'
 
 export type SecretVaultOptions = Readonly<{
   path: string
@@ -120,15 +125,6 @@ function settle(options: SecretVaultOptions): Settings {
       ),
     },
   }
-}
-
-function errorCode(error: unknown): string | undefined {
-  return typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    typeof error.code === 'string'
-    ? error.code
-    : undefined
 }
 
 // No clock jump may make a live lock look stale, so time-based takeover is off. A leftover
@@ -213,31 +209,9 @@ function sealsOf(state: SecretState, keys: VaultKeys): Seals | 'key' {
   return typeof read === 'string' ? 'key' : sealsUnder(read.key, state.vaultId)
 }
 
-type FileRead<Cause extends UnavailableCause = 'missing' | 'corrupt' | 'io'> =
-  | Readonly<{ kind: 'state'; state: SecretState }>
-  | Readonly<{ kind: 'unavailable'; cause: Cause }>
-
-function readVaultFile(path: string): FileRead {
-  let text: string
-  try {
-    text = readFileSync(path, 'utf8')
-  } catch (error: unknown) {
-    return { kind: 'unavailable', cause: errorCode(error) === 'ENOENT' ? 'missing' : 'io' }
-  }
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    return { kind: 'unavailable', cause: 'corrupt' }
-  }
-  const loaded = loadState(parsed)
-  return loaded ? { kind: 'state', state: loaded } : { kind: 'unavailable', cause: 'corrupt' }
-}
-
 type Origin = Pick<Settings, 'path' | 'keys'>
 
-function readFileOfSameProtection({ path, keys }: Origin): FileRead<UnavailableCause> {
-  const read = readVaultFile(path)
+function ofSameProtection(read: FileRead, keys: VaultKeys): FileRead<UnavailableCause> {
   if (read.kind === 'unavailable' || read.state.protection === keys.protection) return read
   return { kind: 'unavailable', cause: keys.protection === 'none' ? 'key' : 'unprotected' }
 }
@@ -246,10 +220,10 @@ type Refreshed =
   | Readonly<{ kind: 'state'; state: SecretState; seals: Seals }>
   | Readonly<{ kind: 'unavailable'; cause: UnavailableCause }>
 
-function refresh(origin: Origin): Refreshed {
-  const read = readFileOfSameProtection(origin)
+function refresh({ path, keys }: Origin, file = readVaultFile(path)): Refreshed {
+  const read = ofSameProtection(file, keys)
   if (read.kind === 'unavailable') return read
-  const seals = sealsOf(read.state, origin.keys)
+  const seals = sealsOf(read.state, keys)
   return typeof seals === 'string'
     ? { kind: 'unavailable', cause: seals }
     : { kind: 'state', state: read.state, seals }
@@ -392,14 +366,15 @@ function decodeCursor(cursor: SecretListCursor): SortKey {
 }
 
 function live(settings: Settings): SecretVault {
-  const { path } = settings
+  const { path, keys } = settings
+  const file = vaultFileReader(path)
   let closed = false
-  const current = () => {
-    const refreshed = refresh(settings)
+  const current = (read = file()) => {
+    const refreshed = refresh(settings, read)
     return refreshed.kind === 'state' ? refreshed : 'unavailable'
   }
   const recorded = () => {
-    const read = readFileOfSameProtection(settings)
+    const read = ofSameProtection(file(), keys)
     return read.kind === 'state' ? read.state.bindings : 'unavailable'
   }
   const find = (bindings: readonly SecretRecord[], key: SecretBindingKey) =>
@@ -519,7 +494,7 @@ function live(settings: Settings): SecretVault {
     },
     snapshot() {
       if (closed) return 'unavailable'
-      const now = current()
+      const now = current(readVaultFile(path))
       return now === 'unavailable' ? now : { bindings: now.state.bindings }
     },
     revise,

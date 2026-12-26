@@ -321,6 +321,12 @@ function receptionTargetsOf<P>(
   return { targets, toolTargets }
 }
 
+const bySessionOf = <P>({
+  openTenant,
+  ensureModelHistory,
+  letGo,
+}: ReturnType<typeof createSessionLogJournal<P>>) => ({ openTenant, ensureModelHistory, letGo })
+
 export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalOptions<P>) {
   const journals = createSessionLogJournal<P>(options)
   const limit = options.routeCacheEntries ?? ROUTE_CACHE_ENTRIES
@@ -474,8 +480,7 @@ export function createExecutionRoutedJournal<P>(options: ExecutionRoutedJournalO
     targets,
     toolTargets,
     adoptedRequests,
-    openTenant: journals.openTenant,
-    ensureModelHistory: journals.ensureModelHistory,
+    ...bySessionOf(journals),
     compactionInputs,
     close(): void {
       closed = true
@@ -722,6 +727,12 @@ class SessionLogAdoptedRequests extends SessionAdoptedRequestsService<unknown> {
   }
 }
 
+function stoppedWith(ctx: Context): () => boolean {
+  let stopped = false
+  ctx.effect(() => () => void (stopped = true))
+  return () => stopped
+}
+
 const JOURNAL_INJECT: Readonly<Record<string, unknown>> = {
   [storageKey]: null,
   [tenantDomainLookupKey]: null,
@@ -886,8 +897,8 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
     new SessionLogReceptionTargets(ctx, routed.targets)
     new SessionLogToolReceptionTargets(ctx, routed.toolTargets)
     new SessionLogAdoptedRequests(ctx, routed.adoptedRequests)
-    let stopped = false
-    ctx.effect(() => () => void (stopped = true))
+    const stopped = stoppedWith(ctx)
+    ctx.on('session-cordis-contract/let-go', (tenant, session) => routed.letGo({ tenant, session }))
     const { combinationVersion, manifestDigest } = config
     const places = sessionPlacesOf(where)
     new SessionLogRequestContents(
@@ -897,7 +908,7 @@ export class SessionLogAgentJournalProvider extends AgentJournalService<unknown>
         tenantDomainLookup: ctx.tenantDomainLookup,
         sessionAccessCheck: ctx.sessionAccessCheck,
         combination: { combinationVersion, manifestDigest },
-        stopped: () => stopped,
+        stopped,
         ...(places === undefined ? {} : { places }),
       }),
     )

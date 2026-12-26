@@ -37,9 +37,6 @@
     "packages/execution/browser-ui/src/view/browser-page.tsx | 清除登录状态": {
       "primary": 1
     },
-    "packages/execution/browser-ui/src/view/hold-bar.tsx | {word}": {
-      "choice": 1
-    },
     "packages/execution/browser-ui/src/view/page-question.tsx | 不存": {
       "choice": 1
     },
@@ -255,6 +252,15 @@
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
       "primary": 1
+    },
+    "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
+      "choice": 1
+    },
+    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} 派出的 agent": {
+      "name": 1
+    },
+    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
+      "name": 1
     }
   }
 }
