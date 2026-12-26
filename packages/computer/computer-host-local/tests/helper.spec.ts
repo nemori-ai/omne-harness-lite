@@ -105,6 +105,12 @@ describe('the helper', () => {
     expect((await helper.ask('say', { word: 'again' }, 500)).answer).toBe('again')
   })
 
+  it('does not go in the middle of a question that came while it was idle', async () => {
+    const { helper } = world(() => 'silent', { idleMs: 60 })
+    await helper.begin()
+    await expect(helper.ask('slow', {}, 200)).rejects.toThrow(HelperLate)
+  })
+
   it('starts no other once it was closed, whoever asks', async () => {
     const { helper, starts } = world(echo)
     await helper.ask('say', {}, 500)
