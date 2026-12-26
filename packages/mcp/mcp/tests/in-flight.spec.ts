@@ -102,6 +102,7 @@ describe('InFlightCalls.reserve', () => {
     const calls = new InFlightCalls()
     sentOn(calls, aliceCall).conclude()
     reserved(calls, aliceCall).place.conclude()
+    expect(calls.cancel(aliceCall)).toBe('unknown')
     expect(calls.reserve(aliceCall, new AbortController().signal)).not.toBe('in-use')
   })
 })
