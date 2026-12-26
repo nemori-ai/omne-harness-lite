@@ -17,6 +17,7 @@ export type PickedFile = Readonly<{
   read: (upTo?: number) => Promise<Uint8Array>
   /** The file as the browser holds it, when there is one: what a local preview is made of. */
   blob?: Blob
+  from?: unknown
 }>
 
 /** What the composer of a session takes back from this module; the shape is this module's own. */
@@ -26,12 +27,31 @@ export type DraftOffer = Readonly<{
   source: string
   attachments: readonly Readonly<{ kind: AttachmentKind; ref: Reference }>[]
   ready: boolean
+  unfinished: readonly string[]
 }>
-export type Drafts = Readonly<{ offer(offer: DraftOffer): void }>
+export type FileCopy = Readonly<{
+  name: string
+  bytes: number
+  read: (to?: number) => Promise<Uint8Array>
+}>
+export type FileHolder = Readonly<{
+  session: string
+  draft: string
+  attach: (
+    file: FileCopy,
+    from: unknown,
+  ) => Promise<Readonly<{ id: string }> | Readonly<{ reason: string | null }>>
+  keep: (id: string, isAttached: boolean) => void
+}>
+export type Drafts = Readonly<{
+  offer(offer: DraftOffer): void
+  holds(holder: FileHolder): () => void
+}>
 
 export type AttachmentKind = 'image' | 'voice' | 'file'
 
 export type AttachmentState =
+  | Readonly<{ kind: 'locating' }>
   | Readonly<{ kind: 'uploading'; sent: number }>
   | Readonly<{ kind: 'preparing'; ref: Reference }>
   | Ready
@@ -44,13 +64,13 @@ export type Attachment = Readonly<{
   preview: string | null
   state: AttachmentState
   facts?: Committed['facts']
+  from?: unknown
 }>
 
 type DraftOf =
   | Readonly<{
       session: string
       draft: string
-      /** The holder of drafts there now; null while nothing takes attachments. */
       drafts: () => Drafts | null
     }>
   | Readonly<{ session?: never; draft?: never; drafts?: never }>
@@ -85,11 +105,12 @@ const NOT_ACCEPTED = '此格式不能作为会话附件'
 const kindOf = (mediaType: string): AttachmentKind =>
   mediaType.startsWith('image/') ? 'image' : mediaType.startsWith('audio/') ? 'voice' : 'file'
 
-/** The attachments of one draft: each uploads as it is picked, and the draft is told what is ready. */
 export class AttachmentTray {
   readonly #deps: TrayDeps
   readonly #listeners = new Set<() => void>()
   readonly #files = new Map<string, PickedFile>()
+  readonly #locating = new Set<string>()
+  readonly #aside = new Map<string, Readonly<{ item: Attachment; at: number }>>()
   #items: readonly Attachment[] = []
   #disposed = false
 
@@ -104,26 +125,85 @@ export class AttachmentTray {
     return () => this.#listeners.delete(listener)
   }
 
-  add(files: readonly PickedFile[]): void {
-    if (this.#disposed) return
+  add(files: readonly PickedFile[]): readonly string[] {
+    const ids = this.#put(files, { kind: 'uploading', sent: 0 })
+    ids.forEach((id, at) => {
+      const file = files[at]
+      if (file !== undefined) void this.#upload(id, file)
+    })
+    return ids
+  }
+
+  /** Shows them, and holds the draft back, until each is let go of. */
+  hold(files: readonly PickedFile[]): readonly string[] {
+    const ids = this.#put(files, { kind: 'locating' })
+    for (const id of ids) this.#locating.add(id)
+    return ids
+  }
+
+  /** Whether it was still wanted. `file`: it is one to attach. */
+  letGo(id: string, file: PickedFile | null): boolean {
+    if (!this.#locating.delete(id)) return false
+    if (file === null) this.remove(id)
+    else if (this.#held(id)) {
+      this.#set(id, { kind: 'uploading', sent: 0 })
+      void this.#upload(id, file)
+    }
+    return true
+  }
+
+  #put(files: readonly PickedFile[], state: AttachmentState): readonly string[] {
+    if (this.#disposed) return []
     const added = files.map((file): Attachment => ({
       id: this.#deps.newId(),
       name: file.name,
       bytes: file.size,
       preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
-      state: { kind: 'uploading', sent: 0 },
+      state,
+      ...(file.from === undefined ? {} : { from: file.from }),
     }))
     this.#changed([...this.#items, ...added])
-    added.forEach((item, at) => {
-      const file = files[at]
-      if (file !== undefined) void this.#upload(item.id, file)
+    return added.map(({ id }) => id)
+  }
+
+  async attach(
+    file: PickedFile,
+  ): Promise<Readonly<{ id: string }> | Readonly<{ reason: string | null }>> {
+    const [id = ''] = this.add([file])
+    const end = await new Promise<AttachmentState | undefined>(resolve => {
+      let stop = (): void => undefined
+      const look = (): void => {
+        const state = this.#items.find(item => item.id === id)?.state
+        if (state?.kind === 'uploading' || state?.kind === 'preparing') return
+        stop()
+        resolve(state)
+      }
+      stop = this.subscribe(look)
+      look()
     })
+    if (end?.kind === 'ready') return { id }
+    this.remove(id)
+    return { reason: end?.kind === 'failed' ? end.reason : null }
+  }
+
+  keep(id: string, isAttached: boolean): void {
+    const at = this.#items.findIndex(item => item.id === id)
+    const item = this.#items[at]
+    const aside = this.#aside.get(id)
+    if (!isAttached && item !== undefined) {
+      this.#aside.set(id, { item, at })
+      this.#changed(this.#items.toSpliced(at, 1))
+    } else if (isAttached && item === undefined && aside !== undefined) {
+      this.#aside.delete(id)
+      this.#changed(this.#items.toSpliced(aside.at, 0, aside.item))
+    }
   }
 
   remove(id: string): void {
     const gone = this.#items.find(item => item.id === id)
     if (gone === undefined) return
     this.#files.delete(id)
+    this.#locating.delete(id)
     if (gone.preview !== null) this.#deps.release(gone.preview)
     this.#changed(this.#items.filter(item => item.id !== id))
   }
@@ -146,8 +226,11 @@ export class AttachmentTray {
   dispose(): void {
     this.#disposed = true
     this.#files.clear()
-    for (const { preview } of this.#items) if (preview !== null) this.#deps.release(preview)
+    const all = [...this.#items, ...[...this.#aside.values()].map(({ item }) => item)]
+    for (const { preview } of all) if (preview !== null) this.#deps.release(preview)
     this.#items = []
+    this.#aside.clear()
+    for (const listener of this.#listeners) listener()
   }
 
   #held(id: string): boolean {
@@ -216,6 +299,7 @@ export class AttachmentTray {
           state.kind === 'ready' ? [{ kind: kindOf(state.ref.mediaType), ref: state.ref }] : [],
         ),
         ready: items.every(item => item.state.kind === 'ready'),
+        unfinished: items.flatMap(({ name, state }) => (state.kind === 'ready' ? [] : [name])),
       })
     for (const listener of this.#listeners) listener()
   }

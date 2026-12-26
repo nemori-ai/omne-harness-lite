@@ -1,6 +1,8 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
-import type { FileViewer, PreviewFile } from './preview-files.ts'
+import { pointedFile } from './pointed-file.ts'
+import type { Pointed } from './words.ts'
+import type { DraftMarks, FileViewer, PreviewFile } from './preview-files.ts'
 
 export type SentMention = NonNullable<
   Parameters<ClientOf<SessionProtocol>['send-input']>[0]['mentions']
@@ -35,6 +37,7 @@ export class LookingDesk {
   #unwatch: () => void = () => undefined
   #now: LookingAt | null = null
   #leftOut: string | null = null
+  #drafts: DraftMarks | undefined
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.#listeners.add(listener)
@@ -44,8 +47,25 @@ export class LookingDesk {
   readonly read = (): LookingAt | null =>
     this.#now === null || this.#now.identity === this.#leftOut ? null : this.#now
 
+  open(): Pick<LookingAt, 'source' | 'identity'> | null {
+    if (this.#now === null) return null
+    const { source, identity } = this.#now
+    return { source, identity }
+  }
+
+  pointed(): readonly Pointed[] {
+    const front = this.#front?.read() ?? null
+    const named =
+      front !== null && this.#file?.source.identity === front.identity
+        ? (this.#file.mention?.() ?? null)
+        : null
+    return named === null || front === null ? [] : [pointedFile(named, front)]
+  }
+
   /** `file` is the one of the tab on show, whether or not the preview is. */
-  show(file: PreviewFile | null, front: FileViewer['front'] | undefined): void {
+  show(file: PreviewFile | null, viewer: Pick<FileViewer, 'front' | 'drafts'> | undefined): void {
+    const front = viewer?.front
+    this.#drafts = viewer?.drafts
     if (front !== this.#front) {
       this.#unwatch()
       this.#front = front
@@ -53,6 +73,11 @@ export class LookingDesk {
     }
     this.#file = file
     this.#look()
+  }
+
+  /** Whether the person has changes to it on this device that are not saved. */
+  isDrafted(identity: string): boolean {
+    return this.#drafts?.read().has(identity) ?? false
   }
 
   /** Not with the next message; again once that was sent, or another file was on show. */
@@ -80,7 +105,13 @@ export class LookingDesk {
     const next =
       named === null || front === null
         ? null
-        : { ...named, version: front.version, isDrafted: front.isDrafted }
+        : {
+            source: named.source,
+            identity: named.identity,
+            shown: named.shown,
+            version: front.version,
+            isDrafted: front.isDrafted,
+          }
     if (JSON.stringify(next) === JSON.stringify(this.#now)) return
     if (next !== null && next.identity !== this.#leftOut) this.#leftOut = null
     this.#now = next

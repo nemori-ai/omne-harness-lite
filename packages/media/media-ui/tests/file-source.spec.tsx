@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { providedOn, serveProtocol, startShell } from '@omne-harness/shell-contract/testing'
-import { mediaProtocol } from '@omne-harness/media-protocol'
+import { mediaProtocol, referenceText } from '@omne-harness/media-protocol'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMediaUiModule, mediaFileSourcesKey } from '../src/cordis.tsx'
+import { deliveredOpener } from '../src/model/delivered-opener.ts'
 import { mediaFileSource } from '../src/model/file-source.ts'
 import { fileSources } from '../src/view/file-sources.tsx'
 import { fakeMedia, TENANT, TENANT_TEXT, type FakeMedia } from './fixtures/fake-media.ts'
@@ -200,5 +201,67 @@ describe('从消息里的一块到来源', () => {
     await waitFor(() => expect(kept).toEqual(['周报.txt']))
     await module.dispose()
     expect(sources()).toBeUndefined()
+  })
+})
+
+describe('在说过的话里按一下交付的文件', () => {
+  const FILE = refTo('v1', 'text/plain', 6) as Parameters<typeof referenceText>[0]
+  const pressed = async (
+    answer: () => unknown,
+    identity = referenceText(FILE),
+    left?: 'left' | null,
+  ) => {
+    const media = fakeMedia()
+    media.once('describe-media', answer)
+    const shown: string[] = []
+    const place = {
+      here: () =>
+        left === null
+          ? null
+          : (file: { source: { facts: () => { name: string } } }) => (
+              shown.push(file.source.facts().name),
+              left ?? 'opened'
+            ),
+    } as const
+    const opener = deliveredOpener(media.client, fileSources({ client: media.client }), () => place)
+    const mention = { identity, shown: '@周报.txt' }
+    return [await opener.open({ tenant: TENANT_TEXT, mention }), shown]
+  }
+  const held = (name?: string) => () => ({
+    outcome: 'succeeded',
+    body: { state: 'held', preprocess: { kind: 'not-needed' }, ...(name && { name }) },
+  })
+
+  it('在预览里打开它；没有存下名字的，用话里写的那个', async () => {
+    expect(await pressed(held('report.txt'))).toEqual(['opened', ['report.txt']])
+    expect(await pressed(held())).toEqual(['opened', ['周报.txt']])
+  })
+
+  it('不在了、答不出、认不得、没有地方放，各说各的', async () => {
+    expect(await pressed(() => ({ outcome: 'not-found', body: {} }))).toEqual(['gone', []])
+    expect(await pressed(() => ({ outcome: 'unavailable', body: {} }))).toEqual(['cannot', []])
+    expect(await pressed(held(), 'x')).toEqual(['cannot', []])
+    expect(await pressed(held(), undefined, null)).toEqual(['cannot', []])
+    expect((await pressed(held(), undefined, 'left'))[0]).toBe('cannot')
+  })
+
+  it('要一份拷贝时给它存着的原件；不在了、认不得的没有', async () => {
+    const media = fakeMedia()
+    keep(media, 'text/plain', 'abcdef')
+    media.once('describe-media', held('report.txt'))
+    const opener = deliveredOpener(
+      media.client,
+      fileSources({ client: media.client }),
+      () => undefined,
+    )
+    const copy = (identity: string) =>
+      opener.copy({ tenant: TENANT_TEXT, mention: { identity, shown: '@周报.txt' } })
+    const file = await copy(referenceText(FILE))
+    expect([file?.name, file?.bytes]).toEqual(['report.txt', 6])
+    expect(new TextDecoder().decode(await file!.read(3))).toBe('abc')
+    expect(new TextDecoder().decode(await file!.read())).toBe('abcdef')
+    media.once('describe-media', () => ({ outcome: 'not-found', body: {} }))
+    expect(await copy(referenceText(FILE))).toBeNull()
+    expect(await copy('x')).toBeNull()
   })
 })

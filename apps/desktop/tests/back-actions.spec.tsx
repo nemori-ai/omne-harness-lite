@@ -6,7 +6,11 @@ import { serverPointsContract } from '@omne-harness/client-assembly'
 import { canvasProtocol } from '@omne-harness/canvas-protocol'
 import { sessionProtocol } from '@omne-harness/session-protocol'
 import { keymapOf, type KeymapRow } from '@omne-harness/shell-contract'
-import { servePoint, serveProtocol } from '@omne-harness/shell-contract/testing'
+import {
+  saySelectionAsBrowsersDo,
+  servePoint,
+  serveProtocol,
+} from '@omne-harness/shell-contract/testing'
 import { blockingOverlay } from '@omne-harness/ui-kit'
 import { parseInstant } from '@omne-harness/utc-instant'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,6 +35,7 @@ const TURN = {
 beforeAll(() => {
   const still = () => ({ cancel: () => undefined, finished: Promise.resolve() })
   Object.assign(Element.prototype, { animate: still, scrollIntoView: () => undefined })
+  saySelectionAsBrowsersDo(document)
 })
 beforeEach(() => {
   // The page asks its host whether it can take the screen; there is no host here.
@@ -222,7 +227,7 @@ async function onTheBack() {
   })
   await openFirst()
   const box = composer()!
-  act(() => void fireEvent.change(box, { target: { value: '还没发的草稿' } }))
+  write(box, '还没发的草稿')
   press(TURN)
   if (onShow() !== 'back') throw new Error('the back is not on show')
   toPaper()
@@ -233,7 +238,7 @@ const face = (name: 'front' | 'back') =>
   document.querySelector<HTMLElement>(`[data-face="${name}"]`)
 const onShow = () => (face('front')?.hasAttribute('inert') === true ? 'back' : 'front')
 const composer = () =>
-  document.querySelector<HTMLTextAreaElement>('textarea[aria-label="输入消息"]')
+  document.querySelector<HTMLElement>('[role="combobox"][aria-label="输入消息"]')
 const thing = () => document.querySelector<HTMLElement>('[data-item="a"]')
 
 function toPaper(): HTMLElement {
@@ -252,12 +257,20 @@ function press(init: KeyboardEventInit, at: Element = document.activeElement ?? 
   return taken
 }
 
+/** Puts words where the caret stands, as a paste does. */
+function write(at: Element, words: string): void {
+  const clipboardData = {
+    files: [],
+    getData: (type: string) => (type === 'text/plain' ? words : ''),
+  }
+  act(() => void fireEvent.paste(at, { clipboardData }))
+}
+
 /** A printable key typed where the focus is: a field it lands in gets the letter. */
 function type(letter: string): void {
   const at = document.activeElement
   if (press({ key: letter, code: `Key${letter.toUpperCase()}` }, at ?? document.body)) return
-  if (at instanceof HTMLTextAreaElement)
-    act(() => void fireEvent.change(at, { target: { value: `${at.value}${letter}` } }))
+  if (at !== null && at === composer()) write(at, letter)
 }
 
 const SIGN: Readonly<Record<string, string>> = {
@@ -306,7 +319,7 @@ function frontNow(): string {
       name => `${at}:${name}=${element.getAttribute(name)}`,
     ),
   )
-  return [...states, `composer=${composer()?.value ?? ''}`].join('\n')
+  return [...states, `composer=${composer()?.textContent ?? ''}`].join('\n')
 }
 
 const toolLine = () =>
@@ -386,7 +399,7 @@ describe('on the back the keys do not act on the folded front (FE-I57)', () => {
     expect(onShow()).toBe('front')
     expect(document.activeElement).toBe(composer())
     type('a')
-    expect(composer()?.value).toBe('还没发的草稿/a')
+    expect(composer()?.textContent).toBe('还没发的草稿/a')
   })
 
   it('what opens on the back by right shuts with Escape and gives the focus back to the paper', async () => {

@@ -43,6 +43,7 @@ import { HistorySearchStore } from './model/history-search.ts'
 import { BackgroundCallsStore } from './model/background-calls.ts'
 import type { ComposerAssistant } from './model/composer-assistant.ts'
 import { ComposerDraftStore, type ComposerDrafts } from './model/composer-drafts.ts'
+import { DraftDesk, type DeviceDrafts } from './model/draft-desk.ts'
 import type { SessionComposer } from './model/composer-handles.ts'
 import {
   createModelChoiceAsk,
@@ -92,6 +93,8 @@ import {
   sessionDock,
   sessionAgentSide,
   sessionAgentSideForm,
+  sessionMentionOpen,
+  sessionMentionOpenForm,
   sessionSide,
   sessionStatus,
   sessionToolCall,
@@ -122,7 +125,8 @@ import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
-import { LookingChoiceContext } from './view/looking-chip.tsx'
+import type { ChangedFiles } from './model/pointing-ports.ts'
+import { providedPointing } from './pointing-module.tsx'
 import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
@@ -180,6 +184,10 @@ export type SessionUiOptions = Readonly<{
   /** Where the settings page takes what a person sets for themselves alone. */
   personalSettings?: PointSink<Readonly<Record<string, never>>>
   preferences?: ServiceKey<AccountPreferences>
+  changedFiles?: ServiceKey<ChangedFiles>
+  drafts?: DeviceDrafts
+  passages?: string
+  leaving?: (allKept: () => Promise<boolean>) => () => void
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -216,7 +224,13 @@ const SESSION_POINTS = [
   sessionBlockRender,
   sessionToolCall,
   sessionRunFailure,
+  sessionMentionOpen,
 ]
+
+const GUEST_FORMS = [
+  [sessionAgentSide.name, sessionAgentSideForm],
+  [sessionMentionOpen.name, sessionMentionOpenForm],
+] as const
 
 function blockDrawer(shell: ShellService, reads: BlockReads, scope: string | undefined) {
   return (
@@ -571,6 +585,7 @@ const needsOf = (options: SessionUiOptions) => ({
   fileViewer: needPoint(options.fileViewer, { optional: true }),
   toldFiles: needPoint(options.toldFiles, { optional: true }),
   preferences: needPoint(options.preferences, { optional: true }),
+  changedFiles: needPoint(options.changedFiles, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -600,10 +615,17 @@ function onReturn(read: () => void): () => void {
   }
 }
 
+function providedDrafts({ drafts: device, leaving }: SessionUiOptions, provide: Given[2]) {
+  const drafts = new ComposerDraftStore(new DraftDesk(device))
+  provide(sessionComposerIntakeKey, drafts)
+  return { drafts, stay: leaving?.(drafts.desk.allKept) ?? (() => undefined) }
+}
+
 function providedWorkspaces(
   client: Given[1]['session'],
   provide: Given[2],
   { memory, store, changes }: PlacePicking,
+  { desk }: ComposerDraftStore,
   taken: (() => void)[],
 ): SessionWorkspaces {
   const newPlace = (tenant: string) => {
@@ -617,7 +639,7 @@ function providedWorkspaces(
     leftOut: (tenant: string, session: string, { resourceName = '', leftOut = [] }: CreatePlace) =>
       changes.leftOut({ tenant, session }, resourceName, leftOut),
   }
-  const workspaces = new SessionWorkspaces({ client, starts })
+  const workspaces = new SessionWorkspaces({ client, starts, outbox: desk.outbox })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
   taken.push(onReturn(() => workspaces.cameBack()))
   return workspaces
@@ -794,11 +816,6 @@ function lookingChoiceOf(
   return choice
 }
 
-const withLooking =
-  (choice: LookingChoice | null, around: (page: ReactNode) => ReactNode) =>
-  (page: ReactNode): ReactNode =>
-    around(<LookingChoiceContext.Provider value={choice}>{page}</LookingChoiceContext.Provider>)
-
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -822,10 +839,9 @@ const apply = (
   provide: Given[2],
 ): ReturnType<Apply> => {
   for (const own of [...sessionParts, ...SESSION_POINTS]) own.declare(shell)
-  shell.putItem({ point: 'plugin.guest-forms', key: sessionAgentSide.name }, sessionAgentSideForm)
+  for (const [key, form] of GUEST_FORMS) shell.putItem({ point: 'plugin.guest-forms', key }, form)
   const models = new ModelSelectionStore(client)
-  const drafts = new ComposerDraftStore()
-  provide(sessionComposerIntakeKey, drafts)
+  const { drafts, stay } = providedDrafts(options, provide)
   provide(sessionPickerKey, createSessionPicker(client))
   const door = providedDoor(provide)
   const reads = new BlockReads()
@@ -833,6 +849,7 @@ const apply = (
   const places = placed.picking.store
   const listed = { ...listStores(client, options), ...listReads }
   const taken = [
+    stay,
     attachWhile(modelChoices, source => models.attach(source)),
     attachWhile(workspaceChoices, source => places.attach(source)),
     attachWhile(definitionChoices, source => listed.definitions.attach(source)),
@@ -840,7 +857,7 @@ const apply = (
     attachWhile(attachedPlaces, source => places.attachPlaces(source)),
     attachWhile(blockReads, source => reads.attach(source)),
   ]
-  const workspaces = providedWorkspaces(client, provide, placed.picking, taken)
+  const workspaces = providedWorkspaces(client, provide, placed.picking, drafts, taken)
   const background = new BackgroundCallsStore(client)
   const loopTab: LoopTab = {
     source: loop,
@@ -861,11 +878,13 @@ const apply = (
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
-  const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
+  const keys = sessionKeys(shell, workspaces, client, PAGES, placed, drafts.desk)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   hintBackground(shell, background)
-  const around = withLooking(lookingChoiceOf(shell, options, listReads, taken), keys.around)
+  const looking = lookingChoiceOf(shell, options, listReads, taken)
+  const said = { ...keys, looking, focus, passages: options.passages }
+  const around = providedPointing(shell, provide, placed.picking, listReads.changedFiles, said)
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)

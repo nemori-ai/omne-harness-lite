@@ -251,7 +251,7 @@ async function beginIn(shop: string, server: string, { app, page }: Launched): P
   })
   expect(registered.outcome).toBe('succeeded')
   await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('combobox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
   await sessionIn(page, 'shop', '看看购物车')
 }
 const unfold = (page: Page) => page.getByRole('button', { name: 'Agent', exact: true }).click()

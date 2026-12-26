@@ -25,9 +25,10 @@ export type {
   RunDocument,
 } from './host.ts'
 export type { DeviceText } from './model/picks.ts'
-export type { FrontFile, SeenNow } from './model/sights.ts'
+export type { FrontFile, SeenChosen, SeenNow } from './model/sights.ts'
 export {
   fileViews,
+  type Chosen,
   type FileDraftPort,
   type FileView as FileDrawing,
   type FileViewGiven,

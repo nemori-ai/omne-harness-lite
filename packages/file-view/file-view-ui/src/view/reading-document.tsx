@@ -2,6 +2,8 @@ import { PreviewTools } from './preview-tools.tsx'
 import { useEffect, useMemo, useRef } from 'react'
 import { readingCopy } from '../model/preview-document.ts'
 import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
+import { decodedText } from './decoded.ts'
+import { useChosenReading } from './use-chosen-reading.ts'
 import type { WholeViewProps } from './whole-view.ts'
 import { mountReadingCopy } from './reading-copy.ts'
 
@@ -10,9 +12,12 @@ export function ReadingDocument({
   bytes,
   file: { name, mediaType },
   follow,
+  choose,
   host,
 }: WholeViewProps) {
   const article = useRef<HTMLElement>(null)
+  const text = useMemo(() => decodedText(bytes), [bytes])
+  useChosenReading(article, text, choose)
   const exporting = usePdfExport(host.printDocument)
   const copy = useMemo(() => {
     try {

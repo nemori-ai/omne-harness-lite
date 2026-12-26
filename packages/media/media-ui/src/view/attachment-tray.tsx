@@ -8,12 +8,21 @@ import {
   IconButton,
   Input,
   LoadingIndicator,
+  MentionIcon,
   Picture,
   PictureGroup,
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
-import { documentType } from '../model/document-types.ts'
+import {
+  known,
+  type At,
+  type Known,
+  type Dropped,
+  type OutsideDirectory,
+  type Pointing,
+} from '../model/dropped-files.ts'
+import { documentType, pictureType } from '../model/document-types.ts'
 import {
   AttachmentTray,
   type Attachment,
@@ -35,11 +44,15 @@ import {
 export type AttachmentTrayProps = Readonly<{
   client: MediaClient
   tenant: TenantId
+  /** The tenant as the page names it. */
+  scope: string
   session: string
   draft: string
   drafts: () => Drafts | null
   microphone: Microphone
   screen?: ScreenSource
+  pointing?: () => Pointing | null
+  pathOf?: ((file: File) => string | null) | undefined
 }>
 
 const NONE: readonly Attachment[] = []
@@ -48,6 +61,7 @@ const idle = () => () => undefined
 /** The words a chip says: why it failed, that no words came out of it, or the few words a voice was made into. */
 export function statusOf(item: Attachment): string | null {
   const { state } = item
+  if (state.kind === 'locating') return '正在认'
   if (state.kind === 'failed') return state.reason
   if (state.kind !== 'ready') return null
   if (state.outcome === 'converted') return state.text
@@ -78,7 +92,14 @@ export function ChipStatus({ item }: Readonly<{ item: Attachment }>) {
       </span>
     )
   const said = statusOf(item)
-  return said === null ? null : <span className="omne-media-chip-status">{said}</span>
+  return said === null ? null : (
+    <span
+      className="omne-media-chip-status"
+      {...(state.kind === 'locating' ? { role: 'status' } : {})}
+    >
+      {said}
+    </span>
+  )
 }
 
 function useTray(props: AttachmentTrayProps): AttachmentTray | null {
@@ -96,43 +117,146 @@ function useTray(props: AttachmentTrayProps): AttachmentTray | null {
       release: url => URL.revokeObjectURL(url),
     })
     setTray(made)
-    return () => made.dispose()
+    const letGo = drafts()?.holds({
+      session,
+      draft,
+      attach: ({ bytes, ...file }, from) =>
+        made.attach({
+          ...file,
+          size: bytes,
+          type: documentType(file.name) ?? pictureType(file.name) ?? '',
+          from,
+        }),
+      keep: (id, isAttached) => made.keep(id, isAttached),
+    })
+    return () => {
+      letGo?.()
+      made.dispose()
+    }
   }, [client, tenant, session, draft, drafts])
   return tray
 }
 
-export const pickedOf = (file: File): PickedFile => ({
+export const pickedOf = (file: File, from: string | null = null): PickedFile => ({
   name: file.name,
   type:
     file.type === '' || file.type === 'application/octet-stream'
       ? (documentType(file.name) ?? file.type)
       : file.type,
+  ...(from === null ? {} : { from }),
   size: file.size,
   read: async to => new Uint8Array(await file.slice(0, to).arrayBuffer()),
   blob: file,
 })
 
-function attach(tray: AttachmentTray | null, files: Iterable<File> | null | undefined): boolean {
+type PathOf = AttachmentTrayProps['pathOf']
+
+function attach(
+  tray: AttachmentTray | null,
+  files: Iterable<File> | null | undefined,
+  pathOf: PathOf,
+): boolean {
   const list = [...(files ?? [])]
   if (tray === null || list.length === 0) return false
-  tray.add(list.map(pickedOf))
+  tray.add(list.map(file => pickedOf(file, pathOf?.(file) ?? null)))
   return true
+}
+
+function droppedIn(data: DataTransfer | null): readonly Dropped<File>[] {
+  const entries = [...(data?.items ?? [])]
+    .filter(({ kind }) => kind === 'file')
+    .map(item => item.webkitGetAsEntry?.() ?? null)
+  return [...(data?.files ?? [])].map((file, at) => ({
+    file,
+    name: file.name,
+    path: null,
+    isDirectory: entries[at]?.isDirectory === true,
+  }))
+}
+
+type Said = Readonly<{ outside: readonly OutsideDirectory[]; said: string | null }>
+const NOTHING_SAID: Said = { outside: [], said: null }
+
+function useDrops(tray: AttachmentTray | null, props: AttachmentTrayProps) {
+  const { scope, session, pointing, pathOf } = props
+  const here = { tenant: scope, session }
+  const [saidIn, setSaid] = useState<ReadonlyMap<string, Said>>(new Map())
+  const say = (to: string, next: (now: Said) => Partial<Said>): void =>
+    setSaid(all => {
+      const now = all.get(to) ?? NOTHING_SAID
+      return new Map([...all, [to, { ...now, ...next(now) }]])
+    })
+  const pointAt = (at: At, things: readonly unknown[], names: readonly string[] = []): void => {
+    const late = { ...at, names }
+    const done = things.length === 0 ? true : pointing?.()?.point(things as readonly never[], late)
+    say(at.session, () => ({ said: typeof done === 'string' ? done : null }))
+  }
+  const pick = ({ file, path }: Dropped<File>): PickedFile => pickedOf(file, path)
+  const take = (all: readonly Known<File>[], at: At): void => {
+    const outside = all.filter(({ kind }) => kind === 'outside')
+    say(at.session, () => ({ outside: outside.map(({ name, path }) => ({ name, path })) }))
+    const things = all.flatMap(each => (each.kind === 'thing' ? [each] : []))
+    const names = things.map(({ name }) => name)
+    pointAt(
+      at,
+      things.map(({ thing }) => thing),
+      names,
+    )
+  }
+  const drop = (dropped: readonly Dropped<File>[]): void => {
+    if (tray === null) return
+    const at = here
+    const placed = dropped.map(each => ({ ...each, path: pathOf?.(each.file) ?? null }))
+    const now = pointing?.() ?? null
+    const ids = tray.hold(placed.map(pick))
+    void Promise.all(placed.map(each => known(each, at, now))).then(all =>
+      take(
+        all.filter((each, which) =>
+          tray.letGo(ids[which] ?? '', each.kind === 'file' ? pick(each) : null),
+        ),
+        at,
+      ),
+    )
+  }
+  const attachDirectory = async (path: string): Promise<void> => {
+    const at = here
+    const now = pointing?.() ?? null
+    if (now === null || !(await now.attach(path))) return
+    say(session, ({ outside }) => ({ outside: outside.filter(each => each.path !== path) }))
+    const thing = await now.locate(path, at)
+    if (thing != null) pointAt(at, [thing])
+  }
+  return { drop, attachDirectory, ...(saidIn.get(session) ?? NOTHING_SAID) }
 }
 
 const DROP_MARK = 'data-media-drop'
 
 /** Pictures pasted into or dropped on the form this element stands in are attached too; while files are dragged over it the form is marked, and its line darkens. */
-function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray | null): void {
+function useFormDrops(
+  root: RefObject<HTMLElement | null>,
+  tray: AttachmentTray | null,
+  drop: (dropped: readonly Dropped<File>[]) => void,
+): void {
+  const latest = useRef(drop)
+  useEffect(() => {
+    latest.current = drop
+  })
   useEffect(() => {
     const form = root.current?.closest('form')
     if (form === null || form === undefined) return undefined
     const onPaste = (event: ClipboardEvent) => {
-      if (attach(tray, event.clipboardData?.files)) event.preventDefault()
+      const pasted = droppedIn(event.clipboardData)
+      if (tray === null || pasted.length === 0) return
+      event.preventDefault()
+      latest.current(pasted)
     }
     const over = (on: boolean) => form.toggleAttribute(DROP_MARK, on)
     const onDrop = (event: DragEvent) => {
       over(false)
-      if (attach(tray, event.dataTransfer?.files)) event.preventDefault()
+      const dropped = droppedIn(event.dataTransfer)
+      if (tray === null || dropped.length === 0) return
+      event.preventDefault()
+      latest.current(dropped)
     }
     const onDragOver = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files') !== true) return
@@ -291,9 +415,61 @@ function ScreenshotButton({
   )
 }
 
-type ChipProps = Readonly<{ item: Attachment; onRemove: () => void; onRetry: () => void }>
+type ChipProps = Readonly<{
+  item: Attachment
+  pointing: (() => Pointing | null) | undefined
+  onRemove: () => void
+  onRetry: () => void
+}>
 
-function Chip({ item, onRemove, onRetry }: ChipProps) {
+const isUnderWay = ({ kind }: Attachment['state']): boolean =>
+  kind === 'locating' || kind === 'uploading' || kind === 'preparing'
+
+function PointInstead({
+  item: { id, name, from },
+  pointing,
+}: Readonly<{ item: Attachment; pointing: () => Pointing | null }>) {
+  const [isThere, find] = useState(false)
+  const [said, say] = useState<string | null>(null)
+  const locate = async (): Promise<unknown> => {
+    const thing = await pointing()
+      ?.locate(from as never)
+      .catch(() => null)
+    find(thing != null)
+    return thing ?? null
+  }
+  const latest = useRef(locate)
+  latest.current = locate
+  useEffect(() => {
+    void latest.current()
+    const look = () => void latest.current()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [from])
+  const exchange = async (): Promise<void> => {
+    const thing = await locate()
+    const done =
+      thing === null ? '它现在不在挂着的工作区里' : pointing()?.exchange(id, thing as never)
+    say(typeof done === 'string' ? done : null)
+  }
+  return (
+    <>
+      {isThere ? (
+        <IconButton
+          type="button"
+          size="icon-compact"
+          label={`把 ${name} 换成点名`}
+          onClick={() => void exchange()}
+        >
+          <MentionIcon />
+        </IconButton>
+      ) : null}
+      {said === null ? null : <span role="status">{said}</span>}
+    </>
+  )
+}
+
+function Chip({ item, pointing, onRemove, onRetry }: ChipProps) {
   const { state } = item
   const retryable = state.kind === 'failed' && (state.ref !== undefined || state.again === true)
   return (
@@ -303,6 +479,9 @@ function Chip({ item, onRemove, onRetry }: ChipProps) {
       )}
       <span className="omne-media-chip-name">{item.name}</span>
       <ChipStatus item={item} />
+      {item.from === undefined || pointing === undefined || isUnderWay(state) ? null : (
+        <PointInstead item={item} pointing={pointing} />
+      )}
       {retryable ? (
         <IconButton type="button" size="icon-compact" label={`重试 ${item.name}`} onClick={onRetry}>
           <RetryIcon />
@@ -322,9 +501,21 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLButtonElement>(null)
-  useFormDrops(root, tray)
+  const { drop, outside, said, attachDirectory } = useDrops(tray, props)
+  useFormDrops(root, tray, drop)
   return (
     <div className="omne-media-tray" {...mediaTray.props} ref={root}>
+      {said === null ? null : <span role="status">{said}</span>}
+      {outside.map(({ name, path }) => (
+        <span role="status" className="omne-media-outside" key={path ?? name}>
+          「{name}」这个目录没挂上
+          {path === null ? null : (
+            <Button type="button" variant="link" onClick={() => void attachDirectory(path)}>
+              挂上它
+            </Button>
+          )}
+        </span>
+      ))}
       {items.length === 0 ? null : (
         <PictureGroup>
           <ul className="omne-media-chips">
@@ -332,6 +523,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
               <Chip
                 key={item.id}
                 item={item}
+                pointing={props.pointing}
                 onRemove={() => {
                   tray?.remove(item.id)
                   picker.current?.focus()
@@ -349,7 +541,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
         multiple
         aria-label="选择附件"
         onChange={event => {
-          attach(tray, event.target.files)
+          attach(tray, event.target.files, props.pathOf)
           event.target.value = ''
         }}
       />

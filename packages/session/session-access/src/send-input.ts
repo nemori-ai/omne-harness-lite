@@ -290,12 +290,19 @@ export async function querySendInput(
     return { outcome: 'unknown' }
   const faces = ports.faces()
   if (faces === undefined) return UNAVAILABLE
-  const result = await readCall(() =>
-    faces.work.queryOperation({
-      ...access,
-      operation: ingressOperations(tenantText, access.session, body.acceptId).message,
-    }),
-  )
+  const { message, command } = ingressOperations(tenantText, access.session, body.acceptId)
+  const said = await askedAfter(faces, access, message)
+  if (said.outcome !== 'unknown' && said.outcome !== 'not-committed') return said
+  const commanded = await askedAfter(faces, access, command)
+  return commanded.outcome === 'not-committed' ? said : commanded
+}
+
+async function askedAfter(
+  faces: SessionAccessFaces,
+  access: Target['access'],
+  operation: ReturnType<typeof ingressOperations>['message'],
+): Promise<Answer<'query-send-input'>> {
+  const result = await readCall(() => faces.work.queryOperation({ ...access, operation }))
   if (result === 'basis-unavailable') return UNAVAILABLE
   if ('failure' in result) return refused('query-send-input', result.failure)
   switch (result.ok.kind) {

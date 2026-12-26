@@ -78,7 +78,7 @@ async function command(name: string, args: string, asked: Asked, before?: (world
     message: said(`/${name} ${args}`),
   })
   const methods = world.session.controls.calls().map(call => call.method)
-  return { answer, methods, world }
+  return { answer, methods, world, session }
 }
 
 const refused = (reason: string) => ({
@@ -100,6 +100,18 @@ describe('a system command does its own operation after it is written into the s
       'recordCommand',
       'change',
     ])
+  })
+
+  it('asked after by the id it was sent under, it is known to be taken', async () => {
+    const { world, session } = await command('model', MODEL, {
+      operation: 'select-model',
+      fields: { model: MODEL },
+    })
+    const asked = { tenant: ALICE.tenant, session, acceptId: 'accept-1' }
+    expect(await ops(world)['query-send-input'](as(loginIdentity(ALICE)), asked)).toEqual({
+      outcome: 'succeeded',
+      body: {},
+    })
   })
 
   it('/model with no model or with two is refused, written but not done', async () => {

@@ -10,8 +10,12 @@ import {
 import type { ShellService } from '@omne-harness/shell-contract/cordis'
 import type { ReactNode } from 'react'
 import { CallControls, type CallSaid } from './model/call-controls.ts'
+import type { DraftDesk } from './model/draft-desk.ts'
 import { ComposerHandles, composerOf, type SendWay } from './model/composer-handles.ts'
 import { createModelChoiceAsk, PermissionChoiceAskContext } from './model/model-choice-ask.ts'
+import { attachDirectory } from './model/pointing-ports.ts'
+import type { PlacePicking } from './view/place-picker.tsx'
+import { PointingDesk } from './model/pointing-desk.ts'
 import { sessionActions, type SessionActionDeps } from './model/session-actions.ts'
 import type { SessionWorkspaces } from './model/session-workspaces.ts'
 import { CallControlContext, type CallControlSlot } from './view/block-slot.ts'
@@ -30,7 +34,11 @@ export function sessionKeys(
   workspaces: SessionWorkspaces,
   client: ClientOf<SessionProtocol>,
   pages: SessionActionDeps['pages'],
-  places: SessionActionDeps['places'],
+  {
+    choice: places,
+    picking,
+  }: Readonly<{ choice: SessionActionDeps['places']; picking: PlacePicking }>,
+  drafts: DraftDesk,
 ) {
   const permission = createModelChoiceAsk()
   const handles = new ComposerHandles()
@@ -39,11 +47,23 @@ export function sessionKeys(
     const now = scope()
     return now === undefined ? undefined : workspaces.peek(now)
   }
+  const attach = attachDirectory(picking.changes, picking.store)
+  const pointing = new PointingDesk(
+    handles,
+    driver,
+    async (session, directory) => {
+      const tenant = scope()
+      return tenant !== undefined && attach({ tenant, session }, directory)
+    },
+    scope,
+    drafts,
+  )
   const controls = new CallControls(client)
   const actions = sessionActions({
     scope,
     driver,
     composer: handles,
+    pointing,
     calls: controls,
     show: page => shell.navigate(page),
     pages,
@@ -85,5 +105,5 @@ export function sessionKeys(
     </ComposerKeysContext.Provider>
   )
   for (const action of actions) shell.contribute('actions', action)
-  return { around, composer: composerOf(handles) }
+  return { around, composer: composerOf(handles), pointing }
 }

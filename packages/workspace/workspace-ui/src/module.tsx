@@ -12,6 +12,7 @@ import {
 import { defineUiModule, type ShellService } from '@omne-harness/shell-contract/cordis'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { useMemo, useSyncExternalStore } from 'react'
+import { changedFiles, type ChangedFiles } from './model/changed-files.ts'
 import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
 import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
@@ -19,12 +20,23 @@ import { fileWrites } from './model/file-writes.ts'
 import { followedFiles } from './model/followed-files.ts'
 import { createFileOpener, type FileOpener } from './model/open-file.ts'
 import { SaveNames } from './model/save-names.ts'
+import { ShownInTree } from './model/shown-in-tree.ts'
 import { TreeDoubts } from './model/tree-doubts.ts'
 import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { treeWrites } from './model/tree-writes.ts'
 import { notOpenedWords } from './model/words.ts'
 import { workspaceParts } from './parts.ts'
-import type { AttachedReader, FilePlace } from './ports.ts'
+import { KIND } from './model/file-identity.ts'
+import { mentionOpener } from './model/mention-opener.ts'
+import type {
+  AttachedReader,
+  FilePlace,
+  MentionOpener,
+  MentionOpenSink,
+  Pointing,
+  SideOpener,
+} from './ports.ts'
+import { PointingContext } from './view/point-at.tsx'
 import type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
@@ -40,6 +52,7 @@ const WORKSPACE_FILES_ORDER = 0
 
 /** The instances a tenant can work in, on the client tree while `workspace/v1` is mounted. */
 export const workspaceFileOpenerKey = serviceKey<WorkspaceFileOpener>('workspace.file-opener')
+export const workspaceChangedFilesKey = serviceKey<ChangedFiles>('workspace.changed-files')
 export const workspaceChoicesKey = serviceKey<WorkspaceChoices>('workspace.choices')
 
 /** Where the files beside a session go, who tells what it works in and who shows a file: the assembly says. */
@@ -49,6 +62,9 @@ export type SessionFiles = Readonly<{
   place: ServiceKey<FilePlace>
   viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
   hearing?: ServiceKey<SaveHearing>
+  pointing?: ServiceKey<Pointing>
+  mentionOpen?: MentionOpenSink
+  sideOpener?: ServiceKey<SideOpener>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
@@ -66,13 +82,23 @@ const after = (ms: number, run: () => void): (() => void) => {
 
 function FilesOf({
   attached,
+  pointing,
   scope,
   ...rest
-}: Readonly<{ kit: FilesKit; attached: Reader<AttachedReader>; scope: string; session: string }>) {
+}: Readonly<{
+  kit: FilesKit
+  attached: Reader<AttachedReader>
+  pointing: Reader<Pointing>
+  scope: string
+  session: string
+}>) {
   const reader = useSyncExternalStore(attached.subscribe, attached.get)
+  const points = useSyncExternalStore(pointing.subscribe, pointing.get)
   const tenant = useMemo(() => readTenantText(scope), [scope])
   return reader === undefined || tenant === undefined ? null : (
-    <FilesTab {...rest} attached={reader} scope={scope} tenant={tenant} />
+    <PointingContext.Provider value={points ?? null}>
+      <FilesTab {...rest} attached={reader} scope={scope} tenant={tenant} />
+    </PointingContext.Provider>
   )
 }
 
@@ -97,9 +123,16 @@ function filesBesideSession(
     choices: WorkspaceChoices
     viewer: Reader<Readonly<{ drafts: DraftMarks }>>
     hearing: Reader<SaveHearing>
+    pointing: Reader<Pointing>
+    sideOpener: Reader<SideOpener>
     store: WorkspaceUiOptions['store']
   }>,
-): Readonly<{ open: FileOpener; stop: () => void }> {
+): Readonly<{
+  open: FileOpener
+  opener: MentionOpener
+  changed: ChangedFiles
+  stop: () => void
+}> {
   const reads = fileReads(client)
   const names = new SaveNames(now)
   const writes = fileWrites(client, names)
@@ -135,7 +168,8 @@ function filesBesideSession(
   })
   const doubts = new TreeDoubts(changes)
   const memory = treeMemory(given.store)
-  const kit = { reads, changes, doubts, ...followed, open, drafts, memory }
+  const shown = new ShownInTree()
+  const kit = { reads, changes, doubts, ...followed, open, drafts, memory, shown }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,
@@ -147,12 +181,25 @@ function filesBesideSession(
           key={session}
           kit={kit}
           attached={given.attached}
+          pointing={given.pointing}
           scope={scope}
           session={session}
         />
       ),
   })
-  return { open, stop }
+  const opener = mentionOpener({
+    reads,
+    attached: () => given.attached.get(),
+    open,
+    show(session, file) {
+      const beside = given.sideOpener.get()
+      if (beside === undefined) return false
+      shown.ask(session, file)
+      beside.open(session, WORKSPACE_FILES_ID)
+      return true
+    },
+  })
+  return { open, opener, changed: changedFiles(given.attached, fresh), stop }
 }
 
 /** The workspaces page, placed always; the list of instances only while `workspace/v1` is served; the files beside
@@ -166,8 +213,10 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       place: needPoint(files?.place, { optional: true }),
       viewer: needPoint(files?.viewer, { optional: true }),
       hearing: needPoint(files?.hearing, { optional: true }),
+      pointing: needPoint(files?.pointing, { optional: true }),
+      sideOpener: needPoint(files?.sideOpener, { optional: true }),
     },
-    apply(shell, { workspace: client, attached, place, viewer, hearing }, provide) {
+    apply(shell, { workspace: client, ...given }, provide) {
       for (const part of workspaceParts) part.declare(shell)
       const choices = createWorkspaceChoices(client)
       provide(workspaceChoicesKey, choices)
@@ -185,14 +234,12 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
         files === undefined
           ? null
           : filesBesideSession(shell, client, files.side, {
-              attached,
-              place,
+              ...given,
               choices,
-              viewer,
-              hearing,
               store,
             })
       if (beside === null) return undefined
+      provide(workspaceChangedFilesKey, beside.changed)
       provide(workspaceFileOpenerKey, {
         async open(from, { workspace, instance, name, path }) {
           const tenant = readTenantText(from.scope)
@@ -202,6 +249,7 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
           return opened.kind === 'not-opened' ? notOpenedWords(path, opened.reason) : null
         },
       })
+      files?.mentionOpen?.put(shell, KIND, beside.opener)
       return beside.stop
     },
   })

@@ -831,3 +831,10 @@
   width: auto;
   margin-inline-end: var(--omne-space-inline);
 }
+.omne-beside-chosen {
+  position: fixed;
+  z-index: var(--omne-layer-menu);
+  border-radius: var(--omne-radius-control);
+  background: var(--omne-surface-overlay);
+  box-shadow: var(--omne-elevation-overlay);
+}

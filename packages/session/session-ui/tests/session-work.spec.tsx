@@ -12,6 +12,7 @@ import {
   userEntry,
 } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
+import { type, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -226,7 +227,7 @@ it('一轮失败、在等人：排着的话不另起一行，提示里「还有 
   expect([...notice.querySelectorAll('li')].map(item => item.textContent)).toEqual(['这一轮请失败'])
 })
 
-const composer = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' })
+const composer = () => screen.getByRole('combobox', { name: '输入消息' })
 const press = async (name: string | RegExp, within_: HTMLElement = work()!) => {
   fireEvent.click(within(within_).getByRole('button', { name }))
   await settle()
@@ -242,17 +243,72 @@ it('编辑：先收回，收成了才把原话放回输入框，已经写了的�
   const fake = createFakeClient()
   await opened(fake)
   await answerWork(fake, [WAITS])
-  fireEvent.change(composer(), { target: { value: '还有一句' } })
+  type('还有一句')
   await press(/^编辑/)
   const asked = await fake.next('take-back-input')
   expect(asked.body).toMatchObject({ session: SESSION, input: 'in_1' })
-  expect(composer().value).toBe('还有一句')
+  expect(written()).toBe('还有一句')
   asked.answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
   await answerWork(fake, [])
-  expect(composer().value).toBe('再帮我看一下第二个文件\n\n还有一句')
+  expect(written()).toBe('再帮我看一下第二个文件\n\n还有一句')
   expect(document.activeElement).toBe(composer())
   expect(work()).toBeNull()
+})
+
+it('编辑：指着的东西跟着回来，仍是一枚，再发时一起带走', async () => {
+  const fake = createFakeClient()
+  const [started, run, taken] = UNDERWAY
+  const said = {
+    kind: 'message.user',
+    message: {
+      id: 'msg_b',
+      role: 'user',
+      blocks: [
+        {
+          kind: 'text',
+          id: 'b',
+          visibility: { toHuman: true, toModel: true },
+          text: '看 @cart.ts',
+        },
+        {
+          kind: 'text',
+          id: 'named-1',
+          visibility: { toHuman: false, toModel: true },
+          text: '"@cart.ts"  文件',
+          origin: { name: 'session.mentions', layer: 'mentions', version: '1', digest: 'd' },
+        },
+      ],
+    },
+    mentions: [
+      {
+        source: 'files',
+        identity: 'cart',
+        version: 'v1',
+        shown: '@cart.ts',
+        by: 'person',
+        at: { from: 2, to: 10 },
+      },
+    ],
+  }
+  await opened(fake, [started!, run!, taken!, plainEntry('6', '3', 'message.user', said)])
+  await answerWork(fake, [WAITS])
+  await press(/^编辑/)
+  ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
+  await settle()
+  await answerWork(fake, [])
+  expect(written()).toBe('看 @cart.ts')
+  expect(document.querySelector('.omne-pointed')?.textContent).toBe('@cart.ts')
+  const asked = await fake.next('locate-mention')
+  expect(asked.body).toMatchObject({ at: { source: 'files', identity: 'cart' } })
+  asked.answer({ outcome: 'succeeded', body: { thing: null } })
+  await settle()
+  expect(document.querySelector<HTMLElement>('.omne-pointed')?.dataset['refused']).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: /^排在前面|^发送/ }))
+  await settle()
+  expect((await fake.next('send-input')).body).toMatchObject({
+    mentions: [{ source: 'files', identity: 'cart', version: 'v1', at: { from: 2, to: 10 } }],
+  })
 })
 
 it('收回：说收回了，话先留着，能放回输入框；放回之后这一行就没了', async () => {
@@ -264,9 +320,9 @@ it('收回：说收回了，话先留着，能放回输入框；放回之后这�
   await settle()
   await answerWork(fake, [])
   expect(within(work()!).getByRole('status').textContent).toBe('收回了一句话。')
-  expect(composer().value).toBe('')
+  expect(written()).toBe('')
   await press('放回输入框')
-  expect(composer().value).toBe('再帮我看一下第二个文件')
+  expect(written()).toBe('再帮我看一下第二个文件')
   expect(work()).toBeNull()
 })
 
@@ -283,7 +339,7 @@ it.each([
   await settle()
   await answerWork(fake, outcome === 'conflict' ? [] : [WAITS])
   expect(within(work()!).getByRole('status').textContent).toBe(text)
-  expect(composer().value).toBe('')
+  expect(written()).toBe('')
   expect(within(work()!).queryByRole('button', { name: '放回输入框' })).toBeNull()
 })
 
