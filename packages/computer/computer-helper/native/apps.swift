@@ -71,8 +71,8 @@ func nameShown(_ url: URL, _ info: [String: Any]) -> String {
   let folders = ((try? FileManager.default.contentsOfDirectory(atPath: resources.path)) ?? []).filter { $0.hasSuffix(".lproj") }
   let languages = Set(table.keys).union(folders.map { String($0.dropLast(".lproj".count)) })
   return Bundle.preferredLocalizations(from: languages.sorted(), forPreferences: Bundle.main.preferredLocalizations).lazy.flatMap { language in
-    let words = table[language] ?? NSDictionary(contentsOf: resources.appendingPathComponent("\(language).lproj/InfoPlist.strings"))
-    return keys.compactMap { (words as? [String: Any])?[$0] as? String }
+    let words = table[language] as? NSDictionary ?? NSDictionary(contentsOf: resources.appendingPathComponent("\(language).lproj/InfoPlist.strings"))
+    return keys.compactMap { words?[$0] as? String }
   }.first { !$0.isEmpty } ?? file
 }
 
