@@ -889,12 +889,10 @@ export function createToolDriver<P, B extends ContentBlock, E>(
   ): Promise<DriverStop> => {
     for (let steps = 0; steps < policy.stepsPerRun; steps += 1) {
       if (cancelled()) return blocked('the run was aborted')
-      const recovery = await commands.loadRecovery({
-        principal: step.principal,
-        tenant: step.tenant,
-        call: step.call,
-      })
+      const recovery = await commands.loadRecovery(step)
       if ('failure' in recovery) return { kind: 'failed', failure: recovery.failure }
+      if (recovery.ok.state.phase === 'settled')
+        environmentsPrepared.delete(callKey(step.tenant, step.call))
       const result = await afterRejected(
         step,
         recovery.ok,

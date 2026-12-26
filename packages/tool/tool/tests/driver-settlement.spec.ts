@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8'
+import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { type ToolStartRecord, type ToolTerminal } from '@omne-harness/tool-contract'
@@ -297,6 +299,37 @@ describe('original final settlement in one shared driver', () => {
       expect(f.h.binding.executions.filter(call => call === first.call)).toHaveLength(1)
     } finally {
       resumed.resolve()
+      await f.close()
+    }
+  })
+
+  it('lets go of what was prepared for a call once the call is settled', async () => {
+    const prepared: WeakRef<object>[] = []
+    const f = fixture({
+      environmentsPort: base => ({
+        ...base,
+        prepare: async input => {
+          const read = await base.prepare(input)
+          if ('ok' in read && read.ok.kind === 'prepared')
+            prepared.push(new WeakRef(read.ok.environment.value))
+          return read
+        },
+      }),
+    })
+    try {
+      const { call } = await f.invoke('first')
+      await f.h.binding.controls.finish(await f.start(call), await f.final(call))
+      await f.pump()
+      expect((await f.load(call)).state.phase).toBe('settled')
+      // The binding of the test keeps what it was started with; nobody else may.
+      f.h.binding.environments.splice(0)
+      setFlagsFromString('--expose_gc')
+      const collect = runInNewContext('gc') as () => void
+      await new Promise(done => setTimeout(done))
+      collect()
+      expect(prepared).toHaveLength(1)
+      expect(prepared[0]!.deref()).toBeUndefined()
+    } finally {
       await f.close()
     }
   })
