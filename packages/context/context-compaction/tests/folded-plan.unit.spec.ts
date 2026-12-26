@@ -759,10 +759,13 @@ describe('folded plan measurement and planning', () => {
     const prior = entry(
       'ref_c_02',
       2,
-      compactionEntryMessage('[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=1 inv=1 mut=1 dup=1]', {
-        from: first.ref,
-        to: first.ref,
-      }),
+      compactionEntryMessage(
+        '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=1 inv=1 mut=1 dup=1 steps=0]',
+        {
+          from: first.ref,
+          to: first.ref,
+        },
+      ),
     )
     const protectedInput = makeInput({ entries: [first, prior], protected: [prior.ref] }).input
     let calls = 0

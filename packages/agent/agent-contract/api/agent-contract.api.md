@@ -524,6 +524,7 @@
 - `loopObligations` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
 - `loopReadAction` · `identity.d.ts`
+- `loopRecordFold` · `loop-record.d.ts`
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
 - `loopVoidable` · `loop-record.d.ts`
@@ -2324,7 +2325,7 @@ export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, loopRecordFold, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
@@ -4263,6 +4264,8 @@ import type { ActionId } from './identity.ts';
 import type { LoopRecordBreak } from './loop-record-rules.ts';
 export * from './loop-record-shape.ts';
 import type { CallNo, LoopAtOnceTarget, LoopEffectTarget, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
+type FoldLoopRecord = (entries: readonly LoopRecordEntry[]) => Outcome<LoopRecordView, LoopRecordBreak>;
+export declare function loopRecordFold(): FoldLoopRecord;
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];

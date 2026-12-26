@@ -79,6 +79,7 @@ function receivedAt(
 export class ResultSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
   private readonly processed = new Set<string>()
+  private processedThrough = 0
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
@@ -192,8 +193,8 @@ export class ResultSteps<P, B extends ContentBlock> {
   /** Processes every result fed or slotted before this drive whose processing is not known to have landed. */
   async reprocess(read: LoopRecordRead): Promise<Step | null> {
     const acts = this.host.folded(read).acts
-    for (const entry of read.entries) {
-      const at = receivedAt(entry, acts)
+    for (; this.processedThrough < read.entries.length; this.processedThrough += 1) {
+      const at = receivedAt(read.entries[this.processedThrough]!, acts)
       if (at === null || this.processed.has(keyOf(at.place))) continue
       const operation = decodeAgentOperationId(`loop-${at.place.call}-${phaseOf(at.place)}`)
       if ('failure' in operation) throw new TypeError(`call ${at.place.call} names no operation`)

@@ -20,7 +20,10 @@ import {
   type CompactionExecutor,
   type CompactionStore,
 } from '@omne-harness/context-compaction'
-import { createContextCompactionPlugin } from '@omne-harness/context-compaction/cordis'
+import {
+  createContextCompactionPlugin,
+  type CompactionPluginInput,
+} from '@omne-harness/context-compaction/cordis'
 import type { PrincipalIssuer } from '@omne-harness/identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
@@ -56,10 +59,12 @@ export type ContextCompactionRowInput = Readonly<{
   binding: CompactionProviderBinding
   inject: readonly string[]
   provides?: readonly string[]
+  Config?: NonNullable<CompactionPluginInput['Config']>
   executor(
     ctx: Context,
     store: CompactionStore,
     standing: CompactionStanding,
+    config: unknown,
   ): Promise<CompactionExecutor> | CompactionExecutor
 }>
 
@@ -117,7 +122,8 @@ export function createContextCompactionRow(input: ContextCompactionRowInput) {
     plugin: createContextCompactionPlugin({
       inject,
       holding: heldTenants,
-      async create(ctx) {
+      ...(input.Config === undefined ? {} : { Config: input.Config }),
+      async create(ctx, config) {
         const storage = ctx.get(storageKey) as SqlStorage
         const access = ctx.get(agentAccessCheckKey) as AgentAccessCheck<unknown>
         const received = ctx.get(agentReceivedRecordsKey) as AgentReceivedRecords<unknown>
@@ -130,7 +136,7 @@ export function createContextCompactionRow(input: ContextCompactionRowInput) {
         return {
           ...input.binding,
           store: store.ok,
-          executor: await input.executor(ctx, store.ok, standing),
+          executor: await input.executor(ctx, store.ok, standing, config),
           async input(request) {
             const access = await standing(request)
             if ('failure' in access)

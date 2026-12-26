@@ -680,14 +680,14 @@ function apply(draft: Draft, fact: FactBody, stamp: Stamp, ord: number): void {
     case 'loop.entry':
       draft.loop = [
         ...draft.loop,
-        {
+        Object.freeze({
           index: fact.index,
           entry: lastingCopy(fact.entry),
-          values: fact.values,
+          values: lastingCopy(fact.values),
           pub,
           ord,
           revision,
-        },
+        }),
       ]
       break
     case 'finish.candidate':

@@ -48,7 +48,7 @@ function fold(rows: readonly Row[], budgetTokens = 20_000): string {
     genre: 'trajectory',
     configuration: DEFAULT_COMPACTION_CONFIGURATION,
     budgetTokens,
-    meta: { epoch: 1, inv: 0, mut: 0, dup: 0 },
+    meta: { epoch: 1, inv: 0, mut: 0, dup: 0, steps: 0 },
   })
 }
 const wrapped = (command: string, params: object) => ({ command, params })
@@ -374,7 +374,7 @@ describe('what counts as a fold made before', () => {
       [refOf('own_f')],
     )[0]!
   const baton =
-    '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0]'
+    '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0 steps=0]'
 
   it('is a baton a session was handed, and not a message or a result that quotes one', () => {
     expect(isPriorFolded(entryOf(reminderMessage(baton)))).toBe(true)

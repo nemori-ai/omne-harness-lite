@@ -188,12 +188,13 @@
 
 ### UL-continuity-handoff · 接续交接 · Continuity Handoff
 
-> **中**：**一段没有未结后台占位或等待屏障的[主会话](#ul-primary-session--主会话--primary-session)在多次[上下文压缩](record-and-context.md#ul-context-compaction--上下文压缩--context-compaction)后逼近单会话保真界限时，由会话治理把正在进行的工作迁入一个新的独立主会话继续推进。**
+> **中**：**一段没有未结后台占位或等待屏障的[主会话](#ul-primary-session--主会话--primary-session)在多次[上下文压缩](record-and-context.md#ul-context-compaction--上下文压缩--context-compaction)后逼近单会话保真界限、或走满配置的模型步数时，由会话治理把正在进行的工作迁入一个新的独立主会话继续推进。**
 > 原会话当前这一轮[运行](#ul-run--运行--run)以完成收场并记下后继会话；新会话随创建固定来源会话关系（`handoff`），沿用原会话的[值守](#ul-session-attendance--会话值守--session-attendance)、定义、所选资源、三轴模式以及模型与环的选择，以[接续交接棒](record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton)开篇并一并承接原会话尚未被取走的普通待处理输入，标题、置顶与没做完的待办也随之移来。前后两个会话在同一条[工作线](#ul-work-line--工作线--line-of-work)上。
 >
 > **EN**: **Moving ongoing work from a primary session that has no outstanding background
 > placeholders or wait barriers into a new independent primary session when repeated context
-> compactions approach the single-session fidelity limit.** The origin session concludes its
+> compactions approach the single-session fidelity limit, or the session has taken the configured
+> number of model steps.** The origin session concludes its
 > current Run as completed and records the successor. The new session fixes a `handoff` origin
 > relation at creation, inherits the origin session's attendance, definition, selected resource,
 > modes, and model and loop selections, opens with the handoff baton, and receives any untaken
