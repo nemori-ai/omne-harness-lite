@@ -4,7 +4,7 @@ import type { AgentPass, LoopRecordEntry, LoopRecordView } from '@omne-harness/a
 import { conclusionsOf } from '../src/engine/passes.ts'
 import {
   asideOf,
-  brokenReplies,
+  repliesBrokenInARow,
   handedOff,
   lastReplyRejected,
   owedReminder,
@@ -75,7 +75,7 @@ const readings = (entries: readonly Entry[]) => {
     stops: stopsAsked(record),
     handedOff: handedOff(record),
     rejected: lastReplyRejected(record),
-    broken: brokenReplies(view, record),
+    broken: repliesBrokenInARow(view, record),
     owed: owedReminder(view, record),
     concluded: view.passes.map(pass => conclusionsOf(record, pass as AgentPass)),
   }

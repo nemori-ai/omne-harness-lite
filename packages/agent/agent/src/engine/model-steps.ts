@@ -38,7 +38,7 @@ import {
   attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
-import { brokenReplies, lastReplyRejected } from './reading.ts'
+import { repliesBrokenInARow, lastReplyRejected } from './reading.ts'
 import { loopAction, namedCallAt } from './requests.ts'
 
 // A model call of a loop execution: prepared on the session's history after its before-call pass, admitted once, recognized by the original call when its acceptance is not known.
@@ -589,12 +589,12 @@ export class ModelSteps<P, B extends ContentBlock> {
 
   private delayBefore(read: LoopRecordRead): number | null {
     if (lastReplyRejected(read.entries)) return this.host.backoffMs
-    const broken = brokenReplies(this.host.folded(read), read.entries)
+    const broken = repliesBrokenInARow(this.host.folded(read), read.entries)
     return broken === 0 ? null : (this.host.brokenReplyDelaysMs[broken - 1] ?? null)
   }
 
   private breaksTooOften(read: LoopRecordRead): boolean {
-    const before = brokenReplies(this.host.folded(read), read.entries)
+    const before = repliesBrokenInARow(this.host.folded(read), read.entries)
     return before >= this.host.brokenReplyDelaysMs.length
   }
 

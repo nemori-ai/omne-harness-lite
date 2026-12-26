@@ -205,8 +205,10 @@ export function owedTruncationReminder(
   }
 }
 
-/** How many of the last replies to the main model call broke off, one after another. */
-export function brokenReplies(view: LoopRecordView, entries: readonly LoopRecordEntry[]): number {
+export function repliesBrokenInARow(
+  view: LoopRecordView,
+  entries: readonly LoopRecordEntry[],
+): number {
   const { replies } = noticedIn(entries)
   let broken = 0
   for (let at = replies.length - 1; at >= 0; at -= 1) {
