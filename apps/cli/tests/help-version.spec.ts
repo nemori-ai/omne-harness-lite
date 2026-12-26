@@ -67,7 +67,7 @@ describe('omne --version', () => {
       version: '0.0.0',
       commit: expect.stringMatching(/^([0-9a-f]{40}|unknown)$/u),
       build: expect.stringMatching(/^[0-9a-f]{64}$/u),
-      protocols: expect.arrayContaining(['access/v1', 'session/v1']),
+      protocols: expect.arrayContaining(['access/v1', 'session/v2']),
     })
     expect(runCli(sandbox, ['--version'])).toEqual({
       status: 0,
