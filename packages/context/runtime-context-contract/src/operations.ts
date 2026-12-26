@@ -18,6 +18,8 @@ import type {
   BeginReplayResult,
   FinishReplayInput,
   FinishReplayResult,
+  LetGoInput,
+  LetGoResult,
 } from './replay.js'
 
 export type RegisterProducerResult<K extends ContextBlockKey = ContextBlockKey> =
@@ -135,6 +137,8 @@ export interface HolderOperations<P = unknown> {
   applyCommit(principal: P, input: CommitInput): Promise<ApplyCommitResult>
   beginReplay(principal: P, input: BeginReplayInput): Promise<BeginReplayResult>
   finishReplay(principal: P, input: FinishReplayInput): Promise<FinishReplayResult>
+  /** Everything this instance holds of one scope goes, as if it had restarted for that scope alone. */
+  letGo(principal: P, input: LetGoInput): Promise<LetGoResult>
 }
 
 export type BindResult =

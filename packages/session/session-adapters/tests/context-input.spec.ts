@@ -293,6 +293,8 @@ function runtimeContextService(
       this.memory.beginReplay(...args)
     readonly finishReplay: RuntimeContextService<unknown>['finishReplay'] = (...args) =>
       this.memory.finishReplay(...args)
+    readonly letGo: RuntimeContextService<unknown>['letGo'] = (...args) =>
+      this.memory.letGo(...args)
     readonly bind: RuntimeContextService<unknown>['bind'] = id => this.memory.bind(id)
   }
   return RuntimeContext
@@ -1194,6 +1196,7 @@ describe('the translation drives the holder replay on real Session entries', () 
         rcCalls.push({ method: 'finishReplay', input: { input, answer } })
         return answer
       }
+      readonly letGo: RuntimeContextService<unknown>['letGo'] = (...args) => memory.letGo(...args)
       readonly bind: RuntimeContextService<unknown>['bind'] = id => memory.bind(id)
     }
     class Session extends SessionService<unknown> {

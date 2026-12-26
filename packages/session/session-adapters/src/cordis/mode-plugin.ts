@@ -111,6 +111,9 @@ export function createSessionModesPlugin(input: SessionModesPluginInput) {
             ctx.logger('session-ad03-modes').warn(`mode refresh answered ${result.kind}`)
         },
       )
+      ctx.on('session-cordis-contract/let-go', (tenant, session) =>
+        tenantEquals(tenant, input.tenant) ? publisher.letGo(session) : undefined,
+      )
       const registered = await publisher.start()
       if (registered.kind !== 'registered')
         throw new Error(`mode producer registration answered ${registered.kind}`)

@@ -2,6 +2,7 @@ import type { RuntimeContextOperations, RuntimeContextTrust, ScopeRef } from '..
 import { createWorld } from './memory-world.js'
 import { createSupplier } from './memory-producer.js'
 import { createHolder } from './memory-holder.js'
+import { createLetGo } from './memory-let-go.js'
 import { createReplay } from './memory-replay.js'
 import { createReaders } from './memory-reader.js'
 
@@ -51,6 +52,7 @@ export function createMemoryRuntimeContext<P = unknown>(
     applyCommit: holder.applyCommit,
     beginReplay: replay.beginReplay,
     finishReplay: replay.finishReplay,
+    letGo: createLetGo(world),
     bind: readers.bind,
     async close() {
       world.closed = true

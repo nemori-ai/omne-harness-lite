@@ -84,18 +84,27 @@ function openScopes(
 const notRead = (failure: Readonly<{ kind: string }>) =>
   ({ kind: failure.kind === 'denied' ? 'refused' : 'unavailable' }) as const
 
-/** What each session was given last. `same` takes down a value with its scopes and says whether it is the one given last, where values are kept distinct. */
+/** What each session was given last, and in which scopes. `same` takes down a value with its scopes and says whether it is the one given last, where values are kept distinct. */
 function givenLast(distinct: boolean) {
   const given = new Map<string, string>()
+  const known = new Map<string, readonly ScopeRef[]>()
   return {
+    scopes: (session: string) => known.get(session) ?? [],
+    holds: (session: string, scopes: readonly ScopeRef[]) => void known.set(session, scopes),
     same(session: string, value: unknown, scopes: readonly ScopeRef[]): boolean {
       const now = JSON.stringify([value, scopes.map(scope => scope.ref)])
       if (distinct && given.get(session) === now) return true
       given.set(session, now)
       return false
     },
-    forget: (session: string) => void given.delete(session),
-    clear: () => given.clear(),
+    forget(session: string): void {
+      given.delete(session)
+      known.delete(session)
+    },
+    clear(): void {
+      given.clear()
+      known.clear()
+    },
   }
 }
 
@@ -124,7 +133,6 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
   let starting: Promise<Registration> | undefined
   let closing: Promise<void> | undefined
   const chains = new Map<SessionId, Promise<void>>()
-  const known = new Map<SessionId, readonly ScopeRef[]>()
   const given = givenLast(input.distinct === true)
   const serial = <T>(session: SessionId, task: () => Promise<T>) => inTurn(chains, session, task)
 
@@ -154,7 +162,7 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
       const scopes = openScopes(observed)
       if (scopes === undefined) return { kind: 'unavailable' }
       if (!scopes.some(scope => scope.ref === request.scope.ref)) return { kind: 'none' }
-      known.set(bound.session, scopes)
+      given.holds(bound.session, scopes)
       given.same(bound.session, observed.value, scopes)
       return { kind: 'value', value: observed.value }
     })
@@ -189,8 +197,7 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
   }
 
   async function withdraw(session: SessionId, why: Refresh): Promise<Refresh> {
-    const scopes = known.get(session) ?? []
-    known.delete(session)
+    const scopes = given.scopes(session)
     given.forget(session)
     await invalidate(scopes)
     return why
@@ -209,9 +216,9 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
     if (scopes.length === 0) return withdraw(session, { kind: 'refreshed' })
     if (given.same(session, observed.value, scopes)) return { kind: 'refreshed' }
     await invalidate(
-      (known.get(session) ?? []).filter(old => !scopes.some(scope => scope.ref === old.ref)),
+      given.scopes(session).filter(old => !scopes.some(scope => scope.ref === old.ref)),
     )
-    known.set(session, scopes)
+    given.holds(session, scopes)
     for (const scope of scopes) {
       if (closed) return { kind: 'closed' }
       const result = await handle.publish({ scope, tenant: input.tenant, value: observed.value })
@@ -246,7 +253,6 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
       await handle?.dispose()
       await starting
       await Promise.all(chains.values())
-      known.clear()
       given.clear()
     })()
     return closing
@@ -260,5 +266,7 @@ export function createSessionBlockPublisher<K extends ContextBlockKey, V, P>(
       run().catch(() => withdraw(session, { kind: closed ? 'closed' : 'unavailable' })),
     )
   }
-  return Object.freeze({ start, refresh, put, close })
+  const letGo = (session: SessionId): Promise<void> =>
+    serial(session, async () => given.forget(session))
+  return Object.freeze({ start, refresh, put, letGo, close })
 }

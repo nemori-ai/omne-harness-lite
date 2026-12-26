@@ -46,6 +46,7 @@ async function subject(
     applyCommit: (...args) => service.applyCommit(...args),
     beginReplay: (...args) => service.beginReplay(...args),
     finishReplay: (...args) => service.finishReplay(...args),
+    letGo: (...args) => service.letGo(...args),
     bind: id => {
       const consumer = consumers.get(id.eligibility) ?? 'model'
       const caller = declared.get(consumer)

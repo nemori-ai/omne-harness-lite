@@ -37,6 +37,8 @@ export function runtimeContextDoubleRow(): RowSpec {
       this.memory.beginReplay(...args)
     readonly finishReplay: RuntimeContextService<unknown>['finishReplay'] = (...args) =>
       this.memory.finishReplay(...args)
+    readonly letGo: RuntimeContextService<unknown>['letGo'] = (...args) =>
+      this.memory.letGo(...args)
     readonly bind: RuntimeContextService<unknown>['bind'] = id => this.memory.bind(id)
   }
   return declared(

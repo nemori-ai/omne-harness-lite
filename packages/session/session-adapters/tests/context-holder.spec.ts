@@ -358,6 +358,10 @@ async function assembled(options: Assembly = {}) {
       }
       return this.memory.finishReplay(principal, input)
     }
+    readonly letGo: RuntimeContextService<unknown>['letGo'] = (principal, input) => {
+      this.record('letGo', principal, input)
+      return this.memory.letGo(principal, input)
+    }
     readonly bind: RuntimeContextService<unknown>['bind'] = id => this.memory.bind(id)
   }
 
@@ -786,6 +790,42 @@ describe('a scope seen for the first time is recovered with the complete materia
     ])
     const begins = f.rcCalls.filter(call => call.method === 'beginReplay')
     expect((begins[1]!.input as { supersedes: unknown }).supersedes).not.toBeNull()
+  })
+})
+
+describe('a session this process lets go of', () => {
+  const ask = (f: Awaited<ReturnType<typeof assembled>>) => f.handoff()!.current(modelRequest)
+
+  it('leaves nothing here or in Runtime Context, and is recovered from its log at the next ask', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    const before = await ask(f)
+    if (before.kind !== 'current') throw new Error(before.kind)
+    await f.ctx.parallel('session-cordis-contract/let-go', A.tenant, A.session)
+    expect(f.methods().filter(method => method === 'letGo')).toEqual(['letGo'])
+    expect(await f.ctx[runtimeContextKey].bind(before.eligibility)).toEqual({
+      kind: 'refused',
+      reason: 'unauthorized',
+    })
+    const after = await ask(f)
+    if (after.kind !== 'current') throw new Error(after.kind)
+    expect(after.eligibility).not.toEqual(before.eligibility)
+    expect(f.methods().filter(method => method === 'beginReplay')).toHaveLength(2)
+    expect(lastInput<{ supersedes: unknown }>(f, 'beginReplay').supersedes).toBeNull()
+    expect((await f.ctx[runtimeContextKey].bind(after.eligibility)).kind).toBe('bound')
+    await f.ctx.fiber.dispose()
+  })
+
+  it('takes no other session with it', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    const before = await ask(f)
+    await f.ctx.parallel('session-cordis-contract/let-go', B.tenant, B.session)
+    expect(f.methods()).not.toContain('letGo')
+    expect(await ask(f)).toEqual(before)
+    await f.ctx.fiber.dispose()
   })
 })
 
