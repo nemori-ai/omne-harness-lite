@@ -193,6 +193,9 @@ it('what is put into assets.personal-settings stands at the head of the settings
   view.rerender(<>{settings.render({ scope: TENANT })}</>)
   const part = (await screen.findByRole('heading', { name: '只管你自己' })).closest('section')
   expect(part?.textContent).toContain('我的一项')
+  const { trial } = assetsPersonalSettings.contract
+  expect(trial).toContain('只管你自己')
+  expect(trial).toContain('Mod+,')
 })
 
 it('U12 a form put into assets.create-form for a category is what 新建 opens on its pane; another category keeps the generic form', async () => {

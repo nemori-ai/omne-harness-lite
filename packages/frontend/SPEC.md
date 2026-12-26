@@ -377,7 +377,7 @@ React、Tailwind 4（无配置文件，`@theme inline` 把 Tailwind 的主题名
 | `definePoint<S>({ name, subject })` | 名字，与对象 `S` 的编解码 `PointCodec<S>`（`encode` 把对象编成文本，`decode` 把文本解回对象，解不回时给 `undefined`）；可选的 `summary`（一句话说明）与 `key`（键是什么），写进规矩 | `Point<S>`：`name`；这个点的规矩 `contract`；宿主用的 `declare(外壳)` 与 `slot(外壳, 对象, 排版函数)`；贡献方用的 `contribute(外壳, 一项)` |
 | `defineKeyedPoint<S>(同上)`         | 同上。这个拓展点按键分                                                                                                                                                              | `KeyedPoint<S>`：`slot` 与 `contribute` 各多一个键。不同的键互不可见                                                                       |
 
-- 三个声明函数（`definePoint`、`defineKeyedPoint` 与下一节的 `defineRenderPoint`）收同一份声明。除各自的栏之外都写四样，写进规矩：一项的[声明形状](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-declared-shape--声明形状--declared-shape)（`render` 这样的函数带入参与返回，入参就是宿主给这一项的对象）、键的形状（按键的点）、一个照抄的成员（`example`，照 plugin 清单里一个成员的写法）、怎样试一次（`trial`）。少一样，类型上写不出这份声明。
+- 三个声明函数（`definePoint`、`defineKeyedPoint` 与下一节的 `defineRenderPoint`）收同一份声明。除各自的栏之外都写四样，写进规矩：一项的[声明形状](../../.meta_harness/design/ubiquitous_language/terms/architecture-core-and-extension.md#ul-declared-shape--声明形状--declared-shape)（`render` 这样的函数带入参与返回，入参就是宿主给这一项的对象）、键的形状（按键的点）、一个照抄的成员（`example`，照 plugin 清单里一个成员的写法）、怎样试一次（`trial`；前两个函数的声明不写它时，是一句通用的「到画着这个点的地方看」，宿主说得出去哪看的自己写）。少一样，类型上写不出这份声明。
 - 拓展点的名字是「宿主.名字」。它的规矩是数据：在客户端的树上，放一列或每键一列，一项交的是纯函数、必有 `render`，同一处多份答冲突，贡献在运行中能变。宿主的界面模块在 `apply` 里给自己的每个点调一次 `declare(外壳)`，把规矩声明进目录；宿主不在时点没有声明，别人放在上面的东西不生效。同一个模块声明两次抛 `ShellAssemblyError`。
 - 一项是 `PointItem<S>`：`id`、`order`、可选的 `label`、`render`。`render` 收到 `{ scope, subject }`，`subject` 是解回来的对象。文本解不回对象时这一项不画，不抛出。
 - 按不按键分由用哪一个函数定。不按键的拓展点上写不出键。

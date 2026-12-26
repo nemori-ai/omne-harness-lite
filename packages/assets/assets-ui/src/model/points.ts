@@ -74,6 +74,8 @@ export const assetsPersonalSettings: Point<PersonalSettingsSubject> = definePoin
   title: '设置页里只管自己的几项',
   summary:
     'What a person sets for themselves alone, kept on their account and not in the settings of the tenant; one under another at the head of the settings page.',
+  trial:
+    'Publish it, then open the settings (Mod+,): your item stands at the head of that page, under 只管你自己.',
   subject: { encode: () => NO_SUBJECT, decode: text => (text === NO_SUBJECT ? {} : undefined) },
 })
 

@@ -518,7 +518,7 @@ function attachedExample(name: string, keyed: boolean): string {
 export function pointContract(
   name: string,
   keyed: boolean,
-  words: Readonly<{ title: string; summary?: string; key?: string }>,
+  words: Readonly<{ title: string; summary?: string; key?: string; trial?: string }>,
 ): Contract {
   return {
     ...SHARED,
@@ -531,7 +531,9 @@ export function pointContract(
       fields: { id: 'string', order: 'number', anchor: 'string', render: 'function' },
       shape: ATTACHED_SHAPE,
     },
-    trial: `Publish it, then open where ${name} is shown: your item is drawn among the ones there.`,
+    trial:
+      words.trial ??
+      `Publish it, then open where ${name} is shown: your item is drawn among the ones there.`,
     gives: 'the tenant scope and the subject the host shows',
     resolve: 'most-specific',
     binding: 'run',
