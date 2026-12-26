@@ -1,6 +1,7 @@
 // @module-tag slow
 // Starts the release tree and looks for things to point at: what is found is what the file tools of the session read, and nothing else.
 import {
+  existsSync,
   linkSync,
   mkdirSync,
   mkdtempSync,
@@ -13,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, onTestFinished } from 'vitest'
 import { savedTenant } from '../../r9/support.ts'
-import { cliOk, files, plannedModel, planner } from '../../support/planned-model.ts'
+import { cliOk, command, files, plannedModel, planner } from '../../support/planned-model.ts'
 import { sessionRef, tenantOf } from '../../support/protocol-clients.ts'
 import {
   historyOf,
@@ -238,6 +239,70 @@ it(
 
       const strange = await ask('0'.repeat(64), { words: 'cart' })
       expect(strange.outcome).not.toBe('succeeded')
+    })
+  },
+)
+
+it(
+  'one thing pointed at stays the one it was though the workspaces change places while the words wait; it is told by where it is, and the words and what the session reaches stay as they were',
+  { tags: ['slow'], timeout: 480_000 },
+  async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'mentions-waiting-')))
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    await onReleaseTree({ script: plannedModel, permission: 'bypass-permissions' }, async tree => {
+      const shop = await registeredProject(tree, root, 'shop')
+      const docs = await registeredProject(tree, root, 'docs')
+      put(shop.directory, 'cart.ts', 'of the shop\n')
+      put(docs.directory, 'cart.ts', `of the docs\n${'x'.repeat(3 * 1024 * 1024)}`)
+      const created = await cliOk(tree, ['create-session', '--definition', 'coding'])
+      const session = String(created.body['session'])
+      const select = async (...of: readonly RegisteredWorkspace[]) =>
+        cliOk(tree, [
+          'select-resource',
+          '--session',
+          session,
+          '--drb',
+          await drbOfWorkspaces(tree, of),
+        ])
+      await select(shop, docs)
+      const reach = async () => {
+        const { body } = await cliOk(tree, ['read-resource-selection', '--session', session])
+        return body['roots']
+      }
+      const waiting = `touch started; while [ ! -f go ]; do sleep 0.1; done`
+      const working = planner(tree)(session, [
+        command('Shell', 'execute', { script: waiting }, 'test call'),
+      ])
+      await pollUntil(
+        'the command to start',
+        async () => existsSync(join(shop.directory, 'started')),
+        started => started,
+      )
+      const before = await reach()
+      const words = '看 /tmp/x 与 me@example.com 旁边的 @cart.ts'
+      const pointed = await cliOk(tree, [
+        'send-input',
+        '--session',
+        session,
+        '--text',
+        words,
+        '--ref',
+        join(docs.directory, 'cart.ts'),
+      ])
+      expect(pointed.outcome).toBe('succeeded')
+      expect(await reach()).toEqual(before)
+      await select(docs, shop)
+      writeFileSync(join(shop.directory, 'go'), '')
+      await working
+
+      const kept = (await historyOf(tree, session)).findLast(({ kind }) => kind === 'message.user')
+      const text = JSON.stringify(kept?.payload)
+      expect(text).toContain(JSON.stringify(words).slice(1, -1))
+      expect(text).toContain(join(docs.directory, 'cart.ts'))
+      expect(text).toContain(docs.instance)
+      expect(text).not.toContain(shop.instance)
+      expect(text).not.toContain('of the docs')
+      expect(text.length).toBeLessThan(6_000)
     })
   },
 )

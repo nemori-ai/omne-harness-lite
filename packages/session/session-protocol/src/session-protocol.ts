@@ -115,6 +115,7 @@ const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
     limit: { rule: { kind: 'positive-integer' } },
+    mention: { rule: { kind: 'count' }, optional: true, since: 31 },
   }),
 )
 
