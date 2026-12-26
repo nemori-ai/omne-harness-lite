@@ -23,6 +23,7 @@ const written = {
   stamp: null,
   lines,
 }
+const onUnseen = { ...written, isPartlySeen: true }
 const moved = { kind: 'moved', atMs: 3, from: 'a', path: 'b', isDirectory: true, stamp: null }
 const removed = { kind: 'removed', atMs: 4, path: 'a', isDirectory: false, before: null }
 const inInstance = (instance: string, files: readonly unknown[]) => ({
@@ -36,7 +37,14 @@ const touches = (...files: unknown[]) => ({
 })
 
 it('takes what a call read, wrote, moved and removed, in a result and by itself', () => {
-  const all = touches(read, written, { ...written, before: digest, lines: null }, moved, removed)
+  const all = touches(
+    read,
+    written,
+    { ...written, before: digest, lines: null },
+    onUnseen,
+    moved,
+    removed,
+  )
   expect(isToolFileTouches(all)).toBe(true)
   const result = {
     content: [],
@@ -56,6 +64,7 @@ it.each([
   ['a path from the root of the system', { ...read, path: '/a' }],
   ['a digest that is none', { ...read, version: 'sha256:a' }],
   ['a field that is not known', { ...read, more: 1 }],
+  ['a mark that is not true', { ...written, isPartlySeen: false }],
   ['a time that is none', { ...read, atMs: null }],
   ['a kind that is not known', { ...read, kind: 'seen' }],
   ['a size that is none', { ...read, stamp: { ...stamp, sizeBytes: -1 } }],

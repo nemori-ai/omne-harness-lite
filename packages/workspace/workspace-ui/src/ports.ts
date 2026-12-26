@@ -39,7 +39,7 @@ export type FileMention = Readonly<{ source: string; identity: string; shown: st
 export interface FilePlace {
   here():
     | ((
-        file: Readonly<{ source: FileSource; ask: ReactNode; mention: () => FileMention }>,
+        file: Readonly<{ source: FileSource; ask: ReactNode; mention: () => FileMention | null }>,
       ) => 'opened' | 'left')
     | null
 }

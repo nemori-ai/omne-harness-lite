@@ -43,12 +43,19 @@ const UNREACHABLE = () => ({ unreachable: true })
 
 export class TakeSteps<P, B extends ContentBlock> {
   private readonly host: LoopDrive<P, B>
+  /** The take before which what came from elsewhere was put in: it is asked for once, though a take is tried again. */
+  private broughtFor: number | null = null
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
   }
 
-  async take(read: LoopRecordRead, call: number, request: TakeRequest): Promise<Step> {
+  async take(
+    read: LoopRecordRead,
+    call: number,
+    request: TakeRequest,
+    signal: AbortSignal,
+  ): Promise<Step> {
     const at: Asking<P> = { ...this.host.at(), watermark: read.inputWatermark }
     const queued = await this.host.deps.journal.inputs(at)
     if ('failure' in queued) return this.host.unless(queued.failure)
@@ -70,6 +77,12 @@ export class TakeSteps<P, B extends ContentBlock> {
       return reach.ok === 'waiting'
         ? 'idle'
         : this.read(read, call, { ...at, most: 0 }, UNREACHABLE)
+    }
+    const { inputArrivals } = this.host.deps
+    if (inputArrivals !== undefined && this.broughtFor !== call) {
+      this.broughtFor = call
+      if (await inputArrivals.bringIn({ ...this.host.at(), signal }).catch(() => false))
+        return 'progress'
     }
     const fed = (taken: Batch): LoopData => ({ inputs: inputsOf(taken), progression })
     return most === null

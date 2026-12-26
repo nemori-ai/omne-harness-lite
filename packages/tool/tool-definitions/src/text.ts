@@ -116,7 +116,9 @@ export function identityText(value: FileIdentity): string {
   return `version=${JSON.stringify(value.version)} object=${JSON.stringify(value.object)} handle=${JSON.stringify(value.handle)}`
 }
 export const setAsideNote = (id: string, file: string) =>
-  `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the edit; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next edit.`
+  `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the change; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next change.`
+export const caughtAsideNote = (id: string) =>
+  `\nset_aside=${JSON.stringify(id)} another program wrote into the new text before it was in place; what it wrote is not in the file but was set aside. Tell the person.`
 
 /** Not told as the work of another: what a stopped change leaves may be the very text it was replacing. */
 export const leftoverNote = (leftover: FileKeptRef | undefined, file = 'this file') =>

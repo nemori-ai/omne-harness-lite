@@ -74,6 +74,17 @@ function receivedAt(
   return { place: { call: entry.call, index }, consumption: entry.slot.consumption }
 }
 
+type Cut = Pick<Extract<LoopAnswer, { kind: 'truncated' }>, 'source' | 'dropped'>
+
+function heardAs(
+  consumption: ReceivedEntry['consumption'],
+  cut: Cut | undefined,
+  kept: boolean,
+): LoopAnswer {
+  if (cut === undefined) return { kind: 'received', consumption }
+  return { kind: 'truncated', consumption, ...cut, ...(kept ? {} : { nothingKept: true }) }
+}
+
 // A received result is fed, then processed: the commit that processes it brings its producer event, so
 // Session finds the call it answers. A message goes into history in the commit before.
 export class ResultSteps<P, B extends ContentBlock> {
@@ -94,17 +105,14 @@ export class ResultSteps<P, B extends ContentBlock> {
     message: Readonly<{ message: Message; at: MessageAt }> | null,
     more: Readonly<{
       slot?: Readonly<{ entry: LoopRecordEntry; index: number }>
-      cut?: Pick<Extract<LoopAnswer, { kind: 'truncated' }>, 'source' | 'dropped'>
+      cut?: Cut
     }> = {},
   ): Promise<Step> {
     const { slot, cut } = more
     const fed: LoopRecordEntry = slot?.entry ?? {
       kind: 'fed',
       call,
-      answer:
-        cut === undefined
-          ? { kind: 'received', consumption }
-          : { kind: 'truncated', consumption, ...cut },
+      answer: heardAs(consumption, cut, message !== null),
     }
     const at = { call, index: slot?.index }
     const processing = this.processing(at, consumption, result)

@@ -67,10 +67,10 @@
 | ID | 中文 | English | 一句话 |
 |---|---|---|---|
 | [UL-scope-layer](terms/scope-and-resolution.md#ul-scope-layer--作用域层--scope-layer) | 作用域层 | Scope Layer | 身份带来的出厂默认 / 组织级 / 租户级 / 会话级这四层；**设置这一维还多一格所选资源**；资产归属层序上的一格另叫来源层 |
-| [UL-scope-layer-identity](terms/scope-and-resolution.md#ul-scope-layer-identity--作用域层身份--scope-layer-identity) | 作用域层身份 | Scope Layer Identity | 一格由哪重身份充当：组织 / 租户 / 会话；**出厂默认那一格没有身份**，**所选资源与工作区都不在其列** |
+| [UL-scope-layer-identity](terms/scope-and-resolution.md#ul-scope-layer-identity--作用域层身份--scope-layer-identity) | 作用域层身份 | Scope Layer Identity | 一格由哪重身份充当：组织 / 租户 / 工作线；**出厂默认那一格没有身份**，**所选资源与工作区都不在其列** |
 | [UL-source-layer](terms/scope-and-resolution.md#ul-source-layer--来源层--source-layer) | 来源层 | Source Layer | 资产归属层序上的一格：官方、组织、租户或工作区；**不是作用域层**，Tool 登记键的一个分量 |
 | [UL-workspace](terms/scope-and-resolution.md#ul-workspace--工作区--workspace) | 工作区 | Workspace | 带身份、跨会话持续的完整资源聚合包；Host 有治理所有者，登记外部仓库均为参与者，可有多个地址与实例 |
-| [UL-selected-resource](terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource) | 所选资源 | Selected Resource | 会话此刻选用的那一样资源：一个工作区或一份 DRB，至多一样；工作目录、所选资源层与设置那一格都从它来；**不是订阅** |
+| [UL-selected-resource](terms/scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource) | 所选资源 | Selected Resource | 一段对话此刻选用的那一样资源：一个工作区或一份 DRB，至多一样；工作目录、所选资源层与设置那一格都从它来；**不是订阅** |
 | [UL-selected-resource-layer](terms/scope-and-resolution.md#ul-selected-resource-layer--所选资源层--selected-resource-layer) | 所选资源层 | Selected Resource Layer | 资产与设置求值里最具体的那一格，由所选资源填；是 DRB 时按成员次序给候选，同一能力取靠前的；**不是来源层** |
 | [UL-workspace-instance](terms/scope-and-resolution.md#ul-workspace-instance--工作区实例--workspace-instance) | 工作区实例 | Workspace Instance | 工作区在部署节点上的装载结果，供会话和 agent 工作；同一工作区可有多个 |
 | [UL-workspace-attachment](terms/scope-and-resolution.md#ul-workspace-attachment--工作区附着--workspace-attachment) | 工作区附着 | Workspace Attachment | 工作区在某部署节点上一次装载的引用：实例标识与装载依据；**不是附件，不许简称 attachment** |
@@ -119,7 +119,7 @@
 | [UL-change-material](terms/scope-and-resolution.md#ul-change-material--变化材料--change-material) | 变化材料 | Change Material | 块变化后交给持有者变化消费路径的输入：键、前后修订、按资格过滤的前值；**不是提醒本身** |
 | [UL-scope-ref](terms/scope-and-resolution.md#ul-scope-ref--作用域引用--scope-reference) | 作用域引用 | Scope Reference | 指向一个作用域的不透明引用，可带父引用；持有者不解释它是租户、会话还是运行 |
 | [UL-tenant-level-scope](terms/scope-and-resolution.md#ul-tenant-level-scope--租户级作用域--tenant-level-scope) | 租户级作用域 | Tenant-Level Scope | 每个租户一个的 runtime context 作用域；只有供给块；会话级作用域的父；会话之外的使用者按资格直接读 |
-| [UL-scope-holder](terms/scope-and-resolution.md#ul-scope-holder--作用域持有者--scope-holder) | 作用域持有者 | Scope Holder | 为一个作用域维护注册、签发读取资格、写步提交的那一方；一作用域一持有者；会话级的是会话，租户级的登记部署的事实 |
+| [UL-scope-holder](terms/scope-and-resolution.md#ul-scope-holder--作用域持有者--scope-holder) | 作用域持有者 | Scope Holder | 为一个作用域维护注册、签发读取资格、写步提交的那一方；一作用域一持有者；会话级的是会话领域，一条工作线一个；租户级的登记部署的事实 |
 | [UL-integrator](terms/scope-and-resolution.md#ul-integrator--集成方--integrator) | 集成方 | Integrator | 知道各参与者、负责接线并拥有翻译的一方；被集成方不知道它 |
 | [UL-semantic-owner](terms/scope-and-resolution.md#ul-semantic-owner--语义拥有者--semantic-owner) | 语义拥有者 | Semantic Owner | 决定一份值是什么意思的一方；块声明归它，不归存放方，也不一定归生产者 |
 | [UL-session-settings](terms/scope-and-resolution.md#ul-session-settings--会话级设置--session-settings) | 会话级设置 | Session Settings | 会话自有取值与继承声明，持久化不扩大作用域 |
@@ -135,6 +135,7 @@
 |---|---|---|---|
 | [UL-asset](terms/capabilities-and-composition.md#ul-asset--资产--asset) | 资产 | Asset | 约束 agent 由什么组装而成、从哪被触达、在哪插手的可治理对象；设置与权限是其属性 |
 | [UL-setting](terms/capabilities-and-composition.md#ul-setting--设置--setting) | 设置 | Setting | 决定功能怎样工作的可配置事项；可独立使用，也可组合进资产定义 |
+| [UL-experimental-setting](terms/capabilities-and-composition.md#ul-experimental-setting--实验项--experimental-setting) | 实验项 | Experimental Setting | 尚未定型的设置；**缺省等于没有它**，有负责人与复核版本 |
 | [UL-settings-target](terms/capabilities-and-composition.md#ul-settings-target--设置目标--settings-target) | 设置目标 | Settings Target | 一组设置配在其上的那个东西；跟着资产持有的，或独立的；一项设置归「资产」还是「设置」只看它 |
 | [UL-setting-category](terms/capabilities-and-composition.md#ul-setting-category--设置项类别--setting-category) | 设置项类别 | Setting Category | 每项设置必标的四类之一：偏好 / 绑定 / 落点与身份 / 治理（管别的设置与权限怎么起作用）；决定值能从哪些层来 |
 | [UL-permission](terms/capabilities-and-composition.md#ul-permission--权限--permission) | 权限 | Permission | 资产的一种属性，管「能做什么」 |
@@ -197,7 +198,7 @@
 | [UL-default-reasoning-effort](terms/capabilities-and-composition.md#ul-default-reasoning-effort--缺省推理强度--default-reasoning-effort) | 缺省推理强度 | Default Reasoning Effort | 租户给目录里一个型号定的推理强度，会话没显式选时采用；不再支持时按没设处理；**不是供应商自己的默认** |
 | [UL-model-request-parameters](terms/capabilities-and-composition.md#ul-model-request-parameters--模型请求参数--model-request-parameters) | 模型请求参数 | Model Request Parameters | 档案身上随请求带上的一组常用参数，**系统统一命名、adapter 各自解析**，不认的项留痕不静默丢 |
 | [UL-mcp-credential](terms/capabilities-and-composition.md#ul-mcp-credential--mcp-凭据--mcp-credential) | MCP 凭据 | MCP Credential | MCP 接入点持有上的一项落点与身份类设置，**一份持有一份**；静态的或经 OAuth 取得的；**不是模型凭据** |
-| [UL-selected-model](terms/capabilities-and-composition.md#ul-selected-model--选中模型--selected-model) | 选中模型 | Selected Model | 会话当前指向的那个档案路由名，**只因切换而变的取值**，落到哪一行按层覆盖现算；没切换过时取「用哪个模型」沿层级求值的那个名字 |
+| [UL-selected-model](terms/capabilities-and-composition.md#ul-selected-model--选中模型--selected-model) | 选中模型 | Selected Model | 工作线当前指向的那个档案路由名，**只因切换而变的取值**，落到哪一行按层覆盖现算；没切换过时取「用哪个模型」沿层级求值的那个名字 |
 | [UL-effective-model](terms/capabilities-and-composition.md#ul-effective-model--有效模型--effective-model) | 有效模型 | Effective Model | 这一次请求实际用的那条档案，**每次现算**；可与选中的不同，算不出是非常态 |
 | [UL-model-switch](terms/capabilities-and-composition.md#ul-model-switch--模型切换--model-switch) | 模型切换 | Model Switch | 用户把选中模型换成另一个合法目标路由名，**先是日志里一条事实**（记的是名字），下一次请求前生效，不添分支 |
 | [UL-scheduling-capability](terms/capabilities-and-composition.md#ul-scheduling-capability--日程能力--scheduling-capability) | 日程能力 | Scheduling Capability | 创建和管理跨时间工作安排、调度到期工作并触发对应执行或通知动作的可插拔能力，供系统安排自身机械工作，也供 harness agent 与用户推进短、中、长期事务与目标。 |
@@ -242,12 +243,12 @@
 | ID | 中文 | English | 一句话 |
 |---|---|---|---|
 | [UL-single-active-execution](terms/agent-runtime-loop.md#ul-single-active-execution--会话内单活跃--single-active-execution) | 会话内单活跃 | Single Active Execution | **一个会话同一时刻至多一个活跃 Run、一个活跃 agent runtime**；通话是这一轮里的一次模型调用，不带来第二个 |
-| [UL-session](terms/agent-runtime-loop.md#ul-session--会话--session) | 会话 | Session | 一段协作的耐久身份与归属边界，**不要求有人说过话**；冻结后不再开始新的运行 |
-| [UL-primary-session](terms/agent-runtime-loop.md#ul-primary-session--主会话--primary-session) | 主会话 | Primary Session | 不是任何会话之子会话的那个；**彼此生命周期独立** |
+| [UL-session](terms/agent-runtime-loop.md#ul-session--会话--session) | 会话 | Session | 工作线的一段：一份上下文与在里面跑过的每一轮；**不要求有人说过话**；**设置、授权、归档归工作线** |
+| [UL-primary-session](terms/agent-runtime-loop.md#ul-primary-session--主会话--primary-session) | 主会话 | Primary Session | 所在的工作线没有父的那个会话；**这样的工作线彼此生命周期独立** |
 | [UL-child-session](terms/agent-runtime-loop.md#ul-child-session--子会话--child-session) | 子会话 | Child Session | `delegate`/`spawn` 出的子 agent 所在的会话；**`spawn` 的从父会话分叉而来，`delegate` 的不带父的对话** |
 | [UL-session-fork](terms/agent-runtime-loop.md#ul-session-fork--会话分叉--session-fork) | 会话分叉 | Session Fork | 新会话从另一个会话的某一刻接着走；**之前的对话按引用共享，不复制**；现在只有 `spawn` 产生 |
-| [UL-continuity-handoff](terms/agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff) | 接续交接 | Continuity Handoff | 主会话多次压缩逼近保真上限或走满配置的步数、且无未结屏障时，由会话治理建 `handoff` 后继主会话带交接棒与待取输入继续原工作 |
-| [UL-work-line](terms/agent-runtime-loop.md#ul-work-line--工作线--line-of-work) | 工作线 | Line of Work | 一个会话加上经接续交接依次接过它工作的每一个会话；**一刻只有最后那一个接着做** |
+| [UL-continuity-handoff](terms/agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff) | 接续交接 | Continuity Handoff | 逼近保真上限或走满配置的步数时，在同一条工作线里关上当前会话、打开下一个接着做；**不是派发的 `handoff`，后台没跑完也能做** |
+| [UL-work-line](terms/agent-runtime-loop.md#ul-work-line--工作线--work-thread) | 工作线 | Work Thread | 一份工作的身份与治理，用户看到的一段对话；由一个或依次几个会话组成；**口语的 thread，不是操作系统线程** |
 | [UL-session-attendance](terms/agent-runtime-loop.md#ul-session-attendance--会话值守--session-attendance) | 会话值守 | Session Attendance | 随创建固定：另一头有没有人可以沟通、交互、接收通知；**不是协作模式** |
 | [UL-session-archival](terms/agent-runtime-loop.md#ul-session-archival--会话归档--session-archival) | 会话归档 | Session Archival | **唯一那个「协作到此为止」的锚点**；**租户手动或到期自动**；**本身可撤销，连带的三件事不可逆**；冻结过的会话撤销归档后回到冻结 |
 | [UL-session-freeze](terms/agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze) | 会话冻结 | Session Freeze | 采用点判定常驻工具形状无法保持时进入的会话状态；**不再开始新的运行，不可逆，不是归档** |
@@ -257,17 +258,17 @@
 | [UL-session-collaboration-mode](terms/agent-runtime-loop.md#ul-session-collaboration-mode--会话协作模式--session-collaboration-mode) | 会话协作模式 | Session Collaboration Mode | co-work 协作共创／auto-drive 目标导向自驱；运行期可切换，与权限及执行环境正交 |
 | [UL-run](terms/agent-runtime-loop.md#ul-run--运行--run) | 运行 | Run | 一次逻辑执行请求及其结果；**有没人承接的输入且无未终结运行就开始，落终态才结束**；成本与失败的归属单位。**未终结不等于有协程活着**；会话冻结后不再开始新的运行 |
 | [UL-trigger](terms/agent-runtime-loop.md#ul-trigger--触发--trigger) | 触发 | Trigger | 促使系统检查并推进会话工作的信号；由持久事实及当前条件决定新建 Run、新建 attempt 或继续原 attempt |
-| [UL-pending-message-queue](terms/agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue) | 待处理消息队列 | Pending Message Queue | 日志里还没被 loop 取走的那些消息，**是投影不是另一份存储** |
+| [UL-pending-message-queue](terms/agent-runtime-loop.md#ul-pending-message-queue--待处理消息队列--pending-message-queue) | 待处理消息队列 | Pending Message Queue | 工作线日志里还没被 loop 取走的那些消息，**是投影不是另一份存储** |
 | [UL-input-claim](terms/agent-runtime-loop.md#ul-input-claim--承接--input-claim) | 承接 | Input Claim | loop 把队列里一批消息取走交给某次运行，**每一次都落一条记录**；**不是入站到达** |
 | [UL-run-attempt](terms/agent-runtime-loop.md#ul-run-attempt--执行尝试--run-attempt) | 执行尝试 | Run Attempt | 同一次运行内会话一侧取得的第几次推进尝试，**由会话一侧拥有，不是 agent runtime 的启动计数**；**身份 (运行, 序号) 从日志派生、不另存**；**重试不是新的 Run** |
 | [UL-attempt-fence](terms/agent-runtime-loop.md#ul-attempt-fence--尝试栅栏--attempt-fence) | 尝试栅栏 | Attempt Fence | 同一次运行只有最大序号的尝试能推进运行；已发动作的响应体与迟到账仍保留 |
-| [UL-run-terminal-state](terms/agent-runtime-loop.md#ul-run-terminal-state--运行终态--run-terminal-state) | 运行终态 | Run Terminal State | **恰有三种**，只从一个出口落账；**等人不是终态** |
+| [UL-run-terminal-state](terms/agent-runtime-loop.md#ul-run-terminal-state--运行终态--run-terminal-state) | 运行终态 | Run Terminal State | **恰有四种**：完成、失败、被取消、已移交；只从一个出口落账；**等人不是终态** |
 | [UL-agent-loop](terms/agent-runtime-loop.md#ul-agent-loop--agent-loop--agent-loop) | Agent Loop | Agent Loop | 推进一次运行的那个**纯函数**；**被求值的那个，不是求值它的那个** |
 | [UL-loop-graph](terms/agent-runtime-loop.md#ul-loop-graph--环图--loop-graph) | 环图 | Loop Graph | 一个环的全部内容，写成数据：有名字的节点、起点、变量；每种结局有去处，回路带上限；**不是一段要运行的程序** |
 | [UL-loop-node](terms/agent-runtime-loop.md#ul-loop-node--环节点--loop-node) | 环节点 | Loop Node | 环图上的一个位置：站在它上面就是在做它那一件事、等它的结局；**不是 Loop 拓展点** |
 | [UL-person-node](terms/agent-runtime-loop.md#ul-person-node--到人的节点--person-node) | 到人的节点 | Person Node | 另一头是人的环节点，多一种结局「没有人」；**无人值守的会话里不存在** |
 | [UL-loop-marking](terms/agent-runtime-loop.md#ul-loop-marking--环的站位--loop-marking) | 环的站位 | Loop Marking | 一次执行此刻站在环图的哪几个节点上，连同份数与回路的次数；由记下的事实算出，**拓扑不变，站位在变** |
-| [UL-closing-disposition](terms/agent-runtime-loop.md#ul-closing-disposition--收口处置--closing-disposition) | 收口处置 | Closing Disposition | 会话随创建固定的一项事实：执行被取消收口时在途的调用交保管还是撤回；**只有承载会话取撤回** |
+| [UL-closing-disposition](terms/agent-runtime-loop.md#ul-closing-disposition--收口处置--closing-disposition) | 收口处置 | Closing Disposition | 工作线随创建固定的一项事实：执行被取消收口时在途的调用交保管还是撤回；**只有承载会话取撤回** |
 | [UL-agent-runtime](terms/agent-runtime-loop.md#ul-agent-runtime--agent-runtime--agent-runtime) | agent runtime | Agent Runtime | **求值 loop、通过执行挂接推进 Agent 执行的那个协程**；全系统**唯一的 event loop**，不持有状态；**不再与执行尝试一一对应**；**一次执行结束后回空闲、保持登记，可承接下一次执行**，执行之间不沿用授权与取消状态等 |
 | [UL-agent-execution](terms/agent-runtime-loop.md#ul-agent-execution--agent-执行--agent-execution) | Agent 执行 | Agent Execution | Agent 的一次逻辑执行；**换执行挂接或换 agent runtime 接续仍是同一次**；Agent 不要求也不解释会话、运行、执行尝试 |
 | [UL-execution-attachment](terms/agent-runtime-loop.md#ul-execution-attachment--执行挂接--execution-attachment) | 执行挂接 | Execution Attachment | 一副 agent runtime 对某一次 Agent 执行的一次物理承接；**有自己的身份与围栏，换挂接不使执行成为新的一次**；**不是「附件」，不许简称 attachment**；旧说法 ~~挂载~~ ~~Agent Attachment~~ |
@@ -443,7 +444,7 @@
 | [UL-execution-outcome](terms/execution-and-outcome.md#ul-execution-outcome--执行收场--execution-outcome) | 执行收场 | Execution Outcome | 六种，**非完成的四种里只有一种是失败** |
 | [UL-truncated-reply](terms/execution-and-outcome.md#ul-truncated-reply--截断的回复--truncated-reply) | 截断的回复 | Truncated Reply | 以「完成、到上限」收尾的回复，带截断来源：上游的输出 token 预算或本地的回复缓冲预算；半截的调用不执行；**不是被打断，不是故障** |
 | [UL-consecutive-veto-limit](terms/execution-and-outcome.md#ul-consecutive-veto-limit--连续否决上限--consecutive-veto-limit) | 连续否决上限 | Consecutive Veto Limit | **已弃用**：现行规则下连续拒收不设次数上限，不因此使 Run 失败；**不是试尽** |
-| [UL-open-work](terms/execution-and-outcome.md#ul-open-work--未结工作--open-work) | 未结工作 | Open Work | 会话里已发起或已受理、还没了结的工作，从日志算出；**结局未知的执行仍算未结** |
+| [UL-open-work](terms/execution-and-outcome.md#ul-open-work--未结工作--open-work) | 未结工作 | Open Work | 一条工作线里已发起或已受理、还没了结的工作，从日志算出；**结局未知的执行仍算未结** |
 | [UL-nominal-path](terms/execution-and-outcome.md#ul-nominal-path--主路径--nominal-path) | 主路径 | Nominal Path | 一层没出非常态时本该的样子，**推进式或稳态式** |
 | [UL-off-nominal](terms/execution-and-outcome.md#ul-off-nominal--非常态--off-nominal) | 非常态 | Off-Nominal | 某层此刻不在主路径上，**是状态不是一类事，与报错无关** |
 | [UL-escalation](terms/execution-and-outcome.md#ul-escalation--上交--escalation) | 上交 | Escalation | 了结不了就把处置权交给外面一层，**交身份与分类不交正文** |
@@ -491,18 +492,18 @@
 | [UL-admission-decision](terms/interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision) | 放行判断 | Admission Decision | 一个函数，**既是判官也是撰稿人**；三样输入合起来 |
 | [UL-inquiry](terms/interaction-and-dispatch.md#ul-inquiry--问询--inquiry) | 问询 | Inquiry | agent 主动问人，**一次问全** |
 | [UL-approval-request](terms/interaction-and-dispatch.md#ul-approval-request--请示--approval-request) | 请示 | Approval Request | **已弃用**：agent 不向人要授权；许不许由放行判断对真正的动作决定，需要人点头时系统出放行卡片 |
-| [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 会话承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
+| [UL-session-authorization-context](terms/interaction-and-dispatch.md#ul-session-authorization-context--会话授权上下文--session-authorization-context) | 会话授权上下文 | Session Authorization Context | 工作线承载的一次或本会话授权表达，**按序保存**；**是数据不是结论**，归档不丢 |
 | [UL-authorization-expression](terms/interaction-and-dispatch.md#ul-authorization-expression--授权表达--authorization-expression) | 授权表达 | Authorization Expression | 可指认的授权表达：来源 × 方向 × 作用域；一次/本会话追加流水，全局按资格写设置；「决策记录」是弃用说法 |
-| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：哪个会话、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
+| [UL-carried-permission](terms/interaction-and-dispatch.md#ul-carried-permission--沿用许可--carried-permission) | 沿用许可 | Carried Permission | 派发时带给子会话的一条引用：派发者哪条工作线、哪项权限、哪个放行目标；**派发者那一侧放不行它就不算数**，可用多次 |
 | [UL-grant-reference](terms/interaction-and-dispatch.md#ul-grant-reference--授权引用--grant-reference) | 授权引用 | Grant Reference | 一次放行点名它凭的那一份授权：哪一层、归谁、哪一笔或哪一次裁定；**只记在放行判断的记录里**，寿命跟着那一层 |
-| [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一个会话、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
-| [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入原会话；只有归档撤销，单独停止与取消 Run 都不撤销 |
+| [UL-inbound-arrival](terms/interaction-and-dispatch.md#ul-inbound-arrival--入站到达--inbound-arrival) | 入站到达 | Inbound Arrival | 外面送进一条工作线、**被受理之后**的那条事实；**不是消息**，**裸写「到达」不作数** |
+| [UL-background-result-eligibility](terms/interaction-and-dispatch.md#ul-background-result-eligibility--后台结果投递资格--background-result-eligibility) | 后台结果投递资格 | Background Result Eligibility | 转了后台的执行，真实结局还能不能作为入站到达进入它的工作线；只有归档撤销，关上发起它的会话、单独停止与取消 Run 都不撤销 |
 | [UL-non-waking-input](terms/interaction-and-dispatch.md#ul-non-waking-input--不叫醒的输入--non-waking-input) | 不叫醒的输入 | Non-waking Input | 已受理、但**不能单独使会话开始一轮**的入站到达；停止提醒与被停调用的结局 |
 | [UL-input-source](terms/interaction-and-dispatch.md#ul-input-source--输入来源--input-source) | 输入来源 | Input Source | 一个业务向会话登记的声明：这类输入是谁、凭什么送来；不写作者角色；登记不等于许可 |
-| [UL-input-fate](terms/interaction-and-dispatch.md#ul-input-fate--输入的去向--input-fate) | 输入的去向 | Input Fate | 一条已受理的输入现在在哪一步、属于哪一轮、那一轮怎样结束；只按它自己的记录算 |
+| [UL-input-fate](terms/interaction-and-dispatch.md#ul-input-fate--输入的去向--input-fate) | 输入的去向 | Input Fate | 一条已受理的输入现在在哪一步、属于哪一轮、那一轮怎样结束；只从工作线日志算，换没换过会话答法一样 |
 | [UL-history-search](terms/interaction-and-dispatch.md#ul-history-search--搜历史--history-search) | 搜历史 | History Search | 在一个租户全部会话的历史里按范围、类型与内容找到具体的消息；如实说明找全了没有 |
 | [UL-history-index](terms/interaction-and-dispatch.md#ul-history-index--历史索引--history-index) | 历史索引 | History Index | 给搜历史加速的投影；可重建、可落后；命中以日志原文为准 |
-| [UL-background-call-number](terms/interaction-and-dispatch.md#ul-background-call-number--后台调用短号--background-call-number) | 后台调用短号 | Background Call Number | 会话给一项后台执行的会话内编号，**不是调用的身份** |
+| [UL-background-call-number](terms/interaction-and-dispatch.md#ul-background-call-number--后台调用短号--background-call-number) | 后台调用短号 | Background Call Number | 工作线给一项后台执行的编号，接续交接之后不变，**不是调用的身份** |
 | [UL-inbound-target](terms/interaction-and-dispatch.md#ul-inbound-target--投递目标--inbound-target) | 投递目标 | Inbound Target | 连接件两种投递方式里 ①「已有会话开口接收」那一路的配置：进哪个会话，**本版只指一个已有的会话**；落点与身份类，**不是交付面** |
 | [UL-business-flow-extension-point](terms/interaction-and-dispatch.md#ul-business-flow-extension-point--业务流程拓展点--business-flow-extension-point) | 业务流程拓展点 | Business Flow Extension Point | 拦得住请求，**碰不到已经落定的事实**；**与 Loop 拓展点并列的另一类** |
 | [UL-control-command](terms/interaction-and-dispatch.md#ul-control-command--控制指令--control-command) | 控制指令 | Control Command | 对正在发生的事或队列本身的直接处置，**不是内容、不排队** |
@@ -596,6 +597,7 @@
 | [UL-record-entry](terms/record-and-context.md#ul-record-entry--记录条目--record-entry) | 记录条目 | Record Entry | 一条不可变条目，**产出多条只有两个原因** |
 | [UL-entry-standing](terms/record-and-context.md#ul-entry-standing--条目效力--entry-standing) | 条目效力 | Entry Standing | 丢了会怎样——**依据 / 留痕 / 瞬态** |
 | [UL-session-log](terms/record-and-context.md#ul-session-log--会话日志--session-log) | 会话日志 | Session Log | **只增不改的流水账**，消息是某一类事实记录里的字段 |
+| [UL-work-thread-log](terms/record-and-context.md#ul-work-thread-log--工作线日志--work-thread-log) | 工作线日志 | Work Thread Log | 记一条工作线该怎样：输入的去处、设置与授权、归档、走到第几个会话；**与会话日志同域不同本** |
 | [UL-session-log-projection](terms/record-and-context.md#ul-session-log-projection--会话日志投影--session-log-projection) | 会话日志投影 | Session Log Projection | 从日志派生的视图，**不是第二份权威**；重算必得同一答案 |
 | [UL-message](terms/record-and-context.md#ul-message--消息--message) | 消息 | Message | 事实记录里的消息字段，**七种，按谁在说话分**；除 `SystemMessage` 外都落日志 |
 | [UL-interruption-reminder](terms/record-and-context.md#ul-interruption-reminder--中断提醒--interruption-reminder) | 中断提醒 | Interruption Reminder | 回复流断在半路后**不分情形都补**的那条提醒；本身不取得待处理资格，不重开工作 |
@@ -627,7 +629,7 @@
 | [UL-arrival-grammar](terms/record-and-context.md#ul-arrival-grammar--到达语法--arrival-grammar) | 到达语法 | Arrival Grammar | 开块（说明怎么填）→ 填 → 封口 → 记一次账 → 收尾；**模型回复与执行帧同一套** |
 | [UL-arrival-assembly](terms/record-and-context.md#ul-arrival-assembly--到达装配--arrival-assembly) | 到达装配 | Arrival Assembly | 把增量照到达语法拼成完整块与消息的那件事；**不是 Agent 装配、不是上下文组装**；旧说法 ~~流装配器~~ |
 | [UL-increment-throttling](terms/record-and-context.md#ul-increment-throttling--增量节流--increment-throttling) | 增量节流 | Increment Throttling | 可以合并相邻增量，**不许默默丢**，砍了要说 |
-| [UL-todo-item](terms/record-and-context.md#ul-todo-item--待办条目--todo-item) | 待办条目 | Todo Item | agent 记给自己看的一条待办，活在一次会话里 |
+| [UL-todo-item](terms/record-and-context.md#ul-todo-item--待办条目--todo-item) | 待办条目 | Todo Item | agent 记给自己看的一条待办，归一条工作线 |
 | [UL-body-chunk](terms/record-and-context.md#ul-body-chunk--正文分片--body-chunk) | 正文分片 | Body Chunk | 大内容为让每条存储命令与内容大小无关而切成的一片；分次提交，全部分片都在的那次提交才引用；**不是内容块**；弃用 ~~正文块~~ |
 | [UL-context-assembly](terms/record-and-context.md#ul-context-assembly--上下文组装--context-assembly) | 上下文组装 | Context Assembly | 从日志拼出给某一方看的那份，**只读不写** |
 | [UL-user-facing-context](terms/record-and-context.md#ul-user-facing-context--给用户看的上下文--user-facing-context) | 给用户看的上下文 | User-Facing Context | 两个动作，**方向相反、锚点不同** |
@@ -636,7 +638,7 @@
 | [UL-prefix-consistency](terms/record-and-context.md#ul-prefix-consistency--前缀一致--prefix-consistency) | 前缀一致 | Prefix Consistency | 开头那段与上一次逐字相同，**尽可能最大化** |
 | [UL-context-compaction](terms/record-and-context.md#ul-context-compaction--上下文压缩--context-compaction) | 上下文压缩 | Context Compaction | **三个目标两两相冲**；定范围、写摘要、点保留名单 |
 | [UL-compaction-record](terms/record-and-context.md#ul-compaction-record--压缩记录--compaction-record) | 压缩记录 | Compaction Record | `CompactionMessage`；模型看到保留名单 ‖ 它 ‖ 范围之后 |
-| [UL-handoff-baton](terms/record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton) | 接续交接棒 | Handoff Baton | 压缩越界建议接续交接时交出的经预算核验的交接材料，作为后继主会话起始输入且不混入缺省全文搜索 |
+| [UL-handoff-baton](terms/record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton) | 接续交接棒 | Handoff Baton | 压缩越界建议接续交接时交出的经预算核验的交接材料，是新会话的开篇，从新会话成立起就在；不混入缺省全文搜索 |
 | [UL-compacted-range](terms/record-and-context.md#ul-compacted-range--压缩覆盖范围--compacted-range) | 压缩覆盖范围 | Compacted Range | 一条压缩记录摘要的那段历史，从日志起点到压缩点之前 |
 | [UL-retained-set](terms/record-and-context.md#ul-retained-set--保留名单--retained-set) | 保留名单 | Retained Set | 覆盖范围内仍原样给模型的消息引用；弃用 ~~排除名单~~ |
 | [UL-request-context](terms/record-and-context.md#ul-request-context--请求-context--request-context) | 请求 context | Request Context | 一次模型请求输入的**派生计算与装入保证**；不拥有事实、不发请求、不写历史；不是 runtime context |
@@ -657,7 +659,7 @@
 | [UL-telemetry-record](terms/record-and-context.md#ul-telemetry-record--遥测记录--telemetry-record) | 遥测记录 | Telemetry Record | 交给工程遥测端口的一条事件、一个指标测量值或一个遥测段的开始或结束；**准入不是送达**，单条没有系统身份 |
 | [UL-telemetry-segment](terms/record-and-context.md#ul-telemetry-segment--遥测段--telemetry-segment) | 遥测段 | Telemetry Segment | 工程遥测里一段有起止的工作记录，可被因果链接引用；**结局不是业务终态**；形态未定 |
 | [UL-session-diagnostics-projection](terms/record-and-context.md#ul-session-diagnostics-projection--会话诊断投影--session-diagnostics-projection) | 会话诊断投影 | Session Diagnostics Projection | 一个会话的只读组合视图：以会话日志为骨架，读各拥有者的只读记录，读不到写缺口；**不是会话日志投影**，不是工程遥测 |
-| [UL-session-observation](terms/record-and-context.md#ul-session-observation--会话观察--session-observation) | 会话观察 | Session Observation | 一个会话的进行中视图，以公开观察送出：当前一轮、日志修订、模型调用阶段、模型输出的快照与增量；**历史是权威**，它不另存 |
+| [UL-session-observation](terms/record-and-context.md#ul-session-observation--会话观察--session-observation) | 会话观察 | Session Observation | 一条工作线的进行中视图，以公开观察送出：当前一轮、历史修订、模型调用阶段、模型输出的快照与增量；**历史是权威**，它不另存 |
 | [UL-drb-record](terms/record-and-context.md#ul-drb-record--drb-经手记录--drb-record) | DRB 经手记录 | DRB Record | 一份 DRB 只追加的一条记录：谁、何时、做了什么；操作只指向调用，结局以调用为准；**不是会话日志** |
 
 | [UL-model-adaptation-binding](terms/capabilities-and-composition.md#ul-model-adaptation-binding--模型适配绑定--model-adaptation-binding) | 模型适配绑定 | Model Adaptation Binding | 调用所持有的精确适配版本与配置属性，更新不改变旧绑定 |

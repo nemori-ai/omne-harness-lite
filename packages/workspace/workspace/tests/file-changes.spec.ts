@@ -69,6 +69,10 @@ async function setup() {
             ? DENIED
             : ({ kind: 'attachable', directory: '/a' } as Verification),
       },
+      contents: {
+        stat: async () => ({ kind: 'absent' }),
+        read: async () => ({ kind: 'absent' }),
+      },
       news: { recorded: instance => void heard.push(instance) },
       now: () => clock.now,
       keepMs: keeping,
@@ -110,6 +114,17 @@ it('tells what was changed since a position, by name only to the tenant it was d
   expect(JSON.stringify(seen)).not.toContain('session:b')
   expect(await changes.since(ALICE, AT, null)).toMatchObject({ changes: [], position: 2 })
   expect(await changes.since(ALICE, AT, 2)).toMatchObject({ changes: [], position: 2 })
+})
+
+it('records whole milliseconds, whatever the clock tells', async () => {
+  const { changes, clock, store } = await setup()
+  clock.now += 0.4
+  await changes.record(ALICE.tenant, AT, { ...made('a'), atMs: 1_000.7 })
+  const read = await store.changes({ instance: INSTANCE, after: 0, limit: 9, atMs: 1_000 })
+  if (read.kind !== 'read') throw new Error(read.kind)
+  const [kept] = read.value.changes
+  expect(kept?.atMs).toBe(1_000)
+  expect(Number.isInteger(kept?.expiresAtMs)).toBe(true)
 })
 
 it('goes on from the last one told when there are more than fit', async () => {

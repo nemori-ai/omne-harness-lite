@@ -38,7 +38,7 @@ function setup(
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
   const onShow: (() => void)[] = []
-  const { reads, watch, open, pass, fresh } = openerOf(fake, {
+  const { pass, ...world } = openerOf(fake, {
     drafts,
     drawBeside: (_ask, tell) => (onShow.push(tell), null),
     place: () => ({
@@ -60,7 +60,7 @@ function setup(
   }
   const view = render(
     <FilesTab
-      kit={{ reads, watch, open, drafts, fresh, memory }}
+      kit={{ ...world, drafts, memory }}
       attached={attached}
       scope={TENANT}
       tenant={tenant}

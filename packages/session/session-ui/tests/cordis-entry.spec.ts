@@ -32,6 +32,7 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
     'sessionResourcesKey',
     'sessionRunFailure',
     'sessionRunsEndedKey',
+    'sessionSaveHearingKey',
     'sessionSide',
     'sessionSideOpenerKey',
     'sessionStatus',

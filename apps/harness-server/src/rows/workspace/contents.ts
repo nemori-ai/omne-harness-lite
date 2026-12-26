@@ -268,6 +268,7 @@ export function createHostContents(
     list: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? listDirectory(ways, at, met, asked)),
     look: at => steady(at, met => lookAt(ways, at, met)),
+    stat: at => steady(at, async met => ({ kind: 'read', value: thingAt(met.stat) })),
     read: (at, range, signal) =>
       steady(
         at,

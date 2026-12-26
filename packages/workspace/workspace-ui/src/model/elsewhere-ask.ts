@@ -1,4 +1,5 @@
 import type { ElsewhereAnswer, FileContent, FileSource } from '@omne-harness/file-view-contract'
+import { directoryOf } from './file-identity.ts'
 import type { FileAt } from './file-reads.ts'
 import type { FileWrites } from './file-writes.ts'
 import type { WatchedInstance } from './file-watch.ts'
@@ -27,8 +28,6 @@ export type ElsewhereGiven = Readonly<{
 
 type Asking = Readonly<{ content: FileContent; answer: (answer: ElsewhereAnswer) => void }>
 
-const directoryOf = (path: string): string => path.split('/').slice(0, -1).join('/')
-
 /** A path as a person writes it; null when it names no place in the instance. */
 export function writtenPath(text: string): string | null {
   const parts = text
@@ -43,7 +42,7 @@ function wordsOf(path: string, end: Exclude<WriteFate, { kind: 'written' }>): st
     case 'conflict':
       return `${path} 已经有了，换个名字`
     case 'absent':
-      return `没有 ${directoryOf(path) || '这个'} 这个目录`
+      return `没有 ${directoryOf(path)} 这个目录`
     case 'denied':
       return `没有存上：${NO_WRITING}`
     case 'refused':

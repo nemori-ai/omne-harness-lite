@@ -1,4 +1,5 @@
 import {
+  chmod,
   link,
   lstat,
   mkdir,
@@ -431,6 +432,23 @@ it('moves a file and a directory to a new name and reports both identities', asy
   done(await move(facility, join(base, 'dir'), dir, join(base, 'dir2'), parent, 'dir'))
   expect(await readFile(join(base, 'dir2', 'inner'), 'utf8')).toBe('x')
 })
+
+it.skipIf(process.getuid?.() === 0)(
+  'moves nothing out of a directory that lets nothing be changed, and leaves the file in one place',
+  async () => {
+    const base = await tree()
+    const [shut, open] = [join(base, 'shut'), join(base, 'open')]
+    await Promise.all([mkdir(shut), mkdir(open)])
+    await writeFile(join(shut, 'file'), 'bytes')
+    const file = await hostObjectToken(join(shut, 'file'))
+    const parent = await hostObjectToken(open)
+    await chmod(shut, 0o500)
+    const moved = await move(files(), join(shut, 'file'), file, join(open, 'file'), parent, 'shut')
+    await chmod(shut, 0o700)
+    expect(moved).toEqual(refused('shut', 'notAuthorized'))
+    expect([await readdir(shut), await readdir(open)]).toEqual([['file'], []])
+  },
+)
 
 it('moves a link as a link, not what it points to', async () => {
   const base = await tree()

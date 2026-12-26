@@ -1,7 +1,8 @@
 import type { ExpectedContent, FileDigest } from '@omne-harness/execution-environment-contract'
 import type { FileStamp } from '@omne-harness/tool-contract'
 import type { ToolEnvironmentValue } from './author-environment.ts'
-import { COMPARED_BYTES, openedFor, type FileTouches, type KnownContent } from './file-touches.ts'
+import { openedFor, type FileTouches } from './file-touches.ts'
+import { COMPARED_BYTES, type KnownContent } from './known-contents.ts'
 
 type Files = ToolEnvironmentValue['files']
 type Looked = Readonly<{ version: string; isDirectory: boolean; stamp: FileStamp }>
@@ -68,9 +69,12 @@ type Answer = Awaited<ReturnType<Files['write' | 'remove' | 'move' | 'copy' | 'c
 const isUnknown = (answer: Answer) =>
   answer.kind === 'unknown' || (answer.kind === 'rejected' && answer.reason === 'effectUnknown')
 
-/** The same files, and what is done with them goes into the touches of the call. */
-export function touchingFiles(files: Files, touches: FileTouches): Files {
-  if (!touches.enabled) return files
+/** The same files, and what is done with them goes into the touches of the call. What is only looked at does not, until it is shown. */
+export function touchingFiles(
+  files: Files,
+  touches: FileTouches,
+): Readonly<{ files: Files; look: Files['read'] }> {
+  if (!touches.enabled) return { files, look: files.read }
   const { lookedAt, stampOf } = lookingAt(files)
   const before = (path: string, condition: Condition) =>
     contentBefore({ files, touches }, path, condition)
@@ -88,20 +92,23 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
       }
     })
 
-  return Object.freeze({
+  const look: Files['read'] = async request => {
+    const atMs = seenAtMs()
+    const result = await files.read(request)
+    if (result.kind !== 'done') return result
+    const { path, offsetBytes = 0 } = request
+    const { version } = result.value
+    touches.page(path, offsetBytes, result.value)
+    const stamp = await stampOf(path, version)
+    touches.looked(path, opened(result, path), { atMs, version, stamp })
+    return result
+  }
+
+  const touching = Object.freeze({
     ...files,
     async read(request) {
-      const atMs = seenAtMs()
-      const result = await files.read(request)
-      if (result.kind !== 'done') return result
-      const { path, offsetBytes = 0 } = request
-      const { version } = result.value
-      touches.page(path, offsetBytes, result.value)
-      touches.read(path, opened(result, path), {
-        atMs,
-        version,
-        stamp: await stampOf(path, version),
-      })
+      const result = await look(request)
+      if (result.kind === 'done') touches.shown(request.path)
       return result
     },
     write: request =>
@@ -175,4 +182,5 @@ export function touchingFiles(files: Files, touches: FileTouches): Files {
         return result
       }),
   } satisfies Files)
+  return { files: touching, look }
 }

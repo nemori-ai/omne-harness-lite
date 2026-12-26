@@ -218,4 +218,22 @@ describe('the outcome of a call in the background, in the conversation (C6)', ()
     expect(keys.filter(key => key === '5')).toHaveLength(1)
     expect(callParts(items.at(-2))).toMatchObject([{ result: { outcome: 'returned' } }])
   })
+
+  it('ends with what the call came to, as its tool said it', () => {
+    const told = (owner: string) =>
+      plainEntry('6', '6', 'intake.routed', {
+        kind: 'intake.routed',
+        input: 'in_1',
+        origin: { owner, record: REFERENCE, revision: 'rv1', digest: 'sha256:x' },
+        brief: '12 条都过',
+      })
+    const outcome = reminder('5', [text('blk_b/returned', 'It completed.')])
+    const brief = (...entries: Parameters<typeof itemsOf>) =>
+      callParts(itemsOf(...entries).at(-1))[0]
+    expect(brief(outcome, told('background-tool-execution'))).toMatchObject({
+      result: { outcome: 'returned', brief: '12 条都过' },
+    })
+    expect(brief(outcome)).not.toHaveProperty('result.brief')
+    expect(brief(outcome, told('another'))).not.toHaveProperty('result.brief')
+  })
 })

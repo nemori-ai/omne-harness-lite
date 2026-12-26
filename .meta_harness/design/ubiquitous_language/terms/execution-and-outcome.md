@@ -28,7 +28,7 @@
 > **EN**: An author's declaration on one command of a tool: the command changes nothing that another call can observe. It writes no file, changes no state and sends no outward request that has an effect. The declaration answers one question only: whether the command may run at the same time as other actions of the same batch. A command without the declaration is treated as a command that has effects.
 
 - **形态**：属性
-- **出处**：[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 18）；[Agent 定义与工作推进：一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)（rev 14）
+- **出处**：[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 19）；[Agent 定义与工作推进：一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)（rev 15）
 - **别混**：不是许可，放行判断照常；不是[工具可编程调用许可](#ul-tool-programmability--工具可编程调用许可--tool-programmability)，也不是后台许可。关口的缺省值是放行还是询问，与它无关。
 
 ### UL-tool-programmability · 工具可编程调用许可 · Tool Programmability
@@ -38,7 +38,7 @@
 > **EN**: The optional `programmable` property of a tool definition. It permits an agent to call the tool from a script that combines or orchestrates tool calls. Only explicit `true` permits this use. An omitted value or `false` does not. The permission applies to the whole tool; the author of a permitted tool can exclude specified commands or parameters from script use. The author declares it for a tool that has a local author. An entry from a tool entry source has no local author: the holder of the asset behind the entry declares it with a setting of that asset, and the default is not permitted.
 
 - **形态**：属性
-- **出处**：[工具执行：可编程调用许可](../../product/tool-execution/design.md#可编程调用许可)（rev 18）
+- **出处**：[工具执行：可编程调用许可](../../product/tool-execution/design.md#可编程调用许可)（rev 19）
 - **别混**：不是当前动作授权、常驻标记或后台许可。资产上的那项设置只对工具条目来源的条目有效，不能改变有本地作者的工具。独立程序消费 SDK 不自动属于 Agent 脚本编排；脚本经 SDK 或通用调用入口间接调用工具，仍属于该许可的范围。
 
 ### UL-tool-definition · 工具定义 · Tool Definition
@@ -79,7 +79,7 @@
 - **形态**：视图
 - **出处**：[PF-006 §5.2](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#52-工具这个词指三样东西寿命各不相同) · [§5.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#53-一份工具定义长什么样) ·
   [工具说明与每个参数的说明，必填](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#工具说明与每个参数的说明必填) ·
-  [多命令工具的定义里带多少](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#多命令工具的定义里带多少是工具作者的权衡)（rev 24） · 多命令工具在模型面前的清单与出错时的用法见[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 18） · [PF-002 §4 Tool](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#tool)（rev 32）；装载时派生与各字段的来源见已采用的 [RFC-0012 对象链](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#对象链)，形态由属性改为视图的理由见 [C-66](../conflicts.md#c-71工具定义由长期数据改为装载时派生)
+  [多命令工具的定义里带多少](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#多命令工具的定义里带多少是工具作者的权衡)（rev 24） · 多命令工具在模型面前的清单与出错时的用法见[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 19） · [PF-002 §4 Tool](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-002-assets-settings-and-permissions/design.md#tool)（rev 32）；装载时派生与各字段的来源见已采用的 [RFC-0012 对象链](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#对象链)，形态由属性改为视图的理由见 [C-66](../conflicts.md#c-71工具定义由长期数据改为装载时派生)
 - **别混**：与[工具](capabilities-and-composition.md#ul-tool--工具--tool)不是一回事——
   工具是那一类资产，**工具定义是资产与实现合成出的那一份表示**；
   同一个身份下，官方、组织、租户、工作区各层的资产各自派生自己的一份，形状可以不同
@@ -127,7 +127,7 @@
 > that arrives is accepted as already released.
 
 - **形态**：过程
-- **出处**：[工具执行产品页 TL-J02](../../product/tool-execution/design.md#tl-j02) · [CAP-TL03](../../product/tool-execution/design.md#cap-tl03)（rev 18）
+- **出处**：[工具执行产品页 TL-J02](../../product/tool-execution/design.md#tl-j02) · [CAP-TL03](../../product/tool-execution/design.md#cap-tl03)（rev 19）
 - **别混**：**不是[放行判断](interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision)**——放行判断判许不许，在动作发起时跑一次；调用受理只核这次调用能不能在这里执行。也不是[消息准入](agent-runtime-loop.md#ul-message-admission--消息准入--message-admission)
 - **注意**：**说 Tool 收下一次调用，用调用受理，不写「准入」**；说一个动作许不许，用放行判断。撤权发生在受理之后的，这次调用照常执行；要停它用取消
 
@@ -167,7 +167,7 @@
 > background, or that starts in the background, must carry it. Other calls can omit it.
 
 - **形态**：属性
-- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 18）
+- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 19）
 - **别混**：**它不是调用的参数，也不是实际动作。**参数决定工具做什么；意图是发起方的自述，可能与实际动作不符，
   所以请人批准时显示的是实际动作
 - **注意**：裸写「意图」在别的 topic 里另有所指（工作意图、写入意图）；跨 topic 引用写正式名
@@ -606,7 +606,7 @@
 > **EN**: Storing a tool result's model-facing body separately and presenting the author's summary or a mechanical preview with a retrieval reference in the first model message. Program data and native resource references are separate result components.
 
 - **形态**：过程
-- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混**：裸写「卸载」不作为本词的跨领域简称，插件卸载是另一过程。原生图片、文件或数据集引用不属于结果卸载。
 - **注意**：首次追加的是预览，不是在 Session 日志中改写已存在的全文。后续读取追加新返回，不替换旧预览，也不重做原工具效果。
 - **注意**：结果卸载与执行的前后台关系、内部等待分别判断。正文按披露的期限保管，读回支持按声明格式分页。
@@ -620,7 +620,7 @@
 
 - **留存边界**：有限期限和当前读取资格由工具执行契约约束。正文到期后不可新读且自动回收，读取、ACK、压缩、Run 结束和归档不刷新期限。每读取一页都单独核对期限，到期判定的时钟偏差见[读回到期窗口](#ul-read-expiry-window--读回到期窗口--read-expiry-window)。
 - **形态**：对象
-- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混 ①**：它不是进入消息的作者摘要或[机械预览](#ul-mechanical-preview--机械预览--mechanical-preview)，也不是未经校验的作者原返回或完整 ToolResult 封装。
 - **别混 ②**：它不是原生[附件](#ul-attachment--附件--attachment)。附件本来就以资源引用交付，不能仅因结果正文到期而删除目标。
 - **弃用**：「工具原件」。该说法与模型模态转换中的原件混淆。
@@ -632,7 +632,7 @@
 > **EN**: The largest model-facing body, in bytes, that a tool operation may present to the model directly. It is the smaller of the cap the author declares for that operation and the system cap set at assembly. Without a smaller author cap it equals the system cap. A body larger than it is offloaded. It decides only whether a body is offloaded, not how much the model sees first after offloading.
 
 - **形态**：属性
-- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混 ①**：不是[卸载预览预算](#ul-offload-preview-budget--卸载预览预算--offload-preview-budget)。卸载预览预算约束卸载后首次呈现的大小，卸载触发阈值只用来判断是否卸载。
 - **别混 ②**：裸写「触发阈值」不作为本词的简称。工具的自动转后台阈值是另一项声明。
 
@@ -643,7 +643,7 @@
 > **EN**: The byte limit on the preview part the model sees first after a body is offloaded. The preview part is the author content and author summary, or the excerpts of the mechanical preview. The header is metadata and does not count. It is the smallest of three values: the author's preview cap, the system preview cap, and the offloading threshold divided by k and rounded down. Without an author preview cap it is the smaller of the last two. Assembly sets k. Author content, the author summary and the excerpts of the mechanical preview count against it; the header has its own fixed bound.
 
 - **形态**：属性
-- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混**：不是读回分页的页预算。后续页是新的返回，按页预算分页。
 - **注意**：它与正文大小无关。作者内容或摘要超出它时，结果明确报告不能采用，不被截断。
 
@@ -654,7 +654,7 @@
 > **EN**: The structured preview that the system computes from an offloaded body, by the body's format, when the author supplies no summary. It appears in the first model message. It has a header and excerpts. The header gives the body's format, total bytes, line or record count, schema identity, expiry time and how to read the body back. The excerpts follow the format and stay within the offload preview budget: text gives the head and tail cut at line boundaries; JSON Lines gives the first and last complete records; a JSON document gives an outline of keys, value types and array lengths. The header is metadata outside that budget; it holds only fixed fields and the schema identity, so its size has a fixed bound. It contains no semantic summary and no truncated JSON text.
 
 - **形态**：视图
-- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混 ①**：不是作者摘要。作者摘要由作者提供，系统不编造语义摘要。
 - **别混 ②**：不是[被卸载的原始结果](#ul-offloaded-result--被卸载的原始结果--offloaded-result)截到某个长度的前缀。
 - **注意**：系统在作者内容之后追加的描述头，与机械预览的描述头说明同样的内容。
@@ -666,7 +666,7 @@
 > **EN**: The span from ε before to ε after the expiry time of an offloaded result, where ε is the clock-skew bound between participants declared at assembly. Inside the span a read may already be refused, or it may still succeed. Outside the span the result depends only on the expiry time. A read that crosses the expiry time after the body is reclaimed answers not found, never an integrity failure.
 
 - **形态**：规则
-- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混**：不是期限的延长。窗口不刷新期限，到期前已获准的读取也不延续到期限之后。
 
 ### UL-body-entry · 正文条目 · Body Entry
@@ -676,7 +676,7 @@
 > **EN**: The ledger's authoritative record of one offloaded body. It is kept in the call domain of the tool call that opened the body. It records the write intent, the seal, the link to exactly one result, and the reclaim. Its states are opened, sealed, linked and reclaimed, in that order. When the call settles, a body that has no link goes from opened or sealed to orphaned, and then to reclaimed. Each entry has one body identity. The system does not reuse, share or deduplicate a body identity. The entry decides whether a body exists and whether it can be read. It holds no body bytes and no expiry. The body descriptor of the result and the due index hold the expiry.
 
 - **形态**：对象
-- **出处**：[Tool 领域的结果卸载领域模型](../../../../docs/domains/tool-execution/architecture.md#领域模型) · [工具执行组的部署无关原则](../../../../packages/tool/SPEC.md#正文卸载与保管)；卸载正文与期限的产品规则见[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）
+- **出处**：[Tool 领域的结果卸载领域模型](../../../../docs/domains/tool-execution/architecture.md#领域模型) · [工具执行组的部署无关原则](../../../../packages/tool/SPEC.md#正文卸载与保管)；卸载正文与期限的产品规则见[工具执行：结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）
 - **别混 ①**：不是[被卸载的原始结果](#ul-offloaded-result--被卸载的原始结果--offloaded-result)。被卸载的原始结果是已关联到结果、可以读回的完整正文；正文条目在关联之前已经存在，从未关联的正文条目成为孤儿后被回收，不成为被卸载的原始结果。
 - **别混 ②**：不是[记录条目](record-and-context.md#ul-record-entry--记录条目--record-entry)。记录条目在会话日志中，正文条目在 Tool 的账本中。
 - **注意**：账本只在确认调用的执行仍活跃、执行代次匹配且调用未结算后，才提交开启并签发[写入许可](#ul-write-permit--写入许可--write-permit)。回收先删除[正文字节](#ul-body-bytes--正文字节--body-bytes)，再在账本中记录已回收；回收之后不留行。
@@ -695,7 +695,7 @@
 > enters the model context only when a consumer reads it explicitly.
 
 - **形态**：对象
-- **出处**：[工具执行「返回、过程与账目」](../../product/tool-execution/design.md#返回过程与账目)（rev 18）
+- **出处**：[工具执行「返回、过程与账目」](../../product/tool-execution/design.md#返回过程与账目)（rev 19）
 - **别混 ①**：不是过程帧。过程帧只给人观察，不进入模型上下文；输出正文可以由 agent 显式读取
 - **别混 ②**：不是[正文条目](#ul-body-entry--正文条目--body-entry)。正文条目是账本对一份卸载正文的记录；输出正文是那份正文本身，而且是执行结束前就可读的那一份
 
@@ -744,7 +744,7 @@
 > **EN**: **The release of a producer's duty to deliver a settled result, where the producer is one model call or one tool execution. It takes effect once the current legitimate consumer has finished processing the result, or has durably saved the content, original identity and processing position that later work needs.** There are two paths: finish processing and save the completion fact, or save the content first and process it later. Reading, displaying, receiving a reference and starting to process are not enough. On the model side the release is the ACK. It also requires the whole call to have truly settled, and it cannot happen while a retry or a retry decision is pending. On the tool side it releases the matching hand-over obligation. Material release follows each component's custody duties and retention period. After the release, continuation proceeds from the data the consumer saved.
 
 - **形态**：过程
-- **出处**：[产品页 模型调用 J-MD06](../../product/model-invocation/design.md#j-md06)（rev 16）；[产品页 工具执行 结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）；[产品页 Agent J-AG06](../../product/agent-progression/design.md#j-ag06)（rev 14）
+- **出处**：[产品页 模型调用 J-MD06](../../product/model-invocation/design.md#j-md06)（rev 16）；[产品页 工具执行 结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 19）；[产品页 Agent J-AG06](../../product/agent-progression/design.md#j-ag06)（rev 15）
 - **别混 ①**：**不是[执行收场](#ul-execution-outcome--执行收场--execution-outcome)**——收场是一次执行的终局，解除发生在收场之后，由消费侧的保管或处理触发
 - **别混 ②**：**不是读取方对事件流的确认**——Agent 契约的 `acknowledge` 只清理满足保留政策且责任已交清的事件，不证明任何结果已处理，也不证明业务终态，见 [Agent 契约的确认](../../../../packages/agent/SPEC.md#事件与读取)
 - **注意**：产品正文与 Model 契约用 ACK 指模型一侧的解除；本词表的正式名是「交付责任解除」，英文 Delivery Release，ACK 是它在模型一侧的通称。工具一侧的两条路径归 [Tool 契约](../../../../packages/tool/SPEC.md#交付与调用状态的寿命)
@@ -764,7 +764,7 @@
 > attempt, a rebuilt instance or a recovery does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 22）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
+- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 23）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 19）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
 - **别混**：不是 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。拓展点是设计时穷举的固定位点；消费位置随每次调用产生，指那次调用的接收处
 - **注意**：[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)要求消费侧保存原身份与处理位置，那个处理位置就是消费位置
 
@@ -835,28 +835,28 @@
 > rejection ends that model call normally, and a new model call starts after back-off.
 
 - **形态**：属性
-- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 14）；
+- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 15）；
   原定义见封存 [PF-012 §5.8 否决按消息是谁产生的分三路](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#消息落盘之前的否决按消息是谁产生的分三路)（rev 25）
 - **别混**：**不是[试尽](#ul-retry-exhaustion--试尽--retry-exhaustion)**——试尽只管故障；被拒收的回复不是故障，不交给重试挂件，也不算试过一家
 - **弃用**：~~连续否决上限~~ ~~Consecutive Veto Limit~~——现行规则没有这项上限，不另起替代词；已接受系统页 [Agent runtime](../../../../docs/architecture/runtime/agent-runtime.md#回复准入与动作处理) 写法相同
 
 ### UL-open-work · 未结工作 · Open Work
 
-> **中**：一个会话里已经发起或已经受理、还没有了结的工作：未终结的运行，还在等人答复的卡片，
+> **中**：一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)里已经发起或已经受理、还没有了结的工作：未终结的运行，还在等人答复的卡片，
 > 尚未收场的模型调用与前台、后台工具执行（包括运行之外的调用），以及已受理但还没处理完的输入与任务
-> （包括已被运行承接、还没进过一次模型请求的输入）。它从会话日志算出，不另存一份。查询失败、结局未知的执行仍算未结。
+> （包括已被运行承接、还没进过一次模型请求的输入）。它从工作线日志与各个会话的日志算出，不另存一份。查询失败、结局未知的执行仍算未结。
 >
-> **EN**: Work in one session that has been issued or accepted but has not yet come to an end: an
+> **EN**: Work in one work thread that has been issued or accepted but has not yet come to an end: an
 > unterminated run, a card still waiting for a human answer, a model call or a foreground or background
 > tool execution that has not settled (including calls outside any run), and accepted inputs and tasks not
 > yet fully handled (including inputs a run has claimed but no model request has carried yet). It is
-> computed from the session log and not stored separately. An execution whose query failed and whose
+> computed from the work thread log and the logs of its sessions, and not stored separately. An execution whose query failed and whose
 > outcome is unknown still counts as open.
 
 - **形态**：视图
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 16）
-- **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整个会话还欠着什么，运行终结后仍在执行的后台工具也算
-- **注意**：同一份未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 17）
+- **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整条工作线还欠着什么，运行终结后仍在执行的后台工具也算
+- **注意**：未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后。最后一处不算没有节点在等的后台调用，判能不能[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)时也不算
 
 ## 跑偏了谁接手
 
@@ -1002,26 +1002,27 @@
 
 - **形态**：状态
 - **出处**：[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
-- **别混 ①**：**不是[未结工作](#ul-open-work--未结工作--open-work)**——未结工作从会话日志算出，转了后台的与结局未知的执行都算；在办是持有它的进程此刻的陈述，只用来给倒下记账
+- **别混 ①**：**不是[未结工作](#ul-open-work--未结工作--open-work)**——未结工作从日志算出，转了后台的与结局未知的执行都算；在办是持有它的进程此刻的陈述，只用来给倒下记账
 - **别混 ②**：**不是肇事的判断**——在办的单元被记一次，只说它的工作被打断了，不说是它让进程倒下的
 - **注意**：原因没查明的倒下（进程没留下指到某个单元的记录，例如被判停的卡死）也照在办记账；给人看的话写「原因没有查明」
 
 ### UL-unit-pause · 单元暂停 · Unit Pause
 
 > **中**：**一个会话单元在办的工作连续到了上限次数被持有者的倒下打断、其间一次也没办完之后，系统不再自动重放这份工作的那次处置。**
-> daemon 下一次把这个单元交给持有者时，要它只写结局、不重放。持有者把在途的一轮以「单元被暂停」为原因写成失败，之后照失败的规则处置：有人值守的会话转为等人。
+> daemon 下一次把这个单元交给持有者时，要它只写结局、不重放。持有者把在途的一轮以「单元被暂停」为原因写成失败，之后照失败的规则处置：有人值守的会话转为等人。已经写下接续交接的一轮写成已移交，换过会话之后同样等人。
 > 暂停的事实只在会话日志里。读照常答。人发新的输入，或会话受理了重试，才重新推进。
 >
 > **EN**: **The handling that stops automatic replay of a session unit's work after the holder's
 > crashes interrupt that busy work the limit number of times in a row, with no completion in
 > between.** The next time the daemon hands the unit to a holder, it tells the holder to write the
 > outcome only and not to replay. The holder writes the in-flight turn as failed with the cause
-> "unit paused". The failure rules then apply: an attended session waits for a person. The pause exists only as facts in the
+> "unit paused". The failure rules then apply: an attended session waits for a person. A turn that has already
+> recorded a continuity handoff ends as handed off instead, and the next session waits for a person too. The pause exists only as facts in the
 > session log. Reads are answered as usual. Work moves on again only after a person sends new input
 > or the session accepts a retry.
 
 - **形态**：过程
-- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 22）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 23）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
 - **别混 ①**：**不是[会话冻结](agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze)**——冻结不可逆，不再开始新的运行；暂停之后人重试一次就能接着推进
 - **别混 ②**：**不是[目标判定](agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)得出的暂停**——那是 agent 按目标决定先停下；单元暂停由工作进程的倒下引起
 - **别混 ③**：**不是[单元隔离](#ul-unit-isolation--单元隔离--unit-isolation)**——暂停挡推进，不挡读；隔离连读也挡

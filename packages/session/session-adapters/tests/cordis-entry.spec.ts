@@ -17,6 +17,7 @@ it('cordis entry exports the production plugins that have landed', async () => {
     'SessionIdentityBridgeProvider',
     'SessionKeptValues',
     'SessionLogAgentJournalProvider',
+    'WORKSPACE_CHANGES_SOURCE',
     'contextChangeCommit',
     'contextScopeEndCommit',
     'contextStepCommit',

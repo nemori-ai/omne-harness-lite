@@ -16,27 +16,16 @@ export async function loadEntryHostRows(
     names.has('agentHostRow')
       ? Promise.all([
           import('../rows/agent-host/index.ts'),
-          import('../rows/agent-host/enabled-extensions.ts'),
-          import('../rows/system-extensions/index.ts'),
-          import('./named-calls.ts'),
-        ]).then(
-          ([
-            { createAgentHostRow },
-            { enabledExtensionsOf },
-            { systemExtensionsOf },
-            { releaseLoopCallSources },
-          ]) => {
-            entries.set(
-              'agentHostRow',
-              createAgentHostRow({
-                ...releaseLoopCallSources,
-                enabledExtensionsOf,
-                systemExtensionsOf,
-                lostContact: (instance, about) => evidence.agent(instance, about),
-              }),
-            )
-          },
-        )
+          import('../rows/agent-host/release-row.ts'),
+        ]).then(([{ createAgentHostRow }, { releaseAgentHost }]) => {
+          entries.set(
+            'agentHostRow',
+            createAgentHostRow({
+              ...releaseAgentHost,
+              lostContact: (instance, about) => evidence.agent(instance, about),
+            }),
+          )
+        })
       : Promise.resolve(),
     names.has('modelHostRow')
       ? import('../rows/model-host/index.ts').then(({ createModelHostRow }) => {

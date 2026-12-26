@@ -90,6 +90,7 @@ export function createWorkspaceLocalApplication<P>(
   const fileChanges = createFileChanges({
     instances,
     store,
+    contents,
     news: fileNews,
     now: clock.now,
     keepMs: options.keepChangesMs,

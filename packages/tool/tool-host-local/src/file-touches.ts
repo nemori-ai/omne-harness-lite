@@ -1,4 +1,4 @@
-import { createHash, type Hash } from 'node:crypto'
+import { createHash } from 'node:crypto'
 import { basename, dirname, join } from 'node:path'
 import { segmentsBelow } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
@@ -12,30 +12,21 @@ import type {
 } from '@omne-harness/tool-contract'
 import { FILE_TOUCH_LIMIT, ownerOf, type OwnedPath } from '@omne-harness/tool-contract/provider'
 import { HOST_PATHS } from './host-paths.ts'
+import {
+  COMPARED_BYTES,
+  createKnownContents,
+  type KnownContent,
+  type Look,
+} from './known-contents.ts'
+import type { SeenContents } from './seen-contents.ts'
 
-/** What a file held when this call read it to its end; `bytes` only while it is small enough to compare. */
-export type KnownContent = Readonly<{
-  digest: FileContentDigest
-  version: string
-  bytes: Uint8Array | null
-}>
-
-type Reading = {
-  readonly version: string
-  readonly hash: Hash
-  next: number
-  held: Uint8Array[] | null
-  bytes: number
-}
-
-export const COMPARED_BYTES = 4 * 1024 * 1024
 /** Of all the changes of one call; past it only the places are told. */
 const TEXT_LINES = 400
 
 export const digestOf = (bytes: Uint8Array): FileContentDigest =>
   `sha256:${createHash('sha256').update(bytes).digest('hex')}`
 
-const textOf = (bytes: Uint8Array): string | null => {
+export const textOf = (bytes: Uint8Array): string | null => {
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes)
   } catch {
@@ -69,43 +60,12 @@ const linesTold = (lines: LineChanges) =>
     0,
   )
 
-function createKnownContents() {
-  const readings = new Map<string, Reading>()
-  const known = new Map<string, KnownContent>()
-  return {
-    known,
-    page(
-      path: string,
-      offset: number,
-      page: Readonly<{ version: string; bytes: Uint8Array; eof: boolean }>,
-    ): void {
-      const current = readings.get(path)
-      const isNext = current?.version === page.version && current.next === offset
-      if (offset !== 0 && !isNext) return
-      const reading: Reading =
-        offset === 0 || current === undefined
-          ? { version: page.version, hash: createHash('sha256'), next: 0, held: [], bytes: 0 }
-          : current
-      reading.hash.update(page.bytes)
-      reading.next += page.bytes.byteLength
-      reading.bytes += page.bytes.byteLength
-      if (reading.bytes > COMPARED_BYTES) reading.held = null
-      else reading.held?.push(page.bytes)
-      if (!page.eof) {
-        readings.set(path, reading)
-        return
-      }
-      readings.delete(path)
-      known.set(path, {
-        digest: `sha256:${reading.hash.digest('hex')}`,
-        version: page.version,
-        bytes: reading.held === null ? null : Buffer.concat(reading.held),
-      })
-    },
-  }
-}
-
-type Touch = Readonly<{ workspace: OwnedPath['workspace']; touch: ToolFileTouch }>
+type Touch = Readonly<{
+  workspace: OwnedPath['workspace']
+  touch: ToolFileTouch
+  /** The path of a write as the call gave it. */
+  given?: string
+}>
 type Placed = Readonly<{ workspace: OwnedPath['workspace']; path: string }>
 type Place = Placed | 'outside' | 'not-known'
 
@@ -176,12 +136,27 @@ function createPlacing(roots: ToolCallDirectory['roots']) {
 
 type Done = Readonly<{ atMs: number; stamp: FileStamp | null }>
 
+function markPartlySeen(done: Touch[], path: string): void {
+  const at = done.findLastIndex(({ given, touch }) => given === path && touch.kind === 'written')
+  const last = done[at]
+  if (last?.touch.kind === 'written')
+    done[at] = { ...last, touch: { ...last.touch, isPartlySeen: true } }
+}
+
+function receiptOf(done: readonly Touch[], isSure: boolean): ToolFileTouches | undefined {
+  const latest = backwards(done)
+  const isCut = latest.slice(FILE_TOUCH_LIMIT).some(({ touch }) => touch.kind !== 'read')
+  const instances = byInstance(latest.slice(0, FILE_TOUCH_LIMIT).reverse())
+  const isWhole = isSure && !isCut
+  return instances.length === 0 && isWhole ? undefined : { instances, isWhole }
+}
+
 export type FileTouches = ReturnType<typeof createFileTouches>
 
-export function createFileTouches(pinned: ToolCallDirectory | undefined) {
+export function createFileTouches(pinned: ToolCallDirectory | undefined, contents?: SeenContents) {
   const roots = pinned?.roots ?? []
   const { placed, holdsWholeInstance } = createPlacing(roots)
-  const { known, page } = createKnownContents()
+  const { known, page, at: contentAt, looked, lookAt } = createKnownContents()
   const done: Touch[] = []
   const linesBetween = createLineComparison()
   let textLines = 0
@@ -194,7 +169,8 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
     return isIn(at) ? at : undefined
   }
 
-  const add = ({ workspace }: Placed, touch: ToolFileTouch) => void done.push({ workspace, touch })
+  const add = ({ workspace }: Placed, touch: ToolFileTouch, given?: string) =>
+    void done.push({ workspace, touch, ...(given === undefined ? {} : { given }) })
 
   function bounded(lines: LineChanges | null): LineChanges | null {
     if (lines === null) return null
@@ -204,27 +180,34 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
     return lines
   }
 
+  function read(path: string, opened: Opened, { atMs, version, stamp }: Look['found']): void {
+    const at = placed(path, opened)
+    if (!isIn(at)) return
+    const content = contentAt(path, version)
+    if (content?.bytes) contents?.keep(content.digest, content.bytes)
+    add(at, { kind: 'read', atMs, path: at.path, version: content?.digest ?? null, stamp })
+  }
+
   return {
     enabled: roots.some(({ workspace }) => workspace !== null),
     known: (path: string) => known.get(path),
     page,
+    read,
+    looked,
 
-    read(
-      path: string,
-      opened: Opened,
-      { atMs, version, stamp }: Done & Readonly<{ version: string }>,
-    ): void {
-      const at = placed(path, opened)
-      if (!isIn(at)) return
-      const content = known.get(path)
-      add(at, {
-        kind: 'read',
-        atMs,
-        path: at.path,
-        version: content?.version === version ? content.digest : null,
-        stamp,
-      })
+    lookedAt(path: string) {
+      const look = lookAt(path)
+      const content = look && contentAt(path, look.found.version)
+      const at = look && placed(path, look.opened)
+      return content && at && isIn(at) ? { ...at, content } : undefined
     },
+
+    shown(path: string): void {
+      const { opened, found } = lookAt(path) ?? {}
+      if (opened && found) read(path, opened, found)
+    },
+
+    notAllShown: (path: string) => markPartlySeen(done, path),
 
     written(
       path: string,
@@ -239,21 +222,24 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       const at = changeAt(path, opened)
       if (at === undefined) return
       const { atMs, before, bytes, stamp } = change
+      const version = bytes && digestOf(bytes)
+      if (bytes && version) contents?.keep(version, bytes)
       const old =
         before === 'absent'
           ? new Uint8Array()
           : typeof before === 'object' && before !== null
             ? before.bytes
             : null
-      add(at, {
+      const touch = {
         kind: 'written',
         atMs,
         path: at.path,
         before: typeof before === 'object' && before !== null ? before.digest : before,
-        version: bytes === null ? null : digestOf(bytes),
+        version,
         stamp,
         lines: bytes === null ? null : bounded(linesBetween(old, bytes)),
-      })
+      } as const
+      add(at, touch, path)
     },
 
     moved(
@@ -311,13 +297,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined) {
       }
     },
 
-    receipt(): ToolFileTouches | undefined {
-      const latest = backwards(done)
-      const isCut = latest.slice(FILE_TOUCH_LIMIT).some(({ touch }) => touch.kind !== 'read')
-      const instances = byInstance(latest.slice(0, FILE_TOUCH_LIMIT).reverse())
-      const isWhole = !isUnsure && !isCut && underWay === 0
-      return instances.length === 0 && isWhole ? undefined : { instances, isWhole }
-    },
+    receipt: () => receiptOf(done, !isUnsure && underWay === 0),
   }
 }
 

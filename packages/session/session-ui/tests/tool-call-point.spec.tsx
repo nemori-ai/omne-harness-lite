@@ -42,7 +42,13 @@ const ENTRIES = [
     },
   }),
   messageEntry('3', '3', 'tool', [
-    { kind: 'tool_result', id: 'act_web/result', visibility, callId: 'c_web' },
+    {
+      kind: 'tool_result',
+      id: 'act_web/result',
+      visibility,
+      callId: 'c_web',
+      brief: '3 处，在 2 个文件里',
+    },
     { kind: 'text', id: 'rt_web', visibility, text: '三条结果' },
   ]),
 ]
@@ -87,6 +93,8 @@ it('它的键是服务端 tool.tools 上的工具名；读不到时说读不到�
 it('没有画法时每次调用都是转写自己的那一行', async () => {
   await opened(() => {})
   expect(lines()).toEqual(['Web', 'Files'])
+  const said = [...document.querySelectorAll('.omne-process-word')].map(word => word.textContent)
+  expect(said).toEqual(['3 处，在 2 个文件里'])
 })
 
 it('给一个工具放了画法，只有它的调用变：收到会话、调用的标识、名字、参数、状态与结果的文字', async () => {
@@ -110,6 +118,7 @@ it('给一个工具放了画法，只有它的调用变：收到会话、调用�
       state: 'completed',
       why: null,
       result: '三条结果',
+      brief: '3 处，在 2 个文件里',
       say: expect.any(Function),
     },
   })
@@ -241,6 +250,7 @@ it('一次调用转给了别的工具：按目标的名字画，交出给它的�
       state: 'completed',
       why: null,
       result,
+      brief: null,
       say: expect.any(Function),
     },
   ])

@@ -132,12 +132,14 @@ import { sessionPaperItem, sessionPaperPick, sessionParts } from './parts.ts'
 import { sessionSayItem } from './say-item.ts'
 import { sessionKeys } from './session-keys.tsx'
 import { PaperPicker, PaperSession } from './view/paper.tsx'
+import { ToldFilesOpened, type ToldFileOpener } from './view/others-changed.tsx'
 import { SessionListPanel, SessionListRail } from './view/session-list-panel.tsx'
 import { SidePanel } from './view/side-panel.tsx'
 import { SubjectOpener } from './view/subject-opener.tsx'
 import { AttachedLine } from './view/attached-line.tsx'
 import type { PlacePicking } from './view/place-picker.tsx'
 import { PlacelessNotice } from './view/placeless-notice.tsx'
+import { saveHearingOf, type SaveHearing } from './model/save-hearing.ts'
 import { runsEndedOf, type SessionRunsEnded } from './model/runs-ended.ts'
 
 import type { SessionCallFace } from './model/call-face.ts'
@@ -174,6 +176,7 @@ export type SessionUiOptions = Readonly<{
   fileSources?: ServiceKey<FileSources>
   fileViewer?: ServiceKey<FileViewer>
   passedOnCall?: PassedOnReader
+  toldFiles?: ServiceKey<ToldFileOpener>
   /** Where the settings page takes what a person sets for themselves alone. */
   personalSettings?: PointSink<Readonly<Record<string, never>>>
   preferences?: ServiceKey<AccountPreferences>
@@ -199,6 +202,7 @@ export const sessionPickerKey = serviceKey<SessionPicker>('session.picker')
 export const sessionPreviewKey = serviceKey<SessionPreview>('session.preview')
 export type SessionSideOpener = Readonly<{ open: (session: string, side: string) => void }>
 export const sessionSideOpenerKey = serviceKey<SessionSideOpener>('session.side-opener')
+export const sessionSaveHearingKey = serviceKey<SaveHearing>('session.save-hearing')
 export const sessionRunsEndedKey = serviceKey<SessionRunsEnded>('session.runs-ended')
 export const sessionResourcesKey = serviceKey<SessionResources>('session.resources')
 
@@ -296,6 +300,7 @@ function toolCallDrawer(
       call: part.reference ?? null,
       state: generating && !part.ended ? ('writing' as const) : toolCallState(part),
       why: toolCallWhy(part),
+      brief: part.result?.brief ?? null,
       say: (words: string) => sayIn(session, words),
     }
     const drawn = (call: Omit<SessionToolCallSubject, keyof typeof base>, or: () => ReactNode) =>
@@ -564,6 +569,7 @@ const needsOf = (options: SessionUiOptions) => ({
   waiting: needPoint(options.sessionsWaiting, { optional: true }),
   fileSources: needPoint(options.fileSources, { optional: true }),
   fileViewer: needPoint(options.fileViewer, { optional: true }),
+  toldFiles: needPoint(options.toldFiles, { optional: true }),
   preferences: needPoint(options.preferences, { optional: true }),
 })
 
@@ -747,6 +753,17 @@ const sideOpenerOf = (shell: Given[0], focus: EntryFocus): SessionSideOpener => 
   },
 })
 
+function hintBackground(shell: Given[0], background: BackgroundCallsStore): void {
+  sessionDock.contribute(shell, {
+    id: BACKGROUND_HINT,
+    order: 10,
+    render: ({ scope, subject }) =>
+      scope === undefined ? null : (
+        <BackgroundHint store={background} tenant={scope} session={subject.session} />
+      ),
+  })
+}
+
 /** Null where the account keeps nothing: then there is nothing to set, and it is on. */
 function lookingChoiceOf(
   shell: Given[0],
@@ -799,6 +816,7 @@ const apply = (
     call,
     fileSources: sources,
     fileViewer: viewer,
+    toldFiles,
     ...listReads
   }: Given[1],
   provide: Given[2],
@@ -839,20 +857,15 @@ const apply = (
   const figure = new SessionFigure(report => shell.figure(report))
   const conversationShown = shownOn(shell)
   const { archive, archived, standing } = archivesOf(client)
+  const resources = { resources: place.resources, archived: standing }
+  provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
   const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
+  hintBackground(shell, background)
   const around = withLooking(lookingChoiceOf(shell, options, listReads, taken), keys.around)
-  sessionDock.contribute(shell, {
-    id: BACKGROUND_HINT,
-    order: 10,
-    render: ({ scope, subject }) =>
-      scope === undefined ? null : (
-        <BackgroundHint store={background} tenant={scope} session={subject.session} />
-      ),
-  })
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
@@ -884,39 +897,45 @@ const apply = (
                 background={background}
                 figure={figure}
               />
-              <ConversationPage
-                workspaces={workspaces}
-                scope={scope}
-                {...listed.page}
-                {...workOf(held, scope, drafts.giveBack)}
-                heading={session =>
-                  scope === undefined ? null : (
-                    <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
-                  )
-                }
-                more={verbsDrawer(verbs, workspaces, scope)}
-                waitingCalls={waitingCalls}
-                attached={attachedLine(
-                  placed,
-                  { work: held, background },
-                  drbOpenerOf(shell, options.drbPlace),
-                  titlesIn(workspaces),
-                  scope,
-                )}
-                placeless={placelessNotice(placed.picking.memory, scope)}
-                call={call}
-                archived={standing}
-                {...placesOf(shell)}
-                drafts={drafts}
-                assistant={assistant}
-                block={blockDrawer(shell, reads, scope)}
-                preview={{ sources, viewer, door }}
-                {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
-                reply={replyDrawer(reads, scope)}
-                toolCall={toolCallDrawer(shell, sayingIn(workspaces, scope), options.passedOnCall)}
-                side={sideDrawer(shell, background, loopTab, place, scope)}
-                main={mainDrawer(loopTab, scope)}
-              />
+              <ToldFilesOpened opener={toldFiles} workspaces={workspaces} scope={scope}>
+                <ConversationPage
+                  workspaces={workspaces}
+                  scope={scope}
+                  {...listed.page}
+                  {...workOf(held, scope, drafts.giveBack)}
+                  heading={session =>
+                    scope === undefined ? null : (
+                      <SessionHeading stores={{ models, modes }} at={{ tenant: scope, session }} />
+                    )
+                  }
+                  more={verbsDrawer(verbs, workspaces, scope)}
+                  waitingCalls={waitingCalls}
+                  attached={attachedLine(
+                    placed,
+                    { work: held, background },
+                    drbOpenerOf(shell, options.drbPlace),
+                    titlesIn(workspaces),
+                    scope,
+                  )}
+                  placeless={placelessNotice(placed.picking.memory, scope)}
+                  call={call}
+                  archived={standing}
+                  {...placesOf(shell)}
+                  drafts={drafts}
+                  assistant={assistant}
+                  block={blockDrawer(shell, reads, scope)}
+                  preview={{ sources, viewer, door }}
+                  {...(options.webPreview === undefined ? {} : { webPreview: options.webPreview })}
+                  reply={replyDrawer(reads, scope)}
+                  toolCall={toolCallDrawer(
+                    shell,
+                    sayingIn(workspaces, scope),
+                    options.passedOnCall,
+                  )}
+                  side={sideDrawer(shell, background, loopTab, place, scope)}
+                  main={mainDrawer(loopTab, scope)}
+                />
+              </ToldFilesOpened>
             </ModelChoiceAskContext.Provider>
           </PartDrawContext.Provider>
         </EntryFocusContext.Provider>,

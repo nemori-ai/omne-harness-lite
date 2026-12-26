@@ -19,7 +19,7 @@ type LoadedPage = {
   terminal: { kind: string }
   actualTerminal?: { kind: string } | null
   relation: string
-  value: Pick<MessageResult, 'content' | 'attachments' | 'original'>
+  value: Pick<MessageResult, 'content' | 'attachments' | 'original' | 'brief'>
 }
 
 function isSimpleCompletedPage(page: LoadedPage): boolean {
@@ -135,9 +135,10 @@ export function createToolsPresenter<P>(runtime: ToolsReadRuntime<P>, options: T
         : refs.body({ ...access, bodyId: page.value.original.bodyId })
     if (!withinResultBudget(refs.allowed, callable, reference, next, attachments, original))
       return error(budgetFailure())
-    const compact = allowQuiet ? quietResult(page, next, original, attachments, reference) : null
-    if (compact !== null) return finish(compact)
-    return finish(verboseResultMessage(page, reference, next, attachments, original))
+    const quiet = allowQuiet ? quietResult(page, next, original, attachments, reference) : null
+    const shown = quiet ?? verboseResultMessage(page, reference, next, attachments, original)
+    const { brief } = page.value
+    return finish(brief === undefined ? shown : { ...shown, brief })
   }
   async function read(argumentsValue: ReadArguments, access: Access<P>): Promise<MessageResult> {
     const after = refs.after(argumentsValue)

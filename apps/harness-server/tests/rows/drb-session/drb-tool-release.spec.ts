@@ -323,7 +323,7 @@ describe('an operation the target refuses through the DRB tool', () => {
             .join('\n')
         expect(answer).toContain('done DRB do')
         expect(answer).toMatch(
-          /"result":\{"failed":"Files write changed nothing: [^}]* is not at version [^}]*stale-version[^}]* any more\. Now: [^}]*Read it again with Files info, then decide\."\}/u,
+          /"result":\{"failed":"Files write changed nothing: [^}]* is not at version [^}]*stale-version[^}]* any more, [^}]*\. Now: it has 1 line; [^}]*first draft[^}]*To replace all of it knowingly, send the call again with expected_version=/u,
         )
         expect(readFileSync(file, 'utf8')).toBe('first draft')
         const history = await step(drbCall('history', {}))

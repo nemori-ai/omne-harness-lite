@@ -644,4 +644,21 @@ export {
   type UtteranceResolver,
   type UtteranceResolverRegistry,
 } from './utterance-resolver.ts'
-export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts'
+export {
+  heardPlaceOf,
+  OTHERS_CHANGED_EVIDENCE_OWNER,
+  type ChangedBy,
+  type HeardChange,
+  type HeardFile,
+  type HeardPlace,
+  type OthersChanges,
+} from './others-changes.ts'
+export { othersChangedInput } from './others-changed-input.ts'
+export { lastKnownOf, type ToldMark } from './told-files.ts'
+export {
+  touchedSince,
+  type FileMark,
+  type FileTouch,
+  type SessionFileTouches,
+  type TouchedFile,
+} from './touched-files.ts'
