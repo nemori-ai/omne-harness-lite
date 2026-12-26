@@ -1,3 +1,4 @@
+import { RUN_OUTCOMES, type RunOutcome } from '@omne-harness/session-protocol'
 import { encodeInstant, type Instant } from '@omne-harness/utc-instant'
 import {
   compareDecimal,
@@ -46,6 +47,8 @@ export type Kept = Readonly<{ anchor: string; blocks: readonly LiveBlock[] }>
 
 export type Content = Readonly<{
   entries: readonly HistoryEntry[]
+  /** Which session of the thread the earliest entry of each page read is of, by the entry. */
+  segments: Readonly<Record<string, number>>
   live: Live | null
   liveStatus: LiveStatus
   readThrough: string | null
@@ -57,6 +60,7 @@ export type Content = Readonly<{
 
 export const EMPTY_CONTENT: Content = {
   entries: [],
+  segments: {},
   live: null,
   liveStatus: null,
   readThrough: null,
@@ -97,10 +101,15 @@ export const entryOf = (entry: WireEntry): HistoryEntry => ({
   ...(entry.at === undefined ? {} : { at: encodeInstant(entry.at) }),
 })
 
-export function mergeHistory(content: Content, page: readonly WireEntry[]): Content {
+/** `segment`: which session of the thread the earliest entry of the page is of, as the page says it. */
+export function mergeHistory(content: Content, page: readonly WireEntry[], segment = 1): Content {
+  const read = page.map(entryOf).sort(byLogOrder)
   const byId = new Map(content.entries.map(entry => [entry.entryId, entry]))
-  for (const entry of page) byId.set(entry.entryId, entryOf(entry))
-  const merged = landed({ ...content, entries: [...byId.values()].sort(byLogOrder) })
+  for (const entry of read) byId.set(entry.entryId, entry)
+  const [earliest] = read
+  const segments =
+    earliest === undefined ? content.segments : { ...content.segments, [earliest.entryId]: segment }
+  const merged = landed({ ...content, segments, entries: [...byId.values()].sort(byLogOrder) })
   return content.live === null ? merged : withLive(merged, content.live, content.liveStatus)
 }
 
@@ -144,7 +153,13 @@ export function readThroughTo(content: Content, upper: string): Content {
   return { ...content, readThrough: maxDecimal(content.readThrough, upper) }
 }
 
-const STOPPED = new Set(['cancelled', 'failed'])
+/** Whether a run that ended so may have left a reply it was writing out of the log. */
+const CUTS_SHORT: Readonly<Record<RunOutcome, boolean>> = {
+  completed: false,
+  failed: true,
+  cancelled: true,
+  'handed-off': false,
+}
 
 /** Whether the run the reply belonged to ended cancelled or failed after it began, with no reply of its in the log. */
 function stoppedAfter(entries: readonly HistoryEntry[], anchor: string): boolean {
@@ -152,7 +167,7 @@ function stoppedAfter(entries: readonly HistoryEntry[], anchor: string): boolean
     if (compareDecimal(entry.revision, anchor) <= 0) continue
     if (entry.kind === 'message.assistant') return false
     const outcome = terminalOf(entry)?.outcome
-    if (outcome !== undefined) return outcome !== null && STOPPED.has(outcome)
+    if (outcome !== undefined) return outcome !== null && CUTS_SHORT[outcome]
   }
   return false
 }
@@ -276,13 +291,15 @@ export function applyDelta(content: Content, tree: JsonTree): LiveApplied {
   }
 }
 
-export type Terminal = Readonly<{ run: string | null; outcome: string | null }>
+/** How a run ended; null where the log names an end this page does not know. */
+export type Terminal = Readonly<{ run: string | null; outcome: RunOutcome | null }>
 
 export function terminalOf(entry: HistoryEntry): Terminal | null {
   if (entry.kind !== 'run.terminal') return null
   const payload = isRecord(entry.payload) ? entry.payload : {}
   const terminal = isRecord(payload['terminal']) ? payload['terminal'] : {}
-  return { run: textOf(terminal['run']) ?? null, outcome: textOf(terminal['outcome']) ?? null }
+  const outcome = RUN_OUTCOMES.find(known => known === terminal['outcome']) ?? null
+  return { run: textOf(terminal['run']) ?? null, outcome }
 }
 
 /** The entry a run started at, among the entries read; null when it is not among them. */
@@ -306,15 +323,30 @@ export function lastStartedRun(entries: readonly HistoryEntry[]): string | null 
   return null
 }
 
-export function lastTerminalFailed(content: Content): boolean {
-  const last = content.entries.findLast(entry => entry.kind === 'run.terminal')
-  return last !== undefined && terminalOf(last)?.outcome === 'failed'
+export function runOutcomeOf(entries: readonly HistoryEntry[], run: string): RunOutcome | null {
+  const terminals = entries.map(terminalOf)
+  return terminals.findLast(terminal => terminal?.run === run)?.outcome ?? null
 }
 
-export function failedTerminalArrived(content: Content, page: readonly WireEntry[]): boolean {
+/** Whether the session may wait for the person after a run that ended so: Session says whether it does. */
+const MAY_WAIT: Readonly<Record<RunOutcome, boolean>> = {
+  completed: false,
+  failed: true,
+  cancelled: false,
+  'handed-off': true,
+}
+
+function mayWaitAfter(entry: HistoryEntry): boolean {
+  const outcome = terminalOf(entry)?.outcome ?? null
+  return outcome !== null && MAY_WAIT[outcome]
+}
+
+export function mayWaitAfterLast(content: Content): boolean {
+  const last = content.entries.findLast(entry => entry.kind === 'run.terminal')
+  return last !== undefined && mayWaitAfter(last)
+}
+
+export function mayWaitAfterArrived(content: Content, page: readonly WireEntry[]): boolean {
   const known = new Set(content.entries.map(entry => entry.entryId))
-  return page.some(entry => {
-    if (entry.kind !== 'run.terminal' || known.has(entry.entryId)) return false
-    return terminalOf(entryOf(entry))?.outcome === 'failed'
-  })
+  return page.some(entry => !known.has(entry.entryId) && mayWaitAfter(entryOf(entry)))
 }

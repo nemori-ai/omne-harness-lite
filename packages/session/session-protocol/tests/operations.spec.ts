@@ -89,10 +89,10 @@ const always = ['succeeded', 'protocol-rejected', 'basis-unavailable', 'denied']
 
 const operations = sessionProtocol.operations
 
-describe('session/v1', () => {
-  it('is session major 1 with exactly the operations of the table and two observations', () => {
+describe('session/v2', () => {
+  it('is session major 2 with exactly the operations of the table and two observations', () => {
     expect(sessionProtocol.name).toBe('session')
-    expect(sessionProtocol.major).toBe(1)
+    expect(sessionProtocol.major).toBe(2)
     expect(Object.keys(operations).sort()).toEqual(Object.keys(table).sort())
     expect(Object.keys(sessionProtocol.observations)).toEqual([
       'observe-sessions',

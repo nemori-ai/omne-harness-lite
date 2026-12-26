@@ -45,6 +45,8 @@ export const historyPage = object({
   exhausted: { rule: boolean },
   scannedThrough: { rule: anyText },
   from: { rule: text, optional: true },
+  /** Which session of the thread the earliest entry of the page is of; absent for the first. */
+  segment: { rule: count, optional: true },
 })
 
 export const readHistoryEntry = object({

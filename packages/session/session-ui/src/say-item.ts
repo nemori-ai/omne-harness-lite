@@ -9,7 +9,7 @@ import type {
 } from '@omne-harness/shell-contract'
 import { companionFacts, type CompanionFacts } from './model/companion.ts'
 import { takePictures, type PictureIntake, type PicturesTaken } from './model/pictures.ts'
-import { replyTo, takerFrom, UNCLEAR, type Reading, type Taker } from './model/reply.ts'
+import { isOver, replyTo, takerFrom, UNCLEAR, type Reading, type Taker } from './model/reply.ts'
 import type { State } from './model/session-machine.ts'
 import { GONE, type SayTarget as Whom } from './model/say.ts'
 import type { SessionLease, SessionWorkspaces } from './model/session-workspaces.ts'
@@ -42,13 +42,14 @@ const whom = (to: SayTo): Whom => (to.kind === 'new' ? to : { kind: 'session', s
 
 type Listener = (reply: SayReply) => void
 
-/** Follows what is said after one message of the session open now; tells only changes, reads once where the run that takes it is not clear, and stops by itself after the last. */
+/** Follows what is said after one message of the session open now; tells only changes, reads where only the server can say, and stops by itself after the last. */
 function follow(now: Held, said: string, listener: Listener): () => void {
   const driver = now.lease.driver
   const input = now.inputs.get(said)
   let given: SayReply = { text: '', state: 'coming' }
   let taker: Taker = UNCLEAR
   let asked = false
+  let askedAt: string | null = null
   let done = false
   let seen: State | null = null
   let stop = (): void => undefined
@@ -66,14 +67,24 @@ function follow(now: Held, said: string, listener: Listener): () => void {
     const reading = replyTo(state, said, taker)
     if (reading === null) gone()
     else if (reading.kind === 'reply') tell(reading.reply)
+    else if (reading.kind === 'goes-on') wait(reading)
     else if (!asked) ask(reading)
   }
-  function ask(reading: Extract<Reading, { kind: 'ask' }>): void {
+  // Asked once for each move of the log: the run that goes on begins with one, and so does an end without it.
+  function wait({ session, runs, revision, reply }: Extract<Reading, { kind: 'goes-on' }>): void {
+    tell(reply)
+    if (input === undefined || revision === askedAt) return
+    askedAt = revision
+    void driver.readInputFate(session, input).then(answer => {
+      if (!done && isOver(answer, runs)) tell({ text: given.text, state: 'ended' })
+    })
+  }
+  function ask(reading: Extract<Reading, { kind: 'took' }>): void {
     asked = true
     if (input === undefined) return gone()
     void driver.readInputFate(reading.session, input).then(answer => {
       if (done) return
-      const next = takerFrom(answer, reading.run)
+      const next = takerFrom(answer, reading.runs)
       if (next === 'it') return tell(reading.reply)
       if (next === null) return gone()
       taker = next

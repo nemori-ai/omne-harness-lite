@@ -82,7 +82,7 @@ it('a session handed off to says so where its own history starts, and opens the 
   const fake = await opened({ conversation: HERE, earlier: OTHER, parent: null })
   expect(selected()).toEqual(['这一段'])
   expect(back()).toBeNull()
-  expect(source()!.closest('.omne-marker')?.textContent).toContain('这段会话是交接而来的')
+  expect(source()!.closest('.omne-marker')?.textContent).toContain('这段会话的工作是派发来的')
   fireEvent.click(source()!)
   await settle()
   expect((await fake.next('read-session-place')).body).toMatchObject({ session: OTHER })

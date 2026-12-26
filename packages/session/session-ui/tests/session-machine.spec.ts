@@ -539,6 +539,13 @@ describe('取消这一轮', () => {
       answer: { outcome: 'succeeded', body: { kind: 'requested', controlId: 'k1', run: 'run_1' } },
     })
     expect(asOpen(requested.state).run.kind).toBe('cancelling')
+    const wentOn = step(requested.state, {
+      kind: 'frame',
+      session: S,
+      generation: 1,
+      frame: stateFrame('run_2', '6'),
+    })
+    expect(asOpen(wentOn.state).run).toEqual({ kind: 'running', run: 'run_2' })
     const ended = step(cancelling(), {
       kind: 'cancel-answered',
       session: S,

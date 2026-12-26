@@ -151,6 +151,7 @@ const successBodies: Samples = {
       upper: '7',
       from: 'another-session-0001',
     },
+    { entries: [], next: null, exhausted: true, scannedThrough: '0', upper: '7', segment: 2 },
     {
       entries: [
         {
@@ -213,6 +214,12 @@ const successBodies: Samples = {
       controlId: 'control',
       run: 'run-1',
       terminal: { outcome: 'cancelled', source },
+    },
+    {
+      kind: 'ended',
+      controlId: 'control',
+      run: 'run-1',
+      terminal: { outcome: 'handed-off', source },
     },
   ],
   'stop-call': [

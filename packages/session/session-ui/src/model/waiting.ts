@@ -1,5 +1,6 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import { runOutcomeOf, type HistoryEntry } from './content.ts'
 import { NOT_SENT, refused } from './notices.ts'
 import type { Notice } from './session-machine.ts'
 
@@ -145,6 +146,18 @@ export function retryAnswered(
         retry: { kind: 'idle', notice: refused(answer.outcome, '没有重试：') },
       })
   }
+}
+
+/** The run it waits after handed off: nothing of it failed, and what goes on waits for the person to speak. */
+export function waitsAtHandoff(waiting: Waiting, entries: readonly HistoryEntry[]): boolean {
+  const { fact } = waiting
+  return fact.kind === 'waiting' && runOutcomeOf(entries, fact.run) === 'handed-off'
+}
+
+export function canRetry(waiting: Waiting, entries: readonly HistoryEntry[]): boolean {
+  const { fact, retry } = waiting
+  if (fact.kind !== 'waiting' || fact.pending === 0 || retry.kind === 'no-change') return false
+  return !waitsAtHandoff(waiting, entries)
 }
 
 const CAUSES: Readonly<Record<string, string>> = {

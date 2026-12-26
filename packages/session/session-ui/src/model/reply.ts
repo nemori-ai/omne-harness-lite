@@ -1,5 +1,5 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
-import type { SessionProtocol } from '@omne-harness/session-protocol'
+import type { RunOutcome, SessionProtocol } from '@omne-harness/session-protocol'
 import type { SayReply } from '@omne-harness/shell-contract'
 import { terminalOf, type Content, type HistoryEntry, type LiveBlock } from './content.ts'
 import { compareDecimal, isRecord, listOf, textOf, type Plain } from './plain.ts'
@@ -14,14 +14,23 @@ export type Taker =
   | Readonly<{ kind: 'run'; run: string }>
   | Readonly<{ kind: 'next' }>
 
-/** What a message has been answered with so far; or, the run going when it was written has ended, whether that run took it. */
+/**
+ * What a message has been answered with so far; or what only the server can say. `took`: the work going when it was
+ * written has ended, and whether a run of it took the message. `goes-on`: the last run handed off and none follows yet.
+ */
 export type Reading =
   | Readonly<{ kind: 'reply'; reply: SayReply }>
-  | Readonly<{ kind: 'ask'; session: string; run: string; reply: SayReply }>
+  | Readonly<{ kind: 'took'; session: string; runs: readonly string[]; reply: SayReply }>
+  | Readonly<{
+      kind: 'goes-on'
+      session: string
+      runs: readonly string[]
+      revision: string
+      reply: SayReply
+    }>
 
 export const UNCLEAR: Taker = { kind: 'unclear' }
 const NEXT: Taker = { kind: 'next' }
-const ENDED: ReadonlySet<string> = new Set(['completed', 'failed', 'cancelled'])
 const WAITING: Reading = { kind: 'reply', reply: { text: '', state: 'coming' } }
 const UNNAMED: Reading = { kind: 'reply', reply: { text: '', state: 'unknown' } }
 
@@ -93,25 +102,58 @@ const caughtUp = (open: Open): boolean =>
   open.content.readThrough !== null &&
   compareDecimal(open.content.readThrough, open.revision) >= 0
 
-function sayingStill(open: Open, run: Followed): SayReply {
-  const live = underWay(open.run) && open.run.run === run.run ? open.content.live : null
-  const words = text(open.content.entries.slice(run.from + 1), live)
-  return { text: words, state: open.run.kind === 'idle' && caughtUp(open) ? 'unknown' : 'coming' }
+/** The work a message is followed in: a run that handed off, and the runs that went on with it. */
+type Work = Readonly<{
+  runs: readonly string[]
+  said: readonly HistoryEntry[]
+  at: 'going' | 'handed-off' | 'ended' | 'unreadable'
+}>
+
+const AFTER: Readonly<Record<RunOutcome, Work['at']>> = {
+  completed: 'ended',
+  failed: 'ended',
+  cancelled: 'ended',
+  'handed-off': 'handed-off',
+}
+
+function workFrom(entries: readonly HistoryEntry[], first: Followed): Work {
+  const runs: string[] = []
+  const said: HistoryEntry[] = []
+  let next: Followed | null | undefined = first
+  while (next) {
+    const { run, from }: Followed = next
+    runs.push(run)
+    const end = entries.findIndex((entry, at) => at > from && terminalOf(entry)?.run === run)
+    said.push(...entries.slice(from + 1, end === -1 ? undefined : end))
+    if (end === -1) return { runs, said, at: 'going' }
+    const outcome = terminalOf(entries[end]!)?.outcome ?? null
+    const at = outcome === null ? 'unreadable' : AFTER[outcome]
+    if (at !== 'handed-off') return { runs, said, at }
+    next = firstAfter(entries, end)
+  }
+  return { runs, said, at: next === null ? 'handed-off' : 'unreadable' }
+}
+
+function sayingStill(open: Open, { runs, said }: Work): SayReply {
+  const live = underWay(open.run) && open.run.run === runs.at(-1) ? open.content.live : null
+  const state = open.run.kind === 'idle' && caughtUp(open) ? 'unknown' : 'coming'
+  return { text: text(said, live), state }
 }
 
 function untilEnd(open: Open, run: Followed): Reading {
-  const entries = open.content.entries
-  const end = entries.findIndex(
-    (entry, index) => index > run.from && terminalOf(entry)?.run === run.run,
-  )
-  if (end === -1) return { kind: 'reply', reply: sayingStill(open, run) }
-  const outcome = terminalOf(entries[end]!)?.outcome ?? ''
-  const reply: SayReply = {
-    text: text(entries.slice(run.from + 1, end), null),
-    state: ENDED.has(outcome) ? 'ended' : 'unknown',
+  const work = workFrom(open.content.entries, run)
+  if (work.at === 'going') return { kind: 'reply', reply: sayingStill(open, work) }
+  const words = text(work.said, null)
+  if (work.at === 'handed-off') {
+    const reply: SayReply = { text: words, state: 'coming' }
+    const { session, revision } = open
+    return open.run.kind === 'idle' && caughtUp(open) && revision !== null
+      ? { kind: 'goes-on', session, runs: work.runs, revision, reply }
+      : { kind: 'reply', reply }
   }
+  const reply: SayReply = { text: words, state: work.at === 'ended' ? 'ended' : 'unknown' }
   return run.unclear
-    ? { kind: 'ask', session: open.session, run: run.run, reply }
+    ? { kind: 'took', session: open.session, runs: work.runs, reply }
     : { kind: 'reply', reply }
 }
 
@@ -126,13 +168,23 @@ export function replyTo(state: State, message: string, taker: Taker): Reading | 
   return run === null ? WAITING : untilEnd(state, run)
 }
 
-/** Whom the read says took the input, against the run that ended: that run ('it'), another, none yet, or not to be told (null). */
-export function takerFrom(answer: FateAnswer, ended: string): Taker | 'it' | null {
+/** Whom the read says took the input, against the runs of the work that ended: one of those ('it'), another, none yet, or not to be told (null). */
+export function takerFrom(answer: FateAnswer, ended: readonly string[]): Taker | 'it' | null {
   if (answer.outcome !== 'succeeded') return null
   const fate = answer.body.fate
-  if (fate.kind === 'pending' && fate.continuedBy !== undefined) return null
-  if (fate.kind === 'pending') return fate.returnedFrom === ended ? 'it' : NEXT
+  if (fate.kind === 'pending')
+    return fate.returnedFrom !== null && ended.includes(fate.returnedFrom) ? 'it' : NEXT
   const run = 'run' in fate ? fate.run : null
   if (run === null) return null
-  return run === ended ? 'it' : { kind: 'run', run }
+  return ended.includes(run) ? 'it' : { kind: 'run', run }
+}
+
+/** Whether the read says that nothing goes on with the work of these runs: a stop or an archive put an end to it. A run that did go on is followed in the log. */
+export function isOver(answer: FateAnswer, runs: readonly string[]): boolean {
+  if (answer.outcome !== 'succeeded') return false
+  const { fate } = answer.body
+  if (fate.kind === 'pending' || fate.kind === 'taken') return false
+  if (fate.kind === 'answered' && fate.terminal === 'active') return false
+  const run = 'run' in fate ? fate.run : null
+  return run === null || runs.includes(run)
 }

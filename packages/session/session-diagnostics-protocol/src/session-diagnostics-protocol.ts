@@ -299,6 +299,8 @@ const runDiagnostic = object({
   run: { rule: text },
   entry: { rule: literal('interactive', 'dispatch') },
   execution: { rule: text },
+  /** Which session of the thread the Run was in. */
+  segment: { rule: { kind: 'count' } },
   started: { rule: object({ position: { rule: text }, at: { rule: known('instant') } }) },
   attempts: {
     rule: object({
@@ -319,7 +321,7 @@ const runDiagnostic = object({
   terminal: {
     rule: nullable(
       object({
-        outcome: { rule: literal('completed', 'failed', 'cancelled') },
+        outcome: { rule: literal('completed', 'failed', 'cancelled', 'handed-off') },
         cause: {
           rule: object({ record: { rule: nullable(text) }, structured: { rule: runCause } }),
         },
@@ -377,7 +379,7 @@ const diagnosticsPage = object({
 
 export const sessionDiagnosticsProtocol = defineProtocol({
   name: 'session-diagnostics',
-  major: 3,
+  major: 4,
   operations: {
     'read-session-diagnostics': {
       identity: 'login',

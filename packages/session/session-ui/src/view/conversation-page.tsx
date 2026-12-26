@@ -13,6 +13,7 @@ import {
   InlineNotice,
   useReducedMotion,
 } from '@omne-harness/ui-kit'
+import type { RunOutcome } from '@omne-harness/session-protocol'
 import type { AttachedEntry, Reader } from '@omne-harness/shell-contract'
 import {
   Fragment,
@@ -43,9 +44,10 @@ import type { ReadsPoint } from '../model/block-reads.ts'
 import type { ComposerAssistant } from '../model/composer-assistant.ts'
 import {
   EMPTY_CONTENT,
-  lastTerminalFailed,
+  mayWaitAfterLast,
   runStartOf,
   terminalOf,
+  type Content,
   type HistoryEntry,
 } from '../model/content.ts'
 import type { ComposerDraftStore } from '../model/composer-drafts.ts'
@@ -700,13 +702,19 @@ function useShownOnce(now: boolean): boolean {
 type MarkerWeight = 'unspoken' | 'receipt' | 'failed'
 
 /** Only a failed run's line is drawn, in the failure colour; completion is the reply's receipt, the rest say nothing. */
+const TERMINAL_WEIGHT: Readonly<Record<RunOutcome, MarkerWeight>> = {
+  completed: 'receipt',
+  failed: 'failed',
+  cancelled: 'unspoken',
+  'handed-off': 'unspoken',
+}
+
 function markerWeights(entries: readonly HistoryEntry[]): ReadonlyMap<string, MarkerWeight> {
   const weights = new Map<string, MarkerWeight>()
   for (const entry of entries) {
-    const outcome = terminalOf(entry)?.outcome
-    if (outcome === 'completed') weights.set(entry.entryId, 'receipt')
-    else if (outcome === 'failed') weights.set(entry.entryId, 'failed')
-    else if (entry.kind === 'run.started' || outcome !== undefined)
+    const outcome = terminalOf(entry)?.outcome ?? null
+    if (outcome !== null) weights.set(entry.entryId, TERMINAL_WEIGHT[outcome])
+    else if (entry.kind === 'run.started' || entry.kind === 'run.terminal')
       weights.set(entry.entryId, 'unspoken')
   }
   return weights
@@ -717,13 +725,11 @@ const saysSomething = (item: Item): boolean =>
   item.parts.some(part => part.kind !== 'text' || part.text.trim() !== '')
 
 function drawnItems(
-  entries: Open['content']['entries'],
-  kept: Open['content']['kept'],
-  replies: Open['content']['replies'],
+  drawn: Pick<Content, 'entries' | 'segments' | 'kept' | 'replies'>,
   runActive: boolean,
   weights: ReadonlyMap<string, MarkerWeight>,
 ): readonly Item[] {
-  const items = conversationItems({ ...EMPTY_CONTENT, entries, kept, replies }, runActive)
+  const items = conversationItems({ ...EMPTY_CONTENT, ...drawn }, runActive)
   return joinCalls(joinFailures(items.filter(item => weights.get(item.key) !== 'unspoken')))
 }
 
@@ -751,6 +757,7 @@ function WayToEnd({
 
 function noticeOf(
   waiting: Waiting | null,
+  entries: Open['content']['entries'],
   driver: SessionDriver,
   shown: boolean,
   retried: boolean,
@@ -760,6 +767,7 @@ function noticeOf(
   return (
     <WaitingNotice
       waiting={waiting}
+      entries={entries}
       driver={driver}
       still={!shown}
       retried={retried}
@@ -794,9 +802,10 @@ function Conversation({
 }) {
   const weights = useMemo(() => markerWeights(content.entries), [content.entries])
   const [folds] = useState(() => new CallFolds())
+  const { entries: written, segments, kept, replies } = content
   const committed = useMemo(
-    () => drawnItems(content.entries, content.kept, content.replies, runActive, weights),
-    [content.entries, content.kept, content.replies, runActive, weights],
+    () => drawnItems({ entries: written, segments, kept, replies }, runActive, weights),
+    [written, segments, kept, replies, runActive, weights],
   )
   const days = useDayStarts(committed, content.entries)
   const live = useMemo(
@@ -810,7 +819,7 @@ function Conversation({
   )
   const holding = useHeldForWaiting(
     content.readThrough !== null,
-    lastTerminalFailed(content) && waitsUnread(waiting),
+    mayWaitAfterLast(content) && waitsUnread(waiting),
   )
   const loaded = content.readThrough !== null && !holding
   const openSession = useCallback((session: string) => driver.openSession(session), [driver])
@@ -850,7 +859,7 @@ function Conversation({
     load: loadOlder,
   })
   const shown = useShownOnce(loaded)
-  const notice = noticeOf(waiting, driver, shown, retried, queue, failure)
+  const notice = noticeOf(waiting, content.entries, driver, shown, retried, queue, failure)
   const earlier = useContext(EarlierSessionContext)
   const rows: ReactNode[] = []
   if (earlier !== null && loaded && !further)
@@ -871,7 +880,6 @@ function Conversation({
           item={item}
           failed={weights.get(item.key) === 'failed'}
           receipt={weights.get(item.key) === 'receipt'}
-          onOpenSession={openSession}
         />
       </TranscriptRow>,
     )
@@ -938,7 +946,7 @@ function DayRow({ at }: { readonly at: string }) {
   )
 }
 
-/** Where the history of a session handed off to starts: it says so, and opens the session it came from. */
+/** Where the history of a session whose work was dispatched to it starts: it says so, and opens the session it came from. */
 function HandedFrom({
   from,
   open,
@@ -948,7 +956,7 @@ function HandedFrom({
 }) {
   return (
     <div className="omne-marker">
-      这段会话是交接而来的
+      这段会话的工作是派发来的
       <IconButton label="打开来源会话" size="icon-compact" onClick={() => open(from)}>
         <OpenIcon aria-hidden="true" />
       </IconButton>

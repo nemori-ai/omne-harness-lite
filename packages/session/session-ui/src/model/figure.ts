@@ -1,3 +1,4 @@
+import type { RunOutcome } from '@omne-harness/session-protocol'
 import type {
   FigureDoing,
   FigureMoment,
@@ -59,16 +60,17 @@ function wordsWritten(content: Content): boolean {
   return last?.kind === 'message.assistant' && blocksOf(last).some(saysWords)
 }
 
-const TERMINAL_MOMENT: Readonly<Record<string, FigureMomentKind>> = {
+const TERMINAL_MOMENT: Readonly<Record<RunOutcome, FigureMomentKind | undefined>> = {
   completed: 'landed',
   failed: 'could-not',
   cancelled: 'could-not',
+  'handed-off': undefined,
 }
 
 function momentOf(entry: HistoryEntry): FigureMomentKind | undefined {
   if (entry.kind === 'message.user') return 'received'
-  const outcome = terminalOf(entry)?.outcome
-  return outcome === null || outcome === undefined ? undefined : TERMINAL_MOMENT[outcome]
+  const outcome = terminalOf(entry)?.outcome ?? null
+  return outcome === null ? undefined : TERMINAL_MOMENT[outcome]
 }
 
 /** The latest one-off fact new to the log of the same session since its first history read. */
