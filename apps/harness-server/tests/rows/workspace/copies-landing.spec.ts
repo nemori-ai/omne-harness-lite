@@ -28,6 +28,7 @@ import {
 import {
   lineOfWork,
   operationId,
+  type InstanceId,
   type LineOfWork,
   type OperationId,
 } from '@omne-harness/workspace-contract'
@@ -142,6 +143,12 @@ async function shopWithCopy() {
   }
 }
 
+async function stepped(landings: ReturnType<typeof createLandings>, source: InstanceId) {
+  let step = await landings.step(source)
+  while (step.kind === 'more') step = await landings.step(source)
+  return step
+}
+
 /** What the environment of this host writes, and not what stands for it: files, programs, new directories and removals. */
 it('lands what a line did in its copy through the files of this host', async () => {
   const { root, git, source, copy, finish, landings } = await shopWithCopy()
@@ -152,7 +159,10 @@ it('lands what a line did in its copy through the files of this host', async () 
   rmSync(join(copy, 'src/gone.ts'))
 
   expect(await finish()).toMatchObject({ isOver: false })
-  expect(await landings().step(source)).toMatchObject({ kind: 'ended', end: { kind: 'landed' } })
+  expect(await stepped(landings(), source)).toMatchObject({
+    kind: 'ended',
+    end: { kind: 'landed' },
+  })
   expect(await finish()).toMatchObject({ isOver: true })
   expect(text(join(root, 'src/cart.ts'))).toBe('1\nfee\n3\n4\n5\n')
   expect(text(join(root, 'src/fee/deep/new.ts'))).toBe('new\n')
@@ -205,15 +215,10 @@ it.each([
         throw new Error('killed')
       },
     }
-    expect(await landings({ contents: dying }).step(source)).toMatchObject({ kind: 'hindered' })
+    expect(await stepped(landings({ contents: dying }), source)).toMatchObject({ kind: 'hindered' })
     expect([isPutAside, text(cart)]).toEqual([true, '1\nfee\n3\n4\n5\n'])
 
-    const settled = async () => {
-      const next = landings()
-      let step = await next.step(source)
-      while (step.kind === 'more') step = await next.step(source)
-      return step
-    }
+    const settled = () => stepped(landings(), source)
     const kind = which === 'is about the same line' ? 'clashing' : 'brought-in'
     expect(await settled()).toMatchObject({ end: { kind: 'sent-back', rework: { kind } } })
     expect(text(join(copy, 'src/cart.ts'))).toContain('a person')
