@@ -14,13 +14,17 @@ function namesIn(shown: string, lines: Plain | undefined) {
     : { name, within: parts.join('/') }
 }
 
-/** Behind one line that says of what it is a part, as the message holds what was chosen. */
+const SHOWN = /^"(?:[^"\\]|\\.)*"/u
+
+/** As the message holds what was chosen for the agent: a line that begins with what it is a part of, the lines each
+ * behind a mark, and a line that ends it. */
 function takenFrom(quotes: string[], shown: string) {
-  const [quote = ''] = quotes
-  const at = quote.indexOf('\n')
-  if (at === -1 || !quote.startsWith(JSON.stringify(shown))) return {}
+  const [about = '', ...lines] = (quotes[0] ?? '').split('\n')
+  const named = SHOWN.exec(about)?.[0]
+  if (named === undefined || JSON.parse(named) !== shown) return {}
   quotes.shift()
-  return { quote: { text: quote.slice(at + 1), drafted: quote.slice(0, at).includes('没存') } }
+  const text = lines.slice(0, -1).map(line => line.replace(/^> /u, ''))
+  return { quote: { text: text.join('\n'), drafted: about.slice(named.length).includes('没存') } }
 }
 
 /** Words that were said, to be written on: what a person pointed at in them is pointed at still. */
