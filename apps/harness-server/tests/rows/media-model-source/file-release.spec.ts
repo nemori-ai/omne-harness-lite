@@ -1,7 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
 import { createScriptedEngine } from '@omne-harness/media-contract/testing'
-import { mediaEnginesKey } from '@omne-harness/media-cordis-contract/cordis'
+import { mediaEnginesKey, mediaKey } from '@omne-harness/media-cordis-contract/cordis'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
 import { bodyOf } from '../../r9/support.ts'
 import { setModelSwitches } from '../../support/model-switches.ts'
@@ -152,6 +152,36 @@ describe('the same model judged as reading words only (C34)', () => {
         expect(request!.rawBody).not.toContain('file-parser')
         expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
         expect(executionFailures(tree.storageRoot)).toEqual([])
+      })
+      expect(exitCode).toBe(0)
+    },
+  )
+})
+
+describe('the same bytes a tool delivered as of no known type, sent by the person as text', () => {
+  it(
+    'the model receives the text and the session goes on',
+    { tags: ['slow'], timeout: 360_000 },
+    async () => {
+      const model = 'openai/gpt-5.6-luna'
+      const { received, script } = recording()
+      const DRAWING = new TextEncoder().encode('{"type":"excalidraw","note":"BLUE GIRAFFE 4172"}')
+      const exitCode = await onReleaseTree({ script, model }, async tree => {
+        await setModelSwitches(tree, { [model]: true })
+        const session = await emptySession(tree, model)
+        const { client, tenant } = mediaClientOf(tree.port, tree.home)
+        const delivered = await tree.scope.get(mediaKey)?.custody.put({
+          tenant,
+          mediaType: 'application/octet-stream',
+          bytes: new Blob([DRAWING]).stream(),
+          holder: { owner: 'tool/v1', work: 'call-1', position: '0', purpose: 'delivery' },
+        })
+        expect(delivered).toMatchObject({ ok: { ref: { mediaType: 'application/octet-stream' } } })
+        const ref = await uploaded(client, tenant, 'file-again-1', DRAWING, 'text/plain')
+        expect(ref.mediaType).toBe('text/plain')
+        const entries = await asked(tree, session, ref)
+        expect(received.at(-1)?.asked.transcript).toContain('"note":"BLUE GIRAFFE 4172"')
+        expect(terminalOf(entries)).toMatchObject({ terminal: { outcome: 'completed' } })
       })
       expect(exitCode).toBe(0)
     },

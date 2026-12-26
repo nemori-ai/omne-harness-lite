@@ -77,9 +77,16 @@ const RUN: Record<ScriptName, (port: SqlPort, command: never) => unknown> = {
   stageOrMerge(port, staging: Staging) {
     const row = load(port, staging.key)
     if (row?.state !== 'uploading') return failure('not-uploading')
-    const live = keysWhere(port, "digest = ? AND state IN ('staged', 'held')", [staging.digest])
-    const twin = live.map(key => load(port, key))[0] ?? null
-    if (twin !== null) {
+    const [live] = keysWhere(
+      port,
+      "digest = ? AND media_type = ? AND state IN ('staged', 'held')",
+      [staging.digest, staging.mediaType],
+    )
+    const found = live === undefined ? null : load(port, live)
+    if (found !== null) {
+      const { name = row.name } = found
+      const twin: Row = name === undefined ? found : { ...found, name }
+      if (twin.name !== found.name) save(port, twin)
       save(port, { ...row, state: 'deleting' })
       port.execute('UPDATE md_uploads SET key = ? WHERE key = ?', [twin.key, row.key])
       return ok({
