@@ -23,8 +23,7 @@ export const DEFAULT_DRAIN_DEADLINE_MS = 120_000
 export const DEFAULT_ROOT_DISPOSAL_DEADLINE_MS = 10_000
 export const DEFAULT_DEPENDENCY_DEADLINE_MS = 30_000
 
-/** Least worst case of resending against rewriting the cache, over home uplinks of 20 to 100 Mbps. */
-const CARRIED_MEDIA_BYTES = 8_000_000
+const MEDIA_BYTES_OVER_HOME_UPLINK = 8_000_000
 const STREAM_STALL_MS = 300_000
 
 export const MODEL_TRANSPORT_LIMITS = {
@@ -34,7 +33,7 @@ export const MODEL_TRANSPORT_LIMITS = {
   maxProductBytes: 20_971_520,
   maxDownloadBytes: 268_435_456,
   maxRequestBytes: 'per-model',
-  carriedMediaBytes: CARRIED_MEDIA_BYTES,
+  carriedMediaBytes: MEDIA_BYTES_OVER_HOME_UPLINK,
   streamStallTimeoutMs: STREAM_STALL_MS,
   maxErrorBodyBytes: 65_536,
   json: {
@@ -346,7 +345,7 @@ function modelRecords(combinationVersion: string, requests: ModelRequestSettings
       transportLimits: {
         ...MODEL_TRANSPORT_LIMITS,
         maxRequestBytes: requests.maxBytes ?? MODEL_TRANSPORT_LIMITS.maxRequestBytes,
-        carriedMediaBytes: requests.carriedMediaBytes ?? CARRIED_MEDIA_BYTES,
+        carriedMediaBytes: requests.carriedMediaBytes ?? MEDIA_BYTES_OVER_HOME_UPLINK,
       },
     },
   }
