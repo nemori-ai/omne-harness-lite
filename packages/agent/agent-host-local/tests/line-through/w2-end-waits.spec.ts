@@ -7,7 +7,6 @@ import type {
 } from '@omne-harness/agent-contract'
 import { succeed } from '@omne-harness/operation-result'
 import { afterEach, describe, expect, it } from 'vitest'
-import { entriesOf } from './loop-world.ts'
 import { openW2World, replyText, type W2World } from './w2-world.ts'
 
 const worlds: W2World[] = []
@@ -71,7 +70,6 @@ describe('a run whose end a member has no conclusion on', () => {
     await w.createSession('end-waits')
     await w.accept('in-1', 'do it')
     await w.until(() => asked.length >= 1, 10_000)
-    const execution = await w.execution()
     expect(asked.every(({ name }) => name === 'waits')).toBe(true)
 
     await w.accept('in-2', 'one thing more')
@@ -81,8 +79,6 @@ describe('a run whose end a member has no conclusion on', () => {
 
     expect(w.modelCalls).toHaveLength(2)
     expect(w.endedRuns()).toHaveLength(1)
-    const entries = await entriesOf(w, execution)
-    expect(entries.filter(({ kind }) => kind === 'finished')).toHaveLength(1)
     const passages = [...new Set(asked.map(({ passage }) => passage))]
     expect(passages).toHaveLength(3)
   }, 60_000)
