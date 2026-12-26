@@ -1,11 +1,8 @@
 import type { FileMention, SeenFile } from './preview-files.ts'
-import type { Pointed } from './words.ts'
+import { linesShown, type Pointed } from './words.ts'
 
 const MOST_LINES = 200
 const MOST_CHARACTERS = 8000
-
-export const linesShown = ({ from, to }: Readonly<{ from: number; to: number }>): string =>
-  from === to ? `:${String(from)}` : `:${String(from)}-${String(to)}`
 
 /** What was chosen, as it goes along; what is too long is told by where it is. */
 export const quoteOf = (text: string, drafted: boolean): Pick<Pointed, 'quote' | 'isTooLong'> =>

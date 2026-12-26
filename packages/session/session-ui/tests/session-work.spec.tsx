@@ -256,6 +256,61 @@ it('编辑：先收回，收成了才把原话放回输入框，已经写了的�
   expect(work()).toBeNull()
 })
 
+it('编辑：指着的东西跟着回来，仍是一枚，再发时一起带走', async () => {
+  const fake = createFakeClient()
+  const [started, run, taken] = UNDERWAY
+  const said = {
+    kind: 'message.user',
+    message: {
+      id: 'msg_b',
+      role: 'user',
+      blocks: [
+        {
+          kind: 'text',
+          id: 'b',
+          visibility: { toHuman: true, toModel: true },
+          text: '看 @cart.ts',
+        },
+        {
+          kind: 'text',
+          id: 'named-1',
+          visibility: { toHuman: false, toModel: true },
+          text: '"@cart.ts"  文件',
+          origin: { name: 'session.mentions', layer: 'mentions', version: '1', digest: 'd' },
+        },
+      ],
+    },
+    mentions: [
+      {
+        source: 'files',
+        identity: 'cart',
+        version: 'v1',
+        shown: '@cart.ts',
+        by: 'person',
+        at: { from: 2, to: 10 },
+      },
+    ],
+  }
+  await opened(fake, [started!, run!, taken!, plainEntry('6', '3', 'message.user', said)])
+  await answerWork(fake, [WAITS])
+  await press(/^编辑/)
+  ;(await fake.next('take-back-input')).answer({ outcome: 'succeeded', body: { recovered: false } })
+  await settle()
+  await answerWork(fake, [])
+  expect(written()).toBe('看 @cart.ts')
+  expect(document.querySelector('.omne-pointed')?.textContent).toBe('@cart.ts')
+  const asked = await fake.next('locate-mention')
+  expect(asked.body).toMatchObject({ at: { source: 'files', identity: 'cart' } })
+  asked.answer({ outcome: 'succeeded', body: { thing: null } })
+  await settle()
+  expect(document.querySelector<HTMLElement>('.omne-pointed')?.dataset['refused']).toBeUndefined()
+  fireEvent.click(screen.getByRole('button', { name: /^排在前面|^发送/ }))
+  await settle()
+  expect((await fake.next('send-input')).body).toMatchObject({
+    mentions: [{ source: 'files', identity: 'cart', version: 'v1', at: { from: 2, to: 10 } }],
+  })
+})
+
 it('收回：说收回了，话先留着，能放回输入框；放回之后这一行就没了', async () => {
   const fake = createFakeClient()
   await opened(fake)

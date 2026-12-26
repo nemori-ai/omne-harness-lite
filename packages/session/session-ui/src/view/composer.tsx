@@ -53,6 +53,7 @@ import {
   useMentionFinder,
   useRowInSight,
 } from './mention-picker.tsx'
+import { useChipChecks, type CheckChips } from './chip-checks.ts'
 import { useChipMenu } from './chip-menu.tsx'
 import { DraftNotes, useKeptDraft } from './kept-draft.tsx'
 import type { WordsEditor } from './words-editor.ts'
@@ -142,6 +143,7 @@ function useComposerHandle(
   keys: ComposerKeys | null,
   session: string,
   field: Field,
+  check: CheckChips,
   now: Latest,
 ): void {
   const latest = useRef(now)
@@ -169,11 +171,16 @@ function useComposerHandle(
         },
         putBack: words => {
           field.current?.focus()
-          field.current?.putBack(wordsOf(words))
+          field.current?.putBack(words)
+          check(
+            words.chips.map(({ pointed }) => pointed),
+            true,
+          )
         },
+        check,
         say: words => latest.current.say(words),
       }),
-    [keys, session, field],
+    [keys, session, field, check],
   )
 }
 
@@ -266,6 +273,7 @@ export function Composer({
   const says = useKeptDraft(drafts, scope, session, field)
   const { helper, assist } = useHelped(assistant, scope, state)
   const alongside = useAlongside(assist, words)
+  const check = useChipChecks(field, driver, state)
   const chipMenu = useChipMenu(field, drafts, session)
   const { entries } = state.content
   const finding = { field, driver, scope, session, words, entries }
@@ -291,7 +299,7 @@ export function Composer({
   }
   const submit = () => void sendAs('send')
   const say = (text: string) => void driver.send({ words: wordsOf(text) })
-  useComposerHandle(keys, session, field, { sendAs, say })
+  useComposerHandle(keys, session, field, check, { sendAs, say })
   useClaim(field, claim)
   const follow = (answer: AssistAnswer) => {
     if (answer.kind === 'edit') field.current?.rewrite(answer.text, answer.caret)
@@ -351,6 +359,7 @@ export function Composer({
             helper?.composing(on)
           }}
           pressed={pressed}
+          carried={check}
           {...chipMenu.hooks}
         />
       </div>

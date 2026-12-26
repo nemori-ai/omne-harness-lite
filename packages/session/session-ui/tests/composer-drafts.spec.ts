@@ -86,4 +86,15 @@ describe('草稿的边角', () => {
     ).not.toThrow()
     expect(store.read('nowhere')).toMatchObject({ attachments: [], ready: true })
   })
+
+  it('收回来的话带着的附件加在已经带回来的前面；一下全去掉', () => {
+    const store = new ComposerDraftStore()
+    store.giveBack('s', [A])
+    store.giveBack('s', [B])
+    expect(store.read('s').attachments).toEqual([B, A])
+    store.giveBack('s', [])
+    expect(store.givenBack('s')).toEqual([B, A])
+    store.takeOff('s')
+    expect(store.read('s').attachments).toEqual([])
+  })
 })

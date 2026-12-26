@@ -22,6 +22,8 @@ export type PointingPorts = Readonly<{
   desk: PointingDesk
   /** Points at it, and tells the person when it could not be. */
   point: (things: readonly Pointed[]) => void
+  /** As pointing does, for what says itself what it is. */
+  drop: (things: readonly Pointed[]) => void
   open: OpenMention
   copy: (mention: SaidMention) => Promise<FileCopy | null>
   passages?: string | undefined
@@ -92,6 +94,10 @@ export const pointingPorts = (
   desk,
   point: things => {
     const done = desk.point(things)
+    if (done !== true) tell(done)
+  },
+  drop: things => {
+    const done = desk.drop(things)
     if (done !== true) tell(done)
   },
   attach: (at, target, name) => {

@@ -12,8 +12,7 @@ export type Pointed = Readonly<
     isTooLong?: true
   }>
 
-/** Why it was not taken, as it was sent last; `movedTo`: the identity it has now, when its source knows. */
-export type Refusal = Readonly<{ text: string; movedTo?: string }>
+export type Refusal = Readonly<{ text: string; movedTo?: string; isDoubt?: true }>
 
 /** A thing pointed at where it stands in the words, by UTF-16 units: the words there are what it shows. */
 export type Chip = Readonly<{ from: number; to: number; pointed: Pointed; refusal?: Refusal }>
@@ -75,6 +74,24 @@ export const pointedAnew = (was: Pointed, now: Pointed): Pointed => {
     ...(isTooLong === undefined ? {} : { isTooLong }),
   }
 }
+
+export type Told = Readonly<{ now: Pointed } | { doubt: string }>
+
+export function settled(chip: Chip, told: Told, chips: readonly Chip[]): Chip {
+  const { refusal, pointed: was, ...place } = chip
+  const isRefused = refusal !== undefined && refusal.isDoubt !== true
+  if ('doubt' in told)
+    return isRefused ? chip : { ...chip, refusal: { text: told.doubt, isDoubt: true } }
+  const { kind, icon, name, within, version, shown } = told.now
+  const after = was.lines === undefined ? '' : linesShown(was.lines)
+  const now = { ...was, kind, icon, name, within, version: was.version ?? version }
+  const isToldApart = was.shown === `@${within ?? ''}/${name}${after}`
+  const pointed = { ...now, shown: isToldApart ? was.shown : `${shown}${after}` }
+  return { ...place, pointed: toldApart(pointed, chips), ...(isRefused ? { refusal } : {}) }
+}
+
+export const linesShown = ({ from, to }: Readonly<{ from: number; to: number }>): string =>
+  from === to ? `:${String(from)}` : `:${String(from)}-${String(to)}`
 
 export const startOf = ({ text }: Pick<Words, 'text'>): number =>
   text.length - text.trimStart().length

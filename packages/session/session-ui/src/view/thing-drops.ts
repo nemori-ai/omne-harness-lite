@@ -13,7 +13,7 @@ export function useThingDrops() {
       const things = droppedThings(event.dataTransfer)
       if (things.length === 0) return
       event.preventDefault()
-      pointing?.point(things)
+      pointing?.drop(things)
     },
   }
 }

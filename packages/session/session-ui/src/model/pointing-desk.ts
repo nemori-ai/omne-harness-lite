@@ -71,6 +71,13 @@ export class PointingDesk implements SessionPointing {
     return done
   }
 
+  readonly drop = (things: readonly Pointed[]): true | string => {
+    const shown = this.#handles.current()
+    const done = shown?.point(things) ?? NO_FIELD
+    if (done === true) shown?.check(things)
+    return done
+  }
+
   readonly locate = async (at: string | Pointed, within?: At): Promise<Pointed | null> => {
     const session = within?.session ?? this.#session()
     const named =

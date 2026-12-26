@@ -1,4 +1,3 @@
-import type { UserAttachment } from '@omne-harness/session-protocol'
 import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from 'react'
 import type { ComposerDraftStore } from '../model/composer-drafts.ts'
 import type { DraftSays } from '../model/draft-desk.ts'
@@ -14,18 +13,14 @@ export function useKeptDraft(
   const { desk } = drafts
   useLayoutEffect(() => {
     if (scope === undefined) return undefined
-    const attach = (attachments: readonly UserAttachment[]) => {
-      if (attachments.length > 0)
-        drafts.giveBack(session, [...attachments, ...drafts.givenBack(session)])
-    }
     return desk.show(scope, session, {
       restore: ({ words, attachments }) => {
         field.current?.start(words)
-        attach(attachments)
+        drafts.giveBack(session, attachments)
       },
       putBack: ({ words, attachments }) => {
         field.current?.giveBack(words)
-        attach(attachments)
+        drafts.giveBack(session, attachments)
       },
     })
   }, [drafts, desk, scope, session, field])

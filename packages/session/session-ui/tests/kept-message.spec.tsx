@@ -90,6 +90,11 @@ const bubbles = () =>
   )
 const acceptId = ({ body }: { body: unknown }) => (body as { acceptId: string }).acceptId
 
+/** Both were pasted: their source was asked, and has not answered. */
+const carriedAsked = async (fake: ReturnType<typeof createFakeClient>) => {
+  for (let which = 0; which < 2; which += 1) await fake.next('locate-mention')
+}
+
 const REFUSED = {
   outcome: 'invalid',
   body: {
@@ -497,6 +502,7 @@ describe('a thing pointed at that is not taken (MN-3)', () => {
     type('看')
     point(CART)
     point({ ...OLD, shown: '@old.ts:8-9', lines: { from: 8, to: 9 } })
+    await carriedAsked(fake)
     ;(await send()).answer(MOVED)
     await settle()
     const asked = await fake.next('locate-mention')
@@ -521,6 +527,7 @@ describe('a thing pointed at that is not taken (MN-3)', () => {
     type('看')
     point(CART)
     point(OLD)
+    await carriedAsked(fake)
     ;(await send()).answer(MOVED)
     await settle()
     ;(await fake.next('locate-mention')).answer(answer)

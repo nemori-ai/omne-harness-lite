@@ -1,6 +1,7 @@
 import { isRecord, listOf, type Plain } from './plain.ts'
-import { linesShown, quoteOf } from './pointed-file.ts'
-import type { Pointed } from './words.ts'
+import type { HistoryEntry } from './content.ts'
+import { quoteOf } from './pointed-file.ts'
+import { linesShown, type Pointed } from './words.ts'
 
 export type SaidBy = 'user' | 'assistant'
 /** One block of words of a message, as the history holds it. */
@@ -42,4 +43,18 @@ export function pointedPassage(
     ...(lines === null ? {} : { lines }),
     ...quoteOf(chosen, false),
   }
+}
+
+/** Whose words they are, when what is read of the history has them. */
+export function saidBy(entries: readonly HistoryEntry[], identity: string): SaidBy | null {
+  const said = readPassage(identity)
+  if (said === null) return null
+  for (const { kind, payload } of entries) {
+    const message = isRecord(payload) ? payload['message'] : undefined
+    if (!isRecord(message) || message['id'] !== said.message) continue
+    const isIn = listOf(message['blocks']).some(each => isRecord(each) && each['id'] === said.block)
+    if (isIn && (kind === 'message.user' || kind === 'message.assistant'))
+      return kind === 'message.user' ? 'user' : 'assistant'
+  }
+  return null
 }

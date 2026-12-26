@@ -113,8 +113,15 @@ export class ComposerDraftStore implements ComposerDrafts {
   readonly givenBack = (session: string): readonly UserAttachment[] =>
     this.#of(session).sources.get(GIVEN_BACK)?.attachments ?? NONE
 
-  /** Attaches again what words taken back carried; an empty list takes it off. */
-  readonly giveBack = (session: string, attachments: readonly UserAttachment[]): void =>
+  /** Attaches again what words taken back carried, before what was given back already. */
+  readonly giveBack = (session: string, attachments: readonly UserAttachment[]): void => {
+    if (attachments.length > 0)
+      this.#holdBack(session, [...attachments, ...this.givenBack(session)])
+  }
+
+  readonly takeOff = (session: string): void => this.#holdBack(session, NONE)
+
+  readonly #holdBack = (session: string, attachments: readonly UserAttachment[]): void =>
     this.offer({
       session,
       draft: this.read(session).draft,

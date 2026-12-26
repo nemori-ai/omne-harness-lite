@@ -18,12 +18,14 @@ import {
   hasRoomFor,
   inFront,
   pointedAnew,
+  settled,
   toldApart,
   NO_WORDS,
   startOf,
   wordsOf,
   type Chip,
   type Pointed,
+  type Told,
   type Words,
 } from '../model/words.ts'
 import { carriedIn, carry } from './carried-words.ts'
@@ -37,6 +39,7 @@ export type WordsHooks = Readonly<{
   composing: (on: boolean) => void
   /** Whether somebody took the key: then it writes nothing. Not asked while an input method composes. */
   pressed: (event: KeyboardEvent) => boolean
+  carried?: (pointed: readonly Pointed[]) => void
   exchanged?: (now: Exchanged) => void
   asked?: (chip: Chip, at: MenuPoint) => void
 }>
@@ -203,6 +206,31 @@ export class WordsEditor {
       if (chip !== undefined)
         this.replace(from, to, { text: chip.pointed.shown, chips: [chip] }, null)
     }
+  }
+
+  settle({ source, identity }: Pick<Pointed, 'source' | 'identity'>, told: Told): void {
+    this.#onceComposed(() => {
+      const { chips } = this.read()
+      const next = chips.map(chip =>
+        chip.pointed.source === source && chip.pointed.identity === identity
+          ? settled(chip, told, chips)
+          : chip,
+      )
+      this.#view.dispatch({
+        effects: putChips.of(
+          chips.map((chip, at) =>
+            next[at]?.pointed.shown === chip.pointed.shown ? next[at] : chip,
+          ),
+        ),
+        annotations: Transaction.addToHistory.of(false),
+      })
+      for (const [at, { from, to, pointed }] of [...chips.entries()].toReversed()) {
+        const chip = next[at]
+        if (chip === undefined || chip.pointed.shown === pointed.shown) continue
+        const { shown: text } = chip.pointed
+        this.replace(from, to, { text, chips: [{ ...chip, from: 0, to: text.length }] }, null)
+      }
+    })
   }
 
   version({ source, identity }: Pick<Pointed, 'source' | 'identity'>, version: string): void {
@@ -375,7 +403,8 @@ export class WordsEditor {
       paste: ({ clipboardData: data }) => {
         if (data === null) return false
         const carried = carriedIn(data)
-        if (carried !== null) this.replace(chosen().from, chosen().to, carried)
+        if (carried !== null)
+          this.#take(carried, () => this.replace(chosen().from, chosen().to, carried))
         return carried !== null || data.files.length > 0
       },
       dragstart: event => {
@@ -391,10 +420,16 @@ export class WordsEditor {
         if (data === null || data.files.length > 0 || isPointedDrag(data)) return true
         const carried = carriedIn(data)
         if (carried === null) return false
-        this.#move(carried, this.#view.posAtCoords(event, false))
+        const at = this.#view.posAtCoords(event, false)
+        this.#take(carried, () => this.#move(carried, at))
         return true
       },
     }
+  }
+
+  #take({ chips }: Words, put: () => void): void {
+    put()
+    if (chips.length > 0) this.#hooks.carried?.(chips.map(({ pointed }) => pointed))
   }
 
   #move(carried: Words, at: number): void {

@@ -1,5 +1,5 @@
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
-import type { Chip, Pointed, Words } from './words.ts'
+import type { Chip, Pointed, Refusal, Words } from './words.ts'
 
 export function spanOf(
   value: Plain | undefined,
@@ -44,6 +44,18 @@ export function pointedOf(value: Plain | undefined): Pointed | undefined {
   }
 }
 
+function refusalOf(value: Plain | undefined): Pick<Chip, 'refusal'> {
+  if (!isRecord(value)) return {}
+  const [text, movedTo] = [textOf(value['text']), textOf(value['movedTo'])]
+  if (text === undefined) return {}
+  const refusal: Refusal = {
+    text,
+    ...(movedTo === undefined ? {} : { movedTo }),
+    ...(value['isDoubt'] === true ? { isDoubt: true } : {}),
+  }
+  return { refusal }
+}
+
 /** The words with what of the things in them can be read and still stands where it says; the rest are plain words. */
 export function readWords(text: string, chips: Plain | undefined): Words {
   let after = 0
@@ -53,7 +65,7 @@ export function readWords(text: string, chips: Plain | undefined): Words {
     if (at === undefined || pointed === undefined || at.from < after) return []
     if (text.slice(at.from, at.to) !== pointed.shown) return []
     after = at.to
-    return [{ ...at, pointed }]
+    return [{ ...at, pointed, ...refusalOf(isRecord(each) ? each['refusal'] : undefined) }]
   })
   return { text, chips: held }
 }
