@@ -1348,7 +1348,8 @@ export type FoundGiven = Readonly<{
 export declare const FINDING_LIMITS: Readonly<{
     things: 200;
     patienceMs: 300;
-    mostMs: 2500;
+    graceMs: 300;
+    mostMs: 3000;
 }>;
 type Shown = Readonly<{
     title: string;
@@ -1361,7 +1362,8 @@ export type Asking = Omit<SourceAnswer, 'answer'> & Readonly<{
     ask: ((signal: AbortSignal) => Promise<ThingsFound>) | null;
 }>;
 export declare function inTime<T>(run: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T | undefined>;
-export declare function askAll(asked: readonly Asking[], signal: AbortSignal, { patienceMs, mostMs }?: Pick<typeof FINDING_LIMITS, 'patienceMs' | 'mostMs'>): Promise<readonly SourceAnswer[]>;
+type Limits = Pick<typeof FINDING_LIMITS, 'patienceMs' | 'graceMs' | 'mostMs'>;
+export declare function askAll(asked: readonly Asking[], signal: AbortSignal, { patienceMs, graceMs, mostMs }?: Limits): Promise<readonly SourceAnswer[]>;
 export {};
 ```
 

@@ -335,7 +335,7 @@ export class SessionMentionSourcesService
     return held === null || given === undefined || 'unavailable' in given ? null : { given, held }
   }
 
-  /** Every source by its name; null for a name that two have. */
+  /** Every source by its name, those of the deployment first; null for a name that two have. */
   private held(tenant: TenantId): readonly Held[] | null {
     const listing = list<unknown>(
       this.tree.registry(),
@@ -345,7 +345,10 @@ export class SessionMentionSourcesService
     )
     if (listing.kind !== 'read') return null
     const held = new Map<string, MentionSource | null>()
-    for (const { entry } of listing.items) if (isSource(entry.item)) held.set(entry.key, entry.item)
+    const items = listing.items
+      .map(({ entry }) => entry)
+      .toSorted((one, other) => one.scope.length - other.scope.length)
+    for (const { key, item } of items) if (isSource(item)) held.set(key, item)
     for (const [first] of listing.conflicts) if (first !== undefined) held.set(first.key, null)
     return [...held].map(([name, source]) => ({ name, source }))
   }

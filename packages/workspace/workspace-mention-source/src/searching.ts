@@ -2,7 +2,6 @@ import type { MentionThing, UnattachedThing } from '@omne-harness/session-contra
 import type {
   FoundGiven,
   MentionFinding,
-  MentionGiven,
   MentionRoot,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { foldName, nameMatching, nameTerms, type NameMatched } from '@omne-harness/text-search'
@@ -15,9 +14,10 @@ import {
 } from '@omne-harness/workspace-contract'
 import { more, placeOf, START, type Place } from './cursor.ts'
 import { identityOf, joined, toldElsewhere, topOf } from './identity.ts'
-import type { Attachable, MentionPorts } from './ports.ts'
+import type { Attachable, Looking, MentionPorts } from './ports.ts'
 import { compared, firstOf, keyOf, without, type Candidate } from './ranking.ts'
-import { fileAt, PAGE, reasonOf } from './shelf.ts'
+import { ABORTED, unlessAborted } from '@omne-harness/time-source'
+import { fileAt, inTime, PAGE, reasonOf } from './shelf.ts'
 import { fileThing, named, workspaceThing } from './things.ts'
 
 type Files<P> = NonNullable<ReturnType<MentionPorts<P>['files']>>
@@ -25,9 +25,8 @@ export type Search<P> = Readonly<{
   files: Files<P>
   names: WorkspaceNames<P>
   attachable: MentionPorts<P>['attachable']
-  given: MentionGiven<P>
+  given: Looking<P>
   asked: MentionFinding
-  /** What is looked in: every root, or one directory of one. */
   within: Readonly<{ root: MentionRoot; directory: RelativePath }> | null
 }>
 
@@ -62,18 +61,14 @@ async function readRoots<P>(
       if (place === null) return null
       const after = walk?.root === rootKey(root) ? relativePath(walk.path) : null
       const { opening, words } = asked
-      const found = await names.find(
-        given,
-        place,
-        {
-          opening,
-          words,
-          limit: PAGE,
-          ...(within !== null && { below: within.directory }),
-          ...(after !== null && { after }),
-        },
-        given.signal,
-      )
+      const finding = {
+        opening,
+        words,
+        limit: PAGE,
+        ...(within !== null && { below: within.directory }),
+        ...(after !== null && { after }),
+      }
+      const found = await inTime(names.find(given, place, finding, given.signal), given)
       if (found.kind === 'read') return { root, index, found: found.value }
       missing.push({ name: root.name, reason: reasonOf(found) })
       return null
@@ -158,7 +153,6 @@ function pageOf<P>({ asked, within }: Search<P>, reads: readonly Read[], place: 
   return { taken, next: isPartial ? { place: START, stopped: 'time' } : null }
 }
 
-/** Those still there, each with the words it is written as. */
 async function thingsOf<P>(
   { within, given }: Search<P>,
   reads: readonly Read[],
@@ -201,7 +195,7 @@ async function typedWhole<P>(
   const looked = reads.map(async ({ root, found }): Promise<MentionThing | null> => {
     const path = joined(within?.directory ?? topOf(root), typed)
     const place = fileAt(root, path)
-    const looked = place === null ? null : await files.look(given, place)
+    const looked = place === null ? null : await inTime(files.look(given, place), given)
     if (looked?.kind !== 'read' || (!looked.value.ignored && found.isAll)) return null
     const [there] = await found.readable([path])
     if (there === undefined) return null
@@ -224,7 +218,8 @@ async function holdingFile<P>(
   const place = fileAt(root, '.')
   if (place === null) return { holds: null, isAll: true }
   const { opening, words } = asked
-  const found = await names.find(given, place, { opening, words, limit: PAGE }, given.signal)
+  const asking = { opening, words, limit: PAGE }
+  const found = await inTime(names.find(given, place, asking, given.signal), given)
   if (found.kind !== 'read') return { holds: null, isAll: true }
   const best = firstOf<RelativePath>(PAGE)
   for (const { path, kind, matched } of found.value.matches)
@@ -233,7 +228,9 @@ async function holdingFile<P>(
   const paths = best.all().map(({ value }) => value)
   const there = await found.value.readable(paths)
   const first = paths.find(path => there.has(path))
-  return { holds: first === undefined ? null : nameOf(first), isAll: found.value.isAll }
+  // One too large to hold is walked from its start each time: to ask again would find no more.
+  const isAll = found.value.isAll || found.value.isWalked
+  return { holds: first === undefined ? null : nameOf(first), isAll }
 }
 
 type Unattached = Readonly<{
@@ -248,8 +245,8 @@ async function unattached<P>(search: Search<P>): Promise<Unattached> {
   const { given, asked } = search
   const isAttached = (one: Pick<Attachable, 'instance'>) =>
     given.roots.some(({ instance }) => instance === one.instance)
-  const known = await search.attachable(given)
-  if (known === null) return { things: [], isAll: true, missing: [UNTOLD] }
+  const known = await unlessAborted(search.attachable(given), given.late)
+  if (known === null || known === ABORTED) return { things: [], isAll: true, missing: [UNTOLD] }
   const others = known.filter(one => !isAttached(one))
   let isAll = true
   const found = others.map(async (one): Promise<UnattachedThing | null> => {

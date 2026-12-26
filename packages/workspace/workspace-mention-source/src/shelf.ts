@@ -1,10 +1,7 @@
-import type {
-  FoundGiven,
-  MentionFinding,
-  MentionGiven,
-} from '@omne-harness/session-cordis-contract/cordis'
+import type { FoundGiven, MentionFinding } from '@omne-harness/session-cordis-contract/cordis'
 import type { MentionRoot } from '@omne-harness/session-cordis-contract/cordis'
 import type { MentionThing } from '@omne-harness/session-contract'
+import { ABORTED, unlessAborted } from '@omne-harness/time-source'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import {
   relativePath,
@@ -15,7 +12,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import { more, shelfPlaceOf, type ShelfPlace } from './cursor.ts'
 import { at, joined, namedBy, rootOf, topOf } from './identity.ts'
-import type { MentionPorts } from './ports.ts'
+import type { Looking, MentionPorts } from './ports.ts'
 import { fileThing, workspaceThing } from './things.ts'
 
 export const PAGE = 50
@@ -28,6 +25,17 @@ type Shelf = { things: MentionThing[]; missing: Missing[]; end: NonNullable<Foun
 export const reasonOf = (answer: Exclude<FilesAnswer<unknown>, { kind: 'read' }>): string =>
   answer.kind === 'refused' || answer.kind === 'instance-unavailable' ? answer.reason : answer.kind
 
+const NO_ANSWER = Object.freeze({ kind: 'unavailable' as const, diagnostic: 'no answer in time' })
+
+/** One place that does not answer holds up none of the others. */
+export async function inTime<T>(
+  answer: Promise<FilesAnswer<T>>,
+  { late }: Readonly<{ late: AbortSignal }>,
+): Promise<FilesAnswer<T>> {
+  const made = await unlessAborted(answer, late)
+  return made === ABORTED ? NO_ANSWER : made
+}
+
 export function fileAt(root: MentionRoot, path: string): FileAt | null {
   const parsed = workspaceCodec.parse(root.workspace)
   return parsed.ok ? { workspace: parsed.value, instance: at(root), path } : null
@@ -36,7 +44,7 @@ export function fileAt(root: MentionRoot, path: string): FileAt | null {
 /** What is at hand and still there, in the order it was told of. */
 export async function atHand<P>(
   files: Files<P>,
-  given: MentionGiven<P>,
+  given: Looking<P>,
   recent: MentionFinding['recent'],
 ): Promise<readonly MentionThing[]> {
   const looked = recent.map(async ({ identity, why }): Promise<MentionThing | null> => {
@@ -46,7 +54,7 @@ export async function atHand<P>(
     if (name.path === null) return workspaceThing(root, root.directory, { why })
     const [path, place] = [relativePath(name.path), fileAt(root, name.path)]
     if (path === null || place === null) return null
-    const found = await files.look(given, place)
+    const found = await inTime(files.look(given, place), given)
     if (found.kind !== 'read') return null
     return fileThing(root, path, found.value.kind, { why, isIgnored: found.value.ignored })
   })
@@ -56,7 +64,7 @@ export async function atHand<P>(
 /** The next level of a directory, on from a name, until `take` has enough or time is over. */
 async function level<P>(
   files: Files<P>,
-  given: MentionGiven<P>,
+  given: Looking<P>,
   root: MentionRoot,
   directory: RelativePath,
   from: string | null,
@@ -65,10 +73,8 @@ async function level<P>(
   const place = fileAt(root, directory)
   if (place === null) return { after: null }
   for (let after = from; ;) {
-    const listed = await files.list(given, place, {
-      limit: LISTED_AT_ONCE,
-      ...(after !== null && { after }),
-    })
+    const asked = { limit: LISTED_AT_ONCE, ...(after !== null && { after }) }
+    const listed = await inTime(files.list(given, place, asked), given)
     if (listed.kind !== 'read') return { after: null, missing: reasonOf(listed) }
     const { entries, next } = listed.value
     for (const entry of entries)
@@ -86,7 +92,7 @@ const keyOf = ({ workspace, instance, within }: MentionRoot): string =>
 /** With nothing typed: what is at hand, then the workspaces with the directories at their top. */
 export async function shelf<P>(
   files: Files<P>,
-  given: MentionGiven<P>,
+  given: Looking<P>,
   { recent, after }: MentionFinding,
 ): Promise<Shelf> {
   const place = shelfPlaceOf(after)
@@ -124,7 +130,7 @@ export async function shelf<P>(
 /** With nothing typed within a directory: what is in it. */
 export async function inside<P>(
   files: Files<P>,
-  given: MentionGiven<P>,
+  given: Looking<P>,
   root: MentionRoot,
   directory: RelativePath,
   after: string | null,

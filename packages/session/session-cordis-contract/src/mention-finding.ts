@@ -31,9 +31,9 @@ export type FoundGiven = Readonly<{
 
 export const FINDING_LIMITS = Object.freeze({
   things: 200,
-  /** Once some have answered, the others are not waited for longer than this from the start. */
   patienceMs: 300,
-  mostMs: 2_500,
+  graceMs: 300,
+  mostMs: 3_000,
 })
 
 const text = z.string().min(1)
@@ -127,32 +127,39 @@ export async function inTime<T>(
   return answer === ABORTED ? undefined : answer
 }
 
-/** Asks all at once. A slow one does not hold up the others: once one has answered it is given a little longer, and is `late`. */
+type Limits = Pick<typeof FINDING_LIMITS, 'patienceMs' | 'graceMs' | 'mostMs'>
+
+/** Asks all at once. Once one has answered the others get a little longer; then they are told to stop, and one that does not give what it has at that is `late`. */
 export async function askAll(
   asked: readonly Asking[],
   signal: AbortSignal,
-  { patienceMs, mostMs }: Pick<typeof FINDING_LIMITS, 'patienceMs' | 'mostMs'> = FINDING_LIMITS,
+  { patienceMs, graceMs, mostMs }: Limits = FINDING_LIMITS,
 ): Promise<readonly SourceAnswer[]> {
-  const [over, patience] = [afterMs(mostMs), afterMs(patienceMs)]
-  const until = AbortSignal.any([signal, over.signal])
+  const stop = new AbortController()
+  const until = AbortSignal.any([signal, stop.signal])
+  const timers: NodeJS.Timeout[] = []
+  const after = (ms: number) =>
+    new Promise<void>(resolve => void timers.push(setTimeout(resolve, ms)))
   const answers = new Map<Asking, SourceAnswer['answer']>()
   const asking = asked.map(async each => {
     if (each.ask === null) return void answers.set(each, { kind: 'unavailable', why: 'conflict' })
-    const answer = await unlessAborted(each.ask(until), until).catch(() => null)
-    if (answer === ABORTED) return
-    answers.set(each, answer ?? { kind: 'unavailable', why: 'failed' })
+    const answer = await each.ask(until).catch(() => null)
+    const why = until.aborted ? 'late' : 'failed'
+    answers.set(each, answer ?? { kind: 'unavailable', why })
   })
+  const all = Promise.all(asking)
+  const enough = Promise.all([Promise.race([...asking, all]), after(patienceMs)])
   try {
-    const all = Promise.all(asking)
-    const enough = Promise.race([...asking, all]).then(() => unlessAborted(all, patience.signal))
-    await enough
+    await unlessAborted(Promise.race([all, enough, after(mostMs)]), signal)
+    stop.abort()
+    await unlessAborted(Promise.race([all, after(graceMs)]), signal)
     return asked.map(each => {
       const { source, title, icon } = each
       const answer = answers.get(each) ?? { kind: 'unavailable', why: 'late' }
       return { source, title, icon, answer }
     })
   } finally {
-    over.abort()
-    patience.abort()
+    stop.abort()
+    for (const timer of timers) clearTimeout(timer)
   }
 }

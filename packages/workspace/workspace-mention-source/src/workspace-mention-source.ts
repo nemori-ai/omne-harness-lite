@@ -23,6 +23,7 @@ import {
   type WorkspaceFiles,
 } from '@omne-harness/workspace-contract'
 
+const GRACE_MS = 200
 /** Up to here lines are counted; a longer file is told without how many it has. */
 const COUNTED_BYTES = 4 * 1024 * 1024
 /** What is refused for where it is, or for who asks. Any other refusal says that it cannot be read, not that it is gone. */
@@ -103,6 +104,26 @@ function toldOf(
   return `${parts.join('，')}。${since}${end}`
 }
 
+/** `late` aborts a little after `signal` does, while the work goes on. */
+async function withGrace<T>(
+  signal: AbortSignal,
+  work: (late: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const late = new AbortController()
+  let timer: NodeJS.Timeout | undefined
+  const wait = () => {
+    timer = setTimeout(() => late.abort(), GRACE_MS)
+  }
+  signal.addEventListener('abort', wait, { once: true })
+  if (signal.aborted) wait()
+  try {
+    return await work(late.signal)
+  } finally {
+    signal.removeEventListener('abort', wait)
+    clearTimeout(timer)
+  }
+}
+
 function directoryOf(given: Pick<MentionGiven, 'roots'>, identity: string) {
   const name = namedBy(identity)
   const root = name === null ? undefined : rootOf(given, name)
@@ -154,17 +175,20 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     async find(given, asked) {
       const [files, names] = [ports.files(), ports.names()]
       if (files === undefined || names === undefined) throw new Error('no files can be read now')
-      const soon = AbortSignal.timeout(await ports.withinMs(given))
-      const signal = AbortSignal.any([given.signal, soon])
-      const looking = { ...given, signal }
-      const isBlank = asked.words.trim() === ''
-      if (asked.within === null && isBlank) return shelf(files, looking, asked)
       const within = asked.within === null ? null : directoryOf(given, asked.within)
       if (within === undefined) return { things: [] }
-      if (within !== null && isBlank)
-        return inside(files, looking, within.root, within.directory, asked.after)
-      const { attachable } = ports
-      return searched({ files, names, attachable, given: looking, asked, within })
+      const withinMs = await ports.withinMs(given)
+      const signal = AbortSignal.any([given.signal, AbortSignal.timeout(withinMs)])
+      return withGrace(signal, async late => {
+        const looking = { ...given, signal, late }
+        if (asked.words.trim() !== '') {
+          const { attachable } = ports
+          return searched({ files, names, attachable, given: looking, asked, within })
+        }
+        return within === null
+          ? shelf(files, looking, asked)
+          : inside(files, looking, within.root, within.directory, asked.after)
+      })
     },
     locate: (given, at) => located(ports, given, at),
     async check(given, mention) {

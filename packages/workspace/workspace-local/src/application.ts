@@ -124,13 +124,21 @@ export function createWorkspaceLocalApplication<P>(
     now: clock.now,
     mostBytes: NAMES_MOST_BYTES,
   })
+  const governance = createGovernance(deps)
   return {
-    governance: createGovernance(deps),
+    governance: {
+      ...governance,
+      async destroy(access, asked) {
+        const answer = await governance.destroy(access, asked)
+        names.forget({ workspace: asked.workspace })
+        return answer
+      },
+    },
     instances: {
       ...instances,
       async dissociate(access, asked) {
         const answer = await instances.dissociate(access, asked)
-        names.forget(asked.instance)
+        names.forget({ instance: asked.instance })
         return answer
       },
     },
