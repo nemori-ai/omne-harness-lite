@@ -188,7 +188,7 @@ it('does not hold up what is found for a slow one, which is given the whole time
   expect(await alone).toMatchObject({ notes: { kind: 'found' } })
 })
 
-it('takes what a slow one has when it is told to stop', async () => {
+it('is answered after a moment, though a slow one would give half of what it has when it is told to stop', async () => {
   const slow: NonNullable<MentionSource['find']> = async ({ signal }) => {
     await new Promise<void>(resolve => {
       signal.addEventListener('abort', () => resolve(), { once: true })
@@ -202,7 +202,7 @@ it('takes what a slow one has when it is told to stop', async () => {
   const both = find()
   await vi.advanceTimersByTimeAsync(300)
   expect(await both).toMatchObject({
-    notes: { kind: 'found', things: [{ name: 'half' }], end: { kind: 'more' } },
+    notes: { kind: 'unavailable', why: 'late' },
     files: { kind: 'found' },
   })
 })
@@ -215,6 +215,19 @@ it('waits for no source for ever', async () => {
   await vi.advanceTimersByTimeAsync(3_300)
   expect(await found).toEqual({ notes: { kind: 'unavailable', why: 'late' } })
   expect(await located).toEqual({ kind: 'unavailable' })
+})
+
+it('waits not for ever for what the session works in either', async () => {
+  const { service } = await world(
+    { files: source({ find: async () => things('f') }) },
+    { given: () => new Promise(() => {}) },
+  )
+  const asking = Promise.all([
+    service.find(access(), asked(), over),
+    service.locate(access(), { path: '/f' }, over),
+  ])
+  await vi.advanceTimersByTimeAsync(3_000)
+  expect(await asking).toEqual([{ kind: 'unavailable' }, { kind: 'unavailable' }])
 })
 
 it('two sources of one name are none, and one of a tenant is found by that tenant only', async () => {

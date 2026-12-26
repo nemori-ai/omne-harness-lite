@@ -32,7 +32,6 @@ export type FoundGiven = Readonly<{
 export const FINDING_LIMITS = Object.freeze({
   things: 200,
   patienceMs: 300,
-  graceMs: 300,
   mostMs: 3_000,
 })
 
@@ -127,13 +126,10 @@ export async function inTime<T>(
   return answer === ABORTED ? undefined : answer
 }
 
-type Limits = Pick<typeof FINDING_LIMITS, 'patienceMs' | 'graceMs' | 'mostMs'>
-
-/** Asks all at once. Once one has answered the others get a little longer; then they are told to stop, and one that does not give what it has at that is `late`. */
+/** Asks all at once. Once one has answered the others get a little longer; one slower than that is `late`, to be asked again alone. */
 export async function askAll(
   asked: readonly Asking[],
   signal: AbortSignal,
-  { patienceMs, graceMs, mostMs }: Limits = FINDING_LIMITS,
 ): Promise<readonly SourceAnswer[]> {
   const stop = new AbortController()
   const until = AbortSignal.any([signal, stop.signal])
@@ -144,15 +140,13 @@ export async function askAll(
   const asking = asked.map(async each => {
     if (each.ask === null) return void answers.set(each, { kind: 'unavailable', why: 'conflict' })
     const answer = await each.ask(until).catch(() => null)
-    const why = until.aborted ? 'late' : 'failed'
-    answers.set(each, answer ?? { kind: 'unavailable', why })
+    answers.set(each, answer ?? { kind: 'unavailable', why: 'failed' })
   })
   const all = Promise.all(asking)
+  const { patienceMs, mostMs } = FINDING_LIMITS
   const enough = Promise.all([Promise.race([...asking, all]), after(patienceMs)])
   try {
     await unlessAborted(Promise.race([all, enough, after(mostMs)]), signal)
-    stop.abort()
-    await unlessAborted(Promise.race([all, after(graceMs)]), signal)
     return asked.map(each => {
       const { source, title, icon } = each
       const answer = answers.get(each) ?? { kind: 'unavailable', why: 'late' }

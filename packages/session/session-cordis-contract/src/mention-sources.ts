@@ -332,7 +332,7 @@ export class SessionMentionSourcesService
     signal: AbortSignal,
   ): Promise<Acting | null> {
     const held = this.held(access.tenant)
-    const given = await this.host?.given(access, signal)
+    const given = await inTime(async until => this.host?.given(access, until), signal)
     return held === null || given === undefined || 'unavailable' in given ? null : { given, held }
   }
 
