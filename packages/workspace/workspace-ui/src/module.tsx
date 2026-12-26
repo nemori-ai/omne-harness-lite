@@ -188,7 +188,7 @@ function filesBesideSession(
       ),
   })
   const opener = mentionOpener({
-    look: file => reads.look(file),
+    reads,
     attached: () => given.attached.get(),
     open,
     show(session, file) {

@@ -41,7 +41,7 @@ import { browserMicrophone } from './view/microphone.ts'
 
 export { mediaParts } from './parts.ts'
 export type { SaveFile, SaveSink } from './model/retrieve.ts'
-export type { DraftOffer, Drafts } from './model/attachment-tray.ts'
+export type { DraftOffer, Drafts, FileCopy, FileHolder } from './model/attachment-tray.ts'
 export type { ScreenAnswer, ScreenSource } from './model/snapper.ts'
 export type { FileAsked, FileSources, SourcedFile } from './view/file-sources.tsx'
 export type {

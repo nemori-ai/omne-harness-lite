@@ -46,6 +46,7 @@ import {
   useMentionFinder,
   useRowInSight,
 } from './mention-picker.tsx'
+import { useChipMenu } from './chip-menu.tsx'
 import { DraftNotes, useKeptDraft } from './kept-draft.tsx'
 import type { WordsEditor } from './words-editor.ts'
 import { MovedThings } from './moved-things.tsx'
@@ -148,6 +149,10 @@ function useComposerHandle(
         point: pointed => {
           field.current?.focus()
           return field.current?.point(pointed) === true ? true : TOO_MANY
+        },
+        exchange: (attached, pointed) => {
+          field.current?.focus()
+          return field.current?.pointInstead(attached, pointed) === true ? true : TOO_MANY
         },
         version: (pointed, version) => field.current?.version(pointed, version),
         send: way => latest.current.sendAs(way),
@@ -254,15 +259,10 @@ export function Composer({
   const says = useKeptDraft(drafts, scope, session, field)
   const { helper, assist } = useHelped(assistant, scope, state)
   const alongside = useAlongside(assist, words)
+  const chipMenu = useChipMenu(field, drafts, session)
   const { entries } = state.content
-  const { finder, menu: found } = useMentionFinder({
-    field,
-    driver,
-    scope,
-    session,
-    words,
-    entries,
-  })
+  const finding = { field, driver, scope, session, words, entries }
+  const { finder, menu: found } = useMentionFinder(finding)
   const shown = found === null ? assist : { ...assist, menu: null, ghost: '' }
   const canSend =
     draft.ready && assist.blocked === null && (!isBlank(words) || draft.attachments.length > 0)
@@ -344,14 +344,16 @@ export function Composer({
             helper?.composing(on)
           }}
           pressed={pressed}
+          {...chipMenu.hooks}
         />
       </div>
       <Blocked
         assist={assist}
         onLiteral={() => send(rewritten(words, helper?.literal(words.text) ?? words.text), null)}
       />
-      <DraftNotes says={says} />
-      <MovedThings words={words} driver={driver} session={session} field={field} />
+      {chipMenu.menu}
+      <DraftNotes says={says} also={isBlank(words) ? null : chipMenu.said} />
+      <MovedThings {...{ words, driver, session, field }} />
       <div className="omne-composer-actions">
         {alongside.chip}
         <Attached drafts={drafts} session={session} picked={attachments(session, draft.draft)} />

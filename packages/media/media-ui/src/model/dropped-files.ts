@@ -1,7 +1,8 @@
 /** Whoever knows sessions points an agent at what is where the session works; the shape of a thing is its own. */
 export type Pointing = Readonly<{
   /** Null when it is nowhere the session works, or that is not known. */
-  locate: (path: string) => Promise<unknown>
+  locate: (at: string) => Promise<unknown>
+  exchange: (attached: string, thing: never) => true | string
   point: (things: readonly never[]) => true | string
   attach: (directory: string) => Promise<boolean>
 }>

@@ -8,6 +8,7 @@ import {
   IconButton,
   Input,
   LoadingIndicator,
+  MentionIcon,
   Picture,
   PictureGroup,
   RetryIcon,
@@ -21,7 +22,7 @@ import {
   type OutsideDirectory,
   type Pointing,
 } from '../model/dropped-files.ts'
-import { documentType } from '../model/document-types.ts'
+import { documentType, pictureType } from '../model/document-types.ts'
 import {
   AttachmentTray,
   type Attachment,
@@ -106,26 +107,48 @@ function useTray(props: AttachmentTrayProps): AttachmentTray | null {
       release: url => URL.revokeObjectURL(url),
     })
     setTray(made)
-    return () => made.dispose()
+    const letGo = drafts()?.holds({
+      session,
+      draft,
+      attach: ({ bytes, ...file }, from) =>
+        made.attach({
+          ...file,
+          size: bytes,
+          type: documentType(file.name) ?? pictureType(file.name) ?? '',
+          from,
+        }),
+      keep: (id, isAttached) => made.keep(id, isAttached),
+    })
+    return () => {
+      letGo?.()
+      made.dispose()
+    }
   }, [client, tenant, session, draft, drafts])
   return tray
 }
 
-export const pickedOf = (file: File): PickedFile => ({
+export const pickedOf = (file: File, from: string | null = null): PickedFile => ({
   name: file.name,
   type:
     file.type === '' || file.type === 'application/octet-stream'
       ? (documentType(file.name) ?? file.type)
       : file.type,
+  ...(from === null ? {} : { from }),
   size: file.size,
   read: async to => new Uint8Array(await file.slice(0, to).arrayBuffer()),
   blob: file,
 })
 
-function attach(tray: AttachmentTray | null, files: Iterable<File> | null | undefined): boolean {
+type PathOf = AttachmentTrayProps['pathOf']
+
+function attach(
+  tray: AttachmentTray | null,
+  files: Iterable<File> | null | undefined,
+  pathOf: PathOf,
+): boolean {
   const list = [...(files ?? [])]
   if (tray === null || list.length === 0) return false
-  tray.add(list.map(pickedOf))
+  tray.add(list.map(file => pickedOf(file, pathOf?.(file) ?? null)))
   return true
 }
 
@@ -152,7 +175,7 @@ function useDrops(tray: AttachmentTray | null, { pointing, pathOf }: AttachmentT
   const take = ({ things, files, directories }: Sorted<File>): void => {
     setOutside(directories)
     pointAt(things)
-    attach(tray, files)
+    attach(tray, files, pathOf)
   }
   const drop = (dropped: readonly Dropped<File>[]): void => {
     const placed = dropped.map(each => ({ ...each, path: pathOf?.(each.file) ?? null }))
@@ -187,7 +210,10 @@ function useFormDrops(
     const form = root.current?.closest('form')
     if (form === null || form === undefined) return undefined
     const onPaste = (event: ClipboardEvent) => {
-      if (attach(tray, event.clipboardData?.files)) event.preventDefault()
+      const pasted = droppedIn(event.clipboardData)
+      if (tray === null || pasted.length === 0) return
+      event.preventDefault()
+      latest.current(pasted)
     }
     const over = (on: boolean) => form.toggleAttribute(DROP_MARK, on)
     const onDrop = (event: DragEvent) => {
@@ -354,9 +380,61 @@ function ScreenshotButton({
   )
 }
 
-type ChipProps = Readonly<{ item: Attachment; onRemove: () => void; onRetry: () => void }>
+type ChipProps = Readonly<{
+  item: Attachment
+  pointing: (() => Pointing | null) | undefined
+  onRemove: () => void
+  onRetry: () => void
+}>
 
-function Chip({ item, onRemove, onRetry }: ChipProps) {
+const isUnderWay = ({ kind }: Attachment['state']): boolean =>
+  kind === 'uploading' || kind === 'preparing'
+
+function PointInstead({
+  item: { id, name, from },
+  pointing,
+}: Readonly<{ item: Attachment; pointing: () => Pointing | null }>) {
+  const [isThere, find] = useState(false)
+  const [said, say] = useState<string | null>(null)
+  const locate = async (): Promise<unknown> => {
+    const thing = await pointing()
+      ?.locate(from as never)
+      .catch(() => null)
+    find(thing != null)
+    return thing ?? null
+  }
+  const latest = useRef(locate)
+  latest.current = locate
+  useEffect(() => {
+    void latest.current()
+    const look = () => void latest.current()
+    window.addEventListener('focus', look)
+    return () => window.removeEventListener('focus', look)
+  }, [from])
+  const exchange = async (): Promise<void> => {
+    const thing = await locate()
+    const done =
+      thing === null ? '它现在不在挂着的工作区里' : pointing()?.exchange(id, thing as never)
+    say(typeof done === 'string' ? done : null)
+  }
+  return (
+    <>
+      {isThere ? (
+        <IconButton
+          type="button"
+          size="icon-compact"
+          label={`把 ${name} 换成点名`}
+          onClick={() => void exchange()}
+        >
+          <MentionIcon />
+        </IconButton>
+      ) : null}
+      {said === null ? null : <span role="status">{said}</span>}
+    </>
+  )
+}
+
+function Chip({ item, pointing, onRemove, onRetry }: ChipProps) {
   const { state } = item
   const retryable = state.kind === 'failed' && (state.ref !== undefined || state.again === true)
   return (
@@ -366,6 +444,9 @@ function Chip({ item, onRemove, onRetry }: ChipProps) {
       )}
       <span className="omne-media-chip-name">{item.name}</span>
       <ChipStatus item={item} />
+      {item.from === undefined || pointing === undefined || isUnderWay(state) ? null : (
+        <PointInstead item={item} pointing={pointing} />
+      )}
       {retryable ? (
         <IconButton type="button" size="icon-compact" label={`重试 ${item.name}`} onClick={onRetry}>
           <RetryIcon />
@@ -407,6 +488,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
               <Chip
                 key={item.id}
                 item={item}
+                pointing={props.pointing}
                 onRemove={() => {
                   tray?.remove(item.id)
                   picker.current?.focus()
@@ -424,7 +506,7 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
         multiple
         aria-label="选择附件"
         onChange={event => {
-          attach(tray, event.target.files)
+          attach(tray, event.target.files, props.pathOf)
           event.target.value = ''
         }}
       />

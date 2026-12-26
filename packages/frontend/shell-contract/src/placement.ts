@@ -600,7 +600,9 @@ export type FunctionWords = Readonly<{
   onError: string
   trial: string
   example: string
-  functions: Readonly<Record<string, Readonly<{ shape: DeclaredShape; says: string }>>>
+  functions: Readonly<
+    Record<string, Readonly<{ shape: DeclaredShape; says: string; optional?: true }>>
+  >
 }>
 
 export function functionContract({
@@ -617,7 +619,11 @@ export function functionContract({
     arity: 'keyed-one',
     item: {
       kind: 'pure',
-      fields: Object.fromEntries(Object.keys(functions).map(name => [name, 'function' as const])),
+      fields: Object.fromEntries(
+        Object.entries(functions).flatMap(([name, { optional }]) =>
+          optional === true ? [] : [[name, 'function' as const]],
+        ),
+      ),
       shape: { kind: 'object', says: summary, fields: functions },
     },
     resolve: 'most-specific',

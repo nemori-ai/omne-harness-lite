@@ -24,7 +24,7 @@ export type {
   ModelChoiceListing,
   ModelChoiceSource,
 } from './model/model-selection.ts'
-export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
+export type { ComposerDrafts, DraftOffer, FileHolder } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionLoopSource } from './model/session-loop.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
@@ -111,6 +111,7 @@ export {
   sessionSide,
   sessionStatus,
   sessionToolCall,
+  type FileCopy,
   type MentionOpened,
   type MentionOpener,
   type SessionBlockSubject,

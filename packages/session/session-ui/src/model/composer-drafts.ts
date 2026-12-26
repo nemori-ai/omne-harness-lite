@@ -1,4 +1,5 @@
 import type { UserAttachment } from '@omne-harness/session-protocol'
+import type { FileCopy } from '../points.ts'
 import { DraftDesk } from './draft-desk.ts'
 
 export type DraftOffer = Readonly<{
@@ -11,8 +12,21 @@ export type DraftOffer = Readonly<{
   unfinished?: readonly string[]
 }>
 
+export type FileHolder = Readonly<{
+  session: string
+  draft: string
+  attach: (
+    file: FileCopy,
+    from: unknown,
+  ) => Promise<Readonly<{ id: string }> | Readonly<{ reason: string | null }>>
+  keep: (id: string, isAttached: boolean) => void
+}>
+
 /** Where a contribution to the composer gives back what the message being written will carry. */
-export type ComposerDrafts = Readonly<{ offer(offer: DraftOffer): void }>
+export type ComposerDrafts = Readonly<{
+  offer(offer: DraftOffer): void
+  holds(holder: FileHolder): () => void
+}>
 
 export type Draft = Readonly<{
   draft: string
@@ -31,6 +45,7 @@ export class ComposerDraftStore implements ComposerDrafts {
   readonly #held = new Map<string, Held>()
   readonly #listeners = new Set<() => void>()
   readonly desk: DraftDesk
+  #holder: FileHolder | null = null
   #issued = 0
 
   constructor(desk = new DraftDesk()) {
@@ -82,6 +97,18 @@ export class ComposerDraftStore implements ComposerDrafts {
     }
     for (const listener of this.#listeners) listener()
   }
+
+  readonly holds = (holder: FileHolder): (() => void) => {
+    this.#holder = holder
+    return () => {
+      if (this.#holder === holder) this.#holder = null
+    }
+  }
+
+  readonly holderOf = (session: string): FileHolder | null =>
+    this.#holder?.session === session && this.#holder.draft === this.read(session).draft
+      ? this.#holder
+      : null
 
   readonly givenBack = (session: string): readonly UserAttachment[] =>
     this.#of(session).sources.get(GIVEN_BACK)?.attachments ?? NONE

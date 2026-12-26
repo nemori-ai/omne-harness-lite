@@ -125,7 +125,10 @@ describe('a part of what was said, pointed at from where it stands', () => {
     await opened([entry('1', 'user', '看看'), entry('2', 'assistant', '好的')])
     const [one, two] = [...document.querySelectorAll('.omne-message p')].map(p => p.firstChild!)
     await select(one!, 0, one!, 1)
-    console.log(document.querySelector('.omne-conversation')?.innerHTML, String(document.getSelection()))
+    console.log(
+      document.querySelector('.omne-conversation')?.innerHTML,
+      String(document.getSelection()),
+    )
     expect(button()).not.toBeNull()
     await select(one!, 0, two!, 1)
     expect(button()).toBeNull()

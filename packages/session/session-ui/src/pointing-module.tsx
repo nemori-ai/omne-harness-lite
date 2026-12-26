@@ -49,12 +49,20 @@ export function providedPointing(
     files,
     pointing,
     title => shell.toast({ id: 'session.point', tone: 'attention', title }),
-    async mention => {
-      const at = pointing.at()
-      const opener = sessionMentionOpen.at(shell, mention.source)
-      return at === null || opener === undefined
-        ? 'nobody'
-        : opener.open({ ...at, mention }).catch(() => 'cannot' as const)
+    {
+      async open(mention) {
+        const at = pointing.at()
+        const opener = sessionMentionOpen.at(shell, mention.source)
+        return at === null || opener === undefined
+          ? 'nobody'
+          : opener.open({ ...at, mention }).catch(() => 'cannot' as const)
+      },
+      async copy(mention) {
+        const at = pointing.at()
+        if (at === null) return null
+        const opener = sessionMentionOpen.at(shell, mention.source)
+        return (await opener?.copy?.({ ...at, mention }).catch(() => null)) ?? null
+      },
     },
     passages,
   )

@@ -17,6 +17,7 @@ export type PickedFile = Readonly<{
   read: (upTo?: number) => Promise<Uint8Array>
   /** The file as the browser holds it, when there is one: what a local preview is made of. */
   blob?: Blob
+  from?: unknown
 }>
 
 /** What the composer of a session takes back from this module; the shape is this module's own. */
@@ -28,7 +29,24 @@ export type DraftOffer = Readonly<{
   ready: boolean
   unfinished: readonly string[]
 }>
-export type Drafts = Readonly<{ offer(offer: DraftOffer): void }>
+export type FileCopy = Readonly<{
+  name: string
+  bytes: number
+  read: (to?: number) => Promise<Uint8Array>
+}>
+export type FileHolder = Readonly<{
+  session: string
+  draft: string
+  attach: (
+    file: FileCopy,
+    from: unknown,
+  ) => Promise<Readonly<{ id: string }> | Readonly<{ reason: string | null }>>
+  keep: (id: string, isAttached: boolean) => void
+}>
+export type Drafts = Readonly<{
+  offer(offer: DraftOffer): void
+  holds(holder: FileHolder): () => void
+}>
 
 export type AttachmentKind = 'image' | 'voice' | 'file'
 
@@ -45,6 +63,7 @@ export type Attachment = Readonly<{
   preview: string | null
   state: AttachmentState
   facts?: Committed['facts']
+  from?: unknown
 }>
 
 type DraftOf =
@@ -91,6 +110,7 @@ export class AttachmentTray {
   readonly #deps: TrayDeps
   readonly #listeners = new Set<() => void>()
   readonly #files = new Map<string, PickedFile>()
+  readonly #aside = new Map<string, Readonly<{ item: Attachment; at: number }>>()
   #items: readonly Attachment[] = []
   #disposed = false
 
@@ -105,20 +125,55 @@ export class AttachmentTray {
     return () => this.#listeners.delete(listener)
   }
 
-  add(files: readonly PickedFile[]): void {
-    if (this.#disposed) return
+  add(files: readonly PickedFile[]): readonly string[] {
+    if (this.#disposed) return []
     const added = files.map((file): Attachment => ({
       id: this.#deps.newId(),
       name: file.name,
       bytes: file.size,
       preview: IMAGE_TYPES.includes(file.type) ? this.#deps.preview(file) : null,
       state: { kind: 'uploading', sent: 0 },
+      ...(file.from === undefined ? {} : { from: file.from }),
     }))
     this.#changed([...this.#items, ...added])
     added.forEach((item, at) => {
       const file = files[at]
       if (file !== undefined) void this.#upload(item.id, file)
     })
+    return added.map(({ id }) => id)
+  }
+
+  async attach(
+    file: PickedFile,
+  ): Promise<Readonly<{ id: string }> | Readonly<{ reason: string | null }>> {
+    const [id = ''] = this.add([file])
+    const end = await new Promise<AttachmentState | undefined>(resolve => {
+      let stop = (): void => undefined
+      const look = (): void => {
+        const state = this.#items.find(item => item.id === id)?.state
+        if (state?.kind === 'uploading' || state?.kind === 'preparing') return
+        stop()
+        resolve(state)
+      }
+      stop = this.subscribe(look)
+      look()
+    })
+    if (end?.kind === 'ready') return { id }
+    this.remove(id)
+    return { reason: end?.kind === 'failed' ? end.reason : null }
+  }
+
+  keep(id: string, isAttached: boolean): void {
+    const at = this.#items.findIndex(item => item.id === id)
+    const item = this.#items[at]
+    const aside = this.#aside.get(id)
+    if (!isAttached && item !== undefined) {
+      this.#aside.set(id, { item, at })
+      this.#changed(this.#items.toSpliced(at, 1))
+    } else if (isAttached && item === undefined && aside !== undefined) {
+      this.#aside.delete(id)
+      this.#changed(this.#items.toSpliced(aside.at, 0, aside.item))
+    }
   }
 
   remove(id: string): void {
@@ -147,8 +202,11 @@ export class AttachmentTray {
   dispose(): void {
     this.#disposed = true
     this.#files.clear()
-    for (const { preview } of this.#items) if (preview !== null) this.#deps.release(preview)
+    const all = [...this.#items, ...[...this.#aside.values()].map(({ item }) => item)]
+    for (const { preview } of all) if (preview !== null) this.#deps.release(preview)
     this.#items = []
+    this.#aside.clear()
+    for (const listener of this.#listeners) listener()
   }
 
   #held(id: string): boolean {

@@ -12,6 +12,11 @@ export function documentType(name: string): string | undefined {
   return DOCUMENT_EXTENSIONS.includes(extension) ? storedTypeOf(extension) : undefined
 }
 
+export function pictureType(name: string): string | undefined {
+  const type = kindOf(extensionOf(name))?.mediaType
+  return type?.startsWith('image/') === true ? type : undefined
+}
+
 /** The video type a file plays as: its own, or for a file kept with no type the one its name tells. */
 export function videoTypeOf(mediaType: string, name: string | undefined): string | null {
   if (mediaType.startsWith('video/')) return mediaType

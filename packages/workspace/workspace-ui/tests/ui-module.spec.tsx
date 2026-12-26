@@ -235,7 +235,8 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
     inject: ['shell'],
     apply: (ctx: typeof root) => side.declare(ctx.shell),
   })
-  await serveProtocol(root, workspaceProtocol, fakeFiles({ 'src/cart.ts': 'a' }).client)
+  const world = fakeFiles({ 'src/cart.ts': 'a' })
+  await serveProtocol(root, workspaceProtocol, world.client)
   const openers = new Map<string, MentionOpener>()
   const mentionOpen: MentionOpenSink = {
     put: (_shell, key, opener) => (openers.set(key, opener), () => undefined),
@@ -280,5 +281,21 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
   expect(await open()).toBe('gone')
   expect(turned).toHaveLength(2)
   expect(shown).toEqual(['cart.ts'])
+  const copy = (...path: string[]) =>
+    openers.get('workspace')!.copy({
+      tenant: TENANT,
+      session: 'ses_a',
+      mention: { identity: JSON.stringify(['workspace', workspace, instance, ...path]) },
+    })
+  for (const path of [[], ['src'], ['src/gone.ts'], ['src/cart.ts', 'v1']])
+    expect(await copy(...path)).toBeNull()
+  const long = 'x'.repeat(600 * 1024)
+  world.write('src/cart.ts', long)
+  const file = await copy('src/cart.ts')
+  expect(file?.name).toBe('cart.ts')
+  expect((await file!.read(3)).byteLength).toBe(3)
+  expect(new TextDecoder().decode(await file!.read())).toBe(long)
+  world.remove('src/cart.ts')
+  await expect(file!.read()).rejects.toThrow('它已经不在了')
   expect(shell.items('attached')).toHaveLength(1)
 })

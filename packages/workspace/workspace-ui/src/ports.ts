@@ -52,10 +52,18 @@ export type PointedThing = Readonly<{
   within: string
 }>
 
+type MentionGiven = Readonly<{
+  tenant: string
+  session: string
+  mention: Readonly<{ identity: string }>
+}>
 export interface MentionOpener {
-  open(
-    given: Readonly<{ tenant: string; session: string; mention: Readonly<{ identity: string }> }>,
-  ): Promise<'opened' | 'gone' | 'cannot'>
+  open(given: MentionGiven): Promise<'opened' | 'gone' | 'cannot'>
+  copy(given: MentionGiven): Promise<Readonly<{
+    name: string
+    bytes: number
+    read: (to?: number) => Promise<Uint8Array>
+  }> | null>
 }
 export type MentionOpenSink = Readonly<{
   put: (shell: ItemPutter, key: string, item: MentionOpener) => () => unknown

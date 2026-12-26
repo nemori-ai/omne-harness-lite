@@ -25,6 +25,8 @@ export function WordsField({ field, start, marks, ghost, attributes, ...hooks }:
         changed: (...told) => latest.current.changed(...told),
         composing: on => latest.current.composing(on),
         pressed: event => latest.current.pressed(event),
+        exchanged: now => latest.current.exchanged?.(now),
+        asked: (...asked) => latest.current.asked?.(...asked),
       },
       first.current,
     )

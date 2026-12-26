@@ -5,8 +5,15 @@ import {
   isolateHistory,
   standardKeymap,
 } from '@codemirror/commands'
-import { EditorState, Prec, Transaction, type Extension } from '@codemirror/state'
+import {
+  EditorState,
+  Prec,
+  Transaction,
+  type Extension,
+  type StateEffect,
+} from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
+import type { MenuPoint } from '@omne-harness/ui-kit'
 import {
   APART,
   changeBetween,
@@ -20,11 +27,13 @@ import {
   NO_WORDS,
   startOf,
   wordsOf,
+  type Chip,
   type Pointed,
   type Words,
 } from '../model/words.ts'
 import { carriedIn, carry } from './carried-words.ts'
 import { isPointedDrag } from './dropped-things.ts'
+import { exchanged, exchanging, stoodAt, type Exchanged } from './exchanged-chips.ts'
 import { carriedOver, chipsField, chipsUndone, putChips } from './pointed-chips.ts'
 import { dress, dressing, LOOK, type Dressing } from './words-dress.ts'
 
@@ -33,6 +42,8 @@ export type WordsHooks = Readonly<{
   composing: (on: boolean) => void
   /** Whether somebody took the key: then it writes nothing. Not asked while an input method composes. */
   pressed: (event: KeyboardEvent) => boolean
+  exchanged?: (now: Exchanged) => void
+  asked?: (chip: Chip, at: MenuPoint) => void
 }>
 
 export type WordsDress = Dressing & Readonly<{ attributes: Readonly<Record<string, string>> }>
@@ -55,6 +66,7 @@ export class WordsEditor {
     this.#extensions = [
       history(),
       chipsUndone,
+      exchanging,
       dressing,
       LOOK,
       EditorView.lineWrapping,
@@ -71,12 +83,16 @@ export class WordsEditor {
           each => each.isUserEvent('input.type') || each.isUserEvent('delete'),
         )
         if (docChanged || selectionSet || isPointed) this.#tell(isTyped)
+        for (const { effects } of transactions)
+          for (const effect of effects)
+            if (effect.is(exchanged)) this.#hooks.exchanged?.(effect.value)
       }),
       Prec.highest(EditorView.domEventHandlers(this.#onKeys())),
       EditorView.domEventHandlers(this.#onCarrying()),
       keymap.of([
         { key: 'Enter', run: insertNewline, shift: insertNewline },
         { key: 'Alt-Enter', run: insertNewline },
+        { key: 'Alt-ArrowDown', run: () => this.#askBeside() },
         ...historyKeymap,
         ...standardKeymap,
       ]),
@@ -107,6 +123,7 @@ export class WordsEditor {
     to: number,
     put: Words,
     caret: number | null = from + put.text.length,
+    ...told: readonly StateEffect<Exchanged>[]
   ): void {
     const { state } = this.#view
     const changes = state.changes({ from, to, insert: put.text })
@@ -114,7 +131,7 @@ export class WordsEditor {
     const chips = [...carriedOver(state.field(chipsField), changes), ...placed]
     this.#view.dispatch({
       changes,
-      effects: putChips.of(chips.toSorted((one, other) => one.from - other.from)),
+      effects: [putChips.of(chips.toSorted((one, other) => one.from - other.from)), ...told],
       ...(caret === null ? {} : { selection: { anchor: caret }, scrollIntoView: true }),
       annotations: isolateHistory.of('full'),
       userEvent: 'input.complete',
@@ -201,6 +218,37 @@ export class WordsEditor {
     return true
   }
 
+  leaveFor(id: string, { pointed, from: stood }: Chip): boolean {
+    const { text, chips } = this.read()
+    const [chip] = chips
+      .filter(({ pointed: { source, identity, shown } }) =>
+        [source, identity, shown].every(
+          (each, at) => each === [pointed.source, pointed.identity, pointed.shown][at],
+        ),
+      )
+      .toSorted((one, other) => Math.abs(one.from - stood) - Math.abs(other.from - stood))
+    if (chip === undefined) return false
+    const { from, to } = chip
+    const isApart = /^(?:|.*\s)$/su.test(text.slice(0, from)) && text[to] === ' '
+    this.replace(
+      from,
+      isApart ? to + 1 : to,
+      NO_WORDS,
+      null,
+      exchanged.of({ id, isAttached: true }),
+    )
+    return true
+  }
+
+  pointInstead(id: string, pointed: Pointed): boolean {
+    const { text, chips } = this.read()
+    if (chips.length + 1 >= MOST_POINTED) return false
+    const at = this.#view.state.field(stoodAt).get(id) ?? this.caret
+    const put = chipsBetween(text.slice(0, at), [toldApart(pointed, chips)], text.slice(at))
+    this.replace(at, at, put, at + put.text.length, exchanged.of({ id, isAttached: false }))
+    return true
+  }
+
   /** Other words altogether: nothing written before can be undone into them. */
   start(words: Words): void {
     this.#worn = ''
@@ -241,8 +289,28 @@ export class WordsEditor {
     this.#hooks.composing(false)
   }
 
+  #askBeside(): boolean {
+    const { head } = this.#view.state.selection.main
+    const chip = this.read().chips.find(({ from, to }) => to === head || from === head)
+    const at = this.#view.coordsAtPos(head)
+    if (chip === undefined) return false
+    this.#hooks.asked?.(chip, { x: at?.left ?? 0, y: at?.bottom ?? 0 })
+    return true
+  }
+
+  #askAt({ target, clientX: x, clientY: y }: MouseEvent): boolean {
+    const face = target instanceof Element ? target.closest('.omne-pointed') : null
+    if (face === null) return false
+    const from = this.#view.posAtDOM(face)
+    const chip = this.read().chips.find(each => each.from === from)
+    if (chip !== undefined) this.#hooks.asked?.(chip, { x, y })
+    return chip !== undefined
+  }
+
   #onKeys(): Handlers {
     return {
+      click: event => event.button === 0 && this.#askAt(event),
+      contextmenu: event => this.#askAt(event),
       keydown: event => {
         if (event.isComposing) return false
         this.#composed()

@@ -2,7 +2,7 @@ import type { Reader } from '@omne-harness/shell-contract'
 import type { MentionQuery, Unattached } from './mention-list.ts'
 import type { PlaceChanges, PlaceTarget } from './place-change.ts'
 import type { PlaceMemory } from './place-memory.ts'
-import type { MentionOpened } from '../points.ts'
+import type { FileCopy, MentionOpened } from '../points.ts'
 import type { SaidMention } from './said-mentions.ts'
 import type { PointingDesk } from './pointing-desk.ts'
 import type { Pointed } from './words.ts'
@@ -23,7 +23,7 @@ export type PointingPorts = Readonly<{
   /** Points at it, and tells the person when it could not be. */
   point: (things: readonly Pointed[]) => void
   open: OpenMention
-  /** What the source of what was said here is called; none where there is none. */
+  copy: (mention: SaidMention) => Promise<FileCopy | null>
   passages?: string | undefined
 }>
 
@@ -84,10 +84,10 @@ export const pointingPorts = (
   files: Reader<ChangedFiles>,
   desk: PointingDesk,
   tell: (why: string) => void,
-  open: OpenMention,
+  mentions: Pick<PointingPorts, 'open' | 'copy'>,
   passages?: string,
 ): PointingPorts => ({
-  open,
+  ...mentions,
   passages,
   desk,
   point: things => {

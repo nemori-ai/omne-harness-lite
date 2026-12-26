@@ -244,4 +244,24 @@ describe('在说过的话里按一下交付的文件', () => {
     expect(await pressed(held(), undefined, null)).toEqual(['cannot', []])
     expect((await pressed(held(), undefined, 'left'))[0]).toBe('cannot')
   })
+
+  it('要一份拷贝时给它存着的原件；不在了、认不得的没有', async () => {
+    const media = fakeMedia()
+    keep(media, 'text/plain', 'abcdef')
+    media.once('describe-media', held('report.txt'))
+    const opener = deliveredOpener(
+      media.client,
+      fileSources({ client: media.client }),
+      () => undefined,
+    )
+    const copy = (identity: string) =>
+      opener.copy({ tenant: TENANT_TEXT, mention: { identity, shown: '@周报.txt' } })
+    const file = await copy(referenceText(FILE))
+    expect([file?.name, file?.bytes]).toEqual(['report.txt', 6])
+    expect(new TextDecoder().decode(await file!.read(3))).toBe('abc')
+    expect(new TextDecoder().decode(await file!.read())).toBe('abcdef')
+    media.once('describe-media', () => ({ outcome: 'not-found', body: {} }))
+    expect(await copy(referenceText(FILE))).toBeNull()
+    expect(await copy('x')).toBeNull()
+  })
 })

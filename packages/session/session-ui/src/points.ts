@@ -116,13 +116,34 @@ export const sessionAgentSideForm: ClientGuestForm = {
 export const SESSION_MENTION_OPEN = 'session.mention-open'
 
 export type MentionOpened = 'opened' | 'gone' | 'cannot'
+type MentionGiven = Readonly<{ tenant: string; session: string; mention: SaidMention }>
+export type FileCopy = Readonly<{
+  name: string
+  bytes: number
+  read: (to?: number) => Promise<Uint8Array>
+}>
 export type MentionOpener = Readonly<{
-  open: (
-    given: Readonly<{ tenant: string; session: string; mention: SaidMention }>,
-  ) => Promise<MentionOpened>
+  open: (given: MentionGiven) => Promise<MentionOpened>
+  copy?: (given: MentionGiven) => Promise<FileCopy | null>
 }>
 
 const saidAs = (says: string) => ({ shape: { kind: 'text' }, says }) as const
+const MENTION_GIVEN = [
+  {
+    name: 'given',
+    shape: {
+      kind: 'object',
+      fields: {
+        tenant: saidAs('the tenant now shown'),
+        session: saidAs('the session the message is in'),
+        mention: {
+          shape: { kind: 'json' },
+          says: 'what was pointed at: source, identity, version, shown, at, lines',
+        },
+      },
+    },
+  },
+] as const
 
 export const sessionMentionOpen: FunctionPoint<MentionOpener> = defineFunctionPoint({
   name: SESSION_MENTION_OPEN,
@@ -144,22 +165,7 @@ export const sessionMentionOpen: FunctionPoint<MentionOpener> = defineFunctionPo
     open: {
       shape: {
         kind: 'function',
-        takes: [
-          {
-            name: 'given',
-            shape: {
-              kind: 'object',
-              fields: {
-                tenant: saidAs('the tenant now shown'),
-                session: saidAs('the session the message is in'),
-                mention: {
-                  shape: { kind: 'json' },
-                  says: 'what was pointed at: source, identity, version, shown, at, lines',
-                },
-              },
-            },
-          },
-        ],
+        takes: MENTION_GIVEN,
         gives: {
           kind: 'opaque',
           name: "a Promise of 'opened', 'gone' or 'cannot'",
@@ -167,6 +173,19 @@ export const sessionMentionOpen: FunctionPoint<MentionOpener> = defineFunctionPo
         },
       },
       says: 'opens it as it is now',
+    },
+    copy: {
+      optional: true,
+      shape: {
+        kind: 'function',
+        takes: MENTION_GIVEN,
+        gives: {
+          kind: 'opaque',
+          name: 'a Promise of { name, bytes, read }, or of null',
+          says: 'read(to?) answers a Uint8Array of what is in it now, and throws when that cannot be read; null for what is no one file',
+        },
+      },
+      says: 'what a file has in it now, so that the person can send a copy of it instead of pointing at it',
     },
   },
 })
@@ -176,9 +195,11 @@ export const sessionMentionOpenForm: ClientGuestForm = {
   example: sessionMentionOpen.contract.example,
   trial: sessionMentionOpen.contract.trial,
   form(given) {
-    const { open } = (given ?? {}) as Readonly<Record<string, unknown>>
+    const { open, copy } = (given ?? {}) as Readonly<Record<string, unknown>>
     if (typeof open !== 'function') throw new Error('An opener needs a function open.')
-    return { open }
+    if (copy !== undefined && typeof copy !== 'function')
+      throw new Error('What an opener copies with is a function.')
+    return { open, ...(copy === undefined ? {} : { copy }) }
   },
 }
 

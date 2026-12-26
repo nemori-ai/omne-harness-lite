@@ -1,7 +1,7 @@
 import type { ComposerHandles } from './composer-handles.ts'
 import { pointedOfThing } from './mention-list.ts'
 import type { SessionDriver } from './session-driver.ts'
-import { MOST_POINTED, type Pointed } from './words.ts'
+import { MOST_POINTED, pointedAnew, type Pointed } from './words.ts'
 
 type AttachDirectory = (session: string, directory: string) => Promise<boolean>
 type Give = () => readonly Pointed[]
@@ -11,8 +11,9 @@ export type SessionPointing = Readonly<{
   /** Puts them where the caret stands and gives the person the caret; or answers why not. */
   point: (things: readonly Pointed[]) => true | string
   can: () => true | string
-  /** What a file of this device is where the session works; null when it is in none of that, or that is not known. */
-  locate: (path: string) => Promise<Pointed | null>
+  /** What a file of this device, or what was pointed at, is where the session works; null when it is not known there. */
+  locate: (at: string | Pointed) => Promise<Pointed | null>
+  exchange: (attached: string, thing: Pointed) => true | string
   /** Has the session work in a directory of this device too; asks which way where others work there. */
   attach: (directory: string) => Promise<boolean>
   /** While the focus stands on something that can be pointed at; the answer takes it back. */
@@ -60,12 +61,20 @@ export class PointingDesk implements SessionPointing {
     return done
   }
 
-  readonly locate = async (path: string): Promise<Pointed | null> => {
+  readonly locate = async (at: string | Pointed): Promise<Pointed | null> => {
     const session = this.#session()
-    const answer = session === null ? null : await this.#driver()?.locateMention(session, { path })
-    return answer?.outcome === 'succeeded' && answer.body.thing !== null
-      ? pointedOfThing(answer.body.thing)
-      : null
+    const named =
+      typeof at === 'string' ? { path: at } : { source: at.source, identity: at.identity }
+    const answer = session === null ? null : await this.#driver()?.locateMention(session, named)
+    if (answer?.outcome !== 'succeeded' || answer.body.thing === null) return null
+    const now = pointedOfThing(answer.body.thing)
+    return typeof at === 'string' ? now : pointedAnew(at, now)
+  }
+
+  readonly exchange = (attached: string, thing: Pointed): true | string => {
+    const done = this.#handles.current()?.exchange(attached, thing) ?? NO_FIELD
+    if (done === true) void this.#versions([thing])
+    return done
   }
 
   readonly attach = async (directory: string): Promise<boolean> => {
