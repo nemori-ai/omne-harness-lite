@@ -175,6 +175,14 @@ describe('opening a file', () => {
     expect(told(await open())).toBe(title)
   })
 
+  it('waits for its window no longer than until it is stopped', async () => {
+    const { paper, desktop, open } = world(editor({ onFile: () => [] }), { fileMs: 1e9 })
+    const opening = open()
+    await expect.poll(() => paper.asked.some(each => each.startsWith('open '))).toBe(true)
+    await desktop.stop('mine', 's')
+    expect(told(await opening)).toBe('cut-off')
+  })
+
   it('lists the windows where more than one may be it', async () => {
     const [one, other] = [
       { id: '2', title: 'New', elements: [] },
