@@ -358,7 +358,7 @@ it.each(Object.keys(LEAVING).flatMap(what => WAYS_OUT.map(out => [what, out] as 
     expect(told).toEqual([])
     expect([input.isConnected, input.value]).toEqual([true, '写到一半'])
     if (out === 'disabled') expect(w.reports.at(-1)?.['plugins']).toEqual([])
-    else if (what !== 'a ref' && what !== 'a class')
+    else
       await waitFor(() =>
         expect(w.reports.flatMap(({ plugins }) => plugins)).toContainEqual(
           expect.objectContaining({
