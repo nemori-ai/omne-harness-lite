@@ -198,6 +198,11 @@ describe('two lines with the same source', () => {
       reason: 'markers-left',
       files: ['src/cart.ts'],
     })
+    await put(fee.directory, { 'src/cart.ts': linesWith([5, 'fee\n=======\ncoupon']) })
+    expect((await lines.finish('fee', 'half')).copies[0]?.finished).toMatchObject({
+      reason: 'markers-left',
+      files: ['src/cart.ts'],
+    })
     await put(fee.directory, { 'src/cart.ts': linesWith([5, 'fee and coupon']) })
     landed(await lines.land('fee', at))
     expect(await filesOf(root)).toMatchObject({
@@ -407,4 +412,14 @@ it('needs neither a record nor a landing that is over to land again', async () =
     'src/cart.ts': linesWith([2, 'fee'], [8, 'theirs']),
     'src/late.ts': 'late\n',
   })
+})
+
+it('takes a line of signs for what it is where it was there before, or nothing ever clashed', async () => {
+  const titled = 'Title\n=======\n'
+  await put(root, { 'notes.md': `${titled}theirs\n` })
+  await put(fee.directory, { 'notes.md': `${titled}fee\n`, 'other.md': titled })
+  expect(reworkOf(await lines.land('fee', at))).toMatchObject({ kind: 'clashing' })
+  await put(fee.directory, { 'notes.md': `${titled}both\n` })
+  landed(await lines.land('fee', at))
+  expect((await filesOf(root))['notes.md']).toBe(`${titled}both\n`)
 })

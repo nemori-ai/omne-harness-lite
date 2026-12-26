@@ -101,6 +101,44 @@ describe('a landing with a part in the source ends', () => {
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
     expect((await filesOf(root))['src/cart.ts']).toBe(withLine(2, 'fee'))
   })
+
+  it.each(['unavailable', 'gone'] as const)(
+    'although what it was to write is %s in the store of the checkpoints',
+    async kind => {
+      await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+      await lines.finish('fee', 'one')
+      const lost = here.landings({
+        copies: {
+          ...here.copies,
+          checkpointsOf: workspace => {
+            const all = here.copies.checkpointsOf(workspace)
+            const trouble = async (checkpoint = 'x') =>
+              kind === 'gone'
+                ? ({ kind, checkpoint: checkpoint as never } as const)
+                : ({ kind, reason: 'an object is missing' } as const)
+            const isWriting = async () => {
+              const read = await here.store.sourceAt(at.instance)
+              return read.kind === 'read' && read.value.work !== null
+            }
+            return {
+              ...all,
+              compare: async (from, to) =>
+                (await isWriting()) ? trouble(from) : all.compare(from, to),
+              hold: async (line, checkpoints) =>
+                (await isWriting()) ? trouble() : all.hold(line, checkpoints),
+            }
+          },
+        },
+      })
+      for (let times = 0; times < 20; times += 1) {
+        if ((await lost.step(at.instance)).kind === 'idle') break
+        here.clock.now += TERMS.awayMs
+      }
+      expect(await finishedOf('one')).toMatchObject({ end: { kind: 'stopped' } })
+      await expectOthersLand()
+      expect(await here.service.discard(ALICE, fee.copy)).toMatchObject({ kind: 'closed' })
+    },
+  )
 })
 
 describe('what comes with the source does not come for ever', () => {
