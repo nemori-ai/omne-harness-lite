@@ -1,4 +1,5 @@
-const SHARED = '.omne/workspace.json'
+const FILES = { shared: '.omne/workspace.json', local: '.omne.local/workspace.json' } as const
+type File = keyof typeof FILES
 
 type Known = Readonly<{
   title: string
@@ -9,6 +10,8 @@ type Known = Readonly<{
   isHere: boolean
 }>
 type Declaration = Readonly<{
+  act: 'follow' | 'withdraw' | 'not-here'
+  into: File
   path: string
   convention: string
   install: Readonly<{ plugin: string }> | null
@@ -31,12 +34,22 @@ export function fakeConventions(held: Map<string, unknown>) {
     const at = directory === '.' ? name : `${directory}/${name}`
     return [...held.keys()].some(path => path === at || path.startsWith(`${at}/`))
   }
-  const declared = (): Readonly<Record<string, string>> | null => {
-    const text = held.get(SHARED)
-    if (text === undefined) return {}
+  let refused: string | null = null
+  let most = Infinity
+  const aside: unknown[] = []
+  const writtenIn = (file: File): Readonly<Record<string, string | null>> => {
+    const { conventions = {} } = JSON.parse(String(held.get(FILES[file]) ?? '{}')) as Readonly<{
+      conventions?: Record<string, string | null>
+    }>
+    return conventions
+  }
+  const declared = () => {
     try {
-      const { conventions = {} } = JSON.parse(String(text)) as Readonly<{ conventions?: never }>
-      return conventions
+      const said = new Map<string, Readonly<{ convention: string | null; writtenIn: File }>>()
+      for (const file of ['shared', 'local'] as const)
+        for (const [path, convention] of Object.entries(writtenIn(file)))
+          said.set(path, { convention, writtenIn: file })
+      return said
     } catch {
       return null
     }
@@ -53,12 +66,13 @@ export function fakeConventions(held: Map<string, unknown>) {
     return { kind: 'not-installed', isThere: true, stocked }
   }
 
-  function declare({ path, convention, install }: Declaration) {
+  function declare({ act, into, path, convention, install }: Declaration) {
     const each = known.get(convention)
     if (install !== null && each !== undefined) known.set(convention, { ...each, isHere: true })
-    const conventions = { ...declared(), [path]: convention }
-    held.set(SHARED, JSON.stringify({ conventions }))
-    return { outcome: 'succeeded', body: { changed: true } }
+    const { [path]: _, ...others } = writtenIn(into)
+    const said = { follow: { [path]: convention }, withdraw: {}, 'not-here': { [path]: null } }
+    held.set(FILES[into], JSON.stringify({ conventions: { ...others, ...said[act] } }))
+    return { outcome: 'succeeded', body: { changed: true, aside: aside.splice(0) } }
   }
 
   return {
@@ -67,20 +81,29 @@ export function fakeConventions(held: Map<string, unknown>) {
     conflict: (convention: string, by: readonly string[]) => void conflicts.set(convention, by),
     /** The next declaration ends as this, and nothing is written. */
     endsAs: (...next: readonly unknown[]) => void ends.push(...next),
+    /** What another wrote is put away for the next declaration. */
+    putsAside: (what: string, id: string) => void aside.push({ what, id }),
+    refuses: (why: string) => void (refused = why),
+    tellsOf: (count: number) => void (most = count),
     operations: {
       'read-conventions': ({ lookedAt }: Readonly<{ lookedAt: readonly string[] }>) => {
         const said = declared()
-        const unreadable = { kind: 'unreadable', file: SHARED, reason: 'line 1' }
-        if (said === null)
-          return { outcome: 'succeeded', body: { declared: unreadable, proposed: [] } }
-        const directories = Object.entries(said).map(([path, convention]) => ({
-          path,
-          convention,
-          standing: standingOf(convention),
-        }))
+        const file = FILES.shared
+        if (said === null || refused !== null) {
+          const why =
+            refused === null
+              ? { kind: 'unreadable', file, reason: 'line 1' }
+              : { kind: 'file-refused', file, refused }
+          return { outcome: 'succeeded', body: { declared: why, proposed: [] } }
+        }
+        const directories = [...said].flatMap(([path, { convention, ...from }]) =>
+          convention === null
+            ? []
+            : [{ path, convention, ...from, standing: standingOf(convention) }],
+        )
         const proposed = lookedAt.flatMap(path =>
           [...known].flatMap(([convention, each]) =>
-            path in said || !hasIn(path, each.sign)
+            typeof said.get(path)?.convention === 'string' || !hasIn(path, each.sign)
               ? []
               : [
                   {
@@ -95,7 +118,14 @@ export function fakeConventions(held: Map<string, unknown>) {
         )
         return {
           outcome: 'succeeded',
-          body: { declared: { kind: 'read', directories }, proposed },
+          body: {
+            declared: {
+              kind: 'read',
+              directories: directories.slice(0, most),
+              total: directories.length,
+            },
+            proposed,
+          },
         }
       },
       'declare-convention': (asked: Declaration) => ends.shift() ?? declare(asked),
@@ -103,9 +133,9 @@ export function fakeConventions(held: Map<string, unknown>) {
         ends.shift() ?? {
           outcome: 'succeeded',
           body:
-            declared()?.[path] === convention
-              ? { kind: 'declared' }
-              : { kind: 'not-declared', isInstalled: null },
+            declared()?.get(path)?.convention === convention
+              ? { kind: 'declared', aside: [] }
+              : { kind: 'not-declared', isInstalled: null, aside: [] },
         },
     },
   }

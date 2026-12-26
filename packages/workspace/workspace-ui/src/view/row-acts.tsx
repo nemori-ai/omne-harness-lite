@@ -13,7 +13,7 @@ import {
   type MenuPoint,
 } from '@omne-harness/ui-kit'
 import { useRef, useState, type FocusEvent, type ReactNode } from 'react'
-import { turnedDownItems, type ConventionAt } from './convention-mark.tsx'
+import { conventionItems, type ConventionAt } from './convention-mark.tsx'
 import { nameOf, type FileRoot, type TreeRow } from '../model/file-tree.ts'
 import type { ActedEntry, ActKind, Asked, TreeActs } from '../model/tree-acts.ts'
 
@@ -108,12 +108,13 @@ export function MakeButton({
   )
 }
 
-export function TurnedDownMenu({
+export function ConventionMenu({
   convention,
   name,
   tabIndex,
 }: Readonly<{ convention: ConventionAt | null; name: string; tabIndex?: number }>) {
-  if (convention === null || convention.putAway.length === 0) return null
+  const items = conventionItems(convention, chosen => chosen)
+  if (items.length === 0) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -121,9 +122,7 @@ export function TurnedDownMenu({
           <MoreIcon aria-hidden="true" />
         </IconButton>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        {turnedDownItems(convention, chosen => chosen)}
-      </DropdownMenuContent>
+      <DropdownMenuContent align="end">{items}</DropdownMenuContent>
     </DropdownMenu>
   )
 }
@@ -175,7 +174,7 @@ function ActItems({
   const choose = (kind: ActKind) => begin(() => ask(kind, root, path, entry))
   return (
     <>
-      {turnedDownItems(convention, begin)}
+      {conventionItems(convention, begin)}
       {entry === null || entry.kind === 'directory' ? (
         <DropdownMenuItem onSelect={choose('make')}>新建目录</DropdownMenuItem>
       ) : null}
@@ -258,7 +257,7 @@ export function RowActs({
     >
       {entry === null ? (
         <>
-          <TurnedDownMenu convention={convention} name={root.name} tabIndex={tabIndex} />
+          <ConventionMenu convention={convention} name={root.name} tabIndex={tabIndex} />
           <MakeButton root={root} path={path} tabIndex={tabIndex} doing={doing} />
           {menuAt(() => undefined)}
         </>

@@ -7,6 +7,7 @@ import type { WatchedInstance } from './file-watch.ts'
 import type { WatchInstance } from './shared-watch.ts'
 
 type Side = 'heard' | 'recorded'
+export const MOVES_KNOWN = 1_000
 
 /** The same move is heard as it is made and found in the record, in either order: whichever comes first counts. */
 function firstOfTwo(): (move: Move, side: Side) => boolean {
@@ -14,7 +15,12 @@ function firstOfTwo(): (move: Move, side: Side) => boolean {
   return ({ from, to }, side) => {
     const key = JSON.stringify([from, to])
     const counts = seen.get(key) ?? { heard: 0, recorded: 0 }
+    seen.delete(key)
     seen.set(key, counts)
+    for (const oldest of seen.keys()) {
+      if (seen.size <= MOVES_KNOWN) break
+      seen.delete(oldest)
+    }
     counts[side] += 1
     return counts[side] > counts[side === 'heard' ? 'recorded' : 'heard']
   }

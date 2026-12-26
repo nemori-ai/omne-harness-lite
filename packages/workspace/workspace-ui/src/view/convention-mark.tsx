@@ -2,13 +2,14 @@ import {
   Button,
   CloseIcon,
   DropdownMenuItem,
+  DropdownMenuLabel,
   IconButton,
   InlineNotice,
   LoadingIndicator,
   type InlineNoticeProps,
 } from '@omne-harness/ui-kit'
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { titleOf, troubleWords, type Trouble } from '../model/convention-words.ts'
+import { titleOf, troubleWords, type Doing, type Trouble } from '../model/convention-words.ts'
 import type {
   ConventionHere,
   DirectoryConventions,
@@ -16,7 +17,9 @@ import type {
   Proposal,
   Wanted,
 } from '../model/directory-conventions.ts'
+import { ROOT } from '../model/file-identity.ts'
 import type { FileRoot } from '../model/file-tree.ts'
+import { KeptAsides } from './kept-aside.tsx'
 
 const CODE = 'code'
 
@@ -24,6 +27,7 @@ export type ConventionDoing = Readonly<{
   conventions: DirectoryConventions
   /** Opens a directory as its convention has it. */
   open: (root: FileRoot, here: ConventionHere) => void
+  readAside: (at: FileRoot['at'], id: string) => Promise<string | null>
 }>
 
 export const ConventionContext = createContext<ConventionDoing | null>(null)
@@ -33,6 +37,19 @@ const never = () => 0
 
 type Place = Readonly<{ root: FileRoot; path: string }>
 
+function declaredAbove(
+  directories: ReadonlyMap<string, ConventionHere>,
+  path: string,
+): ConventionHere | null {
+  let above = path
+  while (above !== ROOT) {
+    above = above.includes('/') ? above.slice(0, above.lastIndexOf('/')) : ROOT
+    const found = directories.get(above)
+    if (found !== undefined) return found.convention === CODE ? null : found
+  }
+  return null
+}
+
 /** What is known of one directory here, and what can be done about it; null where there is nothing. */
 export function useConvention(place: Place | null) {
   const doing = useContext(ConventionContext)
@@ -40,24 +57,33 @@ export function useConvention(place: Place | null) {
   useSyncExternalStore(told?.subscribe ?? nowhere, told?.count ?? never)
   useSyncExternalStore(turnedDown?.told.subscribe ?? nowhere, turnedDown?.told.count ?? never)
   if (doing === null || place === null) return null
-  const { conventions, open } = doing
+  const { conventions, open, readAside } = doing
   const { root, path } = place
   const { at } = root
   const read = conventions.of(at)
-  const here = read.directories.get(path) ?? null
+  const written = read.directories.get(path) ?? null
+  const here = written?.convention === CODE ? null : written
   const press = conventions.pressAt(at, path)
   const proposed = root.writable ? (read.proposed.get(path) ?? []) : []
   const isPut = (each: Proposal): boolean =>
     conventions.turnedDown.has({ at, path, convention: each.convention }) === false
+  const isIdle = press === null || press.kind === 'done'
   return {
-    here: here === null || here.convention === CODE ? null : here,
+    here,
+    above: written === null ? declaredAbove(read.directories, path) : null,
+    canUndo: here !== null && root.writable && isIdle,
     press,
-    offers: press === null ? proposed.filter(isPut) : [],
-    putAway: press === null ? proposed.filter(each => !isPut(each)) : [],
+    offers: isIdle ? proposed.filter(isPut) : [],
+    putAway: isIdle ? proposed.filter(each => !isPut(each)) : [],
     take: (wanted: Wanted) => void conventions.press(at, wanted),
     turnDown: ({ convention }: Proposal) => conventions.turnedDown.add({ at, path, convention }),
     askAgain: () => void conventions.askAgain(at, path),
-    again: ({ wanted }: Press, into: Press['into']) => void conventions.press(at, wanted, into),
+    undo: ({ convention, standing }: ConventionHere, doing: Doing) => {
+      const wanted = { path, convention, title: titleOf(convention, standing), from: null }
+      void conventions.press(at, wanted, doing)
+    },
+    again: ({ wanted }: Press, doing: Doing) => void conventions.press(at, wanted, doing),
+    readAside: (id: string) => readAside(at, id),
     dismiss: () => conventions.putAway(at, path),
     open: (declared: ConventionHere) => open(root, declared),
   }
@@ -146,11 +172,22 @@ const Going = ({ text }: Readonly<{ text: string }>) => (
   </Line>
 )
 
+function goingWords({ act, wanted: { from } }: Press): string {
+  if (act === 'withdraw') return '正在拿掉…'
+  return from === null ? '正在记下…' : `正在装上「${from.plugin}」并记下…`
+}
+
+const HERE_ONLY = {
+  follow: { label: '只记在这台机器上', doing: { act: 'follow', into: 'local' } },
+  withdraw: { label: '只在这台机器上不按', doing: { act: 'not-here', into: 'local' } },
+} as const satisfies Partial<Record<Doing['act'], Readonly<{ label: string; doing: Doing }>>>
+
 function Pressed({ press, convention }: Readonly<{ press: Press; convention: ConventionAt }>) {
-  const { from } = press.wanted
   switch (press.kind) {
+    case 'done':
+      return null
     case 'under-way':
-      return <Going text={from === null ? '正在记下…' : `正在装上「${from.plugin}」并记下…`} />
+      return <Going text={goingWords(press)} />
     case 'unsure':
       return press.isAsking ? (
         <Going text="还在确认…" />
@@ -162,10 +199,12 @@ function Pressed({ press, convention }: Readonly<{ press: Press; convention: Con
         />
       )
     case 'stopped': {
-      const { text, canGoLocal, into } = press
-      const action = canGoLocal
-        ? { label: '只记在这台机器上', onClick: () => convention.again(press, 'local') }
-        : { label: '再来一次', onClick: () => convention.again(press, into) }
+      const { text, canGoLocal, act, into } = press
+      const { label, doing } =
+        canGoLocal && act !== 'not-here'
+          ? HERE_ONLY[act]
+          : { label: '再来一次', doing: { act, into } }
+      const action = { label, onClick: () => convention.again(press, doing) }
       return <Said tone="caution" text={text} action={action} onDismiss={convention.dismiss} />
     }
   }
@@ -213,7 +252,16 @@ export function ConventionMark({
           }}
         />
       )}
-      {press !== null ? (
+      {press === null || press.aside.length === 0 ? null : (
+        <Line kind="long">
+          <KeptAsides
+            aside={press.aside}
+            read={convention.readAside}
+            {...(press.kind === 'done' && { onDismiss: convention.dismiss, dismissLabel: '收掉' })}
+          />
+        </Line>
+      )}
+      {press !== null && press.kind !== 'done' ? (
         <Pressed press={press} convention={convention} />
       ) : here !== null && here.standing.kind !== 'in-effect' && isExplained ? (
         <Explained here={here} standing={here.standing} convention={convention} />
@@ -225,13 +273,39 @@ export function ConventionMark({
   )
 }
 
-/** What was turned down stays to be had from the menu of the row. */
-export const turnedDownItems = (
+/** What can be made of a directory from its menu, or else why it can be made nothing of here. */
+export function conventionItems(
   convention: ConventionAt | null,
   begin: (chosen: () => void) => () => void,
-): ReactNode =>
-  convention?.putAway.map(offer => (
-    <DropdownMenuItem key={offer.convention} onSelect={begin(() => convention.take(offer))}>
-      {offer.offer}
+): readonly ReactNode[] {
+  if (convention === null) return []
+  const { here, above, canUndo, putAway } = convention
+  const item = (label: string, chosen: () => void) => (
+    <DropdownMenuItem key={label} onSelect={begin(chosen)}>
+      {label}
     </DropdownMenuItem>
-  ))
+  )
+  const undoing = (from: ConventionHere) => [
+    item(`不再按 ${titleOf(from.convention, from.standing)} 看`, () =>
+      convention.undo(from, { act: 'withdraw', into: from.writtenIn }),
+    ),
+    ...(from.writtenIn === 'shared'
+      ? [
+          item('只在这台机器上不按', () =>
+            convention.undo(from, { act: 'not-here', into: 'local' }),
+          ),
+        ]
+      : []),
+  ]
+  return [
+    ...putAway.map(offer => item(offer.offer, () => convention.take(offer))),
+    ...(here !== null && canUndo ? undoing(here) : []),
+    ...(above === null
+      ? []
+      : [
+          <DropdownMenuLabel key="above" className="workspace-file-above">
+            {`按「${titleOf(above.convention, above.standing)}」看，是写在${above.path === ROOT ? '整个工作区上' : ` ${above.path} 上`}的`}
+          </DropdownMenuLabel>,
+        ]),
+  ]
+}

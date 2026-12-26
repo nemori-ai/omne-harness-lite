@@ -126,7 +126,9 @@ function useSubject(
       canWrite,
       watch: listener => watchDirectory(kit, at, directory, listener),
       place: {
-        was: places.read(at, directory),
+        get was() {
+          return places.read(at, directory)
+        },
         keep: words => places.keep(at, directory, words),
       },
       showing: sight.show,

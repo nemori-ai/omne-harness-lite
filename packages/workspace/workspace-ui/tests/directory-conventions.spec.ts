@@ -19,7 +19,7 @@ const WANTED: Wanted = {
 }
 const PROPOSED = { ...WANTED, offer: '按知识库看' }
 const OFFERED: WorkspaceConventionsBody = {
-  declared: { kind: 'read', directories: [] },
+  declared: { kind: 'read', directories: [], total: 0 },
   proposed: [PROPOSED],
 }
 const DECLARED: WorkspaceConventionsBody = {
@@ -29,9 +29,11 @@ const DECLARED: WorkspaceConventionsBody = {
       {
         path: 'docs',
         convention: 'obsidian-vault',
+        writtenIn: 'shared',
         standing: { kind: 'in-effect', isThere: true, title: 'Obsidian 库' },
       },
     ],
+    total: 1,
   },
   proposed: [],
 }
@@ -102,6 +104,22 @@ describe('what the directories looked at follow', () => {
     expect(conventions.of(AT).proposed.size).toBe(0)
   })
 
+  it('of more directories than the service takes at once is read in turns, and none is left out', async () => {
+    const { conventions, reads } = world()
+    const looking = conventions.look(AT)
+    await reads({ ...OFFERED, proposed: [] })
+    const many = Array.from({ length: 450 }, (_, at) => `d${String(at)}`)
+    looking.at(many)
+    const asked: unknown[] = []
+    for (const path of ['d1', 'd201', 'd401']) {
+      const { lookedAt } = await reads({ ...OFFERED, proposed: [{ ...PROPOSED, path }] })
+      asked.push(...(lookedAt as string[]))
+      if (path !== 'd401') expect(conventions.of(AT).proposed.size).toBe(0)
+    }
+    expect(asked).toEqual(many)
+    expect([...conventions.of(AT).proposed.keys()]).toEqual(['d1', 'd201', 'd401'])
+  })
+
   it('stays as it was while it cannot be read, and is not asked of an older service', async () => {
     const { conventions, answer, looking: _ } = await offered()
     void conventions.readAgain(AT)
@@ -131,18 +149,21 @@ describe('a press', () => {
     const pressing = conventions.press(AT, WANTED)
     expect(conventions.pressAt(AT, 'docs')).toEqual({
       wanted: WANTED,
+      act: 'follow',
       into: 'shared',
+      aside: [],
       kind: 'under-way',
     })
     void conventions.press(AT, WANTED)
     const body = await answer('declare-convention', {
       outcome: 'succeeded',
-      body: { changed: true },
+      body: { changed: true, aside: [] },
     })
     expect(body).toEqual({
       ...AT,
       path: 'docs',
       operation: { id: expect.stringMatching(/^5000\./u), atMs: 5_000 },
+      act: 'follow',
       convention: 'obsidian-vault',
       into: 'shared',
       install: FROM,
@@ -197,10 +218,10 @@ describe('a press', () => {
   ])('that ends as %j says where it stopped', async (end, text, canGoLocal) => {
     const { conventions, answer, reads } = await offered()
     void conventions.press(AT, WANTED)
-    await answer('declare-convention', notCommitted(end))
+    await answer('declare-convention', notCommitted({ aside: [], ...end }))
     await reads(OFFERED)
     expect(conventions.pressAt(AT, 'docs')).toMatchObject({ kind: 'stopped', text, canGoLocal })
-    void conventions.press(AT, WANTED, 'local')
+    void conventions.press(AT, WANTED, { act: 'follow', into: 'local' })
     expect(await answer('declare-convention', { outcome: 'unavailable' })).toMatchObject({
       into: 'local',
     })
@@ -215,7 +236,7 @@ describe('a press', () => {
     await answer('declare-convention', notCommitted({ why: 'ahead', nowMs: 1_000 }))
     const again = await answer('declare-convention', {
       outcome: 'succeeded',
-      body: { changed: true },
+      body: { changed: true, aside: [] },
     })
     expect((again['operation'] as { atMs: number }).atMs).toBeLessThan(1_010)
   })
@@ -230,7 +251,7 @@ describe('a press', () => {
       await pass()
       const asked = await answer('query-declare-convention', {
         outcome: 'succeeded',
-        body: { kind: 'declared' },
+        body: { kind: 'declared', aside: [] },
       })
       expect(asked).toEqual(sent)
       await answer('read-conventions', { outcome: 'succeeded', body: DECLARED })
@@ -251,12 +272,47 @@ describe('a press', () => {
     void conventions.askAgain(AT, 'docs')
     await answer('query-declare-convention', {
       outcome: 'succeeded',
-      body: { kind: 'not-declared', isInstalled: true },
+      body: { kind: 'not-declared', isInstalled: true, aside: [] },
     })
     expect(conventions.pressAt(AT, 'docs')).toMatchObject({
       kind: 'stopped',
       text: '「obsidian-vault」装上了，还没有记下。再点一次。',
     })
+  })
+})
+
+describe('taking it back', () => {
+  const UNDO = { ...WANTED, from: null }
+  const HOW = { act: 'withdraw', into: 'shared' } as const
+
+  async function takenBack() {
+    const w = world()
+    w.conventions.look(AT)
+    await w.reads(DECLARED)
+    void w.conventions.press(AT, UNDO, HOW)
+    const body = await w.answer('declare-convention', {
+      outcome: 'succeeded',
+      body: { changed: true, aside: [] },
+    })
+    expect(body).toMatchObject({ ...HOW, install: null })
+    return w
+  }
+  const docs = { at: AT, path: 'docs', convention: 'obsidian-vault' }
+
+  it('counts as turned down only where the directory still looks like it', async () => {
+    const like = await takenBack()
+    await like.reads(OFFERED)
+    expect(like.turnedDown.has(docs)).toBe(true)
+    const unlike = await takenBack()
+    await unlike.reads({ ...OFFERED, proposed: [] })
+    expect(unlike.turnedDown.has(docs)).toBe(false)
+  })
+
+  it('counts as turned down while it cannot be read what it looks like, and claims nothing of the files', async () => {
+    const w = await takenBack()
+    await w.answer('read-conventions', { outcome: 'unavailable' })
+    expect(w.turnedDown.has(docs)).toBe(true)
+    expect(w.conventions.pressAt(AT, 'docs')).toBeNull()
   })
 })
 

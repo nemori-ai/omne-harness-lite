@@ -9,6 +9,7 @@ import { pageStand, saying } from './in-page.ts'
 
 const NAME = 'recipe-box'
 const SHARED = '.omne/workspace.json'
+const LOCAL = '.omne.local/workspace.json'
 const FILES = {
   'docs/.recipe-box/box.json': '{}',
   'docs/番茄汤.md': '番茄四个，煮二十分钟。',
@@ -114,5 +115,36 @@ test('一个目录像某种约定：点一次就装上、记下、换成它的�
     })
     await expect(shown).toContainText('小葱一把')
     expect(await page.evaluate('globalThis.stillHere')).toBe('yes')
+  })
+
+  await test.step('反悔：只在这台机器上不按，共享的不动；再按它看，再整个拿掉，不立刻又来提', async () => {
+    const said = readFileSync(join(shop, SHARED), 'utf8')
+    const menu = async (item: string) => {
+      await tab(page, '文件').click()
+      await docs.hover()
+      await docs.getByRole('button', { name: 'docs 能做的操作' }).click()
+      await page.getByRole('menuitem', { name: item, exact: true }).click()
+      await expect(page.getByRole('menu')).toHaveCount(0)
+      await expect(docs).not.toContainText('正在')
+    }
+    await menu('只在这台机器上不按')
+    await expect(title).toHaveCount(0)
+    await expect(docs).not.toContainText('像一个')
+    expect(readFileSync(join(shop, SHARED), 'utf8')).toBe(said)
+    const local = readFileSync(join(shop, LOCAL), 'utf8')
+    expect(JSON.parse(local)).toEqual({ conventions: { docs: null } })
+    await tab(page, '预览').click()
+    await expect(shown).toContainText('这里不再声明是「菜谱」，按普通目录看。')
+    await menu('按菜谱看')
+    await expect(title).toBeVisible()
+    expect(readFileSync(join(shop, SHARED), 'utf8')).toBe(said)
+    await menu('不再按 菜谱 看')
+    await expect(title).toHaveCount(0)
+    await expect(docs).not.toContainText('像一个')
+    expect(readFileSync(join(shop, SHARED), 'utf8')).toBe(
+      said.replace('\n    "docs": "recipe-box"', ''),
+    )
+    const read = await clients.assets['describe-asset']({ tenant, category: 'plugin', name: NAME })
+    expect(read.outcome).toBe('succeeded')
   })
 })

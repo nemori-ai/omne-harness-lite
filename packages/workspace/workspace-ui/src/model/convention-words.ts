@@ -1,17 +1,30 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type {
   WorkspaceConventionHereBody,
+  WorkspaceConventionsBody,
   WorkspaceProtocol,
 } from '@omne-harness/workspace-protocol'
-import { noRoomWords, NO_WRITING, writeRefusal } from './words.ts'
+import { noRoomWords, NO_WRITING, reasonWords, writeRefusal } from './words.ts'
 
+type Declaration = Parameters<ClientOf<WorkspaceProtocol>['declare-convention']>[0]
+/** What a press does, and to which of the two files. */
+export type Doing = Readonly<Pick<Declaration, 'act' | 'into'>>
 type Declared = Awaited<ReturnType<ClientOf<WorkspaceProtocol>['declare-convention']>>
 type NotCommitted = Extract<Declared, { outcome: 'not-committed' }>['body']
 type NotInstalled = Extract<NotCommitted, { why: 'not-installed' }>
 export type Because = Extract<NotCommitted, { why: 'not-declared' }>['because']
 type Plugin = Readonly<{ plugin: string }> | null
 
-export type DeclaredWhere = 'shared' | 'local'
+const FILE_OF = {
+  shared: '.omne/workspace.json',
+  local: '.omne.local/workspace.json',
+} as const satisfies Record<Doing['into'], string>
+
+export const NOT_DONE = {
+  follow: '没有记下',
+  withdraw: '没有拿掉',
+  'not-here': '没有记下',
+} as const satisfies Record<Doing['act'], string>
 
 const NOT_INSTALLED: Readonly<Record<NotInstalled['reason'], (plugin: string) => string>> = {
   disabled: plugin => `「${plugin}」停用着。去资产里启用它，再点一次。`,
@@ -35,13 +48,22 @@ const REFUSED: Readonly<Partial<Record<string, string>>> = {
 }
 
 /** `installed`: the plugin that was installed for it, and stays. */
-export function notDeclaredWords(because: Because, installed: Plugin): string {
-  const kept = installed === null ? '没有记下' : `「${installed.plugin}」装上了，但没有记下`
+export function notDeclaredWords(
+  because: Because,
+  installed: Plugin,
+  { act, into }: Doing,
+): string {
+  const left = NOT_DONE[act]
+  const kept = installed === null ? left : `「${installed.plugin}」装上了，但${left}`
   switch (because.kind) {
     case 'conflict':
-      return `${kept}：别的程序正在改 .omne/workspace.json，再点一次。`
+      return `${kept}：别的程序正在改 ${FILE_OF[into]}，再点一次。`
     case 'unreadable':
       return `${kept}：${because.file} 读不懂，没有动它。先把它改对，再点一次。`
+    case 'file-refused':
+      return `${kept}：${because.file} 没有读，${reasonWords(because.refused)}。`
+    case 'not-editable':
+      return `${kept}：${because.file} 的排法这里改不了，没有动它。可以打开它自己改。`
     case 'overridden':
       return `${kept}：这台机器上的 .omne.local/workspace.json 另有一句，它说了算。`
     case 'refused':
@@ -62,8 +84,15 @@ const OF_THE_FILE: ReadonlySet<string> = new Set([
 ])
 
 /** Whether it could be written for this machine alone, when it could not be for all. */
-export const canGoLocal = (because: Because): boolean =>
-  because.kind === 'overridden' || (because.kind === 'refused' && OF_THE_FILE.has(because.reason))
+export const canGoLocal = (because: Because, { into }: Doing): boolean =>
+  into === 'shared' &&
+  (because.kind === 'overridden' ||
+    because.kind === 'not-editable' ||
+    (because.kind === 'refused' && OF_THE_FILE.has(because.reason)))
+
+/** It was taken out of one file, and the other says the same. */
+export const stillFollowsWords = (title: string, into: Doing['into']): string =>
+  `拿掉了一条。${FILE_OF[into]} 里也写着，所以还按「${title}」看。`
 
 type Standing = WorkspaceConventionHereBody['standing']
 export type Trouble = Exclude<Standing, { kind: 'in-effect' }>
@@ -102,5 +131,10 @@ export function titleOf(convention: string, standing: Standing): string {
   return (standing.kind === 'not-installed' ? standing.stocked?.title : undefined) ?? convention
 }
 
-export const unreadableWords = ({ file }: Readonly<{ file: string }>): string =>
-  `${file} 读不懂，所有目录都照普通样子显示。`
+export const tooManyWords = (untold: number): string =>
+  `声明了太多目录，还有 ${String(untold)} 个没有看，照普通样子显示。`
+
+export type UnreadableFile = Exclude<WorkspaceConventionsBody['declared'], { kind: 'read' }>
+
+export const unreadableWords = (read: UnreadableFile): string =>
+  `${read.file} ${read.kind === 'unreadable' ? '读不懂' : `没有读，${reasonWords(read.refused)}`}，所有目录都照普通样子显示。`

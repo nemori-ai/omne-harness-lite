@@ -284,6 +284,37 @@
   .workspace-file-line[data-line='long'] > .workspace-file-words {
     flex: 1 1 0;
   }
+  .workspace-file-line[data-line='long']:has(> .workspace-file-kept, > [role='status']) {
+    flex-wrap: wrap;
+  }
+  .workspace-file-kept {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: flex-start;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    cursor: auto;
+  }
+  .workspace-file-kept > pre {
+    flex: 1 1 0;
+    max-height: calc(8lh);
+    margin: 0;
+    padding: var(--spacing) var(--omne-space-inline);
+    border-radius: var(--omne-radius-chip);
+    overflow: auto;
+    color: var(--omne-code-ink);
+    background: var(--omne-surface-panel);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: var(--omne-leading-wrapped);
+  }
+  .workspace-file-above {
+    max-width: calc(var(--omne-control-height) * 8);
+    overflow-wrap: anywhere;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+  }
   .workspace-file:has(> .workspace-file-line) > .workspace-file-name {
     flex: 0 1 auto;
   }

@@ -247,10 +247,25 @@ it('where the person was is handed back when it is opened again on this device',
   expect(first.drawn.subject!.place.was).toBeNull()
   expect(first.drawn.subject!.place.keep('流程/退货.md')).toBe(true)
   expect(first.drawn.subject!.place.keep('x'.repeat(5_000))).toBe(false)
+  expect(first.drawn.subject!.place.was).toBe('流程/退货.md')
   cleanup()
   const again = drawing()
   await opened([again.render], { store })
   expect(again.drawn.subject!.place.was).toBe('流程/退货.md')
+})
+
+it('drawn anew in the same tab it is where the person was last, not where they were when the tab was opened', async () => {
+  const store = {}
+  const { drawn, render: draw } = drawing()
+  const { fake, again } = await opened([draw], { store })
+  const { place } = drawn.subject!
+  expect(place.was).toBeNull()
+  place.keep('流程/退货.md')
+  fake.conventions.know(NAME, VAULT)
+  await again()
+  fake.conventions.know(NAME, { ...VAULT, isHere: true })
+  await again()
+  expect(drawn.subject!.place.was).toBe('流程/退货.md')
 })
 
 it('says why nothing can be written where the session only reads, and keeps on when the workspace is taken away', async () => {

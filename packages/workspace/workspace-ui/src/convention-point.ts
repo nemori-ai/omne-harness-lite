@@ -61,7 +61,7 @@ export type ConventionShowing = Readonly<{
   chosen?: Readonly<{ text: string; lines: Readonly<{ from: number; to: number }> }>
 }>
 
-/** What a drawing of a directory by its convention is given. It is one object until the directory, or whether it can be written, is another. `keep` answers false for more than 4 KB. */
+/** What a drawing of a directory by its convention is given. It is one object until the directory, or whether it can be written, is another. `keep` answers false for more than 4 KB; `was` is what was kept last, whenever it is read. */
 export type ConventionViewSubject = Readonly<{
   convention: string
   title: string
@@ -86,7 +86,7 @@ export const conventionView: RenderPoint<ConventionViewSubject> = defineRenderPo
     'How a directory that follows a convention is drawn, in one tab beside a session. Without a drawing it is shown as the files it holds.',
   keysFrom: CONVENTIONS_POINT,
   subject:
-    'convention, title, workspace and directory: what is shown; files: list(directory, after), read(path, { from, to }), find({ by, wanted, after }), write(path, content, over), makeDirectory(path), move(path, entry, to), remove(path, entry), every path below the directory; a read answers { kind: "read", value }, { kind: "gone" } or { kind: "not-read", reason }; canWrite: true, or why not; watch({ changed(paths), moved(from, to) }), which answers how to stop; place: { was, keep(words) }; showing({ path, version, chosen: { text, lines } }), what the person has in front of them; open(path): a tab of its own',
+    'convention, title, workspace and directory: what is shown; files: list(directory, after), read(path, { from, to }), find({ by, wanted, after }), write(path, content, over), makeDirectory(path), move(path, entry, to), remove(path, entry), every path below the directory; a read answers { kind: "read", value }, { kind: "gone" } or { kind: "not-read", reason }; canWrite: true, or why not; watch({ changed(paths), moved(from, to) }), which answers how to stop; place: { was, keep(words) }, was being what was kept last, read anew each time; showing({ path, version, chosen: { text, lines } }), what the person has in front of them; open(path): a tab of its own',
   example: [
     '{"point":"workspace.convention-view","key":"recipe-box","module":"recipes.js","export":"recipes"}',
     'recipes.js:',

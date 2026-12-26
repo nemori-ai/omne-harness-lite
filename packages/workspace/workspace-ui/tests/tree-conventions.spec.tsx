@@ -25,6 +25,7 @@ const ROOT_VAULT = { '.obsidian/app.json': '{}', 'a.md': '# a' }
 const OFFER = '像一个 Obsidian 库'
 const INSTALLS = '会先装上「obsidian-vault」'
 const FILE = '.omne/workspace.json'
+const LOCAL = '.omne.local/workspace.json'
 
 type Beside = Parameters<typeof filesBeside>[1]
 async function beside(
@@ -45,6 +46,12 @@ async function beside(
   })
   return { ...world, opened }
 }
+const menu = async (name: string) => {
+  fireEvent.pointerDown(screen.getByRole('button', { name }), { button: 0, ctrlKey: false })
+  await idle()
+}
+const items = () => screen.queryAllByRole('menuitem').map(({ textContent }) => textContent)
+const choose = (name: string) => press(screen.getByRole('menuitem', { name }))
 const row = (name: string) => screen.getByRole('treeitem', { name })
 const press = async (element: HTMLElement) => {
   fireEvent.click(element)
@@ -178,10 +185,6 @@ describe('turned down', () => {
     }
     return { keeper, kept }
   }
-  const menu = async (name: string) => {
-    fireEvent.pointerDown(screen.getByRole('button', { name }), { button: 0, ctrlKey: false })
-    await idle()
-  }
 
   it('it goes into the menu of the row, is not asked again on this account, and can be taken from there', async () => {
     const { keeper } = account()
@@ -259,4 +262,161 @@ describe('a directory that is declared', () => {
     expect(screen.getByText('.omne/workspace.json 读不懂，所有目录都照普通样子显示。')).toBeTruthy()
     expect(row('docs').textContent).toBe('docs')
   })
+})
+
+describe('what is written down can be taken back', () => {
+  const DOCS = { ...FILES, 'docs/日常/今天.md': '今天', [FILE]: declared() }
+  const UNDO = '不再按 Obsidian 库 看'
+  const HERE_ONLY = '只在这台机器上不按'
+
+  it('takes the entry out of the shared file, leaves the plugin, and does not offer it at once again', async () => {
+    const world = await beside(DOCS, { isHere: true })
+    await press(row('docs'))
+    await menu('docs 能做的操作')
+    expect(items().slice(0, 2)).toEqual([UNDO, HERE_ONLY])
+    await choose(UNDO)
+    expect(world.fake.held(FILE)).toBe('{"conventions":{}}')
+    expect(world.fake.held(LOCAL)).toBeUndefined()
+    expect(row('docs').textContent).toBe('docs')
+    await menu('docs 能做的操作')
+    expect(items()[0]).toBe('按知识库看')
+    await choose('按知识库看')
+    expect(button('Obsidian 库')).toBeTruthy()
+    expect(world.fake.held(FILE)).toBe(declared())
+  })
+
+  it('on this machine only it says so in the local file, and the shared one stays', async () => {
+    const world = await beside(DOCS, { isHere: true })
+    await menu('docs 能做的操作')
+    await choose(HERE_ONLY)
+    expect(world.fake.held(FILE)).toBe(declared())
+    expect(world.fake.held(LOCAL)).toBe('{"conventions":{"docs":null}}')
+    expect(row('docs').textContent).toBe('docs')
+  })
+
+  it('that is written on this machine has the one way back, and says when the shared file says the same', async () => {
+    const world = await beside({ ...DOCS, [LOCAL]: declared() }, { isHere: true })
+    await menu('docs 能做的操作')
+    expect(items()).not.toContain(HERE_ONLY)
+    await choose(UNDO)
+    expect(world.fake.held(LOCAL)).toBe('{"conventions":{}}')
+    expect(said('docs')).toBe(
+      '拿掉了一条。.omne/workspace.json 里也写着，所以还按「Obsidian 库」看。',
+    )
+    await press(button(HERE_ONLY)!)
+    expect(world.fake.held(LOCAL)).toBe('{"conventions":{"docs":null}}')
+    expect(row('docs').textContent).toBe('docs')
+  })
+
+  it('of the workspace itself it is in the menu on its line', async () => {
+    const world = await beside({ ...ROOT_VAULT, [FILE]: declared('.') }, { isHere: true })
+    await menu('「shop」还能怎么看')
+    expect(items()).toEqual([UNDO, HERE_ONLY])
+    await choose(UNDO)
+    expect(world.fake.held(FILE)).toBe('{"conventions":{}}')
+  })
+
+  it('that is written further up says where, and has neither', async () => {
+    await beside(DOCS, { isHere: true })
+    await press(row('docs'))
+    await menu('日常 能做的操作')
+    expect(screen.getByText('按「Obsidian 库」看，是写在 docs 上的')).toBeTruthy()
+    expect(items()).toEqual(['新建目录', '改名', '移动到…', '删除'])
+  })
+
+  it('has neither where the session can only read, nor where it is only code', async () => {
+    await beside(DOCS, { isHere: true, places: [place({ writable: false })] })
+    fireEvent.contextMenu(row('docs'))
+    await idle()
+    expect(items()).not.toContain(UNDO)
+    cleanup()
+    const code = JSON.stringify({ conventions: { docs: 'code' } })
+    await beside({ ...DOCS, [FILE]: code }, { isHere: true })
+    await menu('docs 能做的操作')
+    expect(items()).toEqual(['新建目录', '改名', '移动到…', '删除'])
+  })
+
+  it('that stopped says that it was not taken out, and can be left out on this machine', async () => {
+    const world = await beside(DOCS, { isHere: true })
+    world.fake.conventions.endsAs({
+      outcome: 'not-committed',
+      body: {
+        why: 'not-declared',
+        isInstalled: false,
+        because: { kind: 'refused', reason: 'no-access' },
+        aside: [],
+      },
+    })
+    await menu('docs 能做的操作')
+    await choose(UNDO)
+    expect(said('docs')).toBe('没有拿掉：没有写这个工作区的权限。')
+    await press(button(HERE_ONLY)!)
+    expect(world.fake.held(LOCAL)).toBe('{"conventions":{"docs":null}}')
+  })
+})
+
+describe('what others wrote at the same moment', () => {
+  it('is told of on the row, can be read there, and goes once it is put away', async () => {
+    const world = await beside()
+    await press(row('docs'))
+    world.fake.writing.keep('kept-1', '{ "theirs": true }')
+    world.fake.conventions.putsAside('overwritten', 'kept-1')
+    await press(button('按知识库看')!)
+    expect(button('Obsidian 库')).toBeTruthy()
+    expect(said('docs')).toBe('同一时刻别人也改了这份设置，他那一份没有丢。')
+    await press(button('看被盖掉的那一份')!)
+    expect(screen.getByRole('group', { name: '被盖掉的那一份' }).textContent).toContain(
+      '{ "theirs": true }',
+    )
+    const asks = asksOf(world, 'read-overwritten').length
+    world.fake.tell()
+    await idle()
+    expect(asksOf(world, 'read-overwritten')).toHaveLength(asks)
+    await press(button('收掉')!)
+    expect(row('docs').textContent).toBe('docsObsidian 库')
+  })
+
+  it('is told of also when nothing was written, and says when it cannot be read now', async () => {
+    const world = await beside()
+    await press(row('docs'))
+    world.fake.conventions.endsAs({
+      outcome: 'not-committed',
+      body: {
+        why: 'not-declared',
+        isInstalled: false,
+        because: { kind: 'conflict' },
+        aside: [
+          { what: 'overwritten', id: 'gone-1' },
+          { what: 'leftover', id: 'gone-2' },
+        ],
+      },
+    })
+    await press(button('按知识库看')!)
+    expect(screen.getByText(/^没有记下：别的程序正在改/u)).toBeTruthy()
+    await press(button('看这 2 份')!)
+    expect(screen.getAllByText('现在读不到那一份。')).toHaveLength(2)
+  })
+})
+
+it.each([
+  ['is-link', '这是一个链接，这里不跟进去'],
+  ['shared', '它还有别的名字（硬链接），那个名字可能在工作区外面，这里不读'],
+  ['no-access', '服务没有读它的权限'],
+])('a file that is not read for %s is said to be just that', async (refused, words) => {
+  const world = await beside()
+  world.fake.conventions.refuses(refused)
+  world.fake.tell()
+  await idle()
+  expect(
+    screen.getByText(`.omne/workspace.json 没有读，${words}，所有目录都照普通样子显示。`),
+  ).toBeTruthy()
+})
+
+it('says how many of the declared directories were not looked at', async () => {
+  const both = JSON.stringify({ conventions: { docs: NAME, src: NAME } })
+  const world = await beside({ ...FILES, [FILE]: both }, { isHere: true })
+  world.fake.conventions.tellsOf(1)
+  world.fake.tell()
+  await idle()
+  expect(screen.getByText('声明了太多目录，还有 1 个没有看，照普通样子显示。')).toBeTruthy()
 })

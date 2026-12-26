@@ -43,7 +43,7 @@ import {
 } from '../model/file-tree.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
-import { ConventionMark, turnedDownItems, useConvention } from './convention-mark.tsx'
+import { ConventionMark, conventionItems, useConvention } from './convention-mark.tsx'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
 import {
   actedOf,
@@ -178,7 +178,7 @@ function useRememberedTop(tree: FileTree, memory: TreeMemory) {
   return { remembered, remember }
 }
 
-const isOnRow = (): boolean => document.activeElement?.closest('button, input') == null
+const isOnRow = (): boolean => document.activeElement?.closest('button, input, pre') == null
 
 /** What stands within a row has keys of its own: the tree takes only those pressed on a row. */
 const keysOnRows: FeatureImplementation<TreeRow> = {
@@ -457,7 +457,7 @@ function Row({
   const field = asked !== null && isAsked(row, asked) ? asked : null
   const first: AskedAt['first'] = begin => (
     <>
-      {turnedDownItems(convention, begin)}
+      {conventionItems(convention, begin)}
       {pointed === null ? null : (
         <DropdownMenuItem onSelect={begin(pointed.point)}>指给 agent</DropdownMenuItem>
       )}

@@ -1,3 +1,4 @@
+import { contentOf } from '@omne-harness/file-view-contract'
 import {
   Button,
   DirectorySearch,
@@ -17,13 +18,14 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { isIn, movedTo, type Move } from '../model/change-names.ts'
-import { unreadableWords } from '../model/convention-words.ts'
+import { tooManyWords, unreadableWords } from '../model/convention-words.ts'
 import type { ConventionHere, DirectoryConventions } from '../model/directory-conventions.ts'
 import type { DirectoryOpener } from '../model/open-directory.ts'
 import type { DraftKeeping } from '../model/draft-keeping.ts'
 import { directoryOf, ROOT } from '../model/file-identity.ts'
 import type { DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
+import { readAside } from '../model/file-saving.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
 import type { FileTrails } from '../model/file-trails.ts'
@@ -43,7 +45,7 @@ import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-
 import { FileTreeView, type OpenedAt, type Revealed } from './file-tree-view.tsx'
 import { MovePanel } from './move-panel.tsx'
 import { ConventionContext, ConventionMark, useConvention } from './convention-mark.tsx'
-import { MakeButton, SAID_ID, TurnedDownMenu, type RowDoing } from './row-acts.tsx'
+import { MakeButton, SAID_ID, ConventionMenu, type RowDoing } from './row-acts.tsx'
 import { StaleNotice } from './stale-notice.tsx'
 import { useSeen } from './use-seen.ts'
 
@@ -210,7 +212,7 @@ function WorkspaceLine({
       <span className="workspace-file-aside">{said.join(' · ')}</span>
       {convention === null ? null : <ConventionMark convention={convention} />}
       <span className="workspace-files-of-acts">
-        <TurnedDownMenu convention={convention} name={name} />
+        <ConventionMenu convention={convention} name={name} />
         {!several && doing.acts.isOffered(only) ? (
           <MakeButton root={only} path={only.path} doing={doing} />
         ) : null}
@@ -244,14 +246,15 @@ function Unreadable({
 }: Readonly<{ conventions: DirectoryConventions; roots: readonly FileRoot[] }>) {
   useSyncExternalStore(conventions.told.subscribe, conventions.told.count)
   return roots.flatMap(({ key, at, name }) => {
-    const { unreadable } = conventions.of(at)
-    return unreadable === null
-      ? []
-      : [
-          <InlineNotice key={key} tone="caution" detail={unreadable.reason}>
-            <p>{`${roots.length > 1 ? `${name} 的 ` : ''}${unreadableWords(unreadable)}`}</p>
-          </InlineNotice>,
-        ]
+    const { unreadable, untold } = conventions.of(at)
+    if (unreadable === null && untold === 0) return []
+    const words = unreadable === null ? tooManyWords(untold) : unreadableWords(unreadable)
+    const detail = unreadable?.kind === 'unreadable' ? { detail: unreadable.reason } : {}
+    return [
+      <InlineNotice key={key} tone="caution" {...detail}>
+        <p>{`${roots.length > 1 ? `${name} 的 ` : ''}${words}`}</p>
+      </InlineNotice>,
+    ]
   })
 }
 
@@ -367,8 +370,13 @@ function Files({
       conventions,
       open: (root: FileRoot, here: ConventionHere) =>
         void openDirectory(root, here, roots.length > 1),
+      async readAside(at: WatchedInstance, id: string) {
+        const read = await readAside(reads, at, id)
+        const content = read.kind === 'read' ? contentOf(read.bytes) : null
+        return typeof content === 'string' ? content : null
+      },
     }),
-    [conventions, openDirectory, roots],
+    [conventions, openDirectory, reads, roots],
   )
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
   const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
