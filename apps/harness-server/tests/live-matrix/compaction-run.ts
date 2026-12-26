@@ -1,8 +1,9 @@
 // The real journey of compaction on the compiled release: real requests through the gateway, so it costs money
 // and never runs in the ordinary test layers. Run from apps/harness-server after a build:
 //   OPENROUTER_API_KEY=<key> pnpm run live-compaction --budget-usd <dollars> --out <directory>
-// It exits 0 when the session reached the compactions asked for with no summary call and went on after a handoff,
-// 1 when it did not reach one of them or stopped at the budget, 2 when it could not run.
+// It exits 0 when the session reached the compactions and the handoffs asked for with no summary call and every turn
+// was answered right, 1 when it did not or stopped at the budget, 2 when it could not run.
+// The release hands a session on after 2000 steps of the model: `--handoff-steps` brings that within reach.
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -35,7 +36,7 @@ const passed = <T extends Readonly<{ outcome: string }>>(
 ): Promise<T> => until(label, ask, answer => !PASSING.has(answer.outcome), PASSING_BOUND_MS)
 
 export const COMPACTION_USAGE =
-  'usage: OPENROUTER_API_KEY=<key> pnpm run live-compaction --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--compactions <count>] [--turns <count>]'
+  'usage: OPENROUTER_API_KEY=<key> pnpm run live-compaction --budget-usd <dollars> --out <directory> [--model <route>] [--trigger-percent <1-100>] [--compactions <count>] [--handoff-steps <count>] [--handoffs <count>] [--turns <count>]'
 
 type Options = Readonly<{
   budgetUsd: number
@@ -43,6 +44,8 @@ type Options = Readonly<{
   model: string
   triggerPercent: string
   compactions: number
+  handoffSteps: number | undefined
+  handoffs: number
   turns: number
 }>
 
@@ -53,6 +56,8 @@ function optionsOf(args: readonly string[]): Options {
   // Above what is left after a compaction, 13.8% of history and the static prefix: a lower line has every step compact.
   let triggerPercent = '30'
   let compactions = 10
+  let handoffSteps: number | undefined
+  let handoffs = 0
   let turns = 60
   for (let index = 0; index < args.length; index += 1) {
     const flag = args[index]
@@ -66,16 +71,21 @@ function optionsOf(args: readonly string[]): Options {
     else if (flag === '--model') model = value()
     else if (flag === '--trigger-percent') triggerPercent = value()
     else if (flag === '--compactions') compactions = Number(value())
+    else if (flag === '--handoff-steps') handoffSteps = Number(value())
+    else if (flag === '--handoffs') handoffs = Number(value())
     else if (flag === '--turns') turns = Number(value())
     else throw new Error(`unknown argument ${String(flag)}`)
   }
   if (!Number.isFinite(budgetUsd) || !(budgetUsd > 0))
     throw new Error('--budget-usd <dollars> is required and must be positive')
   if (out === undefined) throw new Error('--out <directory> is required')
-  if (!Number.isInteger(compactions) || compactions < 1)
-    throw new Error('--compactions must be a whole number')
+  for (const [flag, count] of Object.entries({ compactions, handoffs }))
+    if (!Number.isInteger(count) || count < 0) throw new Error(`--${flag} must be a whole number`)
+  if (compactions + handoffs === 0) throw new Error('ask for a compaction or for a handoff')
+  if (handoffSteps !== undefined && (!Number.isInteger(handoffSteps) || handoffSteps < 1))
+    throw new Error('--handoff-steps must be a whole number')
   if (!Number.isInteger(turns) || turns < 1) throw new Error('--turns must be a whole number')
-  return { budgetUsd, out, model, triggerPercent, compactions, turns }
+  return { budgetUsd, out, model, triggerPercent, compactions, handoffSteps, handoffs, turns }
 }
 
 const promptTokensOf = (entry: UsageRecord): string => {
@@ -102,7 +112,10 @@ async function main(): Promise<number> {
     appendFileSync(spend, `${new Date().toISOString()}\t${event}\t${String(await keyUsage(key))}\n`)
   await usage('before')
   const from = instant(Date.now() - 1_000)
-  const server = await startServer(key, out, { compactionTriggerPercent: options.triggerPercent })
+  const server = await startServer(key, out, {
+    compactionTriggerPercent: options.triggerPercent,
+    ...(options.handoffSteps !== undefined && { handoffSteps: options.handoffSteps }),
+  })
   try {
     const driver = createProtocolDriver(server.origin)
     await until(
@@ -159,7 +172,9 @@ async function main(): Promise<number> {
     let handoffs = 0
     let spent = 0
     const turnsLog: unknown[] = []
-    while (turns < options.turns && compactions < options.compactions) {
+    let wrong = 0
+    const reached = () => compactions >= options.compactions && handoffs >= options.handoffs
+    while (turns < options.turns && !reached()) {
       const endedBefore = countOf(await history(), 'run.terminal')
       const memo = memoOf(turns + 1)
       writeFileSync(join(server.workspace, memo.file), `${PADDING}编号：${memo.code}\n`)
@@ -188,6 +203,7 @@ async function main(): Promise<number> {
       const reply = lastReplyText(entries)
       const keptRule = reply.includes(ANCHOR)
       const rightCode = turns === 1 ? null : reply.includes(memo.code)
+      if (!keptRule || rightCode === false) wrong += 1
       const last = accounted.at(-1)
       const tokens = last === undefined ? null : promptTokensOf(last)
       const windowTokens = last?.window?.tokens ?? null
@@ -224,6 +240,7 @@ async function main(): Promise<number> {
       }).stdout.trim(),
       model: options.model,
       triggerPercent: options.triggerPercent,
+      handoffSteps: options.handoffSteps ?? null,
       budgetUsd: options.budgetUsd,
     }
     const report = {
@@ -249,7 +266,7 @@ async function main(): Promise<number> {
         anchorInFoldOf: folded.length,
       }),
     )
-    return compactions >= options.compactions && summaries === 0 ? 0 : 1
+    return reached() && summaries === 0 && wrong === 0 ? 0 : 1
   } finally {
     await server.stop()
     await usage('after')

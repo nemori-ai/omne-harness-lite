@@ -14,6 +14,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { DEFAULT_COMPACTION_CONFIGURATION } from '@omne-harness/context-compaction'
 import { withCompactionTrigger, withKeepAlive } from '../../src/lab/model-gateway/script.ts'
 import { localServeInputs } from '../../src/local/serve-local.ts'
 import { prepareKeychain } from '../support/temp-keychain.ts'
@@ -70,6 +71,8 @@ export type Server = Readonly<{ origin: string; workspace: string; stop(): Promi
 /** `compactionTriggerPercent`: the share of the window a compaction is due at, in place of the release's. */
 export type ServerOptions = Readonly<{
   compactionTriggerPercent?: string
+  /** The model steps a session folds in before it hands its work on, in place of the release's: too many to walk. */
+  handoffSteps?: number
   /** How a chain is kept warm, in place of the release's: a walk cannot wait a whole lifetime for one keep-alive. */
   keepAlive?: Readonly<{ marginMs?: number; most?: number }>
   /** What the person who set the server up would write into its settings afterwards. */
@@ -143,14 +146,32 @@ export async function startServer(
   }
 }
 
-/** The arguments that make `serve` take an operator layer with the compaction trigger asked for; none when none is. */
+function withHandoffSteps<
+  O extends Readonly<{ id: string; config: Readonly<Record<string, unknown>> }>,
+>(ops: readonly O[], steps: number) {
+  const handoff = {
+    distortionThreshold: DEFAULT_COMPACTION_CONFIGURATION.handoffDistortionThreshold,
+    steps,
+  }
+  if (!ops.some(op => op.id === 'context-compaction'))
+    throw new Error('handoff steps: the operator layer has no context-compaction row')
+  return {
+    ops: ops.map(op =>
+      op.id === 'context-compaction' ? { ...op, config: { ...op.config, handoff } } : op,
+    ),
+  }
+}
+
+/** The arguments that make `serve` take an operator layer with what was asked for in it; none when nothing was. */
 function operatorArgs(
   options: ServerOptions,
   env: NodeJS.ProcessEnv,
   home: string,
   out: string,
 ): readonly string[] {
-  if (options.compactionTriggerPercent === undefined && options.keepAlive === undefined) return []
+  const { compactionTriggerPercent, handoffSteps, keepAlive } = options
+  if ([compactionTriggerPercent, handoffSteps, keepAlive].every(asked => asked === undefined))
+    return []
   const distribution: unknown = JSON.parse(
     readFileSync(join(member, 'config', 'serve.distribution.json'), 'utf8'),
   )
@@ -180,11 +201,11 @@ function operatorArgs(
     throw new Error('the operator layer of the local setup inserts rows')
   const file = join(out, 'operator.json')
   const triggered =
-    options.compactionTriggerPercent === undefined
+    compactionTriggerPercent === undefined
       ? { ops }
-      : withCompactionTrigger({ ops }, options.compactionTriggerPercent)
-  const kept =
-    options.keepAlive === undefined ? triggered : withKeepAlive(triggered, options.keepAlive)
-  writeFileSync(file, `${JSON.stringify(kept, null, 2)}\n`)
+      : withCompactionTrigger({ ops }, compactionTriggerPercent)
+  const kept = keepAlive === undefined ? triggered : withKeepAlive(triggered, keepAlive)
+  const layer = handoffSteps === undefined ? kept : withHandoffSteps(kept.ops, handoffSteps)
+  writeFileSync(file, `${JSON.stringify(layer, null, 2)}\n`)
   return ['--operator', file]
 }
