@@ -58,6 +58,24 @@ private func runsScripts(_ types: [[String: Any]]) -> Bool {
 private let systemBuild = ProcessInfo.processInfo.operatingSystemVersionString
 private let ourPrefix = "ai.nemori."
 
+/// As the system shows it, but read from its own files: asked for a name, the system first enters an application that is new
+/// to it in its books, and has been seen never to answer.
+func nameShown(_ url: URL, _ info: [String: Any]) -> String {
+  let file = url.deletingPathExtension().lastPathComponent
+  let shown = "CFBundleDisplayName"
+  guard (info[shown] ?? info["CFBundleName"]) as? String == file else { return file }
+  let hasShown = info[shown] is String || info["LSHasLocalizedDisplayName"] as? Bool == true
+  let keys = ((hasShown ? [shown] : []) + ["CFBundleName"]).flatMap { ["\($0)-macos", $0] }
+  let resources = url.appendingPathComponent("Contents/Resources")
+  let table = NSDictionary(contentsOf: resources.appendingPathComponent("InfoPlist.loctable")) as? [String: Any] ?? [:]
+  let folders = ((try? FileManager.default.contentsOfDirectory(atPath: resources.path)) ?? []).filter { $0.hasSuffix(".lproj") }
+  let languages = Set(table.keys).union(folders.map { String($0.dropLast(".lproj".count)) })
+  return Bundle.preferredLocalizations(from: languages.sorted(), forPreferences: Bundle.main.preferredLocalizations).lazy.flatMap { language in
+    let words = table[language] ?? NSDictionary(contentsOf: resources.appendingPathComponent("\(language).lproj/InfoPlist.strings"))
+    return keys.compactMap { (words as? [String: Any])?[$0] as? String }
+  }.first { !$0.isEmpty } ?? file
+}
+
 final class AppBook: @unchecked Sendable {
   private var known: [String: (changed: Date, facts: AppFacts)] = [:]
   private let lock = NSLock()
@@ -84,7 +102,7 @@ final class AppBook: @unchecked Sendable {
       .flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }.map { $0.lowercased() }
     return AppFacts(
       key: team.map { "\(bundle)@\($0)" } ?? (fromSystem ? bundle : "\(bundle)@\(url.path)"), bundle: bundle,
-      name: FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""),
+      name: nameShown(url, info),
       version: ["CFBundleShortVersionString", "CFBundleVersion"].compactMap { info[$0] as? String }.joined(separator: " "),
       category: info["LSApplicationCategoryType"] as? String,
       opensWebAddresses: schemes.contains("http") || schemes.contains("https"),

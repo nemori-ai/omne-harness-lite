@@ -86,6 +86,21 @@ it(
 )
 
 it(
+  'an application is called what the system calls it, and nothing but its own files is asked',
+  DARWIN,
+  () => {
+    expect(said('names.swift').split('\n')).toEqual([
+      'as the system has them: true',
+      'in the words of its own: Planner',
+      'renamed by the person: Mine',
+      'without words: Bare',
+      'with an empty one: Empty',
+      'that says nothing: Mute',
+    ])
+  },
+)
+
+it(
   'a letter is on the key where the layout has it, and what the layout has not is on none',
   DARWIN,
   () => {
