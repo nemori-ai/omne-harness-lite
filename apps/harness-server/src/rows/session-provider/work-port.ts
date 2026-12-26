@@ -24,7 +24,6 @@ const AWAY: Readonly<{ failure: SessionFailure }> = Object.freeze({
 
 /** The record of some work as its coordinator reads it, wherever the work is held. */
 async function recordOf(ctx: Context, at: WorkAt): Promise<WorkRead> {
-  if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return 'unavailable'
   const issued = await coordinatorPrincipalsOf(ctx)(at)
   if ('failure' in issued) return issued.failure.kind === 'denied' ? 'none' : 'unavailable'
   const work = await sessionWorkReaderOf(ctx)({ principal: issued.ok, ...at, opensAtRest: true })
