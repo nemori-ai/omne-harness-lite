@@ -2,12 +2,12 @@ import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
 import { canvasSqlMaterials } from '@omne-harness/canvas-local'
 import { dispatchSqlMaterials } from '@omne-harness/dispatch-local'
 import { drbSqlMaterials } from '@omne-harness/drb-local'
-import { goalSqlMaterials } from '@omne-harness/goal-local'
 import { mcpSqlMaterials } from '@omne-harness/mcp-storage-sql'
 import { mediaSqlMaterials } from '@omne-harness/media-storage-sql'
 import { notificationSqlMaterials } from '@omne-harness/notification-local'
 import { pluginSqlMaterials } from '@omne-harness/plugin-storage-sql'
 import { workspaceSqlMaterials } from '@omne-harness/workspace-local'
+import { officialStorage } from '../../official-declared.ts'
 import { loadProductionRelease, type ToolRelease } from '../../entry/tool-release.ts'
 import { calendarStorageMaterials } from '../calendar/authority.ts'
 import { computerStorageMaterials } from '../computer/window-account-material.ts'
@@ -54,13 +54,13 @@ async function catalogOf(release: Promise<ToolRelease>): Promise<SqlMaterialCata
     scheduleStorageMaterials(),
     notificationSqlMaterials(),
     dispatchSqlMaterials(),
-    goalSqlMaterials(),
     mediaSqlMaterials(),
     mcpSqlMaterials(),
     workspaceSqlMaterials(),
     canvasSqlMaterials(),
     drbSqlMaterials(),
     pluginSqlMaterials(),
+    ...(await Promise.all(officialStorage())),
   ]
   return {
     ...core,

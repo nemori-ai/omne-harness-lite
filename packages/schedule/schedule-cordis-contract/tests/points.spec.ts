@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  ScheduleAims,
   ScheduleDelivery,
   ScheduleDeliveryCarrier,
   ScheduleNoticeSink,
@@ -11,12 +12,15 @@ import type {
   ScheduleResultCarrier,
 } from '@omne-harness/schedule-contract'
 import {
+  SCHEDULE_AIMS_POINT,
   SCHEDULE_CARRIERS_POINT,
   SCHEDULE_EXECUTORS_POINT,
   SCHEDULE_PROGRAMS_POINT,
+  ScheduleAimsService,
   ScheduleCarriersService,
   ScheduleExecutorsService,
   ScheduleProgramsService,
+  scheduleAimsKey,
   scheduleCarriersKey,
   scheduleExecutorsKey,
   scheduleProgramsKey,
@@ -301,5 +305,66 @@ describe('the registration point schedule.programs', () => {
       .registry()
       .placed.filter(each => each.point === SCHEDULE_PROGRAMS_POINT)
     expect(left).toEqual([])
+  })
+})
+
+describe('the one that gives the work of a session an aim', () => {
+  const at = { principal: 'p', tenant: 't1', session: 's', operation: 'o' }
+  const aims = (stop: ScheduleAims['stop']): ScheduleAims => ({
+    check: async () => ({ kind: 'valid' }),
+    set: async () => ({ kind: 'set', start: null }),
+    find: async () => ({ kind: 'read', value: { kind: 'none' } }),
+    stop,
+    opened: () => true,
+  })
+  const puts = (name: string, given: ScheduleAims) => ({
+    name,
+    inject: [scheduleAimsKey],
+    apply: (ctx: Context) => ctx.scheduleAims.register(given),
+  })
+  async function tree() {
+    const root = new Context()
+    await root.plugin(DynamisService)
+    await root.plugin(ScheduleAimsService)
+    return root
+  }
+
+  it('is there while one is put, none while two are, and a tenant puts none', async () => {
+    const root = await tree()
+    const done = async () => ({ kind: 'done', end: null }) as const
+    expect(root.scheduleAims.get()).toBeUndefined()
+    await root.plugin(tenantPuts(SCHEDULE_AIMS_POINT, '', aims(done)))
+    expect(root.scheduleAims.get()).toBeUndefined()
+    await root.plugin(puts('one', aims(done)))
+    expect(await root.scheduleAims.get()?.stop({ ...at, how: 'cancel' })).toEqual({
+      kind: 'done',
+      end: null,
+    })
+    const second = root.plugin(puts('two', aims(done)))
+    await second.await()
+    expect(root.scheduleAims.get()).toBeUndefined()
+    await second.dispose()
+    expect(root.scheduleAims.get()).toBeDefined()
+  })
+
+  it('leaves only once the stops in flight have ended, and takes no new one meanwhile', async () => {
+    const root = await tree()
+    const { promise, resolve } = Promise.withResolvers<{ kind: 'done'; end: null }>()
+    const fiber = root.plugin(
+      puts(
+        'slow',
+        aims(() => promise),
+      ),
+    )
+    await fiber.await()
+    const stopping = root.scheduleAims.get()?.stop({ ...at, how: 'abort' })
+    let left = false
+    const leaving = fiber.dispose()?.then(() => (left = true))
+    await new Promise(done => setTimeout(done, 5))
+    expect([left, root.scheduleAims.get()]).toEqual([false, undefined])
+    resolve({ kind: 'done', end: null })
+    expect(await stopping).toEqual({ kind: 'done', end: null })
+    await leaving
+    expect(left).toBe(true)
   })
 })

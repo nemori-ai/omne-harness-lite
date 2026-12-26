@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { writeJsonText, type JsonValue } from '@omne-harness/json-text'
-import { rowDeclarationOf } from '../../../src/row.ts'
-import { goalAccessRow } from '../../../src/rows/goal-access/index.ts'
-import { rowManifests } from '../../../src/s0/stubs.ts'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
 import { savedTenant } from '../../r9/support.ts'
 import { answeringDecisions } from '../../support/decisions-script.ts'
@@ -31,17 +28,7 @@ const RAISED = [
 ]
 const plainOf = (value: JsonValue): any => JSON.parse(writeJsonText(value))
 
-describe('goal-access row', () => {
-  it('declares the manifest of the stub table', () => {
-    const declared = rowDeclarationOf(goalAccessRow)
-    expect(declared?.row).toBe('goal-access')
-    expect(declared?.manifest.injects).toEqual(['accessRegistry', 'principalIssuer'])
-    expect(rowManifests.get(declared!.row)?.injects).toEqual([
-      's0.accessRegistry',
-      's0.principalIssuer',
-    ])
-  })
-
+describe('goals over their protocol', () => {
   it(
     'a person sets a goal over goal/v1, reads it paused once the judge saw no progress, raises the budget, has that write recalled, resumes it, and reads it achieved; each change is told',
     { tags: ['slow'], timeout: 300_000 },

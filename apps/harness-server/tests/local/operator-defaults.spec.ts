@@ -1,4 +1,5 @@
 import { GRAPH_BODY_LIMITS } from '@omne-harness/agent-contract'
+import { officialTools } from '../../src/official-declared.ts'
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
 import { notificationConfig } from '../../src/rows/notification/index.ts'
 import { notificationSessionConfig } from '../../src/rows/notification-session/index.ts'
@@ -390,8 +391,6 @@ describe('localOperatorLayer over the bundled distribution', () => {
               'notification',
               'notification-session',
               'dispatch',
-              'goal',
-              'goal-decisions',
               'canvas',
               'drb',
               'workspace',
@@ -524,7 +523,10 @@ describe('localOperatorLayer over the bundled distribution', () => {
         configuration: z.object({ offloading: z.object({ maxInlineUtf8Bytes: z.number() }) }),
       })
       .parse(configOf(layer, 'tool-records')).configuration.offloading.maxInlineUtf8Bytes
-    const bounds = localBounds()
+    const official = Object.fromEntries(
+      officialTools().map(({ name, construction }) => [name, construction]),
+    )
+    const bounds = { ...localBounds(), ...resultBounds.parse(official) }
     expect(Object.keys(bounds).sort()).toEqual([
       'Agents',
       'AppView',

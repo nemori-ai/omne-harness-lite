@@ -1,5 +1,5 @@
 import { owesExamination, type GoalRecord, type JudgeModel } from '@omne-harness/goal-contract'
-import type { GoalStore, StoreAnswer, StoreRead } from '../store.ts'
+import type { GoalStore, LiveGoal, StoreAnswer, StoreRead } from '../store.ts'
 import { clearClosure, commitGoal, type GoalTxn } from '../txn.ts'
 
 /** One tenant's goals, every one a session ever had, in the order they were set. */
@@ -28,6 +28,15 @@ export function memoryTxn(rows: TenantGoals): GoalTxn {
 
 const owes = (row: GoalRecord): boolean =>
   row.wake !== null || row.closure !== null || owesExamination(row.examination)
+const liveIn = (rows: TenantGoals): readonly LiveGoal[] =>
+  rows
+    .filter(row => row.state.status !== 'settled')
+    .map(({ session: key, state, examination: { examiner } }) => ({
+      key,
+      active: state.status === 'active',
+      examiner,
+    }))
+    .sort((left, right) => (left.key < right.key ? -1 : 1))
 const examines = (row: GoalRecord, examiner: string): boolean =>
   row.state.status !== 'settled' && row.examination.examiner === examiner
 
@@ -85,6 +94,7 @@ export function createMemoryGoalStore(): MemoryGoalStore {
     },
     latest: (tenant, session) => read(tenant, rows => memoryTxn(rows).latest(session)),
     owing: tenant => read(tenant, rows => rows.filter(owes)),
+    live: tenant => read(tenant, liveIn),
     examinedBy: (tenant, examiner) =>
       read(tenant, rows => rows.findLast(row => examines(row, examiner)) ?? null),
     chosen: (tenant, session) =>

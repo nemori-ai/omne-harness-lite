@@ -12,6 +12,8 @@ import { PLACEHOLDER_SWAP, STUB_EXPORT, type Profile } from './profile.ts'
 import { RELEASE_ALLOWLIST, loadReleasePlugins } from './release-plugins.ts'
 import { declaredParts, S0AssemblyLifecycleService, S0_ASSEMBLY_LIFECYCLE_KEY } from './row.ts'
 import { telemetryFactoryBindings, type TelemetryBinding } from './rows/telemetry/index.ts'
+import { holdListing } from './entry/official-listing.ts'
+import { listingAmong } from './official-rows.ts'
 import { rowsOfRole } from './roles.ts'
 import type { RunServeOptions } from './run.ts'
 import type { Trust } from './trust.ts'
@@ -187,7 +189,7 @@ type AssembledTree =
   | Readonly<{
       tree: ResolvedTree
       rows: RowSpec[]
-      /** What the release checks made of the configuration, given to the root of this process. */
+      /** What the release checks made of the configuration, and what the official Plugins of it bring, given to the root of this process. */
       prepareRoot: (root: Context) => void
     }>
   | Readonly<{ code: string; message: string }>
@@ -212,7 +214,7 @@ export async function assembledTree(
     const tree = loadTree(options.distribution, options.operator, profile.allowlist)
     const official = pluginRows(tree.rows)
     checkModelRowConsistency(official)
-    const prepareRoot =
+    const checked =
       options.role === 'storage'
         ? nothingToPrepare
         : (await import('./release-checks.ts')).checkRelease(official)
@@ -221,10 +223,16 @@ export async function assembledTree(
       options.role === undefined
         ? official
         : rowsOfRole(options.role, official, options.stateRoot, options.slot, options.distribution)
+    const listing = listingAmong(
+      selected.map(({ plugin }) => profile.declarations.get(plugin)?.plugin),
+    )
     return {
       tree,
       rows: selected.map(row => rowSpecOf(row, profile, manifests, probes)),
-      prepareRoot,
+      prepareRoot(root) {
+        checked(root)
+        holdListing(root, listing)
+      },
     }
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error

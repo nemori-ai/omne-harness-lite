@@ -62,7 +62,7 @@ it('allows the issued tenant modes producer to register only its own publication
   expect(await authority.producer(principal, contributed('notes.focus'))).toMatchObject({
     kind: 'authorized',
   })
-  for (const key of ['session.modes', 'goal.examining', directory.key] as const)
+  for (const key of ['session.modes', 'session.recent-tool-calls', directory.key] as const)
     expect(await authority.producer(principal, contributed(key))).toEqual({ kind: 'refused' })
 })
 

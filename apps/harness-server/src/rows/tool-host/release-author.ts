@@ -30,6 +30,7 @@ import {
   createEnvironmentSchemaProvider,
   ENVIRONMENT_DECLARATION_LIMITS,
 } from '../../entry/schema-domain.ts'
+import { officialTools } from '../../official-declared.ts'
 import { registrantOf, releaseOf, rememberReleaseDefinition } from '../../entry/tool-release.ts'
 import { heldLoaderFor, resolveHeld } from './held-author.ts'
 import {
@@ -63,7 +64,8 @@ function constructionOf(
   operator: OperatorConstruction,
   entry: ToolReleaseEntry,
 ): JsonValue | undefined {
-  const value = operator[entry.asset.name]
+  const { name } = entry.asset
+  const value = operator[name] ?? officialTools().find(tool => tool.name === name)?.construction
   return value === undefined ? undefined : constructionTree(value)
 }
 

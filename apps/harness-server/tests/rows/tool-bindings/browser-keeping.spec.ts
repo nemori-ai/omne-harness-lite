@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { succeed, fail } from '@omne-harness/operation-result'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { SessionId } from '@omne-harness/session-contract'
 import type { SessionFacts } from '../../../src/entry/command-conditions.ts'
@@ -7,6 +6,7 @@ import type { SessionScopeOwnership } from '../../../src/entry/session-scope-sou
 import type { RememberedSecrets } from '../../../src/rows/browser/remembered-secrets.ts'
 import { browserKeeping } from '../../../src/rows/browser/tool-bindings.ts'
 import { fixtureTenant } from '../../entry/support.ts'
+import { factsRead } from '../../support/command-reads.ts'
 
 const SITE = 'https://shop.example.com'
 const ONCE = 'secret-ref:human-intervention:b25jZQ'
@@ -60,8 +60,7 @@ function world(
         : { kind: 'secret', text: 'given-pass', remembered: false }
     },
     owners: { lookup: async () => options.owner ?? bound },
-    interaction: async () =>
-      options.facts === 'unreadable' ? fail('unreadable') : succeed(options.facts ?? attended),
+    commands: factsRead(options.facts ?? attended),
   })
   return { port, put, asked }
 }

@@ -179,6 +179,7 @@ export {
   projectResidentReferences,
   residentToolFacts,
 } from './resident-key.ts'
+export { standInDefinition } from './stand-in.ts'
 export type {
   ResidentHolderPage,
   ResidentKeyFailure,

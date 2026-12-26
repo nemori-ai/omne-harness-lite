@@ -51,8 +51,8 @@ export type DispatcherPorts = Readonly<{
     count: number,
     counted: number,
   ): Promise<PredictionPage>
-  /** The carriers the purpose names that this deployment does not have now. */
-  missingCarriers(purpose: SchedulePurpose): readonly string[]
+  /** The carriers the purpose names that this deployment does not have; null while that is not known. */
+  missingCarriers(purpose: SchedulePurpose): readonly string[] | null
   standing(owner: ScheduleOwner): Promise<OwnerStanding>
   executor(work: ScheduleWork): ScheduleJobExecutor | undefined
   notices?: () => ScheduleNoticeSink | undefined
@@ -261,9 +261,11 @@ export async function admitCommand(
   }
   const { view } = record
   const purpose = view.definition.purpose
+  const missingCarriers = ports.missingCarriers(purpose)
+  if (missingCarriers === null) return null
   const prepared = {
     hasNext: state.selected.length > 1 || next !== null,
-    missingCarriers: ports.missingCarriers(purpose),
+    missingCarriers,
     reminderClosed: purpose.kind === 'reminder' ? at >= reminderDeadline(slot, next) : null,
     standing,
   } satisfies Pick<AdmissionFacts, 'hasNext' | 'missingCarriers' | 'reminderClosed' | 'standing'>

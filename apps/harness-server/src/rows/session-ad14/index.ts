@@ -5,20 +5,21 @@ import {
   agentInstanceProvisionKey,
   agentInstancesKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
-import { fail, succeed } from '@omne-harness/operation-result'
+import { fail } from '@omne-harness/operation-result'
 import {
   createSessionAgentDrivePlugin,
   type SessionAgentDriveInput,
 } from '@omne-harness/session-adapters/cordis'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import {
+  DRIVEN_WORK_NEED,
   sessionAgentDriveKey,
   sessionKey,
   sessionWorkPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 import { z } from 'zod'
 import { defineRow } from '../../row.ts'
-import { goalStandingOf } from '../goal/examines.ts'
+import { attendanceOf, listedWorkOf } from '../../entry/listed-work.ts'
 
 const INJECTS = [
   agentInstancesKey,
@@ -48,12 +49,12 @@ export function coordinatorReadPerCall(
 export function loopAttendanceOf(
   ctx: Context,
 ): NonNullable<SessionAgentDriveInput<unknown>['loopAttendance']> {
-  return async ({ principal, tenant, session, standing }) => {
-    if (standing === 'unattended') return succeed('unattended')
-    const goal = await goalStandingOf(ctx, { principal, tenant }, session)
-    if ('failure' in goal)
-      return fail({ kind: 'unavailable', owner: 'goal', diagnostic: goal.failure })
-    return succeed(goal.ok.goalActive ? 'unattended' : standing)
+  const listed = listedWorkOf(ctx)
+  return async ({ tenant, session, standing }) => {
+    const read = await attendanceOf(listed, { tenant, session }, standing)
+    return 'failure' in read
+      ? fail({ kind: 'unavailable', owner: DRIVEN_WORK_NEED, diagnostic: read.failure })
+      : read
   }
 }
 

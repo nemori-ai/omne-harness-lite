@@ -65,7 +65,7 @@ describe('the carriers a purpose selects', () => {
           'chat-1',
         ),
       ),
-    ).toEqual(['executor:agent.existing', 'publication:pages', 'return', 'archive:drive'])
+    ).toEqual(['executor:agent.existing', 'aims', 'publication:pages', 'return', 'archive:drive'])
   })
 
   it('internal results publish nothing; deliverable results without a return target return nowhere', () => {
@@ -78,18 +78,18 @@ describe('the carriers a purpose selects', () => {
       },
       'chat-1',
     )
-    expect(names(internal)).toEqual(['executor:agent.existing', 'return'])
+    expect(names(internal)).toEqual(['executor:agent.existing', 'aims', 'return'])
     const deliverable = agent(
       { publication: { kind: 'provider', providerRef: 'pages' }, archive: { kind: 'none' } },
       null,
     )
-    expect(names(deliverable)).toEqual(['executor:agent.existing', 'publication:pages'])
+    expect(names(deliverable)).toEqual(['executor:agent.existing', 'aims', 'publication:pages'])
   })
 
   it('a master publication is named without a provider; none and no archive need nothing', () => {
     expect(
       names(agent({ publication: { kind: 'master' }, archive: { kind: 'none' } }, 'chat-1')),
-    ).toEqual(['executor:agent.existing', 'publication', 'return'])
+    ).toEqual(['executor:agent.existing', 'aims', 'publication', 'return'])
   })
 })
 

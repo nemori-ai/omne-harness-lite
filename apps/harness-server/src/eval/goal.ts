@@ -1,6 +1,4 @@
 import { GOAL_USAGE } from '@omne-harness/goal-contract'
-import { goalCommandRowWith } from '../rows/goal-command/index.ts'
-import { goalRowWith } from '../rows/goal/index.ts'
 
 const [, , FORMAT = '', EVIDENCE = '', FIX = '', STANDS = ''] = GOAL_USAGE.split('\n\n')
 const NUMERIC = EVIDENCE.slice(EVIDENCE.indexOf('- Any numeric target'))
@@ -28,6 +26,5 @@ export const EVAL_GOAL_PROMPT = [
   STANDS.slice(0, STANDS.indexOf(' To revise a standing goal')),
 ].join('\n\n')
 
-/** The goal row where the agent of a session sets its own goal, and `/goal` with the prompt above. */
-export const evalGoalRow = goalRowWith({ agentSets: true })
-export const evalGoalCommandRow = goalCommandRowWith(EVAL_GOAL_PROMPT)
+/** Goals as they are here: the agent of a session sets its own goal, and `/goal` hands out the prompt above. */
+export const evalGoalConfig = { agentSets: true, commandPrompt: EVAL_GOAL_PROMPT }

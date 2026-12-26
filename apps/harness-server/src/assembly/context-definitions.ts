@@ -27,11 +27,6 @@ import {
 } from '@omne-harness/session-adapters'
 import type { Adoption } from '@omne-harness/session-contract'
 import {
-  GOAL_EXAMINING_BLOCK,
-  goalExaminingBindings,
-  goalExaminingDescriptor,
-} from '../rows/goal/examining-block.ts'
-import {
   SESSION_RECENT_TOOL_CALLS_BLOCK,
   recentToolCallsBindings,
   recentToolCallsDescriptor,
@@ -126,7 +121,6 @@ const ADOPTED: readonly DeclaredContextBlocks[] = [
     bindings: workspaceGuidanceBindings,
     declarations: [workspaceGuidanceDescriptor],
   })),
-  { definition: GOAL_EXAMINING_BLOCK, bindings: goalExaminingBindings, declarations: [] },
   {
     definition: SESSION_RECENT_TOOL_CALLS_BLOCK,
     bindings: recentToolCallsBindings,
@@ -162,7 +156,6 @@ const SESSION_BLOCKS = new Map<string, ReturnType<DescriptorCatalog['get']>>([
   [workspaceGuidanceDescriptor.key, workspaceGuidanceDescriptor],
   [sessionModesDescriptor.key, sessionModesDescriptor],
   [workingDirectoryDescriptor.key, workingDirectoryDescriptor],
-  [goalExaminingDescriptor.key, goalExaminingDescriptor],
   [recentToolCallsDescriptor.key, recentToolCallsDescriptor],
   [outputTokenBudgetDescriptor.key, outputTokenBudgetDescriptor],
   [executionBrowserBlock.key, executionBrowserBlock],

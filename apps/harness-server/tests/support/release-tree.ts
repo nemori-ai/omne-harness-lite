@@ -18,7 +18,7 @@ import { releasePlugins as cordis } from './release-plugins.ts'
 import { entryObjects } from '../../src/entry/index.ts'
 import { sessionWorkIssuerOf, toolDecisionsIssuerOf } from '../../src/entry/principals.ts'
 import { createToolReleaseEntries, loadProductionRelease } from '../../src/entry/tool-release.ts'
-import { officialPluginRows } from '../../src/official-plugins.ts'
+import { officialPluginRows } from '../../src/official-rows.ts'
 import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
 import {
   createContextCompactionRow,
@@ -881,6 +881,8 @@ export type ReleaseTreeOptions = Readonly<{
   withoutTools?: readonly string[]
   /** Rows a test adds to the release, each with the row plugin that serves it. */
   addedRows?: readonly AddedRow[]
+  /** Row plugins that take the place of the release's, by the name of each, for the run of this number. */
+  plugins?: (run: number) => Readonly<Record<string, Plugin.Object>>
   /** Configuration a test adds to rows of the release, by row id. */
   rowConfig?: Readonly<Record<string, Readonly<Record<string, unknown>>>>
   /** Row configuration that names the state directory of this run, merged over `rowConfig`. */
@@ -1006,7 +1008,13 @@ export async function onReleaseTreeRuns(
         modelAuthorizations: () => gateway.authorizations(),
       }
       const left = rowsLeftOut(options.withoutRows, run)
-      const outcome = await serveOnce({ ...options, withoutRows: left }, state, run === 0, body)
+      const swapped = options.plugins?.(run) ?? {}
+      const outcome = await serveOnce(
+        { ...options, withoutRows: left, plugins: () => swapped },
+        state,
+        run === 0,
+        body,
+      )
       if (outcome !== PORT_TAKEN) return outcome
       if (attempt === PORT_ATTEMPTS)
         throw new Error(`port ${String(port)} was taken on ${String(PORT_ATTEMPTS)} starts`)
@@ -1164,6 +1172,7 @@ async function serveOnce(
     plugins: {
       ...cordis,
       ...Object.fromEntries((options.addedRows ?? []).map(row => [row.plugin, row.definition])),
+      ...options.plugins?.(0),
       ...(options.compactionProvider === undefined
         ? {}
         : {

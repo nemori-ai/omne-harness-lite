@@ -1,0 +1,41 @@
+{
+  "name": "@omne-harness/goal-schedule",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Goal adapter for schedule: gives the work of a Job its aim as a goal, on the port schedule declares",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/goal-contract": "workspace:*",
+    "@omne-harness/goal-session": "workspace:*",
+    "@omne-harness/legal-identity": "workspace:*",
+    "@omne-harness/schedule-contract": "workspace:*",
+    "@omne-harness/session-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@omne-harness/goal": "workspace:*",
+    "@omne-harness/schedule-session": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

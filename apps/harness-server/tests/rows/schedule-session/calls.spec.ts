@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
-import { GOAL_SOURCES } from '@omne-harness/goal-session'
-import { tenantCodec } from '@omne-harness/legal-identity'
-import { sourceRequestIdentities } from '@omne-harness/session-contract'
-import {
-  firstRunIn,
-  ownRound,
-  refusedBy,
-  standingOf,
-  startInputOf,
-} from '../../../src/rows/schedule-session/calls.ts'
+import { firstRunIn, refusedBy, standingOf } from '../../../src/rows/schedule-session/calls.ts'
 
 const adopted = { owner: 'o', name: 'coding', revision: 'v7', digest: 'sha256:x' }
 type Work = Parameters<typeof standingOf>[0]
@@ -51,37 +42,6 @@ describe('where the work of a session stands, as a Job reads it', () => {
   it('takes no work once it is frozen, also while its last run goes on', () => {
     for (const stands of ['frozen', 'running'] as const)
       expect(standing(stands, { frozen: {} }).usable).toBe(false)
-  })
-})
-
-describe('the input a goal owes its session to start', () => {
-  const parsed = tenantCodec.parse(
-    JSON.stringify({ organization: `org_${'a'.repeat(26)}`, account: `acc_${'1'.repeat(26)}` }),
-  )
-  if (!parsed.ok) throw new Error('fixture tenant')
-  const tenant = parsed.value
-  it('is the input the adapter of goals derives for the same request, and another for another request or session', () => {
-    const one = startInputOf(tenant, 'session-1' as never, 'start/1/1')
-    expect(one).toBe(
-      sourceRequestIdentities({
-        tenant,
-        source: GOAL_SOURCES.start,
-        request: 'start/1/1',
-        session: 'session-1' as never,
-      }).input,
-    )
-    expect(startInputOf(tenant, 'session-1' as never, 'start/2/3')).not.toBe(one)
-    expect(startInputOf(tenant, 'session-2' as never, 'start/1/1')).not.toBe(one)
-  })
-})
-
-describe('whether a run is the own round of a Job', () => {
-  it('is its own only when the first batch is the start reminder of its goal alone', () => {
-    expect(ownRound(['in-start'], 'in-start')).toBe(true)
-    expect(ownRound(['in-other'], 'in-start')).toBe(false)
-    expect(ownRound(['in-start', 'in-other'], 'in-start')).toBe(false)
-    expect(ownRound(['in-other', 'in-start'], 'in-start')).toBe(false)
-    expect(ownRound([], 'in-start')).toBe(false)
   })
 })
 

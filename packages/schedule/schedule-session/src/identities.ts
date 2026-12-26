@@ -9,10 +9,13 @@ export type JobIdentities = Readonly<{
   tenant: string
   session: string
   create: string
-  goal: string
+  aim: string
   stop: string
   by: string
 }>
+
+/** The operation that sets the aim of a Job, which names that aim from then on. */
+export const aimOperationOf = (jobId: string): string => `schedule-job:${jobId}`
 
 /** The session of a Job and the operations on it: derived from the tenant and the Job, so doing it again names the same ones; `existing` is the session the work names instead of one of its own. Null: the Job belongs to no tenant. */
 export function identitiesOf(
@@ -29,7 +32,7 @@ export function identitiesOf(
     session,
     create: `sop_${digest([`${FAMILY}:create`, ...at])}`,
     stop: `sop_${digest([`${FAMILY}:stop`, ...at])}`,
-    goal: `schedule-job:${job.jobId}`,
-    by: `schedule-job:${job.jobId}`,
+    aim: aimOperationOf(job.jobId),
+    by: aimOperationOf(job.jobId),
   }
 }

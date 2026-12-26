@@ -22,7 +22,7 @@ const ON_PURPOSE: Readonly<Record<string, string>> = {
     'a call is answered in the session it was made to, whatever that session hands on',
   'apps/harness-server/src/rows/dispatch-session/calls.ts':
     'stops the Run of a session a dispatch made, which never hands its work on',
-  'apps/harness-server/src/rows/goal-session/examiner-calls.ts':
+  'packages/goal/goal-plugin/src/examiner-calls.ts':
     'stops the Run of a session made to examine, which never hands its work on',
 }
 

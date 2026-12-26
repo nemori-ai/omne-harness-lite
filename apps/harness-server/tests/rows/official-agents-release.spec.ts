@@ -4,7 +4,6 @@
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 import { bodyOf, savedTenant } from '../r9/support.ts'
@@ -16,6 +15,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../support/release-tree.ts'
+import { heldForAll, listedBy } from '../support/official-plugins.ts'
 import { testAgents } from '../support/test-agents.ts'
 
 const SONNET = 'anthropic/claude-sonnet-5.6'
@@ -79,26 +79,6 @@ async function publish(tree: ReleaseTree, name: string, head: string): Promise<v
   writeFileSync(join(dir, 'AGENT.md'), `---\nname: ${name}\n${head}\nsummary: Helps.\n---\nHelp.\n`)
   const published = await tree.cli(['asset', 'create', `AgentDefinition:${name}`, '--dir', dir])
   expect(published.status, published.stderr + published.stdout).toBe(0)
-}
-
-/** The members the manifest of an official Plugin lists, as the official layer holds that manifest. */
-async function listedBy(tree: ReleaseTree, name: string) {
-  const layer = tree.scope.get('assetCategories')?.official() ?? 'unavailable'
-  if (layer === 'unavailable') throw new Error('the official layer cannot be read')
-  const files = layer.find(
-    ({ capability }) => capability.category === 'plugin' && capability.name === name,
-  )?.files
-  const listing = await files?.manifest()
-  const entry =
-    listing !== undefined && 'ok' in listing
-      ? listing.ok.entries.find(({ path }) => path === 'plugin.json')
-      : undefined
-  const read = entry === undefined ? undefined : await files?.open(entry.path, entry.digest)
-  if (read === undefined || !('ok' in read)) throw new Error(`no manifest of ${name}`)
-  const { server } = JSON.parse(new TextDecoder().decode(read.ok)) as {
-    server: { members: readonly { point: string; key: string }[] }
-  }
-  return server.members
 }
 
 describe('the official agents on the release tree', () => {
@@ -186,21 +166,13 @@ describe('the official agents on the release tree', () => {
     'their Plugin is listed as official, and what the registry holds with it and not without it is what its manifest lists (C15)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const official = (tree: ReleaseTree) =>
-        (tree.scope.get(dynamisKey) as DynamisService)
-          .registry()
-          .placed.filter(({ scope }) => scope.length === 0)
-          .map(({ point, key, id }) =>
-            // A provider of an execution environment is named anew at each start.
-            [point, key.replace(/@[0-9a-f-]{36}$/u, ''), id].join('/'),
-          )
       let without: readonly string[] = []
       await onReleaseTree(
         { script: listening().script, withoutRows: () => ['official-agents'] },
-        async tree => void (without = official(tree)),
+        async tree => void (without = heldForAll(tree)),
       )
       const exit = await onReleaseTree({ script: listening().script }, async tree => {
-        const own = official(tree)
+        const own = heldForAll(tree)
         expect(own.filter(each => !without.includes(each)).toSorted()).toEqual(
           [
             ...(await listedBy(tree, 'official-agents')).map(
@@ -211,7 +183,10 @@ describe('the official agents on the release tree', () => {
         )
         expect(without.filter(each => !own.includes(each))).toEqual([])
         await made(tree, '--definition', 'coding')
-        expect(await listed(tree, 'plugin')).toEqual([['official-agents', 'official']])
+        expect(await listed(tree, 'plugin')).toEqual([
+          ['goal', 'official'],
+          ['official-agents', 'official'],
+        ])
         expect(await listed(tree, 'AgentDefinition')).toEqual([
           ['coding', 'official'],
           ['examiner', 'official'],
@@ -236,7 +211,7 @@ describe('the official agents on the release tree', () => {
         async tree => {
           const [first] = await turn(tree, requests, await made(tree, '--definition', 'mine'))
           expect(first?.model).toBe(SONNET)
-          expect(await listed(tree, 'plugin')).toEqual([])
+          expect(await listed(tree, 'plugin')).toEqual([['goal', 'official']])
           expect(await listed(tree, 'AgentDefinition')).toEqual([
             ['examiner', 'official'],
             ['mine', 'customized'],

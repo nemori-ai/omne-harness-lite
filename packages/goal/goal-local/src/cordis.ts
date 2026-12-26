@@ -1,8 +1,14 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { GoalChecking, GoalReconciling, Goals } from '@omne-harness/goal-contract'
+import type {
+  GoalChecking,
+  GoalReconciling,
+  GoalStanding,
+  Goals,
+} from '@omne-harness/goal-contract'
 import {
   GoalCheckingService,
   GoalReconcilingService,
+  GoalStandingService,
   GoalsService,
 } from '@omne-harness/goal-cordis-contract/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
@@ -62,6 +68,16 @@ class LocalReconciling extends GoalReconcilingService {
   }
 }
 
+class LocalStanding extends GoalStandingService {
+  readonly of: GoalStanding['of']
+  readonly standings: GoalStanding['standings']
+  constructor(ctx: Context, face: GoalStanding) {
+    super(ctx)
+    this.of = face.of
+    this.standings = face.standings
+  }
+}
+
 export function createGoalLocalPlugin() {
   return {
     name: 'goal-local',
@@ -76,6 +92,7 @@ export function createGoalLocalPlugin() {
           ctx.plugin(LocalGoals, application.goals),
           ctx.plugin(LocalChecking, application.checking),
           ctx.plugin(LocalReconciling, application.reconciling),
+          ctx.plugin(LocalStanding, application.standing),
         ]
         ctx.effect(() => () => application.close(), 'goal-local-drain')
         await Promise.all(bound.map(fiber => fiber.await()))

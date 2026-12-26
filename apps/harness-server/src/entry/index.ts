@@ -8,7 +8,7 @@ import { cursorSigning } from './cursor-signing.ts'
 import { servedDefinitions } from './served-definitions.ts'
 import { dispatchPrincipal } from './dispatch-principal.ts'
 import { drbPrincipal } from './drb-principal.ts'
-import { goalPrincipal } from './goal-principal.ts'
+import { officialPrincipals } from './official-principals.ts'
 import { mcpNotificationPrincipal } from './mcp-notification-principal.ts'
 import { browserPrincipal } from './browser-principal.ts'
 import { computerPrincipal } from './computer-principal.ts'
@@ -45,7 +45,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   tenantDomainScannerPrincipal,
   continuityHandoffPrincipal,
   dispatchPrincipal,
-  goalPrincipal,
+  officialPrincipals,
   schedulePrincipal,
   notificationPrincipal,
   modelToolsPrincipal,

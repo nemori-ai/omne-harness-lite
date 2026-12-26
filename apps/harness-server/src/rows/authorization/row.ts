@@ -41,7 +41,7 @@ import {
   SystemActionAuthorizationService,
   systemActionAuthorizationKey,
 } from './system-action-service.ts'
-import { authorizationConfig } from './action-rules.ts'
+import { authorizationConfig, type ActionRules } from './action-rules.ts'
 import { sessionAuthorizationWriter } from './session-authorization-writer.ts'
 import { createTenantPicks } from './tenant-picks.ts'
 import { tenantPermissionDeclarations } from '../../entry/permission-declarations.ts'
@@ -54,6 +54,7 @@ import {
 } from '../../entry/tool-action-resolution.ts'
 import { sourcedEntriesOf } from '../../entry/tool-entry-sources.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
+import { officialRules } from '../../official-declared.ts'
 import { releaseCatalogViewOf } from '../tool-bindings/catalog-view.ts'
 
 class SessionAccessCheckImpl extends SessionAccessCheckService<unknown> {
@@ -112,6 +113,13 @@ function portsOf(ctx: Context, grants: ReturnType<typeof releaseMaintenanceGrant
   })
 }
 
+/** The deployment's rules, and those it wrote where it lists the official Plugins. Its own rule of an id goes first. */
+function withOfficialRules(own: ActionRules | undefined): ActionRules | undefined {
+  if (own === undefined) return undefined
+  const added = officialRules().filter(({ id }) => !own.rules.some(rule => rule.id === id))
+  return { ...own, rules: [...own.rules, ...added] }
+}
+
 const plugin: Plugin.Object = {
   name: 'authorization',
   inject: [principalVerifierKey, tenantStandingKey, identityClockKey, identityGovernanceKey],
@@ -154,7 +162,7 @@ const plugin: Plugin.Object = {
     new ActionAdmissionImpl(
       ctx,
       createActionAdmission({
-        actionRules,
+        actionRules: withOfficialRules(actionRules),
         warn: line => ctx.logger('authorization').warn(line),
         readAdmission: () => (active ? ports.admission : undefined),
         readPermission,
