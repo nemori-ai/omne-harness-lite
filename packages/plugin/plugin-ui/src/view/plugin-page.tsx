@@ -141,6 +141,10 @@ function PluginBody({
   const [shown, setShown] = useState<string | null>(pointAt ?? null)
   const list = useRef<HTMLUListElement>(null)
   const returnTo = useRef<string | null>(null)
+  const rowOf = useCallback((name: string): HTMLElement | null => {
+    const rows = list.current?.querySelectorAll<HTMLElement>('[data-plugin-row]') ?? []
+    return [...rows].find(row => row.dataset['pluginRow'] === name) ?? null
+  }, [])
   useEffect(() => {
     if (pointAt !== undefined) setShown(pointAt)
   }, [pointAt])
@@ -153,9 +157,8 @@ function PluginBody({
     const name = returnTo.current
     if (shown !== null || name === null) return
     returnTo.current = null
-    const rows = list.current?.querySelectorAll<HTMLElement>('[data-plugin-row]') ?? []
-    for (const row of rows) if (row.dataset['pluginRow'] === name) row.focus()
-  }, [shown])
+    rowOf(name)?.focus()
+  }, [shown, rowOf])
   const listed = snapshot.kind === 'read' ? snapshot.assets : snapshot
   const gone =
     shown !== null && 'entries' in listed && !listed.entries.some(each => each.row.name === shown)
@@ -201,7 +204,12 @@ function PluginBody({
         </div>
       )}
       {entry !== undefined || stock === undefined ? null : (
-        <StockSection stock={stock} held={heldWord(listed.entries)} installed={view.read} />
+        <StockSection
+          stock={stock}
+          held={heldWord(listed.entries)}
+          installed={view.read}
+          rowOf={rowOf}
+        />
       )}
       {entry !== undefined && (
         <PluginReading

@@ -65,17 +65,17 @@ export function stockForTenants(ctx: Context): StockForTenants {
     },
     async install(asker, { operationId, name, version, replace }) {
       const { stock, management, publishing } = now()
-      if (stock.kind !== 'read' || management === undefined || publishing === undefined)
-        return UNAVAILABLE
-      const plugin = stock.plugins.find(each => each.name === name)
-      if (plugin === undefined) return { kind: 'not-stocked' }
-      if (version !== undefined && version !== plugin.version)
-        return { kind: 'other-version', stocked: plugin.version }
+      if (management === undefined || publishing === undefined) return UNAVAILABLE
+      const choose = () => {
+        if (stock.kind !== 'read') return UNAVAILABLE
+        const plugin = stock.plugins.find(each => each.name === name)
+        if (plugin === undefined) return { kind: 'not-stocked' as const }
+        return version === undefined || version === plugin.version
+          ? plugin
+          : { kind: 'other-version' as const, stocked: plugin.version }
+      }
       const ports = { management, publishing, open: packageInStock }
-      const done = await installStocked(ports, { ...asker, operationId, plugin, replace })
-      if (done.kind !== 'installed') return done
-      const standing = await stockStanding(management, plugin, asker).catch(() => UNAVAILABLE)
-      return { ...done, enabled: standing.kind !== 'disabled' }
+      return installStocked(ports, { ...asker, operationId, name, choose, replace })
     },
   }
 }

@@ -23,7 +23,7 @@ import type { Lifecycle } from './lifecycle.ts'
 import { terminalOf, type SessionMeasurer } from './measure.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { qualify, readSnapshot } from './qualify.ts'
-import { screenCommand } from './screening.ts'
+import { screenCommand, withoutLooking } from './screening.ts'
 
 const OPTIMISTIC: ReadonlySet<MutationName> = new Set([
   'claim',
@@ -344,10 +344,13 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     const guards = await materials(access, screened.ok)
     if ('failure' in guards) return guards
     const answer = await commit(view, access, screened.ok, guards.ok)
-    if ('failure' in answer)
-      return redoable(command, answer.failure, retries)
-        ? run(view, access, command, retries + 1)
-        : answer
+    if ('failure' in answer) {
+      const { failure } = answer
+      const isTooLong = failure.kind === 'limited' && failure.resource === 'input-bytes'
+      const lighter = isTooLong ? withoutLooking(command) : null
+      if (lighter !== null) return run(view, access, lighter, retries)
+      return redoable(command, failure, retries) ? run(view, access, command, retries + 1) : answer
+    }
     return settle(view, access, screened.ok, answer)
   }
 

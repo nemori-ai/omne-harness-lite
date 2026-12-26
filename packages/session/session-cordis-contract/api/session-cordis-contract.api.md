@@ -48,6 +48,7 @@
 - `CarriedChild` · 包 `@omne-harness/session-contract`
 - `CarriedState` · 包 `@omne-harness/session-contract`
 - `CarriedTodo` · 包 `@omne-harness/session-contract`
+- `CheckMention` · 包 `@omne-harness/session-contract`
 - `ChildRecord` · 包 `@omne-harness/session-contract`
 - `ClockSample` · 包 `@omne-harness/session-contract`
 - `ClosingDisposition` · 包 `@omne-harness/session-contract`
@@ -564,6 +565,7 @@
 - `projectModelProvenance` · 包 `@omne-harness/session-contract`
 - `projectSessionEntries` · 包 `@omne-harness/session-contract`
 - `projectSessionLog` · 包 `@omne-harness/session-contract`
+- `quotedName` · 包 `@omne-harness/session-contract`
 - `readAccessRequest` · 包 `@omne-harness/session-contract`
 - `readCallRegistration` · 包 `@omne-harness/session-contract`
 - `readRunBoundary` · 包 `@omne-harness/session-contract`
@@ -623,6 +625,7 @@
 - `FoundMention` · `mention-sources.d.ts`
 - `ListedWork` · `listed-work.d.ts`
 - `ListedWorkSource` · `listed-work.d.ts`
+- `MENTION_SAYS_MOST` · `mention-sources.d.ts`
 - `MentionGiven` · `mention-sources.d.ts`
 - `MentionHost` · `mention-sources.d.ts`
 - `MentionRoot` · `mention-sources.d.ts`
@@ -1297,9 +1300,10 @@ export declare function listedWorkContribution(source: ListedWorkSource): Static
 ```ts
 import type { Context } from '@deepseek-ai/cordis';
 import type { TenantId } from '@omne-harness/legal-identity';
-import type { Mention, MentionCheck, MentionChecks, SessionAccess, SessionId } from '@omne-harness/session-contract';
+import type { CheckMention, Mention, MentionChecks, SessionAccess, SessionId } from '@omne-harness/session-contract';
 import { PointService, type ScopeOf } from './point-service.ts';
 export declare const SESSION_MENTION_SOURCES_POINT = "session.mention-sources";
+export declare const MENTION_SAYS_MOST = 16000;
 export type MentionRoot = Readonly<{
     workspace: string;
     instance: string;
@@ -1320,6 +1324,7 @@ export type FoundMention = Readonly<{
     kind: 'here';
     version: string | null;
     isChanged: boolean;
+    isUnsure?: boolean;
     lines?: number;
 }> | Readonly<{
     kind: 'gone';
@@ -1342,7 +1347,6 @@ export type MentionHost = Readonly<{
     given(access: SessionAccess<unknown>, signal: AbortSignal): Promise<MentionGiven | Readonly<{
         unavailable: string;
     }>>;
-    timeoutMs: number;
 }>;
 export declare class SessionMentionSourcesService extends PointService implements MentionChecks<unknown> {
     static readonly provide = "sessionMentionSources";
@@ -1350,7 +1354,7 @@ export declare class SessionMentionSourcesService extends PointService implement
     constructor(ctx: Context, scopeOf: ScopeOf);
     workFor(host: MentionHost): void;
     register(name: string, source: MentionSource): void;
-    check(access: SessionAccess<unknown>, mention: Mention): Promise<MentionCheck>;
+    open(access: SessionAccess<unknown>, signal: AbortSignal): CheckMention;
     private source;
 }
 export declare const sessionMentionSourcesKey = "sessionMentionSources";

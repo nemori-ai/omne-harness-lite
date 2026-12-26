@@ -7,7 +7,8 @@ export type StockRead =
   | Readonly<{ kind: 'unavailable' }>
 
 export type StockInstalled =
-  | Readonly<{ kind: 'done'; enabled: boolean }>
+  /** `told`: words for a person where it is not simply installed and enabled. */
+  | Readonly<{ kind: 'done'; told: string | null }>
   | Readonly<{ kind: 'unknown' }>
   | Readonly<{ kind: 'refused'; text: string }>
 
@@ -29,6 +30,13 @@ const CONFLICT = {
   'stock-other': '随应用带来的换了一版，看过再装。',
   operation: '这一次没有装上，再按一次。',
   changed: '装的时候那一份刚好变了，看过再装。',
+} as const
+const TOLD = {
+  enabled: null,
+  disabled: '装上了这一版。它仍停用着，启用之后才生效。',
+  removed: '这一次装上过，后来又移除了。',
+  replaced: '这一次装上过，后来换成了别的版。',
+  unread: '装上了。现在读不出它启用着没有。',
 } as const
 const REFUSED = {
   denied: '你现在不能替这个空间装东西。',
@@ -53,7 +61,7 @@ export function stockOf(client: ClientOf<PluginProtocol>, text: string): StockFa
       const answer = await client['install-stock']({ tenant, ...asked }).catch(() => null)
       switch (answer?.outcome) {
         case 'succeeded':
-          return { kind: 'done', enabled: answer.body.enabled }
+          return { kind: 'done', told: TOLD[answer.body.now] }
         case undefined:
         case 'unknown':
           return { kind: 'unknown' }

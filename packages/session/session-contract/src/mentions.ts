@@ -1,8 +1,15 @@
-import type { Message } from '@omne-harness/message'
+import { ON_SCREEN_LAYER, type Message } from '@omne-harness/message'
 import type { SessionAccess } from './identity.ts'
 import { digestOf } from './operations.ts'
 
-export const MENTION_LIMITS = Object.freeze({ most: 64, quoteLines: 200, quoteCharacters: 8000 })
+export const MENTION_LIMITS = Object.freeze({
+  most: 64,
+  quoteLines: 200,
+  quoteCharacters: 8000,
+  /** For all of one message together: past this, what is not yet found cannot be checked now. */
+  checkedWithinMs: 3_000,
+})
+const CHECKED_AT_ONCE = 8
 
 export type MentionSpan = Readonly<{ from: number; to: number }>
 
@@ -31,9 +38,11 @@ export type MentionCheck =
   | Readonly<{ kind: 'no-source' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+/** Checks the things of one message; `signal` says when to stop looking. */
 export type MentionChecks<P> = Readonly<{
-  check(access: SessionAccess<P>, mention: Mention): Promise<MentionCheck>
+  open(access: SessionAccess<P>, signal: AbortSignal): CheckMention
 }>
+export type CheckMention = (mention: Mention) => Promise<MentionCheck>
 
 export type MentionRefusal = Readonly<{
   mention: number
@@ -96,59 +105,116 @@ export function mentionProblem(
   return null
 }
 
-const ORIGIN = Object.freeze({ name: 'session.mentions', layer: 'mentions', version: '1' })
-const named = (text: string): MentionText => ({
+const BREAKING = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu
+const escaped = (text: string): string =>
+  Array.from({ length: text.length }, (_, at) => text.charCodeAt(at))
+    .map(unit => `\\u${unit.toString(16).padStart(4, '0')}`)
+    .join('')
+
+/** A name somebody else chose, for the model to read: in quotes it cannot leave, with no character that breaks or turns a line. */
+export const quotedName = (name: string): string => JSON.stringify(name).replace(BREAKING, escaped)
+
+const named = (name: string, layer: string, text: string): MentionText => ({
   text,
-  origin: { ...ORIGIN, digest: digestOf(text) },
+  origin: { name, layer, version: '1', digest: digestOf(text) },
 })
+const byName = (text: string): MentionText => named('session.mentions', 'mentions', text)
+const onScreen = (text: string): MentionText => named('session.on-screen', ON_SCREEN_LAYER, text)
 
 const DRAFTED = '人有没存的改动，读到的是存着的那一版。'
 const DRAFTED_QUOTE = '，里面有没存的字，磁盘上还没有'
 
-function lineOf({ by, shown, isDrafted }: Mention, says: string): string {
-  return `${by === 'interface' ? '在看' : shown}  ${says}${isDrafted ? DRAFTED : ''}`
-}
+const lineOf = (head: string, says: string, isDrafted: boolean): string =>
+  `${head}  ${says}${isDrafted ? DRAFTED : ''}`
 
 function quotesOf({ quote, shown }: Mention): readonly string[] {
   if (quote === undefined) return []
   return [
-    `${shown}：人选中的原文，是选中那一刻的样子${quote.isDrafted ? DRAFTED_QUOTE : ''}。\n${quote.text}`,
+    `${quotedName(shown)}：人选中的原文，是选中那一刻的样子${quote.isDrafted ? DRAFTED_QUOTE : ''}。\n${quote.text}`,
   ]
 }
 
 const isSame = (one: Mention, other: Mention): boolean =>
   one.source === other.source && one.identity === other.identity
 
+type Placed = Readonly<{ index: number; mention: Mention }>
+
+/** All a person pointed at, and the first the interface added, unless they pointed at that too. */
+function toCheck(brought: readonly Mention[]): readonly Placed[] {
+  const placed = brought.map((mention, index) => ({ mention, index }))
+  const byPerson = placed.filter(({ mention }) => mention.by === 'person')
+  const seen = placed.find(({ mention }) => mention.by === 'interface')
+  return seen === undefined || byPerson.some(({ mention }) => isSame(mention, seen.mention))
+    ? byPerson
+    : [...byPerson, seen]
+}
+
+/** Runs the checks some at a time, in one time for all: past it each left is one that could not be made. */
+async function checkedAll(
+  asked: readonly Placed[],
+  open: (signal: AbortSignal) => CheckMention,
+  withinMs: number,
+): Promise<readonly MentionCheck[]> {
+  const over = new AbortController()
+  const timer = setTimeout(() => over.abort(), withinMs)
+  const late = new Promise<MentionCheck>(resolve => {
+    over.signal.addEventListener('abort', () =>
+      resolve({ kind: 'unavailable', diagnostic: 'it did not answer in time' }),
+    )
+  })
+  const answers: MentionCheck[] = []
+  const left = [...asked.entries()]
+  const work = async (check: CheckMention): Promise<void> => {
+    for (let next = left.shift(); next !== undefined; next = left.shift()) {
+      const [at, { mention }] = next
+      const made = over.signal.aborted ? late : check(mention)
+      answers[at] = await Promise.race([made, late]).catch((error: unknown) => ({
+        kind: 'unavailable' as const,
+        diagnostic: String(error),
+      }))
+    }
+  }
+  try {
+    const opened = Promise.resolve(over.signal).then(open)
+    const check: CheckMention = async mention => (await opened)(mention)
+    await Promise.all(Array.from({ length: CHECKED_AT_ONCE }, () => work(check)))
+    return answers
+  } finally {
+    clearTimeout(timer)
+    over.abort()
+  }
+}
+
 /** Settles what words point at: one a person pointed at that is not there stops them all, one the interface added is left out. */
 export async function settleMentions(
   brought: readonly Mention[],
-  check: (mention: Mention) => Promise<MentionCheck>,
+  open: (signal: AbortSignal) => CheckMention,
+  withinMs: number = MENTION_LIMITS.checkedWithinMs,
 ): Promise<SettledMentions> {
-  const byPerson = brought.filter(({ by }) => by === 'person')
+  const asked = toCheck(brought)
+  const checked = await checkedAll(asked, open, withinMs)
   const held: HeldMention[] = []
   const lines: string[] = []
   const quotes: string[] = []
-  for (const [index, mention] of brought.entries()) {
-    if (mention.by === 'interface' && byPerson.some(each => isSame(each, mention))) continue
-    const checked = await check(mention).catch((error: unknown): MentionCheck => ({
-      kind: 'unavailable',
-      diagnostic: String(error),
-    }))
-    if (checked.kind === 'here') {
-      const { quote: _quote, isDrafted: _isDrafted, ...rest } = mention
-      held.push({ ...rest, version: checked.version })
-      lines.push(lineOf(mention, checked.says))
-      quotes.push(...quotesOf(mention))
+  const seen: string[] = []
+  for (const [at, { index, mention }] of asked.entries()) {
+    const found = checked[at]!
+    const { quote: _quote, isDrafted, ...rest } = mention
+    if (found.kind === 'here') {
+      held.push({ ...rest, version: found.version })
+      if (mention.by === 'interface') seen.push(lineOf('在看', found.says, isDrafted))
+      else lines.push(lineOf(quotedName(mention.shown), found.says, isDrafted))
+      if (mention.by === 'person') quotes.push(...quotesOf(mention))
     } else if (mention.by === 'person') {
-      const movedTo = checked.kind === 'gone' ? checked.movedTo : undefined
+      const movedTo = found.kind === 'gone' ? found.movedTo : undefined
       return {
         kind: 'refused',
         mention: index,
-        why: checked.kind,
+        why: found.kind,
         ...(movedTo !== undefined && { movedTo }),
       }
     }
   }
-  const texts = lines.length === 0 ? [] : [lines.join('\n'), ...quotes]
-  return { kind: 'settled', held, appended: texts.map(named) }
+  const words = lines.length === 0 ? [] : [lines.join('\n'), ...quotes]
+  return { kind: 'settled', held, appended: [...words.map(byName), ...seen.map(onScreen)] }
 }

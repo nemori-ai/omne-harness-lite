@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs'
 import { open, readdir, readFile } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,12 +37,23 @@ export async function stockItemIn(directory: string): Promise<StockItem> {
 
 export const stockEntryOf = (item: StockItem) => stockEntry(item, ANSWERED_FOR)
 
-/** Each plugin of the directory, as it is kept in stock. One that cannot be is left out and told of. */
+const NO_FILE = 'ENOENT'
+const codeOf = (error: unknown): string | undefined =>
+  (error as NodeJS.ErrnoException | undefined)?.code
+
+/** Each plugin of the directory, as it is kept in stock. One that is no such plugin is left out and told of. Null: what is there could not be read, which is not that there is nothing. */
 export async function stockIn(
   root: string,
   warn: (line: string) => void,
-): Promise<readonly Entry<StockItem>[]> {
-  const names = await readdir(root, { withFileTypes: true }).catch(() => [])
+): Promise<readonly Entry<StockItem>[] | null> {
+  let names: Dirent[]
+  try {
+    names = await readdir(root, { withFileTypes: true })
+  } catch (error) {
+    if (codeOf(error) === NO_FILE) return []
+    warn(`the plugins in stock cannot be read: ${String(error)}`)
+    return null
+  }
   const entries: Entry<StockItem>[] = []
   for (const each of names) {
     if (!each.isDirectory() || each.name.startsWith('.')) continue
@@ -50,6 +62,10 @@ export async function stockIn(
       if (entry.key !== each.name) throw new Error(`its manifest names ${entry.key}`)
       entries.push(entry)
     } catch (error) {
+      if (![undefined, NO_FILE].includes(codeOf(error))) {
+        warn(`the plugin ${each.name} in stock cannot be read: ${String(error)}`)
+        return null
+      }
       const why = error instanceof Error ? error.message : String(error)
       warn(`the plugin ${each.name} is not kept in stock: ${why}`)
     }

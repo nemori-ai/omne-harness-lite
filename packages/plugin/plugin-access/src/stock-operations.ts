@@ -18,12 +18,12 @@ const conflict = (reason: Conflict['reason'], held: string | null, stocked: stri
 function installed(answer: StockAnswer): Installed {
   switch (answer.kind) {
     case 'installed': {
-      const { version, recalled, enabled } = answer
-      return { outcome: 'succeeded', body: { version, changed: !recalled, enabled } }
+      const { version, recalled, now } = answer
+      return { outcome: 'succeeded', body: { version, changed: !recalled, now } }
     }
     case 'unchanged': {
-      const { version, enabled } = answer
-      return { outcome: 'succeeded', body: { version, changed: false, enabled } }
+      const { version, now } = answer
+      return { outcome: 'succeeded', body: { version, changed: false, now } }
     }
     case 'differs':
       return conflict('held-other', answer.held, answer.stocked)

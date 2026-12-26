@@ -2,6 +2,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { list, type Contract } from '@omne-harness/dynamis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type {
+  CheckMention,
   Mention,
   MentionCheck,
   MentionChecks,
@@ -11,6 +12,9 @@ import type {
 import { PointService, type ScopeOf } from './point-service.ts'
 
 export const SESSION_MENTION_SOURCES_POINT = 'session.mention-sources'
+
+/** The most characters a source writes of one thing: it is where the thing is, and no content of it. */
+export const MENTION_SAYS_MOST = 16_000
 
 export type MentionRoot = Readonly<{
   workspace: string
@@ -33,7 +37,14 @@ export type MentionGiven<P = unknown> = Readonly<{
 }>
 
 export type FoundMention =
-  | Readonly<{ kind: 'here'; version: string | null; isChanged: boolean; lines?: number }>
+  /** `version` is null for what has none, and for what is too much to read for telling: then `isUnsure`. */
+  | Readonly<{
+      kind: 'here'
+      version: string | null
+      isChanged: boolean
+      isUnsure?: boolean
+      lines?: number
+    }>
   /** Gone, never there and out of reach are one answer: which of them is not told. */
   | Readonly<{ kind: 'gone'; movedTo?: string }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
@@ -42,7 +53,7 @@ export type MentionSource<P = unknown> = Readonly<{
   title: string
   icon: string
   check(given: MentionGiven<P>, mention: Mention): Promise<FoundMention>
-  /** What the model is told of one that was found: where it is, and no content of it. */
+  /** What the model is told of one that was found: where it is, and no content of it. A name goes in quotes (`quotedName`). */
   write(
     given: MentionGiven<P>,
     mention: Mention,
@@ -58,7 +69,6 @@ export type MentionHost = Readonly<{
     access: SessionAccess<unknown>,
     signal: AbortSignal,
   ): Promise<MentionGiven | Readonly<{ unavailable: string }>>
-  timeoutMs: number
 }>
 
 const json = Object.freeze({ kind: 'json' } as const)
@@ -103,7 +113,7 @@ const mentionSourcesContract: Contract = Object.freeze({
   title: '点名来源',
   arity: 'keyed-one',
   key: 'the name of the source: a domain, or <domain>.<name>; one of a plugin begins with the name of the plugin',
-  gives: `whom it works for: ${GIVEN}, and the thing pointed at: ${MENTION}`,
+  gives: `whom it works for: ${GIVEN}; when signal is aborted it stops looking; and the thing pointed at: ${MENTION}`,
   caller: Object.freeze({ argument: 0, field: 'principal' }),
   item: Object.freeze({
     kind: 'effect',
@@ -121,15 +131,18 @@ const mentionSourcesContract: Contract = Object.freeze({
         icon: Object.freeze({ shape: text, says: 'the name of an icon of the interface' }),
         check: Object.freeze(
           asks(
-            'looks whether the thing is there now for this session, and answers { kind: "here", version, isChanged, lines? } | { kind: "gone", movedTo? } | { kind: "unavailable", diagnostic }; gone, never there and not allowed are all "gone"',
+            'looks whether the thing is there now for this session, and answers { kind: "here", version, isChanged, isUnsure?, lines? } | { kind: "gone", movedTo? } | { kind: "unavailable", diagnostic }; gone, never there and not allowed are all "gone"',
             [{ name: 'mention', says: MENTION }],
           ),
         ),
         write: Object.freeze(
-          asks('the one line the model reads: where the thing is, and no content of it', [
-            { name: 'mention', says: MENTION },
-            { name: 'found', says: 'what `check` answered' },
-          ]),
+          asks(
+            `the one line the model reads: where the thing is, and no content of it; at most ${String(MENTION_SAYS_MOST)} characters, a longer one counts as not to be checked. Put a name somebody chose in quotes, as JSON.stringify does`,
+            [
+              { name: 'mention', says: MENTION },
+              { name: 'found', says: 'what `check` answered' },
+            ],
+          ),
         ),
         find: Object.freeze({
           ...asks('finds things of this kind by what was typed after "@"', [
@@ -160,28 +173,20 @@ const isSource = (item: unknown): item is MentionSource => {
   return typeof title === 'string' && typeof check === 'function' && typeof write === 'function'
 }
 
-function late(signal: AbortSignal): Promise<never> {
-  return new Promise((_resolve, reject) => {
-    signal.addEventListener('abort', () => reject(new Error('it did not answer in time')), {
-      once: true,
-    })
-  })
-}
+const LINE_BREAKS = /[\s\p{Cc}\p{Zl}\p{Zp}]*[\p{Cc}\p{Zl}\p{Zp}][\s\p{Cc}\p{Zl}\p{Zp}]*/gu
 
 async function asked(
-  host: MentionHost,
+  given: MentionGiven,
   source: MentionSource,
-  access: SessionAccess<unknown>,
   mention: Mention,
-  signal: AbortSignal,
 ): Promise<MentionCheck> {
-  const given = await host.given(access, signal)
-  if ('unavailable' in given) return { kind: 'unavailable', diagnostic: given.unavailable }
   const found = await source.check(given, mention)
   switch (found.kind) {
     case 'here': {
-      const says = await source.write(given, mention, found)
-      return { kind: 'here', version: found.version, says: says.replace(/\s*\n\s*/gu, ' ') }
+      const says = String(await source.write(given, mention, found)).replace(LINE_BREAKS, ' ')
+      return says.length > MENTION_SAYS_MOST
+        ? { kind: 'unavailable', diagnostic: `${mention.source} wrote more than a line may hold` }
+        : { kind: 'here', version: found.version, says }
     }
     case 'gone':
     case 'unavailable':
@@ -214,16 +219,22 @@ export class SessionMentionSourcesService extends PointService implements Mentio
     this.putItem(SESSION_MENTION_SOURCES_POINT, name, source)
   }
 
-  async check(access: SessionAccess<unknown>, mention: Mention): Promise<MentionCheck> {
-    const read = this.source(access.tenant, mention.source)
-    if ('kind' in read) return read
-    const { host } = this
-    if (host === null) return { kind: 'unavailable', diagnostic: 'nothing acts for a session now' }
-    const signal = AbortSignal.timeout(host.timeoutMs)
-    try {
-      return await Promise.race([asked(host, read.source, access, mention, signal), late(signal)])
-    } catch (error) {
-      return { kind: 'unavailable', diagnostic: error instanceof Error ? error.message : 'threw' }
+  open(access: SessionAccess<unknown>, signal: AbortSignal): CheckMention {
+    let given: ReturnType<MentionHost['given']> | undefined
+    return async mention => {
+      const read = this.source(access.tenant, mention.source)
+      if ('kind' in read) return read
+      const { host } = this
+      if (host === null)
+        return { kind: 'unavailable', diagnostic: 'nothing acts for a session now' }
+      given ??= host.given(access, signal)
+      const now = await given
+      return 'unavailable' in now
+        ? { kind: 'unavailable', diagnostic: now.unavailable }
+        : asked(now, read.source, mention).catch((error: unknown) => ({
+            kind: 'unavailable',
+            diagnostic: error instanceof Error ? error.message : 'threw',
+          }))
     }
   }
 

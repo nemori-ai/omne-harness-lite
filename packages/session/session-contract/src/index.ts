@@ -618,6 +618,7 @@ export { originalModelRows } from './model-originals.ts'
 
 export {
   MENTION_LIMITS,
+  type CheckMention,
   type HeldMention,
   type Mention,
   type MentionCheck,
@@ -626,6 +627,7 @@ export {
   type MentionRefusal,
   type MentionSpan,
   type MentionText,
+  quotedName,
   settleMentions,
   type SettledMentions,
 } from './mentions.ts'

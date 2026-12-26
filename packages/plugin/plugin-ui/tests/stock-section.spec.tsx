@@ -43,10 +43,18 @@ function world(plugins: readonly StockedPluginView[]) {
     read: async () => read,
     async install(given) {
       asked.push(given)
-      return answers.shift() ?? { kind: 'done', enabled: true }
+      return answers.shift() ?? { kind: 'done', told: null }
     },
   }
-  const draw = (held: string) => <StockSection stock={stock} held={held} installed={installed} />
+  const rowOf = (name: string) => document.querySelector<HTMLElement>(`[data-plugin-row="${name}"]`)
+  const draw = (held: string) => (
+    <>
+      {held.split(' ').map(name => (
+        <button key={name} type="button" data-plugin-row={name} />
+      ))}
+      <StockSection stock={stock} held={held} installed={installed} rowOf={rowOf} />
+    </>
+  )
   const view = render(draw(''))
   return {
     asked,
@@ -84,6 +92,8 @@ it('shows what can be installed; pressing tells what it puts where and what of i
     ]),
   )
   await waitFor(() => expect(w.installed).toHaveBeenCalledOnce())
+  await screen.findByText('装上了。')
+  w.held('excalidraw-view')
   await waitFor(() => expect(screen.queryByRole('heading', { name: '可以装上的' })).toBeNull())
 })
 
@@ -118,14 +128,34 @@ it('a newer one than the one held is offered as that, and replaces it only once 
 
 it('an answer that did not come is not told as failed: asking again sends the same operation', async () => {
   const w = world([VIEW])
-  w.answer({ kind: 'unknown' }, { kind: 'done', enabled: true })
+  w.answer({ kind: 'unknown' }, { kind: 'refused', text: '现在装不了，过一会儿再试。' })
   fireEvent.click(await button('装上「Excalidraw 画布」'))
   fireEvent.click(await button('装上'))
   await screen.findByText('没有等到答复，不知道装上没有')
   expect(((await button('装上「Excalidraw 画布」')) as HTMLButtonElement).disabled).toBe(true)
-  fireEvent.click(await button('再问一次'))
+  const line = () => document.activeElement?.className
+  await waitFor(() => expect(line()).toBe('plugin-stock-sent'))
+  const again = await button('再问一次')
+  again.focus()
+  fireEvent.click(again)
   await waitFor(() => expect(w.asked).toHaveLength(2))
+  expect(line()).toBe('plugin-stock-sent')
+  await screen.findByRole('alert')
+  expect(line()).toBe('plugin-stock-sent')
   expect(w.asked[1]).toEqual(w.asked[0])
+})
+
+it('what is not simply installed and enabled is told, and stays there', async () => {
+  const w = world([VIEW])
+  const text = '装上了这一版。它仍停用着，启用之后才生效。'
+  w.answer({ kind: 'done', told: text })
+  fireEvent.click(await button('装上「Excalidraw 画布」'))
+  fireEvent.click(await button('装上'))
+  await screen.findByText(text)
+  w.reads({ kind: 'read', plugins: [{ ...VIEW, standing: 'disabled' }] })
+  w.held('excalidraw-view')
+  await waitFor(() => expect(screen.queryByRole('list', { name: '可以装上的' })).toBeNull())
+  expect(screen.getByText(text)).not.toBeNull()
 })
 
 it('a refusal says why and leaves it there to be pressed again', async () => {
@@ -142,8 +172,12 @@ const TENANT =
 
 it.each([
   [
-    { outcome: 'succeeded', body: { version: 'v', changed: true, enabled: false } },
-    { kind: 'done', enabled: false },
+    { outcome: 'succeeded', body: { version: 'v', changed: true, now: 'enabled' } },
+    { kind: 'done', told: null },
+  ],
+  [
+    { outcome: 'succeeded', body: { version: 'v', changed: false, now: 'unread' } },
+    { kind: 'done', told: '装上了。现在读不出它启用着没有。' },
   ],
   [{ outcome: 'unknown' }, { kind: 'unknown' }],
   [

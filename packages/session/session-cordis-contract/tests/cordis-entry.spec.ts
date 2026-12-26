@@ -102,6 +102,7 @@ describe('the ./cordis entry', () => {
         'sessionBeforeIntakePlugin',
         'SESSION_INPUT_SOURCES_POINT',
         'SESSION_MENTION_SOURCES_POINT',
+        'MENTION_SAYS_MOST',
         'SESSION_BEFORE_INTAKE_POINT',
         'SESSION_CONTEXT_BLOCKS_POINT',
         'SESSION_BLOCK_BYTES',

@@ -1612,7 +1612,7 @@ export declare const pluginProtocol: {
             readonly outcomes: {
                 readonly succeeded: import("@omne-harness/public-contract").Codec<{
                     readonly changed: boolean;
-                    readonly enabled: boolean;
+                    readonly now: "disabled" | "enabled" | "removed" | "replaced" | "unread";
                     readonly version: string;
                 }>;
                 readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;

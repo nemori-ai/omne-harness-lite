@@ -416,7 +416,7 @@ export declare function codeMask(text: string): Uint8Array;
 export declare const leftOk: (text: string, slash: number) => boolean;
 export declare function rightOk(text: string, end: number): boolean;
 export declare const firstInk: (text: string) => number;
-export declare function recognize(text: string, lookup: Lookup): Recognition;
+export declare function recognize(text: string, lookup: Lookup, taken?: readonly Span[]): Recognition;
 export declare function unescape(text: string, mask?: Uint8Array): string;
 ```
 
@@ -502,7 +502,7 @@ export declare function judgeListing(slot: Readonly<{
 
 ```ts
 import type { Lookup } from './names.ts';
-import { type Command, type Message, type Recognition } from './recognize.ts';
+import { type Command, type Message, type Recognition, type Span } from './recognize.ts';
 export type SenderView = Readonly<{
     command: string | null;
     references: readonly string[];
@@ -527,5 +527,5 @@ export type Judgment = Readonly<{
 }>;
 export declare function viewOf(recognition: Recognition): SenderView;
 export declare const sameView: (a: SenderView, b: SenderView) => boolean;
-export declare function judge(text: string, lookup: Lookup, shown?: SenderView): Judgment;
+export declare function judge(text: string, lookup: Lookup, shown?: SenderView, taken?: readonly Span[]): Judgment;
 ```

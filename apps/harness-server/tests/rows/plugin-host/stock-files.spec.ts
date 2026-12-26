@@ -67,7 +67,7 @@ describe('the plugins a deployment carries', () => {
     mkdirSync(join(base, 'stock', 'empty'))
     const said: string[] = []
     const entries = await stockIn(join(base, 'stock'), line => said.push(line))
-    expect(entries.map(({ key }) => key)).toEqual(['good-view'])
+    expect(entries?.map(({ key }) => key)).toEqual(['good-view'])
     expect(said.sort()).toEqual([
       expect.stringContaining('empty is not kept in stock'),
       expect.stringContaining('misnamed is not kept in stock: its manifest names another'),
@@ -75,10 +75,13 @@ describe('the plugins a deployment carries', () => {
     ])
   })
 
-  it('no directory is no stock, without a word', async () => {
+  it('no directory is no stock, without a word; one that cannot be read is not that there is none', async () => {
     const said: string[] = []
     expect(await stockIn(join(base, 'nowhere'), line => said.push(line))).toEqual([])
     expect(said).toEqual([])
+    writeFileSync(join(base, 'a-file'), '')
+    expect(await stockIn(join(base, 'a-file'), line => said.push(line))).toBeNull()
+    expect(said).toEqual([expect.stringContaining('cannot be read')])
   })
 
   it('its files are read as a package, each only while it is what was listed', async () => {
@@ -143,7 +146,7 @@ describe('making the stock of a release', () => {
     })
     agreed([{ ...good, name: 'sly-source', digest: (await stockItemIn(sly)).version }])
     await expect(making()).rejects.toThrow(/cannot be kept in stock/u)
-    expect((await stockIn(join(base, 'app', 'stock'), () => undefined)).map(e => e.key)).toEqual([
+    expect((await stockIn(join(base, 'app', 'stock'), () => undefined))?.map(e => e.key)).toEqual([
       'good-view',
     ])
   })

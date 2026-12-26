@@ -3,6 +3,7 @@ import { standingOf } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { Mention } from '@omne-harness/session-contract'
 import {
+  MENTION_SAYS_MOST,
   SESSION_MENTION_SOURCES_POINT,
   SessionMentionSourcesService,
   type MentionGiven,
@@ -23,6 +24,7 @@ const mention: Mention = {
   at: null,
   isDrafted: false,
 }
+const over = new AbortController()
 const roots = [
   {
     workspace: 'w',
@@ -68,7 +70,7 @@ async function world(host: Partial<MentionHost> = {}) {
   const acting = await root.plugin({
     name: 'acting',
     inject: ['sessionMentionSources'],
-    apply: (ctx: Context) => ctx.sessionMentionSources.workFor({ given, timeoutMs: 40, ...host }),
+    apply: (ctx: Context) => ctx.sessionMentionSources.workFor({ given, ...host }),
   })
   const put = (name: string, item: object, tenant?: string) =>
     root.plugin({
@@ -92,7 +94,7 @@ async function world(host: Partial<MentionHost> = {}) {
     root,
     put,
     acting,
-    check: (tenant = T1) => root.sessionMentionSources.check(access(tenant), mention),
+    check: (tenant = T1) => root.sessionMentionSources.open(access(tenant), over.signal)(mention),
   }
 }
 
@@ -109,10 +111,10 @@ it('asks the source that knows the thing, as the session and not as the person w
     apply: (ctx: Context) =>
       ctx.sessionMentionSources.register(
         'notes',
-        source({ check: asked, write: async () => '便签 1。\n  第二行' }),
+        source({ check: asked, write: async () => '便签 1。\n  第二行\r\u2028第三行' }),
       ),
   })
-  expect(await check()).toEqual({ kind: 'here', version: 'v', says: '便签 1。 第二行' })
+  expect(await check()).toEqual({ kind: 'here', version: 'v', says: '便签 1。 第二行 第三行' })
   expect(asked).toHaveBeenCalledWith(
     {
       principal: 'the session',
@@ -161,9 +163,9 @@ it.each<readonly [string, object, object]>([
     { kind: 'unavailable', diagnostic: 'notes gave no answer' },
   ],
   [
-    'whose source never answers',
-    { check: () => new Promise(() => undefined) },
-    { kind: 'unavailable', diagnostic: 'it did not answer in time' },
+    'whose source writes more than a line may hold',
+    { write: async () => 'x'.repeat(MENTION_SAYS_MOST + 1) },
+    { kind: 'unavailable', diagnostic: 'notes wrote more than a line may hold' },
   ],
 ])('one %s is told so and never as found', async (_said, over, due) => {
   const { put, check } = await world()
@@ -190,6 +192,18 @@ it('nothing is checked once nobody can act for a session', async () => {
   expect(await check()).toMatchObject({ kind: 'here' })
   await acting.dispose()
   expect(await check()).toMatchObject({ kind: 'unavailable' })
+})
+
+it('what the session works in is asked once for all that one message points at', async () => {
+  const told = vi.fn(given)
+  const { root, put } = await world({ given: told })
+  await put('notes', source())
+  const check = root.sessionMentionSources.open(access(T1), over.signal)
+  expect(await Promise.all([check(mention), check(mention)])).toMatchObject([
+    { kind: 'here' },
+    { kind: 'here' },
+  ])
+  expect(told).toHaveBeenCalledOnce()
 })
 
 it('its example is a source that works', async () => {

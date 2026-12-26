@@ -1,7 +1,7 @@
 import type { Message } from '@omne-harness/message'
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts'
 import type { InputSourceName } from './input-sources.ts'
-import type { HeldMention, MentionRefusal, SettledMentions } from './mentions.ts'
+import type { HeldMention, MentionRefusal, MentionSpan, SettledMentions } from './mentions.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 
 /** What the sender was shown of its own words: the command at the head, if any, and the names it referenced. */
@@ -9,6 +9,8 @@ export type SenderView = Readonly<{ command: string | null; references: readonly
 
 export type PointedAt = Readonly<{
   byPerson: boolean
+  /** Where in the words they stand: nothing in there is a name or a command. */
+  spans: readonly MentionSpan[]
   settle(): Promise<SettledMentions>
 }>
 

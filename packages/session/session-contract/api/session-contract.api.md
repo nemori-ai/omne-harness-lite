@@ -48,6 +48,7 @@
 - `CarriedChild` · `values.d.ts`
 - `CarriedState` · `values.d.ts`
 - `CarriedTodo` · `todos.d.ts`
+- `CheckMention` · `mentions.d.ts`
 - `ChildRecord` · `standing.d.ts`
 - `ClockSample` · `values.d.ts`
 - `ClosingDisposition` · `values.d.ts`
@@ -546,6 +547,7 @@
 - `projectModelProvenance` · `model-provenance.d.ts`
 - `projectSessionEntries` · `entries-interpretation.d.ts`
 - `projectSessionLog` · `projection.d.ts`
+- `quotedName` · `mentions.d.ts`
 - `readAccessRequest` · `access.d.ts`
 - `readCallRegistration` · `call-registration.d.ts`
 - `readRunBoundary` · `run-boundary.d.ts`
@@ -3361,7 +3363,7 @@ export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, brings
 export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
-export { MENTION_LIMITS, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, settleMentions, type SettledMentions, } from './mentions.ts';
+export { MENTION_LIMITS, type CheckMention, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type PointedAt, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts';
 ```
@@ -4234,12 +4236,13 @@ export {};
 ## 声明文件 `mentions.d.ts`
 
 ```ts
-import type { Message } from '@omne-harness/message';
+import { type Message } from '@omne-harness/message';
 import type { SessionAccess } from './identity.ts';
 export declare const MENTION_LIMITS: Readonly<{
     most: 64;
     quoteLines: 200;
     quoteCharacters: 8000;
+    checkedWithinMs: 3000;
 }>;
 export type MentionSpan = Readonly<{
     from: number;
@@ -4275,8 +4278,9 @@ export type MentionCheck = Readonly<{
     diagnostic: string;
 }>;
 export type MentionChecks<P> = Readonly<{
-    check(access: SessionAccess<P>, mention: Mention): Promise<MentionCheck>;
+    open(access: SessionAccess<P>, signal: AbortSignal): CheckMention;
 }>;
+export type CheckMention = (mention: Mention) => Promise<MentionCheck>;
 export type MentionRefusal = Readonly<{
     mention: number;
     why: Exclude<MentionCheck['kind'], 'here'>;
@@ -4302,7 +4306,8 @@ export declare function mentionProblem(message: Message, mentions: readonly Ment
     mention: number;
     reason: string;
 }> | null;
-export declare function settleMentions(brought: readonly Mention[], check: (mention: Mention) => Promise<MentionCheck>): Promise<SettledMentions>;
+export declare const quotedName: (name: string) => string;
+export declare function settleMentions(brought: readonly Mention[], open: (signal: AbortSignal) => CheckMention, withinMs?: number): Promise<SettledMentions>;
 ```
 
 ## 声明文件 `model-originals.d.ts`
@@ -5176,8 +5181,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:fa5169917ded398a7f3bf5b9091a196e1f28f02dae953dd1da96bd17c0c72eac";
-export declare const SESSION_RELEASE_DIGEST = "sha256:fa5169917ded398a7f3bf5b9091a196e1f28f02dae953dd1da96bd17c0c72eac";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:ec1109edd8d3193dc9ab20eb4f581d7ea7b24847fe18db8e41db4660b1da5701";
+export declare const SESSION_RELEASE_DIGEST = "sha256:ec1109edd8d3193dc9ab20eb4f581d7ea7b24847fe18db8e41db4660b1da5701";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6424,7 +6429,7 @@ export declare function uninterpretedCalls(execution: string, facts: Iterable<Re
 import type { Message } from '@omne-harness/message';
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
-import type { HeldMention, MentionRefusal, SettledMentions } from './mentions.ts';
+import type { HeldMention, MentionRefusal, MentionSpan, SettledMentions } from './mentions.ts';
 import type { TenantId } from '@omne-harness/legal-identity';
 export type SenderView = Readonly<{
     command: string | null;
@@ -6432,6 +6437,7 @@ export type SenderView = Readonly<{
 }>;
 export type PointedAt = Readonly<{
     byPerson: boolean;
+    spans: readonly MentionSpan[];
     settle(): Promise<SettledMentions>;
 }>;
 export type Utterance<P> = Readonly<{

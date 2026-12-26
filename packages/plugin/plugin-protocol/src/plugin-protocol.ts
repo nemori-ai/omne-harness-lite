@@ -350,7 +350,7 @@ export const pluginProtocol = defineProtocol({
           object({
             version: { rule: text },
             changed: { rule: { kind: 'boolean' } },
-            enabled: { rule: { kind: 'boolean' } },
+            now: { rule: literal('enabled', 'disabled', 'removed', 'replaced', 'unread') },
           }),
         ),
         'not-found': empty,

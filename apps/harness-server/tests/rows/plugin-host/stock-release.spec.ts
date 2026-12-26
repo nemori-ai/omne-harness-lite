@@ -1,6 +1,14 @@
 // @module-tag slow
 // Starts the release tree with one plugin in stock: an agent finds it by the ending of a file and installs it.
-import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pluginProtocol } from '@omne-harness/plugin-protocol'
@@ -49,11 +57,11 @@ beforeAll(() => {
 })
 afterAll(() => rmSync(base, { recursive: true, force: true }))
 
-const onTree = (body: (tree: ReleaseTree) => Promise<void>) =>
+const onTree = (body: (tree: ReleaseTree) => Promise<void>, directory = 'stock') =>
   onReleaseTree(
     {
       script: plannedModel,
-      rowConfig: { 'plugin-host': { stockDirectory: join(base, 'stock') } },
+      rowConfig: { 'plugin-host': { stockDirectory: join(base, directory) } },
     },
     body,
   )
@@ -136,10 +144,10 @@ it(
       const { version } = offered
       const install = (operation: string, over: object = {}) =>
         plugins['install-stock']({ tenant, operation, name: NAME, version, ...over })
-      const done = { outcome: 'succeeded', body: { version, changed: true, enabled: true } }
+      const done = { outcome: 'succeeded', body: { version, changed: true, now: 'enabled' } }
       expect(await install('p-1')).toEqual(done)
       expect(await install('p-1')).toMatchObject({ body: { changed: false } })
-      expect(await install('p-2')).toMatchObject({ body: { changed: false, enabled: true } })
+      expect(await install('p-2')).toMatchObject({ body: { changed: false, now: 'enabled' } })
       expect(await install('p-3', { version: 'sha256:older' })).toMatchObject({
         outcome: 'conflict',
         body: { reason: 'stock-other', stocked: version },
@@ -166,6 +174,11 @@ it(
       })
       expect(removed.outcome).toBe('succeeded')
       expect(await wanted()).not.toContain(NAME)
+      expect(await install('p-1')).toEqual({
+        outcome: 'succeeded',
+        body: { version, changed: false, now: 'removed' },
+      })
+      expect(await wanted()).not.toContain(NAME)
       expect(await install('p-5')).toEqual(done)
       expect(await wanted()).toContain(NAME)
 
@@ -180,9 +193,33 @@ it(
         body: { reason: 'held-other', held: changed.body.version, stocked: version },
       })
       expect((await holding())?.version).toBe(changed.body.version)
+      expect(await install('p-5')).toMatchObject({ body: { changed: false, now: 'replaced' } })
       expect(await install('p-7', { replace: true })).toEqual(done)
       expect((await holding())?.version).toBe(version)
     })
     expect(exitCode).toBe(0)
+  },
+)
+
+it.skipIf(process.getuid?.() === 0 || process.platform === 'win32')(
+  'a stock that cannot be read is told as that, to the agent and to the person, and never as none',
+  { tags: ['slow'], timeout: 420_000 },
+  async () => {
+    const shut = join(base, 'shut')
+    mkdirSync(shut)
+    chmodSync(shut, 0o000)
+    try {
+      const exitCode = await onTree(async tree => {
+        const ask = await sessionIn(tree)
+        const said = await ask([extensions('list', { available: true, key: '.excalidraw' })])
+        expect(said).toContain('what this deployment carries cannot be read now')
+        expect(said).not.toContain('carries no plugin')
+        const { tenant, plugins } = await person(tree)
+        expect(await plugins['list-stock']({ tenant })).toEqual({ outcome: 'basis-unavailable' })
+      }, 'shut')
+      expect(exitCode).toBe(0)
+    } finally {
+      chmodSync(shut, 0o700)
+    }
   },
 )

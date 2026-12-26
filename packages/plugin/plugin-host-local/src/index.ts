@@ -89,6 +89,8 @@ export {
   type StockAsked,
   type StockedPlugin,
   type StockFile,
+  type NotToHave,
+  type StandsNow,
   type StockInstall,
   type StockItem,
   type StockPlace,

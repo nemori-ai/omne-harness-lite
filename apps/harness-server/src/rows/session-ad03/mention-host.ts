@@ -8,9 +8,6 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { resourceSelections } from '../session-access/resource-selections.ts'
 
-/** Sending waits for the check: past this what is looked at is left out, and what a person pointed at is told as not to be checked now. */
-const CHECK_MS = 2_000
-
 /** The roots a step beginning now would work in. One that cannot be used now is none a thing can be pointed at in. */
 export const mentionRoots = (attached: readonly AttachedNow[] = []): readonly MentionRoot[] =>
   attached.flatMap(({ workspace, standing }, at) =>
@@ -30,7 +27,6 @@ export const mentionRoots = (attached: readonly AttachedNow[] = []): readonly Me
   )
 
 export const mentionHost = (ctx: Context): MentionHost => ({
-  timeoutMs: CHECK_MS,
   async given({ tenant, session }, signal) {
     const principals = ctx.get(sessionWorkPrincipalsKey, false)
     if (principals === undefined) return { unavailable: 'nothing can act for the session now' }

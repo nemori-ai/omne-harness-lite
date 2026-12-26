@@ -8,7 +8,8 @@ type Sent =
   | Readonly<{ kind: 'idle' }>
   | Readonly<{ kind: 'sending'; asked: StockInstallAsked }>
   | Readonly<{ kind: 'unknown'; asked: StockInstallAsked }>
-  | Readonly<{ kind: 'refused'; name: string; text: string }>
+  | Readonly<{ kind: 'refused'; text: string }>
+  | Readonly<{ kind: 'done'; name: string; told: string | null }>
 
 const IDLE: Sent = { kind: 'idle' }
 const TITLE = '可以装上的'
@@ -18,16 +19,20 @@ export function StockSection({
   stock,
   held,
   installed,
+  rowOf,
 }: Readonly<{
   stock: StockFace
   /** What the tenant holds, in a word that changes with it: then what is left to install is read again. */
   held: string
   installed: () => void
+  /** Where one that is held stands in the list of them; null while it does not. */
+  rowOf: (name: string) => HTMLElement | null
 }>): JSX.Element | null {
   const [read, setRead] = useState<StockRead | null>(null)
   const [asking, ask] = useState<StockedPluginView | null>(null)
   const [sent, setSent] = useState<Sent>(IDLE)
-  const pressed = useRef<HTMLButtonElement | null>(null)
+  const pressed = useRef<Readonly<{ by: HTMLElement; name: string }> | null>(null)
+  const line = useRef<HTMLDivElement>(null)
   const live = useRef(true)
   useEffect(() => {
     live.current = true
@@ -38,14 +43,19 @@ export function StockSection({
     if (live.current) setRead(now)
   }, [stock])
   useEffect(() => void look(), [look, held])
+  useEffect(() => {
+    if (sent.kind !== 'done' || sent.told !== null) return
+    const row = rowOf(sent.name)
+    if (row === null) return
+    if (line.current?.contains(document.activeElement) === true) row.focus()
+    setSent(IDLE)
+  }, [held, sent, rowOf])
   const send = async (asked: StockInstallAsked): Promise<void> => {
     setSent({ kind: 'sending', asked })
     const answer = await stock.install(asked)
     if (!live.current) return
     if (answer.kind === 'unknown') return setSent({ kind: 'unknown', asked })
-    setSent(
-      answer.kind === 'refused' ? { kind: 'refused', name: asked.name, text: answer.text } : IDLE,
-    )
+    setSent(answer.kind === 'refused' ? answer : { ...answer, name: asked.name })
     installed()
     void look()
   }
@@ -62,43 +72,60 @@ export function StockSection({
         </InlineNotice>
       </Framed>
     )
+  const backTo = (): HTMLElement | null => {
+    if (line.current !== null || pressed.current === null) return line.current
+    const { by, name } = pressed.current
+    return by.isConnected ? by : rowOf(name)
+  }
   const offered = read.plugins.filter(
     ({ standing }) => standing === 'absent' || standing === 'other',
   )
   if (offered.length === 0 && sent.kind === 'idle') return null
   return (
     <Framed>
-      <SentLine sent={sent} again={asked => void send(asked)} />
-      <ul className="plugin-stock-list" aria-label={TITLE}>
-        {offered.map(plugin => (
-          <li key={plugin.name}>
-            <span>
-              <strong>{nameOf(plugin)}</strong>
-              <span>{plugin.summary}</span>
-              {plugin.standing === 'other' ? (
-                <span>随应用带来的有新的一版，你手上的那一份没有动。</span>
-              ) : null}
-            </span>
-            <Button
-              variant="outline"
-              size="compact"
-              disabled={sent.kind === 'sending' || sent.kind === 'unknown'}
-              aria-label={`${wordOf(plugin)}「${nameOf(plugin)}」`}
-              onClick={({ currentTarget }) => {
-                pressed.current = currentTarget
-                setSent(IDLE)
-                ask(plugin)
-              }}
-            >
-              {wordOf(plugin)}
-            </Button>
-          </li>
-        ))}
-      </ul>
+      {sent.kind === 'idle' ? null : (
+        <div ref={line} tabIndex={-1} className="plugin-stock-sent">
+          <SentLine
+            sent={sent}
+            again={asked => {
+              line.current?.focus()
+              void send(asked)
+            }}
+          />
+        </div>
+      )}
+      {offered.length === 0 ? null : (
+        <ul className="plugin-stock-list" aria-label={TITLE}>
+          {offered.map(plugin => (
+            <li key={plugin.name}>
+              <span>
+                <strong>{nameOf(plugin)}</strong>
+                <span>{plugin.summary}</span>
+                {plugin.standing === 'other' ? (
+                  <span>随应用带来的有新的一版，你手上的那一份没有动。</span>
+                ) : null}
+              </span>
+              <Button
+                variant="outline"
+                size="compact"
+                disabled={sent.kind === 'sending' || sent.kind === 'unknown'}
+                aria-label={`${wordOf(plugin)}「${nameOf(plugin)}」`}
+                onClick={({ currentTarget }) => {
+                  pressed.current = { by: currentTarget, name: plugin.name }
+                  setSent(IDLE)
+                  ask(plugin)
+                }}
+              >
+                {wordOf(plugin)}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
       {asking === null ? null : (
         <Asking
           plugin={asking}
-          returnFocus={() => pressed.current}
+          returnFocus={backTo}
           close={() => ask(null)}
           confirm={() =>
             void send({
@@ -136,15 +163,22 @@ function Framed({ children }: Readonly<{ children: ReactNode }>): JSX.Element {
 function SentLine({
   sent,
   again,
-}: Readonly<{ sent: Sent; again: (asked: StockInstallAsked) => void }>): JSX.Element | null {
+}: Readonly<{
+  sent: Exclude<Sent, { kind: 'idle' }>
+  again: (asked: StockInstallAsked) => void
+}>): JSX.Element {
   switch (sent.kind) {
-    case 'idle':
-      return null
     case 'sending':
       return (
         <p role="status" className="plugin-view-standing">
           正在装上…
         </p>
+      )
+    case 'done':
+      return (
+        <InlineNotice tone={sent.told === null ? 'info' : 'neutral'} role="status">
+          <p>{sent.told ?? '装上了。'}</p>
+        </InlineNotice>
       )
     case 'unknown':
       return (

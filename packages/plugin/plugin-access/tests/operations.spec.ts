@@ -146,10 +146,10 @@ describe('what the deployment carries', () => {
 
   it('install-stock hands on the operation, the version the person saw, and not to replace unless it is said', async () => {
     const world = serving()
-    world.answerInstall({ kind: 'installed', version: 'v', recalled: false, enabled: true })
+    world.answerInstall({ kind: 'installed', version: 'v', recalled: false, now: 'enabled' })
     expect(await call(world, 'install-stock')).toEqual({
       outcome: 'succeeded',
-      body: { version: 'v', changed: true, enabled: true },
+      body: { version: 'v', changed: true, now: 'enabled' },
     })
     expect(world.stockAsked).toEqual([
       [
@@ -171,12 +171,12 @@ describe('what the deployment carries', () => {
   })
   it.each([
     [
-      { kind: 'installed', version: 'v', recalled: true, enabled: false },
-      { outcome: 'succeeded', body: { version: 'v', changed: false, enabled: false } },
+      { kind: 'installed', version: 'v', recalled: true, now: 'removed' },
+      { outcome: 'succeeded', body: { version: 'v', changed: false, now: 'removed' } },
     ],
     [
-      { kind: 'unchanged', version: 'v', enabled: false },
-      { outcome: 'succeeded', body: { version: 'v', changed: false, enabled: false } },
+      { kind: 'unchanged', version: 'v', now: 'disabled' },
+      { outcome: 'succeeded', body: { version: 'v', changed: false, now: 'disabled' } },
     ],
     [{ kind: 'differs', held: 'mine', stocked: 'v' }, conflict('held-other', 'mine', 'v')],
     [{ kind: 'other-version', stocked: 'v2' }, conflict('stock-other', null, 'v2')],

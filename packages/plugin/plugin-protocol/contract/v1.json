@@ -12,7 +12,7 @@
     "10": "sha256:ba0b996b0449d396684060033e802c0a5bd6b042c1f148570df7179f0ecd3a99",
     "11": "sha256:a4cc9565274b2a64ed9c101b2e3a4d64b897df4fea2e4b2cbe81f9c479c8636c",
     "12": "sha256:be593fbf71967bfa72bdbddf4973a05d7af0239fe90e46a1fc3ad0bcc2cfa634",
-    "13": "sha256:4194012526adce02b137882768a9496f6024e2d38a39a3a594d1cfbe7212fbdd"
+    "13": "sha256:a78079821dd7f121d4d8214645a261678813b0a0fb0c070e23678792a81615e1"
   },
   "major": 1,
   "name": "plugin",
@@ -532,9 +532,16 @@
                   "kind": "boolean"
                 }
               },
-              "enabled": {
+              "now": {
                 "rule": {
-                  "kind": "boolean"
+                  "kind": "literal",
+                  "values": [
+                    "enabled",
+                    "disabled",
+                    "removed",
+                    "replaced",
+                    "unread"
+                  ]
                 }
               },
               "version": {

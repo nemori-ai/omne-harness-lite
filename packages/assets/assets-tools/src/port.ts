@@ -103,10 +103,16 @@ export type StockedPlugin = Readonly<{
 }>
 
 export type StockInstalled =
-  | Readonly<{ kind: 'installed'; version: string; recalled: boolean }>
-  | Readonly<{ kind: 'unchanged'; version: string; enabled: boolean }>
+  | Readonly<{
+      kind: 'installed'
+      version: string
+      recalled: boolean
+      now: 'enabled' | 'disabled' | 'removed' | 'replaced' | 'unread'
+    }>
+  | Readonly<{ kind: 'unchanged'; version: string; now: 'enabled' | 'disabled' }>
   | Readonly<{ kind: 'differs'; held: string; stocked: string }>
   | Readonly<{ kind: 'not-stocked' }>
+  | Readonly<{ kind: 'other-version'; stocked: string }>
   | Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>
 
 export type PluginStock = Readonly<{

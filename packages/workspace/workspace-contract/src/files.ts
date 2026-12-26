@@ -39,7 +39,8 @@ export type Saving =
       kind: 'absent'
       why: 'platform' | 'file-system' | 'nowhere-to-keep' | 'no-access' | 'too-large' | 'shared'
     }>
-export type FileLooked = FileLook & Readonly<{ saving: Saving | null }>
+/** `version` only where it is known without reading the file. */
+export type FileLooked = FileLook & Readonly<{ saving: Saving | null; version?: ContentVersion }>
 export type FileEntry = FileLook & Readonly<{ name: string }>
 
 export type FilesSkipped = Readonly<{ why: string; count: number; first: readonly string[] }>

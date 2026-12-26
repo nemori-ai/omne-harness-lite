@@ -123,6 +123,15 @@ const MEMBER_ONLY = Object.freeze(succeed(null))
 const mentionsOf = ({ input }: SessionCommand): readonly Mention[] =>
   (input as Readonly<{ mentions?: readonly Mention[] }>).mentions ?? []
 
+/** The same command without what the interface sent along; null when there was none of it. */
+export function withoutLooking(command: SessionCommand): SessionCommand | null {
+  const mentions = mentionsOf(command)
+  const byPerson = mentions.filter(({ by }) => by === 'person')
+  return byPerson.length === mentions.length
+    ? null
+    : ({ ...command, input: { ...command.input, mentions: byPerson } } as SessionCommand)
+}
+
 async function answerOf(resolve: () => Promise<Resolution>): Promise<Resolution> {
   try {
     return await resolve()
@@ -188,13 +197,14 @@ function pointedAt<P>(
 ): PointedAt {
   return {
     byPerson: mentions.some(({ by }) => by === 'person'),
+    spans: mentions.flatMap(({ at }) => (at === null ? [] : [at])),
     settle: () =>
-      settleMentions(mentions, async mention => {
-        const now = checks?.current() ?? null
-        return now === null
-          ? { kind: 'unavailable', diagnostic: 'nothing checks mentions here now' }
-          : now.check(access, mention)
-      }),
+      settleMentions(
+        mentions,
+        signal =>
+          checks?.current()?.open(access, signal) ??
+          (async () => ({ kind: 'unavailable', diagnostic: 'nothing checks mentions here now' })),
+      ),
   }
 }
 

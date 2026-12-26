@@ -138,12 +138,20 @@ export type StockStanding =
 type Asking<P> = Readonly<{ tenant: string; principal: P }>
 type Refused = Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>
 
+/** How what was installed stands now. An install sent again answers for then, and since then it may have gone or been replaced. */
+export type StandsNow = 'enabled' | 'disabled' | 'removed' | 'replaced' | 'unread'
+
+/** Why there is none to install; looked at only for an install that was not made before. */
+export type NotToHave =
+  | Readonly<{ kind: 'not-stocked' | 'unavailable' }>
+  | Readonly<{ kind: 'other-version'; stocked: string }>
+
 export type StockInstall =
-  | Readonly<{ kind: 'installed'; version: string; recalled: boolean }>
-  | Readonly<{ kind: 'unchanged'; version: string; enabled: boolean }>
+  | Readonly<{ kind: 'installed'; version: string; recalled: boolean; now: StandsNow }>
+  | Readonly<{ kind: 'unchanged'; version: string; now: 'enabled' | 'disabled' }>
   /** The tenant holds something else under the name, and it stays unless a replacement is asked for. */
   | Readonly<{ kind: 'differs'; held: string; stocked: string }>
-  | Readonly<{ kind: 'not-stocked' }>
+  | NotToHave
   | Refused
 
 export type StockPorts<P> = Readonly<{
@@ -153,7 +161,12 @@ export type StockPorts<P> = Readonly<{
 }>
 
 export type StockRequest<P> = Asking<P> &
-  Readonly<{ operationId: string; plugin: StockedPlugin; replace: boolean }>
+  Readonly<{
+    operationId: string
+    name: string
+    choose: () => StockedPlugin | NotToHave
+    replace: boolean
+  }>
 
 const capabilityOf = (name: string) => {
   const made = capabilityId(PLUGIN_CATEGORY, name)
@@ -172,13 +185,32 @@ export async function stockStanding<P>(
   return { kind: held.row.enabled ? 'held' : 'disabled' }
 }
 
+async function standsNow<P>(
+  management: Pick<TenantManagement<P>, 'describe'>,
+  plugin: Pick<StockedPlugin, 'name' | 'version'>,
+  asking: Asking<P>,
+): Promise<StandsNow> {
+  const standing = await stockStanding(management, plugin, asking).catch(() => null)
+  switch (standing?.kind) {
+    case 'held':
+      return 'enabled'
+    case 'disabled':
+      return 'disabled'
+    case 'absent':
+      return 'removed'
+    case 'other':
+      return 'replaced'
+    default:
+      return 'unread'
+  }
+}
+
 /** Publishes one in stock to the tenant as it is, by the table of what the tenant holds under its name. */
 export async function installStocked<P>(
   { management, publishing, open }: StockPorts<P>,
-  { tenant, principal, operationId, plugin, replace }: StockRequest<P>,
+  { tenant, principal, operationId, name, choose, replace }: StockRequest<P>,
 ): Promise<StockInstall> {
   const asking = { tenant, principal }
-  const { name, version } = plugin
   const before = await management.recallById({ ...asking, operationId })
   if (before.kind === 'denied' || before.kind === 'unavailable') return { kind: before.kind }
   if (before.kind !== 'absent') {
@@ -188,17 +220,21 @@ export async function installStocked<P>(
       before.capability.name === name
     if (!isThis) return { kind: 'operation-conflict' }
     const { outcome } = before
-    return outcome.kind === 'published'
-      ? { kind: 'installed', version: outcome.version, recalled: true }
-      : outcome
+    if (outcome.kind !== 'published') return outcome
+    const { version } = outcome
+    const now = await standsNow(management, { name, version }, asking)
+    return { kind: 'installed', version, recalled: true, now }
   }
+  const plugin = choose()
+  if ('kind' in plugin) return plugin
+  const { version } = plugin
   const content = { kind: 'directory', from: open(plugin) } as const
   const capability = capabilityOf(name)
   const publish = async (expect?: 'absent'): Promise<StockInstall> => {
     const done = await publishing.publish({ ...asking, operationId, capability, content, expect })
-    return done.kind === 'published'
-      ? { kind: 'installed', version: done.version, recalled: false }
-      : done
+    if (done.kind !== 'published') return done
+    const now = await standsNow(management, plugin, asking)
+    return { kind: 'installed', version: done.version, recalled: false, now }
   }
   const settled = async (): Promise<StockInstall | null> => {
     const standing = await stockStanding(management, plugin, asking)
@@ -207,7 +243,11 @@ export async function installStocked<P>(
         return null
       case 'held':
       case 'disabled':
-        return { kind: 'unchanged', version, enabled: standing.kind === 'held' }
+        return {
+          kind: 'unchanged',
+          version,
+          now: standing.kind === 'held' ? 'enabled' : 'disabled',
+        }
       case 'other':
         return { kind: 'differs', held: standing.version, stocked: version }
       default:

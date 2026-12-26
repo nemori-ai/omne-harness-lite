@@ -32,6 +32,8 @@ export type Resolved =
 /** What the words point at, each checked by whoever hands them over: a refusal is of all the words. */
 export type Pointed = Readonly<{
   byPerson: boolean
+  /** Where in the words they stand: no name of a command is read there. */
+  spans: readonly (readonly [number, number])[]
   settle(): Promise<
     | Readonly<{ kind: 'settled'; appended: readonly Named[] }>
     | Readonly<{ kind: 'refused'; mention: number; why: string }>
@@ -154,10 +156,10 @@ async function pointing(resolved: Resolved, pointed: Pointed | undefined): Promi
 export function createResolver<P>(
   catalog: CommandCatalog<P>,
 ): (words: Words<P>) => Promise<Resolved> {
-  const read = async ({ text, seen, asker, request }: Words<P>): Promise<Resolved> => {
+  const read = async ({ text, seen, pointed, asker, request }: Words<P>): Promise<Resolved> => {
     if (!text.includes('/') && !spoken(seen)) return UNCHANGED
     const now = await catalog.read(asker)
-    const judgment = judge(text, lookupOf(now.catalog), seen ?? undefined)
+    const judgment = judge(text, lookupOf(now.catalog), seen ?? undefined, pointed?.spans)
     const { missing } = now.catalog
     if (missing.length > 0 && (!plainOf(judgment) || spoken(seen)))
       return {

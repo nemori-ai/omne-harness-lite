@@ -164,6 +164,7 @@ type Held = Readonly<{ version: string; enabled: boolean }> | null
 function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: boolean }> = {}) {
   const plugin = stocked()
   let now = held
+  let isUnread = false
   let hasVersions = held !== null || wasRemoved
   const done = new Map<string, OperationRecall>()
   const asked: (string | undefined)[] = []
@@ -174,10 +175,12 @@ function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: bool
   const ports = {
     open: () => ({}) as PackageReader,
     management: {
-      describe: async (): Promise<ManagedAsset> =>
-        now === null
+      describe: async (): Promise<ManagedAsset> => {
+        if (isUnread) throw new Error('the disk is off')
+        return now === null
           ? { kind: 'absent' }
-          : ({ kind: 'asset', row: { ...now } } as unknown as ManagedAsset),
+          : ({ kind: 'asset', row: { ...now } } as unknown as ManagedAsset)
+      },
       recallById: async ({ operationId }: { operationId: string }): Promise<OperationRecall> =>
         done.get(operationId) ?? { kind: 'absent' },
     },
@@ -225,15 +228,24 @@ function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: bool
     asked,
     plugin,
     held: () => now,
+    set: (next: Held | 'unread') => {
+      isUnread = next === 'unread'
+      if (next !== 'unread') now = next
+    },
     nextIs: (outcome: typeof next) => void (next = outcome),
     meanwhile: (by: Held) => void (meanwhile = by),
     done,
-    install: (operationId = 'op', replace = false) =>
+    install: (
+      operationId = 'op',
+      replace = false,
+      choose: Parameters<typeof installStocked>[1]['choose'] = () => plugin,
+    ) =>
       installStocked(ports as never, {
         tenant: 't',
         principal: 'p',
         operationId,
-        plugin,
+        name: plugin.name,
+        choose,
         replace,
       }),
   }
@@ -246,6 +258,7 @@ describe('installing one, by what the tenant holds under its name', () => {
       kind: 'installed',
       version: t.plugin.version,
       recalled: false,
+      now: 'enabled',
     })
     expect(t.asked).toEqual(['absent'])
     expect(t.held()).toEqual({ version: t.plugin.version, enabled: true })
@@ -260,7 +273,11 @@ describe('installing one, by what the tenant holds under its name', () => {
   it('this version, enabled: nothing changes', async () => {
     const { plugin } = tenant(null)
     const t = tenant({ version: plugin.version, enabled: true })
-    expect(await t.install()).toEqual({ kind: 'unchanged', version: plugin.version, enabled: true })
+    expect(await t.install()).toEqual({
+      kind: 'unchanged',
+      version: plugin.version,
+      now: 'enabled',
+    })
     expect(t.asked).toEqual([])
   })
 
@@ -268,7 +285,7 @@ describe('installing one, by what the tenant holds under its name', () => {
     const { plugin } = tenant(null)
     for (const replace of [false, true]) {
       const t = tenant({ version: plugin.version, enabled: false })
-      expect(await t.install('op', replace)).toMatchObject({ kind: 'unchanged', enabled: false })
+      expect(await t.install('op', replace)).toMatchObject({ kind: 'unchanged', now: 'disabled' })
       expect(t.asked).toEqual([])
       expect(t.held()?.enabled).toBe(false)
     }
@@ -287,7 +304,7 @@ describe('installing one, by what the tenant holds under its name', () => {
 
   it('something else, asked to replace: it is replaced, and stays disabled where it was', async () => {
     const t = tenant({ version: 'sha256:mine', enabled: false })
-    expect((await t.install('op', true)).kind).toBe('installed')
+    expect(await t.install('op', true)).toMatchObject({ kind: 'installed', now: 'disabled' })
     expect(t.held()).toEqual({ version: t.plugin.version, enabled: false })
   })
 
@@ -309,8 +326,43 @@ describe('installing one, by what the tenant holds under its name', () => {
       kind: 'installed',
       version: t.plugin.version,
       recalled: true,
+      now: 'enabled',
     })
     expect(t.asked).toHaveLength(1)
+  })
+
+  it('sent again it answers for what was done then, though the deployment carries another version now, or none', async () => {
+    const t = tenant(null)
+    await t.install('op')
+    for (const now of [
+      { kind: 'not-stocked' },
+      { kind: 'other-version', stocked: 'sha256:newer' },
+      { kind: 'unavailable' },
+    ] as const) {
+      expect(await t.install('op', false, () => now)).toMatchObject({
+        kind: 'installed',
+        version: t.plugin.version,
+        recalled: true,
+      })
+      expect(await t.install('new', false, () => now)).toEqual(now)
+    }
+    expect(t.asked).toHaveLength(1)
+  })
+
+  it.each<readonly [string, Held | 'unread', string]>([
+    ['disabled since', { version: '', enabled: false }, 'disabled'],
+    ['removed since', null, 'removed'],
+    ['replaced since', { version: 'sha256:mine', enabled: true }, 'replaced'],
+    ['not to be read now', 'unread', 'unread'],
+  ])('sent again when it is %s, it says that and not that it is enabled', async (_, held, now) => {
+    const t = tenant(null)
+    await t.install('op')
+    t.set(
+      held !== null && held !== 'unread' && held.version === ''
+        ? { ...held, version: t.plugin.version }
+        : held,
+    )
+    expect(await t.install('op')).toMatchObject({ kind: 'installed', recalled: true, now })
   })
 
   it('a name of an operation that did something else is refused', async () => {

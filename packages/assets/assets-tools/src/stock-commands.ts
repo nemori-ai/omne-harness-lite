@@ -132,6 +132,27 @@ function refused({ id, name }: Params, outcome: StockInstalled): Answer {
   }
 }
 
+const HELD_NOW = {
+  enabled: ['It was held already, in this very version.'],
+  disabled: ['It is held already and disabled. It was not enabled: enable does that.'],
+} as const
+
+const INSTALLED_NOW = {
+  enabled: [],
+  disabled: [
+    'It is held in this version now and stays disabled, as the one before it was. It was not enabled: enable does that.',
+  ],
+  removed: [
+    'That install was done under this id. Since then it was removed: this tenant holds none now. To install it again, take a new id.',
+  ],
+  replaced: [
+    'That install was done under this id. Since then another version took its place, and that one is held now; show tells of it.',
+  ],
+  unread: [
+    'It was installed. Whether it is enabled now cannot be read at this moment: ask show before you tell the person that it is in effect.',
+  ],
+} as const
+
 export const install: Handler<'install'> = async (ready, params) => {
   const { id, name, replace = false } = params
   const stock = await settle(async () => ready.source.stock?.())
@@ -140,30 +161,23 @@ export const install: Handler<'install'> = async (ready, params) => {
     (await settle(() => stock.install({ operationId: id, name, replace }))) ??
     ({ kind: 'unknown', operationId: id } as const)
   if (outcome.kind !== 'installed' && outcome.kind !== 'unchanged') return refused(params, outcome)
-  const { version } = outcome
-  const isNew = outcome.kind === 'installed' && !outcome.recalled
+  const { version, now } = outcome
+  const { isNew, first } =
+    outcome.kind === 'unchanged'
+      ? { isNew: false, first: HELD_NOW[outcome.now] }
+      : { isNew: !outcome.recalled, first: INSTALLED_NOW[outcome.now] }
   const receipt = {
     id,
     category: PLUGIN,
     name,
     version,
     changed: isNew,
-    ...(outcome.kind === 'installed'
-      ? { recalled: outcome.recalled }
-      : { enabled: outcome.enabled }),
+    ...(outcome.kind === 'installed' && { recalled: outcome.recalled }),
+    now,
   }
-  const isOff = outcome.kind === 'unchanged' && !outcome.enabled
   return done(
     'install',
-    [
-      JSON.stringify(receipt),
-      ...(isOff
-        ? ['It is held already and disabled. It was not enabled: enable does that.']
-        : [
-            ...(outcome.kind === 'unchanged' ? ['It was held already, in this very version.'] : []),
-            NEXT_STEP,
-          ]),
-    ],
+    [JSON.stringify(receipt), ...first, ...(now === 'enabled' ? [NEXT_STEP] : [])],
     revisionOf(ready),
   )
 }

@@ -5,6 +5,7 @@ import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
 import { originalContent } from './before-intake.ts'
+import type { Mention } from './mentions.ts'
 import { decidePermissionAssignment } from './permission-state.ts'
 import { incompleteAuthorization } from './authorizations.ts'
 import {
@@ -753,6 +754,10 @@ function asBrought(input: Record<string, unknown>): Record<string, unknown> {
       out[key] = { ...brought, message: originalContent(routed.message) }
     }
   }
+  // What the interface sent along may be left out of the same words sent again: it is not what the person sent.
+  const { mentions } = out as { mentions?: readonly Mention[] }
+  if (mentions !== undefined) out['mentions'] = mentions.filter(({ by }) => by === 'person')
+  if ((out['mentions'] as readonly unknown[] | undefined)?.length === 0) delete out['mentions']
   const { declaration } = out as { declaration?: DeclarationChange }
   if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)
   return out

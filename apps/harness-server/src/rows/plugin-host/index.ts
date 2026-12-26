@@ -95,9 +95,11 @@ export const pluginHostRow = defineRow({
       const { stockDirectory } = pluginHostConfig.parse(raw ?? {})
       const logger = ctx.logger('plugin-host')
       const stocked = await stockIn(stockDirectory, line => logger.warn(line))
-      ctx.inject([dynamisKey], child => {
-        ;(child.get(dynamisKey) as DynamisService).put([declare(stockContract), ...stocked])
-      })
+      // Without its point whoever asks for the stock is told that it cannot be read.
+      if (stocked !== null)
+        ctx.inject([dynamisKey], child => {
+          ;(child.get(dynamisKey) as DynamisService).put([declare(stockContract), ...stocked])
+        })
       ctx.plugin(basePlugin)
       await bringOfficialSkills(ctx, 'plugin-official-skills', PLUGIN_SKILLS)
     },

@@ -255,7 +255,9 @@ async function lookAt(ways: HostWays, at: ContentsAt, met: Met): Promise<Attempt
   ])
   if (saving.kind !== 'read') return saving
   const isIgnored = at.path !== ROOT_PATH && ignoredPaths(rules)(at.path, met.stat.isDirectory())
-  return { kind: 'read', value: { ...thingAt(met.stat), ignored: isIgnored, saving: saving.value } }
+  const version = met.stat.isFile() ? ways.known.of(met.stat) : undefined
+  const thing = { ...thingAt(met.stat), ignored: isIgnored, saving: saving.value }
+  return { kind: 'read', value: { ...thing, ...(version !== undefined && { version }) } }
 }
 
 export function createHostContents(
@@ -266,13 +268,13 @@ export function createHostContents(
     list: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? listDirectory(ways, at, met, asked)),
     look: at => steady(at, met => lookAt(ways, at, met)),
-    read: (at, range) =>
+    read: (at, range, signal) =>
       steady(
         at,
         async met =>
           fileRefusal(met) ??
           (await refusalWhenStillShared(ways, at, met)) ??
-          readFile(ways, at, met, range),
+          readFile(ways, at, met, range, signal),
       ),
     find: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? searchBelow(ways, at, met, asked)),

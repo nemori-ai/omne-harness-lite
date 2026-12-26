@@ -1,8 +1,9 @@
-import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
+import type { AnswerOf, LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type {
   HandedEntry,
   Offered,
   PackageFile,
+  PluginProtocol,
   PluginRefusal,
   ReportedPoint,
   ReportedPort,
@@ -109,9 +110,14 @@ export interface KeptData {
   clear(asker: Asker, name: string): Promise<KeptAnswer<Readonly<{ deleted: number }>>>
 }
 
+type StandsNow = Extract<
+  AnswerOf<PluginProtocol['operations']['install-stock']>,
+  { outcome: 'succeeded' }
+>['body']['now']
+
 export type StockAnswer =
-  | Readonly<{ kind: 'installed'; version: string; recalled: boolean; enabled: boolean }>
-  | Readonly<{ kind: 'unchanged'; version: string; enabled: boolean }>
+  | Readonly<{ kind: 'installed'; version: string; recalled: boolean; now: StandsNow }>
+  | Readonly<{ kind: 'unchanged'; version: string; now: 'enabled' | 'disabled' }>
   | Readonly<{ kind: 'differs'; held: string; stocked: string }>
   | Readonly<{ kind: 'other-version'; stocked: string }>
   | Readonly<{ kind: 'invalid'; reason: string }>

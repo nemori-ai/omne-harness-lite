@@ -225,7 +225,12 @@ describe('expanding a prompt', () => {
 
 describe('what the words point at', () => {
   const line = { text: '在看  工作区 shop，a.md。', origin: origin('session.mentions') }
-  const ask = (text: string, byPerson: boolean, answer: 'settled' | 'refused' = 'settled') => {
+  const ask = (
+    text: string,
+    byPerson: boolean,
+    answer: 'settled' | 'refused' = 'settled',
+    spans: readonly (readonly [number, number])[] = [],
+  ) => {
     let settled = 0
     const { catalog } = catalogOf()
     const done = createResolver(catalog)({
@@ -235,6 +240,7 @@ describe('what the words point at', () => {
       request: 'r',
       pointed: {
         byPerson,
+        spans,
         async settle() {
           settled += 1
           return answer === 'settled'
@@ -264,6 +270,19 @@ describe('what the words point at', () => {
       kind: 'refused',
       reason: 'what is pointed at cannot be taken: 2: gone',
     })
+  })
+
+  it('no command is read in what is pointed at, at the head or within, and one after it still is', async () => {
+    const named = async (text: string, ...spans: (readonly [number, number])[]) => {
+      const { resolved } = await ask(text, true, 'settled', spans)
+      return resolved.kind === 'input'
+        ? resolved.appended.map(({ origin: { name } }) => name)
+        : resolved.kind
+    }
+    expect(await named('/archive 的说明', [0, 8])).toEqual(['session.mentions'])
+    expect(await named('/archive 的说明')).toBe('operation')
+    expect(await named('看 @a /review b', [2, 13])).toEqual(['session.mentions'])
+    expect(await named('看 @a /review b', [2, 4])).toEqual(['session.mentions', 'skill:review'])
   })
 
   it('a system command takes nothing a person points at, and leaves out what the interface added', async () => {

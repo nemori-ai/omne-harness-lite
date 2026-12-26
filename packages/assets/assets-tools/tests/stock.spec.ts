@@ -39,7 +39,12 @@ const VAULT: StockedPlugin = {
 
 function stock(
   plugins: readonly StockedPlugin[],
-  answer: StockInstalled = { kind: 'installed', version: 'sha256:carried', recalled: false },
+  answer: StockInstalled = {
+    kind: 'installed',
+    version: 'sha256:carried',
+    recalled: false,
+    now: 'enabled',
+  },
 ) {
   const asked: unknown[] = []
   const face: PluginStock = {
@@ -177,7 +182,7 @@ describe('installing one', () => {
     })
     expect(text.split('\n')).toEqual([
       'done OmneExtensions install',
-      '{"id":"i1","category":"plugin","name":"excalidraw-view","version":"sha256:carried","changed":true,"recalled":false}',
+      '{"id":"i1","category":"plugin","name":"excalidraw-view","version":"sha256:carried","changed":true,"recalled":false,"now":"enabled"}',
       NEXT,
       'tree rev 7c1f.41',
     ])
@@ -187,18 +192,38 @@ describe('installing one', () => {
   it.each<readonly [string, StockInstalled, readonly string[]]>([
     [
       'the same again under one id',
-      { kind: 'installed', version: 'sha256:carried', recalled: true },
+      { kind: 'installed', version: 'sha256:carried', recalled: true, now: 'enabled' },
       ['"changed":false,"recalled":true', NEXT],
     ],
     [
       'held already',
-      { kind: 'unchanged', version: 'sha256:carried', enabled: true },
+      { kind: 'unchanged', version: 'sha256:carried', now: 'enabled' },
       ['It was held already, in this very version.', NEXT],
     ],
     [
       'held already and disabled',
-      { kind: 'unchanged', version: 'sha256:carried', enabled: false },
+      { kind: 'unchanged', version: 'sha256:carried', now: 'disabled' },
       ['It is held already and disabled. It was not enabled: enable does that.'],
+    ],
+    [
+      'put in the place of one that was disabled',
+      { kind: 'installed', version: 'sha256:carried', recalled: false, now: 'disabled' },
+      ['"changed":true', 'stays disabled, as the one before it was', 'enable does that.'],
+    ],
+    [
+      'sent again after it was removed',
+      { kind: 'installed', version: 'sha256:carried', recalled: true, now: 'removed' },
+      ['"now":"removed"', 'this tenant holds none now', 'take a new id'],
+    ],
+    [
+      'sent again after another version took its place',
+      { kind: 'installed', version: 'sha256:carried', recalled: true, now: 'replaced' },
+      ['"now":"replaced"', 'another version took its place'],
+    ],
+    [
+      'whose standing cannot be read',
+      { kind: 'installed', version: 'sha256:carried', recalled: false, now: 'unread' },
+      ['"now":"unread"', 'cannot be read at this moment'],
     ],
   ])('%s is done, and says which', async (_, answer, said) => {
     const text = await bound(world({ stock: stock([VIEW], answer).stock })).text('install', {
@@ -206,6 +231,7 @@ describe('installing one', () => {
       name: 'excalidraw-view',
     })
     for (const each of said) expect(text).toContain(each)
+    expect(text.includes(NEXT)).toBe('now' in answer && answer.now === 'enabled')
   })
 
   it.each<readonly [StockInstalled, string]>([

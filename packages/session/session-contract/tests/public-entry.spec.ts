@@ -163,6 +163,7 @@ it('exports exactly the declared root runtime surface', () => {
     'projectModelProvenance',
     'projectSessionEntries',
     'projectSessionLog',
+    'quotedName',
     'readAccessRequest',
     'readCallRegistration',
     'readRunBoundary',

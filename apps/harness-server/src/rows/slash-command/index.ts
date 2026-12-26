@@ -77,6 +77,7 @@ function resolverOf(catalog: CommandCatalog<unknown>): UtteranceResolver<unknown
         request: String(request.operation),
         pointed: pointed && {
           byPerson: pointed.byPerson,
+          spans: pointed.spans.map(({ from, to }) => [from, to] as const),
           async settle() {
             settled = await pointed.settle()
             if (settled.kind === 'refused') return settled

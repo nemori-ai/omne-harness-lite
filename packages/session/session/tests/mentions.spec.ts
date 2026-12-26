@@ -48,7 +48,12 @@ const resolver: UtteranceResolver<string> = {
 
 async function service(found: MentionCheck, options: Partial<HarnessOptions> = {}) {
   const check = vi.fn(async () => found)
-  const h = await harness({ backend: memoryBackend, resolver, mentions: { check }, ...options })
+  const h = await harness({
+    backend: memoryBackend,
+    resolver,
+    mentions: { open: () => check },
+    ...options,
+  })
   open.push(h)
   await h.create()
   const committed: SessionCommand[] = []
@@ -69,7 +74,7 @@ async function service(found: MentionCheck, options: Partial<HarnessOptions> = {
     const { message, mentions } = command.input.value
     return { mentions, blocks: message.blocks.length }
   }
-  return { check, send, taken, committed }
+  return { h, check, send, taken, committed }
 }
 const HERE: MentionCheck = {
   kind: 'here',
@@ -92,9 +97,8 @@ it('sent again it is the same input, and nothing is checked a second time though
   w.check.mockResolvedValue({ kind: 'gone' })
   expect(succeeded(await w.send([mention()]), 'again')).toMatchObject({ recovered: true })
   expect(w.check).toHaveBeenCalledOnce()
-  expect(failureOf(await w.send([mention({ identity: 'other' })]))).toMatchObject({
-    kind: 'conflict',
-  })
+  expect(succeeded(await w.send([]), 'nothing on screen now')).toMatchObject({ recovered: true })
+  expect(failureOf(await w.send([byPerson]))).toMatchObject({ kind: 'conflict' })
 })
 
 it('one a person pointed at that is gone commits nothing, and one the interface added is left out', async () => {
@@ -142,4 +146,21 @@ it('with nobody to check, a person is told it cannot be checked now, and it is n
     mention: { why: 'unavailable' },
   })
   succeeded(await send([mention()], 'b'), 'without it')
+})
+
+it('words that fit are taken though what is on screen would make them too long, and what a person named still counts', async () => {
+  const w = await service(HERE)
+  w.h.view.onCommit(async ({ command }, next) => {
+    const isLong =
+      command.kind === 'accept' &&
+      command.input.value.kind === 'ordinary' &&
+      command.input.value.message.blocks.length > 1
+    if (!isLong) w.committed.push(command)
+    return isLong ? { failure: { kind: 'limited', resource: 'input-bytes', limit: 9 } } : next()
+  })
+  succeeded(await w.send([mention()]), 'without it')
+  expect(w.taken()).toEqual({ mentions: undefined, blocks: 1 })
+  expect(failureOf(await w.send([byPerson, mention()], 'accept-2'))).toMatchObject({
+    kind: 'limited',
+  })
 })
