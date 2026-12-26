@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { officialPluginRows } from '../../../src/official-plugins.ts'
+import { officialPluginRows } from '../../../src/official-rows.ts'
 import { resolveLocations } from '../../../src/local/locations.ts'
 import {
   localOperatorLayer,

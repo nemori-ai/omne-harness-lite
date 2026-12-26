@@ -19,8 +19,21 @@ function parseArgs(argv) {
   return { command, manifestPath: opts['--manifest'] ?? DEFAULT_MANIFEST }
 }
 
+/** What an official Plugin says its tool is constructed with, and the same with every number halved. */
+function officialProbes(tools) {
+  const halved = construction =>
+    JSON.parse(JSON.stringify(construction), (_key, value) =>
+      typeof value === 'number' ? Math.ceil(value / 2) : value,
+    )
+  return [halved, construction => construction].map(of =>
+    Object.fromEntries(tools.map(({ name, construction }) => [name, of(construction)])),
+  )
+}
+
 async function compute() {
   const release = await import('../src/entry/tool-release-manifest.ts')
+  const { officialTools } = await import('../src/official-declared.ts')
+  const probes = officialProbes(officialTools()).map((own, at) => ({ ...own, ...PROBES[at] }))
   const roots = await release.locateReleasePackages(memberDir)
   const modules = await release.importReleaseModules(roots)
   const artifacts = await release.scanArtifacts(roots)
@@ -45,7 +58,7 @@ async function compute() {
   for (const entry of draft.entries) {
     const module = modules[entry.module.export]
     const governance = release.governanceOf(entry)
-    const [first, ...others] = PROBES.map(probe =>
+    const [first, ...others] = probes.map(probe =>
       release.releasedDefinition(module, governance, tree(probe[entry.asset.name])),
     )
     if (others.some(other => JSON.stringify(other) !== JSON.stringify(first)))

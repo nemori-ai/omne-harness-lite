@@ -13,7 +13,7 @@
 | `schedule-tools`           | 给 agent 的两个多命令工具：`Schedules` 管安排，`Jobs` 管 Job。参数与结果、关口的声明、放行详情、按调用绑定日程服务并核对租户 |
 | `schedule-protocol`        | 公开协议 `schedule/v3` 的协议契约：日程的列表、详情、修订、日程表、预览、创建与管理及其认回；Job 的列表、详情、取消、直接发起及其认回；一条「可能变了」的观察。纯数据 |
 | `schedule-access`          | `schedule/v3` 的接入插件：核对登录与租户、取主体、调日程的服务、映射结果                                                    |
-| `schedule-session`         | 把 Job 交进会话的适配成员：实现新建会话与已有会话两种 `JobExecutor`，把会话与目标的事实翻成执行方的答复。不依赖 Cordis；对会话与目标的调用是它声明的端口，由应用的行来接 |
+| `schedule-session`         | 把 Job 交进会话的适配成员：实现新建会话与已有会话两种 `JobExecutor`，把会话与那份目的的事实翻成执行方的答复。不依赖 Cordis；对会话的调用是它声明的端口，由应用的行来接；设目的的一方经点 `schedule.aims` 交来 |
 | `schedule-ui`              | 界面模块：桌面侧栏的「日程」页，含新建与修改安排的表单、一份安排的执行与 Job 详情；放行详情 `schedule.activation@1` 的画法；对话页上作业会话的那一句来历 |
 
 依赖只朝契约：`schedule-local` → {`schedule`、`schedule-cordis-contract`、`schedule-contract`、`sql-contract`、`calendar` 的公开契约与服务定义}；`schedule-tools` → {`schedule-contract`、Tool 的公开作者协议}；`schedule-access` → {`schedule-protocol`、`schedule-cordis-contract`、`schedule-contract`、接入的贡献类型}；`schedule-ui` → {`schedule-protocol`、客户端装配、SDK 的客户端核心、公开契约、`utc-instant`、`frontend` 这一组}；`schedule` → {`schedule-contract`、`calendar-contract`}；`schedule-session` → {`schedule-contract`}，本组别的成员都不依赖它。管理命令先由纯函数在当前事实上做决定，再由存储参加者在一次提交里写入定义、修订、额度效果、outbox 与回执。预测在固定依据上只读地展开候选；接受在一致的保护边界里重新核对依据、资格、控制、次数与重叠，形成固定的 Job，交给自有的执行端口 `JobExecutor`，由外部适配器去跑程序或交给 Session。
@@ -51,7 +51,7 @@
 | 放行详情的画法（种类 `schedule.activation@1`）   | 人工介入的界面，经它的按键的点 | `schedule-ui` 登记一个组件，画让安排生效这一类调用的名字与接下来几次 |
 | 工具 `Schedules`                                 | Tool 与 agent             | 管理、查询与预览安排                       |
 | 工具 `Jobs`                                      | Tool 与 agent             | 查 Job、取消、直接发起；读本会话的 Job |
-| 执行方、成果承接者与程序的登记面                 | 接会话的适配成员、别的领域、应用 | 三个拓展点，都在 Dynamis 登记表上：按工作路径登记 `JobExecutor`（`scheduleExecutors`，点 `schedule.executors`）；按引用登记发布、回传、归档、通知的承接者（`scheduleCarriers`，点 `schedule.carriers`），其中通知的那一项带着接事件与查回执的两个函数（`ScheduleNoticeSink`），它在时提醒才被接受，它不在时作业的事件等着；发布、回传、归档的承接者带着接一项交付与查回执的两个函数（`ScheduleDeliveryCarrier`），没带或不在时交给它的那一项等着；回传的承接者只有一个，键是 `return`，回传的目标随每一项交付交给它；按名字登记程序（`schedulePrograms`，点 `schedule.programs`）。发行里的程序由带来它的领域登记，例如 DRB 的 `drb.idle-check`。`scheduleExecutors` 与 `scheduleCarriers` 关，理由 `grants-itself`：执行者决定一个程序以谁的身份跑。`schedulePrograms` 开，按 Job 所属的租户读：租户装的 Plugin 放得上，放的一项只在这个租户里算数；整个部署放的程序带锁。同键来了内容不同的两份，两份都在，这个键答冲突，Job 按缺这个承接者受阻，撤下一份另一份立刻算数；程序的名字不等于键的一项当作不在。Plugin 用通用写法交 `{ name, run }`，照抄的成员是规矩的 `example`。`run` 的第二个实参带 `principal`：执行方让这个程序以谁的身份跑；规矩写 `caller: { argument: 1, field: 'principal' }`，所以 Plugin 的代码按这个身份借口（[Dynamis 的规矩](../dynamis/SPEC.md#目录与规矩)） |
+| 执行方、成果承接者与程序的登记面                 | 接会话的适配成员、别的领域、应用 | 四个拓展点，都在 Dynamis 登记表上：按工作路径登记 `JobExecutor`（`scheduleExecutors`，点 `schedule.executors`）；按引用登记发布、回传、归档、通知的承接者（`scheduleCarriers`，点 `schedule.carriers`），其中通知的那一项带着接事件与查回执的两个函数（`ScheduleNoticeSink`），它在时提醒才被接受，它不在时作业的事件等着；发布、回传、归档的承接者带着接一项交付与查回执的两个函数（`ScheduleDeliveryCarrier`），没带或不在时交给它的那一项等着；回传的承接者只有一个，键是 `return`，回传的目标随每一项交付交给它；按名字登记程序（`schedulePrograms`，点 `schedule.programs`）。发行里的程序由带来它的领域登记，例如 DRB 的 `drb.idle-check`。给工作设目的的一方（`scheduleAims`，点 `schedule.aims`）只放一项，规则见[目的端口](#目的端口)。`scheduleExecutors`、`scheduleCarriers` 与 `scheduleAims` 关，理由 `grants-itself`：执行者决定一个程序以谁的身份跑。`schedulePrograms` 开，按 Job 所属的租户读：租户装的 Plugin 放得上，放的一项只在这个租户里算数；整个部署放的程序带锁。同键来了内容不同的两份，两份都在，这个键答冲突，Job 按缺这个承接者受阻，撤下一份另一份立刻算数；程序的名字不等于键的一项当作不在。Plugin 用通用写法交 `{ name, run }`，照抄的成员是规矩的 `example`。`run` 的第二个实参带 `principal`：执行方让这个程序以谁的身份跑；规矩写 `caller: { argument: 1, field: 'principal' }`，所以 Plugin 的代码按这个身份借口（[Dynamis 的规矩](../dynamis/SPEC.md#目录与规矩)） |
 | 内置的发布「Job 详情」                           | 安排的作者                | 正式成果在 Job 详情里可读就算发布成立；不打扰、不归档 |
 | 公开协议 `schedule/v3`                           | 接入入口、命令行与界面    | 人管理与查询自己的安排                     |
 
@@ -169,6 +169,24 @@
 - Job 开始执行时记下执行引用：会话这条路记的是那个会话的工作线（见[安排跟着工作走](#安排跟着工作走)）。哪个会话、哪一轮、从哪里读起，读 Job 时由执行方现答：是这份工作开始的那个会话，因为位置与那一轮在它的历史里。Job 详情、`Jobs show` 与按会话找回 Job 的读，凭的是同一份。
 - 主动作收场时的结局：执行方报告已停止，记已取消；报告失败，记失败；报告正常结束而有最终成果，记成功；正常结束而没有最终成果，记失败并写明没有交成果；执行方答不知道，不收场。
 - 程序在本进程里执行。进程重启之后，上一个运行代际里没有收场的程序执行记为失败，原因是被中断；不声称它的外部效果已撤回。
+
+### 目的端口
+
+`schedule.aims` 上放的一项做五件事，用日程自己的词命名：核一份指令成不成立（按写的核，给了租户再按这个租户的规则核）；把它设成一个会话里工作的目的，同一个操作再设认回原来那份；按那个操作查它到哪了、怎样结束；取消与中止；认出一轮是不是这次设的目的开起来的。日程不读指令的内容，也不知道目的是什么做的。
+
+| 问 | 答 |
+| --- | --- |
+| 宿主与哪棵树 | 日程；服务端 |
+| 放几项、键 | 只放一项，没有键。来了内容不同的两份，等于没有 |
+| 宿主给什么 | 主体（日程的系统主体）、租户、会话、那次设的操作，与各件事自己的入参。上一期的作业只给会话与操作，摘要由对方自己取 |
+| 交什么 | 带副作用的函数 |
+| 何时读 | 每次用到时现取 |
+| 出错 | 抛错当作答不出：受理答不受理，执行照依据读不出处置，按原来的操作再问 |
+| 撤下 | 先不接新的；在途的设与停各有结局，才算撤完 |
+| 形状怎样变、怎样试 | 照[共同契约](../../docs/architecture/cross-cutting-concepts.md#拓展点的共同契约)；试的办法写在点的规矩里 |
+| 开还是关 | 关，`grants-itself`：放上去就以日程的主体在会话里做事 |
+
+没有谁放时分两种。部署没列：照那条路没有执行方处置，安排受阻的原因是 `carrier-missing:aims`；已接受的 Job 开始时才发现，这份 Job 受阻，会话不建。部署列了而它此刻没起来：答不出，到点不受理也不记受阻，下一轮再看。
 
 ### 安排跟着工作走
 

@@ -8,6 +8,7 @@ import {
   type ToolGenerations,
 } from '@omne-harness/tool-cordis-contract/cordis'
 import { createLocalToolHostPlugin } from '@omne-harness/tool-host-local/cordis'
+import { officialTools } from '../../official-declared.ts'
 import { registrantOf, releaseOf } from '../../entry/tool-release.ts'
 import { z } from 'zod'
 import { defineRow } from '../../row.ts'
@@ -17,10 +18,16 @@ import { releaseAuthorInput, type ReleaseAuthorOptions } from './release-author.
 
 const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
+/** A tool an official Plugin brings says what it is constructed with; the operator may give other values. */
+const officialConstruction = Object.fromEntries(
+  officialTools().map(({ name }) => [name, z.record(z.string(), z.json()).optional()]),
+)
+
 export const toolHostConfig = z
   .strictObject({
     construction: z
       .strictObject({
+        ...officialConstruction,
         Shell: z
           .strictObject({
             resultMaxBytes: positive,
@@ -54,7 +61,6 @@ export const toolHostConfig = z
         DynamicWorkflow: z.strictObject({ resultMaxBytes: positive }).optional(),
         Models: z.strictObject({ resultMaxBytes: positive }).optional(),
         Usage: z.strictObject({ resultMaxBytes: positive }).optional(),
-        Goal: z.strictObject({ resultMaxBytes: positive }).optional(),
         SwitchWorkspace: z.strictObject({ resultMaxBytes: positive }).optional(),
         Loops: z.strictObject({ resultMaxBytes: positive }).optional(),
         OmneExtensions: z.strictObject({ resultMaxBytes: positive }).optional(),

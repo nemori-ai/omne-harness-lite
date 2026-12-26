@@ -6,7 +6,7 @@ import { canonicalDigest } from '@omne-harness/tool'
 import { app, built, bundled, dist, recorded } from './bundling.mjs'
 
 const { BUNDLE_DIRECTORY, BUNDLE_ENTRIES, BUNDLE_RECORD } = await built('running-code.js')
-const { locateReleasePackages, RELEASE_PACKAGES, scanArtifacts } = await built(
+const { locateReleasePackages, RELEASE_ENTRY_FILE, scanArtifacts } = await built(
   'entry/tool-release-manifest.js',
 )
 const outdir = join(dist, BUNDLE_DIRECTORY)
@@ -32,19 +32,20 @@ function modulesByName() {
 }
 
 /** Modules by name that are loaded together: each name on its own would split the bundle once more for everybody. */
-const together = names => `
-${names.map((name, at) => `import * as m${at} from ${JSON.stringify(name)}`).join('\n')}
+const together = (names, from = name => name) => `
+${names.map((name, at) => `import * as m${at} from ${JSON.stringify(from(name))}`).join('\n')}
 export default { ${names.map((name, at) => `${JSON.stringify(name)}: m${at}`).join(', ')} }
 `
-const released = [...RELEASE_PACKAGES]
+const roots = await locateReleasePackages(app)
+const released = Object.keys(roots)
 const others = modulesByName().filter(name => !released.includes(name))
 const sources = {
-  'omne:released': together(released),
+  'omne:released': together(released, name => join(roots[name], RELEASE_ENTRY_FILE)),
   'omne:others': together(others),
   [INSTALLED]: `
 const released = new Set(${JSON.stringify(released)})
 const others = new Set(${JSON.stringify(others)})
-export const bundledRelease = ${JSON.stringify(canonicalDigest(await scanArtifacts(await locateReleasePackages(app))))}
+export const bundledRelease = ${JSON.stringify(canonicalDigest(await scanArtifacts(roots)))}
 export const installed = async name => {
   if (released.has(name)) return (await import('omne:released')).default[name]
   return others.has(name) ? (await import('omne:others')).default[name] : import(name)

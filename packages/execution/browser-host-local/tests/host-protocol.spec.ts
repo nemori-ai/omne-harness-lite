@@ -411,6 +411,12 @@ describe('the messages between a backend and its host program', () => {
     })
   })
 
+  it('reads back a page storage with a key named __proto__', () => {
+    const text =
+      '{"ask":1,"reply":{"to":"export-storage","origins":[{"origin":"https://a.test","items":{"__proto__":"x","a":"b"}}]}}'
+    expect(JSON.stringify(readHostMessage(JSON.parse(text)))).toBe(text)
+  })
+
   it.each([
     ['an unknown event', { event: 'crashed' }],
     ['a ready without a protocol', { event: 'ready' }],

@@ -13,7 +13,12 @@ import {
   type GoalLines,
   type GoalSessions,
 } from '@omne-harness/goal'
-import type { GoalChecking, GoalReconciling, Goals } from '@omne-harness/goal-contract'
+import type {
+  GoalChecking,
+  GoalReconciling,
+  GoalStanding,
+  Goals,
+} from '@omne-harness/goal-contract'
 import { parsePolicy } from './policy.ts'
 import { createSqlGoalStore, type GoalSqlOptions } from './storage/store.ts'
 
@@ -50,6 +55,7 @@ export type GoalLocalApplication = Readonly<{
   goals: Goals
   checking: GoalChecking
   reconciling: GoalReconciling
+  standing: GoalStanding
   /** Hands over what every tenant's goals still owe. Runs at start and on an interval, so a lost wake-up is made up. */
   scan(): Promise<void>
   /** Stops admitting, lets what is in flight end, then stops the scans. No goal is settled by closing. */
@@ -130,7 +136,7 @@ export async function createGoalLocalApplication(
     hints: { wake },
     hands: owns,
   })
-  const { reconcile: settle, observe, compacted, begun, reran, ...goals } = registry
+  const { reconcile: settle, observe, compacted, begun, reran, of, standings, ...goals } = registry
   const reconcile = async (tenant: string): Promise<void> => {
     if (await owns(tenant)) await settle(tenant)
   }
@@ -168,6 +174,7 @@ export async function createGoalLocalApplication(
   return {
     goals: guarded(goals, lifetime, STOPPED),
     checking: guarded({ observe, compacted, begun, reran }, lifetime, STOPPED),
+    standing: guarded({ of, standings }, lifetime, { kind: 'unavailable' }),
     reconciling: {
       reconcile: tenant =>
         lifetime.stopping ? Promise.resolve() : lifetime.track(reconcile(tenant)),

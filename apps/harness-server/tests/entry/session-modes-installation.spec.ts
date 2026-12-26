@@ -88,7 +88,6 @@ it('mounts one real producer per tenant through the production authority and wit
       'session.modes',
       'session.working-directory',
       'session.workspace-guidance',
-      'goal.examining',
       'session.recent-tool-calls',
       'model.output-token-budget',
       'execution.browser',

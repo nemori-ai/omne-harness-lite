@@ -40,12 +40,10 @@ function storageOf(text: string | undefined): BrowserStorage | undefined {
   try {
     const parsed: unknown = text === undefined ? undefined : JSON.parse(text)
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
-    const items: Record<string, string> = {}
-    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-      if (typeof value !== 'string') return undefined
-      items[key] = value
-    }
-    return items
+    const items = { ...parsed } as Record<string, unknown>
+    return Object.values(items).every(value => typeof value === 'string')
+      ? (items as BrowserStorage)
+      : undefined
   } catch {
     return undefined
   }

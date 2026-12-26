@@ -96,12 +96,17 @@ describe('a definition that keeps a published tool resident, on the release tree
           const loaded = heldDefinitionOf(tree.scope, { layer, asset })
           expect(loaded).toBeDefined()
           expect(await heldDefinitionFromBody(tree.scope, held.authority)).toEqual(loaded)
-          const taken = { capability: 'wordcount', admitted: holding }
+          const shape = { kind: 'null' } as const
+          const taken = { capability: 'wordcount', admitted: holding, shape }
           expect(await recordedHeldTool(tree.scope, { principal, tenant }, taken)).toEqual({
             key: { layer, asset },
             knownDefinition: loaded,
           })
-          const ofRelease = { capability: 'Files', admitted: { ...holding, owner: 'release' } }
+          const ofRelease = {
+            capability: 'Files',
+            admitted: { ...holding, owner: 'release' },
+            shape,
+          }
           expect(
             await recordedHeldTool(tree.scope, { principal, tenant }, ofRelease),
           ).toBeUndefined()

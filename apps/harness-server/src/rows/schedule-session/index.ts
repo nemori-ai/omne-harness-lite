@@ -25,7 +25,7 @@ import {
   sessionReachOf,
 } from './defaults.ts'
 
-/** Schedule's side that knows Session and Goal: the two executors of agent work, in a new session and in one that exists, and the session as the carrier of what such work delivers (read through the Job), put on the registry for as long as this row lives. */
+/** Schedule's side that knows Session: the two executors of agent work, in a new session and in one that exists, and the session as the carrier of what such work delivers (read through the Job), put on the registry for as long as this row lives. */
 export const scheduleSessionRow = defineRow({
   row: 'schedule-session',
   implementation: 'real',

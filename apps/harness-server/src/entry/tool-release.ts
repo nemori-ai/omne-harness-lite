@@ -5,7 +5,8 @@ import type { Context, Logger } from '@deepseek-ai/cordis'
 import { tenantCodec, tenantEquals, type Access, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonicalDigest } from '@omne-harness/tool'
-import type { ToolDefinition } from '@omne-harness/tool-contract'
+import { standInDefinition, type ToolDefinition } from '@omne-harness/tool-contract'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { ToolAuthority } from '@omne-harness/tool-contract/provider'
 import type { LocalCurrentDefinitions } from '@omne-harness/tool-host-local'
 import {
@@ -30,6 +31,7 @@ import {
 import { monotonicClock } from '../shutdown.ts'
 import type { EntryEnv, EntryObjectModule } from '../types.ts'
 import { issueEntrySystemPrincipal } from './agent-host-principal.ts'
+import { awayTools } from './official-tools.ts'
 import { sourcedEntriesOf } from './tool-entry-sources.ts'
 import {
   importReleaseModules,
@@ -144,7 +146,6 @@ function verifyHeld(read: HeldRead, authority: ToolAuthority): ReturnType<Verify
       }),
     })
   }
-  // The verified value is built from what the registry holds, never from the caller's object.
   return succeed(
     heldToolAuthority(layer.tenant, asset.name, standing.candidate) as VerifiedAuthority,
   )
@@ -257,11 +258,29 @@ export class ReleaseToolContributionAuthority extends ToolContributionAuthorityS
   }
 }
 
-export function releaseOf(ctx: Context): ToolRelease {
+/** With the tools of the listed official Plugins that are not up too. */
+export function wholeReleaseOf(ctx: Context): ToolRelease {
   const service: unknown = ctx.get(toolContributionAuthorityKey)
   return service instanceof ReleaseToolContributionAuthority
     ? service.release()
     : Object.freeze({ kind: 'unavailable', diagnostic: 'no release contribution authority' })
+}
+
+const standingReleases = new WeakMap<ToolRelease, Map<string, ToolRelease>>()
+
+export function releaseOf(ctx: Context): ToolRelease {
+  const whole = wholeReleaseOf(ctx)
+  const away = awayTools(ctx)
+  if (whole.kind !== 'trusted' || away.length === 0) return whole
+  const known = standingReleases.get(whole) ?? new Map<string, ToolRelease>()
+  standingReleases.set(whole, known)
+  const key = away.join()
+  const found = known.get(key)
+  if (found !== undefined) return found
+  const entries = whole.manifest.entries.filter(({ asset }) => !away.includes(asset.name))
+  const now = Object.freeze({ ...whole, manifest: Object.freeze({ ...whole.manifest, entries }) })
+  known.set(key, now)
+  return now
 }
 
 export function registrantOf(ctx: Context): ToolReleaseRegistrant | undefined {
@@ -442,10 +461,21 @@ export function releaseDefinitionOf(ctx: Context, name: string): ToolDefinition 
   const release = releaseOf(ctx)
   const known = knownDefinitions.get(ctx.root)
   if (release.kind !== 'trusted' || known?.generation !== release.generation) return undefined
-  return known.entries.get(name)
+  return awayTools(ctx).includes(name) ? undefined : known.entries.get(name)
 }
 
-/** The definition of the tool in force under a name for who asks, as it was loaded; null when there is none. */
+/** For a tool that is not in the release now: this very version as loaded here before, or a stand-in in the shape a session keeps. */
+export function recordedReleaseDefinition(
+  ctx: Context,
+  adoption: ToolDefinition['adoption'],
+  shape: JsonValue,
+): ToolDefinition | undefined {
+  const known = knownDefinitions.get(ctx.root)?.entries.get(adoption.name)
+  return known !== undefined && sameAdoption(known.adoption, adoption)
+    ? known
+    : standInDefinition(adoption, shape)
+}
+
 async function heldDefinitionNow(ctx: Context, access: Access<unknown>, name: string) {
   const held = await currentHeldTool(ctx, access, name)
   if (held.kind === 'unavailable')

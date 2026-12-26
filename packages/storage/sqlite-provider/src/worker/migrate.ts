@@ -38,13 +38,19 @@ export function orderMigrations(
   return ordered
 }
 
+/** What is wrong with the markers of a domain. An owner with no material left in the catalog is not installed: its markers are not judged. */
 export function markerFault(db: DatabaseSync, catalog: SqlMaterialCatalog): string | null {
+  const installed = new Set([
+    ...catalog.participants.map(item => item.participant),
+    ...catalog.migrations.map(item => item.owner),
+  ])
   const rows = db.prepare('select owner, id, checksum from _sql_migration').all() as {
     owner: string
     id: string
     checksum: string
   }[]
   for (const row of rows) {
+    if (!installed.has(row.owner)) continue
     const item = catalog.migrations.find(m => m.owner === row.owner && m.id === row.id)
     if (item === undefined) return 'migration_marker_not_in_catalog'
     if (item.checksum !== row.checksum) return 'migration_marker_checksum_mismatch'

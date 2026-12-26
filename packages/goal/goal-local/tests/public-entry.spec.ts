@@ -8,7 +8,6 @@ it('the root exports the SQL materials, the store, the application and the polic
   expect(Object.keys(root).sort()).toEqual([
     'EXAMINERS',
     'GoalPolicyError',
-    'OFFICIAL_AGENTS',
     'createGoalLocalApplication',
     'createSqlGoalStore',
     'examinationSettingsOf',

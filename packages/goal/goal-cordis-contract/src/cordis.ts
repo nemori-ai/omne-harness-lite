@@ -1,5 +1,10 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { GoalChecking, GoalReconciling, Goals } from '@omne-harness/goal-contract'
+import type {
+  GoalChecking,
+  GoalReconciling,
+  GoalStanding,
+  Goals,
+} from '@omne-harness/goal-contract'
 
 /** @owner packages/goal/goal-cordis-contract */
 export abstract class GoalsService extends Service implements Goals {
@@ -44,10 +49,22 @@ export abstract class GoalReconcilingService extends Service implements GoalReco
 }
 export const goalReconcilingKey = GoalReconcilingService.provide
 
+/** @owner packages/goal/goal-cordis-contract */
+export abstract class GoalStandingService extends Service implements GoalStanding {
+  static readonly provide = 'goalStanding'
+  constructor(ctx: Context) {
+    super(ctx, GoalStandingService.provide)
+  }
+  abstract readonly of: GoalStanding['of']
+  abstract readonly standings: GoalStanding['standings']
+}
+export const goalStandingKey = GoalStandingService.provide
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
     goals: GoalsService
     goalChecking: GoalCheckingService
     goalReconciling: GoalReconcilingService
+    goalStanding: GoalStandingService
   }
 }

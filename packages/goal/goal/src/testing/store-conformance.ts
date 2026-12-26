@@ -280,6 +280,32 @@ export const storeConformance: readonly StoreConformanceCase[] = [
     },
   },
   {
+    name: 'the goals that are not settled are listed with whether they are in progress and who examines for them, those of the tenant alone',
+    async run(open) {
+      const store = await open()
+      hold(read(await store.live(T1)).length === 0, 'a tenant without goals lists one')
+      const active = conformanceGoal({ session: goalKey(lineOf('live-b')) })
+      const paused = conformanceGoal({
+        session: goalKey(lineOf('live-a')),
+        state: {
+          ...active.state,
+          status: 'paused',
+          pause: { by: 'person' },
+        } as GoalRecord['state'],
+        examination: { ...NO_EXAMINATION, examiner: 'examiner-1' },
+      })
+      const over = settled(conformanceGoal({ session: goalKey(lineOf('live-c')) }))
+      for (const next of [active, paused, over])
+        committed(await store.commit(T1, { session: next.session, expected: 0, next }))
+      const listed = [
+        { key: paused.session, active: false, examiner: 'examiner-1' },
+        { key: active.session, active: true, examiner: null },
+      ]
+      hold(same(read(await store.live(T1)), listed), 'the live goals are not as they were written')
+      hold(read(await store.live(T2)).length === 0, 'another tenant lists them')
+    },
+  },
+  {
     name: 'a session has one choice of decision model: the last one written, none after it was taken away, and its own alone',
     async run(open) {
       const store = await open()

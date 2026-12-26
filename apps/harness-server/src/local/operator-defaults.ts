@@ -1,7 +1,7 @@
 import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
-import { officialPluginRows } from '../official-plugins.ts'
+import { officialModelConsumers } from '../official-declared.ts'
+import { officialPluginRows } from '../official-rows.ts'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
-import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
 import { z } from 'zod'
 import { pathsOf, type ServerLocations } from './locations.ts'
@@ -265,11 +265,11 @@ function modelRecords(combinationVersion: string) {
         evidence: { ...ADOPTION, name: 'local-single-user/compaction-consumer-evidence' },
         work: { kind: 'exempt' },
       },
-      {
-        consumerOwner: GOAL_DECISIONS_CONSUMER,
-        evidence: { ...ADOPTION, name: 'local-single-user/goal-decisions-consumer-evidence' },
+      ...officialModelConsumers().map(({ owner, evidence }) => ({
+        consumerOwner: owner,
+        evidence: { ...ADOPTION, name: `local-single-user/${evidence}` },
         work: { kind: 'exempt' },
-      },
+      })),
       {
         consumerOwner: MODELS_CONSUMER,
         evidence: { ...ADOPTION, name: 'local-single-user/model-tools-consumer-evidence' },
@@ -550,9 +550,6 @@ const SESSION_POLICY = {
 
 const DISPATCH_POLICY = { maxOpen: 8, reconcileIntervalMs: 2_000 }
 
-const GOAL_POLICY = { reconcileIntervalMs: 5_000 }
-const GOAL_DECISIONS_POLICY = { pollMs: 50, deadlineMs: 30_000 }
-
 const CANVAS_POLICY = {
   sheet: { width: 6400, height: 4000, grid: 8 },
   limits: { placed: 200, away: 500, batch: 50 },
@@ -693,7 +690,6 @@ const LOCAL_TOOL_CONSTRUCTION = Object.freeze({
   DynamicWorkflow: { resultMaxBytes: 1_048_576 },
   Models: { resultMaxBytes: 131_072 },
   Usage: { resultMaxBytes: 131_072 },
-  Goal: { resultMaxBytes: 1_048_576 },
   SwitchWorkspace: { resultMaxBytes: 65_536 },
   Loops: { resultMaxBytes: 65_536 },
   OmneExtensions: { resultMaxBytes: 131_072 },
@@ -885,8 +881,6 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
       ? ([['notification-session', NOTIFICATION_SESSION]] as const)
       : []),
     ...(rows.has('dispatch') ? ([['dispatch', { policy: DISPATCH_POLICY }]] as const) : []),
-    ...(rows.has('goal') ? ([['goal', { policy: GOAL_POLICY }]] as const) : []),
-    ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
     ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),

@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { readJsonText } from '@omne-harness/json-text'
 import type { HistoryEntry } from '@omne-harness/session-contract'
 import type { JsonValue } from '@omne-harness/sql-contract'
-import { canonicalText, decodeValue, encodeValue, plainOf, sha256 } from '../src/codec.ts'
+import {
+  canonicalText,
+  decodeValue,
+  encodeValue,
+  plainOf,
+  sha256,
+  valueDigest,
+} from '../src/codec.ts'
 import {
   readEntryText,
   readEntryTexts,
@@ -181,4 +188,20 @@ describe('size on the fixed session', () => {
     )
     expect(stored / plain).toBeLessThanOrEqual(1.15)
   })
+})
+
+it.each(['{"__proto__":{"a":1},"b":2}', '{"__proto__":1,"b":{"__proto__":null}}'])(
+  'keeps a member named __proto__ through encode, decode and plain reading, and in the digest: %s',
+  text => {
+    const value = JSON.parse(text) as JsonValue
+    expect(JSON.stringify(encodeValue(value))).toBe(text)
+    expect(JSON.stringify(decodeValue(value))).toBe(text)
+    expect(JSON.stringify(plainOf(entryWithPayload(text).payload))).toBe(text)
+    expect(valueDigest(value)).not.toBe(valueDigest({ b: (value as { b: JsonValue }).b }))
+  },
+)
+
+it('leaves out a member that is undefined, and refuses a reserved name', () => {
+  expect(Object.keys(encodeValue({ a: undefined, b: 1 }) as object)).toEqual(['b'])
+  expect(() => encodeValue({ $tenant: 'x' })).toThrow('reserved')
 })

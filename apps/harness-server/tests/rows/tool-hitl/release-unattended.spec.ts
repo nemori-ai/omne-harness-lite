@@ -2,7 +2,7 @@
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { describe, expect, it } from 'vitest'
 import { partInput, sessionNamed, systemPart } from '../../support/system-part.ts'
-import { blockIn } from '../../support/reminder-blocks.ts'
+import { blockIn, hasBlock } from '../../support/reminder-blocks.ts'
 import { setGate } from '../authorization/release-flow-support.ts'
 import {
   historyOf,
@@ -182,16 +182,9 @@ describe('the commands a session is given do not follow the conditions they decl
           },
           { tool: 'Notifications', command: 'send', reason: 'no person attends this session' },
         ])
-        // What the goal domain answers comes in the block of its own: neither session examines for a goal.
-        const notExamining = 'this session does not examine for a goal'
+        // Neither session has a goal or examines for one: nothing is told of goals.
         for (const asked of [attended, requests[before]])
-          expect(blockIn(asked, 'goal.examining')).toEqual({
-            examining: false,
-            closed: [
-              { tool: 'Goal', command: 'brief', reason: notExamining },
-              { tool: 'Goal', command: 'submit', reason: notExamining },
-            ],
-          })
+          expect(hasBlock(asked, 'goal.examining')).toBe(false)
       })
     },
   )
