@@ -72,6 +72,21 @@ describe('a round in a copy that cannot be read ends all the same, and says why'
       { finished: { end: { kind: 'stopped', stop: { kind: 'copy-away', reason: 'busy' } } } },
     ])
   })
+
+  it('but not with a line of the marks still in it, though it could be read only after it was asked', async () => {
+    await setUp('shop')
+    await put(root, { 'fee.ts': 'theirs\n' })
+    expect(await lines.land('fee', at)).toMatchObject({ end: { rework: { kind: 'clashing' } } })
+    await put(fee.directory, { 'fee.ts': 'fee\n=======\ntheirs\n' })
+    here.unreadable.add(fee.directory)
+    await lines.finish('fee', 'unread')
+    here.unreadable.clear()
+    await lines.work(at)
+    expect((await lines.finish('fee', 'unread')).copies).toMatchObject([
+      { finished: { end: { kind: 'sent-back', rework: { kind: 'markers-left' } } } },
+    ])
+    expect(await filesOf(root)).toMatchObject({ 'fee.ts': 'theirs\n' })
+  })
 })
 
 describe('how a line stands is told, though nothing says why its copy cannot be read', () => {

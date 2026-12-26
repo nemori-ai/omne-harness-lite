@@ -100,6 +100,7 @@ export function askForLanding(txn: WorkspaceTxn, command: AskToLandCommand): Ask
     terms: known?.terms ?? terms,
     about,
     uncheckedFor,
+    was: record.why ?? known?.was ?? null,
     askedAtMs: known?.askedAtMs ?? atMs,
     taking: known?.taking ?? null,
   }

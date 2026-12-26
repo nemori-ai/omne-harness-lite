@@ -1,5 +1,5 @@
 import type { CheckpointId, LandingEnd, RelativePath } from '@omne-harness/workspace-contract'
-import { MARKS } from '../copies/dependencies.ts'
+import { marksLeft } from '../copies/marks-left.ts'
 import type { Place, Places } from '../copies/places.ts'
 import { kept } from '../copies/trouble.ts'
 import type { CheckedBy, Taking, WorkInHand } from '../copy-txn.ts'
@@ -76,11 +76,10 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const { from, people, into } = sides
     const files = await between(checkpoints, from, into)
     const paths = files.map(({ path }) => path)
-    const marked = new Set<(typeof paths)[number]>()
-    for (const mark of MARKS)
-      kept(await checkpoints.withLine(into, mark, paths)).paths.forEach(path => marked.add(path))
-    if (marked.size > 0) {
-      const rework = { kind: 'markers-left', files: named([...marked]) } as const
+    const written = files.flatMap(({ path, to }) => (to === null ? [] : [path]))
+    const marked = await marksLeft(checkpoints, { base: from, now: into }, ask.was, written)
+    if (marked.length > 0) {
+      const rework = { kind: 'markers-left', files: named(marked) } as const
       return sendBack(landing, people, asked(rework, into))
     }
     await expectWritable(deps, landing, { seen: from, into }, files)

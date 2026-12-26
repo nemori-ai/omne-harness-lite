@@ -51,6 +51,8 @@ export type LandingAsk = Readonly<{
   terms: LandingTerms
   about: string
   uncheckedFor: string | null
+  /** Why the copy had stopped before it was asked: what clashed then is looked at for marks once more. */
+  was: CopyWhy | null
   askedAtMs: number
   taking: Taking | null
 }>
