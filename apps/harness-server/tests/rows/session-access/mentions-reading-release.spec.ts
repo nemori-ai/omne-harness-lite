@@ -34,6 +34,7 @@ async function found(tree: ReleaseTree, session: string, words: string) {
     words,
     recent: [],
     used: [],
+    from: [{ source: 'workspace', after: null }],
   })
   if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
   const given = answer.body.sources.find(({ source }) => source === 'workspace')?.answer

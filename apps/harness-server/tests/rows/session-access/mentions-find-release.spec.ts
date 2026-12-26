@@ -54,10 +54,18 @@ function finder(tree: ReleaseTree) {
       used: [],
       ...more,
     })
-  const from = async (session: string, more: Partial<Asked>, source = 'workspace') => {
+  /** One slower than the others is asked again alone, as the interface does. */
+  const from = async (
+    session: string,
+    more: Partial<Asked>,
+    source = 'workspace',
+  ): Promise<Found> => {
     const answer = await ask(session, more)
     if (answer.outcome !== 'succeeded') throw new Error(JSON.stringify(answer))
     const found = answer.body.sources.find(each => each.source === source)?.answer
+    const isLate = found?.kind === 'unavailable' && found.why === 'late'
+    if (isLate && more.from === undefined)
+      return from(session, { ...more, from: [{ source, after: null }] }, source)
     if (found?.kind !== 'found') throw new Error(JSON.stringify(found))
     return found
   }
