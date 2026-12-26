@@ -285,7 +285,6 @@ export type SessionEntry =
       reason: string
     }>
   | Readonly<{
-      /** The next session of the work begins here: the entries after it are its own context. */
       kind: 'session.opened'
       ordinal: number
       after: RunId
@@ -294,7 +293,6 @@ export type SessionEntry =
       waits?: true
     }>
   | Readonly<{
-      /** The input that goes on with the work ended before a Run took it. */
       kind: 'intake.dropped'
       input: InputId
     }>

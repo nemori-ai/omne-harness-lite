@@ -69,9 +69,10 @@ import {
   type SessionJournalView,
 } from '../journal/index.ts'
 import {
-  readAdoptedIn,
-  readAdoptedSince,
+  beginsOf,
+  readAdopted,
   readChoices,
+  unreadOf,
   type AdoptedScope,
   type ChoicesRead,
   type Unread,
@@ -614,11 +615,6 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
 
   const sweep = createTenantSweep({ ...options, generations })
   type TenantAt = Pick<Book<P>, 'tenant' | 'tenantText' | 'session'>
-  const unreadOf = (failure: Failure): Unread => ({
-    kind: 'unavailable',
-    diagnostic: failure.kind === 'unavailable' ? failure.diagnostic : failure.kind,
-  })
-
   // Opening the execution log is per tenant: the door the row asks for at boot.
   async function tenantDomainOf(
     at: Readonly<{ tenant: TenantId; tenantText: string }>,
@@ -904,11 +900,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     return succeed(book.copy)
   }
 
-  // A request that is named is read wherever it was adopted.
-  const namesRequest = ({ reference, call, point, fork }: AdoptedScope): boolean =>
-    [reference, call, point, fork].some(name => name !== undefined)
-
-  async function readAdopted(scope: AdoptedScope): ReturnType<typeof readAdoptedIn> {
+  async function adoptedOf(scope: AdoptedScope): ReturnType<typeof readAdopted> {
     const book = bookOf(scope.tenant, scope.session)
     if (book === null) return { kind: 'unavailable', diagnostic: 'the tenant is not minted' }
     return serial(book, async () => {
@@ -924,10 +916,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         scope: scopeOf(book),
         blobs: book.blobs,
       }
-      if (namesRequest(scope)) return readAdoptedIn(asked)
-      const work = await snapshotOf(book, domain.ok)
-      if ('failure' in work) return unreadOf(work.failure)
-      return readAdoptedSince(asked, BigInt(work.ok?.segment?.from ?? 0))
+      return readAdopted(asked, () => snapshotOf(book, domain.ok).then(beginsOf))
     })
   }
 
@@ -1443,7 +1432,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   return {
     forSession,
     ensureModelHistory,
-    readAdopted,
+    readAdopted: adoptedOf,
     readRequestChoices,
     openTenant: tenantDomainOf,
     durability: 'storage' as const,

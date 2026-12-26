@@ -12,7 +12,6 @@ import { encodeEntry } from './entries.ts'
 import { contextScopeOf } from './context-scopes.ts'
 import { digestOf } from './operations.ts'
 import {
-  completeEvidence,
   entries,
   invalid,
   originOf,
@@ -22,10 +21,11 @@ import {
   endRun,
   withChangeover,
 } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import type { SessionOperationId } from './identity.ts'
 import { bornRegistrations } from './scope-registrations.ts'
 import { standingOf } from './standing.ts'
-import { NO_CHANGEOVER } from './changeover.ts'
+import { NO_CHANGEOVER, NO_SOURCE } from './changeover.ts'
 import { workOf } from './segment.ts'
 
 export function scopeBinding(
@@ -115,12 +115,19 @@ export function decideControl(
   let next = NO_CHANGEOVER
   if (scope.cancelsRun !== null) {
     const terminal = { run: scope.cancelsRun, outcome: 'cancelled', evidence: source } as const
-    const ended = endRun(snapshot, terminal, source, {
-      sequence: null,
-      cause: null,
-      disposition: source,
-      end: { conclusion: 'cancelled', failure: null },
-    })
+    const ended = endRun(
+      snapshot,
+      terminal,
+      source,
+      {
+        sequence: null,
+        cause: null,
+        disposition: source,
+        end: { conclusion: 'cancelled', failure: null },
+      },
+      undefined,
+    )
+    if (ended.next === NO_SOURCE) return withChangeover([], ended.next)
     out.push(...ended.entries)
     next = ended.next
   }

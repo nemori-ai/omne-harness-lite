@@ -11,11 +11,13 @@ import type {
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts'
 import type { Message } from '@omne-harness/message'
 import { encodeEntry } from './entries.ts'
+import { completeEvidence } from './identity.ts'
 import { deriveDriveOperation, digestOf } from './operations.ts'
 import type { Decision, EncodedEntry } from './judgments.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
-import { changeover, type Changeover } from './changeover.ts'
+import { changeover, NO_SOURCE, type Changeover } from './changeover.ts'
+import { noTerms, type IntakeTerms } from './input-sources.ts'
 import { handsOff } from './segment.ts'
 
 type Origin = HistoryEntry['origin']
@@ -37,8 +39,11 @@ export const sourceOf = (operation: SessionOperationId, what: string): DurableEv
   revision: '1',
   digest: `sha256:${digestOf({ operation, what })}`,
 })
-/** The entries of a commit that ends a Run, and those of the session that follows, where one does. */
-export function withChangeover(values: readonly EncodedEntry[], next: Changeover): Decision {
+export function withChangeover(
+  values: readonly EncodedEntry[],
+  next: Changeover | typeof NO_SOURCE,
+): Decision {
+  if (next === NO_SOURCE) return rejected(noTerms('what goes on with the work'))
   const { admitted } = next
   return {
     kind: 'entries',
@@ -84,9 +89,6 @@ export const originOf = (source: DurableEvidence): HistoryEntry['origin'] => ({
   via: 'direct',
   source,
 })
-export const completeEvidence = (source: DurableEvidence): boolean =>
-  [source.owner, source.record, source.revision, source.digest].every(part => part.length > 0)
-
 function segmentEntries(
   snapshot: Pick<WorkSnapshot, 'segments'> | null,
   segments: NonNullable<ResidentAdoption['segments']>,
@@ -181,7 +183,6 @@ export function adoptionEntries(
   ])
 }
 
-// The first adoption of a session that follows another writes its residents whole: the ones of before, when it is told of no others.
 function carriedOn({ inherited }: Pick<WorkSnapshot, 'inherited'>): StartAdoption | undefined {
   if (inherited === undefined) return undefined
   const { residentKeys: keys, residents, segments } = inherited
@@ -240,13 +241,13 @@ const releaseReason = ({ outcome }: RunTerminal, bounded: BoundedClose | undefin
   return bounded === undefined ? 'ended' : 'bounded'
 }
 
-/** The end of the active Run, whoever ends it, and the next session where the Run saved a handoff: both go into one commit. */
 export function endRun(
   snapshot: WorkSnapshot,
   asked: RunTerminal,
   source: DurableEvidence,
   { sequence, cause, disposition, end, bounded }: Interpreted,
-): Readonly<{ entries: readonly EncodedEntry[]; next: Changeover }> {
+  terms: IntakeTerms['derived'],
+): Readonly<{ entries: readonly EncodedEntry[]; next: Changeover | typeof NO_SOURCE }> {
   const terminal: RunTerminal =
     handsOff(snapshot) && asked.outcome !== 'cancelled'
       ? { ...asked, outcome: 'handed-off' }
@@ -283,5 +284,5 @@ export function endRun(
   if (snapshot.frozen !== null && remaining.length > 0)
     out.push(encodeEntry({ kind: 'intake.released', inputs: remaining }, originOf(source)))
   const paused = bounded?.kind === 'unit-paused'
-  return { entries: out, next: changeover(snapshot, terminal, source, paused) }
+  return { entries: out, next: changeover(snapshot, terminal, source, { paused, terms }) }
 }

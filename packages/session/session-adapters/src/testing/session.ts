@@ -1,4 +1,5 @@
-import { admittedGuards, derivedTerms } from './intake.ts'
+import { admittedGuards, derivedTerms, logTerms } from './intake.ts'
+import { residentReferences } from './resident-references.ts'
 import { resultOf, type Recall } from './results.ts'
 import { commandScope } from './frontier.ts'
 import { boundCall, compactionContextForView } from '@omne-harness/session-contract'
@@ -20,7 +21,6 @@ import {
   projectSessionLog,
   readAccessRequest,
   reduce,
-  residentsNow,
 } from '@omne-harness/session-contract'
 import type {
   SessionAccessCheck,
@@ -807,24 +807,9 @@ export function createSessionTransactions<P>(
       const scope = `references:${input.key}:`
       if (input.after !== null && !input.after.startsWith(scope))
         return fail({ kind: 'invalid', field: 'after', reason: 'wrong directory cursor' })
-      const rows = [...stores.values()].flatMap(store => {
-        const { residentKeys, residents } = residentsNow(store.snapshot)
-        return store.snapshot.lifecycle === 'archived'
-          ? []
-          : residentKeys.flatMap(pair => {
-              const resident = residents.find(item => item.capability === pair.capability)
-              return pair.key === input.key && resident !== undefined
-                ? [
-                    {
-                      tenant: store.snapshot.tenant,
-                      session: store.snapshot.session,
-                      capability: pair.capability,
-                      shape: resident.shape,
-                    },
-                  ]
-                : []
-            })
-      })
+      const rows = [...stores.values()].flatMap(({ snapshot }) =>
+        residentReferences(snapshot, input.key),
+      )
       const offset = input.after === null ? 0 : Number(input.after.slice(scope.length))
       if (!Number.isInteger(offset) || offset < 0 || offset > rows.length)
         return fail({ kind: 'invalid', field: 'after', reason: 'invalid cursor' })
@@ -895,7 +880,12 @@ export function createSessionTransactions<P>(
       ...store.snapshot,
       ...(material === undefined ? {} : { historyIndex: material.index }),
     }
-    const decision = projectSessionLog(prepared, { ...observation, operation }, material?.reads)
+    const decision = projectSessionLog(
+      prepared,
+      { ...observation, operation },
+      material?.reads,
+      logTerms(observation),
+    )
     if (decision.kind === 'rejected') return fail(decision.failure)
     if (decision.kind === 'recovered') return succeed(decision.receipt)
     if (decision.kind !== 'entries')

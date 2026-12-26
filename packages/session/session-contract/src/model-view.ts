@@ -174,7 +174,6 @@ export function compactionReads(
   forked = 0,
   visible?: ReadonlySet<string>,
 ): CompactionContext | null {
-  // The context of a session begins with the session: what an earlier one read is not covered again.
   const begins = segmentStart(log, snapshot, forked)
   if (begins === null) return null
   const entries = log.slice(begins)

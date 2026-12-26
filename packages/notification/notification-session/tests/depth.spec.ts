@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GOES_ON_SOURCE } from '@omne-harness/session-contract'
+import { isGoesOnInput } from '@omne-harness/session-contract'
 import {
   DEPTH_KINDS,
   NOTIFICATION_INPUT_SOURCE,
@@ -9,6 +9,8 @@ import {
   UNIT_ORIGIN_OWNER,
   type HistoryEntry,
 } from '../src/index.ts'
+
+const [G1, G2] = ['in_goes-on_1', 'in_goes-on_2']
 
 const started = (...initial: string[]): HistoryEntry => ({
   kind: 'run.started',
@@ -28,7 +30,7 @@ const opened = (input: string | null): HistoryEntry => ({
 })
 const goesOn = (input: string): readonly HistoryEntry[] => [
   opened(input),
-  routed(input, { owner: 'session', record: input }, GOES_ON_SOURCE),
+  routed(input, { owner: 'session', record: input }),
 ]
 
 /** Entries are given oldest first here and read newest first, one a page. Null: the history cannot be read on. */
@@ -46,6 +48,10 @@ const depth = async (...oldestFirst: readonly (HistoryEntry | null)[]) =>
   (await reading(...oldestFirst)).depth
 
 describe('how deep the turn in progress stands', () => {
+  it('tells the input that goes on by what Session names it', () => {
+    expect([G1, G2, 'p'].map(isGoesOnInput)).toEqual([true, true, false])
+  })
+
   it('is 0 for a turn that began with no notification, and for no turn at all', async () => {
     expect(await depth(woke('u1', 2), started('u1'), said('p'), started('p'))).toBe(0)
     expect(await depth()).toBe(0)
@@ -114,36 +120,36 @@ describe('how deep a turn stands when it goes on with the work of one that hande
   const first = [woke('u1', 3), started('u1')]
 
   it('is as deep as the deepest of the turns the work went through', async () => {
-    const second = [...first, ...goesOn('g1'), started('g1')]
+    const second = [...first, ...goesOn(G1), started(G1)]
     expect(await depth(...second)).toBe(3)
-    expect(await depth(...second, ...goesOn('g2'), started('g2'))).toBe(3)
-    expect(await depth(...second, woke('u2', 4), ...goesOn('g2'), started('g2'))).toBe(4)
-    expect(await depth(...first, ...goesOn('g1'), woke('u2', 5), started('g1', 'u2'))).toBe(5)
+    expect(await depth(...second, ...goesOn(G2), started(G2))).toBe(3)
+    expect(await depth(...second, woke('u2', 4), ...goesOn(G2), started(G2))).toBe(4)
+    expect(await depth(...first, ...goesOn(G1), woke('u2', 5), started(G1, 'u2'))).toBe(5)
   })
 
   it('counts nothing of the turns before the work began', async () => {
     const earlier = [woke('u0', 7), started('u0')]
-    expect(await reading(...earlier, ...first, ...goesOn('g1'), started('g1'))).toEqual({
+    expect(await reading(...earlier, ...first, ...goesOn(G1), started(G1))).toEqual({
       depth: 3,
       read: 5,
     })
   })
 
   it('goes on with the work after a turn that failed or handed off before it took anything', async () => {
-    const second = [...first, ...goesOn('g1'), started('g1')]
-    expect(await depth(...second, started('g1'))).toBe(3)
-    expect(await depth(...second, opened('g1'), started('g1'))).toBe(3)
+    const second = [...first, ...goesOn(G1), started(G1)]
+    expect(await depth(...second, started(G1))).toBe(3)
+    expect(await depth(...second, opened(G1), started(G1))).toBe(3)
   })
 
   it('is its own once the work ended, or was not gone on with', async () => {
-    const second = [...first, ...goesOn('g1'), started('g1')]
+    const second = [...first, ...goesOn(G1), started(G1)]
     expect(await depth(...second, said('p'), started('p'))).toBe(0)
-    expect(await depth(...first, ...goesOn('g1'), said('p'), started('p'))).toBe(0)
+    expect(await depth(...first, ...goesOn(G1), said('p'), started('p'))).toBe(0)
     expect(await depth(...first, opened(null), said('p'), started('p'))).toBe(0)
-    expect(await depth(...first, said('q'), ...goesOn('g1'), started('q'))).toBe(0)
+    expect(await depth(...first, said('q'), ...goesOn(G1), started('q'))).toBe(0)
   })
 
   it('cannot be told while the turn that handed off cannot be read', async () => {
-    expect(await depth(null, ...goesOn('g1'), started('g1'))).toBeUndefined()
+    expect(await depth(null, ...goesOn(G1), started(G1))).toBeUndefined()
   })
 })

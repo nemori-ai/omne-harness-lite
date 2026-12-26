@@ -101,7 +101,6 @@ export type ControlScope =
       cancelsRun: RunId | null
       cascade: readonly RecoveryTask[]
       scopeRelease: boolean
-      /** The input that goes on with the work, which no Run took yet: it ends here. */
       drops?: InputId
     }>
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>

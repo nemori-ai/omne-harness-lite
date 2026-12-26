@@ -65,18 +65,15 @@ function rowsOfEpoch(source: Held, key: string, epoch: string): readonly ModelVi
   return name === view.epoch ? view.rows : (view.past?.get(name) ?? null)
 }
 
-/** The epochs of a store in the order they were current; the one it is at is the last. */
 const epochsOf = ({
   modelView: { epoch, rows, past },
 }: Held): (readonly [string, readonly ModelViewRow[]])[] => [...(past ?? []), [epoch, rows]]
 
-/** The entry an epoch began at; a name no store gives began at none. */
 function beganAt(epoch: string): bigint {
   const [, at] = /^epoch:(\d+)$/.exec(epoch) ?? []
   return BigInt(at ?? 0)
 }
 
-/** What the source begins with as its prefix reads it: the session the epoch is of, or the whole log before any other. */
 function beginningOf(source: Held, key: string, point: ForkPoint): string | undefined {
   const at = beganAt(point.epoch.slice(key.length + 1))
   const opened = source.entries.findLast(
@@ -224,7 +221,6 @@ function before(store: Held, epoch: string, asking: string, tail: string): ForkP
   const from = BigInt(store.fork?.fork.point.position ?? '0')
   const asked = (rows: readonly ModelViewRow[]) =>
     rows.find(row => BigInt(row.entry) > from && row.message.id === asking)
-  // A call of an earlier session asks from the last epoch of that session.
   const held = lastOfEachSession(store).find(([, rows]) => asked(rows) !== undefined)
   const own = held === undefined ? undefined : asked(held[1])
   const found = own === undefined ? undefined : { seq: own.seq, role: own.message.role }

@@ -1,17 +1,11 @@
 import type { MessageId, SystemReminderMessage } from '@omne-harness/message'
-import { noTerms, reminderEntries } from './background-outcome.ts'
-import {
-  completeEvidence,
-  controlSource,
-  entries,
-  invalid,
-  originOf,
-  rejected,
-} from './decision-support.ts'
+import { reminderEntries } from './background-outcome.ts'
+import { controlSource, entries, invalid, originOf, rejected } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { encodeEntry } from './entries.ts'
 import { compactionInputId, compactionRequestOf } from './compaction-input.ts'
 import type { SessionId, SessionOperationId } from './identity.ts'
-import { admitDerivedOf, type InputSourceName, type IntakeTerms } from './input-sources.ts'
+import { admitDerivedOf, noTerms, type InputSourceName, type IntakeTerms } from './input-sources.ts'
 import { batonMessage } from './changeover.ts'
 import { digestOf } from './operations.ts'
 import type { CompactionEnded, RoutedInput } from './values.ts'
@@ -92,7 +86,6 @@ export function decideCompactionEnd(
 
 type HandoffEnded = Extract<CompactionEnded, { ending: 'handoff-advised' }>
 
-/** The Run does nothing but compact: it has no work of its own to hand on. */
 function compactsOnly(
   snapshot: Pick<WorkSnapshot, 'run' | 'session' | 'compactionRequest'>,
 ): boolean {

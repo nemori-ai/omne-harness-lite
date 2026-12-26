@@ -2,7 +2,7 @@ import { judgeMessage, type Message, type SystemReminderMessage } from '@omne-ha
 import { encodeEntry } from './entries.ts'
 import type { HistoryEntry } from './faces.ts'
 import type { DurableEvidence, InputId, RunId } from './identity.ts'
-import { inputSourceName, type AdmittedSource } from './input-sources.ts'
+import { admitDerivedOf, type AdmittedSource, type IntakeTerms } from './input-sources.ts'
 import type { EncodedEntry } from './judgments.ts'
 import { loopSelection } from './loop-selection.ts'
 import { deliveredProvenance } from './model-provenance.ts'
@@ -12,15 +12,10 @@ import type { HandoffBaton, RoutedInput, RunTerminal, WorkSnapshot } from './val
 
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 
-/** The source of the input that goes on with the work. Session writes it by itself, so its terms are fixed here. */
-export const GOES_ON_SOURCE: AdmittedSource = Object.freeze({
-  name: inputSourceName('session.goes-on'),
-  label: 'Work that goes on',
-  role: 'system_reminder',
-  wakes: true,
-  entry: 'trusted',
-  countsTowardCapacity: false,
-})
+const PREFIX = 'in_goes-on_'
+
+/** The input that goes on with the work of a Run that handed off: Session writes it by itself. */
+export const isGoesOnInput = (input: string): boolean => input.startsWith(PREFIX)
 
 const GOES_ON =
   'The conversation before this point was handed on to you, and the handoff above tells it. Go on with the work from there; the person did not say anything new.'
@@ -38,56 +33,62 @@ function reminder(id: string, text: string, toHuman: boolean): SystemReminderMes
   return 'ok' in judged && judged.ok.role === 'system_reminder' ? judged.ok : null
 }
 
-/** The first message of a session that follows another; null for a baton that makes none. */
 export const batonMessage = (run: RunId, baton: HandoffBaton): SystemReminderMessage | null =>
   reminder(derived('continuity-baton', run), baton.text, true)
 
-function goesOnInput(run: RunId, origin: DurableEvidence): Ordinary {
+function goesOnInput(run: RunId, origin: DurableEvidence, source: AdmittedSource): Ordinary {
   const id = derived('goes-on', run)
+  const message = reminder(id, GOES_ON, false) as Message
   return {
     kind: 'ordinary',
-    input: `in_${id}` as InputId,
-    message: reminder(id, GOES_ON, false) as Message,
+    input: `${PREFIX}${id}` as InputId,
+    message,
     origin,
-    source: GOES_ON_SOURCE.name,
+    source: source.name,
   }
 }
 
 export type Changeover = Readonly<{ entries: readonly EncodedEntry[]; admitted: Ordinary | null }>
+export const NO_SOURCE = 'no-source'
 export const NO_CHANGEOVER: Changeover = Object.freeze({ entries: [], admitted: null })
 
-type GoesOn = Readonly<{ input: InputId; admitted: Ordinary | null }>
+type GoesOn = Readonly<{
+  input: InputId
+  admitted: Readonly<{ input: Ordinary; source: AdmittedSource }> | null
+}>
 
-/**
- * What the next session goes on with. A Run that was cancelled leaves nothing that goes on by itself; one whose unit was paused
- * leaves it to the person, and where nobody is there, to nobody.
- */
+/** How the Run closes: whether its unit was paused, and the terms the input of the next session is admitted on. */
+export type Closing = Readonly<{ paused: boolean; terms: IntakeTerms['derived'] }>
+
+/** What the next session goes on with: nothing after a stop, and nothing after a paused unit where nobody is there to go on. */
 function goesOnWith(
   { goingOn, pending, attendance }: WorkSnapshot,
   { run, outcome }: RunTerminal,
   source: DurableEvidence,
-  paused: boolean,
-): GoesOn | null {
+  { paused, terms }: Closing,
+): GoesOn | typeof NO_SOURCE | null {
   if (outcome !== 'handed-off' || (paused && attendance === 'unattended')) return null
   // A Run that never took the input it went on with leaves it waiting: that one goes on again.
   if (goingOn !== undefined && pending.includes(goingOn.input))
     return { input: goingOn.input, admitted: null }
-  const admitted = goesOnInput(run, source)
-  return { input: admitted.input, admitted }
+  const from = admitDerivedOf(terms, 'goes-on', {})
+  if (from === null) return NO_SOURCE
+  const input = goesOnInput(run, source, from)
+  return { input: input.input, admitted: { input, source: from } }
 }
 
-/** The next session, in the commit that ends the Run of the handoff. */
 export function changeover(
   snapshot: WorkSnapshot,
   terminal: RunTerminal,
   source: DurableEvidence,
-  paused = false,
-): Changeover {
+  closing: Closing,
+): Changeover | typeof NO_SOURCE {
   const { run, handedOff } = snapshot
   if (run.kind !== 'active' || handedOff?.run !== run.run) return NO_CHANGEOVER
   const message = batonMessage(run.run, handedOff.baton)
   if (message === null) throw new TypeError('a saved handoff has no message')
-  const goes = goesOnWith(snapshot, terminal, source, paused)
+  const goes = goesOnWith(snapshot, terminal, source, closing)
+  if (goes === NO_SOURCE) return NO_SOURCE
   const origin: HistoryEntry['origin'] = { owner: 'session', via: 'direct', source }
   const said = (message: Message, provenance = deliveredProvenance(message)) =>
     encodeEntry(
@@ -110,22 +111,23 @@ export function changeover(
       after: run.run,
       goesOn:
         goes === null ? null : { input: goes.input, loop: run.loop ?? loopSelection(snapshot) },
-      ...(paused && goes !== null ? { waits: true as const } : {}),
+      ...(closing.paused && goes !== null ? { waits: true as const } : {}),
     },
     origin,
   )
   const admitted = goes?.admitted ?? null
   if (admitted === null) return { entries: [opened, said(message)], admitted }
+  const { input } = admitted
   const routed = encodeEntry(
     {
       kind: 'intake.routed',
-      input: admitted.input,
+      input: input.input,
       destination: 'next-run',
       run: null,
       origin: source,
-      source: GOES_ON_SOURCE,
+      source: admitted.source,
     },
     origin,
   )
-  return { entries: [opened, said(message), said(admitted.message, []), routed], admitted }
+  return { entries: [opened, said(message), said(input.message, []), routed], admitted: input }
 }

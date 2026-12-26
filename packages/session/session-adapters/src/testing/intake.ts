@@ -5,6 +5,7 @@ import {
   pendingAcceptances,
   prepareEntriesTerms,
   prepareIntakeTerms,
+  prepareLogTerms,
   withIntakeTerms,
   type DerivedInputKind,
   type GuardCommand,
@@ -43,6 +44,7 @@ const DOUBLE_SOURCES: readonly InputSourceDeclaration[] = [
   source('test.live-trace', 'Live call trace', SYSTEM, 'never'),
   source('test.compaction-request', 'Compaction', SYSTEM, 'always'),
   source('test.others-changed', 'Others changed', SYSTEM, 'never'),
+  source('test.goes-on', 'Work that goes on', SYSTEM, 'always'),
 ]
 
 const registry = createInputSourceRegistry()
@@ -55,6 +57,7 @@ const DERIVED: Readonly<Record<DerivedInputKind, string>> = {
   'live-trace': 'test.live-trace',
   'compaction-request': 'test.compaction-request',
   'others-changed': 'test.others-changed',
+  'goes-on': 'test.goes-on',
 }
 const derived: SessionDerivedInputs = {
   admission(kind) {
@@ -80,6 +83,9 @@ export function admittedGuards(
 export function derivedTerms(): IntakeTerms['derived'] {
   return prepareEntriesTerms(derived)
 }
+
+export const logTerms = (observation: Parameters<typeof prepareLogTerms>[0]) =>
+  prepareLogTerms(observation, derived)
 
 export function decideCreation(
   command: Extract<SessionCommand, { kind: 'create' }>,

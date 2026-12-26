@@ -1,4 +1,4 @@
-import { GOES_ON_SOURCE } from '@omne-harness/session-contract'
+import { isGoesOnInput } from '@omne-harness/session-contract'
 import { UNIT_ORIGIN_OWNER, unitOfRecord } from './inputs.ts'
 
 export type HistoryEntry = Readonly<{ kind: string; payload: unknown }>
@@ -33,7 +33,7 @@ const began: Step<'run.started'> = (reading, { initial }) =>
 
 // The input that goes on with the work stays awaited: the session that opened with it tells which turn it goes on with.
 const came: Step<'intake.routed'> = (reading, entry) => {
-  if (!('input' in entry) || entry.source.name === GOES_ON_SOURCE.name) return reading
+  if (!('input' in entry) || isGoesOnInput(entry.input)) return reading
   const { input, origin } = entry
   const { within, awaited } = reading
   if (!within && !awaited.has(input)) return reading

@@ -24,7 +24,6 @@ export type SessionCalls = Readonly<{
   opened(
     input: At & Readonly<{ run: string }>,
   ): Promise<PortRead<Readonly<{ since: string; text: string }> | null>>
-  /** Whether the latest round is the first one of its segment. */
   begins(input: At): Promise<PortRead<boolean>>
   asked(input: At): Promise<PortRead<Readonly<{ at: string; text: string }> | null>>
   where(input: At & Readonly<{ work: WorkSnapshot }>): Promise<PortRead<string | null>>

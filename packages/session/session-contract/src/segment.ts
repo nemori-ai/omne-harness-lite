@@ -6,7 +6,6 @@ import type { ResidentAdoption } from './values.ts'
 /** The session a work thread is at: which one it is, and the entry it begins with. Absent: the first one. */
 export type SessionSegment = Readonly<{ ordinal: number; from: EntryId }>
 
-/** The handoff the active Run wrote down: that Run only closes from here on. */
 export type SavedHandoff = Readonly<{ run: RunId; baton: HandoffBaton }>
 
 /** The input that goes on with the work of the Runs that handed off, until the Run that takes it ends. */
@@ -16,7 +15,6 @@ export type GoingOn = Readonly<{
   loop: SessionLoopSelection
 }>
 
-/** The residents as one whole: what a request of the session declares and opens with. */
 export type ResidentSet = Readonly<{
   residents: readonly ResidentTool[]
   residentKeys: ResidentAdoption['keys']
@@ -26,7 +24,6 @@ export type ResidentSet = Readonly<{
 export const segmentOf = (snapshot: Pick<WorkSnapshot, 'segment'>): number =>
   snapshot.segment?.ordinal ?? 1
 
-/** Whether an entry belongs to the context of the current session. */
 export const inSegment = (snapshot: Pick<WorkSnapshot, 'segment'>, entry: string): boolean =>
   snapshot.segment === undefined || BigInt(entry) >= BigInt(snapshot.segment.from)
 
@@ -40,7 +37,6 @@ export const residentsNow = (
     segments: snapshot.segments ?? [],
   }
 
-/** The Run writes nothing but its end: it saved a handoff. */
 export const handsOff = (snapshot: Pick<WorkSnapshot, 'run' | 'handedOff'>): boolean =>
   snapshot.run.kind === 'active' && snapshot.handedOff?.run === snapshot.run.run
 
@@ -87,7 +83,6 @@ type SessionField =
   | 'workspaceVisits'
   | 'workspaceVisit'
 
-/** What stays as it is when a session follows another: it is of the work, not of what the model read. */
 type ThreadField =
   | 'tenant'
   | 'session'
@@ -134,7 +129,6 @@ export const FIELDS_HAVE_ONE_OWNER: Same<SessionField | ThreadField, keyof WorkS
 
 type Next = { readonly [K in SessionField]: WorkSnapshot[K] | undefined }
 
-/** The session half as the next session begins with it. What names an execution or a call keeps its identity and stays. */
 export function nextSession(closed: WorkSnapshot, segment: SessionSegment): Next {
   return {
     segment,

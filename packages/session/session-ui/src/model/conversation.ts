@@ -70,7 +70,6 @@ export type Item =
       failedRun: string | null
       run?: string
       failures?: number
-      /** The run whose handoff this line is drawn for. */
       after?: string
     }>
   | CallBlock
@@ -266,7 +265,6 @@ function terminalMarker(entry: HistoryEntry): Item {
   }
 }
 
-/** A provider may number its calls from the start again in each session: `called` names one in the session walked now. */
 type Walk = {
   readonly segments: Content['segments']
   segment: number

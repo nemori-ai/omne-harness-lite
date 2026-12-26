@@ -491,7 +491,6 @@ export type HistoryPage = Readonly<{
   next: string | null
   exhausted: boolean
   annotations: readonly HistoryEntry[]
-  /** Which session of the thread was current when the earliest entry of the page was written; absent for the first session. */
   segment?: number
   from?: SessionId
 }>

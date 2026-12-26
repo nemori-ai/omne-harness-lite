@@ -63,7 +63,6 @@ function standingOf(fate: SessionInputFate): Standing {
   }
 }
 
-// A run that handed off is not the end of its work: that goes on in the next session, and a stop that names the run reaches it.
 const AFTER: { readonly [O in RunTerminal['outcome']]: 'going' | 'over' } = {
   completed: 'over',
   failed: 'over',
@@ -84,7 +83,6 @@ function standingOfRun(run: RunState): Standing {
 const REQUESTED: CancelAnswer = Object.freeze({ kind: 'requested' })
 const UNKNOWN: CancelAnswer = Object.freeze({ kind: 'unknown' })
 
-/** What the end of the latest run says of the work. `located`: a failure names the node it was at. */
 function endedBy({ outcome, reason, node, reply }: RunEnd, located: boolean): InputFate {
   switch (outcome) {
     case 'completed':

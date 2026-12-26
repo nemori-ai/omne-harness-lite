@@ -11,7 +11,6 @@ export type RoundEntry = Readonly<{ id: string; kind: string; payload: unknown }
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const RUN_STARTED = 'run.started'
 const PERSON = 'message.user'
-/** Where a round begins, and where a segment of the work does. */
 export const BEGINNINGS = [RUN_STARTED, OPENED]
 const MESSAGES = [PERSON, 'message.system_reminder']
 const MARKS = [...BEGINNINGS, 'session.created']

@@ -47,7 +47,6 @@ export type Kept = Readonly<{ anchor: string; blocks: readonly LiveBlock[] }>
 
 export type Content = Readonly<{
   entries: readonly HistoryEntry[]
-  /** Which session of the thread the earliest entry of each page read is of, by the entry. */
   segments: Readonly<Record<string, number>>
   live: Live | null
   liveStatus: LiveStatus
@@ -101,7 +100,6 @@ export const entryOf = (entry: WireEntry): HistoryEntry => ({
   ...(entry.at === undefined ? {} : { at: encodeInstant(entry.at) }),
 })
 
-/** `segment`: which session of the thread the earliest entry of the page is of, as the page says it. */
 export function mergeHistory(content: Content, page: readonly WireEntry[], segment = 1): Content {
   const read = page.map(entryOf).sort(byLogOrder)
   const byId = new Map(content.entries.map(entry => [entry.entryId, entry]))
@@ -153,7 +151,6 @@ export function readThroughTo(content: Content, upper: string): Content {
   return { ...content, readThrough: maxDecimal(content.readThrough, upper) }
 }
 
-/** Whether a run that ended so may have left a reply it was writing out of the log. */
 const CUTS_SHORT: Readonly<Record<RunOutcome, boolean>> = {
   completed: false,
   failed: true,
@@ -291,7 +288,6 @@ export function applyDelta(content: Content, tree: JsonTree): LiveApplied {
   }
 }
 
-/** How a run ended; null where the log names an end this page does not know. */
 export type Terminal = Readonly<{ run: string | null; outcome: RunOutcome | null }>
 
 export function terminalOf(entry: HistoryEntry): Terminal | null {
@@ -328,7 +324,6 @@ export function runOutcomeOf(entries: readonly HistoryEntry[], run: string): Run
   return terminals.findLast(terminal => terminal?.run === run)?.outcome ?? null
 }
 
-/** Whether the session may wait for the person after a run that ended so: Session says whether it does. */
 const MAY_WAIT: Readonly<Record<RunOutcome, boolean>> = {
   completed: false,
   failed: true,

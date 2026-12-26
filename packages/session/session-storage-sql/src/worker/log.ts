@@ -29,6 +29,7 @@ import {
 import {
   assignPositions,
   big,
+  derivedOf,
   oneRow,
   packed,
   rowsOf,
@@ -331,7 +332,7 @@ export function judgeLog(
     }
   const prepared = { ...previous, historyIndex: history.index }
   const lent = lentTo(port, { tenant, session: observation.session }, prepared, observation)
-  const decision = projectSessionLog(lent, observation, history.reads)
+  const decision = projectSessionLog(lent, observation, history.reads, derivedOf(facts['derived']))
   if (decision.kind === 'rejected') return { kind: 'stopped', failure: decision.failure }
   if (decision.kind !== 'entries')
     return {

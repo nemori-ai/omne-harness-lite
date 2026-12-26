@@ -71,6 +71,13 @@ export const WORKSPACE_CHANGES_SOURCE: InputSourceDeclaration = Object.freeze({
   wake: 'never',
 })
 
+export const GOES_ON_SOURCE: InputSourceDeclaration = Object.freeze({
+  name: inputSourceName('session.goes-on'),
+  label: 'Work that goes on',
+  accepts: FROM_SESSION,
+  wake: 'always',
+})
+
 const DECLARED: Readonly<Record<DerivedInputKind, InputSourceDeclaration>> = Object.freeze({
   'background-outcome': BACKGROUND_OUTCOME_SOURCE,
   'background-stop': BACKGROUND_STOP_SOURCE,
@@ -78,6 +85,7 @@ const DECLARED: Readonly<Record<DerivedInputKind, InputSourceDeclaration>> = Obj
   'live-trace': LIVE_TRACE_SOURCE,
   'compaction-request': COMPACTION_REQUEST_SOURCE,
   'others-changed': WORKSPACE_CHANGES_SOURCE,
+  'goes-on': GOES_ON_SOURCE,
 })
 
 /** The admission of a derived input is the declaration registered now, or null while it is not. */
@@ -121,6 +129,7 @@ export function provideBackgroundSources(ctx: Context): void {
       scope.sessionInputSources.register(LIVE_TRACE_SOURCE)
       scope.sessionInputSources.register(COMPACTION_REQUEST_SOURCE)
       scope.sessionInputSources.register(WORKSPACE_CHANGES_SOURCE)
+      scope.sessionInputSources.register(GOES_ON_SOURCE)
     },
   })
 }

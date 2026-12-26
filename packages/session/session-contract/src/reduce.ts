@@ -200,7 +200,6 @@ function applyIntakeRouted(
     return null
   }
   draft.idle = null
-  // The work that goes on after its unit was paused waits for the person all the same.
   if (entry.input !== draft.goingOn?.input) delete draft.awaitingPerson
   return null
 }
@@ -219,7 +218,6 @@ function applyHandedOver(
   return null
 }
 
-// The work goes on in the loop it was in; what a person chose since holds from the run after.
 const goesOnWith = ({ goingOn }: Draft, initial: readonly InputId[]) =>
   goingOn !== undefined && initial.includes(goingOn.input) ? goingOn.loop : undefined
 
@@ -342,7 +340,6 @@ function applyRunTerminal(
   draft.callWaits = []
   const { outcome } = entry.terminal
   const diagnostic = settleLeases(draft, outcome, { initial, carried })
-  // The work goes on for as long as its input waits; the end of the Run that took it is the end of the work.
   if (outcome !== 'handed-off' && draft.goingOn && !draft.pending.includes(draft.goingOn.input))
     delete draft.goingOn
   return diagnostic

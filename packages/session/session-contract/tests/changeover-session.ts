@@ -21,7 +21,13 @@ import {
 } from '../src/index.ts'
 import { ingressReads } from '../src/decide-withdrawal.ts'
 import { decodeEntries, encodeEntry, type SessionEntry } from '../src/entries.ts'
-import { prepareIntakeTerms, withIntakeTerms, type InputSources } from '../src/input-sources.ts'
+import {
+  prepareIntakeTerms,
+  prepareLogTerms,
+  withIntakeTerms,
+  type InputSources,
+  type SessionDerivedInputs,
+} from '../src/input-sources.ts'
 import { digestOf } from '../src/operations.ts'
 import {
   TESTING_SOURCES,
@@ -217,6 +223,7 @@ export function committed(answer: Answer): Session {
 export function observe(
   session: Session,
   consequence: (of: Readonly<{ run: string; sequence: string }>) => SessionLogConsequence,
+  derived: SessionDerivedInputs | null = DERIVED,
 ): Answer {
   const { snapshot } = session
   if (snapshot.run.kind !== 'active') throw new Error('no Run is going on')
@@ -244,7 +251,12 @@ export function observe(
       : { kind: 'pending', inputs: snapshot.pending },
   )
   const read = { ...snapshot, historyIndex: material.index }
-  return written(observed, read, projectSessionLog(read, observation, material.reads), material)
+  return written(
+    observed,
+    read,
+    projectSessionLog(read, observation, material.reads, prepareLogTerms(observation, derived)),
+    material,
+  )
 }
 
 const receiptOf = (row: HistoryEntry) => ({

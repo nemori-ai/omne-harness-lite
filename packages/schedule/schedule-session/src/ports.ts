@@ -40,7 +40,6 @@ export type SessionCalls = Readonly<{
   stop(
     input: At & Readonly<{ request: string; urgency: 'graceful' | 'forced' }>,
   ): Promise<'stopped' | 'asked' | 'later'>
-  /** The first run begun after a position of the history; `after` null is its start. */
   roundAfter(input: At & Readonly<{ after: string | null }>): Promise<Read<string | null>>
   /** The inputs that opened the round going now, also when it goes on with the work of one that handed off; null when none is going. */
   roundGoing(input: At): Promise<Read<readonly string[] | null>>

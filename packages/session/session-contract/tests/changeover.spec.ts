@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  GOES_ON_SOURCE,
+  isGoesOnInput,
   inSegment,
   loopSelection,
   originalModelRows,
@@ -16,10 +16,19 @@ import { compactionContextForView, materializeModelView } from '../src/model-vie
 import { wasDelivered } from '../src/model-provenance.ts'
 import { applyWorkspaceVisit } from '../src/workspace-visit.ts'
 import { reminderEntries } from '../src/background-outcome.ts'
-import { creation, evidence, ordinaryInput } from '../src/testing.ts'
+import { creation, evidence, ordinaryInput, testingDerivedInputs } from '../src/testing.ts'
 import { OPERATIONS, OTHER_LOOP, RUN_LOOP, type Node } from './changeover-operations.ts'
 import { origin } from './changeover-search.ts'
-import { REAL, committed, type Session } from './changeover-session.ts'
+import {
+  REAL,
+  base,
+  commit,
+  committed,
+  observe,
+  operationOf,
+  type Session,
+} from './changeover-session.ts'
+import { INTAKE_GUARD_OWNER, admitDerived } from '../src/input-sources.ts'
 
 const EMPTY = { epoch: 'epoch:0', rows: [] } as const
 
@@ -34,6 +43,10 @@ function afterFor(attendance: 'unattended' | undefined, ...names: string[]): Ses
   return node.session
 }
 const opened = ({ rows }: Session): HistoryEntry => rows.find(row => row.kind === 'session.opened')!
+const runOf = ({ snapshot }: Session) => {
+  if (snapshot.run.kind !== 'active') throw new Error('no Run is going on')
+  return snapshot.run.run
+}
 const textOf = (row: Readonly<{ message: unknown }> | undefined) => JSON.stringify(row?.message)
 
 describe('the session that follows, as the model has it', () => {
@@ -137,10 +150,32 @@ describe('what goes on with the work', () => {
     expect(snapshot.goingOn?.loop).toMatchObject({ name: RUN_LOOP })
   })
 
+  it('has a source like every other input: without one the Run does not end, and a stop does', () => {
+    const closing = after('handoff')
+    const ends = {
+      kind: 'ended',
+      outcome: 'completed',
+      cause: null,
+      disposition: evidence('completed'),
+      end: null,
+    } as const
+    expect(observe(closing, () => ends, null)).toMatchObject({
+      kind: 'refused',
+      failure: { kind: 'unavailable', owner: INTAKE_GUARD_OWNER },
+    })
+    expect(observe(closing, () => ends).kind).toBe('committed')
+    const stopped = commit(closing, {
+      kind: 'cancelRun',
+      input: { ...base, operation: operationOf('stop'), run: runOf(closing), urgency: 'graceful' },
+    })
+    expect(stopped.kind).toBe('committed')
+  })
+
   it('takes no place that an input of somebody could take', () => {
     const decoded = decodeEntry(after('handoff', 'completed').rows.at(-1)!)
     expect('ok' in decoded && decoded.ok).toMatchObject({
       kind: 'intake.routed',
+      input: expect.toSatisfy(isGoesOnInput),
       destination: 'next-run',
       run: null,
       source: { entry: 'trusted', countsTowardCapacity: false },
@@ -193,11 +228,12 @@ describe('the session half as the next session begins with it', () => {
 })
 
 describe('a reminder of the system while a session closes', () => {
+  const source = admitDerived(testingDerivedInputs().admission('others-changed')!, {})!
   const routed = ({ snapshot }: Session) => {
     const value = ordinaryInput('told')
     const input = { ...value, message: { ...value.message, role: 'system_reminder' } } as never
     const origin = { owner: 'session', via: 'direct', source: evidence('told') } as const
-    const decoded = decodeEntry(reminderEntries(snapshot, input, GOES_ON_SOURCE, origin)[1]!)
+    const decoded = decodeEntry(reminderEntries(snapshot, input, source, origin)[1]!)
     return 'ok' in decoded ? decoded.ok : null
   }
 

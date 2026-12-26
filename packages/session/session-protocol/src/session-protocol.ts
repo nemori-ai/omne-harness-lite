@@ -290,7 +290,6 @@ const waitingCalls = object({
     },
   },
 })
-/** How a Run ends. `handed-off`: its work goes on in the next session of the thread, neither done nor failed. */
 export const RUN_OUTCOMES = ['completed', 'failed', 'cancelled', 'handed-off'] as const
 export type RunOutcome = (typeof RUN_OUTCOMES)[number]
 const inputFate = object({

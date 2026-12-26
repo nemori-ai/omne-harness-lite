@@ -299,7 +299,6 @@ const runDiagnostic = object({
   run: { rule: text },
   entry: { rule: literal('interactive', 'dispatch') },
   execution: { rule: text },
-  /** Which session of the thread the Run was in. */
   segment: { rule: { kind: 'count' } },
   started: { rule: object({ position: { rule: text }, at: { rule: known('instant') } }) },
   attempts: {

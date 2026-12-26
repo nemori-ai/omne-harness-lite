@@ -22,7 +22,7 @@ import { equalValue } from './session-validation.ts'
 import { namedText, stopReminderInput, stoppedText } from './stop-reminder.ts'
 import { controlSource, originOf } from './decision-support.ts'
 import {
-  INTAKE_GUARD_OWNER,
+  noTerms,
   admitDerivedOf,
   type AdmittedSource,
   type InputSourceName,
@@ -234,12 +234,6 @@ export function reminderEntries(
     ),
   ]
 }
-
-export const noTerms = (what: string): Extract<SessionFailure, { kind: 'unavailable' }> => ({
-  kind: 'unavailable',
-  owner: INTAKE_GUARD_OWNER,
-  diagnostic: `the source of ${what} is not registered, or refuses Session`,
-})
 
 // A person's stop of a call in the background leaves one reminder; it never starts a Run itself.
 export function withStopReminder(

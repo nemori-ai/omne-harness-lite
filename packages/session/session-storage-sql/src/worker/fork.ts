@@ -200,7 +200,6 @@ const COUNT = /^[1-9][0-9]*$/u
 const most = (values: readonly bigint[]): bigint =>
   values.reduce((left, right) => (right > left ? right : left))
 
-/** The entry an epoch began with; 0 for the first one. */
 export function anchorOf(epoch: string): bigint {
   const anchor = epoch.slice('epoch:'.length)
   return COUNT.test(anchor) ? BigInt(anchor) : 0n
@@ -210,7 +209,6 @@ export function anchorOf(epoch: string): bigint {
 const floorOf = (last: Row | undefined, epoch: string, fork: Fork | undefined): bigint =>
   most([BigInt(text(last?.['entry'] ?? '0')), anchorOf(epoch), fork?.position ?? 0n])
 
-/** The first entry of the context an epoch is of: a source that went through several sessions has one for each. */
 export function originOfSource(port: Executor, source: Scope, epoch: string): string {
   const head = oneRow(
     port,
@@ -221,7 +219,6 @@ export function originOfSource(port: Executor, source: Scope, epoch: string): st
   const current = text(head['origin'])
   const began = segmentAt(port, source, anchorOf(epoch))?.from
   if (began !== undefined) return String(began)
-  // The head tells of the current session; before any other was opened, that is the first one.
   return segmentAt(port, source, BigInt(current)) === null
     ? current
     : (forkOf(port, source)?.origin ?? firstOf(port, source))

@@ -1,5 +1,5 @@
 import type { JsonValue } from '@omne-harness/json-text'
-import { completeEvidence } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { digestOf } from './operations.ts'
 import type { SessionCreation } from './values.ts'
 import type { DeclarationChange, WorkSnapshot } from './values.ts'

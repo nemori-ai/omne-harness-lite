@@ -14,10 +14,7 @@ export type Taker =
   | Readonly<{ kind: 'run'; run: string }>
   | Readonly<{ kind: 'next' }>
 
-/**
- * What a message has been answered with so far; or what only the server can say. `took`: the work going when it was
- * written has ended, and whether a run of it took the message. `goes-on`: the last run handed off and none follows yet.
- */
+/** How far a message is answered. `took`: the work of then ended, and whether it took the message. `goes-on`: the last run handed off, and none follows yet. */
 export type Reading =
   | Readonly<{ kind: 'reply'; reply: SayReply }>
   | Readonly<{ kind: 'took'; session: string; runs: readonly string[]; reply: SayReply }>
@@ -102,7 +99,6 @@ const caughtUp = (open: Open): boolean =>
   open.content.readThrough !== null &&
   compareDecimal(open.content.readThrough, open.revision) >= 0
 
-/** The work a message is followed in: a run that handed off, and the runs that went on with it. */
 type Work = Readonly<{
   runs: readonly string[]
   said: readonly HistoryEntry[]
@@ -179,7 +175,6 @@ export function takerFrom(answer: FateAnswer, ended: readonly string[]): Taker |
   return ended.includes(run) ? 'it' : { kind: 'run', run }
 }
 
-/** Whether the read says that nothing goes on with the work of these runs: a stop or an archive put an end to it. A run that did go on is followed in the log. */
 export function isOver(answer: FateAnswer, runs: readonly string[]): boolean {
   if (answer.outcome !== 'succeeded') return false
   const { fate } = answer.body

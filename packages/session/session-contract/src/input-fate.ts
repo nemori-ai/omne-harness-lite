@@ -39,8 +39,7 @@ type Step<K extends SessionEntryKind> = (input: InputId, fold: Fold, entry: Entr
 
 const runOf = (fate: InputFate): RunId | null => ('run' in fate ? fate.run : null)
 
-// What the end of a Run does to an input it holds: the same table as the reducer's leases. A Run that handed off keeps
-// what it took until the next session opens, in the same commit.
+// The same table as the reducer's leases. What a Run that handed off took it keeps until the next session opens, in the same commit.
 const ENDED: { readonly [O in RunTerminal['outcome']]: (run: RunId) => InputFate } = {
   failed: run => ({ kind: 'pending', returnedFrom: run }),
   cancelled: run => ({ kind: 'settled', by: 'cancelled', run }),
@@ -136,7 +135,6 @@ export function foldInputFate(
     if (entry.kind === 'session.opened') {
       const { after, goesOn } = entry
       if (fate.kind !== 'taken') continue
-      // What the Run took goes on with the work. With nobody to go on for, that Run was the end of it.
       wentWith = after
       fate = goesOn === null ? { kind: 'answered', run: after, terminal: 'failed' } : FRESH
       input = goesOn?.input ?? input

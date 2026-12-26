@@ -73,11 +73,11 @@ import {
   entries,
   adoptionEntries,
   adoptionNoted,
-  completeEvidence,
   endRun,
   sessionOrigin,
   withChangeover,
 } from './decision-support.ts'
+import { completeEvidence } from './identity.ts'
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { decideTakeBack } from './take-back.ts'
 import { judgeSelected } from './judge-selected.ts'
@@ -287,6 +287,7 @@ function decideRecordMessage(
 function decideFinishRun(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'finishRun' }>,
+  { intake }: DecideReads,
 ): Decision {
   const { run, expected, bounded } = command.input
   const judgment = judgeAdvance(snapshot, { kind: 'bounded', run, expected, basis: bounded })
@@ -323,14 +324,20 @@ function decideFinishRun(
     pending: snapshot.pending.filter(input => !rejects.inputs.includes(input)),
   }
   const terminal: RunTerminal = { run, outcome: 'failed', evidence: basis.evidence }
-  const ended = endRun(kept, terminal, source, {
-    sequence: null,
-    cause:
-      bounded.kind === 'drive-refused' || bounded.kind === 'unit-paused' ? basis.evidence : null,
-    disposition: null,
-    bounded,
-    end: bounded.kind === 'unit-paused' ? pausedEnd(bounded) : null,
-  })
+  const ended = endRun(
+    kept,
+    terminal,
+    source,
+    {
+      sequence: null,
+      cause:
+        bounded.kind === 'drive-refused' || bounded.kind === 'unit-paused' ? basis.evidence : null,
+      disposition: null,
+      bounded,
+      end: bounded.kind === 'unit-paused' ? pausedEnd(bounded) : null,
+    },
+    intake?.derived,
+  )
   return withChangeover([...out, ...ended.entries], ended.next)
 }
 
@@ -897,7 +904,7 @@ function decideCommand(
     case 'receive':
       return decideReceive(previous, command, reads)
     case 'finishRun':
-      return decideFinishRun(previous, command)
+      return decideFinishRun(previous, command, reads)
     case 'change':
       return decideDeclarationChange(previous, command, reads)
     case 'claim':

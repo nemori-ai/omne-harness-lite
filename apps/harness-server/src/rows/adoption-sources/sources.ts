@@ -419,7 +419,6 @@ async function notAdopted(
   return { kind: 'none', reason: `${read.reason}; the one the session stands at: ${why}` }
 }
 
-/** A definition that cannot be told now: a session that follows another begins on what the one before stood at, where that can be had; any other waits. */
 async function untold(
   mappings: Mappings,
   asker: Parameters<Mappings['adopted']>[0],
@@ -459,8 +458,7 @@ async function namedEntry<P>(
   }
   const asker = askerOf(access.tenant, turn)
   const read = await mappings.named(asker, name)
-  if (read.kind === 'unavailable')
-    return untold(mappings, asker, work, unread(read.diagnostic))
+  if (read.kind === 'unavailable') return untold(mappings, asker, work, unread(read.diagnostic))
   if (read.kind === 'absent') return succeed(await notAdopted(mappings, asker, pinned, read))
   return { entry: read.entry, turn }
 }

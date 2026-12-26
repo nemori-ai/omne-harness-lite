@@ -109,7 +109,6 @@
 - `ForkRow` · `fork-settled.d.ts`
 - `FreedMark` · `values.d.ts`
 - `FreezeVerdict` · `values.d.ts`
-- `GOES_ON_SOURCE` · `changeover.d.ts`
 - `GoingOn` · `segment.d.ts`
 - `GuardCommand` · `ports.d.ts`
 - `HandoffBaton` · `values.d.ts`
@@ -497,6 +496,7 @@
 - `intakeTermsOf` · `input-sources.d.ts`
 - `isAcceptedInputRecord` · `model-view.d.ts`
 - `isDeferredFact` · `history-values.d.ts`
+- `isGoesOnInput` · `changeover.d.ts`
 - `isTitle` · `title.d.ts`
 - `judgeAdvance` · `judgments.d.ts`
 - `judgeBackgroundOutcome` · `background-outcome.d.ts`
@@ -540,6 +540,7 @@
 - `placedProvenance` · `model-provenance.d.ts`
 - `prepareEntriesTerms` · `input-sources.d.ts`
 - `prepareIntakeTerms` · `input-sources.d.ts`
+- `prepareLogTerms` · `input-sources.d.ts`
 - `previewOf` · `intake-reads.d.ts`
 - `projectCompactionCommit` · `compaction-commit.d.ts`
 - `projectModelMessage` · `model-projection.d.ts`
@@ -1002,9 +1003,6 @@ export declare function reminderEntries(snapshot: WorkSnapshot, input: Ordinary,
     frame?: LiveFrameFact;
     othersChanged?: readonly HeardChange[];
 }>): readonly EncodedEntry[];
-export declare const noTerms: (what: string) => Extract<SessionFailure, {
-    kind: 'unavailable';
-}>;
 export declare function withStopReminder(decision: EntriesDecided, snapshot: WorkSnapshot, record: BackgroundCallRecord, stop: BackgroundCallStop, terms: IntakeTerms | undefined): Decision;
 export declare function decideBackground(snapshot: WorkSnapshot, fact: Backgrounded | Outcome, origin: HistoryEntry['origin'], derived: IntakeTerms['derived']): BackgroundStep;
 export declare function applyBackgrounded(draft: Draft, entry: Extract<SessionEntry, {
@@ -1285,20 +1283,25 @@ export type SessionCallWait = Readonly<{
 ```ts
 import { type SystemReminderMessage } from '@omne-harness/message';
 import type { DurableEvidence, RunId } from './identity.ts';
-import { type AdmittedSource } from './input-sources.ts';
+import { type IntakeTerms } from './input-sources.ts';
 import type { EncodedEntry } from './judgments.ts';
 import type { HandoffBaton, RoutedInput, RunTerminal, WorkSnapshot } from './values.ts';
 type Ordinary = Extract<RoutedInput, {
     kind: 'ordinary';
 }>;
-export declare const GOES_ON_SOURCE: AdmittedSource;
+export declare const isGoesOnInput: (input: string) => boolean;
 export declare const batonMessage: (run: RunId, baton: HandoffBaton) => SystemReminderMessage | null;
 export type Changeover = Readonly<{
     entries: readonly EncodedEntry[];
     admitted: Ordinary | null;
 }>;
+export declare const NO_SOURCE = "no-source";
 export declare const NO_CHANGEOVER: Changeover;
-export declare function changeover(snapshot: WorkSnapshot, terminal: RunTerminal, source: DurableEvidence, paused?: boolean): Changeover;
+export type Closing = Readonly<{
+    paused: boolean;
+    terms: IntakeTerms['derived'];
+}>;
+export declare function changeover(snapshot: WorkSnapshot, terminal: RunTerminal, source: DurableEvidence, closing: Closing): Changeover | typeof NO_SOURCE;
 export {};
 ```
 
@@ -1808,20 +1811,20 @@ import type { Adoption, DurableEvidence, RunId, SessionOperationId } from './ide
 import type { AdoptionNote, BoundedClose, WorkSnapshot, ResidentAdoption, RunEnd, RunTerminal } from './values.ts';
 import type { HistoryEntry, SessionFailure, StartAdoption } from './faces.ts';
 import type { Decision, EncodedEntry } from './judgments.ts';
-import { type Changeover } from './changeover.ts';
+import { NO_SOURCE, type Changeover } from './changeover.ts';
+import { type IntakeTerms } from './input-sources.ts';
 type Origin = HistoryEntry['origin'];
 export declare function sessionOrigin(source: DurableEvidence, via?: Origin['via']): Origin;
 export declare const rejected: (failure: SessionFailure) => Decision;
 export declare const invalid: (field: string, reason: string) => Decision;
 export declare const entries: (values: readonly EncodedEntry[]) => Decision;
 export declare const sourceOf: (operation: SessionOperationId, what: string) => DurableEvidence;
-export declare function withChangeover(values: readonly EncodedEntry[], next: Changeover): Decision;
+export declare function withChangeover(values: readonly EncodedEntry[], next: Changeover | typeof NO_SOURCE): Decision;
 export declare const controlSource: (operation: SessionOperationId) => DurableEvidence;
 export declare function cancellationDriveOf(terminal: RunTerminal, execution: string): string | null;
 export declare function runCancelledBy(snapshot: WorkSnapshot, operation: SessionOperationId): RunId | null;
 export declare function tenantTextOf(tenant: TenantId): string;
 export declare const originOf: (source: DurableEvidence) => HistoryEntry['origin'];
-export declare const completeEvidence: (source: DurableEvidence) => boolean;
 export declare function residentEntries(snapshot: Pick<WorkSnapshot, 'residents' | 'segments'> | null, material: ResidentAdoption | undefined, source: DurableEvidence): Decision;
 export declare function adoptionEntries(snapshot: WorkSnapshot, given: StartAdoption | undefined, candidate: Adoption, current: Adoption, source: DurableEvidence): Decision;
 export declare function adoptionNoted(note: AdoptionNote | undefined, source: DurableEvidence): Decision;
@@ -1832,9 +1835,9 @@ type Interpreted = Readonly<{
     end: RunEnd | null;
     bounded?: BoundedClose;
 }>;
-export declare function endRun(snapshot: WorkSnapshot, asked: RunTerminal, source: DurableEvidence, { sequence, cause, disposition, end, bounded }: Interpreted): Readonly<{
+export declare function endRun(snapshot: WorkSnapshot, asked: RunTerminal, source: DurableEvidence, { sequence, cause, disposition, end, bounded }: Interpreted, terms: IntakeTerms['derived']): Readonly<{
     entries: readonly EncodedEntry[];
-    next: Changeover;
+    next: Changeover | typeof NO_SOURCE;
 }>;
 export {};
 ```
@@ -3219,6 +3222,7 @@ export type SessionHistoryReads = Readonly<{
 ## 声明文件 `identity.d.ts`
 
 ```ts
+import type { DurableEvidence } from '@omne-harness/exchange-refs';
 import type { Access } from '@omne-harness/legal-identity';
 export type { Adoption, ConsumerRef, DurableEvidence } from '@omne-harness/exchange-refs';
 declare const sessionIdentity: unique symbol;
@@ -3259,6 +3263,7 @@ export type AdvanceRef = Readonly<{
     attempt: AttemptId;
     instance: AgentInstanceRef;
 }>;
+export declare const completeEvidence: (source: DurableEvidence) => boolean;
 ```
 
 ## 声明文件 `index.d.ts`
@@ -3282,7 +3287,7 @@ export { TAKE_BACK_KINDS, takeBackFacts, takeBackOf, type TakeBackFacts } from '
 export { RELATIONS_TO_REFERENCE, relationToReference, type DirectoryStanding, type RelationToReference, } from './directory-relation.ts';
 export { residentsNow, segmentOf, inSegment, handsOff } from './segment.ts';
 export type { GoingOn, ResidentSet, SavedHandoff, SessionSegment } from './segment.ts';
-export { GOES_ON_SOURCE } from './changeover.ts';
+export { isGoesOnInput } from './changeover.ts';
 export { createWorkPort, standsOf } from './work-port.ts';
 export type { WorkAt, WorkFate, WorkPort, WorkPorts, WorkRead, WorkRequest, WorkSent, WorkStanding, WorkStands, WorkStop, } from './work-port.ts';
 export { deliveryOf, type Delivery, type SendRefusal } from './delivery.ts';
@@ -3333,7 +3338,7 @@ export { INTAKE_ACCESS_VERDICT_ABSENT, MAX_INPUT_SAID_BYTES } from './decide-int
 export { archiveCollapse, backgroundCalls, controlAnswer, controlRoutes, type ArchiveCollapse, type ControlRoutes, type DirectCallControl, } from './call-control.ts';
 export { backgroundInputId, judgeBackgroundOutcome, type BackgroundOutcomeJudgment, } from './background-outcome.ts';
 export type { SessionIntakeLimits } from './intake.ts';
-export { INTAKE_BUDGET_REQUIRED, INTAKE_GUARD_OWNER, admitDerived, admitDerivedOf, admitSource, createInputSourceRegistry, inputSourceName, commandInput, prepareEntriesTerms, prepareIntakeTerms, budgetTermsOf, commitWithinBudget, withIntakeTerms, intakeTermsOf, parseInputSourceName, checkedDeclaration, type AdmittedSource, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSourceRegistry, type InputSources, type IntakeBasis, type IntakeAccessVerdict, type IntakeSubject, type SourceTerms, type IntakeTerms, type SessionDerivedInputs, type SessionIntakeBudget, type BudgetTerms, type SourceAdmission, type SourceRefusal, } from './input-sources.ts';
+export { INTAKE_BUDGET_REQUIRED, INTAKE_GUARD_OWNER, admitDerived, admitDerivedOf, admitSource, createInputSourceRegistry, inputSourceName, commandInput, prepareEntriesTerms, prepareIntakeTerms, prepareLogTerms, budgetTermsOf, commitWithinBudget, withIntakeTerms, intakeTermsOf, parseInputSourceName, checkedDeclaration, type AdmittedSource, type DerivedAdmission, type DerivedInputKind, type InputSourceDeclaration, type InputSourceLookup, type InputSourceName, type InputSourceRegistry, type InputSources, type IntakeBasis, type IntakeAccessVerdict, type IntakeSubject, type SourceTerms, type IntakeTerms, type SessionDerivedInputs, type SessionIntakeBudget, type BudgetTerms, type SourceAdmission, type SourceRefusal, } from './input-sources.ts';
 export type { TodoItem, VisibleTodoItem, TodoMutationReceipt, TodoPageCursor, TodoPage, SessionTodos, } from './todos.ts';
 export type { SessionPermissionAssignment, SessionPermissions, SessionPermissionChangeBasis, SessionPermissionWriteQualification, } from './permission-values.ts';
 export { rebuildSessionPermissions, type SessionPermissionHistory } from './permission-history.ts';
@@ -3578,7 +3583,7 @@ export type InputSourceRegistry = InputSources & Readonly<{
 }>;
 export declare function checkedDeclaration(declaration: InputSourceDeclaration): InputSourceDeclaration;
 export declare function createInputSourceRegistry(): InputSourceRegistry;
-export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace' | 'compaction-request' | 'others-changed';
+export type DerivedInputKind = 'background-outcome' | 'background-stop' | 'live-call' | 'live-trace' | 'compaction-request' | 'others-changed' | 'goes-on';
 export type DerivedAdmission = Readonly<{
     declaration: InputSourceDeclaration;
     subject: IntakeSubject;
@@ -3631,6 +3636,12 @@ export declare function budgetTermsOf(budget: SessionIntakeBudget | null | undef
 type Attempt<R> = (budget: BudgetTerms | undefined) => Promise<Outcome<R, SessionFailure>>;
 export declare function commitWithinBudget<R>(budget: SessionIntakeBudget | null | undefined, command: SessionCommand, attempt: Attempt<R>): Promise<Outcome<R, SessionFailure>>;
 export declare function prepareIntakeTerms(command: SessionCommand, basis: IntakeBasis): IntakeTerms | null;
+export declare function prepareLogTerms({ consequences, }: Readonly<{
+    consequences: readonly Readonly<{
+        kind: string;
+        outcome?: string;
+    }>[];
+}>, derived: SessionDerivedInputs | null): IntakeTerms['derived'];
 export declare function prepareEntriesTerms(derived: SessionDerivedInputs | null): IntakeTerms['derived'];
 export declare function withIntakeTerms(guards: readonly GuardCommand[], terms: IntakeTerms | null): readonly GuardCommand[];
 export declare function intakeTermsOf(guards: readonly GuardCommand[]): IntakeTerms | null;
@@ -3640,6 +3651,9 @@ export declare function admitDerivedOf(derived: IntakeTerms['derived'], kind: De
 export declare function admitDerived(admission: DerivedAdmission | undefined, request: Readonly<{
     wake?: boolean;
 }>): AdmittedSource | null;
+export declare const noTerms: (what: string) => Extract<SessionFailure, {
+    kind: 'unavailable';
+}>;
 export {};
 ```
 
@@ -5067,6 +5081,7 @@ import { type SessionControlEvidence } from './control-normalization.ts';
 import type { DurableEvidence, RunId, SessionAccess, ConsumptionId, SessionOperationId } from './identity.ts';
 import type { CallBinding, ControlProgress, InputBatch, RunCallRecord, RunEnd, RunTerminal, Waiting, WorkSnapshot, ProducedResult } from './values.ts';
 import type { Decision } from './judgments.ts';
+import type { IntakeTerms } from './input-sources.ts';
 export type SessionLogConsequence = Readonly<{
     kind: 'call-registration';
     consumption: ConsumptionId;
@@ -5131,7 +5146,7 @@ export type SessionLogObservation = Omit<SessionAccess<never>, 'principal'> & Re
     consequences: readonly SessionLogConsequence[];
     control?: SessionControlEvidence;
 }>;
-export declare function projectSessionLog(snapshot: WorkSnapshot, observation: SessionLogObservation, reads?: SessionHistoryReads): Decision;
+export declare function projectSessionLog(snapshot: WorkSnapshot, observation: SessionLogObservation, reads?: SessionHistoryReads, terms?: IntakeTerms['derived']): Decision;
 ```
 
 ## 声明文件 `reduce-extended.d.ts`
@@ -5212,8 +5227,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:4af40e99b8a088756fedeebee557c163b23c666d999faee461af5a89a282bca6";
-export declare const SESSION_RELEASE_DIGEST = "sha256:4af40e99b8a088756fedeebee557c163b23c666d999faee461af5a89a282bca6";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:df5598b95d2787a6385d1dcba173c60fe614cb9368c7b00c0b6a9d7b12564427";
+export declare const SESSION_RELEASE_DIGEST = "sha256:df5598b95d2787a6385d1dcba173c60fe614cb9368c7b00c0b6a9d7b12564427";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -5971,6 +5986,17 @@ export interface MemoryAgentDrive extends AgentDrivePort {
 export declare function createMemoryAgentDrive(): MemoryAgentDrive;
 ```
 
+## 声明文件 `testing-residents.d.ts`
+
+```ts
+import type { HistoryEntry, ResidentReference } from './faces.ts';
+import type { WorkSnapshot } from './values.ts';
+export declare function residentReferences({ lifecycle, tenant, session, ...held }: WorkSnapshot, key: string): readonly ResidentReference[];
+export declare function pageSegment(entries: readonly HistoryEntry[], earliest: HistoryEntry | undefined): Readonly<{
+    segment?: number;
+}>;
+```
+
 ## 声明文件 `testing-results.d.ts`
 
 ```ts
@@ -5995,7 +6021,7 @@ export declare function selectionCases<P>(sceneOf: typeof scene<P>): readonly Co
 ## 声明文件 `testing-sources.d.ts`
 
 ```ts
-import { type InputSources, type IntakeSubject, type IntakeTerms, type InputSourceDeclaration, type InputSourceName, type InputSourceRegistry, type SessionDerivedInputs, type SessionIntakeBudget } from './input-sources.ts';
+import { prepareLogTerms, type InputSources, type IntakeSubject, type IntakeTerms, type InputSourceDeclaration, type InputSourceName, type InputSourceRegistry, type SessionDerivedInputs, type SessionIntakeBudget } from './input-sources.ts';
 import type { SessionAccessCheck } from './access.ts';
 import type { GuardCommand, SessionCommand } from './ports.ts';
 export declare const TESTING_SYSTEM_COMPONENT = "session-testing";
@@ -6009,6 +6035,7 @@ export declare const TESTING_SOURCES: Readonly<{
     live: InputSourceName;
     trace: InputSourceName;
     others: InputSourceName;
+    goesOn: InputSourceName;
 }>;
 export declare const TESTING_DECLARATIONS: readonly InputSourceDeclaration[];
 export declare function testingInputSources(): InputSourceRegistry;
@@ -6024,6 +6051,7 @@ export declare function testingWriter<P>(options: TestingWriterOptions): {
     check: (check: SessionAccessCheck<P>) => SessionAccessCheck<P>;
     guards: (command: SessionCommand, guards: readonly GuardCommand[], subject: IntakeSubject | undefined) => Promise<readonly GuardCommand[]>;
     entries: () => IntakeTerms['derived'];
+    log: (observation: Parameters<typeof prepareLogTerms>[0]) => IntakeTerms['derived'];
 };
 ```
 

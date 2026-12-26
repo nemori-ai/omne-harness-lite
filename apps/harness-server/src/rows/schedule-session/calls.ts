@@ -214,7 +214,6 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
     const parsed = tenantCodec.parse(text)
     return parsed.ok ? parsed.value : undefined
   }
-  /** A page of the entries that begin a run; undefined when it cannot be read now. */
   async function runsIn(
     tenant: TenantId,
     session: SessionId,

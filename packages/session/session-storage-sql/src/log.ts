@@ -1,5 +1,6 @@
 import {
   digestSessionLog,
+  prepareLogTerms,
   type SessionFailure,
   type SessionLogCommitObservation,
   type SessionLogReceipt,
@@ -9,7 +10,7 @@ import type { FactCommandV2 } from '@omne-harness/sql-contract'
 import { encodeValue } from './codec.ts'
 import { commitFacts, withCommitTime } from './commit.ts'
 import { SESSION_PARTICIPANT } from './participants.ts'
-import { failure, sessionDomainOf, type Context } from './context.ts'
+import { failure, intakeBasisOf, sessionDomainOf, type Context } from './context.ts'
 
 const recalled = (value: unknown): unknown =>
   typeof value === 'object' && value !== null ? { ...value, recovered: true } : value
@@ -25,7 +26,13 @@ export async function commitLog<P>(
   try {
     facts = {
       participant: SESSION_PARTICIPANT,
-      facts: { intent: 'log', observation: encodeValue(observation) },
+      facts: {
+        intent: 'log',
+        observation: encodeValue(observation),
+        derived: encodeValue(
+          prepareLogTerms(observation, intakeBasisOf(context, undefined).derived),
+        ),
+      },
     }
   } catch (error) {
     return failure({

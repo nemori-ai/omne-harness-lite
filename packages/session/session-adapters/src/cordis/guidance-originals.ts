@@ -74,7 +74,6 @@ function readFailure(failure: SessionFailure): Reply<never> {
     : unavailable('the original guidance records are unreadable')
 }
 
-/** The entry the current context begins with where a handoff opened it: nothing before it is in the view. */
 async function openedBy<P>(
   history: OriginalHistory<P>,
   access: SessionAccess<P>,
@@ -223,7 +222,6 @@ function originalScan<P>(
       ? succeed({ scopes: [...scopes.values()], blocks })
       : unavailable('the session origin for the original guidance is unavailable')
   }
-  /** Where to read from. The entry that opened a session after a handoff stands for its creation: that session inherited nothing. */
   async function begin(): Promise<Reply<OriginalRange>> {
     const opened = await openedBy(history, access, budget)
     if ('failure' in opened) return opened

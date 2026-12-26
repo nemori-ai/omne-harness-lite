@@ -109,7 +109,6 @@
 - `ForkRow` · 包 `@omne-harness/session-contract`
 - `FreedMark` · 包 `@omne-harness/session-contract`
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
-- `GOES_ON_SOURCE` · 包 `@omne-harness/session-contract`
 - `GoingOn` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
@@ -515,6 +514,7 @@
 - `intakeTermsOf` · 包 `@omne-harness/session-contract`
 - `isAcceptedInputRecord` · 包 `@omne-harness/session-contract`
 - `isDeferredFact` · 包 `@omne-harness/session-contract`
+- `isGoesOnInput` · 包 `@omne-harness/session-contract`
 - `isTitle` · 包 `@omne-harness/session-contract`
 - `judgeAdvance` · 包 `@omne-harness/session-contract`
 - `judgeBackgroundOutcome` · 包 `@omne-harness/session-contract`
@@ -558,6 +558,7 @@
 - `placedProvenance` · 包 `@omne-harness/session-contract`
 - `prepareEntriesTerms` · 包 `@omne-harness/session-contract`
 - `prepareIntakeTerms` · 包 `@omne-harness/session-contract`
+- `prepareLogTerms` · 包 `@omne-harness/session-contract`
 - `previewOf` · 包 `@omne-harness/session-contract`
 - `projectCompactionCommit` · 包 `@omne-harness/session-contract`
 - `projectModelMessage` · 包 `@omne-harness/session-contract`

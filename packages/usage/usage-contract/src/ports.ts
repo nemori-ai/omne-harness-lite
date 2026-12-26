@@ -65,7 +65,6 @@ export interface UsageSessionScope<P> {
       | Readonly<{
           kind: 'found'
           consumers: readonly UsageConsumer[]
-          /** What it consumed as an agent since its context last began anew; null while it has not run since. */
           current: UsageConsumer | null
         }>
       | Readonly<{ kind: 'absent' }>,

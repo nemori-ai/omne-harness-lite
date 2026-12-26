@@ -70,7 +70,6 @@ function follow(now: Held, said: string, listener: Listener): () => void {
     else if (reading.kind === 'goes-on') wait(reading)
     else if (!asked) ask(reading)
   }
-  // Asked once for each move of the log: the run that goes on begins with one, and so does an end without it.
   function wait({ session, runs, revision, reply }: Extract<Reading, { kind: 'goes-on' }>): void {
     tell(reply)
     if (input === undefined || revision === askedAt) return
