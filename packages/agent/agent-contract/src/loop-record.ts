@@ -800,14 +800,16 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
-    if (answer.kind === 'truncated') {
-      const { source, dropped, nothingKept } = answer
-      const lost = nothingKept === undefined ? {} : { nothingKept }
-      draft.cuts.push({ call, source, dropped, ...lost, reminded: false })
-    }
+    if (answer.kind === 'truncated') draft.cuts.push(cutOf(call, answer))
     draft.fed.push(call)
     return { ...found, fed: true }
   })
+}
+
+function cutOf(call: CallNo, answer: Extract<LoopAnswer, { kind: 'truncated' }>): LoopCut {
+  const { source, dropped, nothingKept } = answer
+  const lost = nothingKept === undefined ? {} : { nothingKept }
+  return { call, source, dropped, ...lost, reminded: false }
 }
 
 function external(call: LoopCall): boolean {
