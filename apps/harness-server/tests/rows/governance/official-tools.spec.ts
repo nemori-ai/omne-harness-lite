@@ -1,6 +1,6 @@
 import { Context } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
-import { awayTools, officialBindOf } from '../../../src/entry/official-tools.ts'
+import { awayTools, officialBindOf, standOfficialTool } from '../../../src/entry/official-tools.ts'
 import {
   loadProductionRelease,
   TOOL_RELEASE_REGISTRANT_KEY,
@@ -69,6 +69,13 @@ describe('a tool an official Plugin puts', () => {
     await until(() => seen.includes('load:unavailable'))
     await fiber.dispose()
     expect(seen).toEqual(['put', 'load:unavailable'])
+  })
+
+  it('stands once: another of its name is refused, and the first goes on', async () => {
+    const { ctx, plugin } = tree(['loaded'])
+    await ctx.plugin(plugin)
+    expect(() => standOfficialTool(ctx, NAME, bind)).toThrow(`the tool ${NAME} already stands`)
+    expect(officialBindOf(ctx, NAME)).toBe(bind)
   })
 
   it('is refused when the release was built without it', () => {

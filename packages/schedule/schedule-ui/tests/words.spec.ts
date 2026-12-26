@@ -10,7 +10,7 @@ import {
   unplannedText,
 } from '../src/model/words.ts'
 import { parseInstant } from '@omne-harness/utc-instant'
-import { jobWord, slotFact, type SlotRow } from '../src/model/jobs.ts'
+import { blockedText, jobWord, slotFact, type SlotRow } from '../src/model/jobs.ts'
 
 describe('the words a person reads for a schedule', () => {
   it('every control has its own word', () => {
@@ -169,4 +169,23 @@ describe('the words a person reads for a schedule', () => {
   ] as const)('a schedule %o is noted as %o', (state, note) => {
     expect(stateNote(state)).toEqual(note)
   })
+})
+
+describe('why a schedule cannot run now', () => {
+  it.each([
+    [['carrier-missing:notification'], '它要发通知，通知现在用不了'],
+    [['carrier-missing:aims'], '现在没有能给它设目的的能力'],
+    [['carrier-missing:program:backup'], '它要跑的程序「backup」现在不在'],
+    [['carrier-missing:agent'], '现在没有能做这件事的地方'],
+    [['something-else'], '它暂时不能运行'],
+    [
+      ['carrier-missing:aims', 'carrier-missing:notification', 'carrier-missing:aims'],
+      '现在没有能给它设目的的能力；它要发通知，通知现在用不了',
+    ],
+  ])(
+    '%j is told as what is missing, once each, and what becomes of the times that pass',
+    (reasons, said) => {
+      expect(blockedText(reasons)).toBe(`${said}。恢复之后，受阻期间的几次算作错过。`)
+    },
+  )
 })

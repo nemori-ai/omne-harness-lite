@@ -481,6 +481,7 @@
 - `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `instructionsInCalls` · `call-parts.d.ts`
 - `isLiveLoop` · `loop-live.d.ts`
 - `isLiveLoopGraph` · `loop-live.d.ts`
 - `isLoopData` · `loop-record-codec.d.ts`
@@ -606,6 +607,14 @@ export interface AgentActionQualification<P> {
 import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 export declare const agentDefinitionCategoryDisplay: CategoryDisplay;
 export declare function agentBodyContract(): SyncBodyContract;
+```
+
+## 声明文件 `call-parts.d.ts`
+
+```ts
+import type { InstructionSection } from './definition.ts';
+export declare function notInCallsProblem(text: string | undefined, parts: unknown): string | undefined;
+export declare function instructionsInCalls(sections: readonly InstructionSection[]): readonly InstructionSection[];
 ```
 
 ## 声明文件 `check.d.ts`
@@ -963,6 +972,7 @@ export type AttributeDeclaration = {
 export type InstructionSection = {
     readonly id: string;
     readonly text: string;
+    readonly notInCalls?: readonly string[];
 };
 export declare const INSTRUCTION_LIMITS: Readonly<{
     maxSections: 32;
@@ -2293,6 +2303,7 @@ export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type L
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
+export { instructionsInCalls } from './call-parts.ts';
 export { INHERITED_CATEGORIES, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, } from './inheritance.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
@@ -2556,6 +2567,7 @@ import { type Judgment } from './judgment.ts';
 export declare function instructionsProblem(sections: readonly Readonly<{
     id: string;
     text: string;
+    notInCalls?: unknown;
 }>[]): string | undefined;
 export declare function summaryProblem(summary: string): string | undefined;
 export declare function judgeAgentDefinition(value: unknown): Promise<Judgment<AgentDefinition>>;
