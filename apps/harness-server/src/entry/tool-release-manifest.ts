@@ -505,9 +505,8 @@ export async function importReleaseModules(
   const running = artifacts !== undefined && canonicalDigest(artifacts) === bundledRelease
   const namespaces = new Map<string, object>()
   for (const name of RELEASE_PACKAGES) {
-    const namespace: unknown = await (running
-      ? installed(name)
-      : import(pathToFileURL(join(rootIn(roots, name), RELEASE_ENTRY_FILE)).href))
+    const entry = pathToFileURL(join(rootIn(roots, name), RELEASE_ENTRY_FILE))
+    const namespace: unknown = await (running ? installed(name) : import(entry.href))
     if (typeof namespace !== 'object' || namespace === null)
       throw new Error(`tool-release: the release entry of ${name} has no exports`)
     namespaces.set(name, namespace)

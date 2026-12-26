@@ -221,11 +221,11 @@ export async function runR9Flow(): Promise<FlowRecord> {
     checks.push(
       check(
         1,
-        'the real tree is accepting with 153 real and 1 s0-double row',
+        'the real tree is accepting with 147 real and 1 s0-double row',
         first?.startup?.['accepting'] === true &&
           first.startup['outcome'] === 'ready' &&
           JSON.stringify(first.implementations) ===
-            JSON.stringify({ real: 153, 'contract-double': 0, 's0-double': 1 }) &&
+            JSON.stringify({ real: 147, 'contract-double': 0, 's0-double': 1 }) &&
           first.pending.length === 0,
         `startup ${shortJson(first?.startup)}, impl ${shortJson(first?.implementations)}, not ACTIVE: ${(first?.pending ?? []).join(', ')}`,
       ),

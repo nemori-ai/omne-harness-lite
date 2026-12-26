@@ -14,7 +14,7 @@ const NAME = 'Goal'
 const bind = (_ctx: unknown, _call: unknown, scope: unknown) => scope as never
 
 /** A tree with a host of tools that answers each load as `answers` says, the last one from then on. */
-function tree(answers: readonly ('draining' | 'loaded')[]) {
+function tree(answers: readonly ('unavailable' | 'loaded')[]) {
   const ctx = new Context()
   const seen: string[] = []
   ctx.provide('assetCategories', { bring: () => seen.push('put') } as never)
@@ -44,7 +44,7 @@ const until = async (ready: () => boolean) => {
 }
 
 describe('a tool an official Plugin puts', () => {
-  it('is of the release and loaded while it is put, and neither once its plugin goes', async () => {
+  it('is of the release while it is put; once its plugin goes it is not, and the host of tools is asked nothing more', async () => {
     const { ctx, seen, plugin } = tree(['loaded'])
     expect(awayTools(ctx)).toEqual([NAME])
     const fiber = await ctx.plugin(plugin)
@@ -52,23 +52,23 @@ describe('a tool an official Plugin puts', () => {
     expect([awayTools(ctx), officialBindOf(ctx, NAME)]).toEqual([[], bind])
     await fiber.dispose()
     expect([awayTools(ctx), officialBindOf(ctx, NAME)]).toEqual([[NAME], undefined])
-    expect(seen).toEqual(['put', 'load:loaded', 'unload'])
+    expect(seen).toEqual(['put', 'load:loaded'])
   })
 
-  it('put back while a call of the one before still goes, is loaded once that one is let go of', async () => {
-    const { ctx, seen, plugin } = tree(['draining', 'loaded'])
+  it('that could not be loaded is loaded again', async () => {
+    const { ctx, seen, plugin } = tree(['unavailable', 'loaded'])
     const fiber = await ctx.plugin(plugin)
     await until(() => seen.includes('load:loaded'))
-    expect(seen).toEqual(['put', 'load:draining', 'unload', 'load:loaded'])
+    expect(seen).toEqual(['put', 'load:unavailable', 'load:loaded'])
     await fiber.dispose()
   })
 
   it('stops trying when its plugin goes', async () => {
-    const { ctx, seen, plugin } = tree(['draining'])
+    const { ctx, seen, plugin } = tree(['unavailable'])
     const fiber = await ctx.plugin(plugin)
-    await until(() => seen.includes('unload'))
+    await until(() => seen.includes('load:unavailable'))
     await fiber.dispose()
-    expect(seen).toEqual(['put', 'load:draining', 'unload', 'unload'])
+    expect(seen).toEqual(['put', 'load:unavailable'])
   })
 
   it('is refused when the release was built without it', () => {

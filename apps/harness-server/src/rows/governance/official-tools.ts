@@ -19,10 +19,9 @@ export const officialToolItem = (entry: ToolReleaseEntry) => ({
 
 const official = { kind: 'official' } as const
 
-/** Loads the tool for as long as the scope lives, and again when the host of tools is replaced. One whose last calls still go is let go of when they end, and loaded then. */
+/** Loads the tool, and again when the host of tools is replaced. The host keeps it until the host itself goes, as it keeps every tool of the release: letting go of one asks the sessions of every tenant whether they still hold it. */
 function keepLoaded(ctx: Context, entry: ToolReleaseEntry): void {
   const { asset, holding, publication } = entry
-  const key = { layer: official, asset }
   ctx.inject([toolGenerationsKey], function officialToolLoaded(child) {
     const generations = child[toolGenerationsKey] as ToolGenerations<unknown, unknown, never>
     const logger = child.logger('official-tools')
@@ -32,9 +31,7 @@ function keepLoaded(ctx: Context, entry: ToolReleaseEntry): void {
       if (access === undefined) return 'the release registrant is absent'
       const authority = { layer: official, asset, holding, publication }
       const loaded = await generations.ensureLoaded({ authority, access })
-      if ('ok' in loaded) return undefined
-      if (loaded.failure.kind === 'draining') await generations.unload({ key })
-      return loaded.failure.kind
+      return 'ok' in loaded ? undefined : loaded.failure.kind
     }
     const load = async (): Promise<void> => {
       for (let failures = 1; !over.signal.aborted; failures += 1) {
@@ -51,7 +48,6 @@ function keepLoaded(ctx: Context, entry: ToolReleaseEntry): void {
       return async () => {
         over.abort()
         await loading
-        await generations.unload({ key }).catch(() => undefined)
       }
     }, `official tool ${asset.name} loaded`)
   })

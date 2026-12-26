@@ -1,10 +1,5 @@
 import type { Asked } from '../../src/lab/model-gateway/asked.ts'
 
-const VALUE = 'value'
-/** What a contributed block tells is under `value`; the blocks of the release are told as they are. */
-const told = (read: Record<string, unknown>): Record<string, unknown> =>
-  Object.keys(read).join() === VALUE ? (read[VALUE] as Record<string, unknown>) : read
-
 /** Whether any reminder of a model request tells of the block. */
 export const hasBlock = (asked: Asked | undefined, key: string): boolean =>
   (asked?.by('reminder') ?? []).some(each => each.text.includes(`<block key="${key}"`))
@@ -15,5 +10,11 @@ export function blockIn(asked: Asked | undefined, key: string): Record<string, u
   const reminders = (asked?.by('reminder') ?? []).map(each => each.text).join('\n')
   const block = [...reminders.matchAll(pattern)].at(-1)?.[1]
   if (block === undefined) throw new Error(`the request carries no ${key} block`)
-  return told(JSON.parse(block) as Record<string, unknown>)
+  return JSON.parse(block) as Record<string, unknown>
+}
+
+/** What a block tells, whoever puts it: the value of a contributed one is under `value`. */
+export function saidIn(asked: Asked | undefined, key: string): Record<string, unknown> {
+  const read = blockIn(asked, key)
+  return Object.keys(read).join() === 'value' ? (read['value'] as Record<string, unknown>) : read
 }
