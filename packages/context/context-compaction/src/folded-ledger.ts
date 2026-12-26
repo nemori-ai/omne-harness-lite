@@ -184,9 +184,10 @@ export function collectLedger(
     if (isPriorFolded(entry) || (entry.role !== 'user' && entry.delivered !== true)) continue
     const { words, at } = entry.pointing ?? { words: entry.text, at: undefined }
     const raw = flattenText(words)
-    if (isSkipUserText(raw) && at === undefined) continue
+    const media = entry.media ?? []
+    if (isSkipUserText(raw) && at === undefined && media.length === 0) continue
     const ordinal = ordinals.get(entry.ref) ?? entry.index
-    const said = clipUserText(raw, genre)
+    const said = [clipUserText(raw, genre), ...media].filter(part => part !== '').join(' ')
     if (entry.role === 'user') {
       ledger.set(ordinal, { ordinal, archive, text: said, ...(at && { pointing: at }) })
       continue

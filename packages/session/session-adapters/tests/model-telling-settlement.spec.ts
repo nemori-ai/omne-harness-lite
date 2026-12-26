@@ -55,6 +55,7 @@ it.each([4, 20])(
             }
           },
           forget() {},
+          letGo() {},
         },
       })
       const view = holder.forSession(s.access)

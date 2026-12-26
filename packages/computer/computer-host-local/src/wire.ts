@@ -1,8 +1,14 @@
+import type { WindowPicture } from '@omne-harness/computer-contract'
+
 /** The version both ends must name; `computer-helper` sends its own with `ready`. */
-export const PROTOCOL = 6
+export const PROTOCOL = 9
 
 export type HelperMessage =
   | Readonly<{ event: 'ready'; protocol: number; token: string; boxed?: readonly string[] }>
+  /** The first word on the line the pictures come by. */
+  | Readonly<{ event: 'pictures'; protocol: number; token: string }>
+  | Readonly<{ event: 'picture'; window: string; bytes: Uint8Array } & Omit<WindowPicture, 'bytes'>>
+  | Readonly<{ event: 'over'; window: string }>
   | Readonly<{ event: 'pressed'; lock: string }>
   | Readonly<{ event: 'lift'; locks: readonly string[] }>
   | Readonly<{ event: 'touched'; batch: string; number: number; what: string }>
@@ -10,7 +16,15 @@ export type HelperMessage =
   | Readonly<{ ask: number; failed: string }>
 
 type Line = Readonly<Record<string, unknown>>
-const EVENTS: ReadonlySet<unknown> = new Set(['ready', 'pressed', 'lift', 'touched'])
+const EVENTS: ReadonlySet<unknown> = new Set([
+  'ready',
+  'pictures',
+  'picture',
+  'over',
+  'pressed',
+  'lift',
+  'touched',
+])
 
 /** Says nothing of the text itself: it may be what is on the screen, and the error goes to a log. */
 function parsed(text: string): unknown {
@@ -28,7 +42,7 @@ function lineOf(text: string): Line {
 }
 
 function messageOf(line: Line, bytes: Uint8Array | undefined): HelperMessage {
-  if (EVENTS.has(line['event'])) return line as HelperMessage
+  if (EVENTS.has(line['event'])) return { ...line, ...(bytes && { bytes }) } as HelperMessage
   if (typeof line['ask'] !== 'number') throw new Error('no question it answers')
   if (typeof line['failed'] === 'string') return { ask: line['ask'], failed: line['failed'] }
   const answer = { ask: line['ask'], answer: line['answer'] }

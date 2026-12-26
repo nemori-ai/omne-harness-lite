@@ -6,6 +6,7 @@ import type {
   ScreenPart,
   WindowFrame,
 } from '@omne-harness/computer-contract'
+import type { DesktopLive } from './live.ts'
 
 export type SystemPart = 'settings' | 'automation' | 'secrets' | 'authorization'
 
@@ -34,6 +35,8 @@ export type SeenWindow = Readonly<{
   number: string
   document: string | null
 }>
+
+export type Whereabouts = Readonly<{ run: string; number: string; idleMs: number }> | null
 
 export type FileFacts = Readonly<{
   path: string
@@ -90,10 +93,13 @@ export type Readiness =
 
 /** The one program that touches the system. All may be asked again but `start`, `openFile` and `guide`, which do something. */
 export interface DesktopEyes {
+  readonly live: DesktopLive
   readiness(): Promise<Readiness>
   guide(permissions: readonly Permission[]): Promise<readonly Permission[]>
   apps(): Promise<readonly AppRun[]>
   windows(run: string): Promise<readonly SeenWindow[] | 'gone' | 'withheld' | 'no-answer'>
+  mayBeThere(run: string, number: string): Promise<boolean>
+  whereabouts(): Promise<Whereabouts>
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
   picture(window: string, under: string | null, longSide: number): Promise<Picture | PictureKept>
@@ -105,8 +111,9 @@ export interface DesktopEyes {
     part: ScreenPart,
     windows: readonly string[],
   ): Promise<Readonly<{ png: Uint8Array; width: number; height: number }> | 'gone'>
-  /** Starts it once the person's hands rest, and sends it back when it comes forward. */
+  /** Starts it where nobody looks, and sends it back when it comes forward. */
   start(app: AppKey, batch: string, waitMs: number): Promise<Start | NotStarted>
+  stage(run: string, asksForWindow: boolean): Promise<'staged' | 'in-place' | 'gone' | 'no-answer'>
   file(path: string): Promise<FileFacts | 'gone'>
   openFile(
     app: AppKey,

@@ -13,11 +13,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./hold": {
-      "source": "./src/hold.ts",
-      "types": "./dist/hold.d.ts",
-      "import": "./dist/hold.js"
-    },
     "./testing": {
       "source": "./src/testing/index.ts",
       "types": "./dist/testing/index.d.ts",
@@ -36,6 +31,7 @@
   },
   "dependencies": {
     "@omne-harness/execution-environment-contract": "workspace:*",
+    "@omne-harness/handover": "workspace:*",
     "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/tool-contract": "workspace:*"
   },

@@ -21,7 +21,7 @@ export type ActStep =
   | Readonly<{ do: 'pick'; on: ElementRef; option: string }>
   | Readonly<{ do: 'set'; on: ElementRef; to: number | 'on' | 'off' }>
   | Readonly<{ do: 'select'; on: ElementRef; text: string | null }>
-  | Readonly<{ do: 'menu'; path: readonly string[] }>
+  | Readonly<{ do: 'menu'; path: readonly string[]; on: Spot | null }>
   /** `view`: as far as it takes to show `on`; null is the largest part of the window that scrolls. */
   | Readonly<{
       do: 'scroll'
@@ -31,6 +31,7 @@ export type ActStep =
     }>
   | Readonly<{ do: 'action'; on: ElementRef; name: string }>
   | Readonly<{ do: 'window'; to: 'minimized' | readonly [width: number, height: number] }>
+  | Readonly<{ do: 'hover'; on: Spot }>
   | Readonly<{ do: 'drag'; from: Spot; to: Spot }>
 
 export function spotsOf(step: ActStep): readonly Spot[] {
@@ -51,6 +52,7 @@ export const STEP_REFUSALS = [
   'not-answering',
   'withheld',
   'opens-menu',
+  'one-at-a-time',
   'no-such-choice',
 ] as const
 export type StepRefusal = (typeof STEP_REFUSALS)[number]
@@ -70,6 +72,7 @@ export type Stopped =
   | 'unknown'
   | 'unseen'
   | 'locked'
+  | 'taken'
   | 'person'
   | 'cancelled'
   | 'overdue'

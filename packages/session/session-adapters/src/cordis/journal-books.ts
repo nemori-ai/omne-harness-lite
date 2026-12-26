@@ -41,6 +41,10 @@ export function shelve(storage: SqlStorage, book: Shelved, current: () => boolea
   shelf.set(book.key, () => (book.published !== null && current() ? reading : null))
 }
 
+export function unshelve(storage: SqlStorage, key: string): void {
+  shelves.get(storage.database)?.delete(key)
+}
+
 export const heldBook = (
   storage: SqlStorage,
   tenantText: string,

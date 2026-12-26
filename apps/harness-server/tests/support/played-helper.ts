@@ -9,6 +9,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { PROTOCOL } from '@omne-harness/computer-host-local'
 
 /** One application of a pretended desktop: what it says of itself, and its one window. */
 export type PlayedApp = Readonly<{
@@ -20,6 +21,10 @@ export type PlayedApp = Readonly<{
   clicked?: Readonly<Record<string, readonly object[]>>
 }>
 
+/** What every byte of the pictures it shows says, to be looked for where none of them may be. */
+export const PLAYED_PICTURE = 'a picture for a person alone'
+const WHOLE_BYTES = 300_000
+
 /** Speaks for the native helper: answers from a file the test rewrites, and writes down what it was asked. */
 const SPEAKER = `
 const { connect } = require('node:net')
@@ -30,7 +35,25 @@ const socket = connect(given('socket'))
 const say = line => socket.write(JSON.stringify(line) + '\\n')
 socket.on('close', () => process.exit(0))
 socket.on('error', () => process.exit(0))
-say({ event: 'ready', protocol: 6, token: given('token') })
+const film = connect(given('socket'))
+film.on('error', () => process.exit(0))
+film.write(JSON.stringify({ event: 'pictures', protocol: ${String(PROTOCOL)}, token: given('token') }) + '\\n')
+say({ event: 'ready', protocol: ${String(PROTOCOL)}, token: given('token') })
+// A picture every 16 ms while a window is watched, three on their way at most; the first one stands on its own.
+const watched = new Map()
+setInterval(() => {
+  for (const [window, live] of watched) {
+    if (live.made - live.seen >= 3) continue
+    const alone = live.whole
+    live.whole = false
+    live.made += 1
+    const size = alone ? ${String(WHOLE_BYTES)} : 4096
+    const bytes = Buffer.alloc(size, ${JSON.stringify(PLAYED_PICTURE)} + ' ' + live.made + ' ' + Date.now() + ';')
+    const codec = alone ? 'avc1.42e01f' : null
+    film.write(JSON.stringify({ event: 'picture', window, number: live.made, codec, width: 800, height: 600, past: null, bytes: size }) + '\\n')
+    film.write(bytes)
+  }
+}, 16)
 const marks = new Set()
 setInterval(() => {
   const { lifts } = JSON.parse(readFileSync(desktop, 'utf8') || '{}')
@@ -38,6 +61,13 @@ setInterval(() => {
 }, 200)
 const answers = {
   shows: () => null,
+  watch: ({ window }) => {
+    const live = watched.get(window) ?? { made: 0, seen: 0 }
+    watched.set(window, Object.assign(live, { whole: true, seen: live.made }))
+    return null
+  },
+  unwatch: ({ window }) => void watched.delete(window) ?? null,
+  seen: ({ window, number }) => void (watched.has(window) && (watched.get(window).seen = number)) ?? null,
   mark: ({ lock }) => void marks.add(lock) ?? null,
   unbox: () => null,
   clear: ({ lock }) => void marks.delete(lock) ?? null,
@@ -49,6 +79,7 @@ const answers = {
   },
   site: ({ window }, apps) => apps.find(each => each.facts.key === window)?.site ?? null,
   ping: () => null,
+  whereabouts: () => null,
   screens: (_, __, { width, height }) => [
     { id: 'played', name: 'Played', primary: true, pixels: { width, height }, scale: 1, origin: { x: 0, y: 0 } },
   ],
@@ -64,6 +95,9 @@ const answers = {
     return app ? { kind: 'seen', elements: app.elements ?? [], complete: true, building: false } : 'gone'
   },
   halt: () => null,
+  stage: () => 'in-place',
+  use: () => null,
+  leaves: () => null,
   act: ({ window, step }, apps, picture) => {
     const app = apps.find(each => each.facts.key === window)
     if (!app) return { kind: 'refused', why: 'gone' }
@@ -96,7 +130,8 @@ socket.on('data', chunk => {
       const bytes = Buffer.from(picture.base64, 'base64')
       say({ ask: ask.ask, answer: { width: picture.width, height: picture.height, part: { x: 0, y: 0, width: picture.width, height: picture.height }, window: [800, 600] }, bytes: bytes.length })
       socket.write(bytes)
-    } else if (ask.step?.text === 'HELD') held.push(() => say({ ask: ask.ask, answer: answers.act(ask, apps, picture) }))
+    } else if (!(ask.do in answers)) say({ ask: ask.ask, failed: 'unknown-command' })
+    else if (ask.step?.text === 'HELD') held.push(() => say({ ask: ask.ask, answer: answers.act(ask, apps, picture) }))
     else say({ ask: ask.ask, answer: answers[ask.do](ask, apps, picture) })
   }
 })

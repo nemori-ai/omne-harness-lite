@@ -1,7 +1,13 @@
 import type { Allowed, Answer, ListChange, WindowBrief } from '@omne-harness/computer-contract'
 import { describe, expect, it } from 'vitest'
 import { runsWhenOpened } from '../src/files.ts'
-import { Desktop, type AppFacts, type DesktopPolicy, type FileFacts } from '../src/index.ts'
+import {
+  DEFAULT_DESKTOP_POLICY,
+  Desktop,
+  type AppFacts,
+  type DesktopPolicy,
+  type FileFacts,
+} from '../src/index.ts'
 import {
   appFacts,
   scriptedActing,
@@ -145,6 +151,28 @@ describe('opening a file', () => {
     expect(told(await open())).toBe('no-quiet-way')
     paper.apps[0]!.run = null
     expect(told(await open())).toBe(PLAN.path)
+  })
+
+  it('keeps the application until the window of the file is up, which then takes what is typed there', async () => {
+    const app = editor()
+    const { desktop, hands, paper, open } = world(app, {
+      fileMs: 1e9,
+      acting: { ...DEFAULT_DESKTOP_POLICY.acting, turnMs: 1e9 },
+    })
+    const old = app.windows![0]!
+    paper.apps[0]!.onFile = () => [old]
+    const mine = await desktop.open('mine', 'other', { allowed, window: null })
+    const { window } = mine.kind === 'given' ? mine.value.window : { window: 'none' }
+    const opening = open()
+    await expect.poll(() => paper.asked.some(each => each.startsWith('open '))).toBe(true)
+    const steps = [{ do: 'press', key: 's', held: ['cmd'] }] as const
+    const acting = desktop.act('mine', 'other', { allowed, window, steps, look: false })
+    await new Promise(done => setTimeout(done, 20))
+    expect(hands.did).toEqual([])
+    paper.apps[0]!.windows = [old, { id: '2', title: 'New', elements: [], document: PLAN.path }]
+    expect(told(await opening)).toBe('New')
+    await acting
+    expect(hands.did).toHaveLength(1)
   })
 
   it('waits for the steps of another session in the same application, and hands nothing over once stopped', async () => {
@@ -297,13 +325,24 @@ describe('what is said of an application that was started or came forward', () =
     expect(at.account.ways).toEqual({})
   })
 
+  it('is brought out of sight before it is handed one: what the system hands a file comes to the front of its windows', async () => {
+    const { paper, open } = world(closed())
+    await open()
+    const done = paper.asked.filter(each => /^(?:start|stage|open)/u.test(each))
+    expect(done.map(each => each.split(' ')[0])).toEqual(['start', 'stage', 'open'])
+    // Asked for a window it would make an empty one beside that of the file.
+    expect(done[1]).toMatch(/for a file$/u)
+  })
+
   it('is asked of the hands under another name each time, and not at all once the call is stopped', async () => {
     const at = world(closed())
     const names: string[] = []
     at.paper.opening = async batch => void names.push(batch)
     await at.open()
     await at.open()
-    expect(new Set(names).size).toBe(2)
+    // Once to start it, and once for each file.
+    expect(new Set(names).size).toBe(names.length)
+    expect(names).toHaveLength(3)
     const late = world(closed())
     const { apps } = late.eyes
     late.eyes.apps = async () => {

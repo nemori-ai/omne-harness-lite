@@ -1,4 +1,5 @@
 // @module-tag slow
+import { setTimeout as sleep } from 'node:timers/promises'
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { BROWSER_HOST, browsable, browserApi, serveTestSite } from '../../support/lab-browser.ts'
@@ -57,9 +58,11 @@ const only = async (tree: ReleaseTree, session: string) => {
   )
   return listed.body['tabs'][0] as Record<string, any>
 }
-/** The tab the agent opened, once it is pressing its keys there: busy again after the opening was heard. */
+/** The tab the agent opened, once it is pressing its keys there. A tab is called busy for a moment after each step, so one
+ * that is so right after the opening may be so for the opening itself; the step that follows takes half a minute. */
 async function atWork(tree: ReleaseTree, session: string, heard: () => string) {
   await pollUntil('the opening heard', heard, text => tabIn(text) !== '')
+  await sleep(3_000)
   return pollUntil(
     'the agent at work in the page',
     () => only(tree, session),

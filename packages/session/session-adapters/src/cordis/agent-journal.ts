@@ -43,7 +43,6 @@ import {
   sessionCheckFacts,
   sessionCommandFacts,
   type ExecutionAdmissionRecord,
-  type SessionCheck,
 } from '@omne-harness/session-storage-sql/participants'
 import type {
   DomainRef,
@@ -61,12 +60,10 @@ import {
   type JournalCombination,
 } from '../journal-commit.ts'
 import {
-  emptySessionView,
   receiptOf as batchReceiptOf,
   type ParticipationKind,
   settled as settledView,
   type PublishedBatch,
-  type SessionJournalView,
 } from '../journal/index.ts'
 import {
   readAdoptedIn,
@@ -104,7 +101,7 @@ import {
   type JournalCell,
 } from '../testing/root.ts'
 import { factDigestOf } from './journal-batch.ts'
-import { ContentRefs, keepNamed, settleBlocks } from './content-refs.ts'
+import { keepNamed, settleBlocks } from './content-refs.ts'
 import {
   ANSWER_FAMILY,
   NeedItems,
@@ -124,11 +121,10 @@ import {
   recordsView,
   unlend,
   unsettled,
-  type FullViews,
 } from './item-read.ts'
-import { ClosedKeep } from './closed-keep.ts'
-import { bookKey, shelve } from './journal-books.ts'
-import { EVENT_PAGE, eventsAfter, newTurns, turn, type Turns } from './event-stream.ts'
+import { newBook, type Book, type Copy, type Scratch } from './journal-book.ts'
+import { bookKey, shelve, unshelve } from './journal-books.ts'
+import { EVENT_PAGE, eventsAfter, turn } from './event-stream.ts'
 import { SharedMap } from '../journal/shared-map.ts'
 import { boundariesOf, captureFresh, projectionOf, type Fault } from './event-projection.ts'
 import {
@@ -202,52 +198,6 @@ export type SessionLogJournalProvider<P> = AgentReceivedProvider<P, ContentBlock
   toolTargets: ToolReceptionTargets<P>
   loopJournal: AgentLoopJournal<P>
   status: MemoryAgentJournal<P>['status']
-}
-
-type Scratch = {
-  checks: SessionCheck[]
-  commands: SessionCommand[]
-  snapshot: WorkSnapshot | null
-}
-
-type Copy<P> = Readonly<{
-  cell: JournalCell<P>
-  core: ReturnType<typeof createJournal<P>>
-}>
-
-type Held = {
-  readonly execution: AgentExecutionId
-  readonly operation: AgentOperationId
-  readonly key: string
-  readonly storageOperation: string
-  readonly attempt: number
-  standing: 'unknown' | 'excluded'
-}
-
-type Book<P> = {
-  readonly key: string
-  readonly tenant: TenantId
-  readonly tenantText: string
-  readonly session: SessionId
-  view: SessionJournalView
-  blobs: Map<string, string>
-  readonly parsed: Map<string, unknown>
-  copy: Copy<P> | null
-  published: number | null
-  readonly loaded: Set<string>
-  readonly settled: Set<string>
-  scratch: Scratch | null
-  queue: Promise<void>
-  users: number
-  readonly held: Map<string, Held>
-  // How many open items name each block of blobs and parsed: a block no open item names leaves both.
-  readonly refs: ContentRefs
-  readonly fetched: Map<string, unknown>
-  readonly lentBlocks: Map<string, string>
-  readonly kept: ClosedKeep
-  readonly full: FullViews
-  origins: CommonRoot['agent']['callOrigins']
-  readonly turns: Turns
 }
 
 const PARTICIPANTS = ['message', 'context-transition', 'custody', 'processed'] as const
@@ -549,30 +499,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
     const key = bookKey(text.value, session)
     let book = books.get(key)
     if (book === undefined) {
-      book = {
-        key,
-        tenant,
-        tenantText: text.value,
-        session,
-        view: emptySessionView(),
-        blobs: new Map(),
-        parsed: new Map(),
-        copy: null,
-        published: null,
-        loaded: new Set(),
-        settled: new Set(),
-        scratch: null,
-        queue: Promise.resolve(),
-        users: 0,
-        held: new Map(),
-        refs: new ContentRefs(),
-        fetched: new Map(),
-        lentBlocks: new Map(),
-        kept: new ClosedKeep(),
-        origins: new SharedMap(),
-        full: new Map(),
-        turns: newTurns(),
-      }
+      book = newBook<P>({ key, tenant, tenantText: text.value, session })
       books.set(key, book)
       const shelved = book
       shelve(
@@ -582,6 +509,19 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       )
     }
     return book
+  }
+
+  function letGo(scope: Readonly<{ tenant: TenantId; session: SessionId }>): void {
+    const text = tenantCodec.encode(scope.tenant)
+    if (!text.ok) return
+    const key = bookKey(text.value, scope.session)
+    const book = books.get(key)
+    if (book === undefined || book.users > 0 || book.turns.waiting.size > 0 || !quiescent(book))
+      return
+    if (resting === book) resting = null
+    books.delete(key)
+    unshelve(options.storage, key)
+    options.reminders?.letGo(scope)
   }
 
   const quiescent = (book: Book<P>): boolean =>
@@ -1333,13 +1273,14 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
   function forSession(
     scope: Readonly<{ tenant: TenantId; session: SessionId }>,
   ): SessionLogJournalProvider<P> {
-    const book = bookOf(scope.tenant, scope.session)
+    const bookNow = () => bookOf(scope.tenant, scope.session)
     const refused = (action: string): Failure => ({ kind: 'denied', action })
     const run = <T>(
       input: { tenant: TenantId },
       method: string,
       call: (core: Copy<P>['core']) => Promise<Outcome<T, Failure>>,
     ) => {
+      const book = bookNow()
       if (book === null || !tenantCodec.encode(input.tenant).ok)
         return Promise.resolve(fail<Failure>(refused(method)))
       return perform(book, method, input, call)
@@ -1353,6 +1294,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
         run(input, 'inputAcceptance', core => core.port.inputAcceptance(input)),
       query: async input => {
         const answer = await run(input, 'query', core => core.port.query(input))
+        const book = bookNow()
         return book === null
           ? answer
           : queryCold(book, input, answer, {
@@ -1364,6 +1306,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
       output: {
         read: input => run(input, 'output.read', core => core.port.output.read(input)),
         async *events(input) {
+          const book = bookNow()
           if (book === null || !tenantCodec.encode(input.tenant).ok) {
             yield fail<Failure>(refused('output.events'))
             return
@@ -1433,6 +1376,7 @@ export function createSessionLogJournal<P>(options: SessionLogJournalOptions<P>)
 
   return {
     forSession,
+    letGo,
     ensureModelHistory,
     readAdopted,
     readRequestChoices,

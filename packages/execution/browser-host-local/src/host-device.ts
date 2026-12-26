@@ -5,7 +5,6 @@ import {
   type InstanceAnswer,
   type FilePart,
   type FileTaken,
-  type HoldCard,
   type PersonBatch,
   type PersonUse,
   type QuestionAnswer,
@@ -61,7 +60,13 @@ export type PersonCall =
       readonly notice: string
       readonly interrupted: boolean
     }
-  | { readonly kind: 'giveBack'; readonly tab: string; readonly card: HoldCard | null }
+  | { readonly kind: 'giveBack'; readonly tab: string; readonly did: 'done' | 'cannot' }
+  | {
+      readonly kind: 'replied'
+      readonly tab: string
+      readonly token: string
+      readonly heard: boolean
+    }
   | { readonly kind: 'use'; readonly tab: string; readonly batch: PersonBatch }
   | { readonly kind: 'handFile'; readonly tab: string; readonly part: FilePart }
   | {
@@ -205,13 +210,15 @@ function turnedOf(answer: unknown): Turned | 'not-found' | undefined {
   return text(scope) && (notice === null || text(notice)) ? { scope, notice } : undefined
 }
 
-function givenBackOf(answer: unknown): GivenBack | undefined {
-  if (answer === 'not-found') return answer
-  const given = fields(answer)
-  if (given?.kind === 'card-waits') return { kind: 'card-waits' }
-  if (given?.kind === 'ask' && text(given.token)) return { kind: 'ask', token: given.token }
-  const turned = given?.kind === 'returned' ? turnedOf(given) : undefined
-  return typeof turned === 'object' ? { kind: 'returned', ...turned } : undefined
+function givenBackOf(answer: unknown): GivenBack | 'not-found' | undefined {
+  const turned = turnedOf(answer)
+  if (typeof turned !== 'object') return turned
+  const reply = fields(answer)?.reply
+  if (reply === null) return { ...turned, reply }
+  const { token, did, stopped } = fields(reply) ?? {}
+  if (!text(token) || (did !== 'done' && did !== 'cannot') || typeof stopped !== 'boolean')
+    return undefined
+  return { ...turned, reply: { token, did, stopped } }
 }
 
 const usedOf = oneOf<PersonUse>('done', 'invalid', 'not-found', 'not-operating')
@@ -257,8 +264,10 @@ export function personBrowser(seat: BrowserSeat) {
     /** The agent heard the notice of a turn; `interrupted`: it was at work, so it is told once the tab comes back. */
     heard: (tenant: TenantId, tab: string, notice: string, interrupted: boolean) =>
       ask(tenant, { kind: 'heard', tab, notice, interrupted }, oneOf('noted')),
-    giveBack: (tenant: TenantId, tab: string, card: HoldCard | null) =>
-      ask(tenant, { kind: 'giveBack', tab, card }, givenBackOf),
+    giveBack: (tenant: TenantId, tab: string, did: 'done' | 'cannot') =>
+      ask(tenant, { kind: 'giveBack', tab, did }, givenBackOf),
+    replied: (tenant: TenantId, tab: string, token: string, heard: boolean) =>
+      ask(tenant, { kind: 'replied', tab, token, heard }, turnedOf),
     use: (tenant: TenantId, tab: string, batch: PersonBatch) =>
       ask(tenant, { kind: 'use', tab, batch }, usedOf),
     handFile: (tenant: TenantId, tab: string, part: FilePart) =>
@@ -294,7 +303,9 @@ export async function personalAnswer(
       person.heard(call.tab, call.notice, call.interrupted)
       return 'noted'
     case 'giveBack':
-      return person.giveBack(call.tab, call.card)
+      return person.giveBack(call.tab, call.did)
+    case 'replied':
+      return person.replied(call.tab, call.token, call.heard)
     case 'use':
       return person.use(call.tab, call.batch)
     case 'handFile':

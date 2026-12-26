@@ -1,5 +1,5 @@
 import type { AppIdentity } from './apps.ts'
-import type { WindowInfo } from './windows.ts'
+import type { WindowInfo, WindowRef } from './windows.ts'
 
 export const PERMISSIONS = ['accessibility', 'screen-recording'] as const
 export type Permission = (typeof PERMISSIONS)[number]
@@ -39,8 +39,7 @@ export type Refusal =
   | Readonly<{ why: 'app-withheld' }>
   | Readonly<{ why: 'held' }>
   | Readonly<{ why: 'too-many-windows' }>
-  /** `others`: they have its turn; `dialog`: it waits for an answer to a question another session brought up; `keys`: nobody
-   * knows whether one is still down; `record`: what must be written down first cannot be. */
+  /** `dialog`: a question another session brought up; `keys`: one may still be down; `record`: it cannot be written. */
   | Readonly<{ why: 'busy'; with: 'others' | 'dialog' | 'keys' | 'record' }>
   /** What became of the last steps in this window is not known, or it was out of sight since. */
   | Readonly<{ why: 'look-first' }>
@@ -49,7 +48,9 @@ export type Refusal =
   | Readonly<{ why: 'runs-when-opened' }>
   | Readonly<{ why: 'no-quiet-way' }>
   | Readonly<{ why: 'cut-off' }>
-  | Readonly<{ why: 'locked' }>
+  | Readonly<{ why: 'locked'; what: 'all' | 'app' | 'window' }>
+  /** The person took the window over, or was asked to do something in it: then `token` is that of the call that asks. */
+  | Readonly<{ why: 'with-person'; token: string | null; window: WindowRef | null }>
   | Readonly<{ why: 'away'; because: Absence }>
 
 export type Answer<T> =
@@ -95,6 +96,7 @@ export function limitOf(refusal: Refusal): Limit {
       return { by: 'product', changeable: false }
     case 'cut-off':
     case 'locked':
+    case 'with-person':
       return { by: 'person', changeable: true }
     case 'person-here':
       return { by: 'person', changeable: true }

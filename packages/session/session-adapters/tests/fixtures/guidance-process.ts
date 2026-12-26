@@ -76,6 +76,7 @@ try {
     combination: s.combination,
     reminders: {
       forget() {},
+      letGo() {},
       prepare: async () => {
         const page = await view()
         return {

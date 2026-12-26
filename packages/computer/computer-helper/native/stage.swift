@@ -1,0 +1,383 @@
+// The applications whose windows are on the screen of the agents. One that has a window a person can see stays where it is;
+// any other goes there hidden, shows itself there, and is hidden again before its windows go back to where they were.
+import AppKit
+import ApplicationServices
+
+/// Where a window goes on the screen, by what is there now: side by side while there is room, then where it hides least and
+/// is not hidden itself.
+func slot(_ size: CGSize, in screen: CGRect, beside others: [CGRect]) -> CGRect {
+  let room = screen.insetBy(dx: 20, dy: 40)
+  let fitted = CGSize(width: min(size.width, room.width), height: min(size.height, room.height))
+  let last = CGPoint(x: room.maxX - fitted.width, y: room.maxY - fitted.height)
+  let places = (0..<40).map { nth -> CGRect in
+    let (column, row, round) = (nth % 2, nth / 2 % 2, CGFloat(nth / 4))
+    let at = CGPoint(
+      x: room.minX + CGFloat(column) * room.width / 2 + round * 40, y: room.minY + CGFloat(row) * room.height / 2 + round * 40)
+    return CGRect(origin: CGPoint(x: min(at.x, last.x), y: min(at.y, last.y)), size: fitted)
+  }
+  func cost(_ place: CGRect) -> CGFloat {
+    others.reduce(0) { sum, other in
+      let shared = place.intersection(other)
+      let isHiding = other.contains(place) || place.contains(other)
+      return sum + (shared.isNull ? 0 : shared.width * shared.height) + (isHiding ? screen.width * screen.height : 0)
+    }
+  }
+  return places.min { cost($0) < cost($1) }!
+}
+
+enum Staged: String { case staged, inPlace = "in-place", gone }
+
+/// `was`: before it came here; nil for one that was opened here.
+private struct Moved { let window: AXUIElement; var was: CGRect? }
+private struct Guest {
+  let run: Run
+  var moved: [CGWindowID: Moved] = [:]
+  /// Those that are not told when others cover them, and whether they were before.
+  var drawing: [CGWindowID: Bool] = [:]
+  /// Where one that is still told lies uncovered, and since when; and how often one was moved to be so.
+  var bare: [CGWindowID: (frame: CGRect, since: Double)] = [:]
+  var spread: [CGWindowID: Int] = [:]
+  /// How often the application was asked for one that is not known yet.
+  var asked: [CGWindowID: Int] = [:]
+  /// How large each is here, seen so twice: one look may fall where the system has just made them small.
+  var seen: [CGWindowID: CGSize] = [:]
+  var sizes: [CGWindowID: CGSize] = [:]
+  var frontSince: Double?
+  /// Started here a moment ago, and not shown yet: whatever comes of it is for the screen of the agents.
+  var isComing = false
+  var wanted = Date(timeIntervalSinceNow: 60)
+  /// Nobody has it any more, and it could not be hidden, as while a box of it asks something: it is tried again after this.
+  var leaves: Double?
+}
+/// On a disk while they are there: were this program killed, the system would put their windows before the person.
+private struct Kept: Codable { let run: String; let windows: [UInt32: CGRect] }
+
+final class Stage: @unchecked Sendable {
+  let screen = OwnScreen()
+  private let lock = NSCondition()
+  private var guests: [String: Guest] = [:]
+  private var stirred = 0.0
+  private var closing: Date?
+  /// Everybody on it is on the way from one screen to the next.
+  private var isMoving = false
+  /// The displays of the person as they were looked at last, and when they last changed.
+  private var (persons, changed) = ([CGRect](), -Double.infinity)
+  private let seat: SeatWatch
+  private let keys: KeyGuard
+  private let place: URL?
+
+  init(_ seat: SeatWatch, _ box: String?) {
+    (self.seat, place) = (seat, box.map { URL(fileURLWithPath: $0 + ".stage") })
+    keys = KeyGuard { seat.whereabouts() }
+    let watch = Thread { [self] in
+      while true {
+        let pause = lock.withLock { () -> UInt32 in
+          while guests.isEmpty, closing == nil { lock.wait() }
+          // One that is only just starting is given its desktop before its first window comes.
+          if guests.values.contains(where: \.isComing) { return 2_000 }
+          return uptime() - stirred > 3 ? 100_000 : 8_000
+        }
+        autoreleasepool(invoking: looks)
+        usleep(pause)
+      }
+    }
+    watch.qualityOfService = .userInteractive
+    watch.start()
+    seat.onAct = { [weak self] in self?.stirs() }
+    seat.unseen = { [screen] in screen.frame }
+    seat.guarded = { [keys] in keys.stood }
+  }
+
+  /// Something is done there just now, of which a window may come.
+  func stirs() { lock.withLock { stirred = uptime() } }
+  func has(_ run: Run) -> Bool {
+    lock.withLock {
+      let end = Date(timeIntervalSinceNow: 8)
+      while isMoving, lock.wait(until: end) {}
+      return guests[run.name] != nil
+    }
+  }
+
+  func expects(_ run: Run) {
+    guard screen.frame != nil else { return }
+    keys.stands(at: run.pid)
+    lock.withLock {
+      if guests[run.name] == nil { guests[run.name] = Guest(run: run, isComing: true) }
+      (stirred, closing) = (uptime(), nil)
+      lock.broadcast()
+    }
+  }
+  /// Not for the main thread: a display takes its time to come.
+  /// `forWindow`: one that shows none is asked for one, as when a person clicks it in the dock.
+  func takes(_ run: Run, forWindow: Bool) -> Staged {
+    let known = lock.withLock { guests[run.name] }
+    if let known, !known.isComing {
+      lock.withLock { guests[run.name]?.leaves = nil }
+      return .staged
+    }
+    guard Run(name: run.name) != nil else { return .gone }
+    let app = asked(run)
+    guard known != nil || frontPid() != run.pid && visible(run.pid).isEmpty else { return .inPlace }
+    guard let frame = screen.opens(), known != nil || hides(app) else { return .inPlace }
+    keys.stands(at: run.pid)
+    var guest = known ?? Guest(run: run)
+    guest.isComing = false
+    if known == nil { notes(&guest) }
+    if let desktop = screen.desktop { Desktops.give(run.pid, to: desktop) }
+    moves(&guest, onto: frame)
+    lock.withLock {
+      (guests[run.name], stirred, closing) = (guest, uptime(), nil)
+      lock.broadcast()
+    }
+    keeps()
+    seat.acts(on: run.pid)
+    AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
+    if !wakes(run, app), forWindow {
+      opensAgain(run, app)
+    }
+    return .staged
+  }
+
+  /// One that takes itself for awake already, as it was before it was hidden, is not woken by being told so again.
+  private func wakes(_ run: Run, _ app: AXUIElement) -> Bool {
+    guard let first = windows(of: app).first, let number = numberOf(first), let box = try? Box(first)?.frame else { return false }
+    let aim = Aim(pid: run.pid, window: number, bounds: box)
+    aim.rests()
+    usleep(10_000)
+    aim.becomesKey()
+    return true
+  }
+  /// Some make no window while they start hidden, and one of the person's may have had its last closed.
+  private func opensAgain(_ run: Run, _ app: AXUIElement) {
+    let shows = { [self] in !windows(of: app).isEmpty }
+    guard !waits(0.4, shows), let place = NSRunningApplication(processIdentifier: run.pid)?.bundleURL else { return }
+    let quietly = NSWorkspace.OpenConfiguration()
+    quietly.activates = false
+    quietly.addsToRecentItems = false
+    stirs()
+    NSWorkspace.shared.openApplication(at: place, configuration: quietly)
+    _ = waits(3, shows)
+  }
+  private func waits(_ seconds: Double, _ so: () -> Bool) -> Bool {
+    let until = uptime() + seconds
+    while uptime() < until { if so() { return true }; usleep(20_000) }
+    return so()
+  }
+
+  /// Those whose windows an agent has now; one that nobody has any more goes back.
+  func wants(_ runs: [String]) {
+    let over = lock.withLock { () -> [Guest] in
+      for run in runs { guests[run]?.wanted = .distantPast }
+      return guests.values.filter { !runs.contains($0.run.name) && $0.wanted < Date() }
+    }
+    DispatchQueue.global(qos: .userInitiated).async { [self] in for one in over { returns(one.run.name, isPersons: false) } }
+  }
+  func endsAll() { for run in lock.withLock({ Array(guests.keys) }) { returns(run, isPersons: false, isLast: true) } }
+
+  /// What a helper before this one left there: the system has put it before the person by now.
+  func recalls() {
+    guard let place, let kept = try? Data(contentsOf: place) else { return }
+    for one in (try? JSONDecoder().decode([Kept].self, from: kept)) ?? [] {
+      guard let run = Run(name: one.run), frontPid() != run.pid else { continue }
+      let app = asked(run)
+      _ = hides(app)
+      if let desktop = screen.desktop(at: one.windows.values.first) { Desktops.give(run.pid, to: desktop) }
+      for window in windows(of: app) { if let number = numberOf(window), let was = one.windows[number] { puts(window, was) } }
+    }
+    try? FileManager.default.removeItem(at: place)
+  }
+
+  /// `isLast`: the screen goes, and whatever is on it goes back as it is.
+  private func returns(_ name: String, isPersons: Bool, isLast: Bool = false) {
+    guard let guest = lock.withLock({ guests.removeValue(forKey: name) }) else { return }
+    let app = asked(guest.run)
+    if !isPersons, !hides(app), !isLast {
+      // Back on the desktop of the person it would stand before them.
+      AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanFalse)
+      return lock.withLock {
+        guests[name] = guest
+        guests[name]?.leaves = uptime() + 2
+      }
+    }
+    keys.leaves(guest.run.pid)
+    for (window, wasTold) in guest.drawing where wasTold { _ = Desktops.tells(window, whenCovered: true) }
+    let (own, home) = (screen.frame ?? .zero, screen.persons.first { $0.origin == .zero } ?? .zero)
+    if let desktop = screen.desktop(at: guest.moved.values.compactMap(\.was).first) { Desktops.give(guest.run.pid, to: desktop) }
+    for one in guest.moved.values {
+      guard one.was == nil, let now = (try? Box(one.window))?.frame else { puts(one.window, one.was ?? .zero); continue }
+      // Opened here, it goes to the same place of the main display.
+      puts(one.window, slot(now.size, in: home, beside: []).offsetBy(dx: (now.minX - own.minX) / 4, dy: (now.minY - own.minY) / 4))
+    }
+    lock.withLock { if guests.isEmpty { closing = Date(timeIntervalSinceNow: 20) } }
+    keeps()
+  }
+
+  private func looks() {
+    if let closing = lock.withLock({ guests.isEmpty ? closing : nil }) {
+      if Date() > closing {
+        screen.closes()
+        lock.withLock { self.closing = nil }
+      }
+      return
+    }
+    let (front, all) = (frontPid(), lock.withLock { Array(guests.values) })
+    if screen.persons != persons { (persons, changed) = (screen.persons, uptime()) }
+    if screen.isAlone { return comesAgain(all) }
+    screen.follows()
+    guard let frame = screen.frame else {
+      for one in all { returns(one.run.name, isPersons: false) }
+      return
+    }
+    for var guest in all {
+      guard Run(name: guest.run.name) != nil else {
+        lock.withLock { _ = guests.removeValue(forKey: guest.run.name) }
+        keys.leaves(guest.run.pid)
+        continue
+      }
+      if let at = guest.leaves, uptime() > at { returns(guest.run.name, isPersons: false); continue }
+      let before = guest.moved.count
+      if guest.isComing, let desktop = screen.desktop { Desktops.give(guest.run.pid, to: desktop) }
+      if !visible(guest.run.pid).isEmpty || hasNew(&guest) { moves(&guest, onto: frame) }
+      draws(&guest, over: frame)
+      // Whatever a step of an agent brings forward is given back at once: one that stays there is where the person went.
+      guest.frontSince = front == guest.run.pid ? guest.frontSince ?? uptime() : nil
+      if let since = guest.frontSince, uptime() - since > 0.4 { returns(guest.run.name, isPersons: true); continue }
+      lock.withLock {
+        // It may have been brought here meanwhile: what is known of its windows since then stands.
+        guests[guest.run.name]?.moved.merge(guest.moved) { known, _ in known }
+        guests[guest.run.name]?.frontSince = guest.frontSince
+        guests[guest.run.name]?.drawing = guest.drawing
+        guests[guest.run.name]?.bare = guest.bare
+        guests[guest.run.name]?.spread = guest.spread
+        guests[guest.run.name]?.asked = guest.asked
+        guests[guest.run.name]?.seen = guest.seen
+        guests[guest.run.name]?.sizes = guest.sizes
+      }
+      if guest.moved.count != before { keeps() }
+    }
+  }
+
+  /// The windows of the person are on this screen since their last display went. Without it the system finds them another place,
+  /// and once a display stands for theirs it may come again, with whoever was on it.
+  private func comesAgain(_ all: [Guest]) {
+    lock.withLock { isMoving = true }
+    defer { lock.withLock { isMoving = false; lock.broadcast() } }
+    Turn.none(within: 3) {
+      for one in all { returns(one.run.name, isPersons: false, isLast: true) }
+      screen.closes()
+      usleep(700_000)
+      for one in all where Run(name: one.run.name) != nil {
+        // The system may still be putting its windows elsewhere, and then it is not out of sight in time.
+        for _ in 0..<3 where takes(one.run, forWindow: false) != .staged { usleep(300_000) }
+        lock.withLock {
+          guests[one.run.name]?.wanted = one.wanted
+          guests[one.run.name]?.sizes = one.sizes
+          for (number, known) in one.moved { guests[one.run.name]?.moved[number]?.was = known.was }
+        }
+      }
+      // Those that came last may have put the first to sleep again.
+      usleep(300_000)
+      for one in all { _ = wakes(one.run, asked(one.run)) }
+    }
+    changed = uptime()
+  }
+
+  /// One that came where nobody looks is to be known all the same. Some are no windows to whoever asks the application.
+  private func hasNew(_ guest: inout Guest) -> Bool {
+    let new = inOrder().filter { $0.pid == guest.run.pid && guest.moved[$0.id] == nil && guest.asked[$0.id, default: 0] < 20 }
+    for one in new { guest.asked[one.id, default: 0] += 1 }
+    return !new.isEmpty
+  }
+  private func goes(_ window: AXUIElement, _ number: CGWindowID, _ size: CGSize, onto frame: CGRect) {
+    puts(window, slot(size, in: frame, beside: inOrder().filter { $0.id != number && frame.intersects($0.frame) }.map(\.frame)))
+  }
+  /// From here on they do not hear that they are covered. One that lies under others has to hear first that it does not, and
+  /// an engine of pages reckons for itself which of its own are hidden: such a one goes elsewhere. It is never brought up, for
+  /// then the application would take what is being written for that window. One only just coming may not move at once.
+  private func draws(_ guest: inout Guest, over frame: CGRect) {
+    let order = inOrder()
+    for (at, one) in order.enumerated() where one.pid == guest.run.pid && frame.intersects(one.frame) {
+      if let was = guest.sizes[one.id], uptime() - changed < 6, let window = guest.moved[one.id]?.window,
+        one.frame.width * one.frame.height < was.width * was.height / 4
+      {
+        // Where there was no display at all, the system makes them as small as that, at once or some seconds after.
+        goes(window, one.id, was, onto: frame)
+        continue
+      }
+      if guest.seen.updateValue(one.frame.size, forKey: one.id) == one.frame.size { guest.sizes[one.id] = one.frame.size }
+      let isTold = guest.drawing[one.id] == nil
+      let isUnderOwn = order[..<at].contains { $0.pid == one.pid && $0.frame.contains(one.frame) }
+      if isUnderOwn || isTold && isCovered(one, by: order[..<at]) {
+        guest.bare[one.id] = nil
+        guard let window = guest.moved[one.id]?.window, guest.spread[one.id, default: 0] < 20 else { continue }
+        guest.spread[one.id, default: 0] += 1
+        goes(window, one.id, one.frame.size, onto: frame)
+      } else if isTold {
+        if guest.bare[one.id]?.frame != one.frame { guest.bare[one.id] = (one.frame, uptime()) }
+        // Told no more before it has heard that it can be seen again, an engine of pages takes it for hidden for good.
+        if let bare = guest.bare[one.id], uptime() - bare.since > 0.5 {
+          guest.drawing[one.id] = Desktops.tells(one.id, whenCovered: false)
+        }
+      }
+    }
+  }
+  private func moves(_ guest: inout Guest, onto frame: CGRect) {
+    for window in windows(of: asked(guest.run)) {
+      guard let number = numberOf(window), let now = try? Box(window)?.frame, isUp(window) else { continue }
+      let isHere = frame.contains(CGPoint(x: now.midX, y: now.midY))
+      // Told of once: where it was before it ever came here is where it goes back to. An application may remember a place
+      // that no display of the person has.
+      if guest.moved[number] == nil { guest.moved[number] = Moved(window: window, was: isPersons(now) ? now : nil) }
+      if isHere { continue }
+      goes(window, number, now.size, onto: frame)
+    }
+  }
+  private func isPersons(_ box: CGRect) -> Bool {
+    screen.persons.contains { $0.contains(CGPoint(x: box.midX, y: box.midY)) }
+  }
+  private func notes(_ guest: inout Guest) {
+    for window in windows(of: asked(guest.run)) where isUp(window) {
+      if let number = numberOf(window), let was = (try? Box(window))?.frame { guest.moved[number] = Moved(window: window, was: was) }
+    }
+  }
+  private func isUp(_ window: AXUIElement) -> Bool {
+    (try? attribute(window, kAXMinimizedAttribute)) as? Bool != true
+  }
+  private func puts(_ window: AXUIElement, _ box: CGRect) {
+    var (at, size) = (box.origin, box.size)
+    if let at = AXValueCreate(.cgPoint, &at) { AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, at) }
+    guard let now = try? Box(window)?.frame.size, now != size, let size = AXValueCreate(.cgSize, &size) else { return }
+    AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, size)
+  }
+  /// The windows of an application that are on a display of the person, also deep under theirs.
+  private func visible(_ pid: pid_t) -> [Shown] {
+    let persons = screen.persons
+    return inOrder(onAnyLayer: true).filter { one in
+      one.pid == pid && one.frame.width > 1 && one.frame.height > 1 && persons.contains { $0.intersects(one.frame) }
+    }
+  }
+  private func hides(_ app: AXUIElement) -> Bool {
+    AXUIElementSetAttributeValue(app, kAXHiddenAttribute as CFString, kCFBooleanTrue)
+    var pid: pid_t = 0
+    AXUIElementGetPid(app, &pid)
+    // It says that it is hidden before its windows are gone, and they would go to another desktop in sight.
+    for _ in 0..<50 {
+      if (try? attribute(app, kAXHiddenAttribute)) as? Bool == true, !inOrder(onAnyLayer: true).contains(where: { $0.pid == pid && $0.frame.width > 1 }) { return true }
+      usleep(10_000)
+    }
+    return false
+  }
+  /// Asked beside what is under way there, for a window must not wait for a step to be over.
+  private func asked(_ run: Run) -> AXUIElement {
+    let app = AXUIElementCreateApplication(run.pid)
+    AXUIElementSetMessagingTimeout(app, 0.5)
+    return app
+  }
+  private func windows(of app: AXUIElement) -> [AXUIElement] { (try? attribute(app, kAXWindowsAttribute)) as? [AXUIElement] ?? [] }
+  private func keeps() {
+    guard let place else { return }
+    let all = lock.withLock { guests.values.map { Kept(run: $0.run.name, windows: $0.moved.compactMapValues(\.was)) } }
+    if all.isEmpty { try? FileManager.default.removeItem(at: place) } else { try? JSONEncoder().encode(all).write(to: place, options: .atomic) }
+  }
+}
+private func uptime() -> Double { ProcessInfo.processInfo.systemUptime }

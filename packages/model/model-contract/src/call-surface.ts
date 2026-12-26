@@ -120,6 +120,8 @@ export type DispatchRecord = Readonly<{
   unaccepted?: readonly MessageId[]
   notAccepted?: readonly MessageId[]
   replayResend?: true
+  requestBytes?: string
+  sizeResend?: true
   /** Absent on records written before dispatches kept their moments. */
   instants?: DispatchInstants
   /** The upstream's identity of this request, taken from a response header; used only to look up its cost. */

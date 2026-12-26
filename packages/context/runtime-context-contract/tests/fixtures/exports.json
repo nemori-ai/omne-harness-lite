@@ -399,6 +399,21 @@
               "pending": false
             },
             {
+              "name": "LetGoAction",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LetGoInput",
+              "kind": "type",
+              "pending": false
+            },
+            {
+              "name": "LetGoResult",
+              "kind": "type",
+              "pending": false
+            },
+            {
               "name": "HolderAction",
               "kind": "type",
               "pending": false

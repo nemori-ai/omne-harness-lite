@@ -12,6 +12,7 @@ import { instantTextOf } from '../../entry/time.ts'
 import type { HostDeviceSource } from '../execution-host/device-source.ts'
 import { tellingOf } from './agent-notices.ts'
 import { offerDesktop } from './holder.ts'
+import { tellStanding } from './standing-block.ts'
 import { keepOutDefinition, tenantSaysOf } from './tenant-says.ts'
 import { windowAccountsOf } from './window-account.ts'
 
@@ -58,12 +59,13 @@ export const computerDeviceSource: HostDeviceSource = {
     const holder = offerDesktop(ctx, {
       open: () => openDesktop({ app: config.helper, box: config.stopped, log }),
       account: windowAccountsOf(ctx),
-      tell: tellingOf(ctx),
+      ...tellingOf(ctx),
       tenant: config.tenant,
       given: config.exclusions.map(each => ({ ...each, by: 'assembly' })),
       says: tenantSaysOf(ctx),
       clock: () => instantTextOf(ctx, 'computer'),
     })
+    tellStanding(ctx, holder)
     ctx.plugin(independentSettingsPlugin('computer-keep-out-settings', keepOutDefinition))
     const prerequisites = () => desktopPrerequisites(config.helper)
     const device = desktopDevice(holder, prerequisites)

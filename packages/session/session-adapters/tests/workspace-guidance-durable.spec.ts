@@ -74,6 +74,7 @@ it.each(['committed', 'not-submitted'] as const)(
           combination: s.combination,
           reminders: {
             forget: () => undefined,
+            letGo() {},
             prepare: async () => {
               if (restarted && standing === 'not-submitted' && lateReceipt === undefined) {
                 if (!original) throw new Error('missing original SQL operation')

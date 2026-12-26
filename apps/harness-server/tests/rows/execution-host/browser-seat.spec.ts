@@ -652,9 +652,9 @@ describe("what the person asks of a tenant's browser", () => {
       expect(await person.handFile(A, page.tab, part)).toEqual({ kind: 'answered', value: 'taken' })
       const batch = { by: id, number: 1, inputs: [{ act: 'key', key: 'a' }] } as const
       expect(await person.use(A, page.tab, batch)).toEqual({ kind: 'answered', value: 'done' })
-      expect(await person.giveBack(A, page.tab, null)).toMatchObject({
+      expect(await person.giveBack(A, page.tab, 'done')).toMatchObject({
         kind: 'answered',
-        value: { kind: 'returned', scope: 'scope-1' },
+        value: { scope: 'scope-1' },
       })
       expect(await person.lock(B, page.tab)).toEqual({ kind: 'absent' })
     }
