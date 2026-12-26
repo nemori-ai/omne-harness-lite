@@ -2,6 +2,7 @@
 // whom, and what each answer of the holder, or the lack of one, comes back as.
 import type { IntakeGive, IntakeGiven, SessionId, TenantId } from '@omne-harness/live-contract'
 import type { AskAnswer } from '@omne-harness/sqlite-provider'
+import { sessionDomainOf } from '@omne-harness/sql-contract'
 import { describe, expect, it } from 'vitest'
 import {
   INTAKE_GIVE_TOPIC,
@@ -32,8 +33,8 @@ function holders(
   const looked: string[] = []
   const peers: SessionHolders = {
     self,
-    async holderOf(tenant, session) {
-      looked.push(`${tenant}/${session}`)
+    async holderOf(unit) {
+      looked.push(unit.transactionDomain)
       if (holder === 'throws') throw new Error('the storage service is away')
       return holder
     },
@@ -64,8 +65,22 @@ describe('an entry given where the call is not', () => {
     const local = here(NO_CALL)
     const { peers, asked, looked } = holders('worker-1', LIVE)
     expect(await crossingGive(() => peers, local.give)(GIVE)).toEqual({ kind: 'accepted' })
-    expect(looked).toEqual(['tenant-text/ses_1'])
+    expect(looked).toEqual([sessionDomainOf('tenant-text', 'ses_1')])
     expect(asked).toEqual([{ owner: 'worker-2', topic: INTAKE_GIVE_TOPIC, asking: GIVE }])
+  })
+
+  it('goes there as well when tenant and session are too long to be read back out of the domain name', async () => {
+    const long = {
+      ...GIVE,
+      tenant:
+        `{"organization":"org_${'o'.repeat(26)}","account":"acc_${'a'.repeat(26)}"}` as TenantId,
+      session: 'e'.repeat(64) as SessionId,
+    }
+    const { peers, asked, looked } = holders('worker-1', LIVE)
+    expect(await crossingGive(() => peers, here(NO_CALL).give)(long)).toEqual({ kind: 'accepted' })
+    expect(looked).toEqual([sessionDomainOf(long.tenant, long.session)])
+    expect(looked[0]).toMatch(/^session\/sha256-/)
+    expect(asked).toEqual([{ owner: 'worker-2', topic: INTAKE_GIVE_TOPIC, asking: long }])
   })
 
   it.each<IntakeGiven>([
