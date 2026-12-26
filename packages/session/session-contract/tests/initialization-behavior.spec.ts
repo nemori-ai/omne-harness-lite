@@ -79,7 +79,7 @@ describe('trusted initialization admission and atomic creation', () => {
     ).toBe('unavailable')
     s.source.controls.available(true)
     const bridge = createMemorySessionEvidenceBridge({ initialization: s.source })
-    const created = succeeded(
+    succeeded(
       await s.port.commit({
         access: s.access,
         command: s.command,
@@ -87,7 +87,7 @@ describe('trusted initialization admission and atomic creation', () => {
       }),
       'create',
     )
-    expect(created.state.definition.adopted).toEqual(s.facts().initialAdoption?.adopted)
+    expect((await s.read()).definition.adopted).toEqual(s.facts().initialAdoption?.adopted)
     expect((await s.history()).map(row => row.kind)).toEqual([
       'session.created',
       'session.adoption',
@@ -233,7 +233,8 @@ describe('trusted initialization admission and atomic creation', () => {
       await s.port.commit({ access: s.access, command: s.command, guards }),
       'same operation',
     )
-    expect(recalled).toEqual({ receipt: { ...committed.receipt, recovered: true }, state })
+    expect(recalled).toEqual({ receipt: { ...committed.receipt, recovered: true } })
+    expect(await s.read()).toEqual(state)
     expect(await s.history()).toEqual(log)
     expect(succeeded(await s.port.queryOperation(query), 'unchanged original answer')).toEqual(
       committed,

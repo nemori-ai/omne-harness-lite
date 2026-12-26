@@ -70,8 +70,8 @@ describe('a title in the session log', () => {
 
   it('creates a session with the title its creation carries, and refuses one that is not a title', async () => {
     const carried = scene()
-    const made = await carried.create({ ...creation(), title: '查清构建为什么慢' })
-    expect(made.state.creation.title).toBe('查清构建为什么慢')
+    await carried.create({ ...creation(), title: '查清构建为什么慢' })
+    expect((await carried.read()).creation.title).toBe('查清构建为什么慢')
     for (const title of ['', ' 前面有空白', '字'.repeat(81)]) {
       const refused = scene()
       expect(

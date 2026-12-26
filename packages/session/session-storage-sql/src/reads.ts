@@ -32,6 +32,7 @@ import {
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import { decodeValue, encodeValue } from './codec.ts'
+import { decodeCompact } from './compact-codec.ts'
 import { readEntryText, readEntryTexts, StoredEntryMalformed } from './entry-codec.ts'
 import { open, OWNER, seal, type CursorBinding } from './cursor.ts'
 import {
@@ -624,7 +625,7 @@ export async function references<P>(
         tenant,
         session: row['session'],
         capability: row['capability'],
-        shape: decodeValue(row['shape'] as JsonValue),
+        shape: decodeCompact(row['shape'] as JsonValue),
       }) as never,
     row => ({ session: row['session'], capability: row['capability'] }),
   )

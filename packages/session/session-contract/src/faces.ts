@@ -325,7 +325,7 @@ export interface SessionManagement<P> {
   ): Reply<CommitReceipt>
   create(
     input: Mutation<P> & Readonly<{ creation: SessionCreation; loopGraph?: JsonValue }>,
-  ): Reply<Readonly<{ receipt: CommitReceipt; state: WorkSnapshot }>>
+  ): Reply<Readonly<{ receipt: CommitReceipt }>>
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,
   ): Reply<CommitReceipt>

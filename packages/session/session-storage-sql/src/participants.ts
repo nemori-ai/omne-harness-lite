@@ -41,6 +41,7 @@ import type {
 import type { TenantId } from '@omne-harness/legal-identity'
 import { blobFacts, decodeValue, encodeValue, itemContent } from './codec.ts'
 import type { ExecutionItemContentRecord, ExecutionItemKeyRecord } from './codec.ts'
+import { encodeCompact } from './compact-codec.ts'
 import { readCachedSessionWork } from './work-cache.ts'
 import { SHARED_MEDIA, splitContent } from './shared-content.ts'
 
@@ -146,9 +147,9 @@ export function sessionCommandFacts(
     participant: SESSION_PARTICIPANT,
     facts: {
       intent: 'command',
-      command: encodeValue(sent),
+      command: encodeCompact(sent),
       ...(sent === command ? {} : { messageBody }),
-      guards: encodeValue(guards),
+      guards: encodeCompact(guards),
       intakeLimits: encodeValue(sessionIntakeLimits(intakeLimits)),
       ...(at === null ? {} : { at }),
     },
@@ -206,6 +207,8 @@ export type ExecutionBlobRecord = Readonly<{
   shared?: boolean
   size?: number
 }>
+
+export { contentBatches } from './content-batches.ts'
 
 export function blobRows(
   blob: ExecutionBlobRecord,

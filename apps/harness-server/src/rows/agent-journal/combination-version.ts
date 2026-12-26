@@ -1,1 +1,1 @@
-export const COMBINATION_VERSION = 'session-composite/55'
+export const COMBINATION_VERSION = 'session-composite/56'

@@ -15,6 +15,7 @@ import type { SessionAccessCheck, SessionId } from '@omne-harness/session-contra
 import {
   decodeExecutionRecordBlobs,
   blobRows,
+  contentBatches,
   executionRecordBlobFacts,
   frozenHistoryClaim,
   EXECUTION_RECORD_HANDLERS,
@@ -40,7 +41,7 @@ import {
 import { createSessionCompactionInputs } from '../compaction-inputs.ts'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { canonical } from '../testing/canonical.ts'
-import { blobBatches, DEFAULT_CONTENT_CHUNK_BYTES } from './blocks-ahead.ts'
+import { DEFAULT_CONTENT_CHUNK_BYTES } from './blocks-ahead.ts'
 import { readOutput } from './journal-read.ts'
 import { resolveSessionDomain } from './journal-state.ts'
 
@@ -374,7 +375,7 @@ export function createSqlCompactionInputs<P>(
       }))
       // The root goes last: until it is stored, nothing names the bodies before it.
       const rows = bodies.flatMap(body => blobRows(body, DEFAULT_CONTENT_CHUNK_BYTES))
-      for (const [at, batch] of blobBatches(rows, DEFAULT_CONTENT_CHUNK_BYTES).entries()) {
+      for (const [at, batch] of contentBatches(rows, DEFAULT_CONTENT_CHUNK_BYTES).entries()) {
         const stored = await store(
           scope.ok.domain,
           `compaction-input:${rootDigest}:${at}`,
