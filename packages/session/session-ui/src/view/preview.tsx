@@ -337,7 +337,9 @@ export function PreviewBoundary({
     setPreviews(next)
     if (next.active === null) giveBack()
   }
+  const { aimAt, aimed, openedPlain } = useAim()
   const select = (target: PreviewTarget, from: string | null = null): void => {
+    if (target.kind === 'file') openedPlain(target.file)
     setPreviews(state => openPreview(state, target, from))
     show()
   }
@@ -352,7 +354,6 @@ export function PreviewBoundary({
     consumed.current = readThrough
     if (next !== undefined) select(fileTab(next, true))
   }, [entries, openedThrough, readThrough, frame])
-  const { aimAt, aimed } = useAim()
   const acts = {
     openWeb: (url: string): boolean => {
       const target = previewLink(url, [])

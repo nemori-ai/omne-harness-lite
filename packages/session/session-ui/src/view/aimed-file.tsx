@@ -30,5 +30,13 @@ export function useAim() {
           }),
     }
   }
-  return { aimAt: (mention: SaidMention) => aimAt({ mention }), aimed }
+  return {
+    aimAt: (mention: SaidMention) => aimAt({ mention }),
+    aimed,
+    /** It is opened another way: then not at the place somebody pointed at. */
+    openedPlain: (file: PreviewFile) => {
+      const identity = file.mention?.()?.identity
+      aimAt(now => (now?.mention.identity === identity ? null : now))
+    },
+  }
 }

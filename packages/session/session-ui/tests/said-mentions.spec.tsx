@@ -43,6 +43,15 @@ describe('where things stand in the words that were said', () => {
   it('the words stay where they are not what it shows, in code, and for what the interface added', () => {
     expect(marks('看了 @cart.ts:8-9', CART)).toBe('看了 @cart.ts:8-9')
     expect(marks('`看@cart.ts:8-9', CART)).toBe('`看@cart.ts:8-9')
+    for (const [before, after] of [
+      ['~~~\n', '\n~~~'],
+      ['看\n\n    ', ''],
+      ['看 `一\n', '\n二` 对吗'],
+    ] as const) {
+      const at = { from: before.length, to: before.length + 12 }
+      const text = `${before}@cart.ts:8-9${after}`
+      expect(marks(text, { ...CART, at })).toBe(text)
+    }
     expect(saidMentions([SEEN, { by: 'person' }, 'x'] as never)).toEqual([])
   })
 })
@@ -132,12 +141,24 @@ describe('what a person pointed at, in the conversation', () => {
     expect(screen.getByText('点名之后变过')).toBeTruthy()
     await w.press()
     expect(w.drawn.at(-1)?.goTo?.turn).not.toBe(goTo?.turn)
+    w.show()
+    expect(w.drawn.at(-1)?.goTo).toBeUndefined()
+    expect(screen.queryByText('点名之后变过')).toBeNull()
   })
 
   it.each([
     ['gone', async () => 'gone' as const, '已不在'],
     ['one that cannot now', async () => 'cannot' as const, '现在打不开'],
-    ['an opener that breaks', async () => Promise.reject(new Error('broken')), '现在打不开'],
+    ['an opener that breaks', async () => Promise.reject(new Error('broken')), '现在打不开这一种'],
+    [
+      'one that throws at once',
+      () => {
+        throw new Error('broken')
+      },
+      '现在打不开这一种',
+    ],
+    ['one that promises nothing', () => undefined as never, '现在打不开这一种'],
+    ['one that answers something else', async () => 'toString' as never, '现在打不开这一种'],
     ['no opener for its source', undefined, '现在打不开这一种'],
   ])('%s: it still stands there, and pressing it says so', async (_, opener, words) => {
     const w = await said(opener)

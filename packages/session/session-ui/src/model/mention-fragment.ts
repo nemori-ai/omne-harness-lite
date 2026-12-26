@@ -1,3 +1,4 @@
+import { isInCode } from './code-in-words.ts'
 import { changeBetween, type Words } from './words.ts'
 
 /** What is typed after an `@` that may point at something: `from` is where the `@` stands, `to` is the caret. */
@@ -5,14 +6,7 @@ export type Fragment = Readonly<{ from: number; to: number; words: string }>
 
 const SIGN = /[@＠]/u
 const BEFORE_IS_WORD = /[A-Za-z0-9_.]/u
-const FENCE = /^\s*```/u
 const LONGEST = 200
-
-export function isInCode(before: string): boolean {
-  const lines = before.split('\n')
-  if (lines.slice(0, -1).filter(line => FENCE.test(line)).length % 2 === 1) return true
-  return ((lines.at(-1) ?? '').match(/`/gu)?.length ?? 0) % 2 === 1
-}
 
 /** The one the caret is in: on its line, with nothing pointed at in between. */
 export function fragmentAt({ text, chips }: Words, caret: number): Fragment | null {

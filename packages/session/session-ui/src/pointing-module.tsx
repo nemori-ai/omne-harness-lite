@@ -6,7 +6,12 @@ import type { PointingDesk, SessionPointing } from './model/pointing-desk.ts'
 import { pointingPorts, type ChangedFiles } from './model/pointing-ports.ts'
 import type { EntryFocus } from './model/entry-focus.ts'
 import { readPassage } from './model/said-passages.ts'
-import { sessionMentionOpen, type MentionOpener } from './points.ts'
+import {
+  sessionMentionOpen,
+  type FileCopy,
+  type MentionOpened,
+  type MentionOpener,
+} from './points.ts'
 import { LookingChoiceContext } from './view/looking-chip.tsx'
 import { PointingContext } from './view/mention-picker.tsx'
 import type { PlacePicking } from './view/place-picker.tsx'
@@ -26,6 +31,22 @@ const passageOpener = (focus: EntryFocus): MentionOpener => ({
     })
   },
 })
+
+const OPENED: ReadonlySet<unknown> = new Set<MentionOpened>(['opened', 'gone', 'cannot'])
+
+/** An opener is a guest's: it may throw, never promise, or answer what is no answer. */
+const answered = async <T,>(ask: () => T): Promise<Awaited<T> | undefined> => {
+  try {
+    return await ask()
+  } catch {
+    return undefined
+  }
+}
+
+const isCopy = (file: FileCopy | null | undefined): file is FileCopy =>
+  typeof file?.name === 'string' &&
+  typeof file.bytes === 'number' &&
+  typeof file.read === 'function'
 
 type Pointings = Readonly<{
   pointing: PointingDesk
@@ -53,15 +74,16 @@ export function providedPointing(
       async open(mention) {
         const at = pointing.at()
         const opener = sessionMentionOpen.at(shell, mention.source)
-        return at === null || opener === undefined
-          ? 'nobody'
-          : opener.open({ ...at, mention }).catch(() => 'cannot' as const)
+        if (at === null || opener === undefined) return 'nobody'
+        const answer = await answered(() => opener.open({ ...at, mention }))
+        return answer !== undefined && OPENED.has(answer) ? answer : 'nobody'
       },
       async copy(mention) {
         const at = pointing.at()
         if (at === null) return null
         const opener = sessionMentionOpen.at(shell, mention.source)
-        return (await opener?.copy?.({ ...at, mention }).catch(() => null)) ?? null
+        const file = await answered(() => opener?.copy?.({ ...at, mention }))
+        return isCopy(file) ? file : null
       },
     },
     passages,

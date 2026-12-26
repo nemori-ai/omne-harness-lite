@@ -1,4 +1,4 @@
-import { isInCode } from './mention-fragment.ts'
+import { isInCode } from './code-in-words.ts'
 import { isRecord, listOf, textOf, type Plain } from './plain.ts'
 import { spanOf } from './kept-words.ts'
 
@@ -52,7 +52,7 @@ export function withMarks(
   for (const mention of mentions) {
     const { from, to } = mention.at
     if (from < after || text.slice(from, to) !== mention.shown) continue
-    if (isInCode(text.slice(0, from))) continue
+    if (isInCode(text.slice(0, from), text.slice(to))) continue
     all += text.slice(after, from) + markOf(marked.length)
     marked.push(mention)
     after = to

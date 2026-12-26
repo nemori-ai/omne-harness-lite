@@ -16,6 +16,10 @@ it.each([
   ['第一行\n@cou cart', 'cou cart'],
   ['```\n代码\n```\n@cou', 'cou'],
   ['`代码` @cou', 'cou'],
+  ['~~~\n代码\n~~~\n@cou', 'cou'],
+  ['一段话\n    @cou', 'cou'],
+  ['- 一项\n\n    @cou', 'cou'],
+  ['有一个 ` 没合上\n@cou', 'cou'],
 ])('%j looks for what comes after its @', (text, words) => expect(found(text)).toBe(words))
 
 it.each([
@@ -27,6 +31,13 @@ it.each([
   '@上一行\n下一行',
   '`@omne',
   '```\n@omne',
+  '~~~\n@omne',
+  '~~~\n```\n@omne',
+  '````\n```\n@omne',
+  '一段话\n\n    @omne',
+  '\t@omne',
+  '    代码\n    @omne',
+  '- 一项\n\n        @omne',
   'npm i `x` `@omne',
 ])('%j is plain words', text => expect(found(text)).toBeNull())
 
