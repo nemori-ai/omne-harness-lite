@@ -11,7 +11,7 @@ def loop():
         try: progress.build()
         except Exception as e:
             print(progress.iso(time.time()),repr(e),flush=True)
-            f=H+'/../site/progress.json'; d=json.load(open(f)); d['pace']='看板的数据有一处对不上，下面是出错之前的样子：'+repr(e)[:120]; json.dump(d,open(f,'w'),ensure_ascii=False)
+            f=H+'/../site/progress.json'; d=json.load(open(f)); d['paceNote']='看板的数据有一处对不上，下面是出错之前的样子：'+repr(e)[:120]; json.dump(d,open(f,'w'),ensure_ascii=False)
 class Page(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         f=self.translate_path(self.path)
