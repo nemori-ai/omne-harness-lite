@@ -1,12 +1,14 @@
 // @module-tag slow
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@omne-harness/session-contract'
 import {
   historyOf,
   onReleaseTree,
   pollUntil,
+  sqliteFiles,
   toolCallsThenText,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
@@ -49,6 +51,24 @@ async function tails(tree: ReleaseTree): Promise<readonly string[]> {
   return listed.ok.map(item => `${item.session}@${item.tail}`)
 }
 
+/** The last commit in the log of a session. The listing that `tails` reads follows it a moment later. */
+function committedHead(tree: ReleaseTree, session: string): string {
+  const heads = sqliteFiles(tree.storageRoot).flatMap(file => {
+    const db = new DatabaseSync(file, { readOnly: true })
+    try {
+      const held = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sl_commit_time'"
+      if (db.prepare(held).get() === undefined) return []
+      const row = db
+        .prepare('SELECT MAX(commit_seq) AS head FROM sl_commit_time WHERE session = ?')
+        .get(session)
+      return typeof row?.['head'] === 'number' ? [row['head']] : []
+    } finally {
+      db.close()
+    }
+  })
+  return String(Math.max(...heads))
+}
+
 describe('the release tree and the history search (C10, C11, C15)', () => {
   it(
     'builds the index behind the logs once a session has talked, and keeps it at their heads',
@@ -74,7 +94,8 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
             const covers = await index.covers(tenant, state.generation)
             if ('failure' in covers) return false
             const through = covers.ok.get(session as SessionId)?.through
-            return (await tails(tree)).includes(`${session}@${String(through)}`)
+            const head = committedHead(tree, session)
+            return String(through) === head && (await tails(tree)).includes(`${session}@${head}`)
           },
           reached => reached,
         )

@@ -37,8 +37,11 @@ describe('who a subject is to a tenant', () => {
     expect(await verified(login(THEIRS))).toEqual(nobody)
     expect(await verified(work(OURS, 'another'))).toEqual(nobody)
     expect(await verified('a word')).toEqual(nobody)
-    const refusing = { verify: async () => ({ kind: 'rejected' }) } as never
-    expect(await whoAsks(refusing, {}, OURS)).toEqual(nobody)
+    // Whoever a refused subject says it is, it is taken for nobody.
+    for (const principal of [work(OURS), login(OURS), component('goal')]) {
+      const refusing = { verify: async () => ({ kind: 'rejected', principal }) } as never
+      expect(await whoAsks(refusing, {}, OURS)).toEqual(nobody)
+    }
   })
 
   it('is not known, rather than nobody, while there is no verifier, it is away or it throws', async () => {

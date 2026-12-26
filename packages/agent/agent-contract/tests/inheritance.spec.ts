@@ -72,6 +72,19 @@ describe('the references a definition stands for at one moment', () => {
   })
 })
 
+describe('the order of what is inherited', () => {
+  it('is that of category and name, whatever order the official layer gives', () => {
+    const sorted = ['skill/a', 'skill/b', 'tool/a', 'tool/b', 'tool/c']
+    const inherit: Inheritance = { from: 'official', categories: ['tool', 'skill'] }
+    for (const turn of sorted.keys())
+      for (const given of [sorted, sorted.toReversed()]) {
+        const official = [...given.slice(turn), ...given.slice(0, turn)].map(at)
+        const got = adoptedReferences({ references: [], inherit }, official)
+        expect(got.map(each => key(each.capability))).toEqual(sorted)
+      }
+  })
+})
+
 describe('what a definition may write of its default model and of what it inherits', () => {
   it('keeps both as written', async () => {
     const written = {

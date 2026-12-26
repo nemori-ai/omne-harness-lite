@@ -26,6 +26,8 @@ export type AttributeDeclaration = {
 export type InstructionSection = {
   readonly id: string
   readonly text: string
+  /** The first-level headings of the text whose parts a call leaves out: how work is done, for the sessions it hands work to. */
+  readonly notInCalls?: readonly string[]
 }
 
 export const INSTRUCTION_LIMITS = Object.freeze({

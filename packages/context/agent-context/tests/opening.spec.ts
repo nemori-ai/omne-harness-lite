@@ -213,31 +213,15 @@ describe('the opening of a live call (CX-50, AG-65)', () => {
     ).toBe('')
   })
 
-  it('leaves out of a live opening the parts of a definition that say how a worker works, and keeps the rest as written', async () => {
-    const written = [
-      'Before any heading.',
-      '# Role\n\nYou help.\n\n## Doing the work\n\nA lower heading.',
-      '# Understanding the task\n\nRead first.',
-      '# Understanding the code\n\nRead first.',
-      '#  Doing the work\n\n   ```sh\n# Role\n# Role\n~~~\n# Role\n~~\n# Role\n````\n\nA line with ``` in it.\n\nStill the work.',
-      '# Changing the code\n\n``\n\nEdit.',
-      '# Working with tools and skills\n\nUse tools.',
-      '# Evidence\n\n- Guardrail: Report only what you observed.',
-      '# Communication\n\nCall me captain.\n\n```md\n# Doing the work\n```\n\nStill how to talk.',
-      '# 安全\n\n不碰密钥。',
-    ]
-    const kept = [written[0], written[1], written[7], written[8], written[9]].join('\n\n')
-    const definition = [
-      { id: 'instructions', text: written.join('\n\n') },
-      { id: 'work', text: '# Doing the work #\n\nAll of it goes.' },
-      { id: 'tools', text: 'No heading, so it stays whatever its id.' },
-      { id: 'last', text: '\n# Role\n\nKept.\n\n# Doing the work\n\nGone.' },
-    ]
-    const w = await world({ definitions: async () => ({ kind: 'value', value: definition }) })
-    const ready = readyOf(await w.requests.prepareOpening(openingInput(w)))
-    expect(ready.instructions).toBe(
-      `${kept}\nNo heading, so it stays whatever its id.\n\n# Role\n\nKept.`,
-    )
+  it('takes the instructions of a definition into a live opening whole, but for the parts it says a call leaves out', async () => {
+    const text = '# Role\n\nYou help.\n\n# Doing the work\n\nQuote no price to a caller.'
+    const openedWith = async (section: object) => {
+      const definition = [{ id: 'instructions', text, ...section }]
+      const w = await world({ definitions: async () => ({ kind: 'value', value: definition }) })
+      return readyOf(await w.requests.prepareOpening(openingInput(w))).instructions
+    }
+    expect(await openedWith({})).toBe(text)
+    expect(await openedWith({ notInCalls: ['Doing the work'] })).toBe('# Role\n\nYou help.')
 
     const nullDef = await world({ definitions: async () => ({ kind: 'value', value: null }) })
     const nullReady = readyOf(await nullDef.requests.prepareOpening(openingInput(nullDef)))

@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import type { SourceFile } from '@omne-harness/repo-toolchain'
 import { REPOSITORY_RULES } from '../src/repository.ts'
@@ -48,6 +49,7 @@ describe('official-plugin-named-once (PL-I62)', () => {
         file(`${APP}/official-plugins.ts`, `${imports}\n${names}`),
         file(`${APP}/official-plugins/goal.ts`, `${imports}\n${names}`),
         file(`${APP}/lab/cli.ts`, names),
+        file(`${APP}/eval/goal.ts`, names),
         file('apps/desktop/src/shared/protocols.ts', `${imports}\n${names}`),
         file('packages/goal/goal-local/src/index.ts', `${imports}\n${names}`),
       ),
@@ -74,5 +76,59 @@ describe('official-plugin-named-once (PL-I62)', () => {
     expect(officialPluginNamedOnce.check([...goals, named])).toEqual([])
     const plugin = file('packages/schedule/x/src/cordis.ts', "officialPlugin({ name: 'schedule' })")
     expect(officialPluginNamedOnce.check([plugin, named])).toHaveLength(1)
+  })
+})
+
+describe('what brings an official Plugin, and what is its own', () => {
+  const messages = (plugin: SourceFile, path: string, text: string) =>
+    officialPluginNamedOnce.check([plugin, file(path, text)]).map(({ message }) => message)
+  const definition = (name: string) => `officialPlugin({ name: '${name}' })`
+
+  it('is a definition in the source of the group of its own name: one in a test, or of another group, brings none', () => {
+    for (const path of ['packages/goal/x/tests/a.spec.ts', 'packages/goal/x/src/a.test.ts'])
+      expect(messages(file(path, definition('goal')), `${APP}/a.ts`, 'const goal = 1')).toEqual([])
+    const elsewhere = file('packages/plugin/plugin-official/src/a.ts', definition('goal'))
+    expect(messages(elsewhere, `${APP}/a.ts`, 'const goal = 1')).toEqual([])
+  })
+
+  it('is told once where a package is imported, and not for a package whose name only begins alike', () => {
+    const path = `${APP}/a.ts`
+    expect(messages(goals[0]!, path, "import '@omne-harness/goal-contract'")).toEqual([
+      expect.stringContaining('导入了官方 Plugin「goal」的包'),
+    ])
+    const alike = 'packages/session/session/src/a.ts'
+    expect(messages(goals[0]!, alike, "import '@omne-harness/goalkeeper'")).toEqual([])
+  })
+
+  it.each(['ownWork', 'own_work', 'own-work'])(
+    'is named however its words are joined: %s',
+    name => {
+      const plugin = file('packages/own-work/x/src/cordis.ts', definition('own-work'))
+      expect(messages(plugin, `${APP}/a.ts`, `const row = '${name}'`)).toHaveLength(1)
+    },
+  )
+})
+
+describe('the dependency rule one-place-lists-official-plugins', () => {
+  type Side = Readonly<{ path: string; pathNot: string }>
+  const { forbidden } = createRequire(import.meta.url)('../../../.dependency-cruiser.cjs') as {
+    forbidden: readonly Readonly<{ name: string; from: Side; to: Side }>[]
+  }
+  const rule = forbidden.find(({ name }) => name === 'one-place-lists-official-plugins')!
+  /** As the tool reads a rule: a group of `from` stands in `to` as $1, $2. */
+  const refused = (from: string, to: string): boolean => {
+    const at = new RegExp(rule.from.path, 'u').exec(from)
+    if (at === null || new RegExp(rule.from.pathNot, 'u').test(from)) return false
+    const own = rule.to.pathNot.replace(/\$(\d)/gu, (_, group: string) => at[Number(group)] ?? '')
+    return new RegExp(rule.to.path, 'u').test(to) && !new RegExp(own, 'u').test(to)
+  }
+  const PLUGIN = 'packages/goal/goal-plugin/dist/cordis.js'
+
+  it('refuses the package of an official Plugin anywhere but in the places that list it', () => {
+    expect(refused(`${APP}/rows/usage/index.ts`, PLUGIN)).toBe(true)
+    expect(refused('packages/schedule/schedule-session/src/calls.ts', PLUGIN)).toBe(true)
+    expect(refused(`${APP}/official-plugins.ts`, PLUGIN)).toBe(false)
+    expect(refused(`${APP}/official-plugins/goal.ts`, PLUGIN)).toBe(false)
+    expect(refused('packages/goal/goal-plugin/src/a.ts', PLUGIN)).toBe(false)
   })
 })

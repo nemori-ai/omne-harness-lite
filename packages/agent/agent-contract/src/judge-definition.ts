@@ -1,5 +1,6 @@
 import { PermissionUpperBoundsSchema, definePermissionUpperBounds } from '@omne-harness/permissions'
 import { z } from 'zod'
+import { notInCallsProblem } from './call-parts.ts'
 import { checkJson, copyPlain } from './check.ts'
 import {
   AGENT_TYPES,
@@ -36,6 +37,7 @@ const attribute = z.strictObject({
 const instruction = z.strictObject({
   id: z.string().min(1),
   text: z.string().min(1),
+  notInCalls: z.array(z.string()).optional(),
 })
 
 const definition = z.strictObject({
@@ -99,7 +101,7 @@ function utf8Length(text: string): number {
 }
 
 export function instructionsProblem(
-  sections: readonly Readonly<{ id: string; text: string }>[],
+  sections: readonly Readonly<{ id: string; text: string; notInCalls?: unknown }>[],
 ): string | undefined {
   const ids = new Set<string>()
   for (const [index, section] of sections.entries()) {
@@ -113,6 +115,8 @@ export function instructionsProblem(
       return `${at}.text: ${bytes} UTF-8 bytes exceed ${INSTRUCTION_LIMITS.maxSectionBytes}`
     if (section.text.includes('{{'))
       return `${at}.text: contains "{{", which the prompt renderer reads as a variable reference`
+    const parts = notInCallsProblem(section.text, section.notInCalls)
+    if (parts !== undefined) return `${at}: ${parts}`
   }
   return undefined
 }
@@ -131,7 +135,13 @@ function copyInstructions(
   if (sections === undefined) return {}
   return {
     instructions: Object.freeze(
-      sections.map(section => Object.freeze({ id: section.id, text: section.text })),
+      sections.map(({ id, text, notInCalls }) =>
+        Object.freeze({
+          id,
+          text,
+          ...(notInCalls === undefined ? {} : { notInCalls: Object.freeze([...notInCalls]) }),
+        }),
+      ),
     ),
   }
 }

@@ -1,4 +1,5 @@
 import { Context } from '@deepseek-ai/cordis'
+import type { Scope } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { expect, it } from 'vitest'
@@ -8,6 +9,7 @@ import {
   putSessionConditions,
 } from '../../src/entry/command-conditions-point.ts'
 import { holdListing } from '../../src/entry/official-listing.ts'
+import { tenantScope } from '../../src/entry/tenant-scope.ts'
 
 const read = tenantCodec.parse(
   JSON.stringify({ organization: `org_${'a'.repeat(26)}`, account: `acc_${'1'.repeat(26)}` }),
@@ -23,7 +25,7 @@ async function world(...listed: readonly string[]) {
   putSessionConditions(ctx)
   const keysAt = (point: string) => (point === COMMAND_CONDITIONS_POINT ? listed : [])
   holdListing(ctx, { keysAt, supplies: () => false })
-  const put = (key: string, item: { says?: string; when: unknown }) =>
+  const put = (key: string, item: { says?: string; when: unknown }, scope: Scope = []) =>
     ctx.plugin({
       name: `puts ${key}: ${String(item.says)}`,
       inject: ['dynamis'],
@@ -34,7 +36,7 @@ async function world(...listed: readonly string[]) {
             key,
             id: '',
             rank: 0,
-            scope: [],
+            scope,
             digest: `${key}: ${String(item.says)}`,
             item,
           },
@@ -63,6 +65,15 @@ it('one two put with different contents is not known, and one not in shape is no
   await put('odd', { when: 'always' })
   expect(of('twice')).toMatchObject({ kind: 'unavailable' })
   expect(of('odd')).toEqual({ kind: 'absent' })
+})
+
+it('a name without a dot is of the release: one a tenant puts under it is not taken, one under a name of its own is', async () => {
+  const { put, of } = await world()
+  const own = tenantScope(TENANT)
+  await put('plain', condition, own)
+  await put('notes.open', condition, own)
+  expect(of('plain')).toEqual({ kind: 'absent' })
+  expect(of('notes.open')).toEqual({ kind: 'found', condition })
 })
 
 it('nothing is known without a registry', () => {

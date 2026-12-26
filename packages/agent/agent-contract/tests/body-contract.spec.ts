@@ -56,6 +56,36 @@ type Row = {
 const rows: readonly Row[] = [
   { label: 'legal full body', content: legal },
   {
+    label: 'a default model, what it inherits and the parts a call leaves out',
+    content: {
+      ...legal,
+      defaultModel: { name: 'a/model' },
+      inherit: { from: 'official', categories: ['tool'] },
+      instructions: [{ id: 'instructions', text: '# Role', notInCalls: ['Role'] }],
+    },
+  },
+  {
+    label: 'a default model without a name',
+    content: { ...legal, defaultModel: { name: '' } },
+    rejected: 'invalid-default-model',
+    definitionReason: 'malformed',
+  },
+  {
+    label: 'an inheritance from anything but the official layer',
+    content: { ...legal, inherit: { from: 'tenant', categories: ['tool'] } },
+    rejected: 'invalid-inherit',
+    definitionReason: 'malformed',
+  },
+  {
+    label: 'a part a call leaves out that the text does not have',
+    content: {
+      ...legal,
+      instructions: [{ id: 'instructions', text: '# Role', notInCalls: ['Safety'] }],
+    },
+    rejected: 'invalid-instructions',
+    definitionReason: 'malformed',
+  },
+  {
     label: 'a default loop and the loops it allows',
     content: { ...legal, defaultLoop: 'careful', allowedLoops: ['careful', 'default'] },
   },
@@ -439,6 +469,8 @@ describe('judge agrees with judgeAgentDefinition', () => {
         'duplicate-capability',
         'incomplete-reference',
         'invalid-loops',
+        'invalid-default-model',
+        'invalid-inherit',
         'invalid-instructions',
         'invalid-permission-bounds',
         'invalid-resident',
