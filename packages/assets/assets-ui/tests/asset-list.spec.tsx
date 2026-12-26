@@ -7,6 +7,7 @@ import { assetsProtocol, type AssetRowView } from '@omne-harness/assets-protocol
 import { needPoint } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { AssetsPage, createGovernance } from '../src/index.ts'
+import { standingText } from '../src/view/asset-page.tsx'
 import { assetGovernanceKey, assetsUiModule, type AssetGovernance } from '../src/cordis.tsx'
 import { assetRow, serveAssetReads } from './fixtures/asset-reads.ts'
 import { assetPage, assetRows, backToList, enterAsset } from './fixtures/asset-pages.ts'
@@ -468,4 +469,13 @@ it('L-from 一份 plugin 带来的一行写来自哪份 plugin；打开与官方
   expect(within(page).queryByRole('button', { name: /禁用|启用|移除|更多/u })).toBeNull()
   fireEvent.click(within(page).getByRole('button', { name: '去 Plugin「tidy」' }))
   expect(opened).toEqual(['plugin:tidy'])
+})
+
+it('says of a holding out because the deployment brings one of its name that it is not in effect, and why', () => {
+  expect(standingText({ kind: 'filtered', reason: 'blocked', by: 'official' })).toBe(
+    '没有生效：官方也有一个叫这个名字的',
+  )
+  expect(standingText({ kind: 'filtered', reason: 'blocked', by: 'organization' })).toBe(
+    '不在用：被上层挡住（组织层）',
+  )
 })

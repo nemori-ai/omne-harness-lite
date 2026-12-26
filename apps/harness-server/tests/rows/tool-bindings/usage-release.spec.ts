@@ -139,7 +139,7 @@ describe('the Usage tool on the release tree', () => {
         expect(results).not.toContain('PRIVATE-WORDS')
 
         expect(results).toContain(
-          `session: there is no such session; Sessions list gives them; you gave "${missing}".`,
+          `session: there is no such session; with Sessions among your tools, list gives them; you gave "${missing}".`,
         )
       })
       expect(exitCode).toBe(0)

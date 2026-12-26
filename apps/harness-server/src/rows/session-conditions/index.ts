@@ -8,7 +8,6 @@ import {
 import {
   definitionMappingsKey,
   modesAdoptionOf,
-  type DefinitionMappings,
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
 import { sessionKey } from '@omne-harness/session-cordis-contract/cordis'
@@ -19,23 +18,11 @@ import {
 } from '@omne-harness/sql-contract/cordis'
 import { defineRow } from '../../row.ts'
 
-/** The modes of a definition the table does not hold: the defaults a deployment gives what a tenant defines. */
-type OtherModes = DefinitionReading['modesFor']
-
 export function defaultModesOf(
-  mappings: DefinitionMappings,
-  others?: OtherModes,
+  mappings: Pick<DefinitionReading, 'modesFor'>,
 ): SessionConditionsInput['defaultModes'] {
   return input => {
-    const { name } = input.definition
-    const entry = mappings.byName(name) ?? others?.(name)
-    if (entry === undefined)
-      return Promise.resolve(
-        fail({
-          kind: 'unavailable',
-          diagnostic: `no definition mapping entry is named "${input.definition.name}"`,
-        }),
-      )
+    const entry = mappings.modesFor(input.definition.name)
     const current = modesAdoptionOf(entry)
     const same = (Object.keys(current) as (keyof typeof current)[]).every(
       key => current[key] === input.source[key],
@@ -75,9 +62,7 @@ const plugin: Plugin.Object = {
   async apply(ctx: Context) {
     await ctx.plugin(
       createSessionConditionsPlugin<unknown>({
-        defaultModes: defaultModesOf(ctx[definitionMappingsKey], name =>
-          ctx[definitionMappingsKey].modesFor(name),
-        ),
+        defaultModes: defaultModesOf(ctx[definitionMappingsKey]),
       }),
     )
   },

@@ -141,7 +141,13 @@ describe('the HITL location on the release tree (slice 02b)', () => {
         expect(fresh.outcome).toBe('succeeded')
         expect(itemsOf(fresh)).toEqual([])
         const beforeDomain = await readCard(otherHitl, otherTenantText, asked[0]!.card.ref)
-        const created = await other(['create-session', '--definition', 'coding'])
+        const created = await other([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
 
         const card = asked[0]!.card.ref

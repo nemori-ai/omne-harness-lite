@@ -129,7 +129,6 @@ export function consequence(value: unknown): InitializationConsequence | null {
   if (typeof value !== 'object' || !('kind' in value))
     throw new InitializationInvalid('missing consequence kind')
   switch (value.kind) {
-    case 'identity':
     case 'workspace-load': {
       const fields = object(value, ['kind', 'evidence'])
       return { kind: value.kind, evidence: evidence(fields['evidence']) }

@@ -10,7 +10,7 @@ import {
   sessionPrincipalBindingsKey,
   sessionWorkPrincipalsKey,
 } from '@omne-harness/session-cordis-contract/cordis'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { entryObjects as releaseEntryObjects } from '../../../src/entry/index.ts'
 import { sessionWorkIssuerOf } from '../../../src/entry/principals.ts'
 import { createSessionWorkPrincipals } from '../../../src/entry/session-work-principals.ts'

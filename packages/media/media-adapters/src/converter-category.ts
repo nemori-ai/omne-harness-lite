@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/assets'
 import { writeJsonText } from '@omne-harness/json-text'
 import {
+  CONVERTER_KIND_FACT,
   isDefinitionName,
   isEngineName,
   type EngineEgress,
@@ -23,20 +24,21 @@ export const converterCategoryDisplay: CategoryDisplay = Object.freeze({
   title: '转换件',
   summary: '一种媒体交给哪个转换引擎、带什么参数、内容送到哪里。',
   when: '某一种文件要先换成另一种，agent 才读得了的时候，做这一类。',
-  trial: '发布之后把一个这种文件交给 Files：它按你写的引擎与参数转过之后再给 agent。',
+  trial:
+    '发布之后在设置「转换件」里为这种媒体点它的名，再交一个这种文件：它按你写的引擎与参数转过之后再给 agent。',
   creation: '一份数据：转的是哪一种、交给哪个引擎、带什么参数、内容送到哪里。',
   authoring: [
     'A converter is data, not a directory. Publish with data, whole and minimal:',
-    '{"kind":"<the name it is published under>","engine":"<an engine of this deployment>","parameters":{},"egress":{"kind":"in-process"}}',
-    'kind is what it converts, and is the name it is published under: a modality (image, voice, video, file), or a media type written as lower-case words joined by - (a name with no hyphen is refused).',
+    '{"kind":"<what it converts>","engine":"<an engine of this deployment>","parameters":{},"egress":{"kind":"in-process"}}',
+    'kind is what it converts: a modality (image, voice, video, file), or a media type written as lower-case words joined by - (a name with no hyphen is refused). The name it is published under is your own choice and says nothing of the kind.',
     'engine names the engine that does the work. parameters is what that engine reads; an engine that reads nothing takes {}.',
     'egress says where the content goes: {"kind":"in-process"} converts in this process, {"kind":"host"} on the host, {"kind":"remote","destination":"https://..."} sends it to that address.',
-    'Published, hand a file of that kind to Files: it is converted by your engine and parameters before the agent reads it.',
+    'Published, it converts nothing yet: a person names it for its kind in the setting media/converters. From then on a file of that kind is converted by your engine and parameters before the agent reads it.',
   ].join('\n'),
 })
 
 export type ConverterBody = Readonly<{
-  /** A modality, or a media type written as an asset name: the same as the asset's name. */
+  /** A modality, or a media type written as an asset name. */
   kind: string
   engine: string
   parameters: EngineParameters
@@ -46,7 +48,6 @@ export type ConverterBody = Readonly<{
 export type ConverterBodyRejection =
   | 'not-an-object'
   | 'invalid-kind'
-  | 'kind-mismatch'
   | 'invalid-engine'
   | 'invalid-parameters'
   | 'invalid-egress'
@@ -70,13 +71,11 @@ type Fields = ReadonlyMap<string, JsonValue>
 /** Reads a body; the engine named need not be there now. */
 export function parseConverterBody(
   body: JsonValue | undefined,
-  capabilityName?: string,
 ): Outcome<ConverterBody, ConverterBodyRejection> {
   const fields = fieldsOf(body)
   if (fields === undefined) return fail('not-an-object')
   const kind = nameAt(fields, 'kind', isDefinitionName)
   if (kind === undefined) return fail('invalid-kind')
-  if (capabilityName !== undefined && kind !== capabilityName) return fail('kind-mismatch')
   const engine = nameAt(fields, 'engine', isEngineName)
   if (engine === undefined) return fail('invalid-engine')
   const parameters = fields.get('parameters')
@@ -94,7 +93,7 @@ const bodyShape: Shape = {
   says: 'one converter',
   fields: {
     kind: {
-      says: 'what it converts; the name it is published under',
+      says: 'what it converts',
       shape: {
         kind: 'one-of',
         says: 'a modality, or a media type as lower-case words joined by -',
@@ -144,25 +143,36 @@ export function converterBodyContract(): SyncBodyContract {
     schema,
     shape: bodyShape,
     judge,
-    deriveDeclarations(body, context) {
-      typed(body, context?.capabilityName)
+    deriveDeclarations(body) {
+      typed(body)
       return { entries: [] }
     },
-    references(body, context) {
-      typed(body, context?.capabilityName)
+    references(body) {
+      typed(body)
       return []
+    },
+    summarize(body, context) {
+      const { kind, engine } = typed(body)
+      return {
+        title: context?.capabilityName ?? kind,
+        description: '',
+        facts: [
+          { name: CONVERTER_KIND_FACT, text: kind },
+          { name: '引擎', text: engine },
+        ],
+      }
     },
   }
 }
 
 /** The assets judge only a body they read themselves: an object literal is refused. */
-function judge(body: unknown, context?: { capabilityName?: string }): Judgment {
-  const parsed = parseConverterBody(readSnapshot(body), context?.capabilityName)
+function judge(body: unknown): Judgment {
+  const parsed = parseConverterBody(readSnapshot(body))
   return 'ok' in parsed ? { ok: true } : refusal(parsed.failure)
 }
 
-function typed(body: JsonValue, capabilityName: string | undefined): ConverterBody {
-  const parsed = parseConverterBody(body, capabilityName)
+function typed(body: JsonValue): ConverterBody {
+  const parsed = parseConverterBody(body)
   if (!('ok' in parsed)) throw new TypeError(`converter body failed judgment: ${parsed.failure}`)
   return parsed.ok
 }

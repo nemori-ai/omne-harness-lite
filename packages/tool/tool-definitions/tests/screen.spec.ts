@@ -445,7 +445,7 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
         })
       }),
     ).toBe(
-      'capture did not run: the picture of the screen is too wide: at most 256x256 pixels are taken. Sending it again will not help. Instead: make a smaller copy with Shell and open that.',
+      'capture did not run: the picture of the screen is too wide: at most 256x256 pixels are taken. Sending it again will not help. Instead: open a smaller copy; with Shell among your tools, make one there.',
     )
     expect(
       await refused(w => {
@@ -459,7 +459,7 @@ describe('Screen capture refuses, stores nothing, and answers one line', () => {
         }
       }),
     ).toBe(
-      'capture did not run: the picture of the screen is not a picture, whatever its name says. Sending it again will not help. Instead: Files read shows a text.',
+      'capture did not run: the picture of the screen is not a picture, whatever its name says. Sending it again will not help. Instead: read shows a text.',
     )
   })
 })

@@ -772,7 +772,8 @@
       "row": "schedule-access",
       "names": [
         "principalIssuer",
-        "tenantStanding"
+        "tenantStanding",
+        "definitionMappings"
       ]
     },
     {

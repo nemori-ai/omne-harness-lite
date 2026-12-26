@@ -221,11 +221,11 @@ export async function runR9Flow(): Promise<FlowRecord> {
     checks.push(
       check(
         1,
-        'the real tree is accepting with 152 real and 1 s0-double row',
+        'the real tree is accepting with 153 real and 1 s0-double row',
         first?.startup?.['accepting'] === true &&
           first.startup['outcome'] === 'ready' &&
           JSON.stringify(first.implementations) ===
-            JSON.stringify({ real: 152, 'contract-double': 0, 's0-double': 1 }) &&
+            JSON.stringify({ real: 153, 'contract-double': 0, 's0-double': 1 }) &&
           first.pending.length === 0,
         `startup ${shortJson(first?.startup)}, impl ${shortJson(first?.implementations)}, not ACTIVE: ${(first?.pending ?? []).join(', ')}`,
       ),
@@ -258,7 +258,9 @@ export async function runR9Flow(): Promise<FlowRecord> {
     const created = await cli('alice creates a session', 'alice', [
       'create-session',
       '--definition',
-      'assistant',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
     ])
     const session = created.status === 0 ? String(bodyOf(created)['session']) : ''
     const sent = await cli('alice sends an input', 'alice', [
@@ -446,14 +448,26 @@ export async function runR9Flow(): Promise<FlowRecord> {
     const oldProofUse = await cli(
       'the proof from before the restart creates a session',
       'alice',
-      ['create-session', '--definition', 'assistant'],
+      [
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+      ],
       undefined,
       oldHome,
     )
     const tamperedUse = await cli(
       'a proof with one changed character is not recognized',
       'alice',
-      ['create-session', '--definition', 'assistant'],
+      [
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+      ],
       undefined,
       tampered,
     )

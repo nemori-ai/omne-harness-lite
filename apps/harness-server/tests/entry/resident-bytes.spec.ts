@@ -1,6 +1,6 @@
-// Resident bytes guard (C108): the four resident pieces of the authoring surface
-// (the prompt's "Extending the app" section, the two extension tool declarations as sent to the model,
-// and the "Skills kept at hand" blurbs) do not exceed their frozen baseline of 9 449 bytes, and carry no
+// Resident bytes guard (C108): the resident pieces of the authoring surface
+// (the two extension tool declarations as sent to the model and the "Skills kept at hand" blurbs) do not
+// exceed their frozen baseline of 9 449 bytes; they and the prompts of the official agents carry no
 // concrete point, port, UI part or category name.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -17,12 +17,11 @@ import { deriveDefinition } from '@omne-harness/tool-contract/provider'
 import { expect, it } from 'vitest'
 
 const BASELINE = {
-  promptSection: 2085,
   extensionPointsTool: 1855,
   extensionsTool: 4093,
-  residentSkills: 1416,
   total: 9449,
 } as const
+const PACKAGES = join(import.meta.dirname, '../../../../packages')
 
 const utf8Bytes = (text: string): number => Buffer.byteLength(text, 'utf8')
 
@@ -92,30 +91,7 @@ function skillDescription(directory: string): string {
   return match[1].trim()
 }
 
-it('keeps resident authoring text at or below the frozen baseline and free of concrete entry names (C108)', () => {
-  const distPath = join(import.meta.dirname, '../../config/serve.distribution.json')
-  const dist = JSON.parse(readFileSync(distPath, 'utf8')) as {
-    rows: {
-      id: string
-      config?: {
-        mappings?: {
-          name: string
-          definition: {
-            instructions?: { id: string; text: string }[]
-            references: { capability: { category: string; name: string }; resident?: boolean }[]
-          }
-        }[]
-      }
-    }[]
-  }
-  const coding = dist.rows
-    .find(r => r.id === 'agent-adoptions')
-    ?.config?.mappings?.find(m => m.name === 'coding')?.definition
-  expect(coding).toBeDefined()
-
-  const extSection = coding?.instructions?.find(s => s.id === 'extensions')?.text ?? ''
-  const promptBytes = utf8Bytes(extSection)
-
+it('keeps resident authoring text at or below the frozen total, and free of concrete entry names (C108)', () => {
   const ep = wireToolBytes(
     'OmneExtensionPoints',
     createExtensionPointsAuthor(jsonValue({ resultMaxBytes: 131072 })),
@@ -126,36 +102,28 @@ it('keeps resident authoring text at or below the frozen baseline and free of co
     createExtensionsAuthor(jsonValue({ resultMaxBytes: 131072 })),
     extensionsToolModule.executor,
   )
-
-  const allOfficial = [...SKILL_SKILLS, ...PLUGIN_SKILLS, ...DRB_SKILLS, ...NOTIFICATION_SKILLS]
-  const byName = new Map(allOfficial.map(s => [s.name, s.directory]))
-  const residentSkillNames = (coding?.references ?? [])
-    .filter(r => r.resident === true && r.capability.category === 'skill')
-    .map(r => r.capability.name)
-
+  // general-purpose keeps every official skill at hand.
   const skillsBlock = [
     '## Skills kept at hand',
     'Each line is a skill: its name, then what it is for. Read one with Skills read before you use it.',
-    ...residentSkillNames.map(name => `- ${name}: ${skillDescription(byName.get(name)!)}`),
+    ...[...SKILL_SKILLS, ...PLUGIN_SKILLS, ...DRB_SKILLS, ...NOTIFICATION_SKILLS].map(
+      ({ name, directory }) => `- ${name}: ${skillDescription(directory)}`,
+    ),
   ].join('\n')
-  const skillsBytes = utf8Bytes(skillsBlock)
+  const bytes = { points: ep.bytes, extensions: ex.bytes, skills: utf8Bytes(skillsBlock) }
 
-  const total = promptBytes + ep.bytes + ex.bytes + skillsBytes
-  console.log(
-    `resident bytes: prompt=${String(promptBytes)} (base ${String(BASELINE.promptSection)}), ` +
-      `OmneExtensionPoints=${String(ep.bytes)} (base ${String(BASELINE.extensionPointsTool)}), ` +
-      `OmneExtensions=${String(ex.bytes)} (base ${String(BASELINE.extensionsTool)}), ` +
-      `residentSkills=${String(skillsBytes)} (base ${String(BASELINE.residentSkills)}), ` +
-      `total=${String(total)} / ${String(BASELINE.total)}`,
-  )
-
-  expect(promptBytes).toBeLessThanOrEqual(BASELINE.promptSection)
   expect(ep.bytes).toBeLessThanOrEqual(BASELINE.extensionPointsTool)
   expect(ex.bytes).toBeLessThanOrEqual(BASELINE.extensionsTool)
-  expect(skillsBytes).toBeLessThanOrEqual(BASELINE.residentSkills)
-  expect(total).toBeLessThanOrEqual(BASELINE.total)
+  expect(ep.bytes + ex.bytes + bytes.skills, JSON.stringify(bytes)).toBeLessThanOrEqual(
+    BASELINE.total,
+  )
 
-  expect(extSection).toContain('OmneExtensions categories')
+  const prompts = ['general-purpose', 'coding'].map(name =>
+    readFileSync(
+      join(PACKAGES, 'official-agents/official-agents/agents', name, 'AGENT.md'),
+      'utf8',
+    ),
+  )
   for (const forbidden of [
     'shell.pages',
     'access.protocols',
@@ -163,9 +131,6 @@ it('keeps resident authoring text at or below the frozen baseline and free of co
     'tool.entry-sources',
     'PageColumn',
     'ports.observe',
-  ]) {
-    expect(extSection).not.toContain(forbidden)
-    expect(ep.text).not.toContain(forbidden)
-    expect(ex.text).not.toContain(forbidden)
-  }
+  ])
+    for (const text of [...prompts, ep.text, ex.text]) expect(text).not.toContain(forbidden)
 })

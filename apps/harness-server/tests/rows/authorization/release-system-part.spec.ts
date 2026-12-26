@@ -21,7 +21,7 @@ describe('a part of another domain works in a tenant on the release tree (ID-56)
           extraHistoryKinds: ['message.system_reminder'],
         },
         async tree => {
-          const part = systemPart(tree)
+          const part = await systemPart(tree)
           const session = sessionNamed('part')
           const first = partInput('first', 'Read the notes and say what you found.')
           const created = await part.create(session, {

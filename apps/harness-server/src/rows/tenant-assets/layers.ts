@@ -93,7 +93,7 @@ export async function packageJudged(
   return 'ok' in body ? { body: body.ok, digest: packageDigest(listed.ok.entries) } : undefined
 }
 
-function officialAt(official: OfficialAssets, asset: string, version: string) {
+export function officialAt(official: OfficialAssets, asset: string, version: string) {
   try {
     const all = official()
     if (all === 'unavailable') return undefined

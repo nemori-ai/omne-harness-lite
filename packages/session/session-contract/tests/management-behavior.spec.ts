@@ -575,9 +575,21 @@ describe('management and derived history behavior', () => {
   })
 })
 
-it('failed initialization blocks start and freeze until the same required item becomes ready', async () => {
+it('failed initialization blocks start and freeze until the same item becomes ready', async () => {
   const s = scene()
-  const initial = creation({ requiredIdentities: [{ capability: 'login', name: 'account' }] })
+  const initial = creation({
+    initialization: {
+      sources: [
+        {
+          kind: 'execution-adoption',
+          owner: 'login',
+          item: 'account',
+          protocol: adoption('login'),
+        },
+      ],
+      results: [],
+    },
+  })
   await s.create(initial)
   succeeded(
     await s.commit({

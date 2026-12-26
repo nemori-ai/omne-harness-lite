@@ -276,7 +276,7 @@ describe('show a point: both trees in one form', () => {
       name: 'reports.sections',
     })
     expect(text).toContain(
-      'plugins: open. A member gives a directory.\na member, to copy:\n  {"point":"reports.sections","key":"<name>","directory":"<name>"}\n  <name> is the name it is published under. What one report holds: OmneExtensions help with name publish and category report.\n',
+      'plugins: open. A member gives a directory.\na member, to copy:\n  {"point":"reports.sections","key":"<name>","directory":"<name>"}\n  <name> is the name it is published under. What one report holds, with OmneExtensions among your tools: help with name publish and category report.\n',
     )
     expect(text).not.toContain('held/sales')
     expect(text).not.toContain('plugin.json:')
@@ -749,7 +749,7 @@ describe('find', () => {
         'files (2): c.js, plugin.json',
         'points: session.tool-call, skill.skills',
         'needs: storage',
-        'to copy into your workspace: OmneExtensions export with category "plugin", name "notes-demo", dir "notes-demo"',
+        'to copy into your workspace, with OmneExtensions among your tools: export with category "plugin", name "notes-demo", dir "notes-demo"',
         'tree rev 7c1f.0',
       ].join('\n'),
     )
@@ -759,12 +759,14 @@ describe('find', () => {
         'alpha-demo   plugin exemplar   Alpha demo',
         'Minimal exemplar with no members.',
         'files (1): plugin.json',
-        'to copy into your workspace: OmneExtensions export with category "plugin", name "alpha-demo", dir "alpha-demo"',
+        'to copy into your workspace, with OmneExtensions among your tools: export with category "plugin", name "alpha-demo", dir "alpha-demo"',
         'tree rev 7c1f.0',
       ].join('\n'),
     )
     expect(await s.failure('show', { name: 'broken-demo' })).toContain('to correct. name: ')
-    expect(await s.text('show', { name: 'exemplar:notes-demo' })).toContain('OmneExtensions export')
+    expect(await s.text('show', { name: 'exemplar:notes-demo' })).toContain(
+      'with OmneExtensions among your tools: export with category "plugin", name "notes-demo"',
+    )
     const skillsShown = await s.text('show', { name: 'skill.skills' })
     expect(skillsShown).toContain('exemplars using this point')
     expect(skillsShown).toContain('  notes-demo — Stores notes and draws a card.')

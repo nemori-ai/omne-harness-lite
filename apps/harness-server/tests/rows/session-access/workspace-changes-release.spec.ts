@@ -49,7 +49,14 @@ it(
       const shop = await registeredProject(tree, base, 'shop')
       const docs = await registeredProject(tree, base, 'docs')
       const drb = await drbOfWorkspaces(tree, [shop, docs])
-      const created = await cliOk(tree, ['create-session', '--definition', 'coding', ...shop.at])
+      const created = await cliOk(tree, [
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+        ...shop.at,
+      ])
       const session = String(created.body['session'])
       const step = planner(tree)
       const select = async (...target: readonly string[]) =>

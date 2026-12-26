@@ -175,7 +175,7 @@ export async function systemHolderSlot(lab: LabDaemon): Promise<number> {
 export async function createSessionOnSlot(world: Placed, slot?: number): Promise<string> {
   const created = await world.clients(slot).session['create-session']({
     createCallId: randomUUID(),
-    definition: 'coding',
+    definition: 'general-purpose',
     purpose: '',
   } as never)
   if (created.outcome !== 'succeeded')
@@ -231,7 +231,7 @@ export async function placeSlotsFast(
   const createAt = async (slot: number): Promise<string> => {
     const res = await clients(slot).session['create-session']({
       createCallId: randomUUID(),
-      definition: 'coding',
+      definition: 'general-purpose',
       purpose: '',
     } as never)
     if (res.outcome !== 'succeeded')

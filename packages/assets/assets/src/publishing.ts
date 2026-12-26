@@ -114,7 +114,7 @@ export function publishRefusal(
   if (standing.kind === 'unavailable') return UNAVAILABLE
   return {
     kind: 'invalid',
-    reason: `irreplaceable-official: ${capability.category} ${capability.name} is held on the ${standing.layer} layer and cannot be replaced; nothing was published`,
+    reason: `irreplaceable-official: ${capability.category} ${capability.name} is held on the ${standing.layer} layer and cannot be replaced; nothing was published; publish it under another name`,
   }
 }
 
@@ -190,10 +190,10 @@ export function createTenantPublishing<P>(ports: {
     if ('unusable' in listing) return UNAVAILABLE
     const refused = creationRefusal(listing.creation, request.content.kind)
     if (refused !== undefined) return { kind: 'invalid', reason: refused }
-    const unfit = dataMisfit(ports.categories, request.capability, request.tenant, content)
-    if (unfit !== undefined) return { kind: 'invalid', reason: unfit }
     const shadowed = publishRefusal(await standingOf(request), request.capability)
     if (shadowed !== undefined) return shadowed
+    const unfit = dataMisfit(ports.categories, request.capability, request.tenant, content)
+    if (unfit !== undefined) return { kind: 'invalid', reason: unfit }
     const local = await publisher(request.tenant)
     if (local === undefined) return UNAVAILABLE
     return { content, local }

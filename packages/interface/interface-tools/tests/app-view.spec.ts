@@ -176,7 +176,7 @@ describe('AppView look', () => {
   it.each<[Looked, string]>([
     [
       { kind: 'cannot', reason: 'no-page' },
-      'did not run: one thing to correct. page: no page has this id; OmneExtensionPoints show shell.pages lists them; you gave "nowhere".',
+      'did not run: one thing to correct. page: no page has this id; with OmneExtensionPoints among your tools, show shell.pages lists them; you gave "nowhere".',
     ],
     [
       { kind: 'cannot', reason: 'no-skin' },

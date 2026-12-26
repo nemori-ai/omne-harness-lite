@@ -76,7 +76,7 @@ describe('the input sources of a call on the release tree (C401, C402, AG-67)', 
           const tick = ticker(contents, EVERY_MS, CARRY)
           await putSource(tree, tick.source)
           const tenant = savedTenant(tree.home)
-          const session = await createSession(tree, 'coding')
+          const session = await createSession(tree, 'general-purpose')
           const login = await loginText(tree)
           const legs = legsOf(tree)
           expect(await legs.sources({ tenant, session })).toEqual({

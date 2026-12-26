@@ -6,6 +6,7 @@ import { createToolsRecovery, settled, toolsCall } from '../../support/tools-flo
 import { savedTenant } from '../../r9/support.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest, toolResults } from '../../support/release-tree.ts'
+import { testAgents } from '../../support/test-agents.ts'
 import {
   answerCard,
   endedRuns,
@@ -30,6 +31,8 @@ it.each(['Web', 'Tools', 'Code'] as const)(
   '%s binds a human release to the displayed search address even if the tenant edits it before answering',
   { timeout: 300_000 },
   async tool => {
+    // Web is carried by Tools for an agent that does not keep it resident.
+    const agent = tool === 'Tools' ? 'looks-for-web' : undefined
     const first = await startExaStub()
     const second = await startExaStub(() => ({
       status: 200,
@@ -69,7 +72,13 @@ it.each(['Web', 'Tools', 'Code'] as const)(
         {
           script,
           permission: 'auto_permission',
-          ...(tool === 'Tools' ? { nonresident: ['Web'] } : {}),
+          addedRows: [
+            testAgents({
+              'looks-for-web': {
+                references: [{ category: 'tool', name: 'Tools', resident: true }],
+              },
+            }),
+          ],
         },
         async tree => {
           await settledSession(tree, 'open the workspace')
@@ -108,7 +117,7 @@ it.each(['Web', 'Tools', 'Code'] as const)(
             'ask',
             'ask-for-search',
           )
-          const session = await tree.startSession('probe-before')
+          const session = await tree.startSession('probe-before', agent)
           const seen = await pendingCard(tree, session, 'search on original address')
           expect(JSON.stringify(seen.question)).toContain(first.url)
           await set('SearXNG', 'target', second.url)
@@ -117,7 +126,7 @@ it.each(['Web', 'Tools', 'Code'] as const)(
           expect(stopped.length).toBeGreaterThan(0)
           expect([first.requests().length, second.requests().length]).toEqual([0, 0])
 
-          const next = await tree.startSession('probe-after')
+          const next = await tree.startSession('probe-after', agent)
           const changed = await pendingCard(tree, next, 'search on edited address')
           expect(JSON.stringify(changed.question)).toContain(second.url)
           await answerCard(tree, changed, ['--option', 'allow-once'], 'answer-for-second')

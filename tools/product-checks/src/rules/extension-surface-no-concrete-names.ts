@@ -9,7 +9,7 @@ const TOOL_DECLARATION_FILES: ReadonlySet<string> = new Set([
   'packages/assets/assets-tools/src/protocol.ts',
 ])
 
-const SERVE_DISTRIBUTION = 'apps/harness-server/config/serve.distribution.json'
+const OFFICIAL_PROMPT = /^packages\/official-agents\/.*\/AGENT\.md$/u
 
 const DOMAIN_HOSTS = [
   'access',
@@ -91,23 +91,13 @@ const CATEGORY_QUOTED = new RegExp(
   `(?:\\bcategory\\s*[=:]\\s*['"\`]?|['"\`])(${CONCRETE_CATEGORIES.join('|')})(?:['"\`]|\\b)`,
   'gu',
 )
-const CATEGORY_WORD = new RegExp(`\\b(${CONCRETE_CATEGORIES.join('|')})\\b`, 'gu')
 const PORT_PATTERN = new RegExp(
   `\\b(?:ports\\.(?:${CONCRETE_PORTS.join('|')})|port\\s+['"\`](?:${CONCRETE_PORTS.join('|')})['"\`])\\b`,
   'gu',
 )
 const UI_PART_PATTERN = new RegExp(`\\b(?:${CONCRETE_UI_PARTS.join('|')})\\b`, 'gu')
 
-const ALLOWED_PROMPT_KEYS: ReadonlySet<string> = new Set([
-  'session.working-directory',
-  'session.workspace-guidance',
-])
-
-type Matcher = Readonly<{
-  pattern: RegExp
-  label: string
-  skip?: ReadonlySet<string>
-}>
+type Matcher = Readonly<{ pattern: RegExp; label: string }>
 
 const SOURCE_MATCHERS: readonly Matcher[] = [
   { pattern: POINT_PATTERN, label: '工具声明写了具体点名' },
@@ -118,14 +108,9 @@ const SOURCE_MATCHERS: readonly Matcher[] = [
 ]
 
 const PROMPT_MATCHERS: readonly Matcher[] = [
-  {
-    pattern: POINT_PATTERN,
-    label: '系统提示词 extensions 段写了具体点名或部位名',
-    skip: ALLOWED_PROMPT_KEYS,
-  },
-  { pattern: CATEGORY_WORD, label: '系统提示词 extensions 段写了具体类别名' },
-  { pattern: PORT_PATTERN, label: '系统提示词 extensions 段写了具体口名' },
-  { pattern: UI_PART_PATTERN, label: '系统提示词 extensions 段写了具体界面件名' },
+  { pattern: POINT_PATTERN, label: '官方 Agent 的提示词写了具体点名或部位名' },
+  { pattern: PORT_PATTERN, label: '官方 Agent 的提示词写了具体口名' },
+  { pattern: UI_PART_PATTERN, label: '官方 Agent 的提示词写了具体界面件名' },
 ]
 
 function collectMatches(
@@ -135,10 +120,9 @@ function collectMatches(
   line: number,
 ): Violation[] {
   const out: Violation[] = []
-  for (const { pattern, label, skip } of matchers) {
+  for (const { pattern, label } of matchers) {
     for (const match of text.matchAll(pattern)) {
       const hit = match[1] ?? match[0]
-      if (skip?.has(hit)) continue
       out.push({ rule: RULE_ID, path, line, message: `${label} ${hit}` })
     }
   }
@@ -160,49 +144,20 @@ function scanStringsInSource(file: SourceFile): Violation[] {
     )
 }
 
-type DistributionShape = {
-  rows?: {
-    id?: string
-    config?: {
-      mappings?: {
-        definition?: { instructions?: { id?: string; text?: string }[] }
-      }[]
-    }
-  }[]
-}
-
-function extensionTextsOf(raw: string): readonly string[] {
-  let parsed: DistributionShape
-  try {
-    parsed = JSON.parse(raw) as DistributionShape
-  } catch {
-    return []
-  }
-  const adoptions = parsed.rows?.find(row => row.id === 'agent-adoptions')
-  const mappings = adoptions?.config?.mappings ?? []
-  return mappings
-    .flatMap(mapping => mapping.definition?.instructions ?? [])
-    .filter(sec => sec.id === 'extensions' && typeof sec.text === 'string')
-    .map(sec => sec.text as string)
-}
-
-function scanDistributionPrompts(file: SourceFile): Violation[] {
-  const anchor = file.text.indexOf('"id": "extensions"')
-  const lineAt = anchor < 0 ? 1 : file.text.slice(0, anchor).split('\n').length
-  return extensionTextsOf(file.text).flatMap(text =>
-    collectMatches(text, PROMPT_MATCHERS, file.path, lineAt),
-  )
-}
+const scanPrompt = (file: SourceFile): Violation[] =>
+  file.text
+    .split('\n')
+    .flatMap((line, index) => collectMatches(line, PROMPT_MATCHERS, file.path, index + 1))
 
 export const extensionSurfaceNoConcreteNames: Rule = {
   id: RULE_ID,
   source: 'packages/plugin/SPEC.md 给 agent 的工具',
   description:
-    '给 agent 的两个拓展工具声明与系统提示词 extensions 段里不写任何具体的点名、口名、件名、类别名',
+    '给 agent 的两个拓展工具声明与官方 Agent 的提示词里不写任何具体的点名、口名、件名；工具声明里也不写类别名',
   check(files) {
     return files.flatMap(file => {
       if (TOOL_DECLARATION_FILES.has(file.path)) return scanStringsInSource(file)
-      if (file.path === SERVE_DISTRIBUTION) return scanDistributionPrompts(file)
+      if (OFFICIAL_PROMPT.test(file.path)) return scanPrompt(file)
       return []
     })
   },

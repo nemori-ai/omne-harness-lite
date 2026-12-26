@@ -152,7 +152,7 @@ const cases: readonly Case[] = [
     'find',
     { path: 'l', pattern: 'x' },
     answering('search', 'unsupported', seeing(linkAt('/w/l'))),
-    `"l" (/w/l) is a symbolic link or a special file, which Files does not follow. ${NO_HELP} Instead: use the path the link leads to; Shell can show it.`,
+    `"l" (/w/l) is a symbolic link or a special file, which Files does not follow. ${NO_HELP} Instead: use the path the link leads to; with Shell among your tools, it can show that path.`,
   ],
   [
     'write',

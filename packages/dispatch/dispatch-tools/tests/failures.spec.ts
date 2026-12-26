@@ -274,7 +274,7 @@ describe('what the model reads when the domain does not answer', () => {
     ['dispatch', 'whether the work was dispatched is not known. Look with Agents list before'],
     [
       'message',
-      'whether the message was sent is not known. Look with Sessions read of that session before',
+      'whether the message was sent is not known. Look with a read of that session, with Sessions among your tools, before',
     ],
   ] as const)(
     '%s: another call would be another piece of work, so look first',

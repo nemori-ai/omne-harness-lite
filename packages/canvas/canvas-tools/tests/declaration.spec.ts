@@ -106,7 +106,7 @@ describe('the Canvas declaration', () => {
       }
       throw new Error(`no params after ${lead}`)
     }
-    const publish = paramsAfter('OmneExtensions publish with params ')
+    const publish = paramsAfter('publish the directory: publish with params ')
     expect(Object.keys(publish as object).sort()).toEqual([
       'brings',
       'category',

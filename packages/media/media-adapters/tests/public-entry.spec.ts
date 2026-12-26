@@ -6,9 +6,12 @@ it('the root entry exports the processor, its name, the media source of Model an
   const root = rootEntry as Record<string, unknown>
   expect(Object.keys(root).sort()).toEqual([
     'CONVERTER_CATEGORY',
+    'CONVERTER_CHOICES_ITEM',
     'REFERENCES_PROCESSOR',
     'converterBodyContract',
     'converterCategoryDisplay',
+    'converterChoicesIn',
+    'converterSettings',
     'createConverterDefinitions',
     'createLoopMedia',
     'createModelMediaSource',

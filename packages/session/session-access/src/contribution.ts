@@ -66,6 +66,7 @@ export type SessionContributionInput = Readonly<{
   faces: () => SessionAccessFaces | undefined
   observation: () => SessionObservation<Principal> | undefined
   definitions: () => DefinitionResolver | undefined
+  defaultDefinition: () => string | undefined
   listing: () => SessionListing | undefined
   searching: () => HistorySearch<Principal> | undefined
   causes: () => RunFailureCauses | undefined
@@ -220,9 +221,20 @@ export function createSessionContribution(
     loopSelections: input.loopSelections,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }
-  const tenant = { principalFor, listing: input.listing, searching: input.searching, settings }
+  const tenant = {
+    principalFor,
+    listing: input.listing,
+    searching: input.searching,
+    settings,
+    defaultDefinition: input.defaultDefinition,
+  }
 
-  const creating = { ...held, faces: input.faces, definitions: input.definitions, settings }
+  const creating = {
+    ...held,
+    faces: input.faces,
+    definitions: input.definitions,
+    defaultDefinition: input.defaultDefinition,
+  }
 
   return {
     operations: {

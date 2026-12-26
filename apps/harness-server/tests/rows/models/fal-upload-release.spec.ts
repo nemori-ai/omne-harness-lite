@@ -96,7 +96,13 @@ describe('editing a video through the fal store on the release tree (C3, C7, C8)
           await turnOnFor(tree, tenantOf(savedTenant(tree.home)), 'fal', EDITOR)
           const own = mediaClientOf(tree.port, tree.home)
           const clip = await uploaded(own.client, own.tenant, 'edit-clip', CLIP, 'video/mp4')
-          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          const created = await tree.cli([
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           expect(created.status, created.stderr).toBe(0)
           const session = String(
             (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

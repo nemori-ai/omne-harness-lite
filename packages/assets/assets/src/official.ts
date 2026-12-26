@@ -30,6 +30,10 @@ export function readOfficial(official: OfficialAssets): readonly OfficialAsset[]
 export const sameCapability = (left: CapabilityId, right: CapabilityId): boolean =>
   left.category === right.category && left.name === right.name
 
+/** What an asset of the official layer is called: one for each name of a category. */
+export const officialAssetRef = (category: string, name: string): string =>
+  `official/${category}/${name}`
+
 const contextOf = (asset: OfficialAsset) => ({
   capabilityName: asset.capability.name,
   definition: asset.version,

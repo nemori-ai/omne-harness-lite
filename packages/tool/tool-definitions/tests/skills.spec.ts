@@ -166,7 +166,7 @@ describe('Skills author: declaration and help', () => {
       inputModalities: ['text'],
       outputModalities: ['text'],
     })
-    expect(test.implementation.facts.description).toContain('Shell')
+    expect(test.implementation.facts.description).toContain('it runs none of their scripts')
     expect(test.implementation.facts.description).not.toContain('{"command"')
   })
 
@@ -432,7 +432,7 @@ describe('Skills author: read, list and read_file', () => {
     const test = fixture()
     const skills = access({ readFile: { failure: { kind: 'not-text' } } })
     expect(await test.run('read_file', { skill: 'weekly-report', path: 'logo.png' }, skills)).toBe(
-      'read_file did not run: "logo.png" is not text. Sending it again will not help. Instead: run or copy it with Shell, from the directory that Skills read of "weekly-report" shows.',
+      'read_file did not run: "logo.png" is not text. Sending it again will not help. Instead: with Shell among your tools, run or copy it from the directory that read of "weekly-report" shows.',
     )
   })
 
@@ -611,7 +611,7 @@ describe('Skills author: failures', () => {
     ],
     [
       { kind: 'not-text' },
-      'read_file did not run: "p" is not text. Sending it again will not help. Instead: run or copy it with Shell, from the directory that Skills read of "s" shows.',
+      'read_file did not run: "p" is not text. Sending it again will not help. Instead: with Shell among your tools, run or copy it from the directory that read of "s" shows.',
     ],
     [
       { kind: 'changed' },

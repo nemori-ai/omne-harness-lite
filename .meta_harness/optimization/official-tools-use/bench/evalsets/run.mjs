@@ -6,7 +6,6 @@
 //
 // 真实模型经 OpenRouter，密钥由仓库的旅程库从 ~/.omne-e2e-key 经文件描述符交给 setup，不读进本进程。
 // 每次模型请求经捕获器原样记进 <out>/exchanges.jsonl（apps/harness-server/tests/live-matrix/capture.mjs）。
-import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import {
   existsSync,
@@ -20,6 +19,7 @@ import {
 import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
+import { publishGeneral } from '../agent/general.mjs'
 
 const here = dirname(new URL(import.meta.url).pathname)
 const TREE = process.env.L_TREE ?? resolve(here, '../../../../..')
@@ -73,31 +73,6 @@ const json = text => {
   }
 }
 
-// 课题定义：一条照 coding 抄的 mapping，换上 general 的定义与独立的 candidate。
-function mappingFor(coding, definition, name, residentMcp) {
-  const refs = [
-    ...definition.references,
-    ...residentMcp.map(endpoint => ({
-      capability: { category: 'mcp', name: endpoint },
-      resident: true,
-    })),
-  ]
-  const body = { ...definition, name, references: refs }
-  const digest = createHash('sha256').update(JSON.stringify(body)).digest('hex')
-  return {
-    ...coding,
-    name,
-    candidate: {
-      owner: 'official-tools-use-bench',
-      name,
-      revision: '1',
-      digest: `sha256:${digest}`,
-    },
-    initialModelSelection: { ...coding.initialModelSelection, name: opt.model },
-    definition: body,
-  }
-}
-
 async function up(residentMcp) {
   d.install()
   if (d.read('port') === '') writeFileSync(d.file('port'), String(await freePort()))
@@ -116,42 +91,7 @@ async function up(residentMcp) {
   writeFileSync(d.file('setup.log'), `${setup.stdout}${setup.stderr}`)
   if (setup.status !== 0) throw new Error('setup failed: see setup.log')
 
-  const distribution = JSON.parse(
-    readFileSync(join(TREE, 'apps/harness-server/config/serve.distribution.json'), 'utf8'),
-  )
-  const { localServeInputs } = await import(
-    join(TREE, 'apps/harness-server/dist/local/serve-local.js')
-  )
-  const local = localServeInputs({
-    platform: process.platform,
-    env: d.env(),
-    home: join(d.dir, 'os-home'),
-    needOperator: true,
-    needStateRoot: false,
-    distribution,
-    shutdownDeadlineMs: 10_000,
-  })
-  if (local.kind !== 'ready' || local.operator === undefined)
-    throw new Error(`local operator layer: ${local.kind}`)
-  const adoptions = distribution.rows.find(row => row.id === 'agent-adoptions')
-  const coding = adoptions.config.mappings.find(each => each.name === 'coding')
-  const general = JSON.parse(
-    readFileSync(join(TOPIC, 'bench/agent/general.json'), 'utf8'),
-  ).definition
-  const config = {
-    ...adoptions.config,
-    mappings: [
-      ...adoptions.config.mappings,
-      mappingFor(coding, general, 'general', []),
-      mappingFor(coding, general, 'general-crowded', residentMcp),
-    ],
-  }
-  if (local.operator.ops.some(op => op.id === 'agent-adoptions'))
-    throw new Error('local layer already replaces agent-adoptions')
-  const layer = { ops: [...local.operator.ops, { kind: 'replace', id: 'agent-adoptions', config }] }
-  writeFileSync(d.file('operator.json'), `${JSON.stringify(layer, null, 2)}\n`)
-
-  const started = await d.serve({ args: ['--operator', d.file('operator.json')] })
+  const started = await d.serve()
   if (!started.accepting)
     throw new Error(`serve did not accept: ${JSON.stringify(started)}; see ${d.file('serve.err')}`)
   writeFileSync(
@@ -167,6 +107,8 @@ async function up(residentMcp) {
     )
     if (done.status !== 0) throw new Error(`${verb} failed: ${done.stderr}`)
   }
+  publishGeneral(d, { name: 'general', model: opt.model })
+  publishGeneral(d, { name: 'general-crowded', model: opt.model, residentMcp })
 }
 
 // 第三方工具：一个进程按路径服务全部接入点，逐个登记成租户的 MCP 资产。

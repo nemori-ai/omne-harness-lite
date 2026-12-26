@@ -15,12 +15,10 @@ import { testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { testingSourceEntry } from '@omne-harness/tool-contract/testing'
 import { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
 import { plannedResidents } from '../../../src/rows/adoption-sources/residents.ts'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
-import { tableMappings } from '../../../src/rows/agent-adoptions/held-definitions.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import { provideResidentEndpoints } from '../../../src/rows/mcp/resident-endpoints.ts'
 import { got } from '../../entry/support.ts'
-import { access, createCommand, entryConfig, factsOf, mappingConfig } from '../adoptions/support.ts'
+import { brought, readingOf, type Brought } from '../adoptions/definitions.ts'
+import { access, createCommand, deployed, factsOf } from '../adoptions/support.ts'
 import { releaseFixture } from '../tool-host/support.ts'
 
 type Plain = Record<string, unknown>
@@ -55,16 +53,11 @@ function endpointEntry(name: string) {
 const DOCS = endpointEntry('docs')
 
 const withEndpoints = (...names: string[]) =>
-  mappingConfig(
-    entryConfig('alpha', {
-      definition: {
-        category: 'AgentDefinition',
-        type: 'master',
-        summary: 'Looks things up.',
-        name: 'alpha',
-        references: names.map(name => ({ capability: { category: 'mcp', name }, resident: true })),
-        attributes: [],
-      },
+  deployed(
+    brought('alpha', {
+      summary: 'Looks things up.',
+      references: names.map(name => ({ capability: { category: 'mcp', name }, resident: true })),
+      attributes: [],
     }),
   )
 
@@ -76,7 +69,7 @@ afterEach(async () => {
 type Asked = { access: Access<unknown>; name: string }
 
 async function sourceWith(
-  config: Plain,
+  config: readonly Brought[],
   answer: ((name: string, asker: Access<unknown>) => NamedEntry) | null,
 ) {
   const fixture = await releaseFixture()
@@ -94,13 +87,13 @@ async function sourceWith(
     await fork
     disposers.push(() => fork.dispose())
   }
-  const table = await buildTable(agentAdoptionsConfig.parse(config))
+  const mappings = readingOf(config)
   const reported: string[] = []
   let source: AdoptionSourcesImpl | undefined
   await fixture.root.plugin({
     name: 'adoption-source-probe',
     apply(ctx: Context) {
-      source = new AdoptionSourcesImpl(ctx, tableMappings(table), reason => {
+      source = new AdoptionSourcesImpl(ctx, mappings, reason => {
         reported.push(reason)
       })
     },

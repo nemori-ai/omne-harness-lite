@@ -19,8 +19,9 @@ import {
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { digestOf, mediaClientOf, noisePng } from '../media-access/support.ts'
-import { picture, send, treeOf, uploaded, words } from '../media-intake/support.ts'
+import { picture, send, uploaded, words } from '../media-intake/support.ts'
 import { answersOf, turnOnFor } from './support.ts'
+import { ownConverters } from '../media-converters/named.ts'
 
 const HEARS = 'openai/gpt-6.3-astra'
 const AVATAR = 'heygen/heygen-avatar-6-turbo'
@@ -59,19 +60,7 @@ async function transcribedHere(tree: ReleaseTree) {
   engines.register(
     createScriptedEngine(said, { name: 'voice.fixture', accepts: ['audio/*'] }).engine,
   )
-  const made = await tree.clients.assets['create-asset']({
-    tenant: tenantOf(savedTenant(tree.home)),
-    operation: 'define-voice',
-    category: 'converter',
-    name: 'voice',
-    body: treeOf({
-      kind: 'voice',
-      engine: 'voice.fixture',
-      parameters: {},
-      egress: { kind: 'in-process' },
-    }),
-  })
-  if (made.outcome !== 'succeeded') throw new Error(JSON.stringify(made))
+  await ownConverters(tree, { voice: 'voice.fixture' })
 }
 
 function upstream() {
@@ -136,7 +125,13 @@ describe('a talking video from a photo and a recording of the conversation on th
           outcome: 'succeeded',
           body: { preprocess: { kind: 'done' } },
         })
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

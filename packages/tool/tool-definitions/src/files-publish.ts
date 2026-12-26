@@ -64,11 +64,14 @@ export async function publishFile({
   if (stat.kind !== 'done') return { failure: await fileFailure(stat, ask) }
   const { sizeBytes: size, version, type } = stat.value
   if (type !== 'file')
-    return closed(`${said} is not a file`, 'pack a folder into one file with Shell first')
+    return closed(
+      `${said} is not a file`,
+      'publish the files one by one; with Shell among your tools, pack the folder into one file first',
+    )
   if (size > maxBytes)
     return closed(
       `${said} is ${String(size)} bytes, and at most ${String(maxBytes)} can be handed over`,
-      'make it smaller, or split it, with Shell',
+      'publish something smaller; with Shell among your tools, compress or split it first',
     )
   // What stopped the pages, when they stopped: a read that failed, or a file that changed meanwhile.
   const pagesStopped: { why: CallFailure | null } = { why: null }

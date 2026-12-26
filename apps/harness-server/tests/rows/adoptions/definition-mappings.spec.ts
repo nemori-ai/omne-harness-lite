@@ -1,13 +1,16 @@
 import { Context } from '@deepseek-ai/cordis'
 import type { Adoption } from '@omne-harness/session-contract'
+import type { AgentDefinition } from '@omne-harness/agent-contract'
+import { fixtureTenant } from '../../entry/support.ts'
 import { describe, expect, test } from 'vitest'
 import {
   DefinitionMappingsService,
-  canonicalText,
   contentDigest,
   definitionMappingsKey,
-  definitionResolverOf,
+  mappedDefinitionFor,
   modesAdoptionOf,
+  startableDefinitionFor,
+  type DefinitionLookup,
   type DefinitionMappingEntry,
   type DefinitionMappings,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
@@ -27,7 +30,6 @@ const entry = (
   candidate: adoption(name),
   execution: adoption('execution'),
   entryContract: adoption('entry-contract'),
-  requiredIdentities: [{ capability: 'model', name: 'default' }],
   modes: {
     permission: 'never',
     environment: adoption('environment'),
@@ -35,17 +37,6 @@ const entry = (
   },
   ...patch,
 })
-
-function tableOf(entries: readonly DefinitionMappingEntry[]): DefinitionMappings {
-  const frozen = Object.freeze([...entries])
-  return {
-    identity: contentDigest(frozen),
-    entries: () => frozen,
-    byName: name => frozen.find(item => item.name === name),
-    byCandidate: candidate =>
-      frozen.find(item => canonicalText(item.candidate) === canonicalText(candidate)),
-  }
-}
 
 describe('contentDigest', () => {
   test('object key order does not change the digest, content does', () => {
@@ -74,61 +65,63 @@ describe('modesAdoptionOf', () => {
   })
 })
 
-describe('definitionResolverOf', () => {
-  test('a known name resolves to its own entry parts and the modes adoption', () => {
+describe('mappedDefinitionFor', () => {
+  const asker = { tenant: fixtureTenant('a') }
+  const answering = (lookup: DefinitionLookup) => ({ named: async () => lookup })
+  const definition = { type: 'non-master' } as unknown as AgentDefinition
+  const found = (mapped: DefinitionMappingEntry) =>
+    answering({ kind: 'found', entry: mapped, side: { definition, references: [] } })
+
+  test('a known name resolves to its own entry parts and the modes adoption, and nothing a creation does not take', async () => {
     const alpha = entry('alpha')
-    const resolve = definitionResolverOf(tableOf([alpha, entry('beta')]))
-    expect(resolve('alpha')).toEqual({
+    expect(await mappedDefinitionFor(found(alpha), asker, 'alpha')).toEqual({
       candidate: alpha.candidate,
       execution: alpha.execution,
       entryContract: alpha.entryContract,
-      requiredIdentities: alpha.requiredIdentities,
       tenantDefaults: modesAdoptionOf(alpha),
     })
   })
 
-  test('an unknown name is undefined, not a default definition', () => {
-    const resolve = definitionResolverOf(tableOf([entry('alpha')]))
-    expect(resolve('missing')).toBeUndefined()
-    expect(resolve('')).toBeUndefined()
+  test('whoever starts a session for a person is told its type too', async () => {
+    const startable = await startableDefinitionFor(found(entry('alpha')), asker, 'alpha')
+    expect(startable).toMatchObject({ type: 'non-master', candidate: entry('alpha').candidate })
   })
 
-  test('an initial model selection is passed on only when the entry has one', () => {
+  test('an unknown name is undefined, and one that cannot be read is unavailable, not unknown', async () => {
+    const absent = answering({ kind: 'absent', reason: 'no definition is named missing' })
+    expect(await mappedDefinitionFor(absent, asker, 'missing')).toBeUndefined()
+    const unread = answering({ kind: 'unavailable', diagnostic: 'the layer is down' })
+    expect(await mappedDefinitionFor(unread, asker, 'alpha')).toBe('unavailable')
+  })
+
+  test('an initial model selection is passed on when the entry has one', async () => {
     const selection = {
       name: 'route',
       basis: { owner: 'o', record: 'r', revision: '1', digest: 'd' },
     }
-    const resolve = definitionResolverOf(
-      tableOf([entry('alpha', { initialModelSelection: selection }), entry('beta')]),
+    const mapped = await mappedDefinitionFor(
+      found(entry('alpha', { initialModelSelection: selection })),
+      asker,
+      'alpha',
     )
-    expect(resolve('alpha')?.initialModelSelection).toEqual(selection)
-    expect(resolve('beta') && 'initialModelSelection' in (resolve('beta') ?? {})).toBe(false)
+    expect(mapped).toMatchObject({ initialModelSelection: selection })
   })
 })
 
 describe('DefinitionMappingsService', () => {
   class Provider extends DefinitionMappingsService {
-    readonly identity: string
-    constructor(
-      ctx: Context,
-      private readonly table: DefinitionMappings,
-    ) {
-      super(ctx)
-      this.identity = table.identity
-    }
-    entries = () => this.table.entries()
-    byName = (name: string) => this.table.byName(name)
-    byCandidate = (candidate: Adoption) => this.table.byCandidate(candidate)
+    readonly identity = 'sha256:table'
+    readonly defaultDefinition = 'alpha'
+    brought = async () => undefined
     named = async () => ({ kind: 'absent', reason: 'not read here' }) as const
     adopted = async () => ({ kind: 'absent', reason: 'not read here' }) as const
-    modesFor = () => undefined
+    modesFor = (name: string) => entry(name)
   }
 
-  test('the key is definitionMappings and a consumer reads the provided table', async () => {
+  test('the key is definitionMappings and a consumer reads what the provider gives', async () => {
     expect(definitionMappingsKey).toBe('definitionMappings')
-    const table = tableOf([entry('alpha')])
     const root = new Context()
-    new Provider(root, table)
+    new Provider(root)
     let seen: DefinitionMappings | undefined
     await root.plugin({
       name: 'consumer',
@@ -137,8 +130,6 @@ describe('DefinitionMappingsService', () => {
         seen = ctx.definitionMappings
       },
     })
-    expect(seen?.identity).toBe(table.identity)
-    expect(seen?.byName('alpha')?.name).toBe('alpha')
-    expect(seen?.entries()).toBe(seen?.entries())
+    expect(seen).toMatchObject({ identity: 'sha256:table', defaultDefinition: 'alpha' })
   })
 })

@@ -1,7 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Principal } from '@omne-harness/identity'
 import { succeed } from '@omne-harness/operation-result'
-import type { DefinitionMappings } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import type {
+  DefinitionMappings,
+  DefinitionReading,
+} from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import {
   SessionWorkPrincipalsService,
   sessionWorkPrincipalsKey,
@@ -11,6 +14,10 @@ import type {
   Adoption,
   GuardCommand,
 } from '@omne-harness/session-contract'
+import type { OfficialAsset } from '@omne-harness/assets'
+import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
+import { broughtDefinitionsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
 import { creation, memoryAccess, operationId } from '@omne-harness/session-contract/testing'
 import { stubPlugin } from '../../../src/cordis.ts'
 import { entryObjects as releaseEntryObjects } from '../../../src/entry/index.ts'
@@ -20,54 +27,33 @@ import { serveProfile } from '../../../src/profile.ts'
 import { defineRow } from '../../../src/row.ts'
 import { adoptionSourcesRow } from '../../../src/rows/adoption-sources/index.ts'
 import type { AdoptionSourcesImpl } from '../../../src/rows/adoption-sources/sources.ts'
+import type { AgentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
+import { assetCategoriesRow } from '../../../src/rows/asset-categories/index.ts'
+import { dynamisRow } from '../../../src/rows/dynamis/index.ts'
 import { agentAdoptionsRow } from '../../../src/rows/agent-adoptions/index.ts'
 import type { AgentAdoptionsImpl } from '../../../src/rows/agent-adoptions/services.ts'
 import type { EntryObjectModule, RowId } from '../../../src/types.ts'
+import {
+  adoptionsConfig,
+  brought,
+  candidateOf,
+  entryContract,
+  execution,
+  modesOf,
+  officialLayer,
+  type Brought,
+} from './definitions.ts'
 import { serveOnce, type ServeRun } from '../../fixtures/serve/harness.ts'
 
 type Plain = Record<string, unknown>
 
-export const adoptionOf = (owner: string, name: string): Adoption => ({
-  owner,
-  name,
-  revision: '1',
-  digest: `sha256:${name}`,
-})
-
-export const execution = adoptionOf('test-agent', 'generic')
-export const entryContract = adoptionOf('test-entry', 'chat')
-export const environment = adoptionOf('test-env', 'local')
-export const candidateOf = (name: string): Adoption => adoptionOf('test-assets', name)
-export const requiredIdentities = [{ capability: 'model', name: 'default' }] as const
-export const modesOf = (collaboration: 'co-work' | 'auto-drive' = 'co-work') =>
-  ({ permission: 'never', environment, collaboration }) as const
-
-export const entryConfig = (name: string, patch: Plain = {}): Plain => ({
-  name,
-  candidate: candidateOf(name),
-  execution,
-  entryContract,
-  requiredIdentities,
-  modes: modesOf(),
-  definition: {
-    category: 'AgentDefinition',
-    type: 'master',
-    summary: 'Works on what the person asks for.',
-    name,
-    references: [],
-    attributes: [],
-  },
-  extensions: [],
-  ...patch,
-})
-
-export const mappingConfig = (...entries: Plain[]): Plain => ({
-  mappings: entries.length === 0 ? [entryConfig('alpha'), entryConfig('beta')] : entries,
-})
+/** The definitions the deployment of a test brings; without any, two that keep nothing resident. */
+export const deployed = (...definitions: readonly Brought[]): readonly Brought[] =>
+  definitions.length === 0 ? [brought('alpha'), brought('beta')] : definitions
 
 export type Captured = Readonly<{
   agent: AgentAdoptionsImpl
-  mappings: DefinitionMappings
+  mappings: DefinitionMappings & DefinitionReading
   source: AdoptionSourcesImpl
 }>
 
@@ -94,10 +80,40 @@ function probeRow(capture: (captured: Captured) => void) {
   })
 }
 
+/** Brings the definitions to the official layer, as a row of the release does. */
+export const definitionsRow = (definitions: readonly OfficialAsset[]) =>
+  defineRow({
+    row: 'test-definitions',
+    implementation: 'real',
+    manifest: { provides: [], injects: [assetCategoriesKey], sameProviderGroup: null },
+    lifecycle: { kind: 'none' },
+    plugin: broughtDefinitionsPlugin(
+      'test-definitions',
+      agentDefinitionsPoint.name,
+      definitions.map(({ capability, asset, version, body }) => ({
+        name: capability.name,
+        item: { asset, version },
+        body,
+      })),
+    ),
+  })
+
 const rows = (config: unknown) => [
+  { id: 'dynamis', plugin: 'dynamisRow', config: {} },
+  { id: 'asset-categories', plugin: 'assetCategoriesRow', config: {} },
+  { id: 'test-definitions', plugin: 'definitions', config: {} },
   { id: 'agent-adoptions', plugin: 'agentAdoptionsRow', config },
   { id: 'adoption-sources', plugin: 'adoptionSourcesRow', config: {} },
 ]
+
+const pluginsOf = (definitions: readonly Brought[]) => ({
+  stubPlugin,
+  dynamisRow,
+  assetCategoriesRow,
+  agentAdoptionsRow,
+  adoptionSourcesRow,
+  definitions: definitionsRow(officialLayer(definitions)),
+})
 
 const visibility = new Map([...serveProfile().visibility, [PROBE, ['definitionMappings']]])
 
@@ -122,9 +138,12 @@ export const firstCreationEntryObjects: readonly EntryObjectModule[] = releaseEn
 )
 
 export async function withLiveTree<T>(
-  config: unknown,
+  definitions: readonly Brought[],
   use: (captured: Captured) => Promise<T> | T,
-  options: Readonly<{ entryObjects?: readonly EntryObjectModule[] }> = {},
+  options: Readonly<{
+    entryObjects?: readonly EntryObjectModule[]
+    config?: Partial<AgentAdoptionsConfig>
+  }> = {},
 ): Promise<{ value: T; run: ServeRun }> {
   const stop = new AbortController()
   let ready: (captured: Captured) => void = () => {}
@@ -132,8 +151,10 @@ export async function withLiveTree<T>(
     ready = resolve
   })
   const running = serveOnce({
-    distribution: { rows: [...rows(config), { id: PROBE, plugin: 'probe', config: {} }] },
-    plugins: { stubPlugin, agentAdoptionsRow, adoptionSourcesRow, probe: probeRow(ready) },
+    distribution: {
+      rows: [...rows(adoptionsConfig(options.config)), { id: PROBE, plugin: 'probe', config: {} }],
+    },
+    plugins: { ...pluginsOf(definitions), probe: probeRow(ready) },
     visibility,
     ...(options.entryObjects === undefined ? {} : { entryObjects: options.entryObjects }),
     stopAfterStartup: false,
@@ -159,10 +180,7 @@ export async function withLiveTree<T>(
 }
 
 export function serveRows(config: unknown): Promise<ServeRun> {
-  return serveOnce({
-    distribution: { rows: rows(config) },
-    plugins: { stubPlugin, agentAdoptionsRow, adoptionSourcesRow },
-  })
+  return serveOnce({ distribution: { rows: rows(config) }, plugins: pluginsOf(deployed()) })
 }
 
 export const access = memoryAccess({ kind: 'test-principal' })
@@ -184,7 +202,6 @@ export function createCommand(
         definition: { name, candidate: candidateOf(name) },
         execution,
         entryContract,
-        requiredIdentities,
         modes: { kind: 'explicit', value: modesOf() },
         ...overrides,
       }),

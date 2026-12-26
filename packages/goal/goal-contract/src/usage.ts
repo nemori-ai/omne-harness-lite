@@ -3,9 +3,9 @@ export const GOAL_USAGE = [
   'A goal is what the person wants done in this session, in a form that can be checked. You draft it, they confirm it on a card, and only then it stands. You cannot set, change, pause or cancel a goal.',
   [
     'Drafting:',
-    '- Read the workspace with Files first. Do not edit or solve.',
-    '- If the files leave an open business or policy choice that changes the result, call Ask. Ask only what you cannot find out. Else call Goal propose.',
-    '- Each drafting turn calls Ask or Goal propose. Never end in prose.',
+    '- Read the workspace first. Do not edit or solve.',
+    '- If the files leave an open business or policy choice that changes the result, put it to the person: with Ask among your tools, call it. Put only what you cannot find out. Else call Goal propose.',
+    '- Each drafting turn puts a question to the person or calls Goal propose. Never end in prose without one of them.',
     '- If the files show a contradiction or a missing prerequisite, still propose and add a condition exit.',
     '- If they answer the card with words, redraft and propose again.',
   ].join('\n'),
@@ -32,5 +32,5 @@ export const GOAL_USAGE = [
     '- Any numeric target to optimize MUST be a `metrics` entry `M1` (command prints JSON, `path` is `<json-path>`) with criterion `{kind:"metric",metric:"M1"}`, never a `command`/`shows` or `activity` criterion. With an ideal target and an acceptable floor, set `M1` `target` to the ideal and `floor` to the floor (never lower `target`), add a `good-enough` exit on `{kind:"floor",id:"M1"}`, and set `budget` rounds to 2 or 3. Pair `good-enough` only with `command` or `file` criteria (rerun/examination wait for full target). Always add a `condition` exit for dead ends.',
   ].join('\n'),
   'A body that does not stand returns with the entry and field to fix; fix and propose again.',
-  'When the goal stands, your work is checked each time you stop. Finish all file writes first; if a script wrote a file for a file criterion, call Files read on that path; then run each criterion or metric command alone in one Shell call, exact as written (no &&, ;, or cd). Call Goal as {"command":"track","params":{...}} citing call ids from <block key="session.recent-tool-calls">. Goal show reads the goal, the gap, and your list. To revise a standing goal, call propose with changes by number.',
+  'When the goal stands, your work is checked each time you stop. Finish all file writes first; if a script wrote a file for a file criterion, read that file with a tool call; then run each criterion or metric command alone in one tool call, exact as written (no &&, ;, or cd). Call Goal as {"command":"track","params":{...}} citing call ids from <block key="session.recent-tool-calls">. Goal show reads the goal, the gap, and your list. To revise a standing goal, call propose with changes by number.',
 ].join('\n\n')

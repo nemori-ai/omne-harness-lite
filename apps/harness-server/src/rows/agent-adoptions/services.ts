@@ -1,17 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
-import {
-  capabilityId,
-  collectCandidates,
-  evaluate,
-  listAssets,
-  MAX_ASSET_PAGE,
-} from '@omne-harness/assets'
+import { listAssets, MAX_ASSET_PAGE } from '@omne-harness/assets'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import {
   definitionListing,
   definitionLoopStanding,
   judgeAdoption,
   type AgentAdoptions,
+  type AgentDefinition,
   type AgentDefinitionListing,
   type LoopStanding,
 } from '@omne-harness/agent-contract'
@@ -19,8 +14,8 @@ import { AgentAdoptionsService } from '@omne-harness/agent-cordis-contract/cordi
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   DefinitionMappingsService,
+  type AgentSide,
   type DefinitionAsker,
-  type DefinitionMappingEntry,
   type DefinitionMappings,
   type DefinitionReading,
   type DefinitionLookup,
@@ -30,14 +25,12 @@ import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { inWorkspace, type AssetLayers } from '../tenant-assets/layers.ts'
 import { turnOfAccess } from '../tenant-assets/turn.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
-import type { Adoption } from '@omne-harness/session-contract'
 import {
   AgentDefinitionCatalogService,
   type DefinitionReferences,
   type UnusableDefinition,
 } from './definition-catalog.ts'
-import { officialAssetRef } from '../../assets/official-holdings.ts'
-import type { MappingTable } from './table.ts'
+import type { OfficialDefinitions } from './official-definitions.ts'
 
 export { DEFINITION_CATEGORY }
 
@@ -63,6 +56,12 @@ async function heldNames(layers: AssetLayers): Promise<readonly string[] | undef
   return [...names]
 }
 
+/** A definition with the references it stands for now in place of the ones it writes. */
+const standsFor = ({ definition, references }: AgentSide): AgentDefinition => ({
+  ...definition,
+  references,
+})
+
 export type Held = Readonly<{
   usable: readonly AgentDefinitionListing[]
   unusable: readonly UnusableDefinition[]
@@ -83,52 +82,40 @@ export async function sortedHeld(
   return { usable, unusable }
 }
 
-async function officialStands(
-  sources: Parameters<typeof collectCandidates>[0],
-  name: string,
-): Promise<boolean | undefined> {
-  const capability = capabilityId(DEFINITION_CATEGORY, name)
-  if (!capability.ok) return undefined
-  const layers = await collectCandidates(sources, capability.id)
-  const answer = evaluate({ layers, eligible: () => 'yes' })
-  if (answer.kind === 'unavailable') return undefined
-  return (
-    answer.kind === 'winner' &&
-    answer.candidate.asset === officialAssetRef(DEFINITION_CATEGORY, name)
-  )
-}
+type OfficialNow = () => Promise<OfficialDefinitions | undefined>
 
-/** What a tenant can hand work to now: the definitions of the table in force for it, and the ones it holds or its turn's workspace carries. */
+/** What a tenant can hand work to now: the definitions the deployment brings, and the ones it holds or its turn's workspace carries under other names. */
 export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
-  private readonly listings: readonly AgentDefinitionListing[]
+  private readonly official: OfficialNow
   private readonly reading: DefinitionReading
   private readonly layers: DefinitionReadingInput['layers']
-  constructor(ctx: Context, table: MappingTable, reading: DefinitionReading) {
+  constructor(ctx: Context, official: OfficialNow, reading: DefinitionReading) {
     super(ctx)
-    this.listings = table.listings
+    this.official = official
     this.reading = reading
     this.layers = definitionLayersOf(ctx)
+  }
+  /** Whether a tenant has assets of its own to read. One whose domain was never registered has none, and that is known; a tenant layer that cannot be read is not the same. */
+  private async holds(tenant: TenantId): Promise<boolean | undefined> {
+    const encoded = tenantCodec.encode(tenant)
+    const assets = this.ctx.get(tenantAssetsKey)
+    if (!encoded.ok || assets === undefined) return undefined
+    if ((await assets.open(encoded.value)) !== undefined) return true
+    return (await assets.standing(encoded.value)) === 'unregistered' ? false : undefined
   }
   async visibleTo(
     tenant: TenantId,
     turn?: DefinitionAsker['turn'],
   ): Promise<readonly AgentDefinitionListing[] | undefined> {
-    const encoded = tenantCodec.encode(tenant)
-    const assets = this.ctx.get(tenantAssetsKey)
-    if (!encoded.ok || assets === undefined) return undefined
-    // A tenant whose domain was never registered has no assets, and that is known: nothing of its own
-    // stands before a definition of the release. Its tenant layer cannot be read, which is not the same.
-    if ((await assets.open(encoded.value)) === undefined)
-      return (await assets.standing(encoded.value)) === 'unregistered' ? this.listings : undefined
-    const sources = assets.layerSources(encoded.value)
-    const seen: AgentDefinitionListing[] = []
-    for (const listing of this.listings) {
-      const stands = await officialStands(sources, listing.name)
-      if (stands === undefined) return undefined
-      if (stands) seen.push(listing)
-    }
+    const official = await this.official().catch(() => undefined)
+    const holds = await this.holds(tenant)
+    if (official === undefined || holds === undefined) return undefined
+    const brought = [...official.definitions.values()].map(each =>
+      definitionListing(each.definition),
+    )
+    if (!holds) return brought
     const held = await this.heldBy({ tenant, ...(turn === undefined ? {} : { turn }) })
-    return held === undefined ? undefined : [...seen, ...held.usable]
+    return held === undefined ? undefined : [...brought, ...held.usable]
   }
 
   async listingOf(
@@ -136,30 +123,14 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     name: string,
     turn?: DefinitionAsker['turn'],
   ): Promise<AgentDefinitionListing | null | undefined> {
-    const listing = this.listings.find(each => each.name === name)
-    if (listing === undefined) {
-      const read = await this.reading.named(
-        { tenant, ...(turn === undefined ? {} : { turn }) },
-        name,
-      )
-      if (read.kind === 'unavailable') return undefined
-      return read.kind === 'found' ? definitionListing(read.side.definition) : null
-    }
-    const encoded = tenantCodec.encode(tenant)
-    const assets = this.ctx.get(tenantAssetsKey)
-    if (!encoded.ok || assets === undefined) return undefined
-    if ((await assets.open(encoded.value)) === undefined)
-      return (await assets.standing(encoded.value)) === 'unregistered' ? listing : undefined
-    const stands = await officialStands(assets.layerSources(encoded.value), name)
-    return stands === undefined ? undefined : stands ? listing : null
+    const read = await this.reading.named({ tenant, ...(turn === undefined ? {} : { turn }) }, name)
+    if (read.kind === 'unavailable') return undefined
+    return read.kind === 'found' ? definitionListing(read.side.definition) : null
   }
 
   async unusableTo(tenant: TenantId): Promise<readonly UnusableDefinition[] | undefined> {
-    const encoded = tenantCodec.encode(tenant)
-    const assets = this.ctx.get(tenantAssetsKey)
-    if (!encoded.ok || assets === undefined) return undefined
-    if ((await assets.open(encoded.value)) === undefined)
-      return (await assets.standing(encoded.value)) === 'unregistered' ? [] : undefined
+    const holds = await this.holds(tenant)
+    if (holds !== true) return holds === false ? [] : undefined
     return (await this.heldBy({ tenant }))?.unusable
   }
 
@@ -172,7 +143,7 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
     for (const { name } of visible) {
       const read = await this.reading.named({ tenant }, name)
       if (read.kind === 'unavailable') return undefined
-      if (read.kind === 'found') found.push({ name, references: read.side.definition.references })
+      if (read.kind === 'found') found.push({ name, references: read.side.references })
     }
     return found
   }
@@ -184,43 +155,36 @@ export class AgentDefinitionCatalogImpl extends AgentDefinitionCatalogService {
   ): Promise<LoopStanding | null | undefined> {
     const read = await this.reading.named({ tenant, ...(turn === undefined ? {} : { turn }) }, name)
     if (read.kind === 'unavailable') return undefined
-    return read.kind === 'found' ? definitionLoopStanding(read.side.definition) : null
+    return read.kind === 'found' ? definitionLoopStanding(standsFor(read.side)) : null
   }
 
   private async heldBy(asker: DefinitionAsker): Promise<Held | undefined> {
     const layers = await this.layers(asker)
     const names = layers === undefined ? undefined : await heldNames(layers)
-    if (names === undefined) return undefined
-    const official = this.listings.map(listing => listing.name)
+    const official = await this.official().catch(() => undefined)
+    if (names === undefined || official === undefined) return undefined
     return sortedHeld(
-      names.filter(name => !official.includes(name)),
+      names.filter(name => !official.definitions.has(name)),
       name => this.reading.named(asker, name),
     )
   }
 }
 
 export class DefinitionMappingsImpl extends DefinitionMappingsService {
-  readonly identity: string
-  readonly table: DefinitionMappings
+  readonly identity: DefinitionMappings['identity']
+  readonly defaultDefinition: DefinitionMappings['defaultDefinition']
+  readonly brought: DefinitionReading['brought']
   readonly named: DefinitionReading['named']
   readonly adopted: DefinitionReading['adopted']
   readonly modesFor: DefinitionReading['modesFor']
-  constructor(ctx: Context, table: DefinitionMappings, reading: DefinitionReading) {
+  constructor(ctx: Context, mappings: DefinitionMappings, reading: DefinitionReading) {
     super(ctx)
-    this.table = table
-    this.identity = table.identity
+    this.identity = mappings.identity
+    this.defaultDefinition = mappings.defaultDefinition
+    this.brought = reading.brought
     this.named = reading.named
     this.adopted = reading.adopted
     this.modesFor = reading.modesFor
-  }
-  entries(): readonly DefinitionMappingEntry[] {
-    return this.table.entries()
-  }
-  byName(name: string): DefinitionMappingEntry | undefined {
-    return this.table.byName(name)
-  }
-  byCandidate(candidate: Adoption): DefinitionMappingEntry | undefined {
-    return this.table.byCandidate(candidate)
   }
 }
 
@@ -229,14 +193,9 @@ type Resolved = Awaited<ReturnType<AgentAdoptions<unknown>['resolve']>>
 const OWNER = '@omne-harness/harness-server'
 
 export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
-  readonly mappings: DefinitionMappings
-  private readonly agentSideOf: MappingTable['agentSide']
   private readonly reading: DefinitionReading
-
-  constructor(ctx: Context, table: MappingTable, reading: DefinitionReading) {
+  constructor(ctx: Context, reading: DefinitionReading) {
     super(ctx)
-    this.mappings = table.mappings
-    this.agentSideOf = table.agentSide
     this.reading = reading
   }
 
@@ -264,8 +223,8 @@ export class AgentAdoptionsImpl extends AgentAdoptionsService<unknown> {
     if (read.kind === 'absent')
       return fail({ kind: 'invalid', field: 'adoption', reason: read.reason })
     return succeed({
-      definition: read.side.definition,
-      extensions: read.side.extensions,
+      definition: standsFor(read.side),
+      extensions: [],
     })
   }
 }

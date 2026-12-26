@@ -109,7 +109,7 @@ export function heldPoint(
     revision: 1,
     keys: rules.keys ?? 'private',
     conformance: null,
-    summary: rules.summary,
+    summary: `${rules.summary} A name the deployment holds cannot be taken by another.`,
   })
 }
 

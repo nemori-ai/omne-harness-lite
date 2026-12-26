@@ -111,9 +111,15 @@ async function subscribedBy(tree: ReleaseTree, session: string) {
   return [...new Set(scopes)]
 }
 
-/** A session of the coding definition and its steps: one input whose run ends, answering its tool results alone. */
+/** A session of the general-purpose definition and its steps: one input whose run ends, answering its tool results alone. */
 async function sessionOf(tree: ReleaseTree) {
-  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   const session = String(created.body['session'])
   const step = async (command: string, params: Record<string, unknown> = {}) => {
     const before = await historyOf(tree, session)

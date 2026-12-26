@@ -1,6 +1,13 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
-import { CONVERTER_CATEGORY, createConverterDefinitions } from '@omne-harness/media-adapters'
+import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import { tenantCodec } from '@omne-harness/legal-identity'
+import {
+  CONVERTER_CATEGORY,
+  converterChoicesIn,
+  converterSettings,
+  createConverterDefinitions,
+} from '@omne-harness/media-adapters'
 import { converterCategoryPlugin } from '@omne-harness/media-adapters/cordis'
 import {
   MediaConverterDefinitionsService,
@@ -9,6 +16,7 @@ import {
 import { mediaConvertersPoint } from '@omne-harness/media-cordis-contract/cordis'
 import { converterLayersOf, officialConverterItems } from '../../assets/converters.ts'
 import { defineRow } from '../../row.ts'
+import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { askerLayersOf } from '../tenant-assets/asker-layers.ts'
 import { tenantAssetsKey } from '../tenant-assets/service.ts'
 import { z } from 'zod'
@@ -21,7 +29,16 @@ class ConverterDefinitions extends MediaConverterDefinitionsService {
   constructor(ctx: Context) {
     super(ctx)
     const layersOf = converterLayersOf(askerLayersOf(ctx, CONVERTER_CATEGORY))
-    this.resolve = createConverterDefinitions({ layersOf }).resolve
+    this.resolve = createConverterDefinitions({
+      layersOf,
+      async choicesOf(tenant) {
+        const text = tenantCodec.encode(tenant)
+        const settings = ctx.get(tenantIndependentSettingsKey, false)
+        if (!text.ok || settings === undefined) return undefined
+        const values = await settings.valuesOf(text.value, converterSettings)
+        return values === 'unknown' ? undefined : converterChoicesIn(values)
+      },
+    }).resolve
   }
 }
 
@@ -44,6 +61,7 @@ export const mediaConvertersRow = defineRow({
       const { decoder } = mediaConvertersConfig.parse(raw ?? {})
       ctx.plugin(converterCategoryPlugin)
       ctx.assetCategories.bring(mediaConvertersPoint.name, officialConverterItems(decoder))
+      ctx.plugin(independentSettingsPlugin('media-converter-settings', converterSettings))
       new ConverterDefinitions(ctx)
     },
   },

@@ -34,6 +34,7 @@ function listed(
     category: kind ?? 'plugin',
     name,
     enabled,
+    official: false,
     manifest: read.manifest,
     held: { asset: `held/${name}`, version: `sha256:${'a'.repeat(64)}` },
   }
@@ -455,6 +456,21 @@ describe('what a change of a plugin would do', () => {
     expect(
       await effect.impact.of({ tenant: 'alice', capability: plugin('none'), change: 'remove' }),
     ).toEqual({ kind: 'unavailable', reason: 'the tenant holds no plugin named none' })
+  })
+
+  it('tells the members of an official one in effect without asking the loader, which does not load it', async () => {
+    const own = { ...listed('tidy', []), official: true }
+    const member = { point: 'agent.definitions', key: 'coding', directory: 'agents/coding' }
+    const manifest = { ...own.manifest, server: { members: [member] } }
+    const { effect } = world({
+      listed: async () => ({ kind: 'read', plugins: [{ ...own, manifest }] }),
+      server: () => new Map(),
+    })
+    const placed = await effect.placement.of({ tenant: 'alice', capability: plugin('tidy') })
+    expect(placed).toMatchObject({
+      kind: 'placed',
+      places: [{ point: 'agent.definitions', key: 'coding', standing: 'in effect' }],
+    })
   })
 
   it('is unavailable when what the tenant holds cannot be read', async () => {

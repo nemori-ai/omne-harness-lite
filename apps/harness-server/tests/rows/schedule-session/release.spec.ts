@@ -69,7 +69,7 @@ const PUBLICATION: AddedRow = {
 
 const IN_ITS_OWN = {
   mode: 'new',
-  agentDefinitionRef: 'coding',
+  agentDefinitionRef: 'general-purpose',
   modes: {
     permission: 'bypass-permissions',
     environmentAdoptionRef: 'release',
@@ -297,7 +297,7 @@ describe('agent work in a new session on the release tree', () => {
               kind: 'session',
               session,
               account: {
-                definition: { name: 'coding', version: expect.stringMatching(/.+/u) },
+                definition: { name: 'general-purpose', version: expect.stringMatching(/.+/u) },
                 outcome: 'achieved',
                 deliverables: ['CHANGELOG.md'],
                 since: null,
@@ -556,7 +556,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const before = succeeded(await tree.cli(['list-sessions']))
             const jobId = await startIn(tree, session, 'e-1')
@@ -604,7 +610,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const archived = String((bodyOf(made) as { session: string }).session)
             await tree.archive(archived)
             const before = succeeded(await tree.cli(['list-sessions']))
@@ -654,7 +666,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const jobId = await startIn(tree, session, 'c-1')
             await jobOf(tree, jobId, job => job['state'] === 'running')
@@ -693,7 +711,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const jobId = await startIn(tree, session, 'a-1')
             await jobOf(tree, jobId, job => job['state'] === 'running')
@@ -734,7 +758,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const earlier = await startIn(tree, session, 'g-1')
             await jobOf(tree, earlier, job => job['state'] === 'running')

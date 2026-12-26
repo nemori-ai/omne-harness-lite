@@ -122,12 +122,33 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
     expect(plain(judged.ok.body)).not.toHaveProperty('instructions')
   })
 
-  it('refuses a master, and says a definition made here is non-master', async () => {
-    expect(await refusal(fields(NAMED.concat('type: master')))).toBe(
-      'AGENT.md: type is master; a definition made here is non-master: leave type out',
-    )
+  it('keeps the type as written, master too, and refuses a third one', async () => {
+    const judged = await judge({ 'AGENT.md': fields(NAMED.concat('type: master')) })
+    if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
+    expect(plain(judged.ok.body)['type']).toBe('master')
     expect(await refusal(fields(NAMED.concat('type: helper')))).toBe(
-      'AGENT.md: type is "helper"; leave type out, or write non-master',
+      'AGENT.md: type is "helper"; write master or non-master, or leave type out for non-master',
+    )
+  })
+
+  it('reads the default model and what it inherits, and names what is wrong in either', async () => {
+    const written = fields(
+      NAMED.concat(
+        'defaultModel: { name: openai/gpt-6-luna }',
+        'inherit: { from: official, categories: [tool, skill], resident: true }',
+      ),
+    )
+    const judged = await judge({ 'AGENT.md': written })
+    if (!('ok' in judged)) throw new Error(JSON.stringify(judged.failure))
+    expect(plain(judged.ok.body)).toMatchObject({
+      defaultModel: { name: 'openai/gpt-6-luna' },
+      inherit: { from: 'official', categories: ['tool', 'skill'], resident: true },
+    })
+    expect(
+      await refusal(fields(NAMED.concat('inherit: { from: tenant, categories: [tool] }'))),
+    ).toBe('AGENT.md: inherit.from is "tenant"; only official can be inherited')
+    expect(await refusal(fields(NAMED.concat('defaultModel: luna')))).toBe(
+      'AGENT.md: defaultModel is not {name, reasoningEffort?}',
     )
   })
 
@@ -182,7 +203,7 @@ describe('an Agent definition written as a directory with AGENT.md', () => {
 
   it('refuses a field it does not read, and names the fields it reads', async () => {
     expect(await refusal(fields(NAMED.concat('model: fast')))).toBe(
-      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, defaultLoop, allowedLoops',
+      'AGENT.md: the frontmatter has the field "model", which is not read; the fields are name, summary, type, references, attributes, permissionBounds, defaultLoop, allowedLoops, defaultModel, inherit',
     )
   })
 

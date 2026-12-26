@@ -96,7 +96,7 @@ async function run(scratch, port, doubles) {
     cli(who, ['register', '--login-identifier', who], CREDENTIALS[who])
     cli(who, ['login', '--login-identifier', who], CREDENTIALS[who])
   }
-  const created = cli('alice', ['create-session', '--definition', 'assistant'])
+  const created = cli('alice', ['create-session', '--definition', 'coding'])
   const session = created.status === 0 ? String(created.result?.body?.session ?? '') : ''
   const aliceTenant = savedTenant(homes.alice)
   const aliceProof = savedLoginProof(homes.alice)

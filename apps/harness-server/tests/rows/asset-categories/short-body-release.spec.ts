@@ -22,7 +22,7 @@ const CASES: readonly Case[] = [
   },
   {
     category: 'converter',
-    name: 'voice',
+    name: 'voice-check',
     example: {
       kind: 'voice',
       engine: 'whisper',

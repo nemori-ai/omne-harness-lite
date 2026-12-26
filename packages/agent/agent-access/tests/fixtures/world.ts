@@ -63,7 +63,6 @@ export const DEFINITION_WIRE = {
   runtime: {
     execution: adoption('coding/execution'),
     entryContract: adoption('coding/entry'),
-    requiredIdentities: [{ capability: 'tool', name: 'Files' }],
     modes: { default: 'build' },
     extensions: [],
   },

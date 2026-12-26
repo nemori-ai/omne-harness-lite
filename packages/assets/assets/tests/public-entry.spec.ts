@@ -37,6 +37,7 @@ it('exports the registry, identity, and pin operations', () => {
     'layerInputsOf',
     'layerOfScope',
     'listAssets',
+    'officialAssetRef',
     'packageBody',
     'packageDigest',
     'packageValue',

@@ -2,16 +2,12 @@ import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/pro
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
 import type { DefinitionLookup } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
-import { createDefinitionReading } from '../../../src/rows/agent-adoptions/held-definitions.ts'
 import { directoryServed } from '../../../src/rows/agent-adoptions/served-definitions.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
 import { fixtureTenant } from '../../entry/support.ts'
-import { adoptionOf, entryConfig, mappingConfig } from './support.ts'
+import { brought, candidateOf, readingOf, type Brought } from './definitions.ts'
 
 const tenant = fixtureTenant('a')
-const RELEASE = 'test-release'
 
 const directories: string[] = []
 afterEach(async () => {
@@ -25,33 +21,17 @@ async function stateDirectory(): Promise<string> {
   return join(directory, 'served')
 }
 
-/** A release whose `coding` definition says `text`: a new text is a new candidate, as the release writes its digest. */
-const coding = (text: string) =>
-  entryConfig('coding', {
-    candidate: adoptionOf(RELEASE, `coding-${text}`),
-    definition: {
-      category: 'AgentDefinition',
-      type: 'master',
-      summary: 'Works on code.',
-      name: 'coding',
-      references: [],
-      attributes: [],
-      instructions: [{ id: 'instructions', text }],
-    },
-  })
+/** A release whose `coding` definition says `text`: a new text is a new version of it. */
+const coding = (text: string, summary = 'Works on code.') =>
+  brought('coding', { summary, instructions: [{ id: 'instructions', text }] }, `sha256:${text}`)
 
-/** A deployment of `entries` on the state `directory`, as the row starts it. */
-async function deploy(directory: string, ...entries: Record<string, unknown>[]) {
-  const config = agentAdoptionsConfig.parse(mappingConfig(...entries))
-  const table = await buildTable(config)
-  const served = directoryServed(directory)
-  await served.keep(config.mappings)
-  return createDefinitionReading({
-    table,
-    custom: undefined,
-    layers: async () => undefined,
-    served,
-  })
+const candidate = (text: string) => candidateOf('coding', `sha256:${text}`)
+
+/** A deployment of one definition on the state `directory`, which has answered for it once. */
+async function deploy(directory: string, definition: Brought) {
+  const reading = readingOf([definition], { served: directoryServed(directory) })
+  await reading.named({ tenant }, 'coding')
+  return reading
 }
 
 const found = (lookup: DefinitionLookup) => {
@@ -63,9 +43,7 @@ describe('the definitions a deployment served, after a release changed them', ()
   it('answers the exact candidate an execution adopted under the earlier release', async () => {
     const directory = await stateDirectory()
     const before = await deploy(directory, coding('First release.'))
-    const adopted = found(
-      await before.adopted({ tenant }, adoptionOf(RELEASE, 'coding-First release.')),
-    )
+    const adopted = found(await before.adopted({ tenant }, candidate('First release.')))
     const after = await deploy(directory, coding('Second release.'))
     const kept = found(await after.adopted({ tenant }, adopted.entry.candidate))
     expect(kept.entry).toEqual(adopted.entry)
@@ -79,10 +57,9 @@ describe('the definitions a deployment served, after a release changed them', ()
 
   it('answers a candidate no deployment on this state served as no adoption of it', async () => {
     const reading = await deploy(await stateDirectory(), coding('Only release.'))
-    expect(await reading.adopted({ tenant }, adoptionOf(RELEASE, 'coding-Never served.'))).toEqual({
+    expect(await reading.adopted({ tenant }, candidate('Never served.'))).toEqual({
       kind: 'absent',
-      reason:
-        'the candidate is not a definition adoption of this deployment, nor of one it served before',
+      reason: 'the deployment brings no definition of this version, and brought none before',
     })
   })
 
@@ -91,14 +68,10 @@ describe('the definitions a deployment served, after a release changed them', ()
     await deploy(directory, coding('Same.'))
     await deploy(directory, coding('Same.'))
     expect(await readdir(directory)).toHaveLength(1)
-    const again = await deploy(directory, {
-      ...coding('Same.'),
-      definition: { ...(coding('Same.')['definition'] as object), summary: 'Works on code, now.' },
-    })
-    expect(
-      found(await again.adopted({ tenant }, adoptionOf(RELEASE, 'coding-Same.'))).side.definition
-        .summary,
-    ).toBe('Works on code, now.')
+    const again = await deploy(directory, coding('Same.', 'Works on code, now.'))
+    expect(found(await again.adopted({ tenant }, candidate('Same.'))).side.definition.summary).toBe(
+      'Works on code, now.',
+    )
   })
 
   it('answers unavailable, not absent, when a kept record cannot be read back as what was asked', async () => {
@@ -112,10 +85,10 @@ describe('the definitions a deployment served, after a release changed them', ()
     const named = (text: string) => [...files].find(([, body]) => body.includes(text))![0]
     await writeFile(join(directory, named('Kept.')), '{"not":')
     await writeFile(join(directory, named('Misfiled.')), files.get(named('Later.'))!)
-    expect(await later.adopted({ tenant }, adoptionOf(RELEASE, 'coding-Kept.'))).toMatchObject({
+    expect(await later.adopted({ tenant }, candidate('Kept.'))).toMatchObject({
       kind: 'unavailable',
     })
-    expect(await later.adopted({ tenant }, adoptionOf(RELEASE, 'coding-Misfiled.'))).toMatchObject({
+    expect(await later.adopted({ tenant }, candidate('Misfiled.'))).toMatchObject({
       kind: 'unavailable',
     })
   })

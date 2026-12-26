@@ -271,7 +271,13 @@ export async function registerAndLogin(cli: Cli, who: string, credential: string
 }
 
 export async function createSession(cli: Cli): Promise<string> {
-  const created = await cli(['create-session', '--definition', 'assistant'])
+  const created = await cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }

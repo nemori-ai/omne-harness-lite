@@ -20,6 +20,7 @@ function held(name: string, enabled = true): ListedPlugin {
     category: 'plugin',
     name,
     enabled,
+    official: false,
     manifest: read.manifest,
     held: { asset: `a/${name}`, version: `sha256:${VERSION}` },
   }

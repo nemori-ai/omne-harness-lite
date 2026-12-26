@@ -26,12 +26,10 @@ describe('the skills the release brings', () => {
   it('each is read as its category judges a package: an official item whose version is the digest of its files, a body, and its files', async () => {
     const [skill] = await officialSkills(OFFICIAL_SKILLS)
     expect(skill?.name).toBe('skin-authoring')
-    expect(skill?.item).toMatchObject({
+    expect(skill?.item).toEqual({
       asset: 'official/skill/skin-authoring',
-      disabled: false,
-      immutable: false,
+      version: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
     })
-    expect(skill?.item.version).toMatch(/^sha256:[0-9a-f]{64}$/u)
     const summary = skillBodyContract().summarize?.(skill!.body, {
       capabilityName: 'skin-authoring',
       definition: skill!.item.version,
@@ -58,13 +56,12 @@ describe('the skills the release brings', () => {
     expect(text).not.toContain('The tools do not list the ports of a device')
   })
 
-  it('the meta skill of the Skill member is read the same way and is held where no tenant may replace it', async () => {
+  it('the meta skill of the Skill member is read the same way, and names its asset and version and nothing of a lock', async () => {
     const [skill] = await officialSkills(SKILL_SKILLS)
     expect(skill?.name).toBe('skill-authoring')
-    expect(skill?.item).toMatchObject({
+    expect(skill?.item).toEqual({
       asset: 'official/skill/skill-authoring',
-      disabled: false,
-      immutable: true,
+      version: expect.stringMatching(/^sha256:[0-9a-f]{64}$/u),
     })
     const listed = await skill!.files.manifest()
     if (!('ok' in listed)) throw new Error(listed.failure)
@@ -80,7 +77,7 @@ describe('the skills the release brings', () => {
   it('one that cannot be read as a skill stops the start, naming it', async () => {
     const directory = await directoryWith({ 'README.md': 'not a skill\n' })
     await expect(officialSkills([{ name: 'broken', directory }])).rejects.toThrow(
-      `the official skill broken in ${directory} cannot be read as a skill`,
+      `the official skill broken in ${directory} cannot be read as one`,
     )
   })
 

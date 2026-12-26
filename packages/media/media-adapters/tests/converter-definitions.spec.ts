@@ -7,7 +7,11 @@ import {
   type Candidate,
   type LayerInput,
 } from '@omne-harness/assets'
-import { createConverterDefinitions, type ConverterLayers } from '@omne-harness/media-adapters'
+import {
+  createConverterDefinitions,
+  type ConverterChoices,
+  type ConverterLayers,
+} from '@omne-harness/media-adapters'
 import { T1 } from './world.ts'
 
 const LIMITS = {
@@ -51,7 +55,13 @@ function source(layer: AssetLayer, held: Layer, asked: string[]): AssetLayerSour
   }
 }
 
-function definitions(official: Layer, tenant: Layer, unreadableBodies: readonly string[] = []) {
+type Asked = Readonly<{ named?: ConverterChoices | 'unread'; unreadableBodies?: readonly string[] }>
+
+function definitions(
+  official: Layer,
+  tenant: Layer,
+  { named = {}, unreadableBodies = [] }: Asked = {},
+) {
   const asked: string[] = []
   const all = { official, tenant }
   const layers: ConverterLayers = {
@@ -63,7 +73,8 @@ function definitions(official: Layer, tenant: Layer, unreadableBodies: readonly 
       return held === 'unreadable' ? undefined : held[name]?.body
     },
   }
-  return { asked, port: createConverterDefinitions({ layersOf: async () => layers }) }
+  const choicesOf = async () => (named === 'unread' ? undefined : named)
+  return { asked, port: createConverterDefinitions({ layersOf: async () => layers, choicesOf }) }
 }
 const resolve = (port: ReturnType<typeof definitions>['port'], mediaType = 'audio/wav') =>
   port.resolve({ tenant: T1, mediaType })
@@ -78,9 +89,13 @@ const resolved = (name: string, revision: string, engine: string) => ({
 })
 
 const OFFICIAL: Layer = { voice: { version: 'o1', body: bodyOf('voice', 'voice.transcribe') } }
-const MINE: Held = { version: 't1', body: bodyOf('voice', 'voice.other') }
+const MINE = { 'my-ears': { version: 't1', body: bodyOf('voice', 'voice.other') } } satisfies Layer
+const NAMED = { named: { voice: 'my-ears' } }
+const unavailable = (saying: string) => ({
+  failure: { kind: 'unavailable', diagnostic: expect.stringContaining(saying) },
+})
 
-describe('which converter definition is in force', () => {
+describe('which converter definition a medium goes through', () => {
   it('neither layer holds one: none, after asking the type and then the modality', async () => {
     const { port, asked } = definitions({}, {})
     expect(await resolve(port)).toEqual({ ok: { kind: 'none' } })
@@ -92,68 +107,75 @@ describe('which converter definition is in force', () => {
     ])
   })
 
-  it('the official one when the tenant holds none', async () => {
-    expect(await resolve(definitions(OFFICIAL, {}).port)).toEqual(
-      resolved('voice', 'o1', 'voice.transcribe'),
+  it('with none named, the official one, whatever the tenant holds for the same kind', async () => {
+    for (const tenant of [{}, MINE])
+      expect(await resolve(definitions(OFFICIAL, tenant).port)).toEqual(
+        resolved('voice', 'o1', 'voice.transcribe'),
+      )
+  })
+
+  it('one of the tenant does nothing until it is named, also under the name of a kind nothing official converts', async () => {
+    const image = { image: { version: 't4', body: bodyOf('image', 'image.describe') } }
+    expect(await resolve(definitions(OFFICIAL, image).port, 'image/png')).toEqual({
+      ok: { kind: 'none' },
+    })
+    const named = definitions(OFFICIAL, image, { named: { image: 'image' } })
+    expect(await resolve(named.port, 'image/png')).toEqual(
+      resolved('image', 't4', 'image.describe'),
     )
   })
 
-  it("the tenant's own, enabled, over the official one and with none", async () => {
-    expect(await resolve(definitions(OFFICIAL, { voice: MINE }).port)).toEqual(
-      resolved('voice', 't1', 'voice.other'),
-    )
-    expect(await resolve(definitions({}, { voice: MINE }).port)).toEqual(
-      resolved('voice', 't1', 'voice.other'),
-    )
+  it('the one named for the kind, over the official one and with none', async () => {
+    for (const official of [OFFICIAL, {}])
+      expect(await resolve(definitions(official, MINE, NAMED).port)).toEqual(
+        resolved('my-ears', 't1', 'voice.other'),
+      )
   })
 
-  it("the official one again when the tenant's own is disabled; none when there is no official one", async () => {
-    const disabled = { voice: { ...MINE, disabled: true } }
-    expect(await resolve(definitions(OFFICIAL, disabled).port)).toEqual(
-      resolved('voice', 'o1', 'voice.transcribe'),
-    )
-    expect(await resolve(definitions({}, disabled).port)).toEqual({ ok: { kind: 'none' } })
+  it('one named and disabled, gone, of another kind, unreadable or broken is no basis: the official one does not step in', async () => {
+    const held: Held = MINE['my-ears']
+    const at = (body: JsonValue) => ({ 'my-ears': { ...held, body } })
+    const cases: readonly (readonly [string, Layer, readonly string[]])[] = [
+      ['is not there or is disabled', { 'my-ears': { ...held, disabled: true } }, []],
+      ['is not there or is disabled', {}, []],
+      ['converts video, not voice', at(bodyOf('video', 'voice.other')), []],
+      ['cannot be read', MINE, ['tenant/converter/my-ears']],
+      ['invalid-engine', at(read({ kind: 'voice', engine: 'Bad Name' })), []],
+    ]
+    for (const [saying, tenant, unreadableBodies] of cases)
+      expect(
+        await resolve(definitions(OFFICIAL, tenant, { ...NAMED, unreadableBodies }).port),
+      ).toEqual(unavailable(saying))
   })
 
-  it('the name of the type before the name of the modality', async () => {
-    const wav = { 'audio-wav': { version: 't2', body: bodyOf('audio-wav', 'wav.only') } }
-    expect(await resolve(definitions(OFFICIAL, wav).port)).toEqual(
-      resolved('audio-wav', 't2', 'wav.only'),
-    )
-    expect(await resolve(definitions(OFFICIAL, wav).port, 'audio/mpeg')).toEqual(
-      resolved('voice', 'o1', 'voice.transcribe'),
+  it('the kind of the type before the kind of the modality, each by what is named for it', async () => {
+    const wav = { 'wav-ears': { version: 't2', body: bodyOf('audio-wav', 'wav.only') } }
+    const named = { named: { 'audio-wav': 'wav-ears', voice: 'my-ears' } }
+    const { port } = definitions(OFFICIAL, { ...wav, ...MINE }, named)
+    expect(await resolve(port)).toEqual(resolved('wav-ears', 't2', 'wav.only'))
+    expect(await resolve(port, 'audio/mpeg')).toEqual(resolved('my-ears', 't1', 'voice.other'))
+  })
+
+  it('a setting that cannot be read is no basis, and is not taken as naming none', async () => {
+    expect(await resolve(definitions(OFFICIAL, MINE, { named: 'unread' }).port)).toEqual(
+      unavailable('cannot be read'),
     )
   })
 
   it('a layer that cannot be read is the basis unavailable, not skipped', async () => {
-    const answer = await resolve(definitions(OFFICIAL, 'unreadable').port)
-    expect(answer).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'the tenant layer of audio-wav cannot be read' },
-    })
+    expect(await resolve(definitions(OFFICIAL, 'unreadable').port)).toEqual(
+      unavailable('the tenant layer of audio-wav cannot be read'),
+    )
   })
 
   it('a tenant whose assets cannot be had, or a lookup that throws, is the basis unavailable', async () => {
-    const none = createConverterDefinitions({ layersOf: async () => undefined })
-    expect(await resolve(none)).toEqual({
-      failure: { kind: 'unavailable', diagnostic: 'the assets of the tenant cannot be had' },
-    })
+    const choicesOf = async () => ({})
+    const none = createConverterDefinitions({ layersOf: async () => undefined, choicesOf })
+    expect(await resolve(none)).toEqual(unavailable('the assets of the tenant cannot be had'))
     const throwing = createConverterDefinitions({
       layersOf: () => Promise.reject(new Error('boom')),
+      choicesOf,
     })
     expect(await resolve(throwing)).toMatchObject({ failure: { kind: 'unavailable' } })
-  })
-
-  it('a winner whose body cannot be read, or no longer holds, is the basis unavailable: no other layer is tried', async () => {
-    const unread = definitions(OFFICIAL, { voice: MINE }, ['tenant/converter/voice'])
-    expect(await resolve(unread.port)).toEqual({
-      failure: {
-        kind: 'unavailable',
-        diagnostic: 'the body of tenant/converter/voice cannot be read',
-      },
-    })
-    const broken = { voice: { version: 't3', body: read({ kind: 'voice', engine: 'Bad Name' }) } }
-    const answer = await resolve(definitions(OFFICIAL, broken).port)
-    expect(answer).toMatchObject({ failure: { kind: 'unavailable' } })
-    expect(JSON.stringify(answer)).toContain('invalid-engine')
   })
 })

@@ -53,7 +53,7 @@ const narrowing = {
     .min(1)
     .optional()
     .describe(
-      'Only this part and what is in it, by its name as OmneExtensionPoints tree lists parts.',
+      'Only this part and what is in it, by its name; a wrong name is answered with where to find them.',
     ),
   wait_for: z
     .string()

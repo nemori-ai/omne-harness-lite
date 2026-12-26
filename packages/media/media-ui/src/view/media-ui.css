@@ -151,4 +151,27 @@
   .omne-media-intake {
     flex-direction: column;
   }
+  .omne-media-converters {
+    display: flex;
+    flex-direction: column;
+    gap: var(--omne-space-block);
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .omne-media-converters-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+  }
+  .omne-media-converters-kind {
+    color: var(--omne-ink-primary);
+    font-size: var(--omne-text-ui);
+    overflow-wrap: anywhere;
+  }
 }

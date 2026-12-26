@@ -37,6 +37,8 @@ export const extensionPoints = commandsOf('OmneExtensionPoints')
 export const skills = commandsOf('Skills')
 export const tools = commandsOf('Tools')
 export const drbCall = commandsOf('DRB', 'test call')
+export const loops = (name: string, params: Record<string, unknown> = {}): PlannedCall =>
+  command('Loops', name, params)
 /** A dispatch starts in the background, so it carries the intent its command requires. */
 export const agents: Commands = (name, params) =>
   command('Agents', name, params, name === 'dispatch' ? 'hand the work over' : undefined)

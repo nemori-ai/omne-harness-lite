@@ -11,6 +11,7 @@ const facts: DefinitionFacts = {
   name: 'counter',
   official: false,
   refused: null,
+  type: 'non-master',
   residents: [
     { name: 'Files', there: true },
     { name: 'wordcount', there: false },
@@ -44,7 +45,7 @@ describe('what is told of a directory before it is published as a definition', (
         of: null,
         point: POINT,
         key: 'counter',
-        says: '→ held; work can be handed to it with Agents, and a session made with it, from now',
+        says: '→ held; work can be handed to it with Agents from now, and a person cannot start a session with it: its type is non-master',
       },
       {
         mark: '!',
@@ -72,11 +73,11 @@ describe('what is told of a directory before it is published as a definition', (
   })
 
   it('says the first thing the category refuses, and nothing else', () => {
-    expect(impact({ refused: 'AGENT.md: type is master', official: true })).toEqual({
+    expect(impact({ refused: 'AGENT.md: name is missing', official: true })).toEqual({
       lines: [
         expect.objectContaining({
           mark: '!',
-          says: '→ would be refused: AGENT.md: type is master',
+          says: '→ would be refused: AGENT.md: name is missing',
         }),
       ],
       advice: null,
@@ -95,13 +96,13 @@ describe('what is told of a directory before it is published as a definition', (
 describe('where a held definition stands', () => {
   it('can be handed work when it is picked and every resident is there, each on the point of its category', () => {
     const there = facts.residents.filter(resident => resident.there === true)
-    const told = places({ kind: 'selected' }, { residents: there })
+    const told = places({ kind: 'selected' }, { residents: there, type: 'master' })
     expect(told.places).toEqual([
       {
         point: POINT,
         key: 'counter',
         standing: 'selected',
-        says: 'work can be handed to it now, and a session made with it',
+        says: 'work can be handed to it now, and a person can start a session with it',
       },
       {
         point: 'tool.tools',

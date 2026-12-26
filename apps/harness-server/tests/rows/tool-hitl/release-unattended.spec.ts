@@ -41,7 +41,7 @@ const closedIn = (asked: Asked | undefined): unknown => blockIn(asked, 'session.
 
 /** A session with nobody at its other end, created and started as a part of another domain does it. */
 async function startUnattended(tree: ReleaseTree, name: string): Promise<string> {
-  const part = systemPart(tree)
+  const part = await systemPart(tree)
   const session = sessionNamed(name)
   const created = await part.create(session, { attendance: 'unattended', initial: null })
   if (!('ok' in created)) throw new Error(JSON.stringify(created))
@@ -116,7 +116,7 @@ describe('the commands a session is given do not follow the conditions they decl
       const requests: Asked[] = []
       const script = toolCallsThenText(asked => (requests.push(asked), []))
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
-        await tree.startSession('start')
+        await tree.startSession('start', 'general-purpose')
         const [attended] = await pollUntil(
           'the first model request',
           async () => requests,
@@ -138,7 +138,7 @@ describe('the commands a session is given do not follow the conditions they decl
       const requests: Asked[] = []
       const script = toolCallsThenText(asked => (requests.push(asked), []))
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
-        await tree.startSession('start')
+        await tree.startSession('start', 'general-purpose')
         const [attended] = await pollUntil(
           'the first model request',
           async () => requests,
@@ -153,7 +153,13 @@ describe('the commands a session is given do not follow the conditions they decl
             reason: 'this session was not dispatched by another agent',
           },
         ])
+        // In the order the definition keeps its tools: it inherits them, so by name.
         expect(closedIn(requests[before])).toEqual([
+          {
+            tool: 'Agents',
+            command: 'report',
+            reason: 'this session was not dispatched by another agent',
+          },
           {
             tool: 'Ask',
             command: 'ask',
@@ -164,22 +170,17 @@ describe('the commands a session is given do not follow the conditions they decl
             command: 'form',
             reason: 'no person can be asked for an answer in this session now',
           },
-          { tool: 'Notifications', command: 'send', reason: 'no person attends this session' },
           {
-            tool: 'Agents',
-            command: 'report',
-            reason: 'this session was not dispatched by another agent',
+            tool: 'Browser',
+            command: 'handoff',
+            reason: 'no person can be asked for an answer in this session now',
           },
           {
             tool: 'Goal',
             command: 'propose',
             reason: 'no person attends this session to confirm a goal',
           },
-          {
-            tool: 'Browser',
-            command: 'handoff',
-            reason: 'no person can be asked for an answer in this session now',
-          },
+          { tool: 'Notifications', command: 'send', reason: 'no person attends this session' },
         ])
         // What the goal domain answers comes in the block of its own: neither session examines for a goal.
         const notExamining = 'this session does not examine for a goal'

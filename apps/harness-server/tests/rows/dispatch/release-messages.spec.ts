@@ -10,6 +10,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { testAgents } from '../../support/test-agents.ts'
 import {
   DISPATCHED,
   call,
@@ -39,7 +40,13 @@ async function strangerSession(tree: ReleaseTree): Promise<string> {
     expect(
       (await run([command, '--login-identifier', 'frank'], 'frank-pw-dispatch-5d1c')).status,
     ).toBe(0)
-  const created = await run(['create-session', '--definition', 'coding'])
+  const created = await run([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }
@@ -90,7 +97,7 @@ describe('messages between agents on the release tree', () => {
         const got = reminders(woken.entries).filter(text => text.includes('hello from A'))
         expect(got).toHaveLength(1)
         expect(got[0]).toContain(`From session: ${ids.a}`)
-        expect(got[0]).toContain('Agent definition: coding')
+        expect(got[0]).toContain('Agent definition: general-purpose')
         expect(got[0]).toContain('What that session is to yours: unrelated')
         expect(woken.entries.filter(entry => entry.kind === 'message.user')).toHaveLength(1)
 
@@ -144,9 +151,9 @@ describe('messages between agents on the release tree', () => {
         if (asked.mentions('agents: handoff'))
           return [
             call('c_unknown', 'dispatch', { mode: 'delegate', agent: 'nobody', instruction: 'x' }),
-            call('c_assistant', 'dispatch', {
+            call('c_helper', 'dispatch', {
               mode: 'handoff',
-              agent: 'assistant',
+              agent: 'helper',
               instruction: 'x',
             }),
             call('c_handoff', 'dispatch', {
@@ -157,56 +164,59 @@ describe('messages between agents on the release tree', () => {
           ]
         return []
       })
-      const exitCode = await onReleaseTree({ ...OPTIONS, script }, async tree => {
-        const top = await tree.startSession('agents: chain')
-        const chained = await outcomesOf(tree, top, 1)
-        expect(chained).toContain('done Agents dispatch')
-        expect(chained).toMatch(
-          /"report":"one heard: there is no room below this session for this work/u,
-        )
-        const registry = await registryAs(tree, top)
-        const [first] = await registry.made()
-        if (first === undefined) throw new Error('no dispatch of the top session')
-        const second = (await (await registryAs(tree, first.session)).made())[0]
-        if (second === undefined) throw new Error('no dispatch of the first child')
-        const third = (await (await registryAs(tree, second.session)).made())[0]
-        if (third === undefined) throw new Error('no dispatch of the second child')
-        expect(await (await registryAs(tree, third.session)).made()).toEqual([])
+      const exitCode = await onReleaseTree(
+        { ...OPTIONS, script, addedRows: [testAgents({ helper: { type: 'non-master' } })] },
+        async tree => {
+          const top = await tree.startSession('agents: chain')
+          const chained = await outcomesOf(tree, top, 1)
+          expect(chained).toContain('done Agents dispatch')
+          expect(chained).toMatch(
+            /"report":"one heard: there is no room below this session for this work/u,
+          )
+          const registry = await registryAs(tree, top)
+          const [first] = await registry.made()
+          if (first === undefined) throw new Error('no dispatch of the top session')
+          const second = (await (await registryAs(tree, first.session)).made())[0]
+          if (second === undefined) throw new Error('no dispatch of the first child')
+          const third = (await (await registryAs(tree, second.session)).made())[0]
+          if (third === undefined) throw new Error('no dispatch of the second child')
+          expect(await (await registryAs(tree, third.session)).made()).toEqual([])
 
-        const owner = await tree.startSession('agents: handoff')
-        const handed = { results: await outcomesOf(tree, owner, 3) }
-        expect(handed.results).toContain(
-          'agent: no agent definition of that name is open to you; Agents targets lists them',
-        )
-        expect(handed.results).toContain('mode: a handoff goes to a master definition only')
-        expect(handed.results).toMatch(
-          /done Agents dispatch\n\{"dispatch":"dsp_[0-9a-f]{64}","session":"[0-9a-f]{64}","state":"handed-off"/u,
-        )
-        const [handoff] = await (await registryAs(tree, owner)).made()
-        if (handoff === undefined) throw new Error('no handoff of the owner')
-        expect(handoff).toMatchObject({ mode: 'handoff', state: 'handed-off', report: null })
-        const taken = await pollUntil(
-          'the handed-over session to answer its starting input',
-          () => historyOf(tree, handoff.session),
-          entries => entries.some(entry => entry.kind === 'run.terminal'),
-        )
-        expect(
-          reminders(taken).some(text => text.includes('Take this over.') && text.includes(owner)),
-        ).toBe(true)
+          const owner = await tree.startSession('agents: handoff')
+          const handed = { results: await outcomesOf(tree, owner, 3) }
+          expect(handed.results).toContain(
+            'agent: no agent definition of that name is open to you; Agents targets lists them',
+          )
+          expect(handed.results).toContain('mode: a handoff goes to a master definition only')
+          expect(handed.results).toMatch(
+            /done Agents dispatch\n\{"dispatch":"dsp_[0-9a-f]{64}","session":"[0-9a-f]{64}","state":"handed-off"/u,
+          )
+          const [handoff] = await (await registryAs(tree, owner)).made()
+          if (handoff === undefined) throw new Error('no handoff of the owner')
+          expect(handoff).toMatchObject({ mode: 'handoff', state: 'handed-off', report: null })
+          const taken = await pollUntil(
+            'the handed-over session to answer its starting input',
+            () => historyOf(tree, handoff.session),
+            entries => entries.some(entry => entry.kind === 'run.terminal'),
+          )
+          expect(
+            reminders(taken).some(text => text.includes('Take this over.') && text.includes(owner)),
+          ).toBe(true)
 
-        await say(tree, owner, 'agents: relations')
-        // The words may join the run that still takes the outcomes in: wait for their answer, not for a count of runs.
-        const related = await settledWhen(tree, owner, 'the relations', seen =>
-          seen.results.includes('{"sessions":[],"next":null,"complete":true}'),
-        )
-        expect(related.results).toMatch(
-          new RegExp(
-            `"session":"${handoff.session}","title":[^{}]*"relation":"handed-off","attendance":"attended","definition":"coding"`,
-            'u',
-          ),
-        )
-        expect(related.results).toContain('{"sessions":[],"next":null,"complete":true}')
-      })
+          await say(tree, owner, 'agents: relations')
+          // The words may join the run that still takes the outcomes in: wait for their answer, not for a count of runs.
+          const related = await settledWhen(tree, owner, 'the relations', seen =>
+            seen.results.includes('{"sessions":[],"next":null,"complete":true}'),
+          )
+          expect(related.results).toMatch(
+            new RegExp(
+              `"session":"${handoff.session}","title":[^{}]*"relation":"handed-off","attendance":"attended","definition":"coding"`,
+              'u',
+            ),
+          )
+          expect(related.results).toContain('{"sessions":[],"next":null,"complete":true}')
+        },
+      )
       expect(exitCode).toBe(0)
     },
   )

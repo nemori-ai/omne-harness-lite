@@ -37,6 +37,8 @@ import {
   type Resource,
   type WorkspaceTarget,
 } from './resource-option.ts'
+import { definitionRefusal } from './definition-refusal.ts'
+import { present } from './present.ts'
 import { report, type RequestEcho } from './report.ts'
 import { readSessionOwners, writeSessionOwners } from './session-owners.ts'
 import { seenOf } from './sender-view.ts'
@@ -120,7 +122,7 @@ type Stop = Readonly<{ usage: string }> | Readonly<{ local: string }>
 type Built = {
   readonly send: (link: Link) => Promise<CallResult | Stop | undefined>
   readonly echo: RequestEcho
-  readonly note?: () => string | null
+  readonly note?: (result: CallResult) => string | null
 }
 
 interface SessionCommandBase<Parsed> {
@@ -239,7 +241,7 @@ async function runSession<Parsed>(
   const result = await built.send(loaded.link)
   if (!sent(result)) return stopped(name, result, output)
   const code = report(name, result, built.echo, output)
-  const note = built.note?.() ?? null
+  const note = built.note?.(result) ?? null
   if (note !== null) output.stderr(`omne ${name}: ${note}\n`)
   if (command.kind !== 'creating') return code
 
@@ -303,6 +305,7 @@ const createSession: CreatingCommand<{
           messageId,
         ),
       echo: { messageId, createCallId, tenant: encodeTenantText(loginTenant) },
+      note: result => definitionRefusal(result, parsed.definition),
     }
   },
 }
@@ -642,11 +645,6 @@ const RELATION_USAGE =
 
 const oneOf = <T extends string>(allowed: readonly T[], value: string | undefined) =>
   value === undefined ? null : allowed.includes(value as T) ? (value as T) : undefined
-
-const present = <T extends object>(value: T) =>
-  Object.fromEntries(Object.entries(value).filter(([, member]) => member !== undefined)) as {
-    [K in keyof T]?: Exclude<T[K], undefined>
-  }
 
 /** What both lists read alike: the tenant, the page, and the relation filters that were given. */
 function listFilters(values: Option): (ListFilters & { given: TenantId | undefined }) | undefined {

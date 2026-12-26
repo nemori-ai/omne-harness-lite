@@ -14,9 +14,20 @@ export async function registered(tree: ReleaseTree, root: string) {
   return ['--workspace', workspace!, '--instance', instance!]
 }
 
-export async function sessionIn(tree: ReleaseTree, root: string | string[]) {
+export async function sessionIn(
+  tree: ReleaseTree,
+  root: string | string[],
+  model = 'anthropic/claude-sonnet-5.6',
+) {
   const selected = typeof root === 'string' ? await registered(tree, root) : root
-  const { session } = await command(tree, ['create-session', '--definition', 'coding', ...selected])
+  const { session } = await command(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    model,
+    ...selected,
+  ])
   return session!
 }
 

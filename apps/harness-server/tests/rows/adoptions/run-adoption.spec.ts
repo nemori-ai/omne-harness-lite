@@ -3,7 +3,8 @@
 import type { Adoption, RunId, WorkSnapshot } from '@omne-harness/session-contract'
 import { describe, expect, it } from 'vitest'
 import { HELD_DEFINITION_OWNER } from '../../../src/rows/agent-adoptions/held-definitions.ts'
-import { access, candidateOf, mappingConfig, withLiveTree } from './support.ts'
+import { candidateOf } from './definitions.ts'
+import { access, deployed, withLiveTree } from './support.ts'
 
 const run = 'run-1' as RunId
 
@@ -22,7 +23,7 @@ describe('what a run that starts now adopts', () => {
     'is the candidate the session stands at while the table still gives it, and the one of the table when it gives another',
     { tags: ['slow'] },
     async () => {
-      const { value } = await withLiveTree(mappingConfig(), async ({ source }) => ({
+      const { value } = await withLiveTree(deployed(), async ({ source }) => ({
         same: await source.forRun(access, { work: standingAt('alpha', candidateOf('alpha')), run }),
         stale: await source.forRun(access, {
           work: standingAt('alpha', {
@@ -47,7 +48,7 @@ describe('what a run that starts now adopts', () => {
         revision: 'AgentDefinition/reviewer',
         digest: 'sha256:v1',
       }
-      const { value } = await withLiveTree(mappingConfig(), ({ source }) =>
+      const { value } = await withLiveTree(deployed(), ({ source }) =>
         source.forRun(access, { work: standingAt('reviewer', held), run }),
       )
       expect(value).toMatchObject({

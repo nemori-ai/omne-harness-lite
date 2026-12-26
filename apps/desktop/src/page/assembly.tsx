@@ -343,6 +343,32 @@ export function pageAssembly(options: PageOptions): Assembly {
   }
 }
 
+function inspectionModule(view: ReturnType<typeof hostView>) {
+  return createInterfaceUiModule({
+    draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
+      (await view(
+        {
+          tenant,
+          page,
+          ...(subject === undefined ? {} : { subject }),
+          ...mode,
+          ...(part === undefined ? {} : { part }),
+          ...(until === undefined ? {} : { until }),
+          ...(steps === undefined ? {} : { steps }),
+        },
+        signal,
+      )) as InspectionResult,
+    see: {
+      root: () => document,
+      page: () =>
+        document.querySelector('section[data-page]:not([hidden])')?.getAttribute('data-page') ??
+        null,
+      capture: hostShot(),
+      framed: isolatedAt,
+    },
+  })
+}
+
 const BESIDE_SESSION = {
   side: sessionSide,
   attached: sessionResourcesKey,
@@ -461,6 +487,7 @@ function pageModules(
       canvasElement,
       canvasIntake,
       callMedia: toolCallMedia,
+      settingControl: assetsControl,
     }),
     sessionReadsUiModule,
     createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),
@@ -470,34 +497,7 @@ function pageModules(
       reports: !viewing,
       code: guestCode(),
     }),
-    ...(viewing
-      ? []
-      : [
-          createInterfaceUiModule({
-            draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
-              (await view(
-                {
-                  tenant,
-                  page,
-                  ...(subject === undefined ? {} : { subject }),
-                  ...mode,
-                  ...(part === undefined ? {} : { part }),
-                  ...(until === undefined ? {} : { until }),
-                  ...(steps === undefined ? {} : { steps }),
-                },
-                signal,
-              )) as InspectionResult,
-            see: {
-              root: () => document,
-              page: () =>
-                document
-                  .querySelector('section[data-page]:not([hidden])')
-                  ?.getAttribute('data-page') ?? null,
-              capture: hostShot(),
-              framed: isolatedAt,
-            },
-          }),
-        ]),
+    ...(viewing ? [] : [inspectionModule(view)]),
   ]
 }
 

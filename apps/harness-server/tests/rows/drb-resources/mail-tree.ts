@@ -12,9 +12,17 @@ export async function ran(tree: ReleaseTree, args: readonly string[]): Promise<s
   return done.stdout
 }
 
-/** A session of the coding definition, and how to send it the calls of one round and read what the last of them gave back. */
+/** A session of the general-purpose definition, and how to send it the calls of one round and read what the last of them gave back. */
 export async function plannedSession(tree: ReleaseTree) {
-  const created = JSON.parse(await ran(tree, ['create-session', '--definition', 'coding'])) as {
+  const created = JSON.parse(
+    await ran(tree, [
+      'create-session',
+      '--definition',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
+    ]),
+  ) as {
     body: { session: string }
   }
   const session = created.body.session
@@ -43,7 +51,7 @@ export async function plannedSession(tree: ReleaseTree) {
   return { session, send, ended, step, settled }
 }
 
-/** The endpoint mail at the peer, and a session of the coding definition that made and uses a DRB of its thread t-42. */
+/** The endpoint mail at the peer, and a session of the general-purpose definition that made and uses a DRB of its thread t-42. */
 export async function mailInDrb(tree: ReleaseTree, peer: ModernPeer) {
   const data = '{"name":"mail","transport":"streamable-http","auth":"none"}'
   await ran(tree, ['asset', 'create', 'mcp:mail', '--data', data])

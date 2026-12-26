@@ -125,10 +125,7 @@ export function sessionCallsOf(
     },
     async drives(input) {
       const mappings = ctx.get(definitionMappingsKey)
-      const defaults =
-        mappings === undefined
-          ? undefined
-          : defaultModesOf(mappings, name => mappings.modesFor(name))
+      const defaults = mappings === undefined ? undefined : defaultModesOf(mappings)
       return drivesItself(input, defaults)
     },
     async where({ tenant, session, work }) {

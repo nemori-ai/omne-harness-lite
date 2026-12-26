@@ -71,7 +71,11 @@ const candidate = (name: string, letter = 'a', disabled = false): Candidate => (
   replaceLocked: false,
 })
 
-function world(held: readonly Held[], over: Partial<AssetLayerSource> = {}) {
+function world(
+  held: readonly Held[],
+  over: Partial<AssetLayerSource> = {},
+  brought: readonly Held[] = [],
+) {
   const asked: string[] = []
   const tenantLayer: AssetLayerSource = {
     layer: 'tenant',
@@ -115,15 +119,37 @@ function world(held: readonly Held[], over: Partial<AssetLayerSource> = {}) {
   }
   const official: AssetLayerSource = {
     layer: 'official',
-    list: async () => ({ layer: 'official', state: 'not-applicable' }),
-    candidates: async () => ({ layer: 'official', state: 'read', candidates: [] }),
+    list: async ({ category }) => ({
+      layer: 'official',
+      state: 'read',
+      page: {
+        items: brought
+          .filter(each => categoryOf(each) === category)
+          .map(({ name, candidate: { asset, version } }) => ({
+            capability: { category, name } as never,
+            layer: 'official',
+            asset,
+            version,
+            selection: 'pinned' as never,
+            enabled: true,
+          })),
+        next: null,
+        completeness: 'complete',
+      },
+    }),
+    candidates: async ({ name }) => ({
+      layer: 'official',
+      state: 'read',
+      candidates: brought.filter(each => each.name === name).map(each => each.candidate),
+    }),
   }
   const ports: HeldPluginPorts = {
     sources: tenant => (tenant === 'alice' ? [official, tenantLayer] : undefined),
     async body(tenant, { asset, version }) {
       asked.push(`body ${tenant} ${asset}`)
-      return held.find(each => each.candidate.asset === asset && each.candidate.version === version)
-        ?.body
+      return [...held, ...brought].find(
+        each => each.candidate.asset === asset && each.candidate.version === version,
+      )?.body
     },
   }
   return { ports, asked }
@@ -338,6 +364,36 @@ describe('the one plugin a tenant holds under a name', () => {
     expect(await heldPlugin(world([bodiless]).ports, 'alice', 'tidy')).toEqual({
       kind: 'unavailable',
     })
+  })
+})
+
+describe('an official plugin', () => {
+  const agents: Held = {
+    name: 'agents',
+    candidate: { ...candidate('agents', 'e'), asset: 'official/plugin/agents' },
+    body: bodyOf(manifestText('agents')),
+  }
+
+  it('is not among those to load, nor is one of the tenant under its name', async () => {
+    const mine: Held = {
+      name: 'agents',
+      candidate: candidate('agents', 'f'),
+      body: bodyOf(manifestText('agents')),
+    }
+    const { ports } = world([tidy, mine], {}, [agents])
+    const answer = await heldPlugins(ports, 'alice')
+    expect(answer.kind === 'read' && answer.plugins.map(each => each.name)).toEqual(['tidy'])
+    expect(await heldPlugin(ports, 'alice', 'agents')).toEqual({ kind: 'not-held' })
+  })
+
+  it('is listed with the others, marked official', async () => {
+    const answer = await listedPlugins(world([tidy], {}, [agents]).ports, 'alice')
+    expect(
+      answer.kind === 'read' && answer.plugins.map(each => [each.name, each.official]),
+    ).toEqual([
+      ['agents', true],
+      ['tidy', false],
+    ])
   })
 })
 

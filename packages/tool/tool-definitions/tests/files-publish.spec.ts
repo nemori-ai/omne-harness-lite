@@ -70,7 +70,7 @@ describe('Files publish', () => {
     const publish = (path: string, environment = fixture.environment) =>
       runRaw(author, 'publish', { path }, environment)
     await expect(publish('/large.txt')).rejects.toThrow(
-      'publish did not run: "/large.txt" is 6 bytes, and at most 5 can be handed over. Sending it again will not help. Instead: make it smaller, or split it, with Shell.',
+      'publish did not run: "/large.txt" is 6 bytes, and at most 5 can be handed over. Sending it again will not help. Instead: publish something smaller; with Shell among your tools, compress or split it first.',
     )
     await expect(publish('/missing')).rejects.toThrow(
       'publish did not run: there is nothing at "/missing". Sending it again will not help. Instead: list its folder with Files list, or look for the name with Files find.',

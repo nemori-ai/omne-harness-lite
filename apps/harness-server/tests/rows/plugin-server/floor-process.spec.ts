@@ -68,7 +68,13 @@ describe('a tenant plugin cannot take the server down (PL-I35)', () => {
           ...(credential === undefined ? {} : { credential }),
         })
       await registerAndLogin(cli, 'erin', CREDENTIAL)
-      const session = await cli(['create-session', '--definition', 'coding'])
+      const session = await cli([
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+      ])
       expect(session.status, session.stderr).toBe(0)
       const tenant = tenantOf(savedTenant(home))
       const assets = () => protocolClients(originOf(port), savedCredentials(home)).assets

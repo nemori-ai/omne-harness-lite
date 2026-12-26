@@ -414,7 +414,7 @@ export const shellCommands: readonly Command[] = withHelp([
   {
     name: 'execute',
     summary:
-      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (running output is staged automatically for BkgToolCalls output).',
+      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder).',
     program: {
       ...value(['exit_code', 'signal', 'stdout', 'stderr', 'duration_ms'], {
         exit_code: { type: ['integer', 'null'] },

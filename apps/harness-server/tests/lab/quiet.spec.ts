@@ -149,7 +149,7 @@ describe('a quiet instance leaves its storage alone', () => {
       const credential = `pw-${randomBytes(8).toString('hex')}`
       for (const step of ['register', 'login'])
         expect((await omne([step, '--login-identifier', 'lab'], credential)).status).toBe(0)
-      const created = await omne(['create-session', '--definition', 'coding'])
+      const created = await omne(['create-session', '--definition', 'general-purpose'])
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
       expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
