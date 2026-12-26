@@ -45,7 +45,6 @@ import { createSqlWorkspaceStore, type WorkspaceSqlOptions } from './storage/sto
 
 const NAMES_MOST_BYTES = 64 * 1024 * 1024
 
-/** What copies of a workspace need beside the rest: where they are, and whoever knows the sessions that work in them. */
 export type CopiesOptions = Readonly<{ store: CopyStore }> &
   Pick<
     CopiesDependencies<never>,
@@ -65,7 +64,6 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   copies?: CopiesOptions
   clock: Pick<FileWritesDependencies<P>, 'now'> & Pick<FileWritesDependencies<P>['parts'], 'after'>
   keepChangesMs: FileChangesDependencies<P>['keepMs']
-  /** The parts of contents still being sent, held in this process. */
   parts: Omit<FileWritesDependencies<P>['parts'], 'after'>
   /** Takes the calls on a write to the one process that answers for the tenant; without it that is this one. */
   atHolder?: (here: FileWrites<P>) => WorkspaceFileWrites<P>

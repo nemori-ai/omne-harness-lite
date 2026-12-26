@@ -78,7 +78,6 @@ export type AsideKept = SetAside & Readonly<{ kept: string }>
 export type WorkInHand = Readonly<{
   source: InstanceId
   landing: LandingId
-  /** `between`: the last round is over and among the rounds, and the source is to be looked at again. */
   at: 'writing' | 'between'
   seen: CheckpointId
   people: CheckpointId

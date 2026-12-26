@@ -9,7 +9,6 @@ import type { InstanceId, OperationId } from './values.ts'
 
 export type RootOfWork = InstanceAt & Readonly<{ isReadOnly: boolean }>
 
-/** Where it works instead: in a copy, at this directory below its root. `copy` is null where it stays as it was. */
 export type RootInCopy = Readonly<{
   of: RootOfWork
   copy: InstanceId | null
@@ -82,7 +81,6 @@ export type CopyFinished =
 export type FinishAsked = Readonly<{
   pass: OperationId
   about: string
-  /** Why the agent has it land although its check could not be run. */
   uncheckedFor: string | null
 }>
 

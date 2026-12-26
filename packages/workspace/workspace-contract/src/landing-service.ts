@@ -7,7 +7,6 @@ export type LandingStep =
   | Readonly<{ kind: 'more' }>
   | Readonly<{ kind: 'waiting'; untilMs: number }>
   | Readonly<{ kind: 'ended'; copy: InstanceId; end: LandingEnd }>
-  /** Nothing is lost by it, and it is asked again later. */
   | Readonly<{ kind: 'hindered'; reason: string }>
 
 export interface CopyLandings {
@@ -19,11 +18,9 @@ export interface CopyLandings {
 /** Whoever said it is done and waits to hear what came of it, with nothing on record yet. */
 export type LandingAttempt = Readonly<{ tenant: string; line: LineOfWork }>
 
-/** How a landing went, in numbers and kinds alone. */
 export type LandingFigures = Readonly<{
   tenant: string
   timesSentBack: number
-  /** Null where nothing of it came to the source. */
   written: Readonly<{
     files: number
     rounds: number
@@ -33,7 +30,6 @@ export type LandingFigures = Readonly<{
   }> | null
 }>
 
-/** What one process does for all copies: it lands what is asked for, and takes away what nobody needs any more. */
 export interface CopyUpkeep extends CopyLandings {
   attemptAt(source: InstanceId): Promise<LandingAttempt | null>
   /** `open`: copies that may come to be done with, so they are looked at again. */
