@@ -120,6 +120,37 @@ function StepMark({ step, at, end, past }: AgentStep & Readonly<{ past: PastWind
   )
 }
 
+/** What is said over the picture, where it is not the window as it is now. */
+function veilOf(
+  looking: boolean,
+  { link, dark, onScreen }: Readonly<{ link: string; dark: boolean; onScreen: boolean }>,
+): string | null {
+  if (!looking) return '点一下 omne 的窗口，就看得到 agent 正在用的这扇窗'
+  if (link !== 'live') return null
+  if (dark)
+    return '系统还没许 omne 录屏，所以没有画面；到「系统设置 › 隐私与安全性 › 录屏与系统录音」里打开，才能在这里操作。锁照样管用'
+  return onScreen ? null : '这扇窗收起来了，看到的是收起之前的样子'
+}
+
+function WholeApp({
+  name,
+  disabled,
+  onLock,
+}: Readonly<{ name: string; disabled: boolean; onLock: () => void }>) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label="整个应用" size="icon-compact" disabled={disabled}>
+          <MoreIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onLock}>{`熔断「${name}」的全部窗口`}</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 /** One window as it is now, and everything the person does with it: in the picture, never with the pointer of their screen. */
 export function LiveWindow({
   client,
@@ -189,13 +220,7 @@ export function LiveWindow({
   const over = link === 'closed' || link === 'refused'
   const name = nameOf({ title: state.title ?? view.title, app: view.app })
   const said = told ?? state.notice
-  const veil = !looking
-    ? '点一下 omne 的窗口，就看得到 agent 正在用的这扇窗'
-    : state.dark && link === 'live'
-      ? '系统还没许 omne 录屏，所以没有画面；到「系统设置 › 隐私与安全性 › 录屏与系统录音」里打开，才能在这里操作。锁照样管用'
-      : !state.onScreen && link === 'live'
-        ? '这扇窗收起来了，看到的是收起之前的样子'
-        : null
+  const veil = over ? null : veilOf(looking, state)
   return (
     <>
       {over ? null : (
@@ -212,18 +237,11 @@ export function LiveWindow({
           {...computerHold.props}
         >
           {wider !== undefined ? null : (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <IconButton label="整个应用" size="icon-compact" disabled={waiting !== null}>
-                  <MoreIcon aria-hidden="true" />
-                </IconButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem onSelect={() => void turn('lock-app')}>
-                  {`熔断「${view.app.name}」的全部窗口`}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <WholeApp
+              name={view.app.name}
+              disabled={waiting !== null}
+              onLock={() => void turn('lock-app')}
+            />
           )}
         </HoldRow>
       )}
@@ -254,7 +272,7 @@ export function LiveWindow({
         }
         {...computerStage.props}
       >
-        {veil === null || over ? null : (
+        {veil === null ? null : (
           <p className="omne-live-veil" role="status">
             {veil}
           </p>
