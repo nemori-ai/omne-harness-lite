@@ -70,6 +70,10 @@ export const toldApart = (pointed: Pointed, chips: readonly Chip[]): Pointed => 
     : pointed
 }
 
+export function withoutQuote({ quote: _quote, ...pointed }: Pointed): Pointed {
+  return pointed
+}
+
 export const pointedAnew = (was: Pointed, now: Pointed): Pointed => {
   const { lines, place, quote, isTooLong, shown, name } = was
   const after = shown.slice(shown.lastIndexOf(name) + name.length)
