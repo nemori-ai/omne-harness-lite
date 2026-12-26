@@ -64,6 +64,8 @@ export type SettledMentions =
 const wordsOf = (message: Message): string =>
   message.blocks.flatMap(block => (block.kind === 'text' ? [block.text] : [])).join('\n')
 
+const ANY_BREAK = /\r\n|[\n\v\f\r\x85\u2028\u2029]/u
+
 const isSpan = ({ from, to }: MentionSpan, least: number): boolean =>
   Number.isSafeInteger(from) && Number.isSafeInteger(to) && from >= least && to >= from
 
@@ -73,7 +75,7 @@ function shapeProblem(words: string, mention: Mention, after: number): string | 
   if (
     quote !== undefined &&
     (quote.text.length > MENTION_LIMITS.quoteCharacters ||
-      quote.text.split('\n').length > MENTION_LIMITS.quoteLines)
+      quote.text.split(ANY_BREAK).length > MENTION_LIMITS.quoteLines)
   )
     return `what it quotes is over ${String(MENTION_LIMITS.quoteLines)} lines or ${String(MENTION_LIMITS.quoteCharacters)} characters`
   if (at === null) return null
@@ -121,15 +123,17 @@ const onScreen = (text: string): MentionText => named('session.on-screen', ON_SC
 
 const DRAFTED = '人有没存的改动，读到的是存着的那一版。'
 const DRAFTED_QUOTE = '，里面有没存的字，磁盘上还没有'
+const QUOTE_MARK = '> '
+const QUOTE_END = '选中的原文到此为止。'
 
 const lineOf = (head: string, says: string, isDrafted: boolean): string =>
   `${head}  ${says}${isDrafted ? DRAFTED : ''}`
 
 function quotesOf({ quote, shown }: Mention): readonly string[] {
   if (quote === undefined) return []
-  return [
-    `${quotedName(shown)}：人选中的原文，是选中那一刻的样子${quote.isDrafted ? DRAFTED_QUOTE : ''}。\n${quote.text}`,
-  ]
+  const about = `${quotedName(shown)}：人选中的原文，是选中那一刻的样子${quote.isDrafted ? DRAFTED_QUOTE : ''}。`
+  const lines = quote.text.split(ANY_BREAK).map(line => `${QUOTE_MARK}${line}`)
+  return [[`${about}每一行前面加了“${QUOTE_MARK}”：`, ...lines, QUOTE_END].join('\n')]
 }
 
 const isSame = (one: Mention, other: Mention): boolean =>
