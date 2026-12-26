@@ -1,4 +1,5 @@
-import { writeFile } from 'node:fs/promises'
+import { chmod, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt, RelativePath } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
@@ -19,13 +20,13 @@ const setUp = async () => {
 beforeEach(setUp)
 afterEach(() => here.clear())
 
-describe('a person writes in the instant the system writes the same file', () => {
-  const settled = async () => {
-    const answer = await lines.land('fee', at)
-    if (answer.kind !== 'ended') throw new Error(JSON.stringify(answer))
-    return answer.end
-  }
+const settled = async () => {
+  const answer = await lines.land('fee', at)
+  if (answer.kind !== 'ended') throw new Error(JSON.stringify(answer))
+  return answer.end
+}
 
+describe('a person writes in the instant the system writes the same file', () => {
   it('and what they wrote is in the source with what landed, once the agent has seen it', async () => {
     await put(fee.directory, DONE)
     shop.inInstantOf('src/cart.ts', withLine(8, 'a person'))
@@ -64,6 +65,7 @@ describe('a person writes in the instant the system writes the same file', () =>
   it('and it still comes from the copy when the agent never answers', async () => {
     await put(fee.directory, DONE)
     shop.inInstantOf('src/cart.ts', withLine(8, 'a person'))
+    here.disk.hooks.after = () => put(root, { 'src/other.ts': 'by a person, too\n' })
     await settled()
     here.clock.now += 3_600_000
     await lines.work(at)
@@ -195,5 +197,75 @@ describe('it is found out while writing', () => {
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'sent-back' } })
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
     expect((await filesOf(root))['src/cart.ts']).toBe(withLine(8, 'a person', withLine(2, 'fee')))
+  })
+})
+
+describe('the source goes into the copy while something is written there', () => {
+  it('and both are in it: what the agent wrote and what came', async () => {
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+    await put(root, { 'src/cart.ts': withLine(8, 'theirs') })
+    let times = 0
+    here.disk.hooks.before = async (instant: Instant) => {
+      if (instant.file.startsWith(fee.directory) && (times += 1) === 1)
+        await writeFile(instant.file, withLine(5, 'late', withLine(2, 'fee')))
+    }
+    await settled()
+    const all = withLine(8, 'theirs', withLine(5, 'late', withLine(2, 'fee')))
+    expect((await filesOf(fee.directory))['src/cart.ts']).toBe(all)
+    expect(await settled()).toMatchObject({ kind: 'landed' })
+    expect((await filesOf(root))['src/cart.ts']).toBe(all)
+  })
+
+  it('and what cannot be taken now comes later, and is never taken for one the line undid', async () => {
+    await put(fee.directory, { 'src/fee.ts': 'fee\n' })
+    await put(root, { 'src/price.ts': 'theirs\n' })
+    await chmod(join(fee.directory, 'src/price.ts'), 0o444)
+    expect(await settled()).toMatchObject({ rework: { kind: 'brought-in' } })
+    expect((await filesOf(fee.directory))['src/price.ts']).toBe('price\n')
+    await chmod(join(fee.directory, 'src/price.ts'), 0o644)
+    await put(fee.directory, { 'src/fee.ts': 'fee, again\n' })
+    await put(root, { 'src/another.ts': 'x\n' })
+    await settled()
+    expect(await settled()).toMatchObject({ kind: 'landed' })
+    expect(await filesOf(root)).toMatchObject({
+      'src/price.ts': 'theirs\n',
+      'src/fee.ts': 'fee, again\n',
+    })
+    expect((await filesOf(fee.directory))['src/price.ts']).toBe('theirs\n')
+  })
+
+  it('and a file comes where a directory was, and a directory where a file was', async () => {
+    await put(root, { 'way/a.md': 'a\n', name: 'a file\n' })
+    await put(fee.directory, { 'src/fee.ts': 'fee\n' })
+    await settled()
+    await rm(join(root, 'way'), { recursive: true })
+    await put(root, { name: null })
+    await put(root, { way: 'a file now\n', 'name/b.md': 'b\n' })
+    await settled()
+    expect(await filesOf(fee.directory)).toMatchObject({
+      way: 'a file now\n',
+      'name/b.md': 'b\n',
+    })
+    expect(await settled()).toMatchObject({ kind: 'landed' })
+  })
+
+  it('and what never stands still there is left for later, with every word of it', async () => {
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+    await put(root, { 'src/cart.ts': withLine(8, 'theirs') })
+    let times = 0
+    here.disk.hooks.before = async (instant: Instant) => {
+      if (instant.file.startsWith(fee.directory))
+        await writeFile(instant.file, withLine(5, `${(times += 1)}`, withLine(2, 'fee')))
+    }
+    await settled()
+    expect((await filesOf(fee.directory))['src/cart.ts']).toBe(
+      withLine(5, `${times}`, withLine(2, 'fee')),
+    )
+    delete here.disk.hooks.before
+    expect(await settled()).toMatchObject({ kind: 'sent-back' })
+    expect(await settled()).toMatchObject({ kind: 'landed' })
+    expect((await filesOf(root))['src/cart.ts']).toBe(
+      withLine(8, 'theirs', withLine(5, `${times}`, withLine(2, 'fee'))),
+    )
   })
 })

@@ -1,5 +1,4 @@
 import type { CheckpointId, FileState, RelativePath } from '@omne-harness/workspace-contract'
-import { lineOf } from '../copies/dependencies.ts'
 import { Hindered, kept } from '../copies/trouble.ts'
 import type { Taking } from '../copy-txn.ts'
 import { recordSide, type LandingDeps, type WithCopy } from './dependencies.ts'
@@ -19,6 +18,7 @@ export async function takeIn(
   const { checkpoints, inCopy, copy, line } = landing
   const write = fileWriterIn(contents, inCopy.root)
   const left = new Set<RelativePath>()
+  const overDirectory = new Set<RelativePath>()
 
   const lay = async (checkpoint: CheckpointId, files: readonly FileBetween[]) => {
     const paths = files.map(({ path }) => path)
@@ -41,24 +41,26 @@ export async function takeIn(
     const target = await targetFrom(now)
     const files = (await between(checkpoints, now, target)).filter(({ path }) => !left.has(path))
     if (files.length === 0) break
-    const isLast = tries === TRIES
-    await lay(
-      target,
-      files.filter(file => isLast || isLinked(file)),
-    )
-    const written = isLast
-      ? []
-      : files
-          .filter(file => !isLinked(file))
-          .map(file => ({ file, states: [stateOf(file.from), stateOf(file.to)] as FileState[] }))
+    if (tries > TRIES) {
+      files.forEach(({ path }) => left.add(path))
+      break
+    }
+    const isLaid = (file: FileBetween) => isLinked(file) || overDirectory.has(file.path)
+    await lay(target, files.filter(isLaid))
+    const written = files
+      .filter(file => !isLaid(file))
+      .map(file => ({ file, states: [stateOf(file.from), stateOf(file.to)] as FileState[] }))
     await eachContent(checkpoints, written, async ({ file }, [from = null, to = null]) => {
       const came = await write({ file, from, to })
       if (came.kind === 'cannot' || came.kind === 'no-room') left.add(file.path)
       else if (came.kind === 'gone') throw new Hindered('never', 'the copy is not there any more')
       else if (came.kind === 'away' || came.kind === 'unknown')
         throw new Hindered('now', `${file.path} in the copy could not be written`)
+      else if (came.kind === 'elsewhere' && file.from === null) {
+        const there = await contents.stat({ ...inCopy.root, path: file.path })
+        if (there.kind === 'read' && there.value.kind === 'directory') overDirectory.add(file.path)
+      }
     })
-    if (isLast) break
   }
 
   // What could not be taken is still to come: it is counted from where it was.
@@ -67,10 +69,7 @@ export async function takeIn(
     kind: 'as-in' as const,
     checkpoint: copy.origin.base,
   }))
-  const base =
-    files.length === 0
-      ? taking.base
-      : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
-  kept(await checkpoints.hold(lineOf.copy(copy.copy), [base]))
-  return base
+  return files.length === 0
+    ? taking.base
+    : kept(await checkpoints.compose({ into: taking.base, files, line })).checkpoint
 }

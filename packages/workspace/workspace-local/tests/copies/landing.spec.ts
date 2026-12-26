@@ -368,8 +368,14 @@ it('keeps whatever a copy or a record still needs, however often the rest is col
     })
 })
 
-it('needs no record that is not kept any more to land again', async () => {
+it('needs neither a record nor a landing that is over to land again', async () => {
   await put(fee.directory, { 'src/cart.ts': linesWith([2, 'fee']) })
+  await put(root, { 'src/cart.ts': linesWith([8, 'theirs']) })
+  await lines.land('fee', at)
+  await git(root, 'checkout', '--quiet', '-b', 'other')
+  expect(stopOf(await lines.land('fee', at))).toMatchObject({ kind: 'other-branch' })
+  await here.collect()
+  await git(root, 'checkout', '--quiet', 'main')
   const landing = landed(await lines.land('fee', at))
   await here.copies
     .checkpointsOf((await here.recordOf(fee.copy)).workspace)
@@ -377,5 +383,8 @@ it('needs no record that is not kept any more to land again', async () => {
   await here.collect()
   await put(fee.directory, { 'src/late.ts': 'late\n' })
   landed(await lines.land('fee', at))
-  expect(await filesOf(root)).toHaveProperty(['src/late.ts'], 'late\n')
+  expect(await filesOf(root)).toMatchObject({
+    'src/cart.ts': linesWith([2, 'fee'], [8, 'theirs']),
+    'src/late.ts': 'late\n',
+  })
 })
