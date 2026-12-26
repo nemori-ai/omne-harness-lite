@@ -50,7 +50,7 @@ describe('reading the files of an instance', () => {
     expect(w.read.asked).toEqual([
       ['list', place, { after: 'b', limit: 2 }],
       ['look', place],
-      ['read', place, { from: 3, bytes: 4 }],
+      ['read', place, { from: 3, bytes: 4 }, undefined],
       ['find', place, { ...asked, limit: FILE_PAGES.hits }],
     ])
   })

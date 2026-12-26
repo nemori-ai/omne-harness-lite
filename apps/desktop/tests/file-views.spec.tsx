@@ -13,7 +13,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createHash } from 'node:crypto'
 import React, { useEffect, useState } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { handedReact } from '../src/page/handed-react.ts'
+import { handedReact } from '../src/page/surface/handed-react.ts'
 import { Item } from '../src/page/shell/item.tsx'
 import { DesktopShell, shellPlugin } from '../src/page/shell/service.ts'
 import { createShellState } from '../src/page/shell/state.ts'

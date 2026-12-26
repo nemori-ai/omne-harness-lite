@@ -8,7 +8,7 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import { watchInkLook } from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from './handed.ts'
-import { handedReact } from './handed-react.ts'
+import { handedReact } from './surface/handed-react.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import {
   agentDefinitionChoicesKey,

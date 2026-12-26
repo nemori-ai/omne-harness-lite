@@ -1,7 +1,11 @@
-import type { AddressOf } from '@omne-harness/file-view-ui/cordis'
 import { mediaAddress, type PartAnswer, type PartAsk } from '../shared/media-path.ts'
 
-type Played = Parameters<AddressOf>[0]
+type Played = Readonly<{
+  mediaType: string
+  bytes: number
+  read: (range: Readonly<{ from: number; to: number }>) => Promise<Uint8Array | null>
+}>
+type Address = Readonly<{ url: string; ready: Promise<boolean>; close: () => void }>
 
 /** The way to the forwarding layer, as far as an address needs it. */
 export type PartsLine = Readonly<{
@@ -26,7 +30,7 @@ export class PlayedParts {
     this.#line = line
   }
 
-  readonly addressOf: AddressOf = played => {
+  readonly addressOf = (played: Played): Address | null => {
     const line = this.#line
     if (line?.playsParts() !== true) return null
     const id = this.#newId()

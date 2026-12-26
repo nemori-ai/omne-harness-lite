@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import * as ui from '@omne-harness/ui-kit'
-import { handedReact } from '../handed-react.ts'
+import { handedReact } from '../surface/handed-react.ts'
 import { createLookHost } from '../surface/look-host.ts'
 import { DeskPage, type DeskDeps } from './desk.tsx'
 import { wearOn } from './look.tsx'

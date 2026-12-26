@@ -1,6 +1,7 @@
 import { Component, createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { DRAWN_BY_ATTRIBUTE } from '@omne-harness/shell-contract'
 import { InlineNotice } from '@omne-harness/ui-kit'
+import { LeavingTold } from '../surface/handed-react.ts'
 
 export const ITEM_FAILED_TEXT = '这一块读不出'
 export const SPOT_ATTRIBUTE = 'data-omne-spot'
@@ -29,9 +30,6 @@ const EVENT_NAMES = [
   'keyup',
   'submit',
 ] as const
-
-/** Whom a drawing of a plugin tells of what it throws while it is taken away. */
-export const LeavingTold = createContext<((error: unknown) => void) | undefined>(undefined)
 
 export function TenantSpotFrame(props: {
   plugin: string

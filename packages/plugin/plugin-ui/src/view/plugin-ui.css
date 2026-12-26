@@ -19,6 +19,10 @@
     list-style: none;
   }
 
+  .plugin-stock-sent {
+    outline: none;
+  }
+
   .plugin-stock-list > li {
     display: flex;
     gap: var(--omne-space-inline);

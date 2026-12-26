@@ -7,7 +7,7 @@ import { needProtocol } from '@omne-harness/shell-contract'
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from '../handed.ts'
-import { handedReact } from '../handed-react.ts'
+import { handedReact } from '../surface/handed-react.ts'
 import { pluginFilePath } from '../../shared/plugin-path.ts'
 import { LOOK_KEY, storedTenantTexts } from '../shell/tenant-text.ts'
 

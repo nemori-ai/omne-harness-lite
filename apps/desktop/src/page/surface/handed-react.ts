@@ -1,9 +1,11 @@
 import * as React from 'react'
-import { LeavingTold } from './shell/item.tsx'
 
 type Stop = () => unknown
 type Told = (error: unknown) => void
 type Hook = typeof React.useEffect
+
+/** Whom a drawing of a plugin tells of what it throws while it is taken away. */
+export const LeavingTold = React.createContext<Told | undefined>(undefined)
 
 const toNobody: Told = error => console.error('a drawing threw as it was taken away', error)
 
