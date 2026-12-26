@@ -83,11 +83,11 @@ async function atWork() {
     return (JSON.parse(answer.stdout) as { body: Record<string, string> }).body
   }
   await start()
-  const facts = sqliteFiles(storageRoot).find(isWorkspaces)
-  if (facts === undefined) throw new Error('no file has the copies')
   for (const verb of ['register', 'login'])
     await cli([verb, '--login-identifier', 'copies'], 'copies-test-credential')
   const shop = await cli(['workspace', 'register', root])
+  const facts = sqliteFiles(storageRoot).find(isWorkspaces)
+  if (facts === undefined) throw new Error('no file has the copies')
   const at = ['--workspace', shop['workspace']!, '--instance', shop['instance']!]
   const session = (await cli(['create-session', ...EVERY_TOOL, ...at]))['session']!
   const clients = () => savedClients(port, home)

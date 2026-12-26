@@ -60,7 +60,13 @@ it(
   { tags: ['slow'], timeout: 480_000 },
   async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'isolated-')))
-    const options = { script: plannedModel, permission: 'bypass-permissions' }
+    const options = {
+      script: plannedModel,
+      permission: 'bypass-permissions',
+      // Whoever lays real copies would answer a restarted server before the stand-in is there.
+      withoutRows: ['workspace-copies'],
+      rowConfig: { 'system-extensions': { declared: ['others-changed-first'] } },
+    }
     const kept: { projects: Projects; parent: string; ids: string[] } = {
       projects: {},
       parent: '',
