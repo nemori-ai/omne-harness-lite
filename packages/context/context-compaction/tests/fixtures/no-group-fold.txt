@@ -1,5 +1,5 @@
 [OMNE_WZ_SPINE_V3]
-[OMNE_FOLD_META epoch=1 inv=100 mut=0 dup=0]
+[OMNE_FOLD_META epoch=1 inv=100 mut=0 dup=0 steps=0]
 [OMNE_FOLD_LABELS base=0]
 
 [Session Log Access] Every omitted entry remains verbatim in the original log.

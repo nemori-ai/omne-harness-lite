@@ -24,6 +24,11 @@ export function eventOutput(row: Row): JsonValue {
   }
 }
 
+/** Ordered by place in the publication, which is the order of the events too: by `eseq` the planner walks them all. */
+export const PUBLISHED_EVENTS = `SELECT ${FACT_COLUMNS} FROM er_fact
+  WHERE tenant = ? AND execution = ? AND session = ? AND pub = ? AND eseq IS NOT NULL
+  ORDER BY ord LIMIT ?`
+
 export const headOf = (head: Row) => ({
   revision: text(head['revision']),
   receipt: parse(head['receipt']),
@@ -55,13 +60,13 @@ export function publishedEvents(
       [scope.tenant, execution, scope.session],
     )
     if (head === undefined || head['settled'] !== null) return { execution, page: null }
-    const rows = factRows(
-      port,
-      `SELECT ${FACT_COLUMNS} FROM er_fact
-        WHERE tenant = ? AND execution = ? AND session = ? AND pub = ? AND eseq IS NOT NULL
-        ORDER BY eseq LIMIT ?`,
-      [scope.tenant, execution, scope.session, pub, BigInt(PAGE_ROWS + 1)],
-    )
+    const rows = factRows(port, PUBLISHED_EVENTS, [
+      scope.tenant,
+      execution,
+      scope.session,
+      pub,
+      BigInt(PAGE_ROWS + 1),
+    ])
     if (rows.length > PAGE_ROWS) return { execution, page: null }
     return {
       execution,

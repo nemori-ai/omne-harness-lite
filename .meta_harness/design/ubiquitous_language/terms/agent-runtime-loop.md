@@ -165,9 +165,9 @@
 
 ### UL-continuity-handoff · 接续交接 · Continuity Handoff
 
-> **中**：一条[工作线](#ul-work-line--工作线--work-thread)的当前[会话](#ul-session--会话--session)在多次[上下文压缩](record-and-context.md#ul-context-compaction--上下文压缩--context-compaction)后逼近保真界限时，由会话治理关上它、打开下一个会话接着做的那一次过程。当前这一轮[运行](#ul-run--运行--run)以已移交收场，人在它收尾时停了它则以被取消收场；同一次提交里旧会话转为只读，新会话以[接续交接棒](record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton)开篇，以被取消收场时不自己开始。这一轮还在等的工作没有结局时不做；转到后台的不算。
+> **中**：一条[工作线](#ul-work-line--工作线--work-thread)的当前[会话](#ul-session--会话--session)在多次[上下文压缩](record-and-context.md#ul-context-compaction--上下文压缩--context-compaction)后逼近保真界限、或走满配置的模型步数时，由会话治理关上它、打开下一个会话接着做的那一次过程。当前这一轮[运行](#ul-run--运行--run)以已移交收场，人在它收尾时停了它则以被取消收场；同一次提交里旧会话转为只读，新会话以[接续交接棒](record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton)开篇，以被取消收场时不自己开始。这一轮还在等的工作没有结局时不做；转到后台的不算。
 >
-> **EN**: The process by which session governance closes the current session of a work thread and opens the next one to go on with the work, when repeated context compactions approach the fidelity limit. The current run ends as handed off, or as cancelled if the person stops it while it is winding up; in the same commit the old session becomes read-only and the new one opens with the handoff baton. After a cancelled ending the new session does not start on its own. It does not take place while the run still awaits unsettled work; work moved to the background does not count.
+> **EN**: The process by which session governance closes the current session of a work thread and opens the next one to go on with the work, when repeated context compactions approach the fidelity limit or the session has taken the configured number of model steps. The current run ends as handed off, or as cancelled if the person stops it while it is winding up; in the same commit the old session becomes read-only and the new one opens with the handoff baton. After a cancelled ending the new session does not start on its own. It does not take place while the run still awaits unsettled work; work moved to the background does not count.
 
 - **形态**：过程
 - **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23） ·
