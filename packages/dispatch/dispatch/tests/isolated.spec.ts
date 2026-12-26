@@ -104,7 +104,7 @@ describe('work that asks for copies of its own (DP-16)', () => {
     const failed = valueOf(await w.ask({ call: 'call-2' }))
     expect(failed).toMatchObject({ state: 'failed', failure: { cause: 'session-not-created' } })
     await w.pass()
-    expect(w.isolation.dropped).toContain(failed.id)
+    expect(w.isolation.dropped).toContain(failed.session)
     expect((await read(w, failed.id)).isolation?.copies).toEqual({ kind: 'dropped' })
   })
 
@@ -113,7 +113,7 @@ describe('work that asks for copies of its own (DP-16)', () => {
     w.isolation.layNext({ kind: 'unknown' }, { kind: 'unknown' })
     const dispatch = await w.begun()
     await w.registry.withdraw(w.ctx(), dispatch.id)
-    expect(w.isolation.dropped).toEqual([dispatch.id])
+    expect(w.isolation.dropped).toEqual([dispatch.session])
     expect(w.sessions.created).toEqual([])
   })
 
@@ -163,6 +163,7 @@ describe('the gates work in copies comes to (DP-20)', () => {
   const gate = (use: ForeseenGate['use'], stands: ForeseenGate['stands']): ForeseenGate => ({
     use,
     stands,
+    gate: { capability: 'tool:Files', key: 'tool.write' },
     about: 'pnpm test',
   })
   const asked = async (...gates: readonly ForeseenGate[]) => {

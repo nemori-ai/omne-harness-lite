@@ -105,7 +105,7 @@ export async function laidFor(
   if (ports === null || isolation === null || name === null || place === null) return null
   const line = session as string as Dispatch['line']
   const { roots, without } = isolation
-  const laid = await ports.copies.lay(tenant, { operation: id, line, name, roots })
+  const laid = await ports.copies.lay(tenant, { operation: id, line, dispatcher, name, roots })
   if (laid.kind === 'refused') return { ...NOT_LAID, detail: laid.reason }
   if (laid.kind !== 'laid') return null
   const missing = roots.filter(({ at, writable }) => writable && !laid.roots.some(r => r.at === at))

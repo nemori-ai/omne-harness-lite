@@ -87,9 +87,9 @@ export function fakeIsolation(): FakeIsolation {
           }
         )
       },
-      async discard(_tenant, operation) {
+      async discard(_tenant, { line }) {
         const answer = drops.shift() ?? 'discarded'
-        if (answer === 'discarded') dropped.push(operation)
+        if (answer === 'discarded') dropped.push(line)
         return answer
       },
       landing: async () => landing,

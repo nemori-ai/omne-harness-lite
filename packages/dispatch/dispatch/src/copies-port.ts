@@ -24,12 +24,16 @@ export interface IsolatedCopies {
     asked: Readonly<{
       operation: string
       line: LineRef
+      dispatcher: SessionRef
       name: string
       roots: readonly AttachedRoot[]
     }>,
   ): Promise<LayAnswer>
-  /** Discards all an operation laid, and keeps it from laying any more. Nothing laid is discarded as well. */
-  discard(tenant: TenantId, operation: string): Promise<'discarded' | 'unknown'>
+  /** Discards all that was laid for a line, and keeps it from laying any more. Nothing laid is discarded as well. */
+  discard(
+    tenant: TenantId,
+    asked: Readonly<{ line: LineRef; dispatcher: SessionRef }>,
+  ): Promise<'discarded' | 'unknown'>
   landing(tenant: TenantId, line: LineRef): Promise<PortRead<LandingNow>>
 }
 
@@ -62,8 +66,12 @@ export interface AttachedWorkspaces {
   ): Promise<PlaceForNew>
 }
 
+/** A gate as whoever judges releases names it. */
+export type GateRef = Readonly<{ capability: string; key: string; target?: string }>
+
 /** A gate the work in copies comes to. `partly`: paths of the source have rules of their own. */
 export type ForeseenGate = Readonly<{
+  gate: GateRef
   use: 'change-copy' | 'write-source' | 'run-check' | 'run-prepare'
   about: string
   stands: 'allowed' | 'asks' | 'denied' | 'partly'
