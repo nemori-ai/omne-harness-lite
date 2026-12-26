@@ -139,6 +139,12 @@ async function world(options: Readonly<{ mount?: readonly 'session'[] }> = {}) {
             return page
           return { ok: { ...page.ok, entries: [...page.ok.entries, extra] } }
         },
+        since: async input => {
+          calls.push({ method: 'history.since', caller, principal: input.principal })
+          return faults.history
+            ? fail({ kind: 'unavailable', owner: 'session', diagnostic: 'history down' })
+            : faced.since(input)
+        },
         next: input => {
           calls.push({ method: 'history.next', caller, principal: input.principal })
           return faced.next(input)

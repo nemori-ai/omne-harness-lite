@@ -9,20 +9,22 @@ import type {
   ScopeRef,
   StepRef,
 } from '@omne-harness/runtime-context-contract'
-import type { HistoryEntry } from '@omne-harness/session-contract'
+import type { EntryId } from '@omne-harness/session-contract'
 import type { Registered } from './context-scope-readers.ts'
 
 type WithoutAfter<C> = C extends { readonly after: unknown } ? Omit<C, 'after'> : C
 
 export type RecordedCommit = WithoutAfter<CommitInput>
 
-export type ContextRecord = Readonly<{ entry: HistoryEntry; input: RecordedCommit }>
+export type ContextRecord = Readonly<{ entry: EntryId; input: RecordedCommit }>
 
 export type Folded = Readonly<{
   material: ReplayMaterial
   final: ReadonlyMap<ContextBlockKey, Registered>
-  stepCommitted: readonly ContextBlockKey[]
 }>
+
+type Latest = Readonly<{ position: number; commit: CommitRef; step: StepRef; value: unknown }>
+type ReplayCheckpoint = ReplayMaterial['checkpoints'][number]
 
 export function targetOf(input: RecordedCommit): Readonly<{ scope: ScopeRef; tenant: TenantId }> {
   switch (input.kind) {
@@ -39,11 +41,8 @@ export function targetOf(input: RecordedCommit): Readonly<{ scope: ScopeRef; ten
   }
 }
 
-export function chained(records: readonly ContextRecord[], index: number): CommitInput {
-  const input = records[index]?.input
-  if (input === undefined) throw new RangeError(`no record at ${index}`)
-  if (input.kind === 'scope') return input
-  return { ...input, after: records[index - 1]?.input.commit ?? null }
+export function chained(input: RecordedCommit, after: CommitRef | null): CommitInput {
+  return input.kind === 'scope' ? input : { ...input, after }
 }
 
 export function endsScope(input: RecordedCommit): boolean {
@@ -78,23 +77,27 @@ export function applyChange(
   }
 }
 
-export function fold(records: readonly ContextRecord[]): Folded {
-  const registrations: { commit: CommitRef; change: RegistrationChange }[] = []
-  const final = new Map<ContextBlockKey, Registered>()
-  type Latest = Readonly<{ position: number; commit: CommitRef; step: StepRef; value: unknown }>
-  const latest = new Map<ContextBlockKey, Latest>()
-  let end: ReplayMaterial['end'] = null
-  records.forEach(({ input }, position) => {
+/** The records of one scope folded one after another: what is kept grows with its blocks, not with its steps. */
+export class Folding {
+  /** The commit of the last record taken in. */
+  last: CommitRef | null = null
+  readonly #registrations: { commit: CommitRef; change: RegistrationChange }[] = []
+  readonly #final = new Map<ContextBlockKey, Registered>()
+  readonly #latest = new Map<ContextBlockKey, Latest>()
+  #end: ReplayMaterial['end'] = null
+  #taken = 0
+
+  take({ input }: Pick<ContextRecord, 'input'>): void {
     switch (input.kind) {
       case 'registration':
-        registrations.push({ commit: input.commit, change: input.change })
-        applyChange(final, input.change)
-        if (input.change.kind === 'remove') latest.delete(input.change.key)
+        this.#registrations.push({ commit: input.commit, change: input.change })
+        applyChange(this.#final, input.change)
+        if (input.change.kind === 'remove') this.#latest.delete(input.change.key)
         break
       case 'step':
         for (const block of input.stepCommit.committed)
-          latest.set(block.key, {
-            position,
+          this.#latest.set(block.key, {
+            position: this.#taken,
             commit: input.commit,
             step: input.stepCommit.step,
             value: block.value,
@@ -107,33 +110,39 @@ export function fold(records: readonly ContextRecord[]): Folded {
         return exhaustive
       }
     }
-    if (end === null && endsScope(input)) end = { commit: input.commit }
-  })
-  const stepCommitted = [...final]
-    .filter(([key, registered]) => registered.checkpointed && latest.has(key))
-    .map(([key]) => key)
+    if (this.#end === null && endsScope(input)) this.#end = { commit: input.commit }
+    this.last = input.commit
+    this.#taken += 1
+  }
 
-  const groups: { commit: CommitRef; step: StepRef; position: number; blocks: ReplayBlock[] }[] = []
-  for (const key of stepCommitted) {
-    const value = latest.get(key)
-    if (value === undefined) continue
-    let group = groups.find(item => item.position === value.position)
-    if (group === undefined) {
-      group = { commit: value.commit, step: value.step, position: value.position, blocks: [] }
-      groups.push(group)
+  stepCommitted(): readonly ContextBlockKey[] {
+    return [...this.#final]
+      .filter(([key, registered]) => registered.checkpointed && this.#latest.has(key))
+      .map(([key]) => key)
+  }
+
+  folded(): Folded {
+    const groups = new Map<number, ReplayCheckpoint & { blocks: ReplayBlock[] }>()
+    for (const key of this.stepCommitted()) {
+      const { position, commit, step, value } = this.#latest.get(key)!
+      const group = groups.get(position) ?? { commit, step, blocks: [] }
+      group.blocks.push({ key, value, updates: [] })
+      groups.set(position, group)
     }
-    group.blocks.push({ key, value: value.value, updates: [] })
+    const checkpoints = [...groups]
+      .sort(([left], [right]) => left - right)
+      .map(([, checkpoint]) => checkpoint)
+    return {
+      material: { registrations: [...this.#registrations], checkpoints, end: this.#end },
+      final: new Map(this.#final),
+    }
   }
-  groups.sort((left, right) => left.position - right.position)
-  return {
-    material: {
-      registrations,
-      checkpoints: groups.map(({ commit, step, blocks }) => ({ commit, step, blocks })),
-      end,
-    },
-    final,
-    stepCommitted,
-  }
+}
+
+export function fold(records: readonly ContextRecord[]): Folding {
+  const folding = new Folding()
+  for (const record of records) folding.take(record)
+  return folding
 }
 
 export function upTo(

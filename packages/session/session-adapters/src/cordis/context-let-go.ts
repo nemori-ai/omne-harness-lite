@@ -17,6 +17,7 @@ export function letGoWhenTold<P>(
     index: ReadonlyMap<string, Bound>
     states: Map<string, Readonly<{ replay: ReplayRef | null }>>
     followed: FollowedLog
+    settledThrough: Map<string, unknown>
     parentScope: ParentScope | undefined
     serialize(key: string, task: () => Promise<void>): Promise<void>
     keyOf(bound: Bound): string | undefined
@@ -43,6 +44,7 @@ export function letGoWhenTold<P>(
     const principal = await held.coordinator(bound)
     if ('failure' in principal || held.stopped()) return
     held.followed.forget(key)
+    held.settledThrough.delete(key)
     for (const [ref, owner] of held.index)
       if (held.states.has(ref) && sameSession(owner, bound)) await drop(bound, ref, principal.ok)
   }
