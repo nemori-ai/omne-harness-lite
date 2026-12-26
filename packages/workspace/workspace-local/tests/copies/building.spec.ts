@@ -222,7 +222,7 @@ describe('a copy is not built', () => {
       directories: {
         freeBytes: async () => 1_000,
         isThere: async () => true,
-        bring: async () => [],
+        bring: async () => ({ brought: [], left: [] }),
       },
     })
     const shop = await here.shop()

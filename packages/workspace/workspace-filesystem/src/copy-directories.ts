@@ -26,21 +26,30 @@ async function isReachedThroughLink(root: string, path: RelativePath): Promise<b
 }
 
 /** What is there already came with the checkpoint, and stays. */
-async function copyFileOver(from: string, to: string): Promise<void> {
+async function isCopied(from: string, to: string): Promise<boolean> {
   await mkdir(dirname(to), { recursive: true })
-  await copyFile(from, to, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE).catch(error => {
-    if (codeOf(error) !== 'EEXIST') throw error
-  })
+  return copyFile(from, to, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE).then(
+    () => true,
+    error => {
+      if (codeOf(error) !== 'EEXIST') throw error
+      return false
+    },
+  )
 }
 
-async function take(from: string, to: string, path: RelativePath, left: RelativePath[]) {
+type Taken = Readonly<{ brought: RelativePath[]; left: RelativePath[] }>
+
+async function take(from: string, to: string, path: RelativePath, taken: Taken): Promise<void> {
   const [source, target] = [join(from, path), join(to, path)]
   const found = await look(source)
-  if (found?.isFile() === true) return copyFileOver(source, target)
-  if (found?.isDirectory() !== true) return void left.push(path)
+  if (found?.isFile() === true) {
+    if (await isCopied(source, target)) taken.brought.push(path)
+    return
+  }
+  if (found?.isDirectory() !== true) return void taken.left.push(path)
   await mkdir(target, { recursive: true })
   for (const name of await readdir(source))
-    await take(from, to, `${path}/${name}` as RelativePath, left)
+    await take(from, to, `${path}/${name}` as RelativePath, taken)
 }
 
 export const localCopyDirectories: CopyDirectories = {
@@ -52,10 +61,10 @@ export const localCopyDirectories: CopyDirectories = {
   isThere: async path => (await look(path)) !== null,
 
   async bring({ from, to, paths }) {
-    const left: RelativePath[] = []
+    const taken: Taken = { brought: [], left: [] }
     for (const path of paths)
-      if (await isReachedThroughLink(from, path)) left.push(path)
-      else await take(from, to, path, left)
-    return left
+      if (await isReachedThroughLink(from, path)) taken.left.push(path)
+      else await take(from, to, path, taken)
+    return taken
   },
 }

@@ -48,7 +48,8 @@ export function createEnding(
 
   async function countWritten(landing: InPlace, work: WorkInHand): Promise<void> {
     try {
-      const baseIfStopped = await baseWithWritten(landing, landing.copy.origin.base, work.rounds)
+      const since = work.rounds.slice(work.roundsInBase)
+      const baseIfStopped = await baseWithWritten(landing, landing.copy.origin.base, since)
       await commits.noteWork(landing, work, { baseIfStopped })
     } catch (error) {
       deps.diagnose(`${landing.ask.landing} ends counted from before it: ${String(error)}`)

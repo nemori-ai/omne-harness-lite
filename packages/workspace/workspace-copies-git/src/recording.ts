@@ -17,8 +17,15 @@ import type {
   Recorded,
   RelativePath,
 } from '@omne-harness/workspace-contract'
-import { entriesAt, indexEntries, isOtherRepository, treeOf, withFiles } from './index-entries.ts'
-import { keepIgnores, leftOutOf } from './left-out.ts'
+import {
+  entriesAt,
+  indexEntries,
+  isOtherRepository,
+  partsOf,
+  treeOf,
+  withFiles,
+} from './index-entries.ts'
+import { keepIgnores, leftOutOf, patternsOf } from './left-out.ts'
 import { ignoresOf, type PersonalPlaces } from './personal-ignores.ts'
 import {
   checkpointOf,
@@ -120,11 +127,12 @@ async function addAll(
   signal: AbortSignal | undefined,
 ): Promise<readonly string[]> {
   const paths = ['.', ...NOT_LOCAL, ...leftOut]
-  const args = ['add', '--all', '--ignore-errors', '--', ...paths]
+  const args = ['add', '--all', '--ignore-errors', '--pathspec-from-file=-', '--pathspec-file-nul']
   const run = await repository.ask(args, {
     index,
     settings: ['-c', 'advice.addEmbeddedRepo=false', ...settings],
     worksOn: directory,
+    input: Buffer.from(paths.map(path => `${path}\0`).join('')),
     variables: { GIT_LITERAL_PATHSPECS: '0' },
     ...(signal !== undefined && { signal }),
   })
@@ -182,6 +190,26 @@ async function withIgnoredSince(
   return { tree: await withFiles(repository, tree, files), ignoredSince }
 }
 
+async function changedAmong(
+  repository: PrivateRepository,
+  directory: string,
+  submodules: Tracked,
+): Promise<readonly string[]> {
+  const isChanged = async ({ path, state }: Tracked[number]): Promise<boolean> => {
+    const at = join(directory, path)
+    if (!(await isThere(join(at, '.git')))) return false
+    const run = await repository.askTheirs(at, ['status', '--porcelain=v2', '--branch'])
+    const said = run.stdout.toString('utf8').split('\n').filter(Boolean)
+    return (
+      !said.includes(`# branch.oid ${partsOf(state).object}`) ||
+      said.some(line => !line.startsWith('# '))
+    )
+  }
+  const found: string[] = []
+  for (const submodule of submodules) if (await isChanged(submodule)) found.push(submodule.path)
+  return found
+}
+
 export type LeavingOut = Readonly<{ person: PersonalPlaces | null; names: readonly string[] }>
 
 async function recordWith(
@@ -202,7 +230,9 @@ async function recordWith(
   const patterns = leaving.names.map(name => `:(top,exclude,glob)**/${name}`)
   const add = async (given: readonly string[]) => {
     const all = [...settings, ...given]
-    const leftOut = [...patterns, ...left.flatMap(each => each.patterns)]
+    const here = { settings: all, worksOn: directory }
+    const files = await Promise.all(left.map(each => patternsOf(repository, each, here)))
+    const leftOut = [...patterns, ...files.flat()]
     const unborn = await addAll(repository, directory, index, all, leftOut, signal)
     await dropIgnored(repository, directory, index, theirs ?? [], all)
     return unborn
@@ -219,8 +249,6 @@ async function recordWith(
         await writeFile(file, ignores)
         return add(['-c', `core.excludesFile=${file}`])
       }))
-  const but = left.flatMap(each => each.but).filter(path => !isLeftOut(path))
-  await takeFiles(repository, directory, index, but, settings)
   const list = async () =>
     indexEntries((await repository.git(['ls-files', '-s', '-z'], { index })).stdout)
   const found = await list()
@@ -244,11 +272,18 @@ async function recordWith(
     await treeOf(repository, index),
     beside,
   )
-  const theirOthers = theirs?.filter(isOtherRepository).map(({ path }) => path) ?? []
+  const submodules = theirs?.filter(isOtherRepository) ?? []
+  const theirOthers = submodules.map(({ path }) => path)
+  const isTheirs = new Set<string>(theirOthers)
+  const changed = await changedAmong(repository, directory, submodules)
   return {
     kind: 'recorded',
     checkpoint: await checkpointOf(repository, tree, line),
     repositoriesLeftOut: [...new Set([...nested, ...theirOthers])].toSorted() as RelativePath[],
+    repositoriesWithWork: [
+      ...nested.filter(path => !isTheirs.has(path)),
+      ...changed,
+    ] as RelativePath[],
     ignoredSince,
   }
 }

@@ -34,7 +34,7 @@ import {
   type WorkspaceInstances,
 } from '@omne-harness/workspace-contract'
 import type { ActionStanding, ToolCallAsked } from '../authorization/action-standing.ts'
-import { recordText, whyText } from './words.ts'
+import { filesText, recordText, whyText } from './words.ts'
 
 const FILES_NAMED = 10
 const REASON_MOST = 4_000
@@ -170,7 +170,7 @@ const partOf = ({ copy, sourceAt, landed, left }: CopyStands): LandedPart => ({
   checked: landed.checked,
 })
 
-function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
+function heldBy({ copy, left, repositories }: CopyStands): Landing['kind'] | null {
   switch (copy.state.kind) {
     case 'rework':
       return 'sent-back'
@@ -179,7 +179,7 @@ function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
     default: {
       const isStopped = copy.why !== null && copy.state.kind !== 'closed'
       if ('unread' in left) return isStopped ? 'stopped' : 'unknown'
-      if (left.count === 0) return null
+      if (left.count === 0 && repositories.count === 0) return null
       return isStopped ? 'stopped' : 'open'
     }
   }
@@ -194,7 +194,9 @@ export function landingNow(copies: readonly CopyStands[]): LandingNow {
     const { putAside } = held
     const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
     const unread = 'unread' in held.left ? `the copy cannot be read: ${held.left.unread}` : null
-    const said = why === null ? unread : whyText(why)
+    const own = held.repositories.count === 0 ? null : `${OWN}: ${filesText(held.repositories)}`
+    const parted = [why === null ? unread : whyText(why), own].filter(text => text !== null)
+    const said = parted.length === 0 ? null : parted.join('; ')
     const unseen = held.landed.isUnseen ? UNSEEN : ''
     const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST)
     return { kind: heldBy(held)!, reason, parts }
@@ -203,6 +205,8 @@ export function landingNow(copies: readonly CopyStands[]): LandingNow {
   return { kind: isLanded ? 'landed' : 'no-changes', reason: null, parts }
 }
 
+const OWN =
+  'repositories made in the copy stay there and are never taken into the source, so copy out by hand what is needed of them'
 const UNSEEN = '. How far the writing came could not be seen, so some of its files may not be there'
 
 type Foreseen = Readonly<{ use: ForeseenGate['use']; call: ToolCallAsked; about: string }>

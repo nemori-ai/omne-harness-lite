@@ -30,16 +30,18 @@ import { forgetLeftOut } from './left-out.ts'
 import { indexOf, namingHere, foldsCase } from './recording.ts'
 import { takingTurnsBy } from './taking-turns.ts'
 
-/** Written before the directory is registered and taken away after it no longer is. */
-type Registration = Readonly<{ of: string; common: string; identity: string }>
+/** Written before the directory is registered and taken away after it no longer is: an old one without its directory is of a copy given up while the repository was away. */
+type Registration = Readonly<{ of: string; common: string; identity: string; directory: string }>
 
 const LOCK = ['--lock', '--reason', 'an isolated copy of omne: it is taken away there']
 
 /** Git reads every registration of a repository to write one, and fails on one that is half written. */
 const registering = takingTurnsBy()
 
-const noteOf = ({ place }: PrivateRepository, directory: string): string =>
-  join(place, 'registrations', nameOf(directory))
+const notesOf = ({ place }: PrivateRepository): string => join(place, 'registrations')
+const noteOf = (repository: PrivateRepository, directory: string): string =>
+  join(notesOf(repository), nameOf(directory))
+const GIVEN_UP_MS = 60 * 60_000
 
 /** Only below the directory the copies are in: nothing else is ever made or removed here. */
 async function expectOurs(copiesDirectory: string, directory: string): Promise<void> {
@@ -114,7 +116,7 @@ async function register(
 
   const note = noteOf(repository, directory)
   await mkdir(dirname(note), { recursive: true })
-  const registration: Registration = { of, ...theirs }
+  const registration: Registration = { of, ...theirs, directory }
   await writeFile(note, JSON.stringify(registration), { flush: true })
   const add = ['worktree', 'add', '--quiet', '--detach', '--no-checkout', ...LOCK]
   await registering(theirs.identity, () => repository.theirs(of, [...add, directory, commit]))
@@ -184,7 +186,22 @@ export async function layFiles(
   return { kind: 'laid' }
 }
 
-/** Without `git`, for it has to work on half a copy as well. The lock goes with the registration: there is no moment between. */
+async function givenUp(repository: PrivateRepository, identity: string) {
+  const found: { note: string; directory: string }[] = []
+  for (const name of (await readdir(notesOf(repository)).catch(missing)) ?? []) {
+    const note = join(notesOf(repository), name)
+    const [text, about] = await Promise.all([
+      readFile(note, 'utf8').catch(missing),
+      stat(note).catch(missing),
+    ])
+    if (text === null || about === null || Date.now() - about.mtimeMs < GIVEN_UP_MS) continue
+    const { directory, identity: theirs } = JSON.parse(text) as Registration
+    if (theirs === identity && !(await isThere(directory))) found.push({ note, directory })
+  }
+  return found
+}
+
+/** Without `git`, for half a copy as well. The lock goes with the registration. */
 export async function takeDown(
   repository: PrivateRepository,
   copiesDirectory: string,
@@ -201,15 +218,19 @@ export async function takeDown(
   const { of, identity } = JSON.parse(text) as Registration
   const theirs = await repositoryOf(repository, of)
   if (theirs?.identity !== identity) return { kind: 'taken-down', registration: 'held' }
-  const real = join(await realpath(copiesDirectory), relative(copiesDirectory, directory))
+  const gone = [{ note, directory }, ...(await givenUp(repository, identity))]
+  const root = await realpath(copiesDirectory)
+  const places = new Set(
+    gone.flatMap(each => [each.directory, join(root, relative(copiesDirectory, each.directory))]),
+  )
   await registering(identity, async () => {
     const { stdout } = await repository.theirs(of, ['worktree', 'list', '--porcelain', '-z'])
     const listed = lines(stdout).flatMap(line =>
       line.startsWith('worktree ') ? [line.slice(9)] : [],
     )
-    for (const each of listed.filter(place => place === directory || place === real))
+    for (const each of listed.filter(place => places.has(place)))
       await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
   })
-  await rm(note, { force: true })
+  for (const each of gone) await rm(each.note, { force: true })
   return { kind: 'taken-down', registration: 'none' }
 }

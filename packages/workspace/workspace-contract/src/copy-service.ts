@@ -112,12 +112,13 @@ export type LandedChecked =
   | Readonly<{ kind: 'no-check' }>
   | Readonly<{ kind: 'unchecked'; reason: string }>
 
-/** `isUnseen`: the last landing stopped and nobody could see how far it came. `putAside`: what others wrote while it did, as its record tells. */
+/** `repositories`: made in the copy by whoever worked there; a landing never takes them. `isUnseen`: the last landing stopped and nobody could see how far it came. `putAside`: what others wrote while it did, as its record tells. */
 export type CopyStands = Readonly<{
   copy: CopyView
   sourceAt: string
   landed: Readonly<{ files: FilesNamed; checked: LandedChecked | null; isUnseen: boolean }>
   left: FilesNamed | Readonly<{ unread: string }>
+  repositories: FilesNamed
   putAside: Readonly<{ landing: LandingId; files: FilesNamed }> | null
 }>
 export type LineStands =

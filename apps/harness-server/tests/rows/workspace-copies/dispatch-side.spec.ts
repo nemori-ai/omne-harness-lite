@@ -33,6 +33,7 @@ const stands = (
   {
     landed = files(),
     left = files(),
+    repositories = files(),
     why = null as object | null,
     putAside = null as object | null,
     isUnseen = false,
@@ -43,6 +44,7 @@ const stands = (
     sourceAt: '/shop',
     landed: { files: landed, checked: landed.count === 0 ? null : { kind: 'no-check' }, isUnseen },
     left,
+    repositories,
     putAside,
   }) as never
 const OPEN = { kind: 'open' }
@@ -128,6 +130,19 @@ it('says of a copy that cannot be read why it stopped, or that nothing can be to
   expect(landingNow([stands(closed, { left, why: { kind: 'discarded' } })])).toMatchObject({
     kind: 'unknown',
     reason: 'the copy was discarded',
+  })
+})
+
+it('names the repositories made in a copy, which stay there whatever landed', () => {
+  const own =
+    'repositories made in the copy stay there and are never taken into the source, so copy out by hand what is needed of them: tool'
+  const repositories = files('tool')
+  const alone = landingNow([stands(OPEN, { repositories })])
+  expect(alone).toMatchObject({ kind: 'open', reason: own })
+  const why = { kind: 'source-gone', reason: 'absent' }
+  expect(landingNow([stands(OPEN, { left: files('a'), why, repositories })])).toMatchObject({
+    kind: 'stopped',
+    reason: `the source is not there: absent; ${own}`,
   })
 })
 

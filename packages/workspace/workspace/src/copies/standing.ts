@@ -14,6 +14,11 @@ import { viewOf } from './view.ts'
 const NAMED = 20
 const LANDINGS_LOOKED_AT = 200
 const NOTHING: FilesNamed = { count: 0, first: [] }
+type Left = Pick<CopyStands, 'left' | 'repositories'>
+const named = (paths: readonly RelativePath[]): FilesNamed => ({
+  count: paths.length,
+  first: paths.slice(0, NAMED),
+})
 const COPIES_REMEMBERED = 1_000
 
 /** Of several landings, the files of all; a landing names only the first of its own, so more of them are only counted. */
@@ -40,27 +45,30 @@ export function createStanding(deps: CopyDeps, places: Places) {
     state,
     last,
     why,
-  }: CopyRecord): Promise<FilesNamed> {
-    if (state.kind === 'building' || why?.kind === 'not-built') return NOTHING
+  }: CopyRecord): Promise<Left> {
+    if (state.kind === 'building' || why?.kind === 'not-built')
+      return { left: NOTHING, repositories: NOTHING }
     const checkpoints = copies.checkpointsOf(workspace)
     let now = last
+    let repositories = NOTHING
     if (state.kind !== 'closed') {
       const found = await places.find(origin.tenant, workspace, copy)
       if (found.kind !== 'place')
         throw new Hindered('never', found.kind === 'gone' ? found.reason : found.kind)
       const { root, as } = found.place
       const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
-      now = kept(await checkpoints.record(asked)).checkpoint
+      const recorded = kept(await checkpoints.record(asked))
+      now = recorded.checkpoint
+      repositories = named(recorded.repositoriesWithWork)
     }
     if (now === null) throw new Hindered('never', 'nothing was kept of it')
-    if (now === origin.base) return NOTHING
+    if (now === origin.base) return { left: NOTHING, repositories }
     const { changes } = kept(await checkpoints.compare(origin.base, now))
-    const paths = changes.map(({ path }): RelativePath => path)
-    return { count: paths.length, first: paths.slice(0, NAMED) }
+    return { left: named(changes.map(({ path }) => path)), repositories }
   }
 
   /** What cannot be read now may be read soon: that it cannot is an answer only once it has been so for long. */
-  async function leftIn(record: CopyRecord): Promise<CopyStands['left']> {
+  async function leftIn(record: CopyRecord): Promise<Left> {
     const { copy, origin } = record
     try {
       const left = await filesLeft(record)
@@ -75,7 +83,8 @@ export function createStanding(deps: CopyDeps, places: Places) {
         if (unreadSince.size > COPIES_REMEMBERED) unreadSince.delete(oldest!)
         if (terms === null || deps.now() - sinceMs < terms.awayMs) throw error
       }
-      return { unread: error instanceof Error ? error.message : String(error) }
+      const unread = error instanceof Error ? error.message : String(error)
+      return { left: { unread }, repositories: NOTHING }
     }
   }
 
@@ -104,7 +113,7 @@ export function createStanding(deps: CopyDeps, places: Places) {
           checked: landings[0]?.checked ?? null,
           isUnseen: landings[0]?.isUnseen === true,
         },
-        left: await leftIn(record),
+        ...(await leftIn(record)),
         putAside: asideOf(landings[0]),
       })
     }
