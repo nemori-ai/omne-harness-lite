@@ -11957,6 +11957,9 @@ importers:
         specifier: workspace:*
         version: link:../workspace-contract
     devDependencies:
+      '@omne-harness/shape':
+        specifier: workspace:*
+        version: link:../../common/shape
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -12041,6 +12044,9 @@ importers:
       '@deepseek-ai/cordis':
         specifier: 'catalog:'
         version: 4.1.0
+      '@omne-harness/dynamis-cordis':
+        specifier: workspace:*
+        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
@@ -12060,9 +12066,6 @@ importers:
         specifier: workspace:*
         version: link:../workspace-cordis-contract
     devDependencies:
-      '@omne-harness/dynamis-cordis':
-        specifier: workspace:*
-        version: link:../../dynamis/dynamis-cordis
       '@omne-harness/sqlite-provider':
         specifier: workspace:*
         version: link:../../storage/sqlite-provider

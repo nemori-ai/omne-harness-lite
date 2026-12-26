@@ -202,6 +202,25 @@ it(
   },
 )
 
+it(
+  'a tenant that nothing was ever written for finds what is in stock, and the first thing it does is install it',
+  { tags: ['slow'], timeout: 420_000 },
+  async () => {
+    const exitCode = await onTree(async tree => {
+      const { tenant, plugins, wanted, stocked } = await person(tree)
+      const [offered] = await stocked('.excalidraw')
+      expect(offered).toMatchObject({ name: NAME, standing: 'absent' })
+      const install = { tenant, operation: 'n-1', name: NAME, version: offered!.version }
+      expect(await plugins['install-stock'](install)).toMatchObject({
+        outcome: 'succeeded',
+        body: { changed: true, now: 'enabled' },
+      })
+      expect(await wanted()).toContain(NAME)
+    })
+    expect(exitCode).toBe(0)
+  },
+)
+
 it.skipIf(process.getuid?.() === 0 || process.platform === 'win32')(
   'a stock that cannot be read is told as that, to the agent and to the person, and never as none',
   { tags: ['slow'], timeout: 420_000 },

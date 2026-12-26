@@ -16,6 +16,15 @@ const onInstance = { workspace: WORKSPACE, instance: INSTANCE }
 const named = { id: 'w-1', atMs: 1 }
 const empty = { kind: 'whole', bytes: '' }
 
+const declaration = {
+  ...onInstance,
+  path: 'docs',
+  operation: named,
+  convention: 'obsidian-vault',
+  into: 'shared',
+  install: null,
+}
+
 /** One body per operation that the protocol reads and the domain takes. */
 const SAMPLES: Record<Name, Record<string, unknown>> = {
   register,
@@ -24,6 +33,9 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
   describe: { workspace: WORKSPACE },
   claim: { operation: 'c1', address: '/b' },
   associate: { ...ending, address: '/b' },
+  'read-conventions': { ...onInstance, lookedAt: ['docs'] },
+  'declare-convention': declaration,
+  'query-declare-convention': declaration,
   'query-associate': { ...ending, address: '/b' },
   dissociate: { ...ending, instance: INSTANCE },
   'query-dissociate': { ...ending, instance: INSTANCE },

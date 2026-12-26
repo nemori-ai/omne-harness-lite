@@ -20,7 +20,11 @@ import { createWorkspaceContribution, type WorkspaceFaces } from '@omne-harness/
 import type {
   ContentsAnswer,
   ContentsWritten,
+  ConventionsHere,
+  DeclareAnswer,
+  DeclareFate,
   FileMerge,
+  NotReached,
   WorkspaceContents,
 } from '@omne-harness/workspace-contract'
 import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspace-protocol'
@@ -141,12 +145,33 @@ export function world() {
     parts: { heldBytes: 4, keepMs: 1_000, after: () => () => undefined },
   })
   clock.now = 10
+  const said: {
+    asked: unknown[][]
+    read: ConventionsHere | NotReached
+    declared: DeclareAnswer
+    fate: DeclareFate
+    isDown: boolean
+  } = {
+    asked: [],
+    read: { kind: 'read', declared: { kind: 'read', directories: [] }, proposed: [] },
+    declared: { kind: 'declared', changed: true },
+    fate: { kind: 'declared' },
+    isDown: false,
+  }
+  const saying =
+    <K extends 'read' | 'declared' | 'fate'>(name: K) =>
+    async (...asked: unknown[]) => {
+      said.asked.push([name, ...asked])
+      if (said.isDown) throw new Error('down')
+      return said[name]
+    }
   const real: WorkspaceFaces = {
     governance: createGovernance(deps),
     instances,
     catalog: createCatalog(deps),
     files: createFiles({ instances, contents, writes }),
     record: recording,
+    conventions: { read: saying('read'), declare: saying('declared'), fate: saying('fate') },
   }
   const state = {
     login: 'acting' as LoginAnswer,
@@ -195,6 +220,7 @@ export function world() {
     recording,
     read,
     edits,
+    said,
     call,
   }
 }

@@ -9,10 +9,18 @@ const CHANGES = [...ON_TARGET, ...ON_SELF]
 const QUERIED: readonly string[] = ['register', 'associate', 'dissociate', ...CHANGES]
 const COMMITS: readonly string[] = [...QUERIED, 'claim']
 const FILES = ['list-files', 'look-at-file', 'read-file', 'find-files']
-const LONG = ['write-file', 'send-file-part', 'merge-files']
-const WRITES = ['write-file', 'send-file-part']
+const LONG = ['write-file', 'send-file-part', 'merge-files', 'read-conventions']
+const WRITES = ['write-file', 'send-file-part', 'declare-convention']
 const AROUND = ['query-write-file', 'merge-files', 'read-overwritten', 'read-changes']
-const READS = ['list', 'describe', ...FILES, ...AROUND, ...QUERIED.map(name => `query-${name}`)]
+const CONVENTIONS = ['read-conventions', 'query-declare-convention']
+const READS = [
+  'list',
+  'describe',
+  ...FILES,
+  ...AROUND,
+  ...CONVENTIONS,
+  ...QUERIED.map(name => `query-${name}`),
+]
 const workspace = 'wsp_00000000000000000000000001'
 const instance = 'wsi_00000000000000000000000001'
 const registered = { workspace, instance, type: 'directory' }
@@ -457,5 +465,86 @@ describe('writing a file', () => {
     expectRoundTrip(outcomes.succeeded, { changes, position: 4, isAll: false, isWhole: true })
     expect(readSample(outcomes.succeeded, { changes, position: 4, isAll: false }).ok).toBe(false)
     expectRoundTrip(outcomes['not-found'], { what: 'instance', reason: 'replaced' })
+  })
+})
+
+describe('the conventions of directories', () => {
+  const on = { tenant, workspace, instance }
+  const from = { plugin: 'obsidian-vault', version: 'sha256:1' }
+
+  it('reads what is declared and what the directories looked at look like', () => {
+    const { body, outcomes, since } = operations['read-conventions']
+    expect(since).toBe(4)
+    expectRoundTrip(body, { ...on, lookedAt: ['.', 'docs'] })
+    expect(readSample(body, on).ok).toBe(false)
+    const named = { path: 'docs', convention: 'obsidian-vault' }
+    const directories = [
+      { kind: 'in-effect', isThere: true, title: 'Obsidian 库' },
+      { kind: 'not-installed', isThere: false, stocked: null },
+      {
+        kind: 'not-installed',
+        isThere: true,
+        stocked: { ...from, title: 'Obsidian 库', standing: 'disabled' },
+      },
+      { kind: 'conflict', by: ['a', 'b'] },
+      { kind: 'uninterpreted', reason: 'undeclared' },
+    ].map(standing => ({ ...named, standing }))
+    const proposal = { ...named, title: 'Obsidian 库', offer: '按知识库看' }
+    expectRoundTrip(outcomes.succeeded, {
+      declared: { kind: 'read', directories },
+      proposed: [
+        { ...proposal, from: null },
+        { ...proposal, from },
+      ],
+    })
+    expectRoundTrip(outcomes.succeeded, {
+      declared: { kind: 'unreadable', file: '.omne/workspace.json', reason: 'line 1' },
+      proposed: [],
+    })
+  })
+
+  it('declares one, a plugin first where one is needed, and says at which step it stopped', () => {
+    const { body, outcomes, since } = operations['declare-convention']
+    expect(since).toBe(4)
+    const operation = { id: 'c-1', atMs: 7 }
+    const asked = { ...on, path: 'docs', operation, convention: 'obsidian-vault' }
+    expectRoundTrip(body, { ...asked, into: 'shared', install: null })
+    expectRoundTrip(body, { ...asked, into: 'local', install: from })
+    expect(readSample(body, { ...asked, into: 'elsewhere', install: null }).ok).toBe(false)
+    expectRoundTrip(outcomes.succeeded, { changed: true })
+    const because = [
+      { kind: 'conflict' },
+      { kind: 'overridden' },
+      { kind: 'unavailable' },
+      { kind: 'unreadable', file: '.omne/workspace.json', reason: 'line 1' },
+      { kind: 'refused', reason: 'is-link' },
+      { kind: 'full', room: { what: 'disk' } },
+    ]
+    for (const each of because)
+      expectRoundTrip(outcomes['not-committed'], {
+        why: 'not-declared',
+        isInstalled: true,
+        because: each,
+      })
+    for (const why of [
+      { why: 'not-installed', reason: 'disabled', detail: null },
+      { why: 'not-installed', reason: 'refused', detail: 'a word' },
+      { why: 'forgotten', afterMs: 7 },
+      { why: 'ahead', nowMs: 7 },
+    ])
+      expectRoundTrip(outcomes['not-committed'], why)
+  })
+
+  it('is asked about with the same body', () => {
+    const { body, outcomes, since } = operations['query-declare-convention']
+    expect(since).toBe(4)
+    expect(body).toBe(operations['declare-convention'].body)
+    for (const fate of [
+      { kind: 'declared' },
+      { kind: 'unknown' },
+      { kind: 'not-declared', isInstalled: true },
+      { kind: 'not-declared', isInstalled: null },
+    ])
+      expectRoundTrip(outcomes.succeeded, fate)
   })
 })

@@ -9,6 +9,7 @@ import { storageKey } from '@omne-harness/sql-contract/cordis'
 import {
   workspaceCatalogKey,
   workspaceContentsKey,
+  workspaceConventionsKey,
   workspaceGovernanceKey,
   workspaceInstancesKey,
   workspaceSourcesKey,
@@ -46,6 +47,7 @@ import { hostSetAside } from '../execution-host/offers.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { conventionPorts } from './conventions.ts'
 import { mentionPorts } from './mentions.ts'
 import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
@@ -86,6 +88,7 @@ export const workspaceRow = defineRow({
       workspaceCatalogKey,
       workspaceSourcesKey,
       workspaceContentsKey,
+      workspaceConventionsKey,
       workspaceTypesKey,
     ],
     injects: [storageKey, dynamisKey],
@@ -133,6 +136,7 @@ export const workspaceRow = defineRow({
       atHolder: writesAtHolder(ctx),
       tellElsewhere: instance => tellElsewhere(ctx, instance),
       diagnose: found => logger.warn(found),
+      conventions: conventionPorts(ctx),
     })
     await provider.await()
     offerFileNews(ctx)

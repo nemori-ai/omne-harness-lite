@@ -1,8 +1,10 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import { storageKey } from '@omne-harness/sql-contract/cordis'
 import { typeLookup } from '@omne-harness/workspace'
 import type {
   WorkspaceCatalog,
+  WorkspaceConventions,
   WorkspaceFileChanges,
   WorkspaceFileNews,
   WorkspaceFiles,
@@ -14,6 +16,7 @@ import type {
 import {
   WorkspaceCatalogService,
   WorkspaceContentsService,
+  WorkspaceConventionsService,
   WorkspaceGovernanceService,
   WorkspaceInstancesService,
   WorkspaceSourcesService,
@@ -124,10 +127,22 @@ class LocalContents extends WorkspaceContentsService {
   }
 }
 
+class LocalConventions extends WorkspaceConventionsService {
+  readonly read: WorkspaceConventions<unknown>['read']
+  readonly declare: WorkspaceConventions<unknown>['declare']
+  readonly fate: WorkspaceConventions<unknown>['fate']
+  constructor(ctx: Context, face: WorkspaceConventions<unknown>) {
+    super(ctx)
+    this.read = face.read
+    this.declare = face.declare
+    this.fate = face.fate
+  }
+}
+
 export function createWorkspaceLocalPlugin() {
   return {
     name: 'workspace-local',
-    inject: [storageKey],
+    inject: [storageKey, dynamisKey],
     async apply(ctx: Context, config: WorkspaceLocalConfiguration) {
       const application = createWorkspaceLocalApplication({
         ...config,
@@ -141,6 +156,7 @@ export function createWorkspaceLocalPlugin() {
         ctx.plugin(LocalCatalog, application.catalog),
         ctx.plugin(LocalSources, application.sources),
         ctx.plugin(LocalContents, application),
+        ctx.plugin(LocalConventions, application.conventions),
       ]
       await Promise.all(bound.map(fiber => fiber.await()))
     },

@@ -9,9 +9,10 @@ const services = [
   [entry.WorkspaceSourcesService, entry.workspaceSourcesKey, 'workspaceSources'],
   [entry.WorkspaceContentsService, entry.workspaceContentsKey, 'workspaceContents'],
   [entry.WorkspaceTypesService, entry.workspaceTypesKey, 'workspaceTypes'],
+  [entry.WorkspaceConventionsService, entry.workspaceConventionsKey, 'workspaceConventions'],
 ] as const
 
-it('gives each face and the extension point one service identity', () => {
+it('gives each face and each extension point one service identity', () => {
   for (const [service, key, name] of services) {
     expect(key).toBe(name)
     expect(service.provide).toBe(key)
@@ -21,7 +22,10 @@ it('gives each face and the extension point one service identity', () => {
   expect(Object.keys(entry).sort()).toEqual(
     [
       ...services.flatMap(([service, key]) => [service.name, `${key}Key`]),
+      'CONVENTION_EXAMPLE',
+      'WORKSPACE_CONVENTIONS_POINT',
       'WORKSPACE_TYPES_POINT',
+      'conventionsOnPoint',
       'workspaceTypesPlugin',
     ].sort(),
   )

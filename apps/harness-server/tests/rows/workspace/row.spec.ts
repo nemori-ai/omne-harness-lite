@@ -42,7 +42,7 @@ const acting = (for_: TenantId) =>
   )
 
 describe('the workspace row', () => {
-  it('declares the five services of the provider and needs the storage and the registry before it starts', () => {
+  it('declares the services of the provider and needs the storage and the registry before it starts', () => {
     expect(rowDeclarationOf(workspaceRow)).toMatchObject({
       row: 'workspace',
       implementation: 'real',
@@ -54,6 +54,7 @@ describe('the workspace row', () => {
           'workspaceCatalog',
           'workspaceSources',
           'workspaceContents',
+          'workspaceConventions',
           'workspaceTypes',
         ],
         injects: ['storage', 'dynamis'],

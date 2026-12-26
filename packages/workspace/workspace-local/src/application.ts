@@ -1,5 +1,6 @@
 import {
   createCatalog,
+  createConventions,
   createFileChanges,
   createFileNews,
   createFiles,
@@ -9,6 +10,7 @@ import {
   createNameIndex,
   forgetting,
   createSources,
+  type ConventionsDependencies,
   type FileChangesDependencies,
   type FileNewsFeed,
   type FileWrites,
@@ -23,6 +25,7 @@ import type {
   SourceFiles,
   WorkspaceCatalog,
   WorkspaceContents,
+  WorkspaceConventions,
   WorkspaceFileChanges,
   WorkspaceFileWrites,
   WorkspaceFiles,
@@ -56,6 +59,8 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   diagnose: FileWritesDependencies<P>['diagnose']
   /** The management types there for the tenant who asks. */
   types: TypeLookup
+  /** What interprets the conventions of directories: what is there now, and what could be installed. */
+  conventions: Pick<ConventionsDependencies<P>, 'interpretations' | 'stock'>
 }>
 
 export type WorkspaceLocalApplication<P> = Readonly<{
@@ -67,6 +72,7 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   fileNews: FileNewsFeed
   fileChanges: WorkspaceFileChanges<P>
   names: WorkspaceNames<P>
+  conventions: WorkspaceConventions<P>
   close(): Promise<void>
 }>
 
@@ -125,11 +131,18 @@ export function createWorkspaceLocalApplication<P>(
     now: clock.now,
     mostBytes: NAMES_MOST_BYTES,
   })
+  const writesHere = atHolder(writes)
   return {
     ...forgetting(names, { governance: createGovernance(deps), instances }),
     catalog: createCatalog(deps),
     sources: createSources({ ...deps, ...options.sources }),
-    files: createFiles({ instances, contents, writes: atHolder(writes) }),
+    files: createFiles({ instances, contents, writes: writesHere }),
+    conventions: createConventions({
+      instances,
+      contents,
+      writes: writesHere,
+      ...options.conventions,
+    }),
     fileNews,
     fileChanges,
     names,
