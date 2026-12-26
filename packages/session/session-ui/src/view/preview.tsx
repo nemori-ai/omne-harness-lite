@@ -39,12 +39,20 @@ import {
   type PreviewTab,
   type PreviewTarget,
 } from '../model/preview-tabs.ts'
-import type { FileSources, FileViewer, PreviewDoor, PreviewFile } from '../model/preview-files.ts'
+import type {
+  FileSources,
+  FileViewer,
+  PreviewDoor,
+  PreviewFile,
+  SeenFile,
+} from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { FileTitle } from './file-title.tsx'
 import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
 import { LookingDesk } from '../model/looking-at.ts'
 import { LookingContext } from './looking-chip.tsx'
+import { PointingContext } from './mention-picker.tsx'
+import { pointedFile } from '../model/pointed-file.ts'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
@@ -268,8 +276,35 @@ function Looking({
   const file = target?.kind === 'file' ? target.file : null
   useEffect(() => desk.show(file, viewer), [desk, file, viewer])
   useEffect(() => () => desk.close(), [desk])
+  const pointing = useContext(PointingContext)?.desk
+  useEffect(() => pointing?.follow(() => desk.pointed()), [pointing, desk])
   return <LookingContext value={desk}>{children}</LookingContext>
 }
+
+function usePointAt() {
+  const pointing = useContext(PointingContext)
+  return (file: PreviewFile) => {
+    if (pointing === null || (file.mention?.() ?? null) === null) return undefined
+    return (seen: SeenFile): void => {
+      const named = file.mention?.() ?? null
+      if (named !== null) pointing.point([pointedFile(named, seen)])
+    }
+  }
+}
+
+type BoundaryProps = Readonly<{
+  scope: string | undefined
+  session: string | null
+  entries: readonly HistoryEntry[]
+  openedThrough: string | null
+  readThrough: string | null
+  sources?: FileSources | undefined
+  viewer?: FileViewer | undefined
+  door?: PreviewDoor | undefined
+  webPreview?: (props: WebPreviewProps) => ReactNode
+  listFiles?: ListFiles | undefined
+  children: (entry: AttachedEntry | undefined) => ReactNode
+}>
 
 export function PreviewBoundary({
   scope,
@@ -283,19 +318,7 @@ export function PreviewBoundary({
   webPreview,
   listFiles,
   children,
-}: Readonly<{
-  scope: string | undefined
-  session: string | null
-  entries: readonly HistoryEntry[]
-  openedThrough: string | null
-  readThrough: string | null
-  sources?: FileSources | undefined
-  viewer?: FileViewer | undefined
-  door?: PreviewDoor | undefined
-  webPreview?: (props: WebPreviewProps) => ReactNode
-  listFiles?: ListFiles | undefined
-  children: (entry: AttachedEntry | undefined) => ReactNode
-}>) {
+}: BoundaryProps) {
   const tabId = useId()
   const frame = useContext(SideFrameContext)
   const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
@@ -361,6 +384,7 @@ export function PreviewBoundary({
     })
     return true
   }
+  const pointAt = usePointAt()
   const latest = useRef(follow)
   useLayoutEffect(() => {
     latest.current = follow
@@ -383,6 +407,7 @@ export function PreviewBoundary({
         viewer.draw({
           ...target.file,
           openWeb: url => void follow(url, tab.key),
+          point: pointAt(target.file),
           moved: to => setPreviews(state => movePreview(state, tab.key, to)),
         })
       )

@@ -30,12 +30,14 @@ import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
 import { Attached } from './given-back.tsx'
 import { callOpen } from '../model/live-call.ts'
+import { useThingDrops } from './thing-drops.ts'
 import { PartDrawContext } from './part-draw.ts'
 import { LookingChip, useLookingAt } from './looking-chip.tsx'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
 import { isBlank, mentionsIn, NO_WORDS, rewritten, wordsOf, type Words } from '../model/words.ts'
 import type { MentionMenu } from '../model/mention-finder.ts'
+import { TOO_MANY } from '../model/pointing-desk.ts'
 import { Blocked, Menu, optionId } from './composer-menu.tsx'
 import {
   MentionList,
@@ -144,8 +146,9 @@ function useComposerHandle(
         insert: words => field.current?.insert(wordsOf(words)),
         point: pointed => {
           field.current?.focus()
-          field.current?.point(pointed)
+          return field.current?.point(pointed) === true ? true : TOO_MANY
         },
+        version: (pointed, version) => field.current?.version(pointed, version),
         send: way => latest.current.sendAs(way),
         write: words => {
           field.current?.focus()
@@ -239,6 +242,7 @@ export function Composer({
   workspaces = null,
 }: ComposerProps) {
   const keys = useContext(ComposerKeysContext)
+  const drops = useThingDrops()
   const drawer = useContext(PartDrawContext)
   const { session } = state
   const running = underWay(state.run)
@@ -311,6 +315,7 @@ export function Composer({
       className="omne-composer"
       {...sessionComposer.props}
       onMouseDown={event => focusFromCard(event, field.current)}
+      {...drops}
       onSubmit={event => {
         event.preventDefault()
         submit()

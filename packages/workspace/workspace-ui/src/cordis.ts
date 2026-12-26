@@ -16,5 +16,12 @@ export type {
   WorkspaceChoiceListing,
   WorkspaceChoices,
 } from './model/choices.ts'
-export type { Attached, AttachedPlace, AttachedReader, FilePlace } from './ports.ts'
+export type {
+  Attached,
+  AttachedPlace,
+  AttachedReader,
+  FilePlace,
+  PointedThing,
+  Pointing,
+} from './ports.ts'
 export type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'

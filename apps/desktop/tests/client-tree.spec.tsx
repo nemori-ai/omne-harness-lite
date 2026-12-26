@@ -111,6 +111,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'session.dock',
     'session.model-choice',
     'session.picker',
+    'session.pointing',
     'session.preview',
     'session.resources',
     'session.run-failure',
@@ -138,6 +139,7 @@ it('每个点由一个宿主声明，点的名字以宿主开头', async () => {
     'tool.call-media',
     'usage.presentation',
     'usage.widget',
+    'workspace.changed-files',
     'workspace.choices',
     'workspace.file-opener',
   ])

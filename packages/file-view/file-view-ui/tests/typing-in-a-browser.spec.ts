@@ -575,3 +575,69 @@ describe('typing in a file while others change it', () => {
       }
   })
 })
+
+describe('what is chosen in a file, for an agent to be pointed at (FV-11)', () => {
+  const pointed = (page: Page) => page.evaluate(() => window.lab.pointed())
+  const beside = (page: Page) => page.locator('.omne-file-pointing button')
+
+  it('a press on the number of a line takes it, and a drag the lines it passes; the button stands beside them', async () => {
+    const page = await opened()
+    expect(await beside(page).count()).toBe(0)
+    const number = (line: number) =>
+      page.locator('.cm-lineNumbers .cm-gutterElement', {
+        hasText: new RegExp(`^${String(line)}$`, 'u'),
+      })
+    await number(8).hover()
+    await page.mouse.down()
+    await number(9).hover()
+    await page.mouse.up()
+    await beside(page).waitFor()
+    if (shots !== undefined) await page.screenshot({ path: `${shots}/chosen-lines.png` })
+    await beside(page).click()
+    expect(await pointed(page)).toEqual([
+      {
+        text: '  const off = coupon ? coupon.off : 0\n  return sum - off\n',
+        lines: { from: 8, to: 9 },
+        isDrafted: false,
+      },
+    ])
+    await page.getByRole('button', { name: '指给 agent' }).first().click()
+    expect((await pointed(page)).at(-1)).toBe('all')
+  })
+
+  it('lines under something typed are told by where they stand in what is saved, and typed ones as typed', async () => {
+    const page = await opened()
+    await page.locator('.cm-line').first().click()
+    await page.keyboard.press('Home')
+    await page.keyboard.type('// one')
+    await page.keyboard.press('Enter')
+    await page.keyboard.type('// two')
+    await page.keyboard.press('Enter')
+    await lineAt(page, 'return sum').click({ clickCount: 3 })
+    await beside(page).click()
+    await page.locator('.cm-line').first().click({ clickCount: 3 })
+    await beside(page).click()
+    const told = await pointed(page)
+    expect(told.map(each => each !== 'all' && [each?.lines, each?.isDrafted])).toEqual([
+      [{ from: 9, to: 9 }, false],
+      [{ from: 1, to: 1 }, true],
+    ])
+  })
+
+  it('what is read in a drawn document is told by its lines, or by the heading over it', async () => {
+    const page = await stand.page()
+    await page.evaluate(
+      text => window.lab.open('docs/讨论.md', text),
+      '# 折扣\n\n满 **100** 减 20。\n\n## 运费\n\n每单一次。\n\n每单一次。\n',
+    )
+    await page.locator('p', { hasText: '满' }).click({ clickCount: 3 })
+    await beside(page).click()
+    await page.locator('p', { hasText: '每单' }).last().click({ clickCount: 3 })
+    await beside(page).click()
+    const told = await pointed(page)
+    expect(told.map(each => each !== 'all' && [each?.lines, each?.place])).toEqual([
+      [{ from: 3, to: 3 }, undefined],
+      [undefined, '「运费」'],
+    ])
+  })
+})

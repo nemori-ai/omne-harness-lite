@@ -33,7 +33,29 @@ export interface AttachedReader {
   choose(tenant: string, session: string): true | string
 }
 
-export type FileMention = Readonly<{ source: string; identity: string; shown: string }>
+export type FileMention = Readonly<{
+  source: string
+  identity: string
+  shown: string
+  within: string
+}>
+
+export type PointedThing = Readonly<{
+  source: string
+  identity: string
+  version: string | null
+  shown: string
+  kind: string
+  icon: string
+  name: string
+  within: string
+}>
+
+export interface Pointing {
+  readonly drag: string
+  point(things: readonly PointedThing[]): true | string
+  offer(give: () => readonly PointedThing[]): () => void
+}
 
 /** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
 export interface FilePlace {

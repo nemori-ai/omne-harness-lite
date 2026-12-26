@@ -1,3 +1,4 @@
+import type { PointedThing } from '../ports.ts'
 import type { FileAt } from './file-reads.ts'
 
 export const ROOT = '.'
@@ -25,10 +26,28 @@ export const identityOf = ({ at, path }: FileAt, apart: string | null = null): s
   JSON.stringify([KIND, at.workspace, at.instance, path, ...(apart === null ? [] : [apart])])
 
 /** An open file as a thing an agent can be pointed at: the source of such things knows it by the same identity. */
-export const mentionedFile = (file: FileAt) => ({
+export const mentionedFile = (file: FileAt, within: string) => ({
   source: KIND,
   identity: identityOf(file),
   shown: file.path.slice(file.path.lastIndexOf('/') + 1),
+  within,
+})
+
+const SAID = { file: '文件', directory: '目录', workspace: '工作区' } as const
+
+export const pointedAt = (
+  { at, path }: FileAt,
+  { kind, name, within }: Readonly<{ kind: keyof typeof SAID; name: string; within: string }>,
+): PointedThing => ({
+  source: KIND,
+  identity:
+    path === ROOT ? JSON.stringify([KIND, at.workspace, at.instance]) : identityOf({ at, path }),
+  version: null,
+  shown: `@${name}`,
+  kind: SAID[kind],
+  icon: kind === 'file' ? 'file' : 'folder',
+  name,
+  within,
 })
 
 /** The file an identity is of; null when it is of something else. */

@@ -25,7 +25,8 @@ import { treeMemory, type TextStore } from './model/tree-memory.ts'
 import { treeWrites } from './model/tree-writes.ts'
 import { notOpenedWords } from './model/words.ts'
 import { workspaceParts } from './parts.ts'
-import type { AttachedReader, FilePlace } from './ports.ts'
+import type { AttachedReader, FilePlace, Pointing } from './ports.ts'
+import { PointingContext } from './view/point-at.tsx'
 import type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'
 import { ElsewherePanel } from './view/elsewhere-panel.tsx'
 import { FilesTab, type FilesKit } from './view/files-tab.tsx'
@@ -51,6 +52,7 @@ export type SessionFiles = Readonly<{
   place: ServiceKey<FilePlace>
   viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
   hearing?: ServiceKey<SaveHearing>
+  pointing?: ServiceKey<Pointing>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
@@ -68,13 +70,23 @@ const after = (ms: number, run: () => void): (() => void) => {
 
 function FilesOf({
   attached,
+  pointing,
   scope,
   ...rest
-}: Readonly<{ kit: FilesKit; attached: Reader<AttachedReader>; scope: string; session: string }>) {
+}: Readonly<{
+  kit: FilesKit
+  attached: Reader<AttachedReader>
+  pointing: Reader<Pointing>
+  scope: string
+  session: string
+}>) {
   const reader = useSyncExternalStore(attached.subscribe, attached.get)
+  const points = useSyncExternalStore(pointing.subscribe, pointing.get)
   const tenant = useMemo(() => readTenantText(scope), [scope])
   return reader === undefined || tenant === undefined ? null : (
-    <FilesTab {...rest} attached={reader} scope={scope} tenant={tenant} />
+    <PointingContext.Provider value={points ?? null}>
+      <FilesTab {...rest} attached={reader} scope={scope} tenant={tenant} />
+    </PointingContext.Provider>
   )
 }
 
@@ -99,6 +111,7 @@ function filesBesideSession(
     choices: WorkspaceChoices
     viewer: Reader<Readonly<{ drafts: DraftMarks }>>
     hearing: Reader<SaveHearing>
+    pointing: Reader<Pointing>
     store: WorkspaceUiOptions['store']
   }>,
 ): Readonly<{ open: FileOpener; changed: ChangedFiles; stop: () => void }> {
@@ -149,6 +162,7 @@ function filesBesideSession(
           key={session}
           kit={kit}
           attached={given.attached}
+          pointing={given.pointing}
           scope={scope}
           session={session}
         />
@@ -168,8 +182,9 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       place: needPoint(files?.place, { optional: true }),
       viewer: needPoint(files?.viewer, { optional: true }),
       hearing: needPoint(files?.hearing, { optional: true }),
+      pointing: needPoint(files?.pointing, { optional: true }),
     },
-    apply(shell, { workspace: client, attached, place, viewer, hearing }, provide) {
+    apply(shell, { workspace: client, attached, place, viewer, hearing, pointing }, provide) {
       for (const part of workspaceParts) part.declare(shell)
       const choices = createWorkspaceChoices(client)
       provide(workspaceChoicesKey, choices)
@@ -192,6 +207,7 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
               choices,
               viewer,
               hearing,
+              pointing,
               store,
             })
       if (beside === null) return undefined

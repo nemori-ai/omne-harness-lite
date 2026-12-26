@@ -22,12 +22,12 @@ export const changedFiles = (
     const now = attached.get()?.read(scope, session)
     if (tenant === undefined || now?.kind !== 'attached') return []
     return now.places
-      .flatMap(({ workspace, instance }) => {
+      .flatMap(({ workspace, instance, name }) => {
         const at = { tenant, workspace, instance }
         return [...fresh.of(at)]
           .toSorted(([, one], [, other]) => other.position - one.position)
           .slice(0, MOST)
-          .map(([path]) => mentionedFile({ at, path }))
+          .map(([path]) => mentionedFile({ at, path }, name))
       })
       .map(({ source, identity }) => ({ source, identity }))
       .slice(0, MOST)

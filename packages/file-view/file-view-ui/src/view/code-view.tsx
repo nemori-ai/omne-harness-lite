@@ -1,19 +1,27 @@
 import { CopyButton, IconButton, WrapIcon } from '@omne-harness/ui-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { drawnEdits, drawnText } from '../model/file-text.ts'
+import type { Chosen } from '../view-point.ts'
 import type { CodeEditor } from './code-editor.ts'
 import { PreviewTools } from './preview-tools.tsx'
 
 /** The text in the code reader, which loads on first use; the plain text stands until it has. */
-function Reader({
-  text,
-  name,
-  language,
-}: Readonly<{ text: string; name: string; language: string }>) {
+type CodeProps = Readonly<{
+  text: string
+  name: string
+  language: string
+  choose?: (chosen: Chosen | null) => void
+}>
+
+function Reader({ text, name, language, choose }: CodeProps) {
   const place = useRef<HTMLDivElement>(null)
   const [wrapped, setWrapped] = useState(true)
   const [editor, setEditor] = useState<CodeEditor | null>(null)
   const latest = useRef(text)
+  const told = useRef(choose)
+  useLayoutEffect(() => {
+    told.current = choose
+  })
   useEffect(() => {
     latest.current = text
     editor?.apply(drawnEdits(editor.text(), drawnText(text).text), { isOwn: true })
@@ -24,7 +32,12 @@ function Reader({
     void import('./code-editor.ts').then(
       ({ openCode }) => {
         if (!live || place.current === null) return
-        opened = openCode(place.current, { text: latest.current, name, language, wrapped: true })
+        opened = openCode(
+          place.current,
+          { text: latest.current, name, language, wrapped: true },
+          null,
+          chosen => told.current?.(chosen),
+        )
         setEditor(opened)
       },
       () => undefined,
@@ -66,14 +79,10 @@ function Reader({
 }
 
 /** A text as code: in the code reader, with line numbers, find, folding and the inks of its language. */
-export function CodeView({
-  text,
-  language,
-  name,
-}: Readonly<{ text: string; language: string; name: string }>) {
+export function CodeView({ text, language, name, choose }: CodeProps) {
   return (
     <article aria-label={name} className="omne-media-code" data-language={language || 'text'}>
-      <Reader text={text} name={name} language={language} />
+      <Reader text={text} name={name} language={language} {...(choose && { choose })} />
     </article>
   )
 }

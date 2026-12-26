@@ -38,6 +38,7 @@ export function pointedOf(value: Plain | undefined): Pointed | undefined {
     ...(lines === undefined ? {} : { lines }),
     ...(place === undefined ? {} : { place }),
     ...(quote === undefined ? {} : { quote }),
+    ...(value['isTooLong'] === true ? { isTooLong: true } : {}),
   }
 }
 

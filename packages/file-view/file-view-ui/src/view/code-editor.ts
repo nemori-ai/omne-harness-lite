@@ -29,6 +29,7 @@ import {
 } from '@codemirror/view'
 import { tags } from '@lezer/highlight'
 import { indentOf, type Splice } from '../model/file-text.ts'
+import type { Chosen } from '../view-point.ts'
 import { drawNow, heldPlace, hold } from './held-place.ts'
 import { codeMarks, freshLines, markLines, type CodeMarks } from './code-marks.ts'
 
@@ -72,9 +73,10 @@ const LOOK = EditorView.theme({
     backgroundColor: 'transparent',
     border: 'none',
   },
-  '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
-    backgroundColor: 'var(--omne-selection)',
-  },
+  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
+    {
+      backgroundColor: 'var(--omne-selection)',
+    },
   '.cm-selectionMatch, .cm-searchMatch': { backgroundColor: 'var(--omne-hover)' },
   '.cm-searchMatch-selected': { backgroundColor: 'var(--omne-selection)' },
   '.cm-panels': {
@@ -138,6 +140,8 @@ export type EditorHands = Readonly<{
   composing: (isComposing: boolean) => void
   openOverlap: (id: number) => void
 }>
+
+export type ChooseLines = (chosen: Chosen | null) => void
 
 export type TextPlace = Readonly<{
   text: () => string
@@ -203,6 +207,48 @@ function handed({ typed, composing }: EditorHands): Extension {
   ]
 }
 
+const choosing = (choose: ChooseLines): Extension =>
+  EditorView.updateListener.of(({ docChanged, selectionSet, state, startState }) => {
+    if (!docChanged && !selectionSet) return
+    const { from, to, empty } = state.selection.main
+    if (empty) return startState.selection.main.empty ? undefined : choose(null)
+    const [first, last] = [state.doc.lineAt(from), state.doc.lineAt(to)]
+    const end = to === last.from && last.number > first.number ? last.number - 1 : last.number
+    choose({ text: state.sliceDoc(from, to), lines: { from: first.number, to: end } })
+  })
+
+function chooseLines(view: EditorView, from: number, to: number): void {
+  const [first, last] = [view.lineBlockAt(from), view.lineBlockAt(to)]
+  const isDown = first.from <= last.from
+  const after = (at: number): number => Math.min(view.state.doc.length, at + 1)
+  view.dispatch({
+    selection: isDown
+      ? { anchor: first.from, head: after(last.to) }
+      : { anchor: after(first.to), head: last.from },
+  })
+}
+
+const numbers = lineNumbers({
+  domEventHandlers: {
+    mousedown: (view, line, event) => {
+      if ((event as MouseEvent).button !== 0) return false
+      const { from } = line
+      chooseLines(view, from, from)
+      view.focus()
+      const move = ({ clientY }: MouseEvent): void =>
+        chooseLines(view, from, view.lineBlockAtHeight(clientY - view.documentTop).from)
+      const leave = (): void => {
+        window.removeEventListener('mousemove', move)
+        window.removeEventListener('mouseup', leave)
+      }
+      window.addEventListener('mousemove', move)
+      window.addEventListener('mouseup', leave)
+      event.preventDefault()
+      return true
+    },
+  },
+})
+
 const following =
   (changes: ChangeSet, splices: readonly Splice[]) =>
   (at: number): number =>
@@ -262,7 +308,7 @@ const labelled = (name: string): Extension =>
   EditorView.contentAttributes.of({ 'aria-label': name })
 
 const BASE: Extension = [
-  lineNumbers(),
+  numbers,
   drawSelection(),
   codeFolding(),
   foldGutter(),
@@ -278,6 +324,7 @@ export function openCode(
   parent: HTMLElement,
   code: OpenedCode,
   hands: EditorHands | null = null,
+  choose: ChooseLines = () => undefined,
 ): CodeEditor {
   const [language, label] = [new Compartment(), new Compartment()]
   const [wrapping, access] = [new Compartment(), new Compartment()]
@@ -292,6 +339,7 @@ export function openCode(
       extensions: [
         BASE,
         label.of(labelled(name)),
+        choosing(choose),
         ...(hands === null
           ? []
           : [

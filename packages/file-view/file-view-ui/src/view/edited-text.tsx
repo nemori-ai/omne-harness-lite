@@ -6,7 +6,7 @@ import { createPortal, flushSync } from 'react-dom'
 import { drawnEdits, drawnText, hasLongLine, splicesAfter, typedInto } from '../model/file-text.ts'
 import type { OpenFile } from '../model/open-file.ts'
 import { tooLargeNow } from '../model/way-words.ts'
-import type { CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
+import type { ChooseLines, CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
 import { drawnOf, linesIn, marksOf, readable, redraw } from './draft-marks.ts'
 import { usePlainField, type Code, type PlainField } from './plain-field.tsx'
 import { PreviewTools } from './preview-tools.tsx'
@@ -59,7 +59,12 @@ function handsOn(
  * comes next finds the editor in its place. */
 function useEditor(
   file: OpenFile,
-  { plain, hands, code }: Readonly<{ plain: PlainField; hands: EditorHands; code: Code }>,
+  {
+    plain,
+    hands,
+    code,
+    choose,
+  }: Readonly<{ plain: PlainField; hands: EditorHands; code: Code; choose: ChooseLines }>,
 ): Readonly<{
   place: RefObject<HTMLDivElement | null>
   editor: CodeEditor | null
@@ -68,9 +73,9 @@ function useEditor(
   const place = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<CodeEditor | null>(null)
   const [isMissing, miss] = useState(false)
-  const latest = useRef({ plain, hands, code })
+  const latest = useRef({ plain, hands, code, choose })
   useLayoutEffect(() => {
-    latest.current = { plain, hands, code }
+    latest.current = { plain, hands, code, choose }
   })
   useEffect(() => {
     let live = true
@@ -87,7 +92,9 @@ function useEditor(
           const person = now.plain.person()
           let code: CodeEditor
           try {
-            code = openCode(at, { ...now.code, text: drawnNow(file) }, now.hands)
+            code = openCode(at, { ...now.code, text: drawnNow(file) }, now.hands, chosen =>
+              latest.current.choose(chosen),
+            )
           } catch {
             at.replaceChildren()
             return without()
@@ -102,6 +109,7 @@ function useEditor(
       live = false
       opened?.destroy()
       setEditor(null)
+      latest.current.choose(null)
     }
   }, [file])
   const { name, language, isEditable, wrapped } = code
@@ -164,7 +172,12 @@ export function OpenOverlap({
   )
 }
 
-function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraft; code: Code }>) {
+function Sheet({
+  file,
+  state,
+  code,
+  choose,
+}: Readonly<{ file: OpenFile; state: FileDraft; code: Code; choose: ChooseLines }>) {
   const [open, setOpen] = useState<number | null>(null)
   const [sought, seek] = useState<Readonly<{ overlap: number }> | null>(null)
   const typedIn = useRef<TextPlace>(null)
@@ -177,7 +190,7 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
     [file],
   )
   const plain = usePlainField(hands)
-  const { place, editor, isMissing } = useEditor(file, { plain, hands, code })
+  const { place, editor, isMissing } = useEditor(file, { plain, hands, code, choose })
   useLayoutEffect(() => {
     typedIn.current = editor
   }, [editor])
@@ -234,7 +247,14 @@ export function EditedText({
   state,
   name,
   isEditable,
-}: Readonly<{ file: OpenFile; state: FileDraft; name: string; isEditable: boolean }>) {
+  choose,
+}: Readonly<{
+  file: OpenFile
+  state: FileDraft
+  name: string
+  isEditable: boolean
+  choose: ChooseLines
+}>) {
   const [wrapped, setWrapped] = useState(true)
   const language = useMemo(() => {
     const told = languageOf(name)
@@ -264,7 +284,12 @@ export function EditedText({
           size="icon-compact"
         />
       </PreviewTools>
-      <Sheet file={file} state={state} code={{ name, language, isEditable, wrapped }} />
+      <Sheet
+        file={file}
+        state={state}
+        code={{ name, language, isEditable, wrapped }}
+        choose={choose}
+      />
     </article>
   )
 }

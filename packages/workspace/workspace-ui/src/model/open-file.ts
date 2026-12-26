@@ -201,7 +201,7 @@ export function createFileOpener(
       () => (tab.apart === null ? given.seen(tab.file) : undefined),
       () => ({ within: tab.within, path: tab.file.path }),
     )
-    const mention = () => (tab.apart === null ? mentionedFile(tab.file) : null)
+    const mention = () => (tab.apart === null ? mentionedFile(tab.file, tab.within.name) : null)
     const isShown = open({ source, ask, mention }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }

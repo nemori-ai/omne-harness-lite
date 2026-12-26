@@ -30,7 +30,7 @@ const settle = () =>
 
 /** What is in front, as whoever draws files says: the file, its version, and whether it has a draft. */
 function sight() {
-  type Seen = Readonly<{ identity: string; version: string; isDrafted: boolean }>
+  type Seen = NonNullable<ReturnType<NonNullable<FileViewer['front']>['read']>>
   const listeners = new Set<() => void>()
   let now: Seen | null = null
   const front: NonNullable<FileViewer['front']> = {
@@ -42,7 +42,10 @@ function sight() {
   }
   const see = (identity: string | null, over: Partial<Seen> = {}) =>
     act(() => {
-      now = identity === null ? null : { identity, version: 'sha256:1', isDrafted: false, ...over }
+      now =
+        identity === null
+          ? null
+          : { identity, version: 'sha256:1', isDrafted: false, chosen: null, ...over }
       for (const listener of listeners) listener()
     })
   return { front, see }

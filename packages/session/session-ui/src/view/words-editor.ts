@@ -14,6 +14,8 @@ import {
   cutOf,
   isBlank,
   joined,
+  MOST_POINTED,
+  toldApart,
   NO_WORDS,
   startOf,
   wordsOf,
@@ -21,6 +23,7 @@ import {
   type Words,
 } from '../model/words.ts'
 import { carriedIn, carry } from './carried-words.ts'
+import { isPointedDrag } from './dropped-things.ts'
 import { carriedOver, chipsField, chipsUndone, putChips } from './pointed-chips.ts'
 import { dress, dressing, LOOK, type Dressing } from './words-dress.ts'
 
@@ -151,11 +154,10 @@ export class WordsEditor {
   }
 
   /** In the place of what was typed there to find it; at the caret when that is there no more. */
-  pointAt(from: number, was: string, pointed: Pointed): void {
-    const { text } = this.read()
-    if (!text.startsWith(was, from)) return this.point([pointed])
-    const to = from + was.length
-    this.replace(from, to, chipsBetween(text.slice(0, from), [pointed], text.slice(to)))
+  pointAt(from: number, was: string, pointed: Pointed): boolean {
+    return this.read().text.startsWith(was, from)
+      ? this.#pointOver(from, from + was.length, [pointed])
+      : this.point([pointed])
   }
 
   rewriteAt(from: number, to: number, text: string): void {
@@ -174,11 +176,18 @@ export class WordsEditor {
     })
   }
 
-  point(pointed: readonly Pointed[]): void {
+  point(pointed: readonly Pointed[]): boolean {
     const { state } = this.#view
     const { from, to } = state.selection.main
-    const put = chipsBetween(state.sliceDoc(0, from), pointed, state.sliceDoc(to))
-    this.replace(from, to, put)
+    return this.#pointOver(from, to, pointed)
+  }
+
+  #pointOver(from: number, to: number, pointed: readonly Pointed[]): boolean {
+    const { text, chips } = this.read()
+    if (chips.length + pointed.length >= MOST_POINTED) return false
+    const told = pointed.map(each => toldApart(each, chips))
+    this.replace(from, to, chipsBetween(text.slice(0, from), told, text.slice(to)))
+    return true
   }
 
   /** Other words altogether: nothing written before can be undone into them. */
@@ -269,7 +278,7 @@ export class WordsEditor {
       },
       drop: event => {
         const { dataTransfer: data } = event
-        if (data === null || data.files.length > 0) return true
+        if (data === null || data.files.length > 0 || isPointedDrag(data)) return true
         const carried = carriedIn(data)
         if (carried === null) return false
         this.#move(carried, this.#view.posAtCoords(event, false))

@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_DRAFTS, type DraftMarks } from '../src/model/file-drafts.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
 import type { Attached, AttachedReader } from '../src/ports.ts'
+import type { PointedThing, Pointing } from '../src/ports.ts'
 import { FilesTab } from '../src/view/files-tab.tsx'
+import { PointingContext } from '../src/view/point-at.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { fakeFiles, place, TENANT, tenant } from './fixtures/fake-files.ts'
 import { SHOWN_HEIGHT, stubSight } from './fixtures/in-sight.ts'
@@ -34,6 +36,7 @@ function setup(
   now: Attached = attachedTo(place()),
   memory = treeMemory(),
   drafts: DraftMarks = NO_DRAFTS,
+  pointing: Pointing | null = null,
 ) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
@@ -59,13 +62,15 @@ function setup(
     choose,
   }
   const view = render(
-    <FilesTab
-      kit={{ ...world, drafts, memory }}
-      attached={attached}
-      scope={TENANT}
-      tenant={tenant}
-      session="ses_a"
-    />,
+    <PointingContext.Provider value={pointing}>
+      <FilesTab
+        kit={{ ...world, drafts, memory }}
+        attached={attached}
+        scope={TENANT}
+        tenant={tenant}
+        session="ses_a"
+      />
+    </PointingContext.Provider>,
   )
   const become = (next: Attached) =>
     act(() => {
@@ -578,4 +583,58 @@ describe('files an agent changed', () => {
     fake.offline(false)
     await vi.waitFor(() => expect(fresh()).toEqual(['src']), 5_000)
   })
+})
+
+it('a file or a directory is pointed at from its row, by the button, by the key while the focus is on it, and by a drag', async () => {
+  const pointed: (readonly PointedThing[])[] = []
+  let atHand: (() => readonly PointedThing[]) | null = null
+  let answer: true | string = true
+  const pointing: Pointing = {
+    drag: 'test/pointed',
+    point: things => (pointed.push(things), answer),
+    offer: give => {
+      atHand = give
+      return () => (atHand = null)
+    },
+  }
+  setup(
+    { 'src/cart.ts': 'a', 'README.md': 'b' },
+    attachedTo(place()),
+    treeMemory(),
+    NO_DRAFTS,
+    pointing,
+  )
+  await idle()
+  const buttonOf = (name: string) =>
+    within(row(name)).getByRole('button', { name: `把「${name}」指给 agent` })
+  fireEvent.click(buttonOf('README.md'))
+  fireEvent.click(buttonOf('src'))
+  expect(
+    pointed.flat().map(({ shown, kind, within: at, version }) => [shown, kind, at, version]),
+  ).toEqual([
+    ['@README.md', '文件', 'shop', null],
+    ['@src', '目录', 'shop', null],
+  ])
+  expect(rows()).toEqual(['src', 'README.md'])
+  expect(atHand).toBeNull()
+  act(() => row('README.md').focus())
+  expect((atHand as (() => readonly PointedThing[]) | null)?.()[0]?.shown).toBe('@README.md')
+  act(() => row('README.md').blur())
+  expect(atHand).toBeNull()
+  const carried = new Map<string, string>()
+  fireEvent.dragStart(row('src'), {
+    dataTransfer: { setData: (type: string, data: string) => carried.set(type, data) },
+  })
+  expect(JSON.parse(carried.get('test/pointed') ?? '')).toEqual(pointed[1])
+  expect(carried.get('text/plain')).toBe('@src')
+  answer = '没有打开的会话，或这个会话现在不收话'
+  fireEvent.click(buttonOf('src'))
+  expect(within(row('src')).getByRole('status').textContent).toBe(answer)
+})
+
+it('with nobody to point, no row has a button for it, and none is dragged', async () => {
+  setup({ 'README.md': 'b' })
+  await idle()
+  expect(within(row('README.md')).queryByRole('button', { name: /指给 agent/u })).toBeNull()
+  expect(row('README.md').getAttribute('draggable')).toBe('false')
 })

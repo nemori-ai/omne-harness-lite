@@ -1,5 +1,7 @@
 import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
+import { pointedFile } from './pointed-file.ts'
+import type { Pointed } from './words.ts'
 import type { DraftMarks, FileViewer, PreviewFile } from './preview-files.ts'
 
 export type SentMention = NonNullable<
@@ -51,6 +53,15 @@ export class LookingDesk {
     return { source, identity }
   }
 
+  pointed(): readonly Pointed[] {
+    const front = this.#front?.read() ?? null
+    const named =
+      front !== null && this.#file?.source.identity === front.identity
+        ? (this.#file.mention?.() ?? null)
+        : null
+    return named === null || front === null ? [] : [pointedFile(named, front)]
+  }
+
   /** `file` is the one of the tab on show, whether or not the preview is. */
   show(file: PreviewFile | null, viewer: Pick<FileViewer, 'front' | 'drafts'> | undefined): void {
     const front = viewer?.front
@@ -94,7 +105,13 @@ export class LookingDesk {
     const next =
       named === null || front === null
         ? null
-        : { ...named, version: front.version, isDrafted: front.isDrafted }
+        : {
+            source: named.source,
+            identity: named.identity,
+            shown: named.shown,
+            version: front.version,
+            isDrafted: front.isDrafted,
+          }
     if (JSON.stringify(next) === JSON.stringify(this.#now)) return
     if (next !== null && next.identity !== this.#leftOut) this.#leftOut = null
     this.#now = next

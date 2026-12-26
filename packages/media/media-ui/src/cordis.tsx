@@ -12,6 +12,7 @@ import {
 import { defineUiModule } from '@omne-harness/shell-contract/cordis'
 import { useMemo, type ReactNode } from 'react'
 import type { Drafts } from './model/attachment-tray.ts'
+import type { Pointing } from './model/dropped-files.ts'
 import { MEDIA_OBJECT, type PlacedReference, type Placing } from './model/files-intake.ts'
 import { createPictureIntake, type PictureIntake } from './model/picture-intake.ts'
 import type { Microphone } from './model/recorder.ts'
@@ -77,6 +78,8 @@ export type MediaUiOptions = Readonly<{
   screen?: ScreenSource
   /** What takes the attachments of a draft, when the assembly names who provides it; the module works without. */
   drafts?: ServiceKey<Drafts>
+  pointing?: ServiceKey<Pointing>
+  pathOf?: (file: File) => string | null
   holding?: KeyedPointSink<Readonly<{ category: string; name: string }>>
   assets?: ServiceKey<AssetPort & ConverterList>
   canvasElement?: RenderPointSink<MediaCanvasElementSubject>
@@ -109,14 +112,16 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
       media: needProtocol<MediaClient>(mediaProtocol),
       intake: needPoint(options.drafts, { optional: true }),
       assets: needPoint(options.assets, { optional: true }),
+      pointing: needPoint(options.pointing, { optional: true }),
     },
-    apply(shell, { media: client, intake, assets }, provide) {
+    apply(shell, { media: client, intake, assets, pointing }, provide) {
       for (const part of mediaParts) part.declare(shell)
       const pictures = createPictureIntake({ client, newId: () => crypto.randomUUID() })
       provide(mediaPictureIntakeKey, pictures.intake)
       const { saveFile, previewMaxBytes } = options
       provide(mediaFileSourcesKey, fileSources({ client, saveFile, previewMaxBytes }))
       const drafts = () => intake.get() ?? null
+      const points = () => pointing.get() ?? null
       options.composerAttachments?.contribute(shell, {
         id: ITEM,
         order: 0,
@@ -129,6 +134,8 @@ export function createMediaUiModule(options: MediaUiOptions = {}) {
                 session={subject.session}
                 draft={subject.draft}
                 drafts={drafts}
+                pointing={points}
+                pathOf={options.pathOf}
                 microphone={options.microphone ?? browserMicrophone}
                 {...(options.screen === undefined ? {} : { screen: options.screen })}
               />

@@ -26,6 +26,7 @@ it('Cordis 入口给出界面模块与读法的小模块、跳到对话页的对
     'sessionModelChoiceKey',
     'sessionParts',
     'sessionPickerKey',
+    'sessionPointingKey',
     'sessionPreviewKey',
     'sessionReadsSourceKey',
     'sessionReadsUiModule',

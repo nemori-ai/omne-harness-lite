@@ -2,11 +2,13 @@
 import { mediaProtocol } from '@omne-harness/media-protocol'
 import { definePoint, defineRenderPoint, partsOn } from '@omne-harness/shell-contract'
 import { serviceKey } from '@omne-harness/shell-contract'
+import type { Pointing } from '../src/model/dropped-files.ts'
 import { provideOn, serveProtocol } from '@omne-harness/shell-contract/testing'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMediaUiModule,
+  type MediaUiOptions,
   type DraftOffer,
   type Drafts,
   type MediaBlockSubject,
@@ -68,7 +70,12 @@ const png = (name: string, bytes: number[]) =>
 
 const draftsKey = serviceKey<Drafts>('test.drafts')
 
-async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?: ScreenSource) {
+async function mounted(
+  media: FakeMedia,
+  microphone?: Microphone,
+  screenSource?: ScreenSource,
+  more: MediaUiOptions = {},
+) {
   const { root, shell } = await startShell()
   shell.tenant = TENANT_TEXT
   await serveProtocol(root, mediaProtocol, media.client)
@@ -77,6 +84,7 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
       composerAttachments: attachments,
       block,
       drafts: draftsKey,
+      ...more,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
     }),
@@ -411,6 +419,52 @@ describe('输入框的附件区', () => {
     expect(form.hasAttribute('data-media-drop')).toBe(false)
     expect(fireEvent.dragOver(form, { dataTransfer: { types: ['text/plain'] } })).toBe(true)
     expect(form.hasAttribute('data-media-drop')).toBe(false)
+  })
+
+  it('拖进来的：会话在用的成一枚，别的成附件；没挂上的目录写明，挂上之后指给它', async () => {
+    const pointingKey = serviceKey<Pointing>('test.pointing')
+    const paths = new Map([
+      ['cart.ts', '/srv/shop/cart.ts'],
+      ['shot.png', '/tmp/shot.png'],
+      ['docs-site', '/srv/docs-site'],
+    ])
+    const { root, shell } = await mounted(fakeMedia(2), undefined, undefined, {
+      pointing: pointingKey,
+      pathOf: file => paths.get(file.name) ?? null,
+    })
+    const pointed: unknown[] = []
+    let isAttached = false
+    await provideOn(root, pointingKey, {
+      locate: async path =>
+        path.startsWith('/srv/shop/') || (isAttached && path === '/srv/docs-site')
+          ? { path }
+          : null,
+      point: things => (pointed.push(...things), true),
+      attach: async () => (isAttached = true),
+    })
+    render(tray(shell))
+    await settle()
+    const [cart, shot, site] = [...paths.keys()].map(name => new File(['x'], name))
+    fireEvent.drop(screen.getByRole('form', { name: 'composer' }), {
+      dataTransfer: {
+        files: [cart, shot, site],
+        items: [false, false, true].map(isDirectory => ({
+          kind: 'file',
+          webkitGetAsEntry: () => ({ isDirectory }),
+        })),
+      },
+    })
+    await settle()
+    expect(pointed).toEqual([{ path: '/srv/shop/cart.ts' }])
+    expect(screen.queryByText('cart.ts')).toBeNull()
+    expect(screen.getByText('shot.png')).toBeTruthy()
+    expect(document.querySelector('.omne-media-outside')?.textContent).toBe(
+      '「docs-site」这个目录没挂上挂上它',
+    )
+    fireEvent.click(screen.getByRole('button', { name: '挂上它' }))
+    await settle()
+    expect(pointed.at(-1)).toEqual({ path: '/srv/docs-site' })
+    expect(document.querySelector('.omne-media-outside')).toBeNull()
   })
 
   it('宿主重画（同一份草稿）时附件还在：不重新上传，也不丢', async () => {

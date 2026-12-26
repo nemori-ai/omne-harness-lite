@@ -10,7 +10,8 @@ export type ComposerHandle = Readonly<{
   reachable: () => boolean
   focus: () => void
   insert: (text: string) => void
-  point: (pointed: readonly Pointed[]) => void
+  point: (pointed: readonly Pointed[]) => true | string
+  version: (pointed: Pick<Pointed, 'source' | 'identity'>, version: string) => void
   send: (way: SendWay) => true | string
   /** Puts words at the start of what is written, for the person to go on. */
   write: (text: string) => void

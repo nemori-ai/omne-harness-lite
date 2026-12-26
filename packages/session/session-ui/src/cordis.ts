@@ -5,6 +5,7 @@ export {
   createSessionUiModule,
   sessionComposerIntakeKey,
   sessionComposerKey,
+  sessionPointingKey,
   sessionModelChoiceKey,
   sessionPickerKey,
   sessionPreviewKey,
@@ -28,6 +29,9 @@ export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionLoopSource } from './model/session-loop.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
+export type { SessionPointing } from './model/pointing-desk.ts'
+export type { ChangedFiles } from './model/pointing-ports.ts'
+export type { Pointed } from './model/words.ts'
 export type {
   AttachedPlace,
   AttachedThrough,

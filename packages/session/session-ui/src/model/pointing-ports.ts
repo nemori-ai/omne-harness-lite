@@ -1,7 +1,9 @@
 import type { Reader } from '@omne-harness/shell-contract'
 import type { MentionQuery, Unattached } from './mention-list.ts'
-import type { PlaceChanges } from './place-change.ts'
+import type { PlaceChanges, PlaceTarget } from './place-change.ts'
 import type { PlaceMemory } from './place-memory.ts'
+import type { PointingDesk } from './pointing-desk.ts'
+import type { Pointed } from './words.ts'
 import type { WorkspaceSelectionStore } from './workspace-selection.ts'
 
 type At = Readonly<{ tenant: string; session: string }>
@@ -15,6 +17,9 @@ export type PointingPorts = Readonly<{
   attach: (at: At, target: Unattached['attach'], name: string) => Promise<boolean>
   used: (tenant: string) => MentionQuery['used']
   changed: (at: At) => readonly Named[]
+  desk: PointingDesk
+  /** Points at it, and tells the person when it could not be. */
+  point: (things: readonly Pointed[]) => void
 }>
 
 const MOST_USED = 5
@@ -27,16 +32,20 @@ function workspaceIn(key: string): MentionQuery['used'] {
     : []
 }
 
+const placesOf = (store: WorkspaceSelectionStore, { tenant, session }: At): number => {
+  const now = store.here(tenant, session)
+  return now.kind === 'read' ? now.here.places.length : 0
+}
+
 /** Resolves once the person has said which way, when others work with the same DRB. */
 async function attached(
   changes: PlaceChanges,
   store: WorkspaceSelectionStore,
   at: At,
-  target: Unattached['attach'],
-  name: string,
+  target: PlaceTarget,
 ): Promise<boolean> {
-  const resource = { kind: 'workspace', ...target } as const
-  if (await changes.pick(at, { kind: 'place', resource, name }, 'attach')) return true
+  const before = placesOf(store, at)
+  if (await changes.pick(at, target, 'attach')) return true
   if (changes.read(at).kind !== 'asking') return false
   await new Promise<void>(resolve => {
     const stop = changes.subscribe(at, () => {
@@ -46,14 +55,13 @@ async function attached(
       resolve()
     })
   })
-  const now = store.here(at.tenant, at.session)
-  return (
-    now.kind === 'read' &&
-    now.here.places.some(
-      place => place.at?.workspace === target.workspace && place.at.instance === target.instance,
-    )
-  )
+  return placesOf(store, at) > before
 }
+
+export const attachDirectory =
+  (changes: PlaceChanges, store: WorkspaceSelectionStore) =>
+  (at: At, directory: string): Promise<boolean> =>
+    attached(changes, store, at, { kind: 'directory', directory })
 
 export const pointingPorts = (
   {
@@ -66,8 +74,18 @@ export const pointingPorts = (
     memory: PlaceMemory
   }>,
   files: Reader<ChangedFiles>,
+  desk: PointingDesk,
+  tell: (why: string) => void,
 ): PointingPorts => ({
-  attach: (at, target, name) => attached(changes, store, at, target, name),
+  desk,
+  point: things => {
+    const done = desk.point(things)
+    if (done !== true) tell(done)
+  },
+  attach: (at, target, name) => {
+    const resource = { kind: 'workspace', ...target } as const
+    return attached(changes, store, at, { kind: 'place', resource, name })
+  },
   used: tenant => memory.read(tenant).recent.flatMap(workspaceIn).slice(0, MOST_USED),
   changed: at => files.get()?.recent(at) ?? [],
 })

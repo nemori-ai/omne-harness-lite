@@ -4,7 +4,13 @@ import type { SentMention } from './looking-at.ts'
 export type Pointed = Readonly<
   Pick<SentMention, 'source' | 'identity' | 'version' | 'shown' | 'lines' | 'place' | 'quote'>
 > &
-  Readonly<{ kind: string; icon: string; name: string; within: string | null }>
+  Readonly<{
+    kind: string
+    icon: string
+    name: string
+    within: string | null
+    isTooLong?: true
+  }>
 
 /** Why it was not taken, as it was sent last; `movedTo`: where it went, when its source knows. */
 export type Refusal = Readonly<{ text: string; movedTo?: string }>
@@ -41,12 +47,24 @@ export const joined = (...parts: readonly Words[]): Words =>
     NO_WORDS,
   )
 
+/** As it is shown among the others: a name another of them has too is written with that of its workspace. */
+export const toldApart = (pointed: Pointed, chips: readonly Chip[]): Pointed => {
+  const { shown, name, within, identity } = pointed
+  const isTaken = chips.some(
+    ({ pointed: other }) =>
+      other.name === name && other.identity !== identity && other.within !== within,
+  )
+  const whole = `@${within ?? ''}/${name}`
+  return isTaken && within !== null && !shown.startsWith(whole)
+    ? { ...pointed, shown: shown.replace(`@${name}`, () => whole) }
+    : pointed
+}
+
 export const startOf = ({ text }: Pick<Words, 'text'>): number =>
   text.length - text.trimStart().length
 
 export const APART = wordsOf('\n\n')
 
-/** What was written before, put in front of what is written now: both are kept, a line apart. */
 export function inFront(before: Words, now: Words): Words {
   const rest = cutOf(now, startOf(now), now.text.length)
   return joined(before, before.text === '' || rest.text === '' ? NO_WORDS : APART, rest)
@@ -86,12 +104,12 @@ export function rewritten(words: Words, text: string): Words {
 export const linesSaid = ({ from, to }: Readonly<{ from: number; to: number }>): string =>
   from === to ? `第 ${String(from)} 行` : `第 ${String(from)} 到 ${String(to)} 行`
 
-export function readAloud({ name, lines, place, within, kind }: Pointed): string {
+export function readAloud({ name, lines, place, within }: Pointed): string {
   const where = lines === undefined ? (place ?? null) : linesSaid(lines)
   const parts = [
     `点名`,
     where === null ? name : `${name} ${where}`,
-    ...(within === null || kind === 'workspace' ? [] : [`工作区 ${within}`]),
+    ...(within === null || within === name ? [] : [`工作区 ${within}`]),
   ]
   return parts.join('，')
 }
@@ -102,6 +120,13 @@ export const mentionsIn = (
   isDrafted: (identity: string) => boolean,
 ): readonly SentMention[] =>
   chips.map(({ from, to, pointed }) => {
-    const { kind: _kind, icon: _icon, name: _name, within: _within, ...pointer } = pointed
+    const {
+      kind: _kind,
+      icon: _icon,
+      name: _name,
+      within: _within,
+      isTooLong: _,
+      ...pointer
+    } = pointed
     return { ...pointer, by: 'person', at: { from, to }, drafted: isDrafted(pointer.identity) }
   })

@@ -92,6 +92,8 @@ system
           session-ui#1  [effective]
         session.picker
           session-ui#1  [effective]
+        session.pointing
+          session-ui#1  [effective]
         session.preview
           session-ui#1  [effective]
         session.resources
@@ -150,6 +152,8 @@ system
           usage-ui#1  [effective]
         usage.widget
           usage-ui#1  [effective]
+        workspace.changed-files
+          workspace-ui#1  [effective]
         workspace.choices
           workspace-ui#1  [effective]
         workspace.file-opener
@@ -1010,6 +1014,8 @@ system
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
         session-ui#1  [effective]
+      session.pointing  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.preview  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.resources  [one, closed: grants-itself]
@@ -1072,6 +1078,7 @@ system
         session.pick-model  [effective, session-ui#1]
         session.pick-permission  [effective, session-ui#1]
         session.side-panel  [effective, session-ui#1]
+        session.point  [effective, session-ui#1]
         shell.palette  [effective, DesktopShell#1]
         shell.shortcuts  [effective, DesktopShell#1]
       shell.back  [one, v1.3]
@@ -1629,6 +1636,8 @@ system
           usage.latency  [effective, usage-ui#1]
           usage.tools  [effective, usage-ui#1]
     workspace
+      workspace.changed-files  [one, closed: grants-itself]
+        workspace-ui#1  [effective]
       workspace.choices  [one, closed: grants-itself]
         workspace-ui#1  [effective]
       workspace.file-opener  [one, closed: grants-itself]

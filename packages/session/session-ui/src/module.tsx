@@ -124,6 +124,7 @@ import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
 import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
 import { LookingChoiceContext } from './view/looking-chip.tsx'
+import type { SessionPointing } from './model/pointing-desk.ts'
 import { pointingPorts, type ChangedFiles, type PointingPorts } from './model/pointing-ports.ts'
 import { PointingContext } from './view/mention-picker.tsx'
 import { LookingSetting } from './view/looking-setting.tsx'
@@ -201,6 +202,7 @@ export function conversationTarget(
 
 /** Where a contribution to the composer gives back what the message being written carries. */
 export const sessionComposerIntakeKey = serviceKey<ComposerDrafts>('session.composer-intake')
+export const sessionPointingKey = serviceKey<SessionPointing>('session.pointing')
 export const sessionComposerKey = serviceKey<SessionComposer>('session.composer')
 export const sessionModelChoiceKey =
   serviceKey<Pick<ModelChoiceAsk, 'open'>>('session.model-choice')
@@ -808,6 +810,19 @@ function lookingChoiceOf(
   return choice
 }
 
+function providedPointing(
+  shell: Given[0],
+  provide: Given[2],
+  picking: PlacePicking,
+  files: Given[1]['changedFiles'],
+  { pointing }: Pick<ReturnType<typeof sessionKeys>, 'pointing'>,
+): PointingPorts {
+  provide(sessionPointingKey, pointing)
+  return pointingPorts(picking, files, pointing, title =>
+    shell.toast({ id: 'session.point', tone: 'attention', title }),
+  )
+}
+
 const withPointing =
   (choice: LookingChoice | null, ports: PointingPorts, around: (page: ReactNode) => ReactNode) =>
   (page: ReactNode): ReactNode =>
@@ -879,12 +894,12 @@ const apply = (
   provide(sessionSaveHearingKey, saveHearingOf(workspaces, resources))
   const verbs = { archive, pins: new SessionPins(client), names: listed.page.names }
   putOnCanvas(shell, options, workspaces, archived)
-  const keys = sessionKeys(shell, workspaces, client, PAGES, placed.choice)
+  const keys = sessionKeys(shell, workspaces, client, PAGES, placed)
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   hintBackground(shell, background)
   const looking = lookingChoiceOf(shell, options, listReads, taken)
-  const ports = pointingPorts(placed.picking, listReads.changedFiles)
+  const ports = providedPointing(shell, provide, placed.picking, listReads.changedFiles, keys)
   const around = withPointing(looking, ports, keys.around)
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)

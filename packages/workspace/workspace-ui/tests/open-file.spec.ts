@@ -80,6 +80,7 @@ it('an open file is told as the file it is, for an agent to be pointed at', asyn
     source: 'workspace',
     identity: shown[0]!.identity,
     shown: 'cart.ts',
+    within: 'shop',
   })
 })
 

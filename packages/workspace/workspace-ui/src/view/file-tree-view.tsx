@@ -18,6 +18,7 @@ import {
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -41,6 +42,7 @@ import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
 import { actedOf, isAsked, NameField, RowActs, type RowDoing } from './row-acts.tsx'
+import { PointAt, PointingContext, thingOf } from './point-at.tsx'
 import { useRowHeight } from './row-height.ts'
 
 const OVERSCAN = 8
@@ -374,6 +376,9 @@ function Row({
   const text = textOf(row)
   const given = item.getProps() as Readonly<{ onClick: (event: MouseEvent) => void }>
   const acted = actedOf(row, doing)
+  const pointing = useContext(PointingContext)
+  const things = thingOf(row)
+  const taken = useRef<(() => void) | undefined>(undefined)
   const { asked } = doing.acts
   const field = asked !== null && isAsked(row, asked) ? asked : null
   return (
@@ -388,7 +393,18 @@ function Row({
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
       title={titleOf(row, fresh !== undefined)}
       onClick={event => (isPressOnRow(event) ? given.onClick(event) : undefined)}
-      onFocus={() => item.setFocused()}
+      onFocus={() => {
+        item.setFocused()
+        if (things !== null) taken.current = pointing?.offer(() => [things])
+      }}
+      onBlur={() => taken.current?.()}
+      draggable={pointing !== null && things !== null && field === null}
+      onDragStart={event => {
+        if (things === null || pointing === null) return
+        event.dataTransfer.setData(pointing.drag, JSON.stringify([things]))
+        event.dataTransfer.setData('text/plain', things.shown)
+        event.dataTransfer.effectAllowed = 'copy'
+      }}
     >
       <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
       {isComing(row) ? (
@@ -404,6 +420,9 @@ function Row({
       )}
       <Aside row={row} busy={busy || field?.isBusy === true} drafted={drafted} />
       {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
+      {things === null || field !== null || pointing === null ? null : (
+        <PointAt thing={things} pointing={pointing} tabIndex={item.isFocused() ? 0 : -1} />
+      )}
       {acted === null || field !== null ? null : (
         <RowActs acted={acted} tabIndex={item.isFocused() ? 0 : -1} doing={doing} />
       )}

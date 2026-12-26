@@ -127,6 +127,9 @@
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
     },
+    "packages/media/media-ui/src/view/attachment-tray.tsx | 挂上它": {
+      "commit": 1
+    },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
     },

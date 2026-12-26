@@ -118,6 +118,7 @@ import {
   sessionToolCall,
   sessionComposerAttachments,
   sessionComposerIntakeKey,
+  sessionPointingKey,
   sessionComposerKey,
   sessionDock,
   sessionReadsSourceKey,
@@ -209,6 +210,11 @@ function fileViewHost(
 function directoryPicker() {
   const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
   return place === undefined ? {} : { pickDirectory: place.pickDirectory }
+}
+
+function filePaths() {
+  const place = bridge()?.place
+  return place === undefined ? {} : { pathOf: (file: File) => place.pathOf(file) }
 }
 
 function saving() {
@@ -395,6 +401,7 @@ const BESIDE_SESSION = {
   place: sessionPreviewKey,
   viewer: fileViewerKey,
   hearing: sessionSaveHearingKey,
+  pointing: sessionPointingKey,
 }
 
 function pageModules(
@@ -518,6 +525,8 @@ function pageModules(
       composerAttachments: sessionComposerAttachments,
       block: sessionBlockRender,
       drafts: sessionComposerIntakeKey,
+      pointing: sessionPointingKey,
+      ...filePaths(),
       holding: assetsHolding,
       assets: assetGovernanceKey,
       canvasElement,

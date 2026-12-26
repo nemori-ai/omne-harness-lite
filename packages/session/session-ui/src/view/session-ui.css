@@ -1762,6 +1762,10 @@
   .omne-composer-menu p {
     margin: var(--omne-space-inline) calc(var(--spacing) * 2) 0;
   }
+  .omne-mention-menu li > .omne-mention-name:not([data-why]) {
+    flex: none;
+    max-width: 60%;
+  }
   .omne-mention-menu li > span[data-where] {
     flex: 1 1 0;
     color: var(--omne-ink-muted);

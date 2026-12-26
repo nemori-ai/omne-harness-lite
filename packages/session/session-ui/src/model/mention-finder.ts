@@ -17,14 +17,12 @@ import { NO_WORDS, type Pointed, type Words } from './words.ts'
 export type MentionHands = Readonly<{
   point: (from: number, was: string, pointed: Pointed) => void
   rewrite: (from: number, to: number, text: string) => void
-  /** Fills in the version of what is pointed at, wherever it stands by now. */
   version: (pointed: Pick<Pointed, 'source' | 'identity'>, version: string) => void
 }>
 
 export type MentionAround = Readonly<{
   find: (asked: Omit<MentionQuery, 'tenant' | 'session'>) => Promise<MentionsAnswer>
   locate: (at: Pick<Pointed, 'source' | 'identity'>) => Promise<LocatedAnswer>
-  /** The latest first. */
   recent: () => readonly AtHand[]
   used: () => MentionQuery['used']
   attach: (target: Unattached['attach'], name: string) => Promise<boolean>
@@ -261,7 +259,6 @@ export class MentionFinder {
     return rowsOf(shown).find(({ id }) => id === shown.selected)
   }
 
-  /** The directory whose name is just what is typed. */
   #named(shown: Shown): Option | undefined {
     const sought = soughtIn(shown).toLowerCase()
     const isNamed = ({ thing }: Option) => thing.opens && thing.name.toLowerCase() === sought
@@ -284,7 +281,6 @@ export class MentionFinder {
     return true
   }
 
-  /** Looks on from another directory, with its way there written in the words. */
   #stand(shown: Shown, within: readonly Level[]): void {
     const { from, to } = shown.fragment
     const words = prefixOf(within)

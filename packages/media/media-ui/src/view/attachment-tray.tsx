@@ -13,6 +13,14 @@ import {
   RetryIcon,
 } from '@omne-harness/ui-kit'
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
+import {
+  found,
+  sorted,
+  type Sorted,
+  type Dropped,
+  type OutsideDirectory,
+  type Pointing,
+} from '../model/dropped-files.ts'
 import { documentType } from '../model/document-types.ts'
 import {
   AttachmentTray,
@@ -40,6 +48,8 @@ export type AttachmentTrayProps = Readonly<{
   drafts: () => Drafts | null
   microphone: Microphone
   screen?: ScreenSource
+  pointing?: () => Pointing | null
+  pathOf?: ((file: File) => string | null) | undefined
 }>
 
 const NONE: readonly Attachment[] = []
@@ -119,10 +129,60 @@ function attach(tray: AttachmentTray | null, files: Iterable<File> | null | unde
   return true
 }
 
+function droppedIn(data: DataTransfer | null): readonly Dropped<File>[] {
+  const entries = [...(data?.items ?? [])]
+    .filter(({ kind }) => kind === 'file')
+    .map(item => item.webkitGetAsEntry?.() ?? null)
+  return [...(data?.files ?? [])].map((file, at) => ({
+    file,
+    name: file.name,
+    path: null,
+    isDirectory: entries[at]?.isDirectory === true,
+  }))
+}
+
+/** What the session works with is pointed at; the rest is attached; a directory it does not work in can be neither. */
+function useDrops(tray: AttachmentTray | null, { pointing, pathOf }: AttachmentTrayProps) {
+  const [outside, setOutside] = useState<readonly OutsideDirectory[]>([])
+  const [said, say] = useState<string | null>(null)
+  const pointAt = (things: readonly unknown[]): void => {
+    const done = things.length === 0 ? true : pointing?.()?.point(things as readonly never[])
+    say(typeof done === 'string' ? done : null)
+  }
+  const take = ({ things, files, directories }: Sorted<File>): void => {
+    setOutside(directories)
+    pointAt(things)
+    attach(tray, files)
+  }
+  const drop = (dropped: readonly Dropped<File>[]): void => {
+    const placed = dropped.map(each => ({ ...each, path: pathOf?.(each.file) ?? null }))
+    const known = pointing?.() ?? null
+    const isUnplaced = known === null || placed.every(({ path }) => path === null)
+    if (isUnplaced) take(sorted(placed, []))
+    else void found(placed, known).then(things => take(sorted(placed, things)))
+  }
+  const attachDirectory = async (path: string): Promise<void> => {
+    const now = pointing?.() ?? null
+    if (now === null || !(await now.attach(path))) return
+    setOutside(left => left.filter(each => each.path !== path))
+    const thing = await now.locate(path)
+    if (thing != null) pointAt([thing])
+  }
+  return { drop, outside, said, attachDirectory }
+}
+
 const DROP_MARK = 'data-media-drop'
 
 /** Pictures pasted into or dropped on the form this element stands in are attached too; while files are dragged over it the form is marked, and its line darkens. */
-function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray | null): void {
+function useFormDrops(
+  root: RefObject<HTMLElement | null>,
+  tray: AttachmentTray | null,
+  drop: (dropped: readonly Dropped<File>[]) => void,
+): void {
+  const latest = useRef(drop)
+  useEffect(() => {
+    latest.current = drop
+  })
   useEffect(() => {
     const form = root.current?.closest('form')
     if (form === null || form === undefined) return undefined
@@ -132,7 +192,10 @@ function useFormDrops(root: RefObject<HTMLElement | null>, tray: AttachmentTray 
     const over = (on: boolean) => form.toggleAttribute(DROP_MARK, on)
     const onDrop = (event: DragEvent) => {
       over(false)
-      if (attach(tray, event.dataTransfer?.files)) event.preventDefault()
+      const dropped = droppedIn(event.dataTransfer)
+      if (tray === null || dropped.length === 0) return
+      event.preventDefault()
+      latest.current(dropped)
     }
     const onDragOver = (event: DragEvent) => {
       if (event.dataTransfer?.types.includes('Files') !== true) return
@@ -322,9 +385,21 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
   const root = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const picker = useRef<HTMLButtonElement>(null)
-  useFormDrops(root, tray)
+  const { drop, outside, said, attachDirectory } = useDrops(tray, props)
+  useFormDrops(root, tray, drop)
   return (
     <div className="omne-media-tray" {...mediaTray.props} ref={root}>
+      {said === null ? null : <span role="status">{said}</span>}
+      {outside.map(({ name, path }) => (
+        <span role="status" className="omne-media-outside" key={path ?? name}>
+          「{name}」这个目录没挂上
+          {path === null ? null : (
+            <Button type="button" variant="link" onClick={() => void attachDirectory(path)}>
+              挂上它
+            </Button>
+          )}
+        </span>
+      ))}
       {items.length === 0 ? null : (
         <PictureGroup>
           <ul className="omne-media-chips">

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client'
 import { databaseDrafts } from '../../src/model/device-drafts.ts'
 import { FileDesk } from '../../src/model/file-desk.ts'
 import { heldUntilKept } from '../../src/model/held-window.ts'
+import type { SeenNow } from '../../src/model/sights.ts'
 import { FileView } from '../../src/view/file-view.tsx'
 import { LivingFile, textOf } from '../fixtures/living-file.ts'
 
@@ -25,7 +26,9 @@ document.addEventListener('keydown', event => {
 let show: (file: LivingFile) => void = () => undefined
 let living: LivingFile
 
+const pointed: (SeenNow['chosen'] | 'all')[] = []
 const lab = {
+  pointed: () => pointed,
   open: async (origin: string, text: string, facts: Partial<SourceFacts> = {}) => {
     living = await LivingFile.of(origin, text, facts)
     show(living)
@@ -53,6 +56,7 @@ function Page() {
           key={shown.identity}
           source={shown.source()}
           desk={desk}
+          point={({ chosen }) => void pointed.push(chosen ?? 'all')}
           actions={
             <IconButton label="取回" size="icon-compact">
               <DownloadIcon aria-hidden="true" />

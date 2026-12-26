@@ -25,6 +25,7 @@ class ChipFace extends WidgetType {
     const said = readAloud(pointed)
     face.setAttribute('aria-label', refusal === undefined ? said : `${said}，${refusal.text}`)
     if (refusal !== undefined) face.dataset['refused'] = ''
+    face.title = pointed.isTooLong ? TOO_LONG : (pointed.quote?.text ?? '')
     face.textContent = pointed.shown
     return face
   }
@@ -32,6 +33,8 @@ class ChipFace extends WidgetType {
     return false
   }
 }
+
+const TOO_LONG = '选得太长，只告诉它在哪几行'
 
 export const carriedOver = (chips: readonly Chip[], changes: ChangeDesc): readonly Chip[] =>
   chips.flatMap(chip => {

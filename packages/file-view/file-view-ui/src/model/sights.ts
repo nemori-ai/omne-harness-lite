@@ -1,3 +1,8 @@
+import type { Chosen } from '../view-point.ts'
+
+/** What the person chose in it, by the lines its source keeps. `isDrafted`: some of it is typed and not kept. */
+export type SeenChosen = Chosen & Readonly<{ isDrafted: boolean }>
+
 /** A file drawn somewhere, as whoever asks what is in front hears of it. */
 export type SeenNow = Readonly<{
   identity: string
@@ -5,6 +10,7 @@ export type SeenNow = Readonly<{
   origin: string
   version: string
   isDrafted: boolean
+  chosen: SeenChosen | null
 }>
 
 /** What the person has in front of them, at most one; null while no file is. */
