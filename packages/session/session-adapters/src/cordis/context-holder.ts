@@ -45,7 +45,7 @@ import {
 } from './context-record-log.ts'
 import { readableBy, under, type ParentScope, type Registered } from './context-scope-readers.ts'
 import {
-  scopeReplay,
+  ScopeReplay,
   STOPPED,
   SYNCED,
   UNMINTED,
@@ -292,7 +292,7 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
   const { serialize, settled } = sessionChains()
   const followed = followedLog()
   let closed = false
-  const { states, settledThrough, sync, syncFor } = scopeReplay<P>({
+  const replay = new ScopeReplay<P>({
     holder,
     logger,
     readRecords,
@@ -304,12 +304,18 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
     ...(input.registrationApplied === undefined ? {} : { applied: input.registrationApplied }),
     stopped: () => closed,
   })
+  const { states, settledThrough } = replay
 
   const locate = (scope: ScopeRef, tenant: TenantId) =>
     locateScope(shared, settled, readScopes, scope, tenant)
   const viewOf = (scope: ScopeRef, bound: Bound) =>
     viewOfState(states.get(scope.ref), closed, bound)
-  const readThrough = readThroughOf(followed, serialize, sync, SYNCED as Synced)
+  const readThrough = readThroughOf(
+    followed,
+    serialize,
+    bound => replay.sync(bound),
+    SYNCED as Synced,
+  )
 
   const fiber: ReplayFiber = {
     async recoverSession(bound, scope, at) {
@@ -344,7 +350,7 @@ function startReplay<P>(ctx: Context, shared: Shared<P>): void {
       const known = states.get(scope.ref)
       if (known === undefined || known.phase === 'failed') {
         const target = bound
-        const result = await serialize(key, () => syncFor(target, scope))
+        const result = await serialize(key, () => replay.syncFor(target, scope))
         if (result.kind !== 'synced') return result
       }
       return viewOf(scope, bound)
