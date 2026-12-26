@@ -354,9 +354,10 @@ export class OpenFile {
     }
     const left = stored ?? (this.#shelf.isElsewhere(to.identity, this) ? undefined : kept)
     const step = left === undefined ? null : this.#reopened(to, left, state.mergesByLines)
+    const next = step ?? { state, todo: [] }
     this.#replace(to)
-    this.#putAway(source)
-    this.#begin(to, step ?? { state, todo: [] }, { other: { kind: 'none' } })
+    this.#carry(source, to, next)
+    this.#begin(to, next, { other: { kind: 'none' } })
     if (step !== null) this.#surface?.show(shownContent(step.state), false)
   }
 
@@ -381,11 +382,10 @@ export class OpenFile {
       })
     }
     const draft = shownContent(content.state)
+    const next = stepDraft(putFile({ content: put, version }), { kind: 'typed', draft })
     this.#replace(to)
-    this.#putAway(source)
-    this.#begin(to, stepDraft(putFile({ content: put, version }), { kind: 'typed', draft }), {
-      other: { kind: 'none' },
-    })
+    this.#carry(source, to, next)
+    this.#begin(to, next, { other: { kind: 'none' } })
   }
 
   #replace(to: FileSource): void {
@@ -408,6 +408,16 @@ export class OpenFile {
     if (draft === null) this.#putAway(source)
     else this.#shelf.keep(source.identity, draft)
     for (const each of todo) this.#do(each, isOwn)
+  }
+
+  /** What was typed goes along to where the file is now, or goes away when nothing of it is left. */
+  #carry(from: FileSource, to: FileSource, { state }: DraftStep): void {
+    const draft = storedDraft(state)
+    const isMine = this.#shelf.has(from.identity, this)
+    if (draft === null || !isMine || !this.#shelf.take(to.identity, this))
+      return this.#putAway(from)
+    this.#shelf.move(from.identity, to.identity, draft)
+    this.#shelf.leave(from.identity, this)
   }
 
   #putAway({ identity }: FileSource): void {

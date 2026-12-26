@@ -32,6 +32,8 @@ export class DraftShelf implements DraftMarks {
   /** Not on the device, or not yet; null is one to be taken away. */
   readonly #here = new Map<string, StoredDraft | null>()
   readonly #writing = new Map<string, Promise<void>>()
+  /** Under each name, the names its draft had before, until the device has it under this one. */
+  readonly #before = new Map<string, ReadonlySet<string>>()
   readonly #sealed = new Set<string>()
   readonly #leftBehind = new Map<string, Readonly<{ identity: string; where: string }>>()
   readonly #open = new Map<string, number>()
@@ -80,6 +82,7 @@ export class DraftShelf implements DraftMarks {
   async find(identity: string): Promise<unknown> {
     const here = this.#here.get(identity)
     if (here !== undefined) return here ?? undefined
+    if ([...this.#before.values()].some(names => names.has(identity))) return undefined
     try {
       return await this.#device?.read(identity)
     } catch {
@@ -98,10 +101,24 @@ export class DraftShelf implements DraftMarks {
       return
     }
     this.#here.set(identity, draft)
+    if (draft !== null) this.#isAnothers(identity)
     if (draft === null) this.#mark(identity, null)
     else if (!this.#marks.has(identity)) this.#mark(identity, 'drafted')
     if (!this.#writing.has(identity))
       this.#writing.set(identity, this.#write(identity, this.#device))
+  }
+
+  /** The same draft under another name. The device has it under the old one until it has it under the new one. */
+  move(from: string, to: string, draft: StoredDraft): void {
+    if (this.#device === undefined || this.#sealed.has(from)) this.keep(from, null)
+    else {
+      const names = [...(this.#before.get(to) ?? []), ...(this.#before.get(from) ?? []), from]
+      this.#before.delete(from)
+      this.#before.set(to, new Set(names.filter(name => name !== to)))
+      this.#here.delete(from)
+      this.#mark(from, null)
+    }
+    this.keep(to, draft)
   }
 
   isAllKept(): boolean {
@@ -132,8 +149,7 @@ export class DraftShelf implements DraftMarks {
     if (isOpen()) return
     const [draft, there] = [await this.find(from), await this.find(to)]
     if (draft === undefined || there !== undefined || isOpen()) return
-    this.keep(to, draft as StoredDraft)
-    this.keep(from, null)
+    this.move(from, to, draft as StoredDraft)
   }
 
   seal(identity: string): void {
@@ -141,7 +157,7 @@ export class DraftShelf implements DraftMarks {
   }
 
   async giveUp(identity: string): Promise<void> {
-    await this.#device?.remove(identity)
+    await this.#device?.remove([identity])
     this.#sealed.delete(identity)
     const here = this.#here.get(identity)
     if (here === undefined) this.#mark(identity, null)
@@ -160,12 +176,15 @@ export class DraftShelf implements DraftMarks {
 
   async #write(identity: string, device: DeviceDrafts): Promise<void> {
     for (let draft = this.#here.get(identity); draft !== undefined;) {
+      const before = this.#before.get(identity)
+      const gone = [...(before ?? [])]
       const isTaken = await (
-        draft === null ? device.remove(identity) : device.write(identity, draft)
+        draft === null ? device.remove([identity, ...gone]) : device.write(identity, draft, gone)
       ).then(
         () => true,
         () => false,
       )
+      if (isTaken && this.#before.get(identity) === before) this.#before.delete(identity)
       const latest = this.#here.get(identity)
       if (latest === draft) {
         if (isTaken) this.#here.delete(identity)
@@ -175,6 +194,13 @@ export class DraftShelf implements DraftMarks {
       draft = latest
     }
     this.#writing.delete(identity)
+  }
+
+  /** A name a draft had before now has one of its own, which does not go when that one lands. */
+  #isAnothers(name: string): void {
+    for (const [identity, names] of this.#before)
+      if (names.has(name))
+        this.#before.set(identity, new Set([...names].filter(each => each !== name)))
   }
 
   #mark(identity: string, place: DraftPlace | null): void {
