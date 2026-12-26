@@ -128,7 +128,7 @@ describe('a sound a tool gave back that alone passes the request limit (#2483)',
       ])
       expect(received[2]?.asked.transcript).toContain('was heard earlier and is left out here')
       expect(received[2]?.asked.transcript).toContain(
-        'A sound a tool gave back was left out of this request',
+        'A sound from earlier in this conversation was left out of this request',
       )
       for (const request of received)
         expect(Buffer.byteLength(request.rawBody)).toBeLessThanOrEqual(LIMIT)
