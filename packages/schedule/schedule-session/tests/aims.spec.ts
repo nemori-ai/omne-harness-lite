@@ -1,8 +1,9 @@
 import type { AimFound, AimNow } from '@omne-harness/schedule-contract'
 import { describe, expect, it } from 'vitest'
-import { identitiesOf } from '@omne-harness/schedule-session'
+import { identitiesOf, type ExecutorCalls } from '@omne-harness/schedule-session'
 import { jobOf, OWNER, TENANT, world } from './world.ts'
 
+type Sessions = ExecutorCalls['sessions']
 const PATHS = ['new', 'existing'] as const
 const NOBODY = 'nothing here can give the work of a session an aim'
 const AWAY = 'what gives the work of a session its aim is not here now'
@@ -288,5 +289,112 @@ describe('what cannot be told of a Job', () => {
       since: null,
       run: null,
     })
+  })
+})
+
+describe('what the session of a Job says before anything is set', () => {
+  const inThere = (change: object) => ({
+    standing: async () =>
+      ({
+        kind: 'read',
+        value: {
+          line: 'session-9',
+          usable: true,
+          quiet: true,
+          run: null,
+          adopted: null,
+          ...change,
+        },
+      }) as never,
+  })
+  const refuses = async (w: ReturnType<typeof world>, reason: string, how: object) => {
+    expect(await w.of.existing.check(jobOf('existing'))).toEqual({ kind: 'unavailable', reason })
+    expect(await w.of.existing.start(jobOf('existing'))).toEqual({
+      kind: 'notStarted',
+      reason,
+      ...how,
+    })
+    expect(w.sent('set')).toEqual([])
+  }
+
+  it('one that takes no work any more never carries it', () =>
+    refuses(
+      world({}, undefined, inThere({ usable: false })),
+      'the session takes no work any more',
+      {
+        recoverable: false,
+      },
+    ))
+
+  it('one that is not there never carries it', () =>
+    refuses(
+      world({}, undefined, { standing: async () => ({ kind: 'read', value: null }) }),
+      'the session does not exist',
+      { recoverable: false },
+    ))
+
+  it('one where the aim of another goes on is waited for, and so is a busy one', async () => {
+    const another = found({ kind: 'another' } as AimFound)
+    await refuses(world(another), 'the session already has a goal in progress', {
+      recoverable: true,
+    })
+    await refuses(world({}, undefined, inThere({ quiet: false })), 'the session is busy', {
+      recoverable: true,
+      busy: true,
+    })
+  })
+})
+
+describe('whether the round going is the one the setting opened', () => {
+  type Case = readonly [string, Partial<Sessions>]
+  const cases: readonly Case[] = [
+    ['cannot be read', { roundGoing: () => Promise.reject(new Error('no store')) }],
+    ['is none', { roundGoing: async () => ({ kind: 'read', value: null }) }],
+  ]
+  it.each(cases)(
+    'is not taken for a round of another when it %s: the aim stays set',
+    async (_, answers) => {
+      const w = world({ opened: () => false }, undefined, answers)
+      expect(await w.of.existing.start(jobOf('existing'))).toEqual({
+        kind: 'started',
+        executionRef: 'session-9',
+        running: false,
+      })
+      expect(w.sent('stop')).toEqual([])
+    },
+  )
+})
+
+describe('the workspace a new session would work in', () => {
+  const work = {
+    ...jobOf('new').work,
+    session: { mode: 'new', agentDefinitionRef: 'coding', modes: {}, workspace: 'ws-1' },
+  } as unknown as ReturnType<typeof jobOf>['work']
+  const accepts = async (workspace: NonNullable<Sessions['workspace']>): Promise<unknown> =>
+    world({}, undefined, { workspace }).of.new.accepts?.(work, OWNER)
+
+  it('is asked for as the tenant: work is accepted while it can be selected and refused with why it cannot', async () => {
+    const asked: unknown[] = []
+    const fine = async (input: unknown) => (
+      asked.push(input),
+      { kind: 'read', value: null } as const
+    )
+    expect(await accepts(fine)).toEqual({ kind: 'accepted' })
+    expect(asked).toEqual([{ tenant: TENANT, workspace: 'ws-1' }])
+    const gone = async () => ({ kind: 'read', value: 'no such workspace' }) as const
+    expect(await accepts(gone)).toEqual({ kind: 'refused', reason: 'no such workspace' })
+  })
+
+  it('that cannot be read leaves the work unknown, never accepted', async () => {
+    expect(await accepts(() => Promise.reject(new Error('no store')))).toEqual({
+      kind: 'unknown',
+      reason: 'the workspace cannot be verified now',
+    })
+  })
+
+  it('is not asked for where the work names none', async () => {
+    const never = (): Promise<never> => Promise.reject(new Error('asked'))
+    const w = world({}, undefined, { workspace: never })
+    expect(await w.of.new.accepts?.(jobOf('new').work, OWNER)).toEqual({ kind: 'accepted' })
   })
 })

@@ -52,6 +52,7 @@ function calls(
   const history = {
     async begin(input: Read) {
       asked.push(input)
+      expect(['forward', 'backward']).toContain(input.direction)
       const kept = log.filter(({ kind }) => input.kinds.includes(kind))
       return pageOf(input.direction === 'backward' ? kept.toReversed() : kept)
     },
@@ -114,6 +115,8 @@ describe('what goals ask of the history of a session', () => {
     const { of } = calls(log)
     expect(await of.head(AT)).toEqual(read('e1'))
     expect(await of.firstRun(AT)).toEqual(read('r1'))
+    for (const kind of ['message.assistant', 'message.tool', REMINDER])
+      expect(await calls([...log, entry('last', kind)]).of.head(AT)).toEqual(read('last'))
     expect(await calls([]).of.head(AT)).toEqual(read(null))
     expect(await calls([]).of.firstRun(AT)).toEqual(read(null))
   })
@@ -195,9 +198,11 @@ describe('what goals ask of the history of a session', () => {
 
   it('asks the host where a session works as the session itself, and hands it the works of a tenant as goals', async () => {
     const work = { creation: {} } as never
-    expect(await calls([]).of.where({ ...AT, work })).toEqual(
+    const w = calls([])
+    expect(await w.of.where({ ...AT, work })).toEqual(
       read({ as: { principal: 'the session itself', tenant: 'tenant-1' }, work }),
     )
+    expect(w.issues).toEqual([{ actor: 'maintainer', ...AT }])
     expect(await calls([], { issued: false }).of.where({ ...AT, work })).toEqual(UNAVAILABLE)
     expect(calls([]).of.lines).toBe('lines as goals')
     const modes = { creation: { modes: { kind: 'default', source: 's' } }, changes: [] } as never
