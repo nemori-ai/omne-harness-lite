@@ -35,10 +35,18 @@ describe('the account preferences the identity interface lends (C16)', () => {
     ])
   })
 
-  it('a refusal or a call that never came back is a failure in words, never a value', async () => {
+  it.each([[new Error('offline')], [{ outcome: 'uncertain' }], [{ outcome: 'unknown' }]])(
+    'a write whose answer never came is not told as one that failed: %o',
+    async answer => {
+      const { port } = client({ 'write-account-preference': answer })
+      expect(await port.write('keys.mac', '{}', '0')).toEqual({ kind: 'unknown' })
+    },
+  )
+
+  it('a refusal, or one that was not sent, is a failure in words, never a value', async () => {
     const { port } = client({
       'read-account-preference': { outcome: 'denied' },
-      'write-account-preference': new Error('offline'),
+      'write-account-preference': { outcome: 'unavailable' },
     })
     expect(await port.read('keys.mac')).toEqual({
       kind: 'failed',

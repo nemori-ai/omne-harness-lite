@@ -2,7 +2,7 @@
 import { definePoint, serviceKey, type PointSink } from '@omne-harness/shell-contract'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { provideOn, providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionPreviewKey } from '../src/cordis.ts'
 import type { AccountPreferences } from '../src/model/looking-choice.ts'
@@ -17,7 +17,10 @@ import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const settle = () =>
   act(async () => {
@@ -53,18 +56,27 @@ const PREFERENCES = serviceKey<AccountPreferences>('test.preferences')
 
 /** What the account keeps: `down` while it cannot be reached. */
 function account(value: string | null = null) {
-  const kept = { value, revision: 1, isDown: false }
-  const port: AccountPreferences = {
+  const kept = {
+    value,
+    revision: 1,
+    isDown: false,
+    writes: 'answered' as 'answered' | 'lost' | 'lost on the way',
+    reads: 0,
+    unreadableAfterWrite: false,
+  }
+  const port: { -readonly [K in keyof AccountPreferences]: AccountPreferences[K] } = {
     read: async () =>
-      kept.isDown
+      (kept.reads += 1) && (kept.isDown || kept.unreadableAfterWrite)
         ? { kind: 'failed', why: '账号上的偏好暂时读写不了' }
         : { kind: 'read', value: kept.value, revision: String(kept.revision) },
     write: async (_name, value_, expected) => {
       if (kept.isDown) return { kind: 'failed', why: '账号上的偏好暂时读写不了' }
+      if (kept.writes === 'lost on the way') return { kind: 'unknown' }
       if (expected !== String(kept.revision))
         return { kind: 'conflict', revision: String(kept.revision) }
       kept.value = value_
       kept.revision += 1
+      if (kept.writes === 'lost') return { kind: 'unknown' }
       return { kind: 'written', revision: String(kept.revision) }
     },
   }
@@ -178,8 +190,28 @@ const SETTINGS = definePoint<Readonly<Record<string, never>>>({
 })
 const OFF = JSON.stringify({ format: 'omne/looking-at@1', on: false })
 
+/** The settings are drawn once, hidden, and are what comes into view when a person opens them. */
+function stubInView() {
+  const tell = new Set<(isIntersecting: boolean) => void>()
+  class StandIn {
+    readonly #told: (isIntersecting: boolean) => void
+    constructor(callback: (seen: readonly Readonly<{ isIntersecting: boolean }>[]) => void) {
+      this.#told = isIntersecting => callback([{ isIntersecting }])
+    }
+    observe(): void {
+      tell.add(this.#told)
+    }
+    disconnect(): void {
+      tell.delete(this.#told)
+    }
+  }
+  vi.stubGlobal('IntersectionObserver', StandIn)
+  return (isIntersecting: boolean) => act(() => tell.forEach(told => told(isIntersecting)))
+}
+
 async function withAccount(value: string | null = null) {
   const { kept, port } = account(value)
+  const inView = stubInView()
   let row: ReactNode = null
   const personalSettings: PointSink<Readonly<Record<string, never>>> = {
     name: SETTINGS.name,
@@ -187,6 +219,11 @@ async function withAccount(value: string | null = null) {
   }
   const w = await opened(undefined, { preferences: PREFERENCES, personalSettings }, port)
   render(<>{row}</>)
+  const openSettings = async () => {
+    inView(false)
+    inView(true)
+    await settle()
+  }
   const control = () =>
     screen.getByRole<HTMLButtonElement>('switch', { name: '说话时带上正看着的文件' })
   const isOn = () => control().getAttribute('aria-checked') === 'true'
@@ -194,7 +231,7 @@ async function withAccount(value: string | null = null) {
     fireEvent.click(control())
     await settle()
   }
-  return { ...w, kept, control, isOn, turn }
+  return { ...w, kept, port, control, isOn, turn, openSettings }
 }
 
 it('turned off in the settings it is not there and does not go along, until it is turned on again', async () => {
@@ -237,6 +274,91 @@ it('while the account cannot be read nothing goes along; what could not be writt
   const other = await opened(undefined, { preferences: PREFERENCES }, port)
   await other.show(fileOf('a.md'))
   expect(chip()).toBeNull()
+})
+
+const back = async () => {
+  act(() => void window.dispatchEvent(new Event('focus')))
+  await settle()
+}
+
+it('an answer that never came is found out by reading: set after all, or as it was; told as neither before', async () => {
+  const w = await withAccount()
+  await w.show(fileOf('a.md'))
+  w.kept.writes = 'lost'
+  await w.turn()
+  expect([w.isOn(), chip(), w.kept.value]).toEqual([false, null, OFF])
+  expect(document.querySelector('[data-inline-notice]')).toBeNull()
+  w.kept.writes = 'lost on the way'
+  await w.turn()
+  expect([w.isOn(), chip()]).toEqual([false, null])
+  expect(screen.getByText('没有等到答复，账号上现在是这样')).not.toBeNull()
+})
+
+it('while nobody can tell whether it was set nothing goes along, and it stands as the person put it', async () => {
+  const w = await withAccount(OFF)
+  await w.show(fileOf('a.md'))
+  w.kept.writes = 'lost'
+  const { kept } = w
+  kept.unreadableAfterWrite = true
+  await w.turn()
+  expect([w.isOn(), chip()]).toEqual([true, null])
+  expect(screen.getByText('没有等到答复，不知道设上没有')).not.toBeNull()
+  await back()
+  expect(screen.getByText('没有等到答复，不知道设上没有')).not.toBeNull()
+  kept.unreadableAfterWrite = false
+  await back()
+  expect([w.isOn(), chip()]).toEqual([true, '在看 a.md'])
+  expect(document.querySelector('[data-inline-notice]')).toBeNull()
+})
+
+it('turned off somewhere else it is off here once the person is back at the window, or opens the settings', async () => {
+  const w = await withAccount()
+  await w.show(fileOf('a.md'))
+  expect(chip()).toBe('在看 a.md')
+  const elsewhere = (value: string | null) => {
+    w.kept.value = value
+    w.kept.revision += 1
+  }
+  elsewhere(OFF)
+  await back()
+  expect([w.isOn(), chip()]).toEqual([false, null])
+  elsewhere(null)
+  await w.openSettings()
+  expect([w.isOn(), chip()]).toEqual([true, '在看 a.md'])
+  w.kept.isDown = true
+  await back()
+  expect([w.isOn(), chip()]).toEqual([true, null])
+  expect(screen.getByText('账号上的偏好暂时读写不了')).not.toBeNull()
+})
+
+it('coming back tells itself twice and is read once', async () => {
+  const w = await withAccount()
+  const before = w.kept.reads
+  act(() => {
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await settle()
+  expect(w.kept.reads).toBe(before + 1)
+})
+
+it('something else coming or going in the program neither reads it again nor drops what is being set', async () => {
+  const w = await withAccount()
+  await w.show(fileOf('a.md'))
+  const { reads } = w.kept
+  let answer = (): void => undefined
+  const { write } = w.port
+  w.port.write = async (...asked) => {
+    await new Promise<void>(resolve => void (answer = resolve))
+    return write(...asked)
+  }
+  fireEvent.click(w.control())
+  await provideOn(w.root, serviceKey<string>('test.something-else'), 'here')
+  await settle()
+  expect([w.isOn(), chip(), w.kept.reads]).toEqual([false, null, reads])
+  answer()
+  await settle()
+  expect([w.isOn(), w.kept.value]).toEqual([false, OFF])
 })
 
 it('words for the system take nothing along', async () => {

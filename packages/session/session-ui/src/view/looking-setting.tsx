@@ -1,14 +1,24 @@
 import { InlineNotice, Switch } from '@omne-harness/ui-kit'
-import { useId, useSyncExternalStore } from 'react'
+import { useEffect, useId, useRef, useSyncExternalStore } from 'react'
 import type { LookingChoice } from '../model/looking-choice.ts'
 
 /** Whether what is on show goes along with what the person says: theirs alone, wherever they sign in. */
 export function LookingSetting({ choice }: Readonly<{ choice: LookingChoice }>) {
-  const { wanted, isSaving, failure } = useSyncExternalStore(choice.subscribe, choice.read)
+  const { wanted, shown, isSaving, failure } = useSyncExternalStore(choice.subscribe, choice.read)
   const [title, purpose] = [useId(), useId()]
+  const row = useRef<HTMLDivElement>(null)
+  // The settings are drawn once and hidden: opening them brings this into view.
+  useEffect(() => {
+    if (row.current === null || typeof IntersectionObserver === 'undefined') return undefined
+    const observer = new IntersectionObserver(seen => {
+      if (seen.some(({ isIntersecting }) => isIntersecting)) choice.refresh()
+    })
+    observer.observe(row.current)
+    return () => observer.disconnect()
+  }, [choice])
   return (
     <>
-      <div className="omne-looking-setting">
+      <div ref={row} className="omne-looking-setting">
         <div>
           <strong id={title}>说话时带上正看着的文件</strong>
           <p id={purpose}>
@@ -18,7 +28,7 @@ export function LookingSetting({ choice }: Readonly<{ choice: LookingChoice }>) 
         <Switch
           aria-labelledby={title}
           aria-describedby={purpose}
-          checked={wanted === true}
+          checked={shown === true}
           disabled={wanted === null}
           aria-busy={isSaving}
           onCheckedChange={next => void choice.set(next)}

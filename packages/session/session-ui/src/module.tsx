@@ -582,9 +582,9 @@ function archivesOf(client: Given[1]['session']) {
   return { archive, archived, standing: archivedStanding(archive, archived) }
 }
 
-function readOnReturn(workspaces: SessionWorkspaces): () => void {
+function onReturn(read: () => void): () => void {
   const back = (): void => {
-    if (document.visibilityState === 'visible') workspaces.cameBack()
+    if (document.visibilityState === 'visible') read()
   }
   window.addEventListener('focus', back)
   document.addEventListener('visibilitychange', back)
@@ -613,7 +613,7 @@ function providedWorkspaces(
   }
   const workspaces = new SessionWorkspaces({ client, starts })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
-  taken.push(readOnReturn(workspaces))
+  taken.push(onReturn(() => workspaces.cameBack()))
   return workspaces
 }
 
@@ -756,10 +756,19 @@ function lookingChoiceOf(
 ): LookingChoice | null {
   if (isKept === undefined) return null
   const choice = new LookingChoice()
-  const follow = (): void =>
-    choice.follow(shell.login.state() === 'signed-in' ? (preferences.get() ?? null) : null)
-  taken.push(shell.login.subscribe(follow), preferences.subscribe(follow), () => choice.close())
-  follow()
+  const followed = (keeper: AccountPreferences): (() => void) => {
+    const follow = (): void => choice.follow(shell.login.state() === 'signed-in' ? keeper : null)
+    const stop = shell.login.subscribe(follow)
+    follow()
+    return () => {
+      stop()
+      choice.follow(null)
+    }
+  }
+  taken.push(
+    attachWhile(preferences, followed),
+    onReturn(() => choice.refresh()),
+  )
   personalSettings?.contribute(shell, {
     id: 'session.looking-at',
     order: 10,
