@@ -66,6 +66,7 @@ import {
   type SqlScene,
 } from './fixtures/sql-scene.ts'
 import { refsIn } from '../src/cordis/content-refs.ts'
+import { heldBook } from '../src/cordis/journal-books.ts'
 import { blobRowDigest } from '../src/cordis/journal-batch.ts'
 import { materialOf as modelMaterialOf } from './fixtures/model-delivery.ts'
 import { toolCall } from './fixtures/tool-call.ts'
@@ -701,6 +702,24 @@ describe('the Session acknowledges an execution once it has received all of it',
       kind: 'unavailable',
       diagnostic: 'the tenant has no transaction domain',
     })
+  })
+
+  it('a session whose executions are all settled keeps no working copy once another session is served', async () => {
+    const s = await scene('settle-rests')
+    const f = await interpreting(s)
+    await endWithFailure(s, f.c.ports(), refusedByModel())
+    await f.interpret()
+    await settled(s)
+    const journals = s.freshJournals()
+    const { loopJournal } = journals.forSession(s.access)
+    const other = { ...s.access, session: `${s.access.session}-other` as typeof s.access.session }
+    const at = { ...s.access, execution: s.execution }
+    const held = () => heldBook(s.storage, s.tenantText(s.access.tenant), s.access.session)
+    const answer = await loopJournal.loadLoop(at)
+    expect(held()).not.toBeNull()
+    await journals.forSession(other).loopJournal.loadLoop({ ...at, ...other })
+    expect(held()).toBeNull()
+    expect(await loopJournal.loadLoop(at)).toEqual(answer)
   })
 
   it('lists the executions of a session that are not settled, drops one once it settles, and answers unavailable after the plugin stops', async () => {

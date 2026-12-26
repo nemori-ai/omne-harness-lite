@@ -57,6 +57,7 @@ function fixture(
     recoveries: 0,
     acknowledgements: 0,
     loads: 0,
+    forgotten: [] as string[],
   }
   let ackOffline = false
   let recoveryOffline = false
@@ -133,6 +134,7 @@ function fixture(
     }),
     bindingsPort: base => ({
       ...base,
+      forget: ({ call }) => void stats.forgotten.push(call),
       recover: async input => {
         stats.recoveries += 1
         const live = lives.get(key(input.start))
@@ -222,6 +224,23 @@ function fixture(
 }
 
 describe('original final settlement in one shared driver', () => {
+  it('has the bindings forget a call once nothing needs its author, before the result is delivered, and not while it runs', async () => {
+    const f = fixture()
+    try {
+      const { call } = await f.invoke('forgotten')
+      await f.pump()
+      expect(f.stats.forgotten).toEqual([])
+      await f.h.binding.controls.finish(await f.start(call), await f.final(call))
+      await f.pump()
+      const { state, tasks } = await f.load(call)
+      expect(state.phase).toBe('settled')
+      expect(tasks.map(task => task.kind)).toContain('deliver')
+      expect(new Set(f.stats.forgotten)).toEqual(new Set([call]))
+    } finally {
+      await f.close()
+    }
+  })
+
   it('settles a saved final with current minted access and releases its queue and delivery', async () => {
     const seen = deferred<FactBatch>()
     const resumed = deferred<void>()

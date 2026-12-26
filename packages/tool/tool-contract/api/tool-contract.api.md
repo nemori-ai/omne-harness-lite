@@ -236,6 +236,7 @@
 - `resolveToolOperationRef` · `reference.d.ts`
 - `secretReference` · `secret-reference.d.ts`
 - `selectCommandText` · `command-call.d.ts`
+- `standInDefinition` · `stand-in.d.ts`
 - `startsAsSecretReference` · `secret-reference.d.ts`
 - `toolAssetBody` · `asset-body.d.ts`
 - `toolBodyContract` · `contract.d.ts`
@@ -3084,6 +3085,7 @@ export type { ToolDelivery, ToolDeliveryFailure, ToolDeliveryKey, ToolDeliveryRe
 export { backgroundCallsBlock, backgroundCallsSchema } from './background-calls.ts';
 export type { ToolBackgroundCallsValue } from './background-calls.ts';
 export { decodeResidentKey, encodeResidentKey, projectResidentReferences, residentToolFacts, } from './resident-key.ts';
+export { standInDefinition } from './stand-in.ts';
 export type { ResidentHolderPage, ResidentKeyFailure, ResidentReferencesPage, } from './resident-key.ts';
 export { COMMAND_CALL_MAX_BYTES, commandCallSchema, commandMenu, decodeCommandCallText, describeCommandCallRejection, selectCommandText, } from './command-call.ts';
 export type { CommandCall, CommandCallEncoding, CommandCallRejection, CommandShape, CommandTable, IntentFault, } from './command-call.ts';
@@ -3682,6 +3684,10 @@ export interface ToolBindings<P, E> {
     recover(input: CallAccess<P> & Readonly<{
         start: ToolStartRecord;
     }>): Reply<ToolRecoveryBinding>;
+    forget(input: Readonly<{
+        tenant: TenantId;
+        call: ToolCallId;
+    }>): void;
 }
 export interface ToolInstanceHost<P> {
     install(driver: ToolDriver<P>): Readonly<{
@@ -4753,6 +4759,7 @@ export type ResidentHolderPage = Readonly<{
 }>;
 export declare function encodeResidentKey(key: ToolBindingKey): Outcome<string, ResidentKeyFailure>;
 export declare function decodeResidentKey(encoded: string): Outcome<ToolBindingKey, ResidentKeyFailure>;
+export declare function readShape(value: unknown, field: string): Outcome<ToolShape, ResidentKeyFailure>;
 export declare function residentToolFacts(key: ToolBindingKey, shape: ToolShape): Outcome<Readonly<{
     capability: string;
     key: string;
@@ -5404,6 +5411,15 @@ export declare function describeRejection(rejection: ShapeRejection): string;
 export declare const nonNegativeSafeInteger: Check<number>;
 export declare const within: (limit: number, check: Check<string>) => Check<string>;
 export {};
+```
+
+## 声明文件 `stand-in.d.ts`
+
+```ts
+import { type JsonValue } from '@omne-harness/json-text';
+import type { ToolDefinition } from './definitions.ts';
+import type { Adoption } from './identity.ts';
+export declare function standInDefinition(adoption: Adoption, kept: JsonValue): ToolDefinition | undefined;
 ```
 
 ## 声明文件 `testing-body-store.d.ts`

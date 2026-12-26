@@ -18,6 +18,11 @@
       "types": "./dist/cordis.d.ts",
       "import": "./dist/cordis.js"
     },
+    "./protocol": {
+      "source": "./src/protocol.ts",
+      "types": "./dist/protocol.d.ts",
+      "import": "./dist/protocol.js"
+    },
     "./goal-ui.css": "./src/view/goal-ui.css"
   },
   "files": [

@@ -1,8 +1,5 @@
 import { createHash } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
-import { priorPeriodNote } from '@omne-harness/goal-contract'
-import { goalsKey, type GoalsService } from '@omne-harness/goal-cordis-contract/cordis'
-import { decodePosition, GOAL_SOURCES } from '@omne-harness/goal-session'
 import type { JsonValue } from '@omne-harness/json-text'
 import {
   accountCodec,
@@ -15,15 +12,19 @@ import {
   type ScheduleCallContext,
   type ScheduleExecutionRow,
 } from '@omne-harness/schedule-contract'
-import { scheduleQueriesKey } from '@omne-harness/schedule-cordis-contract/cordis'
+import {
+  SCHEDULE_AIMS_POINT,
+  scheduleAimsKey,
+  scheduleQueriesKey,
+} from '@omne-harness/schedule-cordis-contract/cordis'
 import type {
   Created,
   CreationOfJob,
   ExecutorCalls,
+  PriorJob,
   SessionStanding,
 } from '@omne-harness/schedule-session'
 import {
-  sourceRequestIdentities,
   type EntryId,
   type SessionCreation,
   type SessionFailure,
@@ -36,9 +37,9 @@ import {
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
+import { listingOf } from '../../entry/official-listing.ts'
 import { drbTargets } from '../drb-session/targets.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
-import { goalHolder } from '../goal/holder.ts'
 import { namedWorkOf, workPortOf } from '../session-provider/work-port.ts'
 import {
   definitionMappingsKey,
@@ -125,13 +126,6 @@ export function firstRunIn(entries: readonly Readonly<{ kind: string; payload: J
   return run?.kind === 'string' ? run.value : null
 }
 
-/** Whether a run is the Job's own: its first batch is the start reminder of the Job's goal and nothing else. */
-export const ownRound = (initial: readonly string[], start: string): boolean =>
-  initial.length === 1 && initial[0] === start
-
-export const startInputOf = (tenant: TenantId, session: SessionId, request: string) =>
-  sourceRequestIdentities({ tenant, source: GOAL_SOURCES.start, request, session }).input
-
 export function refusedBy(failure: SessionFailure): Created {
   if (failure.kind === 'conflict') return { kind: 'created' }
   if (UNSETTLED.has(failure.kind)) return UNKNOWN
@@ -215,7 +209,7 @@ async function creationOf(
   }
 }
 
-/** The calls a Job makes of Session and Goal as this release makes them. A tenant text that names no tenant reads as nothing there. */
+/** The calls a Job makes of Session, and of whoever sets its aim, as this release makes them. A tenant text that names no tenant reads as nothing there. */
 export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): ExecutorCalls {
   const faceOf = (caller: 'intake' | 'reader') => {
     const scope = ctx.intercept(sessionKey, { caller })
@@ -228,8 +222,8 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
     const parsed = tenantCodec.parse(text)
     return parsed.ok ? parsed.value : undefined
   }
-  const goals = () => ctx.get(goalsKey) as GoalsService | undefined
   return {
+    principal: system,
     sessions: {
       async definition({ tenant: text, agent }) {
         const tenant = legal(text)
@@ -287,12 +281,11 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
         const asked = { tenant, session: session as SessionId, request }
         return lines.stop({ ...asked, urgency: urgency === 'forced' ? 'force' : 'graceful' })
       },
-      async roundAfter({ tenant: text, moment }) {
+      async roundAfter({ tenant: text, session: at, after }) {
         const tenant = legal(text)
-        const place = decodePosition(moment)
         const service = reader()
-        if (tenant === undefined || place === null || service === undefined) return UNAVAILABLE
-        const { session, entry: after } = place
+        if (tenant === undefined || service === undefined) return UNAVAILABLE
+        const session = at as SessionId
         const issued = await ports
           .workPrincipals()
           ?.forSession({ actor: 'maintainer', tenant, session })
@@ -303,24 +296,23 @@ export function executorCallsOf(ctx: Context, ports: ScheduleSessionPorts): Exec
           ? { kind: 'read', value: { session, after, run: firstRunIn(page.ok.entries) } }
           : UNAVAILABLE
       },
-      async opened({ tenant: text, session, request }) {
-        const tenant = legal(text)
-        const at = await namedWorkOf(lines).standing(text, session)
-        if (tenant === undefined || at.kind !== 'work') return UNAVAILABLE
+      async roundGoing({ tenant, session }) {
+        const at = await namedWorkOf(lines).standing(tenant, session)
+        if (at.kind !== 'work') return UNAVAILABLE
         const { run } = at.work
-        if (run.kind !== 'active') return { kind: 'read', value: null }
-        return {
-          kind: 'read',
-          value: ownRound(run.initial, startInputOf(tenant, at.session, request)),
-        }
+        const value = run.kind === 'active' ? { session: at.session, inputs: run.initial } : null
+        return { kind: 'read', value }
       },
     },
-    goals: {
-      ...goalCallsOf(goals, system),
-      rules: ({ tenant }) => jobRulesOf(ctx, tenant),
-      priorContext: input => priorContextOf(ctx, goals, system, input),
-    },
+    aims: () => aimsNow(ctx),
+    prior: input => priorOf(ctx, input),
   }
+}
+
+/** Whoever sets aims, or whether this deployment has nobody or one that is not up. */
+function aimsNow(ctx: Context): ReturnType<ExecutorCalls['aims']> {
+  const there = ctx.get(scheduleAimsKey, false)?.get()
+  return there ?? (listingOf(ctx).keysAt(SCHEDULE_AIMS_POINT).includes('') ? 'away' : 'absent')
 }
 
 function ownerCallContext(tenantRef: string, request: string): ScheduleCallContext | undefined {
@@ -341,7 +333,7 @@ function ownerCallContext(tenantRef: string, request: string): ScheduleCallConte
 function latestConcludedPrior(
   rows: readonly ScheduleExecutionRow[],
   currentJobId: string,
-): Readonly<{ jobId: string; sessionRef: string }> | null {
+): PriorJob | null {
   for (const row of rows) {
     if (row.kind !== 'slot' || row.job === null || row.job.jobId === currentJobId) continue
     const { body } = row.job
@@ -351,17 +343,15 @@ function latestConcludedPrior(
       body.executionRef === null
     )
       continue
-    return { jobId: row.job.jobId, sessionRef: body.executionRef }
+    return { jobId: row.job.jobId, session: body.executionRef }
   }
   return null
 }
 
-async function priorContextOf(
+async function priorOf(
   ctx: Context,
-  goals: () => GoalsService | undefined,
-  system: unknown,
   input: Readonly<{ tenant: string; scheduleId: string; jobId: string }>,
-): ReturnType<NonNullable<ExecutorCalls['goals']['priorContext']>> {
+): ReturnType<NonNullable<ExecutorCalls['prior']>> {
   const queries = ctx.get(scheduleQueriesKey, false)
   const parsedId = ScheduleIdSchema.safeParse(input.scheduleId)
   const callCtx = ownerCallContext(input.tenant, input.jobId)
@@ -376,51 +366,5 @@ async function priorContextOf(
     })
     .catch(() => undefined)
   if (page?.kind !== 'ok') return UNAVAILABLE
-  const prior = latestConcludedPrior(page.value.items, input.jobId)
-  if (prior === null) return { kind: 'read', value: null }
-  const read = await goals()?.read({ tenant: input.tenant, subject: system }, prior.sessionRef)
-  if (read === undefined || read.kind !== 'done') return UNAVAILABLE
-  const record = read.value
-  if (record === null || record.history[0]?.operation !== `schedule-job:${prior.jobId}`)
-    return { kind: 'read', value: null }
-  return { kind: 'read', value: priorPeriodNote(record) }
-}
-
-async function jobRulesOf(
-  ctx: Context,
-  tenant: string,
-): ReturnType<ExecutorCalls['goals']['rules']> {
-  const set = await goalHolder(ctx).examination?.(tenant)
-  if (set === undefined || set === null) return UNAVAILABLE
-  return { kind: 'read', value: { maxExaminations: set.maxExaminations, job: set.job } }
-}
-
-function goalCallsOf(
-  goals: () => GoalsService | undefined,
-  system: unknown,
-): Omit<ExecutorCalls['goals'], 'rules' | 'priorContext'> {
-  return {
-    read: async ({ tenant, session }) =>
-      (await goals()?.read({ tenant, subject: system }, session)) ?? {
-        kind: 'basis-unavailable',
-      },
-    set: async ({ tenant, session, operation, by, draft, priorContext }) =>
-      (await goals()?.write(
-        { tenant, subject: system },
-        {
-          session,
-          operation,
-          by,
-          proposal: { kind: 'set', draft },
-          words: null,
-          draftedBy: 'creator',
-          ...(priorContext === undefined ? {} : { priorContext }),
-        },
-      )) ?? { kind: 'basis-unavailable' },
-    command: async ({ tenant, session, command }) =>
-      (await goals()?.command(
-        { tenant, subject: system },
-        { session, command: { kind: command } },
-      )) ?? { kind: 'basis-unavailable' },
-  }
+  return { kind: 'read', value: latestConcludedPrior(page.value.items, input.jobId) }
 }

@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { keysInOrder } from './keys-in-order.ts'
 import { writeCanonicalTs } from './ts-canonical.ts'
 
 export type CanonicalValue =
@@ -100,9 +101,8 @@ function checkedArray(value: readonly unknown[], ancestors: Set<object>): string
 
 function checkedObject(value: object, ancestors: Set<object>): string {
   if (!isPlainObject(value) || Object.getOwnPropertySymbols(value).length > 0) fail()
-  const keys = Object.keys(value)
+  const keys = keysInOrder(value)
   if (Object.getOwnPropertyNames(value).length !== keys.length) fail()
-  keys.sort()
   let out = '{'
   for (let index = 0; index < keys.length; index += 1) {
     const key = keys[index]!

@@ -1,4 +1,4 @@
-import type { GoalTxn } from '@omne-harness/goal'
+import type { GoalTxn, LiveGoal } from '@omne-harness/goal'
 import { GoalRecordSchema, owesExamination, type GoalRecord } from '@omne-harness/goal-contract'
 import type { QueryRows, SqlValue } from '@omne-harness/sql-contract/worker'
 import { ROW_LIMIT } from './schema.ts'
@@ -74,6 +74,17 @@ export function examinedBy(port: SqlPort, examiner: string): GoalRecord | null {
   const sql =
     'SELECT record FROM gl_goals WHERE examiner = ? AND live = 1 ORDER BY generation DESC LIMIT 1'
   return parsed(port.execute(sql, [examiner]).rows)[0] ?? null
+}
+
+const LIVE = `SELECT session, json_extract(record, '$.state.status'), examiner FROM gl_goals WHERE live = 1 ORDER BY session LIMIT ${String(ROW_LIMIT + 1)}`
+export function liveGoals(port: SqlPort): LiveGoal[] {
+  const found = port.execute(LIVE, []).rows
+  if (found.length > ROW_LIMIT) throw new Error('more rows than one statement may return')
+  return found.map(([key, status, examiner]) => ({
+    key: String(key) as LiveGoal['key'],
+    active: status === 'active',
+    examiner: typeof examiner === 'string' ? examiner : null,
+  }))
 }
 
 /** The goals that owe their session a reminder, the examining side a batch, or the outside their closure. A result that reaches past the limit fails instead of being cut. */

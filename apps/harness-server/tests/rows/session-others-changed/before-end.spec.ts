@@ -10,13 +10,12 @@ const { signal } = new AbortController()
 const ending = (kind: string) => ({ subject: { proposed: { kind } } }) as never
 const config = JSON.parse(
   readFileSync(new URL('../../../config/serve.distribution.json', import.meta.url), 'utf8'),
-) as { rows: { id: string; config: { declared?: string[] } }[] }
+) as { rows: { id: string; config: { declared?: string[]; last?: string[] } }[] }
 
 it('is asked first and last of all the release declares, so nothing that takes minutes comes after it', () => {
-  const declared = config.rows.find(({ id }) => id === 'system-extensions')?.config.declared
-  expect(declared?.[0]).toBe(BEFORE_END[0])
-  expect(declared?.at(-1)).toBe(BEFORE_END[1])
-  expect(declared?.length).toBeGreaterThan(2)
+  const order = config.rows.find(({ id }) => id === 'system-extensions')?.config
+  expect(order?.declared?.[0]).toBe(BEFORE_END[0])
+  expect(order?.last?.at(-1)).toBe(BEFORE_END[1])
 })
 
 it('vetoes the end only when the session was told something, and holds it up for nothing else', async () => {

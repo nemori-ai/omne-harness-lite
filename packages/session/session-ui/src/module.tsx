@@ -3,6 +3,7 @@ import { sessionProtocol, type SessionProtocol } from '@omne-harness/session-pro
 import {
   attachWhile,
   needPoint,
+  type PointSink,
   needProtocol,
   serviceKey,
   type AttachedEntry,
@@ -120,6 +121,9 @@ import { ReadBlock, ReplyReceipt } from './view/read-block.tsx'
 import { HistorySearch } from './view/history-search.tsx'
 import { ModelAction } from './view/model-selection.tsx'
 import type { ToolCallPart } from './view/block-slot.ts'
+import { LookingChoice, type AccountPreferences } from './model/looking-choice.ts'
+import { LookingChoiceContext } from './view/looking-chip.tsx'
+import { LookingSetting } from './view/looking-setting.tsx'
 import { PartDrawContext } from './view/part-draw.ts'
 import { EntryFocusContext } from './view/shown-entry.ts'
 import { PermissionModeAction } from './view/permission-mode.tsx'
@@ -173,6 +177,9 @@ export type SessionUiOptions = Readonly<{
   fileViewer?: ServiceKey<FileViewer>
   passedOnCall?: PassedOnReader
   toldFiles?: ServiceKey<ToldFileOpener>
+  /** Where the settings page takes what a person sets for themselves alone. */
+  personalSettings?: PointSink<Readonly<Record<string, never>>>
+  preferences?: ServiceKey<AccountPreferences>
 }>
 
 /** Where a jump to a session goes: the shell's navigate takes these two, and the conversation page opens it. */
@@ -563,6 +570,7 @@ const needsOf = (options: SessionUiOptions) => ({
   fileSources: needPoint(options.fileSources, { optional: true }),
   fileViewer: needPoint(options.fileViewer, { optional: true }),
   toldFiles: needPoint(options.toldFiles, { optional: true }),
+  preferences: needPoint(options.preferences, { optional: true }),
 })
 
 type Apply = UiModuleDefinition<ReturnType<typeof needsOf>>['apply']
@@ -580,9 +588,9 @@ function archivesOf(client: Given[1]['session']) {
   return { archive, archived, standing: archivedStanding(archive, archived) }
 }
 
-function readOnReturn(workspaces: SessionWorkspaces): () => void {
+function onReturn(read: () => void): () => void {
   const back = (): void => {
-    if (document.visibilityState === 'visible') workspaces.cameBack()
+    if (document.visibilityState === 'visible') read()
   }
   window.addEventListener('focus', back)
   document.addEventListener('visibilitychange', back)
@@ -611,7 +619,7 @@ function providedWorkspaces(
   }
   const workspaces = new SessionWorkspaces({ client, starts })
   provide(sessionRunsEndedKey, runsEndedOf(workspaces))
-  taken.push(readOnReturn(workspaces))
+  taken.push(onReturn(() => workspaces.cameBack()))
   return workspaces
 }
 
@@ -756,6 +764,41 @@ function hintBackground(shell: Given[0], background: BackgroundCallsStore): void
   })
 }
 
+/** Null where the account keeps nothing: then there is nothing to set, and it is on. */
+function lookingChoiceOf(
+  shell: Given[0],
+  { personalSettings, preferences: isKept }: SessionUiOptions,
+  { preferences }: Pick<Given[1], 'preferences'>,
+  taken: (() => void)[],
+): LookingChoice | null {
+  if (isKept === undefined) return null
+  const choice = new LookingChoice()
+  const followed = (keeper: AccountPreferences): (() => void) => {
+    const follow = (): void => choice.follow(shell.login.state() === 'signed-in' ? keeper : null)
+    const stop = shell.login.subscribe(follow)
+    follow()
+    return () => {
+      stop()
+      choice.follow(null)
+    }
+  }
+  taken.push(
+    attachWhile(preferences, followed),
+    onReturn(() => choice.refresh()),
+  )
+  personalSettings?.contribute(shell, {
+    id: 'session.looking-at',
+    order: 10,
+    render: () => <LookingSetting choice={choice} />,
+  })
+  return choice
+}
+
+const withLooking =
+  (choice: LookingChoice | null, around: (page: ReactNode) => ReactNode) =>
+  (page: ReactNode): ReactNode =>
+    around(<LookingChoiceContext.Provider value={choice}>{page}</LookingChoiceContext.Provider>)
+
 const apply = (
   options: SessionUiOptions,
   shell: Given[0],
@@ -822,6 +865,7 @@ const apply = (
   provide(sessionComposerKey, keys.composer)
   const modelAsk = providedModelChoiceAsk(provide)
   hintBackground(shell, background)
+  const around = withLooking(lookingChoiceOf(shell, options, listReads, taken), keys.around)
   shell.contribute('float', companionItem(shell, workspaces, background))
   const spoken = sessionSayItem(shell, workspaces, CONVERSATION_PAGE, pictureIntake)
   shell.contribute('say', spoken.item)
@@ -830,15 +874,14 @@ const apply = (
     { workspaces, ...placed, ...listed, conversationShown, verbs },
     keys.around,
   )
-  shell.contribute('sidebar', list)
-  shell.contribute('sidebar', archivedItem(archive, workspaces))
+  for (const item of [list, archivedItem(archive, workspaces)]) shell.contribute('sidebar', item)
   shell.contribute('pages', {
     id: CONVERSATION_PAGE,
     title: '对话',
     order: 0,
     icon: 'conversation',
     render: ({ scope, subject }) =>
-      keys.around(
+      around(
         <EntryFocusContext.Provider value={focus}>
           <PartDrawContext.Provider value={shell}>
             <ModelChoiceAskContext.Provider value={modelAsk}>

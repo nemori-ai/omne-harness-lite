@@ -42,6 +42,18 @@ type SessionRequestBodies = {
     readonly inputId: string
     readonly message: JsonObject
     readonly seen?: { readonly command: string | null; readonly references: readonly string[] }
+    readonly mentions?: readonly {
+      readonly source: string
+      readonly identity: string
+      readonly version: string | null
+      readonly shown: string
+      readonly by: 'person' | 'interface'
+      readonly at: { readonly from: number; readonly to: number } | null
+      readonly drafted: boolean
+      readonly lines?: { readonly from: number; readonly to: number }
+      readonly place?: string
+      readonly quote?: { readonly text: string; readonly drafted: boolean }
+    }[]
     readonly afterRun?: 'yes'
   }
   'query-send-input': Target & { readonly acceptId: string }

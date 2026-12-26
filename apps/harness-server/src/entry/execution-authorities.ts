@@ -74,7 +74,7 @@ function targetOf(
 }
 
 export class EntryExecutionEnvironmentAuthority extends ExecutionEnvironmentAuthorityService<unknown> {
-  readonly readers = new WeakMap<Context, () => boolean>()
+  readonly readers: Parameters<typeof currentForReader>[0] = new WeakMap()
   readonly options: ExecutionAuthorityOptions
   readonly logged = new Map<string, string>()
   constructor(ctx: Context, options: ExecutionAuthorityOptions) {

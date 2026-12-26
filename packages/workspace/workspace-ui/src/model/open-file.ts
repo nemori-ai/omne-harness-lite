@@ -7,7 +7,7 @@ import { apartFileSource } from './apart-source.ts'
 import type { DraftKeeping } from './draft-keeping.ts'
 import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
-import { identityOf } from './file-identity.ts'
+import { identityOf, mentionedFile } from './file-identity.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import { workspaceFileSource } from './file-source.ts'
 import { lookAt, type FirstSeen } from './file-standing.ts'
@@ -201,7 +201,8 @@ export function createFileOpener(
       () => (tab.apart === null ? given.seen(tab.file) : undefined),
       () => ({ within: tab.within, path: tab.file.path }),
     )
-    const isShown = open({ source, ask }) === 'opened'
+    const mention = () => mentionedFile(tab.file)
+    const isShown = open({ source, ask, mention }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }
 

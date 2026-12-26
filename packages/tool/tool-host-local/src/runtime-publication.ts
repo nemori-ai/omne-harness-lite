@@ -23,8 +23,10 @@ import {
   type StreamCursor,
   type StreamRef,
 } from '@omne-harness/stream-arrival'
+import { orElse } from './or-else.ts'
 
 type Frame = StreamFrame<ToolStreamSnapshot, ToolStreamDelta, ToolStreamEnd>
+const OVER = { done: true, value: undefined } as const
 type End = Extract<Frame, { kind: 'ended' | 'gap' }>
 type Subscriber = {
   queue: { frame: Frame; bytes: number; at: number }[]
@@ -163,7 +165,7 @@ export function createRuntimePublication(
         }
         let returned = false
         let finished = false
-        const returning = Promise.withResolvers<IteratorResult<Frame>>()
+        const left = new AbortController()
         const detach = () => {
           request.signal.removeEventListener('abort', abort)
           subscriptions.delete(subscriber)
@@ -258,7 +260,7 @@ export function createRuntimePublication(
             return this
           },
           next() {
-            const result = tail.then(() => Promise.race([next(), returning.promise]))
+            const result = tail.then(() => orElse(next(), left.signal, OVER))
             tail = result.catch(() => {
               finished = true
               detach()
@@ -268,9 +270,8 @@ export function createRuntimePublication(
           async return() {
             returned = true
             detach()
-            const done: IteratorResult<Frame> = { done: true, value: undefined }
-            returning.resolve(done)
-            return done
+            left.abort()
+            return OVER
           },
         }
         return iterator

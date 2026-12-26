@@ -22,6 +22,7 @@ import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/co
 import type { TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { z } from 'zod'
+import { listingOf } from '../../entry/official-listing.ts'
 import { defineRow } from '../../row.ts'
 
 export const SYSTEM_EXTENSIONS_KEY = 'harnessSystemExtensions'
@@ -98,7 +99,7 @@ const systemExtensionsContract: Contract = Object.freeze({
   scopes: Object.freeze({
     only: 'deployment',
     why: 'judges-or-records',
-    note: 'A system extension judges the work of a run, such as whether a goal is done; a tenant cannot put one.',
+    note: 'A system extension judges the work of a run, such as whether what was asked is done; a tenant cannot put one.',
   }),
   summary:
     'The trusted system extensions, one contribution per declared name, in the order the release declares them. Read for the whole deployment.',
@@ -207,7 +208,9 @@ export function systemExtensionsOf(ctx: Context): SystemExtensions<unknown> {
   }
 }
 
-export const systemExtensionsConfig = z.strictObject({ declared: z.array(z.string().min(1)) })
+const names = z.array(z.string().min(1))
+/** `declared` comes before what the official Plugins bring, `last` after it. */
+export const systemExtensionsConfig = z.strictObject({ declared: names, last: names })
 
 /** The registry of the trusted system extensions, with the names this release declares. */
 export const systemExtensionsRow = defineRow({
@@ -225,7 +228,8 @@ export const systemExtensionsRow = defineRow({
     inject: [dynamisKey],
     Config: systemExtensionsConfig,
     apply(ctx: Context, config: z.infer<typeof systemExtensionsConfig>) {
-      new SystemExtensionsRegistry(ctx, config.declared)
+      const official = listingOf(ctx).keysAt(SYSTEM_EXTENSIONS_POINT)
+      new SystemExtensionsRegistry(ctx, [...config.declared, ...official, ...config.last])
     },
   },
 })

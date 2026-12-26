@@ -18,6 +18,8 @@ system
           assets-ui#1  [effective]
         assets.holding
           assets-ui#1  [effective]
+        assets.personal-settings
+          assets-ui#1  [effective]
         canvas.app-render
           canvas-ui#1  [effective]
         canvas.element
@@ -37,6 +39,8 @@ system
         drb.choices
           drb-ui#1  [effective]
         file-view.viewer
+          file-view-ui#1  [effective]
+        file-view.views
           file-view-ui#1  [effective]
         human-intervention.release-detail
           human-intervention-ui#1  [effective]
@@ -58,6 +62,8 @@ system
           notification-ui#1  [effective]
         notification.object-picker
           notification-ui#1  [effective]
+        plugin-ui.asleep
+          plugin-ui#1  [effective]
         plugin-ui.wear
           plugin-ui#1  [effective]
         plugin.guest-forms
@@ -177,6 +183,8 @@ system
         model-provider
           model-provider-access  [effective, model-ui#1]
           model-provider-models  [effective, model-ui#1]
+      assets.personal-settings  [list, v1.2]
+        session.looking-at  [effective, session-ui#1]
       assets.category  [keyed-list, v1.2]
     canvas
       canvas.element  [keyed-one]
@@ -256,6 +264,661 @@ system
     file-view
       file-view.viewer  [one, closed: grants-itself]
         file-view-ui#1  [effective]
+      file-view.views  [keyed-list]
+        .aac
+          audio  [effective, file-view-ui#1]
+        .adoc
+          text  [effective, file-view-ui#1]
+        .apl
+          text  [effective, file-view-ui#1]
+        .asc
+          text  [effective, file-view-ui#1]
+        .asciidoc
+          text  [effective, file-view-ui#1]
+        .asn
+          text  [effective, file-view-ui#1]
+        .asn1
+          text  [effective, file-view-ui#1]
+        .astro
+          text  [effective, file-view-ui#1]
+        .b
+          text  [effective, file-view-ui#1]
+        .bash
+          text  [effective, file-view-ui#1]
+        .bat
+          text  [effective, file-view-ui#1]
+        .bf
+          text  [effective, file-view-ui#1]
+        .bib
+          text  [effective, file-view-ui#1]
+        .bzl
+          text  [effective, file-view-ui#1]
+        .c
+          text  [effective, file-view-ui#1]
+        .c++
+          text  [effective, file-view-ui#1]
+        .cc
+          text  [effective, file-view-ui#1]
+        .cfg
+          text  [effective, file-view-ui#1]
+        .cjs
+          text  [effective, file-view-ui#1]
+        .cl
+          text  [effective, file-view-ui#1]
+        .clj
+          text  [effective, file-view-ui#1]
+        .cljc
+          text  [effective, file-view-ui#1]
+        .cljs
+          text  [effective, file-view-ui#1]
+        .cljx
+          text  [effective, file-view-ui#1]
+        .cmake
+          text  [effective, file-view-ui#1]
+        .cmd
+          text  [effective, file-view-ui#1]
+        .cnf
+          text  [effective, file-view-ui#1]
+        .cob
+          text  [effective, file-view-ui#1]
+        .coffee
+          text  [effective, file-view-ui#1]
+        .conf
+          text  [effective, file-view-ui#1]
+        .cpp
+          text  [effective, file-view-ui#1]
+        .cpy
+          text  [effective, file-view-ui#1]
+        .cql
+          text  [effective, file-view-ui#1]
+        .cr
+          text  [effective, file-view-ui#1]
+        .cs
+          text  [effective, file-view-ui#1]
+        .css
+          text  [effective, file-view-ui#1]
+        .csv
+          csv  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .cts
+          text  [effective, file-view-ui#1]
+        .cxx
+          text  [effective, file-view-ui#1]
+        .cyp
+          text  [effective, file-view-ui#1]
+        .cypher
+          text  [effective, file-view-ui#1]
+        .d
+          text  [effective, file-view-ui#1]
+        .dart
+          text  [effective, file-view-ui#1]
+        .diff
+          text  [effective, file-view-ui#1]
+        .dockerignore
+          text  [effective, file-view-ui#1]
+        .docx
+          word  [effective, file-view-ui#1]
+        .dtd
+          text  [effective, file-view-ui#1]
+        .dyalog
+          text  [effective, file-view-ui#1]
+        .dyl
+          text  [effective, file-view-ui#1]
+        .dylan
+          text  [effective, file-view-ui#1]
+        .e
+          text  [effective, file-view-ui#1]
+        .ecl
+          text  [effective, file-view-ui#1]
+        .editorconfig
+          text  [effective, file-view-ui#1]
+        .edn
+          text  [effective, file-view-ui#1]
+        .el
+          text  [effective, file-view-ui#1]
+        .elm
+          text  [effective, file-view-ui#1]
+        .env
+          text  [effective, file-view-ui#1]
+        .erl
+          text  [effective, file-view-ui#1]
+        .ex
+          text  [effective, file-view-ui#1]
+        .exs
+          text  [effective, file-view-ui#1]
+        .f
+          text  [effective, file-view-ui#1]
+        .f77
+          text  [effective, file-view-ui#1]
+        .f90
+          text  [effective, file-view-ui#1]
+        .f95
+          text  [effective, file-view-ui#1]
+        .factor
+          text  [effective, file-view-ui#1]
+        .feature
+          text  [effective, file-view-ui#1]
+        .fish
+          text  [effective, file-view-ui#1]
+        .flac
+          audio  [effective, file-view-ui#1]
+        .for
+          text  [effective, file-view-ui#1]
+        .forth
+          text  [effective, file-view-ui#1]
+        .fs
+          text  [effective, file-view-ui#1]
+        .fsx
+          text  [effective, file-view-ui#1]
+        .fth
+          text  [effective, file-view-ui#1]
+        .fun
+          text  [effective, file-view-ui#1]
+        .gemspec
+          text  [effective, file-view-ui#1]
+        .gif
+          image  [effective, file-view-ui#1]
+        .gitattributes
+          text  [effective, file-view-ui#1]
+        .gitignore
+          text  [effective, file-view-ui#1]
+        .gitmodules
+          text  [effective, file-view-ui#1]
+        .go
+          text  [effective, file-view-ui#1]
+        .gql
+          text  [effective, file-view-ui#1]
+        .gradle
+          text  [effective, file-view-ui#1]
+        .graphql
+          text  [effective, file-view-ui#1]
+        .groovy
+          text  [effective, file-view-ui#1]
+        .gss
+          text  [effective, file-view-ui#1]
+        .h
+          text  [effective, file-view-ui#1]
+        .h++
+          text  [effective, file-view-ui#1]
+        .handlebars
+          text  [effective, file-view-ui#1]
+        .hbs
+          text  [effective, file-view-ui#1]
+        .hcl
+          text  [effective, file-view-ui#1]
+        .hh
+          text  [effective, file-view-ui#1]
+        .hpp
+          text  [effective, file-view-ui#1]
+        .hs
+          text  [effective, file-view-ui#1]
+        .htm
+          html  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .html
+          html  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .hx
+          text  [effective, file-view-ui#1]
+        .hxml
+          text  [effective, file-view-ui#1]
+        .hxx
+          text  [effective, file-view-ui#1]
+        .in
+          text  [effective, file-view-ui#1]
+        .ini
+          text  [effective, file-view-ui#1]
+        .ino
+          text  [effective, file-view-ui#1]
+        .intr
+          text  [effective, file-view-ui#1]
+        .j2
+          text  [effective, file-view-ui#1]
+        .jade
+          text  [effective, file-view-ui#1]
+        .java
+          text  [effective, file-view-ui#1]
+        .jinja
+          text  [effective, file-view-ui#1]
+        .jinja2
+          text  [effective, file-view-ui#1]
+        .jl
+          text  [effective, file-view-ui#1]
+        .jpeg
+          image  [effective, file-view-ui#1]
+        .jpg
+          image  [effective, file-view-ui#1]
+        .js
+          text  [effective, file-view-ui#1]
+        .json
+          json  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .json5
+          text  [effective, file-view-ui#1]
+        .jsonc
+          text  [effective, file-view-ui#1]
+        .jsonl
+          text  [effective, file-view-ui#1]
+        .jsonld
+          text  [effective, file-view-ui#1]
+        .jsx
+          text  [effective, file-view-ui#1]
+        .kdl
+          text  [effective, file-view-ui#1]
+        .ksh
+          text  [effective, file-view-ui#1]
+        .kt
+          text  [effective, file-view-ui#1]
+        .kts
+          text  [effective, file-view-ui#1]
+        .less
+          text  [effective, file-view-ui#1]
+        .liquid
+          text  [effective, file-view-ui#1]
+        .lisp
+          text  [effective, file-view-ui#1]
+        .lock
+          text  [effective, file-view-ui#1]
+        .log
+          text  [effective, file-view-ui#1]
+        .ls
+          text  [effective, file-view-ui#1]
+        .ltx
+          text  [effective, file-view-ui#1]
+        .lua
+          text  [effective, file-view-ui#1]
+        .m
+          text  [effective, file-view-ui#1]
+        .m4a
+          audio  [effective, file-view-ui#1]
+        .m4v
+          video  [effective, file-view-ui#1]
+        .map
+          text  [effective, file-view-ui#1]
+        .markdown
+          markdown  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .mbox
+          text  [effective, file-view-ui#1]
+        .md
+          markdown  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .mdx
+          text  [effective, file-view-ui#1]
+        .mermaid
+          diagram  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .mjs
+          text  [effective, file-view-ui#1]
+        .mk
+          text  [effective, file-view-ui#1]
+        .mkd
+          text  [effective, file-view-ui#1]
+        .ml
+          text  [effective, file-view-ui#1]
+        .mli
+          text  [effective, file-view-ui#1]
+        .mll
+          text  [effective, file-view-ui#1]
+        .mly
+          text  [effective, file-view-ui#1]
+        .mm
+          text  [effective, file-view-ui#1]
+        .mmd
+          diagram  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .mo
+          text  [effective, file-view-ui#1]
+        .mod
+          text  [effective, file-view-ui#1]
+        .mov
+          video  [effective, file-view-ui#1]
+        .mp3
+          audio  [effective, file-view-ui#1]
+        .mp4
+          video  [effective, file-view-ui#1]
+        .mps
+          text  [effective, file-view-ui#1]
+        .mrc
+          text  [effective, file-view-ui#1]
+        .msc
+          text  [effective, file-view-ui#1]
+        .mscgen
+          text  [effective, file-view-ui#1]
+        .mscin
+          text  [effective, file-view-ui#1]
+        .msgenny
+          text  [effective, file-view-ui#1]
+        .mts
+          text  [effective, file-view-ui#1]
+        .nb
+          text  [effective, file-view-ui#1]
+        .ndjson
+          text  [effective, file-view-ui#1]
+        .nix
+          text  [effective, file-view-ui#1]
+        .npmrc
+          text  [effective, file-view-ui#1]
+        .nq
+          text  [effective, file-view-ui#1]
+        .nsh
+          text  [effective, file-view-ui#1]
+        .nsi
+          text  [effective, file-view-ui#1]
+        .nt
+          text  [effective, file-view-ui#1]
+        .nut
+          text  [effective, file-view-ui#1]
+        .nvmrc
+          text  [effective, file-view-ui#1]
+        .oga
+          audio  [effective, file-view-ui#1]
+        .ogg
+          audio  [effective, file-view-ui#1]
+        .opus
+          audio  [effective, file-view-ui#1]
+        .org
+          text  [effective, file-view-ui#1]
+        .oz
+          text  [effective, file-view-ui#1]
+        .p
+          text  [effective, file-view-ui#1]
+        .pas
+          text  [effective, file-view-ui#1]
+        .patch
+          text  [effective, file-view-ui#1]
+        .pdf
+          pdf  [effective, file-view-ui#1]
+        .pgp
+          text  [effective, file-view-ui#1]
+        .php
+          text  [effective, file-view-ui#1]
+        .php3
+          text  [effective, file-view-ui#1]
+        .php4
+          text  [effective, file-view-ui#1]
+        .php5
+          text  [effective, file-view-ui#1]
+        .php7
+          text  [effective, file-view-ui#1]
+        .phtml
+          text  [effective, file-view-ui#1]
+        .pig
+          text  [effective, file-view-ui#1]
+        .pl
+          text  [effective, file-view-ui#1]
+        .plist
+          text  [effective, file-view-ui#1]
+        .pls
+          text  [effective, file-view-ui#1]
+        .pm
+          text  [effective, file-view-ui#1]
+        .png
+          image  [effective, file-view-ui#1]
+        .po
+          text  [effective, file-view-ui#1]
+        .podspec
+          text  [effective, file-view-ui#1]
+        .pot
+          text  [effective, file-view-ui#1]
+        .pp
+          text  [effective, file-view-ui#1]
+        .pptx
+          powerpoint  [effective, file-view-ui#1]
+        .prettierrc
+          text  [effective, file-view-ui#1]
+        .prisma
+          text  [effective, file-view-ui#1]
+        .pro
+          text  [effective, file-view-ui#1]
+        .properties
+          text  [effective, file-view-ui#1]
+        .proto
+          text  [effective, file-view-ui#1]
+        .ps1
+          text  [effective, file-view-ui#1]
+        .psd1
+          text  [effective, file-view-ui#1]
+        .psm1
+          text  [effective, file-view-ui#1]
+        .pug
+          text  [effective, file-view-ui#1]
+        .pxd
+          text  [effective, file-view-ui#1]
+        .pxi
+          text  [effective, file-view-ui#1]
+        .py
+          text  [effective, file-view-ui#1]
+        .pyw
+          text  [effective, file-view-ui#1]
+        .pyx
+          text  [effective, file-view-ui#1]
+        .q
+          text  [effective, file-view-ui#1]
+        .r
+          text  [effective, file-view-ui#1]
+        .rake
+          text  [effective, file-view-ui#1]
+        .rb
+          text  [effective, file-view-ui#1]
+        .rq
+          text  [effective, file-view-ui#1]
+        .rs
+          text  [effective, file-view-ui#1]
+        .rst
+          text  [effective, file-view-ui#1]
+        .s
+          text  [effective, file-view-ui#1]
+        .sas
+          text  [effective, file-view-ui#1]
+        .sass
+          text  [effective, file-view-ui#1]
+        .sbt
+          text  [effective, file-view-ui#1]
+        .scala
+          text  [effective, file-view-ui#1]
+        .scm
+          text  [effective, file-view-ui#1]
+        .scss
+          text  [effective, file-view-ui#1]
+        .service
+          text  [effective, file-view-ui#1]
+        .sh
+          text  [effective, file-view-ui#1]
+        .sieve
+          text  [effective, file-view-ui#1]
+        .sig
+          text  [effective, file-view-ui#1]
+        .siv
+          text  [effective, file-view-ui#1]
+        .smackspec
+          text  [effective, file-view-ui#1]
+        .sml
+          text  [effective, file-view-ui#1]
+        .sparql
+          text  [effective, file-view-ui#1]
+        .spec
+          text  [effective, file-view-ui#1]
+        .sql
+          text  [effective, file-view-ui#1]
+        .srt
+          text  [effective, file-view-ui#1]
+        .ss
+          text  [effective, file-view-ui#1]
+        .st
+          text  [effective, file-view-ui#1]
+        .styl
+          text  [effective, file-view-ui#1]
+        .sum
+          text  [effective, file-view-ui#1]
+        .sv
+          text  [effective, file-view-ui#1]
+        .svelte
+          text  [effective, file-view-ui#1]
+        .svg
+          image  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        .svh
+          text  [effective, file-view-ui#1]
+        .swift
+          text  [effective, file-view-ui#1]
+        .tcl
+          text  [effective, file-view-ui#1]
+        .tex
+          text  [effective, file-view-ui#1]
+        .text
+          text  [effective, file-view-ui#1]
+        .textile
+          text  [effective, file-view-ui#1]
+        .tf
+          text  [effective, file-view-ui#1]
+        .tfvars
+          text  [effective, file-view-ui#1]
+        .toml
+          text  [effective, file-view-ui#1]
+        .ts
+          text  [effective, file-view-ui#1]
+        .tsv
+          text  [effective, file-view-ui#1]
+        .tsx
+          text  [effective, file-view-ui#1]
+        .ttcn
+          text  [effective, file-view-ui#1]
+        .ttcn3
+          text  [effective, file-view-ui#1]
+        .ttcnpp
+          text  [effective, file-view-ui#1]
+        .ttl
+          text  [effective, file-view-ui#1]
+        .txt
+          text  [effective, file-view-ui#1]
+        .v
+          text  [effective, file-view-ui#1]
+        .vb
+          text  [effective, file-view-ui#1]
+        .vbs
+          text  [effective, file-view-ui#1]
+        .vhd
+          text  [effective, file-view-ui#1]
+        .vhdl
+          text  [effective, file-view-ui#1]
+        .vim
+          text  [effective, file-view-ui#1]
+        .vtl
+          text  [effective, file-view-ui#1]
+        .vtt
+          text  [effective, file-view-ui#1]
+        .vue
+          text  [effective, file-view-ui#1]
+        .wast
+          text  [effective, file-view-ui#1]
+        .wat
+          text  [effective, file-view-ui#1]
+        .wav
+          audio  [effective, file-view-ui#1]
+        .webidl
+          text  [effective, file-view-ui#1]
+        .webm
+          video  [effective, file-view-ui#1]
+        .webp
+          image  [effective, file-view-ui#1]
+        .wl
+          text  [effective, file-view-ui#1]
+        .wls
+          text  [effective, file-view-ui#1]
+        .xlsx
+          excel  [effective, file-view-ui#1]
+        .xml
+          text  [effective, file-view-ui#1]
+        .xq
+          text  [effective, file-view-ui#1]
+        .xqm
+          text  [effective, file-view-ui#1]
+        .xquery
+          text  [effective, file-view-ui#1]
+        .xqy
+          text  [effective, file-view-ui#1]
+        .xsd
+          text  [effective, file-view-ui#1]
+        .xsl
+          text  [effective, file-view-ui#1]
+        .xu
+          text  [effective, file-view-ui#1]
+        .xy
+          text  [effective, file-view-ui#1]
+        .yaml
+          text  [effective, file-view-ui#1]
+        .yml
+          text  [effective, file-view-ui#1]
+        .ys
+          text  [effective, file-view-ui#1]
+        .z80
+          text  [effective, file-view-ui#1]
+        .zig
+          text  [effective, file-view-ui#1]
+        .zsh
+          text  [effective, file-view-ui#1]
+        name:build
+          text  [effective, file-view-ui#1]
+        name:cmakelists.txt
+          text  [effective, file-view-ui#1]
+        name:codeowners
+          text  [effective, file-view-ui#1]
+        name:dockerfile
+          text  [effective, file-view-ui#1]
+        name:gemfile
+          text  [effective, file-view-ui#1]
+        name:jenkinsfile
+          text  [effective, file-view-ui#1]
+        name:justfile
+          text  [effective, file-view-ui#1]
+        name:license
+          text  [effective, file-view-ui#1]
+        name:makefile
+          text  [effective, file-view-ui#1]
+        name:rakefile
+          text  [effective, file-view-ui#1]
+        name:readme
+          text  [effective, file-view-ui#1]
+        type:application/json
+          json  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        type:application/pdf
+          pdf  [effective, file-view-ui#1]
+        type:application/vnd.openxmlformats-officedocument.presentationml.presentation
+          powerpoint  [effective, file-view-ui#1]
+        type:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+          excel  [effective, file-view-ui#1]
+        type:application/vnd.openxmlformats-officedocument.wordprocessingml.document
+          word  [effective, file-view-ui#1]
+        type:audio/*
+          audio  [effective, file-view-ui#1]
+        type:image/gif
+          image  [effective, file-view-ui#1]
+        type:image/jpeg
+          image  [effective, file-view-ui#1]
+        type:image/png
+          image  [effective, file-view-ui#1]
+        type:image/svg+xml
+          image  [effective, file-view-ui#1]
+        type:image/webp
+          image  [effective, file-view-ui#1]
+        type:text/*
+          text  [effective, file-view-ui#1]
+        type:text/csv
+          csv  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        type:text/html
+          html  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        type:text/markdown
+          markdown  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        type:text/vnd.mermaid
+          diagram  [effective, file-view-ui#1]
+          text  [effective, file-view-ui#1]
+        type:video/*
+          video  [effective, file-view-ui#1]
     human-intervention
       human-intervention.release-detail  [keyed-one, closed: speaks-as-system]
         browser-tab
@@ -316,6 +979,8 @@ system
         observe
           desktop-observe-port#1  [effective]
     plugin-ui
+      plugin-ui.asleep  [one, closed: grants-itself]
+        plugin-ui#1  [effective]
       plugin-ui.wear  [one, closed: grants-itself]
         plugin-ui#1  [effective]
     session

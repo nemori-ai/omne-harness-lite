@@ -32,6 +32,7 @@ it(
 
 it('retains the planned final in author recovery, with its first screen and no body bytes', async () => {
   const world = await fixture()
+  world.keepAuthors()
   try {
     const reference = accepted(await world.api.invoke(world.invocation('sealed-final')))
     const delivered = await world.settled(reference)
@@ -52,6 +53,19 @@ it('retains the planned final in author recovery, with its first screen and no b
       })
       .toBe('released')
     expect(world.launches()).toBe(1)
+  } finally {
+    await world.close()
+  }
+})
+
+it('holds no author of a call that settled and was delivered', async () => {
+  const world = await fixture()
+  try {
+    const reference = accepted(await world.api.invoke(world.invocation('author-gone')))
+    await world.settled(reference)
+    await expect
+      .poll(() => world.authorLookup(reference).then(String, String))
+      .toContain('original author execution is absent')
   } finally {
     await world.close()
   }

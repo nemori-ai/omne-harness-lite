@@ -62,15 +62,13 @@ export function useJobChanges(client: Client, tenant: TenantId, changed: () => v
 const REOPEN_MS = [500, 1_000, 2_000, 5_000, 10_000] as const
 const pause = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise(resolve => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        resolve()
-      },
-      { once: true },
-    )
+    const end = (): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', end)
+      resolve()
+    }
+    const timer = setTimeout(end, ms)
+    signal.addEventListener('abort', end, { once: true })
   })
 
 export type RunsProps = Readonly<{

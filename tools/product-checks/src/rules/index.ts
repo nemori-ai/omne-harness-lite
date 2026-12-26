@@ -22,6 +22,7 @@ import { noRandomSourceInline } from './no-random-source-inline.ts'
 import { createNoTestingImport, noTestingImport } from './no-testing-import.ts'
 import { collectTestingEntries } from '../testing-entries.ts'
 import { noWallClock } from './no-wall-clock.ts'
+import { longWaitComesOff } from './long-wait-comes-off.ts'
 import { oneLoop } from './one-loop.ts'
 import { outboundEffectsRegistered } from './outbound-effects-registered.ts'
 import { sessionCoreNoSourceNames } from './session-core-no-source-names.ts'
@@ -86,6 +87,7 @@ export {
   scCv1,
   scOe1,
   scOe2,
+  longWaitComesOff,
   oneLoop,
   sessionCoreNoSourceNames,
   singleTableEntry,
@@ -123,6 +125,7 @@ export const RULES: readonly Rule[] = [
   parameterJudgeCacheOwner,
   singleToolArgumentParser,
   sessionCoreNoSourceNames,
+  longWaitComesOff,
   oneLoop,
 ]
 

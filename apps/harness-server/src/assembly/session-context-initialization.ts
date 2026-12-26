@@ -26,12 +26,6 @@ import {
 } from '@omne-harness/session-contract'
 import { adoptedContextDefinitions } from './context-definitions.ts'
 import {
-  GOAL_EXAMINING_BLOCK,
-  goalExaminingBindings,
-  goalExaminingDescriptor,
-} from '../rows/goal/examining-block.ts'
-import { goalExaminingProducer } from '../rows/goal/examining-producer.ts'
-import {
   SESSION_RECENT_TOOL_CALLS_BLOCK,
   recentToolCallsBindings,
   recentToolCallsDescriptor,
@@ -70,12 +64,6 @@ const DECLARED = [
     definition: SESSION_WORKSPACE_GUIDANCE,
     bindings: workspaceGuidanceBindings,
     descriptor: workspaceGuidanceDescriptor,
-  },
-  {
-    definition: GOAL_EXAMINING_BLOCK,
-    bindings: goalExaminingBindings,
-    descriptor: goalExaminingDescriptor,
-    producer: goalExaminingProducer,
   },
   {
     definition: SESSION_RECENT_TOOL_CALLS_BLOCK,

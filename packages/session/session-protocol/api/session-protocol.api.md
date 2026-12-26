@@ -237,6 +237,143 @@ export { REASONING_EFFORTS, sessionProtocol, type ObserveSessionFrame, type Obse
 export { userMessage, userMessageId, userTextMessage, type UserAttachment, type UserMessage, } from './user-message.ts';
 ```
 
+## 声明文件 `mention-rules.d.ts`
+
+```ts
+export declare const mentions: {
+    readonly rule: {
+        readonly kind: 'array';
+        readonly item: {
+            readonly kind: 'object';
+            readonly fields: {
+                readonly source: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly identity: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly version: {
+                    rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'text';
+                            },
+                            {
+                                readonly kind: 'null';
+                            }
+                        ];
+                    };
+                };
+                readonly shown: {
+                    rule: {
+                        readonly kind: 'text';
+                    };
+                };
+                readonly by: {
+                    rule: {
+                        readonly kind: 'literal';
+                        readonly values: readonly [
+                            "person",
+                            "interface"
+                        ];
+                    };
+                };
+                readonly at: {
+                    rule: {
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'object';
+                                readonly fields: {
+                                    readonly from: {
+                                        readonly rule: {
+                                            readonly kind: "count";
+                                        };
+                                    };
+                                    readonly to: {
+                                        readonly rule: {
+                                            readonly kind: "count";
+                                        };
+                                    };
+                                };
+                            },
+                            {
+                                readonly kind: 'null';
+                            }
+                        ];
+                    };
+                };
+                readonly drafted: {
+                    rule: {
+                        readonly kind: 'boolean';
+                    };
+                };
+                readonly lines: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly from: {
+                                readonly rule: {
+                                    readonly kind: "count";
+                                };
+                            };
+                            readonly to: {
+                                readonly rule: {
+                                    readonly kind: "count";
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                };
+                readonly place: {
+                    readonly rule: {
+                        readonly kind: 'text';
+                    };
+                    readonly optional: true;
+                };
+                readonly quote: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly text: {
+                                rule: {
+                                    readonly kind: 'string';
+                                };
+                            };
+                            readonly drafted: {
+                                rule: {
+                                    readonly kind: 'boolean';
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                };
+            };
+        };
+        readonly max: 64;
+    };
+    readonly optional: true;
+    readonly since: 28;
+};
+export declare const inputRefusal: import("@omne-harness/public-contract").Codec<{
+    readonly field?: string;
+    readonly reason?: string;
+    readonly refused?: {
+        readonly code: "mention-refused";
+        readonly mention: number;
+        readonly movedTo?: string;
+        readonly why: "gone" | "no-source" | "unavailable";
+    };
+}>;
+```
+
 ## 声明文件 `resource-rules.d.ts`
 
 ```ts
@@ -1484,6 +1621,12 @@ export declare const sessionProtocol: {
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly field?: string;
                     readonly reason?: string;
+                    readonly refused?: {
+                        readonly code: "mention-refused";
+                        readonly mention: number;
+                        readonly movedTo?: string;
+                        readonly why: "gone" | "no-source" | "unavailable";
+                    };
                 }>;
                 readonly archived: import("@omne-harness/public-contract").Codec<{}>;
                 readonly frozen: import("@omne-harness/public-contract").Codec<{}>;
@@ -1500,6 +1643,27 @@ export declare const sessionProtocol: {
                 readonly acceptId: string;
                 readonly afterRun?: "yes";
                 readonly inputId: string;
+                readonly mentions?: readonly {
+                    readonly at: {
+                        readonly from: number;
+                        readonly to: number;
+                    } | null;
+                    readonly by: "interface" | "person";
+                    readonly drafted: boolean;
+                    readonly identity: string;
+                    readonly lines?: {
+                        readonly from: number;
+                        readonly to: number;
+                    };
+                    readonly place?: string;
+                    readonly quote?: {
+                        readonly drafted: boolean;
+                        readonly text: string;
+                    };
+                    readonly shown: string;
+                    readonly source: string;
+                    readonly version: string | null;
+                }[];
                 readonly message: {
                     readonly kind: 'object';
                     readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
@@ -1531,6 +1695,12 @@ export declare const sessionProtocol: {
                 readonly invalid: import("@omne-harness/public-contract").Codec<{
                     readonly field?: string;
                     readonly reason?: string;
+                    readonly refused?: {
+                        readonly code: "mention-refused";
+                        readonly mention: number;
+                        readonly movedTo?: string;
+                        readonly why: "gone" | "no-source" | "unavailable";
+                    };
                 }>;
                 readonly archived: import("@omne-harness/public-contract").Codec<{}>;
                 readonly frozen: import("@omne-harness/public-contract").Codec<{}>;
@@ -1546,6 +1716,27 @@ export declare const sessionProtocol: {
             readonly body: import("@omne-harness/public-contract").Codec<{
                 readonly acceptId: string;
                 readonly inputId: string;
+                readonly mentions?: readonly {
+                    readonly at: {
+                        readonly from: number;
+                        readonly to: number;
+                    } | null;
+                    readonly by: "interface" | "person";
+                    readonly drafted: boolean;
+                    readonly identity: string;
+                    readonly lines?: {
+                        readonly from: number;
+                        readonly to: number;
+                    };
+                    readonly place?: string;
+                    readonly quote?: {
+                        readonly drafted: boolean;
+                        readonly text: string;
+                    };
+                    readonly shown: string;
+                    readonly source: string;
+                    readonly version: string | null;
+                }[];
                 readonly message: {
                     readonly kind: 'object';
                     readonly entries: readonly import("@omne-harness/json-text").JsonEntry[];
@@ -1753,7 +1944,7 @@ export declare const sessionProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly workspace: string;
             }>;
-            readonly since: 28;
+            readonly since: 29;
         };
         readonly 'read-waiting-calls': {
             readonly outcomes: {

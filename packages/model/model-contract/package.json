@@ -47,6 +47,7 @@
     "fixtures": "node --experimental-strip-types tests/install/fixtures.ts"
   },
   "dependencies": {
+    "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/assets": "workspace:*",
     "@omne-harness/call-account": "workspace:*",
     "@omne-harness/content-block": "workspace:*",

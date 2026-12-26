@@ -6,7 +6,6 @@ export const EVAL_DROPPED_ROWS: readonly string[] = Object.freeze([
   'notification',
   'calendar-notification',
   'schedule-notification',
-  'goal-notification',
   'dispatch-notification',
   'canvas-notification',
   'mcp-notification',

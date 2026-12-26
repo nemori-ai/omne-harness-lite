@@ -38,6 +38,8 @@ export type RequestContentsOptions<P> = Readonly<{
   combination: JournalCombination
   stopped?: () => boolean
   places?: SessionPlaces
+  /** How much of what it kept or read this process holds, in characters. */
+  knownBytes?: number
 }>
 
 export function sessionPlacesOf(where: JournalStateSource): SessionPlaces | undefined {
@@ -61,24 +63,56 @@ export function sessionPlacesOf(where: JournalStateSource): SessionPlaces | unde
 
 type Scope = Readonly<{ tenant: string; store: string; domain: DomainRef }>
 const FORKS_BACK = 16
+export const KNOWN_TEXT_BYTES = 16 * 1024 * 1024
 
 const digestOf = (text: string): string =>
   `sha256:${createHash('sha256').update(text).digest('hex')}`
 const unavailable = (diagnostic: string): Refused => ({ kind: 'unavailable', diagnostic })
 const DIGEST = /^sha256:[a-f0-9]{64}$/u
 
+/** The texts asked for last, up to a size: the store keeps each for good, so one let go is read or kept again. */
+class KnownTexts {
+  readonly #held = new Map<string, string>()
+  readonly #most: number
+  #length = 0
+
+  constructor(most: number) {
+    this.#most = most
+  }
+
+  get(store: string, digest: string): string | undefined {
+    const key = JSON.stringify([store, digest])
+    const text = this.#held.get(key)
+    if (text === undefined) return undefined
+    this.#held.delete(key)
+    this.#held.set(key, text)
+    return text
+  }
+
+  set(store: string, digest: string, text: string): void {
+    const key = JSON.stringify([store, digest])
+    this.#drop(key)
+    if (text.length > this.#most) return
+    this.#held.set(key, text)
+    this.#length += text.length
+    for (const oldest of this.#held.keys()) {
+      if (this.#length <= this.#most) break
+      this.#drop(oldest)
+    }
+  }
+
+  #drop(key: string): void {
+    this.#length -= this.#held.get(key)?.length ?? 0
+    this.#held.delete(key)
+  }
+}
+
 /** The texts the request records of a session name: kept where the session keeps its facts; a fork finds one in its source and keeps it. */
 export function createRequestContents<P>(
   options: RequestContentsOptions<P>,
 ): SessionRequestContents<P> {
   const generations = new Map<string, number>()
-  // What this process kept or read: a text is kept for good, so a digest known here needs no storage.
-  const known = new Map<string, Map<string, string>>()
-  const knownOf = (tenant: string): Map<string, string> => {
-    const held = known.get(tenant) ?? new Map<string, string>()
-    known.set(tenant, held)
-    return held
-  }
+  const known = new KnownTexts(options.knownBytes ?? KNOWN_TEXT_BYTES)
 
   async function scopeOf(access: Access<P>, session: SessionId): Promise<Scope | Refused> {
     if (options.stopped?.() === true) return unavailable('the agentJournal plugin has stopped')
@@ -145,15 +179,14 @@ export function createRequestContents<P>(
   }
 
   async function kept(scope: Scope, access: Access<P>, digest: string, text: string) {
-    const held = knownOf(scope.store)
-    if (held.has(digest)) return null
+    if (known.get(scope.store, digest) !== undefined) return null
     let refused
     try {
       refused = await stored(scope, access, digest, text)
     } catch (error) {
       return unavailable(`keeping the text threw: ${String(error)}`)
     }
-    if (refused === null) held.set(digest, text)
+    if (refused === null) known.set(scope.store, digest, text)
     return refused
   }
 
@@ -202,11 +235,10 @@ export function createRequestContents<P>(
       const scope = await scopeOf(access, session)
       if ('kind' in scope) return scope
       if (!DIGEST.test(digest)) return { kind: 'value', value: null }
-      const held = knownOf(scope.store)
-      const known = held.get(digest)
-      if (known !== undefined) return { kind: 'value', value: known }
+      const held = known.get(scope.store, digest)
+      if (held !== undefined) return { kind: 'value', value: held }
       const own = await readIn(scope.tenant, scope.domain, digest)
-      if (typeof own === 'string') held.set(digest, own)
+      if (typeof own === 'string') known.set(scope.store, digest, own)
       if (own !== null) return typeof own === 'string' ? { kind: 'value', value: own } : own
       const text = await fromSources(scope, session, digest)
       if (text === null || typeof text !== 'string') return text ?? { kind: 'value', value: null }

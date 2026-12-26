@@ -11,7 +11,7 @@ const ms = (instant: string | null): number | null =>
   instant === null ? null : Date.parse(instant)
 function cells(row: Stored & { holderCount?: number }): SqlValue[] {
   const { holderCount: _, ...stored } = row
-  return [row.state, row.digest, ms(row.expiresAt), JSON.stringify(stored)]
+  return [row.state, row.digest, row.mediaType, ms(row.expiresAt), JSON.stringify(stored)]
 }
 
 export function load(port: SqlPort, key: string): Row | null {
@@ -23,14 +23,14 @@ export function load(port: SqlPort, key: string): Row | null {
 
 export function insert(port: SqlPort, row: Stored): void {
   port.execute(
-    'INSERT INTO md_objects (state, digest, expires_at, record, key) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO md_objects (state, digest, media_type, expires_at, record, key) VALUES (?, ?, ?, ?, ?, ?)',
     [...cells(row), row.key],
   )
 }
 
 export function save(port: SqlPort, row: Row): void {
   port.execute(
-    'UPDATE md_objects SET state = ?, digest = ?, expires_at = ?, record = ? WHERE key = ?',
+    'UPDATE md_objects SET state = ?, digest = ?, media_type = ?, expires_at = ?, record = ? WHERE key = ?',
     [...cells(row), row.key],
   )
 }

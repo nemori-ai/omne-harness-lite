@@ -1,5 +1,5 @@
 import { canonicalRecordText } from '@omne-harness/canonical-json/record'
-import { officialPluginRows } from './official-plugins.ts'
+import { officialPluginRows } from './official-rows.ts'
 import { ConfigError, distributionSchema, operatorSchema, parseBoundary } from './config-schema.ts'
 import {
   isDirectoryRow,

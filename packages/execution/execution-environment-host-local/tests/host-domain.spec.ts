@@ -628,8 +628,13 @@ it(
   },
 )
 
-const engineSealed = (record: SourceRecord) => {
-  const files = record.engine.facilityFor(record.owner)
+const engineOfOpen = (record: SourceRecord) => {
+  if (record.work === null) throw new Error('the acquisition is settled')
+  return record.work.engine
+}
+
+const engineSealed = (record: SourceRecord, engine: ReturnType<typeof engineOfOpen>) => {
+  const files = engine.facilityFor(record.owner)
   return files.commitBatch({
     requestId: 'after-drain',
     access: { principal: 'subject', tenant: tenantA },
@@ -651,13 +656,27 @@ it('seals the engine of an acquisition when its drain begins, as it seals the fa
   const input = inputFor(provider, 'sealed')
   const { lease } = await leaseOf(provider, input)
   const record = recordOf(domain, input)
-  expect(await engineSealed(record)).not.toMatchObject({ reason: 'closed' })
+  const engine = engineOfOpen(record)
+  expect(await engineSealed(record, engine)).not.toMatchObject({ reason: 'closed' })
   expect(await lease.release()).toEqual({ kind: 'released' })
-  expect(await engineSealed(record)).toEqual({
+  expect(await engineSealed(record, engine)).toEqual({
     kind: 'rejected',
     requestId: 'after-drain',
     reason: 'closed',
   })
+})
+
+it('keeps of a settled acquisition only what its slot answers from', async () => {
+  const domain = createSourceDomain()
+  const provider = createSourceProvider({ domain })
+  const [input, other] = [inputFor(provider, 'kept-light'), inputFor(provider, 'kept-light-too')]
+  for (const each of [input, other])
+    expect(await (await leaseOf(provider, each)).lease.release()).toEqual({ kind: 'released' })
+  const record = recordOf(domain, input)
+  expect([record.state, record.work, record.lease]).toEqual(['settled', null, null])
+  expect(record.invalidate).toBe(recordOf(domain, other).invalidate)
+  expect(await provider.inspectAcquisition(originalOf(input))).toEqual({ kind: 'settled' })
+  expect(await provider.acquire(input)).toMatchObject({ kind: 'unknown' })
 })
 
 it('seals the engine of an acquisition when its provider retires', async () => {
@@ -666,8 +685,9 @@ it('seals the engine of an acquisition when its provider retires', async () => {
   const input = inputFor(provider, 'retired')
   await leaseOf(provider, input)
   const record = recordOf(domain, input)
+  const engine = engineOfOpen(record)
   expect(await provider.retire()).toEqual({ kind: 'drained' })
-  expect(await engineSealed(record)).toMatchObject({ kind: 'rejected', reason: 'closed' })
+  expect(await engineSealed(record, engine)).toMatchObject({ kind: 'rejected', reason: 'closed' })
 })
 
 it('gives providers of one files configuration one engine, and another configuration its own', async () => {
@@ -683,7 +703,7 @@ it('gives providers of one files configuration one engine, and another configura
     const input =
       filesScope === undefined ? bare : { ...bare, placement: { ...bare.placement, filesScope } }
     await leaseOf(provider, input)
-    return recordOf(domain, input).engine
+    return engineOfOpen(recordOf(domain, input))
   }
   const plain = await engineOf({}, 'plain-1')
   expect(await engineOf({}, 'plain-2')).toBe(plain)
@@ -707,7 +727,7 @@ it('gives providers of one files configuration one engine, and another configura
     const input =
       filesScope === undefined ? bare : { ...bare, placement: { ...bare.placement, filesScope } }
     await leaseOf(provider, input)
-    return recordOf(domain, input).engine
+    return engineOfOpen(recordOf(domain, input))
   }
   expect(await under(both, 'one-rooted')).toBe(rooted)
   expect(await under(undefined, 'one-plain')).toBe(plain)

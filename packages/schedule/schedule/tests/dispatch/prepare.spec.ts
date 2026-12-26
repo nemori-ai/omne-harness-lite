@@ -102,6 +102,21 @@ describe('what the dispatcher tells the prediction about where the count stands'
   })
 })
 
+it('a due slot is neither taken nor blocked while it is not known whether a carrier is missing; one that is missing blocks it by name', async () => {
+  const due = (missing: readonly string[] | null) =>
+    admitCommand(
+      { ...world().ports, missingCarriers: () => missing },
+      item({ next: slot(3) }),
+      null,
+      at(3),
+    )
+  expect(await due(null)).toBeNull()
+  expect(await due(['aims'])).toMatchObject({
+    decision: { kind: 'block', reasons: ['carrier-missing:aims'] },
+  })
+  expect(await due([])).toMatchObject({ kind: 'admit', decision: { kind: 'accept' } })
+})
+
 describe('a staggered slot is missed by its due time, not by its original time', () => {
   const SECOND = 1000
   const staggered = (minutes: number) =>

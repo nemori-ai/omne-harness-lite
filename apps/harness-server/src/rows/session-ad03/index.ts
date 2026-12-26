@@ -34,6 +34,8 @@ import {
 } from './working-directory.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
+import { mentionHost } from './mention-host.ts'
+import { sessionMentionSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
 import { attachedNowOf } from '../drb-session/attached-change.ts'
 import { drbDirectoryTargets } from '../drb-session/targets.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
@@ -41,7 +43,6 @@ import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts
 import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
-import { goalExaminingSessionBlock } from '../goal/examining-block.ts'
 import { recentToolCallsSessionBlock } from './recent-tool-calls-block.ts'
 import { outputTokenBudgetSessionBlock } from '../model-profiles/output-token-budget-block.ts'
 import { browserLiveSessionBlock } from '../browser/live-block.ts'
@@ -75,7 +76,6 @@ const plugin: Plugin.Object = {
     const coordinator = coordinatorPrincipalsOf(ctx)
     const points = new SessionContextBlocksService(ctx, tenantScope)
     for (const block of [
-      goalExaminingSessionBlock(ctx),
       recentToolCallsSessionBlock(ctx),
       outputTokenBudgetSessionBlock(ctx),
       browserLiveSessionBlock(ctx),
@@ -126,6 +126,9 @@ const plugin: Plugin.Object = {
         return modes.settle(tenant, { session, scope, work: { ...snapshot, residents }, seats })
       },
     })
+    ctx.inject([sessionMentionSourcesKey], child =>
+      child.sessionMentionSources.workFor(mentionHost(child)),
+    )
     await ctx.plugin(bundle.holder)
     await ctx.plugin(bundle.replay)
     await ctx.plugin(bundle.facts)

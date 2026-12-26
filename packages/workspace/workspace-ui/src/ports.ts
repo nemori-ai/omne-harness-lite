@@ -33,7 +33,13 @@ export interface AttachedReader {
   choose(tenant: string, session: string): true | string
 }
 
+export type FileMention = Readonly<{ source: string; identity: string; shown: string }>
+
 /** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
 export interface FilePlace {
-  here(): ((file: Readonly<{ source: FileSource; ask: ReactNode }>) => 'opened' | 'left') | null
+  here():
+    | ((
+        file: Readonly<{ source: FileSource; ask: ReactNode; mention: () => FileMention }>,
+      ) => 'opened' | 'left')
+    | null
 }

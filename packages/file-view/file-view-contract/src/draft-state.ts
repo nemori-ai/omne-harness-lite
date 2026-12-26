@@ -2,7 +2,7 @@ import type { LineSpan } from '@omne-harness/line-changes'
 import type { FileContent } from './content.ts'
 import type { SetAside } from './saving.ts'
 
-export type FileVersion = Readonly<{ content: FileContent; version: string }>
+export type FileVersion = Readonly<{ content: FileContent; version: string; isTooLarge?: true }>
 
 /** Lines both sides changed, each in its own way. `now` is where they stand in the version read last. */
 export type LineOverlap = Readonly<{

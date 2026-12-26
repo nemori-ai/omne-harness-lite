@@ -2,20 +2,13 @@
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
 import { goalsKey } from '@omne-harness/goal-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
-import {
-  scheduleCarriersKey,
-  type ScheduleCarriersService,
-} from '@omne-harness/schedule-cordis-contract/cordis'
 import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
-import { simulatedTime } from '@omne-harness/time-source/simulated'
 import { describe, expect, it, vi } from 'vitest'
-import { defineRow } from '../../../src/row.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
 import type { GatewayScript } from '../../fixtures/model-gateway.ts'
@@ -25,11 +18,11 @@ import {
   pollUntil,
   sse,
   toolCallsByRequest,
-  type AddedRow,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
 import { drbOfWorkspaces, registeredProject } from '../../support/workspaces.ts'
 import { count, DRAFT, goalsOf, WRITE } from '../goal/journey.ts'
+import { everyMinute, fastTime, IN_ITS_OWN, PUBLICATION, workOf } from './agent-work.ts'
 
 /** The source and type of each notification in the owner's inbox, oldest first. */
 async function inboxSources(tree: ReleaseTree): Promise<(readonly [string, string])[]> {
@@ -46,51 +39,6 @@ async function inboxSources(tree: ReleaseTree): Promise<(readonly [string, strin
   if (page?.kind !== 'done') return []
   return page.value.entries.map(entry => [entry.source, entry.type] as const)
 }
-
-/** A carrier of deliverables, so that agent work with a result policy is not blocked for lack of one. */
-const PUBLICATION: AddedRow = {
-  id: 'probe-publication',
-  plugin: 'probePublication',
-  config: {},
-  definition: defineRow({
-    row: 'probe-publication',
-    implementation: 'contract-double',
-    manifest: { provides: [], injects: [scheduleCarriersKey], sameProviderGroup: null },
-    lifecycle: { kind: 'none' },
-    plugin: {
-      inject: [scheduleCarriersKey],
-      apply(ctx: Context) {
-        const carriers = ctx.get(scheduleCarriersKey) as ScheduleCarriersService
-        carriers.register({ kind: 'publication', ref: 'probe' })
-      },
-    },
-  }),
-}
-
-const IN_ITS_OWN = {
-  mode: 'new',
-  agentDefinitionRef: 'general-purpose',
-  modes: {
-    permission: 'bypass-permissions',
-    environmentAdoptionRef: 'release',
-    collaboration: 'auto-drive',
-  },
-  workspace: null,
-}
-const workOf = (instruction: unknown = DRAFT, session: unknown = IN_ITS_OWN) => ({
-  kind: 'agent',
-  instruction,
-  session,
-  materials: [],
-  returnTo: null,
-  resultPolicy: {
-    audience: { kind: 'userDeliverable', target: { kind: 'owner' } },
-    publication: { kind: 'provider', providerRef: 'probe' },
-    resultSeriesId: null,
-    attention: 'silent',
-    archive: { kind: 'none' },
-  },
-})
 
 const TRACK = {
   id: 'call-track-1',
@@ -115,35 +63,12 @@ const NOT_FOR_NOBODY = {
   criteria: [{ statement: '人看过了', evidence: { kind: 'person' } }],
 }
 
-const everyMinute = (instruction: unknown = DRAFT) => ({
-  label: '每分钟写一条改动说明',
-  recurrence: { kind: 'cron', expression: '* * * * *', begin: '2027-01-01T00:00:00', until: null },
-  limits: { eligibleLimit: null, jobLimit: 1, excludeDates: [] },
-  binding: { kind: 'explicit', timezone: 'UTC', calendar: null },
-  calendarOverlay: null,
-  purpose: {
-    kind: 'execution',
-    work: workOf(instruction),
-    scope: { kind: 'fleet' },
-    catchUp: { kind: 'none' },
-    overlap: 'skip',
-    misfire: null,
-  },
-})
-
 const TREE = {
   permission: 'bypass-permissions',
   collaboration: 'auto-drive',
   addedRows: [PUBLICATION],
   rowConfig: { schedule: { dispatch: { intervalMs: 5_000, gapMs: 600_000 } } },
 } as const
-
-/** The time of a run: fast enough that the first due minute comes within seconds. */
-function fastTime() {
-  const time = simulatedTime({ wall: Date.parse('2027-03-01T00:00:10.000Z') })
-  time.run({ speed: 30 })
-  return { source: time.source, protocol: 'simulated-clock' } as const
-}
 
 async function concluded(tree: ReleaseTree, schedule: string) {
   const done = await pollUntil(

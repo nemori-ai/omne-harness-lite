@@ -43,6 +43,7 @@ import type {
   SessionInputSourcesService,
   SessionUtteranceResolverService,
 } from './points.ts'
+import type { SessionMentionSourcesService } from './mention-sources.ts'
 
 export * from './history-search.ts'
 
@@ -479,7 +480,9 @@ export abstract class SessionExecutionLogService extends Service implements Sess
 export const sessionExecutionLogKey = SessionExecutionLogService.provide
 
 export * from './points.ts'
+export * from './mention-sources.ts'
 export * from './context-blocks.ts'
+export * from './listed-work.ts'
 
 /**
  * The admissions of the inputs Session derives from a fact of its own log. The adapter that
@@ -504,6 +507,7 @@ declare module '@deepseek-ai/cordis' {
     sessionBeforeIntake: SessionBeforeIntakeService
     sessionContextBlocks: SessionContextBlocksService
     sessionUtteranceResolver: SessionUtteranceResolverService
+    sessionMentionSources: SessionMentionSourcesService
     sessionDerivedInputs: SessionDerivedInputsService
     sessionAccessCheck: SessionAccessCheckService<unknown>
     sessionTransactions: SessionTransactionPortService<unknown>

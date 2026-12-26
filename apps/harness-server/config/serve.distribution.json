@@ -17,9 +17,7 @@
       "config": {
         "maxJsonDepth": 128
       },
-      "roles": [
-        "storage"
-      ]
+      "roles": ["storage"]
     },
     {
       "id": "identity",
@@ -133,11 +131,6 @@
               "id": "usage",
               "effect": "allow",
               "tool": "Usage"
-            },
-            {
-              "id": "goal",
-              "effect": "allow",
-              "tool": "Goal"
             },
             {
               "id": "switch-workspace",
@@ -268,7 +261,9 @@
                 "default": "ask"
               }
             ],
-            "declared": { "default": "ask" }
+            "declared": {
+              "default": "ask"
+            }
           },
           {
             "category": "plugin",
@@ -311,11 +306,6 @@
     {
       "id": "schedule-notification",
       "plugin": "scheduleNotificationRow",
-      "config": {}
-    },
-    {
-      "id": "goal-notification",
-      "plugin": "goalNotificationRow",
       "config": {}
     },
     {
@@ -562,12 +552,7 @@
       "id": "agent-host",
       "plugin": "agentHostRow",
       "config": {
-        "jointCommits": [
-          "message",
-          "context-transition",
-          "custody",
-          "processed"
-        ],
+        "jointCommits": ["message", "context-transition", "custody", "processed"],
         "coordination": "coordinated"
       }
     },
@@ -640,12 +625,7 @@
       "id": "slash-command",
       "plugin": "slashCommandRow",
       "config": {
-        "declaredSources": [
-          "session-commands",
-          "skill",
-          "prompt",
-          "goal-command"
-        ],
+        "declaredSources": ["session-commands", "skill", "prompt"],
         "timeoutMs": 5000
       }
     },
@@ -831,16 +811,6 @@
       "config": {}
     },
     {
-      "id": "goal",
-      "plugin": "goalRow",
-      "config": {}
-    },
-    {
-      "id": "goal-session",
-      "plugin": "goalSessionRow",
-      "config": {}
-    },
-    {
       "id": "schedule-session",
       "plugin": "scheduleSessionRow",
       "config": {}
@@ -848,11 +818,6 @@
     {
       "id": "notification-session",
       "plugin": "notificationSessionRow",
-      "config": {}
-    },
-    {
-      "id": "goal-command",
-      "plugin": "goalCommandRow",
       "config": {}
     },
     {
@@ -866,29 +831,16 @@
       "config": {}
     },
     {
-      "id": "goal-decisions",
-      "plugin": "goalDecisionsRow",
-      "config": {}
-    },
-    {
       "id": "system-extensions",
       "plugin": "systemExtensionsRow",
       "config": {
-        "declared": [
-          "others-changed-first",
-          "goal-check",
-          "others-changed-last"
-        ]
+        "declared": ["others-changed-first"],
+        "last": ["others-changed-last"]
       }
     },
     {
       "id": "session-others-changed",
       "plugin": "sessionOthersChangedRow",
-      "config": {}
-    },
-    {
-      "id": "goal-check",
-      "plugin": "goalCheckRow",
       "config": {}
     },
     {
@@ -954,11 +906,6 @@
     {
       "id": "human-intervention-access",
       "plugin": "humanInterventionAccessRow",
-      "config": {}
-    },
-    {
-      "id": "goal-access",
-      "plugin": "goalAccessRow",
       "config": {}
     },
     {

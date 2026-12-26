@@ -160,6 +160,7 @@ export type SessionEntry =
       message: Message
       source: DurableEvidence
       sender?: SessionId
+      mentions?: readonly import('./mentions.ts').HeldMention[]
       admission: DurableEvidence | null
       consumption: ConsumptionId | null
       participation: Participation | null
@@ -414,6 +415,12 @@ export function toJsonValue(plain: unknown): JsonValue {
   return { kind: 'object', entries }
 }
 
+function put(out: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__')
+    Object.defineProperty(out, key, { value, enumerable: true, configurable: true, writable: true })
+  else out[key] = value
+}
+
 export function fromJsonValue(tree: JsonValue): unknown {
   switch (tree.kind) {
     case 'null':
@@ -427,7 +434,7 @@ export function fromJsonValue(tree: JsonValue): unknown {
       return tree.items.map(item => fromJsonValue(item))
     case 'object': {
       const out: Record<string, unknown> = {}
-      for (const entry of tree.entries) out[entry.key] = fromJsonValue(entry.value)
+      for (const entry of tree.entries) put(out, entry.key, fromJsonValue(entry.value))
       return out
     }
   }

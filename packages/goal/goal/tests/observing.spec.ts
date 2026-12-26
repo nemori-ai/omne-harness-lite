@@ -607,6 +607,7 @@ describe('what a check withstands', () => {
       latest: async (tenant, session) =>
         session === key ? UNAVAILABLE : store.latest(tenant, session),
       owing: tenant => store.owing(tenant),
+      live: tenant => store.live(tenant),
       examinedBy: (tenant, examiner) => store.examinedBy(tenant, examiner),
       chosen: (tenant, session) => store.chosen(tenant, session),
       choose: (tenant, session, model) => store.choose(tenant, session, model),
@@ -626,6 +627,7 @@ describe('what a check withstands', () => {
         closureTold: (...input) => store.closureTold(...input),
         latest: (tenant, session) => store.latest(tenant, session),
         owing: tenant => store.owing(tenant),
+        live: tenant => store.live(tenant),
         examinedBy: (tenant, examiner) => store.examinedBy(tenant, examiner),
         chosen: (tenant, session) => store.chosen(tenant, session),
         choose: (tenant, session, model) => store.choose(tenant, session, model),

@@ -91,11 +91,6 @@
       "config": {}
     },
     {
-      "id": "goal-notification",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
       "id": "dispatch-notification",
       "plugin": "stubPlugin",
       "config": {}
@@ -521,27 +516,12 @@
       "config": {}
     },
     {
-      "id": "goal",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
-      "id": "goal-session",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
       "id": "schedule-session",
       "plugin": "stubPlugin",
       "config": {}
     },
     {
       "id": "notification-session",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
-      "id": "goal-command",
       "plugin": "stubPlugin",
       "config": {}
     },
@@ -556,22 +536,12 @@
       "config": {}
     },
     {
-      "id": "goal-decisions",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
       "id": "system-extensions",
       "plugin": "stubPlugin",
       "config": {}
     },
     {
       "id": "session-others-changed",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
-      "id": "goal-check",
       "plugin": "stubPlugin",
       "config": {}
     },
@@ -637,11 +607,6 @@
     },
     {
       "id": "human-intervention-access",
-      "plugin": "stubPlugin",
-      "config": {}
-    },
-    {
-      "id": "goal-access",
       "plugin": "stubPlugin",
       "config": {}
     },

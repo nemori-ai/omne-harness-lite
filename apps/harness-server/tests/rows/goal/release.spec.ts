@@ -4,7 +4,6 @@ import { goalsKey } from '@omne-harness/goal-cordis-contract/cordis'
 import type { GoalCaller, Proposal } from '@omne-harness/goal-contract'
 import { decodePosition } from '@omne-harness/goal-session'
 import { tenantCodec } from '@omne-harness/legal-identity'
-import { goalHolder } from '../../../src/rows/goal/holder.ts'
 import { toolRuntimeHolder } from '../../../src/rows/tool-runtime/holder.ts'
 import {
   historyOf,
@@ -13,7 +12,7 @@ import {
   textsOf,
   toolCallsThenText,
 } from '../../support/release-tree.ts'
-import { lineThrough, workSession } from './line-values.ts'
+import { goalPartsKey, lineThrough, workSession } from '@omne-harness/goal-plugin/testing'
 
 const SET: Proposal = {
   kind: 'set',
@@ -99,7 +98,7 @@ describe('the goal rows on the release tree', () => {
           })
           expect(await goals.read(agent, session)).toMatchObject({ kind: 'done', value: null })
 
-          const sessions = goalHolder(tree.scope).sessions
+          const sessions = tree.scope[goalPartsKey].mounted.sessions
           if (sessions === null) throw new Error('the session port is not mounted')
           const work = lineThrough(session)
           const facts = await sessions.facts(text.value, work)
@@ -109,7 +108,7 @@ describe('the goal rows on the release tree', () => {
           expect(place?.session).toBe(session)
           expect(BigInt(place?.entry ?? 0)).toBeGreaterThan(0n)
 
-          const calls = goalHolder(tree.scope).calls
+          const calls = tree.scope[goalPartsKey].mounted.calls
           if (calls === null) throw new Error('the check of cited calls is not mounted')
           const cited = ['call-help-1', 'call-nobody-made']
           expect(await calls.cited(text.value, work, cited, `${session}#0`)).toEqual({

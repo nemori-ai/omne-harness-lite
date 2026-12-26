@@ -24,6 +24,13 @@ const KIND = 'workspace'
 export const identityOf = ({ at, path }: FileAt, apart: string | null = null): string =>
   JSON.stringify([KIND, at.workspace, at.instance, path, ...(apart === null ? [] : [apart])])
 
+/** An open file as a thing an agent can be pointed at: the source of such things knows it by the same identity. */
+export const mentionedFile = (file: FileAt) => ({
+  source: KIND,
+  identity: identityOf(file),
+  shown: file.path.slice(file.path.lastIndexOf('/') + 1),
+})
+
 /** The file an identity is of; null when it is of something else. */
 export function fileOf(identity: string): Named | null {
   try {

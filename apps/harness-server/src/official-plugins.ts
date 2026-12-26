@@ -1,44 +1,43 @@
-import type { Plugin } from '@deepseek-ai/cordis'
-import type { OfficialPlugin } from '@omne-harness/plugin-official/cordis'
-import { defineRow } from './row.ts'
-import type { RowId } from './types.ts'
+import { goalDeclares } from '@omne-harness/goal-plugin/declares'
+import type { OfficialDeclares } from '@omne-harness/plugin-official/cordis'
+import type { SystemPurpose } from './rows/authorization/cells.ts'
+import type { ServiceName } from './types.ts'
 
-type Brought = Readonly<{
-  load(): Promise<OfficialPlugin>
-  config: Readonly<Record<string, never>>
+export type ListedPlugin = Readonly<{
+  config: unknown
+  /** What it needs read before it runs. It has the same when it is loaded. */
+  declares?: OfficialDeclares
+  /** What the deployment grants, purpose by purpose, to each system component the plugin acts as. */
+  grants?: Readonly<Record<string, readonly SystemPurpose[]>>
+  /** The trusted services its row may read. */
+  sees?: readonly ServiceName[]
+  /** The rules its tools are judged by. A tool without one asks a person. */
+  rules?: readonly Readonly<{ id: string; effect: 'allow' | 'deny'; tool: string }>[]
 }>
 
 /** The official Plugins this release brings, by name. Nothing else in the application names one: to leave one out, take its entry away. */
-const OFFICIAL_PLUGINS: Readonly<Record<string, Brought>> = {
-  'official-agents': {
-    load: async () => (await import('@omne-harness/official-agents/cordis')).officialAgents,
-    config: {},
+export const OFFICIAL_PLUGINS: Readonly<Record<string, ListedPlugin>> = {
+  'official-agents': { config: {} },
+  goal: {
+    config: {
+      policy: { reconcileIntervalMs: 5_000 },
+      decisions: { pollMs: 50, deadlineMs: 30_000 },
+    },
+    declares: goalDeclares,
+    grants: { goal: ['session-create', 'session-input'] },
+    sees: [
+      'officialPrincipals',
+      'principalIssuer',
+      'principalVerifier',
+      'tenantStanding',
+      'storage',
+      'tenantDomainLookup',
+      'tenantDomainRegistration',
+      'tenantDomainScannerPrincipal',
+      'definitionMappings',
+      'sessionWorkPrincipals',
+      'sessionWorkingDirectory',
+    ],
+    rules: [{ id: 'goal', effect: 'allow', tool: 'Goal' }],
   },
 }
-
-/** One official Plugin as a row of the release. */
-export function officialRow({ manifest, needs, plugin }: OfficialPlugin): Plugin.Object {
-  return defineRow({
-    row: manifest.name,
-    implementation: 'real',
-    swap: 'rerun',
-    manifest: { provides: [], injects: [...needs], sameProviderGroup: null },
-    lifecycle: { kind: 'none' },
-    plugin,
-  })
-}
-
-/** Each of them as a row of the release: its id and its export are its name. */
-export const officialPluginRows = Object.entries(OFFICIAL_PLUGINS).map(([name, { config }]) => ({
-  id: name as RowId,
-  plugin: name,
-  config,
-}))
-
-export const OFFICIAL_PLUGIN_LOADERS: Readonly<Record<string, () => Promise<Plugin.Object>>> =
-  Object.fromEntries(
-    Object.entries(OFFICIAL_PLUGINS).map(([name, { load }]) => [
-      name,
-      async () => officialRow(await load()),
-    ]),
-  )

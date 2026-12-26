@@ -25,6 +25,7 @@ import {
   type ExtensionsCommandName,
 } from './protocol.ts'
 import { configure, settings } from './settings-commands.ts'
+import { install, listStocked, newerInStock } from './stock-commands.ts'
 import {
   changed,
   closed,
@@ -32,12 +33,14 @@ import {
   denied,
   done,
   silent,
+  TOOL,
   unsettled,
   wrong,
   type Answer,
 } from './results.ts'
 import {
   HOW,
+  NEXT_STEP,
   assetHead,
   fileCount,
   impactBody,
@@ -110,8 +113,16 @@ const categories: Handler<'categories'> = async ({ source, faces }) => {
 }
 
 const LIST_LIMIT = 50
+const CATEGORIES_SAY = `${TOOL} categories names those there are`
 
-const list: Handler<'list'> = async ({ source, faces, scope }, { category, after, limit }) => {
+const list: Handler<'list'> = async (ready, params) => {
+  const { source, faces, scope } = ready
+  const { category, after, limit, key, available } = params
+  if (available === true) return listStocked(ready, params)
+  if (category === undefined)
+    return wrong('category', undefined, `it is missing; ${CATEGORIES_SAY}`)
+  if (key !== undefined)
+    return wrong('key', key, 'give it with available true: it finds what can be installed')
   const read = await settle(() =>
     faces.management.list({ ...scope, category, after: after ?? null, limit: limit ?? LIST_LIMIT }),
   )
@@ -126,12 +137,15 @@ const list: Handler<'list'> = async ({ source, faces, scope }, { category, after
     case 'invalid':
       return wrong('after', after, 'the name the last list gave to go on after')
   }
+  const newer = await newerInStock(ready, category)
   const rows = columns(
     read.items.map(row => [
       row.capability.name,
       row.version,
       row.enabled ? 'enabled' : 'disabled',
-      originText(row.origin),
+      newer.has(row.capability.name)
+        ? `${originText(row.origin)}; this deployment carries another version of it`
+        : originText(row.origin),
     ]),
   )
   const count =
@@ -572,6 +586,7 @@ const publish: Handler<'publish'> = async (ready, params) => {
     [
       receipt({ id, category, name, version, changed, enabled, recalled }),
       ...(recalled ? [] : publishedLine(enabled, placed)),
+      ...(recalled || enabled === false ? [] : [NEXT_STEP]),
     ],
     revisionOf(source),
   )
@@ -678,6 +693,7 @@ function changeOf(command: Changing): Handler<Changing> {
       [
         receipt({ id, category, name, ...enabled, changed, recalled }),
         ...(changed ? [AFTER[command]] : []),
+        ...(changed && command === 'enable' ? [NEXT_STEP] : []),
       ],
       revisionOf(source),
     )
@@ -731,6 +747,7 @@ export const HANDLERS: { readonly [K in Reaching]: Handler<K> } = {
   export: exportHeld,
   impact,
   publish,
+  install,
   enable: changeOf('enable') as Handler<'enable'>,
   disable: changeOf('disable') as Handler<'disable'>,
   remove: changeOf('remove') as Handler<'remove'>,

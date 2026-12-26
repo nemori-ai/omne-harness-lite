@@ -32,6 +32,7 @@ import type {
 } from './identity.ts'
 
 import type { InputSourceName } from './input-sources.ts'
+import type { HeldMention } from './mentions.ts'
 import type { LiveFrameFact } from './live-fold.ts'
 import type { HeardPlace } from './others-changes.ts'
 import type { TouchedFile } from './touched-files.ts'
@@ -221,6 +222,7 @@ export type RoutedInput =
       stays?: true
       said?: unknown
       sender?: SessionId
+      mentions?: readonly HeldMention[]
     }>
   | Readonly<{
       kind: 'card-decision'

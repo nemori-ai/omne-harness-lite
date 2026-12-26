@@ -23,6 +23,7 @@ export function pendingInputView(input: PendingInput, driver: SessionDriver): Re
     parts: [{ kind: 'text', key: `${key}:0`, text: input.text }],
     live: false,
     message: input.messageId,
+    ...(input.mentions === undefined ? {} : { saw: input.mentions.map(({ shown }) => shown) }),
   }
   const note = (
     <>

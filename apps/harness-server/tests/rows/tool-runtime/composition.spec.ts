@@ -96,6 +96,7 @@ import {
   createGuards,
   providerConfig,
 } from '../storage/fixtures/tree.ts'
+import { commandReads } from '../../support/command-reads.ts'
 
 const SESSION = 'tool-b-session'
 const SCOPE_REF = okScope('session-scope:tool-b-composition')
@@ -328,7 +329,7 @@ function requestSource(ctx: Context) {
     release: () => releaseOf(ctx),
     operatorSettings: () => ({}),
     tenantSettings: async () => succeed({}),
-    interaction: async () => fail('no meta command in this test'),
+    commands: commandReads(async () => fail('no meta command in this test')),
     workingDirectory: async () => succeed({ state: 'default', directory: pinnedTo, files: {} }),
   })
 }

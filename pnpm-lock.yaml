@@ -725,9 +725,6 @@ importers:
       '@omne-harness/file-view-ui':
         specifier: workspace:*
         version: link:../../packages/file-view/file-view-ui
-      '@omne-harness/goal-protocol':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-protocol
       '@omne-harness/goal-ui':
         specifier: workspace:*
         version: link:../../packages/goal/goal-ui
@@ -882,6 +879,9 @@ importers:
       '@electron/fuses':
         specifier: 'catalog:'
         version: 2.1.3
+      '@omne-harness/file-view-contract':
+        specifier: workspace:*
+        version: link:../../packages/file-view/file-view-contract
       '@playwright/test':
         specifier: 'catalog:'
         version: 1.64.1
@@ -1158,39 +1158,15 @@ importers:
       '@omne-harness/file-view-contract':
         specifier: workspace:*
         version: link:../../packages/file-view/file-view-contract
-      '@omne-harness/goal':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal
-      '@omne-harness/goal-access':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-access
-      '@omne-harness/goal-check':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-check
-      '@omne-harness/goal-command':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-command
       '@omne-harness/goal-contract':
         specifier: workspace:*
         version: link:../../packages/goal/goal-contract
-      '@omne-harness/goal-cordis-contract':
+      '@omne-harness/goal-plugin':
         specifier: workspace:*
-        version: link:../../packages/goal/goal-cordis-contract
-      '@omne-harness/goal-decisions':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-decisions
-      '@omne-harness/goal-local':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-local
+        version: link:../../packages/goal/goal-plugin
       '@omne-harness/goal-protocol':
         specifier: workspace:*
         version: link:../../packages/goal/goal-protocol
-      '@omne-harness/goal-session':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-session
-      '@omne-harness/goal-tools':
-        specifier: workspace:*
-        version: link:../../packages/goal/goal-tools
       '@omne-harness/governance-contract':
         specifier: workspace:*
         version: link:../../packages/governance/governance-contract
@@ -1725,6 +1701,9 @@ importers:
       '@omne-harness/workspace-local':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-local
+      '@omne-harness/workspace-mention-source':
+        specifier: workspace:*
+        version: link:../../packages/workspace/workspace-mention-source
       '@omne-harness/workspace-protocol':
         specifier: workspace:*
         version: link:../../packages/workspace/workspace-protocol
@@ -1753,6 +1732,24 @@ importers:
       '@omne-harness/drb':
         specifier: workspace:*
         version: link:../../packages/drb/drb
+      '@omne-harness/goal':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal
+      '@omne-harness/goal-cordis-contract':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal-cordis-contract
+      '@omne-harness/goal-decisions':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal-decisions
+      '@omne-harness/goal-schedule':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal-schedule
+      '@omne-harness/goal-session':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal-session
+      '@omne-harness/goal-tools':
+        specifier: workspace:*
+        version: link:../../packages/goal/goal-tools
       '@omne-harness/live-protocol':
         specifier: workspace:*
         version: link:../../packages/live/live-protocol
@@ -2772,6 +2769,9 @@ importers:
       '@napi-rs/keyring':
         specifier: 'catalog:'
         version: 2.1.2
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/identity':
         specifier: workspace:*
         version: link:../../identity/identity
@@ -3963,6 +3963,9 @@ importers:
       '@omne-harness/agent-cordis-contract':
         specifier: workspace:*
         version: link:../../agent/agent-cordis-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
@@ -4076,6 +4079,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -4128,6 +4134,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -4239,6 +4248,9 @@ importers:
       '@omne-harness/runtime-context-contract':
         specifier: workspace:*
         version: link:../runtime-context-contract
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@standard-schema/spec':
         specifier: 'catalog:'
         version: 1.1.0
@@ -5548,6 +5560,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.2
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -5828,6 +5843,127 @@ importers:
         specifier: 'catalog:'
         version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
+  packages/goal/goal-plugin:
+    dependencies:
+      '@deepseek-ai/cordis':
+        specifier: 'catalog:'
+        version: 4.1.0
+      '@omne-harness/access-cordis-contract':
+        specifier: workspace:*
+        version: link:../../access/access-cordis-contract
+      '@omne-harness/agent-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-contract
+      '@omne-harness/agent-cordis-contract':
+        specifier: workspace:*
+        version: link:../../agent/agent-cordis-contract
+      '@omne-harness/assets-cordis-contract':
+        specifier: workspace:*
+        version: link:../../assets/assets-cordis-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
+      '@omne-harness/goal':
+        specifier: workspace:*
+        version: link:../goal
+      '@omne-harness/goal-access':
+        specifier: workspace:*
+        version: link:../goal-access
+      '@omne-harness/goal-check':
+        specifier: workspace:*
+        version: link:../goal-check
+      '@omne-harness/goal-command':
+        specifier: workspace:*
+        version: link:../goal-command
+      '@omne-harness/goal-contract':
+        specifier: workspace:*
+        version: link:../goal-contract
+      '@omne-harness/goal-cordis-contract':
+        specifier: workspace:*
+        version: link:../goal-cordis-contract
+      '@omne-harness/goal-decisions':
+        specifier: workspace:*
+        version: link:../goal-decisions
+      '@omne-harness/goal-local':
+        specifier: workspace:*
+        version: link:../goal-local
+      '@omne-harness/goal-schedule':
+        specifier: workspace:*
+        version: link:../goal-schedule
+      '@omne-harness/goal-session':
+        specifier: workspace:*
+        version: link:../goal-session
+      '@omne-harness/goal-tools':
+        specifier: workspace:*
+        version: link:../goal-tools
+      '@omne-harness/json-text':
+        specifier: workspace:*
+        version: link:../../common/json-text
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../../model/model-contract
+      '@omne-harness/model-cordis-contract':
+        specifier: workspace:*
+        version: link:../../model/model-cordis-contract
+      '@omne-harness/notification-contract':
+        specifier: workspace:*
+        version: link:../../notification/notification-contract
+      '@omne-harness/notification-cordis-contract':
+        specifier: workspace:*
+        version: link:../../notification/notification-cordis-contract
+      '@omne-harness/plugin-official':
+        specifier: workspace:*
+        version: link:../../plugin/plugin-official
+      '@omne-harness/runtime-context-contract':
+        specifier: workspace:*
+        version: link:../../context/runtime-context-contract
+      '@omne-harness/runtime-context-cordis-contract':
+        specifier: workspace:*
+        version: link:../../context/runtime-context-cordis-contract
+      '@omne-harness/schedule-cordis-contract':
+        specifier: workspace:*
+        version: link:../../schedule/schedule-cordis-contract
+      '@omne-harness/session-adapters':
+        specifier: workspace:*
+        version: link:../../session/session-adapters
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../../session/session-contract
+      '@omne-harness/session-cordis-contract':
+        specifier: workspace:*
+        version: link:../../session/session-cordis-contract
+      '@omne-harness/settings':
+        specifier: workspace:*
+        version: link:../../assets/settings
+      '@omne-harness/slash-command-contract':
+        specifier: workspace:*
+        version: link:../../slash-command/slash-command-contract
+      '@omne-harness/slash-command-cordis-contract':
+        specifier: workspace:*
+        version: link:../../slash-command/slash-command-cordis-contract
+      '@omne-harness/sql-contract':
+        specifier: workspace:*
+        version: link:../../storage/sql-contract
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
   packages/goal/goal-protocol:
     dependencies:
       '@omne-harness/public-contract':
@@ -5837,6 +5973,40 @@ importers:
       '@omne-harness/json-text':
         specifier: workspace:*
         version: link:../../common/json-text
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/goal/goal-schedule:
+    dependencies:
+      '@omne-harness/goal-contract':
+        specifier: workspace:*
+        version: link:../goal-contract
+      '@omne-harness/goal-session':
+        specifier: workspace:*
+        version: link:../goal-session
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/schedule-contract':
+        specifier: workspace:*
+        version: link:../../schedule/schedule-contract
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../../session/session-contract
+    devDependencies:
+      '@omne-harness/goal':
+        specifier: workspace:*
+        version: link:../goal
+      '@omne-harness/schedule-session':
+        specifier: workspace:*
+        version: link:../../schedule/schedule-session
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -7761,6 +7931,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -7841,6 +8014,9 @@ importers:
       '@omne-harness/call-account':
         specifier: workspace:*
         version: link:../../common/call-account
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -7936,6 +8112,9 @@ importers:
       '@omne-harness/assets-cordis-contract':
         specifier: workspace:*
         version: link:../../assets/assets-cordis-contract
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/legal-identity':
         specifier: workspace:*
         version: link:../../common/legal-identity
@@ -8535,6 +8714,9 @@ importers:
 
   packages/model/pi-ai-transport:
     dependencies:
+      '@omne-harness/canonical-json':
+        specifier: workspace:*
+        version: link:../../common/canonical-json
       '@omne-harness/content-block':
         specifier: workspace:*
         version: link:../../common/content-block
@@ -9037,12 +9219,21 @@ importers:
       '@omne-harness/dynamis-cordis':
         specifier: workspace:*
         version: link:../../dynamis/dynamis-cordis
+      '@omne-harness/model-contract':
+        specifier: workspace:*
+        version: link:../../model/model-contract
       '@omne-harness/plugin-host-local':
         specifier: workspace:*
         version: link:../plugin-host-local
       '@omne-harness/plugin-protocol':
         specifier: workspace:*
         version: link:../plugin-protocol
+      '@omne-harness/sql-contract':
+        specifier: workspace:*
+        version: link:../../storage/sql-contract
+      '@omne-harness/tool-contract':
+        specifier: workspace:*
+        version: link:../../tool/tool-contract
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -9418,16 +9609,10 @@ importers:
 
   packages/schedule/schedule-session:
     dependencies:
-      '@omne-harness/goal-contract':
-        specifier: workspace:*
-        version: link:../../goal/goal-contract
       '@omne-harness/schedule-contract':
         specifier: workspace:*
         version: link:../schedule-contract
     devDependencies:
-      '@omne-harness/goal':
-        specifier: workspace:*
-        version: link:../../goal/goal
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6
@@ -9797,6 +9982,9 @@ importers:
       '@omne-harness/permissions':
         specifier: workspace:*
         version: link:../../assets/permissions
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -9880,6 +10068,9 @@ importers:
       '@omne-harness/session-search':
         specifier: workspace:*
         version: link:../session-search
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.5
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -11010,6 +11201,9 @@ importers:
       '@omne-harness/text-search':
         specifier: workspace:*
         version: link:../../common/text-search
+      '@omne-harness/time-source':
+        specifier: workspace:*
+        version: link:../../assembly/time-source
       '@omne-harness/tool':
         specifier: workspace:*
         version: link:../tool
@@ -11779,6 +11973,31 @@ importers:
       '@omne-harness/workspace-filesystem':
         specifier: workspace:*
         version: link:../workspace-filesystem
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.6
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.6)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(vite@8.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/workspace/workspace-mention-source:
+    dependencies:
+      '@omne-harness/legal-identity':
+        specifier: workspace:*
+        version: link:../../common/legal-identity
+      '@omne-harness/session-contract':
+        specifier: workspace:*
+        version: link:../../session/session-contract
+      '@omne-harness/session-cordis-contract':
+        specifier: workspace:*
+        version: link:../../session/session-cordis-contract
+      '@omne-harness/workspace-contract':
+        specifier: workspace:*
+        version: link:../workspace-contract
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.6

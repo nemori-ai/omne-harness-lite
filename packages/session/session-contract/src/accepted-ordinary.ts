@@ -21,6 +21,7 @@ export function acceptedOrdinary(
         message: input.message,
         source: input.origin,
         ...(input.sender === undefined ? {} : { sender: input.sender }),
+        ...(input.mentions === undefined ? {} : { mentions: input.mentions }),
         admission: null,
         consumption: null,
         participation: null,

@@ -90,6 +90,76 @@ it('distinguishes a missing rule in a verified directory from an unverified pare
   expect((await read()).unread).toMatchObject(beyond)
 })
 
+describe('a directory that was entered and is there no more', () => {
+  const setup = async () => {
+    const root = await realpath(await mkdtemp(join(tmpdir(), 'guidance-gone-')))
+    onTestFinished(() => rm(root, { recursive: true, force: true }))
+    await writeFile(join(root, 'AGENTS.md'), 'of the root')
+    const entered = join(root, '.work', 'draft')
+    await mkdir(entered, { recursive: true })
+    const { dev, ino } = await lstat(root, { bigint: true })
+    const scope = decodeScopeRef({ ref: 'session-scope:guidance' })
+    if ('failure' in scope) throw new Error('fixture scope')
+    const input = {
+      tenant: fixtureTenant('a'),
+      principal: 'reader',
+      session: sessionId('scope'),
+      scope: scope.ok,
+      snapshot: {
+        creation: creation({
+          workspace: testingWorkspace(WORKSPACE),
+          workspaceAttachment: { instance: 'instance', basis: 'b' },
+        }),
+        changes: [],
+        contextRecords: [],
+        workspaceVisits: [visitTo('instance', entered)],
+      },
+    }
+    const binding = {
+      state: 'attached' as const,
+      workspace: WORKSPACE,
+      instance: 'instance',
+      directory: root,
+      files: { read: root, write: root },
+    }
+    const read = async () => {
+      const stands = async () => ({ kind: 'stands', root, rootIdentity: `${dev}:${ino}` }) as const
+      const { workspaces } = await readWorkspaceGuidance(input, binding, stands)
+      const [only] = workspaces
+      if (only?.state !== 'attached') throw new Error('the only workspace is not told of')
+      return only
+    }
+    return { root, read }
+  }
+  const paths = ['.work/AGENTS.md', '.work/draft/AGENTS.md']
+
+  it('has no rules: that is not a file nobody can read', async () => {
+    const { root, read } = await setup()
+    await rm(join(root, '.work'), { recursive: true })
+    const gone = await read()
+    expect(gone.unread).toBeUndefined()
+    expect(gone.absent).toEqual(paths)
+    expect(gone.sources.map(({ text }) => text)).toEqual(['of the root'])
+  })
+
+  it('has none either where a file took its place', async () => {
+    const { root, read } = await setup()
+    await rm(join(root, '.work'), { recursive: true })
+    await writeFile(join(root, '.work'), 'a file now')
+    const gone = await read()
+    expect(gone.unread).toBeUndefined()
+    expect(gone.absent).toEqual(paths)
+  })
+
+  it('says nothing is absent once the workspace itself is gone', async () => {
+    const { root, read } = await setup()
+    await rm(root, { recursive: true })
+    const { absent, unread } = await read()
+    expect(absent).toEqual([])
+    expect(unread?.length).toBeGreaterThan(0)
+  })
+})
+
 describe('several workspaces', () => {
   type Standing = Awaited<ReturnType<InstanceStanding>>
   /** Directories under one base, each a workspace of its own; `rules` writes an AGENTS.md in one. */

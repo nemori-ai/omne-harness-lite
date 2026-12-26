@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -278,6 +279,21 @@ describe('reading a file', () => {
     expect(new Set([middle, ...parts].map(part => part.version))).toEqual(new Set([sha(whole)]))
     const joined = Buffer.concat([parts[0]!.part, middle.part, parts[1]!.part])
     expect(joined.equals(whole)).toBe(true)
+  })
+
+  it('stops reading when nobody waits for it any more, and still reads it for the next who asks', async () => {
+    const it = shop()
+    const path = join(it.root, 'film.mp4')
+    writeFileSync(path, '')
+    truncateSync(path, 1024 * 1024 * 1024)
+    const over = new AbortController()
+    setTimeout(() => over.abort(), 30)
+    expect(await it.contents.read(it.at('film.mp4'), ALL, over.signal)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'stopped',
+    })
+    truncateSync(path, 9)
+    expect((await read(it.contents.read(it.at('film.mp4'), ALL))).bytes).toBe(9)
   })
 
   it('names the content as it is now, even when size and time stay the same', async () => {

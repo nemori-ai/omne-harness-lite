@@ -39,12 +39,13 @@ export function encodeState(value: unknown): JsonValue {
     if (text.ok) return { $workspace: text.value }
   }
   if (!isPlain(value)) throw new TypeError('a class instance is not durable data')
-  const out: Record<string, JsonValue> = {}
-  for (const [key, member] of Object.entries(value)) {
+  // Spread first: every key is then the copy's own, so writing `__proto__` does not reach the prototype.
+  const out: Record<string, unknown> = { ...value }
+  for (const key of Object.keys(out)) {
     if (key.startsWith('$')) throw new TypeError(`the member name ${key} is reserved`)
-    out[key] = encodeState(member)
+    out[key] = encodeState(out[key])
   }
-  return out
+  return out as Record<string, JsonValue>
 }
 
 function markOf(value: Readonly<Record<string, JsonValue>>): (typeof MARKS)[number] | null {
@@ -85,8 +86,8 @@ export function decodeState(value: JsonValue): unknown {
     case '$number':
       return Number(record['$number'])
     case null: {
-      const out: Record<string, unknown> = {}
-      for (const [key, member] of Object.entries(record)) out[key] = decodeState(member)
+      const out: Record<string, unknown> = { ...record }
+      for (const key of Object.keys(out)) out[key] = decodeState(out[key] as JsonValue)
       return out
     }
   }

@@ -29,7 +29,10 @@ export function createTurns(queueLimit: number) {
     }
     if (gate.waiting.length >= queueLimit) return Promise.resolve('full')
     return new Promise(resolve => {
-      const turn = (): void => resolve(leave)
+      const turn = (): void => {
+        signal.removeEventListener('abort', cancel)
+        resolve(leave)
+      }
       const cancel = (): void => {
         const at = gate.waiting.indexOf(turn)
         if (at < 0) return
@@ -37,7 +40,7 @@ export function createTurns(queueLimit: number) {
         resolve('cancelled')
       }
       gate.waiting.push(turn)
-      signal.addEventListener('abort', cancel)
+      signal.addEventListener('abort', cancel, { once: true })
     })
   }
 }

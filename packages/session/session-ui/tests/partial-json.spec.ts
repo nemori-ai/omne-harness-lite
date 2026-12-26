@@ -53,3 +53,11 @@ describe('写到一半的参数', () => {
     },
   )
 })
+
+it.each(['{"__proto__":{"a":1},"b":2}', '{"__proto__":1}'])(
+  '名叫 __proto__ 的键照样读得出：%s',
+  text => {
+    expect(JSON.stringify(partialJson(text))).toBe(text)
+    expect(JSON.stringify(partialJson(`${text.slice(0, -1)},`))).toBe(text)
+  },
+)

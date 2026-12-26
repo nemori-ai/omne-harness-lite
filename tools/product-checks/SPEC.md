@@ -85,6 +85,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 | `identity-decision-inputs` | 显式登记或带 JSDoc `@identityDecision` 的准入函数，参数类型里没有登记的物理类型名或品牌 | 未登记也未标注的函数；跨文件的类型别名与继承 |
 | `identity-account-references` | 账号身份包的账号记录直接声明第二个 `AccountId` 字段 | 跨文件、继承或联合形式的记录 |
 | `identity-scope-columns` | 持久记录的直接对象形状里，组织列与租户列成对可空 | 改名的归属字段；跨文件或复合形式的记录 |
+| `long-wait-comes-off` | 产品源码里，挂在取消信号上的监听在同一个最外层函数或同一个类里没有 `removeEventListener`；`Promise.race` 的数组里有一项是所在函数之外的承诺（外层的名字，或 `this` 的成员）。函数自己造的 `AbortController` 的信号不算。只等一次的、与被等的同寿的，登记在 `WAITS_THAT_STAY`，写文件、函数与理由；登记了而不再有的也报出。测试、测试入口、测试台与实验装配豁免 | 经变量传入 `Promise.race` 的数组、`Promise.any` 与 `then` 链留在长寿承诺上的续延；`AbortSignal.any` 合成的信号；监听是不是每条路径都摘下；同一个类里另一个监听的摘除 |
 | `one-loop` | `agent/agent/src/loop/` 下有文件；任何源码里出现现行的环、检查点与求值器的标识符（`AgentCheckpoint`、`AgentEvaluator`、`agentEvaluator`、`agentCheckpointSchema`、`createExecutionCoordinator`、`createResumedCoordinator`）；`POSITIONS` 出现在 agent 与 loop-extension 包组里，或从 `@omne-harness/agent-contract` 导入、重导出 | 字符串与注释里的旧名；别的领域同名的 `POSITIONS`（例如用量看板的布局）；经别名或动态导入取得的旧符号 |
 
 ### 非领域取时的标注
@@ -121,6 +122,15 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 扫描资产的协议契约、接入插件与界面模块三个成员的 `src/`，以及命令行的两条资产命令 `apps/cli/src/asset-command.ts`、`apps/cli/src/setting-command.ts`。测试路径不扫。
 - 报出：引号或反引号里恰好是一个类别名的字符串。类别名的清单在规则源码里：本仓库贡献的类别，加上服务端的测试加的两个测试类别。
 - 不覆盖：运行时拼出来的类别名；注释里的；清单之外的类别，加一个类别时把它的名字加进清单；命令行里资产命令以外的文件，那里的 `'tool'` 指调用的种类，不是资产类别。
+
+### 官方 Plugin 只在一处列出
+
+`official-plugin-named-once` 登记在 `REPOSITORY_RULES`，守[官方 Plugin](../../packages/plugin/docs/specs/official-plugins.md#一份官方-plugin-的定义)里「应用只在一处列出」的一条。
+
+- 有哪几份，从源码里 `officialPlugin` 的定义读出；只管名字与所在包组相同的那几份。
+- 列出处是服务端应用的 `official-plugins.ts` 与 `official-plugins/`、评测与实验的装配 `eval/` 与 `lab/`、桌面的 `page/assembly.tsx` 与 `shared/protocols.ts`。列出处、测试路径与这一份自己的包组不扫。
+- 报出：导入这一份的包；应用与桌面的代码里出现它的名字（标识符，或不带空白的字符串）；定义里写明的界面没有列在桌面的装配与协议名单里。
+- 不覆盖：注释与整段的说明文字，那里它可以当普通词用；拼出来的名字；生成的 JSON。
 
 ### 执行环境里认系统的地方
 

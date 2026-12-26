@@ -17,7 +17,7 @@ import {
   type ScriptedToolCall,
 } from '../../support/release-tree.ts'
 import { cliOk } from '../../support/planned-model.ts'
-import { blockIn } from '../../support/reminder-blocks.ts'
+import { saidIn as blockIn } from '../../support/reminder-blocks.ts'
 import { drbOfWorkspaces, registeredProject, selectionOf } from '../../support/workspaces.ts'
 import { treeOf } from '../media-intake/support.ts'
 import { goalsOf, reminders } from './journey.ts'

@@ -3,12 +3,14 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createSqliteStorage } from '../src/index.ts'
+import { markerFault } from '../src/worker/migrate.ts'
 import { buildReadMaterials } from './read-support.ts'
 import {
   DOMAIN,
   TENANT_A,
   TENANT_B,
   buildMaterials,
+  command,
   commitRequest,
   createProvider,
   defaultConfig,
@@ -295,6 +297,82 @@ describe('opening an existing domain (path A)', () => {
     expect((await second.storage.query(identity())).kind).toBe('unknown')
     expect(kindOf(await second.storage.registerCombination(registration(changed)))).toBe(
       'rejected_before_accept/domain_unavailable',
+    )
+  })
+
+  describe('an owner that is not installed (ST-35)', () => {
+    const WITH = ['ledger', 'auditor', 'journal']
+    const journal = () => rows(domainFile(), 'select id from t_journal')
+    const markers = () =>
+      rows(domainFile(), "select id from _sql_migration where owner = 'journal'")
+
+    /** A domain whose journal has its marker, its registration and a row of its own. */
+    async function withJournal() {
+      const whole = await buildMaterials(workspace, { suffix: '-w', journal: 'ok' })
+      const first = await provide(whole)
+      const both = {
+        combinationVersion: 'v3',
+        participants: WITH,
+        manifestDigest: whole.digest(WITH),
+      }
+      expect((await first.storage.registerCombination(registration(whole, both))).kind).toBe(
+        'registered',
+      )
+      await first.control.close({ initiator: 'disposal' })
+      const db = new DatabaseSync(domainFile())
+      db.exec('insert into t_journal(id) values (7)')
+      db.close()
+      return { whole, both }
+    }
+
+    it('is left alone while none of its materials is in the catalog, and goes on when they are back', async () => {
+      const { whole, both } = await withJournal()
+      const without = await buildMaterials(workspace)
+      const second = await provide(without)
+      await second.storage.registerCombination(registration(without))
+      expect((await second.storage.commit(commitRequest(without))).kind).toBe('committed')
+      await second.control.close({ initiator: 'disposal' })
+      expect([journal(), markers()]).toEqual([[{ id: 7 }], [{ id: '0001-base' }]])
+
+      const third = await provide(whole)
+      const again = await third.storage.commit(
+        commitRequest(whole, {
+          ...both,
+          identity: identity({ operationKey: 'key-back' }),
+          commands: [command('ledger', { note: 'back' }), command('auditor'), command('journal')],
+        }),
+      )
+      expect(again.kind).toBe('committed')
+      await third.control.close({ initiator: 'disposal' })
+      expect([journal(), markers()]).toEqual([[{ id: 7 }], [{ id: '0001-base' }]])
+    })
+
+    it('that comes back with another module under the same marker quarantines the domain', async () => {
+      await withJournal()
+      const other = await buildMaterials(workspace, { suffix: '-o', journal: 'throw' })
+      const second = await provide(other)
+      expect(kindOf(await second.storage.commit(commitRequest(other)))).toBe(
+        'rejected_before_accept/domain_unavailable',
+      )
+    })
+
+    it.each(['participants', 'migrations'] as const)(
+      'is installed when only its %s are left: a marker missing from the catalog quarantines the domain',
+      async left => {
+        const { whole } = await withJournal()
+        const plain = await buildMaterials(workspace)
+        const kept = {
+          participants: whole.catalog.participants.filter(each => each.participant === 'journal'),
+          migrations: whole.catalog.migrations
+            .filter(each => each.owner === 'journal')
+            .map(each => ({ ...each, id: '0000-earlier' })),
+        }[left]
+        const catalog = { ...plain.catalog, [left]: [...plain.catalog[left], ...kept] }
+        const db = new DatabaseSync(domainFile(), { readOnly: true })
+        expect(markerFault(db, catalog)).toBe('migration_marker_not_in_catalog')
+        expect(markerFault(db, plain.catalog)).toBeNull()
+        db.close()
+      },
     )
   })
 

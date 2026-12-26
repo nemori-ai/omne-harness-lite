@@ -28,6 +28,7 @@
 - `MessagePart` · `parts.d.ts`
 - `MessageRejection` · `message.d.ts`
 - `MessageRoleMap` · `message.d.ts`
+- `ON_SCREEN_LAYER` · `projection.d.ts`
 - `PairingWitness` · `compaction.d.ts`
 - `REPLAY_PREFIX_MAX_LENGTH` · `reasoning.d.ts`
 - `REPLAY_TAG_MAX_LENGTH` · `reasoning.d.ts`
@@ -142,7 +143,7 @@ export { judgePart } from './parts.ts';
 export { REPLAY_TAG_MAX_LENGTH, REPLAY_PREFIX_MAX_LENGTH, isReplayTag } from './reasoning.ts';
 export type { ReasoningReplay, ReasoningStatePart } from './reasoning.ts';
 export type { CallPart, IncompleteToolCallPart, MessageContentBlock, MessagePart, ToolCallPart, ToolPart, ToolResultOutcome, ToolResultPart, UnparsedToolCallPart, } from './parts.ts';
-export { originHeader, projectMessage } from './projection.ts';
+export { ON_SCREEN_LAYER, originHeader, projectMessage } from './projection.ts';
 ```
 
 ## 声明文件 `message.d.ts`
@@ -304,6 +305,7 @@ export {};
 ```ts
 import type { BlockId, TextOrigin } from '@omne-harness/content-block';
 import { type Message } from './message.ts';
+export declare const ON_SCREEN_LAYER = "on-screen";
 export declare function originHeader(origin: TextOrigin): string;
 export declare function projectMessage(message: Message, side: 'toHuman' | 'toModel'): {
     message: Message;

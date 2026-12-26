@@ -185,7 +185,7 @@ describe('the table with the tightening', () => {
       ...MAINTENANCE_GRANTS[TENANT_DOMAIN_SCANNER_COMPONENT],
       expiresAt: END,
     })
-    expect(table[TENANT_DOMAIN_SCANNER_COMPONENT].revoked).toBe(false)
+    expect(table[TENANT_DOMAIN_SCANNER_COMPONENT]?.revoked).toBe(false)
   })
 
   it('throws for a record id outside the table when called without the schema', () => {

@@ -19,8 +19,17 @@ const MOST_EDITS = 1_000
 /** What finding them took, for who has many texts to compare: the square of how many there were. */
 export type LineChangeSteps = { steps: number }
 
-/** Each with its end, so that a last line without one is another line. */
-export const linesOf = (text: string): string[] => text.match(/[^\n]*\n|[^\n]+$/gu) ?? []
+/** Each with its end, so that a last line without one is another line. An expression that matches a line runs out of stack on a long one. */
+export function linesOf(text: string): string[] {
+  const lines: string[] = []
+  for (let from = 0; from < text.length;) {
+    const at = text.indexOf('\n', from)
+    const to = at === -1 ? text.length : at + 1
+    lines.push(text.slice(from, to))
+    from = to
+  }
+  return lines
+}
 
 function leastChange(before: string[], after: string[], spent: LineChangeSteps) {
   if (Math.abs(before.length - after.length) > MOST_EDITS) return undefined

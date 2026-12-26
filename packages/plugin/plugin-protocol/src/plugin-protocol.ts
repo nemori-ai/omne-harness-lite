@@ -186,6 +186,27 @@ const operatorRow = object({
 const ofRow = { ...ofTenant, name: { rule: text }, row: { rule: text } }
 const rowRefused = ruleCodec(object({ reason: { rule: text }, detail: { rule: text } }))
 
+const stocked = object({
+  name: { rule: text },
+  summary: { rule: text },
+  version: { rule: text },
+  standing: { rule: literal('absent', 'held', 'disabled', 'other') },
+  places: {
+    rule: array(
+      object({
+        side: { rule: literal('client', 'server') },
+        point: { rule: text },
+        key: { rule: anyText },
+        id: { rule: text, optional: true },
+        title: { rule: text, optional: true },
+        code: { rule: { kind: 'boolean' } },
+      }),
+    ),
+  },
+  needs: { rule: array(text) },
+  hosts: { rule: array(text) },
+})
+
 const empty = ruleCodec(object({}))
 const read = { identity: 'login', effect: 'read', limit: 'small', countsAsAccess: true } as const
 
@@ -299,6 +320,50 @@ export const pluginProtocol = defineProtocol({
         unsupported: empty,
       },
     },
+    'list-stock': {
+      ...read,
+      since: 13,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          point: { rule: text, optional: true },
+          key: { rule: anyText, optional: true },
+        }),
+      ),
+      outcomes: { succeeded: ruleCodec(object({ plugins: { rule: array(stocked) } })) },
+    },
+    'install-stock': {
+      ...read,
+      effect: 'commit',
+      since: 13,
+      body: ruleCodec(
+        object({
+          ...ofTenant,
+          operation: { rule: text },
+          name: { rule: text },
+          version: { rule: text },
+          replace: { rule: { kind: 'boolean' }, optional: true },
+        }),
+      ),
+      outcomes: {
+        succeeded: ruleCodec(
+          object({
+            version: { rule: text },
+            changed: { rule: { kind: 'boolean' } },
+            now: { rule: literal('enabled', 'disabled', 'removed', 'replaced', 'unread') },
+          }),
+        ),
+        'not-found': empty,
+        conflict: ruleCodec(
+          object({
+            reason: { rule: literal('held-other', 'stock-other', 'operation', 'changed') },
+            held: { rule: oneOf(text, nothing) },
+            stocked: { rule: oneOf(text, nothing) },
+          }),
+        ),
+        'not-committed': rowRefused,
+      },
+    },
   },
   observations: {
     'observe-wanted': {
@@ -319,3 +384,4 @@ export type PluginFailureLine = RuleValue<typeof failure>
 export type HandedEntry = RuleValue<typeof handedEntry>
 export type PluginSpot = RuleValue<typeof spot>
 export type OperatorRowView = RuleValue<typeof operatorRow>
+export type StockedPluginView = RuleValue<typeof stocked>

@@ -30,7 +30,8 @@ export interface WorkspaceContents {
   look(at: ContentsAt): Promise<ContentsAnswer<FileLooked>>
   /** What is there, and no more: nothing is opened. */
   stat(at: ContentsAt): Promise<ContentsAnswer<FileThing>>
-  read(at: ContentsAt, range: FileRange): Promise<ContentsAnswer<FilePart>>
+  /** Reading stops once `signal` is aborted, and then answers unavailable. */
+  read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
   find(
     at: ContentsAt,
     asked: FilesFindAsked & Readonly<{ limit: number }>,
@@ -47,7 +48,12 @@ export interface WorkspaceContents {
 export interface WorkspaceFiles<P> extends WorkspaceFileWrites<P> {
   list(access: Access<P>, at: FileAt, asked?: FilesListAsked): Promise<FilesAnswer<FilesPage>>
   look(access: Access<P>, at: FileAt): Promise<FilesAnswer<FileLooked>>
-  read(access: Access<P>, at: FileAt, range?: Partial<FileRange>): Promise<FilesAnswer<FilePart>>
+  read(
+    access: Access<P>,
+    at: FileAt,
+    range?: Partial<FileRange>,
+    signal?: AbortSignal,
+  ): Promise<FilesAnswer<FilePart>>
   find(access: Access<P>, at: FileAt, asked: FilesFindAsked): Promise<FilesAnswer<FilesFound>>
   /** What another wrote and a write of this group put aside. */
   readOverwritten(

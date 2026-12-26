@@ -42,3 +42,16 @@ export function lastingCopy<T>(value: T): T {
   freezeThrough(copy)
   return copy
 }
+
+/** `of`, worked out once for a value that can never change and kept for as long as the value lives; each time for any other. */
+export function oncePerLasting<T extends string>(of: (value: unknown) => T): (value: unknown) => T {
+  const known = new WeakMap<object, T>()
+  return value => {
+    if (typeof value !== 'object' || value === null) return of(value)
+    const kept = known.get(value)
+    if (kept !== undefined) return kept
+    const made = of(value)
+    if (isLasting(value)) known.set(value, made)
+    return made
+  }
+}

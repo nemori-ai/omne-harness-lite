@@ -80,7 +80,7 @@ afterEach(() => {
 })
 
 describe('serve: the release tree of doubles', () => {
-  it('the release tree of 154 real and 1 s0-double row loads, accepts, stops on request and exits 0', async () => {
+  it('the release tree of 148 real and 1 s0-double row loads, accepts, stops on request and exits 0', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'serve-release-')))
     try {
       const port = await freePort()
@@ -91,7 +91,7 @@ describe('serve: the release tree of doubles', () => {
         shutdownDeadlineMs: 5000,
       })
       expect(run.result.exitCode).toBe(0)
-      expect(ids(run.of('tree'))).toEqual([...rowIds, 'official-agents'])
+      expect(ids(run.of('tree'))).toEqual([...rowIds, 'official-agents', 'goal'])
       const implementations = new Map(run.of('tree').map(r => [r['id'], r['implementation']]))
       expect(
         [...implementations]
@@ -116,7 +116,6 @@ describe('serve: the release tree of doubles', () => {
         'notification:real',
         'calendar-notification:real',
         'schedule-notification:real',
-        'goal-notification:real',
         'dispatch-notification:real',
         'canvas-notification:real',
         'mcp-notification:real',
@@ -201,17 +200,12 @@ describe('serve: the release tree of doubles', () => {
         'dispatch:real',
         'dispatch-session:real',
         'dispatch-tool:real',
-        'goal:real',
-        'goal-session:real',
         'schedule-session:real',
         'notification-session:real',
-        'goal-command:real',
         'model-tools:real',
         'model-tools-session:real',
-        'goal-decisions:real',
         'system-extensions:real',
         'session-others-changed:real',
-        'goal-check:real',
         'canvas:real',
         'session-canvas:real',
         'media-canvas:real',
@@ -225,7 +219,6 @@ describe('serve: the release tree of doubles', () => {
         'session-access:real',
         'assets-access:real',
         'human-intervention-access:real',
-        'goal-access:real',
         'session-diagnostics-access:real',
         'slash-command-access:real',
         'mcp-access:real',
@@ -252,6 +245,7 @@ describe('serve: the release tree of doubles', () => {
         'plugin-storage:real',
         'page-bundle-access:real',
         'official-agents:real',
+        'goal:real',
       ])
       expect(run.of('row-state').every(r => r['state'] === 'ACTIVE')).toBe(true)
       expect(run.startup).toMatchObject({
@@ -259,9 +253,9 @@ describe('serve: the release tree of doubles', () => {
         scope: 'serving',
         accepting: true,
         outcome: 'ready',
-        enabledRows: 155,
+        enabledRows: 149,
         barrierCalls: 1,
-        implementations: { real: 154, 'contract-double': 0, 's0-double': 1 },
+        implementations: { real: 148, 'contract-double': 0, 's0-double': 1 },
       })
       expect(run.of('shutdown-result')[0]).toMatchObject({ overall: 'settled' })
       expect(run.stderr).toEqual(['serve: stop requested: test: startup seen'])
@@ -328,8 +322,8 @@ describe('serve: the release tree of doubles', () => {
       expect([first, then, stops.indexOf(first) < stops.indexOf(then)]).toEqual([first, then, true])
     // The three places where the order of the phases ran against the dependencies.
     before('dispatch-session', 'session-provider')
-    before('goal-session', 'session-provider')
-    before('goal-decisions', 'model-host')
+    before('goal', 'session-provider')
+    before('goal', 'model-host')
     expect(stops[0]).toBe('server-entry')
     expect(stops.at(-1)).toBe('storage')
     // The live tree has edges no manifest declares: the injections of child fibers. They are told once.

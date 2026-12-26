@@ -62,6 +62,23 @@ export const assetsCategoryPage: Point<AssetsPageSubject> = definePoint({
   subject: pageSubject,
 })
 
+export const ASSETS_PERSONAL_SETTINGS = 'assets.personal-settings'
+
+const NO_SUBJECT = 'settings'
+
+/** The page has nothing to say of itself: an item reads what the person set where it is kept. */
+export type PersonalSettingsSubject = Readonly<Record<string, never>>
+
+export const assetsPersonalSettings: Point<PersonalSettingsSubject> = definePoint({
+  name: ASSETS_PERSONAL_SETTINGS,
+  title: '设置页里只管自己的几项',
+  summary:
+    'What a person sets for themselves alone, kept on their account and not in the settings of the tenant; one under another at the head of the settings page.',
+  trial:
+    'Publish it, then open the settings (Mod+,): your item stands at the head of that page, under 只管你自己.',
+  subject: { encode: () => NO_SUBJECT, decode: text => (text === NO_SUBJECT ? {} : undefined) },
+})
+
 export const ASSETS_CREATE_FORM = 'assets.create-form'
 
 export const assetsCreateForm: KeyedPoint<CategorySubject> = defineKeyedPoint({

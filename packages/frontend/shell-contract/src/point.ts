@@ -59,6 +59,7 @@ export type PointDeclaration<S> = Readonly<{
   title: string
   summary?: string
   key?: string
+  trial?: string
 }>
 
 const declared = (contract: Contract): Declared => ({

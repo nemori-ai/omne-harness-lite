@@ -105,9 +105,13 @@ export const loadAuthor = (
   })
 
 type Final = Extract<ToolExecutionFact, { kind: 'final' }>
-export async function bindingFixture(
-  consume?: ToolStartAuthority<string>['consume'],
-): Promise<ToolExecutorBindingFixture<string, unknown> & Readonly<{ pins(): string }>> {
+export async function bindingFixture(consume?: ToolStartAuthority<string>['consume']): Promise<
+  ToolExecutorBindingFixture<string, unknown> &
+    Readonly<{
+      pins(): string
+      bindings: ReturnType<typeof createLocalToolBindings<string, unknown, ContentBlock>>
+    }>
+> {
   let launches = 0
   const actors = new Map<string, LocalAuthorExecution>()
   const completes = new Map<AbortSignal, (value: Final) => void>()
@@ -195,6 +199,7 @@ export async function bindingFixture(
   return {
     binding,
     pins: () => unbox(registry.pins(loaded.key)),
+    bindings,
     access: authorAccess,
     otherAccess: accessOf(tenantB),
     environment: {},

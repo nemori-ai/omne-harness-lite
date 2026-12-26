@@ -134,6 +134,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           'media.stores': 'one-per-process',
           'plugin.guest-forms': 'grants-itself',
           'plugin.ports': 'grants-itself',
+          'schedule.aims': 'grants-itself',
           'schedule.carriers': 'grants-itself',
           'schedule.executors': 'grants-itself',
           'tool.bindings': 'grants-itself',
@@ -143,6 +144,7 @@ describe('every point of the server tree of the release (PL-I27, PL-I29)', () =>
           'workspace.types': 'grants-itself',
           'model.providers': 'the category model-provider is not created through the general entry',
           'plugin.plugins': 'a plugin does not hold a plugin',
+          'plugin.stock': 'grants-itself',
           'plugin.skins': 'a plugin does not hold a skin',
         })
 

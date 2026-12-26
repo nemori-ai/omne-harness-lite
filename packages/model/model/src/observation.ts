@@ -46,10 +46,7 @@ export function createObservation<P>(input: {
           let ending: End | null = null
           let done = false
           let wake = () => {}
-          let closed!: () => void
-          const closure = new Promise<null>(resolve => {
-            closed = () => resolve(null)
-          })
+          let closed = () => {}
           const watcher: Watcher = {
             lag: 0,
             wake: () => wake(),
@@ -114,6 +111,9 @@ export function createObservation<P>(input: {
           async function next(): Promise<IteratorResult<Observation>> {
             if (done) return { done: true, value: undefined }
             while (!ending) {
+              const closure = new Promise<null>(resolve => {
+                closed = () => resolve(null)
+              })
               const route = await Promise.race([
                 input.directory.connect({
                   principal: access.principal,

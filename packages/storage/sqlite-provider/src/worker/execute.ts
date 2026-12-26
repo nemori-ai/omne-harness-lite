@@ -233,9 +233,9 @@ function judgeReply(
 function cloneJson<T extends JsonValue>(value: T): T {
   if (value === null || typeof value !== 'object') return value
   if (Array.isArray(value)) return value.map(item => cloneJson(item as JsonValue)) as unknown as T
-  const out: Record<string, JsonValue> = {}
-  const record = value as { readonly [key: string]: JsonValue }
-  for (const key of Object.keys(record)) out[key] = cloneJson(record[key]!)
+  // Spread first: every key is then the copy's own, so writing `__proto__` does not reach the prototype.
+  const out: Record<string, JsonValue> = { ...(value as { readonly [key: string]: JsonValue }) }
+  for (const key of Object.keys(out)) out[key] = cloneJson(out[key]!)
   return out as T
 }
 
