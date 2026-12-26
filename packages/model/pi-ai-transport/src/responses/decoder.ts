@@ -34,7 +34,7 @@ import {
 } from '../reply-budget.ts'
 import type { ToolNames } from '../chat-completions/tool-names.ts'
 import { skippedEvent } from '../skipped-events.ts'
-import { said } from '../termination.ts'
+import { codeFault } from '../upstream-codes.ts'
 import {
   readEvent,
   type DoneItem,
@@ -162,7 +162,8 @@ function accept(
   if ('failure' in read) return protocol(read.failure)
   const event = read.ok
   if (event.type === 'skipped') return { phase, facts: skippedEvent(skipped, event.name) }
-  if (event.type === 'failed') return inBandError(event.code, event.errorType, event.words)
+  if (event.type === 'failed')
+    return { fault: codeFault([event.errorType, event.code], event.words) }
   if (phase.kind === 'draining')
     return event.type === 'completed' || event.type === 'incomplete'
       ? {
@@ -671,22 +672,6 @@ function costOf(usage: Usage, accounting: RouteAccounting): CallAccountReport['c
   const lexeme = plainDecimal(usage.cost)
   if (lexeme !== null) return [{ state: 'known', lexeme, unit: costUnit, source: 'billable' }]
   return [{ state: 'unknown', unit: costUnit, source: 'billable' }]
-}
-
-function inBandError(code: string | null, errorType: string | null, words: string | null): Refusal {
-  const cause =
-    errorType === 'authentication'
-      ? 'credential'
-      : code === 'server_error' || code === 'rate_limit_exceeded'
-        ? 'upstream-unavailable'
-        : code === 'invalid_prompt' ||
-            code === 'permission_denied' ||
-            code === 'image_content_policy_violation'
-          ? 'input-rejected'
-          : 'unclassified'
-  const fault = said({ cause, diagnostic: 'in-band-error', upstreamStatus: null }, words)
-  const throttled = cause === 'upstream-unavailable' && code === 'rate_limit_exceeded'
-  return { fault: throttled ? { ...fault, throttled: true } : fault }
 }
 
 function blockId(index: string): BlockId {

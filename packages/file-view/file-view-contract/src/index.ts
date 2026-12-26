@@ -1,4 +1,11 @@
-export { bytesOf, contentOf, digestOf, type FileContent } from './content.ts'
+export {
+  bytesAreText,
+  bytesOf,
+  contentOf,
+  digestOf,
+  SNIFFED_BYTES,
+  type FileContent,
+} from './content.ts'
 export type { DraftEvent, DraftStep, DraftTodo, LookAnswer } from './draft-events.ts'
 export type {
   CleanFile,
@@ -41,3 +48,19 @@ export {
 export { reopened, storedDraft, type StoredDraft } from './stored-draft.ts'
 export { wayToKeep, type WayToKeep } from './way-to-keep.ts'
 export { textEdits, type TextEdit, type TextPosition } from './text-edits.ts'
+export { hasEnding, pickKeysOf, VIEW_KEY, viewKeysOf, type NamedFile } from './view-keys.ts'
+export {
+  AS_TEXT,
+  candidatesOf,
+  chooseView,
+  goOn,
+  pickFor,
+  readPicks,
+  sameView,
+  writtenPicks,
+  type Choosing,
+  type Going,
+  type OfferedView,
+  type PickedViews,
+  type ViewName,
+} from './choosing.ts'

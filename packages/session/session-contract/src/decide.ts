@@ -5,6 +5,7 @@ import { decideModelProjection } from './model-projection.ts'
 import { acceptedOrdinary } from './accepted-ordinary.ts'
 import { validSelectionEffort } from './control-values.ts'
 import { originalContent } from './before-intake.ts'
+import type { Mention } from './mentions.ts'
 import { decidePermissionAssignment } from './permission-state.ts'
 import { incompleteAuthorization } from './authorizations.ts'
 import {
@@ -60,11 +61,11 @@ import {
   type EncodedEntry,
   type OperationRecord,
 } from './judgments.ts'
-import type { SessionHistoryReads } from './history-values.ts'
 import { decideCompactionCommit } from './compaction-commit.ts'
 import { decideManagement, decideControl } from './decide-management.ts'
 import { closeControlFailure, decideNamedControl } from './decide-control.ts'
 import { decideResults } from './decide-results.ts'
+import { decideOthersChanged } from './others-changes.ts'
 import { decideProducerFact } from './decide-receive.ts'
 import { admitInput, intakeAccessVerdictOf, readsWithTerms } from './decide-intake.ts'
 import {
@@ -420,12 +421,14 @@ function boundedBasis(operation: SessionOperationId, bounded: BoundedClose): Bou
 function decideReceive(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'receive' }>,
-  history: SessionHistoryReads | undefined,
+  { history, intake }: DecideReads,
 ): Decision {
   const { fact } = command.input
   switch (fact.kind) {
     case 'input-handover':
       return decideHandover(snapshot, fact)
+    case 'others-changed':
+      return decideOthersChanged(snapshot, fact, intake)
     default:
       return decideProducerFact(snapshot, command, undefined, history)
   }
@@ -748,9 +751,15 @@ function asBrought(input: Record<string, unknown>): Record<string, unknown> {
   const out = { ...input }
   for (const key of ['value', 'urgent']) {
     const routed = out[key] as Partial<Extract<RoutedInput, { kind: 'ordinary' }>> | undefined
-    if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks))
-      out[key] = { ...routed, message: originalContent(routed.message) }
+    if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks)) {
+      const { mentions: _mentions, ...brought } = routed
+      out[key] = { ...brought, message: originalContent(routed.message) }
+    }
   }
+  // What the interface sent along may be left out of the same words sent again: it is not what the person sent.
+  const { mentions } = out as { mentions?: readonly Mention[] }
+  if (mentions !== undefined) out['mentions'] = mentions.filter(({ by }) => by === 'person')
+  if ((out['mentions'] as readonly unknown[] | undefined)?.length === 0) delete out['mentions']
   const { declaration } = out as { declaration?: DeclarationChange }
   if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)
   return out
@@ -906,7 +915,7 @@ function decideCommand(
     case 'recordMessage':
       return decideRecordMessage(previous, command, reads)
     case 'receive':
-      return decideReceive(previous, command, reads.history)
+      return decideReceive(previous, command, reads)
     case 'finishRun':
       return decideFinishRun(previous, command)
     case 'change':

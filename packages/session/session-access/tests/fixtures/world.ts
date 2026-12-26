@@ -20,7 +20,13 @@ import type {
   SessionObservationEnd,
   SessionObservationFrame,
 } from '@omne-harness/session-observation'
-import type { SessionAccess } from '@omne-harness/session-contract'
+import type {
+  MentionPlace,
+  MentionsAsked,
+  MentionSearch,
+  SessionAccess,
+  WorkSnapshot,
+} from '@omne-harness/session-contract'
 import { createSessionContribution } from '../../src/contribution.ts'
 import type {
   DefinitionResolver,
@@ -46,6 +52,7 @@ import type {
   ResourceSelections,
   LoopSelectionReading,
   LoopSelections,
+  OpenedWork,
   LoopTargetCheck,
   LoopTargets,
 } from '../../src/ports.ts'
@@ -157,6 +164,8 @@ type Port =
   | 'resourceSelections'
   | 'loopTargets'
   | 'loopSelections'
+  | 'openedWork'
+  | 'mentions'
 
 type SearchCall = Parameters<HistorySearch<Principal>['search']>[0]
 type SearchScript = Awaited<ReturnType<HistorySearch<Principal>['search']>> | 'throw'
@@ -214,6 +223,11 @@ export const TARGET_BASIS = {
   revision: '1',
   digest: 'a'.repeat(64),
 }
+
+type MentionAnswers = Readonly<{
+  find: Awaited<ReturnType<MentionSearch<Principal>['find']>> | 'throw'
+  locate: Awaited<ReturnType<MentionSearch<Principal>['locate']>> | 'throw'
+}>
 
 export type SelectionScript = ResourceSelectionReading | 'throw'
 export type LoopCheckAnswer = LoopTargetCheck | 'throw'
@@ -284,6 +298,14 @@ export type World = Readonly<{
   }>
   script(script: ObservationScript): void
   opens(): readonly SessionAccess<Principal>[]
+  openedWorks: readonly SessionAccess<Principal>[]
+  /** What was looked for, and by which session. */
+  mentionCalls: readonly Readonly<{
+    access: SessionAccess<Principal>
+    asked: MentionsAsked | MentionPlace
+  }>[]
+  holdMentions(answers: Partial<MentionAnswers>): void
+  holdWork(answer: Awaited<ReturnType<OpenedWork>>): void
   closed(): boolean
   contribution: ReturnType<typeof createSessionContribution>
 }>
@@ -480,6 +502,32 @@ export function createWorld(
     revision: '1',
     definition: SESSION_DEFINITION,
   }
+  const mentionCalls: { access: SessionAccess<Principal>; asked: MentionsAsked | MentionPlace }[] =
+    []
+  let mentionAnswers: MentionAnswers = {
+    find: { kind: 'found', sources: [] },
+    locate: { kind: 'located', found: null },
+  }
+  const mentions: MentionSearch<Principal> = {
+    async find(access, asked) {
+      mentionCalls.push({ access, asked })
+      if (mentionAnswers.find === 'throw') throw new Error('no answer')
+      return mentionAnswers.find
+    },
+    async locate(access, asked) {
+      mentionCalls.push({ access, asked })
+      if (mentionAnswers.locate === 'throw') throw new Error('no answer')
+      return mentionAnswers.locate
+    },
+  }
+  const openedWorks: SessionAccess<Principal>[] = []
+  let work: Awaited<ReturnType<OpenedWork>> = {
+    ok: { run: { kind: 'idle' } } as unknown as WorkSnapshot,
+  }
+  const openedWork: OpenedWork = async access => {
+    openedWorks.push(access)
+    return work
+  }
   const loopSelections: LoopSelections = {
     async read(access) {
       loopReadCalls.push(access)
@@ -580,6 +628,8 @@ export function createWorld(
         removed.has('resourceSelections') ? undefined : resourceSelections,
       loopTargets: () => (removed.has('loopTargets') ? undefined : loopTargets),
       loopSelections: () => (removed.has('loopSelections') ? undefined : loopSelections),
+      openedWork: () => (removed.has('openedWork') ? undefined : openedWork),
+      mentions: () => (removed.has('mentions') ? undefined : mentions),
       keptValues: () => undefined,
       permissionModes: () => (removed.has('permissionModes') ? undefined : permissionModes),
       listChanges: () => (removed.has('listChanges') ? undefined : listChanges),
@@ -594,6 +644,14 @@ export function createWorld(
   let assembled = assemble(journal ?? store.open())
 
   return {
+    openedWorks,
+    mentionCalls,
+    holdMentions: next => {
+      mentionAnswers = { ...mentionAnswers, ...next }
+    },
+    holdWork: (next: typeof work) => {
+      work = next
+    },
     listChanged: (tenant: string) => listeners.get(tenant)?.changed(),
     observedLists: () => [...listeners.keys()],
     session,

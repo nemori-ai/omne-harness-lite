@@ -66,9 +66,10 @@ it(
       async tree => {
         const service = tree.scope.get(agentCompactionKey)
         if (service === undefined) throw new Error('release compaction service is missing')
-        const outcomes: CompactionOutcome[] = []
+        // By task: one that ended may be looked at again before it is handed off.
+        const outcomes = new Map<string, CompactionOutcome>()
         const record = (state: CompactionTaskState) => {
-          if (state.phase === 'terminal') outcomes.push(state.outcome)
+          if (state.phase === 'terminal') outcomes.set(JSON.stringify(state.ref), state.outcome)
         }
         const admit = service.admit.bind(service)
         Reflect.set(service, 'admit', async (input: Parameters<typeof admit>[0]) => {
@@ -142,7 +143,7 @@ it(
         ).toBe(true)
         // The release default compactor folds the history without a model call; the required body comes back
         // after adoption and still does not fit, so the Run ends cannot-fit before any request is sent.
-        expect(outcomes.map(outcome => outcome.kind)).toEqual(['completed'])
+        expect([...outcomes.values()].map(outcome => outcome.kind)).toEqual(['completed'])
         expect(entries.find(entry => entry.kind === 'run.terminal')?.payload).toMatchObject({
           terminal: { outcome: 'failed' },
           end: { failure: { kind: 'cannot-fit', reason: 'after-compaction' } },

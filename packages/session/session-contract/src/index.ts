@@ -136,6 +136,7 @@ export {
   deriveDriveOperation,
   deriveIngressOperation,
   deriveSessionOperation,
+  commandControlOf,
   ingressOperations,
   withdrawalOf,
   type DriveOperationElements,
@@ -617,14 +618,60 @@ export {
 export { originalModelRows } from './model-originals.ts'
 
 export {
+  MENTION_LIMITS,
+  type CheckMention,
+  type HeldMention,
+  type Mention,
+  type MentionCheck,
+  type MentionChecks,
+  mentionProblem,
+  type MentionRefusal,
+  type MentionSpan,
+  type MentionText,
+  quotedName,
+  settleMentions,
+  type SettledMentions,
+} from './mentions.ts'
+export type {
+  AtHand,
+  MentionName,
+  MentionPlace,
+  MentionsAsked,
+  MentionSearch,
+  MentionThing,
+  SourceAnswer,
+  ThingsFound,
+  UnattachedThing,
+  WorkspaceNamed,
+} from './mention-search.ts'
+
+export {
   checkedResolver,
   createUtteranceResolverRegistry,
   type OperationAsked,
   type OperationRequest,
+  type PointedAt,
   type Resolution,
   type SenderView,
   type Utterance,
   type UtteranceResolver,
   type UtteranceResolverRegistry,
 } from './utterance-resolver.ts'
-export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts'
+export {
+  heardPlaceOf,
+  OTHERS_CHANGED_EVIDENCE_OWNER,
+  type ChangedBy,
+  type HeardChange,
+  type HeardFile,
+  type HeardPlace,
+  type OthersChanges,
+} from './others-changes.ts'
+export { othersChangedInput } from './others-changed-input.ts'
+export { lastKnownOf, type ToldMark } from './told-files.ts'
+export {
+  touchedSince,
+  type FileMark,
+  type FileTouch,
+  type SessionFileTouches,
+  type TouchedFile,
+} from './touched-files.ts'

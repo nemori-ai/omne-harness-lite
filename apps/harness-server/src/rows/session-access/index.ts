@@ -2,7 +2,6 @@ import { isAbsolute } from 'node:path'
 import type { Context, Plugin } from '@deepseek-ai/cordis'
 import type { Principal } from '@omne-harness/access-cordis-contract'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
-import type { ActingForTenantPrincipal } from '@omne-harness/identity'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import {
@@ -13,7 +12,6 @@ import {
   openRequestJournal,
   type DefinitionResolver,
   type ListFilters,
-  type PrincipalFacts,
   type RequestJournal,
   type SessionListEntry,
   type SessionListing,
@@ -48,6 +46,7 @@ import {
   type BeforeOutbound,
 } from '../../outbound-gate.ts'
 import { defineRow } from '../../row.ts'
+import { principalFacts } from './principal-facts.ts'
 import { sessionCommandsPlugin } from './commands.ts'
 import { accessIdentityOfCall, memberActingOfCall } from '../server-entry/identity.ts'
 import { runFailureCauses } from './causes.ts'
@@ -57,6 +56,7 @@ import { drbTargets } from '../drb-session/targets.ts'
 import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
+import { openedWork } from './opened-work.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 
@@ -82,8 +82,6 @@ export const sessionAccessConfig = z
     path: ['defaultListLimit'],
   })
 
-const LOGIN_WORK_OWNER = 'identity-login'
-
 function targetTenantPrincipals(ctx: Context): TargetTenantPrincipals {
   const identity = accessIdentityOfCall(ctx)
   const actForMember = memberActingOfCall(ctx, identity)
@@ -97,16 +95,6 @@ function targetTenantPrincipals(ctx: Context): TargetTenantPrincipals {
       return issued.outcome === 'issued' ? { ok: issued.principal } : { refused: issued.outcome }
     },
   }
-}
-
-export const principalFacts: PrincipalFacts = {
-  describe(principal: Principal) {
-    const acting = principal as unknown as Partial<ActingForTenantPrincipal>
-    if (acting.kind !== 'acting-for-tenant' || acting.work?.owner !== LOGIN_WORK_OWNER)
-      return undefined
-    if (acting.tenant === undefined) return undefined
-    return { tenant: acting.tenant, account: acting.tenant.account.text, login: acting.work.work }
-  },
 }
 
 function instantOf(text: string | null): SessionListEntry['createdAt'] | undefined {
@@ -275,6 +263,7 @@ export function sessionAccessRowWith(
     resourceSelections,
     loopTargets,
     loopSelections,
+    openedWork,
     keptValues,
     permissionModes: sessionPermissionModes,
     listChanges: ctx => ctx.get(sessionListChangesKey),

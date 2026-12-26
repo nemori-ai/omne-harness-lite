@@ -1,6 +1,5 @@
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
-  EMPTY_AUTHORIZATIONS,
   commandDigest,
   sessionIntakeLimits,
   judgeSessionIntake,
@@ -18,7 +17,6 @@ import {
   type SessionCommand,
   type SessionFaces,
   type SessionFailure,
-  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
@@ -146,40 +144,6 @@ async function ask(
     return await check.check(request)
   } catch {
     return { kind: 'unavailable', diagnostic: 'the access check failed' }
-  }
-}
-
-function snapshotOf(
-  tenant: TenantId,
-  session: CursorState['session'],
-  record: SessionRecord,
-): WorkSnapshot {
-  const { creation } = record
-  return {
-    session,
-    tenant,
-    revision: record.revision,
-    interpreter: INTERPRETER,
-    source: evidenceOf('state', session, record.revision),
-    lifecycle: 'dormant',
-    frozen: null,
-    residents: [],
-    definition: { name: creation.definition.name, adopted: creation.definition.candidate },
-    execution: creation.execution,
-    declarations: evidenceOf('declarations', session),
-    permissions: { revision: '0', assignments: [] },
-    authorizations: EMPTY_AUTHORIZATIONS,
-    revisions: { workspace: '0', declarations: record.revision },
-    run: { kind: 'none' },
-    pending: [...record.inputs],
-    handed: [],
-    waiting: [],
-    consumptions: [],
-    controls: [],
-    unresolved: [],
-    creation,
-    tasks: [],
-    idle: null,
   }
 }
 
@@ -491,17 +455,14 @@ export function createSessionProviderFaces(
           if (prior === undefined) return invalid('session', 'the session already exists')
           if (prior.kind !== 'create' || prior.digest !== commandDigest(command))
             return fail({ kind: 'conflict', operation: input.operation })
-          return succeed({
-            receipt: recalled(prior.receipt),
-            state: snapshotOf(input.tenant, input.session, existing),
-          })
+          return succeed({ receipt: recalled(prior.receipt) })
         }
         const initial = input.creation.initial
         if (initial !== null) {
           const limited = judgeSessionIntake(0, initial, intakeLimits)
           if (limited !== null) return fail(limited)
         }
-        const record = new SessionRecord(input.creation)
+        const record = new SessionRecord()
         const drafts: EntryDraft[] = [
           {
             kind: 'session.created',
@@ -519,7 +480,7 @@ export function createSessionProviderFaces(
           receipt,
         })
         store.register(key, input.session, record)
-        return succeed({ receipt, state: snapshotOf(input.tenant, input.session, record) })
+        return succeed({ receipt })
       })
     },
     ...UNIMPLEMENTED_MANAGEMENT,

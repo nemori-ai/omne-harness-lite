@@ -41,4 +41,10 @@ export type {
   UnparsedToolCallPart,
 } from './parts.ts'
 
-export { originHeader, projectMessage } from './projection.ts'
+export {
+  behindHeader,
+  MENTIONS_LAYER,
+  ON_SCREEN_LAYER,
+  originHeader,
+  projectMessage,
+} from './projection.ts'

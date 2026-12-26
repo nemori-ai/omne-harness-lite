@@ -22,11 +22,12 @@ const run = (events: readonly HoldEvent[], from: HoldState = HOLD_START) => {
   return { state, effects, last: effects.at(-1) }
 }
 const ready: readonly HoldEvent[] = [{ kind: 'read', rows: {}, now: 0 }, { kind: 'orphan-gone' }]
-const open = (scope: string, window: string, now = 0): HoldEvent => ({
+const open = (scope: string, window: string, now = 0, pastTheLimit = false): HoldEvent => ({
   kind: 'open',
   window,
   scope,
   now,
+  pastTheLimit,
 })
 const has = (scope: string, window: string): readonly HoldEvent[] => [
   open(scope, window),
@@ -120,10 +121,10 @@ describe('which scope has which window', () => {
       ...has('a', 'w'),
       { kind: 'begun', window: 'v' },
     ])
-    const idle = run([{ kind: 'idle', before: 5 }], state)
+    const idle = run([{ kind: 'idle', before: 5, but: [] }], state)
     expect(mayAct(idle.state, 'v', 'a')).toBe('yes')
     expect(mayAct(idle.state, 'w', 'a')).toBe('closed')
-    expect(run([{ kind: 'idle', before: -1 }], state).effects).toEqual([])
+    expect(run([{ kind: 'idle', before: -1, but: [] }], state).effects).toEqual([])
   })
 
   it('has left at once when it had nothing, and with a window only when no key can come any more', () => {
@@ -156,7 +157,13 @@ const scope = fc.constantFrom(...SCOPES)
 const event: fc.Arbitrary<HoldEvent> = fc.oneof(
   {
     weight: 3,
-    arbitrary: fc.record({ kind: fc.constant('open' as const), window, scope, now: fc.nat(9) }),
+    arbitrary: fc.record({
+      kind: fc.constant('open' as const),
+      window,
+      scope,
+      now: fc.nat(9),
+      pastTheLimit: fc.boolean(),
+    }),
   },
   {
     weight: 4,
@@ -175,7 +182,12 @@ const event: fc.Arbitrary<HoldEvent> = fc.oneof(
   },
   fc.record({ kind: fc.constant('let-go' as const), scope, window }),
   fc.record({ kind: fc.constant('leave' as const), scope }),
-  fc.record({ kind: fc.constant('idle' as const), before: fc.nat(9) }),
+  fc.record({
+    kind: fc.constant('idle' as const),
+    before: fc.nat(9),
+    but: fc.subarray(['v', 'w', 'x']),
+  }),
+  fc.record({ kind: fc.constant('unseen' as const), windows: fc.subarray(['v', 'w', 'x']) }),
   { weight: 2, arbitrary: fc.record({ kind: fc.constant('orphan-gone' as const) }) },
   fc.record({ kind: fc.constantFrom('helper-lost' as const, 'stopped' as const) }),
 )

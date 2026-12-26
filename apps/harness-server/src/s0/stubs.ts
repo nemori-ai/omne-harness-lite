@@ -28,12 +28,13 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'sessionAccessCheck',
       'agentActionAdmission',
       'systemActionAuthorization',
+      'sessionFileReading',
     ],
     injects: ['tenantStanding', 'principalVerifier', 'identityClock', 'identityGovernance'],
   },
   'session-input-sources': { provides: ['sessionInputSources'], injects: ['dynamis'] },
   'session-before-intake': {
-    provides: ['sessionBeforeIntake', 'sessionUtteranceResolver'],
+    provides: ['sessionBeforeIntake', 'sessionUtteranceResolver', 'sessionMentionSources'],
     injects: ['dynamis'],
   },
   'session-history-index': {
@@ -134,6 +135,10 @@ const TABLE: Readonly<Record<string, Entry>> = {
     phase: 'composition',
   },
   'system-extensions': { provides: ['harnessSystemExtensions'], injects: ['dynamis'] },
+  'session-others-changed': {
+    provides: ['sessionOthersChanged'],
+    injects: ['harnessSystemExtensions'],
+  },
   canvas: {
     provides: ['canvas', 'canvasChanges', 'canvasPileEvents'],
     injects: ['storage', 'dynamis', 'tenantDomainLookup'],

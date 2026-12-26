@@ -340,9 +340,9 @@ describe('a Tool received entry becomes one entries-channel Session batch', () =
     })
     const work = ok(await s.backend.transactions.readWork(s.access))
     expect(work.touchedFiles).toEqual([
-      { ...place, kind: 'gone', atMs: 3, path: 'b', isDirectory: false },
-      { ...place, kind: 'seen', atMs: 3, path: 'c', version, stamp },
-      { ...place, kind: 'gone', atMs: 4, path: 'a', isDirectory: false },
+      { ...place, kind: 'gone', atMs: 3, sinceMs: 2, path: 'b', isDirectory: false },
+      { ...place, kind: 'seen', atMs: 3, sinceMs: 2, path: 'c', version, stamp },
+      { ...place, kind: 'gone', atMs: 4, sinceMs: 1, path: 'a', isDirectory: false },
     ])
   })
 
@@ -1300,6 +1300,22 @@ describe('a backgrounded call: the placeholder and the outcome', () => {
     expect(s.backend.controls.entriesOf(s.access.tenant, s.access.session)).toHaveLength(
       before + added.length,
     )
+  })
+
+  it('hands over what the tool said the call came to beside the reminder, which does not say it', async () => {
+    const s = await placed('bg-brief')
+    const f = await assembled(s)
+    ok(await f.consume())
+    const said = outcomeMaterial(s.access.tenant, s.result, { brief: '12 条都过' })
+    await receive(s, s.result, 'result', said)
+    ok(await f.consume())
+    const input = backgroundInputId(producerOf(s), 'tres_1')
+    const routed = s.backend.controls
+      .entriesOf(s.access.tenant, s.access.session)
+      .filter(entry => entry.kind === 'intake.routed')
+    expect(JSON.stringify(routed.at(-1)?.payload)).toContain('12 条都过')
+    const stored = ok(await s.backend.transactions.readInput({ ...s.access, input }))
+    expect(JSON.stringify(stored.message)).not.toContain('12 条都过')
   })
 
   // A node of a loop that waits for its own call keeps the outcome: Agent says so of the consumer.

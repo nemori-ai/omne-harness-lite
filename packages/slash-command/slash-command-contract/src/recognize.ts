@@ -113,15 +113,18 @@ function atHead(text: string, lookup: Lookup): Command | Refusal | null {
   }
 }
 
-/** What one input means under one catalogue. The answer is data; nothing is sent here. */
-export function recognize(text: string, lookup: Lookup): Recognition {
+/** What one input means under one catalogue. Nothing within `taken` is a name: it is something else already. The answer is data; nothing is sent here. */
+export function recognize(text: string, lookup: Lookup, taken: readonly Span[] = []): Recognition {
   const mask = codeMask(text)
+  for (const [from, to] of taken) mask.fill(1, from, to)
+  const isTaken = ([start, end]: Span) => taken.some(([from, to]) => start < to && from < end)
   const head = atHead(text, lookup)
-  if (head !== null) return head
+  if (head !== null && !isTaken(head.span)) return head
   const references: Reference[] = []
   const notes: Note[] = []
   const seen = new Set<string>()
   for (const { name, span } of candidates(text, mask, firstInk(text))) {
+    if (isTaken(span)) continue
     const entry = lookup.mid.get(name)
     const other = lookup.head.get(name)
     if (entry === undefined) {

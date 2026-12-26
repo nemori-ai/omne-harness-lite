@@ -6,9 +6,9 @@ const { helper, desktop, refOf } = realDesktop(process.argv[2])
 const opened = await desktop.open('mine', 's', { allowed: APP, window: null })
 if (opened.kind === 'refused') throw new Error(opened.refusal.why)
 const { window } = opened.value.window
-const on = await refOf('s', window, 'text field')
+const on = await refOf('s', window, 'text area')
 const text = 'abcdefghij'.repeat(80)
-const fill = { do: 'fill', on, text, where: 'all', finish: 'leave' } as const
+const fill = { do: 'fill', on, text, where: 'all', finish: 'enter' } as const
 const act = () => desktop.act('mine', 's', { allowed: APP, window, steps: [fill], look: false })
 say({ kind: 'typing' })
 const waiting = [act(), act()]

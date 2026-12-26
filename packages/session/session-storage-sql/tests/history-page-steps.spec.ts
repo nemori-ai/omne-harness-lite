@@ -62,6 +62,21 @@ describe('reading a page of a long history backward, only some kinds', () => {
     expect(measured.vmSteps).toBeLessThanOrEqual(STEPS_A_PAGE)
   })
 
+  it('takes no more steps for kinds the history hardly holds, backward or forward', () => {
+    const db = longSession()
+    db.exec(`UPDATE sl_entry SET kind = 'run.terminal' WHERE position = 7`)
+    const rare = ['run.terminal', 'session.archived']
+    const forward = { bind: BIND, forward: true, edge: 0n, upper: BigInt(ENTRIES), kinds: rare }
+    for (const query of [backward(BigInt(ENTRIES + 1), rare), pageQuery(forward)]) {
+      const measured = measureStatement(db, query.sql, query.params as SQLInputValue[])
+      expect(measured.rows).toBe(1)
+      expect(measured.vmSteps).toBeLessThanOrEqual(1_000)
+    }
+    const walked = twoBounds(BigInt(ENTRIES + 1), rare)
+    const before = measureStatement(db, walked.sql, walked.params as SQLInputValue[])
+    expect(before.vmSteps).toBeGreaterThan(ENTRIES)
+  })
+
   it('took steps over every entry after the page when it had two upper bounds', () => {
     const db = longSession()
     const before = twoBounds(1_000n, KINDS)

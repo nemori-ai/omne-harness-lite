@@ -9,7 +9,7 @@ import {
   type LoopIssueTarget,
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
-import { brokenReplies, owedTruncationReminder } from '../src/engine/reading.ts'
+import { repliesBrokenInARow, owedTruncationReminder } from '../src/engine/reading.ts'
 import { execution } from './journal-support.ts'
 
 const ADOPTED: LoopRecordEntry = {
@@ -43,12 +43,19 @@ const cut = (
   call: number,
   source: LoopCutSource = 'output-budget',
   dropped: readonly LoopDroppedBlock[] = [],
+  kept: Readonly<{ nothingKept?: true }> = {},
 ): LoopRecordEntry[] => [
   ...issued(call),
   {
     kind: 'fed',
     call,
-    answer: { kind: 'truncated', consumption: `c-${call}` as ConsumptionId, source, dropped },
+    answer: {
+      kind: 'truncated',
+      consumption: `c-${call}` as ConsumptionId,
+      source,
+      dropped,
+      ...kept,
+    },
   },
 ]
 const written = (call: number): LoopRecordEntry => ({ kind: 'truncation-reminded', call })
@@ -107,6 +114,7 @@ describe('the truncation reminder a cut reply leaves owed', () => {
     )
     expect(local).toMatch(/^Your previous reply stopped at the size limit for one reply/)
     expect(local).toContain('These tool calls arrived only in part and were not run: Files, Shell.')
+    expect(local).toContain('Do not repeat what was kept. Write long content in several steps')
   })
 
   it('says a broken stream was a break, not a limit, and asks for no shorter writing', () => {
@@ -115,6 +123,20 @@ describe('the truncation reminder a cut reply leaves owed', () => {
     )
     expect(broken).toBe(
       'The connection to the model broke off before your previous reply was complete. The complete parts of it were kept. These tool calls arrived only in part and were not run: Shell. Do not repeat what was kept: go on from there.',
+    )
+  })
+
+  it('says nothing was kept and asks for the reply from its start when none of it reached the history', () => {
+    const lost = { nothingKept: true } as const
+    expect(textOf(owed(...cut(1, 'stream-broken', [{ kind: 'text' }], lost), asked(2)))).toBe(
+      'The connection to the model broke off before your previous reply was complete. Nothing of it was kept. Write the reply again from its start.',
+    )
+    expect(
+      textOf(
+        owed(...cut(1, 'output-budget', [{ kind: 'tool-call', name: 'Files' }], lost), asked(2)),
+      ),
+    ).toBe(
+      'Your previous reply stopped at the output limit of the model before it was complete. Nothing of it was kept. These tool calls arrived only in part and were not run: Files. Write the reply again from its start. Write long content in several steps: write a long file in parts, one call for each part.',
     )
   })
 
@@ -155,7 +177,7 @@ describe('how many replies broke off in a row', () => {
   const row = (...entries: LoopRecordEntry[]) => {
     const view = foldLoopRecord([ADOPTED, ...entries])
     if (!('ok' in view)) throw new Error(`${view.failure.rule} at ${view.failure.at}`)
-    return brokenReplies(view.ok, [ADOPTED, ...entries])
+    return repliesBrokenInARow(view.ok, [ADOPTED, ...entries])
   }
 
   it('counts the last ones only: any other answer of the main model starts it again', () => {

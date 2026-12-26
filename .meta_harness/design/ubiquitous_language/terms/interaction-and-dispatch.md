@@ -30,7 +30,7 @@
 
 - **控制边界**：派发者可显式撤回 spawn／delegate 的工作；父 Run 停止不自动停止子会话执行，报告结束派发而不决定子 Run 终态。只有[承载会话](#ul-carrier-session--承载会话--carrier-session)例外：它那一轮被取消时，它派出去的、还在跑的节点一并停下。
 - **形态**：过程
-- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 36）
+- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 37）
 - **注意 ①**：**两处分水岭，各自只有一条。**`spawn` 与 `delegate` 只差
   「**它带着什么开始干活**」——**一个带副本加交代，一个只带交代**；
   `spawn`/`delegate` 与 `handoff` 只差
@@ -65,7 +65,7 @@
 
 - **形态**：属性
 - **出处**：[官方工具：三种派发模式](../../product/official-tools/design.md#三种派发模式) ·
-  [官方工具：一次报告与后续消息](../../product/official-tools/design.md#一次报告与后续消息)（rev 36）
+  [官方工具：一次报告与后续消息](../../product/official-tools/design.md#一次报告与后续消息)（rev 37）
 - **别混 ①**：与「**派发出去的 agent**」不是一回事——**后者含 `handoff`，它不含**。
   [agent 间通信](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)对两者一视同仁
 - **别混 ②**：**与 [agent 类型](capabilities-and-composition.md#ul-agent-type--agent-类型--agent-type)不是一回事**——
@@ -96,14 +96,14 @@
 
 - **归档边界**：接收会话归档期间拒绝新的消息，告知发送方；既有执行的迟到结果和账不丢失，也不作为新任务入队。
 - **形态**：规则
-- **出处**：[官方工具：双向通信与消息失败](../../product/official-tools/design.md#双向通信与消息失败)（rev 36）
+- **出处**：[官方工具：双向通信与消息失败](../../product/official-tools/design.md#双向通信与消息失败)（rev 37）
 - **注意 ①**：**「没有归档」就是通路存在的条件**——一个会话已被归档的 agent，不是「暂时联系不上」，是这条通路不存在了。
-  **没有删除会话的概念，也就没有「会话结束」这回事**
+  **没有删除对话的概念；接续交接关上一个会话，不断开这条通路**
 - **注意 ②**：**发不出去时要说清是哪一条不满足**：对方不存在或不在本租户（两者答同一句）、对方已归档、发给了自己、此刻不许。
   **拒绝里不带对方的任何内容**
 - **注意 ③**：交回报告不结束通信，[报告终结的是派发，不是会话](#ul-dispatch-report--派发报告--dispatch-report)。
   **消息不出报告，不改任何一次派发的状态**
-- **注意 ④**：**找一个 agent 就是找一个会话**——收件人写会话标识；谁和我是什么关系，由会话的目录给出
+- **注意 ④**：**找一个 agent 就是找一段对话**——收件人写它的[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)标识；谁和我是什么关系，由会话的目录给出
 - **别混**：**不是[通知](#ul-notification--通知--notification)**。通知进收件人的收件箱，给谁、多急由收件人的订阅定；
   消息直接进接收会话，成为它的一条输入
 
@@ -124,7 +124,7 @@
 > **a report comes once**, messages any number of times.
 
 - **形态**：对象
-- **出处**：[官方工具：报告与消息是两样东西](../../product/official-tools/design.md#一次报告与后续消息)（rev 36）
+- **出处**：[官方工具：报告与消息是两样东西](../../product/official-tools/design.md#一次报告与后续消息)（rev 37）
 - **⚠️ 它终结的是这次派发，不是那个会话。**[子 agent](#ul-subagent--子-agent--subagent) 交回报告之后，
   它的会话不会因此归档，也不据此认定子 Run 终态；后续消息仍须满足[当前通信准入](#ul-inter-agent-communication--agent-间通信--inter-agent-communication)。
   **不点破这一条，就会被做成「报告一到就把那个会话收掉」——而且不报错**
@@ -149,7 +149,7 @@
 > dispatching tool call.**
 
 - **形态**：对象
-- **出处**：[官方工具：Agents 派发与通信](../../product/official-tools/design.md#agents-派发与通信)（rev 36）
+- **出处**：[官方工具：Agents 派发与通信](../../product/official-tools/design.md#agents-派发与通信)（rev 37）
 - **身份靠什么**：受理时定下的派发标识；建出的会话的身份由它派生，所以重做认回同一个会话
 - **怎么生怎么灭**：受理即生；`spawn`、`delegate` 以报告成立、失败或撤回了结，`handoff` 以会话建成或建不成了结。了结之后仍读得到
 - **别混 ①**：**不是[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)**。派发了结了，那个会话照旧在
@@ -166,7 +166,7 @@
 > person; both a person and the launching agent can interrupt it.
 
 - **形态**：过程
-- **出处**：[官方工具：DynamicWorkflow 动态工作流](../../product/official-tools/design.md#dynamicworkflow-动态工作流)（rev 36）；负责人 2026-12-02
+- **出处**：[官方工具：DynamicWorkflow 动态工作流](../../product/official-tools/design.md#dynamicworkflow-动态工作流)（rev 37）；负责人 2026-12-02
 - **别混 ①**：**不是这个会话换上的环**——发起它的会话照旧用自己的环
 - **别混 ②**：**不是 Code 的程序**——程序只编排工具调用，在前台或后台跑，进程丢了不续跑；动态工作流还能派 agent，进程丢了接着走
 - **注意 ①**：每一次留下一个[承载会话](#ul-carrier-session--承载会话--carrier-session)与一条[派发记录](#ul-dispatch-record--派发记录--dispatch-record)，那两样才是有身份的东西
@@ -185,7 +185,7 @@
 > told and returned.
 
 - **形态**：变体（父：[子会话](agent-runtime-loop.md#ul-child-session--子会话--child-session)）
-- **出处**：[官方工具：谁在跑它，人怎样看](../../product/official-tools/design.md#谁在跑它人怎样看)（rev 36）；负责人 2026-12-02
+- **出处**：[官方工具：谁在跑它，人怎样看](../../product/official-tools/design.md#谁在跑它人怎样看)（rev 37）；负责人 2026-12-02
 - **别混**：**不是 agent 节点的子会话**——图里一个派 agent 的节点另有它自己的子会话，在承载会话的下一层
 - **注意 ①**：它在会话树里占一层
 - **注意 ②**：它的那一轮被取消时，它派出去的、还在跑的节点一并停下。别的会话被取消时不替子会话取消
@@ -294,7 +294,7 @@
 > is guessed.
 
 - **形态**：属性
-- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 36） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
+- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 37） · [人在回路：处理系统的放行卡片](../../product/human-intervention/design.md#j-hi03-处理系统的放行卡片)（rev 8）
 - **别混**：不是[放行详情](#ul-release-detail--放行详情--release-detail)——详情讲这一次要做什么，只给人看；放行目标参加判断与核对。也不是[秘密去处](#ul-secret-destination--秘密去处--secret-destination)——去处管一个秘密值可以填进哪里，由消费它的设施另核
 - **注意 ①**：**有放行目标不等于持续授权按目标给**：一项权限声明了自己带目标，卡片上的持续三档才只管这个目标
 - **注意 ②**：**目标变了，动作不执行**：人作答之后变了，这次不执行；执行到一半变了，后面的步骤不做。这不是再判一次许不许
@@ -395,7 +395,7 @@
 > own**. **Several questions may be asked at once.**
 
 - **形态**：过程
-- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 36）
+- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 37）
 - **别混**：与系统发起的放行卡片**问的不是一类事**——
   **问询要的是信息或选择，答复交回 agent 接着想；放行卡片问的是许不许，答复交授权的拥有者，不经 agent**。
   agent 不拿问询向人要授权：人在问询里答的话不产生任何许可
@@ -418,25 +418,26 @@
 > is needed the system raises the release card.
 
 - **形态**：过程
-- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 36）
+- **出处**：[官方工具：`Ask()`](../../product/official-tools/design.md#tool-ask)（rev 37）
 - **别混**：agent 主动问人的有[问询](#ul-inquiry--问询--inquiry)与[表单卡](#ul-form-card--表单卡--form-card)，都不产生许可
 
 ### UL-session-authorization-context · 会话授权上下文 · Session Authorization Context
 
-> **中**：一个会话承载的、作用域为这一次或本会话的授权表达，按先后顺序保存的流水。
+> **中**：一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)承载的、作用域为这一次或本会话的授权表达，按先后顺序保存的流水。「本会话」指用户看到的那一段对话，接续交接不改变它。
 > **它是流水，不是结论**——给出是一笔，**撤回也是往后再记一笔**，
 > **只追加，不回头改**。「此刻这个动作准不准」不写在里面，
 > 是**按这份流水实时算出来的**，算的时候连同
 > [权限设置](capabilities-and-composition.md#ul-permission--权限--permission)与会话运行模式一起判。
 >
-> **EN**: The ledger of authorization expressions scoped to this action or this session,
-> kept in the order they were expressed. It is **a ledger, not a verdict** — granting is one entry, **and so is
+> **EN**: The ledger, kept by a work thread, of authorization expressions scoped to this action or
+> this session, in the order they were expressed. "This session" means the whole conversation the person
+> sees; a continuity handoff does not change it. It is **a ledger, not a verdict** — granting is one entry, **and so is
 > revoking**; entries are **only ever appended**. Whether a given action is permitted right
 > now is **not stored there but computed from it**, together with the permission settings and
 > the session's run mode.
 
 - **形态**：对象
-- **出处**：[官方工具：会话授权上下文](../../product/official-tools/design.md#会话授权上下文)（rev 36）
+- **出处**：[官方工具：会话授权上下文](../../product/official-tools/design.md#会话授权上下文)（rev 37）
 - **注意 ①**：**流水里的每一笔是一次[授权表达](#ul-authorization-expression--授权表达--authorization-expression)**，
   **三个维度**——**来源**（结构化：界面上对着条目操作 / **语义化：用嘴说**）、
   **方向**（给出 / 撤回）、**作用域**（这一次 / 本会话 / **全局，即本租户下未来所有会话**）。
@@ -477,7 +478,7 @@
 > that the setting is effective.
 
 - **形态**：对象
-- **出处**：[官方工具：一笔授权表达有三个维度](../../product/official-tools/design.md#会话授权上下文)（rev 36）
+- **出处**：[官方工具：一笔授权表达有三个维度](../../product/official-tools/design.md#会话授权上下文)（rev 37）
 - **别混**：**不是[会话授权上下文](#ul-session-authorization-context--会话授权上下文--session-authorization-context)**——
   那是流水**整份**，这是流水里的**一笔**
 - **注意 ①**：**撤回也是一笔**——**不是把先前那笔擦掉**，是往后再记一笔
@@ -489,26 +490,26 @@
 
 ### UL-carried-permission · 沿用许可 · Carried Permission
 
-> **中**：派发时带给子会话的一条引用，由派发者点名，或因派发带着[隔离副本](scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy)而自动带上，指明派发者那个会话、一项权限与它的一个[放行目标](#ul-release-target--放行目标--release-target)。子会话每次动作时，看派发者此刻在这一项、这个目标上放不放得行：放得行，子会话也放得行；放不行，这一条就不算数。它可以用很多次，随子会话创建固定，之后不增。
+> **中**：派发时带给子会话的一条引用，由派发者点名，或因派发带着[隔离副本](scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy)而自动带上，指明派发者那条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)、一项权限与它的一个[放行目标](#ul-release-target--放行目标--release-target)。子会话每次动作时，看派发者此刻在这一项、这个目标上放不放得行：放得行，子会话也放得行；放不行，这一条就不算数。派发者换过会话，照样这样算。它可以用很多次，随子会话创建固定，之后不增。
 >
-> **EN**: One reference that a dispatch gives to the child session, named by the dispatcher or added because the dispatch comes with an isolated copy. It names the dispatching session, one permission and one release target of it. At each action of the child, it counts only if the dispatcher could be released on that permission and target at that moment. It can be used many times. It is fixed when the child session is created and none is added later.
+> **EN**: One reference that a dispatch gives to the child session, named by the dispatcher or added because the dispatch comes with an isolated copy. It names the work thread of the dispatcher, one permission and one release target of it. At each action of the child, it counts only if the dispatcher could be released on that permission and target at that moment; a continuity handoff on the dispatching side changes nothing. It can be used many times. It is fixed when the child session is created and none is added later.
 
 - **形态**：属性
-- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 36）
+- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 37）
 - **别混**：不是本次放行，那绑定一个动作、只用一次；也不是[授权引用](#ul-grant-reference--授权引用--grant-reference)，那是放行之后记下凭的是哪一份
 
 
 ### UL-grant-reference · 授权引用 · Grant Reference
 
 > **中**：一次放行用来点名它凭的那一份授权的值。它写明三样：授权在哪一层（全局，或本会话）；
-> 归哪个对象（租户，或会话）；是哪一笔[授权表达](#ul-authorization-expression--授权表达--authorization-expression)、
+> 归哪个对象（租户，或[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)）；是哪一笔[授权表达](#ul-authorization-expression--授权表达--authorization-expression)、
 > 哪一次运行模式的设定，或哪一次权限裁定。它由[放行判断](#ul-admission-decision--放行判断--admission-decision)在放行时给出。
 > 那份授权仍由它那一层保存，引用只指向它，寿命跟着那一层。
 > 它和放行的结论一起记在这次放行判断的记录里，只记这一处：不交给执行动作的工具，也不复制进别的领域。
 >
 > **EN**: The value a release carries to name the one authorization the release rests on.
 > It states three things: the layer of that authorization (global, or this session); the
-> object that keeps it (the tenant, or the session); and which authorization expression,
+> object that keeps it (the tenant, or the work thread); and which authorization expression,
 > run-mode setting or permission verdict it is. The admission decision produces it when it
 > releases an action. The authorization stays where its layer keeps it. The reference only
 > points to it and lives as long as that layer. It is recorded once, with the release verdict,
@@ -516,7 +517,7 @@
 > and no other domain copies it.
 
 - **形态**：属性
-- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 36）
+- **出处**：[官方工具：动作放行与环境准入](../../product/official-tools/design.md#动作放行与环境准入)（rev 37）
 - **别混**：**不是[放行详情](#ul-release-detail--放行详情--release-detail)**——
   放行详情讲这次调用要做什么，写给人看；授权引用讲这次放行凭什么，记在放行判断的记录里
 - **别混**：**不是一次工具调用的引用**——调用引用点名一次调用，授权引用点名一份授权；
@@ -531,15 +532,15 @@
 
 ### UL-inbound-arrival · 入站到达 · Inbound Arrival
 
-> **中**：**外面要送进一个[会话](agent-runtime-loop.md#ul-session--会话--session)的一件事，
+> **中**：**外面要送进一条[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)的一件事，
 > 被受理之后成为的那条事实。**受理**是一个动作，不是一个通道**——
 > 东西送到了不等于被受理；**受理以完整持久提交为准**。普通消息的受理事实与待处理资格一起成立；卡片答复和控制指令记录各自目标与处置责任，不进入普通消息队列。回执未知不表示未受理。
-> 它**归属于恰好一个会话**、**有一个来源**，而且**受理了就不会凭空消失**：
+> 它**归属于恰好一条工作线**、**有一个来源**，而且**受理了就不会凭空消失**：
 > 要么被消费，要么被明确关掉，**两种都留痕**。
 >
-> **EN**: **A thing from outside, destined for one session, as it exists once it has
+> **EN**: **A thing from outside, destined for one work thread, as it exists once it has
 > been admitted.** Admission is **an action, not a channel** — something reaching the
-> system is not yet admitted. Admission requires a complete durable commit. For ordinary messages, the admission fact and pending eligibility take effect together. Card replies and control commands retain their own targets and handling responsibility; they do not enter the ordinary-message queue. A missing acknowledgement does not mean admission failed. It **belongs to exactly one session**, **carries a source**, and **once
+> system is not yet admitted. Admission requires a complete durable commit. For ordinary messages, the admission fact and pending eligibility take effect together. Card replies and control commands retain their own targets and handling responsibility; they do not enter the ordinary-message queue. A missing acknowledgement does not mean admission failed. It **belongs to exactly one work thread**, **carries a source**, and **once
 > admitted never vanishes silently**: it is either consumed or explicitly closed out,
 > and **both leave a trace**.
 
@@ -560,20 +561,20 @@
 
 ### UL-background-result-eligibility · 后台结果投递资格 · Background Result Eligibility
 
-> **中**：**一次转了后台的工具执行，它的真实结局还能不能作为一条[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)进入原会话。**
-> 它随原调用成立。**会话被归档**，它就撤销；**单独停止这一次调用不撤销它，取消原来那一轮 Run 也不撤销它**。
+> **中**：**一次转了后台的工具执行，它的真实结局还能不能作为一条[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)进入它的[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)。**
+> 它随原调用成立。**工作线被归档**，它就撤销；**关上发起它的会话、单独停止这一次调用、取消原来那一轮 Run，都不撤销它**。
 > 撤销之后，结局照样保存、照样查得到，只是不再成为输入。
 >
 > **EN**: **Whether the real outcome of a backgrounded tool execution can still enter its
-> original session as an inbound arrival.** It starts with the original call. Archiving the
-> session revokes it. Stopping that one call does not revoke it, and cancelling the original
-> run does not revoke it. After revocation the outcome is still kept and can still be read,
+> work thread as an inbound arrival.** It starts with the original call. Archiving the
+> work thread revokes it. Closing the session that issued the call does not revoke it, nor does
+> stopping that one call or cancelling the original run. After revocation the outcome is still kept and can still be read,
 > but it does not become an input.
 
 - **形态**：属性
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 22）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 23）
 - **别混**：**它不是工具结果的交付。**交付是 Tool 把结果推给受理时冻结的消费位置，有没有这项资格都照推；
-  这项资格只管结局能不能再进会话，成为一条输入
+  这项资格只管结局能不能成为工作线的一条输入
 - **注意 ①**：裸写「投递资格」只在讲后台结局的一段里作数；跨 topic 引用写正式名
 - **注意 ②**：资格在不等于会叫醒。被单独停止过的调用，结局是[不叫醒的输入](#ul-non-waking-input--不叫醒的输入--non-waking-input)
 
@@ -590,7 +591,7 @@
 > of a call that was stopped by itself.
 
 - **形态**：变体（父：[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)）
-- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 22）
+- **出处**：[会话与工作「一次工作可以等待、恢复和并行调用」](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 23）
 - **别混**：**它不是被留存的结局。**被留存的结局不成为输入，模型读不到；不叫醒的输入是输入，模型在下一次承接时读到
 - **注意**：一条输入叫不叫醒由它的[输入来源](#ul-input-source--输入来源--input-source)决定，在受理时定下，之后不改
 
@@ -612,7 +613,7 @@
 > permission; whether a submission to one session is allowed is checked at every intake.
 
 - **形态**：对象
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 22）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 23）
 - **别混 ①**：不是[来源标记](record-and-context.md#ul-source-tag--来源标记--source-tag)。来源标记是一条输入身上记着的那个值；输入来源是登记的那份声明，标记的值取自它的名字
 - **别混 ②**：不是[通知来源](#ul-notification-source--通知来源--notification-source)。通知来源向通知登记，说的是谁在发事件；输入来源向会话登记，说的是谁在送输入
 - **注意**：身份是它的名字，`<领域>.<名字>`。同名的第二份登记失败，不覆盖
@@ -621,17 +622,17 @@
 ### UL-input-fate · 输入的去向 · Input Fate
 
 > **中**：**一条已受理的输入现在在哪一步：还在待处理、被哪一轮工作接下了、那一轮怎样结束、或者它随取消与归档了结了。**
-> 会话[接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)之后，随工作走了的输入另答它去了哪个会话，下文在那里读。
-> 它只按这条输入自己在会话日志里的记录算出，任一时刻恰有一个答案。会话里最新的一条回复不是它。
+> [接续交接](agent-runtime-loop.md#ul-continuity-handoff--接续交接--continuity-handoff)之后，随工作带走的输入跟着「接着做」那条输入走：那条有什么结局，它就有什么结局。
+> 它只从[工作线日志](record-and-context.md#ul-work-thread-log--工作线日志--work-thread-log)算出，中间换没换过会话，答法一样，任一时刻恰有一个答案。会话里最新的一条回复不是它。
 >
 > **EN**: **Where one admitted input stands now: still pending, taken by which run, how that run
 > ended, or closed out by a cancellation or an archive.** After a continuity handoff, an input that
-> went along with the work also names the session it went to, where the rest is read. It is computed only from the records of
-> that input in the session log, and has exactly one answer at any time. The latest reply in the
+> the work carries along shares the fate of the input that tells the next session to go on. It is
+> computed only from the work thread log, in the same way whether or not a handoff took place, and has exactly one answer at any time. The latest reply in the
 > session is not it.
 
 - **形态**：视图
-- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 22）
+- **出处**：[会话与工作「别的业务也能把事情交给会话」](../../product/sessions-and-work/design.md#别的业务也能把事情交给会话)（rev 23）
 - **别混**：不是提交的结局。结局答「这一次送，会话接下了没有」；去向答「接下之后它怎样了」
 
 
@@ -647,39 +648,39 @@
 > search was complete: when it could not finish, the answer says so and does not say there is none.
 
 - **形态**：过程
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 22）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 23）
 - **别混**：不是搜会话。搜会话按标题找会话；搜历史按消息里的字找到具体的那句话
 
 
 ### UL-history-index · 历史索引 · History Index
 
 > **中**：**为[搜历史](#ul-history-search--搜历史--history-search)加速的那份索引。**
-> 它从各个会话的日志算出，丢了能重算，可以落后于日志。它只帮着缩小要看的范围：一条消息算不算命中，以会话日志里的原文为准。
+> 它从各条工作线与各个会话的日志算出，丢了能重算，可以落后于日志。它只帮着缩小要看的范围：一条消息算不算命中，以日志里的原文为准。
 >
-> **EN**: **The index that speeds up history search.** It is computed from the session logs, can be
+> **EN**: **The index that speeds up history search.** It is computed from the work thread logs and the session logs, can be
 > rebuilt when lost, and may lag behind the logs. It only narrows what has to be looked at: whether a
-> message is a hit is decided by the original text in the session log.
+> message is a hit is decided by the original text in the log.
 
 - **形态**：视图
-- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 22）
+- **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 23）
 - **别混**：不是会话日志。它不保存任何别处没有的事实
 
 
 ### UL-background-call-number · 后台调用短号 · Background Call Number
 
-> **中**：**会话给一项[后台执行](execution-and-outcome.md#ul-background-execution--后台执行--background-execution)的会话内编号：`b` 加它在本会话转后台的先后。**
-> 它在这次调用转后台时定下，会话内唯一，不复用，重放之后不变。人和 agent 用它指认一项后台执行；
-> 它不是调用的身份，出了这个会话没有意义。
+> **中**：**[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)给一项[后台执行](execution-and-outcome.md#ul-background-execution--后台执行--background-execution)的编号：`b` 加它在这条工作线里转后台的先后。**
+> 它在这次调用转后台时定下，工作线内唯一，不复用，重放与接续交接之后不变。人和 agent 用它指认一项后台执行；
+> 它不是调用的身份，出了这条工作线没有意义。
 >
-> **EN**: **The number that a session gives to one background execution: `b` and the order in
-> which the call moved to the background in this session.** It is fixed when the call moves to
-> the background. It is unique in the session, is not used again, and does not change on
-> replay. People and agents use it to point at one background execution. It is not the
-> identity of the call and has no meaning outside this session.
+> **EN**: **The number that a work thread gives to one background execution: `b` and the order in
+> which the call moved to the background in this work thread.** It is fixed when the call moves to
+> the background. It is unique in the work thread, is not used again, and does not change on
+> replay or after a continuity handoff. People and agents use it to point at one background execution. It is not the
+> identity of the call and has no meaning outside this work thread.
 
 - **形态**：属性
-- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 18）
-- **别混**：**它不是调用引用。**调用引用是 Tool 认得的身份，跨会话有效；短号只在一个会话里指认一项
+- **出处**：[工具执行「前台和后台是等待与交付方式」](../../product/tool-execution/design.md#前台和后台是等待与交付方式)（rev 19）
+- **别混**：**它不是调用引用。**调用引用是 Tool 认得的身份，跨会话有效；短号只在一条工作线里指认一项
 
 ### UL-inbound-target · 投递目标 · Inbound Target
 
@@ -788,7 +789,7 @@
 
 ### UL-delivery-surface · 交付面 · Delivery Surface
 
-> **中**：系统把[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)**投影给人看**、
+> **中**：系统把[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)与[工作线日志](record-and-context.md#ul-work-thread-log--工作线日志--work-thread-log)**投影给人看**、
 > 并把**人做的事送进[受理](#ul-inbound-arrival--入站到达--inbound-arrival)**的那一面的总称。
 > **两条性质缺一不可**：**它不持有任何领域事实**——屏上的每一条都指得回日志里的一条，
 > 它提交的每一件事都成为一条[入站到达](#ul-inbound-arrival--入站到达--inbound-arrival)、
@@ -796,7 +797,7 @@
 > **它也没有自己的领域语义**——凡是在它上面能做的事，**都是别处已经定义过的动作**，它不新开任何通路。
 > **有两种：装在用户自己机器上的命令行应用，以及桌面应用。**
 >
-> **EN**: The class of surfaces through which the system **projects the session log to a
+> **EN**: The class of surfaces through which the system **projects the session log and the work thread log to a
 > person** and **feeds what that person does into intake**. **Two properties, both
 > required**: it **holds no domain fact of its own** — every line on screen points back to
 > an entry in the log, and everything it submits becomes an inbound arrival, a card answer
@@ -1786,7 +1787,7 @@
 > **EN**: One mark in the composer with which a person points the agent at an object, such as `@cart.ts:9-12`. It records which mention source handed it over, the identity of the object (for a file in a workspace, the instance and the relative path) and the version at that moment. It can also carry a line range and the text that the person selected. The model receives a pointer, not the whole object. A mention widens no read permission and attaches no workspace.
 
 - **形态**：属性
-- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 22）
+- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 23）
 - **别混 ①**：不是[斜杠引用](#ul-slash-reference--斜杠引用--slash-reference)。`/` 点的是方法，受理时把正文装进来；`@` 点的是对象，只给指针。
 - **别混 ②**：不是[附件](execution-and-outcome.md#ul-attachment--附件--attachment)。附件是上传后不变的一份拷贝，点名指向会变的对象。
 - **注意**：动词「点名」的意思是写出名字指定某一样，别处照常用。说这一处标记时用名词「点名」或「一枚点名」，说敲 `/名字` 用斜杠引用，见 [C-101](../conflicts.md#c-101点名这个动词与点名这个词)。
@@ -1799,7 +1800,7 @@
 > **EN**: The role another domain plays toward mentions: it registers one kind of object that can be pointed at, searches for the typed fragment among what this session can reach at that moment, checks at intake whether the object of a mention still exists, is allowed and has changed, and writes the short passage that the model receives. The session knows none of these kinds. The specification of mentions lists the official sources.
 
 - **形态**：属性
-- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 22）
+- **出处**：[会话与工作：在话里指给 agent 看](../../product/sessions-and-work/design.md#在话里指给-agent-看)（rev 23）
 - **别混 ①**：不是[入口来源](reach-and-availability.md#ul-command-entry-source--入口来源--command-entry-source)，那是对 `/` 的同一种角色，一次把全部项交全；点名来源按片段搜，一页一页给。
 - **别混 ②**：不是[文件来源](#ul-file-source--文件来源--file-source)，那是交给文件画法的一份内容。
 - **注意**：一个来源此刻搜不了，写明是哪一个，不当成没有找到。
@@ -1923,7 +1924,7 @@
 > **EN**: Giving one browser tab to the person to operate, and getting it back when the person is done. It is two flips of the tab holder: to the person when it is given, back to the agent after the person answers the card. The agent starts it with the `handoff` command, which raises a decision card. When the tab comes back, the facility reads the page again and the original call continues with the page's new state.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 36）
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）
 - **别混**：不是 [agent 派发](#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 方式，那是把工作交给另一个主会话。也不是会话单元在工作进程之间的单元交接，或研发流程里的交接信息包。**正文裸写「交接」不指它**
 - **注意 ①**：人答「交回」只表示人认为做完了。页面实际是什么状态，以设施重读的为准
 - **注意 ②**：人自己[接管](#ul-take-over--接管--take-over)一个标签再还回来，不出卡片，不是页面交接，只是标签归属的翻转
@@ -1931,22 +1932,22 @@
 
 ### UL-take-over · 接管 · Take Over
 
-> **中**：人按下专门的按钮，把一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)拿到自己手里操作。agent 正在操作它时，手上那一下做完就停，并被告知。agent 已经把标签交给人时，人同样要按过接管才能动手。在画面上点或滚不算接管。
+> **中**：人按下专门的按钮，把一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)或一个应用窗口拿到自己手里，在它的画面里操作。agent 正在操作它时，手上那一下做完就停，并被告知。agent 已经把它交给人时，人同样要按过接管才能动手。在画面上点或滚不算接管。
 >
-> **EN**: The person presses a dedicated button to take one browser tab into their own hands. If the agent is operating the tab, it stops after the input already on its way and is told. If the agent has already given the tab to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
+> **EN**: The person presses a dedicated button to take one browser tab or one application window into their own hands and operate it in its picture. If the agent is operating it, the agent stops after the input already on its way and is told. If the agent has already given it to the person, the person still presses take over before they can operate it. Clicking or scrolling on the picture is not a take over.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 36）
-- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)或[窗口交接](#ul-window-handoff--窗口交接--window-handoff)，那由 agent 发起并出卡片；也不是工作进程之间接管一个会话单元
 
 ### UL-breaker · 熔断 · Breaker
 
-> **中**：人发现 agent 在一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)里失控时按下的按钮。这个标签当场上[锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)，agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别的标签不受影响。
+> **中**：人发现 agent 在一处失控时按下的按钮。这一处是一个[浏览器标签](grounding-and-isolation.md#ul-browser-tab--浏览器标签--browser-tab)、一个应用窗口、一个应用，或这台机器上的全部应用。它当场上锁（[标签锁](grounding-and-isolation.md#ul-tab-lock--标签锁--tab-lock)或[桌面锁](grounding-and-isolation.md#ul-desktop-lock--桌面锁--desktop-lock)），agent 正在等的那一步被打断，并收到系统的说明。这一轮工作不取消，别处不受影响。
 >
-> **EN**: The button the person presses when the agent is out of control in one browser tab. The tab is locked at once. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other tabs are not affected.
+> **EN**: The button the person presses when the agent is out of control in one place: one browser tab, one application window, one application, or every application on this machine. That place is locked at once, by a tab lock or a desktop lock. The step the agent is waiting on is interrupted, and the system tells the agent what happened. The run is not cancelled, and other places are not affected.
 
 - **形态**：过程
-- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 36）
+- **出处**：[官方工具：Browser() 页面操作](../../product/official-tools/design.md#tool-browser)（rev 37）；[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
 - **别混**：不是取消一轮工作，也不是调用外部服务时按失败率断开的那种熔断
 
 ### UL-window-handoff · 窗口交接 · Window Handoff
@@ -1956,9 +1957,9 @@
 > **EN**: Giving one thing to the person to operate: one application window, all windows of one application, or one dialog of the system, and getting it back when the person is done. The agent starts it with the `handoff` command, which raises a decision card. For application windows it is two flips of the window holder: to the person when they are given, back to the session after the person answers the card. A dialog of the system is held by no session, so nothing flips. After it comes back, everything the agent saw before and every reference from then is void, and the agent looks again first.
 
 - **形态**：过程
-- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 36）
-- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签；也不是[座位借用](grounding-and-isolation.md#ul-seat-loan--座位借用--seat-loan)：交接是请人来做，借用是请人让 agent 来做。**正文裸写「交接」不指它**
-- **注意 ①**：人不等卡片、自己接手一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
+- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
+- **别混**：不是[页面交接](#ul-page-handoff--页面交接--page-handoff)，那交的是 agent 自己浏览器里的一个标签。**正文裸写「交接」不指它**
+- **注意 ①**：人不等卡片、自己[接管](#ul-take-over--接管--take-over)一个窗口再还回来，只是窗口归属的翻转，不是窗口交接
 - **注意 ②**：卡片因工作结束而作废时没有第二次翻转：窗口留在人手里，到 agent 下一次用到它时收回，人也可以自己还
 
 ### UL-form-card · 表单卡 · Form Card
@@ -1990,7 +1991,7 @@
 - **形态**：属性
 - **出处**：[人在回路：在卡片上填一张表](../../product/human-intervention/design.md#j-hi10-在卡片上填一张表)（rev 8）
 - **注意**：指到一次提交的那一种只在卡片所属的那项工作还在时有效，工作结束后值被删除，引用失效
-- **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)或 MCP 凭据。那两样是秘密设置项，由人在设置里配（[资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 15））
+- **别混**：不是[模型凭据](capabilities-and-composition.md#ul-model-credential--模型凭据--model-credential)或 MCP 凭据。那两样是秘密设置项，由人在设置里配（[资产与规则：配置资产的行为](../../product/assets-and-rules/design.md#配置资产的行为同时守住权限上界)（rev 16））
 
 ### UL-secret-destination · 秘密去处 · Secret Destination
 

@@ -10,11 +10,12 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import type {
   InputId,
+  Mention,
   OperationRequest,
   SessionFailure,
   SessionId,
 } from '@omne-harness/session-contract'
-import { ingressOperations } from '@omne-harness/session-contract'
+import { commandControlOf, ingressOperations } from '@omne-harness/session-contract'
 import {
   commitCall,
   describedBy,
@@ -27,7 +28,7 @@ import {
   type Refusal,
   type Target,
 } from './answers.ts'
-import { inputIdentity, loginEntryOrigin } from './derivation.ts'
+import { controlOperation, inputIdentity, loginEntryOrigin } from './derivation.ts'
 import type {
   PrincipalFact,
   PrincipalFacts,
@@ -76,6 +77,14 @@ function userMessageOf(text: string): Message | undefined {
   return 'ok' in judged && judged.ok.role === 'user' ? judged.ok : undefined
 }
 
+type BroughtMention = NonNullable<Body<'send-input'>['mentions']>[number]
+
+const mentionOf = ({ drafted, quote, ...mention }: BroughtMention): Mention => ({
+  ...mention,
+  isDrafted: drafted,
+  ...(quote !== undefined && { quote: { text: quote.text, isDrafted: quote.drafted } }),
+})
+
 async function enqueueInput(
   ports: SendInputPorts,
   login: LoginIdentity,
@@ -97,6 +106,7 @@ async function enqueueInput(
     login: caller.login,
     ...(urgent ? { urgent: true as const } : {}),
     ...(body.seen === undefined ? {} : { seen: body.seen }),
+    ...(body.mentions === undefined ? {} : { mentions: body.mentions.map(mentionOf) }),
     ...('afterRun' in body && body.afterRun === 'yes' ? { afterRun: true as const } : {}),
   })
 }
@@ -109,7 +119,6 @@ export async function sendInput(
   return (await enqueueInput(ports, login, body, false)) as Answer<'send-input'>
 }
 
-// The same queue and the same query as send-input; Session decides if a Run is there to interrupt.
 export async function interruptInput(
   ports: SendInputPorts,
   login: LoginIdentity,
@@ -155,7 +164,10 @@ function commitInput(
     source: MEMBER_INPUT_SOURCE.name,
     ...(request.afterRun === true ? { afterRun: true as const } : {}),
   }
-  const seen = request.seen === undefined ? {} : { seen: request.seen }
+  const beside = {
+    ...(request.seen !== undefined && { seen: request.seen }),
+    ...(request.mentions !== undefined && { mentions: request.mentions }),
+  }
   if (request.urgent === true)
     return faces.management
       .interrupt({
@@ -164,11 +176,11 @@ function commitInput(
         run: null,
         urgent: value,
         decision: value.origin,
-        ...seen,
+        ...beside,
       })
       .then(answer => ('ok' in answer ? { ok: answerOf(answer.ok) } : answer))
   return faces.work
-    .accept({ ...access, operation, value, ...seen })
+    .accept({ ...access, operation, value, ...beside })
     .then(answer => ('ok' in answer ? { ok: { recovered: answer.ok.recovered } } : answer))
 }
 
@@ -277,12 +289,32 @@ export async function querySendInput(
     return { outcome: 'unknown' }
   const faces = ports.faces()
   if (faces === undefined) return UNAVAILABLE
-  const result = await readCall(() =>
-    faces.work.queryOperation({
-      ...access,
-      operation: ingressOperations(tenantText, access.session, body.acceptId).message,
-    }),
+  const { message, command } = ingressOperations(tenantText, access.session, body.acceptId)
+  const said = await askedAfter(faces, access, message)
+  if (said.outcome !== 'unknown' && said.outcome !== 'not-committed') return said
+  const recorded = await askedAfter(faces, access, command)
+  if (recorded.outcome !== 'succeeded')
+    return recorded.outcome === 'not-committed' ? said : recorded
+  const caller = ports.factOf(access.principal)
+  if (caller === undefined) return UNAVAILABLE
+  const asked = controlOperation(
+    caller.login,
+    tenantText,
+    access.session,
+    commandControlOf(message),
   )
+  // The record says that a command came; only its own operation says that it was done.
+  const done = await askedAfter(faces, access, asked)
+  if (done.outcome === 'succeeded') return { outcome: 'succeeded', body: { command: true } }
+  return done.outcome === 'not-committed' ? { outcome: 'unknown' } : done
+}
+
+async function askedAfter(
+  faces: SessionAccessFaces,
+  access: Target['access'],
+  operation: ReturnType<typeof ingressOperations>['message'],
+): Promise<Answer<'query-send-input'>> {
+  const result = await readCall(() => faces.work.queryOperation({ ...access, operation }))
   if (result === 'basis-unavailable') return UNAVAILABLE
   if ('failure' in result) return refused('query-send-input', result.failure)
   switch (result.ok.kind) {

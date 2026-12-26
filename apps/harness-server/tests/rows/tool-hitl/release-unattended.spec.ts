@@ -45,7 +45,7 @@ async function startUnattended(tree: ReleaseTree, name: string): Promise<string>
   const session = sessionNamed(name)
   const created = await part.create(session, { attendance: 'unattended', initial: null })
   if (!('ok' in created)) throw new Error(JSON.stringify(created))
-  expect(created.ok.state.attendance).toBe('unattended')
+  expect(await tree.work(session)).toMatchObject({ ok: { attendance: 'unattended' } })
   expect(await part.accept(session, partInput(`${name}-start`, 'start'))).toHaveProperty('ok')
   return session
 }
@@ -172,6 +172,11 @@ describe('the commands a session is given do not follow the conditions they decl
           },
           {
             tool: 'Browser',
+            command: 'handoff',
+            reason: 'no person can be asked for an answer in this session now',
+          },
+          {
+            tool: 'Computer',
             command: 'handoff',
             reason: 'no person can be asked for an answer in this session now',
           },

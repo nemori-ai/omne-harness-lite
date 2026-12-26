@@ -692,7 +692,7 @@ describe('the operator layer with the model route of the lab gateway', () => {
       (sendingOf(layer).sendStage as unknown as { transportLimits: Record<string, unknown> })
         .transportLimits
     const lowered = withRequestBytes(local, '262144')
-    expect(limitsOf(local)['maxRequestBytes']).toBe(33_554_432)
+    expect(limitsOf(local)['maxRequestBytes']).toBe('per-model')
     expect(limitsOf(lowered)).toEqual({ ...limitsOf(local), maxRequestBytes: 262_144 })
     const others = (layer: typeof local) => layer.ops.filter(op => op.id !== 'model-records')
     expect(others(lowered)).toEqual(others(local))

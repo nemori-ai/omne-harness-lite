@@ -182,7 +182,7 @@ describe('the hands of the person in a page', () => {
     expect(live().attended).toBe(false)
     await person.unlock(tab)
     expect(live().attended).toBe(true)
-    person.giveBack(tab, null)
+    person.giveBack(tab, 'done')
     expect(live().attended).toBe(false)
   })
 
@@ -205,7 +205,7 @@ describe('the hands of the person in a page', () => {
     const part = { ask: 7, file: 0, name: 'a', part: 0, bytes: new Uint8Array([1]) }
     expect(await person.handFile(tab, part)).toBe('taken')
     expect(await person.answer(tab, 7, { text: 'yes' })).toBe('done')
-    person.giveBack(tab, null)
+    person.giveBack(tab, 'done')
     expect(await person.handFile(tab, part)).toBe('not-operating')
     expect(live().answers).toEqual([[7, { text: 'yes' }]])
   })
@@ -244,7 +244,7 @@ describe('the hands of the person in a page', () => {
     expect(fake.observe().openPages).toHaveLength(2)
     const second = listed[1]?.tab ?? tab
     expect(await person.use(second, { by: 'panel', number: 1, inputs: [] })).toBe('done')
-    person.giveBack(second, null)
+    person.giveBack(second, 'done')
     expect(
       (await instance.read('a', { tab: second, what: 'text', scope: null, cursor: null })).kind,
     ).toBe('done')

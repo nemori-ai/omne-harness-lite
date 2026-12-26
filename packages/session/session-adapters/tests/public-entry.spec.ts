@@ -7,6 +7,7 @@ it('root entry exports the pure functions that have landed', () => {
   expect(Object.keys(root).sort()).toEqual([
     'EARLIER_SESSION_WORKING_DIRECTORIES',
     'EARLIER_SESSION_WORKSPACE_GUIDANCES',
+    'PASSAGES_MENTION_SOURCE',
     'SESSION_COLLABORATION_MODE_TRANSLATION',
     'SESSION_COMMANDS',
     'SESSION_MODES_PUBLICATION',
@@ -15,6 +16,8 @@ it('root entry exports the pure functions that have landed', () => {
     'SESSION_WORKING_DIRECTORY',
     'SESSION_WORKSPACE_GUIDANCE',
     'createFilesTouched',
+    'createOthersChanged',
+    'createPassagesSource',
     'createSessionCommandSource',
     'createSessionModesPublication',
     'createSessionRuntimeContextTrust',

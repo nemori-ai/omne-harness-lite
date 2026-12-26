@@ -6,6 +6,8 @@ import type {
   SessionRequestContents,
 } from '@omne-harness/session-cordis-contract'
 import {
+  blobRows,
+  contentBatches,
   decodeExecutionRecordBlob,
   decodeSessionForkCall,
   executionRecordBlobFacts,
@@ -13,8 +15,10 @@ import {
   EXECUTION_RECORD_PROTOCOL,
   SESSION_FORK_CALL_HANDLER,
   SESSION_READ_PROTOCOL,
+  type ExecutionBlobRecord,
 } from '@omne-harness/session-storage-sql/participants'
 import type { DomainRef, SqlStorage, TenantDomainLookup } from '@omne-harness/sql-contract'
+import { DEFAULT_CONTENT_CHUNK_BYTES } from './blocks-ahead.ts'
 import { commitJournal, standingOf, type JournalCombination } from '../journal-commit.ts'
 import { readOutput } from './journal-read.ts'
 import { resolveSessionDomain, type JournalStateSource } from './journal-state.ts'
@@ -107,12 +111,71 @@ class KnownTexts {
   }
 }
 
+/** Keeps a text where a session keeps its facts: in one commit, or where one does not hold it, its parts first and then the row that names them. */
+function textKeeping<P>(
+  options: Pick<RequestContentsOptions<P>, 'storage' | 'combination'>,
+  generations: Map<string, number>,
+) {
+  async function put(
+    scope: Scope,
+    access: Access<P>,
+    operation: string,
+    blobs: readonly ExecutionBlobRecord[],
+  ): Promise<Refused | 'too-large' | null> {
+    const outcome = await commitJournal({
+      storage: options.storage,
+      domain: scope.domain,
+      combination: options.combination,
+      operation,
+      recall: undefined,
+      commands: [executionRecordBlobFacts({ tenant: access.tenant, blobs })],
+      generations,
+    })
+    if (outcome.kind === 'committed') return null
+    if (outcome.kind === 'refused' && outcome.reason === 'command_limit') return 'too-large'
+    if (outcome.kind === 'unknown') {
+      const standing = await standingOf(
+        options.storage,
+        scope.domain,
+        operation,
+        outcome.attempt,
+        undefined,
+      )
+      return standing === 'committed' ? null : unavailable('whether the text was kept is not known')
+    }
+    return unavailable(
+      outcome.kind === 'refused'
+        ? `the store refused the text: ${outcome.said}`
+        : outcome.kind === 'rolled-back'
+          ? 'keeping the text rolled back'
+          : outcome.diagnostic,
+    )
+  }
+
+  async function stored(scope: Scope, access: Access<P>, digest: string, text: string) {
+    const operation = `request-content:${digest}`
+    const blob = { digest, payload: text, media: 'application/json' }
+    const whole = await put(scope, access, operation, [blob])
+    if (whole !== 'too-large') return whole
+    const rows = blobRows(blob, DEFAULT_CONTENT_CHUNK_BYTES)
+    for (const [at, batch] of contentBatches(rows, DEFAULT_CONTENT_CHUNK_BYTES).entries()) {
+      const refused = await put(scope, access, `${operation}:${String(at)}`, batch)
+      if (refused !== null)
+        return refused === 'too-large' ? unavailable('a part of the text is too large') : refused
+    }
+    return null
+  }
+
+  return stored
+}
+
 /** The texts the request records of a session name: kept where the session keeps its facts; a fork finds one in its source and keeps it. */
 export function createRequestContents<P>(
   options: RequestContentsOptions<P>,
 ): SessionRequestContents<P> {
   const generations = new Map<string, number>()
   const known = new KnownTexts(options.knownBytes ?? KNOWN_TEXT_BYTES)
+  const stored = textKeeping(options, generations)
 
   async function scopeOf(access: Access<P>, session: SessionId): Promise<Scope | Refused> {
     if (options.stopped?.() === true) return unavailable('the agentJournal plugin has stopped')
@@ -140,42 +203,6 @@ export function createRequestContents<P>(
     } catch (error) {
       return unavailable(`the access or domain check threw: ${String(error)}`)
     }
-  }
-
-  async function stored(scope: Scope, access: Access<P>, digest: string, text: string) {
-    const operation = `request-content:${digest}`
-    const outcome = await commitJournal({
-      storage: options.storage,
-      domain: scope.domain,
-      combination: options.combination,
-      operation,
-      recall: undefined,
-      commands: [
-        executionRecordBlobFacts({
-          tenant: access.tenant,
-          blobs: [{ digest, payload: text, media: 'application/json' }],
-        }),
-      ],
-      generations,
-    })
-    if (outcome.kind === 'committed') return null
-    if (outcome.kind === 'unknown') {
-      const standing = await standingOf(
-        options.storage,
-        scope.domain,
-        operation,
-        outcome.attempt,
-        undefined,
-      )
-      return standing === 'committed' ? null : unavailable('whether the text was kept is not known')
-    }
-    return unavailable(
-      outcome.kind === 'refused'
-        ? `the store refused the text: ${outcome.said}`
-        : outcome.kind === 'rolled-back'
-          ? 'keeping the text rolled back'
-          : outcome.diagnostic,
-    )
   }
 
   async function kept(scope: Scope, access: Access<P>, digest: string, text: string) {

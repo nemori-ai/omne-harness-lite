@@ -109,6 +109,7 @@
     "model-tools",
     "model-tools-session",
     "system-extensions",
+    "session-others-changed",
     "canvas",
     "session-canvas",
     "media-canvas",
@@ -602,6 +603,12 @@
         "dispatchPrincipal",
         "principalVerifier",
         "principalIssuer"
+      ]
+    },
+    {
+      "row": "session-others-changed",
+      "names": [
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -1257,6 +1264,12 @@
         },
         {
           "name": "waiting",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "warm",
           "kind": "进程自己的",
           "scope": "进程",
           "scenario": "—"
@@ -3496,6 +3509,10 @@
       "states": []
     },
     {
+      "row": "session-others-changed",
+      "states": []
+    },
+    {
       "row": "canvas",
       "states": []
     },
@@ -3688,6 +3705,12 @@
           "scenario": "—"
         },
         {
+          "name": "known",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
           "name": "landing",
           "kind": "进程自己的",
           "scope": "进程",
@@ -3861,7 +3884,20 @@
     },
     {
       "row": "computer-access",
-      "states": []
+      "states": [
+        {
+          "name": "listening",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        },
+        {
+          "name": "watched",
+          "kind": "进程自己的",
+          "scope": "进程",
+          "scenario": "—"
+        }
+      ]
     },
     {
       "row": "agent-access",

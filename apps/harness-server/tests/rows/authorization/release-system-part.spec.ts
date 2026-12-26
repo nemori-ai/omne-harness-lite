@@ -29,7 +29,7 @@ describe('a part of another domain works in a tenant on the release tree (ID-56)
             initial: first,
           })
           if (!('ok' in created)) throw new Error(JSON.stringify(created))
-          expect(created.ok.state.attendance).toBe('unattended')
+          expect(await tree.work(session)).toMatchObject({ ok: { attendance: 'unattended' } })
           const again = await part.create(session, { attendance: 'unattended', initial: first })
           expect(again).toMatchObject({ ok: { receipt: { recovered: true } } })
 

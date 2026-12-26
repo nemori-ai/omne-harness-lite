@@ -22,9 +22,11 @@ import { noRandomSourceInline } from './no-random-source-inline.ts'
 import { createNoTestingImport, noTestingImport } from './no-testing-import.ts'
 import { collectTestingEntries } from '../testing-entries.ts'
 import { noWallClock } from './no-wall-clock.ts'
+import { longWaitComesOff } from './long-wait-comes-off.ts'
 import { oneLoop } from './one-loop.ts'
 import { outboundEffectsRegistered } from './outbound-effects-registered.ts'
 import { sessionCoreNoSourceNames } from './session-core-no-source-names.ts'
+import { sessionNoMentionSourceNames } from './session-no-mention-source-names.ts'
 import { ogS42DynamicResolve } from './og-s42-dynamic-resolve.ts'
 import { opsEventWhitelist } from './ops-event-whitelist.ts'
 import { opsImportWhitelist } from './ops-import-whitelist.ts'
@@ -86,8 +88,10 @@ export {
   scCv1,
   scOe1,
   scOe2,
+  longWaitComesOff,
   oneLoop,
   sessionCoreNoSourceNames,
+  sessionNoMentionSourceNames,
   singleTableEntry,
   terminalOutcomeClosed,
 }
@@ -123,6 +127,8 @@ export const RULES: readonly Rule[] = [
   parameterJudgeCacheOwner,
   singleToolArgumentParser,
   sessionCoreNoSourceNames,
+  sessionNoMentionSourceNames,
+  longWaitComesOff,
   oneLoop,
 ]
 

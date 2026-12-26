@@ -344,14 +344,14 @@ describe('会话文件阅读副本', () => {
     vi.restoreAllMocks()
   })
 
-  it('交付的录音还没有播放器：读出来不是文字，点名「取回」', async () => {
+  it('交付的录音有播放器', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:talk')
     await shown('会议.wav', 'audio/wav', new Uint8Array([82, 73, 70, 70, 0, 255]), {
       actions: KEEPING,
     })
-    expect((await screen.findByText(/不能预览/)).textContent).toBe(
-      '这种格式不能预览，可以用「取回」保存原件。',
-    )
-    expect(document.querySelector('audio')).toBeNull()
+    const player = await screen.findByLabelText('会议.wav')
+    expect([player.tagName, player.getAttribute('src')]).toEqual(['AUDIO', 'blob:talk'])
+    vi.restoreAllMocks()
   })
 
   it('读出来不是文字的格式点名「取回」；太大的不去读就这样说；没有取回的来源不提它', async () => {
@@ -360,7 +360,9 @@ describe('会话文件阅读副本', () => {
     expect((await screen.findByText(/「取回」/)).getAttribute('role')).toBe('status')
     cleanup()
     await shown('数据.bin', 'application/octet-stream', binary)
-    expect((await screen.findByText(/不能预览/)).textContent).toBe('这种格式不能预览。')
+    expect((await screen.findByText(/还没有能画/)).textContent).toBe(
+      '还没有能画这种文件的 Plugin。',
+    )
     cleanup()
     const source = memorySource('包.zip', 'application/zip', new Uint8Array(), {
       bytes: 2_000_000,

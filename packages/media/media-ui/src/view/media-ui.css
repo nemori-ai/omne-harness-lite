@@ -48,6 +48,10 @@
   .omne-media-chip-status {
     color: var(--omne-ink-muted);
   }
+  .omne-media-outside {
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   .omne-media-chip[data-state='failed'] .omne-media-chip-status {
     color: var(--omne-danger-ink);
   }
@@ -76,6 +80,19 @@
     width: var(--omne-icon-label);
     height: var(--omne-icon-label);
     flex-shrink: 0;
+  }
+  .omne-media-words {
+    display: grid;
+    min-width: 0;
+  }
+  .omne-media-words > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-media-object[data-frame='search'] .omne-media-words {
+    display: flex;
+    gap: var(--spacing);
   }
   .omne-media-block {
     display: grid;

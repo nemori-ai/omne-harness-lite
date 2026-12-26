@@ -10,10 +10,15 @@ import {
   defineAccessPlugin,
   type AccessCallsService,
 } from '@omne-harness/access-cordis-contract/cordis'
-import type { SessionDirectory, SessionManagement } from '@omne-harness/session-contract'
+import type {
+  MentionSearch,
+  SessionDirectory,
+  SessionManagement,
+} from '@omne-harness/session-contract'
 import {
   sessionInputSourcesKey,
   sessionKey,
+  sessionMentionSourcesKey,
   sessionSearchKey,
   type SessionService,
 } from '@omne-harness/session-cordis-contract/cordis'
@@ -33,6 +38,7 @@ import type {
   WorkspaceTargets,
   KeptValues,
   LoopSelections,
+  OpenedWork,
   LoopTargets,
   RunFailureCauses,
   SessionAccessFaces,
@@ -66,6 +72,7 @@ export type SessionAccessPluginInput<S = SessionAccessSettings> = Readonly<{
   loopTargets?: (ctx: Context) => LoopTargets | undefined
   /** The loop a session has selected; the release reads it from the work. */
   loopSelections?: (ctx: Context) => LoopSelections | undefined
+  openedWork?: (ctx: Context) => OpenedWork | undefined
   keptValues?: (ctx: Context) => KeptValues | undefined
   permissionModes?: (ctx: Context) => SessionPermissionModes | undefined
   listChanges?: (ctx: Context) => SessionListChanges | undefined
@@ -158,6 +165,9 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               resourceSelections: () => input.resourceSelections?.(ctx),
               loopTargets: () => input.loopTargets?.(ctx),
               loopSelections: () => input.loopSelections?.(ctx),
+              openedWork: () => input.openedWork?.(ctx),
+              mentions: () =>
+                provide(sessionMentionSourcesKey) as MentionSearch<Principal> | undefined,
               keptValues: () => input.keptValues?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),
               listChanges: () => input.listChanges?.(ctx),

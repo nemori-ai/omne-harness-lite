@@ -110,7 +110,7 @@ export function writeEntryText(entry: HistoryEntry): string {
   return `${out}}`
 }
 
-function treeOf(value: unknown): JsonTree {
+export function treeOf(value: unknown): JsonTree {
   if (value === null) return { kind: 'null' }
   switch (typeof value) {
     case 'string':

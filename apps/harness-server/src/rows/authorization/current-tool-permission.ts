@@ -1,4 +1,8 @@
-import type { ActionAdmission, AdmissionDecision } from '@omne-harness/agent-contract'
+import type {
+  ActionAdmission,
+  AdmissionDecision,
+  AgentExecutionId,
+} from '@omne-harness/agent-contract'
 import {
   canonicalText,
   decideRelease,
@@ -55,18 +59,29 @@ export type ToolPermissionAction = Readonly<{
   target?: string
   /** The call only carries another action: only a prohibition of this gate counts. */
   carrier?: true
-  origin: Readonly<{
-    kind: 'agent-action'
-    /** Set when this action is the target the Agent's call carries; the call is qualified. */
-    carrier?: Readonly<{ definition: Adoption; effectiveArguments: string }>
-    /** The judging pass over the Agent's batch: facts of the session are read once per pass. */
-    pass?: string
-  }> &
-    Pick<
-      Parameters<ActionAdmission<unknown>['admit']>[0],
-      'advance' | 'execution' | 'passage' | 'action' | 'original'
-    >
+  origin: AgentActionOrigin | ReadingOrigin
 }>
+type AgentActionOrigin = Readonly<{
+  kind: 'agent-action'
+  /** Set when this action is the target the Agent's call carries; the call is qualified. */
+  carrier?: Readonly<{ definition: Adoption; effectiveArguments: string }>
+  /** The judging pass over the Agent's batch: facts of the session are read once per pass. */
+  pass?: string
+}> &
+  Pick<
+    Parameters<ActionAdmission<unknown>['admit']>[0],
+    'advance' | 'execution' | 'passage' | 'action' | 'original'
+  >
+export type ReadingExecution = AgentExecutionId | null
+type ReadingOrigin = Readonly<{ kind: 'session-reading'; execution: ReadingExecution }>
+
+export const readingPermissionOperation = (
+  execution: ReadingExecution,
+): PermissionBasisRequest['operation'] => ({
+  owner: 'session-reading',
+  operationId: `reading/${digestOf([execution])}`,
+})
+
 export function agentPermissionOperation(
   position: Pick<
     Extract<ToolPermissionAction['origin'], { kind: 'agent-action' }>,

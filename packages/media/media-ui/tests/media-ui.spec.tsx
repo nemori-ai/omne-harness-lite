@@ -2,12 +2,15 @@
 import { mediaProtocol } from '@omne-harness/media-protocol'
 import { definePoint, defineRenderPoint, partsOn } from '@omne-harness/shell-contract'
 import { serviceKey } from '@omne-harness/shell-contract'
+import type { Pointing } from '../src/model/dropped-files.ts'
 import { provideOn, serveProtocol } from '@omne-harness/shell-contract/testing'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createMediaUiModule,
+  type MediaUiOptions,
   type DraftOffer,
+  type FileHolder,
   type Drafts,
   type MediaBlockSubject,
   type MediaDraftSubject,
@@ -61,12 +64,19 @@ async function settle(): Promise<void> {
     for (let round = 0; round < 6; round += 1) await new Promise(resolve => setTimeout(resolve, 0))
   })
 }
+const wordsOf = (line: Element): (string | null)[] =>
+  [...line.querySelectorAll('.omne-media-words > span')].map(words => words.textContent)
 const png = (name: string, bytes: number[]) =>
   new File([new Uint8Array(bytes)], name, { type: 'image/png' })
 
 const draftsKey = serviceKey<Drafts>('test.drafts')
 
-async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?: ScreenSource) {
+async function mounted(
+  media: FakeMedia,
+  microphone?: Microphone,
+  screenSource?: ScreenSource,
+  more: MediaUiOptions = {},
+) {
   const { root, shell } = await startShell()
   shell.tenant = TENANT_TEXT
   await serveProtocol(root, mediaProtocol, media.client)
@@ -75,14 +85,22 @@ async function mounted(media: FakeMedia, microphone?: Microphone, screenSource?:
       composerAttachments: attachments,
       block,
       drafts: draftsKey,
+      ...more,
       ...(microphone === undefined ? {} : { microphone }),
       ...(screenSource === undefined ? {} : { screen: screenSource }),
     }),
   )
   const offers: DraftOffer[] = []
-  const drafts: Drafts = { offer: (offer: DraftOffer) => void offers.push(offer) }
+  const holders: FileHolder[] = []
+  const drafts: Drafts = {
+    offer: offer => void offers.push(offer),
+    holds: holder => (
+      holders.unshift(holder),
+      () => void holders.splice(holders.indexOf(holder), 1)
+    ),
+  }
   await provideOn(root, draftsKey, drafts)
-  return { root, shell, offers }
+  return { root, shell, offers, holders }
 }
 
 describe('界面模块', () => {
@@ -141,9 +159,11 @@ describe('界面模块', () => {
 })
 
 describe('输入框的附件区', () => {
-  const tray = (shell: Awaited<ReturnType<typeof mounted>>['shell'], draft = 'draft-1') => (
-    <form aria-label="composer">{attachments.slot(shell, { session: 'ses_a', draft }, all)}</form>
-  )
+  const tray = (
+    shell: Awaited<ReturnType<typeof mounted>>['shell'],
+    draft = 'draft-1',
+    session = 'ses_a',
+  ) => <form aria-label="composer">{attachments.slot(shell, { session, draft }, all)}</form>
 
   it('选文件：图片立刻显示名字与预览，传完不写字，并把引用交回这份草稿', async () => {
     const media = fakeMedia(2)
@@ -151,9 +171,7 @@ describe('输入框的附件区', () => {
     render(tray(shell))
     await settle()
     const input = screen.getByLabelText('选择附件') as HTMLInputElement
-    expect(input.accept).toBe(
-      'image/png,image/jpeg,image/webp,image/gif,audio/wav,audio/x-wav,audio/mpeg,audio/mp4,audio/ogg,audio/webm,audio/flac,audio/aac,video/mp4,text/plain,text/markdown,text/html,text/csv,application/json,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    )
+    expect(input.accept).toBe('')
     const on = (name: string) => document.querySelectorAll(`[data-omne-part="${name}"]`)
     expect(on('media.tray')[0]?.classList.contains('omne-media-tray')).toBe(true)
     expect(on('media.tray.attach')[0]?.getAttribute('aria-label')).toBe('选择会话附件')
@@ -413,6 +431,216 @@ describe('输入框的附件区', () => {
     expect(form.hasAttribute('data-media-drop')).toBe(false)
   })
 
+  describe('从桌面拖进来的，照它在哪、是什么归位', () => {
+    const pointingKey = serviceKey<Pointing>('test.pointing')
+    const PATHS: Readonly<Record<string, string>> = {
+      'cart.ts': '/srv/shop/cart.ts',
+      docs: '/srv/shop/docs',
+      'notes.txt': '/home/notes.txt',
+      'shot.png': '/tmp/shot.png',
+      'docs-site': '/srv/docs-site',
+      'api-client': '/srv/api-client',
+    }
+    const DIRECTORIES = new Set(['docs', 'docs-site', 'api-client'])
+    async function world({
+      isPointing = true,
+      hasPaths = true,
+      point = true as true | string,
+      attaches = true,
+      isSlow = false,
+    } = {}) {
+      const media = fakeMedia(2)
+      const { root, shell, offers, holders } = await mounted(media, undefined, undefined, {
+        ...(isPointing ? { pointing: pointingKey } : {}),
+        pathOf: file => (hasPaths ? (PATHS[file.name] ?? null) : null),
+      })
+      const pointed: string[] = []
+      const asked: string[] = []
+      const exchanged: unknown[][] = []
+      const attached = new Set<string>()
+      let isDown = false
+      let release: () => void = () => undefined
+      const known = isSlow ? new Promise<void>(resolve => (release = resolve)) : Promise.resolve()
+      const places: unknown[] = []
+      await provideOn(root, pointingKey, {
+        locate: async at => {
+          const path = typeof at === 'string' ? at : (at as { path: string }).path
+          asked.push(path)
+          await known
+          if (isDown) throw new Error('down')
+          return path.startsWith('/srv/shop/') || attached.has(path) ? { path } : null
+        },
+        point: (things, late) => {
+          places.push(late)
+          if (point === true) pointed.push(...things.map(({ path }: { path: string }) => path))
+          return point
+        },
+        exchange: (...told) => (exchanged.push(told), true),
+        attach: async directory => {
+          if (attaches) attached.add(directory)
+          return attaches
+        },
+      })
+      const view = render(tray(shell))
+      await settle()
+      const drop = async (...names: string[]) => {
+        fireEvent.drop(screen.getByRole('form', { name: 'composer' }), {
+          dataTransfer: {
+            files: names.map(name =>
+              name.endsWith('.png') ? png(name, [1]) : new File(['x'], name),
+            ),
+            items: names.map(name => ({
+              kind: 'file',
+              webkitGetAsEntry: () => ({ isDirectory: DIRECTORIES.has(name) }),
+            })),
+          },
+        })
+        await settle()
+        await settle()
+      }
+      const chips = () =>
+        [...document.querySelectorAll('.omne-media-chip-name')].map(name => name.textContent)
+      const outside = () =>
+        [...document.querySelectorAll('.omne-media-outside')].map(each => each.textContent)
+      const lose = () => (isDown = true)
+      const answer = async () => {
+        release()
+        await settle()
+        await settle()
+      }
+      const turnTo = async (draft: string, session: string) => {
+        view.rerender(tray(shell, draft, session))
+        await settle()
+      }
+      const seen = { pointed, asked, exchanged, places, offers, holders }
+      return { ...seen, drop, chips, outside, lose, answer, turnTo }
+    }
+    const NOT_ATTACHED = '「docs-site」这个目录没挂上挂上它'
+
+    it.each([
+      ['工作区里的文件：成点名，不上传', ['cart.ts'], ['/srv/shop/cart.ts'], [], []],
+      ['工作区里的目录：成点名', ['docs'], ['/srv/shop/docs'], [], []],
+      ['工作区外的文件：成附件', ['notes.txt'], [], ['notes.txt'], []],
+      ['截图：成附件', ['shot.png'], [], ['shot.png'], []],
+      ['没挂上的目录：两样都不成，写明并给「挂上它」', ['docs-site'], [], [], [NOT_ATTACHED]],
+      [
+        '混着拖：各归各的，点名照拖的次序',
+        ['shot.png', 'docs', 'docs-site', 'cart.ts', 'notes.txt'],
+        ['/srv/shop/docs', '/srv/shop/cart.ts'],
+        ['shot.png', 'notes.txt'],
+        [NOT_ATTACHED],
+      ],
+    ])('%s', async (_what, names, things, files, directories) => {
+      const w = await world()
+      await w.drop(...names)
+      expect([w.pointed, w.chips(), w.outside()]).toEqual([things, files, directories])
+    })
+
+    it.each([
+      ['取不到路径（浏览器里）', { hasPaths: false }],
+      ['没有人能指', { isPointing: false }],
+    ])('%s：文件都成附件，目录写明没挂上', async (_what, given) => {
+      const w = await world(given)
+      await w.drop('cart.ts', 'shot.png', 'docs')
+      expect([w.pointed, w.chips()]).toEqual([[], ['cart.ts', 'shot.png']])
+      expect(w.outside()[0]).toContain('「docs」这个目录没挂上')
+    })
+
+    it('一时问不到在不在工作区里：成附件，不丢', async () => {
+      const w = await world()
+      w.lose()
+      await w.drop('cart.ts')
+      expect([w.pointed, w.chips()]).toEqual([[], ['cart.ts']])
+    })
+
+    it('还没分清时看得见「正在认」，这一句还不能发；分清之后各归各的', async () => {
+      const w = await world({ isSlow: true })
+      await w.drop('cart.ts', 'notes.txt', 'docs-site')
+      expect(w.chips()).toEqual(['cart.ts', 'notes.txt', 'docs-site'])
+      expect(screen.getAllByText('正在认')).toHaveLength(3)
+      expect(w.offers.at(-1)).toMatchObject({
+        ready: false,
+        unfinished: ['cart.ts', 'notes.txt', 'docs-site'],
+      })
+      await w.answer()
+      expect([w.pointed, w.chips(), w.outside()]).toEqual([
+        ['/srv/shop/cart.ts'],
+        ['notes.txt'],
+        [NOT_ATTACHED],
+      ])
+      expect(w.offers.at(-1)).toMatchObject({ ready: true, unfinished: [] })
+    })
+
+    it('分清之前换了会话：点名仍归它当初那个会话，别的不落进眼前这个；去掉了的不再指', async () => {
+      const w = await world({ isSlow: true })
+      await w.drop('cart.ts', 'docs', 'notes.txt', 'docs-site')
+      fireEvent.click(screen.getByRole('button', { name: '去掉 docs' }))
+      await w.turnTo('draft-2', 'ses_b')
+      expect(w.chips()).toEqual([])
+      await w.answer()
+      expect(w.pointed).toEqual(['/srv/shop/cart.ts'])
+      expect(w.places).toEqual([{ tenant: TENANT_TEXT, session: 'ses_a', names: ['cart.ts'] }])
+      expect([w.chips(), w.outside()]).toEqual([[], []])
+      await w.turnTo('draft-3', 'ses_a')
+      expect(w.outside()).toEqual([NOT_ATTACHED])
+    })
+
+    it('指不成的写明原因', async () => {
+      const w = await world({ point: '一句话最多指 64 样' })
+      await w.drop('cart.ts')
+      expect(screen.getByText('一句话最多指 64 样')).toBeTruthy()
+      expect(w.chips()).toEqual([])
+    })
+
+    it('「挂上它」：挂上之后指给它，那一行收掉，别的目录还在；没挂成就都不变', async () => {
+      const w = await world()
+      await w.drop('docs-site', 'api-client')
+      fireEvent.click(screen.getAllByRole('button', { name: '挂上它' })[0]!)
+      await settle()
+      expect(w.pointed).toEqual(['/srv/docs-site'])
+      expect(w.places).toEqual([{ tenant: TENANT_TEXT, session: 'ses_a', draft: 'draft-1' }])
+      expect(w.outside()).toEqual(['「api-client」这个目录没挂上挂上它'])
+      cleanup()
+      const refused = await world({ attaches: false })
+      await refused.drop('docs-site')
+      fireEvent.click(screen.getByRole('button', { name: '挂上它' }))
+      await settle()
+      expect([refused.pointed, refused.outside()]).toEqual([[], [NOT_ATTACHED]])
+    })
+
+    it('附件换成点名：只在它此刻在挂着的工作区里时有这个钮；按下时已不在，写明，附件还在', async () => {
+      const w = await world()
+      const [holder] = w.holders
+      const copy = (name: string) => ({
+        name,
+        bytes: 1,
+        read: async () => new Uint8Array([1]),
+      })
+      let done: unknown
+      await act(async () => {
+        done = await holder!.attach(copy('cart.ts'), { path: '/srv/shop/cart.ts' })
+        await holder!.attach(copy('old.ts'), { path: '/srv/gone/old.ts' })
+      })
+      await settle()
+      expect(w.chips()).toEqual(['cart.ts', 'old.ts'])
+      expect(screen.queryByRole('button', { name: '把 old.ts 换成点名' })).toBeNull()
+      const button = screen.getByRole('button', { name: '把 cart.ts 换成点名' })
+      fireEvent.click(button)
+      await settle()
+      const writing = { tenant: TENANT_TEXT, session: 'ses_a', draft: 'draft-1' }
+      expect(w.exchanged).toEqual([
+        [(done as { id: string }).id, { path: '/srv/shop/cart.ts' }, writing],
+      ])
+      w.lose()
+      fireEvent.click(button)
+      await settle()
+      expect(screen.getByText('它现在不在挂着的工作区里')).toBeTruthy()
+      expect(screen.queryByRole('button', { name: '把 cart.ts 换成点名' })).toBeNull()
+      expect(w.exchanged).toHaveLength(1)
+      expect(w.chips()).toEqual(['cart.ts', 'old.ts'])
+    })
+  })
+
   it('宿主重画（同一份草稿）时附件还在：不重新上传，也不丢', async () => {
     const media = fakeMedia(2)
     const { shell } = await mounted(media)
@@ -441,7 +669,7 @@ describe('输入框的附件区', () => {
       target: { files: [png('big.png', [1, 2, 3])] },
     })
     await settle()
-    expect(screen.getByText('超过大小上限')).not.toBeNull()
+    expect(screen.getByText('超过大小上限（最多 2 B）')).not.toBeNull()
     view.rerender(tray(shell, 'draft-2'))
     await settle()
     expect(screen.queryByText('big.png')).toBeNull()
@@ -764,7 +992,10 @@ describe('消息里一块非文字内容', () => {
     expect(player?.hasAttribute('autoplay')).toBe(false)
     expect(reads(media).every(body => !('target' in body))).toBe(true)
     expect([...new Uint8Array(await blobs[0]!.arrayBuffer())]).toEqual([1, 2, 3])
-    expect(screen.getByText('视频 · 3 B')).not.toBeNull()
+    expect(wordsOf(document.querySelector('[data-omne-part="media.file"]')!)).toEqual([
+      '视频',
+      '3 B',
+    ])
   })
 
   it('文件块的视频超过预览预算时不放播放器、不读字节，写明大小并指向「取回」（C9）', async () => {
@@ -800,7 +1031,7 @@ describe('消息里一块非文字内容', () => {
     }
     render(<>{drawn(shell, recording)}</>)
     await settle()
-    expect(screen.getByText('会议.wav · 音频 · 3 B')).not.toBeNull()
+    expect(screen.getByText('音频 · 3 B')).not.toBeNull()
     expect(document.querySelector('audio, video')).toBeNull()
     expect(screen.queryByRole('button', { name: '播放' })).toBeNull()
     expect(reads(media)).toEqual([])
@@ -826,7 +1057,7 @@ describe('消息里一块非文字内容', () => {
     await settle()
     expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:made-1')
     expect(blobs[0]!.type).toBe('video/mp4')
-    expect(screen.getByText('fat-fish.mp4 · 视频 · 3 B')).not.toBeNull()
+    expect(screen.getByText('视频 · 3 B')).not.toBeNull()
   })
 
   it('没有类型的文件名字不是视频的不放播放器', async () => {
@@ -1001,9 +1232,10 @@ describe('消息里一块非文字内容', () => {
     const { shell } = await mounted(media)
     render(<>{drawn(shell, file)}</>)
     await settle()
-    expect(screen.getByText('季度报告.pdf · PDF 文档 · 10 B')).not.toBeNull()
+    expect(screen.getByText('季度报告.pdf')).not.toBeNull()
+    expect(screen.getByText('PDF 文档 · 10 B')).not.toBeNull()
     expect(reads(media)).toEqual([])
-    const retrieve = screen.getByRole('button', { name: '取回' })
+    const retrieve = screen.getByRole('button', { name: '取回 季度报告.pdf' })
     fireEvent.click(retrieve)
     fireEvent.click(retrieve)
     expect(retrieve.getAttribute('aria-busy')).toBe('true')
@@ -1018,7 +1250,7 @@ describe('消息里一块非文字内容', () => {
     ])
   })
 
-  it('文件行写人认得的类型，原样的媒体类型收进提示', async () => {
+  it('文件行写人认得的类型，媒体类型一处也不写', async () => {
     const media = fakeMedia(4)
     const { shell } = await mounted(media)
     const office = [
@@ -1030,12 +1262,37 @@ describe('消息里一块非文字内容', () => {
     render(<>{office.map(mediaType => drawn(shell, { ...file, ref: { ...ref, mediaType } }))}</>)
     await settle()
     const lines = [...document.querySelectorAll('[data-omne-part="media.file"]')]
-    expect(lines.map(line => [line.textContent, line.getAttribute('title')])).toEqual([
-      ['Word 文档 · 10 B', office[0]],
-      ['Excel 表格 · 10 B', office[1]],
-      ['PowerPoint 演示文稿 · 10 B', office[2]],
-      ['application/x-made-up · 10 B', office[3]],
+    expect(lines.map(wordsOf)).toEqual([
+      ['Word 文档', '10 B'],
+      ['Excel 表格', '10 B'],
+      ['PowerPoint 演示文稿', '10 B'],
+      ['文件', '10 B'],
     ])
+    expect(document.body.innerHTML).not.toContain('application/')
+  })
+
+  it('块里没有名字的，先画类型与大小，问到名字就补上：行数不变，读屏念得出名字', async () => {
+    const media = fakeMedia(4)
+    const asked = Promise.withResolvers<unknown>()
+    media.once('describe-media', () => asked.promise)
+    const { shell } = await mounted(media)
+    const untyped = { ...ref, mediaType: 'application/octet-stream', bytes: '20480' }
+    render(<>{drawn(shell, { ...file, ref: untyped })}</>)
+    await settle()
+    const line = () => wordsOf(document.querySelector('[data-omne-part="media.file"]')!)
+    expect(line()).toEqual(['文件', '20.0 KB'])
+    asked.resolve({
+      outcome: 'succeeded',
+      body: {
+        state: 'held',
+        facts: { kind: 'file' },
+        name: '算总价.excalidraw',
+        preprocess: { kind: 'not-needed' },
+      },
+    })
+    await settle()
+    expect(line()).toEqual(['算总价.excalidraw', '文件 · 20.0 KB'])
+    expect(screen.getByRole('button', { name: '取回 算总价.excalidraw' })).not.toBeNull()
   })
 
   it('没有名字的文件写类型，以「附件」加扩展名存', async () => {
@@ -1053,7 +1310,7 @@ describe('消息里一块非文字内容', () => {
       </>,
     )
     await settle()
-    expect(screen.getByText('PDF 文档 · 10 B')).not.toBeNull()
+    expect(screen.getByText('PDF 文档')).not.toBeNull()
     for (const button of screen.getAllByRole('button', { name: '取回' })) {
       fireEvent.click(button)
       await settle()
@@ -1127,7 +1384,7 @@ describe('消息里一块非文字内容', () => {
     expect(
       lines.map(line => [line.querySelector('svg')?.getAttribute('data-icon'), line.textContent]),
     ).toEqual([
-      ['file', 'PDF 文档 · 2.0 KB'],
+      ['file', 'PDF 文档2.0 KB'],
       ['image', '这一块的内容读不懂'],
     ])
     expect(lines.every(line => line.classList.contains('omne-media-line'))).toBe(true)

@@ -8,6 +8,7 @@ import type { Plugin } from '@deepseek-ai/cordis'
 import * as ui from '@omne-harness/ui-kit'
 import { watchInkLook } from '@omne-harness/ui-kit'
 import { GIVEN_ENTRIES } from './handed.ts'
+import { handedReact } from './surface/handed-react.ts'
 import '@omne-harness/agent-ui/agent-ui.css'
 import {
   agentDefinitionChoicesKey,
@@ -21,6 +22,7 @@ import {
   assetsCategoryPage,
   assetsControl,
   assetsCreateForm,
+  assetsPersonalSettings,
   createAssetReferenceUiModule,
   assetsHolding,
   assetsPageTarget,
@@ -95,10 +97,13 @@ import type { InspectionResult } from '@omne-harness/interface-protocol'
 import { measureFramed, tryout, waitFor } from '@omne-harness/interface-ui'
 import { createInterfaceUiModule } from '@omne-harness/interface-ui/cordis'
 import { pluginOfFiber } from '@omne-harness/plugin-protocol'
-import { createPluginUiModule, createPluginViewModule } from '@omne-harness/plugin-ui/cordis'
+import {
+  asleepPluginsKey,
+  createPluginUiModule,
+  createPluginViewModule,
+} from '@omne-harness/plugin-ui/cordis'
 import '@omne-harness/plugin-ui/plugin-ui.css'
 import type { ProtocolContract } from '@omne-harness/public-contract'
-import * as React from 'react'
 import '@omne-harness/schedule-ui/schedule-ui.css'
 import {
   createScheduleUiModule,
@@ -113,6 +118,8 @@ import {
   sessionToolCall,
   sessionComposerAttachments,
   sessionComposerIntakeKey,
+  sessionMentionOpen,
+  sessionPointingKey,
   sessionComposerKey,
   sessionDock,
   sessionReadsSourceKey,
@@ -122,6 +129,7 @@ import {
   sessionPreviewKey,
   sessionResourcesKey,
   sessionRunsEndedKey,
+  sessionSaveHearingKey,
   sessionRunFailure,
   sessionSide,
   sessionSideOpenerKey,
@@ -146,21 +154,27 @@ import {
   createWorkspaceUiModule,
   WORKSPACE_FILES_ID,
   WORKSPACES_PAGE_ID,
+  workspaceChangedFilesKey,
   workspaceChoicesKey,
+  workspaceFileOpenerKey,
 } from '@omne-harness/workspace-ui/cordis'
 import '@omne-harness/workspace-ui/workspace-ui.css'
 import { PDF_DATA } from '../shared/pdf-data.ts'
 import { pluginFilePath } from '../shared/plugin-path.ts'
+import { answeredAllKept, type LeavingAnswer } from './all-kept.ts'
 import { storedCanvasPreferences } from './canvas-preferences.ts'
+import { playedParts } from './played-parts.ts'
 import { storedFloor, whenDrawn, type PageFloor } from './shell/floor.ts'
 import { isolatedAt } from './isolated/frame.ts'
 import type { ViewReading } from './shell/view.ts'
 import { domainProtocols } from '../shared/protocols.ts'
 import {
+  FILE_VIEWS_KEY,
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
   PLACES_KEY,
   storedTenantTexts,
+  storedText,
   type TenantTexts,
 } from './shell/tenant-text.ts'
 import { hostScreen } from './screen-source.ts'
@@ -171,22 +185,25 @@ export const USAGE_REFRESH_MS = 60_000
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
 const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
+const MESSAGE_DRAFTS_DATABASE = 'omne-message-drafts'
 
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
-function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
-  Object.assign(globalThis, { omneAllKept })
-  return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
-}
+const isKeeping = (viewing: boolean): boolean => !viewing && typeof indexedDB !== 'undefined'
 
-function fileViewHost(viewing: boolean): FileViewUiOptions {
+function fileViewHost(
+  store: PageOptions['store'],
+  viewing: boolean,
+  leaving: LeavingAnswer,
+): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
-    ...(viewing || typeof indexedDB === 'undefined'
-      ? {}
-      : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
-    ...(bridge() === undefined ? {} : { leaving: answerAllKept }),
+    asleep: asleepPluginsKey,
+    picks: storedText(store, FILE_VIEWS_KEY),
+    addressOf: playedParts.addressOf,
+    ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) } : {}),
+    ...leaving,
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
@@ -194,6 +211,11 @@ function fileViewHost(viewing: boolean): FileViewUiOptions {
 function directoryPicker() {
   const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
   return place === undefined ? {} : { pickDirectory: place.pickDirectory }
+}
+
+function filePaths() {
+  const place = bridge()?.place
+  return place === undefined ? {} : { pathOf: (file: File) => place.pathOf(file) }
 }
 
 function saving() {
@@ -314,7 +336,7 @@ function pageDrawn(): boolean {
 }
 
 const guestCode = () => ({
-  given: { React, ui },
+  given: { React: handedReact, ui },
   entries: GIVEN_ENTRIES,
   load: (name: string, version: string, path: string) =>
     import(/* @vite-ignore */ pluginFilePath(name, version, path)),
@@ -348,6 +370,8 @@ export function pageAssembly(options: PageOptions): Assembly {
   }
 }
 
+const BESIDE = { releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }
+
 function inspectionModule(view: ReturnType<typeof hostView>) {
   return createInterfaceUiModule({
     draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
@@ -379,6 +403,10 @@ const BESIDE_SESSION = {
   attached: sessionResourcesKey,
   place: sessionPreviewKey,
   viewer: fileViewerKey,
+  hearing: sessionSaveHearingKey,
+  pointing: sessionPointingKey,
+  mentionOpen: sessionMentionOpen,
+  sideOpener: sessionSideOpenerKey,
 }
 
 function pageModules(
@@ -386,6 +414,7 @@ function pageModules(
   floor: Assembly['floor'],
   view: ReturnType<typeof hostView>,
 ): Assembly['modules'] {
+  const leaving = bridge() === undefined ? {} : { leaving: answeredAllKept() }
   return [
     identityUiModule,
     createSessionUiModule({
@@ -394,6 +423,8 @@ function pageModules(
       fileViewer: fileViewerKey,
       modelChoices: modelChoicesKey,
       workspaceChoices: workspaceChoicesKey,
+      toldFiles: workspaceFileOpenerKey,
+      changedFiles: workspaceChangedFilesKey,
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
@@ -410,7 +441,12 @@ function pageModules(
       sessionLoop: sessionLoopViewKey,
       callFace: liveCallFaceKey,
       passedOnCall,
+      personalSettings: assetsPersonalSettings,
+      preferences: accountPreferencesKey,
       sessionsWaiting: sessionsWaitingKey,
+      passages: 'session.passages',
+      ...(isKeeping(viewing) ? { drafts: databaseDrafts(indexedDB, MESSAGE_DRAFTS_DATABASE) } : {}),
+      ...leaving,
     }),
     createAgentUiModule(),
     createSlashCommandUiModule({
@@ -428,8 +464,8 @@ function pageModules(
       inboxSections,
     }),
     createGoalUiModule({ sessionSide, conversation: conversationTarget }),
-    createBrowserUiModule({ releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }),
-    createComputerUiModule({ settingControl: assetsControl }),
+    createBrowserUiModule(BESIDE),
+    createComputerUiModule({ settingControl: assetsControl, ...BESIDE }),
     createLiveUiModule({ graceMs: CALL_GRACE_MS, speechEveryMs: SPEECH_EVERY_MS }),
     createNotificationUiModule({
       sessions: sessionPickerKey,
@@ -485,13 +521,20 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule({ ...fileViewHost(viewing), settings: assetGovernanceKey }),
+    createFileViewUiModule({
+      ...fileViewHost(store, viewing, leaving),
+      settings: assetGovernanceKey,
+    }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),
       composerAttachments: sessionComposerAttachments,
       block: sessionBlockRender,
       drafts: sessionComposerIntakeKey,
+      pointing: sessionPointingKey,
+      place: sessionPreviewKey,
+      mentionOpen: sessionMentionOpen,
+      ...filePaths(),
       holding: assetsHolding,
       assets: assetGovernanceKey,
       canvasElement,
@@ -506,6 +549,7 @@ function pageModules(
       looks: looks ?? storedTenantTexts(store, LOOK_KEY),
       reports: !viewing,
       code: guestCode(),
+      governance: assetGovernanceKey,
     }),
     ...(viewing ? [] : [inspectionModule(view)]),
   ]

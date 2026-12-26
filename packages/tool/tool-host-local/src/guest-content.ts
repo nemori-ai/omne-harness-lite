@@ -3,6 +3,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type { Outcome } from '@omne-harness/operation-result'
 import {
   defaultResultPolicy,
+  isToolBrief,
   type ToolMediaProduct,
   type ToolMessageContentBlock,
   type ToolPrimitiveFailure,
@@ -44,15 +45,17 @@ export function modalitiesOf(name: string, given: unknown): readonly GuestModali
   return listed
 }
 
-/** The blocks a function gave when what it returned is { content } and nothing else; undefined for any other value. */
-export function contentOf(value: unknown): readonly unknown[] | undefined {
-  if (!isRecord(value)) return undefined
-  const keys = Object.keys(value)
-  if (keys.length !== 1 || keys[0] !== 'content') return undefined
-  const content = value['content']
-  if (!Array.isArray(content) || content.length === 0)
-    throw new Error('its content is a list of at least one block')
-  return content as readonly unknown[]
+type Content = Readonly<{ blocks: readonly unknown[]; beside: Readonly<{ brief?: string }> }>
+
+/** The blocks a function gave when what it returned is { content }, or that and its brief, and nothing else; undefined for any other value. */
+export function contentOf(value: unknown): Content | undefined {
+  if (!isRecord(value) || !('content' in value)) return undefined
+  const { content, brief, ...others } = value
+  if (Object.keys(others).length > 0) return undefined
+  const isBlocks = Array.isArray(content) && content.length > 0
+  if (!isBlocks && 'brief' in value) return undefined
+  if (!isBlocks) throw new Error('its content is a list of at least one block')
+  return { blocks: content as readonly unknown[], beside: isToolBrief(brief) ? { brief } : {} }
 }
 
 function judged(candidate: object, where: string, what: string): ToolMessageContentBlock {

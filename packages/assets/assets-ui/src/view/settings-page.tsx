@@ -1,4 +1,5 @@
 import type { AssetsProtocol } from '@omne-harness/assets-protocol'
+import type { AttachedLayout } from '@omne-harness/shell-contract'
 import { readTenantText, type TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
@@ -11,7 +12,7 @@ import {
   SettingsIcon,
   PartialNotice,
 } from '@omne-harness/ui-kit'
-import { useEffect, useMemo, useState, useSyncExternalStore, type JSX } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore, type JSX, type ReactNode } from 'react'
 import { groupsOf } from '../model/setting-groups.ts'
 import { SettingsDriver } from '../model/settings-driver.ts'
 import { assetsSettingsPage, assetsSettingsPageGroup } from '../parts.ts'
@@ -21,13 +22,20 @@ export type SettingsPageProps = Readonly<{
   client: ClientOf<AssetsProtocol>
   tenant: string
   newId?: () => string
+  personal?: (layout: AttachedLayout) => ReactNode
 }>
 
-export function SettingsPage({ client, tenant: text, newId }: SettingsPageProps): JSX.Element {
+export function SettingsPage({
+  client,
+  tenant: text,
+  newId,
+  personal,
+}: SettingsPageProps): JSX.Element {
   const tenant = useMemo(() => readTenantText(text), [text])
   return (
     <PageColumn className="assets-settings" {...assetsSettingsPage.props}>
       <PageHeader title="设置" />
+      {personal?.(personalSection)}
       {tenant === undefined ? (
         <NoticeLine
           notice={{ kind: 'refused', text: '认不出现在登录的是谁，设置页打不开。重新登录再试。' }}
@@ -38,6 +46,20 @@ export function SettingsPage({ client, tenant: text, newId }: SettingsPageProps)
     </PageColumn>
   )
 }
+
+const personalSection: AttachedLayout = entries =>
+  entries.length === 0 ? null : (
+    <Section id="assets-settings-personal" title="只管你自己">
+      <p className="assets-group-description">记在你的账号上，换一台设备登录也一样。</p>
+      <ul className="assets-settings-list">
+        {entries.map(({ id, node }) => (
+          <li key={id} className="assets-setting">
+            {node}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  )
 
 type IndependentProps = Readonly<{
   client: ClientOf<AssetsProtocol>

@@ -1,5 +1,5 @@
 import type { Lookup } from './names.ts'
-import { type Command, type Message, type Recognition, recognize } from './recognize.ts'
+import { type Command, type Message, type Recognition, recognize, type Span } from './recognize.ts'
 
 /** What the sender was shown: the command at the head, if any, and the full names referenced, first seen first. */
 export type SenderView = Readonly<{ command: string | null; references: readonly string[] }>
@@ -25,8 +25,13 @@ export const sameView = (a: SenderView, b: SenderView): boolean =>
   a.references.every((name, at) => name === b.references[at])
 
 /** The accepting side: recognize against the catalogue as it is now, then compare with what the sender was shown. */
-export function judge(text: string, lookup: Lookup, shown?: SenderView): Judgment {
-  const recognition = recognize(text, lookup)
+export function judge(
+  text: string,
+  lookup: Lookup,
+  shown?: SenderView,
+  taken?: readonly Span[],
+): Judgment {
+  const recognition = recognize(text, lookup, taken)
   if (recognition.kind === 'refused')
     return recognition.reason === 'unavailable'
       ? { kind: 'refused', reason: 'unavailable', name: recognition.name, why: recognition.why }

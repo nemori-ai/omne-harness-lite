@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  truncateSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -62,20 +63,31 @@ const ALL = { from: 0, bytes: 1_000 }
 const ANY = { pattern: { by: 'name', name: 'a' }, limit: 100 } as const
 type Shop = ReturnType<typeof shop>
 
-/** Each of the four operations on one place. */
+/** Each of the five operations on one place. */
 const every = ({ contents, at }: Shop, path: string) =>
   Promise.all([
     contents.list(at(path), { limit: 100 }),
     contents.look(at(path)),
     contents.read(at(path), ALL),
     contents.find(at(path), ANY),
+    contents.stat(at(path)),
   ])
 
 describe('a place that has no answer of its own', () => {
   it('says that nothing is there, for a name that is not and for one below a file', async () => {
     const it = shop()
     for (const path of ['nope', 'nope/deeper', 'README.md/below'])
-      expect(await every(it, path)).toEqual(Array(4).fill({ kind: 'absent' }))
+      expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
+  })
+
+  it('is not there any more once its directory is gone, or has become a file', async () => {
+    const it = shop()
+    const path = 'src/cart.ts'
+    expect((await every(it, path))[2]).toMatchObject({ kind: 'read' })
+    rmSync(join(it.root, 'src'), { recursive: true })
+    expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
+    writeFileSync(join(it.root, 'src'), 'a file now')
+    expect(await every(it, path)).toEqual(Array(5).fill({ kind: 'absent' }))
   })
 
   it('is refused behind a link, and does not say whether something is there', async () => {
@@ -85,7 +97,7 @@ describe('a place that has no answer of its own', () => {
     symlinkSync('src', join(it.root, 'inside'))
     for (const path of ['out/secret.txt', 'out/nope', 'inside/cart.ts'])
       expect(await every(it, path)).toEqual(
-        Array(4).fill({ kind: 'refused', reason: 'through-link' }),
+        Array(5).fill({ kind: 'refused', reason: 'through-link' }),
       )
   })
 
@@ -98,6 +110,7 @@ describe('a place that has no answer of its own', () => {
       { kind: 'read', value: { kind: 'link', ignored: false, saving: null } },
       refused,
       refused,
+      { kind: 'read', value: { kind: 'link' } },
     ])
   })
 
@@ -144,13 +157,27 @@ describe('a place that has no answer of its own', () => {
     chmodSync(join(it.root, 'closed'), 0o700)
   })
 
+  it('is told apart by a look alone, for what no file tool would read', async () => {
+    const it = shop()
+    linkSync(join(it.root, 'README.md'), join(it.base, 'other-name.md'))
+    it.put('secret.txt', 'a')
+    chmodSync(join(it.root, 'secret.txt'), 0o000)
+    const isBarred = async (path: string) => {
+      const looked = await read(it.contents.stat(it.at(path)))
+      return 'isBarred' in looked
+    }
+    expect(await isBarred('README.md')).toBe(true)
+    expect(await isBarred('secret.txt')).toBe(true)
+    expect(await isBarred('src/cart.ts')).toBe(false)
+  })
+
   it('says the root was replaced when another directory has its name, or none', async () => {
     const it = shop()
     renameSync(it.root, join(it.base, 'before'))
-    expect(await every(it, 'README.md')).toEqual(Array(4).fill({ kind: 'replaced' }))
+    expect(await every(it, 'README.md')).toEqual(Array(5).fill({ kind: 'replaced' }))
     it.put('README.md', 'another project')
-    expect(await every(it, 'README.md')).toEqual(Array(4).fill({ kind: 'replaced' }))
-    expect(await every(it, '.')).toEqual(Array(4).fill({ kind: 'replaced' }))
+    expect(await every(it, 'README.md')).toEqual(Array(5).fill({ kind: 'replaced' }))
+    expect(await every(it, '.')).toEqual(Array(5).fill({ kind: 'replaced' }))
   })
 
   it.skipIf(process.platform === 'win32')(
@@ -209,6 +236,14 @@ describe('listing a directory', () => {
       kind: 'directory',
       ignored: false,
     })
+    for (const path of ['src/pages/draft.md', '.', 'src/etc']) {
+      const {
+        ignored: _ignored,
+        saving: _saving,
+        ...there
+      } = await read(it.contents.look(it.at(path)))
+      expect(await read(it.contents.stat(it.at(path)))).toEqual(there)
+    }
   })
 
   it('goes on after a name, and refuses what is no name', async () => {
@@ -258,6 +293,35 @@ describe('reading a file', () => {
     expect(new Set([middle, ...parts].map(part => part.version))).toEqual(new Set([sha(whole)]))
     const joined = Buffer.concat([parts[0]!.part, middle.part, parts[1]!.part])
     expect(joined.equals(whole)).toBe(true)
+  })
+
+  it('counts the lines of the whole when asked, whatever part is given and however well it is known', async () => {
+    const it = shop()
+    it.put('long.txt', 'line\n'.repeat(400_000))
+    const asked = { from: 5, bytes: 4 }
+    for (const countsLines of [true, true] as const)
+      expect(
+        await read(it.contents.read(it.at('long.txt'), { ...asked, countsLines })),
+      ).toMatchObject({
+        lines: 400_000,
+        part: new TextEncoder().encode('line'),
+      })
+    expect(await read(it.contents.read(it.at('long.txt'), asked))).not.toHaveProperty('lines')
+  })
+
+  it('stops reading when nobody waits for it any more, and still reads it for the next who asks', async () => {
+    const it = shop()
+    const path = join(it.root, 'film.mp4')
+    writeFileSync(path, '')
+    truncateSync(path, 1024 * 1024 * 1024)
+    const over = new AbortController()
+    setTimeout(() => over.abort(), 30)
+    expect(await it.contents.read(it.at('film.mp4'), ALL, over.signal)).toEqual({
+      kind: 'unavailable',
+      diagnostic: 'stopped',
+    })
+    truncateSync(path, 9)
+    expect((await read(it.contents.read(it.at('film.mp4'), ALL))).bytes).toBe(9)
   })
 
   it('names the content as it is now, even when size and time stay the same', async () => {

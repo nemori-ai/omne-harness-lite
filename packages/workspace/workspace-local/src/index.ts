@@ -17,10 +17,20 @@ export {
   type WorkspaceLocalOptions,
 } from './application.ts'
 export {
+  beforeStepMsIn,
+  DEFAULT_BEFORE_STEP_MS,
+  workspaceBeforeStepSettings,
+} from './before-step.ts'
+export {
   changeKeepMsOf,
   DEFAULT_CHANGE_KEEP_MS,
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
+export {
+  DEFAULT_MENTION_SEARCH_MS,
+  mentionSearchMsOf,
+  workspaceMentionSearchSettings,
+} from './mention-search.ts'
 export {
   outsideFilesIn,
   workspaceOutsideFilesItems,

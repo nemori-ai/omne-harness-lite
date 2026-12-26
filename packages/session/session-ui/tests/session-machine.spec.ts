@@ -401,23 +401,30 @@ describe('发消息与认回', () => {
       expect(input?.notice?.text).toMatch(/^没有发出：.+。$/)
     }
   })
-  it('认回：succeeded 已受理，not-committed 确认没受理，其余仍未知', () => {
+  it('认回：succeeded 已受理，是命令就收走；没有这一次与其余的，仍未知', () => {
     const confirming = run(open(), send, {
       kind: 'send-answered',
       session: S,
       acceptId: 'a1',
       answer: { outcome: 'uncertain' },
     }).state
-    const answer = (outcome: string) =>
+    const answer = (outcome: string, body: object = {}) =>
       step(confirming, {
         kind: 'send-confirmed',
         session: S,
         acceptId: 'a1',
-        answer: { outcome } as never,
+        answer: { outcome, body } as never,
       })
     expect(asOpen(answer('succeeded').state).inputs[0]?.status).toBe('accepted')
-    expect(asOpen(answer('not-committed').state).inputs[0]?.status).toBe('not-committed')
-    for (const outcome of ['unknown', 'uncertain', 'unavailable', 'basis-unavailable', 'denied'])
+    expect(asOpen(answer('succeeded', { command: true }).state).inputs).toEqual([])
+    for (const outcome of [
+      'not-committed',
+      'unknown',
+      'uncertain',
+      'unavailable',
+      'basis-unavailable',
+      'denied',
+    ])
       expect(asOpen(answer(outcome).state).inputs[0]?.status).toBe('unknown')
   })
   it('再确认：只在未知时，用同一个受理编号', () => {
@@ -433,10 +440,11 @@ describe('发消息与认回', () => {
       acceptId: 'a1',
       answer: { outcome: 'unknown' },
     }).state
-    expect(step(unknown, { kind: 'send-confirm', acceptId: 'a1' }).effects).toEqual([
-      { kind: 'query-send-input', session: S, acceptId: 'a1' },
+    expect(step(unknown, { kind: 'send-again', acceptId: 'a1' }).effects).toMatchObject([
+      { kind: 'send-input', session: S, acceptId: 'a1' },
     ])
-    expect(step(confirming, { kind: 'send-confirm', acceptId: 'a1' }).effects).toEqual([])
+    expect(step(confirming, { kind: 'send-again', acceptId: 'a1' }).effects).toEqual([])
+    expect(step(confirming, { kind: 'take-back', acceptId: 'a1' }).state).toBe(confirming)
   })
 })
 
@@ -802,6 +810,28 @@ describe('观察的帧', () => {
     }).state
     expect(asOpen(ended).run).toEqual({ kind: 'idle' })
     expect(asOpen(ended).content.liveStatus).toBeNull()
+  })
+  it.each([
+    ['429', 'limited'],
+    ['503', 'failing'],
+    [null, 'unreachable'],
+  ])('模型服务没接住（状态 %s）：标成在自动再试，再试发出后收掉', (upstreamStatus, why) => {
+    const told = (from: State, attempts: object, revision: string) =>
+      step(from, {
+        kind: 'frame',
+        session: S,
+        generation: 1,
+        frame: { ...stateFrame('run_1', revision), attempts } as never,
+      }).state
+    const last = { cause: 'upstream-unavailable', upstreamStatus }
+    const waiting = told(
+      running(),
+      { allowed: 8, made: 2, last, notBefore: '2026-12-26T00:00:05Z' },
+      '7',
+    )
+    expect(asOpen(waiting).content.liveStatus).toEqual({ kind: 'asking-again', nth: 3, why })
+    const sent = told(waiting, { allowed: 8, made: 3, last, notBefore: null }, '8')
+    expect(asOpen(sent).content.liveStatus).toBeNull()
   })
   it('gap：标在进行中的回复上，跟着来的 refreshing 不改它，下一个快照清掉', () => {
     const gap = step(running(), {
@@ -1290,7 +1320,8 @@ describe('不可达与作废的格', () => {
     { kind: 'cancel', controlId: 'k' },
     { kind: 'cancel-answered', session: S, controlId: 'k', answer: { outcome: 'uncertain' } },
     { kind: 'send-answered', session: S, acceptId: 'a', answer: { outcome: 'uncertain' } },
-    { kind: 'send-confirm', acceptId: 'a' },
+    { kind: 'send-again', acceptId: 'a' },
+    { kind: 'take-back', acceptId: 'a' },
     { kind: 'older-wanted', session: S },
     { kind: 'older-read', session: S, token: 1, answer: { outcome: 'unavailable' } },
   ]

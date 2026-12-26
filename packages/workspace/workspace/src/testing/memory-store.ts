@@ -222,6 +222,12 @@ export function createMemoryStore(): MemoryStore {
           forgotten: Math.max(forgotten, ...over.map(record => record.position)),
         }
       }),
+    changesFrom: async (instance, atMs) =>
+      read(() => {
+        const since = changesOf(facts, instance).filter(record => record.atMs >= atMs)
+        const { latest } = facts.changeHeads.get(instance) ?? NO_HEAD
+        return since.length === 0 ? latest : Math.min(...since.map(record => record.position)) - 1
+      }),
     state: async (tenant, workspace) =>
       read(() => {
         const found = membership(tenant, workspace)

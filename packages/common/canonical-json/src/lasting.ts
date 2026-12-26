@@ -16,15 +16,23 @@ function lastingMember(value: object, key: string | symbol): boolean {
   if (key === 'length' && Array.isArray(value)) return true
   const held = Object.getOwnPropertyDescriptor(value, key)
   if (held === undefined || !('value' in held) || held.enumerable !== true) return false
-  return lastingScalar(held.value) || isLasting(held.value)
+  return lastingScalar(held.value) || lastsThrough(held.value)
+}
+
+function lastsThrough(value: unknown): value is object {
+  if (typeof value !== 'object' || value === null) return false
+  if (lasting.has(value)) return true
+  return (
+    Object.isFrozen(value) &&
+    plain(value) &&
+    Reflect.ownKeys(value).every(key => lastingMember(value, key))
+  )
 }
 
 /** Whether the value can never read otherwise than now: plain JSON data, frozen through, with no accessor. */
 export function isLasting(value: unknown): value is object {
-  if (typeof value !== 'object' || value === null) return false
-  if (lasting.has(value)) return true
-  if (!Object.isFrozen(value) || !plain(value)) return false
-  if (!Reflect.ownKeys(value).every(key => lastingMember(value, key))) return false
+  if (!lastsThrough(value)) return false
+  // Only what was asked for: a table of every object inside would take more memory than the values.
   lasting.add(value)
   return true
 }
@@ -41,4 +49,17 @@ export function lastingCopy<T>(value: T): T {
   const copy = structuredClone(value)
   freezeThrough(copy)
   return copy
+}
+
+/** `of`, worked out once for a value that can never change and kept for as long as the value lives; each time for any other. */
+export function oncePerLasting<T extends string>(of: (value: unknown) => T): (value: unknown) => T {
+  const known = new WeakMap<object, T>()
+  return value => {
+    if (typeof value !== 'object' || value === null) return of(value)
+    const kept = known.get(value)
+    if (kept !== undefined) return kept
+    const made = of(value)
+    if (isLasting(value)) known.set(value, made)
+    return made
+  }
 }

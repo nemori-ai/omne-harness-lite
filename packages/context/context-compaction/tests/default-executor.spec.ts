@@ -270,7 +270,7 @@ describe('state-folded-wz default executor', () => {
     const origin = 'ref_origin_0'
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
-      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2 steps=0]',
       '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
       '### session="ses_0"',
       'e1: Never touch /etc/hosts and keep sk-alpha intact.',
@@ -320,7 +320,7 @@ describe('state-folded-wz default executor', () => {
     // What follows a compaction in the view is read from where that compaction ends, not from its own place in the log.
     expect(baton.text).toContain(`after="${origin}"`)
     expect(baton.text).not.toContain('after="cmp_prev"')
-    expect(baton.text).toContain('[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0]')
+    expect(baton.text).toContain('[OMNE_FOLD_META epoch=0 inv=0 mut=0 dup=0 steps=0]')
     expect(baton.diagnostic).toContain('hot-state-saturation')
     const message = judgeMessage({
       id: inputOf(request).outputMessageId,
@@ -354,7 +354,7 @@ describe('state-folded-wz default executor', () => {
     const origin = 'ref_origin_0'
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
-      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2 steps=0]',
     ].join('\n')
     const entries = [
       entry(
@@ -383,8 +383,73 @@ describe('state-folded-wz default executor', () => {
     expect(result.outcome).toMatchObject({ kind: 'completed' })
   })
 
+  const walked = async (
+    folded: number,
+    turns: number,
+    patch: Readonly<{ canHandoff?: boolean; barriers?: true; handoffSteps?: number }> = {},
+  ) => {
+    const origin = 'ref_origin_0' as never
+    const prior = `[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=2 inv=100 mut=10 dup=1 steps=${folded}]`
+    const rows = Array.from({ length: turns }, (_, at) => [
+      entry(`ask_${at}`, 21 + 2 * at, userMessage(`Go on with part ${at}.`)),
+      entry(
+        `did_${at}`,
+        22 + 2 * at,
+        assistantMessage(`Part ${at} is written. ${'More of it follows. '.repeat(600)}`),
+      ),
+    ]).flat()
+    const { request } = makeInput({
+      entries: [
+        entry('cmp_prev', 20, compactionEntryMessage(prior, { from: origin, to: origin })),
+        ...rows,
+      ],
+      origin,
+      archive: 'ses_0',
+      base: { kind: 'previous', record: 'cmp_prev' as never, pairings: [] },
+      window: 1_000_000,
+      canHandoff: patch.canHandoff ?? true,
+      ...(patch.barriers && { barriers: [entry(`ask_${turns - 1}`, 0, userMessage('')).ref] }),
+    })
+    const { outcome } = await runCompaction(request, {
+      configuration: {
+        ...DEFAULT_COMPACTION_CONFIGURATION,
+        ...(patch.handoffSteps && { handoffSteps: patch.handoffSteps }),
+      },
+    })
+    if (outcome?.kind === 'handoff-advised') return { kind: outcome.kind, text: outcome.baton }
+    if (outcome?.kind !== 'completed') throw new Error(JSON.stringify(outcome))
+    const written = /steps=(\d+)\]/u.exec(textOf(outcome.message))?.[1]
+    return { kind: outcome.kind, steps: Number(written) }
+  }
+
+  it('adds the steps it folds to those folded before, and hands the work on at the line', async () => {
+    const short = await walked(0, 60)
+    if (short.steps === undefined) throw new Error('expected a compaction')
+    expect(short.steps).toBeGreaterThan(20)
+    expect(short.steps).toBeLessThan(60)
+    const folds = short.steps
+    expect(await walked(2000 - folds - 1, 60)).toEqual({ kind: 'completed', steps: 1999 })
+    const over = await walked(2000 - folds, 60)
+    expect(over.kind).toBe('handoff-advised')
+    expect(over.text?.diagnostic).toBe(`steps-reached(D=0.000,steps=2000/2000,k=3)`)
+    expect(over.text?.text).toContain('steps=0]')
+  })
+
+  it('takes the line from its configuration', async () => {
+    expect((await walked(60, 60, { handoffSteps: 70 })).kind).toBe('handoff-advised')
+    expect((await walked(60, 60, { handoffSteps: 7000 })).kind).toBe('completed')
+  })
+
+  it('goes on compacting past the line where the work may not be handed on, and still counts', async () => {
+    const child = await walked(5000, 60, { canHandoff: false })
+    expect(child.kind).toBe('completed')
+    expect(child.steps).toBeGreaterThan(5000)
+    expect((await walked(5000, 60, { barriers: true })).kind).toBe('completed')
+  })
+
   it('writes the baton again, shorter, when the meter counts more than the writer thought', async () => {
-    const priorText = '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]'
+    const priorText =
+      '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2 steps=0]'
     const origin = 'ref_origin_0' as never
     const rows = Array.from({ length: 400 }, (_, at) =>
       entry(
@@ -423,7 +488,7 @@ describe('state-folded-wz default executor', () => {
     const origin = 'ref_origin_0'
     const priorText = [
       '[OMNE_WZ_SPINE_V3]',
-      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]',
+      '[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2 steps=0]',
       '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
       '### session="ses_0"',
       'e1: Never touch /etc/hosts and keep sk-alpha intact.',
@@ -463,7 +528,9 @@ describe('state-folded-wz default executor', () => {
       entry(
         'r_1',
         1,
-        reminderMessage('[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2]'),
+        reminderMessage(
+          '[OMNE_WZ_SPINE_V3]\n[OMNE_FOLD_META epoch=10 inv=60000 mut=1000 dup=2 steps=0]',
+        ),
       ),
       entry('r_2', 2, userMessage('Continue the migration.')),
       entry('r_3', 3, assistantMessage('Tests passed 12 items.')),
@@ -639,7 +706,7 @@ describe('state-folded-wz default executor', () => {
       const origin = 'ref_origin_0'
       const priorText = [
         '[OMNE_WZ_SPINE_V3]',
-        `[OMNE_FOLD_META epoch=${epoch} inv=${epoch * 1200} mut=400 dup=1]`,
+        `[OMNE_FOLD_META epoch=${epoch} inv=${epoch * 1200} mut=400 dup=1 steps=0]`,
         '## Chronological User-Turn Ledger (grouped by session; user statements in order, long ones cut at " ... ")',
         '### session="ses_0"',
         'e1: Never touch /etc/hosts and keep sk-alpha intact.',

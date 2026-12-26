@@ -57,9 +57,20 @@ export function refused<K extends Name>(name: K, failure: SessionFailure): Answe
   const said = failure.kind === 'invalid' && saysWhy(name)
   const body =
     failure.kind === 'limited'
-      ? { resource: failure.resource, limit: failure.limit }
+      ? {
+          resource: failure.resource,
+          limit: failure.limit,
+          ...(failure.mention !== undefined && { mention: failure.mention }),
+        }
       : said
-        ? { field: failure.field, reason: failure.reason }
+        ? {
+            field: failure.field,
+            reason: failure.reason,
+            ...(failure.mention !== undefined &&
+              name !== 'create-session' && {
+                refused: { code: 'mention-refused', ...failure.mention },
+              }),
+          }
         : {}
   return { outcome, body } as Answer<K>
 }

@@ -2,32 +2,38 @@ import type { BesideAnswer, FileSource } from '@omne-harness/file-view-contract'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ReactNode } from 'react'
 import type { FilePlace } from '../ports.ts'
+import type { SaveHearing } from '../told-ports.ts'
+import { apartFileSource } from './apart-source.ts'
+import type { DraftKeeping } from './draft-keeping.ts'
 import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
-import { identityOf } from './file-identity.ts'
+import { identityOf, mentionedFile } from './file-identity.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import { workspaceFileSource } from './file-source.ts'
 import { lookAt, type FirstSeen } from './file-standing.ts'
+import type { FileTrails } from './file-trails.ts'
 import { nameOf, type FileRoot } from './file-tree.ts'
 import type { WatchedInstance } from './file-watch.ts'
 import type { FileWrites } from './file-writes.ts'
+import { SavedHearing } from './saved-hearing.ts'
 import type { WatchInstance } from './shared-watch.ts'
 
 export type OpenedFile =
   | Readonly<{ kind: 'opened' }>
-  /** Another was asked for meanwhile, or the session was left. */
   | Readonly<{ kind: 'overtaken' }>
-  | Readonly<{ kind: 'not-opened'; reason: string }>
+  | Readonly<{ kind: 'not-opened'; reason: string; isGone?: true }>
 
-/** Opens a file of a root in the place where files are shown. `several`: the origin names the workspace too. */
+/** Opens a file of a root in the place where files are shown. `apart`: what is left of an earlier one there. */
 export type FileOpener = (
-  root: FileRoot,
+  root: Pick<FileRoot, 'at' | 'name'>,
   path: string,
   several: boolean,
   from: SessionAt,
+  apart?: string | null,
 ) => Promise<OpenedFile>
 export type SessionAt = Readonly<{ scope: string; session: string }>
 
+const NOT_THERE = { kind: 'gone' } as const
 const notOpened = (reason: string): OpenedFile => ({ kind: 'not-opened', reason })
 
 /** The path a link of a file leads to, from the root of the instance; null when it leads out of it. */
@@ -56,7 +62,15 @@ type Within = Readonly<{
 }>
 export type OpenNow = Readonly<{ within: Within; path: string }>
 
-type FileTab = { readonly ask: ElsewhereAsk; file: FileAt; within: Within }
+type FileTab = {
+  readonly ask: ElsewhereAsk
+  readonly hearing: SavedHearing
+  file: FileAt
+  within: Within
+  apart: string | null
+  /** The person put what they typed where this file was. */
+  put: { isDone: boolean }
+}
 
 const originIn = ({ name, isNamed }: Within, path: string): string =>
   isNamed ? `${name} · ${path}` : path
@@ -66,6 +80,8 @@ export function createFileOpener(
     reads: FileReads
     writes: FileWrites
     watch: WatchInstance
+    trails: FileTrails
+    keeping: Pick<DraftKeeping, 'opened' | 'catchUp'>
     place: () => FilePlace | undefined
     after: (ms: number, run: () => void) => () => void
     choices: (tenant: TenantId) => Promise<readonly PlaceChoice[]>
@@ -73,17 +89,23 @@ export function createFileOpener(
     drawBeside: (ask: ElsewhereAsk, shown: () => void, now: () => OpenNow) => ReactNode
     seen: (file: FileAt) => void
     saved: (file: FileAt, version: string) => void
+    hearing?: (
+      from: SessionAt,
+      file: FileAt,
+      isLate: boolean,
+    ) => ReturnType<SaveHearing['begin']> | undefined
     /** A file that is gone is opened all the same while a draft of it is left. */
     hasDraft: (identity: string) => boolean
   }>,
 ): FileOpener {
-  const { reads, writes, watch, place, after, choices, drawBeside, seen, saved, hasDraft } = given
+  const { reads, writes, watch, trails, keeping, place, choices, drawBeside, hasDraft } = given
   let latest = 0
 
   function sourceOf(within: Within, path: string, first: FirstSeen, tab: FileTab): FileSource {
     const file = { at: within.at, path }
-    tab.file = file
-    tab.within = within
+    const identity = identityOf(file)
+    const put = { isDone: false }
+    Object.assign(tab, { file, within, apart: null, put })
     const openBeside = async (href: string): Promise<BesideAnswer> => {
       const beside = linkedPath(path, href)
       if (beside === null)
@@ -97,17 +119,39 @@ export function createFileOpener(
       reads,
       writes,
       watch,
-      after,
+      trails,
+      after: given.after,
+      hearing: tab.hearing,
+      isDrafted: () => hasDraft(identity),
+      isPutting: () => tab.ask.read() !== null || put.isDone,
+      looked: () => keeping.opened(identity),
       file,
       name: nameOf(path),
       origin: originIn(within, path),
       first,
       openBeside,
-      async movedTo(to) {
+      async movedTo({ path: to, apart }) {
+        if (apart !== null) return apartOf(within, to, apart, tab)
         const there = await lookAt(reads, { at: within.at, path: to }, PART_BYTES)
         return there.kind === 'read' ? sourceOf(within, to, there.value, tab) : null
       },
-      saved: version => saved(file, version),
+      saved: version => given.saved(file, version),
+      saveElsewhere: content => tab.ask.ask(file, within.name, content),
+    })
+  }
+
+  function apartOf(within: Within, path: string, apart: string, tab: FileTab): FileSource {
+    const file = { at: within.at, path }
+    tab.hearing.forget()
+    Object.assign(tab, { file, within, apart })
+    return apartFileSource({
+      reads,
+      writes,
+      file,
+      apart,
+      name: nameOf(path),
+      origin: originIn(within, path),
+      openBeside: async () => ({ kind: 'missing', reason: '这个文件不在了，它的链接打不开。' }),
       saveElsewhere: content => tab.ask.ask(file, within.name, content),
     })
   }
@@ -120,35 +164,50 @@ export function createFileOpener(
         const there = await lookAt(reads, { at, path }, PART_BYTES)
         if (there.kind !== 'read') return there.kind === 'gone' ? '它又不在了' : there.reason
         const isSame = at.instance === within.at.instance
+        tab.put.isDone = true
+        tab.hearing.forget()
         const into = isSame ? within : { ...within, at, name: label, isNamed: true }
         return sourceOf(into, path, there.value, tab)
       },
     })
-    const tab: FileTab = { ask, file: { at: within.at, path }, within }
+    const file = { at: within.at, path }
+    const hearing = new SavedHearing(isLate => given.hearing?.(tab.within.from, tab.file, isLate))
+    const tab: FileTab = { ask, hearing, file, within, apart: null, put: { isDone: false } }
     return tab
   }
 
-  async function show(within: Within, path: string): Promise<OpenedFile> {
+  async function show(
+    within: Within,
+    path: string,
+    apart: string | null = null,
+  ): Promise<OpenedFile> {
     latest += 1
     const mine = latest
     const open = place()?.here() ?? null
     if (open === null) return notOpened('现在没有打开的会话')
-    const answer = await lookAt(reads, { at: within.at, path }, PART_BYTES)
+    const file = { at: within.at, path }
+    if (apart === null && hasDraft(identityOf(file))) await keeping.catchUp(file)
+    const answer = apart === null ? await lookAt(reads, file, PART_BYTES) : NOT_THERE
     if (mine !== latest) return { kind: 'overtaken' }
-    const isLeft = answer.kind === 'gone' && hasDraft(identityOf({ at: within.at, path }))
+    const isLeft = answer.kind === 'gone' && hasDraft(identityOf(file, apart))
     if (answer.kind !== 'read' && !isLeft)
-      return notOpened(answer.kind === 'gone' ? '它已经不在了' : answer.reason)
+      return answer.kind === 'gone'
+        ? { kind: 'not-opened', reason: '它已经不在了', isGone: true }
+        : notOpened(answer.reason)
     const tab = tabFor(within, path)
     const first = answer.kind === 'read' ? answer.value : 'gone'
-    const source = sourceOf(within, path, first, tab)
+    const source =
+      apart === null ? sourceOf(within, path, first, tab) : apartOf(within, path, apart, tab)
     const ask = drawBeside(
       tab.ask,
-      () => seen(tab.file),
+      () => (tab.apart === null ? given.seen(tab.file) : undefined),
       () => ({ within: tab.within, path: tab.file.path }),
     )
-    const isShown = open({ source, ask }) === 'opened'
+    const mention = () => (tab.apart === null ? mentionedFile(tab.file, tab.within.name) : null)
+    const isShown = open({ source, ask, mention }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }
 
-  return ({ at, name }, path, several, from) => show({ at, name, isNamed: several, from }, path)
+  return ({ at, name }, path, several, from, apart) =>
+    show({ at, name, isNamed: several, from }, path, apart)
 }

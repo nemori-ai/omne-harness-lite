@@ -356,6 +356,7 @@ export type W2Options = Readonly<{
   toolProcess?: string
   enabledExtensions?: Dependencies['enabledExtensions']
   systemExtensions?: Dependencies['systemExtensions']
+  inputArrivals?: Dependencies['inputArrivals']
   sources?: LineWorldOptions['sources']
 }>
 
@@ -440,6 +441,7 @@ export async function openW2World(options: W2Options) {
       ...(options.systemExtensions === undefined
         ? {}
         : { systemExtensions: options.systemExtensions }),
+      ...(options.inputArrivals === undefined ? {} : { inputArrivals: options.inputArrivals }),
     },
     observe,
   )
@@ -493,7 +495,10 @@ export async function openW2World(options: W2Options) {
       const history =
         earlier === 'session'
           ? (() => {
-              const ad04 = createSessionHistorySource({ heads: { sessionOf: headOf } })
+              const ad04 = createSessionHistorySource({
+                heads: { sessionOf: headOf },
+                successorAdmitted: async () => true,
+              })
               return [[ad04.lowerBound], [ad04.source]] as const
             })()
           : []

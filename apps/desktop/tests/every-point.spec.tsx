@@ -92,6 +92,7 @@ const CLOSED = {
   'plugin.ports': 'grants-itself',
   'plugin.guest-forms': 'grants-itself',
   'plugin.handed': 'grants-itself',
+  'plugin-ui.asleep': 'grants-itself',
   'plugin-ui.wear': 'grants-itself',
   'agent.definition-choices': 'grants-itself',
   'agent.session-loop': 'grants-itself',
@@ -108,12 +109,16 @@ const CLOSED = {
   'session.composer-intake': 'grants-itself',
   'session.model-choice': 'grants-itself',
   'session.picker': 'grants-itself',
+  'session.pointing': 'grants-itself',
   'session.preview': 'grants-itself',
   'session.resources': 'grants-itself',
   'session.runs-ended': 'grants-itself',
+  'session.save-hearing': 'grants-itself',
   'session.side-opener': 'grants-itself',
   'slash-command.composer': 'grants-itself',
+  'workspace.changed-files': 'grants-itself',
   'workspace.choices': 'grants-itself',
+  'workspace.file-opener': 'grants-itself',
 }
 
 it('PL-I27：桌面客户端树上的每个点，要么规矩写明关与理由、装载方照这个理由拒，要么照抄的成员装上并对这个租户生效', async () => {

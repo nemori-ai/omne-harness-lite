@@ -27,17 +27,27 @@ import {
 import { SettingDefinitionsSchema } from '@omne-harness/settings'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
 import {
+  changeKeepMsOf,
+  DEFAULT_CHANGE_KEEP_MS,
+  workspaceBeforeStepSettings,
   workspaceChangeKeepingSettings,
+  workspaceMentionSearchSettings,
   workspaceOutsideFilesSettings,
 } from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
+import { sessionMentionSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
+import {
+  WORKSPACE_MENTION_SOURCE,
+  workspaceMentionSource,
+} from '@omne-harness/workspace-mention-source'
 import { runTimeOf } from '../../entry/time.ts'
 import { defineRow } from '../../row.ts'
 import { hostSetAside } from '../execution-host/offers.ts'
 import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
-import { changeKeepingReader } from './change-keeping.ts'
+import { mentionPorts } from './mentions.ts'
+import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
 import { clearStoppedMerges } from './stopped-merges.ts'
 import { writesAtHolder } from './writes-at-holder.ts'
@@ -113,7 +123,12 @@ export const workspaceRow = defineRow({
         now: () => time.now(),
         after: (ms: number, run: () => void) => time.after(ms, run, { background: true }),
       },
-      keepChangesMs: changeKeepingReader(() => ctx.get(tenantIndependentSettingsKey, false)),
+      keepChangesMs: settingReader(
+        () => ctx.get(tenantIndependentSettingsKey, false),
+        workspaceChangeKeepingSettings,
+        changeKeepMsOf,
+        DEFAULT_CHANGE_KEEP_MS,
+      ),
       parts: sentParts,
       atHolder: writesAtHolder(ctx),
       tellElsewhere: instance => tellElsewhere(ctx, instance),
@@ -132,11 +147,26 @@ export const workspaceRow = defineRow({
       ),
     )
     ctx.plugin(
+      independentSettingsPlugin('workspace-before-step-settings', workspaceBeforeStepSettings),
+    )
+    ctx.plugin(
+      independentSettingsPlugin(
+        'workspace-mention-search-settings',
+        workspaceMentionSearchSettings,
+      ),
+    )
+    ctx.plugin(
       independentSettingsPlugin(
         'file-view-saving-settings',
         SettingDefinitionsSchema.parse(fileSavingSettings),
       ),
     )
+    ctx.inject([sessionMentionSourcesKey], child => {
+      child.sessionMentionSources.register(
+        WORKSPACE_MENTION_SOURCE,
+        workspaceMentionSource(mentionPorts(child)),
+      )
+    })
     ctx.inject([workspaceTypesKey], child => {
       child.workspaceTypes.contribute(new DirectoryType())
       child.workspaceTypes.contribute(new GitType())

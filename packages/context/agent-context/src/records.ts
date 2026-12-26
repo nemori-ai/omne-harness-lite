@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { objectText, oncePerLasting } from '@omne-harness/canonical-json/record'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { Adoption, DurableEvidence } from '@omne-harness/request-context-contract'
 
@@ -12,11 +13,7 @@ const kept = (member: unknown): boolean =>
 
 function written(value: object, textOf: (member: unknown) => string): string {
   if (Array.isArray(value)) return `[${value.map(textOf).join(',')}]`
-  return `{${Object.entries(value)
-    .filter(([, member]) => member !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([name, member]) => `${JSON.stringify(name)}:${textOf(member)}`)
-    .join(',')}}`
+  return objectText(value, member => (member === undefined ? undefined : textOf(member)))
 }
 
 // The text of a value frozen through and through is kept with it: such a value cannot change.
@@ -35,9 +32,9 @@ export function canonical(value: unknown): string {
   return text
 }
 
-export function digest(value: unknown): string {
-  return createHash('sha256').update(canonical(value)).digest('base64url')
-}
+export const digest = oncePerLasting(value =>
+  createHash('sha256').update(canonical(value)).digest('base64url'),
+)
 
 export function tenantText(tenant: TenantId): string | null {
   const encoded = tenantCodec.encode(tenant)

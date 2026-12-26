@@ -152,6 +152,10 @@ function facilityFailure(reason: string) {
   )
 }
 
+/** On the way down from the verified root there was no such directory: an entered one may be removed since, and holds no rules then. */
+const isNoDirectory = (failure: string): boolean =>
+  failure === 'unresolved' || failure === 'notDirectory'
+
 type FoundFile = { object: { token: string }; size: number; directory: string }
 type Captured = { file: FoundFile; result: ReturnType<typeof readBody> }
 
@@ -164,7 +168,10 @@ async function readSource(
   captured: Map<string, Captured>,
 ) {
   const found = await lookup(path)
-  if (!found.ok) return facilityFailure(found.failure)
+  if (!found.ok)
+    return isNoDirectory(found.failure)
+      ? { kind: 'absent' as const }
+      : facilityFailure(found.failure)
   if (found.value === null) return { kind: 'absent' as const }
   const file = found.value
   const dir = relative(root, file.directory)

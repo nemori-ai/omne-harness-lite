@@ -1,3 +1,4 @@
+import type { ServerSettings } from '../../src/local/settings.ts'
 import { GRAPH_BODY_LIMITS } from '@omne-harness/agent-contract'
 import { officialTools } from '../../src/official-declared.ts'
 import { canvasConfig } from '../../src/rows/canvas/index.ts'
@@ -156,8 +157,11 @@ describe('localOperatorLayer over the bundled distribution', () => {
     })
   })
 
-  it('gives the Agent a call limit a goal can use its rounds under: 2000 calls a run, 500 steps at four calls a step', () => {
-    expect(configOf(layer, 'agent-host')).toMatchObject({ maxLoopCalls: 2000 })
+  it('hands the work on after 2000 steps, and stops a run that cannot hand on at twice as many, at four calls a step', () => {
+    expect(configOf(layer, 'context-compaction')).toEqual({
+      handoff: { distortionThreshold: 0.05, steps: 2000 },
+    })
+    expect(configOf(layer, 'agent-host')).toMatchObject({ maxLoopCalls: 16_000 })
     expect(configOf(layer, 'agent-host')).not.toHaveProperty('maxRunSteps')
   })
 
@@ -165,8 +169,9 @@ describe('localOperatorLayer over the bundled distribution', () => {
     expect(configOf(layer, 'agent-host')).not.toHaveProperty('modelRetry')
     expect(configOf(layer, 'model-host')).toMatchObject({
       retry: {
-        policy: { maxAttempts: 2, maxElapsedMs: 30_000, delaysMs: [1_000], jitter: 0.2 },
+        policy: { maxAttempts: 8, maxElapsedMs: 600_000, jitter: 0.5 },
         replayResend: { max: 1 },
+        sizeResend: { max: 4 },
       },
     })
   })
@@ -325,6 +330,43 @@ describe('localOperatorLayer over the bundled distribution', () => {
         readQueuePerShare: 4,
         admissionPerShare: 16,
       })
+    })
+  })
+
+  describe('how large a request to a model may be', () => {
+    const sizes = (modelRequests?: ServerSettings['modelRequests']) => {
+      const base = input('linux')
+      const settings = { ...base.settings, ...(modelRequests && { modelRequests }) }
+      const records = z
+        .object({ sendStage: z.object({ transportLimits: z.record(z.string(), z.json()) }) })
+        .parse(configOf(localOperatorLayer({ ...base, settings }), 'model-records'))
+      const { maxRequestBytes, carriedMediaBytes } = records.sendStage.transportLimits
+      return { maxRequestBytes, carriedMediaBytes }
+    }
+
+    it('is what each model takes, with eight million bytes of media from earlier, when the settings say nothing', () => {
+      expect(sizes()).toEqual({ maxRequestBytes: 'per-model', carriedMediaBytes: 8_000_000 })
+    })
+
+    it('is what the settings say, each by itself', () => {
+      expect(sizes({ maxBytes: 100_000_000 })).toEqual({
+        maxRequestBytes: 100_000_000,
+        carriedMediaBytes: 8_000_000,
+      })
+      expect(sizes({ carriedMediaBytes: 30_000_000 })).toEqual({
+        maxRequestBytes: 'per-model',
+        carriedMediaBytes: 30_000_000,
+      })
+    })
+  })
+
+  it('a call goes out as often as its retry policy may ask', () => {
+    const layer = localOperatorLayer(input('linux'))
+    const policy = z
+      .object({ retry: z.object({ policy: z.object({ maxAttempts: z.number() }) }) })
+      .parse(configOf(layer, 'model-host')).retry.policy
+    expect(configOf(layer, 'model-records')).toMatchObject({
+      limits: { sends: policy.maxAttempts },
     })
   })
 

@@ -115,7 +115,11 @@ export function useFollowBottom(sent: string | null, ...changes: readonly unknow
       element.removeEventListener('scrollend', taken)
     }
   }, [])
-  return { scroller, onScroll, onClickCapture, away, toEnd }
+  const leaveEnd = useCallback(() => {
+    pinned.current = false
+    heading.current = false
+  }, [])
+  return { scroller, onScroll, onClickCapture, away, toEnd, leaveEnd }
 }
 
 export function isNearTop(geometry: ScrollGeometry): boolean {

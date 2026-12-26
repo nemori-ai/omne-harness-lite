@@ -1,5 +1,8 @@
+import { inputRefusal, mentions } from './mention-rules.ts'
+import { mentionReads } from './mention-search-rules.ts'
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
+import { touchedAnswer, touchedFile } from './touched-rules.ts'
 import { searchHistory, searchInvalid, searchPage } from './search-rules.ts'
 import {
   listedWorkspaces,
@@ -38,13 +41,6 @@ const commandOperation = object({
   outcome: { rule: text },
   detail: { rule: nullable(text) },
 })
-const refusal = ruleCodec(
-  object({
-    field: { rule: text, optional: true, since: 3 },
-    reason: { rule: text, optional: true, since: 3 },
-  }),
-)
-
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 22 } } as const
 
@@ -119,6 +115,7 @@ const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
     limit: { rule: { kind: 'positive-integer' } },
+    mention: { rule: { kind: 'count' }, optional: true, since: 31 },
   }),
 )
 
@@ -449,6 +446,7 @@ export const sessionProtocol = defineProtocol({
           inputId: { rule: text },
           message: { rule: { kind: 'user-message' } },
           seen: { rule: seen, optional: true, since: 3 },
+          mentions,
           afterRun: { rule: literal('yes'), optional: true, since: 3 },
         }),
       ),
@@ -460,7 +458,7 @@ export const sessionProtocol = defineProtocol({
           }),
         ),
         limited,
-        invalid: refusal,
+        invalid: inputRefusal,
         archived: empty,
         frozen: empty,
         conflict: empty,
@@ -479,6 +477,7 @@ export const sessionProtocol = defineProtocol({
           inputId: { rule: text },
           message: { rule: { kind: 'user-message' } },
           seen: { rule: seen, optional: true, since: 3 },
+          mentions,
         }),
       ),
       outcomes: {
@@ -490,7 +489,7 @@ export const sessionProtocol = defineProtocol({
           }),
         ),
         limited,
-        invalid: refusal,
+        invalid: inputRefusal,
         archived: empty,
         frozen: empty,
         conflict: empty,
@@ -502,7 +501,11 @@ export const sessionProtocol = defineProtocol({
       effect: 'read',
       limit: 'small',
       body: ruleCodec(object({ ...target, acceptId: { rule: text } })),
-      outcomes: { succeeded: empty, 'not-committed': empty, unknown: true },
+      outcomes: {
+        succeeded: ruleCodec(object({ command: { rule: boolean, optional: true, since: 31 } })),
+        'not-committed': empty,
+        unknown: true,
+      },
       countsAsAccess: true,
     },
     'withdraw-input': {
@@ -548,6 +551,13 @@ export const sessionProtocol = defineProtocol({
       countsAsAccess: true,
       since: 12,
     },
+    'read-touched-file': {
+      ...loginRead,
+      body: ruleCodec(object({ ...target, ...touchedFile })),
+      outcomes: { succeeded: ruleCodec(touchedAnswer), invalid: empty },
+      since: 29,
+    },
+    ...mentionReads,
     'read-waiting-calls': {
       ...loginRead,
       body: ruleCodec(object(target)),

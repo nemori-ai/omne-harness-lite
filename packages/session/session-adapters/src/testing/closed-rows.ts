@@ -59,6 +59,11 @@ export function entriesFrom(
   )
   return read.some(entry => entry === undefined) ? null : (read as AgentJournalEntry[])
 }
+export const entriesPast =
+  (table: ClosedTable, execution: Parameters<typeof entriesFrom>[1]) =>
+  (from: number): AgentJournalEntry[] | null =>
+    entriesFrom(table, execution, from, execution.entries.length - from)
+
 // Where a call was first registered and where it was associated: two items, each written once.
 export const ORIGIN_FAMILY = 'origin'
 export const ASSOCIATION_FAMILY = 'association'

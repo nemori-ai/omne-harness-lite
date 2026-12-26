@@ -222,3 +222,78 @@ describe('expanding a prompt', () => {
     ['空的：[$1]', '', '空的：[]'],
   ])('%j with %j is %j', (prompt, args, wanted) => expect(expandPrompt(prompt, args)).toBe(wanted))
 })
+
+describe('what the words point at', () => {
+  const line = { text: '在看  工作区 shop，a.md。', origin: origin('session.mentions') }
+  const ask = (
+    text: string,
+    byPerson: boolean,
+    answer: 'settled' | 'refused' = 'settled',
+    spans: readonly (readonly [number, number])[] = [],
+  ) => {
+    let settled = 0
+    const { catalog } = catalogOf()
+    const done = createResolver(catalog)({
+      text,
+      seen: null,
+      asker,
+      request: 'r',
+      pointed: {
+        byPerson,
+        spans,
+        async settle() {
+          settled += 1
+          return answer === 'settled'
+            ? { kind: 'settled', appended: [line] }
+            : { kind: 'refused', mention: 2, why: 'gone' }
+        },
+      },
+    })
+    return done.then(resolved => ({ resolved, settled }))
+  }
+
+  it('stands after the words, and before what is taken for a name in them', async () => {
+    expect(await ask('看看这个', false)).toEqual({
+      resolved: { kind: 'input', appended: [line] },
+      settled: 1,
+    })
+    const { resolved } = await ask('用 /review 看看', false)
+    if (resolved.kind !== 'input') throw new Error(resolved.kind)
+    expect(resolved.appended.map(({ origin: { name } }) => name)).toEqual([
+      'session.mentions',
+      'skill:review',
+    ])
+  })
+
+  it('one that is refused refuses the words, naming which', async () => {
+    expect((await ask('看看 @a.md', true, 'refused')).resolved).toEqual({
+      kind: 'refused',
+      reason: 'what is pointed at cannot be taken: 2: gone',
+    })
+  })
+
+  it('no command is read in what is pointed at, at the head or within, and one after it still is', async () => {
+    const named = async (text: string, ...spans: (readonly [number, number])[]) => {
+      const { resolved } = await ask(text, true, 'settled', spans)
+      return resolved.kind === 'input'
+        ? resolved.appended.map(({ origin: { name } }) => name)
+        : resolved.kind
+    }
+    expect(await named('/archive 的说明', [0, 8])).toEqual(['session.mentions'])
+    expect(await named('/archive 的说明')).toBe('operation')
+    expect(await named('看 @a /review b', [2, 13])).toEqual(['session.mentions'])
+    expect(await named('看 @a /review b', [2, 4])).toEqual(['session.mentions', 'skill:review'])
+  })
+
+  it('a system command takes nothing a person points at, and leaves out what the interface added', async () => {
+    const said = await ask('/archive', true)
+    expect(said).toMatchObject({
+      resolved: { kind: 'operation', asked: { invalid: expect.any(String) as string } },
+      settled: 0,
+    })
+    expect(await ask('/archive', false)).toMatchObject({
+      resolved: { kind: 'operation', asked: { operation: expect.any(String) as string } },
+      settled: 0,
+    })
+  })
+})

@@ -15,6 +15,18 @@ export type ModelScript = Readonly<{ steps: readonly ScriptStep[]; provider: rea
 
 const editId = (step: number, index: number): string => `${EDIT}-${String(step)}-${String(index)}`
 
+const readId = (step: number, index: number): string =>
+  `${EDIT}-read-${String(step)}-${String(index)}`
+
+/** Files writes over a file only as the session last saw it, so the working side reads what it is to write. */
+function reads(step: number, files: Files): readonly Call[] {
+  return Object.keys(files).map((path, index) => ({
+    id: readId(step, index),
+    tool: 'Files',
+    arguments: { command: 'read', intent: 'read', params: { path } },
+  }))
+}
+
 /** The calls by which the working side writes the files of one step; the last of them is where the batch after it stands. */
 function writes(step: number, files: Files): readonly Call[] {
   return Object.entries(files).map(([path, text], index) => ({
@@ -67,10 +79,13 @@ export function modelScript(entry: ExamCase, upTo: number, examiner: ExaminerKin
         ]
   const edits = indexes
     .filter(step => step > 0)
-    .map((step): ScriptStep => ({
-      when: { lacks: [BRIEF, editId(step, 0)] },
-      call: writes(step, entry.steps[step]?.write ?? {}),
-    }))
+    .flatMap((step): readonly ScriptStep[] => {
+      const files = entry.steps[step]?.write ?? {}
+      return [
+        { when: { lacks: [BRIEF, readId(step, 0)] }, call: reads(step, files) },
+        { when: { lacks: [BRIEF, editId(step, 0)] }, call: writes(step, files) },
+      ]
+    })
   return {
     steps: [...examining, ...edits, { when: {}, say: SAID }],
     provider: examiner === 'real' ? [{ has: [BRIEF] }] : [],

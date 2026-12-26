@@ -11,25 +11,35 @@ import {
   useEffect,
   useId,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
-import { movedTo, type Move } from '../model/change-names.ts'
-import { moveDrafts, type DraftMarks } from '../model/file-drafts.ts'
+import { isIn, movedTo, type Move } from '../model/change-names.ts'
+import type { DraftKeeping } from '../model/draft-keeping.ts'
+import { directoryOf, ROOT } from '../model/file-identity.ts'
+import type { DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
+import type { FileTrails } from '../model/file-trails.ts'
 import type { FreshMarks } from '../model/fresh-marks.ts'
 import type { FileOpener, OpenedFile } from '../model/open-file.ts'
+import type { ShownInTree } from '../model/shown-in-tree.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
+import { actedBy, TreeActs, type Acted, type Asked } from '../model/tree-acts.ts'
+import { isSameInstance, type Doubt, type TreeDoubts } from '../model/tree-doubts.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
+import type { TreeWrites } from '../model/tree-writes.ts'
 import type { WatchedInstance } from '../model/file-watch.ts'
-import { NO_RECORD } from '../model/words.ts'
+import { NO_RECORD, notOpenedWords } from '../model/words.ts'
 import { workspaceFiles } from '../parts.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
-import { FileTreeView, type OpenedAt } from './file-tree-view.tsx'
+import { FileTreeView, type OpenedAt, type Revealed } from './file-tree-view.tsx'
+import { MovePanel } from './move-panel.tsx'
+import { MakeButton, SAID_ID, type RowDoing } from './row-acts.tsx'
 import { StaleNotice } from './stale-notice.tsx'
 import { useSeen } from './use-seen.ts'
 
@@ -37,16 +47,28 @@ const SEARCH_AFTER_MS = 200
 
 export type FilesKit = Readonly<{
   reads: FileReads
+  changes: TreeWrites
+  doubts: TreeDoubts
   watch: WatchInstance
+  trails: FileTrails
   open: FileOpener
   drafts: DraftMarks
+  keeping: DraftKeeping
   fresh: FreshMarks
   memory: TreeMemory
+  shown: ShownInTree
 }>
 
-/** The kit beside one session. */
 type Kit = Omit<FilesKit, 'open'> &
-  Readonly<{ open: (root: FileRoot, path: string, several: boolean) => Promise<OpenedFile> }>
+  Readonly<{
+    session: string
+    open: (
+      root: FileRoot,
+      path: string,
+      several: boolean,
+      apart: string | null,
+    ) => Promise<OpenedFile>
+  }>
 type At = Readonly<{ tenant: WatchedInstance['tenant']; session: string }>
 
 /** The files of what a session works in: its tree, and what is looked for in it. */
@@ -65,8 +87,9 @@ export function FilesTab({
   const beside = useMemo(
     () => ({
       ...kit,
-      open: (root: FileRoot, path: string, several: boolean) =>
-        kit.open(root, path, several, { scope, session }),
+      session,
+      open: (root: FileRoot, path: string, several: boolean, apart: string | null) =>
+        kit.open(root, path, several, { scope, session }, apart),
     }),
     [kit, scope, session],
   )
@@ -159,7 +182,8 @@ function AttachedFiles({
 function WorkspaceLine({
   roots,
   through,
-}: Readonly<{ roots: readonly FileRoot[]; through: string | null }>) {
+  doing,
+}: Readonly<{ roots: readonly FileRoot[]; through: string | null; doing: RowDoing }>) {
   const [only, ...others] = roots
   const several = only === undefined || others.length > 0
   const name = several ? through : only.name
@@ -172,8 +196,89 @@ function WorkspaceLine({
       <FolderIcon aria-hidden />
       <strong>{name}</strong>
       <span className="workspace-file-aside">{said.join(' · ')}</span>
+      {!several && doing.acts.isOffered(only) ? (
+        <MakeButton root={only} path={only.path} doing={doing} />
+      ) : null}
     </p>
   )
+}
+
+/** Why the rows of a workspace that can only be read have nothing to do on them. */
+function OnlyRead({ roots }: Readonly<{ roots: readonly FileRoot[] }>) {
+  const read = roots.filter(({ writable, shut }) => !writable && shut === null)
+  if (read.length === 0) return null
+  const which = roots.length === 1 ? '它' : ` ${read.map(({ name }) => name).join('、')}`
+  return (
+    <p className="workspace-file-of">
+      {`这个会话只能读${which}，不能在里面新建、改名、移动和删除。`}
+    </p>
+  )
+}
+
+/** What a person does in the tree, and where the tree stands after it. */
+function useDoing(
+  kit: Pick<Kit, 'changes' | 'reads' | 'drafts' | 'doubts' | 'trails'>,
+  tree: FileTree,
+  show: Readonly<{ reveal: (to: Revealed) => void; select: (at: OpenedAt) => void }>,
+): RowDoing & Readonly<{ askAgain: (doubt: Doubt) => Promise<void> }> {
+  const [acts] = useState(() => new TreeActs(kit))
+  useSyncExternalStore(acts.told.subscribe, acts.told.count)
+  const goTo = (id: string) =>
+    show.reveal({ id: id === tree.top ? null : id, near: true, takesFocus: true })
+  function leave({ root, path }: Asked): void {
+    tree.makeNowhere()
+    goTo(tree.idOf(root, path))
+  }
+  function follow({ root, move }: Acted): void {
+    if (move !== null) {
+      tree.follow(root, move)
+      void kit.trails.said(root.at, move)
+    }
+    tree.readAgain(root)
+  }
+
+  async function go(): Promise<void> {
+    const { asked } = acts
+    const next = asked?.kind === 'remove' ? tree.nextWithout(asked.root, asked.path) : null
+    const acted = await acts.go()
+    if (acted === null) {
+      if (asked === null) return
+      tree.readAgain(asked.root)
+      if (acts.asked === null) leave(asked)
+      return
+    }
+    tree.makeNowhere()
+    follow(acted)
+    const { kind, root, path } = acted
+    if (kind === 'remove') {
+      if (next !== null) goTo(next)
+    } else if (hasIn(root, path)) {
+      show.select({ root: root.key, path, apart: null })
+      tree.reveal(root, directoryOf(path))
+      goTo(tree.idOf(root, path))
+    }
+  }
+  return {
+    acts,
+    ask(kind, root, path, entry) {
+      acts.ask(kind, root, path, entry)
+      if (kind === 'make') show.reveal({ id: tree.makeIn(root, path), near: true })
+      else tree.makeNowhere()
+    },
+    go,
+    cancel() {
+      const { asked } = acts
+      acts.cancel()
+      if (asked !== null && acts.asked === null) leave(asked)
+    },
+    // The person may be at something else by now, and is left there.
+    async askAgain({ key, doing }) {
+      const isDone = await acts.doubts.askAgain(key)
+      for (const root of tree.roots.filter(({ at }) => isSameInstance(at, doing.at)))
+        if (isDone) follow(actedBy(root, doing))
+        else tree.readAgain(root)
+    },
+  }
 }
 
 function Files({
@@ -181,22 +286,28 @@ function Files({
   roots,
   through,
 }: Readonly<{ kit: Kit; roots: readonly FileRoot[]; through: string | null }>) {
-  const { reads, watch, drafts, memory } = kit
+  const { reads, watch, trails, drafts, memory } = kit
   const [tree] = useState(() => new FileTree(kit, roots))
   const [search] = useState(() => new FileSearch(reads, roots))
   const [asked, setAsked] = useState('')
-  const [reveal, setReveal] = useState<string | null>(null)
-  const { press: open, opening, selected, said, follow } = useOpening(kit.open, roots.length > 1)
+  const [reveal, setReveal] = useState<Revealed | null>(null)
+  const {
+    press: open,
+    opening,
+    selected,
+    select,
+    said,
+    follow,
+  } = useOpening(kit.open, roots.length > 1)
   const [element, seen] = useSeen()
+  const doing = useDoing(kit, tree, { reveal: setReveal, select })
+  const { acts } = doing
   useEffect(() => {
     if (!seen) return undefined
-    const moved = (root: FileRoot, move: Move): void => {
-      follow(root, move)
-      moveDrafts(drafts, root.at, move)
-    }
-    const stops = [tree.watch(watch, moved), search.watch(watch)]
+    const stops = [tree.watch(watch), search.watch(watch)]
     return () => stops.forEach(stop => stop())
-  }, [tree, search, watch, seen, drafts, follow])
+  }, [tree, search, watch, seen])
+  useFollowing(trails, roots, follow)
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
   const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
@@ -204,13 +315,19 @@ function Files({
   const revealed = useCallback(() => setReveal(null), [])
   const show = (root: FileRoot, path: string): void => {
     setAsked('')
-    setReveal(tree.reveal(root, path))
+    setReveal({ id: tree.reveal(root, path) })
   }
+  useShown(kit, roots, (root, path) => {
+    setAsked('')
+    const id = tree.reveal(root, path)
+    setReveal({ id: id === tree.top ? null : id, takesFocus: 'always' })
+  })
   return (
     <div ref={element} className="workspace-files-of-session">
-      <WorkspaceLine roots={roots} through={through} />
+      <WorkspaceLine roots={roots} through={through} doing={doing} />
       {shut === null ? (
         <>
+          <OnlyRead roots={roots} />
           <StaleNotice why={behind} />
           {hasGap ? (
             <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
@@ -222,6 +339,13 @@ function Files({
               <p>{said}</p>
             </InlineNotice>
           )}
+          {acts.asked?.kind === 'move' ? <MovePanel asked={acts.asked} doing={doing} /> : null}
+          {acts.said === null ? null : (
+            <InlineNotice tone="caution">
+              <p id={SAID_ID}>{acts.said}</p>
+            </InlineNotice>
+          )}
+          <Doubts doubts={acts.doubts} roots={roots} doing={doing} />
           <Finding
             search={search}
             asked={asked}
@@ -240,6 +364,7 @@ function Files({
               reveal={reveal}
               onRevealed={revealed}
               onOpen={open}
+              doing={doing}
             />
           ) : null}
         </>
@@ -252,31 +377,106 @@ function Files({
   )
 }
 
+const hasIn = (root: FileRoot, path: string): boolean => root.path === ROOT || isIn(path, root.path)
+
+function useShown(
+  { shown, session }: Pick<Kit, 'shown' | 'session'>,
+  roots: readonly FileRoot[],
+  show: (root: FileRoot, path: string) => void,
+): void {
+  const latest = useRef({ roots, show })
+  latest.current = { roots, show }
+  useEffect(() => {
+    const look = (): void => {
+      const file = shown.take(session)
+      if (file === null) return
+      const root = latest.current.roots.find(
+        each => isSameInstance(each.at, file.at) && hasIn(each, file.path),
+      )
+      if (root !== undefined) latest.current.show(root, file.path)
+    }
+    look()
+    return shown.told.subscribe(look)
+  }, [shown, session])
+}
+
+function Doubts({
+  doubts,
+  roots,
+  doing,
+}: Readonly<{
+  doubts: TreeDoubts
+  roots: readonly FileRoot[]
+  doing: ReturnType<typeof useDoing>
+}>) {
+  const all = useSyncExternalStore(doubts.told.subscribe, doubts.all)
+  return all
+    .filter(doubt => roots.some(({ at }) => isSameInstance(at, doubt.doing.at)))
+    .map(doubt =>
+      doubt.id === null ? (
+        <InlineNotice
+          key={doubt.key}
+          tone="caution"
+          dismissLabel="收掉"
+          onDismiss={() => doubts.putAway(doubt.key)}
+        >
+          <p>{doubt.text}</p>
+        </InlineNotice>
+      ) : (
+        <InlineNotice
+          key={doubt.key}
+          tone="unknown"
+          action={{ label: '再问一次', onClick: () => void doing.askAgain(doubt) }}
+        >
+          <p>{doubt.text}</p>
+        </InlineNotice>
+      ),
+    )
+}
+
+function useFollowing(
+  trails: FileTrails,
+  roots: readonly FileRoot[],
+  follow: (root: FileRoot, move: Move) => void,
+): void {
+  useEffect(() => {
+    const counts = new Map(roots.map(root => [root, trails.count(root.at)]))
+    return trails.subscribe(() => {
+      for (const [root, count] of counts) {
+        for (const step of trails.since(root.at, count))
+          if (step.kind === 'moved' && !step.isPast) follow(root, step)
+        counts.set(root, trails.count(root.at))
+      }
+    })
+  }, [trails, roots, follow])
+}
+
 function useOpening(opener: Kit['open'], several: boolean) {
   const [opening, setOpening] = useState<OpenedAt | null>(null)
   const [selected, setSelected] = useState<OpenedAt | null>(null)
   const [said, say] = useState<string | null>(null)
   const press = useCallback(
-    (root: FileRoot, path: string): void => {
-      const at = { root: root.key, path }
+    (root: FileRoot, path: string, apart: string | null = null): void => {
+      const at = { root: root.key, path, apart }
       setOpening(at)
       say(null)
-      void opener(root, path, several).then(opened => {
+      void opener(root, path, several, apart).then(opened => {
         if (opened.kind === 'overtaken') return
         setOpening(null)
         if (opened.kind === 'opened') setSelected(at)
-        else say(`打不开 ${path}：${opened.reason}。`)
+        else say(notOpenedWords(path, opened.reason))
       })
     },
     [opener, several],
   )
   const follow = useCallback((root: FileRoot, move: Move): void => {
     setSelected(at => {
-      const to = at === null || at.root !== root.key ? null : movedTo(at.path, move)
-      return to === null ? at : { root: root.key, path: to }
+      const isFollowed = at?.root === root.key && at.apart === null
+      const to = isFollowed ? movedTo(at.path, move) : null
+      return to === null ? at : { root: root.key, path: to, apart: null }
     })
   }, [])
-  return { press, opening, selected, said, follow }
+  return { press, opening, selected, select: setSelected, said, follow }
 }
 
 /** The field above the tree. The focus stays in it: the arrows move through what was found, Enter opens it. */

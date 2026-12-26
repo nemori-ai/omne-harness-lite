@@ -1271,6 +1271,31 @@
     display: inline-flex;
     vertical-align: middle;
   }
+  .omne-looking {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: var(--spacing);
+    align-items: center;
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-looking-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .omne-looking-setting {
+    display: flex;
+    gap: var(--omne-space-page);
+    align-items: start;
+    justify-content: space-between;
+  }
+  .omne-looking-setting p {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    line-height: var(--omne-leading-wrapped);
+  }
   .omne-taken-back,
   .omne-given-back {
     display: flex;
@@ -1450,6 +1475,65 @@
     height: 1px;
     background: var(--omne-line-subtle);
   }
+  .omne-marker > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  /* What a call does, after what it is for: in a narrow line it gives way first. */
+  .omne-process-preview {
+    flex: 0 1000 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--omne-ink-faint);
+    font-weight: var(--omne-weight-regular);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The name of the file stays whole: what gives way is where it is, then what the call is for. */
+  .omne-process-preview[data-file] {
+    display: inline-grid;
+    grid-template-columns: minmax(0, max-content) minmax(0, max-content) auto;
+    min-width: min-content;
+    text-overflow: clip;
+  }
+  .omne-process-act,
+  .omne-process-file {
+    white-space: pre;
+  }
+  .omne-process-act,
+  .omne-process-place {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .omne-told-rest {
+    margin: calc(var(--omne-space-inline) / 2) 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    line-height: var(--omne-leading-wrapped);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+  .omne-told-why {
+    margin-top: var(--omne-space-inline);
+  }
+  .omne-told-more {
+    flex: none;
+    margin-left: 0;
+    font-size: var(--omne-text-caption);
+    white-space: nowrap;
+  }
+  .omne-told-link {
+    display: inline;
+    height: auto;
+    padding: 0;
+    text-align: inherit;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: inherit;
+    font: inherit;
+  }
   /* A live call's transcript: the head in caption, each line in the bubble of its side (the person's on the right),
    its moment in the call before the words; a gap or a hand-over is a caption line. */
   /* One call in the transcript: a light stretch of lines under one head, a hairline down its side to hold it
@@ -1564,20 +1648,8 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-ui);
   }
-  .omne-composer:has([data-slot='textarea']:focus-visible) {
+  .omne-composer:has(.cm-content:focus-visible) {
     box-shadow: 0 0 0 1px var(--omne-line-focus);
-  }
-  .omne-composer [data-slot='textarea'] {
-    flex: 0 1 auto;
-    min-height: calc(var(--spacing) * 9.5);
-    padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 0.5) 0;
-    overflow-y: auto;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    font-size: var(--omne-text-body);
-    line-height: var(--omne-leading-reading);
-    resize: none;
   }
   .omne-composer-field {
     position: relative;
@@ -1585,42 +1657,66 @@
     flex: 0 1 auto;
     min-height: 0;
   }
-  .omne-composer-field [data-slot='textarea'] {
-    position: relative;
+  .omne-words {
+    display: flex;
+    flex: 1;
+    min-width: 0;
   }
-  .omne-composer-marks {
-    position: absolute;
-    inset: 0;
-    overflow: clip;
-    overflow-clip-margin: var(--omne-ring-room);
-    padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 0.5) 0;
-    color: transparent;
-    font-size: var(--omne-text-body);
-    line-height: var(--omne-leading-reading);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    pointer-events: none;
+  .omne-words > * {
+    flex: 1;
+    min-width: 0;
+    min-height: calc(var(--spacing) * 9.5);
   }
-  .omne-composer-marks mark {
+  .omne-words [data-ghost]::after {
+    color: var(--omne-ink-faint);
+    content: attr(data-ghost);
+  }
+  .omne-words mark {
     border-radius: var(--omne-radius-mark);
     background: transparent;
-    color: transparent;
+    color: inherit;
   }
-  .omne-composer-marks mark[data-tone='reference'] {
+  .omne-words mark[data-tone='reference'] {
     background: var(--omne-accent-tint);
   }
-  .omne-composer-marks mark[data-tone='command'] {
+  .omne-words mark[data-tone='command'] {
     background: var(--omne-selected);
   }
-  .omne-composer-marks mark[data-tone='refused'] {
+  .omne-words mark[data-tone='refused'] {
     background: var(--omne-caution-fill);
     box-shadow: inset 0 -1px 0 var(--omne-caution-line);
   }
-  .omne-composer-marks mark[data-tone='note'] {
+  .omne-words mark[data-tone='note'] {
     box-shadow: inset 0 -1px 0 var(--omne-ink-faint);
   }
-  .omne-composer-marks [data-ghost] {
-    color: var(--omne-ink-faint);
+  .omne-pointed {
+    border-radius: var(--omne-radius-chip);
+    padding: 0 calc(var(--spacing) * 1);
+    background: var(--omne-accent-tint);
+    color: var(--omne-accent);
+    cursor: default;
+  }
+  .omne-pointed-link {
+    display: inline;
+    height: auto;
+    color: var(--omne-accent);
+    font: inherit;
+    cursor: pointer;
+  }
+  .omne-message-body[data-role='user'] .omne-pointed {
+    background: var(--omne-surface-overlay);
+  }
+  .omne-said-passage {
+    display: contents;
+  }
+  .omne-pointed-said {
+    margin-inline-start: var(--spacing);
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-pointed[data-refused] {
+    background: var(--omne-danger-fill);
+    color: var(--omne-danger-ink);
   }
   .omne-composer {
     position: relative;
@@ -1684,6 +1780,20 @@
   .omne-composer-menu p {
     margin: var(--omne-space-inline) calc(var(--spacing) * 2) 0;
   }
+  .omne-mention-menu li > .omne-mention-name:not([data-why]) {
+    flex: none;
+    max-width: 60%;
+  }
+  .omne-mention-menu li > span[data-where] {
+    flex: 1 1 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-mention-menu li > span[data-hint] {
+    flex: none;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   /* The hard stop says under its name, in weak ink, what it costs that the plain stop does not. */
   .omne-send-ways-force {
     flex-direction: column;
@@ -1707,6 +1817,7 @@
       min-width: 0;
     }
     .omne-composer-blocked,
+    .omne-composer-note,
     .omne-composer > .omne-attached {
       flex-basis: 100%;
       order: 1;
@@ -1715,6 +1826,11 @@
       max-height: 24dvh;
     }
   }
+  .omne-composer-note {
+    margin: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
   .omne-composer-blocked {
     display: flex;
     align-items: center;
@@ -1722,13 +1838,6 @@
     margin: 0;
     color: var(--omne-caution-ink);
     font-size: var(--omne-text-caption);
-  }
-  .omne-composer [data-slot='textarea']::placeholder {
-    color: var(--omne-ink-faint);
-  }
-  .omne-composer [data-slot='textarea']:focus-visible {
-    outline: none;
-    box-shadow: none;
   }
   /* The one row under the words: the icon actions at the left when there are any; at the right what other domains
    read out, then the one action (conversation.css `.composer-send-pair`). */

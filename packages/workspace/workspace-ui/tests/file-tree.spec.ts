@@ -33,6 +33,7 @@ function setup(
     if (row.kind === 'root') return `[${row.root.name}]`
     if (row.kind === 'gone') return '?'
     if (row.kind === 'left') return `${row.path}!`
+    if (row.kind === 'making') return '+'
     return row.note.kind === 'not-read' ? `(${row.note.reason})` : `(${row.note.kind})`
   }
   /** What stands in the tree, as a person reads it from the top. */

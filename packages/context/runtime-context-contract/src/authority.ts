@@ -53,8 +53,16 @@ export type FinishReplayAction = Readonly<{
   appliedCommits: readonly AppliedCommit[]
 }>
 
+export type LetGoAction = Readonly<{
+  kind: 'let-go'
+  scope: ScopeRef
+  tenant: TenantId
+  replay: ReplayRef
+}>
+
 export type HolderAction<P = unknown> =
   | OrdinaryHolderAction<P>
+  | LetGoAction
   | BeginReplayAction
   | FinishReplayAction
 

@@ -92,7 +92,7 @@ const EXPECTED: Readonly<
   OmneExtensions: [
     ['read', 'auto', ['help', 'categories', 'list', 'show', 'impact', 'result', 'settings']],
     ['change', 'auto', ['publish', 'enable', 'disable', 'remove']],
-    ['run-code', 'auto', ['publish', 'enable']],
+    ['run-code', 'auto', ['publish', 'install', 'enable']],
     ['connect-source', 'ask', ['publish', 'enable']],
     ['export', 'auto', ['export']],
     ['configure', 'ask', ['configure']],
@@ -104,7 +104,7 @@ const EXPECTED: Readonly<
     ['act', 'ask', ['act', 'signin']],
   ],
   Computer: [
-    ['list', 'auto', ['apps', 'done', 'help']],
+    ['list', 'auto', ['apps', 'done', 'handoff', 'help']],
     ['careful', 'ask', ['open', 'find', 'read', 'shot', 'act']],
     ['web', 'ask', ['open', 'find', 'read', 'shot', 'act']],
     ['use', 'ask', ['open', 'find', 'read', 'shot', 'act']],

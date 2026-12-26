@@ -9,6 +9,7 @@ Choose the carrier first, then read every rule and shape from the live registry 
 
 ## 1. Choose the carrier
 
+- When the person wants a kind of file shown, or something this deployment may already have, call `OmneExtensions list` with `available: true` first, adding `key: "<.extension>"` for a kind of file. When one is listed, install it with `OmneExtensions install` instead of writing your own.
 - Call `OmneExtensionPoints find` with the person's words first: one search matches extension points, interface parts, exemplars and asset categories together.
 - When a standalone asset category fits the request, read `OmneExtensions help` with `name: "publish"` and `category: "<category>"`, publish that asset, and try it once as `how to try one` describes. Call `OmneExtensions categories` only when `find` found no matching category and you want the full category table.
 - Choose a plugin (`category: "plugin"`) when the request modifies the interface, adds a server protocol, borrows a lent port, or combines several contributions that share storage, settings or a protocol (`show` on any open point already prints the `plugin.json` envelope—no extra `help` call is needed for plugins).

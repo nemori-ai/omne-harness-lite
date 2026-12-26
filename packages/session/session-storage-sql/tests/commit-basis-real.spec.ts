@@ -115,12 +115,12 @@ it.each([
     expect(answer.kind).toBe('rolled_back')
     if (answer.kind !== 'rolled_back') throw new Error(`unexpected ${answer.kind}`)
     expect(answer.responses).toMatchObject([
+      { participant: 'session-ordinary-basis', reply: { kind: 'participated' } },
       {
-        participant: 'session-ordinary-basis',
-        reply: { kind: 'unsupported', basis: { reason: 'not an ordinary Session command' } },
+        participant: 'session',
+        reply: { kind: 'unsupported', basis: { reason: 'Session commit basis mismatch' } },
       },
     ])
-    expect(answer.responses.some(entry => entry.participant === 'session')).toBe(false)
     expect(await app.port.readWork(app.access(TENANT_A))).toEqual(before)
   },
   30_000,

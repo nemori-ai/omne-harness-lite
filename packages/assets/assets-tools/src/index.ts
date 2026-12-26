@@ -14,8 +14,11 @@ export type {
   KeptCleared,
   KeptData,
   Placed,
+  PluginStock,
   SettingPresence,
   SettingWritten,
+  StockedPlugin,
+  StockInstalled,
 } from './port.ts'
 export {
   extensionsAdoption,

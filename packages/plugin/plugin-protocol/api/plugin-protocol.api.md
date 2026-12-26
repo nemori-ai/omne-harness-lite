@@ -79,6 +79,7 @@
 - `SideName` · `manifest.d.ts`
 - `SideState` · `side-state.d.ts`
 - `SideStep` · `side-state.d.ts`
+- `StockedPluginView` · `plugin-protocol.d.ts`
 - `StrikeEvent` · `strikes.d.ts`
 - `StrikeStep` · `strikes.d.ts`
 - `Strikes` · `strikes.d.ts`
@@ -205,7 +206,7 @@ export declare function standingOf(states: ReadonlyMap<string, Kept>): FloorStan
 export type { CredentialPlace } from '@omne-harness/credential-place';
 export { MANIFEST_FILE, MANIFEST_SCHEMA, hostOf, insidePackage, memberKind, optionalFault, readManifest, type DataMember, type DirectoryMember, type JsonValue, type ManifestRead, type Member, type MemberPlace, type ModuleMember, type Outbound, type OAuthClientDeclaration, type OutboundCredential, type PluginKind, type OperatorRow, type PluginManifest, type Side, type SideName, } from './manifest.ts';
 export { FILE_SUFFIXES, IMAGE_HEAD_BYTES, IMAGE_SUFFIXES, MODULE_HEAD_BYTES, MODULE_SUFFIXES, fileRefs, imageFault, judgePackage, memberDigest, moduleFault, membersOf, type PackageFile, type PackageJudgment, type PlacedMember, } from './package.ts';
-export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type OperatorRowView, type ReportedPointContract, } from './plugin-protocol.ts';
+export { pluginProtocol, type PluginProtocol, type ReportedPoint, type ReportedPort, type HandedEntry, type PluginFailureLine, type PluginRefusal, type PluginSpot, type OperatorRowView, type StockedPluginView, type ReportedPointContract, } from './plugin-protocol.ts';
 export { UNWANTED, lacksText, pointThere, pointsThere, samePresent, stepSide, type Absent, type Aside, type SideEffect, type SideEvent, type SideState, type SideStep, } from './side-state.ts';
 export { NO_FLOOR, fiberOf, floorKeyOf, heldOf, pluginOfFiber, standingOf, type FloorPort, type FloorStanding, } from './floor.ts';
 export { createLoader, type Kept, type Listed, type Loader, type LoaderDeps, type Outcome, } from './loader.ts';
@@ -1034,6 +1035,99 @@ declare const operatorRow: {
         };
     };
 };
+declare const stocked: {
+    readonly kind: 'object';
+    readonly fields: {
+        readonly name: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly summary: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly version: {
+            rule: {
+                readonly kind: 'text';
+            };
+        };
+        readonly standing: {
+            rule: {
+                readonly kind: 'literal';
+                readonly values: readonly [
+                    "absent",
+                    "held",
+                    "disabled",
+                    "other"
+                ];
+            };
+        };
+        readonly places: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'object';
+                    readonly fields: {
+                        readonly side: {
+                            rule: {
+                                readonly kind: 'literal';
+                                readonly values: readonly [
+                                    "client",
+                                    "server"
+                                ];
+                            };
+                        };
+                        readonly point: {
+                            rule: {
+                                readonly kind: 'text';
+                            };
+                        };
+                        readonly key: {
+                            rule: {
+                                readonly kind: 'string';
+                            };
+                        };
+                        readonly id: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                            readonly optional: true;
+                        };
+                        readonly title: {
+                            readonly rule: {
+                                readonly kind: 'text';
+                            };
+                            readonly optional: true;
+                        };
+                        readonly code: {
+                            readonly rule: {
+                                readonly kind: "boolean";
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        readonly needs: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'text';
+                };
+            };
+        };
+        readonly hosts: {
+            rule: {
+                readonly kind: 'array';
+                readonly item: {
+                    readonly kind: 'text';
+                };
+            };
+        };
+    };
+};
 export declare const pluginProtocol: {
     readonly operations: {
         readonly 'list-wanted': {
@@ -1479,6 +1573,76 @@ export declare const pluginProtocol: {
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
             }>;
         };
+        readonly 'list-stock': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly plugins: readonly {
+                        readonly hosts: readonly string[];
+                        readonly name: string;
+                        readonly needs: readonly string[];
+                        readonly places: readonly {
+                            readonly code: boolean;
+                            readonly id?: string;
+                            readonly key: string;
+                            readonly point: string;
+                            readonly side: "client" | "server";
+                            readonly title?: string;
+                        }[];
+                        readonly standing: "absent" | "disabled" | "held" | "other";
+                        readonly summary: string;
+                        readonly version: string;
+                    }[];
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+            };
+            readonly identity: 'login';
+            readonly effect: 'read';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly since: 13;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly key?: string;
+                readonly point?: string;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+            }>;
+        };
+        readonly 'install-stock': {
+            readonly outcomes: {
+                readonly succeeded: import("@omne-harness/public-contract").Codec<{
+                    readonly changed: boolean;
+                    readonly now: "disabled" | "enabled" | "removed" | "replaced" | "unread";
+                    readonly version: string;
+                }>;
+                readonly 'not-found': import("@omne-harness/public-contract").Codec<{}>;
+                readonly conflict: import("@omne-harness/public-contract").Codec<{
+                    readonly held: string | null;
+                    readonly reason: "changed" | "held-other" | "operation" | "stock-other";
+                    readonly stocked: string | null;
+                }>;
+                readonly 'not-committed': import("@omne-harness/public-contract").Codec<{
+                    readonly detail: string;
+                    readonly reason: string;
+                }>;
+                readonly "basis-unavailable": true;
+                readonly denied: true;
+                readonly "protocol-rejected": true;
+                readonly unknown: true;
+            };
+            readonly identity: 'login';
+            readonly limit: 'small';
+            readonly countsAsAccess: true;
+            readonly effect: "commit";
+            readonly since: 13;
+            readonly body: import("@omne-harness/public-contract").Codec<{
+                readonly name: string;
+                readonly operation: string;
+                readonly replace?: boolean;
+                readonly tenant: import("@omne-harness/legal-identity").TenantId;
+                readonly version: string;
+            }>;
+        };
     };
     readonly name: "plugin";
     readonly major: 1;
@@ -1507,6 +1671,7 @@ export type PluginFailureLine = RuleValue<typeof failure>;
 export type HandedEntry = RuleValue<typeof handedEntry>;
 export type PluginSpot = RuleValue<typeof spot>;
 export type OperatorRowView = RuleValue<typeof operatorRow>;
+export type StockedPluginView = RuleValue<typeof stocked>;
 export {};
 ```
 

@@ -19,7 +19,8 @@ export function decideProducerFact(
   history?: SessionHistoryReads,
 ): Decision {
   const { fact } = command.input
-  if (fact.kind === 'input-handover') return invalid('fact', 'input handover uses its own decision')
+  if (fact.kind === 'input-handover' || fact.kind === 'others-changed')
+    return invalid('fact', `${fact.kind} uses its own decision`)
   if (!completeEvidence(fact.source)) return invalid('fact.source', 'incomplete source')
   const origin = entryOrigin ?? originOf(fact.source)
   switch (fact.kind) {

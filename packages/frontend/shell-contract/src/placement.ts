@@ -518,7 +518,7 @@ function attachedExample(name: string, keyed: boolean): string {
 export function pointContract(
   name: string,
   keyed: boolean,
-  words: Readonly<{ title: string; summary?: string; key?: string }>,
+  words: Readonly<{ title: string; summary?: string; key?: string; trial?: string }>,
 ): Contract {
   return {
     ...SHARED,
@@ -531,7 +531,9 @@ export function pointContract(
       fields: { id: 'string', order: 'number', anchor: 'string', render: 'function' },
       shape: ATTACHED_SHAPE,
     },
-    trial: `Publish it, then open where ${name} is shown: your item is drawn among the ones there.`,
+    trial:
+      words.trial ??
+      `Publish it, then open where ${name} is shown: your item is drawn among the ones there.`,
     gives: 'the tenant scope and the subject the host shows',
     resolve: 'most-specific',
     binding: 'run',
@@ -585,6 +587,84 @@ export function drawingContract(words: DrawingWords): Contract {
     resolve: 'most-specific',
     binding: 'run',
     onError: 'a drawing that throws falls back to the generic drawing of the host',
+  }
+}
+
+export type FunctionWords = Readonly<{
+  name: string
+  title: string
+  summary: string
+  key: string
+  keyFrom?: string
+  gives: string
+  onError: string
+  trial: string
+  example: string
+  functions: Readonly<
+    Record<string, Readonly<{ shape: DeclaredShape; says: string; optional?: true }>>
+  >
+}>
+
+export function functionContract({
+  functions,
+  keyFrom,
+  summary,
+  ...words
+}: FunctionWords): Contract {
+  return {
+    ...SHARED,
+    ...words,
+    summary,
+    keyFrom: keyFrom ?? null,
+    arity: 'keyed-one',
+    item: {
+      kind: 'pure',
+      fields: Object.fromEntries(
+        Object.entries(functions).flatMap(([name, { optional }]) =>
+          optional === true ? [] : [[name, 'function' as const]],
+        ),
+      ),
+      shape: { kind: 'object', says: summary, fields: functions },
+    },
+    resolve: 'most-specific',
+    binding: 'run',
+  }
+}
+
+const { render: DRAWS } = DRAWING_SHAPE.fields
+
+export function choiceContract(
+  words: Omit<DrawingWords, 'example' | 'subject' | 'scopes'> &
+    Readonly<{ subject: string; example: string; keyShape?: DeclaredShape }>,
+): Contract {
+  const { subject, carries = {}, ...said } = words
+  return {
+    ...SHARED,
+    ...said,
+    arity: 'keyed-list',
+    item: {
+      kind: 'pure',
+      fields: { id: 'string', title: 'string', render: 'function' },
+      shape: {
+        kind: 'object',
+        says: 'one drawing on a key of this point, among the others there',
+        fields: {
+          id: named(
+            'this drawing among the others on the key; write it on the member in plugin.json',
+          ),
+          title: named('what a person picks it by; the title of the member when left out'),
+          render: DRAWS,
+          source: DRAWING_SHAPE.fields.source,
+          ...carried(carries),
+        },
+      },
+    },
+    trial: `Publish it on a key of ${words.name}, then open what has that key: yours is there to pick.`,
+    gives: `the scope of the tenant, the subject (${subject}), and generic, the drawing the host uses without it`,
+    resolve: 'most-specific',
+    binding: 'run',
+    onError:
+      'a drawing that throws is told by name with the reason, and the host draws its own in that place',
   }
 }
 
@@ -672,6 +752,7 @@ function attachedView(registry: Registry, asker: Scope): SlotView<'attached'> {
   const own: readonly string[] = Object.values(POINT)
   const views = declared.items
     .filter(item => item.entry.item.item.fields['render'] === 'function')
+    .filter(item => item.entry.item.item.fields['anchor'] === 'string')
     .filter(item => LISTED.includes(item.entry.item.arity))
     .map(item => item.entry.key)
     .filter(name => !own.includes(name))

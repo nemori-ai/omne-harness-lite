@@ -186,6 +186,7 @@
 - `Inheritance` · `inheritance.d.ts`
 - `InheritedCategory` · `inheritance.d.ts`
 - `InitialInputs` · `execution.d.ts`
+- `InputArrivals` · `input-arrivals.d.ts`
 - `InputBatch` · `evaluation.d.ts`
 - `InputBatchId` · `identity.d.ts`
 - `InputEntry` · `passages.d.ts`
@@ -523,8 +524,10 @@
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeWays` · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
+- `loopOpenTail` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
 - `loopReadAction` · `identity.d.ts`
+- `loopRecordFold` · `loop-record.d.ts`
 - `loopRegionReach` 仅类型 · `loop-graph.d.ts`
 - `loopSendable` · `loop-record.d.ts`
 - `loopVoidable` · `loop-record.d.ts`
@@ -2321,6 +2324,7 @@ export type * from './finishing.ts';
 export type * from './identity.ts';
 export type * from './journal.ts';
 export type * from './passages.ts';
+export type * from './input-arrivals.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
 export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts';
@@ -2335,7 +2339,7 @@ export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, loopRecordFold, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopOpenTail, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
@@ -2365,6 +2369,18 @@ export type DefaultModel = Readonly<{
 export declare function inheritProblem(value: unknown): string | undefined;
 export declare function defaultModelProblem(value: unknown): string | undefined;
 export declare function adoptedReferences(definition: Pick<AgentDefinition, 'references' | 'inherit'>, official: readonly CapabilityRef[]): readonly AssetReference[];
+```
+
+## 声明文件 `input-arrivals.d.ts`
+
+```ts
+import type { Access, AgentExecutionId } from './identity.ts';
+export interface InputArrivals<P> {
+    bringIn(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        signal: AbortSignal;
+    }>): Promise<boolean>;
+}
 ```
 
 ## 声明文件 `journal.d.ts`
@@ -3909,6 +3925,7 @@ export type LoopAnswer = Readonly<{
     consumption: ConsumptionId;
     source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
+    nothingKept?: true;
 }> | Readonly<{
     kind: 'rejected';
     consumption: ConsumptionId;
@@ -4214,6 +4231,7 @@ export type LoopCut = Readonly<{
     call: CallNo;
     source: LoopCutSource;
     dropped: readonly LoopDroppedBlock[];
+    nothingKept?: true;
     reminded: boolean;
 }>;
 export type LoopCompaction = Readonly<{
@@ -4273,8 +4291,11 @@ import type { ActionId } from './identity.ts';
 import type { LoopRecordBreak } from './loop-record-rules.ts';
 export * from './loop-record-shape.ts';
 import type { CallNo, LoopAtOnceTarget, LoopEffectTarget, LoopRecordEntry, LoopRecordView, LoopObligation, LoopHumanWait } from './loop-record-shape.ts';
+type FoldLoopRecord = (entries: readonly LoopRecordEntry[]) => Outcome<LoopRecordView, LoopRecordBreak>;
+export declare function loopRecordFold(): FoldLoopRecord;
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
+export declare function loopOpenTail(view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>): Pick<LoopRecordView, 'calls' | 'acts'>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];

@@ -198,3 +198,70 @@ export const sessionRelayExemplar = exemplarEntry('session-relay', 'session-befo
     'views.js': VIEWS_JS,
   },
 })
+
+const POINTED_MANIFEST = JSON.stringify(
+  {
+    schema: 1,
+    name: 'pointed-notes',
+    summary: 'Notes a person can point the agent at, and open from a message.',
+    client: {
+      members: [
+        {
+          point: 'session.mention-open',
+          key: 'pointed-notes',
+          title: '打开便签',
+          module: 'open.js',
+          export: 'opener',
+        },
+      ],
+    },
+    server: {
+      members: [
+        {
+          point: 'session.mention-sources',
+          key: 'pointed-notes',
+          title: '便签',
+          module: 'mentions.js',
+          export: 'source',
+        },
+      ],
+    },
+  },
+  null,
+  2,
+)
+
+const POINTED_JS = [
+  'const NOTES = { "1": "周五之前发版" }',
+  '',
+  'export const source = () => ({',
+  '  title: "便签",',
+  '  icon: "note",',
+  '  check: async (_given, mention) =>',
+  '    mention.identity in NOTES',
+  '      ? { kind: "here", version: null, isChanged: false }',
+  '      : { kind: "gone" },',
+  '  write: async (_given, mention) => "便签 " + JSON.stringify(mention.identity) + "。",',
+  '})',
+].join('\n')
+
+const POINTED_OPEN_JS = [
+  'export const opener = () => ({',
+  '  open: async ({ mention }) => {',
+  '    if (mention.identity !== "1") return "gone"',
+  '    alert("周五之前发版")',
+  '    return "opened"',
+  '  },',
+  '})',
+].join('\n')
+
+export const pointedNotesExemplar = exemplarEntry('pointed-notes', 'session-before-intake', {
+  title: 'Things a person can point the agent at',
+  summary:
+    'Adds a kind of thing to point at: looks whether one is there now, writes the line the model reads, and opens it from the conversation.',
+  files: {
+    'plugin.json': POINTED_MANIFEST,
+    'mentions.js': POINTED_JS,
+    'open.js': POINTED_OPEN_JS,
+  },
+})

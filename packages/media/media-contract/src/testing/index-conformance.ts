@@ -201,7 +201,7 @@ export const mediaIndexConformanceCases: readonly IndexConformanceCase[] = [
     },
   },
   {
-    name: 'a second row of the same tenant and digest merges into the live one and its upload follows',
+    name: 'a second row of the same tenant, digest and media type merges into the live one and its upload follows',
     async run(create) {
       const index = await create()
       await staged(index, 'a')
@@ -211,6 +211,42 @@ export const mediaIndexConformanceCases: readonly IndexConformanceCase[] = [
       assert.deepEqual(await states(index), [key('b')])
       assert.equal(ok(await index.readUpload(T1, 'up-b')).key, key('a'))
       assert.equal(failure(await index.readLive(key('b'), T1)), 'not-found')
+    },
+  },
+  {
+    name: 'the same digest under another media type is another row, and each merges with its own kind alone',
+    async run(create) {
+      const index = await create()
+      const plain = { mediaType: 'application/octet-stream', facts: { kind: 'file' } } as const
+      const text = { mediaType: 'text/plain', facts: { kind: 'file' } } as const
+      await staged(index, 'a', T1, plain)
+      const other = await staged(index, 'b', T1, text)
+      assert.deepEqual([other.kind, other.row.mediaType], ['staged', 'text/plain'])
+      const more = [await staged(index, 'c', T1, text), await staged(index, 'd', T1, plain)]
+      assert.deepEqual(
+        more.map(({ kind, row }) => [kind, row.key, row.mediaType]),
+        [
+          ['merged', key('b'), 'text/plain'],
+          ['merged', key('a'), 'application/octet-stream'],
+        ],
+      )
+      assert.deepEqual(await states(index), [key('c'), key('d')])
+    },
+  },
+  {
+    name: 'a live row nobody named takes the name of the upload that merges into it, and keeps the first',
+    async run(create) {
+      const index = await create()
+      await staged(index, 'a')
+      for (const [letter, name] of [
+        ['b', '结算.txt'],
+        ['c', '又一份.txt'],
+      ] as const) {
+        ok(await index.insertUploading({ ...uploading(letter), name }))
+        const merged = ok(await index.stageOrMerge(staging(letter)))
+        assert.deepEqual([merged.kind, merged.row.name], ['merged', '结算.txt'])
+      }
+      assert.equal(ok(await index.readLive(key('a'), T1)).name, '结算.txt')
     },
   },
   {

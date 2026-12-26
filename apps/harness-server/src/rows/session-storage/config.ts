@@ -28,6 +28,8 @@ export const sessionStorageRowConfigSchema = z.strictObject({
   tenantBudget: z.boolean().default(false),
   /** Which execution slot this process holds; model and tool facts of a tenant live in its domain. */
   slot: z.string().min(1).max(120).default('local'),
+  /** How many sessions at rest this process keeps warm: the working copy of their journal and what every other holder built for them; absent: 256. */
+  warmSessions: z.number().int().min(0).max(65_536).optional(),
   /** A worker of a daemon: the directory is kept by the storage service on this socket, not here. */
   directoryService: z.strictObject({ socket: z.string().min(1) }).optional(),
 })

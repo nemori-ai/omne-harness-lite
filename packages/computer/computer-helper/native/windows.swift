@@ -72,7 +72,7 @@ final class Window: @unchecked Sendable {
   let id: String
   let number: CGWindowID
   let run: Run
-  let element: AXUIElement
+  var element: AXUIElement
   /// What the last look at it found, by the names it was told under.
   var elements: [String: AXUIElement] = [:]
   var places: [String: Place] = [:]
@@ -81,6 +81,8 @@ final class Window: @unchecked Sendable {
   var minted = 0
   /// Of the settings of the system: the page chosen when it was last asked, and since when it is known to be.
   var page: (name: String, since: Double)?
+  /// Whether one of its pages is known for that of the permissions.
+  var tellsPermissions = false
 
   init(id: String, number: CGWindowID, run: Run, element: AXUIElement) {
     (self.id, self.number, self.run, self.element) = (id, number, run, element)
@@ -102,6 +104,8 @@ final class Window: @unchecked Sendable {
 final class WindowBook: @unchecked Sendable {
   private let lock = NSLock()
   private var known: [String: Window] = [:]
+  /// The numbers of those that were known here and have gone: an application may keep one it closed.
+  private var closed: Set<String> = []
   private var minted = 0
   /// Told apart from the windows of a helper that ran before this one.
   private let era = String(UInt64(Date().timeIntervalSince1970 * 1000), radix: 36)
@@ -131,18 +135,14 @@ final class WindowBook: @unchecked Sendable {
     guard AXIsProcessTrusted() else { throw Refused.withheld }
     let app = AXUIElementCreateApplication(run.pid)
     if try wake(app) || opensWebAddresses(run) { asks(run) }
-    var raw: CFTypeRef?
-    let answer = AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &raw)
-    if answer == .apiDisabled { throw Refused.withheld }
-    if answer == .cannotComplete { throw Refused.noAnswer }
-    let all = raw as? [AXUIElement] ?? []
     let shown = Set(onScreen())
-    let now = try all.compactMap { element -> (Window, AXUIElement)? in
-      try numbered(element).map { (hold($0, run, element), element) }
+    // An application may tell of one window twice.
+    var once: Set<CGWindowID> = []
+    let listed = try told(app).compactMap { element in
+      try numbered(element).flatMap { once.insert($0).inserted ? hold($0, run, element) : nil }
     }
-    let kept = Set(now.map(\.0.id))
-    if answer == .success { lock.withLock { known = known.filter { $0.value.run.name != run.name || kept.contains($0.key) } } }
-    return try now.map { window, element in
+    return try (listed + (try others(run, than: listed))).map { window in
+      let element = window.element
       let size = try Box(element)?.frame.size ?? .zero
       return [
         "id": window.id, "title": try text(element, kAXTitleAttribute) ?? "", "width": Int(size.width),
@@ -151,6 +151,48 @@ final class WindowBook: @unchecked Sendable {
         // It asks something, and its application takes nothing else before that is answered.
         "asks": try attribute(element, kAXModalAttribute) as? Bool ?? false, "document": try document(element) as Any? ?? NSNull(),
       ]
+    }
+  }
+
+  private func told(_ app: AXUIElement) throws -> [AXUIElement] {
+    var raw: CFTypeRef?
+    switch AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &raw) {
+    case .success, .noValue, .attributeUnsupported, .notImplemented: return raw as? [AXUIElement] ?? []
+    case .apiDisabled: throw Refused.withheld
+    default: throw Refused.noAnswer
+    }
+  }
+  /// An application tells of none that is on another desktop of the system, but one known from before answers there too, and
+  /// none that has closed does.
+  private func others(_ run: Run, than listed: [Window]) throws -> [Window] {
+    let ids = Set(listed.map(\.id))
+    let missing = lock.withLock { known.values.filter { $0.run.name == run.name && !ids.contains($0.id) } }
+    return try missing.sorted { $0.number < $1.number }.filter { window in
+      let stands = try numbered(window.element) == window.number
+      if !stands { forgets(window) }
+      return stands
+    }
+  }
+  private func forgets(_ window: Window) {
+    lock.withLock {
+      known[window.id] = nil
+      closed.insert(named(window.number, of: window.run.pid))
+    }
+  }
+  /// Whether one that is not listed may be there all the same: it was never known here, and the system has it.
+  func mayBeThere(_ number: String, of run: Run) -> Bool {
+    guard number.hasPrefix("\(run.pid)."), let id = CGWindowID(number.dropFirst("\(run.pid).".count)) else { return false }
+    guard lock.withLock({ !closed.contains(number) }) else { return false }
+    let all = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] ?? []
+    return all.contains { $0[kCGWindowOwnerPID as String] as? pid_t == run.pid }
+  }
+  /// The window that one in front belongs to: what hangs on a window, such as a sheet, has a number of its own.
+  func under(_ front: CGWindowID, of run: Run) async throws -> CGWindowID {
+    try await lanes.ask(run) { [self] in
+      let app = AXUIElementCreateApplication(run.pid)
+      if try told(app).contains(where: { try numbered($0) == front }) { return front }
+      guard let main = try attribute(app, kAXMainWindowAttribute) else { return front }
+      return try numbered(main as! AXUIElement) ?? front
     }
   }
 
@@ -166,7 +208,7 @@ final class WindowBook: @unchecked Sendable {
 
   private func holds(_ window: Window) throws {
     guard try numbered(window.element) == window.number else {
-      lock.withLock { known[window.id] = nil }
+      forgets(window)
       throw Refused.gone
     }
   }
@@ -203,8 +245,12 @@ final class WindowBook: @unchecked Sendable {
 
   private func hold(_ number: CGWindowID, _ run: Run, _ element: AXUIElement) -> Window {
     lock.withLock {
-      if let same = known.values.first(where: { $0.number == number && $0.run.name == run.name }) { return same }
+      if let same = known.values.first(where: { $0.number == number && $0.run.name == run.name }) {
+        same.element = element
+        return same
+      }
       minted += 1
+      closed.remove(named(number, of: run.pid))
       let window = Window(id: "\(era)-\(minted)", number: number, run: run, element: element)
       known[window.id] = window
       return window

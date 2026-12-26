@@ -1,6 +1,12 @@
 import { ask, type Contract, type Registry, type Scope, type Scopes } from '@omne-harness/dynamis'
 import type { ReactNode } from 'react'
-import { drawingContract, pointContract, type DrawingField } from './placement.ts'
+import {
+  drawingContract,
+  functionContract,
+  pointContract,
+  type DrawingField,
+  type FunctionWords,
+} from './placement.ts'
 import type { AttachedItem, AttachedLayout } from './slots.ts'
 
 export type PointCodec<S> = Readonly<{
@@ -59,6 +65,7 @@ export type PointDeclaration<S> = Readonly<{
   title: string
   summary?: string
   key?: string
+  trial?: string
 }>
 
 const declared = (contract: Contract): Declared => ({
@@ -202,6 +209,32 @@ export function defineRenderPoint<S>(declaration: RenderPointDeclaration): Rende
     item: (shell, key) => shell.drawingItem(name, key),
     draw: (shell, key, subject, generic, frame) =>
       shell.drawnAt(name, key, subject, generic, frame),
+  }
+}
+
+export type ItemPutter = Readonly<{
+  putItem: (
+    spot: Readonly<{ point: string; key: string }>,
+    item: object,
+    scope?: Scope,
+  ) => () => unknown
+}>
+export type ItemReader = Readonly<{ itemAt: <T>(point: string, key: string) => T | undefined }>
+
+export type FunctionPoint<T extends object> = Declared &
+  Readonly<{
+    name: string
+    put: (shell: ItemPutter, key: string, item: T) => () => unknown
+    at: (shell: ItemReader, key: string) => T | undefined
+  }>
+
+export function defineFunctionPoint<T extends object>(words: FunctionWords): FunctionPoint<T> {
+  const { name } = words
+  return {
+    name,
+    ...declared(functionContract(words)),
+    put: (shell, key, item) => shell.putItem({ point: name, key }, item),
+    at: (shell, key) => shell.itemAt<T>(name, key),
   }
 }
 

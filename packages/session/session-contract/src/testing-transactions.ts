@@ -1444,10 +1444,10 @@ export function sessionTransactionsConformance<P>(): readonly ConformanceCase<
         const s = scene(fixture)
         const created = succeeded(await s.create(), 'create')
         assert.equal(created.receipt.recovered, false)
-        assert.equal(created.state.session, fixture.access.session)
-        assert.deepEqual(created.state.tenant, fixture.access.tenant)
-        assert.equal(created.state.lifecycle, 'dormant')
-        assert.deepEqual(await s.readWork(), created.state)
+        const work = await s.readWork()
+        assert.equal(work.session, fixture.access.session)
+        assert.deepEqual(work.tenant, fixture.access.tenant)
+        assert.deepEqual([work.lifecycle, work.revision], ['dormant', created.receipt.revision])
       },
     ),
 

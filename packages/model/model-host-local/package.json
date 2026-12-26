@@ -31,6 +31,7 @@
     "record:live": "vitest run --mode slow --typecheck.enabled=false --reporter=verbose tests/live/record.spec.ts"
   },
   "dependencies": {
+    "@omne-harness/canonical-json": "workspace:*",
     "@deepseek-ai/cordis": "catalog:",
     "@omne-harness/assets-cordis-contract": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",

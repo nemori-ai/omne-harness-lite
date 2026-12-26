@@ -15,8 +15,10 @@ import type {
   KeptAnswer,
   KeptData,
   PluginSource,
+  PluginStock,
   SourcePlugin,
   SourceRead,
+  StockAnswer,
   TargetTenantPrincipals,
 } from '../../src/ports.ts'
 
@@ -101,6 +103,22 @@ export function createWorld(kept: Readonly<{ perTenant: number }> = { perTenant:
   }
   const reports = createPluginReports(kept)
   const dataAsked: unknown[][] = []
+  const stockAsked: unknown[][] = []
+  let found: Awaited<ReturnType<PluginStock['find']>> | (() => never) = {
+    kind: 'read',
+    plugins: [],
+  }
+  let installed: StockAnswer | (() => never) = { kind: 'not-stocked' }
+  const stock: PluginStock = {
+    async find(asker, asked) {
+      stockAsked.push(['find', asker, asked])
+      return typeof found === 'function' ? found() : found
+    },
+    async install(asker, asked) {
+      stockAsked.push(['install', asker, asked])
+      return typeof installed === 'function' ? installed() : installed
+    },
+  }
   let keptAnswer: KeptAnswer<KeptAmount> = {
     kind: 'done',
     value: { entries: 2, bytes: 30, updated: 7 },
@@ -127,6 +145,13 @@ export function createWorld(kept: Readonly<{ perTenant: number }> = { perTenant:
       clearAnswer = next
     },
     dataAsked,
+    stockAsked,
+    answerStock(next: typeof found): void {
+      found = next
+    },
+    answerInstall(next: typeof installed): void {
+      installed = next
+    },
     refuseTargets(next: typeof refusal): void {
       refusal = next
     },
@@ -145,7 +170,7 @@ export function createWorld(kept: Readonly<{ perTenant: number }> = { perTenant:
     reads,
     subscribed,
     reports,
-    contribution: createPluginContribution({ principals, source, reports, data }),
+    contribution: createPluginContribution({ principals, source, reports, data, stock }),
   }
 }
 export type World = ReturnType<typeof createWorld>

@@ -87,6 +87,21 @@
     display: block;
     max-width: 100%;
   }
+  .omne-media-audio {
+    display: block;
+    width: 100%;
+    margin-block: var(--omne-space-block);
+  }
+  .omne-file-ask-way {
+    display: grid;
+    gap: var(--omne-space-inline);
+    padding-block: var(--omne-space-block);
+  }
+  .omne-file-ask-way > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--omne-space-inline);
+  }
   .omne-media-document {
     overflow-wrap: anywhere;
     padding-block: var(--omne-space-block);
@@ -390,10 +405,11 @@
     font-size: var(--omne-text-caption);
     white-space: nowrap;
   }
+  /* It gives way first, and still says its short sentence where the row is narrow. */
   .omne-file-remark {
     flex: 0 9999 auto;
     overflow: hidden;
-    min-width: 0;
+    min-width: min(10em, 40%);
     color: var(--omne-ink-faint);
     font-size: var(--omne-text-caption);
     text-overflow: ellipsis;

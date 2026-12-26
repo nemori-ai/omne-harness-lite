@@ -91,7 +91,7 @@ async function openReads(page) {
 async function ask(page, film, file, text) {
   await page.locator('input[type=file][aria-label=选择附件]').setInputFiles(file)
   await sleep(1500)
-  await page.getByRole('textbox', { name: '输入消息' }).fill(text)
+  await page.getByRole('combobox', { name: '输入消息' }).fill(text)
   await sleep(800)
   await page.getByRole('button', { name: '发送' }).click()
   const stop = page.getByRole('button', { name: '停止', exact: true })

@@ -5,12 +5,13 @@ import type { JsonValue, SqlStorage } from '@omne-harness/sql-contract'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import migration from '../src/migration.ts'
 import representations from '../src/migration-representations.ts'
+import mediaTypes from '../src/migration-media-types.ts'
 import participant from '../src/participant.ts'
 import reader from '../src/read.ts'
 
 const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as JsonValue
 
-function portOf(db: DatabaseSync, reading = false) {
+export function portOf(db: DatabaseSync, reading = false) {
   return {
     execute(sql: string, params: readonly SqlValue[]) {
       if (reading && !/\blimit\b/i.test(sql)) throw new Error('statement has no LIMIT')
@@ -43,6 +44,7 @@ export function createInProcessStorage(): SqlStorage {
       db = new DatabaseSync(':memory:')
       migration.up(portOf(db))
       representations.up(portOf(db))
+      mediaTypes.up(portOf(db))
       databases.set(domain, db)
     }
     return db

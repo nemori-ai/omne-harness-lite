@@ -152,13 +152,17 @@ const ROWS: Rows = {
       : `${to === 'on' ? '打开' : '关掉'} ${called(on)}`,
   select: ({ on, text }, called) =>
     text === null ? `选中 ${called(on)} 里的全部文字` : `选中 ${called(on)} 里的 ${quoted(text)}`,
-  menu: ({ path }) => `走菜单 ${path.map(inShort).join(' → ')}`,
+  menu: ({ path, on }, called) => {
+    const way = path.map(inShort).join(' → ')
+    return on === null ? `走菜单 ${way}` : `在 ${called(on)} 的菜单里选 ${way}`
+  },
   scroll: ({ on, by, pages }, called) =>
     by === 'view' && on !== null
       ? `滚到看得见 ${called(on)}`
       : `${on === null ? '' : `在 ${called(on)} 里`}${TOWARDS[by as keyof typeof TOWARDS]}滚 ${String(pages)} 页`,
   action: ({ on, name }, called) => `对 ${called(on)} 做 ${quoted(name)}`,
   window: ({ to }) => (to === 'minimized' ? '收起窗口' : `把窗口改成 ${to.join(' × ')}`),
+  hover: ({ on }, called) => `把 agent 自己的指针停在 ${called(on)} 上`,
   drag: ({ from, to }, called) => `从 ${called(from)} 拖到 ${called(to)}`,
 }
 const rowOf = (step: ActStep, called: Called): string =>

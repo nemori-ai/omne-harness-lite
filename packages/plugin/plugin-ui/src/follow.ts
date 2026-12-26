@@ -18,6 +18,8 @@ export type FollowDeps = Readonly<{
   id: string
   /** Called with each list that was read; a list that could not be read is not an empty one. `renewed`: the first list of an observation opened again. */
   onList: (list: readonly Listed[], renewed: boolean) => void
+  /** Called each time an observation gave no list at all; what was read before stands. */
+  onUnread?: () => void
   backoff?: Backoff
   sleep?: Sleep
 }>
@@ -111,6 +113,7 @@ export function followWanted(deps: FollowDeps): () => Promise<void> {
     while (!stopped.signal.aborted) {
       const alive = await round().catch(() => false)
       if (stopped.signal.aborted) return
+      if (!alive) deps.onUnread?.()
       attempt = alive ? 0 : attempt + 1
       await sleep(backoff.delayMs(Math.max(attempt - 1, 0)), stopped.signal)
     }

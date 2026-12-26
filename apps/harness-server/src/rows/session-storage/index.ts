@@ -483,6 +483,7 @@ function storageOptionsOf(
       admission: kind => ctx.get(sessionDerivedInputsKey)?.admission(kind) ?? null,
     },
     ...(config.tenantBudget ? { budget: tenantBudgetOf(ctx, config) } : {}),
+    ...(config.warmSessions === undefined ? {} : { workCache: { sessions: config.warmSessions } }),
     // Without the service the commit has no time; it is never the wall clock of this process.
     clock: {
       sample: () =>
@@ -687,7 +688,7 @@ async function body(ctx: Context, raw: unknown): Promise<RowHandle> {
   new SlotDomainLookupImpl(ctx, directory, owners, config.slot)
   const sessionDomains = new SessionDomainLookupImpl(ctx, directory, owners)
   await bindUnitEvidence(ctx, { storage, slot: config.slot, tenantDomains: directory.lookup })
-  letUnitsGo(ctx, storage, owners.sessionOf)
+  letUnitsGo(ctx, storage, owners.sessionOf, config.warmSessions)
   const reconciler = directoryReconcilerOf(ctx, {
     storage,
     directory,

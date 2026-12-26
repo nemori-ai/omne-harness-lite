@@ -2,18 +2,22 @@ import { PreviewTools } from './preview-tools.tsx'
 import { useEffect, useMemo, useRef } from 'react'
 import { readingCopy } from '../model/preview-document.ts'
 import { ExportPdfButton, usePdfExport } from './pdf-export.tsx'
-import type { PreviewerProps } from './previewers.ts'
+import { decodedText } from './decoded.ts'
+import { useChosenReading } from './use-chosen-reading.ts'
+import type { WholeViewProps } from './whole-view.ts'
 import { mountReadingCopy } from './reading-copy.ts'
 
 /** A text file as its inert reading copy: what Markdown, HTML and plain text have in common. */
 export function ReadingDocument({
   bytes,
-  mediaType,
-  facts: { name },
+  file: { name, mediaType },
   follow,
+  choose,
   host,
-}: PreviewerProps) {
+}: WholeViewProps) {
   const article = useRef<HTMLElement>(null)
+  const text = useMemo(() => decodedText(bytes), [bytes])
+  useChosenReading(article, text, choose)
   const exporting = usePdfExport(host.printDocument)
   const copy = useMemo(() => {
     try {

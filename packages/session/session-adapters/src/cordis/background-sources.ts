@@ -13,7 +13,6 @@ import {
   sessionInputSourcesKey,
 } from '@omne-harness/session-cordis-contract/cordis'
 
-/** The component Session admits the inputs of its own background-call facts as. */
 export const BACKGROUND_CALLS_COMPONENT = 'session-background-calls'
 
 const SESSION: IntakeSubject = Object.freeze({
@@ -64,12 +63,21 @@ export const COMPACTION_REQUEST_SOURCE: InputSourceDeclaration = Object.freeze({
   wake: 'always',
 })
 
+/** The reminder of what others changed in files the session touched. */
+export const WORKSPACE_CHANGES_SOURCE: InputSourceDeclaration = Object.freeze({
+  name: inputSourceName('session.workspace-changes'),
+  label: 'Files changed by others',
+  accepts: FROM_SESSION,
+  wake: 'never',
+})
+
 const DECLARED: Readonly<Record<DerivedInputKind, InputSourceDeclaration>> = Object.freeze({
   'background-outcome': BACKGROUND_OUTCOME_SOURCE,
   'background-stop': BACKGROUND_STOP_SOURCE,
   'live-call': LIVE_CALL_SOURCE,
   'live-trace': LIVE_TRACE_SOURCE,
   'compaction-request': COMPACTION_REQUEST_SOURCE,
+  'others-changed': WORKSPACE_CHANGES_SOURCE,
 })
 
 /** The admission of a derived input is the declaration registered now, or null while it is not. */
@@ -112,6 +120,7 @@ export function provideBackgroundSources(ctx: Context): void {
       scope.sessionInputSources.register(LIVE_CALL_SOURCE)
       scope.sessionInputSources.register(LIVE_TRACE_SOURCE)
       scope.sessionInputSources.register(COMPACTION_REQUEST_SOURCE)
+      scope.sessionInputSources.register(WORKSPACE_CHANGES_SOURCE)
     },
   })
 }

@@ -382,7 +382,7 @@ describe('on the page of a session', () => {
     'with %i entries: 通话 stands in the composer row; the bar and the composer are one deck after the timeline; neither in the timeline',
     async entries => {
       const { set } = await openPage(entries)
-      const composer = screen.getByRole('textbox', { name: '输入消息' }).closest('form')!
+      const composer = screen.getByRole('combobox', { name: '输入消息' }).closest('form')!
       const entry = screen.getByRole('button', { name: '通话' })
       const idle = [
         entry.closest('.omne-composer-actions') !== null,
@@ -410,7 +410,7 @@ describe('on the page of a session', () => {
     fireEvent.click(screen.getByRole('button', { name: '回到对话' }))
     expect([
       staged,
-      document.activeElement === screen.getByRole('textbox', { name: '输入消息' }),
+      document.activeElement === screen.getByRole('combobox', { name: '输入消息' }),
     ]).toEqual(['回到对话', true])
   })
 

@@ -6,14 +6,18 @@ import {
   agentLoopJournalKey,
   agentMaterialsKey,
 } from '@omne-harness/agent-cordis-contract/cordis'
+import type { ActingForTenantPrincipal } from '@omne-harness/identity'
+import type { TenantId } from '@omne-harness/legal-identity'
+import type { SessionId } from '@omne-harness/session-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { selectCommandText } from '@omne-harness/tool-contract'
 import type { ProgramTable } from '@omne-harness/tool-contract/provider'
 import { invocationSourceIdentities, positionDigestOf } from '@omne-harness/tool-host-local'
 import { releaseNamedCallsOf } from '../../entry/named-calls.ts'
 import { sessionDomainLookupKey } from '@omne-harness/sql-contract/cordis'
-import { releaseToolRequestsOf } from '../../entry/tool-requests.ts'
+import { releaseToolRequestsOf, sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
+import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import type { PermissionOrigins } from './permission-basis-read.ts'
 
 const unavailable = () =>
@@ -64,6 +68,17 @@ function nestedPositionsOf(ctx: Context): NestedPositions<unknown> {
   }
 }
 
+async function definitionNow(
+  ctx: Context,
+  principal: ActingForTenantPrincipal,
+  tenant: TenantId,
+): ReturnType<PermissionOrigins['running']['of']> {
+  const session = sessionWorkOf(principal, tenant)?.session as SessionId | undefined
+  if (session === undefined) return unavailable()
+  const work = await sessionWorkReaderOf(ctx)({ principal, tenant, session })
+  return work !== undefined && 'ok' in work ? succeed(work.ok.definition.adopted) : unavailable()
+}
+
 export function permissionOriginsOf(ctx: Context): PermissionOrigins {
   return {
     action: {
@@ -80,6 +95,14 @@ export function permissionOriginsOf(ctx: Context): PermissionOrigins {
           namedCalls: releaseNamedCallsOf(ctx),
           positions: nestedPositionsOf(ctx),
         }).qualify(input)
+      },
+    },
+    running: {
+      async of({ principal, tenant, execution }) {
+        if (execution === null) return definitionNow(ctx, principal, tenant)
+        const read = await ctx.get(agentLoopJournalKey)?.loadLoop({ principal, tenant, execution })
+        if (read === undefined) return unavailable()
+        return 'ok' in read ? succeed(read.ok.definition) : read
       },
     },
     adoptions: {

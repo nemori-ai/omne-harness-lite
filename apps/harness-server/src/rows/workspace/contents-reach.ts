@@ -5,15 +5,19 @@ import {
   type HostSetAside,
 } from '@omne-harness/execution-environment-host-local'
 import type { Access } from '@omne-harness/legal-identity'
-import type {
-  ContentsAnswer,
-  ContentsAt,
-  FilePart,
-  FileRange,
+import { lineCount } from '@omne-harness/line-changes'
+import {
+  STILL_CHANGING,
+  type ContentsAnswer,
+  type ContentsAt,
+  type ContentVersion,
+  type FilePart,
+  type FileRange,
 } from '@omne-harness/workspace-contract'
 import { stampOf, versionDigest, type KnownVersions } from './content-version.ts'
 import { meet, refused, unavailable, unreadOf, type Met, type Unread } from './contents-place.ts'
 
+const STOPPED = unavailable('stopped')
 const SEGMENT_BYTES = 1024 * 1024
 /** The version is a digest of the whole: above this it would take many seconds. */
 const READ_MOST_BYTES = 2 * 1024 * 1024 * 1024
@@ -49,7 +53,7 @@ export async function steady<T>(
     // It was there a moment ago: looked at again, it is gone for good or was only replaced.
     if (answer.kind !== 'changing' && answer.kind !== 'absent') return answer
   }
-  return unavailable('changing')
+  return unavailable(STILL_CHANGING)
 }
 
 /** The attachment was verified by the domain: the facility has no guard here that would ask who. */
@@ -118,14 +122,22 @@ export async function refusalWhenStillShared(ways: HostWays, at: ContentsAt, { p
   return read.kind === 'rejected' && read.reason === 'notAuthorized' ? refused('shared') : CHANGING
 }
 
-async function readWhole({ files, request }: Reached, range: FileRange, size: number) {
+async function readWhole(
+  { files, request }: Reached,
+  range: FileRange,
+  size: number,
+  signal: AbortSignal | undefined,
+) {
   const digest = versionDigest()
+  const counted = lineCount()
   const kept: Uint8Array[] = []
   for (let offset = 0; ;) {
+    if (signal?.aborted === true) return STOPPED
     const read = await files.read({ ...request, offsetBytes: offset, limitBytes: SEGMENT_BYTES })
     if (read.kind !== 'done') return failureOf(read)
     const { bytes, nextOffsetBytes, eof } = read.value
     digest.add(bytes)
+    if (range.countsLines === true) counted.add(bytes)
     const part = bytes.subarray(
       Math.max(0, range.from - offset),
       Math.max(0, range.from + range.bytes - offset),
@@ -135,8 +147,15 @@ async function readWhole({ files, request }: Reached, range: FileRange, size: nu
     if (nextOffsetBytes >= size) return CHANGING
     offset = nextOffsetBytes
   }
-  return { kind: 'whole' as const, version: digest.version(), part: Buffer.concat(kept) }
+  return {
+    kind: 'whole' as const,
+    version: digest.version(),
+    part: Buffer.concat(kept),
+    ...(range.countsLines === true && { lines: counted.lines() }),
+  }
 }
+
+type Whole = Readonly<{ kind: 'whole'; version: ContentVersion; part: Uint8Array; lines?: number }>
 
 async function readPart({ files, request }: Reached, { from, bytes }: FileRange) {
   const read = await files.read({ ...request, offsetBytes: from, limitBytes: bytes })
@@ -148,13 +167,14 @@ export async function readFile(
   at: ContentsAt,
   met: Met,
   range: FileRange,
+  signal?: AbortSignal,
 ): Promise<Attempt<FilePart>> {
   const { known } = ways
   const reached = await reach(ways, at, met.path)
   const version = known.of(met.stat)
-  const read =
-    version === undefined
-      ? await readWhole(reached, range, Number(met.stat.size))
+  const read: Whole | Attempt<never> =
+    version === undefined || range.countsLines === true
+      ? await readWhole(reached, range, Number(met.stat.size), signal)
       : await readPart(reached, range).then(part =>
           part instanceof Uint8Array ? { kind: 'whole' as const, version, part } : part,
         )
@@ -167,6 +187,7 @@ export async function readFile(
     bytes: Number(met.stat.size),
     from: range.from,
     part: Uint8Array.from(read.part),
+    ...(read.lines !== undefined && { lines: read.lines }),
   }
   return { kind: 'read', value }
 }

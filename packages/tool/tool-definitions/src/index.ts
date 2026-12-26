@@ -32,6 +32,7 @@ export type {
   SkillsText,
 } from './skills-port.ts'
 export { createToolsAuthor, toolsToolModule } from './tools.ts'
+export type { ChangedNow, SeenFiles, SinceSeen } from './seen-files.ts'
 export type {
   CodeAuthorEnvironment,
   FilesAuthorEnvironment,

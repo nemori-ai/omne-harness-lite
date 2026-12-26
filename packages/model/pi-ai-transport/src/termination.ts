@@ -10,7 +10,13 @@ export type SendEnd =
   | Readonly<{ kind: 'submitted' }>
   | Readonly<{ kind: 'decoder-fault'; fault: ModelFault }>
   /** `words` is what the upstream said in the error body, when it said anything. */
-  | Readonly<{ kind: 'http-error'; status: number; fault: ModelFault | null; words: string | null }>
+  | Readonly<{
+      kind: 'http-error'
+      status: number
+      fault: ModelFault | null
+      words: string | null
+      retryAfterMs?: string | null
+    }>
   /** `sent`: the request may have been written before the connection went. */
   | Readonly<{ kind: 'connect-failed'; timeout: boolean; sent: boolean }>
   | Readonly<{ kind: 'body-lost' }>
@@ -34,7 +40,7 @@ export function terminationOf(end: SendEnd): TransportTermination {
       return { kind: 'failed', fault: { ...end.fault, unsent: true } }
     case 'http-error': {
       const fault = end.fault ?? statusFault(end.status, `http-${end.status}`)
-      return { kind: 'failed', fault: said(fault, end.words) }
+      return { kind: 'failed', fault: askedToWait(said(fault, end.words), end.retryAfterMs) }
     }
     case 'connect-failed': {
       const diagnostic = end.timeout ? 'connect-timeout' : 'connect-failed'
@@ -64,6 +70,8 @@ export function terminationOf(end: SendEnd): TransportTermination {
   }
 }
 
+const PASSING_STATUS: ReadonlySet<number> = new Set([408, 425, 429])
+
 export type StatusCause =
   | 'credential'
   | 'upstream-unavailable'
@@ -72,7 +80,7 @@ export type StatusCause =
 
 export function causeOfStatus(status: number): StatusCause {
   if (status === 401 || status === 403) return 'credential'
-  if (status === 429 || (status >= 500 && status <= 599)) return 'upstream-unavailable'
+  if (PASSING_STATUS.has(status) || (status >= 500 && status <= 599)) return 'upstream-unavailable'
   if (status >= 400 && status <= 499) return 'input-rejected'
   return 'upstream-protocol'
 }
@@ -91,6 +99,12 @@ export function statusFault(status: number, diagnostic: string): ModelFault {
 export function said(fault: ModelFault, words: string | null): ModelFault {
   const diagnostic = withWords(fault.diagnostic, words)
   return saysExhausted(words) ? { ...fault, diagnostic, exhausted: true } : { ...fault, diagnostic }
+}
+
+function askedToWait(fault: ModelFault, wait: string | null | undefined): ModelFault {
+  return typeof wait === 'string' && fault.cause === 'upstream-unavailable'
+    ? { ...fault, retryAfterMs: wait }
+    : fault
 }
 
 function unsent(cause: StatusCause, diagnostic: string): TransportTermination {

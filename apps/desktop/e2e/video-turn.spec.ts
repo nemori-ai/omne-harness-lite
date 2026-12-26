@@ -87,7 +87,7 @@ test('让 agent 生成一段视频：对话流里出现一个播放器，能播�
   await turnOnVideo(app, server)
   await page.getByRole('button', { name: '新建会话' }).click()
   await page
-    .getByRole('textbox', { name: '输入消息' })
+    .getByRole('combobox', { name: '输入消息' })
     .fill(`${VIDEO_MARKER} 生成一段漂在湖上的纸船的视频`)
   await page.getByRole('button', { name: '发送' }).click()
 

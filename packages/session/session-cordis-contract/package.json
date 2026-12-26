@@ -42,6 +42,7 @@
     "@omne-harness/runtime-context-contract": "workspace:*",
     "@omne-harness/session-contract": "workspace:*",
     "@omne-harness/session-search": "workspace:*",
+    "@omne-harness/time-source": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

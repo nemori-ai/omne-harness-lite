@@ -3,7 +3,7 @@ import type { RecordEntryRef } from '@omne-harness/message'
 import type { StateFoldedWzConfiguration } from './default-configuration.ts'
 import { foldEntriesOf, isPriorFolded, type FoldEntry } from './folded-entries.ts'
 import { estimateTokens } from './folded-text.ts'
-import type { FoldMeta } from './folded-progress.ts'
+import { metaLineOf, readMetaLine, type FoldMeta } from './folded-progress.ts'
 import {
   LEDGER_HEADER,
   LEDGER_LINE_RE,
@@ -17,6 +17,7 @@ import {
 import { MAP_HEADER, buildMap, collectMap, type MapItem } from './folded-map.ts'
 import { buildStatements, latestStatements, statementsIn, type Statement } from './folded-recent.ts'
 import { scoreAssistantSignal } from './folded-receipts.ts'
+import { readPointing } from './pointing.ts'
 import { atOnce } from './stretches.ts'
 import {
   CHANGES_HEADER,
@@ -39,7 +40,6 @@ export type FoldEncodeRequest = Readonly<{
   diagnostic?: string
 }>
 
-const META_LINE_RE = /^\[OMNE_FOLD_META epoch=(\d+) inv=(\d+) mut=(\d+(?:\.\d+)?) dup=(\d+)\]$/
 const LABELS_LINE_RE = /^\[OMNE_FOLD_LABELS base=(\d+)\]$/
 const SPINE_LINE_RE = /^\[e(\d+) /
 const MAP_LINE_RE = /^- e(\d+)\.\.e(\d+)[ :]/
@@ -96,14 +96,9 @@ type PriorCarry = {
 }
 
 function applyMetaLine(state: PriorCarry, trimmed: string): boolean {
-  const matched = META_LINE_RE.exec(trimmed)
-  if (matched === null) return false
-  state.meta = {
-    epoch: Number(matched[1]),
-    inv: Number(matched[2]),
-    mut: Number(matched[3]),
-    dup: Number(matched[4]),
-  }
+  const meta = readMetaLine(trimmed)
+  if (meta === null) return false
+  state.meta = meta
   return true
 }
 
@@ -127,6 +122,14 @@ function applyLedgerLine(state: PriorCarry, line: string): boolean {
   const ordinal = Number(matched[1])
   state.ledger.set(ordinal, { ordinal, archive: state.archive, text: matched[2] ?? '' })
   state.carriedMax = Math.max(state.carriedMax, ordinal)
+  return true
+}
+
+function applyPointsAtLine(state: PriorCarry, line: string): boolean {
+  const read = readPointing(line, ordinal => state.ledger.get(ordinal)?.pointing)
+  const item = read === null ? undefined : state.ledger.get(read.ordinal)
+  if (read === null || item === undefined) return false
+  item.pointing = read.pointing
   return true
 }
 
@@ -176,7 +179,7 @@ function applyPriorLine(state: PriorCarry, line: string): void {
   if (applyMetaLine(state, trimmed) || applyLabelsLine(state, trimmed)) return
   if (applyGroupLine(state, trimmed)) return
   if (applyLeftOutLine(state, trimmed)) return
-  if (applyLedgerLine(state, line)) return
+  if (applyLedgerLine(state, line) || applyPointsAtLine(state, line)) return
   if (applySpineLine(state, trimmed)) return
   applyMapLine(state, trimmed)
 }
@@ -324,7 +327,7 @@ export function writeFold(material: FoldMaterial, budgetTokens: number): FoldTex
   const batonHeader = batonHeaderOf({ ...material.request, budgetTokens }, archive)
   const marker = [
     '[OMNE_WZ_SPINE_V3]',
-    `[OMNE_FOLD_META epoch=${meta.epoch} inv=${meta.inv} mut=${meta.mut} dup=${meta.dup}]`,
+    metaLineOf(meta),
     ...(material.base === null ? [] : [`[OMNE_FOLD_LABELS base=${material.base}]`]),
   ].join('\n')
   const before = [batonHeader, marker, syntaxCard(archive), EPISTEMIC_RULES]

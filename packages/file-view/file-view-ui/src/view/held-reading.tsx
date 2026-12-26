@@ -119,19 +119,68 @@ function hold(place: Element, seen: Seen): Seen | null {
   return null
 }
 
-type Props = Readonly<{ version: unknown; children: ReactNode }>
+type Props = Readonly<{
+  version: unknown
+  isResting: boolean
+  children: ReactNode
+}>
+
+const RESTORE_WITHIN_MS = 5000
+
+type Stood = Readonly<{ at: number; top: number }>
+
+const mayScroll = (within: Element): readonly Element[] =>
+  [within, ...within.querySelectorAll('*')].filter(element =>
+    /auto|scroll/u.test(getComputedStyle(element).overflowY),
+  )
 
 /** Keeps what the person reads where it is on the screen when another version is drawn in place of this one.
  * A class, for only a class is asked before the page changes; a view may draw the new version a step later. */
 export class HeldReading extends Component<Props> {
   private readonly place = createRef<HTMLDivElement>()
+  private stood: Stood | null = null
+  private leaving: () => void = () => undefined
+  private restoring: () => void = () => undefined
   private seen: Seen | null = null
   private readonly drawn = new MutationObserver(() => {
     if (this.place.current !== null && this.seen !== null)
       this.seen = hold(this.place.current, this.seen)
   })
 
+  private followScrolling(within: Element): () => void {
+    const note = ({ target }: Event): void => {
+      if (this.props.isResting || !(target instanceof Element)) return
+      if (target.clientHeight > 0)
+        this.stood = { at: mayScroll(within).indexOf(target), top: target.scrollTop }
+    }
+    within.addEventListener('scroll', note, { capture: true, passive: true })
+    return () => within.removeEventListener('scroll', note, { capture: true })
+  }
+
+  private standAgain({ at, top }: Stood): void {
+    this.restoring()
+    const within = this.place.current?.parentElement
+    if (within == null) return
+    const go = (): void => {
+      const scroller = mayScroll(within)[at]
+      if (scroller === undefined || scroller.scrollHeight - scroller.clientHeight < top) return
+      scroller.scrollTop = top
+      this.restoring()
+    }
+    const drawing = new MutationObserver(go)
+    const late = setTimeout(() => this.restoring(), RESTORE_WITHIN_MS)
+    this.restoring = () => {
+      drawing.disconnect()
+      clearTimeout(late)
+      this.restoring = () => undefined
+    }
+    drawing.observe(within, { subtree: true, childList: true, attributes: true })
+    go()
+  }
+
   override componentDidMount(): void {
+    const within = this.place.current?.parentElement
+    if (within != null) this.leaving = this.followScrolling(within)
     if (this.place.current !== null)
       this.drawn.observe(this.place.current, {
         subtree: true,
@@ -142,15 +191,21 @@ export class HeldReading extends Component<Props> {
 
   override componentWillUnmount(): void {
     this.drawn.disconnect()
+    this.leaving()
+    this.restoring()
   }
 
   override getSnapshotBeforeUpdate(before: Props): null {
     const { current } = this.place
-    if (current !== null && before.version !== this.props.version) this.seen = seenIn(current)
+    if (current !== null && before.version !== null && before.version !== this.props.version)
+      this.seen = seenIn(current)
     return null
   }
 
-  override componentDidUpdate(): void {}
+  override componentDidUpdate(before: Props): void {
+    if (before.isResting && !this.props.isResting && this.stood !== null)
+      this.standAgain(this.stood)
+  }
 
   override render(): ReactNode {
     return (

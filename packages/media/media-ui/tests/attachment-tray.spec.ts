@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AttachmentTray, type DraftOffer, type PickedFile } from '../src/model/attachment-tray.ts'
 import { statusOf } from '../src/view/attachment-tray.tsx'
 import { fakeMedia, TENANT, type FakeMedia } from './fixtures/fake-media.ts'
@@ -7,7 +7,7 @@ const picked = (name: string, bytes: number[], type = 'image/png'): PickedFile =
   name,
   type,
   size: bytes.length,
-  read: async () => new Uint8Array(bytes),
+  read: async upTo => new Uint8Array(bytes.slice(0, upTo)),
 })
 const A = picked('a.png', [1, 2, 3, 4, 5])
 const B = picked('b.png', [6, 7, 8])
@@ -34,7 +34,10 @@ function trayOver(media: FakeMedia, holder: 'there' | 'absent' = 'there') {
     tenant: TENANT,
     session: 'ses_a',
     draft: 'draft-1',
-    drafts: () => (holder === 'absent' ? null : { offer: offer => offers.push(offer) }),
+    drafts: () =>
+      holder === 'absent'
+        ? null
+        : { offer: offer => offers.push(offer), holds: () => () => undefined },
     newId: () => `id-${String((ids += 1))}`,
     preview: file => `blob:${file.name}`,
     release: url => released.push(url),
@@ -63,6 +66,7 @@ describe('一份草稿的附件区', () => {
       source: 'media',
       attachments: [],
       ready: false,
+      unfinished: ['a.png'],
     })
     await settled()
     expect(shown()).toEqual([['a.png', 'ready', 'blob:a.png']])
@@ -72,6 +76,7 @@ describe('一份草稿的附件区', () => {
       source: 'media',
       attachments: [{ kind: 'image', ref: refOf('id-1', 5) }],
       ready: true,
+      unfinished: [],
     })
     expect(offers.every(offer => offer.ready === (offer === last()))).toBe(true)
     expect(media.calls[0]?.body).toMatchObject({ upload: 'id-1', mediaType: 'image/png', bytes: 5 })
@@ -110,7 +115,7 @@ describe('一份草稿的附件区', () => {
         ['b.png', 'failed', 'blob:b.png'],
       ])
       const [, failed] = tray.read()
-      expect(failed?.state).toEqual({ kind: 'failed', reason: '超过大小上限' })
+      expect(failed?.state).toEqual({ kind: 'failed', reason: '超过大小上限（最多 2 B）' })
       expect(last()).toMatchObject({ attachments: [{ ref: refOf('id-1', 5) }], ready: false })
       tray.remove(failed?.id ?? '')
       expect(shown()).toEqual([['a.png', 'ready', 'blob:a.png']])
@@ -121,7 +126,7 @@ describe('一份草稿的附件区', () => {
   it('不支持的附件不上传，并显示原因', async () => {
     const media = fakeMedia(2)
     const { tray, last } = trayOver(media)
-    tray.add([picked('archive.zip', [1, 2], 'application/zip')])
+    tray.add([picked('archive.zip', [0x50, 0x4b, 3, 4, 20, 0], 'application/zip')])
     await settled()
     expect(tray.read()[0]?.state).toEqual({
       kind: 'failed',
@@ -129,6 +134,91 @@ describe('一份草稿的附件区', () => {
     })
     expect(media.calls).toEqual([])
     expect(last()).toMatchObject({ attachments: [], ready: false })
+  })
+
+  const textual = (name: string, text: string, type = '') =>
+    picked(name, [...new TextEncoder().encode(text)], type)
+
+  it.each([
+    ['系统给不出类型的', textual('结算流程.excalidraw', '{"type":"excalidraw"}')],
+    ['系统把类型认成视频的', textual('main.ts', 'export const a = 1\n', 'video/mp2t')],
+    ['类型不在名单上的', textual('serve.yaml', '名: 值\n', 'application/yaml')],
+  ])('%s，读出来是文字就按文字上传，名字原样', async (_, file) => {
+    const media = fakeMedia(1000)
+    const { tray, shown, last } = trayOver(media)
+    tray.add([file])
+    await settled()
+    expect(shown()).toEqual([[file.name, 'ready', null]])
+    expect(media.calls[0]?.body).toMatchObject({
+      mediaType: 'text/plain',
+      name: file.name,
+      bytes: file.size,
+    })
+    expect(last()).toMatchObject({ attachments: [{ kind: 'file' }], ready: true })
+  })
+
+  it.each([
+    ['开头就有空字符', [0x61, 0, 0x62]],
+    ['空字符在开头一段之后', [...new Uint8Array(70_000).fill(0x61), 0]],
+  ])('没有名字也没有类型的二进制照旧不收（%s）', async (_, bytes) => {
+    const media = fakeMedia(100_000)
+    const { tray } = trayOver(media)
+    tray.add([picked('blob', bytes, '')])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({ kind: 'failed', reason: '此格式不能作为会话附件' })
+    expect(media.stored.size).toBe(0)
+  })
+
+  it('超过上限的文字先问大小：不把整份读出来，写明上限，不能重试', async () => {
+    const media = fakeMedia(2)
+    media.once('begin-upload', () => ({ outcome: 'limited', body: { limit: 32 * 1024 * 1024 } }))
+    const reads: (number | undefined)[] = []
+    const { tray } = trayOver(media)
+    tray.add([
+      {
+        name: 'huge.log',
+        type: '',
+        size: 40 * 1024 * 1024,
+        read: async to => {
+          reads.push(to)
+          return new Uint8Array(to ?? 0).fill(0x61)
+        },
+      },
+    ])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({
+      kind: 'failed',
+      reason: '超过大小上限（最多 32.0 MB）',
+    })
+    expect(reads).toEqual([64 * 1024])
+  })
+
+  it('存成「不知道是什么」又没有转换件的，写明模型读不了，不交给会话', async () => {
+    const media = fakeMedia(100)
+    const untyped = { ...refOf('id-1', 5), mediaType: 'application/octet-stream' }
+    media.once('commit-upload', () => ({
+      outcome: 'succeeded',
+      body: { ref: untyped, facts: { kind: 'file' } },
+    }))
+    const { tray, last } = trayOver(media)
+    tray.add([textual('a.excalidraw', 'abcde')])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({ kind: 'failed', reason: '模型读不了这种文件' })
+    expect(last()).toMatchObject({ attachments: [], ready: false })
+  })
+
+  it('读不出来的写明，能重试', async () => {
+    const media = fakeMedia(2)
+    const { tray } = trayOver(media)
+    tray.add([
+      { name: '目录', type: '', size: 96, read: () => Promise.reject(new Error('NotReadable')) },
+    ])
+    await settled()
+    expect(tray.read()[0]?.state).toEqual({
+      kind: 'failed',
+      reason: '这个文件读不出来',
+      again: true,
+    })
   })
 
   it('上传中去掉：不再发下一片，迟到的答复不让它回来，预览的地址还回去', async () => {
@@ -253,7 +343,7 @@ describe('附件区的边角', () => {
     expect(media.calls).toHaveLength(calls)
   })
 
-  it('文件读不出来：这一份失败并写明，什么都不上传', async () => {
+  it('文件读不出来：这一份失败并写明，一片也不上传', async () => {
     const media = fakeMedia(2)
     const { tray } = trayOver(media)
     const unreadable: PickedFile = { ...A, read: () => Promise.reject(new Error('gone')) }
@@ -264,7 +354,7 @@ describe('附件区的边角', () => {
       reason: '这个文件读不出来',
       again: true,
     })
-    expect(media.calls).toEqual([])
+    expect(media.operations()).toEqual(['begin-upload'])
   })
 
   it('退订之后不再收到变化', async () => {
@@ -513,5 +603,53 @@ describe('附件的预处理', () => {
     await settled()
     expect(offers).toHaveLength(before)
     expect(shown()).toEqual([])
+  })
+})
+
+describe('一份附件和话里的一枚互换', () => {
+  const file = (name: string, type = 'image/png') => ({
+    name,
+    type,
+    size: 2,
+    from: `/shop/${name}`,
+    read: async () => new Uint8Array([1, 2]),
+  })
+
+  it('传完、备好了才答它的标识；让出位置之后不再交回，要回来时在原来的位置，不重新上传', async () => {
+    const media = fakeMedia()
+    const { tray, shown, last, released } = trayOver(media)
+    tray.add([file('one.png')])
+    const done = await tray.attach(file('two.png'))
+    tray.add([file('three.png')])
+    await vi.waitFor(() => expect(last()?.ready).toBe(true))
+    expect(done).toEqual({ id: 'id-2' })
+    const uploads = media.operations().length
+    tray.keep('id-2', false)
+    tray.keep('id-2', false)
+    expect(shown().map(([name]) => name)).toEqual(['one.png', 'three.png'])
+    expect(last()?.attachments).toHaveLength(2)
+    tray.keep('id-2', true)
+    tray.keep('id-2', true)
+    tray.keep('nobody', true)
+    expect(shown().map(([name]) => name)).toEqual(['one.png', 'two.png', 'three.png'])
+    expect(last()?.attachments).toHaveLength(3)
+    expect(media.operations()).toHaveLength(uploads)
+    tray.keep('id-1', false)
+    tray.dispose()
+    expect(released.toSorted()).toEqual(['blob:one.png', 'blob:three.png', 'blob:two.png'])
+  })
+
+  it('没传成的答原因，也不留在附件里；传的时候去掉、草稿收走的不说原因', async () => {
+    const { tray, shown } = trayOver(fakeMedia())
+    const broken = { ...file('a.png'), read: async () => Promise.reject(new Error('gone')) }
+    expect(await tray.attach(broken)).toEqual({ reason: '这个文件读不出来' })
+    expect(shown()).toEqual([])
+    const removed = tray.attach(file('b.png'))
+    tray.remove(tray.read()[0]!.id)
+    expect(await removed).toEqual({ reason: null })
+    const left = tray.attach(file('c.png'))
+    tray.dispose()
+    expect(await left).toEqual({ reason: null })
+    expect(await tray.attach(file('d.png'))).toEqual({ reason: null })
   })
 })

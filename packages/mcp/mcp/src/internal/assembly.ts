@@ -35,11 +35,13 @@ const hostPause: Pause = ms =>
 const hostTimer: TaskTimer = (ms, signal) =>
   new Promise(resolve => {
     /* wall-clock: poll -- the wait before the task watcher looks at a task again */
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => {
+    const end = (): void => {
       clearTimeout(timer)
+      signal.removeEventListener('abort', end)
       resolve()
-    })
+    }
+    const timer = setTimeout(end, ms)
+    signal.addEventListener('abort', end, { once: true })
   })
 
 export function assemble<P, S>(

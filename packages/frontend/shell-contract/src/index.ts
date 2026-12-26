@@ -23,7 +23,14 @@ export {
 export { attachedEntry, FLOAT_GRIP_ATTRIBUTE, ShellAssemblyError, slots } from './slots.ts'
 export { actionsContract, shellContracts, slotPoints } from './placement.ts'
 export { GRANTS_ITSELF, NO_TENANT, READ_FOR_ALL, SPEAKS_AS_SYSTEM } from './closed.ts'
-export { defineKeyedPoint, definePoint, defineRenderPoint } from './point.ts'
+export {
+  defineFunctionPoint,
+  defineKeyedPoint,
+  definePoint,
+  defineRenderPoint,
+  type FunctionPoint,
+  type ItemPutter,
+} from './point.ts'
 export {
   projectionOn,
   type ProjectedDrawing,
@@ -85,6 +92,7 @@ export {
 } from './plugin-points.ts'
 export {
   DRAWN_BY_ATTRIBUTE,
+  FOR_PERSON,
   PARTS_POINT,
   PART_ATTRIBUTE,
   definePart,
@@ -102,6 +110,21 @@ export {
   type PartsRead,
 } from './part.ts'
 export { serviceKey, type ServiceKey } from './service-key.ts'
+export {
+  defineChoicePoint,
+  type Choice,
+  type ChoiceConflict,
+  type ChoiceDrawer,
+  type ChoiceDrawing,
+  type ChoiceItem,
+  type ChoicePoint,
+  type ChoicePutter,
+  type ChoiceReader,
+  type Choices,
+  type ChoiceSpot,
+  type NotDrawn,
+  type PutBy,
+} from './choice-point.ts'
 export type {
   Declared,
   DrawingItem,

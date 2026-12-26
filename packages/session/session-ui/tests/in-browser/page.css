@@ -1,0 +1,11 @@
+@import '@omne-harness/ui-kit/styles.css';
+@import '../../src/view/session-ui.css';
+
+#root {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  height: 100vh;
+  padding: 16px;
+}

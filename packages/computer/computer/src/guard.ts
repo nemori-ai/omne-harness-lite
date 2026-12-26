@@ -15,6 +15,7 @@ export interface DesktopGuard {
   mark(lock: string): Promise<void>
   unbox(lock: string): Promise<void>
   clear(lock: string): Promise<void>
-  /** What is in use, for the person to see; with nothing in use and no lock there is nothing in the menu bar. */
-  shows(use: Readonly<{ windows: number; apps: readonly string[] }>): void
+  /** What is in use, for the person to see; with nothing in use and no lock there is nothing in the menu bar. Of `runs`,
+   * whatever is no longer among them goes back to where it was before an agent came. */
+  shows(use: Readonly<{ windows: number; apps: readonly string[]; runs: readonly string[] }>): void
 }

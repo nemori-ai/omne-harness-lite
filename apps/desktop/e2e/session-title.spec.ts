@@ -30,7 +30,7 @@ test('会话标题：缺省是第一句话的前 32 个字符；从「更多」�
   await test.step('a new session takes the first 32 characters a person says as its title', async () => {
     expect([...SAID].length).toBeGreaterThan(32)
     await page.getByRole('button', { name: '新建会话' }).click({ timeout: 30_000 })
-    await page.getByRole('textbox', { name: '输入消息' }).fill(SAID)
+    await page.getByRole('combobox', { name: '输入消息' }).fill(SAID)
     await page.getByRole('button', { name: '发送' }).click()
     await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
       timeout: 60_000,

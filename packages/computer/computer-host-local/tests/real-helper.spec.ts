@@ -261,6 +261,19 @@ it(
   },
 )
 
+/** Whether the system lets whoever runs the tests take pictures, which the helper has a permission of its own for. */
+const mayPicture = () =>
+  execFileSync(
+    '/usr/bin/osascript',
+    [
+      '-l',
+      'JavaScript',
+      '-e',
+      "ObjC.import('CoreGraphics'); ObjC.bindFunction('CGPreflightScreenCaptureAccess', ['bool', []]); $.CGPreflightScreenCaptureAccess()",
+    ],
+    { encoding: 'utf8' },
+  ).trim() === 'true'
+
 describe('the screens of this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
   /** The place of the test window on its screen, and the picture of that place with some windows named. */
   async function placeOf(eyes: DesktopEyes, run: string) {
@@ -303,7 +316,8 @@ describe('the screens of this machine', { skip: !MAY_USE_THE_SCREEN }, () => {
     expect(unlike(await picture(others), without)).toBeLessThan(0.01)
   })
 
-  it('are pictured as the system itself pictures them, and about as fast', async () => {
+  it('are pictured as the system itself pictures them, and about as fast', async context => {
+    if (!mayPicture()) return context.skip('whoever runs this may not take pictures of the screen')
     const { eyes, app } = await subject({ show: 'controls' })
     const { shown, screen, part, picture } = await placeOf(eyes, app.run!)
     const library = (await screenBackendFor(process.platform))!
@@ -335,6 +349,30 @@ describe('the native helper', { skip: !MAY_USE_THE_SCREEN }, () => {
     const began = performance.now()
     expect((await eyes.apps()).length).toBeGreaterThan(10)
     expect(performance.now() - began).toBeLessThan(1000)
+  })
+
+  it('keeps nothing of the lines it has read: a window watched for hours sends one for each picture', async () => {
+    const { helper, process } = helperHere()
+    await helper.ask('ping', {}, 10_000)
+    const tells = async (lines: number) => {
+      for (let told = 0; told < lines; told += 500)
+        await Promise.all(
+          Array.from({ length: 500 }, () =>
+            helper.ask('seen', { window: 'none', number: 1 }, 10_000),
+          ),
+        )
+    }
+    /** What is alive in it, and not the room it once took. */
+    const megabytes = () => {
+      const told = execFileSync('heap', [process('pid')], { encoding: 'utf8' })
+      return Number(/All zones: \d+ nodes \((\d+) bytes\)/u.exec(told)![1]) / 1e6
+    }
+    await tells(5_000)
+    const before = megabytes()
+    await tells(30_000)
+    const more = megabytes() - before
+    globalThis.process.stdout.write(`${more.toFixed(1)} MB more after 30000 lines\n`)
+    expect(more).toBeLessThan(1)
   })
 
   it('goes within two seconds of its line, and is the only one of this login user while it stays', async () => {

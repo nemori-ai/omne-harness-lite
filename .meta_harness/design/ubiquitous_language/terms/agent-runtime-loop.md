@@ -55,68 +55,46 @@
 
 ### UL-session · 会话 · Session
 
-> **中**：**一段持续协作的耐久身份与归属边界**。这段协作里产生的一切——
-> [记录](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md)、运行、会话级的设置与授权、
-> 落地的执行环境、花掉的成本——**都归到它名下**。
-> 它**跨多次运行存活**，且**不要求有人说过话**：定时触发、外部消息送达、
-> 系统发起，**同样开一个会话**。
+> **中**：[工作线](#ul-work-line--工作线--work-thread)的一段：一份模型读的上下文，与在这份上下文里跑过的每一轮[运行](#ul-run--运行--run)、每一次调用。它有自己的身份与[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)，创建时定下属于哪条工作线、是第几段。它比单次运行存活得久，不要求有人说过话。[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)把它关上之后，它只读，不重新打开。
 >
-> **EN**: **The durable identity and ownership boundary of one stretch of
-> collaboration.** Everything it produces — the log, the runs, the session-scoped
-> settings and authorizations, the execution environments landed on, the cost
-> incurred — **is attributed to it**. It **outlives any single run**, and **it does
-> not require that anyone has spoken**: a schedule firing, an inbound message or a
-> system-initiated work can also create a session.
+> **EN**: One stretch of a work thread: a context the model reads, together with every run and every call made within that context. It has an identity and a log of its own, and its work thread and its place in that thread are fixed when it is created. It outlives any single run and does not require that anyone has spoken. Once a continuity handoff has closed it, it is read-only and does not reopen.
 
 - **形态**：对象
-- **出处**：[现行词义](../index.md)（产品负责人 2026-09-18 直接裁决，定义由 PM 起草）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
 - **别混 ①**：**不是[终端会话](grounding-and-isolation.md#ul-terminal-session--终端会话--terminal-session)**。
   `Shell()` 开的那个是**执行环境里的东西**，两者毫无关系
-- **别混 ②**：**它是聚合，不是容器**——会话**不包含**消息与运行，而是**指向**它们。
-  记录是独立的 append-only 日志，运行有自己的身份。**会话拥有的是边界，不是内容物**
-- **注意 ①**：它就是[四个作用域层](scope-and-resolution.md#ul-scope-layer--作用域层--scope-layer)里那个**「本次协作」**——
-  会话级的设置、权限、[会话授权上下文](../../product/official-tools/design.md#会话授权上下文)、
-  [会话级沙箱](grounding-and-isolation.md#ul-session-sandbox--会话级沙箱--session-scoped-sandbox)都挂在它上面，**且一律不外溢**
+- **别混 ②**：不是[工作线](#ul-work-line--工作线--work-thread)。设置、授权、收件、归档与占着的资源归工作线；没有交接过的工作线只有一个会话，两者一一对应，这时说「这个会话」就是说这段对话。涉及交接时必须分清
+- **别混 ③**：它是聚合，不是容器：记录与运行各有身份，会话拥有的是它们成立的规则
+- **注意 ①**：[作用域层](scope-and-resolution.md#ul-scope-layer--作用域层--scope-layer)里的「会话」一层归它的工作线，不归它自己
 - **注意 ②**：**它比 [agent runtime](#ul-agent-runtime--agent-runtime--agent-runtime) 长寿**——
   协程可被取消、可重新起，没了之后**会话还在、历史还在、认定的定义还在**。
   **它自己不是活物**：它是纯数据、治理性质的概念，不占用计算资源，也不会「停下来」
-- **注意 ③**：**没有「会话结束」这回事。****没有删除会话的概念**，所以严格意义上
-  它不会终止。它走的是[四个状态](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#会话的生命周期)——
-  **创建/初始化 · 运行/活跃 · 休眠 · [归档](#ul-session-archival--会话归档--session-archival)**，
-  其中**运行与休眠来回切换没有上限**，**归档可以撤销**。
-  另有一个不可逆的状态：[会话冻结](#ul-session-freeze--会话冻结--session-freeze)。会话冻结后不再开始新的运行，仍可归档；撤销归档后回到冻结。
-  **凡是要挂在「这段协作到此为止」上的东西，锚点都是归档**：
-  [未完成的工具执行随之收场](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-006-tools-and-skills/design.md#65-工具执行有自己的运行时绑定在-session-上)就是其中之一。
-  **注意[会话级沙箱的销毁不在此列](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)**——
-  它挂的是**沙箱自己的最大连续存活时间**，那一节同时明写「**会话可以无限期存在**」
-- **注意 ④**：**它有两种性质**——[主会话](#ul-primary-session--主会话--primary-session)
-  与[子会话](#ul-child-session--子会话--child-session)。两者**都完整地是会话**，
-  区别只在关系里扮演的角色
-- **注意 ⑤**：**它归哪个租户，在创建那一刻就定了**——它持有
+- **注意 ③**：它有两个不可逆的状态：[会话冻结](#ul-session-freeze--会话冻结--session-freeze)，与被接续交接关上。[归档](#ul-session-archival--会话归档--session-archival)不是它的状态，是工作线的；归档可以撤销，撤销之后工作在同一个会话里接着做
+- **注意 ④**：[主会话](#ul-primary-session--主会话--primary-session)与[子会话](#ul-child-session--子会话--child-session)说的是它的工作线与别的工作线的关系。子会话不交接，所以它的工作线恒只有一个会话
+- **注意 ⑤**：**它的工作线归哪个租户，在创建那一刻就定了**——它持有
   [创建那一刻的当前租户身份](subjects-and-ownership.md#ul-current-tenant-identity--当前租户身份--current-tenant-identity)，
   [此后不随这个账号切换到别的租户身份而变](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#612-会话持有创建那一刻的租户身份)
-- **注意 ⑥**：**它指向哪条模型，是它的[选中模型](capabilities-and-composition.md#ul-selected-model--选中模型--selected-model)**；
-  这个取值的每一次改变都以一条[模型切换](capabilities-and-composition.md#ul-model-switch--模型切换--model-switch)事实记在[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)里，
-  [不是一个当场改掉的开关](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-013-model-profiles-and-invocation/design.md#66-切换先是一条要被记录的事实)（PF-013 rev 12）
+- **注意 ⑥**：[选中模型](capabilities-and-composition.md#ul-selected-model--选中模型--selected-model)与每次[模型切换](capabilities-and-composition.md#ul-model-switch--模型切换--model-switch)归它的工作线
 
 ### UL-primary-session · 主会话 · Primary Session
 
-> **中**：**不是任何会话之子会话的那个会话。**它是这段协作的根：
-> **主会话之间生命周期相互独立**，谁也不因为另一个而开始或停止。
+> **中**：**所在的[工作线](#ul-work-line--工作线--work-thread)没有父的那个会话。**那条工作线是这段协作的根：
+> **没有父的工作线之间生命周期相互独立**，谁也不因为另一条而开始或停止。
 >
-> **EN**: **A session that is not a child session of any other.** It is the root of its
-> stretch of collaboration: **primary sessions are mutually independent in lifecycle** —
+> **EN**: **A session whose work thread has no parent.** That thread is the root of its
+> stretch of collaboration: **threads without a parent are mutually independent in lifecycle** —
 > none begins or ends because another did.
 
 - **形态**：变体（父：[会话](#ul-session--会话--session)）
 - **出处**：[现行词义](../index.md)（产品负责人 2026-09-21 直接裁决，定义由 PM 起草）
 - **注意 ①**：**它是[会话](#ul-session--会话--session)的一种性质，不是另一种对象。**
   主会话与[子会话](#ul-child-session--子会话--child-session)**都完整地是会话**——
-  都有耐久身份、归属边界、自己的日志，**只是在关系里扮演的角色不同**
+  都有耐久身份与自己的日志，**只是在关系里扮演的角色不同**
 - **注意 ②**：**[`handoff` 派出去的 agent 落在这里](interaction-and-dispatch.md#ul-subagent--子-agent--subagent)**——
   它「有独立主会话身份」，所以它**不是**子 agent，它的会话是主会话
 - **注意 ③**：**[agent 间通信](interaction-and-dispatch.md#ul-inter-agent-communication--agent-间通信--inter-agent-communication)不看是不是主会话**：
   同租户、**会话仍未被归档**的都通
+- **注意 ④**：主与子说的是工作线之间的关系。[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)在同一条工作线里换会话，前后几个都是这条线的主会话，不多出一段对话
 
 ### UL-child-session · 子会话 · Child Session
 
@@ -144,22 +122,21 @@
 - **注意 ①**：**可以嵌套，层数至多 3**——主会话是第 0 层，子会话的 agent 可以再创建它自己的子会话，第 3 层的不能再创建
 - **注意 ②**：**它[无人值守](#ul-session-attendance--会话值守--session-attendance)**。通信不收窄：
   同租户未归档的会话之间[都通](interaction-and-dispatch.md#ul-inter-agent-communication--agent-间通信--inter-agent-communication)
+- **注意 ③**：父是派发它的那条[工作线](#ul-work-line--工作线--work-thread)，父那边换过会话，这层关系不变；分叉点在那条线的某一个会话里
 
 ### UL-session-attendance · 会话值守 · Session Attendance
 
-> **中**：**一个会话随创建固定的一项事实：它的另一头有没有人可以沟通、交互和接收通知。**
+> **中**：**一条[工作线](#ul-work-line--工作线--work-thread)随创建固定的一项事实：它的另一头有没有人可以沟通、交互和接收通知。**
 > 两个取值：**有人值守**，**无人值守**。人建的主会话与 [agent 派发](interaction-and-dispatch.md#ul-agent-dispatch--agent-派发--agent-dispatch) `handoff` 出的主会话有人值守；
-> [接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)出的主会话沿用来源主会话的值守；
-> 派发出的[子会话](#ul-child-session--子会话--child-session)与日程的作业会话无人值守。
+> 派发出的[子会话](#ul-child-session--子会话--child-session)与日程的作业会话无人值守。[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)不改变它。
 >
-> **EN**: **A fact fixed when a session is created: whether there is a person at the other end
+> **EN**: **A fact fixed when a work thread is created: whether there is a person at the other end
 > to talk to, interact with and notify.** Two values: **attended** and **unattended**. Primary
-> sessions created by a person or by agent-dispatched `handoff` are attended; primary sessions
-> created by continuity handoff keep their origin session's attendance; dispatched child sessions
-> and scheduled job sessions are unattended.
+> sessions created by a person or by agent-dispatched `handoff` are attended; dispatched child
+> sessions and scheduled job sessions are unattended. A continuity handoff does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
 - **别混**：**不是协作模式。**协作模式是人选的做法（要不要 agent 来问），能改；值守是事实（有没有人可问），不能改。
   有人值守的会话选了 `auto-drive`，只关掉提问，仍然可以通知人；无人值守的会话什么模式都问不到人
 - **注意 ①**：**无人值守不放松权限**——需要人决定的动作被拒绝并说明没有人可以批准，不因此放行
@@ -179,7 +156,7 @@
 > saw, and none of the work the source has in progress.
 
 - **形态**：过程
-- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 36）
+- **出处**：[官方工具：派发有三种模式](../../product/official-tools/design.md#三种派发模式)（rev 37）
 - **别混 ①**：**不是复制。**复制得到两份互不相干的内容；分叉之后前缀仍只有来源名下的一份，
   新会话读的是同一批记录
 - **别混 ②**：**不是共用一本日志。**一个会话仍然只有一个写入者；分叉之后来源写的，新会话看不见
@@ -188,49 +165,45 @@
 
 ### UL-continuity-handoff · 接续交接 · Continuity Handoff
 
-> **中**：**一段没有未结后台占位或等待屏障的[主会话](#ul-primary-session--主会话--primary-session)在多次[上下文压缩](record-and-context.md#ul-context-compaction--上下文压缩--context-compaction)后逼近单会话保真界限时，由会话治理把正在进行的工作迁入一个新的独立主会话继续推进。**
-> 原会话当前这一轮[运行](#ul-run--运行--run)以完成收场并记下后继会话；新会话随创建固定来源会话关系（`handoff`），沿用原会话的[值守](#ul-session-attendance--会话值守--session-attendance)、定义、所选资源、三轴模式以及模型与环的选择，以[接续交接棒](record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton)开篇并一并承接原会话尚未被取走的普通待处理输入，标题、置顶与没做完的待办也随之移来。前后两个会话在同一条[工作线](#ul-work-line--工作线--line-of-work)上。
+> **中**：一条[工作线](#ul-work-line--工作线--work-thread)的当前[会话](#ul-session--会话--session)在多次[上下文压缩](record-and-context.md#ul-context-compaction--上下文压缩--context-compaction)后逼近保真界限、或走满配置的模型步数时，由会话治理关上它、打开下一个会话接着做的那一次过程。当前这一轮[运行](#ul-run--运行--run)以已移交收场，人在它收尾时停了它则以被取消收场；同一次提交里旧会话转为只读，新会话以[接续交接棒](record-and-context.md#ul-handoff-baton--接续交接棒--handoff-baton)开篇，以被取消收场时不自己开始。这一轮还在等的工作没有结局时不做；转到后台的不算。
 >
-> **EN**: **Moving ongoing work from a primary session that has no outstanding background
-> placeholders or wait barriers into a new independent primary session when repeated context
-> compactions approach the single-session fidelity limit.** The origin session concludes its
-> current Run as completed and records the successor. The new session fixes a `handoff` origin
-> relation at creation, inherits the origin session's attendance, definition, selected resource,
-> modes, and model and loop selections, opens with the handoff baton, and receives any untaken
-> ordinary pending inputs from the origin session, with its title, its pin and its unfinished to-dos.
-> Both sessions are on the same line of work.
+> **EN**: The process by which session governance closes the current session of a work thread and opens the next one to go on with the work, when repeated context compactions approach the fidelity limit or the session has taken the configured number of model steps. The current run ends as handed off, or as cancelled if the person stops it while it is winding up; in the same commit the old session becomes read-only and the new one opens with the handoff baton. After a cancelled ending the new session does not start on its own. It does not take place while the run still awaits unsettled work; work moved to the background does not count.
 
 - **形态**：过程
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22） ·
-  [运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 16）
-- **别混 ①**：**不是 [agent 派发](interaction-and-dispatch.md#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 模式**——两者建出的都是带来源关系的独立主会话，但派发是模型通过工具主动交出一项任务且新会话恒为有人值守；接续交接由压缩保真界限触发、由会话治理执行，沿用原主会话的值守并转交未取走的待处理输入
-- **别混 ②**：**不是[会话分叉](#ul-session-fork--会话分叉--session-fork)**——分叉产生共享前缀引用的[子会话](#ul-child-session--子会话--child-session)；接续交接产生以交接棒起步的第 0 层独立主会话，前序会话原文留在前序日志供同租户只读检索
-- **注意**：[子会话](#ul-child-session--子会话--child-session)不执行接续交接，以免拆断父会话持有的派发关联与归档级联
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23） ·
+  [运行感知与一次模型请求 §7.1](../../product/runtime-context/design.md#71-可替换的上下文压缩服务)（rev 17）
+- **别混 ①**：不是 [agent 派发](interaction-and-dispatch.md#ul-agent-dispatch--agent-派发--agent-dispatch)的 `handoff` 模式。派发建出另一条工作线；接续交接不建工作线，也不改变任何关系
+- **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)。分叉共享前缀，两边各做各的；接续交接之后只有新会话在做，前面的原文留在旧会话里供只读检索
+- **别混 ③**：不是[会话归档](#ul-session-archival--会话归档--session-archival)。归档收起整条工作线，可以撤销；关上一个会话不能撤销，工作线照常往下走
+- **注意**：[子会话](#ul-child-session--子会话--child-session)不执行接续交接，它的工作线恒只有一个会话
 
-### UL-work-line · 工作线 · Line of Work
+### UL-work-line · 工作线 · Work Thread
 
-> **中**：一份工作在会话之间的延续：一个会话，加上经[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)依次把它的工作接过去的每一个会话。它的身份取自起头的那个会话，随每个会话的创建固定；没有经接续交接建出的会话自成一条线。一条线任一时刻只有一个会话接着做这份工作，就是最后那一个。
+> **中**：一份工作的耐久身份与治理边界，也就是用户看到的一段对话。收到的输入、对它的设置与授权、它占着的外部资源、归档与否都归它。它由一个或依次几个[会话](#ul-session--会话--session)组成，任一时刻只有最后那一个在接着做；[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)换掉会话，不换工作线。它的身份在创建时分配，与任何一个会话的身份分开。
 >
-> **EN**: The continuation of one piece of work across sessions: one session together with every session that took its work over, in turn, by continuity handoff. Its identity comes from the session it began with and is fixed when each session is created; a session not made by a continuity handoff is a line of its own. At any moment exactly one session goes on with the work of a line: the last one.
+> **EN**: The durable identity and governance boundary of one piece of work, which is what a person sees as one conversation. The inputs it receives, the settings and authorizations made for it, the external resources it holds and whether it is archived all belong to it. It consists of one session or several in turn, and at any moment only the last of them goes on with the work; a continuity handoff changes the session, not the thread. Its identity is assigned when it is created and is distinct from that of any session.
 
 - **形态**：对象
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22）
-- **别混 ①**：不是来源关系。agent 派发的 `handoff` 模式建出的会话也有来源，但那是另一件工作，自成一条线
-- **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)的几支。分叉之后两边各做各的，各成一条线
-- **注意**：为一份工作记的东西（目标、日程、通知订阅、[隔离副本](scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy)）归工作线；要送达或推进时找接着做的那个会话。许可归单个会话，不归工作线
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
+- **别混 ①**：不是来源关系。agent 用 `handoff` 派出去的主会话也有来源，但那是另一件工作，自成一条工作线
+- **别混 ②**：不是[会话分叉](#ul-session-fork--会话分叉--session-fork)的几支。分叉之后两边各做各的，各成一条工作线
+- **别混 ③**：不是操作系统的线程，也不是模型 API 里的 thread。「工作线程」四个字指前者
+- **注意 ①**：为一份工作记的东西（目标、日程、通知订阅、[隔离副本](scope-and-resolution.md#ul-isolated-copy--隔离副本--isolated-copy)）以它的标识为键；说那一段里发生过的一件事时才用会话的标识
+- **注意 ②**：口语里的 thread 指的就是它，不另立一个词
+- **弃用**：Line of Work（英文旧名）
 
 ### UL-session-archival · 会话归档 · Session Archival
 
-> **中**：**把一段协作收起来的那个动作，以及它之后所处的那个状态。**
+> **中**：**把一条[工作线](#ul-work-line--工作线--work-thread)（用户看到的一段对话）收起来的那个动作，以及它之后所处的那个状态。**
 > 它是**唯一一个「这段协作到此为止」的锚点**——
-> [没有删除会话这回事，所以也没有「会话结束」这回事](#ul-session--会话--session)。
+> 没有删除对话这回事；[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)关上一个会话，也不是这段协作结束。
 > **它有两条来路**：**手动归**，或**租户启用自动归档后，系统按租户配置的空闲时限自动归**。
 > **归档本身可以撤销**，撤销后会话回到休眠、历史一条不少；归档前已经[冻结](#ul-session-freeze--会话冻结--session-freeze)的会话，撤销后回到冻结；
 > **但它连带做的三件事不可逆**：子会话级联被归档、未完成的工具执行被中断、模型响应被中断。
 >
-> **EN**: **The act of putting a stretch of collaboration away, and the state it then sits
+> **EN**: **The act of putting a work thread away, which the person sees as one conversation, and the state it then sits
 > in.** It is **the one anchor for "this collaboration is over"** — there is no deleting a
-> session, hence no "session end". It arrives **two ways**: **someone archives it by hand**, or,
+> conversation, and closing a session in a continuity handoff does not end the collaboration. It arrives **two ways**: **someone archives it by hand**, or,
 > **once the tenant turns auto-archival on, the system does so when the tenant's configured
 > idle limit is reached**. **Archival itself is
 > reversible**: undoing it returns the session to dormant with its history intact, or to frozen
@@ -242,14 +215,15 @@
 - **自动触发**：默认关闭，租户显式开启；自身及归档会级联影响的子会话均无未结束 Run、活跃模型／工具执行及待处理任务，连续空闲达到租户配置的时限（产品不规定固定天数）；标记常驻的主会话豁免；开展新工作终止旧计时，撤销归档后重新计时，进程重启不重置。
 - **输入处置**：归档取消待处理任务并保留历史；归档期间拒绝新任务，迟到执行事实只留痕、不入队，撤销归档不自动恢复已取消任务。
 - **形态**：过程
-- **出处**：[会话与工作：插队、取消工作和归档有不同影响范围](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22）；冻结会话的归档与撤销见 [#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)
+- **出处**：[会话与工作：插队、取消工作和归档有不同影响范围](../../product/sessions-and-work/design.md#插队取消工作和归档有不同影响范围) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）；冻结会话的归档与撤销见 [#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)
 - **别混 ①**：**不是删除。**会话的身份与历史一直在，**归档只让它从眼前收起来**
 - **别混 ②**：**不是[会话级沙箱的销毁](grounding-and-isolation.md#ul-session-sandbox--会话级沙箱--session-scoped-sandbox)。**
   那挂的是**沙箱自己的最大连续存活时间**，[同一节明写「会话可以无限期存在」](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)——
   **沙箱没了，会话照活**
 - **别混 ③**：**不是[运行终态](#ul-run-terminal-state--运行终态--run-terminal-state)。**
-  那三个终态是 **Run 的**，一次运行收场不等于这段协作收场
+  那几个终态是 **Run 的**，一次运行收场不等于这段协作收场
 - **别混 ④**：不是[会话冻结](#ul-session-freeze--会话冻结--session-freeze)。冻结不是第三条来路，也不取消在途的运行；冻结不可逆，归档可以撤销
+- **别混 ⑤**：不是[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)里会话被关上。用户归档的是一段对话，也就是整条[工作线](#ul-work-line--工作线--work-thread)；关上只让其中一个会话停下
 - **注意 ①**：**它只往下传，不往上传**——子会话被归档**不会**带走它的父
 - **注意 ②**：**撤销归档只还状态，不还工作**：被中断的接不回来，
   被级联归档的子会话**要各自单独撤销**
@@ -257,8 +231,7 @@
   授权是数据，**归档不丢**——「工作被取消」推不出「授权也没了」
 - **注意 ④**：**自动归的档和手动归的档，后果一模一样**——
   同样级联、同样中断、同样可撤销。**没有「系统归的比较轻」这回事**
-- **注意 ⑤**：**那条时限是[出厂配置，默认 30 天](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#62-归档有两条来路人手动或到期自动)**，
-  **不是每个会话各设一个**；[租户改不改得动尚未裁决](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md)
+- **注意 ⑤**：时限由租户配置，**不是每段对话各设一个**
 
 ### UL-session-freeze · 会话冻结 · Session Freeze
 
@@ -275,7 +248,7 @@
 > undoing that archival returns it to frozen, not to dormant.
 
 - **形态**：状态
-- **出处**：[会话产品页 常驻工具无法保持形状时，会话冻结](../../product/sessions-and-work/design.md#frozen)（rev 22）；[#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)（PanQiWei 2026-10-21 裁定：冻结是独立的会话状态，不是归档）；判定条件见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R5b）
+- **出处**：[会话产品页 常驻工具无法保持形状时，会话冻结](../../product/sessions-and-work/design.md#frozen)（rev 23）；[#618 的决定](https://github.com/nemori-ai/omne-harness-lite/issues/618#issuecomment-6315367596)（PanQiWei 2026-10-21 裁定：冻结是独立的会话状态，不是归档）；判定条件见已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（R5b）
 - **别混 ①**：不是[会话归档](#ul-session-archival--会话归档--session-archival)。冻结不中断在途的运行；归档会中断未完成的工具执行与模型响应
 - **别混 ②**：不是休眠。休眠的会话可以开始新的运行，冻结的会话不能
 - **注意 ①**：只在采用点判定。「耐久地不可装载」要有耐久证据：实现包的摘要缺失，或装载被确定性拒绝。实现暂时缺席、状态未知或被撤权时，会话用[替换件](reach-and-availability.md#ul-stand-in--替换件--stand-in)，不冻结
@@ -323,7 +296,7 @@
 
 - **形态**：属性
 - **出处**：[PF-015 §4 会话运行模式](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-015-session-lifecycle-and-ownership/design.md#会话运行模式)（rev 21）；
-  它在[放行四步](../../product/official-tools/design.md#动作放行与环境准入)（rev 36）里是第 ④ 步
+  它在[放行四步](../../product/official-tools/design.md#动作放行与环境准入)（rev 37）里是第 ④ 步
 - **⚠️ 别混**：**`auto_permission` 决定「准不准」，执行环境那一维的 `auto_place` 决定「落在哪」**——
   两者会在同一次执行里一前一后出现。**两个名字特意分开取，就是为了不撞**
   （`auto_place` 是[执行环境权限](grounding-and-isolation.md#ul-execution-environment-permission--执行环境权限--execution-environment-permission)的一档，归 PF-005）。
@@ -408,15 +381,15 @@
 
 ### UL-pending-message-queue · 待处理消息队列 · Pending Message Queue
 
-> **中**：**一个[会话](#ul-session--会话--session)里，已经落进[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)、
+> **中**：**一条[工作线](#ul-work-line--工作线--work-thread)里，已经落进[工作线日志](record-and-context.md#ul-work-thread-log--工作线日志--work-thread-log)、
 > 仍有待处理资格且还没有由 [Agent Loop](#ul-agent-loop--agent-loop--agent-loop) 持久承接的那些[消息](record-and-context.md#ul-message--消息--message)。**
-> **它不是另一份权威，是必须持久维护的会话日志投影**——
-> **已记录的输入减去已被[承接](#ul-input-claim--承接--input-claim)的输入及已取消待处理资格的输入**，这些都是日志里的事实。
+> **它不是另一份权威，是必须持久维护的工作线日志投影**——
+> **已记录的输入减去已被[承接](#ul-input-claim--承接--input-claim)的输入及已取消待处理资格的输入**，这些都是日志里的事实。[接续交接](#ul-continuity-handoff--接续交接--continuity-handoff)不动它。
 > **默认按到达先后取**，唯一的例外是[插队](interaction-and-dispatch.md#ul-queue-jump--插队--queue-jump)。
 >
-> **EN**: **Within one session, the messages that have landed in the session log but
+> **EN**: **Within one work thread, the messages that have landed in the work thread log but
 > remain eligible for processing and have not yet been durably claimed by the agent loop.** It is **a durable projection of the log, not a second source of truth** — which messages remain eligible and unconsumed is derivable from the log
-> itself. Messages are taken **in arrival order**, the sole exception being a queue jump.
+> itself. A continuity handoff leaves it as it is. Messages are taken **in arrival order**, the sole exception being a queue jump.
 
 - **形态**：视图
 - **出处**：[PF-012 §4 待处理消息队列](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#待处理消息队列)（rev 25）
@@ -436,11 +409,11 @@
 
 > **中**：**[Agent Loop](#ul-agent-loop--agent-loop--agent-loop) 把[待处理消息队列](#ul-pending-message-queue--待处理消息队列--pending-message-queue)里的一批[消息](record-and-context.md#ul-message--消息--message)
 > 通过持久记录取走、交给某一次[运行](#ul-run--运行--run)去处理这件事。**读取消息或开始执行不构成承接；承接后退出待处理队列，原消息与承接记录仍保留。
-> **每一次承接都落进[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)**——
+> **每一次承接都在同一次提交里记两处：[工作线日志](record-and-context.md#ul-work-thread-log--工作线日志--work-thread-log)记这几条已被取走，[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)记送达**——
 > 「哪些已经被承接」是队列那道减法的减数，**不落，队列在停机之后就重建不出来**。
 >
 > **EN**: **The agent loop taking a batch of messages out of the pending message queue
-> and durably assigning them to one run.** Reading or starting work is not a claim. A claimed message leaves the pending queue, but its content and claim record remain. **Every claim is written to the session log**: which
+> and durably assigning them to one run.** Reading or starting work is not a claim. A claimed message leaves the pending queue, but its content and claim record remain. **Every claim is written in one commit to both logs: the work thread log records that the inputs were taken, and the session log records their delivery**: which
 > inputs have been claimed is the subtrahend the queue is derived from, and without it
 > the queue cannot be rebuilt after a restart.
 
@@ -451,7 +424,7 @@
   到达说的是**东西进了日志**，承接说的是 **loop 把它取走去做**。两者之间就是排队那段时间
 - **注意 ①**：**一次运行的承接范围会在它跑着的时候继续长**——
   [新到的东西默认并入当前那一次](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#run-跑着的时候又进来一条东西)，所以边界到终结时才完全确定
-- **注意 ②**：**每条已记录的输入至多被承接一次**；最新那次运行已终结而它还没被承接，
+- **注意 ②**：**每条已记录的输入至多被承接一次**（那一轮失败而归还的除外）；最新那次运行已终结而它还没被承接，
   就必须有一次新的运行把它承接掉（[PF-012 I-12](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#617-run-这一层的七条不变式)）
 
 ### UL-run-attempt · 执行尝试 · Run Attempt
@@ -475,7 +448,7 @@
 - **形态**：视图
 - **出处**：[现行词义](../index.md)（PM 起草；与前身系统「logical Run / physical attempt」同构）；
   **形态与身份于 2026-09-22 定死**，见 [PF-012 §4 执行尝试](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#执行尝试)（rev 25）；
-  会话一侧拥有、Agent 不要求它，见[产品页 一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)与[扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
+  会话一侧拥有、Agent 不要求它，见[产品页 一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)与[扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
 - **别混**：**不是 [agent runtime](#ul-agent-runtime--agent-runtime--agent-runtime)，也不是 [Agent 执行](#ul-agent-execution--agent-执行--agent-execution)**——
   后两者是 Agent 一侧的概念；执行尝试是会话一侧「这次运行的第几次推进」。
   **一次尝试对应 Agent 一侧的哪次[执行挂接](#ul-execution-attachment--执行挂接--execution-attachment)或 Agent 执行，由外部协调者维护**，不是本条的内容
@@ -515,17 +488,18 @@
 
 ### UL-run-terminal-state · 运行终态 · Run Terminal State
 
-> **中**：一次[运行](#ul-run--运行--run)的结局，**恰有三种：完成 · 失败 · 被取消**。
+> **中**：一次[运行](#ul-run--运行--run)的结局，**恰有四种：完成 · 失败 · 被取消 · 已移交**。已移交指这一轮结束了，它的工作在同一条工作线的下一个会话里接着做。
 > 到了就回不去，**且只从一个出口落账**。
 > **停下来等人不是终态**——那是它还活着时的一种姿态。
 >
-> **EN**: The outcome of a run — **exactly three: completed, failed, cancelled**.
+> **EN**: The outcome of a run — **exactly four: completed, failed, cancelled, handed off**.
+> Handed off means that this run ended and its work goes on in the session that continues it.
 > Once reached it is irreversible, and it is recorded through a **single point of
 > exit**. **Waiting on a person is not one of them**; that is a posture the run
 > holds while still alive.
 
 - **形态**：状态
-- **出处**：[PF-012 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#66-终态不可逆且只有一个出口)（rev 25）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 23）；「不可逆且只有一个出口」的历史来源 [PF-012 §6.6](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#66-终态不可逆且只有一个出口)（rev 25）
 - **别混**：**不是[终局](execution-and-outcome.md#ul-terminal-disposition--终局--terminal-disposition)**——
   终局说的是**一件[非常态](execution-and-outcome.md#ul-off-nominal--非常态--off-nominal)**走完了整条阶梯，
   这一条说的是**这一次运行**的结局。**两条线各走各的**：Run 已经落了终态，那件非常态可能还在往外交
@@ -568,7 +542,7 @@
 > and where it may wait for a person can all be read without running it.
 
 - **形态**：对象
-- **出处**：[产品页 环是一张图](../../product/agent-progression/design.md#环是一张图)（rev 14）；负责人 2026-12-02
+- **出处**：[产品页 环是一张图](../../product/agent-progression/design.md#环是一张图)（rev 15）；负责人 2026-12-02
 - **身份靠什么**：内容的摘要。内容相同就是同一张
 - **怎么生怎么灭**：随一份[环定义](capabilities-and-composition.md#ul-loop-definition--环定义--loop-definition)或
   [工作流定义](capabilities-and-composition.md#ul-workflow-definition--工作流定义--workflow-definition)的版本发布而生；
@@ -587,7 +561,7 @@
 > names for that outcome. The set of outcomes of each kind of node is fixed.
 
 - **形态**：位置
-- **出处**：[产品页 环是一张图](../../product/agent-progression/design.md#环是一张图)（rev 14）
+- **出处**：[产品页 环是一张图](../../product/agent-progression/design.md#环是一张图)（rev 15）
 - **别混**：**不是 [Loop 拓展点](#ul-loop-extension-point--loop-拓展点--loop-extension-point)**——拓展点是挂拓展件的位置；
   环节点是环自己走的位置。环声明的拓展点在环图上是一个节点，Agent 的七个点不是
 - **注意**：节点是写环的人定下的，不在运行中创建。把同一段子图对一批项各跑一份，多出来的是份数，不是节点
@@ -602,7 +576,7 @@
 > every route that would reach it follows its "nobody" route instead.
 
 - **形态**：位置
-- **出处**：[产品页 没有人可等的时候](../../product/agent-progression/design.md#没有人可等的时候)（rev 14）；负责人 2026-12-02
+- **出处**：[产品页 没有人可等的时候](../../product/agent-progression/design.md#没有人可等的时候)（rev 15）；负责人 2026-12-02
 - **别混 ①**：**不是[决策卡片](interaction-and-dispatch.md#ul-decision-card--决策卡片--decision-card)**——卡片是一个动作或一件拓展件要人拿主意；
   到人的节点是环这一层在等人的下一句话
 - **别混 ②**：**不是每个会等的取输入节点**——等指定来源的那一种，等的是别的 agent 的来话或后台调用的结局，另一头不是人；
@@ -627,16 +601,16 @@
 
 ### UL-closing-disposition · 收口处置 · Closing Disposition
 
-> **中**：**一个会话随创建固定的一项事实：它的一次执行被取消而收口时，还在途的调用怎样处置。**
+> **中**：**一条[工作线](#ul-work-line--工作线--work-thread)随创建固定的一项事实：它的一次执行被取消而收口时，还在途的调用怎样处置。**
 > 两个取值：**交保管**（不替对方取消，之后到的结果照收），**撤回**（逐个停下，先记下要停哪些再去停）。
 >
-> **EN**: **A fact fixed when a session is created: what happens to the calls still in flight
+> **EN**: **A fact fixed when a work thread is created: what happens to the calls still in flight
 > when one of its executions is cancelled and closes.** Two values: **custody** (do not cancel
 > the other side; results that arrive later are still received) and **withdraw** (stop each
 > one, recording which ones before stopping them).
 
 - **形态**：属性
-- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22）
+- **出处**：[会话与工作：管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 23）
 - **别混**：**不是[会话值守](#ul-session-attendance--会话值守--session-attendance)**——值守说有没有人可等；收口处置说取消时在途的调用怎么办。两项各自随创建固定
 - **注意**：取「撤回」的只有[承载会话](interaction-and-dispatch.md#ul-carrier-session--承载会话--carrier-session)；别的会话都取「交保管」
 
@@ -648,7 +622,7 @@
 > **一次 Agent 执行结束后，它回到空闲并保持[登记](#ul-agent-registration--agent-登记--agent-registration)，可以承接下一次 Agent 执行**；前后两次执行之间不沿用主体、授权、取消状态、输入队列与结果游标。
 > 它**持有[待处理消息队列](#ul-pending-message-queue--待处理消息队列--pending-message-queue)并循环取用**，
 > 因此是全系统**唯一的 event loop**。
-> **它不拥有独立推进状态**：推进事实保存在协程之外的耐久记录里（会话路径中是[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)，由外部协调者维护）；会话路径中，会话配置与可恢复 context 由会话持有；当下条件从当前来源取得。
+> **它不拥有独立推进状态**：推进事实保存在协程之外的耐久记录里（会话路径中是[会话日志](record-and-context.md#ul-session-log--会话日志--session-log)，由外部协调者维护）；会话路径中，会话配置归[工作线](#ul-work-line--工作线--work-thread)，可恢复 context 由会话持有；当下条件从当前来源取得。
 >
 > **EN**: **The coroutine that repeatedly evaluates the agent loop and, through an execution attachment, drives one
 > agent execution forward.** On the session path that execution corresponds to one stretch of advancing a run.
@@ -661,7 +635,7 @@
 
 - **形态**：对象
 - **出处**：[现行词义](../index.md)（产品负责人 2026-09-20 直接裁决）；
-  它推进的是 Agent 执行而不是某个执行尝试，见[产品页 使用场景](../../product/agent-progression/design.md#使用场景)与[扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
+  它推进的是 Agent 执行而不是某个执行尝试，见[产品页 使用场景](../../product/agent-progression/design.md#使用场景)与[扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
 - **它就是 [SYS-COMPOSITION](../../../../docs/requirements.md#定义装配与活体sys-composition) 说的「活体」**——
   那一段描述的计算资源、可回收可重建、因资源治理而生灭，**逐条说的都是协程**
 - **注意 ①**：**会话路径中，[一个会话同时至多一个](#ul-single-active-execution--会话内单活跃--single-active-execution)**；
@@ -684,7 +658,7 @@
 > **EN**: **One logical execution of the agent: from the start of a new advancement until the agent itself ends it once the required checks hold.** Continuing it through a new execution attachment or another agent runtime, including re-attachment and instance replacement, is still the same execution; only a newly started logical execution is a new one. Judgements, effects and answers already obtained stay in use after it continues. **The agent neither requires nor explains any session, run or attempt for it**; on the session path, an external coordinator maintains how it corresponds to a run.
 
 - **形态**：对象
-- **出处**：[产品页 使用场景](../../product/agent-progression/design.md#使用场景) · [扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限) · [人的决定与等待](../../product/agent-progression/design.md#人的决定与等待)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
+- **出处**：[产品页 使用场景](../../product/agent-progression/design.md#使用场景) · [扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限) · [人的决定与等待](../../product/agent-progression/design.md#人的决定与等待)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
 - **别混 ①**：**不是[运行](#ul-run--运行--run)**——运行是会话一侧的一次逻辑执行请求，成本与失败的归属单位，由会话治理；Agent 执行是 Agent 自己的一次推进，Agent 不知道运行存在
 - **别混 ②**：**不是 [agent runtime](#ul-agent-runtime--agent-runtime--agent-runtime)**——runtime 是推进它的协程，会换；执行是被推进的那一件事，不随协程没而没
 - **别混 ③**：**不是[工具执行](execution-and-outcome.md#ul-tool-execution--工具执行--tool-execution)**——工具执行是一次工具调用，一次 Agent 执行里可以发起多次
@@ -699,7 +673,7 @@
 > **EN**: **One physical taking-up of one agent execution by one agent runtime.** Re-attaching and replacing the instance both give the same execution a new execution attachment. A new execution attachment does not make the execution a new one and does not pass the execution-started position again. It is not a run attempt, which the session side owns.
 
 - **形态**：对象
-- **出处**：[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐；形态由 Agent 契约的[对象模型](../../../../packages/agent/SPEC.md#领域边界)裁定，该契约已由[技术接受](https://github.com/nemori-ai/omne-harness-lite/issues/384#issuecomment-6258475204)采用，见 [C-59](../conflicts.md#c-59执行挂接的形态)
+- **出处**：[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐；形态由 Agent 契约的[对象模型](../../../../packages/agent/SPEC.md#领域边界)裁定，该契约已由[技术接受](https://github.com/nemori-ai/omne-harness-lite/issues/384#issuecomment-6258475204)采用，见 [C-59](../conflicts.md#c-59执行挂接的形态)
 - **别混 ①**：**不是[附件](execution-and-outcome.md#ul-attachment--附件--attachment)**——附件是存进存储、agent 自己去取的文件，Tool 结果里的 attachments 也指它；本条只指 agent runtime 对执行的承接
 - **别混 ②**：**不是[执行尝试](#ul-run-attempt--执行尝试--run-attempt)**——尝试是会话一侧的推进记账，执行挂接是 Agent 一侧的概念
 - **注意 ①**：**不许简称 attachment**，英文与代码名都写全称（Execution Attachment、`ExecutionAttachment`、`ExecutionAttachmentId`、`executionAttachment`），因为裸写的 attachment 已指[附件](execution-and-outcome.md#ul-attachment--附件--attachment)；中文同理写「执行挂接」，正文在没有歧义处可以写「挂接」。Agent 契约已按此命名；已接受页的旧写法已回改，见 [C-64](../conflicts.md#c-64执行挂接的候选类型名)
@@ -717,7 +691,7 @@
 > **EN**: **The record a host makes when it publishes one agent runtime instance so that the instance can be discovered and can accept calls.** It has an identity of its own and three states: published, withdrawing and withdrawn. When the host publishes the same live instance again, a successor registration replaces the old one, and the identity of the old registration cannot act on the successor. A withdrawn registration leaves an identity record so that the same withdrawal can be recognized. A registration is a record the host owns. It is not the agent runtime itself and it grants no authority to advance an execution.
 
 - **形态**：对象
-- **出处**：缺产品原文。[Agent 产品页](../../product/agent-progression/design.md#使用场景)（rev 14）只写用户不需要按实例的生灭重建协作，没有一节定义登记。本条含义来自已接受系统页 [Agent runtime 实例、执行与执行挂接](../../../../docs/architecture/runtime/agent-runtime.md#实例执行与执行挂接)（保持空闲和注册）与用户决定（2026-10-17 Agent 扩展继承与边界对齐：agent runtime 保持登记），这两处都不是本词表的合法出处。身份与状态只由已接受的 Agent 契约的[对象模型](../../../../packages/agent/SPEC.md#领域边界)给出。出处缺口由产品负责人闭合：在 Agent 产品页写出登记，或裁定登记不是产品概念
+- **出处**：缺产品原文。[Agent 产品页](../../product/agent-progression/design.md#使用场景)（rev 15）只写用户不需要按实例的生灭重建协作，没有一节定义登记。本条含义来自已接受系统页 [Agent runtime 实例、执行与执行挂接](../../../../docs/architecture/runtime/agent-runtime.md#实例执行与执行挂接)（保持空闲和注册）与用户决定（2026-10-17 Agent 扩展继承与边界对齐：agent runtime 保持登记），这两处都不是本词表的合法出处。身份与状态只由已接受的 Agent 契约的[对象模型](../../../../packages/agent/SPEC.md#领域边界)给出。出处缺口由产品负责人闭合：在 Agent 产品页写出登记，或裁定登记不是产品概念
 - **别混 ①**：**不是 [agent runtime](#ul-agent-runtime--agent-runtime--agent-runtime)**——runtime 是推进执行的协程，登记是宿主对它的发布记录。runtime 失联后重新启动的进程是新实例，不继承原登记
 - **别混 ②**：**不是[运行时 context 注册](scope-and-resolution.md#ul-runtime-context-registration--运行时-context-注册--runtime-context-registration)**——那一条是会话纳入一块 context 来源的声明，与 agent runtime 的发布无关
 - **注意**：登记缺席不证明工作结束。执行的存续与恢复依据在执行记录里，不在登记里，见 [Agent 契约的创建、登记与复用](../../../../packages/agent/SPEC.md#受理恢复与接管)
@@ -749,7 +723,7 @@
 > **EN**: **The rule by which the agent, per source, validates and then accepts or rejects an external input, a complete model reply or a tool result before it becomes a message.** It tells the three sources apart: a rejection has a different consequence for each source, and the product page section on model replies and tool results states those consequences. **It is the agent's own rule, not an extension position, and it does not pass through extensions.**
 
 - **形态**：规则
-- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
+- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
 - **别混 ①**：**不是[放行判断](interaction-and-dispatch.md#ul-admission-decision--放行判断--admission-decision)**——放行判断管一个动作能不能发起，站在执行动作之前；消息准入管一条内容能不能成为消息
 - **别混 ②**：**不是[拓展位置](#ul-loop-extension-point--loop-拓展点--loop-extension-point)上的否决**——产品暂不在消息成立前后另设拓展位置，准入不依附任何位置
 - **注意 ①**：产品页也称「消息入口」，指同一件事
@@ -806,7 +780,7 @@
 
 - **形态**：位置
 - **出处**：[PF-012 §4 Loop 拓展点](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#loop-拓展点) · [§5.8](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#58-loop-拓展点)（rev 25）；
-  位置的个数与各位置的限制见[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
+  位置的个数与各位置的限制见[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
 - **⚠️ 别混**：**它不是[拓展件](capabilities-and-composition.md#ul-loop-extension--拓展件--loop-extension)**——
   **拓展点是位置，拓展件是挂上去的东西**（第八类资产）
 - **注意 ①**：**位置由状态点推出，因此一个环上的位置数目有限且可穷举**——
@@ -831,7 +805,7 @@
 > **EN**: **One of the loop extension points, passed once after each new agent execution starts.** Re-attachment, instance replacement and continuing an existing execution do not pass it again. An extension cannot use it to grant advancement qualification again to an execution attachment that is no longer valid.
 
 - **形态**：位置
-- **出处**：[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 14）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
+- **出处**：[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 15）；用户决定，2026-10-17 Agent 扩展继承与边界对齐
 - **别混**：**不是以执行尝试开始为触发点的位置**——尝试是会话一侧拥有的关联；换一次执行挂接或换一副 agent runtime 接续，并不新开 Agent 执行，因此不经过这个位置
 - **弃用**：~~「尝试开始之后」~~（~~attempt_started~~）
 - **注意**：官方的环的九个位置里只有它单独立条：它的触发边界是新的 Agent 执行，不是执行尝试，读错就会与会话一侧的尝试混淆；它也承接弃用说法的登记。其余八个位置的名称已说明所在状态点，集合与触发边界归[系统页](../../../../docs/architecture/runtime/loop-extensions.md#扩展位置与干预力)
@@ -909,7 +883,7 @@
 > **EN**: **One call the agent makes to one extension within a pass, in order to obtain its conclusion.** A call can spend money or raise a card, so on continuation it cannot be re-run like a pure function: a call that already has a final conclusion is not called again, a call without one resumes under its original identity, and judgements, effects and answers already obtained are reused.
 
 - **形态**：过程
-- **出处**：[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限) · [人的决定与等待](../../product/agent-progression/design.md#人的决定与等待)（rev 14）
+- **出处**：[产品页 扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限) · [人的决定与等待](../../product/agent-progression/design.md#人的决定与等待)（rev 15）
 - **别混 ①**：**不是[一次经过](#ul-extension-point-pass--一次经过--extension-point-pass)**——一次经过是 loop 走到一个位置的那一次，挂在该位置的各件在其中各被调用一次
 - **别混 ②**：**不是[回放](#ul-replay--回放--replay)**——回放是接续时把挂起中的拓展件重新跑到停处的方式，调用是普通的一次
 - **注意 ①**：词表写「拓展」，系统页与成员正文写「扩展调用」，所指相同；见 [C-62](../conflicts.md#c-62拓展与扩展)
@@ -925,7 +899,7 @@
 > **EN**: **The judgement result an extension invocation leaves once the agent has obtained and adopted it. The agent keeps it in its own execution record.** A result that asks a person to decide (`ask` in code) is a non-final conclusion: it does not end the invocation, and once the answers are complete the same extension obtains the next conclusion. Every other conclusion is final. An invocation that already has a final conclusion is read, not called again, on continuation. Code and specifications may shorten it to *Conclusion*.
 
 - **形态**：属性
-- **出处**：[产品页 人的决定与等待](../../product/agent-progression/design.md#人的决定与等待)（rev 14）；封存来源 [PF-012 §6.10 能干预的拓展件必须留下结论](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#610-能干预的拓展件必须留下结论)（rev 25）；形态由 Agent 契约的[扩展作者协议](../../../../packages/agent/SPEC.md#扩展与卡片)裁定，该契约已由[技术接受](https://github.com/nemori-ai/omne-harness-lite/issues/384#issuecomment-6258475204)采用，见 [C-60](../conflicts.md#c-60拓展结论的形态)
+- **出处**：[产品页 人的决定与等待](../../product/agent-progression/design.md#人的决定与等待)（rev 15）；封存来源 [PF-012 §6.10 能干预的拓展件必须留下结论](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#610-能干预的拓展件必须留下结论)（rev 25）；形态由 Agent 契约的[扩展作者协议](../../../../packages/agent/SPEC.md#扩展与卡片)裁定，该契约已由[技术接受](https://github.com/nemori-ai/omne-harness-lite/issues/384#issuecomment-6258475204)采用，见 [C-60](../conflicts.md#c-60拓展结论的形态)
 - **别混 ①**：**不是[干预力](#ul-intervention-power--干预力--intervention-power)**——干预力是拓展件能做到什么的上限，结论是一次调用实际得出的结果
 - **别混 ②**：**不是[运行终态](#ul-run-terminal-state--运行终态--run-terminal-state)**——结论只说一次调用的判断，不结束任何运行或执行
 - **注意**：它是挂在 [Agent 执行](#ul-agent-execution--agent-执行--agent-execution)记录上的一项值，不是会话日志里的条目，也没有独立于所属调用的身份。作者不返回结论，由 Agent 把校验通过的输出包装并保存
@@ -939,7 +913,7 @@
 > **EN**: **The judgements for one batch of actions must all be complete, and any cards needing a person must all be handled, before any approved action in that batch is started.** An action that has already passed cannot overtake judgements still open for other actions. Later extensions may raise further cards, and those stay in the same batch. When every action in the batch is rejected there is no tool execution to wait for, and the agent evaluates again from the facts it already has.
 
 - **形态**：规则
-- **出处**：[产品页 一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进) · [扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 14）
+- **出处**：[产品页 一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进) · [扩展检查与权限](../../product/agent-progression/design.md#扩展检查与权限)（rev 15）
 - **别混 ①**：**不是执行动作之后的整批范围**——后者是执行动作之后那个位置按「整批齐备」这一维选择拓展件，发生在动作已执行之后；屏障发生在执行之前
 - **别混 ②**：**不是[等待原语](#ul-wait-primitive--等待原语--wait-primitive)**——等待原语是协程停下来等外面应答的办法，屏障规定的是什么时候才可以发起动作
 
@@ -1052,7 +1026,7 @@
 > the middle of a Run changes only current availability.
 
 - **形态**：位置
-- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 18）；已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（采用点判定表与刷新点表）；新 Run 开始与显式 reload 两个入口见 [项目要求 SYS-COMPOSITION](../../../../docs/requirements.md#定义装配与活体sys-composition)
+- **出处**：[工具执行产品页 定义、已知能力与一次执行](../../product/tool-execution/design.md#resident-tools)（rev 19）；已采用的 [RFC-0012 会话常驻集合的规则](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/docs/rfcs/RFC-0012-tool-dynamics.md#会话常驻集合的规则r1r5)（采用点判定表与刷新点表）；新 Run 开始与显式 reload 两个入口见 [项目要求 SYS-COMPOSITION](../../../../docs/requirements.md#定义装配与活体sys-composition)
 - **别混**：不是当下可用性的核对时点。可用性每次尝试开始时核对，Run 中途也可以变
 - **注意**：会话初始化不判冻结，也不谈前进；它只确定集合与每一项的首次定义
 
@@ -1204,7 +1178,7 @@
 > **EN**: A finite commission on the work of a session that states what counts as done, how it is measured and when to stop. It has its own identity and revisions, spans several runs of that work, is set, revised, paused and cancelled by its owner, and ends with one outcome. The work has at most one that has not ended, and it stays the same one when a continuity handoff moves the work to another session.
 
 - **形态**：对象
-- **出处**：[目标](../../product/goals/design.md#产品需求描述)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#产品需求描述)（rev 3）
 - **别混**：不是[运行](#ul-run--运行--run)：一个目标跨若干运行。不是[会话协作模式](#ul-session-collaboration-mode--会话协作模式--session-collaboration-mode)：设目标不改模式。它不授予任何权限，也不决定什么时候再触发一次工作。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1216,7 +1190,7 @@
 > **EN**: One condition of achievement in a session goal: a statement of what holding looks like, with where its evidence comes from and what that evidence must show. Where the evidence comes from fixes who judges the criterion. The goal is achieved only when every criterion holds.
 
 - **形态**：属性
-- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 3）
 - **别混**：不是做的步骤，也不是进度。判据之间没有权重：做到一部分也行，只能写成一条退出路径。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1228,7 +1202,7 @@
 > **EN**: A legitimate way to stop that a session goal declares in advance: the situation in which to stop, what to hand over, and whether stopping this way counts as success or failure.
 
 - **形态**：属性
-- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#目标的正文)（rev 3）
 - **别混**：不是取消：取消是主人的动作，不算成功也不算失败。不是[运行终态](#ul-run-terminal-state--运行终态--run-terminal-state)。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1240,7 +1214,7 @@
 > **EN**: The check made against a session goal when the agent is about to end a run. It first yields an observation for every criterion and exit path; fixed rules then decide whether the goal ends, continues, waits for evidence, or pauses for a person. The same check is made when awaited evidence arrives while no run is going.
 
 - **形态**：过程
-- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 3）
 - **别混**：不是放行判断：放行判断回答一个动作许不许，目标判定回答这份委托完没完。判定不要求目标必须达成。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1252,7 +1226,7 @@
 > **EN**: One taking of evidence for the criteria of a session goal that cannot be judged on the spot: a batch of criteria goes to a party independent of the working agent, which runs a command again in a clean copy or checks by hand as the written method says, and hands back a reading for each criterion.
 
 - **形态**：对象
-- **出处**：[目标](../../product/goals/design.md#一条判据由谁判)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#一条判据由谁判)（rev 3）
 - **别混**：不是目标判定：判定读干活的 agent 留下的证据，不动手；查验自己动手。查验交回的是读数，不是结论，目标达没达成仍由判定的规则算。也不是派发：派发是会话里的 agent 交出一份工作，查验由系统发起，干活的 agent 加不进一个字。同一个目标、同一个修订、之后没有再写过文件的，是同一次查验。
 
 ### UL-goal-progress-list · 目标进展清单 · Goal Progress List
@@ -1262,7 +1236,7 @@
 > **EN**: The record a working agent keeps for a session goal: where each criterion stands, which tool call its evidence points to, blockers and deliverables. It is the agent's claim, not evidence.
 
 - **形态**：属性
-- **出处**：[目标](../../product/goals/design.md#谁说了算)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#谁说了算)（rev 3）
 - **别混**：不是目标的正文：正文由主人确认，清单由 agent 维护。算不算成立看它指到的真实工具结果，不看清单怎样写。
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)
@@ -1274,5 +1248,5 @@
 > **EN**: The single conclusion recorded when a session goal ends: achieved, ended by an exit path, unattainable, stalled, judgment unavailable, aborted, or cancelled. It does not change afterwards.
 
 - **形态**：状态
-- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 2）
+- **出处**：[目标](../../product/goals/design.md#推进与收场)（rev 3）
 - **别混**：不是[运行终态](#ul-run-terminal-state--运行终态--run-terminal-state)：一个目标跨若干运行，运行完成不等于目标达成。暂停不是结局。

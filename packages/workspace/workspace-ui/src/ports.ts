@@ -1,4 +1,5 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
+import type { ItemPutter } from '@omne-harness/shell-contract'
 import type { ReactNode } from 'react'
 
 /** One workspace a session works in. `subdirectory`: only that directory of the instance is. A reason is words for a person; `path`: where it was, null when that is not known. */
@@ -33,7 +34,56 @@ export interface AttachedReader {
   choose(tenant: string, session: string): true | string
 }
 
+export type FileMention = Readonly<{
+  source: string
+  identity: string
+  shown: string
+  within: string
+}>
+
+export type PointedThing = Readonly<{
+  source: string
+  identity: string
+  version: string | null
+  shown: string
+  kind: string
+  icon: string
+  name: string
+  within: string
+}>
+
+type MentionGiven = Readonly<{
+  tenant: string
+  session: string
+  mention: Readonly<{ identity: string }>
+}>
+export interface MentionOpener {
+  open(given: MentionGiven): Promise<'opened' | 'gone' | 'cannot'>
+  copy(given: MentionGiven): Promise<Readonly<{
+    name: string
+    bytes: number
+    read: (to?: number) => Promise<Uint8Array>
+  }> | null>
+}
+export type MentionOpenSink = Readonly<{
+  put: (shell: ItemPutter, key: string, item: MentionOpener) => () => unknown
+}>
+
+export interface Pointing {
+  readonly drag: string
+  point(things: readonly PointedThing[]): true | string
+  offer(give: () => readonly PointedThing[]): () => void
+}
+
+export interface SideOpener {
+  open(session: string, side: string): void
+}
+
 /** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
 export interface FilePlace {
-  here(): ((file: Readonly<{ source: FileSource; ask: ReactNode }>) => 'opened' | 'left') | null
+  here():
+    | ((
+        file: Readonly<{ source: FileSource; ask: ReactNode; mention: () => FileMention | null }>,
+      ) => 'opened' | 'left')
+    | null
 }

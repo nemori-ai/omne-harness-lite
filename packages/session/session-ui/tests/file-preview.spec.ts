@@ -25,6 +25,18 @@ const entries = (
   return [entryOf(wire)]
 }
 
+it('the same bytes delivered under two types open as the one delivered last', () => {
+  const typed = (id: string, mediaType: string) => {
+    const block = file()
+    return { ...block, id, ref: { ...block.ref, key: id, mediaType } }
+  }
+  const files = deliveredFiles(
+    entries([typed('blk_first', 'application/octet-stream'), typed('blk_last', 'text/plain')]),
+  )
+  for (const href of ['#omne-file/sha256%3Aone/report.pdf', 'report.pdf'])
+    expect(previewLink(href, files)).toEqual({ kind: 'file', file: files[1] })
+})
+
 it('indexes the serialized tool message projection and resolves its immutable delivery anchor', () => {
   const files = deliveredFiles(entries([file()]))
   expect(previewLink('#omne-file/sha256%3Aone/report.pdf', files)).toEqual({

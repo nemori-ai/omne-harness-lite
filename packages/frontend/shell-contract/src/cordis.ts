@@ -60,6 +60,17 @@ import {
   type ClientPort,
 } from './plugin-points.ts'
 import { GRANTS_ITSELF } from './closed.ts'
+import {
+  choicesOn,
+  namedChoice,
+  sameChoices,
+  type Choice,
+  type ChoiceItem,
+  type Choices,
+  type ChoiceSpot,
+  type NotDrawn,
+  type PutBy,
+} from './choice-point.ts'
 import type { FigureBoard, FigureReport } from './figure-store.ts'
 import {
   FELL_BACK,
@@ -114,6 +125,16 @@ import type { Toast, ToastBoard } from './toast-store.ts'
 const GUEST_PLUGIN = /^plugin:([^~@]+)(?:~\d+)?$/u
 const guestPluginName = (fiber: string | undefined): string | undefined =>
   fiber === undefined ? undefined : GUEST_PLUGIN.exec(fiber)?.[1]
+const OFFICIAL: PutBy = { kind: 'official' }
+const putBy = (fiber: string | undefined): PutBy => {
+  const name = guestPluginName(fiber)
+  return name === undefined ? OFFICIAL : { kind: 'plugin', name }
+}
+const reasonOf = (error: unknown): string =>
+  error instanceof Error ? error.message || error.name : String(error)
+
+/** What a drawing threw while it drew. */
+export type Thrown = Readonly<{ error: unknown }>
 const sameScope = (left: Scope, right: Scope): boolean =>
   left.length === right.length && left.every((each, at) => each === right[at])
 type Withdrawing = Readonly<{ withdraw(owner: object): void }>
@@ -206,6 +227,7 @@ export abstract class ShellService extends Service implements ShellSlots {
   private readonly required = new Map<string, Readonly<Record<string, Reference>>>()
   private readonly adoptionWatchers = new Set<() => void>()
   private readonly fell = new Map<string, Omit<Fallen, 'name'>>()
+  private readonly offered = new Map<string, Readonly<{ registry: Registry; read: Choices }>>()
   private readonly fellBack = new Map<string, Readonly<{ at: DrawnAt; still: () => boolean }>>()
   private readonly changeWatchers = new Set<() => void>()
   private worn: string | undefined
@@ -368,10 +390,10 @@ export abstract class ShellService extends Service implements ShellSlots {
         ...this.troubles(),
         ...Array.from(this.fellBack.values())
           .filter(({ still }) => still())
-          .map(({ at: { point, key } }) => ({
+          .map(({ at: { point, key, id = '' } }) => ({
             point,
             key,
-            id: '',
+            id,
             at: [],
             given: FELL_BACK,
             allows: 'a drawing that draws without throwing: the built-in is drawn there instead',
@@ -420,6 +442,11 @@ export abstract class ShellService extends Service implements ShellSlots {
     return this.ctx.dynamis.put(instance => [
       itemEntry(spot, item, scope, code ? `${instance.fiber}#${instance.generation}` : undefined),
     ])
+  }
+
+  itemAt<T>(point: string, key: string): T | undefined {
+    const answer = ask<T>(this.registry(), point, key, lookScope(this.scope.get(), this.worn))
+    return answer.kind === 'one' ? answer.entry.item : undefined
   }
 
   putLayout(key: string, item: LayoutItem, scope: Scope = []): () => unknown {
@@ -594,6 +621,66 @@ export abstract class ShellService extends Service implements ShellSlots {
     return this.standingDrawingAt(point, key, lookScope(this.scope.get(), this.worn))?.item
   }
 
+  putChoice(point: string, keys: readonly string[], item: ChoiceItem, lock?: true): () => unknown {
+    const scope = hostedScopes.get(this.ctx.fiber) ?? []
+    return this.ctx.dynamis.put(({ fiber, generation }) =>
+      keys.map(key => ({
+        ...itemEntry({ point, key, id: item.id }, item, scope, `${fiber}#${generation}`),
+        ...(lock === true && { lock: true as const }),
+      })),
+    )
+  }
+
+  choicesAt(point: string, keys: readonly string[]): Choices {
+    const registry = this.registry()
+    const asker = lookScope(this.scope.get(), this.worn)
+    const asked = JSON.stringify([point, keys, asker])
+    const held = this.offered.get(asked)
+    if (held?.registry === registry) return held.read
+    const fresh = choicesOn(registry, point, keys, asker, putBy)
+    const read = held !== undefined && sameChoices(held.read, fresh) ? held.read : fresh
+    this.offered.set(asked, { registry, read })
+    return read
+  }
+
+  drawnChoice(
+    point: string,
+    spot: ChoiceSpot,
+    subject: unknown,
+    generic: (why: NotDrawn | null) => ReactNode,
+  ): ReactNode {
+    const { key, id } = spot
+    const now = (): Choice | NotDrawn => namedChoice(this.choicesAt(point, [key]), spot)
+    const drawn = (): Choice['item'] | undefined => {
+      const found = now()
+      return 'item' in found ? found.item : undefined
+    }
+    return this.fallingBack(
+      drawn,
+      item => {
+        const found = now()
+        const by = 'item' in found ? found.by : OFFICIAL
+        return this.wrapTenantDrawing(
+          by.kind === 'plugin' ? by.name : undefined,
+          item.render({
+            scope: this.scope.get(),
+            subject: subject as never,
+            generic: () => generic(null),
+          }),
+          { point, key, id },
+        )
+      },
+      thrown => {
+        const found = now()
+        if (!('item' in found)) return generic(found)
+        const { by, title } = found
+        const reason = thrown === undefined ? '' : reasonOf(thrown.error)
+        return generic({ kind: 'threw', by, title, reason })
+      },
+      { point, key, id },
+    )
+  }
+
   protected wrapTenantDrawing(
     _plugin: string | undefined,
     drawn: ReactNode,
@@ -637,22 +724,22 @@ export abstract class ShellService extends Service implements ShellSlots {
   protected fallingBack<D>(
     pick: () => D | undefined,
     put: (drawing: D) => ReactNode,
-    fallback: () => ReactNode,
+    fallback: (thrown?: Thrown) => ReactNode,
     at?: DrawnAt,
   ): ReactNode {
     const drawing = pick()
     if (drawing === undefined) return fallback()
     try {
       return put(drawing)
-    } catch {
+    } catch (error) {
       if (at !== undefined) this.fellBackAt(at, () => pick() === drawing)
-      return fallback()
+      return fallback({ error })
     }
   }
 
   /** A drawing threw where it drew: the built-in is drawn there instead, and the tree says so while that drawing still stands there. */
   protected fellBackAt(at: DrawnAt, still: () => boolean): void {
-    const known = `${at.point}\n${at.key}`
+    const known = `${at.point}\n${at.key}\n${at.id ?? ''}`
     if (this.fellBack.get(known)?.still() === true) return
     this.fellBack.set(known, { at, still })
     this.notifyAdoptions()

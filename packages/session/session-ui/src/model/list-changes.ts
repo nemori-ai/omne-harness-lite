@@ -10,11 +10,12 @@ const BACKOFF = [1000, 2000, 5000, 10_000, 30_000]
 
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise(resolve => {
-    const timer = setTimeout(resolve, ms)
     const end = (): void => {
       clearTimeout(timer)
+      signal.removeEventListener('abort', end)
       resolve()
     }
+    const timer = setTimeout(end, ms)
     signal.addEventListener('abort', end, { once: true })
   })
 }

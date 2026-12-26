@@ -39,10 +39,22 @@ import {
   type PreviewTab,
   type PreviewTarget,
 } from '../model/preview-tabs.ts'
-import type { FileSources, FileViewer, PreviewDoor } from '../model/preview-files.ts'
+import type {
+  FileSources,
+  FileViewer,
+  PreviewDoor,
+  PreviewFile,
+  SeenFile,
+} from '../model/preview-files.ts'
 import { PreviewTabStrip } from './preview-tab-strip.tsx'
 import { FileTitle } from './file-title.tsx'
 import { CloseQuestion, useTabDrafts, type AskedToClose } from './tab-drafts.tsx'
+import { LookingDesk } from '../model/looking-at.ts'
+import type { SaidMention } from '../model/said-mentions.ts'
+import { useAim } from './aimed-file.tsx'
+import { LookingContext } from './looking-chip.tsx'
+import { PointingContext } from './mention-picker.tsx'
+import { pointedFile } from '../model/pointed-file.ts'
 import { SideFrameContext, type SideFrame } from './side-frame.tsx'
 
 export const PREVIEW_TAB = 'session.preview'
@@ -67,6 +79,7 @@ export type PreviewActions = Readonly<{
   openWeb: (url: string) => boolean
   openFile: (source: BlockSource) => void
   openLink: (href: string) => boolean
+  showPointed: (mention: SaidMention) => void
   /** Reads again what the session delivered; the picker asks when it opens. */
   refresh: () => void
   opener: RefObject<HTMLButtonElement | null>
@@ -175,7 +188,7 @@ function useSidePane(frame: SideFrame | null) {
   }
 }
 
-type Acts = Pick<PreviewActions, 'openWeb' | 'openFile' | 'openLink' | 'refresh'>
+type Acts = Pick<PreviewActions, 'openWeb' | 'openFile' | 'openLink' | 'refresh' | 'showPointed'>
 
 /** Every text of the transcript reads these: a new object each render would draw all of it again on each frame. */
 function useSteady(
@@ -194,6 +207,7 @@ function useSteady(
       openFile: source => latest.current.openFile(source),
       openLink: href => latest.current.openLink(href),
       refresh: () => latest.current.refresh(),
+      showPointed: mention => latest.current.showPointed(mention),
       opener,
     }),
     [files, listing, opener],
@@ -244,6 +258,58 @@ const previewEntry = (node: ReactNode): AttachedEntry => ({
   node,
 })
 
+function useDoor(door: PreviewDoor | undefined, open: (file: PreviewFile) => void): void {
+  const latest = useRef(open)
+  useLayoutEffect(() => {
+    latest.current = open
+  })
+  useEffect(() => door?.attach(file => latest.current(file)), [door])
+}
+
+function Looking({
+  previews: { tabs, active },
+  viewer,
+  children,
+}: Readonly<{
+  previews: typeof EMPTY_PREVIEWS
+  viewer: FileViewer | undefined
+  children: ReactNode
+}>) {
+  const [desk] = useState(() => new LookingDesk())
+  const target = tabs.find(({ key }) => key === active)?.target
+  const file = target?.kind === 'file' ? target.file : null
+  useEffect(() => desk.show(file, viewer), [desk, file, viewer])
+  useEffect(() => () => desk.close(), [desk])
+  const pointing = useContext(PointingContext)?.desk
+  useEffect(() => pointing?.follow(() => desk.pointed()), [pointing, desk])
+  return <LookingContext value={desk}>{children}</LookingContext>
+}
+
+function usePointAt() {
+  const pointing = useContext(PointingContext)
+  return (file: PreviewFile) => {
+    if (pointing === null || (file.mention?.() ?? null) === null) return undefined
+    return (seen: SeenFile): void => {
+      const named = file.mention?.() ?? null
+      if (named !== null) pointing.point([pointedFile(named, seen)])
+    }
+  }
+}
+
+type BoundaryProps = Readonly<{
+  scope: string | undefined
+  session: string | null
+  entries: readonly HistoryEntry[]
+  openedThrough: string | null
+  readThrough: string | null
+  sources?: FileSources | undefined
+  viewer?: FileViewer | undefined
+  door?: PreviewDoor | undefined
+  webPreview?: (props: WebPreviewProps) => ReactNode
+  listFiles?: ListFiles | undefined
+  children: (entry: AttachedEntry | undefined) => ReactNode
+}>
+
 export function PreviewBoundary({
   scope,
   session,
@@ -256,24 +322,11 @@ export function PreviewBoundary({
   webPreview,
   listFiles,
   children,
-}: Readonly<{
-  scope: string | undefined
-  session: string | null
-  entries: readonly HistoryEntry[]
-  openedThrough: string | null
-  readThrough: string | null
-  sources?: FileSources | undefined
-  viewer?: FileViewer | undefined
-  door?: PreviewDoor | undefined
-  webPreview?: (props: WebPreviewProps) => ReactNode
-  listFiles?: ListFiles | undefined
-  children: (entry: AttachedEntry | undefined) => ReactNode
-}>) {
+}: BoundaryProps) {
   const tabId = useId()
   const frame = useContext(SideFrameContext)
   const [previews, setPreviews] = useState(EMPTY_PREVIEWS)
   const { files, listing, read, live } = useDeliveredFiles(entries, listFiles)
-  const asks = listFiles !== undefined
   const opener = useRef<HTMLButtonElement>(null)
   const web = webPane(webPreview, scope, session)
   const { show, giveBack } = useSidePane(frame)
@@ -284,14 +337,14 @@ export function PreviewBoundary({
     setPreviews(next)
     if (next.active === null) giveBack()
   }
+  const { aimAt, aimed, openedPlain } = useAim()
   const select = (target: PreviewTarget, from: string | null = null): void => {
+    if (target.kind === 'file') openedPlain(target.file)
     setPreviews(state => openPreview(state, target, from))
     show()
   }
   const fileTab = (file: DeliveredFile, delivered: boolean): PreviewTarget =>
-    fileTarget(file, delivered, { sources, scope }, (href, from) =>
-      latest.current.follow(href, from),
-    )
+    fileTarget(file, delivered, { sources, scope }, (href, from) => latest.current(href, from))
   const tabOf = (target: LinkTarget): PreviewTarget =>
     target.kind === 'file' ? fileTab(target.file, true) : target
   const consumed = useRef<string | null>(null)
@@ -315,10 +368,14 @@ export function PreviewBoundary({
     },
     openLink: (href: string): boolean => follow(href, null),
     refresh: (): void => void read(),
+    showPointed: aimAt,
   }
   const actions = useSteady(acts, { files, listing, opener })
   const follow = (href: string, from: string | null): boolean => {
-    const plan = scope === undefined || session === null ? null : linkPlan(href, files, asks)
+    const plan =
+      scope === undefined || session === null
+        ? null
+        : linkPlan(href, files, listFiles !== undefined)
     if (plan === null) return false
     if (plan.kind === 'open') {
       select(tabOf(plan.target), from)
@@ -334,16 +391,13 @@ export function PreviewBoundary({
     })
     return true
   }
-  const latest = useRef({ follow, select })
+  const pointAt = usePointAt()
+  const latest = useRef(follow)
   useLayoutEffect(() => {
-    latest.current = { follow, select }
+    latest.current = follow
   })
   const taking = scope !== undefined && session !== null
-  useEffect(
-    () =>
-      taking ? door?.attach(file => latest.current.select({ kind: 'file', file })) : undefined,
-    [door, taking],
-  )
+  useDoor(taking ? door : undefined, file => select({ kind: 'file', file }))
   const titleOf = (tab: PreviewTab): ReactNode =>
     tab.target.kind === 'file' ? (
       <FileTitle source={tab.target.file.source} tabs={previews.tabs} />
@@ -360,6 +414,8 @@ export function PreviewBoundary({
         viewer.draw({
           ...target.file,
           openWeb: url => void follow(url, tab.key),
+          ...aimed(target.file),
+          point: pointAt(target.file),
           moved: to => setPreviews(state => movePreview(state, tab.key, to)),
         })
       )
@@ -391,5 +447,9 @@ export function PreviewBoundary({
             render={render}
           />,
         )
-  return <PreviewContext.Provider value={actions}>{children(entry)}</PreviewContext.Provider>
+  return (
+    <PreviewContext value={actions}>
+      <Looking previews={previews} viewer={viewer} children={children(entry)} />
+    </PreviewContext>
+  )
 }

@@ -55,7 +55,7 @@ describe('the ports the browser-access row hands its plugin', () => {
       people.list(tenant),
       people.take(tenant, 'tab', null),
       people.lock(tenant, 'tab'),
-      people.giveBack(tenant, 'tab', null),
+      people.giveBack(tenant, 'tab', 'done'),
     ])
       expect(await ask).toEqual({ kind: 'absent' })
     expect(await people.clearIdentity(tenant)).toEqual({ kind: 'answered', value: 'cleared' })

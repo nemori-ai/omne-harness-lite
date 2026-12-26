@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_DRAFTS, type DraftMarks } from '../src/model/file-drafts.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
 import type { Attached, AttachedReader } from '../src/ports.ts'
+import type { PointedThing, Pointing } from '../src/ports.ts'
 import { FilesTab } from '../src/view/files-tab.tsx'
+import { PointingContext } from '../src/view/point-at.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { fakeFiles, place, TENANT, tenant } from './fixtures/fake-files.ts'
 import { SHOWN_HEIGHT, stubSight } from './fixtures/in-sight.ts'
@@ -34,11 +36,12 @@ function setup(
   now: Attached = attachedTo(place()),
   memory = treeMemory(),
   drafts: DraftMarks = NO_DRAFTS,
+  pointing: Pointing | null = null,
 ) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
   const onShow: (() => void)[] = []
-  const { reads, watch, open, pass, fresh } = openerOf(fake, {
+  const { pass, ...world } = openerOf(fake, {
     drafts,
     drawBeside: (_ask, tell) => (onShow.push(tell), null),
     place: () => ({
@@ -59,20 +62,22 @@ function setup(
     choose,
   }
   const view = render(
-    <FilesTab
-      kit={{ reads, watch, open, drafts, fresh, memory }}
-      attached={attached}
-      scope={TENANT}
-      tenant={tenant}
-      session="ses_a"
-    />,
+    <PointingContext.Provider value={pointing}>
+      <FilesTab
+        kit={{ ...world, drafts, memory }}
+        attached={attached}
+        scope={TENANT}
+        tenant={tenant}
+        session="ses_a"
+      />
+    </PointingContext.Provider>,
   )
   const become = (next: Attached) =>
     act(() => {
       current = next
       for (const listener of listeners) listener()
     })
-  return { fake, shown, onShow, choose, become, memory, view, pass }
+  return { fake, shown, onShow, choose, become, memory, view, pass, inTree: world.shown }
 }
 
 const rows = () =>
@@ -577,5 +582,165 @@ describe('files an agent changed', () => {
     expect(fresh()).toEqual([])
     fake.offline(false)
     await vi.waitFor(() => expect(fresh()).toEqual(['src']), 5_000)
+  })
+})
+
+it('a file or a directory is pointed at from its row, by the button, by the key while the focus is on it, and by a drag', async () => {
+  const pointed: (readonly PointedThing[])[] = []
+  let atHand: (() => readonly PointedThing[]) | null = null
+  let answer: true | string = true
+  const pointing: Pointing = {
+    drag: 'test/pointed',
+    point: things => (pointed.push(things), answer),
+    offer: give => {
+      atHand = give
+      return () => (atHand = null)
+    },
+  }
+  setup(
+    { 'src/cart.ts': 'a', 'README.md': 'b' },
+    attachedTo(place()),
+    treeMemory(),
+    NO_DRAFTS,
+    pointing,
+  )
+  await idle()
+  const buttonOf = (name: string) =>
+    within(row(name)).getByRole('button', { name: `把「${name}」指给 agent` })
+  fireEvent.click(buttonOf('README.md'))
+  fireEvent.click(buttonOf('src'))
+  expect(
+    pointed.flat().map(({ shown, kind, within: at, version }) => [shown, kind, at, version]),
+  ).toEqual([
+    ['@README.md', '文件', 'shop', null],
+    ['@src', '目录', 'shop', null],
+  ])
+  expect(rows()).toEqual(['src', 'README.md'])
+  expect(atHand).toBeNull()
+  act(() => row('README.md').focus())
+  expect((atHand as (() => readonly PointedThing[]) | null)?.()[0]?.shown).toBe('@README.md')
+  act(() => row('README.md').blur())
+  expect(atHand).toBeNull()
+  const carried = new Map<string, string>()
+  fireEvent.dragStart(row('src'), {
+    dataTransfer: { setData: (type: string, data: string) => carried.set(type, data) },
+  })
+  expect(JSON.parse(carried.get('test/pointed') ?? '')).toEqual(pointed[1])
+  expect(carried.get('text/plain')).toBe('@src')
+  answer = '没有打开的会话，或这个会话现在不收话'
+  fireEvent.click(buttonOf('src'))
+  expect(within(row('src')).getByRole('status').textContent).toBe(answer)
+  act(() => row('README.md').focus())
+  cleanup()
+  expect(atHand).toBeNull()
+})
+
+it('with nobody to point, no row has a button for it, and none is dragged', async () => {
+  setup({ 'README.md': 'b' })
+  await idle()
+  expect(within(row('README.md')).queryByRole('button', { name: /指给 agent/u })).toBeNull()
+  expect(row('README.md').getAttribute('draggable')).toBe('false')
+})
+
+describe('the menu of a row, by the right button', () => {
+  const menuOf = async (name: string) => {
+    fireEvent.contextMenu(row(name))
+    await idle()
+    return screen.queryAllByRole('menuitem').map(item => item.textContent)
+  }
+  const pick = async (name: string) => {
+    fireEvent.click(screen.getByRole('menuitem', { name }))
+    await idle()
+  }
+  const pointingAt = (pointed: string[]): Pointing => ({
+    drag: 'test/pointed',
+    point: things => (pointed.push(...things.map(({ shown }) => shown)), true),
+    offer: () => () => undefined,
+  })
+
+  it('points at it first, and has all that can be done to it', async () => {
+    const pointed: string[] = []
+    const files = { 'src/cart.ts': 'a', 'README.md': 'b' }
+    setup(files, attachedTo(place()), treeMemory(), NO_DRAFTS, pointingAt(pointed))
+    await idle()
+    expect(await menuOf('src')).toEqual(['指给 agent', '新建目录', '改名', '移动到…', '删除'])
+    await pick('指给 agent')
+    expect(await menuOf('README.md')).toEqual(['指给 agent', '改名', '移动到…', '删除'])
+    await pick('指给 agent')
+    expect(pointed).toEqual(['@src', '@README.md'])
+    expect(screen.queryAllByRole('menuitem')).toEqual([])
+    await menuOf('README.md')
+    await pick('删除')
+    expect(within(row('README.md')).getByRole('button', { name: '删除' })).toBeTruthy()
+    await menuOf('src')
+    await pick('改名')
+    expect(screen.getByRole('textbox', { name: '「src」的新名字' })).toBeTruthy()
+  })
+
+  it('of what can only be read points at it and no more; a link, and a tree nobody points from, have none', async () => {
+    const pointed: string[] = []
+    const reading = attachedTo(place({ writable: false }))
+    setup(
+      { 'a.ts': 'a', to: { kind: 'link' } },
+      reading,
+      treeMemory(),
+      NO_DRAFTS,
+      pointingAt(pointed),
+    )
+    await idle()
+    expect(await menuOf('a.ts')).toEqual(['指给 agent'])
+    await pick('指给 agent')
+    expect(pointed).toEqual(['@a.ts'])
+    expect(await menuOf('to')).toEqual([])
+    cleanup()
+    setup({ 'a.ts': 'a' }, reading)
+    await idle()
+    expect(await menuOf('a.ts')).toEqual([])
+  })
+})
+
+describe('what is asked for from elsewhere', () => {
+  const at = { tenant, workspace: 'wsp_1', instance: 'wsi_1' }
+
+  it('is shown in the tree with the way down to it open, and takes the focus wherever that was', async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 80 }, (_, each) => [`src/lib/part${String(each + 10)}.ts`, '']),
+    )
+    const outside = document.body.appendChild(document.createElement('button'))
+    const { inTree } = setup({ ...files, 'src/zoo/deep/a.ts': '' })
+    await idle()
+    outside.focus()
+    act(() => inTree.ask('ses_a', { at, path: 'src/zoo/deep' }))
+    await idle(80)
+    expect(document.activeElement).toBe(row('deep'))
+    expect(row('deep').getAttribute('aria-expanded')).toBe('true')
+    outside.remove()
+  })
+
+  it('waits for the tree of its session; a workspace is shown at its root, one that is not there not at all', async () => {
+    const { inTree } = setup(
+      { 'a.ts': '' },
+      attachedTo(place(), place({ instance: 'wsi_2', name: 'site' })),
+    )
+    await idle()
+    act(() => inTree.ask('ses_b', { at, path: '.' }))
+    act(() => inTree.ask('ses_a', { at: { ...at, instance: 'wsi_9' }, path: '.' }))
+    await idle()
+    expect(document.activeElement).toBe(document.body)
+    act(() => inTree.ask('ses_a', { at: { ...at, instance: 'wsi_2' }, path: '.' }))
+    await idle(80)
+    expect(document.activeElement).toBe(row('site'))
+    expect(inTree.take('ses_b')).toMatchObject({ path: '.' })
+  })
+
+  it('past the first page of a long directory is read on to', async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 700 }, (_, each) => [`d${String(each + 1000)}/a.ts`, '']),
+    )
+    const { inTree } = setup(files)
+    await idle()
+    act(() => inTree.ask('ses_a', { at, path: 'd1699' }))
+    await idle(80)
+    expect(document.activeElement).toBe(row('d1699'))
   })
 })

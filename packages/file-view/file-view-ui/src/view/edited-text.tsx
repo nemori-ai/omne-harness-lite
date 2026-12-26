@@ -1,11 +1,13 @@
 import { languageOf } from '@omne-harness/file-kind'
 import { shownContent, type FileDraft } from '@omne-harness/file-view-contract'
-import { CopyButton, DeleteIcon, IconButton, WrapIcon } from '@omne-harness/ui-kit'
+import { CopyButton, DeleteIcon, IconButton, LoadingState, WrapIcon } from '@omne-harness/ui-kit'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { drawnEdits, drawnText, splicesAfter, typedInto } from '../model/file-text.ts'
+import { drawnEdits, drawnText, hasLongLine, splicesAfter, typedInto } from '../model/file-text.ts'
+import type { GoTo } from '../view-point.ts'
 import type { OpenFile } from '../model/open-file.ts'
-import type { CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
+import { tooLargeNow } from '../model/way-words.ts'
+import type { ChooseLines, CodeEditor, EditorHands, TextPlace } from './code-editor.ts'
 import { drawnOf, linesIn, marksOf, readable, redraw } from './draft-marks.ts'
 import { usePlainField, type Code, type PlainField } from './plain-field.tsx'
 import { PreviewTools } from './preview-tools.tsx'
@@ -58,41 +60,64 @@ function handsOn(
  * comes next finds the editor in its place. */
 function useEditor(
   file: OpenFile,
-  { plain, hands, code }: Readonly<{ plain: PlainField; hands: EditorHands; code: Code }>,
-): Readonly<{ place: RefObject<HTMLDivElement | null>; editor: CodeEditor | null }> {
+  {
+    plain,
+    hands,
+    code,
+    choose,
+  }: Readonly<{ plain: PlainField; hands: EditorHands; code: Code; choose: ChooseLines }>,
+): Readonly<{
+  place: RefObject<HTMLDivElement | null>
+  editor: CodeEditor | null
+  isMissing: boolean
+}> {
   const place = useRef<HTMLDivElement>(null)
   const [editor, setEditor] = useState<CodeEditor | null>(null)
-  const latest = useRef({ plain, hands, code })
+  const [isMissing, miss] = useState(false)
+  const latest = useRef({ plain, hands, code, choose })
   useLayoutEffect(() => {
-    latest.current = { plain, hands, code }
+    latest.current = { plain, hands, code, choose }
   })
   useEffect(() => {
     let live = true
     let opened: CodeEditor | undefined
+    const without = (): void => {
+      if (live) miss(true)
+    }
     void import('./code-editor.ts').then(
       ({ openCode }) =>
         latest.current.plain.whenSettled(() => {
-          if (!live || place.current === null) return
+          const { current: at } = place
+          if (!live || at === null) return
           const now = latest.current
           const person = now.plain.person()
-          const code = openCode(place.current, { ...now.code, text: drawnNow(file) }, now.hands)
+          let code: CodeEditor
+          try {
+            code = openCode(at, { ...now.code, text: drawnNow(file) }, now.hands, chosen =>
+              latest.current.choose(chosen),
+            )
+          } catch {
+            at.replaceChildren()
+            return without()
+          }
           opened = code
           flushSync(() => setEditor(code))
           code.settle(person)
         }),
-      () => undefined,
+      without,
     )
     return () => {
       live = false
       opened?.destroy()
       setEditor(null)
+      latest.current.choose(null)
     }
   }, [file])
   const { name, language, isEditable, wrapped } = code
   useLayoutEffect(() => editor?.speak(name, language), [editor, name, language])
   useLayoutEffect(() => editor?.allow(isEditable), [editor, isEditable])
   useLayoutEffect(() => editor?.wrap(wrapped), [editor, wrapped])
-  return { place, editor }
+  return { place, editor, isMissing }
 }
 
 /** What the person asked for opens over the text and pushes it down: nothing is held in its place for that. */
@@ -107,7 +132,7 @@ const newCard = (): HTMLElement => {
   return card
 }
 
-function OpenOverlap({
+export function OpenOverlap({
   file,
   state,
   open,
@@ -127,7 +152,11 @@ function OpenOverlap({
     return overlaps.id === open ? (
       <TwoVersions
         mine={readable(draft)}
-        now={readable(read.content)}
+        now={
+          read.isTooLarge === true
+            ? tooLargeNow(file.read().source.facts().bytes)
+            : readable(read.content)
+        }
         by={overlaps.by}
         acts={acts}
       />
@@ -144,7 +173,19 @@ function OpenOverlap({
   )
 }
 
-function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraft; code: Code }>) {
+function Sheet({
+  file,
+  state,
+  code,
+  choose,
+  goTo,
+}: Readonly<{
+  file: OpenFile
+  state: FileDraft
+  code: Code
+  choose: ChooseLines
+  goTo: GoTo | null
+}>) {
   const [open, setOpen] = useState<number | null>(null)
   const [sought, seek] = useState<Readonly<{ overlap: number }> | null>(null)
   const typedIn = useRef<TextPlace>(null)
@@ -157,11 +198,12 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
     [file],
   )
   const plain = usePlainField(hands)
-  const { place, editor } = useEditor(file, { plain, hands, code })
+  const { place, editor, isMissing } = useEditor(file, { plain, hands, code, choose })
   useLayoutEffect(() => {
     typedIn.current = editor
   }, [editor])
   const text = useMemo(() => drawnNow(file), [file, editor])
+  const isAwaited = useMemo(() => hasLongLine(text), [text]) && !isMissing
   const card = useMemo(newCard, [open])
   useLayoutEffect(
     () =>
@@ -176,6 +218,9 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
   )
   const marks = useMemo(() => marksOf(state, open, card), [state, open, card])
   useLayoutEffect(() => editor?.mark(marks), [editor, marks])
+  useLayoutEffect(() => {
+    if (goTo !== null) editor?.stopAt(goTo)
+  }, [editor, goTo])
   useLayoutEffect(() => {
     const found = marks.overlaps.find(({ id }) => id === sought?.overlap)
     if (editor === null || found === undefined) return
@@ -198,7 +243,11 @@ function Sheet({ file, state, code }: Readonly<{ file: OpenFile; state: FileDraf
     <>
       {hasNoLines || editor === null ? sides : createPortal(sides, card)}
       <div ref={place} className="omne-media-code-reader" />
-      {editor === null ? plain.draw(text, code) : null}
+      {editor !== null ? null : isAwaited ? (
+        <LoadingState label="正在打开文字…" />
+      ) : (
+        plain.draw(text, code)
+      )}
     </>
   )
 }
@@ -209,7 +258,16 @@ export function EditedText({
   state,
   name,
   isEditable,
-}: Readonly<{ file: OpenFile; state: FileDraft; name: string; isEditable: boolean }>) {
+  choose,
+  goTo,
+}: Readonly<{
+  file: OpenFile
+  state: FileDraft
+  name: string
+  isEditable: boolean
+  choose: ChooseLines
+  goTo: GoTo | null
+}>) {
   const [wrapped, setWrapped] = useState(true)
   const language = useMemo(() => {
     const told = languageOf(name)
@@ -239,7 +297,13 @@ export function EditedText({
           size="icon-compact"
         />
       </PreviewTools>
-      <Sheet file={file} state={state} code={{ name, language, isEditable, wrapped }} />
+      <Sheet
+        file={file}
+        state={state}
+        code={{ name, language, isEditable, wrapped }}
+        choose={choose}
+        goTo={goTo}
+      />
     </article>
   )
 }

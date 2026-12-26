@@ -1,7 +1,11 @@
+import { objectText } from './keys-in-order.ts'
 import { textOnce } from './kept-text.ts'
 
+export { goesOn, overGrowing } from './grown.ts'
+export { HeldOnce } from './held-once.ts'
 export { keepText } from './kept-text.ts'
-export { isLasting, lastingCopy } from './lasting.ts'
+export { keysInOrder, objectText } from './keys-in-order.ts'
+export { isLasting, lastingCopy, oncePerLasting } from './lasting.ts'
 
 function writeNumber(value: number, strictScalars: boolean): string {
   if (Number.isFinite(value)) return String(value)
@@ -32,40 +36,10 @@ function writeArray(value: readonly unknown[], strictScalars: boolean): string {
   return `${out}]`
 }
 
-function writeStrictObject(record: Record<string, unknown>): string {
-  const keys = Object.keys(record).sort()
-  let out = '{'
-  let first = true
-  for (let index = 0; index < keys.length; index += 1) {
-    const key = keys[index]!
-    const written = writeMember(Reflect.get(record, key), true)
-    if (written === undefined) continue
-    if (!first) out += ','
-    first = false
-    out += `${JSON.stringify(key)}:${written}`
-  }
-  return `${out}}`
-}
-
-function writeLooseObject(record: Record<string, unknown>): string {
-  const entries = Object.entries(record).sort(([left], [right]) => (left < right ? -1 : 1))
-  let out = '{'
-  let first = true
-  for (let index = 0; index < entries.length; index += 1) {
-    const [key, member] = entries[index]!
-    const written = writeMember(member, false)
-    if (written === undefined) continue
-    if (!first) out += ','
-    first = false
-    out += `${JSON.stringify(key)}:${written}`
-  }
-  return `${out}}`
-}
-
 const writeStrict = (value: object): string =>
   Array.isArray(value)
     ? writeArray(value, true)
-    : writeStrictObject(value as Record<string, unknown>)
+    : objectText(value, member => writeMember(member, true))
 
 function writeMember(value: unknown, strictScalars: boolean): string | undefined {
   const scalar = writeScalar(value, strictScalars)
@@ -75,7 +49,7 @@ function writeMember(value: unknown, strictScalars: boolean): string | undefined
   const record = value as Record<string, unknown>
   if (typeof record['toJSON'] === 'function')
     return writeMember((record['toJSON'] as () => unknown)(), false)
-  return writeLooseObject(record)
+  return objectText(record, member => writeMember(member, false))
 }
 
 export function canonicalRecordText(

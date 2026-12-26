@@ -31,6 +31,7 @@ export const STEP_SCHEMA = {
         'scroll',
         'action',
         'window',
+        'hover',
         'drag',
       ],
     },
@@ -123,10 +124,11 @@ const TAKES: Readonly<Record<ActStep['do'], readonly string[]>> = {
   pick: ['on', 'option'],
   set: ['on', 'to'],
   select: ['on', 'text'],
-  menu: ['path'],
+  menu: ['path', 'on'],
   scroll: ['on', 'by', 'pages'],
   action: ['on', 'name'],
   window: ['to'],
+  hover: ['on'],
   drag: ['from', 'to'],
 }
 const HELD = `held is a list of ${MODIFIERS.join(', ')}`
@@ -185,9 +187,13 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
     const value = fields.get('path')
     const path = value?.kind === 'array' ? value.items : []
     const names = path.map(item => (item.kind === 'string' ? item.value.trim() : ''))
-    return names.length > 1 && names.every(name => name !== '')
-      ? { do: 'menu', path: names }
-      : 'menu needs path: the names from the menu bar down, such as ["File", "Save"]'
+    const on = spotIn(fields, 'on') || null
+    if (fields.has('on') && on === null) return `menu on is the reference of an element, or [x, y]`
+    if (names.length > (on === null ? 1 : 0) && names.every(name => name !== ''))
+      return { do: 'menu', path: names, on }
+    return on === null
+      ? 'menu needs path: the names from the menu bar down, such as ["File", "Save"]; with on, those in the menu of that element'
+      : 'menu needs path: the names in the menu that on opens, such as ["Rename"]'
   },
   scroll(fields) {
     const on = textIn(fields, 'on') || null
@@ -209,6 +215,10 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
     return to === undefined
       ? 'window needs to: "minimized", or its size as [width, height]'
       : { do: 'window', to }
+  },
+  hover(fields) {
+    const on = spotIn(fields, 'on')
+    return on ? { do: 'hover', on } : `hover ${NEEDS_SPOT}`
   },
   drag(fields) {
     const [from, to] = [spotIn(fields, 'from'), spotIn(fields, 'to')]

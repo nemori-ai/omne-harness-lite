@@ -5,7 +5,8 @@ import type {
   SourceRead,
 } from '@omne-harness/file-view-contract'
 import { createHash } from 'node:crypto'
-import type { PreviewerProps } from '../../src/view/previewers.ts'
+import { PreviewTools } from '../../src/view/preview-tools.tsx'
+import type { WholeViewProps } from '../../src/view/whole-view.ts'
 
 export const TENANT = 'tenant'
 
@@ -72,17 +73,25 @@ export function memorySource(
   }
 }
 
-/** What the shell would give the previewer of this file. */
+/** What the shell would give a view of this file that takes all of it. */
 export const previewed = (
   source: FileSource,
   bytes: Uint8Array,
-  rest: Partial<PreviewerProps> = {},
-): PreviewerProps => ({
-  source,
-  facts: source.facts(),
-  bytes,
-  mediaType: source.facts().mediaType ?? '',
-  follow: () => undefined,
-  host: {},
-  ...rest,
-})
+  rest: Partial<WholeViewProps> = {},
+): WholeViewProps => {
+  const { access: _, mediaType = '', ...facts } = source.facts()
+  return {
+    file: { ...facts, mediaType, identity: source.identity },
+    bytes,
+    read: source.read,
+    draft: null,
+    Tools: PreviewTools,
+    place: { was: null, keep: () => undefined },
+    ownsSave: () => undefined,
+    follow: () => undefined,
+    choose: () => undefined,
+    goTo: null,
+    host: {},
+    ...rest,
+  }
+}

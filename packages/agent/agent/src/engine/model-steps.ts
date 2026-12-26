@@ -15,6 +15,7 @@ import {
   type LoopRecordEntry,
 } from '@omne-harness/agent-contract'
 import type { FixedModelRequest, ModelCallId, ModelFault } from '@omne-harness/model-contract'
+import { overGrowing } from '@omne-harness/canonical-json/record'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import { contactMainCall } from '../contact.ts'
 import { agentEvidence, invocationParts, stepOf } from '../identities.ts'
@@ -37,7 +38,7 @@ import {
   attemptOf,
 } from './model-call.ts'
 import { vetoReason } from './passes.ts'
-import { brokenReplies } from './reading.ts'
+import { repliesBrokenInARow, lastReplyRejected } from './reading.ts'
 import { loopAction, namedCallAt } from './requests.ts'
 
 // A model call of a loop execution: prepared on the session's history after its before-call pass, admitted once, recognized by the original call when its acceptance is not known.
@@ -49,15 +50,31 @@ const adoptedOf = (reference: ModelPending['reference'], ready: ReadyRequest) =>
   coverage: ready.coverage,
 })
 
+type Asking = {
+  assembled?: Outcome<Preparation, Failure>
+  request?: Sent['request']
+  acceptance?: Readonly<{ action: ActionId; is: 'accepted' | 'unknown' }>
+  from?: number
+}
+
 export class ModelSteps<P, B extends ContentBlock> {
-  private readonly modelRequests = new Map<number, Sent['request']>()
-  private readonly acceptance = new Map<ActionId, 'accepted' | 'unknown'>()
-  private readonly assembled = new Map<number, Outcome<Preparation, Failure>>()
+  private readonly open = new Map<number, Asking>()
   private readonly host: LoopDrive<P, B>
-  private readonly askedFrom = new Map<number, number>()
 
   constructor(host: LoopDrive<P, B>) {
     this.host = host
+  }
+
+  private asking(call: number): Asking {
+    const held = this.open.get(call) ?? {}
+    this.open.set(call, held)
+    return held
+  }
+
+  letGo(view: LoopRecordView): number {
+    for (const call of this.open.keys())
+      if (view.calls.findLast(each => each.call === call)?.fed) this.open.delete(call)
+    return view.calls.length
   }
 
   async issue(
@@ -106,7 +123,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       })
     const resumed = resumeOf(this.host.folded(read), call)
     const assembled =
-      this.assembled.get(call) ??
+      this.open.get(call)?.assembled ??
       (resumed === null
         ? await prepare(selected.ok, null, null)
         : await this.host.deps.requests.resume({
@@ -134,7 +151,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         'only-compacts',
         'nothing to ask: this execution only compacts',
       )
-    this.assembled.set(call, assembled)
+    this.asking(call).assembled = assembled
     if (assembled.ok.kind === 'ready') return this.send(read, asked, open, assembled.ok)
     if (assembled.ok.kind !== 'assembled')
       return this.host.halt(
@@ -208,7 +225,7 @@ export class ModelSteps<P, B extends ContentBlock> {
       target.named === 'live' ? 'live' : 'main',
     )
     const effect = { action: target.action, pending, authority: advance }
-    this.modelRequests.set(call, request)
+    this.asking(call).request = request
     const waits = this.host.waitsOf(read, new Set([...open, target.action]), effect)
     return this.host.commit(read, call, attempt === 0 ? 'issue' : `issue-${attempt}`, {
       append: [{ kind: 'issued', call, target }],
@@ -276,7 +293,8 @@ export class ModelSteps<P, B extends ContentBlock> {
   }
 
   async holds(pending: ModelPending): Promise<boolean | null> {
-    if (this.acceptance.get(pending.action) !== 'accepted') return null
+    const held = [...this.open.values()].find(each => each.acceptance?.action === pending.action)
+    if (held?.acceptance?.is !== 'accepted') return null
     let asked
     try {
       const at = { ...this.host.access, reference: pending.reference }
@@ -286,7 +304,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     }
     if ('failure' in asked || asked.ok.kind === 'unknown' || asked.ok.kind === 'holding')
       return true
-    if (asked.ok.kind !== 'settled') this.acceptance.set(pending.action, 'unknown')
+    if (asked.ok.kind !== 'settled') held.acceptance = { action: pending.action, is: 'unknown' }
     return false
   }
 
@@ -425,8 +443,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     if ('failure' in received)
       return { kind: 'moved', step: await this.host.unless(received.failure) }
     if (received.ok !== null) return { kind: 'arrived', entry: received.ok }
-    const request = this.modelRequests.get(call)
-    const known = this.acceptance.get(action)
+    const { request, acceptance } = this.open.get(call) ?? {}
+    const known = acceptance?.action === action ? acceptance.is : undefined
     if (stance === 'advancing' && request !== undefined && known === undefined)
       return { kind: 'moved', step: await this.admit(read, call, pending, request) }
     if (known === 'accepted') return { kind: 'held' }
@@ -440,7 +458,7 @@ export class ModelSteps<P, B extends ContentBlock> {
         return { kind: 'moved', step: 'progress' }
       case 'holding':
       case 'settled':
-        this.acceptance.set(action, 'accepted')
+        this.asking(call).acceptance = { action, is: 'accepted' }
         return { kind: 'held' }
       case 'lost':
         return { kind: 'unanswered', why: 'lost', reason: 'the model call was lost' }
@@ -462,7 +480,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     request: Sent['request'],
   ): Promise<Step> {
     const { call: model, admission } = invocationParts(pending.reference, this.host.access.tenant)
-    this.acceptance.set(pending.action, 'unknown')
+    const held = this.asking(call)
+    held.acceptance = { action: pending.action, is: 'unknown' }
     const warmth = await this.host.warmth.wished()
     const admitted = await this.host.deps.models.calls
       .admit({
@@ -477,14 +496,14 @@ export class ModelSteps<P, B extends ContentBlock> {
     if (admitted === null) return 'progress'
     if ('ok' in admitted) {
       if (admitted.ok.reference === pending.reference) {
-        this.acceptance.set(pending.action, 'accepted')
+        held.acceptance = { action: pending.action, is: 'accepted' }
         await this.host.warmth.admitted(pending.reference, warmth !== undefined)
       }
       return 'progress'
     }
     const { failure } = admitted
     if (failure.kind === 'unavailable' || failure.kind === 'stale-instance') {
-      this.acceptance.delete(pending.action)
+      delete held.acceptance
       const diagnostic =
         failure.kind === 'unavailable'
           ? `${failure.dependency}: ${failure.diagnostic}`
@@ -503,9 +522,8 @@ export class ModelSteps<P, B extends ContentBlock> {
 
   private again(read: LoopRecordRead, call: number, pending: ModelPending): Promise<Step> {
     const { action, reference } = pending
-    this.assembled.delete(call)
-    this.modelRequests.delete(call)
-    this.acceptance.delete(action)
+    const from = this.open.get(call)?.from
+    this.open.set(call, from === undefined ? {} : { from })
     const attempt = attemptOf(this.host.folded(read), call)
     const basis = agentEvidence(`${this.host.execution}/${action}/voided`, {
       reference,
@@ -523,7 +541,7 @@ export class ModelSteps<P, B extends ContentBlock> {
     model: ModelCallId,
     fault: ModelFault,
   ): Promise<Step | Readonly<{ unformed: string }> | Readonly<{ stopped: boolean }>> {
-    const request = this.modelRequests.get(call)
+    const request = this.open.get(call)?.request
     if (request?.kind !== 'llm')
       return { unformed: 'the request of the failed model call is not kept' }
     const dispatches = await this.host.deps.models.calls.dispatches({
@@ -562,8 +580,8 @@ export class ModelSteps<P, B extends ContentBlock> {
     const now = await this.host.deps.clock.now().catch(error => ({ failure: clockDefect(error) }))
     if ('failure' in now) return { kind: 'lost', failure: now.failure }
     const at = Date.parse(now.ok)
-    const from = this.askedFrom.get(call) ?? at + delay
-    this.askedFrom.set(call, from)
+    const held = this.asking(call)
+    const from = (held.from ??= at + delay)
     if (at >= from) return null
     this.host.news.wakeAt = new Date(from).toISOString()
     return 'idle'
@@ -571,12 +589,12 @@ export class ModelSteps<P, B extends ContentBlock> {
 
   private delayBefore(read: LoopRecordRead): number | null {
     if (lastReplyRejected(read.entries)) return this.host.backoffMs
-    const broken = brokenReplies(this.host.folded(read), read.entries)
+    const broken = repliesBrokenInARow(this.host.folded(read), read.entries)
     return broken === 0 ? null : (this.host.brokenReplyDelaysMs[broken - 1] ?? null)
   }
 
   private breaksTooOften(read: LoopRecordRead): boolean {
-    const before = brokenReplies(this.host.folded(read), read.entries)
+    const before = repliesBrokenInARow(this.host.folded(read), read.entries)
     return before >= this.host.brokenReplyDelaysMs.length
   }
 
@@ -675,48 +693,58 @@ export class ModelSteps<P, B extends ContentBlock> {
   }
 }
 
-function lastReplyRejected(entries: readonly LoopRecordEntry[]): boolean {
-  const last = entries.findLast(
-    entry =>
-      entry.kind === 'fed' &&
-      (entry.answer.kind === 'rejected' ||
-        entry.answer.kind === 'received' ||
-        entry.answer.kind === 'truncated'),
-  )
-  return last?.kind === 'fed' && last.answer.kind === 'rejected'
+type Taken = {
+  readonly calls: Set<number>
+  last: number | null
+  progression: unknown
+  veto: unknown
+  toCompact: number
+  toAnswer: boolean
 }
+
+const inlineOf = (entry: LoopRecordEntry): Readonly<Record<string, LoopData>> =>
+  entry.kind === 'fed' && entry.answer.kind === 'inline' && isRecord(entry.answer.value)
+    ? entry.answer.value
+    : {}
+
+const takenIn = overGrowing<LoopRecordEntry, Taken>(
+  () => ({
+    calls: new Set(),
+    last: null,
+    progression: undefined,
+    veto: undefined,
+    toCompact: 0,
+    toAnswer: false,
+  }),
+  (so, entry) => {
+    if (entry.kind === 'taken') {
+      so.calls.add(entry.call)
+      so.last = entry.call
+      so.progression = undefined
+    }
+    if (entry.kind === 'issued' && entry.target.kind === 'model') so.veto = undefined
+    if (entry.kind !== 'fed') return
+    const answer = inlineOf(entry)
+    if ('veto' in answer) so.veto = answer['veto']
+    if (!so.calls.has(entry.call)) return
+    if (entry.call === so.last) so.progression = answer['progression']
+    const { inputs } = answer
+    if (!Array.isArray(inputs)) return
+    if (inputs.every(input => isRecord(input) && input['asks'] === 'compaction'))
+      so.toCompact += inputs.length
+    else so.toAnswer = true
+  },
+)
 
 /** Input put the end off and was taken back: a request would end with a reply, which not every model accepts. */
 function cameBackForNothing({ entries }: LoopRecordRead): boolean {
-  const inlineOf = (entry: LoopRecordEntry | undefined) =>
-    entry?.kind === 'fed' && entry.answer.kind === 'inline' && isRecord(entry.answer.value)
-      ? entry.answer.value
-      : {}
-  const taken = entries.findLast(entry => entry.kind === 'taken')
-  const answered = entries.findLast(entry => entry.kind === 'fed' && entry.call === taken?.call)
-  if (inlineOf(answered)['progression'] === 'continue') return false
-  const last = entries.findLast(
-    entry =>
-      (entry.kind === 'issued' && entry.target.kind === 'model') || 'veto' in inlineOf(entry),
-  )
-  return inlineOf(last)['veto'] === NOT_TAKEN
+  const { progression, veto } = takenIn(entries)
+  return progression !== 'continue' && veto === NOT_TAKEN
 }
 
-function onlyCompacts(read: LoopRecordRead): boolean {
-  const fed = new Map<number, LoopData>()
-  for (const entry of read.entries)
-    if (entry.kind === 'fed' && entry.answer.kind === 'inline')
-      fed.set(entry.call, entry.answer.value)
-  let taken = 0
-  for (const entry of read.entries) {
-    if (entry.kind !== 'taken') continue
-    const answer = fed.get(entry.call)
-    const inputs = answer !== undefined && isRecord(answer) ? answer['inputs'] : undefined
-    if (!Array.isArray(inputs)) continue
-    if (inputs.some(input => !isRecord(input) || input['asks'] !== 'compaction')) return false
-    taken += inputs.length
-  }
-  return taken > 0
+function onlyCompacts({ entries }: LoopRecordRead): boolean {
+  const { toCompact, toAnswer } = takenIn(entries)
+  return !toAnswer && toCompact > 0
 }
 
 /** The compaction the history adopted for the compact call answered last before this model call, if it was one. */

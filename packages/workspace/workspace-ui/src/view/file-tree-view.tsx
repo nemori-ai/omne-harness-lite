@@ -1,18 +1,22 @@
 import {
   hotkeysCoreFeature,
   syncDataLoaderFeature,
+  type FeatureImplementation,
   type HotkeyConfig,
   type ItemInstance,
 } from '@headless-tree/core'
 import { useTree } from '@headless-tree/react'
 import {
   DisclosureIcon,
+  DropdownMenuItem,
   FileIcon,
   FolderIcon,
   LoadingIndicator,
   LoadingState,
   RetryIcon,
+  menuPointOf,
   StatusPill,
+  type MenuPoint,
 } from '@omne-harness/ui-kit'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -24,6 +28,7 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
+  type MouseEvent,
   type ReactNode,
 } from 'react'
 import type { DraftMarks } from '../model/file-drafts.ts'
@@ -38,11 +43,27 @@ import {
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
+import {
+  actedOf,
+  isAsked,
+  MenuAt,
+  NameField,
+  RowActs,
+  type AskedAt,
+  type RowDoing,
+} from './row-acts.tsx'
+import { PointAt, thingOf, usePointAt } from './point-at.tsx'
 import { useRowHeight } from './row-height.ts'
 
 const OVERSCAN = 8
 
-export type OpenedAt = Readonly<{ root: string; path: string }>
+export type OpenedAt = Readonly<{ root: string; path: string; apart: string | null }>
+
+export type Revealed = Readonly<{
+  id: string | null
+  near?: boolean
+  takesFocus?: boolean | 'always'
+}>
 
 const isFolder = (row: TreeRow): boolean =>
   row.kind === 'root'
@@ -59,6 +80,8 @@ function textOf(row: TreeRow): string {
       return nameOf(row.path)
     case 'left':
       return row.name
+    case 'making':
+      return '新目录'
     case 'note':
       return row.note.kind === 'not-read'
         ? `没有读到：${row.note.reason}。点一下再读`
@@ -111,7 +134,9 @@ function Aside({
   if (row.kind === 'left')
     return (
       <>
-        <span className="workspace-file-aside">文件没了，草稿还在</span>
+        <span className="workspace-file-aside">
+          {row.isTaken ? '原来那份的草稿' : '文件没了，草稿还在'}
+        </span>
         <DraftDot />
       </>
     )
@@ -151,6 +176,33 @@ function useRememberedTop(tree: FileTree, memory: TreeMemory) {
   return { remembered, remember }
 }
 
+const isOnRow = (): boolean => document.activeElement?.closest('button, input') == null
+
+/** What stands within a row has keys of its own: the tree takes only those pressed on a row. */
+const keysOnRows: FeatureImplementation<TreeRow> = {
+  key: 'keys-on-rows',
+  onTreeMount(tree) {
+    const keys = tree.getHotkeyPresets()
+    for (const [name, key] of Object.entries(keys))
+      Object.assign(keys, {
+        [name]: { ...key, isEnabled: () => isOnRow() && key.isEnabled?.(tree) !== false },
+      })
+  },
+}
+
+const isPressOnRow = ({ target, currentTarget }: MouseEvent<Element>): boolean =>
+  target instanceof Element &&
+  currentTarget.contains(target) &&
+  target.closest('.workspace-file-acts, .workspace-file-field') === null
+
+const isFocusElsewhere = (tree: Element | null): boolean => {
+  const { activeElement } = document
+  return activeElement !== document.body && tree?.contains(activeElement) !== true
+}
+
+const takesFocus = ({ takesFocus: isTaken = false }: Revealed, tree: Element | null): boolean =>
+  isTaken === 'always' || (isTaken && !isFocusElsewhere(tree))
+
 /** The tree: only the rows in sight are drawn. */
 export function FileTreeView({
   tree,
@@ -161,6 +213,7 @@ export function FileTreeView({
   reveal,
   onRevealed,
   onOpen,
+  doing,
 }: Readonly<{
   tree: FileTree
   drafts: DraftMarks
@@ -168,14 +221,15 @@ export function FileTreeView({
   /** The file opened last, and the one on its way. */
   selected: OpenedAt | null
   opening: OpenedAt | null
-  /** A row to bring in sight and to the focus. */
-  reveal: string | null
+  reveal: Revealed | null
   onRevealed: () => void
-  onOpen: (root: FileRoot, path: string) => void
+  onOpen: (root: FileRoot, path: string, apart: string | null) => void
+  doing: RowDoing
 }>) {
   const version = useSyncExternalStore(tree.told.subscribe, tree.told.count)
   const fresh = useMemo(() => tree.freshRows(), [tree, version])
   const drafted = useSyncExternalStore(drafts.watch, drafts.read)
+  useSyncExternalStore(doing.acts.told.subscribe, doing.acts.told.count)
   const scroller = useRef<HTMLDivElement>(null)
   const rowHeight = useRowHeight()
   const [focused, setFocused] = useState<string | null>(null)
@@ -183,12 +237,13 @@ export function FileTreeView({
 
   const press = (row: TreeRow): void => {
     if (row.kind === 'left' || (row.kind === 'entry' && row.entry.kind === 'file'))
-      onOpen(row.root, row.path)
+      onOpen(row.root, row.path, apartOf(row))
     if (row.kind === 'note' && row.note.kind === 'not-read') tree.retry(row.directory)
   }
   const open: HotkeyConfig<TreeRow> = {
     hotkey: 'Enter',
     preventDefault: true,
+    isEnabled: isOnRow,
     handler: (_event, instance) => {
       const item = instance.getFocusedItem()
       if (!item.isFolder()) press(item.getItemData())
@@ -207,7 +262,7 @@ export function FileTreeView({
     setExpandedItems: next => tree.expand(typeof next === 'function' ? next(tree.expanded) : next),
     setFocusedItem: setFocused,
     hotkeys: { customOpen: open },
-    features: [syncDataLoaderFeature, hotkeysCoreFeature],
+    features: [syncDataLoaderFeature, hotkeysCoreFeature, keysOnRows],
   })
   useLayoutEffect(() => instance.rebuildTree(), [instance, version])
 
@@ -240,12 +295,26 @@ export function FileTreeView({
   const start = reveal === null ? remembered : null
   const onScroll = useKeptPlace({ scroller, ids, rowHeight, remembered: start, remember })
   useLayoutEffect(() => {
-    const at = reveal === null ? -1 : ids.indexOf(reveal)
-    if (at === -1) return
-    setFocused(reveal)
-    virtual.scrollToIndex(at, { align: 'center' })
+    if (reveal === null) return
+    const at = reveal.id === null ? 0 : ids.indexOf(reveal.id)
+    if (at === -1) {
+      if (reveal.id !== null) tree.readTowards(reveal.id)
+      return
+    }
+    setFocused(reveal.id)
+    virtual.scrollToIndex(at, { align: reveal.near === true ? 'auto' : 'center' })
+    if (takesFocus(reveal, scroller.current)) instance.updateDomFocus()
     onRevealed()
-  }, [reveal, ids, virtual, onRevealed])
+  }, [reveal, ids, version, tree, virtual, instance, onRevealed])
+
+  useEffect(() => {
+    const view = scroller.current
+    for (const move of ['wheel', 'pointerdown'])
+      view?.addEventListener(move, onRevealed, { passive: true })
+    return () => {
+      for (const move of ['wheel', 'pointerdown']) view?.removeEventListener(move, onRevealed)
+    }
+  }, [onRevealed])
 
   const drawn = virtual.getVirtualItems()
   const wanting = drawn.flatMap(({ index }) => {
@@ -270,12 +339,13 @@ export function FileTreeView({
             <Row
               key={item.getKey()}
               item={item}
-              style={{ height: rowHeight, transform: `translateY(${String(start)}px)` }}
+              style={{ minHeight: rowHeight, transform: `translateY(${String(start)}px)` }}
               selected={isAt(item.getItemData(), selected)}
               busy={isAt(item.getItemData(), opening)}
               drafted={hasDraft(item.getItemData(), drafted)}
               tree={tree}
               fresh={fresh.get(item.getId())}
+              doing={doing}
             />
           )
         })}
@@ -291,6 +361,8 @@ const isComing = (row: TreeRow): boolean =>
 const indentOf = (level: number): string =>
   `calc(var(--omne-space-inline) + ${String(level)} * var(--omne-space-block))`
 
+const apartOf = (row: TreeRow): string | null => (row.kind === 'left' ? row.apart : null)
+
 const hasDraft = (row: TreeRow, drafted: ReadonlyMap<string, unknown>): boolean =>
   row.kind === 'entry' && drafted.has(identityOf({ at: row.root.at, path: row.path }))
 
@@ -298,7 +370,8 @@ const isAt = (row: TreeRow, at: OpenedAt | null): boolean =>
   at !== null &&
   (row.kind === 'entry' || row.kind === 'left') &&
   row.root.key === at.root &&
-  row.path === at.path
+  row.path === at.path &&
+  apartOf(row) === at.apart
 
 function Row({
   item,
@@ -308,6 +381,7 @@ function Row({
   drafted,
   tree,
   fresh,
+  doing,
 }: Readonly<{
   item: ItemInstance<TreeRow>
   style: CSSProperties
@@ -316,12 +390,27 @@ function Row({
   drafted: boolean
   tree: FileTree
   fresh: FreshMark | undefined
+  doing: RowDoing
 }>) {
   const row = item.getItemData()
   const text = textOf(row)
+  const given = item.getProps() as Readonly<{ onClick: (event: MouseEvent) => void }>
+  const acted = actedOf(row, doing)
+  const pointed = usePointAt(thingOf(row))
+  const [menu, setMenu] = useState<MenuPoint | null>(null)
+  const taken = useRef<(() => void) | undefined>(undefined)
+  useEffect(() => () => taken.current?.(), [])
+  const { asked } = doing.acts
+  const field = asked !== null && isAsked(row, asked) ? asked : null
+  const first: AskedAt['first'] =
+    pointed === null
+      ? null
+      : begin => <DropdownMenuItem onSelect={begin(pointed.point)}>指给 agent</DropdownMenuItem>
+  const askedAt = menu === null ? null : { at: menu, first, shut: () => setMenu(null) }
+  const hasMenu = field === null && (acted !== null || pointed !== null)
   return (
     <div
-      {...item.getProps()}
+      {...given}
       {...workspaceFile.props}
       aria-selected={selected}
       data-control={row.kind === 'note' && row.note.kind !== 'not-read' ? undefined : 'row'}
@@ -330,21 +419,65 @@ function Row({
       className="workspace-file"
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
       title={titleOf(row, fresh !== undefined)}
+      onClick={event => (isPressOnRow(event) ? given.onClick(event) : undefined)}
+      onFocus={() => {
+        item.setFocused()
+        if (pointed !== null) taken.current = pointed.pointing.offer(() => [pointed.thing])
+      }}
+      onBlur={() => taken.current?.()}
+      onContextMenu={event => {
+        if (!hasMenu || !isPressOnRow(event)) return
+        event.preventDefault()
+        item.setFocused()
+        setMenu(menuPointOf(event))
+      }}
+      draggable={pointed !== null && field === null}
+      onDragStart={event => {
+        if (pointed === null) return
+        event.dataTransfer.setData(pointed.pointing.drag, JSON.stringify([pointed.thing]))
+        event.dataTransfer.setData('text/plain', pointed.thing.shown)
+        event.dataTransfer.effectAllowed = 'copy'
+      }}
     >
       <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
       {isComing(row) ? (
         <LoadingState label="正在读…" />
+      ) : field !== null ? (
+        <NameField
+          asked={field}
+          isFile={row.kind === 'entry' && row.entry.kind === 'file'}
+          doing={doing}
+        />
       ) : (
         <span className="workspace-file-name">{text}</span>
       )}
-      <Aside row={row} busy={busy} drafted={drafted} />
+      <Aside row={row} busy={busy || field?.isBusy === true} drafted={drafted} />
       {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
+      {pointed === null || field !== null ? null : (
+        <PointAt {...pointed} tabIndex={item.isFocused() ? 0 : -1} />
+      )}
+      {askedAt === null || acted !== null ? null : (
+        <MenuAt at={askedAt.at} name={text} onShut={askedAt.shut}>
+          {next => askedAt.first?.(next)}
+        </MenuAt>
+      )}
+      {acted === null || field !== null ? null : (
+        <RowActs
+          acted={acted}
+          tabIndex={item.isFocused() ? 0 : -1}
+          doing={doing}
+          askedAt={askedAt}
+        />
+      )}
     </div>
   )
 }
 
 function titleOf(row: TreeRow, fresh: boolean): string | undefined {
-  if (row.kind === 'left') return `${row.path}：文件不在了，这台设备上还有它没存的改动`
+  if (row.kind === 'left')
+    return row.isTaken
+      ? `${row.path}：原来的文件不在了，现在这里是另一个；这是给原来那份打的字，没有存`
+      : `${row.path}：文件不在了，这台设备上还有它没存的改动`
   const changed = isFolder(row) ? '里面有刚改过的' : '刚改过'
   if (row.kind !== 'entry') return fresh ? `${textOf(row)}：${changed}` : undefined
   const { entry, path } = row

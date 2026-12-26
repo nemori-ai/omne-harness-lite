@@ -73,8 +73,7 @@
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
-      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1442,
-      "packages/session/session-adapters/src/cordis/context-holder.ts": 1142,
+      "packages/session/session-adapters/src/cordis/agent-journal.ts": 1386,
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
       "packages/session/session-adapters/src/testing/journal.ts": 1990,
@@ -101,7 +100,7 @@
       },
       "apps/harness-server/src/rows/session-provider/faces.ts": {
         "count": 1,
-        "longest": 248
+        "longest": 245
       },
       "apps/harness-server/src/rows/tool-hitl/bridge.ts": {
         "count": 1,
@@ -425,15 +424,11 @@
       },
       "packages/session/session-adapters/src/cordis/agent-journal-provider.ts": {
         "count": 1,
-        "longest": 162
+        "longest": 161
       },
       "packages/session/session-adapters/src/cordis/agent-journal.ts": {
         "count": 1,
-        "longest": 907
-      },
-      "packages/session/session-adapters/src/cordis/context-holder.ts": {
-        "count": 1,
-        "longest": 257
+        "longest": 901
       },
       "packages/session/session-adapters/src/cordis/message-handoff.ts": {
         "count": 1,
@@ -497,7 +492,7 @@
       },
       "packages/session/session/src/command.ts": {
         "count": 1,
-        "longest": 239
+        "longest": 237
       },
       "packages/session/session/src/control.ts": {
         "count": 1,
@@ -549,7 +544,7 @@
       },
       "packages/tool/tool-host-local/src/author-generations.ts": {
         "count": 1,
-        "longest": 221
+        "longest": 220
       },
       "packages/tool/tool-host-local/src/bindings.ts": {
         "count": 1,
@@ -601,7 +596,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-publication.ts": {
         "count": 1,
-        "longest": 337
+        "longest": 336
       },
       "packages/tool/tool-host-local/src/scheduled-environment.ts": {
         "count": 1,

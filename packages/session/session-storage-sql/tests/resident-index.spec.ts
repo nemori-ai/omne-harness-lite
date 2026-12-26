@@ -15,6 +15,7 @@ import {
   operationId,
   sessionId,
 } from '@omne-harness/session-contract/testing'
+import { decodeCompact } from '../src/compact-codec.ts'
 import { app, TENANT_A, textOf, type App } from './fixtures/app.ts'
 import { kindOf } from './fixtures/entries.ts'
 import { migratedPort } from './fixtures/sqlite-storage.ts'
@@ -109,7 +110,7 @@ async function referencedShapes(a: App) {
 const storedShapes = (a: App): unknown[] =>
   a.provider
     .select('dom_0', 'SELECT shape FROM sl_resident_shape ORDER BY shape')
-    .rows.map(row => JSON.parse(String(row[0])))
+    .rows.map(row => decodeCompact(JSON.parse(String(row[0])) as never))
 
 const indexWrites = (a: App, from = 0): string[] =>
   a.provider.participantWrites
@@ -259,7 +260,7 @@ describe('the resident index between two snapshots', () => {
   }
   const indexRows = (written: readonly string[]) =>
     written.filter(table => table === 'sl_resident_idx')
-  const shapeText = (value: string) => JSON.stringify({ kind: 'string', value })
+  const shapeText = (value: string) => JSON.stringify({ $tree: value })
 
   it('a replaced key moves the row of its capability and leaves the other rows alone', () => {
     const s = scene()

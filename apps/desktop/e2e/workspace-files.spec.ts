@@ -52,7 +52,7 @@ const SETTINGS = LINES.slice(0, 90).join('\n')
 const settings = (added: string): string => `# 配置\n\n${added}\`\`\`ts\n${SETTINGS}\n\`\`\`\n`
 const returns = (added: string): string => `# 退货流程\n\n${added}${STEPS.join('\n')}`
 
-/** What the agent does when a person says one of these: calls Files once, then says it is done. */
+/** What the agent does when a person says one of these: calls Files once, after it read what it replaces, then says it is done. */
 const DOES: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   过期的优惠券不要算: {
     command: 'write',
@@ -106,7 +106,13 @@ function scripted(asked: Asked) {
   const { model } = asked
   const at = asked.said.findLastIndex(said => said.from === 'person')
   const does = Object.entries(DOES).find(([words]) => asked.said[at]?.text.includes(words))
-  const done = asked.said.slice(at + 1).some(said => said.from === 'tool')
+  const { command, params } = (does?.[1] ?? {}) as { command?: string; params?: { path: string } }
+  const calls =
+    command === 'write'
+      ? [{ command: 'read', intent: '先读一遍', params: { path: params?.path } }, does?.[1]]
+      : [does?.[1]]
+  const step = asked.said.slice(at + 1).filter(said => said.from === 'tool').length
+  const done = step >= calls.length
   if (does === undefined || done)
     return streamed([
       { model, choices: [{ delta: { content: done ? '好了。' : REPLY } }] },
@@ -114,9 +120,9 @@ function scripted(asked: Asked) {
     ])
   const call = {
     index: 0,
-    id: `call_files_${String(at)}`,
+    id: `call_files_${String(at)}_${String(step)}`,
     type: 'function',
-    function: { name: 'Files', arguments: JSON.stringify(does[1]) },
+    function: { name: 'Files', arguments: JSON.stringify(calls[step]) },
   }
   return streamed([
     { model, choices: [{ delta: { tool_calls: [call] } }] },
@@ -273,7 +279,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
   })
   expect(registered.outcome).toBe('succeeded')
   await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('combobox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
   await say(page, '你好')
   await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
     timeout: 60_000,

@@ -5,7 +5,15 @@ import type {
   ParticipantDescriptor,
   ReadHandlerDescriptor,
 } from '@omne-harness/sql-contract'
-import { HANDLER, MIGRATION, PARTICIPANT, PROTOCOL, REPRESENTATIONS, TABLES } from './schema.ts'
+import {
+  HANDLER,
+  MEDIA_TYPES,
+  MIGRATION,
+  PARTICIPANT,
+  PROTOCOL,
+  REPRESENTATIONS,
+  TABLES,
+} from './schema.ts'
 
 export type MediaSqlMaterials = Readonly<{
   participants: readonly ParticipantDescriptor[]
@@ -25,6 +33,7 @@ export function mediaSqlMaterials(): MediaSqlMaterials {
   const participant = file('participant')
   const migration = file('migration')
   const representations = file('migration-representations')
+  const mediaTypes = file('migration-media-types')
   const reader = file('read')
   return {
     participants: [
@@ -49,6 +58,12 @@ export function mediaSqlMaterials(): MediaSqlMaterials {
         checksum: representations.digest,
         requires: [MIGRATION],
       },
+      {
+        ...MEDIA_TYPES,
+        moduleUrl: mediaTypes.moduleUrl,
+        checksum: mediaTypes.digest,
+        requires: [MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -58,7 +73,7 @@ export function mediaSqlMaterials(): MediaSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: TABLES,
-        requiresMigrations: [MIGRATION, REPRESENTATIONS],
+        requiresMigrations: [MIGRATION, REPRESENTATIONS, MEDIA_TYPES],
         maxRowsRead: 20_000,
         maxOutputBytes: 8 * 1024 * 1024,
       },

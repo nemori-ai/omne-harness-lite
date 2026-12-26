@@ -49,9 +49,10 @@ const GATES: readonly ToolGate[] = [
   { id: 'clear-data', title: '清数据', default: 'ask' },
 ]
 /** Export changes no asset but writes into the workspace: it has a gate of its own. */
-type WritingGate = 'change' | 'export' | 'configure' | 'clear-data'
+type WritingGate = 'change' | 'run-code' | 'export' | 'configure' | 'clear-data'
 const GATE_OF: Readonly<Partial<Record<ExtensionsCommandName, WritingGate>>> = {
   publish: 'change',
+  install: 'run-code',
   enable: 'change',
   disable: 'change',
   remove: 'change',
@@ -79,11 +80,13 @@ const encoder = new TextEncoder()
 const utf8 = (text: string) => encoder.encode(text)
 
 const description =
-  "Manage what extends this system for the acting tenant, in every category the system has now: publish one from a directory or a body, ask what it would change, see whether it is in effect, enable, disable, remove. Write the files in a directory first, then publish here; the app's own files are not edited."
+  "Manage what extends this system for the acting tenant, in every category the system has now: publish one from a directory or a body, ask what it would change, see whether it is in effect, enable, disable, remove. Some extensions came with this deployment, ready to install: when a kind of file cannot be drawn here, or something is missing, look there first, with list, available true and the file ending as key. Write the files in a directory first, then publish here; the app's own files are not edited."
 
 const guide = [
-  'Give every publish, enable, disable and remove an id of your own. The same id with the same input is one change, however often you send it; result says what became of it.',
+  'Give every publish, install, enable, disable and remove an id of your own. The same id with the same input is one change, however often you send it; result says what became of it.',
   'Categories come and go while the system runs. They are not listed in this text; categories reads what exists now.',
+  'Before you write one, or say that there is none, ask list with available true and a key, such as .drawio, for what came with this deployment. install takes one of those by its name.',
+  'After an install, publish or enable, ask show before you say it is done: each place in effect, and nothing that went wrong. While a client has not told yet, it is not known; ask again in a moment.',
   'Read impact before you publish: a new holding is enabled when it is made, so publishing takes effect at once.',
   'Give publish and enable brings, what this one brings: source for an outside event or service source, code for code that runs, data for neither. Without brings it counts as source, and the user is asked first, unless the user chose otherwise. A brings below what it brings is refused.',
   'To change an extension that is already held: export it to a directory, edit the files there, ask impact with that directory, then publish from it. The held version is the source; the directory is your working copy.',

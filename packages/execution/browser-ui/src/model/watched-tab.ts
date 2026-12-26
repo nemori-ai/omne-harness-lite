@@ -1,29 +1,27 @@
 import type { BrowserAnswer, BrowserInput, BrowserSight } from '@omne-harness/browser-protocol'
 import type { TenantId } from '@omne-harness/public-contract'
+import {
+  Follow,
+  LiveHand,
+  LivePictures,
+  operates,
+  type Draw,
+  type LiveRoom,
+  type Schedule,
+} from '@omne-harness/ui-kit'
 import { sent } from './answers.ts'
-import { Hand } from './hand.ts'
-import { Pictures, type Draw } from './pictures.ts'
-import { NOTHING_SEEN, operates, seen, type Link, type TabSightState } from './tab-sight.ts'
-import { timeout, type BrowserClient, type Schedule } from './watch.ts'
+import type { BrowserClient } from './client.ts'
+import { NOTHING_SEEN, seen, type TabSightState } from './tab-sight.ts'
 
-/** The room the page is shown in, in pixels of the page, and how many of the screen it is wide. */
-export type Room = Readonly<{ width: number; height: number; pixels: number }>
 export type Screen = Readonly<{
   draw: Draw
   copied: (text: string) => void
 }>
 
-const RETRY_MS = 1_000
 const PART_BYTES = 256 * 1_024
 const LOST: TabSightState['notice'] = {
   kind: 'unknown',
   text: '刚才的操作不知道到没到，请看画面再接着做。',
-}
-
-const linkAfter = (end: Readonly<{ kind: string; outcome?: string }>): Link => {
-  if (end.kind === 'ended') return 'closed'
-  if (end.kind !== 'refused') return 'away'
-  return end.outcome === 'basis-unavailable' ? 'away' : 'refused'
 }
 
 /** One tab a person looks at: what is known of it, its pictures as they come, and what they do to it. */
@@ -31,16 +29,14 @@ export const goesOn = ({ act }: BrowserInput): boolean => act !== 'move' && act 
 
 export class WatchedTab {
   #state: TabSightState = NOTHING_SEEN
-  #watching: AbortController | undefined
-  #retry: (() => void) | undefined
-  #room: Room | undefined
+  #room: LiveRoom | undefined
   readonly #listeners = new Set<() => void>()
   readonly #client: BrowserClient
   readonly #place: Readonly<{ tenant: TenantId; tab: string }>
   readonly #screen: Screen
-  readonly #schedule: Schedule
-  readonly #pictures: Pictures
-  readonly #hand: Hand
+  readonly #pictures: LivePictures
+  readonly #sights: Follow<LiveRoom, BrowserSight>
+  readonly #hand: LiveHand<BrowserInput>
 
   constructor(
     deps: Readonly<{
@@ -55,10 +51,19 @@ export class WatchedTab {
     this.#client = client
     this.#place = { tenant, tab }
     this.#screen = screen
-    this.#schedule = deps.schedule ?? timeout
-    this.#pictures = new Pictures(screen.draw, () => this.#watch())
+    this.#pictures = new LivePictures(screen.draw, () => this.#sights.again())
+    this.#sights = new Follow<LiveRoom, BrowserSight>(
+      {
+        open: (room, signal) =>
+          client.observe['observe-tab']({ ...this.#place, ...room }, { signal }),
+        hear: sight => this.#see(sight),
+        link: link => this.#set({ ...this.#state, link, asked: null }),
+        fresh: () => this.#pictures.close(),
+      },
+      deps.schedule,
+    )
     const by = crypto.randomUUID()
-    this.#hand = new Hand(
+    this.#hand = new LiveHand(
       async (number, inputs) => {
         const answer = await sent(() =>
           client['use-tab']({ ...this.#place, by, number, inputs: [...inputs] }),
@@ -78,17 +83,17 @@ export class WatchedTab {
   }
 
   /** Watches from now on in this room; a new room is another watch, and what was drawn stays until its first picture. */
-  look(room: Room): void {
+  look(room: LiveRoom): void {
     const { width, height, pixels } = this.#room ?? {}
     if (width === room.width && height === room.height && pixels === room.pixels) return
     this.#room = room
-    this.#watch()
+    this.#sights.look(room)
   }
 
   /** Nobody looks: no picture is taken for them. */
   leave(): void {
     this.#room = undefined
-    this.#stop()
+    this.#sights.leave()
   }
 
   do(input: BrowserInput): void {
@@ -142,49 +147,14 @@ export class WatchedTab {
     for (const listener of this.#listeners) listener()
   }
 
-  #stop(): void {
-    this.#retry?.()
-    this.#retry = undefined
-    this.#watching?.abort()
-    this.#watching = undefined
-    this.#pictures.close()
-  }
-
   #see(sight: BrowserSight): void {
     if (sight.kind === 'picture') this.#pictures.take(sight)
     else if (sight.kind === 'copied') this.#screen.copied(sight.text)
     else {
-      if (sight.kind === 'held' && !operates(sight.hold)) this.#hand.drop()
       this.#set(seen(this.#state, sight))
+      if (sight.kind === 'held' && !operates(this.#state.hold)) this.#hand.drop()
       return
     }
     if (this.#state.link !== 'live') this.#set({ ...this.#state, link: 'live' })
-  }
-
-  #watch(): void {
-    this.#stop()
-    const room = this.#room
-    if (room === undefined) return
-    const watching = new AbortController()
-    this.#watching = watching
-    void this.#follow(room, watching.signal).then(link => {
-      if (watching !== this.#watching) return
-      this.#set({ ...this.#state, link, asked: null })
-      if (link === 'away') this.#retry = this.#schedule(RETRY_MS, () => this.#watch())
-    })
-  }
-
-  async #follow(room: Room, signal: AbortSignal): Promise<Link> {
-    try {
-      const sights = this.#client.observe['observe-tab']({ ...this.#place, ...room }, { signal })
-      for (;;) {
-        const next = await sights.next()
-        if (signal.aborted) return 'away'
-        if (next.done === true) return linkAfter(next.value)
-        this.#see(next.value)
-      }
-    } catch {
-      return 'away'
-    }
   }
 }

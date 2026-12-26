@@ -1,10 +1,5 @@
-import {
-  committedMessages,
-  type InputStatus,
-  type Open,
-  type SayTo,
-  type State,
-} from './session-machine.ts'
+import { committedMessages } from './session-sends.ts'
+import { type InputStatus, type Open, type SayTo, type State } from './session-machine.ts'
 
 /** Whom a caller says words to; the driver gives a new session the id its creation is known by. */
 export type SayTarget = Readonly<{ kind: 'new' }> | Readonly<{ kind: 'session'; session: string }>
@@ -44,7 +39,6 @@ const SENT_OR_NOT: Readonly<Record<InputStatus, Fate>> = {
   accepted: (open, _, said) => sent(open, said),
   unknown: () => UNKNOWN,
   refused: (_, input) => failed(input.notice?.text ?? NOT_SENT),
-  'not-committed': (_, input) => failed(input.notice?.text ?? NOT_SENT),
 }
 
 function fateIn(open: Open, said: Said): SayAnswer | null {

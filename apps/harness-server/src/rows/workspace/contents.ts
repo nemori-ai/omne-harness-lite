@@ -216,11 +216,13 @@ const WHY = {
   platform: 'platform',
 } as const
 
-const isWritable = (path: string) =>
-  access(path, constants.W_OK).then(
+const allows = (mode: number) => (path: string) =>
+  access(path, mode).then(
     () => true,
     () => false,
   )
+const isWritable = allows(constants.W_OK)
+const isReadable = allows(constants.R_OK)
 
 /** A change puts another file in the place of the first, so the directory has to let it too. */
 async function savingAt(
@@ -255,7 +257,9 @@ async function lookAt(ways: HostWays, at: ContentsAt, met: Met): Promise<Attempt
   ])
   if (saving.kind !== 'read') return saving
   const isIgnored = at.path !== ROOT_PATH && ignoredPaths(rules)(at.path, met.stat.isDirectory())
-  return { kind: 'read', value: { ...thingAt(met.stat), ignored: isIgnored, saving: saving.value } }
+  const version = met.stat.isFile() ? ways.known.of(met.stat) : undefined
+  const thing = { ...thingAt(met.stat), ignored: isIgnored, saving: saving.value }
+  return { kind: 'read', value: { ...thing, ...(version !== undefined && { version }) } }
 }
 
 export function createHostContents(
@@ -266,13 +270,18 @@ export function createHostContents(
     list: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? listDirectory(ways, at, met, asked)),
     look: at => steady(at, met => lookAt(ways, at, met)),
-    read: (at, range) =>
+    stat: at =>
+      steady(at, async ({ path, stat }) => {
+        const isBarred = stat.isFile() && (stat.nlink > 1n || !(await isReadable(path)))
+        return { kind: 'read', value: { ...thingAt(stat), ...(isBarred && { isBarred }) } }
+      }),
+    read: (at, range, signal) =>
       steady(
         at,
         async met =>
           fileRefusal(met) ??
           (await refusalWhenStillShared(ways, at, met)) ??
-          readFile(ways, at, met, range),
+          readFile(ways, at, met, range, signal),
       ),
     find: (at, asked) =>
       steady(at, async met => directoryRefusal(met) ?? searchBelow(ways, at, met, asked)),

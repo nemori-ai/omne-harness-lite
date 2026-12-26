@@ -3,7 +3,7 @@ import type { SourceAccess, SourceFacts } from '@omne-harness/file-view-contract
 import type { Answered, FileAt, FileReads, ReadPart } from './file-reads.ts'
 import { notSaved } from './words.ts'
 
-const GONE = '这个文件不在了，看到的是它最后的样子。'
+export const GONE = '这个文件不在了，看到的是它最后的样子。'
 
 /** The beginning of a file as it was just read, and why it cannot be saved: null when it can. */
 export type FirstLook = Readonly<{ part: ReadPart; shut: string | null }>
@@ -45,6 +45,7 @@ export class FileStanding {
   shut: string | null
   behind: string | null = null
   lost: Lost | null
+  remark: string | null = null
   readonly #told: Told
   readonly #mediaType: string | undefined
 
@@ -67,7 +68,10 @@ export class FileStanding {
   settle(): boolean {
     const [was, now] = [this.facts, this.#now()]
     const isSame =
-      now.version === was.version && now.doubt === was.doubt && whyShut(now) === whyShut(was)
+      now.version === was.version &&
+      now.doubt === was.doubt &&
+      now.remark === was.remark &&
+      whyShut(now) === whyShut(was)
     if (!isSame) this.facts = now
     return !isSame
   }
@@ -84,6 +88,7 @@ export class FileStanding {
       scriptsOpen: 'reading',
       access: this.shut === null ? writable : { kind: 'read-only', reason: this.shut },
       ...(doubt !== null && { doubt }),
+      ...(this.remark !== null && { remark: this.remark }),
     }
   }
 }

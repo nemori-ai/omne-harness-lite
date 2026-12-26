@@ -35,6 +35,13 @@ const BODIES = {
   'list-reports': { tenant: ALICE.tenant },
   'describe-data': { tenant: ALICE.tenant, name: 'notes' },
   'clear-data': { tenant: ALICE.tenant, name: 'notes' },
+  'list-stock': { tenant: ALICE.tenant, point: 'file-view.views', key: '.excalidraw' },
+  'install-stock': {
+    tenant: ALICE.tenant,
+    operation: 'op-1',
+    name: 'excalidraw-view',
+    version: 'sha256:carried',
+  },
 } as const
 const { plugins: PLUGINS, points: POINTS, parts: PARTS } = BODIES['report-loaded']
 const TREE = { points: POINTS, parts: PARTS }
@@ -72,7 +79,8 @@ describe('every operation of plugin/v1', () => {
       world.reads,
       world.reports.reportsOf(ALICE.tenantText),
       world.dataAsked,
-    ]).toEqual([[], [], [], []])
+      world.stockAsked,
+    ]).toEqual([[], [], [], [], []])
   })
 
   it.each(NAMES)(
@@ -93,6 +101,107 @@ describe('every operation of plugin/v1', () => {
       'tenant is not a minted TenantId',
     )
     expect(world.lists).toEqual([])
+  })
+})
+
+describe('what the deployment carries', () => {
+  const VIEW = {
+    name: 'excalidraw-view',
+    summary: '看 Excalidraw 的图',
+    version: 'sha256:carried',
+    standing: 'absent' as const,
+    places: [{ side: 'client' as const, point: 'file-view.views', key: '.excalidraw', code: true }],
+    needs: [],
+    hosts: [],
+  }
+
+  it('list-stock gives those of the point and key that were asked, as they are', async () => {
+    const world = serving()
+    world.answerStock({ kind: 'read', plugins: [VIEW] })
+    expect(await call(world, 'list-stock')).toEqual({
+      outcome: 'succeeded',
+      body: { plugins: [VIEW] },
+    })
+    expect(world.stockAsked).toEqual([
+      [
+        'find',
+        { principal, tenant: ALICE.tenantText },
+        { point: 'file-view.views', key: '.excalidraw' },
+      ],
+    ])
+  })
+
+  it('list-stock that cannot be read is no empty list', async () => {
+    const world = serving()
+    for (const answer of [
+      { kind: 'unavailable' } as const,
+      () => {
+        throw new Error('the registry went away')
+      },
+    ]) {
+      world.answerStock(answer)
+      expect(await call(world, 'list-stock')).toEqual({ outcome: 'basis-unavailable' })
+    }
+  })
+
+  it('install-stock hands on the operation, the version the person saw, and not to replace unless it is said', async () => {
+    const world = serving()
+    world.answerInstall({ kind: 'installed', version: 'v', recalled: false, now: 'enabled' })
+    expect(await call(world, 'install-stock')).toEqual({
+      outcome: 'succeeded',
+      body: { version: 'v', changed: true, now: 'enabled' },
+    })
+    expect(world.stockAsked).toEqual([
+      [
+        'install',
+        { principal, tenant: ALICE.tenantText },
+        {
+          operationId: 'op-1',
+          name: 'excalidraw-view',
+          version: 'sha256:carried',
+          replace: false,
+        },
+      ],
+    ])
+  })
+
+  const conflict = (reason: string, held: string | null, stocked: string | null) => ({
+    outcome: 'conflict',
+    body: { reason, held, stocked },
+  })
+  it.each([
+    [
+      { kind: 'installed', version: 'v', recalled: true, now: 'removed' },
+      { outcome: 'succeeded', body: { version: 'v', changed: false, now: 'removed' } },
+    ],
+    [
+      { kind: 'unchanged', version: 'v', now: 'disabled' },
+      { outcome: 'succeeded', body: { version: 'v', changed: false, now: 'disabled' } },
+    ],
+    [{ kind: 'differs', held: 'mine', stocked: 'v' }, conflict('held-other', 'mine', 'v')],
+    [{ kind: 'other-version', stocked: 'v2' }, conflict('stock-other', null, 'v2')],
+    [{ kind: 'operation-conflict' }, conflict('operation', null, null)],
+    [{ kind: 'conflict' }, conflict('changed', null, null)],
+    [{ kind: 'not-stocked' }, { outcome: 'not-found', body: {} }],
+    [
+      { kind: 'invalid', reason: 'odd' },
+      { outcome: 'not-committed', body: { reason: 'refused', detail: 'odd' } },
+    ],
+    [{ kind: 'denied' }, { outcome: 'denied' }],
+    [{ kind: 'unknown' }, { outcome: 'unknown' }],
+    [{ kind: 'unavailable' }, { outcome: 'basis-unavailable' }],
+  ] as const)('install-stock tells %o as %o', async (answer, due) => {
+    const world = serving()
+    world.answerInstall(answer)
+    expect(await call(world, 'install-stock')).toEqual(due)
+  })
+
+  it('an install that breaks midway is not known, and is not told as refused', async () => {
+    const world = serving()
+    world.answerInstall(() => {
+      throw new Error('the reply was lost')
+    })
+    expect(await call(world, 'install-stock')).toEqual({ outcome: 'unknown' })
   })
 })
 

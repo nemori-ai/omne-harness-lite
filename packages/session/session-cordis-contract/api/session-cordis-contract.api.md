@@ -18,6 +18,7 @@
 - `AgentInstanceRef` · 包 `@omne-harness/session-contract`
 - `ArchiveCollapse` · 包 `@omne-harness/session-contract`
 - `ArchivedBy` · 包 `@omne-harness/session-contract`
+- `AtHand` · 包 `@omne-harness/session-contract`
 - `AttachedWorkspace` · 包 `@omne-harness/session-contract`
 - `AttemptId` · 包 `@omne-harness/session-contract`
 - `Attendance` · 包 `@omne-harness/session-contract`
@@ -48,6 +49,8 @@
 - `CarriedChild` · 包 `@omne-harness/session-contract`
 - `CarriedState` · 包 `@omne-harness/session-contract`
 - `CarriedTodo` · 包 `@omne-harness/session-contract`
+- `ChangedBy` · 包 `@omne-harness/session-contract`
+- `CheckMention` · 包 `@omne-harness/session-contract`
 - `ChildRecord` · 包 `@omne-harness/session-contract`
 - `ClockSample` · 包 `@omne-harness/session-contract`
 - `ClosingDisposition` · 包 `@omne-harness/session-contract`
@@ -113,6 +116,10 @@
 - `FreezeVerdict` · 包 `@omne-harness/session-contract`
 - `GuardCommand` · 包 `@omne-harness/session-contract`
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
+- `HeardChange` · 包 `@omne-harness/session-contract`
+- `HeardFile` · 包 `@omne-harness/session-contract`
+- `HeardPlace` · 包 `@omne-harness/session-contract`
+- `HeldMention` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`
 - `HistoryEntry` · 包 `@omne-harness/session-contract`
 - `HistoryPage` · 包 `@omne-harness/session-contract`
@@ -170,6 +177,18 @@
 - `LoopSelectionBlock` · 包 `@omne-harness/session-contract`
 - `MAX_INPUT_SAID_BYTES` · 包 `@omne-harness/session-contract`
 - `MAX_SESSION_DEPTH` · 包 `@omne-harness/session-contract`
+- `MENTION_LIMITS` · 包 `@omne-harness/session-contract`
+- `Mention` · 包 `@omne-harness/session-contract`
+- `MentionCheck` · 包 `@omne-harness/session-contract`
+- `MentionChecks` · 包 `@omne-harness/session-contract`
+- `MentionName` · 包 `@omne-harness/session-contract`
+- `MentionPlace` · 包 `@omne-harness/session-contract`
+- `MentionRefusal` · 包 `@omne-harness/session-contract`
+- `MentionSearch` · 包 `@omne-harness/session-contract`
+- `MentionSpan` · 包 `@omne-harness/session-contract`
+- `MentionText` · 包 `@omne-harness/session-contract`
+- `MentionThing` · 包 `@omne-harness/session-contract`
+- `MentionsAsked` · 包 `@omne-harness/session-contract`
 - `ModelViewBasis` · 包 `@omne-harness/session-contract`
 - `ModelViewRead` · 包 `@omne-harness/session-contract`
 - `ModelViewRow` · 包 `@omne-harness/session-contract`
@@ -178,6 +197,7 @@
 - `MutationName` · 包 `@omne-harness/session-contract`
 - `NotedStart` · 包 `@omne-harness/session-contract`
 - `NothingSelected` · 包 `@omne-harness/session-contract`
+- `OTHERS_CHANGED_EVIDENCE_OWNER` · 包 `@omne-harness/session-contract`
 - `OnceAuthorization` · 包 `@omne-harness/session-contract`
 - `OpenWork` · 包 `@omne-harness/session-contract`
 - `OpenedIn` · 包 `@omne-harness/session-contract`
@@ -186,6 +206,7 @@
 - `OperationRecord` · 包 `@omne-harness/session-contract`
 - `OperationRequest` · 包 `@omne-harness/session-contract`
 - `OperationResolution` · 包 `@omne-harness/session-contract`
+- `OthersChanges` · 包 `@omne-harness/session-contract`
 - `PENDING_PAGE_LIMIT` · 包 `@omne-harness/session-contract`
 - `PENDING_PREVIEW_CHARS` · 包 `@omne-harness/session-contract`
 - `Participation` · 包 `@omne-harness/session-contract`
@@ -193,6 +214,7 @@
 - `PendingInput` · 包 `@omne-harness/session-contract`
 - `PendingPage` · 包 `@omne-harness/session-contract`
 - `PendingReason` · 包 `@omne-harness/session-contract`
+- `PointedAt` · 包 `@omne-harness/session-contract`
 - `ProducedResult` · 包 `@omne-harness/session-contract`
 - `ProducerFact` · 包 `@omne-harness/session-contract`
 - `ProducerRef` · 包 `@omne-harness/session-contract`
@@ -373,7 +395,9 @@
 - `SessionWorkPrincipals` · 包 `@omne-harness/session-contract`
 - `SettledCallLookup` · 包 `@omne-harness/session-contract`
 - `SettledExecution` · 包 `@omne-harness/session-contract`
+- `SettledMentions` · 包 `@omne-harness/session-contract`
 - `SourceAdmission` · 包 `@omne-harness/session-contract`
+- `SourceAnswer` · 包 `@omne-harness/session-contract`
 - `SourceReach` · 包 `@omne-harness/session-contract`
 - `SourceReachQuestion` · 包 `@omne-harness/session-contract`
 - `SourceRefusal` · 包 `@omne-harness/session-contract`
@@ -388,15 +412,18 @@
 - `TAKE_BACK_KINDS` · 包 `@omne-harness/session-contract`
 - `TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
 - `TakeBackFacts` · 包 `@omne-harness/session-contract`
+- `ThingsFound` · 包 `@omne-harness/session-contract`
 - `TodoItem` · 包 `@omne-harness/session-contract`
 - `TodoItemId` · 包 `@omne-harness/session-contract`
 - `TodoMutationReceipt` · 包 `@omne-harness/session-contract`
 - `TodoPage` · 包 `@omne-harness/session-contract`
 - `TodoPageCursor` · 包 `@omne-harness/session-contract`
 - `TodosLeft` · 包 `@omne-harness/session-contract`
+- `ToldMark` · 包 `@omne-harness/session-contract`
 - `TouchedFile` · 包 `@omne-harness/session-contract`
 - `UNKNOWN_MODEL_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `UnarchivedLifecycle` · 包 `@omne-harness/session-contract`
+- `UnattachedThing` · 包 `@omne-harness/session-contract`
 - `UndeliveredInput` · 包 `@omne-harness/session-contract`
 - `Utterance` · 包 `@omne-harness/session-contract`
 - `UtteranceResolver` · 包 `@omne-harness/session-contract`
@@ -420,6 +447,7 @@
 - `WorkVoice` · 包 `@omne-harness/session-contract`
 - `WorkspaceAttachment` · 包 `@omne-harness/session-contract`
 - `WorkspaceChanger` · 包 `@omne-harness/session-contract`
+- `WorkspaceNamed` · 包 `@omne-harness/session-contract`
 - `admitDerived` · 包 `@omne-harness/session-contract`
 - `admitDerivedOf` · 包 `@omne-harness/session-contract`
 - `admitSource` · 包 `@omne-harness/session-contract`
@@ -449,6 +477,7 @@
 - `checkedResolver` · 包 `@omne-harness/session-contract`
 - `childRecorded` · 包 `@omne-harness/session-contract`
 - `closingOf` · 包 `@omne-harness/session-contract`
+- `commandControlOf` · 包 `@omne-harness/session-contract`
 - `commandDigest` · 包 `@omne-harness/session-contract`
 - `commandInput` · 包 `@omne-harness/session-contract`
 - `commitWithinBudget` · 包 `@omne-harness/session-contract`
@@ -491,6 +520,7 @@
 - `forkRowOf` · 包 `@omne-harness/session-contract`
 - `forwardOperation` · 包 `@omne-harness/session-contract`
 - `handedGraphProblem` · 包 `@omne-harness/session-contract`
+- `heardPlaceOf` · 包 `@omne-harness/session-contract`
 - `heldBack` · 包 `@omne-harness/session-contract`
 - `incompleteAuthorization` · 包 `@omne-harness/session-contract`
 - `ingressFacts` · 包 `@omne-harness/session-contract`
@@ -519,6 +549,7 @@
 - `judgeStanding` · 包 `@omne-harness/session-contract`
 - `judgeWaiting` · 包 `@omne-harness/session-contract`
 - `keepsTheWords` · 包 `@omne-harness/session-contract`
+- `lastKnownOf` · 包 `@omne-harness/session-contract`
 - `lendCalls` · 包 `@omne-harness/session-contract`
 - `lineOf` · 包 `@omne-harness/session-contract`
 - `listedWorkspaces` · 包 `@omne-harness/session-contract`
@@ -528,11 +559,13 @@
 - `loopSelectionText` · 包 `@omne-harness/session-contract`
 - `loopSelections` · 包 `@omne-harness/session-contract`
 - `mayHandOff` · 包 `@omne-harness/session-contract`
+- `mentionProblem` · 包 `@omne-harness/session-contract`
 - `mutationAccessRequest` · 包 `@omne-harness/session-contract`
 - `onceAuthorizationOf` · 包 `@omne-harness/session-contract`
 - `openWork` · 包 `@omne-harness/session-contract`
 - `originalContent` · 包 `@omne-harness/session-contract`
 - `originalModelRows` · 包 `@omne-harness/session-contract`
+- `othersChangedInput` · 包 `@omne-harness/session-contract`
 - `ownLine` · 包 `@omne-harness/session-contract`
 - `ownPositionAfter` · 包 `@omne-harness/session-contract`
 - `parseForkPoint` · 包 `@omne-harness/session-contract`
@@ -553,6 +586,7 @@
 - `projectModelProvenance` · 包 `@omne-harness/session-contract`
 - `projectSessionEntries` · 包 `@omne-harness/session-contract`
 - `projectSessionLog` · 包 `@omne-harness/session-contract`
+- `quotedName` · 包 `@omne-harness/session-contract`
 - `readAccessRequest` · 包 `@omne-harness/session-contract`
 - `readCallRegistration` · 包 `@omne-harness/session-contract`
 - `readRunBoundary` · 包 `@omne-harness/session-contract`
@@ -582,6 +616,7 @@
 - `sessionInputBytes` · 包 `@omne-harness/session-contract`
 - `sessionIntakeLimits` · 包 `@omne-harness/session-contract`
 - `sessionModesBlock` · 包 `@omne-harness/session-contract`
+- `settleMentions` · 包 `@omne-harness/session-contract`
 - `settledAt` · 包 `@omne-harness/session-contract`
 - `settledInBackground` · 包 `@omne-harness/session-contract`
 - `shortCallId` · 包 `@omne-harness/session-contract`
@@ -592,6 +627,7 @@
 - `summarizeModelProvenance` · 包 `@omne-harness/session-contract`
 - `takeBackFacts` · 包 `@omne-harness/session-contract`
 - `takeBackOf` · 包 `@omne-harness/session-contract`
+- `touchedSince` · 包 `@omne-harness/session-contract`
 - `uninterpretedCalls` · 包 `@omne-harness/session-contract`
 - `waitingCalls` · 包 `@omne-harness/session-contract`
 - `wakingInputs` · 包 `@omne-harness/session-contract`
@@ -608,14 +644,26 @@
 - `AgentDrivePortService` · `cordis.d.ts`
 - `BornSessionBlock` · `context-blocks.d.ts`
 - `DRIVEN_WORK_NEED` · `listed-work.d.ts`
+- `FoundGiven` · `mention-finding.d.ts`
+- `FoundMention` · `mention-sources.d.ts`
 - `ListedWork` · `listed-work.d.ts`
 - `ListedWorkSource` · `listed-work.d.ts`
+- `MENTION_SAYS_MOST` · `mention-sources.d.ts`
+- `MentionAt` · `mention-sources.d.ts`
+- `MentionFinding` · `mention-finding.d.ts`
+- `MentionGiven` · `mention-sources.d.ts`
+- `MentionHost` · `mention-sources.d.ts`
+- `MentionRoot` · `mention-sources.d.ts`
+- `MentionSource` · `mention-sources.d.ts`
+- `MentionSourceName` · `mention-sources.d.ts`
+- `OnceAnOpening` · `opening-reads.d.ts`
 - `SESSION_BEFORE_INTAKE_POINT` · `points.d.ts`
 - `SESSION_BLOCK_BYTES` · `context-blocks.d.ts`
 - `SESSION_CONTEXT_BLOCKS_EXAMPLE` · `context-blocks.d.ts`
 - `SESSION_CONTEXT_BLOCKS_POINT` · `context-blocks.d.ts`
 - `SESSION_CONTEXT_BLOCKS_TRIAL` · `context-blocks.d.ts`
 - `SESSION_INPUT_SOURCES_POINT` · `points.d.ts`
+- `SESSION_MENTION_SOURCES_POINT` · `mention-sources.d.ts`
 - `SESSION_UTTERANCE_RESOLVER_POINT` · `points.d.ts`
 - `ScopeOf` · `point-service.d.ts`
 - `ScopeReleasePortService` · `cordis.d.ts`
@@ -643,6 +691,7 @@
 - `SessionInputSourcesService` · `points.d.ts`
 - `SessionIntercept` · `cordis.d.ts`
 - `SessionInternalPrincipalsService` · `cordis.d.ts`
+- `SessionMentionSourcesService` · `mention-sources.d.ts`
 - `SessionNotifierService` · `cordis.d.ts`
 - `SessionPointsConfiguration` · `points.d.ts`
 - `SessionPrincipalBindingsService` · `cordis.d.ts`
@@ -659,9 +708,12 @@
 - `SessionUtteranceResolverService` · `points.d.ts`
 - `SessionWorkPrincipalsService` · `cordis.d.ts`
 - `StandingSessionBlock` · `context-blocks.d.ts`
+- `ThingGiven` · `mention-finding.d.ts`
 - `WorkLinesService` · `cordis.d.ts`
 - `listedWorkContribution` · `listed-work.d.ts`
 - `listedWorkSchema` · `listed-work.d.ts`
+- `mentionSourceName` · `mention-sources.d.ts`
+- `onceAnOpening` · `opening-reads.d.ts`
 - `sessionAccessCheckKey` · `cordis.d.ts`
 - `sessionAdoptedRequestsKey` · `cordis.d.ts`
 - `sessionAdoptionSourceKey` · `cordis.d.ts`
@@ -686,6 +738,7 @@
 - `sessionInputSourcesKey` · `points.d.ts`
 - `sessionInputSourcesPlugin` · `points.d.ts`
 - `sessionKey` · `cordis.d.ts`
+- `sessionMentionSourcesKey` · `mention-sources.d.ts`
 - `sessionNotifierKey` · `cordis.d.ts`
 - `sessionPrincipalBindingsKey` · `cordis.d.ts`
 - `sessionPrincipalsKey` · `cordis.d.ts`
@@ -873,6 +926,7 @@ import type { SessionCursorSigning } from './cursor-signing.ts';
 import type { SessionReplayFacts, SessionScopeLookup } from './context-facts.ts';
 import type { SessionContextBlocksService } from './context-blocks.ts';
 import type { SessionBeforeIntakeService, SessionInputSourcesService, SessionUtteranceResolverService } from './points.ts';
+import type { SessionMentionSourcesService } from './mention-sources.ts';
 export * from './history-search.ts';
 export type SessionIntercept = Readonly<{
     caller: SessionCallerClass;
@@ -1097,6 +1151,9 @@ export declare abstract class SessionExecutionLogService extends Service impleme
 }
 export declare const sessionExecutionLogKey = "sessionExecutionLog";
 export * from './points.ts';
+export * from './mention-sources.ts';
+export { onceAnOpening, type OnceAnOpening } from './opening-reads.ts';
+export type { FoundGiven, MentionFinding, ThingGiven } from './mention-finding.ts';
 export * from './context-blocks.ts';
 export * from './listed-work.ts';
 export declare abstract class SessionDerivedInputsService extends Service implements SessionDerivedInputs {
@@ -1112,6 +1169,7 @@ declare module '@deepseek-ai/cordis' {
         sessionBeforeIntake: SessionBeforeIntakeService;
         sessionContextBlocks: SessionContextBlocksService;
         sessionUtteranceResolver: SessionUtteranceResolverService;
+        sessionMentionSources: SessionMentionSourcesService;
         sessionDerivedInputs: SessionDerivedInputsService;
         sessionAccessCheck: SessionAccessCheckService<unknown>;
         sessionTransactions: SessionTransactionPortService<unknown>;
@@ -1143,6 +1201,7 @@ declare module '@deepseek-ai/cordis' {
     }
     interface Events {
         'session-cordis-contract/committed'(tenant: TenantId, session: SessionId, revision: SessionRevision, source: DurableEvidence, kinds: readonly string[]): void;
+        'session-cordis-contract/let-go'(tenant: TenantId, session: SessionId): void;
     }
 }
 ```
@@ -1267,6 +1326,142 @@ export type ListedWorkSource = Readonly<{
     read(tenant: TenantId): Promise<SupplyAnswer<ListedWork>>;
 }>;
 export declare function listedWorkContribution(source: ListedWorkSource): StaticContribution;
+```
+
+## 声明文件 `mention-finding.d.ts`
+
+```ts
+import type { AtHand, MentionsAsked, MentionThing, SourceAnswer, ThingsFound, WorkspaceNamed } from '@omne-harness/session-contract';
+export type MentionFinding = Readonly<{
+    opening: string;
+    words: string;
+    within: string | null;
+    after: string | null;
+    recent: readonly Readonly<{
+        identity: string;
+        why: AtHand;
+    }>[];
+    used: readonly WorkspaceNamed[];
+}>;
+export type ThingGiven = Readonly<Pick<MentionThing, 'identity' | 'name'> & Partial<MentionThing>>;
+export type FoundGiven = Readonly<{
+    things: readonly ThingGiven[];
+    unattached?: ThingsFound['unattached'];
+    missing?: ThingsFound['missing'];
+    end?: ThingsFound['end'];
+}>;
+export declare const FINDING_LIMITS: Readonly<{
+    things: 200;
+    patienceMs: 300;
+    mostMs: 3000;
+}>;
+type Shown = Readonly<{
+    title: string;
+    icon: string;
+}>;
+export declare function thingOf(given: unknown, as: Shown): MentionThing | null;
+export declare function foundOf(given: unknown, as: Shown): ThingsFound;
+export declare function askedOf(source: string, asked: MentionsAsked): MentionFinding;
+export type Asking = Omit<SourceAnswer, 'answer'> & Readonly<{
+    ask: ((signal: AbortSignal) => Promise<ThingsFound>) | null;
+}>;
+export declare function inTime<T>(run: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T | undefined>;
+export declare function askAll(asked: readonly Asking[], signal: AbortSignal): Promise<readonly SourceAnswer[]>;
+export {};
+```
+
+## 声明文件 `mention-sources.d.ts`
+
+```ts
+import type { Context } from '@deepseek-ai/cordis';
+import type { TenantId } from '@omne-harness/legal-identity';
+import type { CheckMention, Mention, MentionChecks, MentionPlace, MentionsAsked, MentionSearch, SessionAccess, SessionId } from '@omne-harness/session-contract';
+import { type FoundGiven, type MentionFinding, type ThingGiven } from './mention-finding.ts';
+import { PointService, type ScopeOf } from './point-service.ts';
+export declare const SESSION_MENTION_SOURCES_POINT = "session.mention-sources";
+export declare const MENTION_SAYS_MOST = 16000;
+declare const mentionSourceNameValue: unique symbol;
+export type MentionSourceName = string & {
+    readonly [mentionSourceNameValue]: true;
+};
+export declare function mentionSourceName(text: string): MentionSourceName;
+export type MentionRoot = Readonly<{
+    workspace: string;
+    instance: string;
+    name: string;
+    directory: string;
+    within: string | null;
+    isMain: boolean;
+    isWritable: boolean;
+}>;
+export type MentionGiven<P = unknown> = Readonly<{
+    principal: P;
+    tenant: TenantId;
+    session: SessionId;
+    roots: readonly MentionRoot[];
+    missing: readonly Readonly<{
+        name: string;
+        reason: string;
+    }>[];
+    signal: AbortSignal;
+}>;
+export type FoundMention = Readonly<{
+    kind: 'here';
+    version: string | null;
+    isChanged: boolean;
+    isUnsure?: boolean;
+    lines?: number;
+    noted?: string;
+}> | Readonly<{
+    kind: 'gone';
+    movedTo?: string;
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type MentionAt = Readonly<{
+    path: string;
+}> | Readonly<{
+    identity: string;
+}>;
+export type MentionSource<P = unknown> = Readonly<{
+    title: string;
+    icon: string;
+    check(given: MentionGiven<P>, mention: Mention): Promise<FoundMention>;
+    write(given: MentionGiven<P>, mention: Mention, found: Extract<FoundMention, {
+        kind: 'here';
+    }>): string | Promise<string>;
+    find?(given: MentionGiven<P>, asked: MentionFinding): Promise<FoundGiven>;
+    locate?(given: MentionGiven<P>, at: MentionAt): Promise<ThingGiven | null>;
+}>;
+export type MentionHost = Readonly<{
+    given(access: SessionAccess<unknown>, signal: AbortSignal): Promise<MentionGiven | Readonly<{
+        unavailable: string;
+    }>>;
+}>;
+export declare class SessionMentionSourcesService extends PointService implements MentionChecks<unknown>, MentionSearch<unknown> {
+    static readonly provide = "sessionMentionSources";
+    private host;
+    constructor(ctx: Context, scopeOf: ScopeOf);
+    workFor(host: MentionHost): void;
+    register(name: MentionSourceName, source: MentionSource): void;
+    open(access: SessionAccess<unknown>, signal: AbortSignal): CheckMention;
+    find(access: SessionAccess<unknown>, asked: MentionsAsked, signal: AbortSignal): ReturnType<MentionSearch<unknown>['find']>;
+    locate(access: SessionAccess<unknown>, at: MentionPlace, signal: AbortSignal): ReturnType<MentionSearch<unknown>['locate']>;
+    private acting;
+    private held;
+    private source;
+}
+export declare const sessionMentionSourcesKey = "sessionMentionSources";
+export {};
+```
+
+## 声明文件 `opening-reads.d.ts`
+
+```ts
+import type { MentionGiven } from './mention-sources.ts';
+export type OnceAnOpening<T> = (given: Pick<MentionGiven, 'tenant' | 'session' | 'signal'>, opening: string, read: (signal: AbortSignal) => Promise<T | null>) => Promise<T | null>;
+export declare function onceAnOpening<T>(): OnceAnOpening<T>;
 ```
 
 ## 声明文件 `point-service.d.ts`

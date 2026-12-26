@@ -8,7 +8,7 @@ import type {
 } from '@omne-harness/access-cordis-contract'
 import { writeJsonText } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/legal-identity'
-import type { SessionId } from '@omne-harness/session-contract'
+import type { MentionSearch, SessionId } from '@omne-harness/session-contract'
 import type {
   SessionObservation,
   SessionObservationEnd,
@@ -41,6 +41,7 @@ import type {
   DrbTargets,
   KeptValues,
   LoopSelections,
+  OpenedWork,
   LoopTargets,
   RunFailureCauses,
   SessionAccessFaces,
@@ -56,6 +57,8 @@ import { renameSession } from './rename-session.ts'
 import { readCallRecord } from './read-call-record.ts'
 import { readHistoryEntry } from './read-history-entry.ts'
 import { listDeliveredFiles } from './list-delivered-files.ts'
+import { readTouchedFile } from './read-touched-file.ts'
+import { locateMention, searchMentions } from './find-mentions.ts'
 import { readHistory } from './read-history.ts'
 import { sessionReadOperations } from './intake-reads.ts'
 import type { RequestDrain } from './request-drain.ts'
@@ -76,6 +79,8 @@ export type SessionContributionInput = Readonly<{
   resourceSelections: () => ResourceSelections | undefined
   loopTargets: () => LoopTargets | undefined
   loopSelections: () => LoopSelections | undefined
+  openedWork: () => OpenedWork | undefined
+  mentions: () => MentionSearch<Principal> | undefined
   keptValues: () => KeptValues | undefined
   permissionModes: () => SessionPermissionModes | undefined
   listChanges: () => SessionListChanges | undefined
@@ -219,6 +224,8 @@ export function createSessionContribution(
     selections: input.resourceSelections,
     loops: input.loopTargets,
     loopSelections: input.loopSelections,
+    openedWork: input.openedWork,
+    mentions: input.mentions,
   }
   const sending = { target, factOf, faces: input.faces, requests: input.requests }
   const tenant = {
@@ -250,6 +257,9 @@ export function createSessionContribution(
         readHistoryEntry({ admit, settings }, call.principal, body),
       'list-delivered-files': (call, body) =>
         listDeliveredFiles({ admit, settings }, call.principal, body, call.signal),
+      'read-touched-file': (call, body) => readTouchedFile(held, call.principal, body),
+      'search-mentions': (call, body) => searchMentions(held, call.principal, body, call.signal),
+      'locate-mention': (call, body) => locateMention(held, call.principal, body, call.signal),
       'read-call-record': (call, body) =>
         readCallRecord({ admit, settings, kept: input.keptValues }, call.principal, body),
       ...sessionReadOperations(held),

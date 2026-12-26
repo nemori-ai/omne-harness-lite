@@ -2,7 +2,7 @@
 
 ## 范围与边界
 
-环境提供执行落点、设施、隔离及资源，声明供给、释放和托管数据恢复条件。在有人使用的机器上提供带界面的设施时，动作缺省不占人的座位；图形界面设施另可由人明确借出座位，浏览器设施不借，见[与人共用一台机器](../../requirements.md#与人共用一台机器sys-coexist)；没有一种做法守得住的能力不提供。在人的应用里读取与操作由[桌面操作](../../../packages/computer/SPEC.md)自己的包组带来，执行环境不认识它。浏览器标签在 agent 与人之间的归属、窗口和卡片怎样一起收场，由[页面交接的模型](../../architecture/verification/browser-handoff/formal-mapping.md)守。一个租户的浏览器进程怎样起与停、标签怎样跟着作用域收场，由[浏览器实例的模型](../../architecture/verification/browser-instance/formal-mapping.md)守。工作区逻辑身份、实际环境、工具调用及租户权限分开。
+环境提供执行落点、设施、隔离及资源，声明供给、释放和托管数据恢复条件。在有人使用的机器上提供带界面的设施时，动作不占人的座位，人与每个 agent 各用各的键盘和鼠标，见[与人共用一台机器](../../requirements.md#与人共用一台机器sys-coexist)；没有一种做法守得住的能力不提供。在人的应用里读取与操作由[桌面操作](../../../packages/computer/SPEC.md)自己的包组带来，执行环境不认识它。浏览器标签在 agent 与人之间的归属、窗口和卡片怎样一起收场，由[页面交接的模型](../../architecture/verification/browser-handoff/formal-mapping.md)守。一个租户的浏览器进程怎样起与停、标签怎样跟着作用域收场，由[浏览器实例的模型](../../architecture/verification/browser-instance/formal-mapping.md)守。工作区逻辑身份、实际环境、工具调用及租户权限分开。
 
 可在个人设备或集群采用不同提供者，不能用部署位置改变业务语义或推定热迁移。
 

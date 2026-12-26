@@ -21,6 +21,7 @@ import {
   type SourceNews,
 } from '@omne-harness/file-view-contract'
 import type { DraftShelf } from './draft-shelf.ts'
+import { tooLargeNow } from './way-words.ts'
 import { readVersion, type WholeFile } from './whole-file.ts'
 
 export type Surface = Readonly<{
@@ -56,6 +57,7 @@ export type OpenFileGiven = Readonly<{
   source: FileSource
   shelf: DraftShelf
   mostWrites: () => number
+  maxBytes: number
   moved: (to: FileSource) => void
 }>
 
@@ -73,6 +75,7 @@ export class OpenFile {
   readonly #shelf: DraftShelf
   readonly #mostWrites: OpenFileGiven['mostWrites']
   readonly #moved: OpenFileGiven['moved']
+  readonly #maxBytes: number
   readonly #listeners = new Set<() => void>()
   #shown: FileOnShow
   #surface: Surface | null = null
@@ -83,17 +86,19 @@ export class OpenFile {
   #leaveShelf: () => void = () => undefined
   #isWanted = false
   #isReading = false
+  #isShutOut = false
   #hasNews = false
   #hasDraftNews = false
   #lastLook = 0
   #lastAsk: object | null = null
   #asking: ReturnType<typeof setTimeout> | undefined
 
-  constructor({ source, shelf, mostWrites, moved }: OpenFileGiven) {
+  constructor({ source, shelf, mostWrites, maxBytes, moved }: OpenFileGiven) {
     this.#shown = { source, content: OPENING }
     this.#shelf = shelf
     this.#mostWrites = mostWrites
     this.#moved = moved
+    this.#maxBytes = maxBytes
   }
 
   readonly read = (): FileOnShow => this.#shown
@@ -126,6 +131,19 @@ export class OpenFile {
   want(isWanted: boolean): void {
     this.#isWanted = isWanted
     if (isWanted && this.#life !== null && this.#shown.content.kind !== 'open') void this.#open()
+  }
+
+  rest(): void {
+    const { source, content } = this.#shown
+    if (content.kind !== 'open' || content.state.kind !== 'clean') return
+    this.#isWanted = false
+    this.#show({ source, content: OPENING })
+  }
+
+  readonly mergeByLines = (mergesByLines: boolean): void => {
+    const { content } = this.#shown
+    if (content.kind === 'open' && content.state.mergesByLines !== mergesByLines)
+      this.#step({ kind: 'drawn', mergesByLines })
   }
 
   attach(surface: Surface): () => void {
@@ -225,6 +243,10 @@ export class OpenFile {
   readonly #followHolder = (): void => {
     const { source, content } = this.#shown
     this.#hasDraftNews = true
+    if (this.#isShutOut && !this.#shelf.isElsewhere(source.identity, this)) {
+      this.#isShutOut = false
+      if (this.#isWanted) void this.#open()
+    }
     if (content.kind !== 'open') return
     const { other } = content
     const left = this.#shelf.leftBehind(source.identity)
@@ -288,7 +310,11 @@ export class OpenFile {
   ): Promise<DraftStep | Readonly<{ reason: string }>> {
     for (;;) {
       this.#hasNews = false
-      const { version } = source.facts()
+      const { version, bytes } = source.facts()
+      if (bytes > this.#maxBytes) {
+        this.#isShutOut = this.#shelf.isElsewhere(source.identity, this)
+        return { reason: `${this.#isShutOut ? '正在另一处改着。' : ''}${tooLargeNow(bytes)}` }
+      }
       const answer = await wholeOf(source, version)
       if (answer.kind === 'read')
         return { state: openedFile(versionRead(answer.bytes, version), true), todo: [] }
@@ -328,9 +354,10 @@ export class OpenFile {
     }
     const left = stored ?? (this.#shelf.isElsewhere(to.identity, this) ? undefined : kept)
     const step = left === undefined ? null : this.#reopened(to, left, state.mergesByLines)
+    const next = step ?? { state, todo: [] }
     this.#replace(to)
-    this.#putAway(source)
-    this.#begin(to, step ?? { state, todo: [] }, { other: { kind: 'none' } })
+    this.#carry(source, to, next)
+    this.#begin(to, next, { other: { kind: 'none' } })
     if (step !== null) this.#surface?.show(shownContent(step.state), false)
   }
 
@@ -355,11 +382,10 @@ export class OpenFile {
       })
     }
     const draft = shownContent(content.state)
+    const next = stepDraft(putFile({ content: put, version }), { kind: 'typed', draft })
     this.#replace(to)
-    this.#putAway(source)
-    this.#begin(to, stepDraft(putFile({ content: put, version }), { kind: 'typed', draft }), {
-      other: { kind: 'none' },
-    })
+    this.#carry(source, to, next)
+    this.#begin(to, next, { other: { kind: 'none' } })
   }
 
   #replace(to: FileSource): void {
@@ -382,6 +408,15 @@ export class OpenFile {
     if (draft === null) this.#putAway(source)
     else this.#shelf.keep(source.identity, draft)
     for (const each of todo) this.#do(each, isOwn)
+  }
+
+  #carry(from: FileSource, to: FileSource, { state }: DraftStep): void {
+    const draft = storedDraft(state)
+    const isMine = this.#shelf.has(from.identity, this)
+    if (draft === null || !isMine || !this.#shelf.take(to.identity, this))
+      return this.#putAway(from)
+    this.#shelf.move(from.identity, to.identity, draft)
+    this.#shelf.leave(from.identity, this)
   }
 
   #putAway({ identity }: FileSource): void {
@@ -472,11 +507,13 @@ export class OpenFile {
   async #lookAt(source: FileSource): Promise<LookAnswer> {
     const { content } = this.#shown
     if (content.kind !== 'open' || content.other.kind === 'here') return { kind: 'gone' }
-    const { version, doubt } = source.facts()
+    const { version, doubt, bytes } = source.facts()
     if (version === content.state.read.version) {
       const isThere = doubt === undefined || (await isFound(source))
       return isThere ? { kind: 'found', now: content.state.read } : { kind: 'gone' }
     }
+    if (bytes > this.#maxBytes)
+      return { kind: 'found', now: { content: new Uint8Array(), version, isTooLarge: true } }
     const answer = await wholeOf(source, version)
     return answer.kind === 'read'
       ? { kind: 'found', now: versionRead(answer.bytes, version) }

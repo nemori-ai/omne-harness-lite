@@ -1,3 +1,4 @@
+import type { HeardBatch } from '@omne-harness/handover'
 import type { Point } from './backend.ts'
 
 export type PageFace = Readonly<{
@@ -103,7 +104,7 @@ export type PersonInput =
   | Readonly<{ act: 'back' | 'forward' | 'reload' | 'stop' }>
 
 /** What the person did since the last time, sent again under the same number when nobody knows whether it arrived. */
-export type PersonBatch = Readonly<{ by: string; number: number; inputs: readonly PersonInput[] }>
+export type PersonBatch = HeardBatch & Readonly<{ inputs: readonly PersonInput[] }>
 
 export type PageSize = Readonly<{ width: number; height: number }>
 

@@ -42,7 +42,9 @@ import {
   type ParticipantReply,
 } from '@omne-harness/sql-contract/worker'
 import { decodeValue, encodeValue, plainOf } from '../codec.ts'
+import { decodeCompact } from '../compact-codec.ts'
 import { runChecks } from './check.ts'
+import { meantFacts } from './handed-command.ts'
 import { maintainResidents } from './resident-index.ts'
 import { commandReads, journalOf, type CarriedRelated } from './command-reads.ts'
 import { carriedRelatedOf, runPrefixImport } from './related-carried.ts'
@@ -419,7 +421,7 @@ function runChildRecord(
   port: ParticipantPort,
   at: string | null,
 ): ParticipantReply {
-  const command = decodeValue(facts['command'] as JsonValue) as SessionCommand
+  const command = decodeCompact(facts['command'] as JsonValue) as SessionCommand
   const record = command.kind === 'create' ? childRecorded(command.input) : null
   const tenant = record === null ? null : tenantCodec.encode(command.input.tenant)
   if (record === null || tenant === null || !tenant.ok)
@@ -871,8 +873,8 @@ function runCommandFacts(
   let command: SessionCommand
   let guards: GuardCommand[]
   try {
-    command = decodeValue(facts['command'] as JsonValue) as SessionCommand
-    guards = decodeValue(facts['guards'] as JsonValue) as GuardCommand[]
+    command = decodeCompact(facts['command'] as JsonValue) as SessionCommand
+    guards = decodeCompact(facts['guards'] as JsonValue) as GuardCommand[]
   } catch (error) {
     return {
       kind: 'unsupported',
@@ -954,8 +956,11 @@ function executeSession(
 const participant: ParticipantModule = {
   participant: 'session',
   protocol: SESSION_COMMIT_PROTOCOL,
-  execute(facts, port) {
-    const basis = readSessionBasis(facts, port)
+  execute(sent, port) {
+    const facts = meantFacts(sent, port)
+    if (facts === null)
+      return { kind: 'failed', diagnostic: 'the command handed ahead is not stored whole' }
+    const basis = readSessionBasis(sent, facts, port)
     if (basis === null)
       return { kind: 'unsupported', basis: { reason: 'Session commit basis mismatch' } }
     let reply: ParticipantReply

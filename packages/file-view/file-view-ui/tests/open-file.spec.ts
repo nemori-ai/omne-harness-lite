@@ -10,8 +10,13 @@ const CART = 'one\ntwo\nthree\nfour\nfive\nsix\nseven\n'
 
 const memory = (kept = new Map<string, unknown>()): DeviceDrafts => ({
   read: async identity => structuredClone(kept.get(identity)),
-  write: async (identity, draft) => void kept.set(identity, structuredClone(draft)),
-  remove: async identity => void kept.delete(identity),
+  write: async (identity, draft, gone) => {
+    for (const each of gone) kept.delete(each)
+    kept.set(identity, structuredClone(draft))
+  },
+  remove: async identities => {
+    for (const each of identities) kept.delete(each)
+  },
   identities: async () => [...kept.keys()],
 })
 
@@ -33,6 +38,7 @@ async function opened(living: LivingFile, desk = deskOf()) {
     source: living.source(),
     shelf: desk.shelf(),
     mostWrites: desk.mostWrites,
+    maxBytes: 1_000_000,
     moved,
   })
   file.want(true)

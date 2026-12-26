@@ -251,7 +251,7 @@ async function beginIn(shop: string, server: string, { app, page }: Launched): P
   })
   expect(registered.outcome).toBe('succeeded')
   await page.getByRole('button', { name: '新建会话' }).click()
-  await expect(page.getByRole('textbox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
+  await expect(page.getByRole('combobox', { name: '输入消息' })).toBeVisible({ timeout: 90_000 })
   await sessionIn(page, 'shop', '看看购物车')
 }
 const unfold = (page: Page) => page.getByRole('button', { name: 'Agent', exact: true }).click()
@@ -373,7 +373,11 @@ test('顺手改一行：agent 同时在改也不停手，存上两边都在，�
   await test.step('5 顺手改一行：打开就打字，一个不丢；标签上有点，「保存」突出；改回原样都收回', async () => {
     await told('过期的优惠券不要算')
     await openFrom(page, 'src', 'cart.ts')
-    await shownFile(page).getByText('return sum - off').first().click()
+    const wanted = shownFile(page).getByText('return sum - off').first()
+    // A click tried before the line is there is tried again with the text scrolled, the line at the very top in the end.
+    await expect(wanted).toBeVisible()
+    await wanted.click()
+    await expect(line(page, 'import { priceOf }')).toBeInViewport()
     await page.keyboard.press('End')
     await page.keyboard.press('Shift+Home')
     await page.keyboard.type('return Math.max(0, ')

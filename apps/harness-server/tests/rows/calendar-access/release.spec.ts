@@ -78,7 +78,9 @@ describe('calendar and calendar-access rows', () => {
           'goal/judge',
           'media/converters',
           'session/intake',
+          'workspace/before-step',
           'workspace/change-keeping',
+          'workspace/mention-search',
           'workspace/outside-files',
         ])
         const environment = ['--independent', 'calendar/environment', 'timezone']

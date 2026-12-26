@@ -6,11 +6,13 @@ private func symbol<T>(_ name: String, _: T.Type) -> T? {
   _ = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
   return dlsym(anywhere, name).map { unsafeBitCast($0, to: T.self) }
 }
+func skyLight<T>(_ name: String) -> T? { symbol(name, T.self) }
 private let postTo = symbol("SLEventPostToPid", (@convention(c) (pid_t, CGEvent) -> Void).self)
 private let setWindowPoint = symbol("CGEventSetWindowLocation", (@convention(c) (CGEvent, Double, Double) -> Void).self)
 private let postRecord = symbol("SLPSPostEventRecordTo", (@convention(c) (UnsafeRawPointer, UnsafePointer<UInt8>) -> Int32).self)
 private let processFor = symbol("GetProcessForPID", (@convention(c) (pid_t, UnsafeMutableRawPointer) -> Int32).self)
 private let frontProcess = symbol("_SLPSGetFrontProcess", (@convention(c) (UnsafeMutableRawPointer) -> Int32).self)
+private let setFront = symbol("_SLPSSetFrontProcessWithOptions", (@convention(c) (UnsafeRawPointer, CGWindowID, UInt32) -> Int32).self)
 private let pidOf = symbol("GetProcessPID", (@convention(c) (UnsafeRawPointer, UnsafeMutablePointer<pid_t>) -> Int32).self)
 /// The application the person is at, as the system has it now. What the workspace tells is as old as the last turn of the
 /// main thread: a tenth of a second and more, in which keys would go on reaching them.
@@ -19,14 +21,27 @@ func frontPid() -> pid_t {
   if frontProcess?(&process) == 0, pidOf?(&process, &pid) == 0, pid > 0 { return pid }
   return NSWorkspace.shared.frontmostApplication?.processIdentifier ?? 0
 }
-private let quiet = CGEventSource(stateID: .privateState)
+/// Puts an application of the person back in front, asked of the window server itself: whatever they type meanwhile would go
+/// to whoever took it. No window of it is raised.
+/// The answer does not say whether it did: asked again so soon, the system is asked the long way as well.
+func givesFront(to pid: pid_t, again: Bool) {
+  var process: UInt64 = 0
+  let isGiven = processFor?(pid, &process) == 0 && setFront?(&process, 0, 0x600) == 0
+  // The system may refuse this one, so it is never the only one that is tried.
+  if again || !isGiven { NSRunningApplication(processIdentifier: pid)?.activate(options: []) }
+}
 private let windowField = CGEventField(rawValue: 51)!
 
 struct Aim {
   let pid: pid_t
   let window: CGWindowID
   let bounds: CGRect
+  /// The keyboard and the pointer it is done with: nothing that the person or anybody else holds down is held in it.
+  var hands = Aim.hands
 
+  /// One for all: the system keeps a page of memory for each that is made, also after it is let go.
+  static let hands = CGEventSource(stateID: .privateState)!
+  static func passes(_ event: CGEvent, to pid: pid_t) { postTo?(pid, event) }
   static var works: Bool { postTo != nil && setWindowPoint != nil && postRecord != nil && processFor != nil }
 
   /// `local` is counted from the top left corner of the window. The number of the event never changes: at a new one the
@@ -38,11 +53,27 @@ struct Aim {
         timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0,
         clickCount: count, pressure: type == .leftMouseUp ? 0 : 1)?.cgEvent
     else { return }
+    // Made by its kind alone it says that it is of the first button, and an application opens no menu for that.
+    if [.rightMouseDown, .rightMouseUp, .rightMouseDragged].contains(type) {
+      event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(CGMouseButton.right.rawValue))
+    }
     send(event, at: local)
   }
-  func scroll(x: Int32, y: Int32, at local: CGPoint) {
-    let event = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
+  /// `number`: what the window server calls the window by where it says that a pointer came into it.
+  func enters(_ number: Int, at local: CGPoint) {
+    let event = NSEvent.enterExitEvent(
+      with: .mouseEntered, location: NSPoint(x: local.x, y: bounds.height - local.y), modifierFlags: [],
+      timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: Int(window), context: nil, eventNumber: 0, trackingNumber: number,
+      userData: nil)?.cgEvent
     if let event { send(event, at: local) }
+  }
+  func scroll(x: Int32, y: Int32, at local: CGPoint) {
+    if let event = Aim.wheel(from: hands, x: x, y: y) { send(event, at: local) }
+  }
+  static func wheel(from hands: CGEventSource, x: Int32, y: Int32) -> CGEvent? {
+    let event = CGEvent(scrollWheelEvent2Source: hands, units: .pixel, wheelCount: 2, wheel1: y, wheel2: x, wheel3: 0)
+    event?.flags = []
+    return event
   }
   private func send(_ event: CGEvent, at local: CGPoint) {
     event.location = CGPoint(x: bounds.minX + local.x, y: bounds.minY + local.y)
@@ -54,7 +85,7 @@ struct Aim {
   }
 
   func key(_ code: CGKeyCode, flags: CGEventFlags = [], text: String? = nil, down: Bool) {
-    guard let event = CGEvent(keyboardEventSource: quiet, virtualKey: code, keyDown: down) else { return }
+    guard let event = CGEvent(keyboardEventSource: hands, virtualKey: code, keyDown: down) else { return }
     event.flags = flags
     if let units = text.map({ Array($0.utf16) }) {
       event.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)

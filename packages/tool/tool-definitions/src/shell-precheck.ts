@@ -77,7 +77,6 @@ function word(script: string, at: number): Readonly<{ value: Word; next: number 
 
 type Redirect = Readonly<{ effect: FileEffect | 'none' | 'string'; next: number }>
 
-/** A redirection operator at `at`, after any file descriptor digits. Undefined: a here-document. */
 function redirect(script: string, at: number): Redirect | 'none' | undefined {
   let i = at
   while (/[0-9]/u.test(script[i] ?? '')) i += 1
@@ -180,6 +179,12 @@ function writtenIn({ words }: Simple): readonly (string | null)[] {
   const start = written.findIndex(word => !isLeading(word))
   return start < 0 ? [] : written.slice(start)
 }
+
+export type WrittenCommand = Readonly<{ before: string; words: readonly (string | null)[] }>
+
+/** The simple commands of a POSIX script, each with the operators it stands after. Undefined: it uses what this does not read. */
+export const writtenCommands = (script: string): readonly WrittenCommand[] | undefined =>
+  simpleCommands(script)?.map(command => ({ before: command.before, words: writtenIn(command) }))
 
 type Standing = Readonly<{ cwd: string | undefined; isSure: boolean }>
 const UNTOLD: Standing = Object.freeze({ cwd: undefined, isSure: true })

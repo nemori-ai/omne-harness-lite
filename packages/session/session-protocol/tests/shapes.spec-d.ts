@@ -18,7 +18,11 @@ type ResultBody<N extends Name, K extends keyof Outcomes<N>> = ValueOf<Outcomes<
 
 type Empty = Readonly<Record<string, never>>
 type Instant = RuleValue<{ readonly kind: 'instant' }>
-type Limited = { readonly resource: 'pending-inputs' | 'input-bytes'; readonly limit: number }
+type Limited = {
+  readonly resource: 'pending-inputs' | 'input-bytes'
+  readonly limit: number
+  readonly mention?: number
+}
 
 type JsonObject = Extract<JsonValue, { readonly kind: 'object' }>
 type Target = { readonly tenant: TenantId; readonly session: string }
@@ -42,6 +46,18 @@ type SessionRequestBodies = {
     readonly inputId: string
     readonly message: JsonObject
     readonly seen?: { readonly command: string | null; readonly references: readonly string[] }
+    readonly mentions?: readonly {
+      readonly source: string
+      readonly identity: string
+      readonly version: string | null
+      readonly shown: string
+      readonly by: 'person' | 'interface'
+      readonly at: { readonly from: number; readonly to: number } | null
+      readonly drafted: boolean
+      readonly lines?: { readonly from: number; readonly to: number }
+      readonly place?: string
+      readonly quote?: { readonly text: string; readonly drafted: boolean }
+    }[]
     readonly afterRun?: 'yes'
   }
   'query-send-input': Target & { readonly acceptId: string }
@@ -76,7 +92,7 @@ type SessionSuccessBodies = {
       readonly detail: string | null
     }
   }
-  'query-send-input': Empty
+  'query-send-input': { readonly command?: boolean }
   'read-history': {
     readonly entries: readonly {
       readonly entryId: string
@@ -171,6 +187,9 @@ test('the operations are exactly the thirty-seven of session/v1', () => {
     | 'read-waiting'
     | 'read-pending'
     | 'list-delivered-files'
+    | 'read-touched-file'
+    | 'search-mentions'
+    | 'locate-mention'
     | 'read-waiting-calls'
     | 'read-input-fate'
     | 'search-history'

@@ -4,6 +4,7 @@ import type {
   LoopOutcome,
   LoopRecordEntry,
 } from '@omne-harness/agent-contract'
+import { isLasting, lastingCopy } from '@omne-harness/canonical-json/record'
 import type { JsonValue } from '@omne-harness/json-text'
 import type { Blob, BlobStore } from './decide.ts'
 import { refOf, type Ref } from './facts.ts'
@@ -185,22 +186,32 @@ export type StoredLoopEntry = Readonly<{
   blobs: readonly Blob[]
 }>
 
+type Whole = Readonly<{ digest: string; entry: LoopRecordEntry }>
+
+const wholeOfSkeleton = new WeakMap<LoopRecordEntry, Whole>()
+
 /** The skeleton a fact holds, the reference to its free values, and the block that keeps them. */
 export function storedLoopEntry(entry: LoopRecordEntry): StoredLoopEntry {
   const { skeleton, free } = split(entry)
   if (free === null) return { entry: skeleton, values: null, blobs: [] }
   const values = refOf(free)
-  return { entry: skeleton, values, blobs: [[values.digest, free]] }
+  const kept = lastingCopy(skeleton)
+  if (isLasting(entry)) wholeOfSkeleton.set(kept, { digest: values.digest, entry })
+  return { entry: kept, values, blobs: [[values.digest, free]] }
 }
 
-/** The entry back from its skeleton and the block its values reference. */
+/** The entry back from its skeleton and the block its values reference: a lasting one. */
 export function loadedLoopEntry(
   skeleton: LoopRecordEntry,
   values: Ref | null,
   blobs: BlobStore,
 ): LoopRecordEntry {
-  if (values === null) return skeleton
+  if (values === null) return lastingCopy(skeleton)
+  const known = wholeOfSkeleton.get(skeleton)
+  if (known?.digest === values.digest) return known.entry
   if (!blobs.has(values.digest))
     throw new TypeError(`the loop record holds no block ${values.digest}`)
-  return join(skeleton, structuredClone(blobs.get(values.digest)) as Free)
+  const entry = lastingCopy(join(skeleton, blobs.get(values.digest) as Free))
+  if (isLasting(skeleton)) wholeOfSkeleton.set(skeleton, { digest: values.digest, entry })
+  return entry
 }

@@ -37,9 +37,6 @@
     "packages/execution/browser-ui/src/view/browser-page.tsx | 清除登录状态": {
       "primary": 1
     },
-    "packages/execution/browser-ui/src/view/hold-bar.tsx | {word}": {
-      "choice": 1
-    },
     "packages/execution/browser-ui/src/view/page-question.tsx | 不存": {
       "choice": 1
     },
@@ -75,6 +72,9 @@
     },
     "packages/file-view/file-view-ui/src/view/file-bar.tsx | 在存/保存": {
       "commit": 1
+    },
+    "packages/file-view/file-view-ui/src/view/open-with.tsx | {title}": {
+      "choice": 1
     },
     "packages/file-view/file-view-ui/src/view/two-versions.tsx | {label}": {
       "choice": 1
@@ -124,6 +124,9 @@
     "packages/media/media-ui/src/view/attachment-tray.tsx | 打开系统设置": {
       "primary": 1
     },
+    "packages/media/media-ui/src/view/attachment-tray.tsx | 挂上它": {
+      "commit": 1
+    },
     "packages/model/model-ui/src/view/run-failure-remedy.tsx | 去填/换模型": {
       "primary": 1
     },
@@ -150,6 +153,9 @@
     },
     "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
       "name": 1
+    },
+    "packages/plugin/plugin-ui/src/view/stock-section.tsx | {wordOf(plugin)}": {
+      "commit": 1
     },
     "packages/schedule/schedule-ui/src/view/features.tsx | {commit}": {
       "commit": 1
@@ -193,8 +199,14 @@
     "packages/session/session-ui/src/view/background-pane.tsx | 后台有 {view.calls.length} 项在跑": {
       "name": 1
     },
-    "packages/session/session-ui/src/view/composer.tsx | 按原样发送": {
+    "packages/session/session-ui/src/view/composer-menu.tsx | 按原样发送": {
       "commit": 1
+    },
+    "packages/session/session-ui/src/view/moved-things.tsx | 换成新的": {
+      "choice": 1
+    },
+    "packages/session/session-ui/src/view/others-changed.tsx | {name}": {
+      "name": 1
     },
     "packages/session/session-ui/src/view/placeless-notice.tsx | 以它为主再建": {
       "choice": 1
@@ -206,6 +218,9 @@
       "name": 1
     },
     "packages/session/session-ui/src/view/preview.tsx | 回到 {children}": {
+      "name": 1
+    },
+    "packages/session/session-ui/src/view/said-words.tsx | {shown}": {
       "name": 1
     },
     "packages/session/session-ui/src/view/session-list-panel.tsx | 新建会话 {agent.name} {place.words} ${…}": {
@@ -232,6 +247,12 @@
     "packages/workspace/workspace-ui/src/view/files-tab.tsx | 选工作区": {
       "primary": 1
     },
+    "packages/workspace/workspace-ui/src/view/move-panel.tsx | 不移了": {
+      "commit": 1
+    },
+    "packages/workspace/workspace-ui/src/view/move-panel.tsx | 在移/移到这里": {
+      "commit": 1
+    },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 授予参与": {
       "commit": 1
     },
@@ -240,6 +261,15 @@
     },
     "packages/workspace/workspace-ui/src/view/workspaces-page.tsx | 登记目录": {
       "primary": 1
+    },
+    "packages/computer/computer-ui/src/view/window-card.tsx | 去看这扇窗": {
+      "choice": 1
+    },
+    "packages/computer/computer-ui/src/view/window-strip.tsx | {nameOf(view)} 派出的 agent": {
+      "name": 1
+    },
+    "packages/plugin/plugin-ui/src/view/plugin-page.tsx | {name}": {
+      "name": 1
     }
   }
 }

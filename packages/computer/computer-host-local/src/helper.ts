@@ -9,7 +9,6 @@ import type { Touch } from '@omne-harness/computer'
 import { LINE_START, stepLine, type LineEffect, type LineEvent } from './line-state.ts'
 import { HelperReader, PROTOCOL, type HelperMessage } from './wire.ts'
 
-/** The helper went, or never came. What it was asked last may have been done or not. */
 export class HelperLost extends Error {}
 /** This one question had no answer in its time; the helper and the other questions go on. */
 export class HelperLate extends HelperLost {}
@@ -57,6 +56,8 @@ export type HelperEvent =
   | Readonly<{ kind: 'lost' }>
   | Readonly<{ kind: 'pressed'; lock: string }>
   | Readonly<{ kind: 'lift'; locks: readonly string[] }>
+export type Seen = Extract<HelperMessage, Readonly<{ event: 'picture' | 'over' }>> | 'lost'
+type Accepted = Readonly<{ line: Line; boxed: readonly string[] }>
 
 class Line {
   private readonly socket: Socket
@@ -151,8 +152,10 @@ export class Helper {
   private idle: NodeJS.Timeout | undefined
   private kept = false
   private over = false
+  private sentAway = false
   private hears: (event: HelperEvent) => void = () => undefined
   private touched: (touch: Touch) => void = () => undefined
+  private sees: (seen: Seen) => void = () => undefined
 
   constructor(options: HelperOptions) {
     this.options = options
@@ -161,8 +164,14 @@ export class Helper {
   listen(hears: (event: HelperEvent) => void): void {
     this.hears = hears
   }
+  whenSeen(sees: (seen: Seen) => void): void {
+    this.sees = sees
+  }
   whenTouched(touched: (touch: Touch) => void): void {
     this.touched = touched
+  }
+  get tidiedUpItself(): boolean {
+    return this.sentAway
   }
   get here(): boolean {
     return this.line?.gone === false
@@ -189,13 +198,17 @@ export class Helper {
     clearTimeout(this.idle)
     if (line.busy || line.gone || this.kept) return
     const { idleMs = DEFAULT_IDLE_MS } = this.options
-    this.idle = setTimeout(() => line.end('nobody asked it anything for long'), idleMs).unref()
+    this.idle = setTimeout(() => {
+      this.sentAway = true
+      line.end('nobody asked it anything for long')
+    }, idleMs).unref()
   }
 
   /** For good: whoever is asked after this has no helper, and starts none. */
   async close(): Promise<void> {
     this.over = true
     await this.starting?.catch(() => undefined)
+    this.sentAway = true
     this.line?.end('closed')
   }
 
@@ -231,37 +244,60 @@ export class Helper {
     }
   }
 
+  /** It comes by two lines, one to answer on and one for pictures, and is here once both have said whose they are. */
   private ready(server: ReturnType<typeof createServer>, token: string): Promise<Line> {
     const { readyMs = 15_000, log } = this.options
     return new Promise((resolve, reject) => {
       const late = setTimeout(() => reject(new HelperLost('it did not come')), readyMs)
+      let accepted: Accepted | undefined
+      let pictures: Socket | undefined
+      let here = false
+      const both = () => {
+        if (accepted === undefined || pictures === undefined || here) return
+        clearTimeout(late)
+        here = true
+        this.line = accepted.line
+        this.sentAway = false
+        this.hears({ kind: 'here', boxed: accepted.boxed })
+        resolve(accepted.line)
+      }
+      const gone = () => {
+        pictures?.destroy()
+        if (!here) return
+        here = false
+        this.sees('lost')
+        this.hears({ kind: 'lost' })
+      }
       server.on('connection', socket => {
-        let accepted = false
-        const gone = () => {
-          if (accepted) this.hears({ kind: 'lost' })
-        }
         const line = new Line(socket, { ...this.options, gone })
         const end = (because: string) => {
-          if (!line.gone) log?.(`the computer helper is gone: ${because}`)
-          line.end(because)
+          const mine = pictures === socket ? accepted?.line : line
+          if (mine?.gone === false) log?.(`the computer helper is gone: ${because}`)
+          mine?.end(because)
+          socket.destroy()
         }
         const reader = new HelperReader(message => {
           if (!('event' in message)) return line.heard(message)
-          if (message.event === 'touched') return accepted ? this.touched(message) : undefined
-          if (accepted && message.event !== 'ready')
-            return this.hears(
-              message.event === 'pressed'
-                ? { kind: 'pressed', lock: message.lock }
-                : { kind: 'lift', locks: message.locks },
-            )
-          if (message.event !== 'ready') return end('it spoke before it said who it is')
-          if (message.token !== token || message.protocol !== PROTOCOL)
-            return end(`it is not the one that was started, or speaks ${message.protocol}`)
-          clearTimeout(late)
-          accepted = true
-          this.line = line
-          this.hears({ kind: 'here', boxed: message.boxed ?? [] })
-          resolve(line)
+          switch (message.event) {
+            case 'ready':
+            case 'pictures':
+              if (message.token !== token || message.protocol !== PROTOCOL)
+                return end(`it is not the one that was started, or speaks ${message.protocol}`)
+              if (message.event === 'pictures') pictures = socket
+              else accepted = { line, boxed: message.boxed ?? [] }
+              return both()
+            case 'picture':
+            case 'over':
+              return here && socket === pictures ? this.sees(message) : undefined
+            default:
+              if (accepted?.line !== line) return end('it spoke before it said who it is')
+          }
+          if (message.event === 'touched') return this.touched(message)
+          this.hears(
+            message.event === 'pressed'
+              ? { kind: 'pressed', lock: message.lock }
+              : { kind: 'lift', locks: message.locks },
+          )
         })
         socket.on('data', chunk => {
           try {

@@ -6,12 +6,13 @@ import type {
   Refusal,
   WindowInfo,
 } from '@omne-harness/computer-contract'
+import type { FacilityResult } from '@omne-harness/execution-environment-contract'
 import { callFailureText, given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { externalData } from '@omne-harness/tool-definitions/authoring'
 import { quote } from './act-report.ts'
 
 const PERMISSION_WORDS: Readonly<Record<Permission, string>> = {
-  accessibility: 'Accessibility',
+  accessibility: 'System & App Protection Override (Accessibility before macOS 27)',
   'screen-recording': 'Screen Recording',
 }
 
@@ -103,6 +104,12 @@ const LIMITED = {
   product: ['a rule of the product', 'Nothing changes that: take another way'],
   assembly: ['this installation', 'Whoever runs it can change that: take another way until then'],
   tenant: ['a setting', 'The person can change it: take another way until they do'],
+} as const
+
+const LOCKED = {
+  all: 'everything on this desktop',
+  app: 'you in this application',
+  window: 'you in this window and locked it',
 } as const
 
 type Why<K extends Refusal['why']> = Extract<Refusal, { why: K }>
@@ -239,11 +246,19 @@ const FAILURES: {
     kind: 'reported',
     text: 'Computer was stopped before it began. Nothing was done.',
   }),
-  locked: () => ({
+  locked: ({ what }) => ({
     kind: 'denied',
-    why: 'the person stopped everything on this desktop from the menu bar, and only they can take that off',
+    why: `the person stopped ${LOCKED[what]}, and only they can take that off`,
     change:
       'Do not try again and do not work around it: go on with something else, or say what is left and stop',
+  }),
+  'with-person': ({ window }) => ({
+    kind: 'needs',
+    why: 'the person has this window now, and nothing works on it, not even looking, until they give it back',
+    first:
+      window === null
+        ? 'go on with something else, and say in the end that this is left'
+        : `call Computer handoff on window=${window} to wait for them; or go on with something else, and say in the end that this is left`,
   }),
   away: ({ because }) => ABSENT[because],
 }
@@ -280,3 +295,37 @@ export function failureOf(refusal: Refusal, asked: Asked): CallFailure {
 /** The same words for a call answered before it was made. */
 export const refusalText = (command: string, refusal: Refusal, asked: Asked): string =>
   callFailureText(`Computer ${command}`, failureOf(refusal, asked))
+
+/** An answer that never came: a look changes nothing, opening may have started the application, letting go twice is letting go once. */
+const UNANSWERED: Readonly<Record<string, CallFailure>> = {
+  open: { kind: 'unknown', what: 'the application was opened', look: 'Computer apps' },
+  act: { kind: 'unknown', what: 'the steps were done', look: 'Computer find or Computer read' },
+  done: { kind: 'resend', what: 'the windows were let go of' },
+  handoff: {
+    kind: 'unknown',
+    what: 'the window was given to the person',
+    look: 'Computer find or Computer read',
+  },
+}
+const NO_ANSWER: CallFailure = { kind: 'fault', what: 'no answer came', effect: 'none' }
+const NOT_NOW: CallFailure = {
+  kind: 'fault',
+  what: 'the desktop cannot be reached now',
+  effect: 'none',
+}
+
+export type Undone = Readonly<{ failure: CallFailure; missing: readonly Permission[] }>
+export type Settled<T> = Readonly<{ value: T }> | Undone
+export function settledOf<T>(
+  command: string,
+  args: Asked,
+  answer: FacilityResult<Answer<T>>,
+): Settled<T> {
+  if (answer.kind === 'unknown') return { failure: UNANSWERED[command] ?? NO_ANSWER, missing: [] }
+  if (answer.kind === 'rejected') return { failure: NOT_NOW, missing: [] }
+  if (answer.value.kind === 'given') return { value: answer.value.value }
+  const { refusal, did } = answer.value
+  const missing = refusal.why === 'needs-permission' ? refusal.missing : []
+  const failure = did === undefined ? failureOf(refusal, args) : halfway(refusal, args, did)
+  return { failure, missing }
+}

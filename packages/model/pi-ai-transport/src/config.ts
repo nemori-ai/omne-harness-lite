@@ -123,6 +123,7 @@ export type PiTransportLimits = Readonly<{
   maxProductBytes?: number
   maxDownloadBytes?: number
   maxRequestBytes?: number
+  carriedMediaBytes?: number
   maxErrorBodyBytes: number
   json: JsonLimits
 }>
@@ -427,6 +428,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     maxProductBytes,
     maxDownloadBytes,
     maxRequestBytes,
+    carriedMediaBytes,
     maxErrorBodyBytes,
     json,
   } = limits
@@ -447,6 +449,8 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     throw new RangeError('limits.maxDownloadBytes must be absent or a positive integer')
   if (maxRequestBytes !== undefined && !isPositiveInteger(maxRequestBytes))
     throw new RangeError('limits.maxRequestBytes must be absent or a positive integer')
+  if (carriedMediaBytes !== undefined && !isPositiveInteger(carriedMediaBytes))
+    throw new RangeError('limits.carriedMediaBytes must be absent or a positive integer')
   if (!isPositiveInteger(maxErrorBodyBytes))
     throw new RangeError('limits.maxErrorBodyBytes must be a positive integer')
   return Object.freeze({
@@ -457,6 +461,7 @@ function checkLimits(limits: PiTransportLimits): PiTransportLimits {
     ...(maxProductBytes === undefined ? {} : { maxProductBytes }),
     ...(maxDownloadBytes === undefined ? {} : { maxDownloadBytes }),
     ...(maxRequestBytes === undefined ? {} : { maxRequestBytes }),
+    ...(carriedMediaBytes === undefined ? {} : { carriedMediaBytes }),
     maxErrorBodyBytes,
     json: checkJsonLimits(json),
   })

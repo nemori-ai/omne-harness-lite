@@ -1,11 +1,13 @@
-import type { LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
+import type { AnswerOf, LoginIdentity, Principal } from '@omne-harness/access-cordis-contract'
 import type {
   HandedEntry,
   Offered,
   PackageFile,
+  PluginProtocol,
   PluginRefusal,
   ReportedPoint,
   ReportedPort,
+  StockedPluginView,
 } from '@omne-harness/plugin-protocol'
 
 export interface TargetTenantPrincipals {
@@ -106,6 +108,42 @@ export type KeptAnswer<T> =
 export interface KeptData {
   describe(asker: Asker, name: string): Promise<KeptAnswer<KeptAmount>>
   clear(asker: Asker, name: string): Promise<KeptAnswer<Readonly<{ deleted: number }>>>
+}
+
+type StandsNow = Extract<
+  AnswerOf<PluginProtocol['operations']['install-stock']>,
+  { outcome: 'succeeded' }
+>['body']['now']
+
+export type StockAnswer =
+  | Readonly<{ kind: 'installed'; version: string; recalled: boolean; now: StandsNow }>
+  | Readonly<{ kind: 'unchanged'; version: string; now: 'enabled' | 'disabled' }>
+  | Readonly<{ kind: 'differs'; held: string; stocked: string }>
+  | Readonly<{ kind: 'other-version'; stocked: string }>
+  | Readonly<{ kind: 'invalid'; reason: string }>
+  | Readonly<{
+      kind:
+        | 'not-stocked'
+        | 'denied'
+        | 'unavailable'
+        | 'unknown-category'
+        | 'conflict'
+        | 'operation-conflict'
+        | 'unknown'
+    }>
+
+export interface PluginStock {
+  find(
+    asker: Asker,
+    asked: Readonly<{ point?: string | undefined; key?: string | undefined }>,
+  ): Promise<
+    | Readonly<{ kind: 'read'; plugins: readonly StockedPluginView[] }>
+    | Readonly<{ kind: 'denied' | 'unavailable' }>
+  >
+  install(
+    asker: Asker,
+    asked: Readonly<{ operationId: string; name: string; version: string; replace: boolean }>,
+  ): Promise<StockAnswer>
 }
 
 export type OperatorRowStanding = Readonly<{

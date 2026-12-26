@@ -80,6 +80,7 @@ describe('publish', () => {
         'done OmneExtensions publish',
         '{"id":"p1","category":"bundle","name":"pill-send","version":"sha256:v1","changed":true,"enabled":true,"recalled":false}',
         'in effect from now. Clients: 1 connected. OmneExtensions show says whether it loaded.',
+        'Before you tell the person it is done, ask OmneExtensions show: each place in effect, and nothing that went wrong. While a client has not told yet it is not known; ask again in a moment.',
         'tree rev 7c1f.41',
       ),
     )
@@ -108,6 +109,7 @@ describe('publish', () => {
         'done OmneExtensions publish',
         '{"id":"n1","category":"note","name":"a","version":"sha256:v1","changed":true,"enabled":true,"recalled":false}',
         'in effect from now.',
+        'Before you tell the person it is done, ask OmneExtensions show: each place in effect, and nothing that went wrong. While a client has not told yet it is not known; ask again in a moment.',
         'tree rev 7c1f.41',
       ),
     )
@@ -305,6 +307,7 @@ describe('enable, disable and remove', () => {
         'done OmneExtensions enable',
         '{"id":"e1","category":"note","name":"a","enabled":true,"changed":true,"recalled":false}',
         'in effect from now.',
+        'Before you tell the person it is done, ask OmneExtensions show: each place in effect, and nothing that went wrong. While a client has not told yet it is not known; ask again in a moment.',
         'tree rev 7c1f.41',
       ),
     )

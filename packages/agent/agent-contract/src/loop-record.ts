@@ -1,4 +1,4 @@
-import { isLasting } from '@omne-harness/canonical-json/record'
+import { goesOn, isLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { nestedActionOf } from './identity.ts'
 import type { ActionId } from './identity.ts'
@@ -49,27 +49,41 @@ type Draft = {
 
 type Step = LoopRecordRule | null
 
-type Folded = Readonly<{ entries: readonly LoopRecordEntry[]; view: LoopRecordView }>
+type Folded = Readonly<{
+  entries: readonly LoopRecordEntry[]
+  through: number
+  view: LoopRecordView
+}>
 
-/** The last fold of each record, by its first entry. A record only grows, so the next one starts from it; readers share it, frozen. */
-const folds = new WeakMap<LoopRecordEntry, Folded>()
+type FoldLoopRecord = (
+  entries: readonly LoopRecordEntry[],
+) => Outcome<LoopRecordView, LoopRecordBreak>
 
-function foldedBefore(entries: readonly LoopRecordEntry[]): Folded | undefined {
-  const [first] = entries
-  const last = first && folds.get(first)
-  return last?.entries.every((entry, at) => entry === entries[at]) ? last : undefined
+/** A fold that starts from the last one it made of the record, kept by its first entry: a record read in two forms takes two. */
+export function loopRecordFold(): FoldLoopRecord {
+  const folds = new WeakMap<LoopRecordEntry, Folded>()
+  const foldedBefore = (entries: readonly LoopRecordEntry[]): Folded | undefined => {
+    const [first] = entries
+    const last = first && folds.get(first)
+    return last && goesOn(last.entries, last.through, entries) ? last : undefined
+  }
+  return entries => {
+    const before = foldedBefore(entries)
+    if (before?.through === entries.length) return succeed(before.view)
+    const fresh = entries.slice(before?.through)
+    const folded = before === undefined ? foldedAnew(entries) : extendLoopRecord(before.view, fresh)
+    if ('ok' in folded && fresh.every(isLasting))
+      folds.set(entries[0]!, { entries, through: entries.length, view: folded.ok })
+    return folded
+  }
 }
+
+const foldWhole = loopRecordFold()
 
 export function foldLoopRecord(
   entries: readonly LoopRecordEntry[],
 ): Outcome<LoopRecordView, LoopRecordBreak> {
-  const before = foldedBefore(entries)
-  if (before?.entries.length === entries.length) return succeed(before.view)
-  const fresh = entries.slice(before?.entries.length)
-  const folded = before === undefined ? foldedAnew(entries) : extendLoopRecord(before.view, fresh)
-  if ('ok' in folded && fresh.every(isLasting))
-    folds.set(entries[0]!, { entries: [...entries], view: folded.ok })
-  return folded
+  return foldWhole(entries)
 }
 
 function foldedAnew(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak> {
@@ -117,36 +131,65 @@ export function extendLoopRecord(
     if (broken !== null) return fail({ at: draft.length, rule: broken })
     draft.length += 1
   }
-  return succeed(
-    Object.freeze({
-      ...draft,
-      calls: shared(draft.calls),
-      passes: shared(draft.passes),
-      acts: shared(draft.acts),
-      cards: shared(draft.cards),
-      compactions: shared(draft.compactions),
-      nested: shared(draft.nested),
-      cuts: shared(draft.cuts),
-      fed: shared(draft.fed),
-      openLive: shared(draft.openLive),
-      voided: shared(draft.voided),
-      stopping: shared(draft.stopping),
-    }),
-  )
+  const extended = Object.freeze({
+    ...draft,
+    calls: shared(draft.calls, view.calls),
+    passes: shared(draft.passes, view.passes),
+    acts: shared(draft.acts, view.acts),
+    cards: shared(draft.cards, view.cards),
+    compactions: shared(draft.compactions, view.compactions),
+    nested: shared(draft.nested, view.nested),
+    cuts: shared(draft.cuts, view.cuts),
+    fed: shared(draft.fed, view.fed),
+    openLive: shared(draft.openLive, view.openLive),
+    voided: shared(draft.voided, view.voided),
+    stopping: shared(draft.stopping, view.stopping),
+  })
+  closedThrough.set(extended, closedAfter(extended, closedThrough.get(view)))
+  return succeed(extended)
 }
 
-const shared = <T>(list: T[]): readonly T[] => Object.freeze(list.map(item => Object.freeze(item)))
+function shared<T>(list: T[], before: readonly T[]): readonly T[] {
+  for (let at = 0; at < list.length; at += 1) if (list[at] !== before[at]) Object.freeze(list[at])
+  return Object.freeze(list)
+}
+
+type Closed = Readonly<{ calls: number; acts: number }>
+
+const closedThrough = new WeakMap<object, Closed>()
+
+const callClosed = (view: Pick<LoopRecordView, 'openLive'>, call: LoopCall): boolean =>
+  call.held || (call.fed && !view.openLive.includes(call.call))
+const actClosed = (act: LoopAct): boolean => act.slot !== null || act.held
+
+function closedAfter(
+  view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
+  before: Closed = { calls: 0, acts: 0 },
+): Closed {
+  let { calls, acts } = before
+  while (calls < view.calls.length && callClosed(view, view.calls[calls]!)) calls += 1
+  while (acts < view.acts.length && actClosed(view.acts[acts]!)) acts += 1
+  return { calls, acts }
+}
+
+export function loopOpenTail(
+  view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
+): Pick<LoopRecordView, 'calls' | 'acts'> {
+  const { calls, acts } = closedThrough.get(view) ?? closedAfter(view)
+  return { calls: view.calls.slice(calls), acts: view.acts.slice(acts) }
+}
 
 /** What is still open: outside calls neither fed nor held, sent actions without a slot, cards not answered or closed. */
 export function loopObligations(view: LoopRecordView): readonly LoopObligation[] {
-  const calls = view.calls.flatMap((call): LoopObligation[] => {
-    if ((call.fed && !view.openLive.includes(call.call)) || call.held) return []
+  const tail = loopOpenTail(view)
+  const calls = tail.calls.flatMap((call): LoopObligation[] => {
+    if (callClosed(view, call)) return []
     if (call.kind === 'pass') return [{ call: call.call, kind: 'pass' }]
     if (call.kind === 'issued' && call.target.kind !== 'finish')
       return [{ call: call.call, kind: call.target.kind, action: call.target.action }]
     return []
   })
-  const acts = view.acts.flatMap((act): LoopObligation[] =>
+  const acts = tail.acts.flatMap((act): LoopObligation[] =>
     act.sent && act.slot === null && !act.held
       ? [{ call: act.call, kind: 'act', action: act.action }]
       : [],
@@ -340,17 +383,22 @@ function answered(
   })
 }
 
+function lastAnsweredBefore(draft: Draft, call: CallNo): Answered | undefined {
+  for (let at = call - 2; at >= 0; at -= 1) {
+    const found = draft.calls[at]
+    if (found === undefined || !isAnswered(found)) continue
+    if (found.target.kind === 'model' || found.target.kind === 'compact') return found
+  }
+  return undefined
+}
+
 // One preparation compacts at most once, right after the model call that saved it; the next request needs none.
 function compactionRule(
   draft: Draft,
   entry: Extract<LoopRecordEntry, { kind: 'issued' | 'blocked' }>,
   target: LoopIssueTarget | LoopReadTarget,
 ): Step {
-  const last = draft.calls
-    .slice(0, entry.call - 1)
-    .filter(isAnswered)
-    .filter(call => call.target.kind === 'model' || call.target.kind === 'compact')
-    .at(-1)
+  const last = lastAnsweredBefore(draft, entry.call)
   if (target.kind !== 'compact' || entry.kind !== 'issued')
     return needsCompaction(entry) && isCompaction(last) ? 'compacted-already' : null
   const at = draft.compactions.length - 1
@@ -363,11 +411,7 @@ function compactionRule(
 }
 
 function carriesPass(draft: Draft, call: CallNo): boolean {
-  const last = draft.calls
-    .slice(0, call - 1)
-    .filter(isAnswered)
-    .filter(item => item.target.kind === 'model' || item.target.kind === 'compact')
-    .at(-1)
+  const last = lastAnsweredBefore(draft, call)
   const compaction = draft.compactions.find(item => item.compact === last?.call)
   return compaction?.transition != null && compaction.preparation.original.beforeModelCall !== null
 }
@@ -413,22 +457,22 @@ const needsCompaction = (call: LoopCall | LoopRecordEntry | undefined): boolean 
 const isCompaction = (call: LoopCall | undefined): boolean =>
   call?.kind === 'issued' && call.target.kind === 'compact'
 
-const isAnswered = (
-  call: LoopCall,
-): call is Extract<LoopCall, { kind: 'issued' | 'blocked' }> &
-  Readonly<{ target: LoopIssueTarget }> =>
+type Answered = Extract<LoopCall, { kind: 'issued' | 'blocked' }> &
+  Readonly<{ target: LoopIssueTarget }>
+
+const isAnswered = (call: LoopCall): call is Answered =>
   (call.kind === 'issued' || call.kind === 'blocked') && call.target.kind !== 'finish'
 
 const sameTarget = (left: LoopEffectTarget, right: LoopIssueTarget | LoopReadTarget): boolean =>
   JSON.stringify(left) === JSON.stringify(right)
 
 const passAt = (draft: Draft, call: number, point: string, action: ActionId | null): number =>
-  draft.passes.findIndex(
+  draft.passes.findLastIndex(
     item => item.call === call && item.point === point && item.action === action,
   )
 
 const actAt = (draft: Draft, call: CallNo, action: ActionId): number =>
-  draft.acts.findIndex(item => item.call === call && item.action === action)
+  draft.acts.findLastIndex(item => item.call === call && item.action === action)
 
 const actsOf = (draft: Draft, call: CallNo): readonly LoopAct[] =>
   draft.acts.filter(item => item.call === call)
@@ -486,8 +530,10 @@ function agentSettled(
   return null
 }
 
-const passOpenAtEnd = (pass: AgentPass): boolean =>
-  pass.outcome === null && pass.point !== 'after_terminal'
+const passOpenAtEnd = (draft: Draft, { call, point, outcome }: AgentPass): boolean =>
+  outcome === null &&
+  point !== 'after_terminal' &&
+  !(point === 'before_terminal' && draft.fed.includes(call))
 
 function observed(draft: Draft, entry: LoopRecordEntry): Step {
   const observes =
@@ -786,13 +832,16 @@ function fedTo(draft: Draft, call: CallNo, answer: LoopAnswer): Step {
     if (answer.kind === 'slots' && actsOf(draft, call).some(act => !act.said)) return 'unsaid'
     if (found.kind === 'asked' && !batched && !answersAtOnce(found.target)) return 'unanswered'
     if (isLive(found) && answer.kind === 'inline') draft.openLive.push(call)
-    if (answer.kind === 'truncated') {
-      const { source, dropped } = answer
-      draft.cuts.push({ call, source, dropped, reminded: false })
-    }
+    if (answer.kind === 'truncated') draft.cuts.push(cutOf(call, answer))
     draft.fed.push(call)
     return { ...found, fed: true }
   })
+}
+
+function cutOf(call: CallNo, answer: Extract<LoopAnswer, { kind: 'truncated' }>): LoopCut {
+  const { source, dropped, nothingKept } = answer
+  const lost = nothingKept === undefined ? {} : { nothingKept }
+  return { call, source, dropped, ...lost, reminded: false }
 }
 
 function external(call: LoopCall): boolean {
@@ -823,7 +872,10 @@ function finished(draft: Draft, outcome: LoopOutcome, standing: LoopFinalStandin
   const cancelled = draft.state.kind === 'cancelled'
   if (cancelled !== (outcome.kind === 'cancelled')) return 'finish-outcome'
   if (outcome.kind === 'complete' && !draft.calls.some(finishCalled)) return 'finish-outcome'
-  if (loopObligations(draft).length > 0 || (!cancelled && draft.passes.some(passOpenAtEnd)))
+  if (
+    loopObligations(draft).length > 0 ||
+    (!cancelled && draft.passes.some(pass => passOpenAtEnd(draft, pass)))
+  )
     return 'obligations-open'
   draft.state = { kind: 'finished', outcome, standing }
   return null

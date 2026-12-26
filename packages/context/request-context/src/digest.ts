@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { oncePerLasting } from '@omne-harness/canonical-json/record'
 
 export function canonical(value: unknown): string {
   if (value === undefined) return 'null'
@@ -13,6 +14,6 @@ export function canonical(value: unknown): string {
 export function adoptionDigest(value: unknown): string {
   return createHash('sha256').update(canonical(value)).digest('hex')
 }
-export function digest(value: unknown): string {
-  return createHash('sha256').update(canonical(value)).digest('base64url')
-}
+export const digest = oncePerLasting(value =>
+  createHash('sha256').update(canonical(value)).digest('base64url'),
+)

@@ -23,7 +23,7 @@ import type { Lifecycle } from './lifecycle.ts'
 import { terminalOf, type SessionMeasurer } from './measure.ts'
 import type { SchedulingPolicy } from './policy.ts'
 import { qualify, readSnapshot } from './qualify.ts'
-import { screenCommand } from './screening.ts'
+import { asBrought, screenCommand, withoutLooking } from './screening.ts'
 
 const OPTIMISTIC: ReadonlySet<MutationName> = new Set([
   'claim',
@@ -138,6 +138,13 @@ const PROBE_READS = {
   ingress: { withdrawn: false, admitted: null },
   takeBack: { role: 'user', read: false },
 } as const
+
+const isRedoable = (command: SessionCommand, failure: SessionFailure): boolean =>
+  failure.kind === 'changed' && OPTIMISTIC.has(command.kind) && expectedOf(command) === undefined
+
+/** What is on show is let go before the words are: without it they may fit. */
+const lighterFor = (command: SessionCommand, failure: SessionFailure): SessionCommand | null =>
+  failure.kind === 'limited' && failure.resource === 'input-bytes' ? withoutLooking(command) : null
 
 export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandHandler<P> {
   const { dependencies, policy, lifecycle, measurer } = input
@@ -307,12 +314,6 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     return 'failure' in recalled ? recalled : commit(view, access, command, recalled.ok)
   }
 
-  const redoable = (command: SessionCommand, failure: SessionFailure, retries: number): boolean =>
-    failure.kind === 'changed' &&
-    OPTIMISTIC.has(command.kind) &&
-    expectedOf(command) === undefined &&
-    retries < policy.command.retriesOnChanged
-
   const settle = async (
     view: SessionTransactionPort<P>,
     access: SessionAccess<P>,
@@ -344,10 +345,14 @@ export function createCommandHandler<P>(input: CommandHandlerInput<P>): CommandH
     const guards = await materials(access, screened.ok)
     if ('failure' in guards) return guards
     const answer = await commit(view, access, screened.ok, guards.ok)
-    if ('failure' in answer)
-      return redoable(command, answer.failure, retries)
-        ? run(view, access, command, retries + 1)
-        : answer
+    if ('failure' in answer) {
+      const lighter = lighterFor(command, answer.failure)
+      if (lighter !== null) return asBrought(command, await run(view, access, lighter, retries))
+      const isAgain = retries < policy.command.retriesOnChanged
+      if (isAgain && isRedoable(command, answer.failure))
+        return run(view, access, command, retries + 1)
+      return asBrought(command, answer)
+    }
     return settle(view, access, screened.ok, answer)
   }
 

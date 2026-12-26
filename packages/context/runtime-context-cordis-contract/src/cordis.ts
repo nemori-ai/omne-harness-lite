@@ -91,6 +91,7 @@ export abstract class RuntimeContextService<P = unknown>
   abstract finishReplay(
     ...args: Operation<P, 'finishReplay'>['args']
   ): Operation<P, 'finishReplay'>['result']
+  abstract letGo(...args: Operation<P, 'letGo'>['args']): Operation<P, 'letGo'>['result']
   abstract bind(...args: Operation<P, 'bind'>['args']): Operation<P, 'bind'>['result']
 }
 export const runtimeContextKey = RuntimeContextService.provide

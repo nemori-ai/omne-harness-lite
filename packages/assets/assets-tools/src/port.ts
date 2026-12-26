@@ -6,6 +6,7 @@ import type {
   Placement,
   TenantManagement,
   TenantPublishing,
+  TenantPublishOutcome,
 } from '@omne-harness/assets'
 import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 
@@ -85,6 +86,47 @@ export type KeptData = Readonly<{
   clear(name: string): Promise<KeptCleared>
 }>
 
+export type StockedPlugin = Readonly<{
+  name: string
+  summary: string
+  version: string
+  standing: 'absent' | 'held' | 'disabled' | 'other'
+  places: readonly Readonly<{
+    side: 'client' | 'server'
+    point: string
+    key: string
+    title: string | null
+    code: boolean
+  }>[]
+  needs: readonly string[]
+  hosts: readonly string[]
+}>
+
+export type StockInstalled =
+  | Readonly<{
+      kind: 'installed'
+      version: string
+      recalled: boolean
+      now: 'enabled' | 'disabled' | 'removed' | 'replaced' | 'unread'
+    }>
+  | Readonly<{ kind: 'unchanged'; version: string; now: 'enabled' | 'disabled' }>
+  | Readonly<{ kind: 'differs'; held: string; stocked: string }>
+  | Readonly<{ kind: 'not-stocked' }>
+  | Readonly<{ kind: 'other-version'; stocked: string }>
+  | Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>
+
+export type PluginStock = Readonly<{
+  find(
+    key?: string,
+  ): Promise<
+    | Readonly<{ kind: 'read'; plugins: readonly StockedPlugin[] }>
+    | Readonly<{ kind: 'denied' | 'unavailable' }>
+  >
+  install(
+    input: Readonly<{ operationId: string; name: string; replace: boolean }>,
+  ): Promise<StockInstalled>
+}>
+
 /** What one call needs, given by the binding. The tenant and the principal come from the call; the model cannot give them. */
 export type ExtensionsCallSource = Readonly<{
   tenant: string
@@ -100,6 +142,7 @@ export type ExtensionsCallSource = Readonly<{
   settings(): HeldSettings | undefined
   pluginData(): KeptData | undefined
   exemplar?(name: string): PackageReader | undefined
+  stock?(): PluginStock | undefined
   /** The revision of the extension tree now; null when it cannot be read. */
   revision(): string | null
 }>

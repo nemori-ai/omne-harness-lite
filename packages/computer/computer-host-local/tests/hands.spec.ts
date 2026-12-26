@@ -24,6 +24,34 @@ describe('the hands of the helper', () => {
     await helper.close()
   })
 
+  it('bring what a person does in a window, tell how it went, and leave it only where there is somebody to tell', async () => {
+    const asked: object[] = []
+    let answer: unknown = null
+    const { helper } = played(ask => {
+      asked.push(ask)
+      return ask.do === 'use' && answer === 'silent' ? 'silent' : { answer }
+    })
+    const hands = helperHands(helper, WAITS)
+    await hands.leaves('7')
+    expect(asked).toEqual([])
+    const inputs = [{ act: 'text', text: 'ab' }] as const
+    expect(await hands.use('7', inputs)).toBe('done')
+    answer = 'gone'
+    expect(await hands.use('7', inputs)).toBe('gone')
+    answer = 'no-answer'
+    expect(await hands.use('7', inputs)).toBe('not-taken')
+    await hands.leaves('7')
+    expect(asked.map(({ do: what, window }: any) => [what, window])).toEqual([
+      ['use', '7'],
+      ['use', '7'],
+      ['use', '7'],
+      ['leaves', '7'],
+    ])
+    answer = 'silent'
+    await expect(hands.use('7', inputs)).rejects.toBeInstanceOf(HandsLost)
+    await helper.close()
+  })
+
   it.each<[string, Played, boolean]>([
     ['it is gone', 'gone', true],
     ['it is silent about this step alone', 'silent', false],

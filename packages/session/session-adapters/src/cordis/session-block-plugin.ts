@@ -1,5 +1,5 @@
 import type { Context } from '@deepseek-ai/cordis'
-import type { TenantId } from '@omne-harness/legal-identity'
+import { tenantEquals, type TenantId } from '@omne-harness/legal-identity'
 import type {
   ContextBlockKey,
   ProducerRef,
@@ -91,6 +91,9 @@ export function createSessionBlockPlugin<K extends ContextBlockKey, V>(
           await publisher.close()
         }
       })
+      ctx.on('session-cordis-contract/let-go', (tenant, session) =>
+        tenantEquals(tenant, input.tenant) ? publisher.letGo(session) : undefined,
+      )
       const registered = await publisher.start()
       if (registered.kind !== 'registered')
         throw new Error(`${input.block.key} producer registration answered ${registered.kind}`)

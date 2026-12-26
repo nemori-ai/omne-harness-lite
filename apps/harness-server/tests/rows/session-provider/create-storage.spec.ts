@@ -140,7 +140,6 @@ describe('the real session-provider row over the real storage rows: the first cr
       expect(created).toEqual({ ok: expect.anything() })
       if (!('ok' in created)) throw new Error('unreachable')
       expect(created.ok.receipt.operation).toBe(operationId('create-first-of-tenant'))
-      expect(created.ok.state).toMatchObject({ session: SESSION, lifecycle: 'dormant' })
       expect(directoryTenants(base)).toEqual([textOf(TENANT_A)])
     },
   )

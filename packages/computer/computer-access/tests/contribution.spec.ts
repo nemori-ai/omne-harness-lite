@@ -7,7 +7,7 @@ import {
   type KeepOutView,
 } from '@omne-harness/computer-contract'
 import { KEEP_OUT_SETTING } from '@omne-harness/computer-protocol'
-import { createComputerContribution, type KeepOutSource } from '@omne-harness/computer-access'
+import { createComputerContribution, type DesktopPeople } from '@omne-harness/computer-access'
 
 const VIEW: KeepOutView = {
   apps: [{ key: 'k', name: 'Notes', running: true }],
@@ -26,7 +26,7 @@ const away = (because: string) =>
 
 type Login = 'acting' | 'denied' | 'basis-unavailable' | 'throws'
 async function read(
-  keepOut: KeepOutSource['keepOut'] | undefined,
+  keepOut: (() => Promise<Answer<KeepOutView> | undefined>) | undefined,
   login: Login = 'acting',
 ): Promise<unknown> {
   const { operations } = createComputerContribution({
@@ -36,7 +36,16 @@ async function read(
         return login === 'acting' ? { ok: {} as Principal } : { refused: login }
       },
     },
-    source: () => (keepOut === undefined ? undefined : { keepOut }),
+    people: () => {
+      if (keepOut === undefined) return undefined
+      const asked: DesktopPeople['keepOut'] = async () => {
+        const answer = await keepOut()
+        return answer === undefined ? { kind: 'unavailable' } : { kind: 'answered', answer }
+      }
+      return { keepOut: asked } as unknown as DesktopPeople
+    },
+    sessions: () => undefined,
+    cards: () => undefined,
   })
   return operations['read-keep-out']({ principal: {} } as never, { tenant: 'mine' } as never)
 }
@@ -68,7 +77,7 @@ describe('read-keep-out', () => {
       })
   })
 
-  it.each<[string, KeepOutSource['keepOut'] | undefined, Login, string]>([
+  it.each<[string, Parameters<typeof read>[0], Login, string]>([
     ['nobody holds a desktop here', undefined, 'acting', 'basis-unavailable'],
     ['the holder does not answer', async () => undefined, 'acting', 'basis-unavailable'],
     [

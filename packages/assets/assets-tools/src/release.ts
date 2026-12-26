@@ -5,6 +5,7 @@ import type { ExtensionsArguments } from './protocol.ts'
 
 const ACTIONS = {
   publish: '发布并持有',
+  install: '装上随应用带来的一份',
   enable: '启用',
   disable: '禁用',
   remove: '移除',
@@ -61,12 +62,44 @@ async function effectRows(
   ]
 }
 
+/** What a person is told of one that came with the application, before its code is let run. */
+async function installRows(
+  { name, replace }: Readonly<{ name: string; replace?: boolean | undefined }>,
+  signal: AbortSignal,
+): Promise<{ rows: ReleaseRow[] }> {
+  const stock = extensionsSourceOf({ signal })?.stock?.()
+  const read = await stock?.find().catch(() => undefined)
+  const one = read?.kind === 'read' ? read.plugins.find(each => each.name === name) : undefined
+  const rows: ReleaseRow[] = [
+    { label: '动作', value: ACTIONS.install },
+    { label: '名字', value: name },
+  ]
+  if (one === undefined) return { rows }
+  const runs = [...new Set(one.places.filter(({ code }) => code).map(({ side }) => SIDE[side]))]
+  rows.push(
+    { label: '做什么', value: one.summary },
+    {
+      label: '往哪些点放',
+      value: shown(
+        one.places.map(({ point, key }) => `${point}「${key}」`),
+        '没有',
+      ),
+    },
+    { label: '代码在哪跑', value: shown(runs, '没有代码，只带数据') },
+    { label: '会连哪些主机', value: shown(one.hosts, '不连外面') },
+  )
+  if (one.standing === 'other')
+    rows.push({ label: '现在持有的那一份', value: replace === true ? '换成这一份' : '留着，不换' })
+  return { rows }
+}
+
 /** What one write would do, for the person who releases it: the category, the name, where a publish comes from and where an export goes. */
 export const describeWrite: ToolReleaseDescriber<ExtensionsArguments> = async ({
   arguments: args,
   signal,
 }) => {
   if (!(args.command in ACTIONS)) throw new TypeError('only the writes are described')
+  if (args.command === 'install') return installRows(args.params, signal)
   const command = args.command as Writing
   const { category, name } = args.params as Readonly<{ category: string; name: string }>
   const rows: ReleaseRow[] = [

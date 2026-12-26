@@ -1,9 +1,5 @@
-import {
-  barredHold,
-  type BrowserIdentity,
-  type PageEvent,
-  type ReadNode,
-} from '@omne-harness/browser-contract'
+import { type BrowserIdentity, type PageEvent, type ReadNode } from '@omne-harness/browser-contract'
+import { barred, inHand } from '@omne-harness/handover'
 import type { Typed } from './attended.ts'
 import type { DocumentId, DriverPage, NodeId, TreeNode } from './backend.ts'
 import { renderStructure, structureNodesOf, type RefFor } from './outline.ts'
@@ -36,10 +32,14 @@ export type Tab = HeldTab & {
   chain: Promise<unknown>
 }
 
+/** Whether the turn at work has the tab still: one that was cut off never goes on. */
+export const hasTurn = ({ side, turnEpoch }: Pick<Tab, 'side' | 'turnEpoch'>): boolean =>
+  inHand(side, turnEpoch)
+
 export const capacityOf = (tab: Tab): CapacityTab => ({
   id: tab.id,
   scope: tab.scope,
-  kept: barredHold(tab.hold) || tab.watch.watched,
+  kept: barred(tab.side) || tab.watch.watched,
   touched: tab.touched,
   waiting: tab.waiting,
 })

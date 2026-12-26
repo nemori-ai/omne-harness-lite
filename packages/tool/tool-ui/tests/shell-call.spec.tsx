@@ -62,7 +62,7 @@ describe('a finished call of Shell in the conversation', () => {
   it('opens on the command, how it ended in one line, then only the output; exit 0 says no word', () => {
     render(<ShellCall subject={subject('completed', ENVELOPE)} generic={() => '通用'} />)
     const line = screen.getByRole('button', { name: /Shell/ })
-    expect(line.textContent).toBe('Shell跑一遍构建')
+    expect(line.textContent).toBe('Shell跑一遍构建execute pnpm build')
     expect(line.querySelector('[data-state-word]')).toBeNull()
     fireEvent.click(line)
     const region = document.getElementById(line.getAttribute('aria-controls') ?? '')!
@@ -72,6 +72,24 @@ describe('a finished call of Shell in the conversation', () => {
     expect(surfaces).toEqual(['pnpm build', 'build 01/48  ok\nbuild 02/48  ok'])
   })
 
+  it('ends the line with what the call came to, where its tool said so', () => {
+    const failed = ENVELOPE.replace('"code":0', '"code":1')
+    for (const [text, brief, state] of [
+      [ENVELOPE, '12 条都过', false],
+      [failed, '12 条里 3 条没过', true],
+    ] as const) {
+      render(
+        <ShellCall subject={{ ...subject('completed', text), brief }} generic={() => '通用'} />,
+      )
+      const line = screen.getByRole('button', { name: /Shell/ })
+      expect(line.querySelector('.omne-process-word')?.textContent).toBe(brief)
+      expect(line.querySelector('[data-state-word]') !== null).toBe(state)
+      cleanup()
+    }
+    render(<ShellCall subject={subject('completed', ENVELOPE)} generic={() => '通用'} />)
+    expect(document.querySelector('.omne-process-word')).toBeNull()
+  })
+
   it('says a failed command failed, one whose end is not known as not known; a call still going or not read as the envelope keeps the generic line', () => {
     render(
       <ShellCall
@@ -79,7 +97,9 @@ describe('a finished call of Shell in the conversation', () => {
         generic={() => '通用'}
       />,
     )
-    expect(screen.getByRole('button', { name: /Shell/ }).textContent).toBe('Shell跑一遍构建失败')
+    expect(screen.getByRole('button', { name: /Shell/ }).textContent).toBe(
+      'Shell跑一遍构建execute pnpm build失败',
+    )
     cleanup()
     const lost = ENVELOPE.replace(
       'completed exit={"kind":"code","code":0} duration_ms=84',
@@ -87,7 +107,7 @@ describe('a finished call of Shell in the conversation', () => {
     )
     render(<ShellCall subject={subject('completed', lost)} generic={() => '通用'} />)
     const unknown = screen.getByRole('button', { name: /Shell/ })
-    expect(unknown.textContent).toBe('Shell跑一遍构建结果不明')
+    expect(unknown.textContent).toBe('Shell跑一遍构建execute pnpm build结果不明')
     expect(unknown.querySelector('[data-state-word]')?.getAttribute('data-state-word')).toBe(
       'unknown',
     )

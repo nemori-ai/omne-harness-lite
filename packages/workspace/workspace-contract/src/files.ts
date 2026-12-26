@@ -39,7 +39,7 @@ export type Saving =
       kind: 'absent'
       why: 'platform' | 'file-system' | 'nowhere-to-keep' | 'no-access' | 'too-large' | 'shared'
     }>
-export type FileLooked = FileLook & Readonly<{ saving: Saving | null }>
+export type FileLooked = FileLook & Readonly<{ saving: Saving | null; version?: ContentVersion }>
 export type FileEntry = FileLook & Readonly<{ name: string }>
 
 export type FilesSkipped = Readonly<{ why: string; count: number; first: readonly string[] }>
@@ -59,6 +59,7 @@ export type FilePart = Readonly<{
   bytes: number
   from: number
   part: Uint8Array
+  lines?: number
 }>
 
 /** A name is part of a name, or a glob when it has a wildcard or a slash. An expression is RE2. */
@@ -121,7 +122,9 @@ export type ContentsAt = Readonly<{
 }>
 
 export type FilesListAsked = Readonly<{ after?: string; limit?: number }>
-export type FileRange = Readonly<{ from: number; bytes: number }>
+export type FileRange = Readonly<{ from: number; bytes: number; countsLines?: true }>
+
+export const STILL_CHANGING = 'changing'
 
 export type FilesAnswer<T> =
   | Exclude<ContentsAnswer<T>, { kind: 'replaced' }>

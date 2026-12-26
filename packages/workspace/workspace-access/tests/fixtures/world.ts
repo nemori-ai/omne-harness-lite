@@ -95,9 +95,11 @@ export function world() {
   const news = createFileNews((instance, after) =>
     store.changes({ instance, after: after ?? Number.MAX_SAFE_INTEGER, limit: 10, atMs: 0 }),
   )
+  const nothing = async () => ({ kind: 'absent' }) as const
   const recording = createFileChanges({
     instances,
     store,
+    contents: { stat: nothing, read: nothing },
     news,
     now: () => 0,
     keepMs: async () => 1,
@@ -114,6 +116,7 @@ export function world() {
   const contents: WorkspaceContents = {
     list: reading('list'),
     look: reading('look'),
+    stat: nothing,
     read: reading('read'),
     find: reading('find'),
     readOverwritten: reading('readOverwritten'),

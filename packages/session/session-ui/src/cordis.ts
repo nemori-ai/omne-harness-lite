@@ -10,6 +10,7 @@ export {
   sessionPreviewKey,
   sessionResourcesKey,
   sessionRunsEndedKey,
+  sessionSaveHearingKey,
   sessionSideOpenerKey,
   sessionUiModule,
   type PassedOnCall,
@@ -23,17 +24,23 @@ export type {
   ModelChoiceListing,
   ModelChoiceSource,
 } from './model/model-selection.ts'
-export type { ComposerDrafts, DraftOffer } from './model/composer-drafts.ts'
+export type { ComposerDrafts, DraftOffer, FileHolder } from './model/composer-drafts.ts'
 export type { PictureIntake, PicturesTaken } from './model/pictures.ts'
 export type { SessionLoopSource } from './model/session-loop.ts'
 export type { SessionComposer } from './model/composer-handles.ts'
+export type { SessionPointing } from './model/pointing-desk.ts'
+export type { ChangedFiles } from './model/pointing-ports.ts'
+export type { Pointed } from './model/words.ts'
+export type { SaidMention } from './model/said-mentions.ts'
 export type {
   AttachedPlace,
   AttachedThrough,
   SessionResource,
   SessionResources,
 } from './model/session-resources.ts'
+export type { SavedFile, SaveHearing } from './model/save-hearing.ts'
 export type { SessionRunsEnded } from './model/runs-ended.ts'
+export type { ToldFileOpener } from './view/others-changed.tsx'
 export type { SessionsWaiting } from './model/sessions-waiting.ts'
 export type { CallCellProps, CallPlace, CallStanding, SessionCallFace } from './model/call-face.ts'
 export type {
@@ -88,6 +95,7 @@ export {
   SESSION_CALL_DETAIL,
   SESSION_COMPOSER_ATTACHMENTS,
   SESSION_DOCK,
+  SESSION_MENTION_OPEN,
   SESSION_RUN_FAILURE,
   SESSION_AGENT_SIDE,
   SESSION_SIDE,
@@ -97,11 +105,15 @@ export {
   sessionCallDetail,
   sessionComposerAttachments,
   sessionDock,
+  sessionMentionOpen,
   sessionRunFailure,
   sessionAgentSide,
   sessionSide,
   sessionStatus,
   sessionToolCall,
+  type FileCopy,
+  type MentionOpened,
+  type MentionOpener,
   type SessionBlockSubject,
   type SessionCallSubject,
   type SessionDraftSubject,
@@ -122,3 +134,4 @@ export type {
 
 export type { FileSources, FileViewer, PreviewFile, SessionPreview } from './model/preview-files.ts'
 export type { WebPreviewProps } from './view/preview.tsx'
+export { sessionPointingKey } from './pointing-module.tsx'

@@ -25,9 +25,11 @@ function withinPage(asked: number | undefined, most: number): number | null {
   return Number.isSafeInteger(asked) && asked > 0 ? Math.min(asked, most) : null
 }
 
-function rangeOf({ from = 0, bytes }: Partial<FileRange>): FileRange | null {
+function rangeOf({ from = 0, bytes, countsLines }: Partial<FileRange>): FileRange | null {
   const part = withinPage(bytes, FILE_PAGES.partBytes)
-  return part === null || !Number.isSafeInteger(from) || from < 0 ? null : { from, bytes: part }
+  return part === null || !Number.isSafeInteger(from) || from < 0
+    ? null
+    : { from, bytes: part, ...(countsLines && { countsLines }) }
 }
 
 export type FilesDependencies<P> = Readonly<{
@@ -75,10 +77,10 @@ export function createFiles<P>(deps: FilesDependencies<P>): WorkspaceFiles<P> {
 
     look: (access, at) => reach(access, at, place => contents.look(place)),
 
-    async read(access, at, asked = {}) {
+    async read(access, at, asked = {}, signal) {
       return reach(access, at, async place => {
         const range = rangeOf(asked)
-        return range === null ? refused('bad-request') : contents.read(place, range)
+        return range === null ? refused('bad-request') : contents.read(place, range, signal)
       })
     },
 

@@ -31,10 +31,13 @@ export type InterfaceUiOptions = Readonly<{
 
 const pause: Sleep = (ms, signal) =>
   new Promise(resolve => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener('abort', () => (clearTimeout(timer), resolve(undefined)), {
-      once: true,
-    })
+    const end = (): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', end)
+      resolve(undefined)
+    }
+    const timer = setTimeout(end, ms)
+    signal.addEventListener('abort', end, { once: true })
   })
 
 const deniedEnd = (end: unknown): boolean => {

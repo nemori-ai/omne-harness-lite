@@ -1,3 +1,4 @@
+import { objectText, oncePerLasting } from '@omne-harness/canonical-json/record'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   isReplayTag,
@@ -186,9 +187,6 @@ function createPrefix(input: ReplayProjectionInput) {
   }
 }
 
-const byCodeUnits = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0
-
 function canonical(value: unknown): string {
   if (value === null || value === undefined) return 'null'
   if (typeof value === 'boolean') return value ? 'true' : 'false'
@@ -202,25 +200,12 @@ function canonical(value: unknown): string {
     }
     return `${out}]`
   }
-  if (typeof value === 'object') {
-    const entries = Object.entries(value).sort(([left], [right]) => byCodeUnits(left, right))
-    let out = '{'
-    let first = true
-    for (let index = 0; index < entries.length; index += 1) {
-      const [key, member] = entries[index]!
-      if (member === undefined) continue
-      if (!first) out += ','
-      first = false
-      out += `${JSON.stringify(key)}:${canonical(member)}`
-    }
-    return `${out}}`
-  }
+  if (typeof value === 'object')
+    return objectText(value, member => (member === undefined ? undefined : canonical(member)))
   return 'null'
 }
 
-function digest(value: unknown): string {
-  return equalityDigest(canonical(value))
-}
+const digest = oncePerLasting(value => equalityDigest(canonical(value)))
 
 function treat(
   message: AssistantMessage,

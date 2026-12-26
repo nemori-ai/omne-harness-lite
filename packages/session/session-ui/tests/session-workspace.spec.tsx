@@ -17,6 +17,7 @@ import {
   stateFrame,
   userEntry,
 } from './fixtures/frames.ts'
+import { type, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -68,8 +69,8 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   act(() => observation.push(stateFrame(null, '1')))
   await settle()
 
-  const input = screen.getByRole('textbox', { name: '输入消息' })
-  fireEvent.change(input, { target: { value: '你好' } })
+  const input = screen.getByRole('combobox', { name: '输入消息' })
+  type('你好')
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
   const send = await fake.next('send-input')
@@ -84,7 +85,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(bubble()?.querySelector('.omne-message-body')?.textContent).toBe('你好')
   expect(bubble()?.querySelector('.omne-message-note')).toBeNull()
   expect(screen.queryByText('发送中')).toBeNull()
-  expect((input as HTMLTextAreaElement).value).toBe('')
+  expect(written()).toBe('')
   send.answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
   expect(bubble()?.getAttribute('data-pending')).toBe('accepted')
@@ -122,8 +123,8 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(reply()?.querySelector('.omne-message-body')?.textContent).toBe('正在回答你')
   expect(screen.queryByText('正在生成')).toBeNull()
 
-  fireEvent.change(input, { target: { value: '再说一句' } })
-  expect((input as HTMLTextAreaElement).value).toBe('再说一句')
+  type('再说一句')
+  expect(written()).toBe('再说一句')
 
   act(() => observation.push(stateFrame('run_1', '4')))
   await settle()
@@ -154,7 +155,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(screen.queryByRole('button', { name: /停止/ })).toBeNull()
 })
 
-it('发送结果未知：认回时不说话，用同一个受理编号认回，不重发；仍未知时气泡下一行中性的字带「再确认一次」', async () => {
+it('发送结果未知：认回时不说话，用同一个受理编号认回，不重发；仍未知时气泡下一行中性的字带「再发一次」，再发的是同一个请求', async () => {
   const fake = createFakeClient()
   await mountModule(fake.client, TENANT)
   fireEvent.click(screen.getByRole('button', { name: '新建会话' }))
@@ -164,8 +165,7 @@ it('发送结果未知：认回时不说话，用同一个受理编号认回，�
   })
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
-  const input = screen.getByRole('textbox', { name: '输入消息' })
-  fireEvent.change(input, { target: { value: '在吗' } })
+  type('在吗')
   fireEvent.click(screen.getByRole('button', { name: '发送' }))
   await settle()
   const send = await fake.next('send-input')
@@ -180,14 +180,10 @@ it('发送结果未知：认回时不说话，用同一个受理编号认回，�
   expect(fake.calls.filter(call => call.operation === 'send-input')).toHaveLength(1)
   query.answer({ outcome: 'unknown' })
   await settle()
-  expect(note()?.textContent).toBe('发送的结果仍然未知。可以再确认一次。')
+  expect(note()?.textContent).toBe('不知道它发出去没有。')
   expect(note()?.getAttribute('data-tone')).toBeNull()
-  fireEvent.click(iconButton(note() as HTMLElement, '再确认一次', 'retry'))
-  const again = await fake.next('query-send-input')
-  expect((again.body as { acceptId: string }).acceptId).toBe(
-    (send.body as { acceptId: string }).acceptId,
-  )
-  expect(fake.calls.filter(call => call.operation === 'send-input')).toHaveLength(1)
+  fireEvent.click(iconButton(note() as HTMLElement, '再发一次：发过的不会发两遍', 'retry'))
+  expect((await fake.next('send-input')).body).toEqual(send.body)
 })
 
 it('StrictMode 下挂上、收掉、再挂上之后仍能用，只发一次建会话', async () => {
@@ -201,7 +197,7 @@ it('StrictMode 下挂上、收掉、再挂上之后仍能用，只发一次建�
   })
   await settle()
   expect(fake.calls.filter(call => call.operation === 'create-session')).toHaveLength(1)
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
 })
 
 it('回复增长时，已提交的那几条在 DOM 里一点不变', async () => {
@@ -350,8 +346,8 @@ it('刷新之后：列表里点一个旧会话，看得到历史，能接着发�
   expect(screen.getByText('上次的回答')).toBeTruthy()
   expect(screen.getByRole('button', { name: '旧会话' }).getAttribute('aria-current')).toBe('true')
 
-  const input = screen.getByRole('textbox', { name: '输入消息' })
-  fireEvent.change(input, { target: { value: '接着说' } })
+  const input = screen.getByRole('combobox', { name: '输入消息' })
+  type('接着说')
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
   const send = await fake.next('send-input')
@@ -405,7 +401,7 @@ it('列表读失败：如实写在列表区，已打开的会话照常；暂时�
   expect(list.textContent).toContain('会话列表暂时读不到。')
   expect(list.textContent).not.toContain('作废的答复')
   expect(screen.getByText('会话里的内容')).toBeTruthy()
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
 
   fireEvent.click(screen.getByRole('button', { name: '重试' }))
   ;(await fake.next('list-sessions')).answer({ outcome: 'denied' })
@@ -433,13 +429,13 @@ it('外壳重新渲染而租户没变：不重读列表，开着的会话还在'
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
   await settle()
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
   const creates = () => fake.calls.filter(call => call.operation === 'create-session').length
   const before = fake.observations.length
 
   view.rerender(TENANT)
   await settle()
-  expect(screen.getByRole('textbox', { name: '输入消息' })).toBeTruthy()
+  expect(screen.getByRole('combobox', { name: '输入消息' })).toBeTruthy()
   expect(fake.observations.length).toBe(before)
   expect(creates()).toBe(1)
 })

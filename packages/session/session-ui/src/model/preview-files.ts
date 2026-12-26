@@ -2,7 +2,31 @@ import type { FileSource } from '@omne-harness/file-view-contract'
 import type { ReactNode } from 'react'
 
 /** A file to see, what its owner offers for it, such as a way to keep the original, and what it asks the person. */
-export type PreviewFile = Readonly<{ source: FileSource; actions?: ReactNode; ask?: ReactNode }>
+export type PreviewFile = Readonly<{
+  source: FileSource
+  actions?: ReactNode
+  ask?: ReactNode
+  mention?: () => FileMention | null
+}>
+
+export type FileMention = Readonly<{
+  source: string
+  identity: string
+  shown: string
+  within?: string | null
+}>
+
+export type SeenFile = Readonly<{
+  identity: string
+  version: string
+  isDrafted: boolean
+  chosen: Readonly<{
+    text: string
+    lines?: Readonly<{ from: number; to: number }>
+    place?: string
+    isDrafted: boolean
+  }> | null
+}>
 
 /** Makes a source of a file block of a message; null when the block names no file it knows. */
 export type FileSources = Readonly<{
@@ -24,12 +48,21 @@ export type DraftMarks = Readonly<{
   kept: (identity: string) => Promise<boolean>
 }>
 
+export type DrawnFile = PreviewFile &
+  Readonly<{
+    openWeb: (url: string) => void
+    moved: (to: FileSource) => void
+    point?: ((seen: SeenFile) => void) | undefined
+    goTo?: Readonly<{ from: number; to: number; turn: object }>
+  }>
+
 export type FileViewer = Readonly<{
-  draw: (
-    file: PreviewFile &
-      Readonly<{ openWeb: (url: string) => void; moved: (to: FileSource) => void }>,
-  ) => ReactNode
+  draw: (file: DrawnFile) => ReactNode
   drafts: DraftMarks
+  front?: Readonly<{
+    read: () => SeenFile | null
+    watch: (listener: () => void) => () => void
+  }>
 }>
 
 /** Shows a file in the preview of one session, whoever the file is from; not once a person has left that session. */

@@ -6,20 +6,23 @@ import { rootsOf } from '../src/model/file-tree.ts'
 import { linkedPath } from '../src/model/open-file.ts'
 import { fakeFiles, place, settle, tenant, versionOf } from './fixtures/fake-files.ts'
 import { openerOf } from './fixtures/opener.ts'
+import type { FileMention } from '../src/ports.ts'
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
 function setup(files: Parameters<typeof fakeFiles>[0]) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
+  const mentioned: (() => FileMention | null)[] = []
   let session = 1
   const { open, pass } = openerOf(fake, {
     place: () => ({
       here: () => {
         const mine = session
         if (mine === 0) return null
-        return ({ source }) => {
+        return ({ source, mention }) => {
           if (mine !== session) return 'left'
+          mentioned.push(mention)
           shown.push(source)
           return 'opened'
         }
@@ -34,7 +37,15 @@ function setup(files: Parameters<typeof fakeFiles>[0]) {
     pass()
     await settle()
   }
-  return { fake, shown, open, tell, root: root!, goTo: (next: number) => (session = next) }
+  return {
+    fake,
+    shown,
+    mentioned,
+    open,
+    tell,
+    root: root!,
+    goTo: (next: number) => (session = next),
+  }
 }
 
 async function whole(source: FileSource): Promise<string> {
@@ -60,6 +71,17 @@ it('a file is opened with its name and its path, read as it is now, and can be s
   await open(root, 'src/cart.ts', true)
   expect(shown[1]!.identity).toBe(source!.identity)
   expect(shown[1]!.facts().origin).toBe('shop · src/cart.ts')
+})
+
+it('an open file is told as the file it is, for an agent to be pointed at', async () => {
+  const { shown, mentioned, open, root } = setup({ 'src/cart.ts': 'const total = 1' })
+  await open(root, 'src/cart.ts', false)
+  expect(mentioned[0]!()).toEqual({
+    source: 'workspace',
+    identity: shown[0]!.identity,
+    shown: 'cart.ts',
+    within: 'shop',
+  })
 })
 
 it('a long file is read in parts of one version, and any range of it alone', async () => {
@@ -133,6 +155,7 @@ it('what cannot be opened says why; of two asked for at once only the later is o
   expect(await open(root, 'none.txt', false)).toEqual({
     kind: 'not-opened',
     reason: '它已经不在了',
+    isGone: true,
   })
   expect(await open(root, 'link', false)).toMatchObject({ reason: '这是一个链接，这里不跟进去' })
   expect(await open(root, 'huge', false)).toMatchObject({ reason: '它太大了，读不过来' })

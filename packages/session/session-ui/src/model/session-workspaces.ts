@@ -1,4 +1,5 @@
 import type { TenantId } from '@omne-harness/public-contract'
+import type { Outbox } from './draft-desk.ts'
 import { followList } from './list-changes.ts'
 import { SessionDriver, type SessionDriverDeps } from './session-driver.ts'
 
@@ -10,18 +11,20 @@ type Scoped = Readonly<{
   together: (scope: string, ...asked: Parameters<Of<'together'>>) => ReturnType<Of<'together'>>
   leftOut: (scope: string, ...told: Parameters<Of<'leftOut'>>) => void
 }>
-type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | keyof Scoped> &
-  Readonly<{ starts?: Scoped }>
+type WorkspacesDeps = Omit<SessionDriverDeps, 'tenant' | 'outbox' | keyof Scoped> &
+  Readonly<{ starts?: Scoped; outbox?: (scope: string) => Outbox }>
 
 type Held = { readonly driver: SessionDriver; readonly unfollow: () => void; users: number }
 
 export class SessionWorkspaces {
-  readonly #deps: Omit<WorkspacesDeps, 'starts'>
+  readonly #deps: Omit<WorkspacesDeps, 'starts' | 'outbox'>
   readonly #starts: Scoped | undefined
+  readonly #outbox: WorkspacesDeps['outbox']
   readonly #held = new Map<string, Held>()
 
-  constructor({ starts, ...deps }: WorkspacesDeps) {
+  constructor({ starts, outbox, ...deps }: WorkspacesDeps) {
     this.#deps = deps
+    this.#outbox = outbox
     this.#starts = starts
   }
 
@@ -57,6 +60,7 @@ export class SessionWorkspaces {
     const driver = new SessionDriver({
       ...this.#deps,
       tenant,
+      ...(this.#outbox === undefined ? {} : { outbox: this.#outbox(scope) }),
       ...(starts === undefined
         ? {}
         : {

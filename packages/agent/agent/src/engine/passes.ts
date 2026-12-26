@@ -15,6 +15,7 @@ import type {
   LoopRecordEntry,
   Subject,
 } from '@omne-harness/agent-contract'
+import { overGrowing } from '@omne-harness/canonical-json/record'
 import { succeed, type Outcome } from '@omne-harness/operation-result'
 import type { AgentDependencies } from '../construction.ts'
 import {
@@ -115,19 +116,26 @@ export function chainOf(pass: PassAt, recorded: AgentPass): ExtensionChain {
   return { position, dimension, purpose, pass: pass.id, members, basis: null }
 }
 
-export function conclusionsOf(
+const recordedAt = ({
+  call,
+  point,
+  action,
+}: Pick<AgentPass, 'call' | 'point' | 'action'>): string =>
+  `${String(call)}/${point}/${action ?? ''}`
+
+const concludedIn = overGrowing<LoopRecordEntry, Map<string, Conclusion[]>>(
+  () => new Map(),
+  (so, entry) => {
+    if (entry.kind !== 'agent-member') return
+    const key = recordedAt(entry)
+    so.set(key, [...(so.get(key) ?? []), entry.conclusion as unknown as Conclusion])
+  },
+)
+
+export const conclusionsOf = (
   entries: readonly LoopRecordEntry[],
   recorded: AgentPass,
-): readonly Conclusion[] {
-  return entries.flatMap(entry =>
-    entry.kind === 'agent-member' &&
-    entry.call === recorded.call &&
-    entry.point === recorded.point &&
-    entry.action === recorded.action
-      ? [entry.conclusion as unknown as Conclusion]
-      : [],
-  )
-}
+): readonly Conclusion[] => concludedIn(entries).get(recordedAt(recorded)) ?? []
 
 /** Invokes member `ordinal` of the chain and reads what it concluded; replay when this process did not request it. */
 export async function concludeMember<P>(
