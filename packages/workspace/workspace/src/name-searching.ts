@@ -1,6 +1,6 @@
 import { foldName, nameMatching, nameTerms } from '@omne-harness/text-search'
 import type { NameMatch, NamesAsked, NamesFound } from '@omne-harness/workspace-contract'
-import { hasWork, type createNameReading, type Held } from './name-reading.ts'
+import { isWhole, type createNameReading, type Held } from './name-reading.ts'
 import { seenFrom } from './name-tree.ts'
 
 type Reading = Pick<ReturnType<typeof createNameReading>, 'walkOn'>
@@ -56,7 +56,7 @@ export function createNameSearching({ walkOn }: Reading) {
     if (index.isWalked) return walked(index, asked, signal)
     const terms = nameTerms(asked.words)
     const { tree } = index
-    const isAll = index.working === null && !hasWork(index) && !index.isDropped
+    const isAll = isWhole(index)
     return {
       matches: { [Symbol.iterator]: () => tree.matches(terms, asked.below ?? index.start) },
       isAll,

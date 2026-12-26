@@ -36,7 +36,13 @@ export interface WorkspaceNames<P> {
     asked: NamesAsked,
     signal: AbortSignal,
   ): Promise<FilesAnswer<NamesFound>>
-  /** Which of these paths of the instance are there and may be read. `at` is the directory they were searched in. */
+  /** As `holding`, by what is held and was looked over a moment ago: nothing is read for it. */
+  known(
+    access: Access<P>,
+    at: FileAt,
+    names: ReadonlySet<string>,
+    except?: readonly RelativePath[],
+  ): Promise<FilesAnswer<ReadonlySet<string> | null>>
   readable(
     access: Access<P>,
     at: FileAt,

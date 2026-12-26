@@ -1,5 +1,6 @@
 import type { MentionAt, MentionGiven } from '@omne-harness/session-cordis-contract/cordis'
 import { workspaceMentionSource, type MentionPorts } from '@omne-harness/workspace-mention-source'
+import { STILL_CHANGING } from '@omne-harness/workspace-contract'
 import { expect, it } from 'vitest'
 import { files, given, identity, root, world, type Instance } from './fixtures.ts'
 
@@ -75,12 +76,73 @@ it('one that cannot be told of now is not told as none', async () => {
   await expect(locating(given([SHOP]))({ path: '/home/shop/big.bin' })).rejects.toThrow()
 })
 
-it('goes past the links on the way to it, and not past one it is itself', async () => {
-  const canonical = async (path: string) =>
-    ({ '/tmp/s': '/home/shop', '/tmp/s/src': '/home/shop/src', '/tmp': '/tmp' })[path] ?? null
-  const locate = locating(given([SHOP]), { canonical })
+it('goes by the name a workspace was added under, and looks at nothing outside the workspaces', async () => {
+  const asked: string[] = []
+  const addressOf: MentionPorts<unknown>['addressOf'] = async (_access, { instance }) =>
+    instance === 'i-shop' ? '/tmp/s' : null
+  const ports = world(instances())
+  const held = ports.files()!
+  const locate = (at: MentionAt) =>
+    workspaceMentionSource({
+      ...ports,
+      addressOf,
+      files: () => ({
+        ...held,
+        look: (access, place) => {
+          asked.push(place.path)
+          return held.look(access, place)
+        },
+      }),
+    }).locate!(given([SHOP, APP]), at)
   expect(await locate({ path: '/tmp/s/src/cart.ts' })).toMatchObject({ name: 'cart.ts' })
   expect(await locate({ path: '/tmp/s/src/current' })).toMatchObject({ isLink: true })
   expect(await locate({ path: '/tmp/s' })).toMatchObject({ identity: identity(1, 'shop') })
-  expect(await locate({ path: '/nowhere/a.ts' })).toBeNull()
+  expect(await locate({ path: '/tmp/s/packages/app/a.ts' })).toMatchObject({
+    identity: identity(2, 'app', 'a.ts'),
+  })
+  asked.length = 0
+  for (const path of ['/nowhere/a.ts', '/tmp/s-old/a.ts', '/tmp', '/'])
+    expect(await locate({ path })).toBeNull()
+  expect(asked).toEqual([])
+})
+
+it.runIf(process.platform === 'darwin')(
+  'takes the two names macOS has for its temporary places as one',
+  async () => {
+    const shop = root(1, 'shop', { directory: '/private/tmp/shop' })
+    expect(await locating(given([shop]))({ path: '/tmp/shop/top.ts' })).toMatchObject({
+      name: 'top.ts',
+    })
+  },
+)
+
+it('waits for no other workspace to be read: until that is known the name of its own is written', async () => {
+  const ports = world(instances())
+  const names = ports.names()!
+  const never = () => new Promise<never>(() => {})
+  const locate = (known: (typeof names)['known']) =>
+    workspaceMentionSource({
+      ...ports,
+      names: () => ({ ...names, find: never, known }),
+    }).locate!(given([SHOP, APP]), { path: '/home/shop/top.ts' })
+  expect(await locate(names.known)).toMatchObject({ shown: '@top.ts' })
+  expect(await locate(async () => ({ kind: 'read', value: null }))).toMatchObject({
+    shown: '@shop/top.ts',
+  })
+})
+
+it('one that is written to all the time, or too long to read, has no version; one with another name is none', async () => {
+  const held = instances()
+  held['i-shop']!.files['film.mp4'] = { kind: 'file', bytes: 80 * 1024 ** 2 }
+  held['i-shop']!.files['twice.mp4'] = { kind: 'file', bytes: 80 * 1024 ** 2, isBarred: true }
+  const ports = world(held)
+  const files = ports.files()!
+  const read = async () => ({ kind: 'unavailable', diagnostic: STILL_CHANGING }) as const
+  const locate = (path: string) =>
+    workspaceMentionSource({ ...ports, files: () => ({ ...files, read }) }).locate!(given([SHOP]), {
+      path,
+    })
+  expect(await locate('/home/shop/big.bin')).toMatchObject({ name: 'big.bin', version: null })
+  expect(await locate('/home/shop/film.mp4')).toMatchObject({ name: 'film.mp4', version: null })
+  expect(await locate('/home/shop/twice.mp4')).toBeNull()
 })

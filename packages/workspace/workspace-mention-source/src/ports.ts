@@ -1,5 +1,5 @@
 import type { Access } from '@omne-harness/legal-identity'
-import type { MentionGiven } from '@omne-harness/session-cordis-contract/cordis'
+import type { MentionGiven, MentionRoot } from '@omne-harness/session-cordis-contract/cordis'
 import type {
   WorkspaceFileChanges,
   WorkspaceFiles,
@@ -23,8 +23,11 @@ export type MentionPorts<P> = Readonly<{
   changes(): Pick<WorkspaceFileChanges<P>, 'since'> | undefined
   /** Those that can be used now. Null: they cannot be told. */
   attachable(access: Access<P>): Promise<readonly Attachable[] | null>
-  /** The one spelling of a directory of this computer, past every link. Null: there is none. */
-  canonical(directory: string): Promise<string | null>
+  /** The directory a workspace was added by, as it was written then. */
+  addressOf(
+    access: Access<P>,
+    root: Pick<MentionRoot, 'workspace' | 'instance'>,
+  ): Promise<string | null>
   /** How long one search may take. */
   withinMs(access: Access<P>): Promise<number>
 }>

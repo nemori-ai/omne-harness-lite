@@ -10,6 +10,7 @@ export type Placed = Readonly<{
   isIgnored?: boolean
   version?: string
   isBarred?: boolean
+  bytes?: number
 }>
 /** The files of an instance by their paths, and why it cannot be read if it cannot. */
 export type Instance = {
@@ -63,6 +64,20 @@ const parentOf = (path: string) => path.split('/').slice(0, -1).join('/') || '.'
 const isBelow = (path: string, directory: string) =>
   directory === '.' || path.startsWith(`${directory}/`)
 
+const namesIn = (
+  { files: held, isWalked, isPartial }: Instance,
+  sought: ReadonlySet<string>,
+  except: readonly string[],
+): ReadonlySet<string> | null =>
+  isWalked || isPartial
+    ? null
+    : new Set(
+        Object.keys(held)
+          .filter(path => !except.some(each => path === each || isBelow(path, each)))
+          .map(path => path.split('/').at(-1)!)
+          .filter(name => sought.has(name)),
+      )
+
 export function world(
   instances: Record<string, Instance>,
   attachable: readonly Attachable[] = [],
@@ -73,10 +88,10 @@ export function world(
     if (held === undefined) return { kind: 'not-permitted' } as T
     return held.refused === undefined ? run(held) : (held.refused as T)
   }
-  const thingOf = ({ kind, isIgnored = false, version }: Placed) => ({
+  const thingOf = ({ kind, isIgnored = false, version, bytes = 3 }: Placed) => ({
     kind,
     ignored: isIgnored,
-    ...(kind === 'file' && { bytes: 3, version }),
+    ...(kind === 'file' && { bytes, version }),
   })
   return {
     asked,
@@ -140,19 +155,13 @@ export function world(
               isAll: isWalked ? next === null : !isPartial,
               next,
               isWalked,
-              holding: (sought: ReadonlySet<string>, except: readonly string[] = []) =>
-                isWalked || isPartial
-                  ? null
-                  : new Set(
-                      Object.keys(held)
-                        .filter(path => !except.some(each => path === each || isBelow(path, each)))
-                        .map(path => path.split('/').at(-1)!)
-                        .filter(name => sought.has(name)),
-                    ),
+              holding: (sought, except = []) => namesIn(instances[instance]!, sought, except),
             },
           }
         })
       },
+      known: async (_access, { instance }, sought, except = []) =>
+        answer(instance, held => ({ kind: 'read' as const, value: namesIn(held, sought, except) })),
       readable: async (_access, { instance }, paths) =>
         answer(instance, ({ files: held }) => ({
           kind: 'read' as const,
@@ -161,7 +170,7 @@ export function world(
     }),
     changes: () => undefined,
     attachable: async () => attachable,
-    canonical: async () => null,
+    addressOf: async () => null,
     withinMs: async () => 1_000,
   }
 }

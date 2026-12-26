@@ -1,4 +1,3 @@
-import { realpath } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { workspaceCodec, type Access } from '@omne-harness/legal-identity'
 import type { InstanceView } from '@omne-harness/workspace-contract'
@@ -38,6 +37,19 @@ async function attachable(
   return views.flat()
 }
 
+async function addressOf(
+  ctx: Context,
+  access: Access<unknown>,
+  { workspace, instance }: Readonly<{ workspace: string; instance: string }>,
+): Promise<string | null> {
+  const parsed = workspaceCodec.parse(workspace)
+  const view = parsed.ok
+    ? await ctx.get(workspaceCatalogKey, false)?.describe(access, parsed.value)
+    : undefined
+  if (view?.kind !== 'read') return null
+  return view.value.instances.find(each => each.instance === instance)?.address ?? null
+}
+
 export function mentionPorts(ctx: Context): MentionPorts<unknown> {
   const contents = () => ctx.get(workspaceContentsKey, false)
   const withinMs = settingReader(
@@ -51,7 +63,7 @@ export function mentionPorts(ctx: Context): MentionPorts<unknown> {
     names: () => contents()?.names,
     changes: () => contents()?.changes,
     attachable: access => attachable(ctx, access),
-    canonical: directory => realpath(directory).catch(() => null),
+    addressOf: (access, root) => addressOf(ctx, access, root),
     withinMs: ({ tenant }) => withinMs(tenant),
   }
 }

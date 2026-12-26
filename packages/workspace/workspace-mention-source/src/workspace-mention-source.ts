@@ -2,23 +2,19 @@ import { join } from 'node:path'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { quotedName, type Mention } from '@omne-harness/session-contract'
 import { identityOf, namedBy, rootOf, topOf, type Named } from './identity.ts'
-import { COMPARED_BYTES, located } from './locating.ts'
+import { located } from './locating.ts'
 import { movedFrom } from './moved.ts'
 import type { MentionPorts } from './ports.ts'
 import { searched } from './searching.ts'
 import { inside, shelf } from './shelf.ts'
+import { versionNow, type VersionNow } from './version-now.ts'
 import type {
   FoundMention,
   MentionGiven,
   MentionRoot,
   MentionSource,
 } from '@omne-harness/session-cordis-contract/cordis'
-import {
-  relativePath,
-  STILL_CHANGING,
-  type FilesAnswer,
-  type InstanceId,
-} from '@omne-harness/workspace-contract'
+import { relativePath, type FilesAnswer, type InstanceId } from '@omne-harness/workspace-contract'
 
 const GRACE_MS = 200
 const UNREAD = Object.freeze({
@@ -50,10 +46,12 @@ function missed(answer: Exclude<FilesAnswer<unknown>, { kind: 'read' }>): FoundM
   }
 }
 
-const comparedTo = (mention: Mention, now: string, lines?: number): Here =>
-  here(now, {
-    ...(mention.version === null ? UNSURE : { isChanged: mention.version !== now }),
-    ...(lines !== undefined && { lines }),
+const comparedTo = (mention: Mention, { version, ...more }: VersionNow): Here =>
+  here(version, {
+    ...more,
+    ...(mention.version === null || version === null
+      ? UNSURE
+      : { isChanged: mention.version !== version }),
   })
 
 /** How it stands with it since it was pointed at, and what of that nobody looked at. */
@@ -129,6 +127,7 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     named: Named,
     mention: Mention,
   ): Promise<FoundMention> {
+    const { lines } = mention
     const { workspace, instance } = named
     const path = named.path === null ? null : relativePath(named.path)
     const reads = ports.files()
@@ -151,23 +150,8 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     const file = looked.value
     if (file.kind === 'link') return here(null, { ...UNSURE, noted: LINK })
     if (file.kind === 'directory') return here(null, { noted: DIRECTORY })
-    if (file.bytes > COMPARED_BYTES) {
-      const readable = await ports.names()?.readable(access, at, [path])
-      if (readable?.kind !== 'read') return readable === undefined ? UNREAD : missed(readable)
-      if (!readable.value.has(path)) return GONE
-      return file.version === undefined ? here(null, UNSURE) : comparedTo(mention, file.version)
-    }
-    if (file.version !== undefined && mention.lines === undefined)
-      return comparedTo(mention, file.version)
-    const range = {
-      from: 0,
-      bytes: 1,
-      ...(mention.lines !== undefined && { countsLines: true as const }),
-    }
-    const read = await reads.read(access, at, range, signal)
-    if (read.kind === 'unavailable' && read.diagnostic === STILL_CHANGING) return here(null, UNSURE)
-    if (read.kind !== 'read') return missed(read)
-    return comparedTo(mention, read.value.version, read.value.lines)
+    const now = await versionNow(ports, { ...access, signal }, at, file, lines !== undefined)
+    return now.kind === 'read' ? comparedTo(mention, now.value) : missed(now)
   }
   return {
     title: '工作区里的东西',

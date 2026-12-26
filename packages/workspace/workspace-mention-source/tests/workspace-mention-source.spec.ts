@@ -107,7 +107,7 @@ const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
     },
   }),
   attachable: async () => [],
-  canonical: async () => null,
+  addressOf: async () => null,
   withinMs: async () => 1_000,
 })
 const source = workspaceMentionSource(portsOf(files))

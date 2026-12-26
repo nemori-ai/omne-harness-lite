@@ -19,6 +19,7 @@ import {
   createNameReading,
   hasWork,
   inBatches,
+  isWhole,
   newHeld,
   NotRead,
   type Held,
@@ -27,6 +28,7 @@ import { createNameSearching } from './name-searching.ts'
 import { NameTree, parentOf } from './name-tree.ts'
 
 const OPENINGS_KNOWN = 16
+const KNOWN_FOR_MS = 30_000
 
 export type NameIndexDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
@@ -149,6 +151,14 @@ export function createNameIndex<P>(deps: NameIndexDependencies<P>): NameIndex<P>
         drop(key, index)
         return failed(error)
       }
+    },
+    async known(access, at, names, except = []) {
+      const place = await placed(access, at)
+      if (place.kind !== 'placed') return place
+      const index = held.get(place.key)
+      const isKnown =
+        index !== undefined && isWhole(index) && deps.now() - index.lookedOverMs < KNOWN_FOR_MS
+      return { kind: 'read', value: isKnown ? index.tree.holding(names, except) : null }
     },
     async readable(access, at, paths) {
       const place = await placed(access, at)

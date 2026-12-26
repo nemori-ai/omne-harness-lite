@@ -30,6 +30,7 @@ export type Held = {
   readonly rules: Map<RelativePath, number>
   readonly dirty: Set<RelativePath>
   isStale: boolean
+  lookedOverMs: number
   readonly openings: string[]
   working: Promise<void> | null
   failure: unknown
@@ -53,6 +54,7 @@ export const newHeld = (
   rules: new Map(),
   dirty: new Set(),
   isStale: false,
+  lookedOverMs: -Infinity,
   openings: [],
   working: null,
   failure: null,
@@ -62,6 +64,9 @@ export const newHeld = (
 
 export const hasWork = ({ isWalked, isDropped, failure, isRead, isStale, dirty }: Held): boolean =>
   !isWalked && !isDropped && failure === null && (!isRead || isStale || dirty.size > 0)
+
+export const isWhole = (index: Held): boolean =>
+  !index.isWalked && index.working === null && !hasWork(index) && !index.isDropped
 
 export class NotRead extends Error {
   readonly answer: Exclude<ContentsAnswer<never>, { kind: 'read' }>
@@ -147,6 +152,7 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
 
   async function readAll(index: Held): Promise<void> {
     const startedMs = now()
+    index.lookedOverMs = startedMs
     const tree = index.isRead ? new NameTree(index.start) : index.tree
     await readBelow(index, tree, index.start)
     if (index.isWalked || index.isDropped) return
@@ -181,18 +187,19 @@ export function createNameReading({ contents, now, makeRoom }: NameReadingDepend
 
   async function lookOver(index: Held): Promise<void> {
     const { tree, rules, dirty } = index
-    const isWhole = index.isStale
+    const isAll = index.isStale
+    if (isAll) index.lookedOverMs = now()
     index.isStale = false
     const told = [...dirty]
     dirty.clear()
-    if (isWhole || told.some(directory => rules.has(directory))) {
+    if (isAll || told.some(directory => rules.has(directory))) {
       const present = await rulesNow(index, tree)
       const isSame =
         present.size === rules.size && [...present].every(([path, at]) => rules.get(path) === at)
       if (!isSame) return readAll(index)
     }
     const old = new Set(told)
-    if (isWhole)
+    if (isAll)
       await inBatches(tree.paths(), async path => {
         const was = tree.changedMs(path)
         if (was === null || (await changedAt(index, path)) !== was) old.add(path)

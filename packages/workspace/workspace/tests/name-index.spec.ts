@@ -110,6 +110,7 @@ function setup(
   { page = 1_000, mostBytes = 1_000_000 }: { page?: number; mostBytes?: number } = {},
 ) {
   const listeners = new Map<InstanceId, FileNewsListener>()
+  const clock = { ms: NOW }
   const refused = new Map<InstanceId, Verification>()
   const host = contentsOf(disks as Record<string, Disk>, page)
   const index = createNameIndex<string>({
@@ -130,7 +131,7 @@ function setup(
         return () => listeners.delete(instance)
       },
     },
-    now: () => NOW,
+    now: () => clock.ms,
     mostBytes,
   })
   const find = (
@@ -157,7 +158,14 @@ function setup(
     [...(await found(...asked)).matches].map(({ path }) => path).toSorted()
   const readable = (all: readonly RelativePath[]) =>
     index.readable(ALICE, { workspace: fakeWorkspaceId(1), instance: SHOP, path: '.' }, all)
-  return { index, find, found, paths, readable, listeners, refused, ...host }
+  const known = (...names: string[]) =>
+    index.known(
+      ALICE,
+      { workspace: fakeWorkspaceId(1), instance: SHOP, path: '.' },
+      new Set(names),
+      [place('except')],
+    )
+  return { index, clock, find, found, paths, readable, known, listeners, refused, ...host }
 }
 
 describe('what is found', () => {
@@ -332,6 +340,44 @@ describe('what is held', () => {
     act(disk)
     put(disk, 'out/cart.js')
     expect(await paths('cart', { opening: 'o-2' })).toEqual(['out/cart.js', 'src/cart.ts'])
+  })
+})
+
+describe('the names known without a search', () => {
+  const NOT_KNOWN = { kind: 'read', value: null }
+
+  it('are those held of a root looked over a moment ago, and nothing is read for them', async () => {
+    const disk = diskOf('src/cart.ts', 'except/a.ts')
+    const { known, paths, calls, clock, listeners, refused } = setup({ [SHOP]: disk })
+    expect(await known('cart.ts')).toEqual(NOT_KNOWN)
+    expect(calls).toEqual([])
+    await paths('')
+    calls.length = 0
+    const both = { kind: 'read', value: new Set(['cart.ts']) }
+    expect(await known('cart.ts', 'a.ts', 'none.ts')).toEqual(both)
+    listeners.get(SHOP)!.changed({ files: [place('src/a.ts')], moved: [], by: null })
+    expect(await known('cart.ts')).toEqual(NOT_KNOWN)
+    await paths('')
+    clock.ms += 60_000
+    expect(await known('cart.ts')).toEqual(NOT_KNOWN)
+    calls.length = 0
+    await paths('', { opening: 'o-2' })
+    expect(await known('cart.ts')).toEqual(both)
+    refused.set(SHOP, { kind: 'not-permitted' })
+    expect(await known('cart.ts')).toEqual({ kind: 'not-permitted' })
+  })
+
+  it('are not told of names that are still being read, or too many to hold', async () => {
+    const { known, find, state } = setup({ [SHOP]: diskOf('a.ts') })
+    let open = (): void => {}
+    state.gate = new Promise(resolve => (open = resolve))
+    const reading = find('a')
+    expect(await known('a.ts')).toEqual(NOT_KNOWN)
+    open()
+    await reading
+    const small = setup({ [SHOP]: diskOf('a.ts') }, { mostBytes: 10 })
+    await small.paths('a')
+    expect(await small.known('a.ts')).toEqual(NOT_KNOWN)
   })
 })
 
