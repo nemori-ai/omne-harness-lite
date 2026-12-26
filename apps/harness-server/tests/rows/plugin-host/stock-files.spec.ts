@@ -1,4 +1,12 @@
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { stockedAt, stockOf } from '@omne-harness/plugin-host-local'
@@ -116,6 +124,8 @@ describe('making the stock of a release', () => {
     expect(
       readFileSync(join(base, 'app', 'stock', 'good-view', 'deep', 'view.js'), 'utf8'),
     ).toContain('export const view')
+    if (process.platform !== 'win32')
+      expect(statSync(join(base, 'app', 'stock')).mode & 0o777).toBe(0o755)
   })
 
   it('one that is missing, is another, or cannot be kept stops it, and the stock from before stays', async () => {

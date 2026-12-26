@@ -2,7 +2,7 @@
 // Usage: node scripts/stock.mjs [--from <directory holding one built plugin per name>]
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, rename, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -57,6 +57,7 @@ export async function stock({ app = APP, from, stockItemIn, stockEntryOf } = {})
         throw new Error(`${name}: it is ${item.version}, and config/stock.json names ${digest}`)
     }
     await rm(target, { recursive: true, force: true })
+    await chmod(next, 0o755)
     await rename(next, target)
   } catch (error) {
     await rm(next, { recursive: true, force: true })
