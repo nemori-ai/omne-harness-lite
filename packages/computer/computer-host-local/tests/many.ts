@@ -66,8 +66,9 @@ const whyOf = (error: unknown): string => {
   }
 }
 
-/** `application`: they are all at the same one, each in a window of its own there; `paper`: they all want the same window. */
-export type Shares = 'nothing' | 'application' | 'paper'
+/** `application`: they are all at the same one, each in a window of its own there; `paper`: they all want the same file, and
+ * `window`: they come to an application that has but one window, whose file only the first of them asked for. */
+export type Shares = 'nothing' | 'application' | 'paper' | 'window'
 export async function cell(
   agents: number,
   shares: Shares,
@@ -75,6 +76,8 @@ export async function cell(
   how: Readonly<{ typist?: boolean; isBusy?: boolean }> = {},
 ): Promise<Cell> {
   const desks = DESKS.slice(0, shares === 'nothing' ? agents : 1)
+  const isOnePlace = shares === 'paper' || shares === 'window'
+  const isUp = Promise.withResolvers<void>()
   const putOff: Record<string, number> = {}
   const again = async <T>(ask: () => Promise<T>, whyNot: (got: T) => string | undefined) => {
     for (const until = performance.now() + LONGEST_MS; ; await sleep(400)) {
@@ -99,16 +102,16 @@ export async function cell(
     desks.map(({ name }) => name),
     async ({ agent, desktop, helper, noted }) => {
       const begins = async (name: string, nth: number) => {
-        const [letter, file] = [
-          LETTERS[nth]!,
-          join(place, `${shares === 'paper' ? 'shared' : name}.txt`),
-        ]
-        if (shares !== 'paper' || nth === 0) writeFileSync(file, '')
+        const [letter, file] = [LETTERS[nth]!, join(place, `${isOnePlace ? 'shared' : name}.txt`)]
+        if (!isOnePlace || nth === 0) writeFileSync(file, '')
+        const isLater = shares === 'window' && nth > 0
+        if (isLater) await isUp.promise
         const at = desks[shares === 'nothing' ? nth : 0]!.name
         const own = await again(
-          () => agent(name, at, file),
+          () => agent(name, at, isLater ? undefined : file),
           () => undefined,
         )
+        isUp.resolve()
         const does = async (...steps: ActStep[]) => {
           const done = await again(
             async () => {
@@ -165,7 +168,7 @@ export async function cell(
   const astray = heard.filter(
     ({ kind, window, what }) =>
       kind === 'key' &&
-      ![...(shares === 'paper' ? LETTERS : window.slice(-1))].some(one => isIts(one, what)),
+      ![...(isOnePlace ? LETTERS : window.slice(-1))].some(one => isIts(one, what)),
   )
   return { came, astray, heard, took, putOff, person: person ?? NOBODY, seen }
 }

@@ -77,8 +77,10 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
     expect(got.came).toEqual(all(agents, ROUNDS))
     for (const name of Object.keys(got.came)) expect(counted(got, name)).toBe(ROUNDS)
   })
-  it.each(SIZES)('%i who want the same paper, one after the other', LONG, async agents => {
-    const got = await cell(agents, 'paper', async ({ letter, file, does, ref, lets }) => {
+  it.each(
+    SIZES.flatMap(agents => (['paper', 'window'] as const).map(which => [agents, which] as const)),
+  )('%i who want the same %s, one after the other', LONG, async (agents, which) => {
+    const got = await cell(agents, which, async ({ letter, file, does, ref, lets }) => {
       const on = await ref(/text area "Page".*?ref=(\S+)/u)
       const text = `${letter.repeat(6)};`
       const ends = await does(
@@ -89,7 +91,7 @@ describe('agents at once', { skip: !MAY_ADD_A_SCREEN }, () => {
       await lets()
       return ends.includes('refused') ? ends : 'written'
     })
-    keepsApart('one-paper', agents, got)
+    keepsApart(`one-${which}`, agents, got)
     expect(got.came).toEqual(all(agents, 'written'))
     const last = got.heard.filter(({ kind }) => kind === 'saved').length
     expect(last, 'each saved once').toBe(agents)
