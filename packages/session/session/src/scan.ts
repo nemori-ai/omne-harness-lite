@@ -8,7 +8,6 @@ import type {
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 import type { Advance } from './advance.ts'
-import type { ContinuityHandoffDrive } from './continuity-handoff.ts'
 import type { ControlPropagation } from './control.ts'
 import { OWNERS, unavailable } from './failures.ts'
 import type { Lifecycle } from './lifecycle.ts'
@@ -57,7 +56,7 @@ type Drive = Readonly<{ trigger(ref: SessionRef): void }>
 
 /** What a snapshot owes each drive; recovery and unresolved operations are judged apart, in the dispatch. */
 function drivesOf(
-  drive: Readonly<{ controls: Drive; advance: Drive; tasks: Drive; handoffs: Drive }>,
+  drive: Readonly<{ controls: Drive; advance: Drive; tasks: Drive }>,
 ): readonly (readonly [(snapshot: WorkSnapshot) => boolean, Drive])[] {
   return [
     [
@@ -66,7 +65,6 @@ function drivesOf(
     ],
     [snapshot => runStartInputs(snapshot).length > 0, drive.advance],
     [hasDrivenTask, drive.tasks],
-    [snapshot => snapshot.tasks.some(task => task.kind === 'continuity-handoff'), drive.handoffs],
   ]
 }
 
@@ -82,13 +80,12 @@ export function createScan<P>(
     controls: ControlPropagation
     recovery: Recovery
     tasks: TaskDrive
-    handoffs: ContinuityHandoffDrive
   }>,
 ): Scan {
   const { lifecycle, policy, scheduling, principals, maintainer } = input
-  const { advance, resolution, controls, recovery, tasks, handoffs } = input
+  const { advance, resolution, controls, recovery, tasks } = input
   const scanners = new Map<string, Scanner>()
-  const drives = drivesOf({ controls, advance, tasks, handoffs })
+  const drives = drivesOf({ controls, advance, tasks })
 
   const page = (tenant: TenantId, after: string | null, reason?: PendingReason) =>
     maintainer.reconciliation.pending({

@@ -1,6 +1,7 @@
 import { fail, type Outcome } from '@omne-harness/operation-result'
 import {
   compactionAfterTerminal,
+  handsOff,
   heldBack,
   deriveDriveOperation,
   deriveSessionOperation,
@@ -79,7 +80,7 @@ function waitingInputs(
   known: ReadonlySet<InputId>,
 ): Readonly<{ run: ActiveRun; inputs: readonly InputId[] }> | null {
   const { run } = snapshot
-  if (run.kind !== 'active' || run.advance === null) return null
+  if (run.kind !== 'active' || run.advance === null || handsOff(snapshot)) return null
   const handed = new Set([...snapshot.handed, ...known, ...heldBack(snapshot)])
   const inputs = snapshot.pending.filter(
     input => !run.initial.includes(input) && !handed.has(input),

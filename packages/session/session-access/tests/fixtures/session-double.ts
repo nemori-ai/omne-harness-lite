@@ -504,6 +504,8 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
   const page = (session: SessionRecord, from: number, pageBytes: number): HistoryPage => {
     const entries = session.entries.slice(from, from + Math.max(1, Math.floor(pageBytes / 64)))
     const end = from + entries.length
+    const written = session.entries.slice(0, from + 1)
+    const segment = 1 + written.filter(entry => entry.kind === 'session.opened').length
     return {
       source: 'double',
       interpreter: { owner: 'double', name: 'history', revision: '1', digest: 'sha256:history' },
@@ -524,6 +526,7 @@ export function createSessionDouble(options: SessionDoubleOptions): SessionDoubl
       scannedThrough: String(end),
       next: end < session.entries.length ? `cursor:${end}` : null,
       exhausted: end >= session.entries.length,
+      ...(segment === 1 ? {} : { segment }),
       annotations: [],
     }
   }

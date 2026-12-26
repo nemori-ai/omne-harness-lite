@@ -71,13 +71,11 @@ export async function listTodos<P>(
           after: last.id,
         })
       : null
-  const left = snapshot.creation.todosLeft
   return succeed(
     Object.freeze({
       revision: snapshot.revision,
       items,
       next,
-      ...(left === undefined ? {} : { left }),
     }),
   )
 }

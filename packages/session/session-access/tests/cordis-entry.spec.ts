@@ -12,7 +12,7 @@ import { createSessionDouble } from './fixtures/session-double.ts'
 import { createWorld, fixtureLogin, loginIdentity, resolveDefinition } from './fixtures/world.ts'
 
 const ALICE = fixtureLogin('a')
-const SESSION = { name: 'session', major: 1 }
+const SESSION = { name: 'session', major: 2 }
 const signal = new AbortController().signal
 
 function harness(withDirectory: boolean) {
@@ -161,7 +161,7 @@ function userMessage(text: string) {
 }
 
 describe('the session access plugin on real Cordis', () => {
-  it('mounts session/v1 with the eight operations and observe-session', async () => {
+  it('mounts session/v2 with the eight operations and observe-session', async () => {
     const { registry } = await assemble()
     for (const name of [
       'create-session',
