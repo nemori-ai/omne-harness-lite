@@ -45,6 +45,8 @@ const files: MentionedFiles<unknown> = {
     if (path === 'docs') return { kind: 'read', value: { kind: 'directory' } }
     if (path === 'link') return { kind: 'read', value: { kind: 'link' } }
     if (path === 'secret') return { kind: 'refused', reason: 'no-access' }
+    if (path === 'round/passwd') return { kind: 'refused', reason: 'through-link' }
+    if (path === '../passwd') return { kind: 'refused', reason: 'bad-path' }
     if (path === 'film.mp4') return { kind: 'read', value: { kind: 'file', bytes: 80 * 1024 ** 2 } }
     if (path === 'seen.mp4')
       return { kind: 'read', value: { kind: 'file', bytes: 80 * 1024 ** 2, version: 'v7' } }
@@ -115,6 +117,9 @@ it.each<readonly [string, Mention, MentionGiven | undefined]>([
   ['the session may not look at', at('barred.md'), undefined],
   ['whose content the session may not see', at('shut.md'), undefined],
   ['that is a link', at('link'), undefined],
+  ['reached through a link', at('round/passwd'), undefined],
+  ['above the workspace', at('../passwd'), undefined],
+  ['of a workspace by the copy of another', at('src/cart.ts', {}, DOCS, 'shop'), undefined],
   [
     'of a workspace the session does not work in',
     at('src/cart.ts'),
@@ -134,8 +139,30 @@ it.each<readonly [string, Mention, MentionGiven | undefined]>([
   ],
   ['named in no way it knows', at('x', { identity: '["media","a","b","c"]' }), undefined],
   ['named in words', at('x', { identity: 'cart.ts' }), undefined],
+  ['named by no list', at('x', { identity: '{"0":"workspace"}' }), undefined],
+  ['named by a kind alone', at('x', { identity: '["workspace"]' }), undefined],
+  [
+    'of a kind alike',
+    at('x', { identity: `["place","${SHOP}","i-shop","src/cart.ts"]` }),
+    undefined,
+  ],
+  [
+    'named by what is no text',
+    at('x', { identity: `["workspace","${SHOP}","i-shop",7]` }),
+    undefined,
+  ],
+  [
+    'named by more than there is to a file',
+    at('x', { identity: `["workspace","${SHOP}","i-shop","src/cart.ts","more"]` }),
+    undefined,
+  ],
 ])('one %s is gone, and it is not told which of these it is', async (_said, mention, as) => {
   expect(await told(mention, as)).toEqual({ kind: 'gone' })
+})
+
+it('the part of a workspace the session works in is within it', async () => {
+  const part = given(root(SHOP, 'shop', { within: 'docs', directory: '/home/shop/docs' }))
+  expect(await told(at('docs'), part)).toContain('一个目录')
 })
 
 it('a part of a workspace has its own root on the disk', async () => {

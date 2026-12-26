@@ -159,6 +159,7 @@ function stocked() {
 }
 
 type Held = Readonly<{ version: string; enabled: boolean }> | null
+type Asker = Readonly<{ tenant: string; principal: string }>
 
 /** The assets of one tenant, as far as installing looks at them. */
 function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: boolean }> = {}) {
@@ -168,6 +169,9 @@ function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: bool
   let hasVersions = held !== null || wasRemoved
   const done = new Map<string, OperationRecall>()
   const asked: (string | undefined)[] = []
+  const askers = new Set<string>()
+  const by = (asking: Partial<Asker>): void =>
+    void askers.add(`${String(asking.principal)} for ${String(asking.tenant)}`)
   /** A publish that is refused uses up its operation: the same one is refused again. */
   const used = new Set<string>()
   let next: 'lost' | null = null
@@ -175,27 +179,39 @@ function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: bool
   const ports = {
     open: () => ({}) as PackageReader,
     management: {
-      describe: async (): Promise<ManagedAsset> => {
+      describe: async (asking: Partial<Asker>): Promise<ManagedAsset> => {
+        by(asking)
         if (isUnread) throw new Error('the disk is off')
         return now === null
           ? { kind: 'absent' }
           : ({ kind: 'asset', row: { ...now } } as unknown as ManagedAsset)
       },
-      recallById: async ({ operationId }: { operationId: string }): Promise<OperationRecall> =>
-        done.get(operationId) ?? { kind: 'absent' },
+      recallById: async ({
+        operationId,
+        ...asking
+      }: { operationId: string } & Partial<Asker>): Promise<OperationRecall> => {
+        by(asking)
+        return done.get(operationId) ?? { kind: 'absent' }
+      },
     },
     publishing: {
-      check: async (): Promise<TenantCheckOutcome> =>
-        hasVersions ? { kind: 'conflict' } : { kind: 'checked', version: 'v', references: [] },
+      check: async (asking: Partial<Asker>): Promise<TenantCheckOutcome> => {
+        by(asking)
+        return hasVersions
+          ? { kind: 'conflict' }
+          : { kind: 'checked', version: 'v', references: [] }
+      },
       async publish({
         operationId,
         capability,
         expect: due,
+        ...asking
       }: {
         operationId: string
         capability: { category: string; name: string }
         expect?: 'absent' | undefined
-      }): Promise<TenantPublishOutcome> {
+      } & Partial<Asker>): Promise<TenantPublishOutcome> {
+        by(asking)
         asked.push(due)
         if (meanwhile !== null) {
           now = meanwhile
@@ -226,6 +242,7 @@ function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: bool
   }
   return {
     asked,
+    askers,
     plugin,
     held: () => now,
     set: (next: Held | 'unread') => {
@@ -252,6 +269,33 @@ function tenant(held: Held, { wasRemoved = false }: Readonly<{ wasRemoved?: bool
 }
 
 describe('installing one, by what the tenant holds under its name', () => {
+  it.each<readonly [string, Held, boolean]>([
+    ['nothing', null, false],
+    ['nothing any more', null, true],
+    ['another version', { version: 'sha256:mine', enabled: true }, false],
+  ])('%s: everything is asked and done for whoever asked', async (_said, held, wasRemoved) => {
+    const t = tenant(held, { wasRemoved })
+    await t.install('op', true)
+    await t.install('op', true)
+    expect([...t.askers]).toEqual(['p for t'])
+  })
+
+  it.each([
+    { category: 'plugin', name: 'another' },
+    { category: 'skill', name: 'excalidraw-view' },
+  ])('an operation that published $category $name is not taken for this one', async capability => {
+    const t = tenant(null)
+    const outcome = { kind: 'published', version: 'v', holdingRef: 'h', changed: true }
+    t.done.set('op', {
+      kind: 'publish',
+      capability,
+      version: 'v',
+      outcome,
+    } as unknown as OperationRecall)
+    expect(await t.install('op')).toEqual({ kind: 'operation-conflict' })
+    expect(t.asked).toEqual([])
+  })
+
   it('nothing: it is published as new, and held', async () => {
     const t = tenant(null)
     expect(await t.install()).toEqual({
