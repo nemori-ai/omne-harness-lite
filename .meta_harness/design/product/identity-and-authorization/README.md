@@ -2,7 +2,7 @@
 id: PD-identity-and-authorization
 title: 身份与授权
 status: draft
-revision: 2
+revision: 3
 relations:
   supersedes: []
   depends-on: []

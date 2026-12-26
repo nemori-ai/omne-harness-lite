@@ -2,7 +2,7 @@
 
 ## 产品需求描述
 
-一个人要用这套系统，需要一个能打开、能登录、能和 agent 对话的地方。桌面应用是给人用的第一个图形界面。它是一种[交付面](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-delivery-surface--交付面--delivery-surface)：把会话日志投影给人看，把人做的事送进受理。它自己不持有任何领域事实，屏幕上的每一条都来自服务端，人做的每一件事都是别处已经定义过的动作。
+一个人要用这套系统，需要一个能打开、能登录、能和 agent 对话的地方。桌面应用是给人用的第一个图形界面。它是一种[交付面](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-delivery-surface--交付面--delivery-surface)：把会话的历史投影给人看，把人做的事送进受理。它自己不持有任何领域事实，屏幕上的每一条都来自服务端，人做的每一件事都是别处已经定义过的动作。
 
 登录之后，桌面应用有[两面](../../ubiquitous_language/terms/interaction-and-dispatch.md#ul-application-face--应用的面--application-face)。正面是人管理会话、和 agent 对话、管理资产与设置的那一面。反面是[画布](../canvas/design.md)，一张人和 agent 共用的纸。人在两面之间[翻面](#两面与翻面)。
 

@@ -2,7 +2,7 @@
 
 模型 `models/Goal.tla` 守 [Goal 规格](../../SPEC.md#不变式)里能用有限状态穷举的那几条。跑法：`TLA2TOOLS_JAR=<钉住的 tla2tools.jar> python3 check.py`。范围与没有覆盖的东西写在 `models.json` 的 `scope` 里。
 
-变量 `seg` 是工作现在所在的会话是线上的第几个，动作 `HandOff` 是这一轮以接续交接收尾，目标的状态一样都不改。正例 `handed-on-attended`、`handed-on-unattended`、`handed-on-examined` 许一次交接，别的正例只有一个会话。`stray` 是人在已经交接的会话里再开的一轮，`StrayEnd` 是它收场：没有目标可判。最后一次写文件的位置是一对：`wseg` 是哪个会话写的，`epoch` 是那个会话里的第几次，每个会话从 1 数起，因为有的供应商按对话给调用编号。
+变量 `seg` 是工作现在所在的会话是线上的第几个，动作 `HandOff` 是这一轮以接续交接收尾，目标的状态一样都不改。正例 `handed-on-attended`、`handed-on-unattended`、`handed-on-examined` 许一次交接，别的正例只有一个会话。`stray` 是旧会话里再开的一轮，`StrayEnd` 是它收场：没有目标可判。会话关上之后开不了这样的一轮，模型多留它，查的是真有也不记到目标上。最后一次写文件的位置是一对：`wseg` 是哪个会话写的，`epoch` 是那个会话里的第几次，每个会话从 1 数起，因为有的供应商按对话给调用编号。
 
 两个正例：`attended`（目标的主人是会话里的人）、`unattended`（主人是建立者，由它设、取消、中止；无人值守的会话里的目标，与建立者在有人值守的会话里设下的作业目标，都是这一例）。常量 `Attended` 说的是目标为谁而立，不是会话里有没有人。负控各经常量 `Faults` 打开模型里的一处毛病，只查它对应的那条不变式，必须变红。
 
@@ -32,4 +32,4 @@
 
 要等的判据在实现里的名字（都在 `goal-contract`）：`epoch` 是观察与一批的身份里的 `written`，取工作线上最后一次写文件的那次调用的名字 `s<k>:<编号>`，`k` 对应 `wseg`；`batch` 是记录里的 `examination.batch`，身份 `BatchKey` 是修订号与 `written`，目标由记录自己定；`exam` 是 `examination.read` 里每条判据最后一次读数与它的身份，`awaitedReading` 把它读成规格那张读数表；`exams` 是 `examination.used`。`Verdicts` 的 `wait` 与 `examine` 是 `rule` 的第 2 行，`hand` 为空是等、不为空是交出这一批；`ObsCurrent` 是转移表里观察那一格的四项比较；`ExaminerSubmit` 是 `evidence`。前七个负控在实现上各改一处都要变红：`skip-exam`、`resend`、`no-exam-budget` 改在 `verdict.ts`，`stale-exam` 改在 `awaited.ts`，`stale-submit` 改在 `observe.ts`，`no-epoch-check` 改在 `transition.ts`，`worker-submit` 改在工具的命令表。
 
-模型没有覆盖：一批里有几条判据；查验会话与它的花费；复跑的程序；正文的内容与校验；指标、读数与差距表；退出的种类与算成功还是失败（GL-4）；进展清单；决策调用与它的失败；停滞的计数；卡片的创建；提醒沿工作线送达（归会话的模型 [CompactionHandoff](../../../../docs/architecture/verification/compaction-handoff/formal-mapping.md)）；头还没建好的那段时间。判定的结论取自观察开始那一刻的真相，所以模型不说明判定判得准不准，那归评测台。没有查活性，也没有到实现的精化证明。
+模型没有覆盖：一批里有几条判据；查验会话与它的花费；复跑的程序；正文的内容与校验；指标、读数与差距表；退出的种类与算成功还是失败（GL-4）；进展清单；决策调用与它的失败；停滞的计数；卡片的创建；提醒怎样由工作线受理、换会话时怎样不丢（归会话的模型 [WorkThread](../../../../docs/architecture/verification/work-thread/formal-mapping.md)）。判定的结论取自观察开始那一刻的真相，所以模型不说明判定判得准不准，那归评测台。没有查活性，也没有到实现的精化证明。
