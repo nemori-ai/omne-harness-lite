@@ -9,7 +9,6 @@ import type { InstanceId, OperationId } from './values.ts'
 
 export type RootOfWork = InstanceAt & Readonly<{ isReadOnly: boolean }>
 
-/** Where it works instead: in a copy, at this directory below its root. `copy` is null where it stays as it was. */
 export type RootInCopy = Readonly<{
   of: RootOfWork
   copy: InstanceId | null
@@ -82,7 +81,6 @@ export type CopyFinished =
 export type FinishAsked = Readonly<{
   pass: OperationId
   about: string
-  /** Why the agent has it land although its check could not be run. */
   uncheckedFor: string | null
 }>
 
@@ -109,13 +107,42 @@ export type CopyLooked =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
+export type LandedChecked =
+  | Readonly<{ kind: 'passed'; command: string }>
+  | Readonly<{ kind: 'no-check' }>
+  | Readonly<{ kind: 'unchecked'; reason: string }>
+
+/** `isUnseen`: the last landing stopped and nobody could see how far it came. `putAside`: what others wrote while it did, as its record tells. */
+export type CopyStands = Readonly<{
+  copy: CopyView
+  sourceAt: string
+  landed: Readonly<{ files: FilesNamed; checked: LandedChecked | null; isUnseen: boolean }>
+  left: FilesNamed | Readonly<{ unread: string }>
+  putAside: Readonly<{ landing: LandingId; files: FilesNamed }> | null
+}>
+export type LineStands =
+  | Readonly<{ kind: 'read'; copies: readonly CopyStands[] }>
+  | Readonly<{ kind: 'not-permitted' }>
+  | Readonly<{ kind: 'unavailable'; diagnostic: string }>
+
+/** What whoever works in a copy is to know of it. `notHere`: ignored in the source, and not taken along. */
+export type CopyTold = Readonly<{
+  copy: InstanceId
+  workspace: WorkspaceId
+  source: InstanceId
+  name: string
+  directory: string
+  notHere: FilesNamed
+  prepare: string | null
+  check: string | null
+}>
+
 export type CopiesListed =
   | Readonly<{ kind: 'read'; copies: readonly CopyView[] }>
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export interface WorkspaceCopies<P> {
-  /** One name of an operation is one group: all of it is built, or none stays. */
   build(
     access: Access<P>,
     asked: Readonly<{
@@ -132,8 +159,12 @@ export interface WorkspaceCopies<P> {
 
   /** The line says that it is done: what it changed in each of its copies is to land. Asked again by the same `pass`, it goes on. */
   finish(access: Access<P>, line: LineOfWork, asked: FinishAsked): Promise<LineFinishing>
-  /** The attempt is over. A landing on record is written to its end all the same. */
-  callAway(access: Access<P>, line: LineOfWork, pass: OperationId): Promise<void>
+  /** The attempt is over, or whichever there is. A landing on record is written to its end all the same. */
+  callAway(access: Access<P>, line: LineOfWork, pass: OperationId | null): Promise<void>
+  stands(access: Access<P>, line: LineOfWork): Promise<LineStands>
+
+  /** Null for what is no copy, or is one of nobody any more. */
+  tell(access: Access<P>, instance: InstanceId): Promise<CopyTold | null | 'unavailable'>
 
   discard(access: Access<P>, copy: InstanceId): Promise<CopyClosed>
 }

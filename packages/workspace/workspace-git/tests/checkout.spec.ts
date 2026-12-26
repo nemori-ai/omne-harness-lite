@@ -40,11 +40,19 @@ afterEach(() => box.dispose())
 const checkout = (directory = root) => new GitType().checkout(directory)
 
 it('tells the branch by its whole name, and none where a commit is checked out', async () => {
-  expect(await checkout()).toEqual({ ok: { branch: 'main', underWay: null } })
+  expect(await checkout()).toEqual({ ok: { branch: 'main', detachedAt: null, underWay: null } })
   git('checkout', '-q', 'feature/free-shipping')
-  expect(await checkout()).toEqual({ ok: { branch: 'feature/free-shipping', underWay: null } })
+  expect(await checkout()).toEqual({
+    ok: {
+      branch: 'feature/free-shipping',
+      detachedAt: null,
+      underWay: null,
+    },
+  })
   git('checkout', '-q', '--detach')
-  expect(await checkout()).toEqual({ ok: { branch: null, underWay: null } })
+  expect(await checkout()).toEqual({
+    ok: { branch: null, detachedAt: git('rev-parse', 'HEAD').trim(), underWay: null },
+  })
   expect(await checkout(box.root)).toEqual({ refused: 'not-a-working-copy' })
 })
 
@@ -57,12 +65,14 @@ it.each([
   tryGit(...args)
   expect(await checkout()).toMatchObject({ ok: { underWay } })
   git(args[0], '--abort')
-  expect(await checkout()).toEqual({ ok: { branch: 'main', underWay: null } })
+  expect(await checkout()).toEqual({ ok: { branch: 'main', detachedAt: null, underWay: null } })
 })
 
 it('looks at the working copy asked about, not at another one of the same repository', async () => {
   const other = join(box.root, 'other')
   git('worktree', 'add', '-q', '-b', 'side', other)
   tryGit('merge', 'feature/free-shipping')
-  expect(await checkout(other)).toEqual({ ok: { branch: 'side', underWay: null } })
+  expect(await checkout(other)).toEqual({
+    ok: { branch: 'side', detachedAt: null, underWay: null },
+  })
 })

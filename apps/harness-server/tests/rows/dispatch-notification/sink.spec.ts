@@ -141,6 +141,15 @@ describe('the event of work in copies of its own (DP-18)', () => {
     ],
     [
       {
+        kind: 'unknown',
+        reason: 'the copy cannot be read: x',
+        parts: [{ ...part, landed: NONE, left: null, checked: null }],
+      },
+      '运费 合进去没有还不知道',
+      '卡在：the copy cannot be read: x\n/src/shop：合进来 0 个文件，副本读不了，还剩几个不知道。',
+    ],
+    [
+      {
         kind: 'stopped',
         reason: 'b.ts 只读',
         parts: [{ ...part, left: NONE, checked: { kind: 'unchecked', reason: '命令起不来' } }],

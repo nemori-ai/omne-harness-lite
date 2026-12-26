@@ -4,8 +4,10 @@ import { listed, type ExecutionInput, type HostExecution } from './execution-bac
 import type { FilesBackend } from './files-backend.ts'
 import { syncDirectory } from './host-retained-processes.ts'
 import { linuxExecution } from './linux-execution/execution.ts'
+import { workingDirectories as linuxWorkingDirectories } from './linux-execution/working-directories.ts'
 import { linuxFiles } from './linux-files/backend.ts'
 import { macosExecution } from './macos-execution/execution.ts'
+import { workingDirectories as macosWorkingDirectories } from './macos-execution/working-directories.ts'
 import { macosFiles } from './macos-files/backend.ts'
 import { processGroups, type ProcessTrees } from './process-group.ts'
 import { plainFiles } from './unknown-system.ts'
@@ -21,6 +23,8 @@ export type HostPlatform = Readonly<{
   execution(input: ExecutionInput): HostExecution
   /** Whether a process may be left running after its command, and how the name of its marker is made to last. */
   retention: Readonly<{ syncDirectory(directory: string): void }> | undefined
+  /** Where the processes of this user work; undefined where the system does not tell. */
+  workingDirectories: (() => Promise<readonly string[]>) | undefined
 }>
 
 const platforms: Readonly<Partial<Record<NodeJS.Platform, HostPlatform>>> = {
@@ -30,6 +34,7 @@ const platforms: Readonly<Partial<Record<NodeJS.Platform, HostPlatform>>> = {
     trees: processGroups,
     execution: linuxExecution,
     retention: { syncDirectory },
+    workingDirectories: linuxWorkingDirectories,
   },
   darwin: {
     pathStyle: 'posix',
@@ -37,6 +42,7 @@ const platforms: Readonly<Partial<Record<NodeJS.Platform, HostPlatform>>> = {
     trees: processGroups,
     execution: macosExecution,
     retention: undefined,
+    workingDirectories: macosWorkingDirectories,
   },
   win32: {
     pathStyle: 'windows',
@@ -45,6 +51,7 @@ const platforms: Readonly<Partial<Record<NodeJS.Platform, HostPlatform>>> = {
     execution: windowsExecution,
     // Windows opens no directory as a file, and NTFS journals the rename.
     retention: { syncDirectory: () => undefined },
+    workingDirectories: undefined,
   },
 }
 
@@ -58,6 +65,7 @@ const unknown: HostPlatform = {
     list: async (scope, held) => listed(held.terminals(scope)),
   }),
   retention: undefined,
+  workingDirectories: undefined,
 }
 
 export const hostPlatform = (): HostPlatform => platforms[process.platform] ?? unknown

@@ -81,6 +81,7 @@ describe('the end of work in copies, over what landing answers and how the work 
     stopped: landing('stopped'),
     'put-off': landing('put-off'),
     open: landing('open'),
+    unknown: landing('unknown'),
   }
   const KEPT = [null, 'the report kept'] as const
   /** `-`: it goes on. Else the state the dispatch comes to. */
@@ -278,6 +279,11 @@ describe('what became of the changes, in words', () => {
     )
   })
 
+  it('says that what is left in a copy cannot be read, and not that nothing is', () => {
+    const text = landingText(landing('unknown', { parts: [{ ...part, left: null }] }))
+    expect(text).toContain('What is still only in the copy wsi_c1 cannot be read.')
+  })
+
   it.each<[Landing, string, string]>([
     [landing('landed', { parts: [part] }), 'all', 'Its changes are in the source.'],
     [landing('no-changes'), 'all', 'It changed no file.'],
@@ -287,6 +293,11 @@ describe('what became of the changes, in words', () => {
       'Its changes were not taken into the source, because its agent said not yet: the port is not chosen.',
     ],
     [landing('open'), 'none', 'Its changes are not in the source.'],
+    [
+      landing('unknown', { reason: 'the copy cannot be read: no index', parts: [part] }),
+      'unknown',
+      'Whether all of its changes are in the source is not known: the copy cannot be read: no index.',
+    ],
     [
       landing('stopped', { reason: 'cart.ts is read only', parts: [part] }),
       'some',

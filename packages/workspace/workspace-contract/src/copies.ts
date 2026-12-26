@@ -8,14 +8,12 @@ export type ChangedLines = Readonly<{ base: LineSpan; left: LineSpan; right: Lin
 
 export type ChangeSide = 'left' | 'right' | 'both'
 
-/** `changes` come in the order of the lines. What stands in no change is the same in every content. */
 export type FileMerge =
   | Readonly<{
       kind: 'merged'
       content: Uint8Array
       changes: readonly (ChangedLines & Readonly<{ by: ChangeSide; merged: LineSpan }>)[]
     }>
-  /** Both sides changed the same lines, or lines with none between them, each in its own way. */
   | Readonly<{
       kind: 'overlapping'
       overlaps: readonly ChangedLines[]
@@ -43,6 +41,8 @@ export type Recorded = Readonly<{
   kind: 'recorded'
   checkpoint: CheckpointId
   repositoriesLeftOut: readonly RelativePath[]
+  /** Files of `beside` that are there and ignored now. To ignore one is not to remove it, so each is as it is in that one. */
+  ignoredSince: readonly RelativePath[]
 }>
 
 export type CopyLaid =
@@ -105,7 +105,14 @@ export type CheckpointRead =
 /** The checkpoints of one workspace. Nothing here changes a repository of the user, but for the list of its working copies. */
 export interface Checkpoints {
   record(
-    asked: Readonly<{ directory: string; as: DirectoryKind; line: HoldingLine }>,
+    asked: Readonly<{
+      directory: string
+      as: DirectoryKind
+      line: HoldingLine
+      beside?: CheckpointId
+      leavesRepositoriesOut?: true
+      leftOutLike?: string
+    }>,
     signal?: AbortSignal,
   ): Promise<Recorded | CopyTrouble>
   lay(
@@ -115,6 +122,15 @@ export interface Checkpoints {
       of: string | null
     }>,
   ): Promise<CopyLaid | CopyTrouble>
+  /** From then on no checkpoint of that directory has these paths, whatever is ignored there, but for the files of `besides`. Nor has one that is recorded `leftOutLike` it. */
+  leaveOut(
+    asked: Readonly<{
+      directory: string
+      as: DirectoryKind
+      paths: readonly RelativePath[]
+      besides: CheckpointId
+    }>,
+  ): Promise<Readonly<{ kind: 'left-out' }> | CopyTrouble>
   /** Taking down what is not there, or only half, is done as well. Asked again, it tries the registration again. */
   takeDown(directory: string): Promise<CopyTakenDown | CopyTrouble>
   compare(
@@ -138,6 +154,11 @@ export interface Checkpoints {
     path: RelativePath,
     mostBytes: number,
   ): Promise<CheckpointRead | CopyTrouble>
+  sizes(
+    states: readonly string[],
+  ): Promise<
+    Readonly<{ kind: 'sized'; sizes: readonly number[] }> | Exclude<CopyTrouble, { kind: 'gone' }>
+  >
   contents(
     states: readonly string[],
     mostBytes: number,
@@ -162,6 +183,10 @@ export interface Checkpoints {
       paths: readonly RelativePath[]
     }>,
   ): Promise<Readonly<{ kind: 'laid' }> | CopyTrouble>
+  isAfter(
+    directory: string,
+    commits: Readonly<{ earlier: string; later: string }>,
+  ): Promise<Readonly<{ kind: 'told'; isAfter: boolean }> | Exclude<CopyTrouble, { kind: 'gone' }>>
   hold(
     line: HoldingLine,
     checkpoints: readonly CheckpointId[],

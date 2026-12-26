@@ -1,8 +1,9 @@
 import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { Checkpoints, CopyStore } from '@omne-harness/workspace-contract'
+import type { Checkpoints, CopyStore, CopyTrouble } from '@omne-harness/workspace-contract'
 import { createGitCopies, type GitCopiesOptions } from './git-copies.ts'
-import { lay, layFiles, missing, takeDown } from './laying.ts'
+import { leaveOut } from './left-out.ts'
+import { lay, layFiles, takeDown } from './laying.ts'
 import { compose, merge } from './merging.ts'
 import {
   answering,
@@ -10,11 +11,20 @@ import {
   gitFinder,
   heldRefs,
   hold,
+  missing,
   nameOf,
   openRepository,
   type PrivateRepository,
 } from './private-repository.ts'
-import { bytesIn as bytesOf, compare, contents, read, withLine } from './reading.ts'
+import {
+  bytesIn as bytesOf,
+  compare,
+  contents,
+  isAfter,
+  read,
+  sizesOf,
+  withLine,
+} from './reading.ts'
 import type { PersonalPlaces } from './personal-ignores.ts'
 import { record } from './recording.ts'
 
@@ -25,8 +35,8 @@ export type GitCheckpointsOptions = GitCopiesOptions &
     /** Copies are laid out below it, and nowhere else. */
     copiesDirectory: string
     checkpointTimeoutMs?: number
-    /** Whose own list of what every repository ignores counts too. Nothing else is taken from there. */
-    person?: PersonalPlaces
+    /** Whose own list of what every repository ignores counts too, null for nobody's. Nothing else is taken from there. */
+    person: PersonalPlaces | null
     /** Names of files, as patterns: what whoever writes files here leaves for an instant is in no checkpoint. */
     namesLeftOut?: readonly string[]
   }>
@@ -82,27 +92,42 @@ export function createGitCheckpoints(options: GitCheckpointsOptions): CopyStore 
     ...(options.git !== undefined && { git: options.git }),
   }
   const merger = createGitCopies(options)
-  const leaving = { person: options.person ?? null, names: options.namesLeftOut ?? [] }
+  const leaving = { person: options.person, names: options.namesLeftOut ?? [] }
   const findIt = gitFinder(within)
 
   function checkpointsOf(workspace: string): Checkpoints {
     const open = async () => openRepository(within, await findIt(), nameOf(workspace))
     const inIt = <T>(work: (repository: PrivateRepository) => Promise<T>) =>
       answering(async () => work(await open()))
+    const ofStates = async <T extends { kind: string }>(
+      work: (repository: PrivateRepository) => Promise<T>,
+    ) => {
+      const read = await inIt(work)
+      if (read.kind === 'gone') throw new Error('no checkpoint was asked for')
+      return read as T | Exclude<CopyTrouble, { kind: 'gone' }>
+    }
     return {
       record: (asked, signal) => inIt(repository => record(repository, leaving, asked, signal)),
       lay: asked => inIt(repository => lay(repository, copiesDirectory, asked)),
+      leaveOut: asked => inIt(repository => leaveOut(repository, options.person, asked)),
       takeDown: directory => inIt(repository => takeDown(repository, copiesDirectory, directory)),
       compare: (from, to) => inIt(repository => compare(repository, from, to)),
       merge: asked => inIt(repository => merge(repository, merger, asked)),
       compose: asked => inIt(repository => compose(repository, asked)),
       read: (checkpoint, path, mostBytes) =>
         inIt(repository => read(repository, checkpoint, path, mostBytes)),
-      contents: async (states, mostBytes) => {
-        const read = await inIt(repository => contents(repository, states, mostBytes))
-        if (read.kind === 'gone') throw new Error('no checkpoint was asked for')
-        return read
-      },
+      sizes: states =>
+        ofStates(async repository => ({
+          kind: 'sized' as const,
+          sizes: await sizesOf(repository, states),
+        })),
+      contents: (states, mostBytes) =>
+        ofStates(repository => contents(repository, states, mostBytes)),
+      isAfter: (directory, commits) =>
+        ofStates(async repository => ({
+          kind: 'told' as const,
+          isAfter: await isAfter(repository, directory, commits),
+        })),
       withLine: (checkpoint, beginning, paths) =>
         inIt(repository => withLine(repository, checkpoint, beginning, paths)),
       bytesIn: (checkpoint, beside) => inIt(repository => bytesOf(repository, checkpoint, beside)),

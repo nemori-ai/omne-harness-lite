@@ -29,6 +29,7 @@ describe('current file authorization', () => {
       copy: vi.fn(),
       commitBatch: vi.fn(),
       recoverBatch: vi.fn(),
+      listKept: vi.fn(),
       readKept: vi.fn(),
     }
     const facilities: Partial<EnvironmentFacilities> = { files }
@@ -129,6 +130,7 @@ function fixture(
     list: vi.fn(),
     search: vi.fn(),
     mkdir: vi.fn(),
+    listKept: vi.fn(),
     readKept: vi.fn(),
     remove: vi.fn(),
     move: vi.fn(),

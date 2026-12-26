@@ -1,0 +1,262 @@
+import { join, relative } from 'node:path'
+import type {
+  CopyPermissions,
+  ForeseenGate,
+  GateRef,
+  IsolatedCopies,
+  LayAnswer,
+} from '@omne-harness/dispatch'
+import type {
+  AttachedRoot,
+  CallContext,
+  LandedPart,
+  Landing,
+  LandingNow,
+  TenantId as TenantText,
+} from '@omne-harness/dispatch-contract'
+import {
+  access,
+  tenantCodec,
+  workspaceCodec,
+  type Access,
+  type TenantId,
+} from '@omne-harness/legal-identity'
+import {
+  instanceId,
+  lineOfWork,
+  operationId,
+  type CopyNotBuilt,
+  type CopyStands,
+  type FilesNamed,
+  type LineOfWork,
+  type RootOfWork,
+  type WorkspaceCopies,
+  type WorkspaceInstances,
+} from '@omne-harness/workspace-contract'
+import type { ActionStanding, ToolCallAsked } from '../authorization/action-standing.ts'
+import { recordText, whyText } from './words.ts'
+
+const FILES_NAMED = 10
+const REASON_MOST = 4_000
+const MIB = 1024 * 1024
+const UNAVAILABLE = { kind: 'unavailable' } as const
+
+export type DispatchSidePorts = Readonly<{
+  copies(): WorkspaceCopies<unknown> | undefined
+  instances(): Pick<WorkspaceInstances<unknown>, 'verify'> | undefined
+  asSession(tenant: TenantId, session: string): Promise<unknown>
+}>
+
+export function notBuiltText(refusal: CopyNotBuilt): string {
+  switch (refusal.why) {
+    case 'unsupported':
+      return refusal.reason
+    case 'has-check':
+      return `the project names a check (copies.check: ${refusal.command}), and copies of a project with one are not laid yet`
+    case 'settings-unreadable':
+      return `${refusal.file} cannot be read: ${refusal.reason}`
+    case 'no-room':
+      return `the disk has ${String(Math.ceil(refusal.missingBytes / MIB))} MiB too little for a copy`
+    case 'too-many':
+      return `${String(refusal.most)} copies are there already, and none of them is done with; the oldest: ${refusal.oldest.map(({ name }) => name).join(', ')}`
+    case 'stopped':
+      return 'the laying of the copies was stopped'
+    case 'bad-request':
+      return 'the copies were asked for in a way that is none'
+  }
+}
+
+const lineNamed = (line: string): LineOfWork => {
+  const named = lineOfWork(line)
+  if (named === null) throw new TypeError(`${line} names no line of work`)
+  return named
+}
+const refused = (reason: string): LayAnswer => ({ kind: 'refused', reason })
+
+type Placed = Readonly<{ root: AttachedRoot; asked: RootOfWork; below: string }>
+const isPlaced = (each: Placed | LayAnswer): each is Placed => 'asked' in each
+
+export function createIsolatedCopies(ports: DispatchSidePorts): IsolatedCopies {
+  async function asDispatcher(tenant: TenantText, session: string) {
+    const legal = tenantCodec.parse(tenant)
+    if (!legal.ok) return null
+    const principal = await ports.asSession(legal.value, session)
+    return principal === null ? null : access(principal, legal.value)
+  }
+
+  /** A root may be a directory below the instance it is of: it is there below the copy as well. */
+  async function placed(caller: Access<unknown>, root: AttachedRoot): Promise<Placed | LayAnswer> {
+    const workspace = workspaceCodec.parse(root.workspace)
+    const instance = instanceId(root.instance)
+    if (!workspace.ok || instance === null) return refused(`${root.name} names no workspace`)
+    const asked = { workspace: workspace.value, instance, isReadOnly: !root.writable }
+    const there = await ports.instances()?.verify(caller, asked)
+    if (there === undefined || there.kind === 'unavailable') return UNAVAILABLE
+    if (there.kind !== 'attachable') return refused(`${root.name} cannot be used now`)
+    return { root, asked, below: relative(there.directory, root.directory) }
+  }
+
+  return {
+    async lay(tenant, { operation, line, dispatcher, name, roots }) {
+      const copies = ports.copies()
+      const caller = await asDispatcher(tenant, dispatcher)
+      if (copies === undefined || caller === null) return UNAVAILABLE
+      const all = await Promise.all(roots.map(root => placed(caller, root)))
+      const failed = all.find(each => 'kind' in each)
+      if (failed !== undefined) return failed
+      const known = all.filter(isPlaced)
+      const built = await copies.build(caller, {
+        operation: operationId(operation)!,
+        line: lineNamed(line),
+        name,
+        roots: known.map(({ asked }) => asked),
+      })
+      switch (built.kind) {
+        case 'built':
+          return {
+            kind: 'laid',
+            roots: known.flatMap(({ root, asked, below }) => {
+              const at = built.roots.find(({ of }) => of === asked)
+              if (at === undefined || at.copy === null) return []
+              const { copy, directory } = at
+              return { at: root.at, source: root.directory, root: join(directory, below), copy }
+            }),
+          }
+        case 'refused':
+          return refused(notBuiltText(built.refusal))
+        case 'conflict':
+          return refused('the same work asked for copies of other workspaces before')
+        case 'unknown':
+          return { kind: 'unknown' }
+        case 'not-permitted':
+        case 'instance-unavailable':
+          return refused('a workspace of this work cannot be used now')
+        case 'unavailable':
+          return UNAVAILABLE
+      }
+    },
+
+    async discard(tenant, { line, dispatcher }) {
+      const copies = ports.copies()
+      const caller = await asDispatcher(tenant, dispatcher)
+      if (copies === undefined || caller === null) return 'unknown'
+      const stands = await copies.stands(caller, lineNamed(line))
+      if (stands.kind !== 'read') return 'unknown'
+      for (const { copy } of stands.copies) {
+        if (copy.state.kind === 'closed') continue
+        if ((await copies.discard(caller, copy.copy)).kind !== 'closed') return 'unknown'
+      }
+      return 'discarded'
+    },
+
+    async landing(tenant, line) {
+      const legal = tenantCodec.parse(tenant)
+      if (!legal.ok) return UNAVAILABLE
+      const stands = await ports.copies()?.stands(access(null, legal.value), lineNamed(line))
+      return stands?.kind === 'read'
+        ? { kind: 'read', value: landingNow(stands.copies) }
+        : UNAVAILABLE
+    },
+  }
+}
+
+const namedHere = ({ count, first }: FilesNamed) => ({ count, first: first.slice(0, FILES_NAMED) })
+
+const partOf = ({ copy, sourceAt, landed, left }: CopyStands): LandedPart => ({
+  source: sourceAt,
+  copy: copy.copy,
+  landed: namedHere(landed.files),
+  left: 'unread' in left ? null : namedHere(left),
+  checked: landed.checked,
+})
+
+function heldBy({ copy, left }: CopyStands): Landing['kind'] | null {
+  switch (copy.state.kind) {
+    case 'rework':
+      return 'sent-back'
+    case 'unfinished':
+      return 'stopped'
+    default: {
+      const isStopped = copy.why !== null && copy.state.kind !== 'closed'
+      if ('unread' in left) return isStopped ? 'stopped' : 'unknown'
+      if (left.count === 0) return null
+      return isStopped ? 'stopped' : 'open'
+    }
+  }
+}
+
+export function landingNow(copies: readonly CopyStands[]): LandingNow {
+  if (copies.some(({ copy }) => copy.state.kind === 'landing')) return { kind: 'landing' }
+  const parts = copies.map(partOf)
+  const held = copies.find(each => heldBy(each) !== null)
+  if (held !== undefined) {
+    const { why } = held.copy
+    const { putAside } = held
+    const told = putAside === null ? '' : `.${recordText(putAside.landing)}`
+    const unread = 'unread' in held.left ? `the copy cannot be read: ${held.left.unread}` : null
+    const said = why === null ? unread : whyText(why)
+    const unseen = held.landed.isUnseen ? UNSEEN : ''
+    const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST)
+    return { kind: heldBy(held)!, reason, parts }
+  }
+  const isLanded = parts.some(({ landed }) => landed.count > 0)
+  return { kind: isLanded ? 'landed' : 'no-changes', reason: null, parts }
+}
+
+const UNSEEN = '. How far the writing came could not be seen, so some of its files may not be there'
+
+type Foreseen = Readonly<{ use: ForeseenGate['use']; call: ToolCallAsked; about: string }>
+
+/** Both change files, one in the copy and one in the source: the file tool has one gate for it, wherever the file is. */
+const CHANGES: readonly Foreseen[] = [
+  {
+    use: 'change-copy',
+    call: { tool: 'Files', command: 'write', params: { path: '.', text: '', mode: 'create' } },
+    about: 'the Files tool, write',
+  },
+  {
+    use: 'write-source',
+    call: { tool: 'Files', command: 'write', params: { path: '.', text: '', mode: 'create' } },
+    about: 'the Files tool, write',
+  },
+]
+const preparing = (command: string): Foreseen => ({
+  use: 'run-prepare',
+  call: {
+    tool: 'Shell',
+    command: 'execute',
+    intent: 'prepare the copy',
+    params: { script: command },
+  },
+  about: command,
+})
+
+export type ForeseeingPorts = Readonly<{
+  /** How a call would stand for the dispatching session now. Null: the session cannot be told now. */
+  standing(ctx: CallContext): Promise<((call: ToolCallAsked) => Promise<ActionStanding>) | null>
+  /** What the project of a root names to be run in a copy first; null where it names nothing. */
+  prepareOf(ctx: CallContext, root: AttachedRoot): Promise<string | null | 'unavailable'>
+}>
+
+export const createCopyPermissions = (ports: ForeseeingPorts): CopyPermissions => ({
+  async foresee(ctx, roots) {
+    const standing = await ports.standing(ctx)
+    if (standing === null) return UNAVAILABLE
+    const asked: Foreseen[] = [...CHANGES]
+    for (const root of roots.filter(({ writable }) => writable)) {
+      const prepare = await ports.prepareOf(ctx, root)
+      if (prepare === 'unavailable') return UNAVAILABLE
+      // A check is no gate yet: a project that names one is given no copy.
+      if (prepare !== null) asked.push(preparing(prepare))
+    }
+    const gates: ForeseenGate[] = []
+    for (const { use, call, about } of asked) {
+      const { stands, gate } = await standing(call)
+      if (stands === 'unavailable') return UNAVAILABLE
+      // What no gate stands before is judged by the rules of the deployment alone, and named by the tool.
+      const named: GateRef = gate ?? { capability: call.tool, key: call.command }
+      gates.push({ use, about, stands, gate: named })
+    }
+    return { kind: 'read', value: gates }
+  },
+})

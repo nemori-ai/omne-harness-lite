@@ -4,13 +4,15 @@ import {
   type CannotWrite,
   type CheckpointId,
   type FileNotWritten,
+  type LandingStop,
   type RelativePath,
   type Saving,
 } from '@omne-harness/workspace-contract'
 import { Hindered, kept } from '../copies/trouble.ts'
+import type { Root } from '../instance-place.ts'
 import { Stop, type Landing, type LandingDeps } from './dependencies.ts'
 import { whyRefused } from './file-writing.ts'
-import type { FileBetween } from './trees.ts'
+import { MOST_BYTES, type FileBetween } from './trees.ts'
 
 const FILES_TOLD = 20
 /** What a directory and the names in it take beside the contents. */
@@ -29,27 +31,42 @@ const NOT_SAVED: Record<Extract<Saving, { kind: 'absent' }>['why'], CannotWrite 
 const parentOf = (path: RelativePath) =>
   (pathSegments(path).slice(0, -1).join('/') || ROOT_PATH) as RelativePath
 
-export function expectBranch({ source, copy }: Pick<Landing, 'source' | 'copy'>): void {
-  const { checkout } = source
-  if (checkout === null) return
-  if (checkout.underWay !== null) throw new Stop({ kind: 'under-way', what: checkout.underWay })
-  if (checkout.branch !== copy.branch)
-    throw new Stop({ kind: 'other-branch', now: checkout.branch, was: copy.branch })
+const COMMIT = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
+type Branches = Pick<Landing, 'source' | 'copy' | 'checkpoints'>
+
+/** A copy of a copy is of no branch, and what is committed there changes nothing for it. A source on no branch goes on with each commit made there, as a branch does. */
+export async function stopForBranch({
+  source: { checkout, root },
+  copy,
+  checkpoints,
+}: Branches): Promise<LandingStop | null> {
+  if (checkout === null) return null
+  if (checkout.underWay !== null) return { kind: 'under-way', what: checkout.underWay }
+  const was = copy.branch
+  const now = was === null ? checkout.branch : (checkout.branch ?? checkout.detachedAt)
+  if (now === was) return null
+  if (was !== null && COMMIT.test(was) && checkout.branch === null && now !== null) {
+    const commits = { earlier: was, later: now }
+    if (kept(await checkpoints.isAfter(root.root, commits)).isAfter) return null
+  }
+  return { kind: 'other-branch', now, was }
 }
 
-/** Whatever can be told before anything is written: then the source keeps every byte it has. */
-export async function expectWritable(
-  deps: Pick<LandingDeps, 'contents' | 'permits' | 'directories'>,
-  { source, copy, checkpoints }: Landing,
-  { seen, into }: Readonly<{ seen: CheckpointId; into: CheckpointId }>,
+export async function expectBranch(landing: Branches): Promise<void> {
+  const stop = await stopForBranch(landing)
+  if (stop !== null) throw new Stop(stop)
+}
+
+/** Those of the files that could not be written below the root as they are to be, and why. */
+export async function notWritable(
+  contents: Pick<LandingDeps['contents'], 'look'>,
+  root: Root,
   files: readonly FileBetween[],
-): Promise<void> {
-  if (files.length === 0) return
+): Promise<readonly FileNotWritten[]> {
   const removed = new Set(files.filter(({ to }) => to === null).map(({ path }) => path))
-  const look = (path: RelativePath) => deps.contents.look({ ...source.root, path })
+  const look = (path: RelativePath) => contents.look({ ...root, path })
 
   async function whyNotBelow(path: RelativePath): Promise<CannotWrite | null> {
-    // A file that goes makes room for a directory of its name.
     if (removed.has(path)) return null
     const looked = await look(path)
     if (looked.kind === 'absent') return whyNotBelow(parentOf(path))
@@ -69,8 +86,7 @@ export async function expectWritable(
     return known
   }
 
-  async function whyNot({ path, from, to }: FileBetween): Promise<CannotWrite | null> {
-    if (from?.isLink === true || to?.isLink === true) return 'link'
+  async function whyNot({ path, from }: FileBetween): Promise<CannotWrite | null> {
     const looked = await look(path)
     if (looked.kind === 'replaced' || looked.kind === 'unavailable')
       throw new Hindered('now', looked.kind)
@@ -86,6 +102,30 @@ export async function expectWritable(
     const why = await whyNot(file)
     if (why !== null) not.push({ path: file.path, why })
   }
+  return not
+}
+
+/** Whatever can be told before anything is written: then the source keeps every byte it has. */
+export async function expectWritable(
+  deps: Pick<LandingDeps, 'contents' | 'permits' | 'directories'>,
+  { source, copy, checkpoints }: Landing,
+  { seen, into }: Readonly<{ seen: CheckpointId; into: CheckpointId }>,
+  files: readonly FileBetween[],
+): Promise<void> {
+  if (files.length === 0) return
+  const { root } = source
+  const linked = files.filter(({ from, to }) => from?.isLink === true || to?.isLink === true)
+  const plain = files.filter(file => !linked.includes(file))
+  const states = plain.flatMap(({ path, from, to }) =>
+    [from, to].flatMap(side => (side === null ? [] : [{ path, state: side.state }])),
+  )
+  const { sizes } = kept(await checkpoints.sizes(states.map(({ state }) => state)))
+  const large = new Set(states.filter((_, at) => sizes[at]! > MOST_BYTES).map(({ path }) => path))
+  const not: FileNotWritten[] = [
+    ...linked.map(({ path }) => ({ path, why: 'link' as const })),
+    ...[...large].map(path => ({ path, why: 'too-large' as const })),
+    ...(await notWritable(deps.contents, root, plain)),
+  ]
   const paths = files.map(({ path }) => path)
   const { line, tenant } = { line: copy.origin.line, tenant: source.root.tenant }
   const may = await deps.permits.mayWrite({ tenant, line, source: source.at, paths })

@@ -481,6 +481,7 @@
 - `evaluateLoopExpression` · `loop-expression.d.ts`
 - `extendLoopRecord` · `loop-record.d.ts`
 - `foldLoopRecord` · `loop-record.d.ts`
+- `instructionsInCalls` · `call-parts.d.ts`
 - `isLiveLoop` · `loop-live.d.ts`
 - `isLiveLoopGraph` · `loop-live.d.ts`
 - `isLoopData` · `loop-record-codec.d.ts`
@@ -523,6 +524,7 @@
 - `loopNodeVariant` 仅类型 · `loop-catalog.d.ts`
 - `loopNodeWays` · `loop-graph.d.ts`
 - `loopObligations` · `loop-record.d.ts`
+- `loopOpenTail` · `loop-record.d.ts`
 - `loopPointPosition` · `loop-definition.d.ts`
 - `loopReadAction` · `identity.d.ts`
 - `loopRecordFold` · `loop-record.d.ts`
@@ -605,6 +607,14 @@ export interface AgentActionQualification<P> {
 import { type SyncBodyContract, type CategoryDisplay } from '@omne-harness/assets';
 export declare const agentDefinitionCategoryDisplay: CategoryDisplay;
 export declare function agentBodyContract(): SyncBodyContract;
+```
+
+## 声明文件 `call-parts.d.ts`
+
+```ts
+import type { InstructionSection } from './definition.ts';
+export declare function notInCallsProblem(text: string | undefined, parts: unknown): string | undefined;
+export declare function instructionsInCalls(sections: readonly InstructionSection[]): readonly InstructionSection[];
 ```
 
 ## 声明文件 `check.d.ts`
@@ -962,6 +972,7 @@ export type AttributeDeclaration = {
 export type InstructionSection = {
     readonly id: string;
     readonly text: string;
+    readonly notInCalls?: readonly string[];
 };
 export declare const INSTRUCTION_LIMITS: Readonly<{
     maxSections: 32;
@@ -2292,6 +2303,7 @@ export { LIVE_LOOP_NAME, isLiveLoop, isLiveLoopGraph, liveLoopDispatches, type L
 export { AGENT_TYPES, ATTRIBUTE_ITEMS, INSTRUCTION_LIMITS, SUMMARY_LIMITS, definitionListing, } from './definition.ts';
 export { ACTION_ADMISSION_DECLARATION, ACTION_ADMISSION_IMPLEMENTATION, POWERS, } from './extensions.ts';
 export { judgeAgentDefinition } from './judge-definition.ts';
+export { instructionsInCalls } from './call-parts.ts';
 export { INHERITED_CATEGORIES, adoptedReferences, type DefaultModel, type Inheritance, type InheritedCategory, } from './inheritance.ts';
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts';
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts';
@@ -2327,7 +2339,7 @@ export type * from './loop-standing.ts';
 export { loopConclusion } from './loop-outcome.ts';
 export type * from './loop-journal.ts';
 export { LOOP_RECORD_SCHEMA } from './loop-journal.ts';
-export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, loopRecordFold, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
+export { AGENT_POINTS, answersAtOnce, extendLoopRecord, foldLoopRecord, loopRecordFold, LOOP_CARD_CLOSINGS, loopHumanWaits, loopObligations, loopOpenTail, loopSendable, loopVoidable, NEEDS_COMPACTION, } from './loop-record.ts';
 export { decodeLoopRecordEntry, isLoopData } from './loop-record-codec.ts';
 export { refusalText } from './judgment.ts';
 export type { BatchJudgment, Judgment, OutputRefusalReason, RefusalReason } from './judgment.ts';
@@ -2555,6 +2567,7 @@ import { type Judgment } from './judgment.ts';
 export declare function instructionsProblem(sections: readonly Readonly<{
     id: string;
     text: string;
+    notInCalls?: unknown;
 }>[]): string | undefined;
 export declare function summaryProblem(summary: string): string | undefined;
 export declare function judgeAgentDefinition(value: unknown): Promise<Judgment<AgentDefinition>>;
@@ -4282,6 +4295,7 @@ type FoldLoopRecord = (entries: readonly LoopRecordEntry[]) => Outcome<LoopRecor
 export declare function loopRecordFold(): FoldLoopRecord;
 export declare function foldLoopRecord(entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
 export declare function extendLoopRecord(view: LoopRecordView, entries: readonly LoopRecordEntry[]): Outcome<LoopRecordView, LoopRecordBreak>;
+export declare function loopOpenTail(view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>): Pick<LoopRecordView, 'calls' | 'acts'>;
 export declare function loopObligations(view: LoopRecordView): readonly LoopObligation[];
 export declare function loopHumanWaits(view: LoopRecordView): readonly LoopHumanWait[];
 export declare function loopSendable(view: LoopRecordView, call: CallNo): readonly ActionId[];

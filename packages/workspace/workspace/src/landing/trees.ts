@@ -46,17 +46,36 @@ export async function between(
 
 export const stateOf = (file: CheckpointFile | null): FileState => file?.state ?? null
 
-/** Many at once, and never more than fit: `use` is given each with its content before the next are read. */
-export async function eachContent<T extends Readonly<{ states: readonly FileState[] }>>(
-  checkpoints: Pick<Checkpoints, 'contents'>,
+export const MOST_BYTES = 512 * 1024 * 1024
+export const CONTENT_AT_ONCE = 32 * 1024 * 1024
+const FILES_AT_ONCE = 256
+
+type WithStates = Readonly<{ states: readonly FileState[] }>
+const asked = ({ states }: WithStates) => states.filter(state => state !== null)
+
+/** As many as fit are read at once, and `use` is given each before the next are read. */
+export async function eachContent<T extends WithStates>(
+  checkpoints: Pick<Checkpoints, 'contents' | 'sizes'>,
   all: readonly T[],
   use: (one: T, contents: readonly (Uint8Array | null)[]) => Promise<boolean | void>,
 ): Promise<void> {
-  const AT_ONCE = 32
-  for (let at = 0; at < all.length; at += AT_ONCE) {
-    const some = all.slice(at, at + AT_ONCE)
-    const states = some.flatMap(one => one.states.filter(state => state !== null))
-    const { contents } = kept(await checkpoints.contents(states, MOST_BYTES))
+  const { sizes } = kept(await checkpoints.sizes(all.flatMap(asked)))
+  const next = sizes[Symbol.iterator]()
+  const sized = all.map(one => ({
+    one,
+    bytes: asked(one).reduce(sum => {
+      const size = next.next().value ?? 0
+      return size > MOST_BYTES ? sum : sum + size
+    }, 0),
+  }))
+  for (let at = 0; at < sized.length;) {
+    const some: T[] = []
+    for (let bytes = 0; at < sized.length && some.length < FILES_AT_ONCE; at += 1) {
+      bytes += sized[at]!.bytes
+      if (some.length > 0 && bytes > CONTENT_AT_ONCE) break
+      some.push(sized[at]!.one)
+    }
+    const { contents } = kept(await checkpoints.contents(some.flatMap(asked), MOST_BYTES))
     const read = contents[Symbol.iterator]()
     for (const one of some) {
       const given = one.states.map(state => (state === null ? null : (read.next().value ?? null)))
@@ -64,4 +83,3 @@ export async function eachContent<T extends Readonly<{ states: readonly FileStat
     }
   }
 }
-export const MOST_BYTES = 512 * 1024 * 1024

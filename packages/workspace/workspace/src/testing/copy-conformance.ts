@@ -83,6 +83,7 @@ async function shop(make: () => Promise<WorkspaceStore>) {
       },
       branch: 'main',
       directory: `/copies/${copy}`,
+      as: 'plain',
       most: 2,
       atMs: 1,
       ...over,
@@ -142,6 +143,7 @@ const work = (name: string, over: Partial<WorkInHand> = {}): WorkInHand => ({
   people: point('4'),
   into: point('5'),
   aside: [],
+  lookedAt: [],
   rounds: [],
   hasWritten: false,
   baseIfStopped: null,
@@ -156,6 +158,7 @@ const noted = (name: string) => ({
   at: 'between' as const,
   baseIfStopped: null,
   aside: [],
+  lookedAt: [],
   rounds: [{ before: point('4'), after: point('5') }],
   hasWritten: true,
   files: { count: 1, first: [file] },
@@ -199,6 +202,35 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
       ['alice', '运费', 'main', { kind: 'open' }],
     )
     assert.deepEqual(await built(B), { kind: 'not-building' })
+  },
+
+  async 'a copy that was not built is begun anew by the same name, and one that was discarded is not'({
+    act,
+    begin,
+    close,
+  }) {
+    const same = { operation: 'begin' }
+    assert.equal((await begin(A, 'alice', same)).kind, 'done')
+    assert.deepEqual(await begin(B, 'alice', same), {
+      kind: 'done',
+      value: { copy: A },
+      changed: false,
+    })
+    const why = { kind: 'not-built', reason: 'too many files are open' } as const
+    const given = { tenant: 'alice', copy: A, last: null, why, keepMs: 0, asOfMs: null, atMs: 2 }
+    assert.equal((await act('close-copy', given)).kind, 'closed')
+    assert.deepEqual(await begin(B, 'alice', same), {
+      kind: 'done',
+      value: { copy: B },
+      changed: true,
+    })
+    assert.equal((await act('close-copy', given)).kind, 'closed')
+    assert.equal((await close(B)).kind, 'closed')
+    assert.deepEqual(await begin(C, 'alice', same), {
+      kind: 'done',
+      value: { copy: B },
+      changed: false,
+    })
   },
 
   async 'a tenant has so many copies at most, and a closed one gives its place back'({
@@ -337,7 +369,8 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await due(), { sources: [SOURCE], nextMs: null })
     const turn = await next()
     assert.equal(turn.acting?.kind === 'landing' && turn.acting.copy.copy, A)
-    assert.deepEqual(await next(), turn)
+    assert.equal(turn.isNew, true)
+    assert.deepEqual(await next(), { ...turn, isNew: false })
 
     const notHis = await act('record-work', { work: work('landing-2'), base: null, atMs: 11 })
     assert.deepEqual(notHis, { kind: 'not-in-place' })
@@ -356,6 +389,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     const record = taken(await store.landing('landing-1'))
     assert.deepEqual(record, {
       landing: 'landing-1',
+      workspace: 'wsp_1',
       source: SOURCE,
       position: 1,
       tenant: 'alice',
@@ -367,6 +401,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
       checked: { kind: 'passed', command: 'pnpm test' },
       rounds: [{ before: point('4'), after: point('5') }],
       files: { count: 1, first: [file] },
+      putAside: [],
       timesSentBack: 0,
       askedAtMs: 10,
       recordedAtMs: 12,
@@ -488,18 +523,28 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.equal((await close(changedAtMs)).kind, 'closed')
   },
 
-  async 'the directory of a copy is owed until it is cleared'({ store, act, lay, close }) {
+  async 'the directory of a copy is owed until it is cleared'({ store, act, lay, close, copy }) {
     await lay(A)
     await lay(B)
     const clear = () => act('copy-cleared', { copy: A, atMs: 30 })
     const laidOut = async (limit = 5) =>
       taken(await store.copiesLaidOut(limit)).map(each => each.copy)
     assert.deepEqual(await clear(), { kind: 'not-closed' })
+    const why = {
+      kind: 'discarded',
+      repositoriesNotKept: { count: 1, first: ['sub' as never] },
+    } as const
+    const last = () => act('copy-last', { copy: A, last: point('8'), why, atMs: 29 })
+    assert.deepEqual(await last(), { kind: 'not-closed' })
     await close(A)
+    assert.deepEqual(await last(), { kind: 'noted' })
+    assert.equal((await copy(A)).last, point('8'))
+    assert.deepEqual((await copy(A)).why, why)
     assert.deepEqual(await laidOut(), [A, B])
     assert.deepEqual(await laidOut(1), [A])
     assert.deepEqual(await clear(), { kind: 'cleared' })
     assert.deepEqual(await clear(), { kind: 'cleared' })
+    assert.deepEqual(await last(), { kind: 'cleared' })
     assert.deepEqual(await laidOut(), [B])
   },
 
@@ -534,6 +579,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     ask,
     next,
     copy,
+    close,
   }) {
     await lay(A)
     await ask(A, '1')
@@ -542,9 +588,13 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await act('note-work', noted('landing-1'))
     await act('send-back', { ...of('landing-1', 20), cause: 'clash', rework: CLASH, base: null })
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: true })
-    const expired = { landing: 'landing-1', workspace: 'wsp_1' }
-    assert.deepEqual((await next(120)).expired, expired)
-    assert.equal((await next(120)).expired, null)
+    const over = [{ landing: 'landing-1', workspace: 'wsp_1' }]
+    assert.deepEqual((await next(120)).over, over)
+    assert.deepEqual((await next(120)).over, over)
+    assert.deepEqual(taken(await store.landingsDue(120, 5)).sources, [SOURCE])
+    await act('holds-let-go', { source: SOURCE, landings: [landing('landing-1')] })
+    assert.deepEqual((await next(120)).over, [])
+    assert.deepEqual(taken(await store.landingsDue(120, 5)).sources, [])
     const owed = taken(await store.tellingsOwed(5))
     assert.deepEqual(
       owed.map(({ what, landing: of_ }) => [what, of_]),
@@ -558,7 +608,14 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await ask(A, '2', { landing: landing('landing-2') })
     assert.deepEqual((await copy(A)).state, { kind: 'landing', isRecorded: true })
     await next(130)
-    await act('end-landing', { ...of('landing-2', 130), stop: GONE, tell: [] })
+    await act('send-back', { ...of('landing-2', 130), cause: 'x', rework: CLASH, base: null })
+    assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: true })
+    assert.deepEqual(await close(A), { kind: 'refused', reason: 'being-written' })
+    await next(300)
+    assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
+    await ask(A, '3', { landing: landing('landing-3') })
+    await next(310)
+    await act('end-landing', { ...of('landing-3', 310), stop: GONE, tell: [] })
     assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
   },
 
@@ -706,6 +763,50 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await act('telling-taken', { telling: 't1' })
     await act('telling-taken', { telling: 't1' })
     assert.deepEqual(await owed(), ['t2'])
+  },
+
+  async 'what was kept is let go of when its time is over, a landing in two steps'(all) {
+    const { store, act, lay, begin, built, close } = all
+    await lay(A)
+    await land(all, A, '1')
+    const landed = taken(await store.landing(landing('landing-1')))!
+    const over = async (atMs: number) => {
+      const { landings, copies, nextMs } = taken(await store.keptOver(atMs, 5))
+      return [landings.map(each => each.landing), copies.map(each => each.copy), nextMs]
+    }
+    const until = landed.keptUntilMs
+    assert.deepEqual(await over(until - 1), [[], [], until])
+    assert.deepEqual(await over(until), [['landing-1'], [], null])
+    const letGo = (atMs: number, copies: readonly InstanceId[] = []) =>
+      act('let-go', { landings: [landing('landing-1')], copies, atMs })
+    await letGo(until - 1)
+    assert.equal(taken(await store.landing(landing('landing-1')))!.rounds.length, 1)
+    await letGo(until)
+    const left = taken(await store.landing(landing('landing-1')))!
+    assert.deepEqual([left.rounds, left.files, left.isLetGo], [[], landed.files, true])
+    const again = until + (until - landed.endedAtMs)
+    assert.deepEqual(await over(until), [[], [], again])
+    await letGo(again)
+    assert.equal(taken(await store.landing(landing('landing-1'))), null)
+
+    const line = 'x' as LineOfWork
+    const origin = { source: A, start: point('0'), base: point('0'), line, name: 'x' }
+    await begin(B, 'alice', { origin })
+    await built(B)
+    await close(A)
+    await letGo(1_000, [A])
+    assert.ok(taken(await store.copy(A)))
+    await act('copy-cleared', { copy: A, atMs: 21 })
+    assert.deepEqual(await over(1_000), [[], [], null])
+    await close(B)
+    await act('copy-cleared', { copy: B, atMs: 21 })
+    assert.deepEqual(await over(69), [[], [], 70])
+    assert.deepEqual(await over(70), [[], [B], null])
+    await letGo(69, [B])
+    assert.ok(taken(await store.copy(B)))
+    await letGo(70, [B])
+    assert.equal(taken(await store.copy(B)), null)
+    assert.deepEqual(await over(70), [[], [A], null])
   },
 
   async 'the landings of a source are read page by page, the latest first'(all) {

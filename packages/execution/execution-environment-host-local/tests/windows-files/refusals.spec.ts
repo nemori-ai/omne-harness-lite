@@ -15,6 +15,7 @@ it('refuses every change on a content where the steps were not tried, says so wh
     files.write({ ...write, executable: true }),
     files.remove({ ...target, recursive: false, expected }),
     files.readKept({ ...common, kept: { id: 'any' } }),
+    files.listKept({ ...common, path: '/', sinceMs: 0 }),
   ])
     expect(await answer).toEqual(unsupported)
   expect(memory.peek('note.md')).toEqual(text('before'))

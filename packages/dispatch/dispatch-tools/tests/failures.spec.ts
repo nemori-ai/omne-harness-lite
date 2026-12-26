@@ -252,7 +252,7 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'nameAlone',
     'isolation-unsaid',
     undefined,
-    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, to change files in a copy of its own; false, to only read, or to change the same files as they do.',
+    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches: it does so in a copy of its own, and the system takes that into yours; false, when it changes no file, or must work on what the others have not finished.',
   ],
   [
     'dispatch',
@@ -457,6 +457,11 @@ describe('what the model reads of a dispatch that ended without a report', () =>
       }),
     ).toBe(
       `Agents dispatch: the dispatch ${ID} never started, because its session could not be made: archived. Nothing of the work was done.`,
+    )
+    expect(
+      await ended({ state: 'failed', failure: { cause: 'copies-not-laid', detail: 'no room' } }),
+    ).toBe(
+      `Agents dispatch: the dispatch ${ID} never started, because its copy could not be laid: no room. Nothing of the work was done.`,
     )
     expect(await ended({ state: 'withdrawn', stop: 'requested' })).toBe(
       `Agents dispatch: the dispatch ${ID} ended without a report: withdrawn. What it did until then stands, and its session ${SESSION} still exists. It was taken back: do not dispatch it again unless you are asked to.`,

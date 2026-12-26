@@ -21,6 +21,7 @@ import {
   type ContentVersion,
   type FileRange,
   type NoRoom,
+  type OverwrittenHere,
   type OverwrittenPart,
   type RelativePath,
   type Seen,
@@ -277,6 +278,28 @@ export async function writeContents(
   return unavailable(STILL_CHANGING)
 }
 
+const belowOf = (root: string, path: string): RelativePath | null =>
+  (segmentsBelow(root, path, hostPathStyle())?.join('/') as RelativePath | undefined) ?? null
+
+export async function setAsideSince(
+  ways: HostWays,
+  at: Root,
+  ms: number,
+): Promise<ContentsAnswer<readonly OverwrittenHere[]>> {
+  if (ways.isHostAway()) return HOST_AWAY
+  const place = await meet({ ...at, path: ROOT_PATH })
+  if (place.kind !== 'met') return place
+  const listed = await ways.files(at).listKept({ ...FROM_HERE, path: at.root, sinceMs: ms })
+  if (listed.kind !== 'done') return unavailable(listed.kind)
+  const root = await realpath(at.root).catch(unreadOf)
+  if (typeof root !== 'string') return root
+  const value = listed.value.kept.flatMap(({ id, path, digest: version, keptAtMs: atMs }) => {
+    const below = belowOf(root, path)
+    return below === null ? [] : [{ id, path: below, version, atMs }]
+  })
+  return { kind: 'read', value }
+}
+
 export async function readSetAside(
   ways: HostWays,
   at: Root,
@@ -298,14 +321,14 @@ export async function readSetAside(
   const { path, keptAtMs, digest, sizeBytes, bytes: part } = read.value
   const root = await realpath(at.root).catch(unreadOf)
   if (typeof root !== 'string') return root
-  const below = segmentsBelow(root, path, hostPathStyle())
-  if (below === undefined) return ABSENT
+  const below = belowOf(root, path)
+  if (below === null) return ABSENT
   const value = {
     version: digest,
     bytes: sizeBytes,
     from,
     part: Uint8Array.from(part),
-    path: below.join('/') as RelativePath,
+    path: below,
     atMs: keptAtMs,
   }
   return { kind: 'read', value }

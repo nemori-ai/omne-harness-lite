@@ -2,8 +2,10 @@ import { Service, type Context, type Plugin } from '@deepseek-ai/cordis'
 import { declare, deployment, list, type Contract } from '@omne-harness/dynamis'
 import { dynamisKey, type DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type {
+  CopyUpkeep,
   ManagementType,
   WorkspaceCatalog,
+  WorkspaceCopies,
   WorkspaceFileChanges,
   WorkspaceFileNews,
   WorkspaceFiles,
@@ -115,6 +117,27 @@ export abstract class WorkspaceContentsService extends Service implements Worksp
   abstract readonly names: WorkspaceNames<unknown>
 }
 export const workspaceContentsKey = WorkspaceContentsService.provide
+
+/** @owner packages/workspace/workspace-cordis-contract */
+export abstract class WorkspaceCopiesService extends Service implements WorkspaceCopies<unknown> {
+  static readonly provide = 'workspaceCopies'
+
+  constructor(ctx: Context) {
+    super(ctx, WorkspaceCopiesService.provide)
+  }
+
+  abstract readonly build: WorkspaceCopies<unknown>['build']
+  abstract readonly list: WorkspaceCopies<unknown>['list']
+  abstract readonly look: WorkspaceCopies<unknown>['look']
+  abstract readonly finish: WorkspaceCopies<unknown>['finish']
+  abstract readonly callAway: WorkspaceCopies<unknown>['callAway']
+  abstract readonly stands: WorkspaceCopies<unknown>['stands']
+  abstract readonly tell: WorkspaceCopies<unknown>['tell']
+  abstract readonly discard: WorkspaceCopies<unknown>['discard']
+  /** For the one process of the machine that does the landings. */
+  abstract readonly upkeep: CopyUpkeep
+}
+export const workspaceCopiesKey = WorkspaceCopiesService.provide
 
 export const WORKSPACE_TYPES_POINT = 'workspace.types'
 
@@ -262,6 +285,7 @@ declare module '@deepseek-ai/cordis' {
     workspaceCatalog: WorkspaceCatalogService
     workspaceSources: WorkspaceSourcesService
     workspaceContents: WorkspaceContentsService
+    workspaceCopies: WorkspaceCopiesService
     workspaceTypes: WorkspaceTypesService
     workspaceConventions: WorkspaceConventionsService
   }

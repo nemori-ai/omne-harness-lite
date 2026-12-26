@@ -95,6 +95,23 @@ describe('work that asks for copies of its own (DP-16)', () => {
     },
   )
 
+  it('gives up when they are not laid ten minutes after it was taken on', async () => {
+    const w = isolated()
+    const never: LayAnswer[] = Array.from({ length: 9 }, () => ({ kind: 'unavailable' }))
+    w.isolation.layNext(...never)
+    const { id } = await w.begun()
+    w.clock.advance(9 * 60_000)
+    await w.pass()
+    expect((await read(w, id)).state).toBe('accepted')
+    w.clock.advance(60_000)
+    await w.pass()
+    expect(await read(w, id)).toMatchObject({
+      state: 'failed',
+      failure: { cause: 'copies-not-laid' },
+    })
+    expect(w.sessions.created).toEqual([])
+  })
+
   it('discards the copies when the place or the session cannot be made, and keeps asking until they are gone', async () => {
     const w = isolated()
     w.isolation.placeNext({ kind: 'refused', reason: 'the DRB changed' })
@@ -104,7 +121,7 @@ describe('work that asks for copies of its own (DP-16)', () => {
     const failed = valueOf(await w.ask({ call: 'call-2' }))
     expect(failed).toMatchObject({ state: 'failed', failure: { cause: 'session-not-created' } })
     await w.pass()
-    expect(w.isolation.dropped).toContain(failed.id)
+    expect(w.isolation.dropped).toContain(failed.session)
     expect((await read(w, failed.id)).isolation?.copies).toEqual({ kind: 'dropped' })
   })
 
@@ -113,7 +130,7 @@ describe('work that asks for copies of its own (DP-16)', () => {
     w.isolation.layNext({ kind: 'unknown' }, { kind: 'unknown' })
     const dispatch = await w.begun()
     await w.registry.withdraw(w.ctx(), dispatch.id)
-    expect(w.isolation.dropped).toEqual([dispatch.id])
+    expect(w.isolation.dropped).toEqual([dispatch.session])
     expect(w.sessions.created).toEqual([])
   })
 
@@ -163,6 +180,7 @@ describe('the gates work in copies comes to (DP-20)', () => {
   const gate = (use: ForeseenGate['use'], stands: ForeseenGate['stands']): ForeseenGate => ({
     use,
     stands,
+    gate: { capability: 'tool:Files', key: 'tool.write' },
     about: 'pnpm test',
   })
   const asked = async (...gates: readonly ForeseenGate[]) => {
@@ -260,6 +278,7 @@ describe('a report of work in copies (DP-17)', () => {
     [landing('landed'), 'failed'],
     [landing('sent-back'), 'failed'],
     [landing('open'), 'failed'],
+    [landing('unknown'), 'failed'],
   ])('ends with its run when that failed, unless %j', async (now, state) => {
     const w = isolated()
     const dispatch = await w.begun()

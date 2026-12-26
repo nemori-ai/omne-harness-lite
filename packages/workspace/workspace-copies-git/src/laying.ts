@@ -16,8 +16,9 @@ import type {
   CopyTakenDown,
   RelativePath,
 } from '@omne-harness/workspace-contract'
-import { indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
+import { entriesAt, indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
 import {
+  missing,
   expectKept,
   isThere,
   lines,
@@ -25,20 +26,20 @@ import {
   unsupported,
   type PrivateRepository,
 } from './private-repository.ts'
+import { forgetLeftOut } from './left-out.ts'
 import { indexOf, namingHere, foldsCase } from './recording.ts'
+import { takingTurnsBy } from './taking-turns.ts'
 
 /** Written before the directory is registered and taken away after it no longer is. */
 type Registration = Readonly<{ of: string; common: string; identity: string }>
 
 const LOCK = ['--lock', '--reason', 'an isolated copy of omne: it is taken away there']
 
+/** Git reads every registration of a repository to write one, and fails on one that is half written. */
+const registering = takingTurnsBy()
+
 const noteOf = ({ place }: PrivateRepository, directory: string): string =>
   join(place, 'registrations', nameOf(directory))
-
-export const missing = (error: unknown): null => {
-  if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-  throw error
-}
 
 /** Only below the directory the copies are in: nothing else is ever made or removed here. */
 async function expectOurs(copiesDirectory: string, directory: string): Promise<void> {
@@ -116,7 +117,7 @@ async function register(
   const registration: Registration = { of, ...theirs }
   await writeFile(note, JSON.stringify(registration), { flush: true })
   const add = ['worktree', 'add', '--quiet', '--detach', '--no-checkout', ...LOCK]
-  await repository.theirs(of, [...add, directory, commit])
+  await registering(theirs.identity, () => repository.theirs(of, [...add, directory, commit]))
   await repository.theirs(directory, ['read-tree', 'HEAD'])
   await leaveOutWhatTheyDo(repository, of, directory)
   const { stdout } = await repository.theirs(directory, ['ls-files', '-s', '-z'])
@@ -165,7 +166,7 @@ export async function layFiles(
   await expectKept(repository, [checkpoint])
   const [settings, entries] = await Promise.all([
     namingHere(dirname(directory)),
-    treeEntries(repository, checkpoint, paths),
+    entriesAt(repository, checkpoint, paths),
   ])
   const there = new Set(entries.map(({ path }) => path))
   await Promise.all(
@@ -191,22 +192,24 @@ export async function takeDown(
 ): Promise<CopyTakenDown> {
   await expectOurs(copiesDirectory, directory)
   await rm(directory, { recursive: true, force: true, maxRetries: 3 })
-  // The directory above may be there for this copy only; it goes when nothing else is in it.
   if (dirname(directory) !== copiesDirectory) await rmdir(dirname(directory)).catch(() => undefined)
   await rm(indexOf(repository, directory), { force: true })
+  await forgetLeftOut(repository, directory)
   const note = noteOf(repository, directory)
   const text = await readFile(note, 'utf8').catch(missing)
   if (text === null) return { kind: 'taken-down', registration: 'none' }
   const { of, identity } = JSON.parse(text) as Registration
   const theirs = await repositoryOf(repository, of)
   if (theirs?.identity !== identity) return { kind: 'taken-down', registration: 'held' }
-  const { stdout } = await repository.theirs(of, ['worktree', 'list', '--porcelain', '-z'])
-  const listed = lines(stdout).flatMap(line =>
-    line.startsWith('worktree ') ? [line.slice(9)] : [],
-  )
   const real = join(await realpath(copiesDirectory), relative(copiesDirectory, directory))
-  for (const each of listed.filter(place => place === directory || place === real))
-    await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
+  await registering(identity, async () => {
+    const { stdout } = await repository.theirs(of, ['worktree', 'list', '--porcelain', '-z'])
+    const listed = lines(stdout).flatMap(line =>
+      line.startsWith('worktree ') ? [line.slice(9)] : [],
+    )
+    for (const each of listed.filter(place => place === directory || place === real))
+      await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
+  })
   await rm(note, { force: true })
   return { kind: 'taken-down', registration: 'none' }
 }

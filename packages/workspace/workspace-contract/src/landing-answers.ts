@@ -4,8 +4,9 @@ import type { RelativePath } from './files.ts'
 
 export type FilesNamed = Readonly<{ count: number; first: readonly RelativePath[] }>
 
-/** A landing that left the file as it now is in the source, or as one after it found it. */
-export type LandedThere = Readonly<{ landing: LandingId; name: string }>
+export type LandedThere =
+  | Readonly<{ kind: 'named'; landing: LandingId; name: string }>
+  | Readonly<{ kind: 'another-participant' }>
 
 export type ClashMet = Readonly<{
   path: RelativePath
@@ -15,6 +16,8 @@ export type ClashMet = Readonly<{
   with: readonly LandedThere[]
   /** The other side is not in the source: another wrote it in the instant the system did, and it was put aside by this name. */
   putAside: string | null
+  /** What the copy has there now: its own as before, the other side's again, or both in one file between marks. */
+  inCopy: 'own' | 'theirs' | 'both'
 }>
 
 export type Rework =
@@ -40,16 +43,18 @@ export type CannotWrite =
   | 'shared'
   | 'file-system'
   | 'not-allowed'
+  | 'changing'
 
 export type FileNotWritten = Readonly<{ path: RelativePath; why: CannotWrite }>
 
 /** Why a landing ended without being done. What it had written by then has a record of its own. */
 export type LandingStop =
-  | Readonly<{ kind: 'source-gone' | 'source-away' | 'copy-gone'; reason: string }>
+  | Readonly<{ kind: 'source-gone' | 'source-away' | 'copy-gone' | 'copy-away'; reason: string }>
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'other-branch'; now: string | null; was: string | null }>
   | Readonly<{ kind: 'under-way'; what: string }>
   | Readonly<{ kind: 'cannot-write'; files: readonly FileNotWritten[]; count: number }>
+  | Readonly<{ kind: 'copy-cannot-take'; files: readonly FileNotWritten[]; count: number }>
   | Readonly<{ kind: 'no-room'; missingBytes: number | null }>
   | Readonly<{ kind: 'unsupported'; reason: string }>
   | Readonly<{ kind: 'source-keeps-changing' }>
@@ -60,6 +65,6 @@ export type LandingStop =
 export type CopyWhy =
   | LandingStop
   | Rework
-  | Readonly<{ kind: 'discarded' }>
+  | Readonly<{ kind: 'discarded'; repositoriesNotKept?: FilesNamed }>
   | Readonly<{ kind: 'all-landed' }>
   | Readonly<{ kind: 'not-built'; reason: string }>

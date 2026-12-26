@@ -1,6 +1,5 @@
 import {
   decide,
-  leaveQueue,
   onCopy,
   reason,
   standingOf,
@@ -9,12 +8,14 @@ import {
   type CopyOrigin,
   type CopyRefusal,
   type CopyWhy,
+  type DirectoryKind,
   type InstanceId,
   type Json,
+  type LandingId,
 } from '@omne-harness/workspace-contract'
-import type { CopyRecord } from '../copy-txn.ts'
+import { landingDueMs, type CopyRecord } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
-import { putStandingOf } from './landing-standing.ts'
+import { putStandingOf, withoutCopy } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
 
 export type BeginCopyCommand = Named &
@@ -24,6 +25,7 @@ export type BeginCopyCommand = Named &
     origin: Omit<CopyOrigin, 'tenant'>
     branch: string | null
     directory: string
+    as: DirectoryKind
     most: number
     atMs: number
   }>
@@ -32,7 +34,7 @@ export type BeginCopyResult = ScriptResult<Readonly<{ copy: InstanceId }>>
 /** Before anything is laid out: it takes its place among those the tenant may have, and a stop leaves word of it. */
 export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCopyResult {
   return once(txn, command, 'copy', () => {
-    const { tenant, copy, workspace, origin, branch, directory, atMs } = command
+    const { tenant, copy, workspace, origin, branch, directory, as, atMs } = command
     if (decide(standingOf(txn.relation(workspace, tenant)), 'attach') !== 'allow')
       return { kind: 'not-permitted' }
     const source = txn.instance(origin.source)
@@ -48,6 +50,7 @@ export function beginCopy(txn: WorkspaceTxn, command: BeginCopyCommand): BeginCo
       origin: { ...origin, tenant },
       branch,
       directory,
+      as,
       state: { kind: 'building' },
       why: null,
       last: null,
@@ -141,14 +144,11 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
     changedAtMs: atMs,
   }
   txn.updateCopy(closed)
+  if (record.state.kind === 'building' && command.why.kind === 'not-built')
+    txn.forgetOperation(record.origin.tenant, 'copy', { copy })
   if (txn.instance(copy) !== null) txn.setInstanceState(copy, 'dissociated')
   const standing = txn.standing(record.origin.source)
-  if (standing !== null)
-    putStandingOf(txn, {
-      ...standing,
-      queue: leaveQueue(standing.queue, copy),
-      asks: standing.asks.filter(ask => ask.copy !== copy),
-    })
+  if (standing !== null) putStandingOf(txn, withoutCopy(standing, record))
   return { kind: 'closed', copy: closed }
 }
 
@@ -175,11 +175,53 @@ export function changeBase(txn: WorkspaceTxn, command: ChangeBaseCommand): Chang
 }
 
 export type CopyClearedCommand = Readonly<{ copy: InstanceId; atMs: number }>
-export type CopyClearedResult = Readonly<{ kind: 'cleared' | 'not-closed' }>
+export type CopyClearedResult = Readonly<{ kind: 'cleared' | 'noted' | 'not-closed' }>
 
 export function clearedCopy(txn: WorkspaceTxn, { copy }: CopyClearedCommand): CopyClearedResult {
   const record = txn.copy(copy)
   if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
   if (!record.isCleared) txn.updateCopy({ ...record, isCleared: true })
   return { kind: 'cleared' }
+}
+
+export type LetGoCommand = Readonly<{
+  landings: readonly LandingId[]
+  copies: readonly InstanceId[]
+  atMs: number
+}>
+
+export function letGo(
+  txn: WorkspaceTxn,
+  { landings, copies, atMs }: LetGoCommand,
+): Readonly<{ kind: 'acted' }> {
+  for (const landing of landings) {
+    const record = txn.landing(landing)
+    if (record === null || landingDueMs(record) > atMs) continue
+    if (record.isLetGo === true) txn.forgetLanding(landing)
+    else txn.updateLanding({ ...record, rounds: [], isLetGo: true })
+  }
+  for (const copy of copies) {
+    const record = txn.copy(copy)
+    if (record?.isCleared === true && record.state.kind === 'closed')
+      if (record.state.keptUntilMs <= atMs) txn.forgetCopy(copy)
+  }
+  return { kind: 'acted' }
+}
+
+export type LastOfCopyCommand = Readonly<{
+  copy: InstanceId
+  last: CheckpointId
+  why: CopyWhy | null
+  atMs: number
+}>
+
+export function lastOfCopy(
+  txn: WorkspaceTxn,
+  { copy, last, why }: LastOfCopyCommand,
+): CopyClearedResult {
+  const record = txn.copy(copy)
+  if (record?.state.kind !== 'closed') return { kind: 'not-closed' }
+  if (record.isCleared) return { kind: 'cleared' }
+  txn.updateCopy({ ...record, last, why })
+  return { kind: 'noted' }
 }

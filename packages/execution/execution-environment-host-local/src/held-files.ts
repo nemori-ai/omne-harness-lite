@@ -83,6 +83,7 @@ export function createHeldFiles(system: HeldSystem, input: FilesInput) {
       ...createBasicFiles({ paths, openNamed, owner, changes }),
       ...createHostFileTree(tree),
       ...createHostFileBatch({ ...batch, sealed, close, drain, diagnose }),
+      listKept: changes.listKept,
       readKept: changes.readKept,
       closeRefusal: closeRefusalBy(fences, (requestId, path, effect) =>
         gate(paths, requestId, [{ path, effect }]),

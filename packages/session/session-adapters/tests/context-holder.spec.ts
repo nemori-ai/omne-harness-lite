@@ -201,6 +201,15 @@ function step(at: Target, commit: string, key: ContextBlockKey, value: number): 
     },
   }
 }
+/** The step that adds one to the notes seedA leaves at 3. */
+function nextNote(at: number): RecordedCommit {
+  const { stepCommit, ...rest } = step(atA, `s${at}`, NOTES, 1) as Extract<
+    RecordedCommit,
+    { kind: 'step' }
+  >
+  const committed = stepCommit.committed.map(block => ({ ...block, value: at }))
+  return { ...rest, stepCommit: { ...stepCommit, committed } }
+}
 function end(at: Target, commit: string): RecordedCommit {
   return { kind: 'scope', commit: { commit }, scope: at.scope, tenant: at.tenant, scopeEnded: true }
 }
@@ -237,6 +246,7 @@ async function assembled(options: Assembly = {}) {
   })
   const faults = {
     outOfOrder: 0,
+    apply: 0,
     finish: 0,
     history: false,
     principal: false,
@@ -340,6 +350,10 @@ async function assembled(options: Assembly = {}) {
       input,
     ) => {
       this.record('applyCommit', principal, input)
+      if (faults.apply > 0) {
+        faults.apply--
+        return { kind: 'unavailable', cause: 'replay' }
+      }
       if (faults.outOfOrder > 0) {
         faults.outOfOrder--
         return { kind: 'invalid', reason: 'out-of-order', current: 0 }
@@ -406,7 +420,18 @@ async function assembled(options: Assembly = {}) {
         if (key !== sessionKey(input)) return fail({ kind: 'denied', action: 'history.next' })
         return succeed(page(key, kinds, offset))
       },
-      since: async () => fail({ kind: 'unavailable', owner: 'session', diagnostic: 'not used' }),
+      since: async input => {
+        calls.push({ method: 'since', input, caller })
+        if (!reader || !owns(input)) return fail({ kind: 'denied', action: 'history.since' })
+        if (faults.history)
+          return fail({ kind: 'unavailable', owner: 'session', diagnostic: 'history down' })
+        const key = sessionKey(input)
+        const log = logs.get(key) ?? []
+        const at = log.findIndex(entry => entry.id === input.after)
+        if (at < 0) return fail({ kind: 'invalid', field: 'after', reason: 'no such entry' })
+        const before = log.slice(0, at + 1).filter(entry => input.kinds.includes(entry.kind))
+        return succeed(page(key, input.kinds, before.length))
+      },
       readEntry: async () =>
         fail({ kind: 'unavailable', owner: 'session', diagnostic: 'not used' }),
       readCompactionContext: async () =>
@@ -817,6 +842,21 @@ describe('a session this process lets go of', () => {
     await f.ctx.fiber.dispose()
   })
 
+  it('its records are read from the start again, not from where the reading stood', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    await f.ctx.parallel('session-cordis-contract/let-go', A.tenant, A.session)
+    const [replays, facts] = [f.replayCalls.length, f.factsHistoryCalls.length]
+    f.append(A, STEP, nextNote(4))
+    await f.committed(A, [STEP])
+    expect(f.replayCalls[replays]?.method).toBe('begin')
+    expect(f.factsHistoryCalls[facts]?.method).toBe('begin')
+    expect(await f.holder.replayFacts.stepCommittedBlocks(scopeA, { commit: 's4' })).toMatchObject({
+      kind: 'known',
+    })
+  })
+
   it('takes no other session with it', async () => {
     const f = await assembled()
     seedA(f)
@@ -889,6 +929,41 @@ describe('the replay sub-plugin is the only caller of applyCommit', () => {
       { ...later, after: { commit: 's3' } },
       { ...next, after: { commit: 'r4' } },
     ])
+  })
+
+  it('reads after the last record only, as many times at the fortieth step as at the third', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    const asked: string[][] = []
+    for (let at = 4; at <= 40; at += 1) {
+      const before = f.sessionCalls.length
+      f.append(A, STEP, nextNote(at))
+      await f.committed(A, [STEP])
+      await f.holder.replayFacts.stepCommittedBlocks(scopeA, { commit: `s${at}` })
+      asked.push(f.sessionCalls.slice(before).map(call => call.method))
+    }
+    expect(asked[0]).toEqual(['since', 'since', 'since'])
+    expect(new Set(asked.map(String)).size).toBe(1)
+    expect(f.methods().filter(method => method === 'applyCommit')).toHaveLength(37)
+    expect(f.methods().filter(method => method === 'beginReplay')).toHaveLength(1)
+  })
+
+  it('a record Runtime Context did not take is applied at the next sync, in order and once', async () => {
+    const f = await assembled()
+    seedA(f)
+    await f.committed(A, [REGISTRATION, STEP])
+    f.faults.apply = 1
+    f.append(A, STEP, nextNote(4))
+    await f.committed(A, [STEP])
+    f.append(A, STEP, nextNote(5))
+    await f.committed(A, [STEP])
+    f.append(A, STEP, nextNote(6))
+    await f.committed(A, [STEP])
+    const commits = f.rcCalls
+      .filter(call => call.method === 'applyCommit')
+      .map(call => (call.input as { commit: { commit: string } }).commit.commit)
+    expect(commits).toEqual(['s4', 's4', 's5', 's6'])
   })
 
   it('the batches every committer now tells do no work: no record read, a seen session not indexed again', async () => {

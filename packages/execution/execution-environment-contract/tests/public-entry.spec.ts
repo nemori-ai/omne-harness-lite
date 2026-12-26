@@ -55,6 +55,7 @@ it('guards every operation of the three core facilities', () => {
       'commitBatch',
       'copy',
       'list',
+      'listKept',
       'mkdir',
       'move',
       'read',

@@ -244,6 +244,7 @@ describe('verifying a copy', () => {
       origin: { source: made.instance, start, base: start, line, name: 'copy' },
       branch: null,
       directory: '/copies/1',
+      as: 'plain',
       most: 1,
     })
     await w.store.onCopies('copy-built', {

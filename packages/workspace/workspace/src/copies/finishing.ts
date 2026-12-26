@@ -14,7 +14,8 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord, LandingTerms } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
-import { lineOf, MARKS, type CopyDeps } from './dependencies.ts'
+import { lineOf, type CopyDeps } from './dependencies.ts'
+import { marksLeft } from './marks-left.ts'
 import type { Places } from './places.ts'
 import { committed, Hindered, kept, readIn } from './trouble.ts'
 
@@ -30,6 +31,9 @@ const passFor = (pass: OperationId, { copy }: CopyRecord) =>
   operationId(`pass-${digestOf([pass, copy])}`)!
 
 type Looked = Readonly<{ hasChanges: boolean; marked: readonly RelativePath[] }>
+
+/** Whoever does the landings looks at it again, and is the one who gives up once that is no use: so this one ends as well. */
+const UNREAD: Looked = { hasChanges: true, marked: [] }
 
 export function createFinishing(deps: CopyDeps, places: Places) {
   const { store, copies, now } = deps
@@ -49,19 +53,16 @@ export function createFinishing(deps: CopyDeps, places: Places) {
   async function look(record: CopyRecord): Promise<Looked> {
     const { copy, workspace, origin } = record
     const found = await places.find(origin.tenant, workspace, copy)
-    if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there any more')
+    if (found.kind !== 'place') throw new Hindered('never', 'the copy is not there')
     const { root, as } = found.place
     const checkpoints = copies.checkpointsOf(workspace)
-    const asked = { directory: root.root, as, line: lineOf.copy(copy) }
+    const asked = { directory: root.root, as, line: lineOf.copy(copy), beside: origin.base }
     const { checkpoint } = kept(await checkpoints.record(asked))
     if (checkpoint === origin.base) return { hasChanges: false, marked: [] }
     const { changes } = kept(await checkpoints.compare(origin.base, checkpoint))
     const paths = changes.flatMap(change => (change.kind === 'removed' ? [] : [change.path]))
-    const marked = new Set<RelativePath>()
-    for (const mark of MARKS)
-      for (const path of kept(await checkpoints.withLine(checkpoint, mark, paths)).paths)
-        marked.add(path)
-    return { hasChanges: true, marked: [...marked].toSorted() }
+    const sides = { base: origin.base, now: checkpoint }
+    return { hasChanges: true, marked: await marksLeft(checkpoints, sides, record.why, paths) }
   }
 
   async function finishOne(
@@ -73,7 +74,10 @@ export function createFinishing(deps: CopyDeps, places: Places) {
     const answered = await known(record, pass)
     if (answered !== null) return answered
     const { copy, origin } = record
-    const { hasChanges, marked } = await look(record)
+    const { hasChanges, marked } = await look(record).catch((error: unknown) => {
+      deps.diagnose(`${copy} asks to land unread: ${String(error)}`)
+      return UNREAD
+    })
     const answer = committed(
       await store.onCopies('ask-to-land', {
         ...asked,
@@ -121,11 +125,14 @@ export function createFinishing(deps: CopyDeps, places: Places) {
       return { kind: 'asked', copies: done, isOver: true }
     },
 
-    async callAway(tenant: string, line: LineOfWork, pass: OperationId): Promise<void> {
+    async callAway(tenant: string, line: LineOfWork, pass: OperationId | null): Promise<void> {
       for (const record of await copiesOf(tenant, line)) {
-        const asked = { tenant, copy: record.copy, pass: passFor(pass, record), atMs: now() }
-        committed(await store.onCopies('call-away', asked))
-        deps.landingAsked?.(record.origin.source)
+        const { copy, origin } = record
+        const { standing } = readIn(await store.sourceAt(origin.source))
+        const ask = standing?.asks.find(each => each.copy === copy)
+        if (ask?.pass == null || (pass !== null && ask.pass !== passFor(pass, record))) continue
+        committed(await store.onCopies('call-away', { tenant, copy, pass: ask.pass, atMs: now() }))
+        deps.landingAsked?.(origin.source)
       }
     },
   }

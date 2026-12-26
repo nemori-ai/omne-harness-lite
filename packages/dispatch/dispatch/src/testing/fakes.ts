@@ -41,9 +41,14 @@ export const tenantOf = (name: string) => `tenant-${name}` as TenantId
 export const sessionNamed = (name: string) => `session-${name}` as SessionRef
 
 /** A clock a test moves by hand. Every reading is one millisecond later than the one before. */
-export function fakeClock(start = Date.parse('2026-11-20T00:00:00.000Z')): Clock {
+export function fakeClock(
+  start = Date.parse('2026-11-20T00:00:00.000Z'),
+): Clock & Readonly<{ advance(ms: number): void }> {
   let now = start
-  return { now: () => new Date(now++).toISOString() as Instant }
+  return {
+    now: () => new Date(now++).toISOString() as Instant,
+    advance: ms => void (now += ms),
+  }
 }
 
 export type FakeAuthority = DispatchAuthority &

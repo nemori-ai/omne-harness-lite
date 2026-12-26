@@ -1,4 +1,4 @@
-import { chmod, mkdir, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { CheckpointId } from '@omne-harness/workspace-contract'
@@ -249,3 +249,39 @@ it('a copy that was stopped midway does not stand in for a whole one', async () 
   await writeFile(directory, 'a file is in the way')
   expect((await here.checkpoints.lay({ checkpoint, directory, of: null })).kind).toBe('unavailable')
 })
+
+it.skipIf(process.platform === 'win32')(
+  'copies laid at once are registered one after another: git fails on a registration that is half written',
+  async () => {
+    const program = join(here.base, 'git')
+    const said = join(here.base, 'said')
+    await writeFile(
+      program,
+      `#!/bin/sh
+case " $* " in
+  *" worktree "*) echo in >>'${said}'; sleep 0.1; git "$@"; code=$?; echo out >>'${said}'; exit $code ;;
+  *) exec git "$@" ;;
+esac
+`,
+    )
+    await chmod(program, 0o755)
+    const checkpoint = await recordShop()
+    const slow = await world({ git: program })
+    try {
+      await shop(slow)
+      const { checkpoint: same } = await slow.record(slow.source, 'source', 'working-copy')
+      expect(same).toBe(checkpoint)
+      const all = ['one', 'two', 'three'].map(name => slow.copyAt(name))
+      const laid = all.map(directory =>
+        slow.checkpoints.lay({ checkpoint, directory, of: slow.source }),
+      )
+      expect((await Promise.all(laid)).map(({ kind }) => kind)).toEqual(['laid', 'laid', 'laid'])
+      await Promise.all(all.map(directory => slow.checkpoints.takeDown(directory)))
+      const turns = (await readFile(said, 'utf8')).trim().split('\n')
+      expect(turns).toEqual(turns.map((_, index) => (index % 2 === 0 ? 'in' : 'out')))
+      expect(turns.length).toBeGreaterThanOrEqual(18)
+    } finally {
+      await slow.clear()
+    }
+  },
+)

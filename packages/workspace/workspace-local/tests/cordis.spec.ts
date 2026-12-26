@@ -65,6 +65,7 @@ const contents = {
   stat: absent,
   read: absent,
   find: absent,
+  overwrittenSince: absent,
   readOverwritten: absent,
   write: async () => {
     started.resolve()
@@ -75,7 +76,7 @@ const contents = {
 const clock = { now: 0 }
 const writing = {
   contents,
-  copies: { mergeFile: async () => ({ kind: 'not-lines' as const }) },
+  merger: { mergeFile: async () => ({ kind: 'not-lines' as const }) },
   clock: { now: () => clock.now, after: () => () => undefined },
   parts: { heldBytes: 1, keepMs: 1 },
   keepChangesMs: async () => 1,

@@ -1,6 +1,7 @@
 import { objectText } from './keys-in-order.ts'
 import { textOnce } from './kept-text.ts'
 
+export { goesOn, overGrowing } from './grown.ts'
 export { HeldOnce } from './held-once.ts'
 export { keepText } from './kept-text.ts'
 export { keysInOrder, objectText } from './keys-in-order.ts'

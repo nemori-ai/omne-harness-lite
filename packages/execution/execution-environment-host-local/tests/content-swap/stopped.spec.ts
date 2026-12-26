@@ -50,36 +50,38 @@ const setAside = async () => {
   return texts.sort()
 }
 
+/** Where names are exchanged, the new content goes under the name of what was there first: it cannot be told from that. */
+const given = by === 'link' ? [] : ['after']
 /** The step the two ways have between the new content and the change itself. */
-const byWay = (operation: string, kept: readonly string[]) =>
-  [[operation, by === 'link' ? 'linked' : 'named', 'before', kept]] as const
+const byWay = (operation: string) =>
+  [[operation, by === 'link' ? 'linked' : 'named', 'before', given]] as const
 
 /** What is at the path once the process is gone, and what is set aside once the directory has been listed. */
 const cases: readonly (readonly [string, SwapStep, string | null, readonly string[]])[] = [
-  ['checked', 'created', 'before', ['']],
-  ['checked', 'staged', 'before', ['after']],
-  ...byWay('checked', ['after']),
-  ['checked', 'checked', 'before', ['after']],
+  ['checked', 'created', 'before', []],
+  ['checked', 'staged', 'before', []],
+  ...byWay('checked'),
+  ['checked', 'checked', 'before', []],
   ['checked', 'swapped', 'after', ['before']],
   ['crossed', 'swapped', 'after', ['theirs']],
   ['crossed', 'found', 'after', ['theirs']],
   ['crossed', 'kept', 'after', ['theirs', 'theirs']],
   ['checked', 'released', 'after', []],
-  ['plain', 'created', 'before', ['']],
-  ['plain', 'staged', 'before', ['after']],
+  ['plain', 'created', 'before', []],
+  ['plain', 'staged', 'before', []],
   ['plain', 'swapped', 'after', []],
-  ['create', 'created', null, ['']],
-  ['create', 'staged', null, ['after']],
+  ['create', 'created', null, []],
+  ['create', 'staged', null, []],
   ['create', 'swapped', 'after', []],
-  ['new', 'created', null, ['']],
-  ['new', 'staged', null, ['after']],
+  ['new', 'created', null, []],
+  ['new', 'staged', null, []],
   ['new', 'swapped', 'after', []],
   ...(process.platform !== 'darwin' ? ([['remove', 'linked', 'before', []]] as const) : []),
   ['remove', 'checked', 'before', []],
   ['remove', 'swapped', null, ['before']],
   ['remove', 'released', null, []],
-  ...byWay('batch', ['after']),
-  ['batch', 'checked', 'before', ['after']],
+  ...byWay('batch'),
+  ['batch', 'checked', 'before', []],
   ['batch', 'swapped', 'after', ['before']],
   ['batch', 'released', 'after', []],
 ]

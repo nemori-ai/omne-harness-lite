@@ -11,6 +11,7 @@ import {
   type DispatchEvent,
   type DispatchId,
   type Landing,
+  type LineRef,
   type ReportSent,
   type TenantId,
   type WorkNow,
@@ -102,7 +103,7 @@ export function createAdvance(deps: AdvanceDependencies) {
   const ports = () => isolation?.() ?? null
 
   async function lay(dispatch: Dispatch): Promise<unknown> {
-    const event = await laidFor(ports(), dispatch)
+    const event = await laidFor(ports(), dispatch, clock.now())
     return event === null ? undefined : apply(dispatch, event)
   }
 
@@ -187,8 +188,9 @@ export function createAdvance(deps: AdvanceDependencies) {
   }
 
   async function drop(dispatch: Dispatch): Promise<unknown> {
-    const { tenant, id } = dispatch
-    if ((await ports()?.copies.discard(tenant, id)) !== 'discarded') return undefined
+    const { tenant, id, dispatcher, session } = dispatch
+    const asked = { line: session as string as LineRef, dispatcher }
+    if ((await ports()?.copies.discard(tenant, asked)) !== 'discarded') return undefined
     return store.dropCopies(tenant, { id, at: clock.now() })
   }
 

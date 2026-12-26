@@ -14,6 +14,7 @@ import {
   type Fields,
   type Read,
 } from './frontmatter.ts'
+import { notInCallsProblem } from './call-parts.ts'
 import { AGENT_TYPES } from './definition.ts'
 import { defaultModelProblem, inheritProblem } from './inheritance.ts'
 import { instructionsProblem } from './judge-definition.ts'
@@ -38,6 +39,7 @@ const FIELDS = [
   'allowedLoops',
   'defaultModel',
   'inherit',
+  'notInCalls',
 ] as const
 const INSTRUCTIONS_ID = 'instructions'
 function typeProblem(type: unknown): string | undefined {
@@ -80,10 +82,12 @@ function attributesOf(value: unknown): Read<readonly object[]> {
   return succeed(value.map(item => ({ item: item as string })))
 }
 
-function instructionsOf(rest: string): Read<readonly object[] | undefined> {
+function instructionsOf(rest: string, notInCalls: unknown): Read<readonly object[] | undefined> {
   const text = rest.trim()
+  const parts = notInCallsProblem(text, notInCalls)
+  if (parts !== undefined) return said(`${AGENT_FILE}: ${parts}`)
   if (text === '') return succeed(undefined)
-  const sections = [{ id: INSTRUCTIONS_ID, text }]
+  const sections = [{ id: INSTRUCTIONS_ID, text, notInCalls }]
   const problem = instructionsProblem(sections)
   if (problem === undefined) return succeed(sections)
   const bytes = /text: (\d+) UTF-8 bytes exceed (\d+)$/u.exec(problem)
@@ -106,7 +110,7 @@ function project(fields: Fields, rest: string): Read<JsonValue> {
   if (!('ok' in references)) return references
   const attributes = attributesOf(fields['attributes'])
   if (!('ok' in attributes)) return attributes
-  const instructions = instructionsOf(rest)
+  const instructions = instructionsOf(rest, fields['notInCalls'])
   if (!('ok' in instructions)) return instructions
   const problem =
     definitionLoopsProblem(defaultLoop, allowedLoops) ??

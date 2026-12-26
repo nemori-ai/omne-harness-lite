@@ -104,6 +104,8 @@ export const RELEASE_PLUGIN_LOADERS = {
   systemExtensionsRow: () =>
     import('./rows/system-extensions/index.ts').then(m => m.systemExtensionsRow),
   workspaceRow: () => import('./rows/workspace/index.ts').then(m => m.workspaceRow),
+  workspaceCopiesRow: () =>
+    import('./rows/workspace-copies/index.ts').then(m => m.workspaceCopiesRow),
   serverEntryRow: () => import('./rows/server-entry/index.ts').then(m => m.serverEntryRow),
   identityAccessRow: () => import('./rows/identity-access/index.ts').then(m => m.identityAccessRow),
   storageRow: () => import('./rows/storage/index.ts').then(m => m.storageRow),

@@ -68,6 +68,13 @@ describe('a copy of a repository', () => {
     expect(listed.match(/^worktree .*$/gmu)).toEqual([`worktree ${root}`, `worktree ${directory}`])
     expect(listed).toContain('locked')
     expect(await git(directory, 'status', '--porcelain')).toContain('M src/price.ts')
+
+    await put(directory, { '.gitignore': '', 'new.ts': 'new\n' })
+    const looked = await here.service.look(ALICE, copy as InstanceId)
+    expect('changes' in looked && looked.changes.map(({ path }) => path)).toEqual([
+      '.gitignore',
+      'new.ts',
+    ])
   })
 
   it('is an instance like any other, and only a repository tells its branch', async () => {
@@ -212,7 +219,11 @@ describe('a copy is not built', () => {
     const { at } = await here.shop()
     await here.clear()
     here = await world({
-      directories: { freeBytes: async () => 1_000, bring: async () => [] },
+      directories: {
+        freeBytes: async () => 1_000,
+        isThere: async () => true,
+        bring: async () => [],
+      },
     })
     const shop = await here.shop()
     expect(at.instance).toBe(shop.at.instance)
@@ -280,6 +291,42 @@ describe('a copy is not built', () => {
   })
 })
 
+describe('a copy that something kept from being built', () => {
+  it('is built when the same is asked again, and what was begun first is gone', async () => {
+    const { directories } = here.deps
+    let isInTheWay = true
+    await here.clear()
+    here = await world({
+      directories: {
+        ...directories,
+        bring: async asked => {
+          if (isInTheWay) throw new Error('too many files are open')
+          return directories.bring(asked)
+        },
+      },
+    })
+    const { root, at } = await here.shop()
+    const ask = async () => here.build('fee', [here.rootOf(at)], { operation: 'same' })
+    expect(await ask()).toMatchObject({ kind: 'unavailable' })
+    expect(await copiesOnDisk()).toEqual([])
+    isInTheWay = false
+    const answer = await ask()
+    expect(answer.kind).toBe('built')
+    expect(await ask()).toEqual(answer)
+    expect(await copiesOnDisk()).toHaveLength(1)
+    expect((await git(root, 'worktree', 'list')).split('\n')).toHaveLength(2)
+  })
+
+  it('is not built again once it was discarded', async () => {
+    const { at } = await here.shop()
+    const ask = async () => here.build('fee', [here.rootOf(at)], { operation: 'same' })
+    const first = await ask()
+    const copy = first.kind === 'built' ? first.roots[0]!.copy! : null
+    expect(await here.service.discard(ALICE, copy!)).toMatchObject({ kind: 'closed' })
+    expect(await ask()).toEqual({ kind: 'refused', refusal: { why: 'stopped' } })
+  })
+})
+
 describe('what is left of a copy', () => {
   it('goes once whoever built it is gone, wherever it stopped', async () => {
     const { root, at } = await here.shop()
@@ -319,8 +366,12 @@ describe('what is left of a copy', () => {
     expect(await here.service.tidy()).toEqual({ owed: 1, open: 0 })
     here.busy.clear()
     await rename(root, `${root}-away`)
+    await put(directory, { 'src/late.ts': 'written while it was away\n' })
     expect(await here.service.tidy()).toEqual({ owed: 1, open: 0 })
     expect(existsSync(directory)).toBe(false)
+    expect(await here.service.look(ALICE, copy)).toMatchObject({
+      changes: [{ path: 'src/late.ts' }],
+    })
     await rename(`${root}-away`, root)
     expect(await here.service.tidy()).toEqual({ owed: 0, open: 0 })
     expect(await git(root, 'worktree', 'list')).not.toContain('/copies/')

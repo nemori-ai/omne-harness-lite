@@ -220,7 +220,12 @@ describe('the source goes into the copy while something is written there', () =>
     await put(fee.directory, { 'src/fee.ts': 'fee\n' })
     await put(root, { 'src/price.ts': 'theirs\n' })
     await chmod(join(fee.directory, 'src/price.ts'), 0o444)
-    expect(await settled()).toMatchObject({ rework: { kind: 'brought-in' } })
+    const cannot = { kind: 'copy-cannot-take', files: [{ path: 'src/price.ts', why: 'read-only' }] }
+    expect(await settled()).toMatchObject({ kind: 'stopped', stop: cannot })
+    await put(root, { 'src/third.ts': 'theirs, too\n' })
+    expect(await settled()).toMatchObject({
+      rework: { kind: 'brought-in', files: { count: 1, first: ['src/third.ts'] } },
+    })
     expect((await filesOf(fee.directory))['src/price.ts']).toBe('price\n')
     await chmod(join(fee.directory, 'src/price.ts'), 0o644)
     await put(fee.directory, { 'src/fee.ts': 'fee, again\n' })

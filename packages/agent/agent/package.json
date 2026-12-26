@@ -31,6 +31,7 @@
   },
   "dependencies": {
     "@omne-harness/agent-contract": "workspace:*",
+    "@omne-harness/canonical-json": "workspace:*",
     "@omne-harness/content-block": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/model-contract": "workspace:*",

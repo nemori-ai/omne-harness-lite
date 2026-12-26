@@ -8,7 +8,7 @@ import {
   FACT_BLOB_SCHEMA,
   UNSETTLED_SCHEMA,
 } from '../src/worker/execution-record-schema.ts'
-import { PUBLISHED_EVENTS } from '../src/worker/execution-events.ts'
+import { PUBLISHED_EVENTS, PUBLISHED_TO } from '../src/worker/execution-events.ts'
 import { factsAfter } from '../src/worker/history-index.ts'
 import { boundedReader } from '../src/worker/history-rows.ts'
 import { DROP_OWN_COPIES } from '../src/worker/shared-blobs.ts'
@@ -93,6 +93,24 @@ describe('reading the facts of one execution past what was read', () => {
     const byEvent = PUBLISHED_EVENTS.replace('ORDER BY ord', 'ORDER BY eseq')
     expect(db.prepare(byEvent).all(...asked)).toEqual(events)
     expect(measureStatement(db, byEvent, asked).vmSteps).toBeGreaterThan(FACTS_EACH)
+  })
+
+  it('finds which executions one publication gave events in steps that do not grow with the events before it', () => {
+    const { db } = busySession()
+    const pub = BigInt(8 * FACTS_EACH)
+    const add = db.prepare(
+      `INSERT INTO er_fact (tenant, session, pub, ord, execution, kind, eseq, op, kinds, event, body)
+        VALUES ('t', 's', ?, ?, ?, 'k', ?, NULL, '[]', x'01', x'00')`,
+    )
+    add.run(pub, 1, 'x-7', FACTS_EACH + 1)
+    add.run(pub, 2, 'x-9', FACTS_EACH + 1)
+    const asked: SQLInputValue[] = ['t', 's', pub, 9n]
+    expect(measureStatement(db, PUBLISHED_TO, asked).vmSteps).toBeLessThanOrEqual(200)
+    const found = db.prepare(PUBLISHED_TO).all(...asked)
+    expect(found.map(row => row['execution'])).toEqual(['x-7', 'x-9'])
+    const bare = PUBLISHED_TO.replace('+execution', 'execution')
+    expect(db.prepare(bare).all(...asked)).toEqual(found)
+    expect(measureStatement(db, bare, asked).vmSteps).toBeGreaterThan(FACTS_EACH)
   })
 
   it('walked every fact of the session as one statement with an OR', () => {

@@ -122,10 +122,10 @@ describe('an active goal in an attended session on the release tree', () => {
             closed: [
               ['Ask', 'ask', unasked],
               ['Ask', 'form', unasked],
-              ['Goal', 'brief', notExamining],
-              ['Goal', 'submit', notExamining],
               ['Browser', 'handoff', unasked],
               ['Computer', 'handoff', unasked],
+              ['Goal', 'brief', notExamining],
+              ['Goal', 'submit', notExamining],
             ].map(([tool, command, reason]) => ({ tool, command, reason })),
           })
 

@@ -347,6 +347,39 @@ describe('the one that gives the work of a session an aim', () => {
     expect(root.scheduleAims.get()).toBeDefined()
   })
 
+  it('is asked everything as it was given, and answers with what whoever put it answers', async () => {
+    const root = await tree()
+    const asked: unknown[] = []
+    const says =
+      (what: string) =>
+      (input: unknown): never => (asked.push([what, input]), what as never)
+    await root.plugin(
+      puts('noting', {
+        check: async input => says('check')(input),
+        set: async input => says('set')(input),
+        find: async input => says('find')(input),
+        stop: async input => says('stop')(input),
+        opened: says('opened'),
+      }),
+    )
+    const there = root.scheduleAims.get()
+    const round = { tenant: 't1', session: 's', start: 'o', inputs: ['i'] }
+    const wanted = { tenant: 't1', instruction: 'do it' }
+    const setting = { ...at, by: 'b', instruction: 'do it', prior: null }
+    expect([
+      await there?.check(wanted),
+      await there?.set(setting),
+      await there?.find(at),
+      there?.opened(round),
+    ]).toEqual(['check', 'set', 'find', 'opened'])
+    expect(asked).toEqual([
+      ['check', wanted],
+      ['set', setting],
+      ['find', at],
+      ['opened', round],
+    ])
+  })
+
   it('leaves only once the stops in flight have ended, and takes no new one meanwhile', async () => {
     const root = await tree()
     const { promise, resolve } = Promise.withResolvers<{ kind: 'done'; end: null }>()

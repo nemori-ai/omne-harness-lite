@@ -24,7 +24,7 @@ const historyOf = async (tree: ReleaseTree, schedule: string) =>
 
 describe('agent work of a release that has nobody to set its aim', () => {
   it(
-    'is scheduled all the same; when due the schedule is blocked and says why, and no Job is taken; once somebody sets aims again the next one runs to its end (C4)',
+    'is scheduled and changed all the same; when due the schedule is blocked and says why, and no Job is taken; once somebody sets aims again the next one runs to its end (C4)',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const script = answeringDecisions(
@@ -57,6 +57,17 @@ describe('agent work of a release that has nobody to set its aim', () => {
             )
             expect(shown?.['reasons']).toEqual(['carrier-missing:aims'])
             expect((await historyOf(tree, schedule)).filter(row => row.job !== null)).toEqual([])
+
+            const other = await tree.cli([...create.slice(0, -1), 'a-1'])
+            const { schedule: changed, revision } = bodyOf(other) as Record<string, unknown>
+            const label = '改过名字的安排'
+            writeFileSync(file, JSON.stringify({ ...everyMinute(), label }))
+            const at = ['--schedule', String(changed), '--revision', String(revision)]
+            const change = ['--definition-file', file, '--reason', 'a better name']
+            const replaced = await tree.cli(['schedule', 'replace', ...at, ...change])
+            expect(replaced.result, replaced.stdout).toMatchObject({ outcome: 'succeeded' })
+            const now = String(bodyOf(replaced)['schedule'])
+            expect(await read(tree, 'show', '--schedule', now)).toMatchObject({ label })
           },
           async tree => {
             const rows = await pollUntil(

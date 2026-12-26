@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createInstances } from '@omne-harness/workspace'
-import type { InstanceAt } from '@omne-harness/workspace-contract'
+import { createInstances, createUpkeep } from '@omne-harness/workspace'
+import type { InstanceAt, InstanceId } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
 import { DONE, smallShop, withLine, type SmallShop } from './small-shop.ts'
-import { ALICE, BOB, filesOf, op, put, TERMS, type World } from './world.ts'
+import { ALICE, BOB, filesOf, git, op, put, TERMS, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -117,6 +119,97 @@ describe('a copy is discarded', () => {
     const nested = await here.build('nested', [here.rootOf({ ...at, instance: copy! })])
     expect(nested).toEqual({ kind: 'not-permitted' })
     expect(await here.service.discard(ALICE, copy!)).toMatchObject({ kind: 'closed' })
+  })
+})
+
+const lastChanges = async (copy = fee.copy) => {
+  const looked = await here.service.look(ALICE, copy)
+  return 'changes' in looked ? looked.changes.map(({ path }) => path) : looked
+}
+
+describe('nothing that was not landed goes with the directory of a copy', () => {
+  it('when it was of a tenant who left, and whoever governs discards it', async () => {
+    const grant = { operation: op('grant'), workspace: at.workspace, target: BOB.tenant }
+    await here.governance.grantParticipation(ALICE, grant)
+    const theirs = await here.build('theirs', [here.rootOf(at)], { by: BOB })
+    if (theirs.kind !== 'built') throw new Error(JSON.stringify(theirs))
+    const [{ copy, directory } = { copy: null, directory: '' }] = theirs.roots
+    await put(directory, { 'src/never-landed.ts': 'theirs\n' })
+    await here.governance.leave(BOB, { operation: op('leave'), workspace: at.workspace })
+    expect(await here.service.discard(ALICE, copy!)).toMatchObject({ kind: 'closed' })
+    expect(await lastChanges(copy!)).toEqual(['src/never-landed.ts'])
+    expect(existsSync(directory)).toBe(false)
+  })
+
+  it('when it was written after the copy was closed, for something still ran there', async () => {
+    await put(fee.directory, { 'src/one.ts': '1\n' })
+    here.busy.set(fee.directory, 'some')
+    await discard()
+    await put(fee.directory, { 'src/two.ts': '2\n' })
+    await here.service.tidy()
+    expect(existsSync(fee.directory)).toBe(true)
+    here.busy.clear()
+    await here.service.tidy()
+    expect(existsSync(fee.directory)).toBe(false)
+    expect(await lastChanges()).toEqual(['src/one.ts', 'src/two.ts'])
+  })
+
+  it('when what is there cannot be kept now: then it stays where it is, and is closed all the same', async () => {
+    await put(fee.directory, { 'src/one.ts': '1\n' })
+    here.unreadable.add(fee.directory)
+    expect(await discard()).toMatchObject({ kind: 'closed' })
+    expect(existsSync(join(fee.directory, 'src/one.ts'))).toBe(true)
+    expect(await here.service.tidy()).toEqual({ owed: 1, open: 0 })
+    here.unreadable.clear()
+    expect(await here.service.tidy()).toEqual({ owed: 0, open: 0 })
+    expect(await lastChanges()).toEqual(['src/one.ts'])
+  })
+
+  it('but for the repositories in it, and it says which those were', async () => {
+    await put(fee.directory, { 'src/one.ts': '1\n', 'inner/x': 'x\n' })
+    await git(join(fee.directory, 'inner'), 'init', '--quiet')
+    expect(await discard()).toMatchObject({
+      kind: 'closed',
+      copy: {
+        why: { kind: 'discarded', repositoriesNotKept: { count: 1, first: ['inner'] } },
+      },
+    })
+    expect(existsSync(fee.directory)).toBe(false)
+    expect(await lastChanges()).toEqual(['src/one.ts'])
+  })
+})
+
+describe('a closed copy comes to its end', () => {
+  const upkeep = () =>
+    createUpkeep(here.deps, { landings: here.landings(), closing: { tidy: here.service.tidy } })
+  const isForgotten = async (copy: InstanceId) => {
+    const read = await here.store.copy(copy)
+    return read.kind === 'read' && read.value === null
+  }
+
+  it('though nothing ever can be read of it: nobody can have it back by then', async () => {
+    here.unreadable.add(fee.directory)
+    await discard()
+    here.clock.now += TERMS.keepDiscardedMs
+    expect(await here.service.tidy()).toEqual({ owed: 0, open: 0 })
+    expect(existsSync(fee.directory)).toBe(false)
+    await upkeep().forget()
+    expect(await isForgotten(fee.copy)).toBe(true)
+  })
+
+  it('though the repository it is registered in never comes back', async () => {
+    const theirs = await here.shop('theirs')
+    await put(theirs.root, { '.git/info/exclude': 'private.key\n' })
+    const { copy, directory } = await here.copyOf('coupon', theirs.at)
+    await put(directory, { 'private.key': 'a-secret', 'src/coupon.ts': 'coupon\n' })
+    await rm(theirs.root, { recursive: true })
+    expect(await here.service.discard(ALICE, copy)).toMatchObject({ kind: 'closed' })
+    expect(await lastChanges(copy)).toEqual(['src/coupon.ts'])
+    expect(await here.service.tidy()).toEqual({ owed: 1, open: 1 })
+    here.clock.now += 24 * 60 * 60_000
+    expect(await here.service.tidy()).toMatchObject({ owed: 0 })
+    await upkeep().forget()
+    expect(await isForgotten(copy)).toBe(true)
   })
 })
 

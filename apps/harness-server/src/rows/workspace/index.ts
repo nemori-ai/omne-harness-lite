@@ -10,6 +10,7 @@ import {
   workspaceCatalogKey,
   workspaceContentsKey,
   workspaceConventionsKey,
+  workspaceCopiesKey,
   workspaceGovernanceKey,
   workspaceInstancesKey,
   workspaceSourcesKey,
@@ -17,7 +18,6 @@ import {
   workspaceTypesPlugin,
 } from '@omne-harness/workspace-cordis-contract/cordis'
 import { assetDigests } from '@omne-harness/workspace-asset-source'
-import { createGitCopies } from '@omne-harness/workspace-copies-git'
 import { DirectoryType, localSourceFiles } from '@omne-harness/workspace-filesystem'
 import { GitType } from '@omne-harness/workspace-git'
 import {
@@ -32,6 +32,7 @@ import {
   DEFAULT_CHANGE_KEEP_MS,
   workspaceBeforeStepSettings,
   workspaceChangeKeepingSettings,
+  workspaceCopiesSettings,
   workspaceMentionSearchSettings,
   workspaceOutsideFilesSettings,
 } from '@omne-harness/workspace-local'
@@ -52,6 +53,7 @@ import { recipeBoxExemplar } from './exemplar.ts'
 import { mentionPorts } from './mentions.ts'
 import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
+import { hostCopies } from './copies.ts'
 import { clearStoppedMerges } from './stopped-merges.ts'
 import { writesAtHolder } from './writes-at-holder.ts'
 import { offerFileNews, tellElsewhere } from './file-news.ts'
@@ -64,6 +66,9 @@ export const workspaceConfig = z.strictObject({
   node: z.string().min(1),
   /** Of this process alone: what a process before it left here is cleared when it starts. */
   mergeDirectory: absolutePath,
+  /** Of all processes together: the checkpoints of every workspace, and the copies that are laid out. */
+  checkpointsDirectory: absolutePath,
+  copiesDirectory: absolutePath,
   /** The parts of files still being sent: how many bytes at once, and how long after the last of a file. */
   sentParts: z.strictObject({ heldBytes: amount, keepMs: amount }),
 })
@@ -90,6 +95,7 @@ export const workspaceRow = defineRow({
       workspaceSourcesKey,
       workspaceContentsKey,
       workspaceConventionsKey,
+      workspaceCopiesKey,
       workspaceTypesKey,
     ],
     injects: [storageKey, dynamisKey],
@@ -98,11 +104,13 @@ export const workspaceRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: workspaceConfig,
   async body(ctx, raw) {
-    const { node, mergeDirectory, sentParts } = workspaceConfig.parse(raw)
+    const { node, sentParts, ...places } = workspaceConfig.parse(raw)
+    const { mergeDirectory } = places
     await clearStoppedMerges(mergeDirectory)
     const time = runTimeOf(ctx)
     const logger = ctx.logger('workspace')
     ctx.plugin(workspaceTypesPlugin)
+    const copies = await hostCopies(ctx, places)
     const provider = ctx.plugin(createWorkspaceLocalPlugin(), {
       node,
       sql: {
@@ -122,7 +130,8 @@ export const workspaceRow = defineRow({
         setAside: () => hostSetAside(ctx),
         diagnose: found => logger.warn(found),
       }),
-      copies: createGitCopies({ scratchDirectory: mergeDirectory }),
+      merger: copies.store,
+      copies,
       clock: {
         now: () => time.now(),
         after: (ms: number, run: () => void) => time.after(ms, run, { background: true }),
@@ -152,6 +161,7 @@ export const workspaceRow = defineRow({
         workspaceChangeKeepingSettings,
       ),
     )
+    ctx.plugin(independentSettingsPlugin('workspace-copies-settings', workspaceCopiesSettings))
     ctx.plugin(
       independentSettingsPlugin('workspace-before-step-settings', workspaceBeforeStepSettings),
     )

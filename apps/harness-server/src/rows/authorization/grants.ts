@@ -13,6 +13,7 @@ export const SCHEDULE_COMPONENT = 'schedule'
 export const NOTIFICATION_COMPONENT = 'notification'
 export const DRB_COMPONENT = 'drb'
 export const MODEL_TOOLS_COMPONENT = 'model-tools'
+export const WORKSPACE_COMPONENT = 'workspace'
 export const LIVE_COMPONENT = 'live'
 export const BROWSER_COMPONENT = 'browser'
 export const COMPUTER_COMPONENT = 'computer'
@@ -28,6 +29,7 @@ type OwnHolder =
   | typeof NOTIFICATION_COMPONENT
   | typeof DRB_COMPONENT
   | typeof MODEL_TOOLS_COMPONENT
+  | typeof WORKSPACE_COMPONENT
   | typeof LIVE_COMPONENT
   | typeof BROWSER_COMPONENT
   | typeof COMPUTER_COMPONENT
@@ -63,6 +65,7 @@ const OWN_GRANTS: OwnGrants = Object.freeze({
   [NOTIFICATION_COMPONENT]: record(NOTIFICATION_COMPONENT, ['session-input']),
   [DRB_COMPONENT]: record(DRB_COMPONENT, ['session-directory', 'session-input', 'input-fate']),
   [MODEL_TOOLS_COMPONENT]: record(MODEL_TOOLS_COMPONENT, ['session-input']),
+  [WORKSPACE_COMPONENT]: record(WORKSPACE_COMPONENT, ['session-input']),
   [LIVE_COMPONENT]: record(LIVE_COMPONENT, ['session-input']),
   [BROWSER_COMPONENT]: record(BROWSER_COMPONENT, ['session-input', 'session-interrupt']),
   [COMPUTER_COMPONENT]: record(COMPUTER_COMPONENT, ['session-input', 'session-interrupt']),
@@ -101,6 +104,7 @@ export const ROW_INSTALLED_GRANTS: ReadonlySet<GrantHolder> = new Set<GrantHolde
   NOTIFICATION_COMPONENT,
   DRB_COMPONENT,
   MODEL_TOOLS_COMPONENT,
+  WORKSPACE_COMPONENT,
   LIVE_COMPONENT,
   BROWSER_COMPONENT,
   COMPUTER_COMPONENT,

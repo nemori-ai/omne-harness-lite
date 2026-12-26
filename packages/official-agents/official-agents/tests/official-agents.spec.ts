@@ -5,6 +5,8 @@ import { expect, it } from 'vitest'
 const written = (name: string): string =>
   readFileSync(new URL(`../agents/${name}/AGENT.md`, import.meta.url), 'utf8')
 const NAMES = ['general-purpose', 'coding']
+const headOf = (name: string) =>
+  JSON.parse(written(name).split(/^---$/mu)[1] ?? '') as Record<string, unknown>
 
 it('is the Plugin of the two agents a person can start with, and brings nothing else', () => {
   const { manifest } = officialAgents
@@ -26,7 +28,7 @@ it('both guard secrets by the same words, and in every case', () => {
   for (const line of guarding[0]!) expect(line).toMatch(/^- Guardrail: /u)
 })
 
-it('both keep the headings by which a live opening leaves out how a worker works, and no guardrail stands under those', () => {
+it('both say a call leaves out how a worker works, and no guardrail stands under those headings', () => {
   const headings = (name: string) => written(name).match(/^# .+$/gmu)
   const around = (...work: readonly string[]) =>
     ['Role', 'Following the request', ...work, 'Evidence', 'Communication', 'Safety'].map(
@@ -42,6 +44,7 @@ it('both keep the headings by which a live opening leaves out how a worker works
   }
   for (const [name, work] of Object.entries(mechanics)) {
     expect(headings(name)).toEqual(around(...work))
+    expect(headOf(name)['notInCalls']).toEqual(work)
     for (const part of written(name).split(/^# /mu))
       if (work.some(heading => part.startsWith(`${heading}\n`)))
         expect(part).not.toContain('Guardrail:')

@@ -79,6 +79,12 @@ export function sqlTxn(port: SqlPort): WorkspaceTxn {
         'INSERT INTO ws_operations (tenant, operation, kind, digest, value) VALUES (?, ?, ?, ?, ?)',
         [tenant, operation, kind, digest, JSON.stringify(value)],
       ),
+    forgetOperation: (tenant, kind, value) =>
+      run('DELETE FROM ws_operations WHERE tenant = ? AND kind = ? AND value = ?', [
+        tenant,
+        kind,
+        JSON.stringify(value),
+      ]),
     workspace: workspace => one(select(port, WORKSPACE, [workspace]), workspaceOf),
     insertWorkspace: ({ workspace, type, revision }) =>
       run('INSERT INTO ws_workspaces (workspace, type, revision) VALUES (?, ?, ?)', [

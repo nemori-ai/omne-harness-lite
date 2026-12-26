@@ -23,7 +23,7 @@ export const onVersionsOnly =
  *  the time and size of a file never stand in for it. */
 export function withoutContentChecks<F extends Pick<Files, 'write' | 'remove' | 'stat'>>(
   files: F,
-): F & Pick<Files, 'readKept'> {
+): F & Pick<Files, 'listKept' | 'readKept'> {
   const { write, remove, stat } = files
   return {
     ...files,
@@ -39,6 +39,7 @@ export function withoutContentChecks<F extends Pick<Files, 'write' | 'remove' | 
       const contentChecked = { kind: 'absent', why: 'platform' } as const
       return { ...answer, value: { ...answer.value, contentChecked } }
     },
+    listKept: async request => reject(request.requestId, 'unsupported'),
     readKept: async request => reject(request.requestId, 'unsupported'),
   }
 }

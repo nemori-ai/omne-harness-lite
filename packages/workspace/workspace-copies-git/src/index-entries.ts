@@ -35,16 +35,35 @@ export const indexEntries = (text: Buffer): readonly Entry[] =>
     state: stateOf(mode!, object!),
   }))
 
-export async function treeEntries(
+/** A system bounds the length of a command, some at a few hundred thousand bytes. Beyond this, all are asked for. */
+const COMMAND_BYTES = 64 * 1024
+export const fitCommand = (paths: readonly string[]): boolean =>
+  paths.reduce((all, path) => all + Buffer.byteLength(path) + 1, 0) <= COMMAND_BYTES
+
+async function entriesOf(
   repository: PrivateRepository,
   tree: string,
-  paths: readonly string[] = [],
+  among: readonly string[],
 ): Promise<readonly Entry[]> {
-  const { stdout } = await repository.git(['ls-tree', '-r', '-z', tree, '--', ...paths])
+  const { stdout } = await repository.git(['ls-tree', '-r', '-z', tree, '--', ...among])
   return entryLines(stdout).map(({ parts: [mode, , object], path }) => ({
     path,
     state: stateOf(mode!, object!),
   }))
+}
+
+export const treeEntries = (repository: PrivateRepository, tree: string) =>
+  entriesOf(repository, tree, [])
+
+export async function entriesAt(
+  repository: PrivateRepository,
+  tree: string,
+  paths: readonly string[],
+): Promise<readonly Entry[]> {
+  if (paths.length === 0) return []
+  const wanted = new Set(paths)
+  const found = await entriesOf(repository, tree, fitCommand(paths) ? paths : [])
+  return found.filter(({ path }) => wanted.has(path))
 }
 
 export const treeOf = async (repository: PrivateRepository, index: string): Promise<string> =>

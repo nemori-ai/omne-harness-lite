@@ -1,7 +1,8 @@
 import { execFile } from 'node:child_process'
 import { access, constants } from 'node:fs/promises'
-import { devNull } from 'node:os'
+import { availableParallelism, devNull } from 'node:os'
 import { join } from 'node:path'
+import { takingTurns } from './taking-turns.ts'
 
 /** `--merge-base` of `git merge-tree` came with it. */
 const OLDEST = [2, 40] as const
@@ -28,7 +29,6 @@ export type GitRequest = Readonly<{
   settings?: readonly string[]
   args: readonly string[]
   input?: Buffer
-  /** What it takes for the home of the user, and where it runs unless `at` says so: a directory with nothing else in it. */
   directory: string
   at?: string
   variables?: Readonly<Record<string, string | undefined>>
@@ -52,7 +52,14 @@ function environmentOf(directory: string): NodeJS.ProcessEnv {
   }
 }
 
-export function runGit(git: Git, request: GitRequest): Promise<GitRun> {
+/** Each is a process and three open files of ours, and is busy with a processor or the disk: more of them end no sooner. Every git of this process is started here. */
+export const GITS_AT_ONCE = Math.min(8, Math.max(2, availableParallelism()))
+const inTurn = takingTurns(GITS_AT_ONCE)
+
+export const runGit = (git: Git, request: GitRequest): Promise<GitRun> =>
+  inTurn(() => started(git, request))
+
+function started(git: Git, request: GitRequest): Promise<GitRun> {
   const { settings = [], args, input, directory, at = directory, timeoutMs, signal } = request
   return new Promise((resolve, reject) => {
     const child = execFile(

@@ -136,6 +136,7 @@ export async function readCheckout(root: string): Promise<TypeAnswer<Checkout>> 
     return {
       ok: {
         branch: name?.startsWith(BRANCHES) === true ? name.slice(BRANCHES.length) : (name ?? null),
+        detachedAt: name === undefined ? head : null,
         underWay: BEGUN.find((_, at) => begun[at] !== null)?.[1] ?? null,
       },
     }

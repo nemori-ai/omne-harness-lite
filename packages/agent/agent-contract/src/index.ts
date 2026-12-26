@@ -75,6 +75,7 @@ export {
   POWERS,
 } from './extensions.ts'
 export { judgeAgentDefinition } from './judge-definition.ts'
+export { instructionsInCalls } from './call-parts.ts'
 export {
   INHERITED_CATEGORIES,
   adoptedReferences,
@@ -195,6 +196,7 @@ export {
   LOOP_CARD_CLOSINGS,
   loopHumanWaits,
   loopObligations,
+  loopOpenTail,
   loopSendable,
   loopVoidable,
   NEEDS_COMPACTION,

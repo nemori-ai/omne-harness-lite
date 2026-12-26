@@ -22,7 +22,7 @@ async function recorded(person: object | null = { home: home() }, names: readonl
     repositoriesDirectory: join(here.base, 'kept'),
     copiesDirectory: join(here.base, 'copies'),
     namesLeftOut: names,
-    ...(person !== null && { person: person as { home: string } }),
+    person: person as { home: string } | null,
   })
   const checkpoints = store.checkpointsOf(`shop-${Math.random()}`)
   const as = 'working-copy'
@@ -83,6 +83,16 @@ describe('what a person has every repository ignore', () => {
     expect(await recorded()).toEqual(seen)
   })
 })
+
+it.runIf(process.platform === 'darwin')(
+  'makes no checkpoint while the list of a person is there and cannot be read',
+  async () => {
+    await put(home(), { '.gitconfig': '[core]\n\texcludesFile = /dev/fd/9999\n' })
+    await expect(recorded()).rejects.toThrow('EBADF')
+    await put(home(), { '.gitconfig': '' })
+    expect(await recorded()).toEqual(['.gitignore', 'kept'])
+  },
+)
 
 it('leaves out the names a writer of files stands on for an instant', async () => {
   await put(here.source, { 'src/.omne-held-1-a': 'x', '.omne-new-1-b': 'x', 'src/a': 'x' })

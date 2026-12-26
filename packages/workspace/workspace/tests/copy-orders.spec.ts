@@ -73,6 +73,7 @@ it('no order of commits leaves a copy, its turn and its work telling different t
           origin,
           branch: null,
           directory: `/${copy}`,
+          as: 'plain',
           most: 9,
           atMs: 0,
         })
@@ -126,6 +127,7 @@ it('no order of commits leaves a copy, its turn and its work telling different t
               people: point('1'),
               into: point('2'),
               aside: [],
+              lookedAt: [],
               rounds: [],
               hasWritten: false,
               baseIfStopped: null,
@@ -142,6 +144,7 @@ it('no order of commits leaves a copy, its turn and its work telling different t
             at: 'between',
             baseIfStopped: null,
             aside: [],
+            lookedAt: [],
             rounds: [],
             hasWritten: true,
             files,

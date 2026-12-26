@@ -8,6 +8,7 @@ const services = [
   [entry.WorkspaceCatalogService, entry.workspaceCatalogKey, 'workspaceCatalog'],
   [entry.WorkspaceSourcesService, entry.workspaceSourcesKey, 'workspaceSources'],
   [entry.WorkspaceContentsService, entry.workspaceContentsKey, 'workspaceContents'],
+  [entry.WorkspaceCopiesService, entry.workspaceCopiesKey, 'workspaceCopies'],
   [entry.WorkspaceTypesService, entry.workspaceTypesKey, 'workspaceTypes'],
   [entry.WorkspaceConventionsService, entry.workspaceConventionsKey, 'workspaceConventions'],
 ] as const

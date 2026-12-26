@@ -1,10 +1,11 @@
-import type {
-  CompactionInputStore,
-  Failure,
-  Preparation,
-  RequestPreparation,
-  RuntimeConditions,
-  SelectedModel as AgentSelectedModel,
+import {
+  instructionsInCalls,
+  type CompactionInputStore,
+  type Failure,
+  type Preparation,
+  type RequestPreparation,
+  type RuntimeConditions,
+  type SelectedModel as AgentSelectedModel,
 } from '@omne-harness/agent-contract'
 import type * as M from '@omne-harness/model-contract'
 import { parseRecordEntryRef, type RecordEntryRef } from '@omne-harness/message'
@@ -39,7 +40,7 @@ import { canonical, digest, tenantText } from './records.ts'
 import { createRegistrations } from './registrations.ts'
 import { createStaging, type StagedGroups, type Staging } from './staging.ts'
 import { createCompactionAssessment, freezeNeeded } from './compaction.ts'
-import { createOpeningPreparation, OPENING_ENDS, openingDefinitionSections } from './opening.ts'
+import { createOpeningPreparation, OPENING_ENDS } from './opening.ts'
 import type { ModelLookup } from './previous-model.ts'
 import { readMemento, saveMemento, type RequestMemento } from './request-memento.ts'
 import {
@@ -129,7 +130,7 @@ async function promptGroupOf<P>(
   if (read.kind !== 'value') return read
   const sections =
     input.selection === undefined && read.value !== null
-      ? openingDefinitionSections(read.value)
+      ? instructionsInCalls(read.value)
       : read.value
   return {
     kind: 'value',

@@ -76,9 +76,16 @@ const interruptedText = (
 const GO_ON =
   'To have it go on from there, write to that session with Agents message: the session and the copy are the same, and its changes come in when it is done.'
 
+/** Without it there is no session to read. */
+const NEVER_MADE: Readonly<Record<string, string>> = {
+  'session-not-created': 'session could not be made',
+  'copies-not-laid': 'copy could not be laid',
+}
+
 function unreportedText({ dispatch, session, state, failure, copies }: Ended): string {
-  if (failure?.cause === 'session-not-created')
-    return `the dispatch ${dispatch} never started, because its session could not be made: ${failure.detail}. Nothing of the work was done.`
+  const missing = failure === null ? undefined : NEVER_MADE[failure.cause]
+  if (failure !== null && missing !== undefined)
+    return `the dispatch ${dispatch} never started, because its ${missing}: ${failure.detail}. Nothing of the work was done.`
   const end = failure === null ? state : `${failure.cause}: ${failure.detail}`
   const next =
     state === 'withdrawn'

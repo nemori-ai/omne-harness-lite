@@ -62,6 +62,11 @@ export type PrivateRepository = Readonly<{
   place: string
   git(args: readonly string[], asked?: Asked): Promise<GitRun>
   ask(args: readonly string[], asked?: Asked): Promise<GitRun>
+  askTheirs(
+    directory: string,
+    args: readonly string[],
+    asked?: Pick<GitRequest, 'input' | 'variables'>,
+  ): Promise<GitRun>
   theirs(
     directory: string,
     args: readonly string[],
@@ -69,6 +74,11 @@ export type PrivateRepository = Readonly<{
   ): Promise<GitRun>
   scratch<T>(work: (file: string) => Promise<T>): Promise<T>
 }>
+
+export const missing = (error: unknown): null => {
+  if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
+  throw error
+}
 
 export const isThere = (path: string): Promise<boolean> =>
   lstat(path).then(
@@ -121,6 +131,9 @@ export async function openRepository(
       },
     })
 
+  const askTheirs: PrivateRepository['askTheirs'] = (at, args, asked) =>
+    runGit(git, { settings: THEIR_SETTINGS, args, directory, at, timeoutMs, ...asked })
+
   if (!(await isThere(repository))) {
     // Made aside and moved in whole: another process may make it at the same time, and a stop leaves no half of it.
     await mkdir(place, { recursive: true, mode: 0o700 })
@@ -139,11 +152,8 @@ export async function openRepository(
     place,
     ask,
     git: async (args, asked) => succeeded(await ask(args, asked), args),
-    theirs: async (at, args, asked) =>
-      succeeded(
-        await runGit(git, { settings: THEIR_SETTINGS, args, directory, at, timeoutMs, ...asked }),
-        args,
-      ),
+    askTheirs,
+    theirs: async (at, args, asked) => succeeded(await askTheirs(at, args, asked), args),
     async scratch(work) {
       const file = join(place, `scratch-${randomUUID()}`)
       try {
@@ -168,15 +178,20 @@ export function textOf(bytes: Buffer): string {
   throw unsupported(`a file name is not UTF-8 text: ${at ?? '?'}`)
 }
 
-/** A checkpoint is a commit without parents: only a commit can be the base of a merge in every git that will do. */
+/** Without parents: only a commit can be the base of a merge in every git that will do. */
+export async function commitOf(repository: PrivateRepository, tree: string): Promise<CheckpointId> {
+  const args = ['commit-tree', '--no-gpg-sign', '-m', 'checkpoint', tree]
+  const made = checkpointId((await repository.git(args)).stdout.toString('utf8').trim())
+  if (made === null) throw new Error('git commit-tree named no commit')
+  return made
+}
+
 export async function checkpointOf(
   repository: PrivateRepository,
   tree: string,
   line: string,
 ): Promise<CheckpointId> {
-  const args = ['commit-tree', '--no-gpg-sign', '-m', 'checkpoint', tree]
-  const made = checkpointId((await repository.git(args)).stdout.toString('utf8').trim())
-  if (made === null) throw new Error('git commit-tree named no commit')
+  const made = await commitOf(repository, tree)
   await hold(repository, line, [made])
   return made
 }

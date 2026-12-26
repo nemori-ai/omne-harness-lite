@@ -44,12 +44,16 @@ export type DispatchState = z.infer<typeof stateSchema>
 
 const text = z.string().min(1).max(TEXT_CEILING)
 
-export const SHORT_NAME_CEILING = 12
+const SHORT_NAME_WIDTH = 24
+export const SHORT_NAME_SAYS = `${String(SHORT_NAME_WIDTH)} letters, or half as many Chinese characters`
+const isNarrow = (each: string): boolean => each < '\u1100'
+const widthOf = (name: string): number =>
+  [...name].reduce((wide, each) => wide + (isNarrow(each) ? 1 : 2), 0)
 export const shortNameSchema = z
   .string()
   .regex(/^\S(?:.*\S)?$/u, 'one line, with no space around it')
-  .refine(name => [...name].length <= SHORT_NAME_CEILING, {
-    message: `at most ${String(SHORT_NAME_CEILING)} characters`,
+  .refine(name => widthOf(name) <= SHORT_NAME_WIDTH, {
+    message: `at most ${SHORT_NAME_SAYS}`,
   })
 
 /** The one report of a dispatch: what the dispatched agent handed back, or its final reply. */

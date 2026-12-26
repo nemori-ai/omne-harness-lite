@@ -7,7 +7,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { Place } from './places.ts'
 
-export type RootPlaced = Readonly<{ asked: RootOfWork; place: Place }>
+export type RootPlaced = Readonly<{ asked: RootOfWork; place: Place; isCopy: boolean }>
 
 /** One copy, and the roots that are in it: itself, and those whose directories are below its own. */
 export type Covered = Readonly<{

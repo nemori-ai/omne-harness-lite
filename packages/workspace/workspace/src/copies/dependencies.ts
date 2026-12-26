@@ -13,7 +13,7 @@ import type { WorkspaceDependencies } from '../dependencies.ts'
 export type CopiesDependencies<P> = WorkspaceDependencies<P> &
   Readonly<{
     copies: CopyStore
-    contents: Pick<WorkspaceContents, 'read' | 'stat'>
+    contents: Pick<WorkspaceContents, 'list' | 'read' | 'stat'>
     directories: CopyDirectories
     processes: ProcessesBelow
     uses: CopyUses

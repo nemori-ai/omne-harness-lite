@@ -1,4 +1,5 @@
 import type {
+  CheckpointId,
   Checkpoints,
   CopyChecks,
   LandingPermits,
@@ -8,6 +9,7 @@ import type {
 } from '@omne-harness/workspace-contract'
 import type { CopyDeps } from '../copies/dependencies.ts'
 import type { Place } from '../copies/places.ts'
+import { kept, ofCopy } from '../copies/trouble.ts'
 import type { CopyRecord, LandingAsk, WorkInHand } from '../copy-txn.ts'
 
 export type LandingDeps = Pick<
@@ -15,7 +17,10 @@ export type LandingDeps = Pick<
   'store' | 'types' | 'authority' | 'copies' | 'directories' | 'now' | 'diagnose'
 > &
   Readonly<{
-    contents: Pick<WorkspaceContents, 'read' | 'stat' | 'look' | 'write' | 'readOverwritten'>
+    contents: Pick<
+      WorkspaceContents,
+      'read' | 'stat' | 'look' | 'list' | 'write' | 'overwrittenSince' | 'readOverwritten'
+    >
     changes: Pick<WorkspaceFileChanges<never>, 'record' | 'missed'>
     permits: LandingPermits
     checks: CopyChecks
@@ -40,8 +45,17 @@ export class Stop extends Error {
   }
 }
 
+export const recordCopy = (
+  landing: Pick<Landing, 'checkpoints' | 'copy'>,
+  ...asked: [place: Place, line: string, beside?: CheckpointId]
+) => ofCopy(async () => kept(await recordSide(landing, ...asked)))
+
 export const recordSide = (
-  { checkpoints }: Pick<Landing, 'checkpoints'>,
+  { checkpoints, copy }: Pick<Landing, 'checkpoints' | 'copy'>,
   { root, as }: Place,
   line: string,
-) => checkpoints.record({ directory: root.root, as, line })
+  beside?: CheckpointId,
+) => {
+  const asked = { directory: root.root, as, line, leftOutLike: copy.directory }
+  return checkpoints.record({ ...asked, ...(beside && { beside }) })
+}

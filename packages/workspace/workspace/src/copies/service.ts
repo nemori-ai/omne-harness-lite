@@ -22,6 +22,8 @@ import { createClosing, type CopyClosing } from './closing.ts'
 import { lineOf, type CopiesDependencies } from './dependencies.ts'
 import { createFinishing } from './finishing.ts'
 import { createPlaces, tenantOf } from './places.ts'
+import { createStanding } from './standing.ts'
+import { createTelling } from './telling.ts'
 import { Hindered, kept, readIn } from './trouble.ts'
 import { viewOf } from './view.ts'
 
@@ -43,9 +45,11 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
   const { store, copies } = deps
   const places = createPlaces(deps)
   const instances = createInstances(deps)
-  const closing = createClosing(deps, places)
+  const closing = createClosing(deps)
   const build = createBuilding(deps, places, closing)
   const finishing = createFinishing(deps, places)
+  const standsOf = createStanding(deps, places)
+  const tellOf = createTelling(deps, places)
   const underWay = new Map<string, Promise<CopiesBuilt>>()
 
   type Mine = Readonly<{ record: CopyRecord; tenant: string }>
@@ -101,22 +105,27 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
         const mine = await seen(access, copy)
         if ('kind' in mine) return mine
         const { record } = mine
-        const { origin, workspace, state, last } = record
+        const { origin, workspace, state, last, why } = record
         const checkpoints = copies.checkpointsOf(workspace)
         const found =
           state.kind === 'building' || state.kind === 'closed'
             ? null
             : await places.find(origin.tenant, workspace, copy)
+        if (found !== null && found.kind !== 'place')
+          return unavailable(found.kind === 'gone' ? found.reason : found.kind)
         const now =
-          found?.kind !== 'place'
+          found === null
             ? last
             : kept(
                 await checkpoints.record({
                   directory: found.place.root.root,
                   as: found.place.as,
                   line: lineOf.copy(copy),
+                  beside: origin.base,
                 }),
               ).checkpoint
+        if (now === null && state.kind === 'closed' && why?.kind !== 'not-built')
+          return unavailable('nothing was kept of it')
         const changes =
           now === null ? [] : kept(await checkpoints.compare(origin.base, now)).changes
         return { kind: 'read', copy: viewOf(record), changes } as const
@@ -132,9 +141,23 @@ export function createCopies<P>(deps: CopiesDependencies<P>): CopiesService<P> {
       })
     },
 
+    async stands(access, line) {
+      const tenant = tenantText(access)
+      if (tenant === null) return NOT_PERMITTED
+      return answering(
+        async () => ({ kind: 'read', copies: await standsOf(tenant, line) }) as const,
+      )
+    },
+
     async callAway(access, line, pass) {
       const tenant = tenantText(access)
       if (tenant !== null) await finishing.callAway(tenant, line, pass)
+    },
+
+    async tell(access, instance) {
+      const tenant = tenantText(access)
+      if (tenant === null) return null
+      return tellOf(tenant, instance).catch(() => 'unavailable' as const)
     },
 
     discard: (access, copy) =>

@@ -9,6 +9,7 @@ import type {
   RelativePath,
 } from '@omne-harness/workspace-contract'
 import {
+  entriesAt,
   isRegular,
   partsOf,
   programState,
@@ -16,6 +17,8 @@ import {
   treeEntries,
   withFiles,
 } from './index-entries.ts'
+import { judged } from './judged-here.ts'
+import { takingTurns } from './taking-turns.ts'
 import {
   checkpointOf,
   expectKept,
@@ -27,6 +30,7 @@ import {
 const MERGED = 0
 const CLASHED = 1
 const CONFLICT = /^CONFLICT \(/u
+const NO_PROGRAM = programState('', false)
 
 type Stages = Readonly<{ base?: string; left?: string; right?: string }>
 type Told = Readonly<{
@@ -71,6 +75,13 @@ async function writeObject(repository: PrivateRepository, input: Buffer): Promis
   return stdout.toString('utf8').trim()
 }
 
+/** The contents of a file are held while it is worked on, so it is not for all of them at once. */
+const FEW = 4
+async function fewAtOnce<T, R>(all: readonly T[], work: (one: T) => Promise<R>): Promise<R[]> {
+  const inTurn = takingTurns(FEW)
+  return Promise.all(all.map(one => inTurn(() => work(one))))
+}
+
 /** Told by the same engine that merges the drafts of a person, so that the same lines clash everywhere. */
 async function linesOfClash(
   repository: PrivateRepository,
@@ -100,6 +111,14 @@ async function clashOf(
   return lines === null ? whole('whole-file') : { path, kind: 'same-lines', lines }
 }
 
+/** Whether it may be run is merged beside the content, for nothing of that is between the marks. Both added it: it may, if one of them says so. */
+function withModeOf(state: string, { base, left, right }: Stages): string {
+  if (left === undefined || right === undefined || ![left, right].every(isRegular)) return state
+  const [mine, theirs] = [left, right].map(each => partsOf(each).mode)
+  const was = base !== undefined && isRegular(base) ? partsOf(base).mode : partsOf(NO_PROGRAM).mode
+  return stateOf(mine === was ? theirs! : mine!, partsOf(state).object)
+}
+
 /** Git calls the sides what it was given for them, which are checkpoints: no one can tell from them who wrote what. */
 async function withSidesNamed(
   repository: PrivateRepository,
@@ -109,20 +128,18 @@ async function withSidesNamed(
   names: Readonly<{ left: string; right: string }>,
 ): Promise<string> {
   const paths = clashes.filter(({ kind }) => kind === 'same-lines').map(({ path }) => path)
-  const entries = await treeEntries(repository, tree, paths)
+  const entries = await entriesAt(repository, tree, paths)
   const one = (name: string) => name.replace(/[\0\r\n]+/gu, ' ')
-  const files = await Promise.all(
-    entries.map(async ({ path, state }) => {
-      const text = (await bytesOf(repository, state)).toString('latin1')
-      const said = (mark: string, name: string) =>
-        `${mark} ${Buffer.from(one(name)).toString('latin1')}`
-      const renamed = text
-        .replaceAll(`<<<<<<< ${sides.left}`, () => said('<<<<<<<', names.left))
-        .replaceAll(`>>>>>>> ${sides.right}`, () => said('>>>>>>>', names.right))
-      const object = await writeObject(repository, Buffer.from(renamed, 'latin1'))
-      return { path, state: stateOf(partsOf(state).mode, object) }
-    }),
-  )
+  const files = await fewAtOnce(entries, async ({ path, state }) => {
+    const text = (await bytesOf(repository, state)).toString('latin1')
+    const said = (mark: string, name: string) =>
+      `${mark} ${Buffer.from(one(name)).toString('latin1')}`
+    const renamed = text
+      .replaceAll(`<<<<<<< ${sides.left}`, () => said('<<<<<<<', names.left))
+      .replaceAll(`>>>>>>> ${sides.right}`, () => said('>>>>>>>', names.right))
+    const object = await writeObject(repository, Buffer.from(renamed, 'latin1'))
+    return { path, state: stateOf(partsOf(state).mode, object) }
+  })
   return withFiles(repository, tree, files)
 }
 
@@ -139,49 +156,54 @@ export async function merge(
 ): Promise<CheckpointMerge> {
   const { base, left, right, line } = asked
   await expectKept(repository, [base, left, right])
-  const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${base}`, left, right]
+  const given = await judged(repository, asked)
+  const of = given.sides
+  const args = ['merge-tree', '--write-tree', '-z', `--merge-base=${of.base}`, of.left, of.right]
   const run = await repository.ask(args)
   if (run.code !== MERGED && run.code !== CLASHED) throw new Error(run.stderr.trim())
   const { tree, stages, conflicts } = toldOf(run.stdout)
-  if (run.code === MERGED)
+  if (run.code === MERGED && given.clashes.length === 0)
     return { kind: 'merged', checkpoint: await checkpointOf(repository, tree, line) }
 
-  // Where a file met a directory, or a link, git gives one of them another name: that name is of nobody.
+  // Where a file met a link, git gives one of them another name: that name is of nobody.
   const named = [...new Set([...stages.keys(), ...conflicts.flatMap(({ paths }) => paths)])]
-  const known = new Map<string, Record<'base' | 'left' | 'right', string | undefined>>()
-  const sides = await Promise.all(
+  const [inBase, inLeft, inRight] = await Promise.all(
     [base, left, right].map(async side => {
       const entries = await treeEntries(repository, side)
-      return new Map(entries.map(({ path, state }) => [path, state]))
+      return new Map<string, string>(entries.map(({ path, state }) => [path, state]))
     }),
   )
-  for (const path of named) {
-    const [inBase, inLeft, inRight] = sides.map(side => side.get(path))
-    known.set(path, { base: inBase, left: inLeft, right: inRight })
+  const stagesOf = (path: RelativePath): Stages => {
+    const [base, left, right] = [inBase, inLeft, inRight].map(side => side!.get(path))
+    return { ...(base && { base }), ...(left && { left }), ...(right && { right }) }
   }
-  const isOfSomebody = (path: RelativePath) =>
-    Object.values(known.get(path)!).some(state => state !== undefined)
-  const invented = named.filter(path => !isOfSomebody(path))
-  const clashes = await Promise.all(
-    named
-      .filter(isOfSomebody)
-      .toSorted()
-      .map(path => clashOf(repository, merger, path, known.get(path)! as Stages)),
+  const isOfSomebody = (path: RelativePath) => Object.keys(stagesOf(path)).length > 0
+  const found = await fewAtOnce(named.filter(isOfSomebody), path =>
+    clashOf(repository, merger, path, stagesOf(path)),
   )
-  const asLeft = (all: readonly FileClash[]) => [
-    ...invented.map(path => ({ path, state: null })),
-    ...all.map(({ path }) => ({ path, state: known.get(path)!.left ?? null })),
-  ]
-  const marked = await withFiles(
-    repository,
-    tree,
-    asLeft(clashes.filter(({ kind }) => kind !== 'same-lines')),
+  const clashes = [...given.clashes, ...found].toSorted((one, other) =>
+    one.path < other.path ? -1 : 1,
   )
-  const clean = await withFiles(repository, tree, asLeft(clashes))
+  const invented = named.filter(path => !isOfSomebody(path)).map(path => ({ path, state: null }))
+  const betweenMarks = clashes.filter(({ kind }) => kind === 'same-lines').map(({ path }) => path)
+  const inTree = new Map<string, string>(
+    (await entriesAt(repository, tree, betweenMarks)).map(({ path, state }) => [path, state]),
+  )
+  const clean = await withFiles(repository, tree, [
+    ...invented,
+    ...clashes.map(({ path }) => ({ path, state: inLeft!.get(path) ?? null })),
+  ])
+  const marked = await withFiles(repository, tree, [
+    ...invented,
+    ...clashes.map(({ path }) => {
+      const state = inTree.get(path) ?? inLeft!.get(path)
+      return { path, state: state === undefined ? null : withModeOf(state, stagesOf(path)) }
+    }),
+  ])
   const told =
     asked.names === undefined
       ? marked
-      : await withSidesNamed(repository, marked, clashes, asked, asked.names)
+      : await withSidesNamed(repository, marked, clashes, of, asked.names)
   return {
     kind: 'clashing',
     clashes,
@@ -202,20 +224,18 @@ export async function compose(
     const paths = files.flatMap(file =>
       file.kind === 'as-in' && file.checkpoint === checkpoint ? [file.path] : [],
     )
-    const entries = await treeEntries(repository, checkpoint, paths)
+    const entries = await entriesAt(repository, checkpoint, paths)
     states.set(checkpoint, new Map(entries.map(({ path, state }) => [path, state])))
   }
-  const put = await Promise.all(
-    files.map(async file => {
-      if (file.path.split('/').some(part => part === '..' || part.toLowerCase() === '.git'))
-        throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
-      if (file.kind === 'as-in')
-        return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
-      if (file.kind === 'state') return { path: file.path, state: file.state }
-      const object = await writeObject(repository, Buffer.from(file.bytes))
-      return { path: file.path, state: programState(object, file.isExecutable) }
-    }),
-  )
+  const put = await fewAtOnce(files, async file => {
+    if (file.path.split('/').some(part => part === '..' || part.toLowerCase() === '.git'))
+      throw unsupported(`no name for a file of a checkpoint: ${file.path}`)
+    if (file.kind === 'as-in')
+      return { path: file.path, state: states.get(file.checkpoint)!.get(file.path) ?? null }
+    if (file.kind === 'state') return { path: file.path, state: file.state }
+    const object = await writeObject(repository, Buffer.from(file.bytes))
+    return { path: file.path, state: programState(object, file.isExecutable) }
+  })
   const tree = await withFiles(repository, into, put)
   return { kind: 'composed', checkpoint: await checkpointOf(repository, tree, line) }
 }
