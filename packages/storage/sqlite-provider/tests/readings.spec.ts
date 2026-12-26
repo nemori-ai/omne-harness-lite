@@ -96,6 +96,20 @@ describe('the tally of the readings', () => {
     })
   })
 
+  it('says nothing of what the earlier domains did not do', () => {
+    const readings = new Readings()
+    for (let at = 0; at <= DOMAINS_APART; at += 1) readings.read(`d${String(at)}`, 'one', 'read')
+    const { reads, ...others } = readings.snapshot()
+    expect(reads[0]).toEqual({
+      domain: '(earlier domains)',
+      handler: 'one',
+      read: 1,
+      unavailable: 0,
+      cancelled: 0,
+    })
+    expect(others).toEqual({ commits: [], participants: [], queries: [] })
+  })
+
   it('puts each outcome of a commit in its own column, and bytes and participants only under what was committed', () => {
     const readings = new Readings()
     readings.commit('d', by('p'), 10, outcome('committed'))

@@ -209,7 +209,7 @@ it(
     const more = grown.filter(([place, count]) => count > (HELD_FOR_A_SESSION[place] ?? 0))
     expect(
       more,
-      '每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记',
+      `每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。${JSON.stringify(more)}`,
     ).toEqual([])
 
     serving.child.stdin?.end()

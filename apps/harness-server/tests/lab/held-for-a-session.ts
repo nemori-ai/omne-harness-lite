@@ -85,8 +85,8 @@ const UNTIL_A_BOUND: Readonly<Record<string, number>> = {
   'packages/session/session-adapters/cordis/history-source new Map': 11,
   'packages/session/session-adapters/cordis/layers-holder createLayersHolder Map': 1,
   'packages/session/session-adapters/cordis/request-contents new Map': 1,
-  'packages/storage/sqlite-provider/readings #of Map': 54,
   'packages/storage/sqlite-provider/readings new Map': 250,
+  'packages/storage/sqlite-provider/readings noTallies Map': 54,
   'packages/tool/tool-host-local/instance-directory createLocalToolInstanceDirectory Map': 4,
   'packages/tool/tool-storage-sql/ledger-keeper new Map': 16,
 }
