@@ -1,4 +1,7 @@
 // @module-tag slow
+import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it } from 'vitest'
 import { judgeMessage } from '@omne-harness/message'
 import { inputSourceName, type InputId, type SessionId } from '@omne-harness/session-contract'
@@ -227,6 +230,67 @@ it(
       })
       await settled(successor)
       expect(says(await historyOf(tree, origin), WORD)).toBe(0)
+    })
+  },
+)
+
+it(
+  'the system carries on a session whose definition a person can no longer start with: the session that takes over is made of the same one (C7)',
+  { timeout: 480_000 },
+  async () => {
+    const options = {
+      script: agentScript([], []),
+      permission: 'bypass-permissions',
+      model: 'moonshotai/kimi-k2.7-code',
+      compactionTriggerPercent: '20',
+      unacknowledgedResults: 8,
+      extraHistoryKinds: ['session.handed-off'],
+    }
+    await onReleaseTree(options, async tree => {
+      const tenant = tenantOf(savedTenant(tree.home))
+      const { session: client } = tree.clients
+      const publish = async (type: string) => {
+        const dir = realpathSync(mkdtempSync(join(tmpdir(), 'handed-on-')))
+        const inherit = '{ from: official, categories: [tool, skill], resident: true }'
+        const head = `name: runner\ntype: ${type}\nsummary: Runs long.\ndefaultModel: { name: ${options.model} }\ninherit: ${inherit}`
+        writeFileSync(join(dir, 'AGENT.md'), `---\n${head}\n---\nWork.\n`)
+        const named = ['asset', 'create', 'AgentDefinition:runner', '--dir', dir]
+        const published = await tree.cli(named)
+        expect(published.status, published.stderr + published.stdout).toBe(0)
+      }
+      const begin = (id: string) =>
+        client['create-session']({ createCallId: id, definition: 'runner', purpose: '' })
+      const first = await tree.cli(['create-session', '--definition', 'coding'])
+      expect(first.status, first.stderr + first.stdout).toBe(0)
+      await publish('master')
+      const begun = await begin('while-master')
+      if (begun.outcome !== 'succeeded') throw new Error(JSON.stringify(begun))
+      const origin = String(begun.body.session)
+      await publish('non-master')
+      expect(await begin('no-longer')).toMatchObject({
+        outcome: 'invalid',
+        body: { definition: { reason: 'not-master' } },
+      })
+
+      const text = `Find out why the build is slow. ${PADDING}`
+      const sent = await tree.cli(['send-input', '--session', origin, '--text', text])
+      expect(sent.status, sent.stderr).toBe(0)
+      const successor = await pollUntil(
+        'the session to hand off',
+        async () => {
+          const answer = await client['list-sessions']({ tenant, cursor: null })
+          if (answer.outcome !== 'succeeded') return undefined
+          return answer.body.sessions.find(item => String(item.origin) === origin)
+        },
+        found => found !== undefined,
+      )
+      expect(successor).toMatchObject({ relation: 'handoff', definition: 'runner' })
+      const entries = await pollUntil(
+        'the session that took over to be quiet',
+        () => historyOf(tree, String(successor?.session)),
+        quiet,
+      )
+      expect(count(entries, 'run.terminal')).toBeGreaterThan(0)
     })
   },
 )
