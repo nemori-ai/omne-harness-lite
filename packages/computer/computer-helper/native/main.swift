@@ -4,7 +4,6 @@ import AppKit
 
 private let protocolVersion = 9
 private enum Exit: Int32 {
-  case disconnected = 0
   case arguments = 64
   case noChannel = 69
   func now() -> Never { _exit(rawValue) }
@@ -321,11 +320,12 @@ let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, se
 }
 /// What is held down goes up and what was taken goes back before this program goes, or nobody would see to it.
 @Sendable private func leaves() {
-  let end = Date(timeIntervalSinceNow: 3)
-  stops.endsAll(until: end)
-  seat.rests(until: end)
-  stage.endsAll()
-  Exit.disconnected.now()
+  goes(within: 15) {
+    let end = Date(timeIntervalSinceNow: 3)
+    stops.endsAll(until: end)
+    seat.rests(until: end)
+    stage.endsAll()
+  }
 }
 channel.listen(
   { line in

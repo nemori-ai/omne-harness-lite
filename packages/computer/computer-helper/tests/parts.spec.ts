@@ -24,7 +24,7 @@ function said(program: string): string {
       ['swiftc', '-import-objc-header', join(NATIVE, 'display.h'), ...sources, '-o', made],
       { stdio: 'pipe' },
     )
-    return execFileSync(made, { encoding: 'utf8' }).trim()
+    return execFileSync(made, { encoding: 'utf8', timeout: 20_000 }).trim()
   } finally {
     rmSync(place, { recursive: true, force: true })
   }
@@ -99,6 +99,10 @@ it(
     ])
   },
 )
+
+it('it goes in time also where what it has to see to first is never over', DARWIN, () => {
+  expect(said('leaving.swift')).toBe('begins')
+})
 
 it(
   'a letter is on the key where the layout has it, and what the layout has not is on none',
