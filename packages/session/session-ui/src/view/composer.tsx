@@ -29,11 +29,13 @@ import type { ComposerDraftStore } from '../model/composer-drafts.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { underWay, type Open } from '../model/session-machine.ts'
 import { sessionComposer, sessionComposerInput } from '../parts.ts'
+import { isForTheSystem, mentionOf } from '../model/looking-at.ts'
 import type { ComposerHandles, SendWay } from '../model/composer-handles.ts'
 import { ComposerActionSlot } from './composer-action-slot.tsx'
 import { Attached } from './given-back.tsx'
 import { callOpen } from '../model/live-call.ts'
 import { PartDrawContext } from './part-draw.ts'
+import { LookingChip, useLookingAt } from './looking-chip.tsx'
 import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
 
@@ -293,6 +295,18 @@ function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefin
   return { helper, assist }
 }
 
+function useAlongside(assist: Assist) {
+  const { desk, now } = useLookingAt()
+  const looking = isForTheSystem(assist.seen?.command) ? null : now
+  return {
+    chip: looking === null ? null : <LookingChip now={looking} leaveOut={() => desk?.leaveOut()} />,
+    take() {
+      desk?.sent()
+      return looking === null ? undefined : [mentionOf(looking)]
+    },
+  }
+}
+
 export function Composer({
   state,
   claim = false,
@@ -318,6 +332,7 @@ export function Composer({
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
   useEffect(() => () => drafts.drop(session), [drafts, session])
   const { helper, assist } = useHelped(assistant, scope, state)
+  const alongside = useAlongside(assist)
   const canSend =
     draft.ready &&
     assist.blocked === null &&
@@ -329,7 +344,7 @@ export function Composer({
   }
   const send = (words: string, seen = assist.seen, how?: SendWay) => {
     const way = how === 'send' ? undefined : how
-    void driver.send(words, drafts.take(session), seen ?? undefined, way)
+    void driver.send(words, drafts.take(session), seen ?? undefined, way, alongside.take())
     setText('')
     helper?.input('', 0)
   }
@@ -364,7 +379,6 @@ export function Composer({
     event.preventDefault()
     void sendAs(way)
   }
-  const caretOf = () => field.current?.selectionStart ?? text.length
   const keyOf = (action: string): string | null => keys?.keyOf(action) ?? null
   const builtIn = () => (
     <form
@@ -401,7 +415,7 @@ export function Composer({
             setText(event.target.value)
             helper?.input(event.target.value, event.target.selectionStart)
           }}
-          onSelect={() => helper?.input(text, caretOf())}
+          onSelect={() => helper?.input(text, field.current?.selectionStart ?? text.length)}
           onScroll={event => {
             const top = event.currentTarget.scrollTop
             if (layer.current !== null)
@@ -417,6 +431,7 @@ export function Composer({
       </div>
       <Blocked assist={assist} onLiteral={() => send(helper?.literal(text) ?? text, null)} />
       <div className="omne-composer-actions">
+        {alongside.chip}
         <Attached drafts={drafts} session={session} picked={attachments(session, draft.draft)} />
         <div className="omne-session-status">{status}</div>
         {running ? (

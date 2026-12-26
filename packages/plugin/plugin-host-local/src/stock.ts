@@ -19,13 +19,10 @@ export const STOCK_POINT = 'plugin.stock'
 
 export type StockFile = Readonly<{ path: string; digest: string; bytes: number }>
 
-/** One plugin the deployment came with: nothing but data, and none of it is loaded. */
 export type StockItem = Readonly<{
-  /** The digest of the package: the version it has once a tenant holds it. */
   version: string
   manifestText: string
   files: readonly StockFile[]
-  /** The directory of the deployment the files are read from. */
   directory: string
 }>
 
@@ -119,7 +116,6 @@ export function stockOf(registry: Registry | undefined): Stock {
 
 export type StockAsked = Readonly<{ point?: string | undefined; key?: string | undefined }>
 
-/** Those with a member on this place; on any point when only a key is asked. */
 export const stockedAt = (
   plugins: readonly StockedPlugin[],
   { point, key }: StockAsked,
@@ -143,7 +139,6 @@ type Asking<P> = Readonly<{ tenant: string; principal: P }>
 type Refused = Exclude<TenantPublishOutcome, Readonly<{ kind: 'published' }>>
 
 export type StockInstall =
-  /** `recalled`: this very operation did it before. */
   | Readonly<{ kind: 'installed'; version: string; recalled: boolean }>
   | Readonly<{ kind: 'unchanged'; version: string; enabled: boolean }>
   /** The tenant holds something else under the name, and it stays unless a replacement is asked for. */

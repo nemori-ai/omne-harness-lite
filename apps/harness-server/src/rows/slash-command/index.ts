@@ -2,7 +2,7 @@ import type { Context, Plugin } from '@deepseek-ai/cordis'
 import { z } from 'zod'
 import { dynamisKey } from '@omne-harness/dynamis-cordis/cordis'
 import type { Message } from '@omne-harness/message'
-import type { UtteranceResolver } from '@omne-harness/session-contract'
+import type { SettledMentions, UtteranceResolver } from '@omne-harness/session-contract'
 import { sessionUtteranceResolverKey } from '@omne-harness/session-cordis-contract/cordis'
 import { createCommandCatalog, createResolver, type Named } from '@omne-harness/slash-command'
 import {
@@ -33,9 +33,12 @@ class ReleaseCommandCatalog extends CommandCatalogService<unknown> {
 }
 
 const BOTH = Object.freeze({ toHuman: true, toModel: true })
+const FOR_MODEL = Object.freeze({ toHuman: false, toModel: true })
+
+type Appended = Named & Readonly<{ isForModel?: true }>
 
 /** The person's words as they came, and after them one text block for each thing named, with its origin. */
-function withNamed(original: Message, appended: readonly Named[]): Message {
+function withNamed(original: Message, appended: readonly Appended[]): Message {
   const taken = new Set<string>(original.blocks.map(block => block.id))
   const idOf = (n: number): string => {
     let id = `named-${String(n)}`
@@ -45,7 +48,7 @@ function withNamed(original: Message, appended: readonly Named[]): Message {
   const blocks = appended.map((named, n) => ({
     kind: 'text',
     id: idOf(n + 1),
-    visibility: BOTH,
+    visibility: named.isForModel === true ? FOR_MODEL : BOTH,
     text: named.text,
     origin: named.origin,
   }))
@@ -56,15 +59,36 @@ function resolverOf(catalog: CommandCatalog<unknown>): UtteranceResolver<unknown
   const resolve = createResolver(catalog)
   return {
     name: 'slash-command',
-    async resolve({ original, seen, access, request }) {
+    async resolve({ original, seen, pointed, access, request }) {
       const text = original.blocks
         .flatMap(block => (block.kind === 'text' ? [block.text] : []))
         .join('\n')
       const asker = { principal: access.principal, tenant: access.tenant, session: access.session }
-      const resolved = await resolve({ text, seen, asker, request: String(request.operation) })
-      return resolved.kind === 'input'
-        ? { kind: 'input', effective: withNamed(original, resolved.appended) }
-        : resolved
+      let settled: SettledMentions | undefined
+      const resolved = await resolve({
+        text,
+        seen,
+        asker,
+        request: String(request.operation),
+        pointed: pointed && {
+          byPerson: pointed.byPerson,
+          async settle() {
+            settled = await pointed.settle()
+            if (settled.kind === 'refused') return settled
+            const appended = settled.appended.map(each => ({ ...each, isForModel: true as const }))
+            return { kind: 'settled', appended }
+          },
+        },
+      })
+      if (resolved.kind === 'refused' && settled?.kind === 'refused') {
+        const { kind: _kind, ...mention } = settled
+        return { ...resolved, mention }
+      }
+      if (resolved.kind !== 'input') return resolved
+      const effective = withNamed(original, resolved.appended)
+      return settled?.kind === 'settled'
+        ? { kind: 'input', effective, mentions: settled.held }
+        : { kind: 'input', effective }
     },
   }
 }

@@ -113,6 +113,7 @@
 - `FreezeVerdict` · `values.d.ts`
 - `GuardCommand` · `ports.d.ts`
 - `HandoffBaton` · `values.d.ts`
+- `HeldMention` · `mentions.d.ts`
 - `HeldOperation` · `decide-withdrawal.d.ts`
 - `HistoryEntry` · `faces.d.ts`
 - `HistoryPage` · `faces.d.ts`
@@ -170,6 +171,13 @@
 - `LoopSelectionBlock` · `loop-selection.d.ts`
 - `MAX_INPUT_SAID_BYTES` · `decide-intake.d.ts`
 - `MAX_SESSION_DEPTH` · `standing.d.ts`
+- `MENTION_LIMITS` · `mentions.d.ts`
+- `Mention` · `mentions.d.ts`
+- `MentionCheck` · `mentions.d.ts`
+- `MentionChecks` · `mentions.d.ts`
+- `MentionRefusal` · `mentions.d.ts`
+- `MentionSpan` · `mentions.d.ts`
+- `MentionText` · `mentions.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
 - `ModelViewRow` · `faces.d.ts`
@@ -193,6 +201,7 @@
 - `PendingInput` · `intake-reads.d.ts`
 - `PendingPage` · `intake-reads.d.ts`
 - `PendingReason` · `faces.d.ts`
+- `PointedAt` · `utterance-resolver.d.ts`
 - `ProducedResult` · `values.d.ts`
 - `ProducerFact` · `faces.d.ts`
 - `ProducerRef` · `values.d.ts`
@@ -356,6 +365,7 @@
 - `SessionWorkPrincipals` · `ports.d.ts`
 - `SettledCallLookup` · `call-settlement.d.ts`
 - `SettledExecution` · `history-values.d.ts`
+- `SettledMentions` · `mentions.d.ts`
 - `SourceAdmission` · `input-sources.d.ts`
 - `SourceReach` · `source-reach.d.ts`
 - `SourceReachQuestion` · `source-reach.d.ts`
@@ -510,6 +520,7 @@
 - `loopSelectionText` · `loop-selection.d.ts`
 - `loopSelections` · `loop-selection.d.ts`
 - `mayHandOff` · `compaction-request.d.ts`
+- `mentionProblem` · `mentions.d.ts`
 - `mutationAccessRequest` · `access.d.ts`
 - `onceAuthorizationOf` · `authorizations.d.ts`
 - `openWork` · `judgments.d.ts`
@@ -564,6 +575,7 @@
 - `sessionInputBytes` · `intake.d.ts`
 - `sessionIntakeLimits` · `intake.d.ts`
 - `sessionModesBlock` · `block.d.ts`
+- `settleMentions` · `mentions.d.ts`
 - `settledAt` · `fork-settled.d.ts`
 - `settledInBackground` · `call-settlement.d.ts`
 - `shortCallId` · `background-calls.d.ts`
@@ -2009,6 +2021,7 @@ export type SessionEntry = Readonly<{
     message: Message;
     source: DurableEvidence;
     sender?: SessionId;
+    mentions?: readonly import('./mentions.ts').HeldMention[];
     admission: DurableEvidence | null;
     consumption: ConsumptionId | null;
     participation: Participation | null;
@@ -2321,6 +2334,7 @@ import type { RelationToReference } from './directory-relation.ts';
 import type { ListedWorkspace } from './workspace-selection.ts';
 import type { SessionCallBinding } from './call-settlement.ts';
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts';
+import type { Mention, MentionRefusal } from './mentions.ts';
 import type { OperationRequest, SenderView } from './utterance-resolver.ts';
 import type { JsonValue } from '@omne-harness/json-text';
 import type { TenantId } from '@omne-harness/legal-identity';
@@ -2342,6 +2356,7 @@ export type SessionFailure = Readonly<{
     kind: 'invalid';
     field: string;
     reason: string;
+    mention?: MentionRefusal;
 }> | Readonly<{
     kind: 'todo-not-found';
     item: TodoItemId;
@@ -2491,6 +2506,7 @@ export interface SessionWork<P> {
     accept(input: Mutation<P> & Readonly<{
         value: RoutedInput;
         seen?: SenderView;
+        mentions?: readonly Mention[];
         reselect?: Readonly<{
             loop: string;
             authorization: DurableEvidence;
@@ -2691,6 +2707,7 @@ export interface SessionManagement<P> {
         }>;
         decision: DurableEvidence;
         seen?: SenderView;
+        mentions?: readonly Mention[];
     }>): Reply<Readonly<{
         receipt: CommitReceipt;
         progress: ControlProgress | null;
@@ -3344,7 +3361,8 @@ export { checkedProcessor, createBeforeIntakeRegistry, judgeIntakeBlocks, brings
 export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
-export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
+export { MENTION_LIMITS, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, settleMentions, type SettledMentions, } from './mentions.ts';
+export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type PointedAt, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 export type { FileMark, FileTouch, SessionFileTouches, TouchedFile } from './touched-files.ts';
 ```
 
@@ -4211,6 +4229,80 @@ export declare function loopChoiceProblem(snapshot: LoopHistory, choice: LoopCho
 export declare function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem;
 export declare function handedGraphProblem(loop: SessionCreation['initialLoop'], graph: JsonValue | undefined): Problem;
 export {};
+```
+
+## 声明文件 `mentions.d.ts`
+
+```ts
+import type { Message } from '@omne-harness/message';
+import type { SessionAccess } from './identity.ts';
+export declare const MENTION_LIMITS: Readonly<{
+    most: 64;
+    quoteLines: 200;
+    quoteCharacters: 8000;
+}>;
+export type MentionSpan = Readonly<{
+    from: number;
+    to: number;
+}>;
+export type Mention = Readonly<{
+    source: string;
+    identity: string;
+    version: string | null;
+    shown: string;
+    by: 'person' | 'interface';
+    at: MentionSpan | null;
+    isDrafted: boolean;
+    lines?: MentionSpan;
+    place?: string;
+    quote?: Readonly<{
+        text: string;
+        isDrafted: boolean;
+    }>;
+}>;
+export type HeldMention = Omit<Mention, 'quote' | 'isDrafted'>;
+export type MentionCheck = Readonly<{
+    kind: 'here';
+    version: string | null;
+    says: string;
+}> | Readonly<{
+    kind: 'gone';
+    movedTo?: string;
+}> | Readonly<{
+    kind: 'no-source';
+}> | Readonly<{
+    kind: 'unavailable';
+    diagnostic: string;
+}>;
+export type MentionChecks<P> = Readonly<{
+    check(access: SessionAccess<P>, mention: Mention): Promise<MentionCheck>;
+}>;
+export type MentionRefusal = Readonly<{
+    mention: number;
+    why: Exclude<MentionCheck['kind'], 'here'>;
+    movedTo?: string;
+}>;
+export type MentionText = Readonly<{
+    text: string;
+    origin: Readonly<{
+        name: string;
+        layer: string;
+        version: string;
+        digest: string;
+    }>;
+}>;
+export type SettledMentions = Readonly<{
+    kind: 'settled';
+    held: readonly HeldMention[];
+    appended: readonly MentionText[];
+}> | (Readonly<{
+    kind: 'refused';
+}> & MentionRefusal);
+export declare function mentionProblem(message: Message, mentions: readonly Mention[]): Readonly<{
+    mention: number;
+    reason: string;
+}> | null;
+export declare function settleMentions(brought: readonly Mention[], check: (mention: Mention) => Promise<MentionCheck>): Promise<SettledMentions>;
 ```
 
 ## 声明文件 `model-originals.d.ts`
@@ -5084,8 +5176,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:cea77b025e251481a828a779cf058306ccfb3f7773898e3251e690da22ac3743";
-export declare const SESSION_RELEASE_DIGEST = "sha256:cea77b025e251481a828a779cf058306ccfb3f7773898e3251e690da22ac3743";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:39d2fd6a90778d11a3a4e666995430ed32755594e8c5556de884e8a14064d1ba";
+export declare const SESSION_RELEASE_DIGEST = "sha256:39d2fd6a90778d11a3a4e666995430ed32755594e8c5556de884e8a14064d1ba";
 ```
 
 ## 声明文件 `replay-validation.d.ts`
@@ -6332,14 +6424,20 @@ export declare function uninterpretedCalls(execution: string, facts: Iterable<Re
 import type { Message } from '@omne-harness/message';
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
+import type { HeldMention, MentionRefusal, SettledMentions } from './mentions.ts';
 import type { TenantId } from '@omne-harness/legal-identity';
 export type SenderView = Readonly<{
     command: string | null;
     references: readonly string[];
 }>;
+export type PointedAt = Readonly<{
+    byPerson: boolean;
+    settle(): Promise<SettledMentions>;
+}>;
 export type Utterance<P> = Readonly<{
     original: Message;
     seen: SenderView | null;
+    pointed?: PointedAt;
     source: InputSourceName;
     request: Readonly<{
         input: InputId;
@@ -6365,11 +6463,13 @@ export type OperationRequest = Readonly<{
 export type Resolution = Readonly<{
     kind: 'input';
     effective: Message;
+    mentions?: readonly HeldMention[];
 }> | (Readonly<{
     kind: 'operation';
 }> & OperationRequest) | Readonly<{
     kind: 'refused';
     reason: string;
+    mention?: MentionRefusal;
 }> | Readonly<{
     kind: 'unavailable';
     diagnostic: string;
@@ -6407,6 +6507,7 @@ import type { SessionCallRecord, SessionCallWait } from './call-values.ts';
 import type { SessionEntriesProgress } from './interpretation-values.ts';
 import type { Adoption, AdvanceRef, AttemptId, ConsumerRef, ConsumptionId, DurableEvidence, InitialBatch, InputId, ResidentKey, BatchId, RunId, SessionId, SessionOperationId, SessionRevision } from './identity.ts';
 import type { InputSourceName } from './input-sources.ts';
+import type { HeldMention } from './mentions.ts';
 import type { LiveFrameFact } from './live-fold.ts';
 import type { TouchedFile } from './touched-files.ts';
 export type ResidentTool = Readonly<{
@@ -6623,6 +6724,7 @@ export type RoutedInput = Readonly<{
     stays?: true;
     said?: unknown;
     sender?: SessionId;
+    mentions?: readonly HeldMention[];
 }> | Readonly<{
     kind: 'card-decision';
     card: DurableEvidence;

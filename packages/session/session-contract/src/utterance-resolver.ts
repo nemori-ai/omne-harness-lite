@@ -1,15 +1,22 @@
 import type { Message } from '@omne-harness/message'
 import type { InputId, SessionAccess, SessionOperationId } from './identity.ts'
 import type { InputSourceName } from './input-sources.ts'
+import type { HeldMention, MentionRefusal, SettledMentions } from './mentions.ts'
 import type { TenantId } from '@omne-harness/legal-identity'
 
 /** What the sender was shown of its own words: the command at the head, if any, and the names it referenced. */
 export type SenderView = Readonly<{ command: string | null; references: readonly string[] }>
 
+export type PointedAt = Readonly<{
+  byPerson: boolean
+  settle(): Promise<SettledMentions>
+}>
+
 /** One utterance of a member to resolve: its words as brought, what the sender saw of them, and whose they are. */
 export type Utterance<P> = Readonly<{
   original: Message
   seen: SenderView | null
+  pointed?: PointedAt
   source: InputSourceName
   request: Readonly<{ input: InputId; operation: SessionOperationId }>
   access: SessionAccess<P>
@@ -29,9 +36,9 @@ export type OperationRequest = Readonly<{ name: string; args: string; asked: Ope
 
 /** An input carries on with its effective content; an operation is handed back to be done as itself; a refusal is not queued. */
 export type Resolution =
-  | Readonly<{ kind: 'input'; effective: Message }>
+  | Readonly<{ kind: 'input'; effective: Message; mentions?: readonly HeldMention[] }>
   | (Readonly<{ kind: 'operation' }> & OperationRequest)
-  | Readonly<{ kind: 'refused'; reason: string }>
+  | Readonly<{ kind: 'refused'; reason: string; mention?: MentionRefusal }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type UtteranceResolver<P> = Readonly<{

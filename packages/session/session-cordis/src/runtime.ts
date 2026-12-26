@@ -46,6 +46,7 @@ export function startProvider(
           : (ctx.get('sessionBeforeIntake')?.current(tenant) ?? null),
     },
     sources: { current: () => ctx.get('sessionInputSources') ?? null },
+    mentions: { current: () => ctx.get('sessionMentionSources') ?? null },
     resolver: {
       current: tenant =>
         config.resolver === 'none'

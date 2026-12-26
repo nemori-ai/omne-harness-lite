@@ -74,7 +74,18 @@ describe('the request journal file', () => {
   it('reads back what the sender was shown with its request', async () => {
     const journal = await openRequestJournal(file)
     const seen = { command: null, references: ['skill:review'] }
-    const shown = { ...request('a', 0), seen }
+    const mentions = [
+      {
+        source: 's',
+        identity: '1',
+        version: null,
+        shown: 'x',
+        by: 'interface',
+        at: null,
+        isDrafted: true,
+      },
+    ] as const
+    const shown = { ...request('a', 0), seen, mentions }
     expect(await journal.append(enqueued(shown))).toBe(true)
     await journal.close()
     const reopened = await openRequestJournal(file)

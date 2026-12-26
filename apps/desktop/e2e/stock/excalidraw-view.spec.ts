@@ -11,16 +11,44 @@ const NOTE = '退货.excalidraw.md'
 const TITLE = 'Excalidraw 画布'
 
 const element = (type: string, x: number, more: object) => ({
-  ...{ id: `${type}-${String(x)}`, type, x, y: 0, width: 160, height: 60, angle: 0, seed: 1 },
-  ...{ strokeColor: '#1e1e1e', backgroundColor: 'transparent', fillStyle: 'solid', strokeWidth: 2 },
-  ...{ strokeStyle: 'solid', roughness: 1, opacity: 100, groupIds: [], boundElements: null },
-  ...{ frameId: null, roundness: null, version: 1, versionNonce: 1, isDeleted: false },
-  ...{ updated: 1, link: null, locked: false, ...more },
+  id: `${type}-${String(x)}`,
+  type,
+  x,
+  y: 0,
+  width: 160,
+  height: 60,
+  angle: 0,
+  seed: 1,
+  strokeColor: '#1e1e1e',
+  backgroundColor: 'transparent',
+  fillStyle: 'solid',
+  strokeWidth: 2,
+  strokeStyle: 'solid',
+  roughness: 1,
+  opacity: 100,
+  groupIds: [],
+  boundElements: null,
+  frameId: null,
+  roundness: null,
+  version: 1,
+  versionNonce: 1,
+  isDeleted: false,
+  updated: 1,
+  link: null,
+  locked: false,
+  ...more,
 })
 const words = (text: string, x: number) =>
   element('text', x, {
-    ...{ text, originalText: text, fontSize: 20, fontFamily: 5, textAlign: 'left' },
-    ...{ verticalAlign: 'top', containerId: null, autoResize: true, lineHeight: 1.25 },
+    text,
+    originalText: text,
+    fontSize: 20,
+    fontFamily: 5,
+    textAlign: 'left',
+    verticalAlign: 'top',
+    containerId: null,
+    autoResize: true,
+    lineHeight: 1.25,
   })
 const DRAWING = JSON.stringify(
   {
@@ -41,11 +69,13 @@ const FILES = {
 }
 
 let installAsked = 0
+let told = ''
 let calls = 0
 function scripted({ model, said }: Asked) {
   const at = said.findLastIndex(each => each.from === 'person')
   if (said[at]?.text.includes('装一个能画它的') !== true) return saying(model, '好。')
   calls += 1
+  told = said[at].text
   const extensions = (command: string, intent: string, params: object) =>
     calling(model, `call-${String(calls)}`, 'OmneExtensions', { command, intent, params })
   const answered = said.slice(at + 1).filter(each => each.from === 'tool').length
@@ -113,6 +143,7 @@ test('excalidraw-view：说一句就装上，图当场画出来，画的时候�
 
   await test.step('说一句，两秒内变成图；页面没有重新打开，写到一半的话还在', async () => {
     await page.evaluate("globalThis.stillHere = 'yes'")
+    await expect(page.locator('.omne-looking')).toHaveText(`在看 ${FLOW}`)
     await say.fill('装一个能画它的')
     await page.getByRole('button', { name: '发送' }).click()
     await say.fill('写到一半的话')
@@ -124,6 +155,10 @@ test('excalidraw-view：说一句就装上，图当场画出来，画的时候�
     await expect(drawn(page)).toContainText('客户申请退货')
     await expect(drawn(page)).toContainText('Hand drawn')
     await expect(shownFile(page).getByRole('button', { name: '保存' })).toHaveCount(0)
+    expect(told).toContain(`在看  工作区 shop，${FLOW}，完整路径 ${join(shop, FLOW)}。`)
+    const asked = page.locator('.omne-message[data-role=user]').filter({ hasText: '装一个' })
+    await expect(asked).toContainText(`在看 ${FLOW}`)
+    await expect(asked).not.toContainText('完整路径')
   })
 
   await test.step('换成文字，关掉重开记得；换回来又是图；别的 .md 不受影响', async () => {

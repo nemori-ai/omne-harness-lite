@@ -22,6 +22,7 @@ import {
   type Content,
 } from './content.ts'
 import type { SenderSeen } from './composer-assistant.ts'
+import type { SentMention } from './looking-at.ts'
 import { NOT_SENT, refused, statedReason, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
 import {
   askOlder,
@@ -80,6 +81,7 @@ export type PendingInput = Readonly<{
   messageId: string
   text: string
   attachments: readonly UserAttachment[]
+  mentions?: readonly SentMention[]
   status: InputStatus
   notice: Notice | null
 }>
@@ -130,6 +132,7 @@ export type Words = Readonly<{
   inputId: string
   messageId: string
   attachments?: readonly UserAttachment[]
+  mentions?: readonly SentMention[]
 }>
 
 /** Whom words are said to: a session made for them, or one there is. */
@@ -162,6 +165,7 @@ export type Event =
       kind: 'send'
       text: string
       attachments?: readonly UserAttachment[]
+      mentions?: readonly SentMention[]
       seen?: SenderSeen
       how?: SendHow
       acceptId: string
@@ -204,6 +208,7 @@ export type Effect =
       inputId: string
       text: string
       attachments: readonly UserAttachment[]
+      mentions?: readonly SentMention[]
       seen?: SenderSeen
       how?: SendHow
     }>
@@ -243,7 +248,7 @@ const isEmpty = (text: string, attachments: readonly UserAttachment[] = []): boo
   text.trim().length === 0 && attachments.length === 0
 
 function sending(session: string, input: PendingInput, seen?: SenderSeen, how?: SendHow): Effect {
-  const { acceptId, inputId, text, attachments } = input
+  const { acceptId, inputId, text, attachments, mentions } = input
   return {
     kind: 'send-input',
     session,
@@ -251,6 +256,7 @@ function sending(session: string, input: PendingInput, seen?: SenderSeen, how?: 
     inputId,
     text,
     attachments,
+    ...(mentions === undefined ? {} : { mentions }),
     ...(seen === undefined ? {} : { seen }),
     ...(how === undefined ? {} : { how }),
   }
@@ -477,8 +483,15 @@ function onCreateConfirmed(
 
 function onSend(state: State, event: Extract<Event, { kind: 'send' }>): Step {
   if (state.kind !== 'open' || isEmpty(event.text, event.attachments)) return same(state)
-  const { acceptId, inputId, messageId, text, attachments = [] } = event
-  const input = pending({ text, acceptId, inputId, messageId, attachments })
+  const { acceptId, inputId, messageId, text, attachments = [], mentions } = event
+  const input = pending({
+    text,
+    acceptId,
+    inputId,
+    messageId,
+    attachments,
+    ...(mentions !== undefined && { mentions }),
+  })
   return {
     state: { ...state, inputs: [...state.inputs, input] },
     effects: [sending(state.session, input, event.seen, event.how)],
@@ -573,6 +586,7 @@ function onResend(state: State, event: Extract<Event, { kind: 'resend' }>): Step
   const input = pending({
     text: failed.text,
     attachments: failed.attachments,
+    ...(failed.mentions !== undefined && { mentions: failed.mentions }),
     acceptId,
     inputId,
     messageId,

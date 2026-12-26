@@ -1272,6 +1272,20 @@
     vertical-align: middle;
   }
   .omne-taken-back,
+  .omne-looking {
+    display: inline-flex;
+    flex: 0 1 auto;
+    gap: var(--spacing);
+    align-items: center;
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-looking-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .omne-given-back {
     display: flex;
     align-items: center;

@@ -2,19 +2,24 @@ import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import {
   bringsOrigin,
   commandInput,
+  type HeldMention,
   handedGraphProblem,
   keepsTheWords,
   judgeIntakeBlocks,
+  type Mention,
+  mentionProblem,
   originalContent,
   parseInputSourceName,
   screenInput,
   type IntakeProcessor,
+  type PointedAt,
   type Resolution,
   type RoutedInput,
   type SenderView,
   type SessionAccess,
   type SessionCommand,
   type SessionFailure,
+  settleMentions,
 } from '@omne-harness/session-contract'
 import type { SessionDependencies } from './dependencies.ts'
 import { messageOf, OWNERS, unavailable } from './failures.ts'
@@ -23,15 +28,20 @@ import type { TenantId } from '@omne-harness/legal-identity'
 type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 type Message = Ordinary['message']
 type Screened = Outcome<SessionCommand, SessionFailure>
-type Sources<P> = Pick<SessionDependencies<P>, 'sources' | 'admission' | 'resolver'>
+type Words = Readonly<{ message: Message; mentions?: readonly HeldMention[] }>
+type Sources<P> = Pick<SessionDependencies<P>, 'sources' | 'admission' | 'resolver' | 'mentions'>
 
 const FIELD = { accept: 'value', interrupt: 'urgent', create: 'creation.initial' } as const
 
-function withMessage(command: SessionCommand, message: Message): SessionCommand {
+function taken({ mentions: _brought, ...input }: Ordinary, { message, mentions }: Words): Ordinary {
+  return { ...input, message, ...(mentions !== undefined && { mentions }) }
+}
+
+function withWords(command: SessionCommand, words: Words): SessionCommand {
   if (command.kind === 'accept' && command.input.value.kind === 'ordinary')
-    return { ...command, input: { ...command.input, value: { ...command.input.value, message } } }
+    return { ...command, input: { ...command.input, value: taken(command.input.value, words) } }
   if (command.kind === 'interrupt')
-    return { ...command, input: { ...command.input, urgent: { ...command.input.urgent, message } } }
+    return { ...command, input: { ...command.input, urgent: taken(command.input.urgent, words) } }
   return command
 }
 
@@ -110,6 +120,9 @@ async function processed<P>(
 
 const MEMBER_ONLY = Object.freeze(succeed(null))
 
+const mentionsOf = ({ input }: SessionCommand): readonly Mention[] =>
+  (input as Readonly<{ mentions?: readonly Mention[] }>).mentions ?? []
+
 async function answerOf(resolve: () => Promise<Resolution>): Promise<Resolution> {
   try {
     return await resolve()
@@ -127,14 +140,22 @@ function outcomeOf(
   answer: Resolution,
   original: Message,
   field: string,
-): Outcome<Message | null, SessionFailure> {
+): Outcome<Words, SessionFailure> {
   switch (answer.kind) {
     case 'input':
       return keepsTheWords(original, answer.effective)
-        ? succeed(answer.effective)
+        ? succeed({
+            message: answer.effective,
+            ...(answer.mentions?.length && { mentions: answer.mentions }),
+          })
         : fail(unavailable(OWNERS.resolver, 'the resolver changed the words it was given'))
     case 'refused':
-      return fail({ kind: 'invalid', field, reason: answer.reason })
+      return fail({
+        kind: 'invalid',
+        field,
+        reason: answer.reason,
+        ...(answer.mention !== undefined && { mention: answer.mention }),
+      })
     case 'operation': {
       const { name, args, asked } = answer
       return fail({ kind: 'unsupported', request: { name, args, asked } })
@@ -160,6 +181,38 @@ function resolverFor<P>(
   return resolver.ok === 'none' ? MEMBER_ONLY : succeed(resolver.ok)
 }
 
+function pointedAt<P>(
+  { mentions: checks }: Sources<P>,
+  access: SessionAccess<P>,
+  mentions: readonly Mention[],
+): PointedAt {
+  return {
+    byPerson: mentions.some(({ by }) => by === 'person'),
+    settle: () =>
+      settleMentions(mentions, async mention => {
+        const now = checks?.current() ?? null
+        return now === null
+          ? { kind: 'unavailable', diagnostic: 'nothing checks mentions here now' }
+          : now.check(access, mention)
+      }),
+  }
+}
+
+function unresolved(
+  message: Message,
+  mentions: readonly Mention[],
+  field: string,
+): Outcome<Words, SessionFailure> {
+  const mention = mentions.findIndex(({ by }) => by === 'person')
+  if (mention < 0) return succeed({ message })
+  return fail({
+    kind: 'invalid',
+    field,
+    reason: 'what the words point at cannot be read here',
+    mention: { mention, why: 'no-source' },
+  })
+}
+
 /** A member's words as the resolver read them; a refusal is not queued and an operation is not a message. */
 async function resolved<P>(
   dependencies: Sources<P>,
@@ -167,17 +220,19 @@ async function resolved<P>(
   command: SessionCommand,
   input: Ordinary,
   field: string,
-): Promise<Outcome<Message | null, SessionFailure>> {
+): Promise<Outcome<Words, SessionFailure>> {
+  const original = originalContent(input.message)
   const found = resolverFor(dependencies, input, access.tenant)
   if ('failure' in found) return found
-  const resolver = found.ok
-  if (resolver === null) return MEMBER_ONLY
-  const original = originalContent(input.message)
   const { seen } = command.input as Readonly<{ seen?: SenderView }>
+  const mentions = mentionsOf(command)
+  const resolver = found.ok
+  if (resolver === null) return unresolved(original, mentions, field)
   const answer = await answerOf(() =>
     resolver.resolve({
       original,
       seen: seen ?? null,
+      ...(mentions.length > 0 && { pointed: pointedAt(dependencies, access, mentions) }),
       source: input.source,
       request: { input: input.input, operation: command.input.operation },
       access,
@@ -215,9 +270,16 @@ export async function screenCommand<P>(
       reason: 'a block of inline bytes is not accepted: upload the media and send its reference',
     })
   // The first input of a new session goes through no processor: it carries words only.
+  const misplaced = mentionProblem(original, mentionsOf(command))
+  if (misplaced !== null)
+    return fail({
+      kind: 'invalid',
+      field: `mentions[${String(misplaced.mention)}]`,
+      reason: misplaced.reason,
+    })
   const words =
     command.kind === 'create'
-      ? MEMBER_ONLY
+      ? succeed({ message: original })
       : await resolved(dependencies, access, command, input, field)
   if ('failure' in words) return words
   const effective =
@@ -229,7 +291,7 @@ export async function screenCommand<P>(
           command.input.operation,
           input,
           field,
-          words.ok ?? original,
+          words.ok.message,
         )
   if ('failure' in effective) return effective
   const unmeasured = judgeIntakeBlocks(effective.ok)
@@ -240,5 +302,5 @@ export async function screenCommand<P>(
         `no processor before intake measured the content block ${unmeasured.block} refers to`,
       ),
     )
-  return succeed(withMessage(command, effective.ok))
+  return succeed(withWords(command, { ...words.ok, message: effective.ok }))
 }

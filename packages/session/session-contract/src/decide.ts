@@ -748,8 +748,10 @@ function asBrought(input: Record<string, unknown>): Record<string, unknown> {
   const out = { ...input }
   for (const key of ['value', 'urgent']) {
     const routed = out[key] as Partial<Extract<RoutedInput, { kind: 'ordinary' }>> | undefined
-    if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks))
-      out[key] = { ...routed, message: originalContent(routed.message) }
+    if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks)) {
+      const { mentions: _mentions, ...brought } = routed
+      out[key] = { ...brought, message: originalContent(routed.message) }
+    }
   }
   const { declaration } = out as { declaration?: DeclarationChange }
   if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)

@@ -123,6 +123,43 @@ describe('send-input through the request queue', () => {
     expect(recordKinds(world)).toEqual(['enqueued', 'left'])
   })
 
+  it('takes what the words point at to Session, and answers which of it was refused and lets the request leave', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const shared = { source: 'workspace', identity: 'a', version: 'v1', shown: 'a.md', at: null }
+    world.session.controls.failNext({
+      kind: 'invalid',
+      field: 'value.message',
+      reason: 'gone',
+      mention: { mention: 0, why: 'gone', movedTo: 'b.md' },
+    })
+    const answer = await ops(world)['send-input'](as(loginIdentity(ALICE)), {
+      tenant: ALICE.tenant,
+      session,
+      acceptId: 'accept-1',
+      inputId: 'input-1',
+      message: userMessage('hi'),
+      mentions: [
+        { ...shared, by: 'person', drafted: true, quote: { text: '一\n', drafted: false } },
+      ],
+    })
+    expect(answer).toEqual({
+      outcome: 'invalid',
+      body: {
+        field: 'value.message',
+        reason: 'gone',
+        refused: { code: 'mention-refused', mention: 0, why: 'gone', movedTo: 'b.md' },
+      },
+    })
+    expect(accepts(world)).toHaveLength(1)
+    expect(world.journal.records()[0]).toMatchObject({
+      mentions: [
+        { ...shared, by: 'person', isDrafted: true, quote: { text: '一\n', isDrafted: false } },
+      ],
+    })
+    expect(recordKinds(world)).toEqual(['enqueued', 'left'])
+  })
+
   it('admits again after Session answers commit-unknown', async () => {
     const world = createWorld()
     const session = await created(world)

@@ -8,7 +8,7 @@ type Waiting = Readonly<{ line: string; change: number; landed: (durable: boolea
 function lineOf(record: JournalRecord): string {
   const { kind, tenant, session, acceptId } = record
   if (kind === 'left') return `${JSON.stringify({ kind, tenant, session, acceptId })}\n`
-  const { inputId, message, login, seq, urgent, seen, afterRun } = record
+  const { inputId, message, login, seq, urgent, seen, mentions, afterRun } = record
   const line = {
     kind,
     tenant,
@@ -20,6 +20,7 @@ function lineOf(record: JournalRecord): string {
     seq,
     urgent,
     seen,
+    mentions,
     afterRun,
   }
   return `${JSON.stringify(line)}\n`
@@ -34,8 +35,19 @@ function replay(text: string): QueuedRequest[] {
     const key = JSON.stringify([record.tenant, record.session, record.acceptId])
     if (record.kind === 'left') queued.delete(key)
     else {
-      const { tenant, session, acceptId, inputId, message, login, seq, urgent, seen, afterRun } =
-        record
+      const {
+        tenant,
+        session,
+        acceptId,
+        inputId,
+        message,
+        login,
+        seq,
+        urgent,
+        seen,
+        mentions,
+        afterRun,
+      } = record
       const request = {
         tenant,
         session,
@@ -45,6 +57,7 @@ function replay(text: string): QueuedRequest[] {
         login,
         seq,
         ...(seen === undefined ? {} : { seen }),
+        ...(mentions === undefined ? {} : { mentions }),
         ...(afterRun === true ? { afterRun } : {}),
       }
       queued.set(key, urgent === true ? { ...request, urgent } : request)

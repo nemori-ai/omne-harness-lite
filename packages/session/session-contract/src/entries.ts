@@ -159,6 +159,7 @@ export type SessionEntry =
       message: Message
       source: DurableEvidence
       sender?: SessionId
+      mentions?: readonly import('./mentions.ts').HeldMention[]
       admission: DurableEvidence | null
       consumption: ConsumptionId | null
       participation: Participation | null
