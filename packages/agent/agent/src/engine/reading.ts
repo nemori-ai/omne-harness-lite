@@ -94,7 +94,6 @@ type Noticed = {
   handedOff: boolean
 }
 
-// What a step asks of the whole record, picked out of each entry once: the record only grows, and a long one is long.
 const noticedIn = overGrowing<LoopRecordEntry, Noticed>(
   () => ({ stops: [], replies: [], injected: [], aside: null, handedOff: false }),
   (so, entry) => {

@@ -56,7 +56,7 @@ import type { AgentMeasurer } from '../measure.ts'
 import { Answers } from './answers.ts'
 import { Writes, type Committed } from './writes.ts'
 import { ChangeWait } from './change-wait.ts'
-import { CallLife, openActions, outcomeOf, type Stance } from './call-life.ts'
+import { CallLife, openActions, outcomeOf, outsideOwed, type Stance } from './call-life.ts'
 import { PassRun } from './pass-run.ts'
 import { CompactSteps } from './compact-steps.ts'
 import { isSaid, MessageSteps } from './message-steps.ts'
@@ -393,11 +393,7 @@ export class LoopDrive<P, B extends ContentBlock> {
       if (asked !== null) return asked
     }
     const tail = loopOpenTail(view)
-    const owed = tail.calls.flatMap(call =>
-      call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
-        ? [{ ...call, target: call.target }]
-        : [],
-    )
+    const owed = outsideOwed(tail)
     const out = tail.acts.filter(act => act.sent && act.slot === null && !act.held)
     const open = openActions(view)
     const stance: Stance = closing === null ? 'advancing' : 'closing'

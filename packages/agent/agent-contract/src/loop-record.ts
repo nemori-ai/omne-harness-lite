@@ -172,7 +172,6 @@ function closedAfter(
   return { calls, acts }
 }
 
-/** The calls and actions from the first one not closed on: nothing before them is owed, and nothing closed opens again. */
 export function loopOpenTail(
   view: Pick<LoopRecordView, 'calls' | 'acts' | 'openLive'>,
 ): Pick<LoopRecordView, 'calls' | 'acts'> {

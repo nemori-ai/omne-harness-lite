@@ -66,6 +66,13 @@ export const outcomeOf = (
   standing: Extract<Standing, { kind: 'arrived' | 'placeholder' }>,
 ): ReceivedEntry | null => (standing.kind === 'arrived' ? standing.entry : standing.result)
 
+export const outsideOwed = ({ calls }: Pick<LoopRecordView, 'calls'>) =>
+  calls.flatMap(call =>
+    call.kind === 'issued' && call.target.kind !== 'finish' && !call.fed && !call.held
+      ? [{ ...call, target: call.target }]
+      : [],
+  )
+
 export const openActions = (view: LoopRecordView): ReadonlySet<ActionId> =>
   new Set(loopObligations(view).flatMap(owed => ('action' in owed ? [owed.action] : [])))
 

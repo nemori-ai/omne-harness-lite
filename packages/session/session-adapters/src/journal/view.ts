@@ -457,7 +457,6 @@ export function heldBatchOf(view: ExecutionView): string | null {
 
 const orders = new WeakMap<readonly LoopEntryView[], readonly LoopEntryView[]>()
 
-/** The loop record in the order of its entries, which is the order its list was written in. */
 export function orderedLoop({ loop }: Pick<ExecutionView, 'loop'>): readonly LoopEntryView[] {
   const known = orders.get(loop)
   if (known !== undefined) return known
@@ -537,7 +536,6 @@ const consumedIn = overGrowing<LoopEntryView, Consumed>(
   },
 )
 
-/** The last publication the loop record was judged at. */
 export const loopJudged = (view: ExecutionView): number => consumedIn(view.loop).judged
 
 export function loopUnprocessed(view: ExecutionView, consumption: string): boolean {

@@ -8,10 +8,7 @@ export function goesOn<E>(before: readonly E[], through: number, list: readonly 
   return true
 }
 
-/**
- * What a list that only grows comes to: a reading adds the entries that came since the last one of the same entries.
- * The answer is this function's own and grows with the list: read it at once, keep a copy.
- */
+/** What a list that only grows comes to, taken up where it was last read. The answer goes on growing: keep a copy. */
 export function overGrowing<E extends object, S, C = void>(
   start: () => S,
   add: (so: S, entry: E, at: number, context: C) => void,

@@ -421,7 +421,6 @@ function written(
 
 export type ViewItem = Readonly<{ family: string; item: string; open: boolean; body: unknown }>
 
-/** Every item of the view, or every one but those of the loop record: they are many, open for good, and only added to. */
 export function viewItems(view: ExecutionView, but?: typeof LOOP_FAMILY): ViewItem[] {
   const items: ViewItem[] = [{ family: EXEC_FAMILY, item: '', open: true, body: execBody(view) }]
   for (const family of ITEM_FAMILIES) {
