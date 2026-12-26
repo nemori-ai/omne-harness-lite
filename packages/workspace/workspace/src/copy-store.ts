@@ -20,6 +20,7 @@ export type CopyScripts = Readonly<{
   'ask-to-land': [landing.AskToLandCommand, landing.AskToLandResult]
   'call-away': [landing.CallAwayCommand, ReturnType<typeof landing.callAway>]
   'next-turn': [landing.NextTurnCommand, landing.NextTurnResult]
+  'let-go': [landing.LetGoCommand, landing.Acted]
   'wait-for-session': [landing.WaitForSessionCommand, landing.Acted | landing.NotInPlace]
   'note-taking': [landing.NoteTakingCommand, landing.Acted | landing.NotInPlace]
   'taken-in': [landing.TakenInCommand, landing.Acted | landing.NotInPlace]

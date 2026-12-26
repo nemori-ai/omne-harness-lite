@@ -367,6 +367,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
       checked: { kind: 'passed', command: 'pnpm test' },
       rounds: [{ before: point('4'), after: point('5') }],
       files: { count: 1, first: [file] },
+      putAside: [],
       timesSentBack: 0,
       askedAtMs: 10,
       recordedAtMs: 12,
@@ -534,6 +535,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     ask,
     next,
     copy,
+    close,
   }) {
     await lay(A)
     await ask(A, '1')
@@ -542,9 +544,13 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await act('note-work', noted('landing-1'))
     await act('send-back', { ...of('landing-1', 20), cause: 'clash', rework: CLASH, base: null })
     assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: true })
-    const expired = { landing: 'landing-1', workspace: 'wsp_1' }
-    assert.deepEqual((await next(120)).expired, expired)
-    assert.equal((await next(120)).expired, null)
+    const over = [{ landing: 'landing-1', workspace: 'wsp_1' }]
+    assert.deepEqual((await next(120)).over, over)
+    assert.deepEqual((await next(120)).over, over)
+    assert.deepEqual(taken(await store.landingsDue(120, 5)).sources, [SOURCE])
+    await act('let-go', { source: SOURCE, landings: [landing('landing-1')] })
+    assert.deepEqual((await next(120)).over, [])
+    assert.deepEqual(taken(await store.landingsDue(120, 5)).sources, [])
     const owed = taken(await store.tellingsOwed(5))
     assert.deepEqual(
       owed.map(({ what, landing: of_ }) => [what, of_]),
@@ -558,7 +564,14 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     await ask(A, '2', { landing: landing('landing-2') })
     assert.deepEqual((await copy(A)).state, { kind: 'landing', isRecorded: true })
     await next(130)
-    await act('end-landing', { ...of('landing-2', 130), stop: GONE, tell: [] })
+    await act('send-back', { ...of('landing-2', 130), cause: 'x', rework: CLASH, base: null })
+    assert.deepEqual((await copy(A)).state, { kind: 'rework', isPartly: true })
+    assert.deepEqual(await close(A), { kind: 'refused', reason: 'being-written' })
+    await next(300)
+    assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
+    await ask(A, '3', { landing: landing('landing-3') })
+    await next(310)
+    await act('end-landing', { ...of('landing-3', 310), stop: GONE, tell: [] })
     assert.deepEqual((await copy(A)).state, { kind: 'unfinished' })
   },
 

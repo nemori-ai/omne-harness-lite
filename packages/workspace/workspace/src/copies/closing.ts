@@ -63,14 +63,11 @@ export function createClosing(deps: CopyDeps, places: Places): CopyClosing {
         atMs: now(),
       }),
     )
-    if (answer.kind === 'closed' && ask !== undefined) {
-      await copies.checkpointsOf(record.workspace).release(lineOf.landing(ask.landing))
-      deps.landingAsked?.(source)
-    }
+    // Whoever does the landings lets go of what this one held, and has the place for others.
+    if (answer.kind === 'closed' && ask !== undefined) deps.landingAsked?.(source)
     return answer
   }
 
-  /** The copy as it is now; null when its directory is gone or not whole. */
   async function lastOf(record: CopyRecord) {
     if (record.state.kind === 'building') return null
     const { tenant } = record.origin

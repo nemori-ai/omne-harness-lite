@@ -1,6 +1,5 @@
 import {
   decide,
-  leaveQueue,
   onCopy,
   reason,
   standingOf,
@@ -14,7 +13,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { CopyRecord } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
-import { putStandingOf } from './landing-standing.ts'
+import { putStandingOf, withoutCopy } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
 
 export type BeginCopyCommand = Named &
@@ -143,12 +142,7 @@ export function closeCopy(txn: WorkspaceTxn, command: CloseCopyCommand): CloseCo
   txn.updateCopy(closed)
   if (txn.instance(copy) !== null) txn.setInstanceState(copy, 'dissociated')
   const standing = txn.standing(record.origin.source)
-  if (standing !== null)
-    putStandingOf(txn, {
-      ...standing,
-      queue: leaveQueue(standing.queue, copy),
-      asks: standing.asks.filter(ask => ask.copy !== copy),
-    })
+  if (standing !== null) putStandingOf(txn, withoutCopy(standing, record))
   return { kind: 'closed', copy: closed }
 }
 

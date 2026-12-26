@@ -10,6 +10,7 @@ import type {
   LandingQueue,
   LineOfWork,
   OperationId,
+  RelativePath,
   Rework,
   SetAside,
 } from '@omne-harness/workspace-contract'
@@ -59,11 +60,15 @@ export type UndoAsk = Readonly<{
   askedAtMs: number
 }>
 
+/** What a landing worked out is held in the store of the checkpoints until whoever does the landings has let go of it. */
+export type LandingOver = Readonly<{ landing: LandingId; workspace: string }>
+
 export type SourceStanding = Readonly<{
   source: InstanceId
   queue: LandingQueue
   asks: readonly LandingAsk[]
   undoings: readonly UndoAsk[]
+  over: readonly LandingOver[]
 }>
 
 export type CheckedBy =
@@ -107,6 +112,7 @@ export type LandingRecord = Readonly<{
   checked: CheckedBy
   rounds: readonly RoundCheckpoints[]
   files: FilesNamed
+  putAside: readonly Readonly<{ path: RelativePath; kept: string }>[]
   timesSentBack: number
   askedAtMs: number
   recordedAtMs: number
@@ -128,7 +134,6 @@ export interface CopyTxn {
   copy(copy: string): CopyRecord | null
   insertCopy(record: CopyRecord): void
   updateCopy(record: CopyRecord): void
-  /** Those not closed, of workspaces the tenant is related to. */
   openCopiesOf(tenant: string): number
   openCopiesIn(workspace: string): number
 

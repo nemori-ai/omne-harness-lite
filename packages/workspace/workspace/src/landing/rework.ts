@@ -2,6 +2,7 @@ import type {
   CheckpointId,
   Checkpoints,
   ClashMet,
+  CopyOrigin,
   FileClash,
   FilesNamed,
   LandedThere,
@@ -9,7 +10,7 @@ import type {
   Rework,
 } from '@omne-harness/workspace-contract'
 import { kept, readIn } from '../copies/trouble.ts'
-import type { AsideKept, Taking } from '../copy-txn.ts'
+import type { AsideKept, LandingRecord, Taking } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
 import type { WorkspaceStore } from '../store.ts'
 import { composed, statesIn, type Trees } from './rounds.ts'
@@ -38,10 +39,11 @@ async function landedAt(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
   source: string,
+  reader: string,
   people: CheckpointId,
   paths: readonly RelativePath[],
 ): Promise<ReadonlyMap<RelativePath, readonly LandedThere[]>> {
-  const found = new Map<RelativePath, LandedThere[]>(paths.map(path => [path, []]))
+  const by = new Map<RelativePath, Set<LandingRecord>>(paths.map(path => [path, new Set()]))
   let looked = new Set(paths)
   for (const record of readIn(await store.landings(source, null, LANDINGS_LOOKED_AT))) {
     if (looked.size === 0) break
@@ -53,17 +55,19 @@ async function landedAt(
     looked = new Set([...looked].filter(path => !changed.has(path)))
     for (const { before, after } of record.rounds)
       for (const { path } of kept(await checkpoints.compare(before, after)).changes)
-        if (looked.has(path) && found.get(path)?.at(-1)?.landing !== record.landing)
-          found.get(path)!.push({ landing: record.landing, name: record.name })
+        if (looked.has(path)) by.get(path)!.add(record)
     people = first.before
   }
-  return found
+  // Of another tenant it is told that somebody else was there, and no more.
+  const told = ({ tenant, landing, name }: LandingRecord): LandedThere =>
+    tenant === reader ? { kind: 'named', landing, name } : { kind: 'another-participant' }
+  return new Map([...by].map(([path, records]) => [path, [...records].map(told)]))
 }
 
 export async function clashing(
   store: Pick<WorkspaceStore, 'landings'>,
   checkpoints: Pick<Checkpoints, 'compare'>,
-  source: string,
+  { source, tenant }: Pick<CopyOrigin, 'source' | 'tenant'>,
   sides: Readonly<{ left: CheckpointId; people: CheckpointId }>,
   met: Readonly<{
     clashes: readonly FileClash[]
@@ -74,7 +78,7 @@ export async function clashing(
   const asideOf = new Map(met.aside.map(each => [each.path, each.kept]))
   const told = met.clashes.slice(0, CLASHES_TOLD)
   const paths = told.map(({ path }) => path)
-  const landed = await landedAt(store, checkpoints, source, sides.people, paths)
+  const landed = await landedAt(store, checkpoints, source, tenant, sides.people, paths)
   const clashes: readonly ClashMet[] = [
     ...told.map(({ path, kind, lines }) => ({
       path,

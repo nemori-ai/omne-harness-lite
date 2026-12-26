@@ -7,6 +7,7 @@ import { createChecking } from './checking.ts'
 import type { Commits } from './commits.ts'
 import {
   recordSide,
+  Stop,
   type InPlace,
   type Landing,
   type LandingDeps,
@@ -17,6 +18,8 @@ import { peopleIn } from './people-files.ts'
 import { asked, broughtIn, clashing, named, withWhatWasRemoved, type Asked } from './rework.ts'
 import { takeIn } from './taking-in.ts'
 import { between } from './trees.ts'
+import { stopComing } from './coming-again.ts'
+import type { Counted } from './remembered.ts'
 import { baseWithout } from './writing.ts'
 
 export type Looked =
@@ -80,7 +83,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
         ? merge.checkpoint
         : await withWhatWasRemoved(landing, merge.marked, both, clashes)
     const met = { clashes, aside, apart }
-    const rework = await clashing(deps.store, checkpoints, copy.origin.source, both, met)
+    const rework = await clashing(deps.store, checkpoints, copy.origin, both, met)
     return { sides: { from, people, into }, left, rework, apart }
   }
 
@@ -135,8 +138,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     await commits.takenIn(landing, taken)
   }
 
-  /** `timesChanged`: how often the copy was found changed while this landing was checked. */
-  async function look(landing: WithCopy, counted: { timesChanged: number }): Promise<Looked> {
+  async function look(landing: WithCopy, counted: Counted): Promise<Looked> {
     const { ask, checkpoints } = landing
     if (ask.taking !== null) return take(landing, ask.taking)
     expectBranch(landing)
@@ -156,6 +158,8 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const settings = await checking.settings(landing, into)
     const brought = await between(checkpoints, left, into)
     if (brought.length > 0) {
+      const stop = await stopComing(deps, landing, brought, counted)
+      if (stop !== null) throw new Stop(stop)
       const isForAgent = settings.kind === 'read' && settings.settings.check === null
       return bring(isForAgent ? broughtIn(brought) : null)
     }

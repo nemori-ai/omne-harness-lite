@@ -15,6 +15,8 @@ export type TypeAnswer<T> =
 
 export type Checkout = Readonly<{
   branch: string | null
+  /** The commit it is at where it is on no branch. */
+  detachedAt: string | null
   underWay: 'merge' | 'rebase' | 'cherry-pick' | 'revert' | null
 }>
 
@@ -34,7 +36,6 @@ export interface ManagementType {
   /** A look now: still there, still the same one, where its root is, what version it is at. */
   inspect(material: Material): Promise<TypeAnswer<Inspection>>
 
-  /** Only a type whose directories are working copies has it. */
   checkout?(directory: string): Promise<TypeAnswer<Checkout>>
 }
 

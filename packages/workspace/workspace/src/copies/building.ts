@@ -103,7 +103,7 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
 
   return async function buildOne(building: Building, { outer }: Covered): Promise<OneBuilt> {
     const { tenant, asked, told, terms } = building
-    const { place } = outer
+    const { place, isCopy } = outer
     const source = place.at.instance
     const workspace = workspaceText(place.at.workspace)!
     const operation = operationOf(asked.operation, place)
@@ -134,7 +134,7 @@ function createOneBuilding(deps: CopyDeps, places: Places, laying: LayingOut) {
       copy,
       workspace,
       origin: { source, start, base: start, line: asked.line, name: askedName(asked.name) },
-      branch: place.checkout?.branch ?? null,
+      branch: isCopy ? null : (place.checkout?.branch ?? place.checkout?.detachedAt ?? null),
       directory: join(deps.copiesDirectory, copy, basename(place.root.root) || 'copy'),
       most: terms.most,
       atMs: now(),
@@ -247,7 +247,7 @@ export function createBuilding(deps: CopyDeps, places: Places, closing: CopyClos
         if (found.kind !== 'place') return found
         const above = readIn(await store.copy(root.instance))
         if (above !== null && above.origin.tenant !== tenant) return { kind: 'not-permitted' }
-        placed.push({ asked: root, place: found.place })
+        placed.push({ asked: root, place: found.place, isCopy: above !== null })
       }
       return await buildAll({ tenant, asked, told, terms }, placed)
     } catch (error) {
