@@ -107,7 +107,10 @@ export function sessionIn(
     for (const { instance, files } of touches?.instances ?? [])
       for (const touch of files)
         if (touch.kind === 'read' || touch.kind === 'written')
-          record.set(keyOf(instance, touch.path), touch.version)
+          record.set(
+            keyOf(instance, touch.path),
+            touch.kind === 'written' && touch.isPartlySeen ? null : touch.version,
+          )
         else record.delete(keyOf(instance, touch.path))
   }
 

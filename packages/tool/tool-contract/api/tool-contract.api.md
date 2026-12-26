@@ -2852,6 +2852,7 @@ export type ToolFileTouch = Readonly<{
     version: FileContentDigest | null;
     stamp: FileStamp | null;
     lines: LineChanges | null;
+    isPartlySeen?: true;
 }> | Readonly<{
     kind: 'moved';
     from: string;

@@ -13,7 +13,6 @@ const HEAD_BYTES = 64 * 1024
 const NEWLINE = 10
 const ATTEMPTS = 3
 
-/** What was seen before, by the paths as the call gives them. */
 export function seenBy(
   { seen, files }: FilesAuthorEnvironment,
   directory: WorkingDirectory | undefined,
@@ -23,6 +22,7 @@ export function seenBy(
     look: request => (seen?.look ?? files.read.bind(files))({ ...request, path: at(request.path) }),
     since: path => seen?.since(at(path)) ?? Promise.resolve({ kind: 'not-known' }),
     shown: path => seen?.shown(at(path)),
+    notAllShown: path => seen?.notAllShown(at(path)),
     attempts: seen?.attempts ?? ATTEMPTS,
   }
 }
@@ -117,6 +117,10 @@ export async function readNow(
 
 export type Standing = SinceSeen
 
+/** Whether whoever the call works for has seen all that a change was made on top of. */
+export const isAllSeen = (now: Now, standing: Standing): boolean =>
+  standing.kind === 'same' || now.sizeBytes === 0
+
 /** A version the call names itself goes before what is recorded. */
 export async function standingOf(
   now: Now,
@@ -132,7 +136,7 @@ export async function standingOf(
 export const LINES_SHOWN = 40
 const LINE_SHOWN = 200
 const numbered = (line: string, number: number) =>
-  `${String(number)}\t${line.length > LINE_SHOWN ? `${line.slice(0, LINE_SHOWN).toWellFormed()}…` : line.replace(/\r$/u, '')}`
+  `${String(number)}\t${isLong(line) ? `${line.slice(0, LINE_SHOWN).toWellFormed()}…` : line.replace(/\r$/u, '')}`
 
 const counted = (count: number, what: string) => `${String(count)} ${what}${count === 1 ? '' : 's'}`
 
@@ -159,18 +163,25 @@ export function changedText(lines: readonly ChangedNow[]): string {
   ].join('; ')
 }
 
-/** What stands in a file now, in no more lines than there is room for, and whether that is all the caller has not seen. */
-export type Shown = Readonly<{ text: string; isAll: boolean; used: number }>
+/** What stands in a file now, in no more lines than there is room for. `isAll`: with it the caller has seen the whole text; `isMore`: a read would show it the rest. */
+export type Shown = Readonly<{ text: string; isAll: boolean; isMore: boolean; used: number }>
+const isLong = (line: string) => line.length > LINE_SHOWN
 
 function headShown(now: Now, room: number): Shown {
   const lines = now.head.slice(0, room)
   const rest = now.lineCount - lines.length
+  const isAll = rest <= 0 && !lines.some(isLong)
   return {
     text: [
       ...lines.map((line, index) => numbered(line, index + 1)),
-      rest > 0 ? `Not shown: the other ${counted(rest, 'line')}.` : 'That is all of it.',
+      rest > 0
+        ? `Not shown: the other ${counted(rest, 'line')}.`
+        : isAll
+          ? 'That is all of it.'
+          : 'Those are all its lines; the long ones are cut.',
     ].join('\n'),
-    isAll: rest <= 0,
+    isAll,
+    isMore: !isAll,
     used: lines.length,
   }
 }
@@ -183,6 +194,7 @@ function changesShown(
   const rows: string[] = []
   const unshown: ChangedNow[] = []
   let used = 0
+  let isCut = false
   for (const place of places) {
     const { afterLine, count } = place
     const fits = Math.min(count, most - used)
@@ -190,14 +202,16 @@ function changesShown(
     const part = lines.slice(afterLine, afterLine + fits)
     rows.push(...part.map((line, index) => numbered(line, afterLine + index + 1)))
     used += fits
+    isCut ||= part.some(isLong)
     if (fits < count) unshown.push({ afterLine: afterLine + fits, count: count - fits, removed: 0 })
   }
   rows.push(
     unshown.length === 0
-      ? 'Everything else is as it was.'
+      ? `${isCut ? 'Long lines are cut. ' : ''}Everything else is as it was.`
       : `Changed too, and not shown: ${changedText(unshown)}.`,
   )
-  return { text: rows.join('\n'), isAll: unshown.length === 0, used }
+  const isAll = unshown.length === 0 && !isCut
+  return { text: rows.join('\n'), isAll, isMore: !isAll, used }
 }
 
 export function shownNow(now: Now, standing: Standing, room = LINES_SHOWN): Shown {
@@ -205,10 +219,12 @@ export function shownNow(now: Now, standing: Standing, room = LINES_SHOWN): Show
   if (!now.isText || now.hasNul)
     return {
       text: `it has ${counted(now.sizeBytes, 'byte')} and is not text; ${version}.`,
-      isAll: true,
+      isAll: false,
+      isMore: false,
       used: 0,
     }
-  if (now.sizeBytes === 0) return { text: `it is empty; ${version}.`, isAll: true, used: 0 }
+  if (now.sizeBytes === 0)
+    return { text: `it is empty; ${version}.`, isAll: true, isMore: false, used: 0 }
   const has = `it has ${counted(now.lineCount, 'line')}; ${version}.`
   if (standing.kind === 'changed' && standing.lines !== null && now.bytes !== null) {
     const shown = changesShown(linesOf(decoded(now.bytes)), standing.lines, room)

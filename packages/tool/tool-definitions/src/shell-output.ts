@@ -8,6 +8,7 @@ import type {
 import type { Answer } from './program-side.ts'
 import type { OutputStage } from './shell-staging.ts'
 import { testsBrief, TestTotalsReader } from './test-totals.ts'
+import type { TestRunner } from './tests-run.ts'
 import { bounded, TextWindow, utf8Length } from './text.ts'
 
 type Stream = OutputChunk['stream']
@@ -83,7 +84,13 @@ export async function collectProcess(
   {
     stage = null,
     program = false,
-  }: Readonly<{ stage?: OutputStage | null; program?: boolean }> = {},
+    tests = new Set(),
+  }: Readonly<{
+    stage?: OutputStage | null
+    program?: boolean
+    /** The test programs the command runs: of no others it says what the tests came to. */
+    tests?: ReadonlySet<TestRunner>
+  }> = {},
 ): Promise<Answer> {
   const result = handle.result.catch(() => undefined)
   const streams = new Map<Stream, StreamState>()
@@ -94,7 +101,7 @@ export async function collectProcess(
   signal.addEventListener('abort', cancel, { once: true })
   if (signal.aborted) cancel()
   try {
-    const readFailure = await drainOutput(handle, streams, maximum, stage)
+    const readFailure = await drainOutput(handle, streams, { maximum, stage, tests })
     const outcome = await result
     const stopped = stop === undefined ? 'not-requested' : await stop
     const staged = stage === null ? '' : await stage.finish()
@@ -158,14 +165,14 @@ function valueOf(outcome: CommandOutcome | undefined, streams: ReadonlyMap<Strea
     duration_ms: outcome.durationMs,
   }
 }
+type Kept = Readonly<{ maximum: number; tests: ReadonlySet<TestRunner> }>
 async function drainOutput(
   handle: ProcessHandle,
   streams: Map<Stream, StreamState>,
-  maximum: number,
-  stage: OutputStage | null,
+  { stage, ...kept }: Kept & Readonly<{ stage: OutputStage | null }>,
 ): Promise<boolean> {
   try {
-    for await (const chunk of handle.output) stage?.observe(appendChunk(streams, chunk, maximum))
+    for await (const chunk of handle.output) stage?.observe(appendChunk(streams, chunk, kept))
     for (const state of streams.values()) {
       const rest = state.decoder.decode()
       state.text.append(rest)
@@ -181,7 +188,7 @@ async function drainOutput(
 function appendChunk(
   streams: Map<Stream, StreamState>,
   chunk: OutputChunk,
-  maximum: number,
+  { maximum, tests }: Kept,
 ): string {
   let state = streams.get(chunk.stream)
   if (state === undefined) {
@@ -191,7 +198,7 @@ function appendChunk(
       next: 0,
       gaps: new TextWindow(maximum),
       discarded: 0,
-      totals: new TestTotalsReader(),
+      totals: new TestTotalsReader(tests),
     }
     streams.set(chunk.stream, state)
   }

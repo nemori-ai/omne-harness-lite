@@ -73,6 +73,10 @@ describe('a file that another changed since, where the text to replace still sta
         changed_since_read: change === 'patch' ? [join(root, FILE)] : true,
       })
       expect(await held(FILE)).toBe(PERSONS.replace('two', '2'))
+      // It was told which lines had changed, and none of what is in them.
+      const refused = await make(own, 'write')
+      expect(refused).toMatchObject({ isDone: false })
+      expect(refused.text).toContain('\n1\tzero\n')
       expect(await make(own, 'write')).toMatchObject({ isDone: true })
     },
   )
@@ -141,6 +145,8 @@ describe('a file this session has no record of', () => {
       expect(answer).toMatchObject({ isDone: true })
       expect(answer.text).not.toContain('changed_since_read')
       expect(await held(FILE)).toBe(FIRST.replace('two', '2'))
+      const own = session()
+      await make(own, change)
     },
   )
 
@@ -167,7 +173,9 @@ describe('a file this session has no record of', () => {
     await save(FILE, FIRST)
     const own = session()
     const answer = await make(own, 'write')
-    expect(answer.text).toContain('there is no record here that this session has read "cart.ts"')
+    expect(answer.text).toContain(
+      'there is no record here that this session has read all of "cart.ts"',
+    )
     expect(answer.text).toContain(
       'Its first lines, each after its number:\n1\tone\n2\ttwo\n3\tthree\n4\tfour\nThat is all of it.',
     )
@@ -216,6 +224,46 @@ const numbers = (from: number, to: number, of = (n: number) => `line ${n}`) =>
   Array.from({ length: to - from + 1 }, (_, index) => `${of(from + index)}\n`).join('')
 
 describe('what is shown of a file', () => {
+  it('counts as read only when it is all the session had not seen, and it may be written whole knowingly', async () => {
+    await save(FILE, numbers(1, 41))
+    const own = session()
+    const first = await make(own, 'write')
+    expect(first.touches).toBeUndefined()
+    const again = await make(own, 'write')
+    expect(again).toMatchObject({ isDone: false })
+    const [, version = ''] = /expected_version="([^"]+)"/u.exec(again.text) ?? []
+    const knowingly = { path: FILE, mode: 'replace', text: 'new\n', expected_version: version }
+    expect(await own.call('write', knowingly)).toMatchObject({ isDone: true })
+  })
+
+  it.each([
+    ['a line too long to be shown whole', `${'x'.repeat(201)}\n`],
+    ['no text', Uint8Array.from([0xff, 0xfe, 0, 1])],
+  ])('does not count as read where there is %s', async (_, content) => {
+    await save(FILE, content)
+    const own = session()
+    expect(await make(own, 'write')).toMatchObject({ isDone: false })
+    expect(await make(own, 'write')).toMatchObject({ isDone: false })
+  })
+
+  it('counts for each file of a patch by itself: one there was no room for is not read', async () => {
+    const own = session()
+    for (const path of ['a', 'b']) {
+      await save(path, FIRST)
+      await own.call('read', { path })
+    }
+    await save('a', numbers(1, 40))
+    await save('b', numbers(1, 3))
+    const wanted = ['a', 'b'].map(path => ({ path, old_text: 'two', new_text: '2' }))
+    const { text, touches } = await own.call('patch', { edits: wanted })
+    expect(text).toContain('Changed too, and not shown: lines 1-3')
+    expect(touches?.instances[0]?.files.map(({ path }) => path)).toEqual(['a'])
+    const whole = (path: string) => own.call('write', { path, mode: 'replace', text: 'new\n' })
+    expect(await whole('a')).toMatchObject({ isDone: true })
+    expect(await whole('b')).toMatchObject({ isDone: false })
+    expect(await held('b')).toBe(numbers(1, 3))
+  })
+
   it('is no more than 40 lines: of one not read the first, and how many there are', async () => {
     await save(FILE, numbers(1, 100))
     const { text } = await make(session(), 'write')
@@ -290,6 +338,7 @@ it('appends to a file that changed since, and says what had changed', async () =
   const answer = await own.call('write', { path: FILE, mode: 'append', text: 'five\n' })
   expect(answer.text).toContain('by its lines just before this change: lines 1, 5.')
   expect(await held(FILE)).toBe(`${PERSONS}five\n`)
+  expect(await make(own, 'write')).toMatchObject({ isDone: false })
 })
 
 it('patches no file when one does not fit, and tells of the others that changed only when they are changed', async () => {

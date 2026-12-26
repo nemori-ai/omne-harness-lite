@@ -1,7 +1,7 @@
 import type { CallFailure } from '@omne-harness/tool-contract/provider'
 import type { SeenFiles } from './seen-files.ts'
 import { fileFailure, namedPath, type FileAsk } from './files-failures.ts'
-import { readNow, standingOf } from './files-now.ts'
+import { isAllSeen, readNow, standingOf } from './files-now.ts'
 import { metIn, notRead, putOf, receiptOf, writeFailure, writeOver } from './files-replace.ts'
 import type { Answer } from './program-side.ts'
 import { confirmation, identityText, leftoverNote, writeEffectOf } from './text.ts'
@@ -69,6 +69,7 @@ export async function appendText(request: AppendRequest): Promise<Answer> {
           ? await writeFailure(result, ask, now)
           : await fileFailure(result, ask),
     }
+  if (!isAllSeen(now, standing)) seen.notAllShown(ask.path)
   const put = putOf(result, { ask, standing, isGuarded, caught: [] })
   const receipt = `${receiptOf(put, header)} bytes=${bytes.byteLength}`
   return {

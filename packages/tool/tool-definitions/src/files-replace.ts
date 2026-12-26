@@ -146,25 +146,22 @@ export function keptChanging(
 }
 
 const LOSES = 'and writing all of it anew would lose'
-function refusalOfWhole(ask: FileAsk, now: Now, standing: Standing): CallFailure | null {
+type Refusal = Readonly<{ why: CallFailure; isAll: boolean }>
+function refusalOfWhole(ask: FileAsk, now: Now, standing: Standing): Refusal | null {
   if (standing.kind === 'same' || (standing.kind === 'not-known' && now.sizeBytes === 0))
     return null
   const name = namedPath(ask.path, ask.directory)
   const { version } = now.identity
   const why =
     standing.kind === 'not-known'
-      ? `there is no record here that this session has read ${name}, ${LOSES} what is in it`
+      ? `there is no record here that this session has read all of ${name}, ${LOSES} what is in it`
       : ask.expectedVersion === undefined
         ? `${changedSinceRead(ask)}, ${LOSES} that change`
         : `${name} is not at version ${JSON.stringify(ask.expectedVersion)} any more, ${LOSES} what changed`
   const shown = shownNow(now, standing)
   const go = `To replace all of it knowingly, send the call again with expected_version=${JSON.stringify(version)}`
-  return {
-    kind: 'stale',
-    why,
-    now: `${shown.text}\n${go}`,
-    read: shown.isAll ? null : 'Files read',
-  }
+  const read = shown.isMore ? 'Files read' : null
+  return { why: { kind: 'stale', why, now: `${shown.text}\n${go}`, read }, isAll: shown.isAll }
 }
 
 /** Replaces all of a file, unless that would put away what the caller has not seen. */
@@ -183,8 +180,8 @@ export async function replaceWhole(
     if (refused !== null) {
       const beyond = outside(ask)
       if (beyond !== undefined) return { failure: beyond }
-      seen.shown(ask.path)
-      return { failure: withCaught(refused, caught) }
+      if (refused.isAll) seen.shown(ask.path)
+      return { failure: withCaught(refused.why, caught) }
     }
     const attempt = await writeOver(ask, { now, bytes, look: seen.look })
     const met = metIn(attempt)

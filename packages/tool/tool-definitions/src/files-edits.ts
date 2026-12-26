@@ -12,7 +12,15 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import type { SeenFiles } from './seen-files.ts'
 import { fileFailure, namedPath, outside, type FileAsk } from './files-failures.ts'
-import { LINES_SHOWN, readNow, shownNow, standingOf, type Now, type Standing } from './files-now.ts'
+import {
+  isAllSeen,
+  LINES_SHOWN,
+  readNow,
+  shownNow,
+  standingOf,
+  type Now,
+  type Standing,
+} from './files-now.ts'
 import { pathSaid } from './files-paths.ts'
 import {
   changedSinceRead,
@@ -156,12 +164,12 @@ function unfitFailure(unfit: readonly Unfit[], seen: SeenFiles): CallFailure {
   if (stale.length === 0) return { kind: 'invalid', problems: [first, ...rest] }
   const others = unfit.filter(one => !stale.includes(one)).flatMap(({ problems }) => problems)
   let room = LINES_SHOWN
-  let isAll = true
+  let isMore = false
   const views = stale.map(({ looked: { ask, now, standing } }) => {
     const shown = shownNow(now, standing, room)
     room -= shown.used
-    isAll &&= shown.isAll
-    seen.shown(ask.path)
+    isMore ||= shown.isMore
+    if (shown.isAll) seen.shown(ask.path)
     return stale.length === 1 ? shown.text : `${namedPath(ask.path, ask.directory)}: ${shown.text}`
   })
   const why = [
@@ -170,7 +178,7 @@ function unfitFailure(unfit: readonly Unfit[], seen: SeenFiles): CallFailure {
     ),
     ...others.map(said),
   ].join('; ')
-  return { kind: 'stale', why, now: views.join('\n'), read: isAll ? null : 'Files read' }
+  return { kind: 'stale', why, now: views.join('\n'), read: isMore ? 'Files read' : null }
 }
 
 async function prepare(
@@ -331,6 +339,8 @@ async function editBatch(reach: Reach, edits: readonly Placed[], seen: SeenFiles
     }
     const { value } = result
     const items = prepared.filter(({ ask }) => value.published.includes(ask.path))
+    for (const { ask, now, standing } of items)
+      if (!isAllSeen(now, standing)) seen.notAllShown(ask.path)
     if (value.kind === 'committed')
       return batchAnswer([...rounds, { done: result, items: prepared, isGuarded }])
     const planned = [...new Set(edits.map(({ edit }) => edit.path))]
@@ -380,6 +390,7 @@ async function editOne(reach: Reach, edits: readonly Placed[], seen: SeenFiles):
     const { result, isGuarded } = attempt
     if (result.kind !== 'done')
       return { failure: withCaught(await writeFailure(result, ask, now), caught) }
+    if (!isAllSeen(now, standing)) seen.notAllShown(ask.path)
     const put = putOf(result, { ask, standing, isGuarded, caught })
     const receipt = receiptOf(put, pathSaid('path', ask.path, ask.directory))
     return {

@@ -7,11 +7,19 @@ import { runRaw, value } from './run-author.ts'
 type Exit = Extract<CommandOutcome, { kind: 'completed' }>['exit']
 const code = (exit: number): Exit => ({ kind: 'code', code: exit })
 
+/** Runs each of the test programs there is a brief of. */
+const SCRIPT = 'npx vitest run; npx jest; pytest; cargo test; node --test'
+
 /** What a command that printed this and ended so gives. */
 async function shown(
   printed: string,
   exit: Exit = code(0),
-  { discarded = 0, stderr = '' }: Readonly<{ discarded?: number; stderr?: string }> = {},
+  {
+    discarded = 0,
+    stderr = '',
+    script = SCRIPT,
+    shell = '/bin/bash',
+  }: Readonly<{ discarded?: number; stderr?: string; script?: string; shell?: string }> = {},
 ) {
   const fixture = shellFixture(printed)
   const { command } = fixture.environment
@@ -44,12 +52,10 @@ async function shown(
       },
     },
   }
-  const given = await runRaw(
-    value(createShellAuthor(fixture.config)),
-    'execute',
-    { script: 'run the tests' },
-    environment,
-  )
+  const config = JSON.parse(
+    JSON.stringify(fixture.config).replaceAll('/explicit-shell', shell),
+  ) as typeof fixture.config
+  const given = await runRaw(value(createShellAuthor(config)), 'execute', { script }, environment)
   return given as { text: string; brief?: string }
 }
 const briefOf = async (...given: Parameters<typeof shown>) => (await shown(...given)).brief
@@ -104,6 +110,62 @@ describe.each(Object.entries(RUNNERS))('the tests of %s', (_, [passing, failing]
     const { text, brief } = await shown(passing)
     expect(brief).toBe('12 条都过')
     expect(text).not.toContain('条都过')
+  })
+})
+
+describe('the tests a command ran', () => {
+  const passing = RUNNERS.vitest[0]
+  const told = (script: string, shell?: string) =>
+    briefOf(passing, code(0), { script, ...(shell === undefined ? {} : { shell }) })
+
+  it.each([
+    'vitest run',
+    'cd shop && CI=1 pnpm exec vitest run --mode fast tests/a.spec.ts 2>&1 | tail -n 20',
+    'pnpm -C shop vitest run | grep -E "Tests|FAIL"',
+    './node_modules/.bin/vitest run --reporter=dot > /dev/null; npx -y vitest run | tee out.log',
+    'timeout 60 yarn vitest run || true',
+  ])('are told of where it runs their program: %s', async script => {
+    expect(await told(script)).toBe('12 条都过')
+  })
+
+  it.each([
+    'cat vitest.log',
+    'tail -20 vitest.log',
+    'grep vitest vitest.log',
+    'vitest run > vitest.log; cat vitest.log',
+    'cat vitest.log && vitest run',
+    'git log && npx vitest run',
+    'pnpm test',
+    'pnpm run vitest',
+    'npx jest',
+    'eval "vitest run"',
+    '$RUNNER vitest',
+    'vitest run "$(cat vitest.log)"',
+    'vitest run | grep -r Tests logs',
+    'vitest run | head -5 vitest.log',
+    'constructor',
+    '',
+  ])('are not where that is not so, or cannot be told: %s', async script => {
+    expect(await told(script)).toBeUndefined()
+  })
+
+  it('are not told of by a shell this does not read', async () => {
+    expect(await told('vitest run', 'C:/Windows/powershell.exe')).toBeUndefined()
+  })
+
+  it.each([
+    [RUNNERS.jest[0], 'npm exec jest', undefined],
+    [RUNNERS.jest[0], 'npx jest', '12 条都过'],
+    [RUNNERS.pytest[0], 'uv run pytest -q', '12 条都过'],
+    [RUNNERS.pytest[0], 'python3 -m pytest', '12 条都过'],
+    [RUNNERS.pytest[0], 'python3 -m http.server', undefined],
+    [RUNNERS.cargo[0], 'cargo +nightly test --release', '12 条都过'],
+    [RUNNERS.cargo[0], 'cargo build', undefined],
+    [RUNNERS['node:test'][0], 'node --import tsx --test', undefined],
+    [RUNNERS['node:test'][0], 'node --import=tsx --test a.ts', '12 条都过'],
+    [RUNNERS['node:test'][0], 'node print.mjs --test', undefined],
+  ])('are those of the program it runs: %j by %s', async (printed, script, brief) => {
+    expect(await briefOf(printed, code(0), { script })).toBe(brief)
   })
 })
 

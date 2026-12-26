@@ -18,9 +18,10 @@ it(
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'brief-')))
     onTestFinished(() => rmSync(root, { recursive: true, force: true }))
     writeFileSync(join(root, 'totals.txt'), TOTALS)
+    writeFileSync(join(root, 'vitest'), '#!/bin/sh\ncat totals.txt\n', { mode: 0o755 })
     const requests: string[] = []
     const shell = (params: object) =>
-      command('Shell', 'execute', { script: 'cat totals.txt', ...params }, 'run the tests')
+      command('Shell', 'execute', { script: './vitest run', ...params }, 'run the tests')
     await onReleaseTree(
       {
         script: request => {
@@ -32,7 +33,7 @@ it(
       },
       async tree => {
         const session = await sessionIn(tree, await registered(tree, root))
-        const behind = shell({ script: 'sleep 1; cat totals.txt' })
+        const behind = shell({ script: 'sleep 1; ./vitest run' })
         await planner(tree)(
           session,
           [shell({})],

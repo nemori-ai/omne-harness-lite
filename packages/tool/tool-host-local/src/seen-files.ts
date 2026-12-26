@@ -51,6 +51,7 @@ export function createSeenFiles<P>(
     look,
     attempts: source?.attempts ?? 1,
     shown: (path: string) => touches.shown(path),
+    notAllShown: (path: string) => touches.notAllShown(path),
     async since(path: string) {
       const looked = touches.lookedAt(path)
       if (source === undefined || looked === undefined) return NOT_KNOWN

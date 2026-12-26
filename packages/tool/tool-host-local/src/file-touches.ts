@@ -60,7 +60,12 @@ const linesTold = (lines: LineChanges) =>
     0,
   )
 
-type Touch = Readonly<{ workspace: OwnedPath['workspace']; touch: ToolFileTouch }>
+type Touch = Readonly<{
+  workspace: OwnedPath['workspace']
+  touch: ToolFileTouch
+  /** The path of a write as the call gave it. */
+  given?: string
+}>
 type Placed = Readonly<{ workspace: OwnedPath['workspace']; path: string }>
 type Place = Placed | 'outside' | 'not-known'
 
@@ -131,6 +136,21 @@ function createPlacing(roots: ToolCallDirectory['roots']) {
 
 type Done = Readonly<{ atMs: number; stamp: FileStamp | null }>
 
+function markPartlySeen(done: Touch[], path: string): void {
+  const at = done.findLastIndex(({ given, touch }) => given === path && touch.kind === 'written')
+  const last = done[at]
+  if (last?.touch.kind === 'written')
+    done[at] = { ...last, touch: { ...last.touch, isPartlySeen: true } }
+}
+
+function receiptOf(done: readonly Touch[], isSure: boolean): ToolFileTouches | undefined {
+  const latest = backwards(done)
+  const isCut = latest.slice(FILE_TOUCH_LIMIT).some(({ touch }) => touch.kind !== 'read')
+  const instances = byInstance(latest.slice(0, FILE_TOUCH_LIMIT).reverse())
+  const isWhole = isSure && !isCut
+  return instances.length === 0 && isWhole ? undefined : { instances, isWhole }
+}
+
 export type FileTouches = ReturnType<typeof createFileTouches>
 
 export function createFileTouches(pinned: ToolCallDirectory | undefined, contents?: SeenContents) {
@@ -149,7 +169,8 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined, content
     return isIn(at) ? at : undefined
   }
 
-  const add = ({ workspace }: Placed, touch: ToolFileTouch) => void done.push({ workspace, touch })
+  const add = ({ workspace }: Placed, touch: ToolFileTouch, given?: string) =>
+    void done.push({ workspace, touch, ...(given === undefined ? {} : { given }) })
 
   function bounded(lines: LineChanges | null): LineChanges | null {
     if (lines === null) return null
@@ -186,6 +207,8 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined, content
       if (opened && found) read(path, opened, found)
     },
 
+    notAllShown: (path: string) => markPartlySeen(done, path),
+
     written(
       path: string,
       opened: Opened,
@@ -207,7 +230,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined, content
           : typeof before === 'object' && before !== null
             ? before.bytes
             : null
-      add(at, {
+      const touch = {
         kind: 'written',
         atMs,
         path: at.path,
@@ -215,7 +238,8 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined, content
         version,
         stamp,
         lines: bytes === null ? null : bounded(linesBetween(old, bytes)),
-      })
+      } as const
+      add(at, touch, path)
     },
 
     moved(
@@ -273,13 +297,7 @@ export function createFileTouches(pinned: ToolCallDirectory | undefined, content
       }
     },
 
-    receipt(): ToolFileTouches | undefined {
-      const latest = backwards(done)
-      const isCut = latest.slice(FILE_TOUCH_LIMIT).some(({ touch }) => touch.kind !== 'read')
-      const instances = byInstance(latest.slice(0, FILE_TOUCH_LIMIT).reverse())
-      const isWhole = !isUnsure && !isCut && underWay === 0
-      return instances.length === 0 && isWhole ? undefined : { instances, isWhole }
-    },
+    receipt: () => receiptOf(done, !isUnsure && underWay === 0),
   }
 }
 

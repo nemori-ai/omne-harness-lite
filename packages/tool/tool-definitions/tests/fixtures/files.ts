@@ -297,6 +297,7 @@ export function asRead(environment: FilesAuthorEnvironment): FilesAuthorEnvironm
       look: request => environment.files.read(request),
       since: async () => ({ kind: 'same' }),
       shown: () => undefined,
+      notAllShown: () => undefined,
       attempts: 1,
     },
   }
