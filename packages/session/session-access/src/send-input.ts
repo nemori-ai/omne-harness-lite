@@ -10,6 +10,7 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import { judgeMessage, type Message } from '@omne-harness/message'
 import type {
   InputId,
+  Mention,
   OperationRequest,
   SessionFailure,
   SessionId,
@@ -76,6 +77,14 @@ function userMessageOf(text: string): Message | undefined {
   return 'ok' in judged && judged.ok.role === 'user' ? judged.ok : undefined
 }
 
+type BroughtMention = NonNullable<Body<'send-input'>['mentions']>[number]
+
+const mentionOf = ({ drafted, quote, ...mention }: BroughtMention): Mention => ({
+  ...mention,
+  isDrafted: drafted,
+  ...(quote !== undefined && { quote: { text: quote.text, isDrafted: quote.drafted } }),
+})
+
 async function enqueueInput(
   ports: SendInputPorts,
   login: LoginIdentity,
@@ -97,6 +106,7 @@ async function enqueueInput(
     login: caller.login,
     ...(urgent ? { urgent: true as const } : {}),
     ...(body.seen === undefined ? {} : { seen: body.seen }),
+    ...(body.mentions === undefined ? {} : { mentions: body.mentions.map(mentionOf) }),
     ...('afterRun' in body && body.afterRun === 'yes' ? { afterRun: true as const } : {}),
   })
 }
@@ -155,7 +165,10 @@ function commitInput(
     source: MEMBER_INPUT_SOURCE.name,
     ...(request.afterRun === true ? { afterRun: true as const } : {}),
   }
-  const seen = request.seen === undefined ? {} : { seen: request.seen }
+  const beside = {
+    ...(request.seen !== undefined && { seen: request.seen }),
+    ...(request.mentions !== undefined && { mentions: request.mentions }),
+  }
   if (request.urgent === true)
     return faces.management
       .interrupt({
@@ -164,11 +177,11 @@ function commitInput(
         run: null,
         urgent: value,
         decision: value.origin,
-        ...seen,
+        ...beside,
       })
       .then(answer => ('ok' in answer ? { ok: answerOf(answer.ok) } : answer))
   return faces.work
-    .accept({ ...access, operation, value, ...seen })
+    .accept({ ...access, operation, value, ...beside })
     .then(answer => ('ok' in answer ? { ok: { recovered: answer.ok.recovered } } : answer))
 }
 

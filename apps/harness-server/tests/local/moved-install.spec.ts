@@ -1,18 +1,10 @@
 // @module-tag slow
-// A build that is put in another directory: the storage process reads its materials from the file of the build, the worker computes
-// them where they now are, and the two agree; a session is made and answered.
+// A build deployed to another directory as a release is, where a package lies beside its dependencies and not above them: the storage
+// process reads its materials from the file of the build, the worker computes them where they now are, and the two agree; a session is
+// made and answered.
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import {
-  constants,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, expect, it } from 'vitest'
@@ -21,19 +13,25 @@ import { prepareKeychain } from '../support/temp-keychain.ts'
 
 const checkout = dirname(dirname(dirname(dirname(serverBin))))
 const root = realpathSync(mkdtempSync(join('/tmp', 'moved-install-')))
-const moved = join(root, 'elsewhere')
-const app = join(moved, 'apps', 'harness-server')
+const app = join(root, 'elsewhere')
 const started: ChildProcess[] = []
 
 beforeAll(() => {
   prepareKeychain(root)
-  const copied = { recursive: true, verbatimSymlinks: true, mode: constants.COPYFILE_FICLONE }
-  for (const each of ['packages', join('apps', 'harness-server')])
-    cpSync(join(checkout, each), join(moved, each), {
-      ...copied,
-      filter: from => !/\/(?:tests|src)$/u.test(from),
-    })
-  symlinkSync(join(checkout, 'node_modules'), join(moved, 'node_modules'))
+  execFileSync(
+    'pnpm',
+    [
+      '--filter',
+      '@omne-harness/harness-server',
+      '--config.inject-workspace-packages=true',
+      '--config.minimum-release-age=0',
+      'deploy',
+      '--prod',
+      '--offline',
+      app,
+    ],
+    { cwd: checkout, stdio: 'pipe' },
+  )
 }, 300_000)
 afterAll(() => {
   for (const child of started) killTree(child)
@@ -44,7 +42,7 @@ it('the materials of the build are those the moved code computes', () => {
   const file = pathToFileURL(join(app, 'dist', 'rows', 'storage', 'material-file.js')).href
   const script = `const m = await import(${JSON.stringify(file)}); await m.checkMaterialFile()
     const all = await m.builtStorageCatalog()
-    console.log(new Set([...all.participants, ...all.migrations, ...all.readHandlers].map(each => each.moduleUrl.startsWith(${JSON.stringify(pathToFileURL(moved).href)}))))`
+    console.log(new Set([...all.participants, ...all.migrations, ...all.readHandlers].map(each => each.moduleUrl.startsWith(${JSON.stringify(pathToFileURL(app).href)}))))`
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
     encoding: 'utf8',
   })

@@ -75,10 +75,10 @@ export function createFiles<P>(deps: FilesDependencies<P>): WorkspaceFiles<P> {
 
     look: (access, at) => reach(access, at, place => contents.look(place)),
 
-    async read(access, at, asked = {}) {
+    async read(access, at, asked = {}, signal) {
       return reach(access, at, async place => {
         const range = rangeOf(asked)
-        return range === null ? refused('bad-request') : contents.read(place, range)
+        return range === null ? refused('bad-request') : contents.read(place, range, signal)
       })
     },
 

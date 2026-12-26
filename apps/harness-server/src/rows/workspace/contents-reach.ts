@@ -14,6 +14,7 @@ import type {
 import { stampOf, versionDigest, type KnownVersions } from './content-version.ts'
 import { meet, refused, unavailable, unreadOf, type Met, type Unread } from './contents-place.ts'
 
+const STOPPED = unavailable('stopped')
 const SEGMENT_BYTES = 1024 * 1024
 /** The version is a digest of the whole: above this it would take many seconds. */
 const READ_MOST_BYTES = 2 * 1024 * 1024 * 1024
@@ -118,10 +119,16 @@ export async function refusalWhenStillShared(ways: HostWays, at: ContentsAt, { p
   return read.kind === 'rejected' && read.reason === 'notAuthorized' ? refused('shared') : CHANGING
 }
 
-async function readWhole({ files, request }: Reached, range: FileRange, size: number) {
+async function readWhole(
+  { files, request }: Reached,
+  range: FileRange,
+  size: number,
+  signal: AbortSignal | undefined,
+) {
   const digest = versionDigest()
   const kept: Uint8Array[] = []
   for (let offset = 0; ;) {
+    if (signal?.aborted === true) return STOPPED
     const read = await files.read({ ...request, offsetBytes: offset, limitBytes: SEGMENT_BYTES })
     if (read.kind !== 'done') return failureOf(read)
     const { bytes, nextOffsetBytes, eof } = read.value
@@ -148,13 +155,14 @@ export async function readFile(
   at: ContentsAt,
   met: Met,
   range: FileRange,
+  signal?: AbortSignal,
 ): Promise<Attempt<FilePart>> {
   const { known } = ways
   const reached = await reach(ways, at, met.path)
   const version = known.of(met.stat)
   const read =
     version === undefined
-      ? await readWhole(reached, range, Number(met.stat.size))
+      ? await readWhole(reached, range, Number(met.stat.size), signal)
       : await readPart(reached, range).then(part =>
           part instanceof Uint8Array ? { kind: 'whole' as const, version, part } : part,
         )

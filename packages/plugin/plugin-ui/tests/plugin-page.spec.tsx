@@ -1303,3 +1303,182 @@ describe('two plugins on one key, and one that did not load (UR-0607, UR-0608, U
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /alpha/u }))
   })
 })
+
+it('once installed, whoever pressed for it with the keyboard is on the row of what they hold now', async () => {
+  const listeners = new Set<() => void>()
+  const offered = {
+    name: 'tool-kit',
+    summary: '',
+    version: 'v',
+    standing: 'absent' as const,
+    places: [],
+    needs: [],
+    hosts: [],
+  }
+  let isHeld = false
+  const none: PluginSnapshot = {
+    kind: 'read',
+    assets: { kind: 'read', entries: [], partial: false },
+  }
+  const held: PluginSnapshot = {
+    kind: 'read',
+    assets: { kind: 'read', entries: [entryWith(null, true)], partial: false },
+  }
+  let snapshot = none
+  const view = {
+    ...viewOf(null, true).governance.open(),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    getSnapshot: () => snapshot,
+    read: () =>
+      void setTimeout(() => {
+        if (isHeld) snapshot = held
+        act(() => {
+          for (const listener of listeners) listener()
+        })
+      }, 20),
+  }
+  const stock = {
+    read: async () => ({ kind: 'read' as const, plugins: isHeld ? [] : [offered] }),
+    install: async () => {
+      isHeld = true
+      return { kind: 'done' as const, told: null }
+    },
+  }
+  render(
+    <PluginPage
+      governance={{ open: () => view, openIndependent: declaredOf({}).openIndependent }}
+      tenant="t"
+      pointAt={undefined}
+      go={() => undefined}
+      stock={stock}
+    />,
+  )
+  const press = await screen.findByRole('button', { name: '装上「tool-kit」' })
+  press.focus()
+  fireEvent.click(press)
+  const confirm = await screen.findByRole('button', { name: '装上' })
+  confirm.focus()
+  fireEvent.click(confirm)
+  const row = await waitFor(() => {
+    const found = document.querySelector<HTMLElement>('[data-plugin-row="tool-kit"]')
+    if (found === null) throw new Error('it is not held yet')
+    return found
+  })
+  await waitFor(() => expect(document.activeElement).toBe(row))
+  await new Promise(resolve => setTimeout(resolve, 60))
+  expect(document.activeElement).toBe(row)
+})
+
+it('what became of an install stays while what is held cannot be read again, and while it is read', async () => {
+  const listeners = new Set<() => void>()
+  const offered = {
+    name: 'tool-kit',
+    summary: '',
+    version: 'v',
+    standing: 'absent' as const,
+    places: [],
+    needs: [],
+    hosts: [],
+  }
+  let isHeld = false
+  const none: PluginSnapshot = {
+    kind: 'read',
+    assets: { kind: 'read', entries: [], partial: false },
+  }
+  const held: PluginSnapshot = {
+    kind: 'read',
+    assets: { kind: 'read', entries: [entryWith(null, true)], partial: false },
+  }
+  let snapshot: PluginSnapshot = none
+  const view = {
+    ...viewOf(null, true).governance.open(),
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => void listeners.delete(listener)
+    },
+    getSnapshot: () => snapshot,
+    read: () =>
+      void setTimeout(() => {
+        if (isHeld) snapshot = none
+        act(() => {
+          for (const listener of listeners) listener()
+        })
+      }, 20),
+  }
+  const stock = {
+    read: async () => ({ kind: 'read' as const, plugins: isHeld ? [] : [offered] }),
+    install: async () => {
+      isHeld = true
+      return { kind: 'done' as const, told: '装上了这一版。它仍停用着，启用之后才生效。' }
+    },
+  }
+  render(
+    <PluginPage
+      governance={{ open: () => view, openIndependent: declaredOf({}).openIndependent }}
+      tenant="t"
+      pointAt={undefined}
+      go={() => undefined}
+      stock={stock}
+    />,
+  )
+  const press = await screen.findByRole('button', { name: '装上「tool-kit」' })
+  press.focus()
+  fireEvent.click(press)
+  const confirm = await screen.findByRole('button', { name: '装上' })
+  confirm.focus()
+  fireEvent.click(confirm)
+  const said = '装上了这一版。它仍停用着，启用之后才生效。'
+  await screen.findByText(said)
+  const line = document.querySelector('.plugin-stock-sent')
+  await waitFor(() => expect(document.activeElement).toBe(line))
+  for (const next of [
+    { kind: 'unreadable', notice: { kind: 'unavailable', text: '现在读不到' } },
+    { kind: 'reading' },
+    held,
+  ] as const) {
+    snapshot = next
+    act(() => {
+      for (const listener of listeners) listener()
+    })
+    expect(screen.getByText(said), next.kind).not.toBeNull()
+    expect(document.activeElement, next.kind).toBe(line)
+  }
+})
+
+it('offers what the application came with beside what is held, and not while one is being read', async () => {
+  const fake = viewOf(null, true)
+  const stock = {
+    read: async () => ({
+      kind: 'read' as const,
+      plugins: [
+        {
+          name: 'excalidraw-view',
+          summary: '看 Excalidraw 的图',
+          version: 'v',
+          standing: 'absent' as const,
+          places: [],
+          needs: [],
+          hosts: [],
+        },
+      ],
+    }),
+    install: vi.fn(),
+  }
+  render(
+    <PluginPage
+      governance={fake.governance}
+      tenant="t"
+      pointAt={undefined}
+      go={() => undefined}
+      stock={stock}
+    />,
+  )
+  await screen.findByRole('button', { name: '装上「excalidraw-view」' })
+  const row = document.querySelector<HTMLElement>('[data-plugin-row]')
+  if (row === null) throw new Error('nothing is held')
+  fireEvent.click(row)
+  await waitFor(() => expect(screen.queryByRole('heading', { name: '可以装上的' })).toBeNull())
+})

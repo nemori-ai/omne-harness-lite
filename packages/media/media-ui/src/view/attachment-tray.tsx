@@ -15,7 +15,6 @@ import {
 import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { documentType } from '../model/document-types.ts'
 import {
-  ACCEPTED_TYPES,
   AttachmentTray,
   type Attachment,
   type Drafts,
@@ -109,7 +108,7 @@ export const pickedOf = (file: File): PickedFile => ({
       ? (documentType(file.name) ?? file.type)
       : file.type,
   size: file.size,
-  read: async () => new Uint8Array(await file.arrayBuffer()),
+  read: async to => new Uint8Array(await file.slice(0, to).arrayBuffer()),
   blob: file,
 })
 
@@ -349,7 +348,6 @@ export function AttachmentTrayView(props: AttachmentTrayProps) {
         hidden
         multiple
         aria-label="选择附件"
-        accept={ACCEPTED_TYPES.join(',')}
         onChange={event => {
           attach(tray, event.target.files)
           event.target.value = ''

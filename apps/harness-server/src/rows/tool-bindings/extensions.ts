@@ -24,6 +24,7 @@ import {
   type ExtensionsFaces,
   type HeldSettings,
   type KeptData,
+  type PluginStock,
 } from '@omne-harness/assets-tools'
 import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionAccess } from '@omne-harness/session-contract'
@@ -38,6 +39,7 @@ import {
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
+import { stockForTenants, type StockForTenants } from '../plugin-host/stock-service.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { publishStandingOf } from '../tenant-assets/held-standing.ts'
 import { pinnedDirectory } from '../../entry/tool-requests.ts'
@@ -60,6 +62,7 @@ export type ExtensionsPorts = Readonly<{
   settings(): HeldSettings | undefined
   pluginData(): KeptData | undefined
   exemplar?(name: string): PackageReader | undefined
+  stock?(): PluginStock | undefined
   revision(): string | null
 }>
 
@@ -133,6 +136,7 @@ export function createExtensionsSource(
     },
     settings: () => ports.settings(),
     pluginData: () => ports.pluginData(),
+    ...(ports.stock !== undefined && { stock: () => ports.stock?.() }),
     ...(ports.exemplar !== undefined && { exemplar: (name: string) => ports.exemplar?.(name) }),
     revision: () => ports.revision(),
   }
@@ -191,6 +195,39 @@ async function admittedIn(
     : { path: directory.path, files: pinnedFiles(admitted.ok.directory) }
 }
 
+type Found = Awaited<ReturnType<StockForTenants['find']>>
+type Installed = Awaited<ReturnType<StockForTenants['install']>>
+
+const shownToAgent = (found: Found): Awaited<ReturnType<PluginStock['find']>> =>
+  found.kind === 'read'
+    ? {
+        kind: 'read',
+        plugins: found.plugins.map(plugin => ({
+          ...plugin,
+          places: plugin.places.map(place => ({ ...place, title: place.title ?? null })),
+        })),
+      }
+    : found
+
+function answeredToAgent(
+  answer: Installed,
+  { operationId }: Parameters<PluginStock['install']>[0],
+): Awaited<ReturnType<PluginStock['install']>> {
+  switch (answer.kind) {
+    case 'unknown':
+      return { kind: 'unknown', operationId }
+    case 'installed':
+    case 'unchanged':
+    case 'differs':
+    case 'invalid':
+      return answer
+    case 'other-version':
+      return { kind: 'conflict' }
+    default:
+      return { kind: answer.kind }
+  }
+}
+
 function extensionsPortsOf(
   ctx: Context,
   {
@@ -238,6 +275,14 @@ function extensionsPortsOf(
       })
     },
     workingDirectory,
+    stock() {
+      const stock = stockForTenants(ctx)
+      const asker = { principal, tenant: tenantText }
+      return {
+        find: async key => shownToAgent(await stock.find(asker, { key })),
+        install: async asked => answeredToAgent(await stock.install(asker, asked), asked),
+      }
+    },
     exemplar(name) {
       const registry = (ctx.get(dynamisKey, false) as DynamisService | undefined)?.registry()
       if (registry === undefined) return undefined

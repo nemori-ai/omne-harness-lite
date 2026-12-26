@@ -8,17 +8,19 @@ import {
 } from 'react'
 import { giveBack, heldFocus, type HeldFocus } from './kept-focus.ts'
 
+type Thrown = Readonly<{ error: unknown }>
+
 type FallbackProps = Readonly<{
-  fallback: () => ReactNode
+  fallback: (thrown?: Thrown) => ReactNode
   fell: (error: unknown) => void
   children: ReactNode
 }>
 
-class Fallback extends Component<FallbackProps, { failed: boolean }> {
-  override state = { failed: false }
+class Fallback extends Component<FallbackProps, Readonly<{ thrown?: Thrown }>> {
+  override state: Readonly<{ thrown?: Thrown }> = {}
 
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true }
+  static getDerivedStateFromError(error: unknown): Readonly<{ thrown: Thrown }> {
+    return { thrown: { error } }
   }
 
   override componentDidCatch(error: unknown): void {
@@ -26,7 +28,8 @@ class Fallback extends Component<FallbackProps, { failed: boolean }> {
   }
 
   override render(): ReactNode {
-    return this.state.failed ? this.props.fallback() : this.props.children
+    const { thrown } = this.state
+    return thrown === undefined ? this.props.children : this.props.fallback(thrown)
   }
 }
 
@@ -49,7 +52,7 @@ export type DrawnProps<D extends object> = Readonly<{
   watch: (listener: () => void) => () => void
   pick: () => D | undefined
   put: (drawing: D) => ReactNode
-  fallback: () => ReactNode
+  fallback: (thrown?: Thrown) => ReactNode
   /** Told when the drawing threw while it drew, with the drawing that threw. */
   fell?: (drawing: D, error: unknown) => void
 }>

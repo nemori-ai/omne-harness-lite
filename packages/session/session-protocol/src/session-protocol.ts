@@ -1,3 +1,4 @@
+import { inputRefusal, mentions } from './mention-rules.ts'
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { searchHistory, searchInvalid, searchPage } from './search-rules.ts'
@@ -38,13 +39,6 @@ const commandOperation = object({
   outcome: { rule: text },
   detail: { rule: nullable(text) },
 })
-const refusal = ruleCodec(
-  object({
-    field: { rule: text, optional: true, since: 3 },
-    reason: { rule: text, optional: true, since: 3 },
-  }),
-)
-
 export const REASONING_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 const effort = { kind: 'literal', values: REASONING_EFFORTS, later: { max: 22 } } as const
 
@@ -449,6 +443,7 @@ export const sessionProtocol = defineProtocol({
           inputId: { rule: text },
           message: { rule: { kind: 'user-message' } },
           seen: { rule: seen, optional: true, since: 3 },
+          mentions,
           afterRun: { rule: literal('yes'), optional: true, since: 3 },
         }),
       ),
@@ -460,7 +455,7 @@ export const sessionProtocol = defineProtocol({
           }),
         ),
         limited,
-        invalid: refusal,
+        invalid: inputRefusal,
         archived: empty,
         frozen: empty,
         conflict: empty,
@@ -479,6 +474,7 @@ export const sessionProtocol = defineProtocol({
           inputId: { rule: text },
           message: { rule: { kind: 'user-message' } },
           seen: { rule: seen, optional: true, since: 3 },
+          mentions,
         }),
       ),
       outcomes: {
@@ -490,7 +486,7 @@ export const sessionProtocol = defineProtocol({
           }),
         ),
         limited,
-        invalid: refusal,
+        invalid: inputRefusal,
         archived: empty,
         frozen: empty,
         conflict: empty,

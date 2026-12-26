@@ -22,6 +22,7 @@ export type RetrieveProps = Readonly<{
   name: string | undefined
   saveFile?: SaveFile | undefined
   previewMaxBytes?: number | undefined
+  label?: string
 }>
 
 const percentOf = (written: number, bytes: string) =>
@@ -48,6 +49,7 @@ export function Retrieve({
   name,
   saveFile,
   previewMaxBytes,
+  label = '取回',
 }: RetrieveProps) {
   const [state, setState] = useState<Retrieving>({ kind: 'idle' })
   const live = useRef(true)
@@ -89,7 +91,7 @@ export function Retrieve({
       <IconButton
         type="button"
         size="icon-compact"
-        label="取回"
+        label={label}
         aria-busy={busy || undefined}
         disabled={busy}
         onClick={() => void retrieve()}

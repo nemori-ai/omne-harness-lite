@@ -1,6 +1,7 @@
 import type {
   AgentDrivePort,
   InputSources,
+  MentionChecks,
   IntakeProcessor,
   UtteranceResolver,
   ScopeReleasePort,
@@ -43,6 +44,8 @@ export type SessionDependencies<P> = Readonly<{
   sources: Current<InputSources>
   /** The resolver of a member's words; absent here or declared 'none': no resolving. */
   resolver?: CurrentFor<UtteranceResolver<P> | 'none'>
+  /** Asked of each thing the words point at; absent: none can be checked. */
+  mentions?: Current<MentionChecks<P>>
 }>
 
 export class SessionDependencyError extends Error {

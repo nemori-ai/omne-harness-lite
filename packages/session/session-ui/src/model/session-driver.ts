@@ -3,6 +3,7 @@ import type { Together } from './attached-here.ts'
 import type { KeptItem } from './place-memory.ts'
 import { listedFiles, type ListedFiles } from './file-preview.ts'
 import type { SenderSeen } from './composer-assistant.ts'
+import type { SentMention } from './looking-at.ts'
 import { readJsonText, type JsonValue } from '@omne-harness/json-text'
 import type { TenantId } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
@@ -216,7 +217,7 @@ const CALLS: Calls = {
       answer,
     })),
   'send-input': (
-    { session, acceptId, inputId, text, attachments, seen, how },
+    { session, acceptId, inputId, text, attachments, mentions, seen, how },
     { client, tenant },
   ) =>
     notSent(async () => {
@@ -228,8 +229,14 @@ const CALLS: Calls = {
         message: await userMessage({ inputId, text, attachments }),
         ...(seen === undefined ? {} : { seen }),
       }
-      if (how === 'first') return client['interrupt-input'](body)
-      return client['send-input'](how === 'after' ? { ...body, afterRun: 'yes' } : body)
+      const send = (whole: typeof body & Readonly<{ mentions?: readonly SentMention[] }>) =>
+        how === 'first'
+          ? client['interrupt-input'](whole)
+          : client['send-input'](how === 'after' ? { ...whole, afterRun: 'yes' } : whole)
+      if (mentions === undefined) return send(body)
+      const answer = await send({ ...body, mentions })
+      const isKnownNotSent = answer.outcome === 'unavailable'
+      return isKnownNotSent && mentions.every(({ by }) => by === 'interface') ? send(body) : answer
     }).then(answer => ({ kind: 'send-answered', session, acceptId, answer })),
   'query-send-input': ({ session, acceptId }, { client, tenant }) =>
     notSent(() => client['query-send-input']({ tenant, session, acceptId })).then(answer => ({
@@ -358,6 +365,7 @@ export class SessionDriver {
     attachments: readonly UserAttachment[] = [],
     seen?: SenderSeen,
     how?: SendHow,
+    mentions?: readonly SentMention[],
   ): Promise<void> {
     if (text.trim().length === 0 && attachments.length === 0) return
     const inputId = this.#deps.newId()
@@ -369,6 +377,7 @@ export class SessionDriver {
       attachments,
       ...(seen === undefined ? {} : { seen }),
       ...(how === undefined ? {} : { how }),
+      ...(mentions === undefined ? {} : { mentions }),
       inputId,
       acceptId,
       messageId,

@@ -25,6 +25,7 @@ import { createHeldSource } from './held-source.ts'
 import { pluginReportsKey, providePluginReports, tellingReports } from './reports-service.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
 import { localOperatorRows } from './operator-rows.ts'
+import { stockForTenants } from '../plugin-host/stock-service.ts'
 
 export const pluginAccessConfig = z.strictObject({
   devDirectory: z
@@ -123,6 +124,7 @@ export const pluginAccessRow = defineRow({
           data: () => keptData(ctx),
           operatorRows: () =>
             operatorRows === undefined ? undefined : localOperatorRows(operatorRows),
+          stock: () => stockForTenants(ctx),
         }),
       )
     },

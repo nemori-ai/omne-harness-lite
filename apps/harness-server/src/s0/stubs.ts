@@ -33,7 +33,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
   },
   'session-input-sources': { provides: ['sessionInputSources'], injects: ['dynamis'] },
   'session-before-intake': {
-    provides: ['sessionBeforeIntake', 'sessionUtteranceResolver'],
+    provides: ['sessionBeforeIntake', 'sessionUtteranceResolver', 'sessionMentionSources'],
     injects: ['dynamis'],
   },
   'session-history-index': {

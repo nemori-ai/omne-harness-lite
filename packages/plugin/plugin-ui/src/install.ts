@@ -189,12 +189,15 @@ const filesAt = (place: string): object =>
       insidePackage(path) ? `${place}${path}` : undefined,
   })
 
-function withMemberTitle(rules: PointRules, member: Member, item: object): object {
+const TITLED = ['label', 'title'] as const
+
+function withMemberTitle(rules: PointRules, member: Member, given: unknown): unknown {
   const shape = rules.item.shape
-  const hasLabel = shape?.kind === 'object' && 'label' in shape.fields
-  if (!hasLabel || typeof member.title !== 'string' || member.title === '') return item
-  const current = (item as Record<string, unknown>)['label']
-  return typeof current === 'string' && current !== '' ? item : { ...item, label: member.title }
+  const field = shape?.kind === 'object' && TITLED.find(name => name in shape.fields)
+  if (!field || typeof member.title !== 'string' || member.title === '') return given
+  if (typeof given !== 'object' || given === null) return given
+  const current = (given as Readonly<Record<string, unknown>>)[field]
+  return typeof current === 'string' && current !== '' ? given : { ...given, [field]: member.title }
 }
 
 /** Loads the file of a member of code and takes its export: how to put its drawing, or why it cannot be. */
@@ -215,7 +218,7 @@ async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promis
       files === undefined ? undefined : { module: `${files}${path}`, export: name, files }
     const item =
       form === undefined
-        ? genericItem(rules, given, member)
+        ? genericItem(rules, withMemberTitle(rules, member, given), member)
         : { item: form.form(given, { key: member.key }) }
     if ('kind' in item) throw new Error(reasonText(item))
     const fault = itemFault(rules, item.item)
@@ -223,7 +226,7 @@ async function drawingOf(listed: Listed, pending: Pending, scope: Scope): Promis
     const titled = withMemberTitle(rules, member, item.item)
     shell.putItem(
       spotOf(member),
-      { ...titled, ...(source !== undefined && { source }) },
+      { ...(titled as object), ...(source !== undefined && { source }) },
       scope,
       true,
     )

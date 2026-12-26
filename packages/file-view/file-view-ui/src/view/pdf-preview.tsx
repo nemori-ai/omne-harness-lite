@@ -1,6 +1,6 @@
 import { PdfPages } from './pdf-pages.tsx'
-import type { PreviewerProps } from './previewers.ts'
+import type { WholeViewProps } from './whole-view.ts'
 
-export function PdfPreview({ bytes, host }: PreviewerProps) {
+export function PdfPreview({ bytes, host }: WholeViewProps) {
   return <PdfPages bytes={bytes} data={host.pdfData} />
 }

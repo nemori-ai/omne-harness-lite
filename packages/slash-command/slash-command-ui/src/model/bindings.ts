@@ -14,6 +14,7 @@ export type PreferencePort = Readonly<{
   ): Promise<
     | Readonly<{ kind: 'written'; revision: string }>
     | Readonly<{ kind: 'conflict'; revision: string }>
+    | Readonly<{ kind: 'unknown' }>
     | Readonly<{ kind: 'failed'; why: string }>
   >
 }>
@@ -85,14 +86,18 @@ export class KeyBindings {
     if (this.#version !== seq) return
     if (read.kind === 'failed')
       return void this.#tell({ kind: 'unsaved', why: `${read.why}${LOCAL_ONLY}` })
-    this.#revision = read.revision
-    this.#changes = parse(read.value)
-    this.#cache.write(JSON.stringify(this.#changes))
+    this.#take(read)
     this.#tell(this.#state)
   }
 
+  #take({ value, revision }: Readonly<{ value: string | null; revision: string }>): void {
+    this.#revision = revision
+    this.#changes = parse(value)
+    this.#cache.write(JSON.stringify(this.#changes))
+  }
+
   async change(next: Changes): Promise<SaveState> {
-    this.#version += 1
+    const seq = (this.#version += 1)
     this.#changes = next
     const port = this.#portOf()
     if (port === undefined) {
@@ -107,16 +112,31 @@ export class KeyBindings {
       this.#revision = read.revision
     }
     const text = JSON.stringify(next)
-    const written = await port.write(this.#name, text, this.#revision ?? '0')
-    if (written.kind === 'written') {
-      this.#revision = written.revision
-      this.#cache.write(text)
-      return this.#tell({ kind: 'saved' })
+    const expected = this.#revision
+    const written = await port.write(this.#name, text, expected)
+    if (written.kind === 'written') return this.#saved(text, written.revision)
+    if (written.kind === 'unknown') {
+      const read = await port.read(this.#name)
+      if (this.#version !== seq) return this.#state
+      this.#revision = read.kind === 'read' ? read.revision : null
+      if (read.kind === 'failed')
+        return this.#tell({ kind: 'unsaved', why: '没有等到答复，不知道账号上存上没有' })
+      if (read.value === text) return this.#saved(text, read.revision)
+      if (read.revision === expected)
+        return this.#tell({ kind: 'unsaved', why: `没有等到答复，账号上还是原来的${LOCAL_ONLY}` })
+      this.#take(read)
+      return this.#tell({ kind: 'unsaved', why: CHANGED_ELSEWHERE })
     }
     if (written.kind === 'failed')
       return this.#tell({ kind: 'unsaved', why: `${written.why}${LOCAL_ONLY}` })
     await this.load()
     return this.#tell({ kind: 'unsaved', why: CHANGED_ELSEWHERE })
+  }
+
+  #saved(text: string, revision: string): SaveState {
+    this.#revision = revision
+    this.#cache.write(text)
+    return this.#tell({ kind: 'saved' })
   }
 
   #tell(state: SaveState): SaveState {

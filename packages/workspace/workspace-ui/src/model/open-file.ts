@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 import type { FilePlace } from '../ports.ts'
 import { ElsewhereAsk, type PlaceChoice } from './elsewhere-ask.ts'
 import { PART_BYTES } from './file-parts.ts'
-import { identityOf } from './file-identity.ts'
+import { identityOf, mentionedFile } from './file-identity.ts'
 import type { FileAt, FileReads } from './file-reads.ts'
 import { workspaceFileSource } from './file-source.ts'
 import { lookAt, type FirstSeen } from './file-standing.ts'
@@ -146,7 +146,8 @@ export function createFileOpener(
       () => seen(tab.file),
       () => ({ within: tab.within, path: tab.file.path }),
     )
-    const isShown = open({ source, ask }) === 'opened'
+    const mention = () => mentionedFile(tab.file)
+    const isShown = open({ source, ask, mention }) === 'opened'
     return { kind: isShown ? 'opened' : 'overtaken' }
   }
 

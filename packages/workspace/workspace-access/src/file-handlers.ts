@@ -112,7 +112,7 @@ export function createFileHandlers(input: WorkspaceContributionInput): Handlers 
     ),
     'look-at-file': onFile(
       (files, caller, at) => files.look(caller, at),
-      ({ saving, ...look }) =>
+      ({ saving, version: _version, ...look }) =>
         look.kind === 'link' ? look : { ...lookOf(look), ...(saving !== null && { saving }) },
     ),
     'read-file': onFile(

@@ -64,6 +64,7 @@ export function FileBar({
   facts,
   status,
   setTools,
+  openWith,
   actions,
   keeping,
 }: Readonly<{
@@ -71,6 +72,7 @@ export function FileBar({
   facts: SourceFacts
   status: FileStatus | null
   setTools: (place: HTMLElement | null) => void
+  openWith: ReactNode
   actions: ReactNode
   keeping: ReactNode
 }>) {
@@ -78,6 +80,7 @@ export function FileBar({
   const tools = (
     <>
       <div ref={setTools} className="omne-preview-actions" />
+      {openWith}
       {actions}
     </>
   )

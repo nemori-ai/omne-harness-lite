@@ -32,3 +32,9 @@ it('a side can be chosen where both changed the same lines, though the editor ne
   await waitFor(() => expect(living.disk).toBe('1\ntwo\nthree\nfour\nFIVE\n'))
   expect(field.value).toBe('1\ntwo\nthree\nfour\nFIVE\n')
 })
+
+it('a line of a great many characters is in the plain field too once the editor is known not to come', async () => {
+  const living = await LivingFile.of('a.log', 'x'.repeat(200_000))
+  render(<FileView source={living.source()} />)
+  await waitFor(() => expect(document.querySelector('textarea')?.value).toHaveLength(200_000))
+})

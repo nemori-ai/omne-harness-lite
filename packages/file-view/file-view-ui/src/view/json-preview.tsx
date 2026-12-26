@@ -2,10 +2,10 @@ import { useMemo } from 'react'
 import { jsonLayout } from '../model/json-layout.ts'
 import { CodeView } from './code-view.tsx'
 import { decodedText } from './decoded.ts'
-import type { PreviewerProps } from './previewers.ts'
+import type { WholeViewProps } from './whole-view.ts'
 
 /** JSON laid out two spaces deep with its values as written; text that is not JSON is shown as it was written. */
-export function JsonPreview({ bytes, facts: { name } }: PreviewerProps) {
+export function JsonPreview({ bytes, file: { name } }: WholeViewProps) {
   const text = useMemo(() => {
     const decoded = decodedText(bytes)
     return decoded === null ? null : (jsonLayout(decoded) ?? decoded)

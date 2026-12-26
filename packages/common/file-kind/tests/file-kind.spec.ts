@@ -82,7 +82,7 @@ it('calls a type by its own word, else by the word of its family, else by itself
       'application/zip',
       'text/css',
       'constructor',
-    ].map(labelOf),
+    ].map(type => labelOf(type)),
   ).toEqual([
     '文本',
     'Markdown 文本',
@@ -96,9 +96,9 @@ it('calls a type by its own word, else by the word of its family, else by itself
     '图片',
     '音频',
     '视频',
-    'application/zip',
-    'text/css',
-    'constructor',
+    '文件',
+    '文本',
+    '文件',
   ])
 })
 
@@ -117,4 +117,16 @@ it('reads the language from the extension or from the few whole names that have 
   expect(
     ['notes.txt', 'a.text', 'run.log', 'README', '.env', 'constructor'].map(languageOf),
   ).toEqual(['', '', '', '', '', ''])
+})
+
+it.each([
+  ['application/octet-stream', '结算流程.excalidraw', '文件'],
+  ['application/octet-stream', 'main.ts', '文本'],
+  ['application/octet-stream', '周报.docx', 'Word 文档'],
+  ['application/octet-stream', '会议.mp4', '视频'],
+  ['application/octet-stream', undefined, '文件'],
+  ['text/plain', '结算流程.excalidraw', '文本'],
+  ['image/svg+xml', 'a.svg', '图片'],
+])('a file of %s named %s is called %s: never the media type itself', (type, name, said) => {
+  expect(labelOf(type, name)).toBe(said)
 })

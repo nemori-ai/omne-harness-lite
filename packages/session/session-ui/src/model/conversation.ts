@@ -51,6 +51,8 @@ export type Item =
       parts: readonly Part[]
       live: boolean
       message?: string
+      /** What it told the model was on show, as the log holds it. */
+      saw?: readonly string[]
       at?: string
       time?: string
     }>
@@ -265,6 +267,7 @@ type Walk = {
   readonly openCalls: string[]
   readonly taken: Set<string>
   readonly accepted: Map<string, string>
+  readonly saw: Map<string, readonly string[]>
   readonly drawn: Set<string>
   readonly inLine: Set<string>
   readonly reminders: Map<string, HistoryEntry>
@@ -299,6 +302,7 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
     openCalls: [],
     taken: new Set(),
     accepted: new Map(),
+    saw: new Map(),
     drawn: new Set(),
     inLine: new Set(),
     reminders: new Map(),
@@ -323,10 +327,22 @@ function walkOf(entries: readonly HistoryEntry[], replies: Content['replies']): 
   return walk
 }
 
+function sawIn(payload: Plain): readonly string[] {
+  const mentions = isRecord(payload) ? listOf(payload['mentions'] ?? null) : []
+  return mentions.flatMap(each => {
+    const shown = isRecord(each) && each['by'] === 'interface' ? textOf(each['shown']) : undefined
+    return shown === undefined ? [] : [shown]
+  })
+}
+
 function noteMessage(walk: Walk, entry: HistoryEntry, message: MessageRead | null): void {
   const id = idOf(message)
   if (id === null) return
-  if (entry.kind === 'message.user') walk.accepted.set(id, entry.entryId)
+  if (entry.kind === 'message.user') {
+    walk.accepted.set(id, entry.entryId)
+    const saw = sawIn(entry.payload)
+    if (saw.length > 0) walk.saw.set(id, saw)
+  }
   if (entry.kind === 'message.system_reminder') walk.reminders.set(id, entry)
   if (entry.kind !== 'message.delivered') return
   if (message?.role === 'user') walk.taken.add(id)
@@ -425,6 +441,7 @@ function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'a
   const id = message.id
   const anchor = role === 'assistant' ? walk.replies[key] : undefined
   const row = anchor === undefined ? undefined : replyRow(anchor)
+  const saw = id === null ? undefined : walk.saw.get(id)
   const prefix = role === 'user' && id !== null ? sentKey(id) : (row ?? key)
   return {
     kind: 'message',
@@ -434,6 +451,7 @@ function chatOf(walk: Walk, message: MessageRead, key: string, role: 'user' | 'a
     parts: withResults(walk, messageParts(message, prefix)),
     live: false,
     ...(id === null ? {} : { message: id }),
+    ...(saw === undefined ? {} : { saw }),
   }
 }
 

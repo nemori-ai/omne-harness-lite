@@ -43,6 +43,7 @@ it('the release card is described for the writes, export and the clear of data a
     'disable',
     'enable',
     'export',
+    'install',
     'publish',
     'remove',
   ])

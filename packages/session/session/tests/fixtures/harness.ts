@@ -6,6 +6,7 @@ import type {
   InputSourceDeclaration,
   InputSourceLookup,
   IntakeProcessor,
+  MentionChecks,
   UtteranceResolver,
   SessionAccess,
   SessionAccessRequest,
@@ -105,6 +106,7 @@ export type HarnessOptions = Readonly<{
   sources?: InputSourceLookup | null
   /** The resolver of a member's words: absent, no resolving; null, declared but not there. */
   resolver?: UtteranceResolver<string> | 'none' | null
+  mentions?: MentionChecks<string>
   drive?: boolean
   measure?: SessionMeasure
   relay?: CascadeRelay<unknown>
@@ -273,6 +275,7 @@ export async function harness(options: HarnessOptions) {
       current: () =>
         sources === null ? null : { lookup: () => sources!, official: () => sources! },
     },
+    mentions: { current: () => options.mentions ?? null },
     ...(options.resolver === undefined
       ? {}
       : { resolver: { current: () => options.resolver ?? null } }),
