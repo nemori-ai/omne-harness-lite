@@ -181,18 +181,36 @@ it('a draft made under a name another had before stays when that other lands', a
   expect([has.get('a'), has.get('b')]).toEqual([fresh, mine])
 })
 
-it('goes there and back again before the device answers, and is there once', async () => {
-  const { has, state, port } = device({ a: draftOf('mine') })
+it.each(['aba', 'abab', 'abcb', 'abcab'])(
+  'goes from name to name before the device answers, and is there once, under the last: %s',
+  async ways => {
+    const { has, state, port } = device({ a: draftOf('mine') })
+    const shelf = new DraftShelf(port)
+    await settled()
+    let go: () => void = () => undefined
+    state.wait = new Promise(resolve => (go = resolve))
+    for (let at = 1; at < ways.length; at += 1) await shelf.relocate(ways[at - 1]!, ways[at]!)
+    go()
+    await settled()
+    const last = ways.at(-1)!
+    expect([...has]).toEqual([[last, draftOf('mine')]])
+    expect([...shelf.read()]).toEqual([[last, 'drafted']])
+    expect(await shelf.find(last)).toEqual(draftOf('mine'))
+  },
+)
+
+it('left while it is being written, it goes to another name and back, and is there', async () => {
+  const { has, state, port } = device()
   const shelf = new DraftShelf(port)
   await settled()
   let go: () => void = () => undefined
   state.wait = new Promise(resolve => (go = resolve))
+  shelf.keep('a', draftOf('mine'))
   await shelf.relocate('a', 'b')
   await shelf.relocate('b', 'a')
   go()
   await settled()
-  expect([...has]).toEqual([['a', draftOf('mine')]])
-  expect([...shelf.read()]).toEqual([['a', 'drafted']])
+  expect([[...has.keys()], [...shelf.read()]]).toEqual([['a'], [['a', 'drafted']]])
 })
 
 it('saved right after it went along, it is on the device under neither name', async () => {

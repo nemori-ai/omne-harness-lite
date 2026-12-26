@@ -500,9 +500,14 @@ const userItem: ItemFrom = (walk, entry) => {
 }
 
 function changesItem(walk: Walk, key: string, changes: readonly ToldChange[]): Item | null {
-  const fresh = changes.filter(({ id }) => !walk.drawnChanges.has(id))
-  for (const { id } of fresh) walk.drawnChanges.add(id)
-  const files = fresh.flatMap(change => change.files)
+  const files = changes.flatMap(({ id, files }) =>
+    files.filter(({ workspace, instance, path }) => {
+      const drawn = JSON.stringify([id, workspace, instance, path])
+      if (walk.drawnChanges.has(drawn)) return false
+      walk.drawnChanges.add(drawn)
+      return true
+    }),
+  )
   return files.length === 0 ? null : { kind: 'others-changed', key, files }
 }
 

@@ -174,7 +174,10 @@ describe('what a person moved here, and is told of twice', () => {
 
 describe('another file that comes where one with a draft was', () => {
   it('does not get that draft: both stand in the tree, and each opens as what it is', async () => {
-    const { does, heard, typed, drafts, shown } = await setup({ 'a.ts': 'a', 'b.ts': 'b' })
+    const { does, heard, typed, drafts, shown, mentions } = await setup({
+      'a.ts': 'a',
+      'b.ts': 'b',
+    })
     ;(await typed('a.ts')).close()
     does.remove('a.ts')
     await heard()
@@ -192,6 +195,7 @@ describe('another file that comes where one with a draft was', () => {
     await opens(left!)
     const apart = shown.at(-1)!
     expect(drafts.read().has(apart.identity)).toBe(true)
+    expect(mentions.slice(-2).map(mention => mention()?.shown)).toEqual(['a.ts', undefined])
     expect(await textOf(apart)).toBe('gone')
     expect(apart.facts()).toMatchObject({ name: 'a.ts', origin: 'a.ts（原来那份）' })
     const { access } = apart.facts()

@@ -62,6 +62,18 @@ describe('agent 感知到别人改了什么', () => {
     )
   })
 
+  it('一处改动分两次告诉它，后说的那个文件也画出来', () => {
+    const entries = [
+      ...told(10, 'oc_1', [change('c1', [file('a.ts')])]),
+      taken(13, 'oc_1'),
+      ...told(20, 'oc_2', [change('c1', [file('b.ts')])]),
+      taken(23, 'oc_2'),
+    ]
+    expect(shown(entries)).toBe(
+      'agent 感知到：你改了 a.ts 第 10 行agent 感知到：你改了 b.ts 第 10 行',
+    )
+  })
+
   it.each([
     [{ by: { kind: 'unknown' } }, file('a.ts', null), 'a.ts 变了'],
     [{ by: { kind: 'agent', session: 's' } }, file('a.ts'), '另一个会话改了 a.ts 第 10 行'],

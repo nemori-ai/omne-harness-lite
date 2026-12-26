@@ -60,20 +60,21 @@ function runnerOf(words: Words): TestRunner | null {
 
 const SILENT = new Set(['cd', 'export', 'set', 'mkdir', 'rm', 'true', ':', 'sleep'])
 
+/** Options of `grep` with which its one operand may be a file, or it needs none. */
+const ITS_OWN_INPUT = /^-\w*[efrR]|^--(?:regexp|file|recursive|dereference)/u
+
 /** It only lets through what the command before it in the pipe wrote. */
 function isFilter({ before, words }: WrittenCommand): boolean {
   if (before !== '|') return false
   const [program, ...rest] = words
-  const operands = rest.filter(word => !word?.startsWith('-') && !/^\d+$/u.test(word ?? ''))
+  const operands = rest.filter(word => !word?.startsWith('-'))
   switch (nameOf(program)) {
     case 'cat':
     case 'head':
     case 'tail':
-      return operands.length === 0
+      return operands.every(word => /^\d+$/u.test(word ?? ''))
     case 'grep':
-      return (
-        operands.length === 1 && !rest.some(word => /^-\w*[fr]|^--(?:file|rec)/u.test(word ?? ''))
-      )
+      return operands.length === 1 && !rest.some(word => ITS_OWN_INPUT.test(word ?? ''))
     case 'tee':
       return true
     default:

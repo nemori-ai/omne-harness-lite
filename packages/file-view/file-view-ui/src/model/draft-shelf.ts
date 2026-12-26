@@ -186,10 +186,10 @@ export class DraftShelf implements DraftMarks {
         () => true,
         () => false,
       )
-      if (isTaken && this.#goOnceItLands.get(identity) === before)
-        this.#goOnceItLands.delete(identity)
+      const isAsBefore = this.#goOnceItLands.get(identity) === before
+      if (isTaken && isAsBefore) this.#goOnceItLands.delete(identity)
       const latest = this.#here.get(identity)
-      if (latest === draft) {
+      if (latest === draft && isAsBefore) {
         if (isTaken) this.#here.delete(identity)
         if (draft !== null) this.#mark(identity, isTaken ? 'drafted' : 'only-here')
         break

@@ -126,7 +126,8 @@ const plugin: Plugin.Object = {
   inject: [principalVerifierKey, tenantStandingKey, identityClockKey, identityGovernanceKey],
   Config: authorizationConfig,
   apply(ctx: Context, config: unknown) {
-    const { actionRules, maintenanceGrants } = authorizationConfig.parse(config)
+    const { actionRules: own, maintenanceGrants } = authorizationConfig.parse(config)
+    const actionRules = withOfficialRules(own)
     const grants = releaseMaintenanceGrants(tightenMaintenanceGrants(maintenanceGrants), holder =>
       rowGrantInstalled(ctx, holder),
     )
@@ -173,7 +174,7 @@ const plugin: Plugin.Object = {
     new ActionAdmissionImpl(
       ctx,
       createActionAdmission({
-        actionRules: withOfficialRules(actionRules),
+        actionRules,
         warn: line => ctx.logger('authorization').warn(line),
         readAdmission: () => (active ? ports.admission : undefined),
         readPermission,

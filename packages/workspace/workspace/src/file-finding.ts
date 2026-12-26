@@ -34,6 +34,7 @@ export type Now =
 
 type Read = Readonly<{ changes: readonly ChangeRecord[]; position: number; isAll: boolean }>
 type Look = (path: RelativePath) => Promise<Now>
+type VersionOf = (path: RelativePath) => Promise<ContentVersion | null>
 type Differing = readonly Readonly<{ file: TouchedHere; now: Now }>[]
 
 export class NotRead extends Error {}
@@ -84,6 +85,8 @@ type Asking = Readonly<{
 /** What is found of the files that are not as the reader knew them. `changes`: with those before the start, for the `late` ones. `strange`: no record tells of these; `left`: nor of these, and whoever asks next is told. */
 export type Settled = Readonly<{
   look: Look
+  /** Read where the reader knows of none, though it is as the reader left it. */
+  versionOf: VersionOf
   position: number
   changes: readonly ChangeRecord[]
   late: ReadonlySet<RelativePath>
@@ -147,8 +150,12 @@ export function createFileFinding(deps: FileFindingDependencies) {
     return { changes, position, isAll: false }
   }
 
-  const lookAt = (root: Root, known: ReadonlyMap<RelativePath, TouchedHere>): Look => {
+  function lookAt(root: Root, known: ReadonlyMap<RelativePath, TouchedHere>) {
     const looked = new Map<RelativePath, Promise<Now>>()
+    const read = async (path: RelativePath) => {
+      const part = valueOf(await contents.read({ ...root, path }, { from: 0, bytes: 1 }))
+      return part === 'absent' ? part : part === 'untold' ? null : part.version
+    }
     const found = async (path: RelativePath): Promise<Now> => {
       const thing = valueOf(await contents.stat({ ...root, path }))
       if (thing === 'absent') return { kind: 'absent' }
@@ -157,20 +164,26 @@ export function createFileFinding(deps: FileFindingDependencies) {
       const before = known.get(path)
       if (before !== undefined && !before.isGone && isSame(before.stamp, stamp))
         return { kind: 'file', stamp, version: before.version }
-      const read = valueOf(await contents.read({ ...root, path }, { from: 0, bytes: 1 }))
-      if (read === 'absent') return { kind: 'absent' }
-      return { kind: 'file', stamp, version: read === 'untold' ? null : read.version }
+      const version = await read(path)
+      return version === 'absent' ? { kind: 'absent' } : { kind: 'file', stamp, version }
     }
-    const look = (path: RelativePath) =>
+    const kept = (path: RelativePath) =>
       found(path).catch((error: unknown): Now => {
         if (error instanceof Replaced) throw error
         return { kind: 'passing' }
       })
-    return path => {
-      const held = looked.get(path) ?? look(path)
+    const look: Look = path => {
+      const held = looked.get(path) ?? kept(path)
       looked.set(path, held)
       return held
     }
+    const versionOf: VersionOf = async path => {
+      const is = await look(path)
+      if (is.kind !== 'file' || is.version !== null) return is.kind === 'file' ? is.version : null
+      const version = await read(path).catch(() => null)
+      return version === 'absent' ? null : version
+    }
+    return { look, versionOf }
   }
 
   async function differing(files: readonly TouchedHere[], look: Look): Promise<Differing> {
@@ -191,7 +204,6 @@ export function createFileFinding(deps: FileFindingDependencies) {
     return changes.filter(({ position }) => position <= start)
   }
 
-  /** Waits a while for the record of what was changed just now. */
   async function settled(asking: Asking): Promise<Settled> {
     const { instance, start, files, root, signal } = asking
     const known = new Map(files.map(file => [file.path, file]))
@@ -203,10 +215,11 @@ export function createFileFinding(deps: FileFindingDependencies) {
     }
     const waitedFrom = now()
     for (;;) {
-      const look = lookAt(root, known)
+      const looking = lookAt(root, known)
+      const { look } = looking
       const read = await readFrom(instance, start)
       const { position } = read
-      const none = { look, position, changes: read.changes, late: new Set<never>() }
+      const none = { ...looking, position, changes: read.changes, late: new Set<never>() }
       if (!read.isAll) return { ...none, strange: [], left: new Set() }
       const found: Differing[number][] = []
       for (const each of await differing(files, look))
@@ -225,7 +238,7 @@ export function createFileFinding(deps: FileFindingDependencies) {
       if (isWaited || signal.aborted) {
         const strange = isWaited ? toTell : toTell.filter(each => !isYoung(each))
         const left = pathsOf(open.filter(each => !strange.includes(each)))
-        return { look, position, changes, late: pathsOf(found), strange, left }
+        return { ...looking, position, changes, late: pathsOf(found), strange, left }
       }
       await pause(LOOK_AGAIN_MS, signal)
     }

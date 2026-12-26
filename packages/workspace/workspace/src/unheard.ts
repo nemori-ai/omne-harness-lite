@@ -58,7 +58,7 @@ function linesNow(
   return version === null || version !== now ? null : carriedLines(lines.places, steps)
 }
 
-const versionOf = (now: Now): ContentVersion | null => (now.kind === 'file' ? now.version : null)
+const versionIn = (now: Now): ContentVersion | null => (now.kind === 'file' ? now.version : null)
 
 /** The id says after what it is told: the same change told again has the same, the next one like it has another. */
 function compared(path: RelativePath, { knownMs }: TouchedHere, now: Now, isBack: boolean) {
@@ -67,7 +67,7 @@ function compared(path: RelativePath, { knownMs }: TouchedHere, now: Now, isBack
   return {
     id: `found:${path}:${knownMs}:${as}`,
     by: { kind: 'unknown' },
-    files: [{ path, how, from: null, version: versionOf(now), lines: null }],
+    files: [{ path, how, from: null, version: versionIn(now), lines: null }],
     besides: { count: 0, first: [] },
   } satisfies UnheardChange
 }
@@ -76,7 +76,7 @@ function compared(path: RelativePath, { knownMs }: TouchedHere, now: Now, isBack
 async function toldOf(
   { file }: Met,
   later: readonly ChangeRecord[],
-  { look, mayRead }: Pick<Settled, 'look'> & Pick<UnheardAsked, 'mayRead'>,
+  { versionOf, mayRead }: Pick<Settled, 'versionOf'> & Pick<UnheardAsked, 'mayRead'>,
 ): Promise<UnheardFile | null> {
   const from = file.kind === 'moved' ? file.from : null
   if (!(await mayRead(file.path)) || (from !== null && !(await mayRead(from)))) return null
@@ -84,16 +84,22 @@ async function toldOf(
   if (file.kind !== 'written') return { path, how: file.kind, from, version: null, lines: null }
   const version = file.after
   if (file.before === 'absent') return { path, how: 'returned', from, version, lines: null }
-  const lines = linesNow(file, later, versionOf(await look(path)))
+  const lines = linesNow(file, later, await versionOf(path))
   return { path, how: 'changed', from, version, lines }
 }
 
 async function besidesOf(
   change: ChangeRecord,
   met: readonly Met[],
+  isTouched: (path: RelativePath) => boolean,
   mayRead: UnheardAsked['mayRead'],
 ): Promise<UnheardChange['besides']> {
-  const others = change.files.filter(file => !met.some(each => each.file === file))
+  const others = change.files.filter(
+    file =>
+      !met.some(each => each.file === file) &&
+      !isTouched(file.path) &&
+      !(file.kind === 'moved' && isTouched(file.from)),
+  )
   const first: RelativePath[] = []
   for (const { path } of others.slice(0, CHANGE_BOUNDS.page))
     if (first.length < NAMED_BESIDES && (await mayRead(path))) first.push(path)
@@ -102,20 +108,22 @@ async function besidesOf(
 
 /** What is on record, told; `followed` then holds where the files are, and which of them it was. */
 async function onRecord(
-  { reader, mayRead, start }: UnheardAsked & Readonly<{ start: number }>,
+  { reader, files: asked, mayRead, start }: UnheardAsked & Readonly<{ start: number }>,
   tenant: string,
   settled: Settled,
   followed: Followed,
 ): Promise<readonly UnheardChange[]> {
   const said: UnheardChange[] = []
-  const { look, changes } = settled
+  const { versionOf, changes } = settled
   const isNews = newsFrom(start, settled)
+  const known = new Set(asked.map(({ path }) => path))
+  const isTouched = (path: RelativePath) => known.has(path) || followed.tracked.has(path)
   for (const [at, change] of changes.entries()) {
     if (change.tenant === tenant && change.by.reference === reader) continue
     const met = metIn(change, followed, isNews(change)).filter(each => !isToldAlready(each, change))
     const files: UnheardFile[] = []
     for (const each of met) {
-      const file = await toldOf(each, changes.slice(at + 1), { look, mayRead })
+      const file = await toldOf(each, changes.slice(at + 1), { versionOf, mayRead })
       if (file === null) continue
       files.push(file)
       for (const path of [...each.at, ...each.now]) followed.told.add(path)
@@ -123,7 +131,12 @@ async function onRecord(
     if (files.length === 0) continue
     const by: UnheardChange['by'] =
       change.tenant === tenant ? { kind: 'named', ...change.by } : { kind: 'another-participant' }
-    said.push({ id: change.id, by, files, besides: await besidesOf(change, met, mayRead) })
+    said.push({
+      id: change.id,
+      by,
+      files,
+      besides: await besidesOf(change, met, isTouched, mayRead),
+    })
   }
   return said
 }
@@ -181,7 +194,7 @@ export function createUnheard<P>(deps: UnheardDependencies<P>) {
         path,
         from,
         isGone: is.kind === 'absent',
-        version: isLeft ? (recorded.get(path) ?? file.version) : versionOf(is),
+        version: isLeft ? (recorded.get(path) ?? file.version) : versionIn(is),
         stamp: is.kind === 'file' && !isLeft ? is.stamp : null,
         isCompared: strange.includes(path),
       })

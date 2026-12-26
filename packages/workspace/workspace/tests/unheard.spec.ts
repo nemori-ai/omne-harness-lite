@@ -280,6 +280,17 @@ describe('what others changed in files a session touched', () => {
     ])
   })
 
+  it('says which lines where the session wrote after it over what it had not seen whole', async () => {
+    const w = await world()
+    w.put('cart.ts', CART)
+    const { sinceMs } = w.seen('cart.ts')
+    await w.write(PERSON, 'cart.ts', 'a\nB\nc\nd\ne\n')
+    await w.write(agent(OWN), 'cart.ts', 'a\nB\nc\nd\ne\nf\n')
+    const answer = await w.ask([w.seen('cart.ts', { sinceMs, version: null })])
+    expect(linesOfAll(answer)).toEqual([[['cart.ts', [[1, 1]]]]])
+    expect(answer.found).toMatchObject([{ path: 'cart.ts', version: null }])
+  })
+
   it('says only that it changed where another program changed it after', async () => {
     const w = await world()
     w.put('cart.ts', CART)
@@ -483,6 +494,30 @@ describe('what others changed in files a session touched', () => {
       files: [{ path: 'cart.ts' }],
       besides: { first: ['b', 'c', 'd'] },
     })
+  })
+
+  it('never says of a file it touched that it did not, though it tells of that one later', async () => {
+    const w = await world()
+    for (const path of ['a', 'b']) w.put(path, CART)
+    const files = ['a', 'b'].map(path => w.seen(path))
+    w.clock.now += 10
+    for (const path of ['a', 'b']) w.put(path, 'x\n')
+    const [before, after] = [sha(CART), sha('x\n')]
+    await w.changes.record(ALICE.tenant, AT, {
+      id: 'both',
+      atMs: w.clock.now,
+      by: PERSON,
+      files: ['a', 'b'].map(
+        path => ({ kind: 'written', path: at(path), before, after, lines: null }) as const,
+      ),
+    })
+    w.troubles.set('b', async () => ({ kind: 'unavailable', diagnostic: 'changing' }))
+    const besides = { count: 0, first: [] }
+    const first = await w.ask(files)
+    expect(first.changes).toMatchObject([{ id: 'both', files: [{ path: 'a' }], besides }])
+    w.troubles.clear()
+    const second = await w.ask(w.knownAfter(files, first), { after: first.position })
+    expect(second.changes).toMatchObject([{ id: 'both', files: [{ path: 'b' }], besides }])
   })
 
   it('tells of what it might not read then, once it may: who, and which lines', async () => {

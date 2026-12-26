@@ -4,7 +4,7 @@ import type { ElsewhereAsk } from '../../src/model/elsewhere-ask.ts'
 import { NO_DRAFTS, type DraftMarks } from '../../src/model/file-drafts.ts'
 import { rootsOf } from '../../src/model/file-tree.ts'
 import { treeMemory, type TextStore } from '../../src/model/tree-memory.ts'
-import type { Attached, AttachedReader } from '../../src/ports.ts'
+import type { FileMention, Attached, AttachedReader } from '../../src/ports.ts'
 import { FilesTab } from '../../src/view/files-tab.tsx'
 import { fakeFiles, place, TENANT, tenant } from './fake-files.ts'
 import { openerOf } from './opener.ts'
@@ -36,6 +36,7 @@ export async function filesBeside(
   const fake = given.fake ?? fakeFiles(files, given.page)
   given.past?.(fake)
   const shown: FileSource[] = []
+  const mentions: (() => FileMention | null)[] = []
   const asks: ElsewhereAsk[] = []
   const world = openerOf(fake, {
     isOld,
@@ -45,7 +46,7 @@ export async function filesBeside(
     place: () => ({
       here:
         () =>
-        ({ source }) => (shown.push(source), 'opened'),
+        ({ source, mention }) => (shown.push(source), mentions.push(mention), 'opened'),
     }),
   })
   const now = { kind: 'attached', through: null, places } as unknown as Attached
@@ -74,6 +75,7 @@ export async function filesBeside(
   return {
     fake,
     shown,
+    mentions,
     asks,
     pass: world.pass,
     fresh: world.fresh,
