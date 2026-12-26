@@ -18,6 +18,7 @@
 - `AgentInstanceRef` · 包 `@omne-harness/session-contract`
 - `ArchiveCollapse` · 包 `@omne-harness/session-contract`
 - `ArchivedBy` · 包 `@omne-harness/session-contract`
+- `AtHand` · 包 `@omne-harness/session-contract`
 - `AttachedWorkspace` · 包 `@omne-harness/session-contract`
 - `AttemptId` · 包 `@omne-harness/session-contract`
 - `Attendance` · 包 `@omne-harness/session-contract`
@@ -180,9 +181,14 @@
 - `Mention` · 包 `@omne-harness/session-contract`
 - `MentionCheck` · 包 `@omne-harness/session-contract`
 - `MentionChecks` · 包 `@omne-harness/session-contract`
+- `MentionName` · 包 `@omne-harness/session-contract`
+- `MentionPlace` · 包 `@omne-harness/session-contract`
 - `MentionRefusal` · 包 `@omne-harness/session-contract`
+- `MentionSearch` · 包 `@omne-harness/session-contract`
 - `MentionSpan` · 包 `@omne-harness/session-contract`
 - `MentionText` · 包 `@omne-harness/session-contract`
+- `MentionThing` · 包 `@omne-harness/session-contract`
+- `MentionsAsked` · 包 `@omne-harness/session-contract`
 - `ModelViewBasis` · 包 `@omne-harness/session-contract`
 - `ModelViewRead` · 包 `@omne-harness/session-contract`
 - `ModelViewRow` · 包 `@omne-harness/session-contract`
@@ -391,6 +397,7 @@
 - `SettledExecution` · 包 `@omne-harness/session-contract`
 - `SettledMentions` · 包 `@omne-harness/session-contract`
 - `SourceAdmission` · 包 `@omne-harness/session-contract`
+- `SourceAnswer` · 包 `@omne-harness/session-contract`
 - `SourceReach` · 包 `@omne-harness/session-contract`
 - `SourceReachQuestion` · 包 `@omne-harness/session-contract`
 - `SourceRefusal` · 包 `@omne-harness/session-contract`
@@ -405,6 +412,7 @@
 - `TAKE_BACK_KINDS` · 包 `@omne-harness/session-contract`
 - `TITLE_CHARACTERS` · 包 `@omne-harness/session-contract`
 - `TakeBackFacts` · 包 `@omne-harness/session-contract`
+- `ThingsFound` · 包 `@omne-harness/session-contract`
 - `TodoItem` · 包 `@omne-harness/session-contract`
 - `TodoItemId` · 包 `@omne-harness/session-contract`
 - `TodoMutationReceipt` · 包 `@omne-harness/session-contract`
@@ -415,6 +423,7 @@
 - `TouchedFile` · 包 `@omne-harness/session-contract`
 - `UNKNOWN_MODEL_PROVENANCE` · 包 `@omne-harness/session-contract`
 - `UnarchivedLifecycle` · 包 `@omne-harness/session-contract`
+- `UnattachedThing` · 包 `@omne-harness/session-contract`
 - `UndeliveredInput` · 包 `@omne-harness/session-contract`
 - `Utterance` · 包 `@omne-harness/session-contract`
 - `UtteranceResolver` · 包 `@omne-harness/session-contract`
@@ -438,6 +447,7 @@
 - `WorkVoice` · 包 `@omne-harness/session-contract`
 - `WorkspaceAttachment` · 包 `@omne-harness/session-contract`
 - `WorkspaceChanger` · 包 `@omne-harness/session-contract`
+- `WorkspaceNamed` · 包 `@omne-harness/session-contract`
 - `admitDerived` · 包 `@omne-harness/session-contract`
 - `admitDerivedOf` · 包 `@omne-harness/session-contract`
 - `admitSource` · 包 `@omne-harness/session-contract`

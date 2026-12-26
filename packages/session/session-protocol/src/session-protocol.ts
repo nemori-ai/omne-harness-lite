@@ -1,4 +1,5 @@
 import { inputRefusal, mentions } from './mention-rules.ts'
+import { mentionReads } from './mention-search-rules.ts'
 import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harness/public-contract'
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { touchedAnswer, touchedFile } from './touched-rules.ts'
@@ -551,6 +552,7 @@ export const sessionProtocol = defineProtocol({
       outcomes: { succeeded: ruleCodec(touchedAnswer), invalid: empty },
       since: 29,
     },
+    ...mentionReads,
     'read-waiting-calls': {
       ...loginRead,
       body: ruleCodec(object(target)),

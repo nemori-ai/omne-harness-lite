@@ -24,6 +24,8 @@ type Name = Exclude<
   | 'read-pending'
   | 'list-delivered-files'
   | 'read-touched-file'
+  | 'search-mentions'
+  | 'locate-mention'
   | 'read-waiting-calls'
   | 'read-input-fate'
   | 'search-history'

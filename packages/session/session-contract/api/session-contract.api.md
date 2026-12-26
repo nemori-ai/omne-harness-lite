@@ -18,6 +18,7 @@
 - `AgentInstanceRef` · `identity.d.ts`
 - `ArchiveCollapse` · `call-control.d.ts`
 - `ArchivedBy` · `faces.d.ts`
+- `AtHand` · `mention-search.d.ts`
 - `AttachedWorkspace` · `values.d.ts`
 - `AttemptId` · `identity.d.ts`
 - `Attendance` · `values.d.ts`
@@ -180,9 +181,14 @@
 - `Mention` · `mentions.d.ts`
 - `MentionCheck` · `mentions.d.ts`
 - `MentionChecks` · `mentions.d.ts`
+- `MentionName` · `mention-search.d.ts`
+- `MentionPlace` · `mention-search.d.ts`
 - `MentionRefusal` · `mentions.d.ts`
+- `MentionSearch` · `mention-search.d.ts`
 - `MentionSpan` · `mentions.d.ts`
 - `MentionText` · `mentions.d.ts`
+- `MentionThing` · `mention-search.d.ts`
+- `MentionsAsked` · `mention-search.d.ts`
 - `ModelViewBasis` · `faces.d.ts`
 - `ModelViewRead` · `faces.d.ts`
 - `ModelViewRow` · `faces.d.ts`
@@ -374,6 +380,7 @@
 - `SettledExecution` · `history-values.d.ts`
 - `SettledMentions` · `mentions.d.ts`
 - `SourceAdmission` · `input-sources.d.ts`
+- `SourceAnswer` · `mention-search.d.ts`
 - `SourceReach` · `source-reach.d.ts`
 - `SourceReachQuestion` · `source-reach.d.ts`
 - `SourceRefusal` · `input-sources.d.ts`
@@ -387,6 +394,7 @@
 - `TAKE_BACK_KINDS` · `take-back.d.ts`
 - `TITLE_CHARACTERS` · `title.d.ts`
 - `TakeBackFacts` · `take-back.d.ts`
+- `ThingsFound` · `mention-search.d.ts`
 - `TodoItem` · `todos.d.ts`
 - `TodoItemId` · `identity.d.ts`
 - `TodoMutationReceipt` · `todos.d.ts`
@@ -397,6 +405,7 @@
 - `TouchedFile` · `touched-files.d.ts`
 - `UNKNOWN_MODEL_PROVENANCE` · `model-provenance.d.ts`
 - `UnarchivedLifecycle` · `faces.d.ts`
+- `UnattachedThing` · `mention-search.d.ts`
 - `UndeliveredInput` · `values.d.ts`
 - `Utterance` · `utterance-resolver.d.ts`
 - `UtteranceResolver` · `utterance-resolver.d.ts`
@@ -420,6 +429,7 @@
 - `WorkVoice` · `work-lines.d.ts`
 - `WorkspaceAttachment` · `values.d.ts`
 - `WorkspaceChanger` · `values.d.ts`
+- `WorkspaceNamed` · `mention-search.d.ts`
 - `admitDerived` · `input-sources.d.ts`
 - `admitDerivedOf` · `input-sources.d.ts`
 - `admitSource` · `input-sources.d.ts`
@@ -3385,6 +3395,7 @@ export { projectModelMessage } from './model-projection.ts';
 export { DELIVERED_PROVENANCE, wasDelivered, placedProvenance, summarizeModelProvenance, projectModelProvenance, UNKNOWN_MODEL_PROVENANCE, } from './model-provenance.ts';
 export { originalModelRows } from './model-originals.ts';
 export { MENTION_LIMITS, type CheckMention, type HeldMention, type Mention, type MentionCheck, type MentionChecks, mentionProblem, type MentionRefusal, type MentionSpan, type MentionText, quotedName, settleMentions, type SettledMentions, } from './mentions.ts';
+export type { AtHand, MentionName, MentionPlace, MentionsAsked, MentionSearch, MentionThing, SourceAnswer, ThingsFound, UnattachedThing, WorkspaceNamed, } from './mention-search.ts';
 export { checkedResolver, createUtteranceResolverRegistry, type OperationAsked, type OperationRequest, type PointedAt, type Resolution, type SenderView, type Utterance, type UtteranceResolver, type UtteranceResolverRegistry, } from './utterance-resolver.ts';
 export { heardPlaceOf, OTHERS_CHANGED_EVIDENCE_OWNER, type ChangedBy, type HeardChange, type HeardFile, type HeardPlace, type OthersChanges, } from './others-changes.ts';
 export { othersChangedInput } from './others-changed-input.ts';
@@ -4256,6 +4267,98 @@ export declare function loopChoiceProblem(snapshot: LoopHistory, choice: LoopCho
 export declare function initialLoopProblem(loop: SessionCreation['initialLoop']): Problem;
 export declare function handedGraphProblem(loop: SessionCreation['initialLoop'], graph: JsonValue | undefined): Problem;
 export {};
+```
+
+## 声明文件 `mention-search.d.ts`
+
+```ts
+import type { SessionAccess } from './identity.ts';
+import type { Mention } from './mentions.ts';
+export type MentionName = Readonly<Pick<Mention, 'source' | 'identity'>>;
+export type AtHand = 'open' | 'changed' | 'pointed';
+export type WorkspaceNamed = Readonly<{
+    workspace: string;
+    instance: string;
+}>;
+export type MentionThing = Readonly<{
+    identity: string;
+    version: string | null;
+    shown: string;
+    name: string;
+    kind: string;
+    icon: string;
+    directory: string;
+    workspace: string | null;
+    match: 'name-start' | 'name' | 'path' | null;
+    why: AtHand | null;
+    opens: boolean;
+    isIgnored: boolean;
+    isLink: boolean;
+    atMs?: number;
+}>;
+export type UnattachedThing = Readonly<{
+    thing: MentionThing;
+    attach: WorkspaceNamed;
+    holds: string | null;
+}>;
+export type ThingsFound = Readonly<{
+    kind: 'found';
+    things: readonly MentionThing[];
+    unattached: readonly UnattachedThing[];
+    missing: readonly Readonly<{
+        name: string;
+        reason: string;
+    }>[];
+    end: Readonly<{
+        kind: 'all';
+    }> | Readonly<{
+        kind: 'more';
+        after: string;
+        stopped: 'page' | 'time';
+    }>;
+}>;
+export type MentionsAsked = Readonly<{
+    opening: string;
+    words: string;
+    within: MentionName | null;
+    from: readonly Readonly<{
+        source: string;
+        after: string | null;
+    }>[] | null;
+    recent: readonly (MentionName & Readonly<{
+        why: AtHand;
+    }>)[];
+    used: readonly WorkspaceNamed[];
+}>;
+export type SourceAnswer = Readonly<{
+    source: string;
+    title: string;
+    icon: string;
+    answer: ThingsFound | Readonly<{
+        kind: 'unavailable';
+        why: 'late' | 'failed' | 'conflict';
+    }>;
+}>;
+export type MentionPlace = Readonly<{
+    path: string;
+}> | MentionName;
+export type MentionSearch<P> = Readonly<{
+    find(access: SessionAccess<P>, asked: MentionsAsked, signal: AbortSignal): Promise<Readonly<{
+        kind: 'found';
+        sources: readonly SourceAnswer[];
+    }> | Readonly<{
+        kind: 'unavailable';
+    }>>;
+    locate(access: SessionAccess<P>, at: MentionPlace, signal: AbortSignal): Promise<Readonly<{
+        kind: 'located';
+        found: Readonly<{
+            source: string;
+            thing: MentionThing;
+        }> | null;
+    }> | Readonly<{
+        kind: 'unavailable';
+    }>>;
+}>;
 ```
 
 ## 声明文件 `mentions.d.ts`
@@ -5273,8 +5376,8 @@ export declare function reduce(previous: WorkSnapshot | null, batch: CommittedBa
 ## 声明文件 `release-digests.d.ts`
 
 ```ts
-export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:5e755d1e0220b0ed1ccfef792f99d0091fd275c7d93f51a550295fdd3b02ca15";
-export declare const SESSION_RELEASE_DIGEST = "sha256:5e755d1e0220b0ed1ccfef792f99d0091fd275c7d93f51a550295fdd3b02ca15";
+export declare const INITIALIZATION_RELEASE_DIGEST = "sha256:637a67d80ce1903c4ffd7a52f272a5c6b0c10856d6005cb13b3113a6f8f7f67d";
+export declare const SESSION_RELEASE_DIGEST = "sha256:637a67d80ce1903c4ffd7a52f272a5c6b0c10856d6005cb13b3113a6f8f7f67d";
 ```
 
 ## 声明文件 `replay-validation.d.ts`

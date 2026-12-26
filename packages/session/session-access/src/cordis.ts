@@ -161,6 +161,7 @@ export function createSessionAccessPlugin<S extends SessionAccessSettings>(
               loopTargets: () => input.loopTargets?.(ctx),
               loopSelections: () => input.loopSelections?.(ctx),
               openedWork: () => input.openedWork?.(ctx),
+              mentions: () => undefined,
               keptValues: () => input.keptValues?.(ctx),
               permissionModes: () => input.permissionModes?.(ctx),
               listChanges: () => input.listChanges?.(ctx),

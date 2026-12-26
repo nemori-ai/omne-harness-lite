@@ -28,11 +28,12 @@
     "26": "sha256:4a4f44979a4223ddb3276c9099930c19bac58f69370938f3645e758a27330d53",
     "27": "sha256:6fe1dbd08933ce38dd16356be5d16291041275a67548b4fa817424ef39a998bf",
     "28": "sha256:4381df72e98a57438cb10b6fef430ab2e75811ecf114c43947c354b8e2806b09",
-    "29": "sha256:3bc3186c213a351a67fa209980f80559757dbaf040b592b650f07ca1b53f7caa"
+    "29": "sha256:3bc3186c213a351a67fa209980f80559757dbaf040b592b650f07ca1b53f7caa",
+    "30": "sha256:3990688fda64ebd2a31da96a87121782fc21ac8ae42c1e8ea6187c2d31c57c4d"
   },
   "major": 1,
   "name": "session",
-  "revision": 29,
+  "revision": 30,
   "rules": {
     "observations": {
       "observe-session": {
@@ -2568,6 +2569,207 @@
           }
         }
       },
+      "locate-mention": {
+        "body": {
+          "fields": {
+            "at": {
+              "rule": {
+                "kind": "one-of",
+                "rules": [
+                  {
+                    "fields": {
+                      "path": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  {
+                    "fields": {
+                      "identity": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "source": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  }
+                ]
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "thing": {
+                "rule": {
+                  "kind": "one-of",
+                  "rules": [
+                    {
+                      "fields": {
+                        "atMs": {
+                          "optional": true,
+                          "rule": {
+                            "kind": "count"
+                          }
+                        },
+                        "directory": {
+                          "rule": {
+                            "kind": "string"
+                          }
+                        },
+                        "icon": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "identity": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "ignored": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "kind": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "link": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "match": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "kind": "literal",
+                                "values": [
+                                  "name-start",
+                                  "name",
+                                  "path"
+                                ]
+                              },
+                              {
+                                "kind": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "name": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "opens": {
+                          "rule": {
+                            "kind": "boolean"
+                          }
+                        },
+                        "shown": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "source": {
+                          "rule": {
+                            "kind": "text"
+                          }
+                        },
+                        "version": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "kind": "text"
+                              },
+                              {
+                                "kind": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "why": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "kind": "literal",
+                                "values": [
+                                  "open",
+                                  "changed",
+                                  "pointed"
+                                ]
+                              },
+                              {
+                                "kind": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "workspace": {
+                          "rule": {
+                            "kind": "one-of",
+                            "rules": [
+                              {
+                                "kind": "text"
+                              },
+                              {
+                                "kind": "null"
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      "kind": "object"
+                    },
+                    {
+                      "kind": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 30
+      },
       "pin-session": {
         "body": {
           "fields": {
@@ -4869,6 +5071,580 @@
             "kind": "object"
           }
         }
+      },
+      "search-mentions": {
+        "body": {
+          "fields": {
+            "from": {
+              "optional": true,
+              "rule": {
+                "item": {
+                  "fields": {
+                    "after": {
+                      "rule": {
+                        "kind": "one-of",
+                        "rules": [
+                          {
+                            "kind": "text"
+                          },
+                          {
+                            "kind": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "source": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array",
+                "max": 32
+              }
+            },
+            "opening": {
+              "rule": {
+                "kind": "text"
+              }
+            },
+            "recent": {
+              "rule": {
+                "item": {
+                  "fields": {
+                    "identity": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "source": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "why": {
+                      "rule": {
+                        "kind": "literal",
+                        "values": [
+                          "open",
+                          "changed",
+                          "pointed"
+                        ]
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array",
+                "max": 32
+              }
+            },
+            "session": {
+              "rule": {
+                "kind": "session"
+              }
+            },
+            "tenant": {
+              "rule": {
+                "kind": "tenant"
+              }
+            },
+            "used": {
+              "rule": {
+                "item": {
+                  "fields": {
+                    "instance": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    },
+                    "workspace": {
+                      "rule": {
+                        "kind": "text"
+                      }
+                    }
+                  },
+                  "kind": "object"
+                },
+                "kind": "array",
+                "max": 5
+              }
+            },
+            "within": {
+              "optional": true,
+              "rule": {
+                "fields": {
+                  "identity": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  },
+                  "source": {
+                    "rule": {
+                      "kind": "text"
+                    }
+                  }
+                },
+                "kind": "object"
+              }
+            },
+            "words": {
+              "rule": {
+                "kind": "string"
+              }
+            }
+          },
+          "kind": "object"
+        },
+        "countsAsAccess": true,
+        "effect": "read",
+        "identity": "login",
+        "limit": "small",
+        "outcomes": {
+          "basis-unavailable": true,
+          "denied": true,
+          "invalid": {
+            "fields": {},
+            "kind": "object"
+          },
+          "protocol-rejected": true,
+          "succeeded": {
+            "fields": {
+              "sources": {
+                "rule": {
+                  "item": {
+                    "fields": {
+                      "answer": {
+                        "rule": {
+                          "kind": "one-of",
+                          "rules": [
+                            {
+                              "fields": {
+                                "end": {
+                                  "rule": {
+                                    "kind": "one-of",
+                                    "rules": [
+                                      {
+                                        "fields": {
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "all"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      },
+                                      {
+                                        "fields": {
+                                          "after": {
+                                            "rule": {
+                                              "kind": "text"
+                                            }
+                                          },
+                                          "kind": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "more"
+                                              ]
+                                            }
+                                          },
+                                          "stopped": {
+                                            "rule": {
+                                              "kind": "literal",
+                                              "values": [
+                                                "page",
+                                                "time"
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        "kind": "object"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "found"
+                                    ]
+                                  }
+                                },
+                                "missing": {
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "reason": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "things": {
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "atMs": {
+                                          "optional": true,
+                                          "rule": {
+                                            "kind": "count"
+                                          }
+                                        },
+                                        "directory": {
+                                          "rule": {
+                                            "kind": "string"
+                                          }
+                                        },
+                                        "icon": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "identity": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "ignored": {
+                                          "rule": {
+                                            "kind": "boolean"
+                                          }
+                                        },
+                                        "kind": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "link": {
+                                          "rule": {
+                                            "kind": "boolean"
+                                          }
+                                        },
+                                        "match": {
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "name-start",
+                                                  "name",
+                                                  "path"
+                                                ]
+                                              },
+                                              {
+                                                "kind": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "name": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "opens": {
+                                          "rule": {
+                                            "kind": "boolean"
+                                          }
+                                        },
+                                        "shown": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "source": {
+                                          "rule": {
+                                            "kind": "text"
+                                          }
+                                        },
+                                        "version": {
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "kind": "text"
+                                              },
+                                              {
+                                                "kind": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "why": {
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "kind": "literal",
+                                                "values": [
+                                                  "open",
+                                                  "changed",
+                                                  "pointed"
+                                                ]
+                                              },
+                                              {
+                                                "kind": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "workspace": {
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "kind": "text"
+                                              },
+                                              {
+                                                "kind": "null"
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  }
+                                },
+                                "unattached": {
+                                  "rule": {
+                                    "item": {
+                                      "fields": {
+                                        "attach": {
+                                          "rule": {
+                                            "fields": {
+                                              "instance": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "workspace": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        },
+                                        "holds": {
+                                          "rule": {
+                                            "kind": "one-of",
+                                            "rules": [
+                                              {
+                                                "kind": "text"
+                                              },
+                                              {
+                                                "kind": "null"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "thing": {
+                                          "rule": {
+                                            "fields": {
+                                              "atMs": {
+                                                "optional": true,
+                                                "rule": {
+                                                  "kind": "count"
+                                                }
+                                              },
+                                              "directory": {
+                                                "rule": {
+                                                  "kind": "string"
+                                                }
+                                              },
+                                              "icon": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "identity": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "ignored": {
+                                                "rule": {
+                                                  "kind": "boolean"
+                                                }
+                                              },
+                                              "kind": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "link": {
+                                                "rule": {
+                                                  "kind": "boolean"
+                                                }
+                                              },
+                                              "match": {
+                                                "rule": {
+                                                  "kind": "one-of",
+                                                  "rules": [
+                                                    {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "name-start",
+                                                        "name",
+                                                        "path"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "kind": "null"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "name": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "opens": {
+                                                "rule": {
+                                                  "kind": "boolean"
+                                                }
+                                              },
+                                              "shown": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "source": {
+                                                "rule": {
+                                                  "kind": "text"
+                                                }
+                                              },
+                                              "version": {
+                                                "rule": {
+                                                  "kind": "one-of",
+                                                  "rules": [
+                                                    {
+                                                      "kind": "text"
+                                                    },
+                                                    {
+                                                      "kind": "null"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "why": {
+                                                "rule": {
+                                                  "kind": "one-of",
+                                                  "rules": [
+                                                    {
+                                                      "kind": "literal",
+                                                      "values": [
+                                                        "open",
+                                                        "changed",
+                                                        "pointed"
+                                                      ]
+                                                    },
+                                                    {
+                                                      "kind": "null"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "workspace": {
+                                                "rule": {
+                                                  "kind": "one-of",
+                                                  "rules": [
+                                                    {
+                                                      "kind": "text"
+                                                    },
+                                                    {
+                                                      "kind": "null"
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            "kind": "object"
+                                          }
+                                        }
+                                      },
+                                      "kind": "object"
+                                    },
+                                    "kind": "array"
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            },
+                            {
+                              "fields": {
+                                "kind": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "unavailable"
+                                    ]
+                                  }
+                                },
+                                "why": {
+                                  "rule": {
+                                    "kind": "literal",
+                                    "values": [
+                                      "late",
+                                      "failed",
+                                      "conflict"
+                                    ]
+                                  }
+                                }
+                              },
+                              "kind": "object"
+                            }
+                          ]
+                        }
+                      },
+                      "icon": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "source": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      },
+                      "title": {
+                        "rule": {
+                          "kind": "text"
+                        }
+                      }
+                    },
+                    "kind": "object"
+                  },
+                  "kind": "array"
+                }
+              }
+            },
+            "kind": "object"
+          }
+        },
+        "since": 30
       },
       "select-loop": {
         "body": {
