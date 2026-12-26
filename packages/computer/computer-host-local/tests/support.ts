@@ -21,12 +21,15 @@ export function played(
     token: named,
     protocol = PROTOCOL,
     boxed,
+    settleMs = 0,
     ...options
   }: Readonly<{
     token?: string
     protocol?: number
     idleMs?: number
     boxed?: readonly string[]
+    /** How long starting it goes on once it is there. */
+    settleMs?: number
   }> = {},
 ) {
   const starts: Socket[] = []
@@ -68,6 +71,7 @@ export function played(
       film.on('error', () => undefined)
       film.write(`${JSON.stringify({ event: 'pictures', protocol, token: named ?? token })}\n`)
       say({ event: 'ready', protocol, token: named ?? token, ...(boxed && { boxed }) })
+      await new Promise(done => setTimeout(done, settleMs))
     },
   })
   /** What it says of its own accord. */
