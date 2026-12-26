@@ -156,7 +156,13 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
           extraHistoryKinds: ['message.system_reminder'],
         },
         async tree => {
-          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          const created = await tree.cli([
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           expect(created.status, created.stderr).toBe(0)
           const session = String(
             (JSON.parse(created.stdout) as { body: { session: string } }).body.session,
@@ -257,7 +263,13 @@ describe('audio generations on the release tree (C2, C3, C5)', () => {
           extraHistoryKinds: ['message.system_reminder'],
         },
         async tree => {
-          const created = await tree.cli(['create-session', '--definition', 'coding'])
+          const created = await tree.cli([
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           expect(created.status, created.stderr).toBe(0)
           const session = String(
             (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

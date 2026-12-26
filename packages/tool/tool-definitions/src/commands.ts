@@ -20,7 +20,17 @@ const skipped = {
     properties: { why: text, count: integer, first: { type: 'array', items: text } },
   },
 }
-const WRITTEN = value(['version', 'effect'], { version: text, effect: text })
+const EDITED = value(['version', 'effect'], {
+  version: text,
+  effect: text,
+  set_aside: text,
+  leftover: text,
+  unguarded: { type: 'boolean' },
+})
+const asides = {
+  type: 'array',
+  items: { type: 'object', required: ['path', 'id'], properties: { path: text, id: text } },
+}
 const WROTE = value(['version', 'effect'], { version: text, effect: text, bytes: integer })
 const SAVED = value(['version', 'effect', 'media_type', 'bytes'], {
   version: text,
@@ -237,13 +247,18 @@ export const filesCommands: readonly Command[] = withHelp([
   {
     name: 'edit',
     summary: 'Replace exactly one original match and return a diff.',
-    program: WRITTEN,
+    program: EDITED,
     fields: [path, old, replacement],
   },
   {
     name: 'patch',
     summary: 'Preflight all exact edits before one batch submission.',
-    program: value(['published'], { published: { type: 'array', items: text } }),
+    program: value(['published'], {
+      published: { type: 'array', items: text },
+      set_aside: asides,
+      leftover: asides,
+      unguarded: { type: 'boolean' },
+    }),
     fields: [
       {
         name: 'edits',
@@ -399,7 +414,7 @@ export const shellCommands: readonly Command[] = withHelp([
   {
     name: 'execute',
     summary:
-      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (running output is staged automatically for BkgToolCalls output).',
+      'Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder).',
     program: {
       ...value(['exit_code', 'signal', 'stdout', 'stderr', 'duration_ms'], {
         exit_code: { type: ['integer', 'null'] },

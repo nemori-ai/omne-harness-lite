@@ -1,4 +1,5 @@
 import { BROWSER_DECISIONS_CONSUMER } from '@omne-harness/browser-decisions'
+import { officialPluginRows } from '../official-plugins.ts'
 import { TRANSCRIPTION_CONSUMER } from '@omne-harness/media-engine-transcribe'
 import { GOAL_DECISIONS_CONSUMER } from '@omne-harness/goal-decisions'
 import { MODELS_CONSUMER } from '@omne-harness/model-tools'
@@ -77,6 +78,7 @@ export const LOCAL_CLIENT_HISTORY_KINDS = [
   'run.call-recorded',
   'intake.routed',
   'session.handed-off',
+  'session.workspace-changed',
   'message.compaction',
 ] as const
 
@@ -591,6 +593,7 @@ const TELEMETRY_BUDGETS = {
 } as const
 
 const releaseSchema = z.object({
+  officialPlugins: z.boolean().optional(),
   rows: z.array(z.object({ id: z.string(), config: z.record(z.string(), z.unknown()).optional() })),
 })
 
@@ -661,7 +664,10 @@ export function externalRowInserts(
   rows: readonly ExternalRowSetting[] = [],
 ): readonly InsertOperation[] {
   if (rows.length === 0) return []
-  const last = [...releaseRows(distribution).keys()].at(-1)
+  const official = releaseSchema.safeParse(distribution).data?.officialPlugins === true
+  const last =
+    (official ? officialPluginRows.at(-1)?.id : undefined) ??
+    [...releaseRows(distribution).keys()].at(-1)
   if (last === undefined)
     throw new LocalProfileError('the distribution has no row to place the external rows after')
   return rows.map((row, index) => ({ kind: 'insert', after: rows[index - 1]?.id ?? last, row }))
@@ -707,6 +713,19 @@ const WEB_ELSEWHERE = {
   words: 'Web pages are read with the Browser tool here.',
 } as const
 
+const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
+
+const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
+
+const workspaceRow = (
+  { storageRoot }: Pick<ServerLocations, 'storageRoot'>,
+  path: ReturnType<typeof pathsOf>,
+) => ({
+  node: LOCAL_NODE,
+  mergeDirectory: path.join(storageRoot, 'workspace-merges'),
+  sentParts: LOCAL_SENT_PARTS,
+})
+
 const executionHost = (
   stateDirectory: string,
   path: ReturnType<typeof pathsOf>,
@@ -718,6 +737,7 @@ const executionHost = (
   }: Pick<ServerSettings, 'browserHost' | 'browserProxy' | 'computerHelper' | 'computerTenant'>,
 ) => ({
   stateDirectory,
+  overwritten: LOCAL_OVERWRITTEN,
   ...(browserHost === undefined
     ? {}
     : {
@@ -869,7 +889,7 @@ export function localOperatorLayer(input: LocalOperatorInput): OperatorLayer {
     ...(rows.has('goal-decisions') ? ([['goal-decisions', GOAL_DECISIONS_POLICY]] as const) : []),
     ...(rows.has('canvas') ? ([['canvas', { policy: CANVAS_POLICY }]] as const) : []),
     ...(rows.has('drb') ? ([['drb', DRB]] as const) : []),
-    ...(rows.has('workspace') ? ([['workspace', { node: LOCAL_NODE }]] as const) : []),
+    ...(rows.has('workspace') ? ([['workspace', workspaceRow(locations, path)]] as const) : []),
     ['execution-host', executionHost(locations.hostFilesDir, path, settings)],
     [
       'loop-extension',

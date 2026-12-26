@@ -16,6 +16,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { LocalLayer, ReplaceOperation } from '../../src/local/operator-defaults.ts'
 import { localServeInputs, type LocalServeInput } from '../../src/local/serve-local.ts'
 import { runSetup } from '../../src/local/setup.ts'
+import { loadTree } from '../../src/plugin-tree.ts'
 
 const memberDir = fileURLToPath(new URL('../..', import.meta.url))
 const distribution: unknown = JSON.parse(
@@ -217,7 +218,8 @@ describe('localServeInputs', () => {
     writeFileSync(file, JSON.stringify({ ...settings, externalRows: [ext] }))
     const result = localServeInputs(h.input())
     if (result.kind !== 'ready' || result.operator === undefined) throw new Error(result.kind)
-    const last = (distribution as { rows: { id: string }[] }).rows.at(-1)?.id
+    const plugins = (distribution as { rows: { plugin: string }[] }).rows.map(row => row.plugin)
+    const last = loadTree(distribution, { ops: [] }, plugins).rows.at(-1)?.id
     expect(result.operator.ops.at(-1)).toEqual({ kind: 'insert', after: last, row: ext })
     expect(result.operator.ops.filter(op => op.kind === 'insert')).toHaveLength(1)
   })

@@ -6,6 +6,8 @@
 
 ## 入口 `.` · `index.d.ts`
 
+- `CONVERTER_CHOICES_FORMAT` · `media-protocol.d.ts`
+- `CONVERTER_KIND_FACT` · `media-protocol.d.ts`
 - `MediaProtocol` · `media-protocol.d.ts`
 - `MediaReference` · `media-protocol.d.ts`
 - `mediaProtocol` · `media-protocol.d.ts`
@@ -15,7 +17,7 @@
 ## 声明文件 `index.d.ts`
 
 ```ts
-export { mediaProtocol, type MediaProtocol, type MediaReference } from './media-protocol.ts';
+export { CONVERTER_CHOICES_FORMAT, CONVERTER_KIND_FACT, mediaProtocol, type MediaProtocol, type MediaReference, } from './media-protocol.ts';
 export { readReferenceText, referenceText } from './reference-text.ts';
 ```
 
@@ -503,6 +505,8 @@ export declare const mediaProtocol: {
     };
 };
 export type MediaProtocol = typeof mediaProtocol;
+export declare const CONVERTER_CHOICES_FORMAT = "media.converter-choices";
+export declare const CONVERTER_KIND_FACT = "\u5A92\u4F53\u79CD\u7C7B";
 export {};
 ```
 

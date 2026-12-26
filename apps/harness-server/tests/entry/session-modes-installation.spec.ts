@@ -3,10 +3,8 @@ import { decide } from '@omne-harness/session-contract'
 import { testingIntakeGuards } from '@omne-harness/session-contract/testing'
 import { contextInitialization } from '../../src/assembly/session-context-initialization.ts'
 import { AdoptionSourcesImpl } from '../../src/rows/adoption-sources/sources.ts'
-import { agentAdoptionsConfig } from '../../src/rows/agent-adoptions/config.ts'
-import { tableMappings } from '../../src/rows/agent-adoptions/held-definitions.ts'
-import { buildTable } from '../../src/rows/agent-adoptions/table.ts'
-import { createCommand, mappingConfig, plainOf } from '../rows/adoptions/support.ts'
+import { readingOf } from '../rows/adoptions/definitions.ts'
+import { createCommand, deployed, plainOf } from '../rows/adoptions/support.ts'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { expect, it, vi } from 'vitest'
 import { createRuntimeContextPlugin } from '@omne-harness/runtime-context-cordis/cordis'
@@ -106,8 +104,8 @@ it('mounts one real producer per tenant through the production authority and wit
         },
       },
     }
-    const table = await buildTable(agentAdoptionsConfig.parse(mappingConfig()))
-    const source = new AdoptionSourcesImpl(fixture.root, tableMappings(table))
+    const table = readingOf(deployed())
+    const source = new AdoptionSourcesImpl(fixture.root, table)
     const access = { tenant, session: input.session, principal: input.principal }
     const guarded = await source.prepare(command, access)
     expect(guarded).toHaveProperty('ok')

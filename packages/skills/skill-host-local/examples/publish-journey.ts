@@ -60,8 +60,8 @@ import {
 
 export type PublishJourneyOptions = Readonly<{
   packageDir: string
-  officialDir: string
-  officialImmutable: boolean
+  /** Where the deployment's own copy of the same name is; null: it brings none. */
+  officialDir: string | null
   stateDir: string
   reader: Readonly<{ access: Access<string>; tenant: TenantId }>
 }>
@@ -85,7 +85,7 @@ description: The official copy of the sample Skill, a candidate of the official 
 
 # Sample skill, official copy
 
-This is the official copy. A tenant's own copy of the same name replaces it unless it declares that it cannot be replaced.
+This is the official copy. No tenant's copy of the same name takes its place.
 `
 
 export async function writeOfficialSample(parent: string): Promise<string> {
@@ -188,6 +188,7 @@ export async function runPublishJourney(options: PublishJourneyOptions): Promise
 
     async function official(): Promise<SkillLayerInput> {
       const root = options.officialDir
+      if (root === null) return { layer: 'official', state: 'read', candidates: [] }
       const locator: PackageLocator = { kind: 'directory', root }
       const unavailable: SkillLayerInput = { layer: 'official', state: 'unavailable' }
       const taken = await directories.snapshot(locator)
@@ -206,7 +207,7 @@ export async function runPublishJourney(options: PublishJourneyOptions): Promise
         asset: 'official/skill/sample-skill',
         version: snapshot.digest,
         disabled: false,
-        immutable: options.officialImmutable,
+        immutable: false,
         replaceLocked: false,
         locator: { kind: 'directory', root },
         digest: snapshot.digest,

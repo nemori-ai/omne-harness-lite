@@ -1,13 +1,13 @@
-// Two things a benchmark deployment is given that the release does not carry: how many worker processes it serves
-// with, and a certificate authority of this one run. A service a task talks to is a peer on this machine; the web
-// search of the release sends only to HTTPS, so a peer may serve HTTPS with a certificate this authority signed, and
-// the server is started trusting it (NODE_EXTRA_CA_CERTS). The authority's key is deleted once the peer's
-// certificate is signed.
+// What a benchmark deployment is given that the release does not carry: how many worker processes it serves with, the
+// model its sessions run on, and a certificate authority of this one run. A service a task talks to is a peer on this
+// machine; the web search of the release sends only to HTTPS, so a peer may serve HTTPS with a certificate this
+// authority signed, and the server is started trusting it (NODE_EXTRA_CA_CERTS). The authority's key is deleted once
+// the peer's certificate is signed.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-/** `workers` is a number, or undefined to keep what the install says; `model` overrides the foreground agent model selection when given. */
+/** `workers` is a number, or undefined to keep what the install says; `model` is what a session starts on whose definition names none, such as one of a definition the agent wrote. */
 export function benchDistribution(install, workers, model) {
   const bundled = JSON.parse(
     readFileSync(join(install, 'server/config/serve.distribution.json'), 'utf8'),
@@ -15,32 +15,30 @@ export function benchDistribution(install, workers, model) {
   const rows =
     model === undefined
       ? bundled.rows
-      : bundled.rows.map(row => {
-          if (row.id !== 'agent-adoptions') return row
-          const override = selection =>
-            selection === undefined ? undefined : { ...selection, name: model }
-          const mappings = (row.config.mappings ?? []).map(mapping =>
-            mapping.name === 'coding'
-              ? { ...mapping, initialModelSelection: override(mapping.initialModelSelection) }
-              : mapping,
-          )
-          const custom =
-            row.config.custom === undefined
-              ? undefined
-              : {
-                  ...row.config.custom,
-                  initialModelSelection: override(row.config.custom.initialModelSelection),
-                }
-          return {
-            ...row,
-            config: {
-              ...row.config,
-              mappings,
-              ...(custom === undefined ? {} : { custom }),
-            },
-          }
-        })
+      : bundled.rows.map(row =>
+          row.id === 'agent-adoptions'
+            ? { ...row, config: { ...row.config, initialModelSelection: { name: model } } }
+            : row,
+        )
   return { ...bundled, rows, ...(workers === undefined ? {} : { workers }) }
+}
+
+/** Opens session `name` of the deployment in the agent a person has who chooses none, on `model` or, without one, on what its definition names. */
+export function openSession(d, name, place, model) {
+  const made = d.omne([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--workspace',
+    place.workspace,
+    '--instance',
+    place.instance,
+    ...(model === undefined ? [] : ['--model', model]),
+  ])
+  if (made.status !== 0) throw new Error(`no session: ${made.stdout}${made.stderr}`)
+  const { session } = JSON.parse(made.stdout).body
+  writeFileSync(d.file(`${name}.id`), session)
+  return session
 }
 
 const run = (args, cwd) => {

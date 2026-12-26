@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { SESSION_SIDE } from '@omne-harness/drb/testing'
+import { SESSION_SIDE, storeOnlyFor } from '@omne-harness/drb/testing'
+import type { DrbId, TenantId } from '@omne-harness/drb-contract'
 import { drbProtocol } from '@omne-harness/drb-protocol'
 import { CUT, OTHER, PERSON, TENANT, dir, role, world, type Name } from './fixtures/world.ts'
 
 const at = (minute: number) => `2026-11-30T10:${String(minute).padStart(2, '0')}:00.000Z`
 const person = { kind: 'person', principal: PERSON }
+const ON_PLACE = {
+  tenant: TENANT,
+  session: 'session-2',
+  controlId: 'c1',
+  seen: { kind: 'none', emptied: false },
+  what: dir('/drafts'),
+}
 const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   list: () => ({ tenant: TENANT, state: 'open', text: '', limit: 10 }),
   show: drb => ({ tenant: TENANT, drb }),
@@ -39,6 +47,24 @@ const SAMPLES: Readonly<Record<Name, (drb: string) => unknown>> = {
   }),
   impact: drb => ({ tenant: TENANT, drb, action: 'release' }),
   release: drb => ({ tenant: TENANT, drb, basis: 'b' }),
+  attached: () => ({ tenant: TENANT, session: 'session-2' }),
+  attach: () => ({ ...ON_PLACE, readonly: false }),
+  replace: () => ({ ...ON_PLACE, readonly: false }),
+  'set-read-only': () => ({ ...ON_PLACE, readonly: true }),
+  detach: () => ON_PLACE,
+  'make-main': () => ON_PLACE,
+  'for-new-session': () => ({
+    tenant: TENANT,
+    createCallId: 'c',
+    places: [{ what: dir('/drafts'), readonly: false }],
+  }),
+  name: () => ({
+    tenant: TENANT,
+    session: 'session-2',
+    controlId: 'c1',
+    revision: 1,
+    title: 'Site',
+  }),
   delete: drb => ({ tenant: TENANT, drb, basis: 'b' }),
 }
 const NAMES = Object.keys(drbProtocol.operations) as Name[]
@@ -76,7 +102,13 @@ describe('steps one to three, for every operation', () => {
       const drb = await w.make()
       const boom = () => Promise.reject(new Error('boom'))
       const broken = new Proxy({}, { get: () => boom })
-      w.state.faces = { manage: broken, use: broken, operate: broken, close: broken } as never
+      w.state.faces = {
+        manage: broken,
+        use: broken,
+        operate: broken,
+        close: broken,
+        attached: broken,
+      } as never
       expect(await w.call(name, SAMPLES[name](drb))).toEqual({
         outcome: READS.includes(name) ? 'basis-unavailable' : 'unknown',
       })
@@ -118,7 +150,7 @@ describe('managing, through the real services', () => {
     })
     expect(listed).toEqual({
       outcome: 'succeeded',
-      body: { drbs: [made.body.drb], more: false },
+      body: { drbs: [made.body.drb], more: false, unnamed: 0 },
     })
     const first = await w.call('list', { tenant: TENANT, state: 'open', text: '', limit: 1 })
     expect([first.body.drbs.length, first.body.more]).toEqual([1, false])
@@ -130,6 +162,22 @@ describe('managing, through the real services', () => {
     ])
     expect(shown.body.recent).toEqual([
       { seq: 1, at: at(1), by: person, what: { kind: 'created', revision: 1 } },
+    ])
+  })
+
+  it('leaves out those only for one session and says how many; asked for, one is shown by its roles and for whom it is', async () => {
+    const w = world()
+    const members = [
+      { ref: dir('/site'), role: role('site') },
+      { ref: dir('/docs'), role: role('docs') },
+    ]
+    await storeOnlyFor(w.store, TENANT as TenantId, 'drb_onlyforone' as DrbId, 'session-1', members)
+    const body = { tenant: TENANT, state: 'open', text: '', limit: 10 }
+    expect((await w.call('list', body)).body).toEqual({ drbs: [], more: false, unnamed: 1 })
+    const all = (await w.call('list', { ...body, unnamed: true })).body
+    expect([all.unnamed, all.drbs.map((each: any) => each.definition)]).toEqual([
+      0,
+      [expect.objectContaining({ title: 'site、docs', onlyFor: 'session-1' })],
     ])
   })
 
@@ -316,7 +364,9 @@ describe('using, through the real services', () => {
       body: {},
     })
     expect(w.ports.selected.get('session-2')).toBe(drb)
-    expect(w.ports.selecting).toEqual([{ consumer: 'session-2', drb, request: 'c1' }])
+    expect(w.ports.selecting).toEqual([
+      { by: 'person', consumer: 'session-2', to: { kind: 'drb', drb }, request: 'c1' },
+    ])
     expect(
       await w.call('leave', { tenant: TENANT, session: 'session-2', controlId: 'c2' }),
     ).toEqual({
@@ -328,7 +378,12 @@ describe('using, through the real services', () => {
       [SESSION_SIDE, { kind: 'used', consumer: 'session-2' }],
       [SESSION_SIDE, { kind: 'left', consumer: 'session-2' }],
     ])
-    expect(w.ports.selecting.at(-1)).toEqual({ consumer: 'session-2', drb: null, request: 'c2' })
+    expect(w.ports.selecting.at(-1)).toEqual({
+      by: 'person',
+      consumer: 'session-2',
+      to: { kind: 'emptied' },
+      request: 'c2',
+    })
   })
 
   it('answers a session that refuses as invalid, and the port that is not there as unavailable', async () => {
@@ -528,7 +583,7 @@ describe('closing, through the real services', () => {
     const released = await w.call('release', { tenant: TENANT, drb, basis: again.body.basis })
     expect([released.outcome, released.body.drb.life]).toEqual([
       'succeeded',
-      { state: 'released', at: at(4), by: person },
+      { state: 'released', at: at(5), by: person },
     ])
   })
 

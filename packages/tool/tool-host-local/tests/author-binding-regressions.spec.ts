@@ -13,11 +13,7 @@ import {
   type ToolStartAuthority,
 } from '@omne-harness/tool-contract/provider'
 import { completedFinal, createMemoryToolStartAuthority } from '@omne-harness/tool-contract/testing'
-import {
-  createLocalToolBindings,
-  createLocalToolCatalog,
-  type LocalToolBindingsInput,
-} from '@omne-harness/tool-host-local'
+import { createLocalToolCatalog, type LocalToolBindingsInput } from '@omne-harness/tool-host-local'
 import {
   authorAccess,
   authorAuthority,
@@ -34,6 +30,8 @@ import {
   scriptedVerifier,
   tenantB,
 } from './binding-values.ts'
+import { createLocalToolBindings } from '../src/executor-binding.ts'
+import { rememberFileTouches, type FileTouches } from '../src/file-touches.ts'
 import { localAuthorEvidence } from '../src/live-author-execution.ts'
 import {
   adoption,
@@ -151,6 +149,29 @@ async function harness(
     rebuild: make,
   }
 }
+
+describe('the files a call touched', () => {
+  it('are in its result once it is over, and nothing is when it touched none', async () => {
+    const fixture = await harness(authorModule(async () => 'done'))
+    const file = { kind: 'removed', atMs: 1, path: 'a.ts', isDirectory: false, before: null }
+    const touches = {
+      instances: [{ workspace: 'wsp_1', instance: 'wsi_1', files: [file] }],
+      isWhole: true,
+    }
+    const environment = {}
+    const seen = { receipt: () => touches }
+    rememberFileTouches(environment, seen as unknown as FileTouches)
+    for (const [call, given] of [
+      ['first', environment],
+      ['second', {}],
+    ] as const) {
+      const binding = await fixture.resolve(fixture.fixed, call)
+      unbox(await binding.start(await fixture.input(fixture.fixed, call), given))
+    }
+    await expect.poll(() => fixture.settlements).toHaveLength(2)
+    expect(fixture.settlements.map(settled => settled.fileTouches)).toEqual([touches, undefined])
+  })
+})
 
 describe('author binding registration ownership', () => {
   it('preserves reserved and active pins when rejecting invalid start inputs', async () => {

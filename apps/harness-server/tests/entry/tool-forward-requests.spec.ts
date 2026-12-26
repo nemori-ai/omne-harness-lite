@@ -47,7 +47,7 @@ describe('trusted forwarding target preparation', () => {
       expect(target).not.toHaveProperty('invocation')
       // A parent pinned to no directory gives its target none: the member is absent.
       expect(target).not.toHaveProperty('directory')
-      const directory = { path: '/srv/blog', workspace: null }
+      const directory = { path: '/srv/blog', roots: [] }
       const pinned = { ...world.parent, request: { ...world.parent.request, directory } }
       const inherited = await prepare(pinned, {
         name: 'ToyEcho',

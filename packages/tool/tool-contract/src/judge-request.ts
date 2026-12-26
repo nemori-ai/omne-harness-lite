@@ -1,10 +1,13 @@
 import { decodeScopeRef, type ScopeRef } from '@omne-harness/runtime-context-contract'
+import type { FilesScope } from '@omne-harness/execution-environment-contract'
 import type { Outcome } from '@omne-harness/operation-result'
 import type {
   FixedToolRequest,
   ResourceScope,
   ToolAvailability,
   ToolAvailabilityReference,
+  ToolCallDirectory,
+  ToolCallRoot,
   ToolInvocation,
   ToolInvokeRequest,
 } from './definitions.ts'
@@ -13,6 +16,7 @@ import { toolDefinition } from './judge-definition.ts'
 import { toolArguments } from './parameter-codec.ts'
 import {
   filled,
+  isPlainObject,
   judgeUnknown,
   list,
   literal,
@@ -24,6 +28,7 @@ import {
   record,
   refine,
   reject,
+  slot,
   variant,
   within,
   type Check,
@@ -152,16 +157,50 @@ function requestRule(
 const fileRoots: Check<string | readonly string[]> = (value, at) =>
   Array.isArray(value) ? list(filled)(value, at) : filled(value, at)
 
+const excludedRoot = variant('below', {
+  deepest: record({ below: literal('deepest'), root: filled }, { but: list(filled), why: filled }),
+  all: record({ below: literal('all'), root: filled }, { why: filled, instead: filled }),
+})
+
+const filesScope: Check<FilesScope> = record(
+  {},
+  {
+    read: fileRoots,
+    write: fileRoots,
+    except: record({}, { read: list(excludedRoot), write: list(excludedRoot) }),
+  },
+)
+
+const root: Check<ToolCallRoot> = record(
+  {
+    path: filled,
+    workspace: nullable(record({ id: workspaceId, instance: filled, root: filled })),
+  },
+  { files: filesScope, source: filled },
+)
+
 /** The upper bound of the course a request source settles, in code points. */
 const COURSE_MAX_CHARS = 2_000
+
+const nothing: Check<null> = (value, at) => (value === null ? { ok: null } : reject(at, 'type'))
+const directoryAt: Check<ToolCallDirectory> = record(
+  { path: filled, roots: list(root) },
+  { generation: filled, files: filesScope },
+)
+const noDirectory: Check<ToolCallDirectory> = record(
+  { path: nothing, why: filled, roots: list(root), files: filesScope },
+  { generation: filled },
+)
+const directory: Check<ToolCallDirectory> = (value, at) => {
+  const path = isPlainObject(value) ? slot(value, 'path') : undefined
+  const pathless = path?.kind === 'value' && path.value === null
+  return (pathless ? noDirectory : directoryAt)(value, at)
+}
 
 const pinnedFields = {
   releaseTarget: filled,
   course: within(COURSE_MAX_CHARS, filled),
-  directory: record(
-    { path: filled, workspace: nullable(record({ id: workspaceId, instance: filled })) },
-    { generation: filled, files: record({}, { read: fileRoots, write: fileRoots }) },
-  ),
+  directory,
 } as const
 
 const fixedToolRequest: Check<FixedToolRequest> = once(

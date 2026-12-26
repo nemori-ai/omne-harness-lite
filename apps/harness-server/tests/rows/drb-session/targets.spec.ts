@@ -7,14 +7,14 @@ import type {
   DrbServices,
   Instant,
   ResourceKind,
+  SelectedMember,
 } from '@omne-harness/drb-contract'
-import type { FilesReach } from '@omne-harness/session-adapters'
 import {
+  attachedBy,
   drbDirectoryTargetsOf,
   drbEvidence,
   drbTargetsOf,
   drbTenantOf,
-  joinedReach,
 } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
@@ -26,6 +26,7 @@ const PRINCIPAL = 'work-principal' as never
 function directories(given: Readonly<Record<string, Contribution | 'throws'>>): ResourceKind {
   return {
     title: 'Directory',
+    directory: true,
     reference: 'a test resource by its identity',
     resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
     availability: async () => ({ state: 'ready' }),
@@ -41,7 +42,7 @@ function directories(given: Readonly<Record<string, Contribution | 'throws'>>): 
 }
 
 const root = (directory: string, scope: unknown): Contribution => ({
-  roots: [{ directory, scope: scope as never }],
+  roots: [{ directory, name: directory.slice(1), writable: true, scope: scope as never }],
   layer: [],
 })
 
@@ -50,7 +51,6 @@ const GIVEN = {
   '/b': root('/b', { read: ['/b'], write: ['/b'] }),
   '/r': root('/r', { read: '/r' }),
   '/odd': root('/odd', { read: 5 }),
-  '/none': { roots: [], layer: [] },
   '/broken': 'throws',
 } as const
 
@@ -71,7 +71,7 @@ function world() {
   const person = { kind: 'person', principal: PRINCIPAL } as const
   async function make(...identities: readonly string[]): Promise<DrbId> {
     const made = await services.manage.create(asker, person, {
-      title: identities.join(' '),
+      title: identities.join(' ') || 'nothing',
       purpose: 'a test',
       scope: '',
       members: identities.map((identity, index) => ({
@@ -108,6 +108,7 @@ describe('the DRB target of the session protocol: whether a session may select a
     expect(await targets.check(asked(id))).toEqual({
       kind: 'selectable',
       selected: { drb: id, basis: 'in-use@1' },
+      attached: [],
       basis: drbEvidence(id, 1),
       directory: '/b',
     })
@@ -121,10 +122,11 @@ describe('the DRB target of the session protocol: whether a session may select a
 
   it('answers no directory for a DRB with no directory member', async () => {
     const w = world()
-    const id = await w.make('/none')
+    const id = await w.make()
     expect(await drbTargetsOf(() => w.services).check(asked(id))).toEqual({
       kind: 'selectable',
       selected: { drb: id, basis: 'in-use@1' },
+      attached: [],
       basis: drbEvidence(id, 1),
       directory: null,
     })
@@ -169,6 +171,8 @@ describe('the DRB target of the session protocol: whether a session may select a
     const unknown: Pick<DrbServices, 'selection'> = {
       selection: {
         of: async () => ({ kind: 'unknown' }),
+        marks: async () => ({ kind: 'unknown' }),
+        changed: async () => ({ kind: 'unknown' }),
         adopt: async () => ({ kind: 'unknown' }),
         adopted: async () => ({ kind: 'unknown' }),
       },
@@ -177,42 +181,63 @@ describe('the DRB target of the session protocol: whether a session may select a
   })
 })
 
-describe('the DRB target of the step: the roots of the selected DRB now', () => {
-  it('gives each root with the path of its member and the reach that member gave, in member order, and the reach of all', async () => {
+describe('the DRB target of the step: the places of the selected DRB now', () => {
+  const placesOf = async (w: ReturnType<typeof world>, id: string) =>
+    drbDirectoryTargetsOf(() => w.services).places({ ...asked(id), before: [] })
+  const place = (member: string, at: number, directory: string, files: object) => ({
+    member,
+    name: directory.slice(1),
+    purpose: 'a member',
+    main: at === 0,
+    writable: true,
+    state: 'usable',
+    directory,
+    files,
+    ref: { kind: 'workspace', identity: directory },
+  })
+
+  it('gives each directory member in order with the reach it gave, the first the main one, and the reach of all', async () => {
     const w = world()
     const id = await w.make('/b', '/a')
-    const members = await w.services.manage.show(
-      { tenant: drbTenantOf(TENANT)!, principal: PRINCIPAL },
-      id,
-    )
-    if (members.kind !== 'done') throw new Error('fixture: show')
-    const [first, second] = members.value.drb.definition.members.map(member => member.id)
-    expect(await drbDirectoryTargetsOf(() => w.services).roots(asked(id))).toEqual({
+    expect(await placesOf(w, id)).toEqual({
       kind: 'usable',
-      roots: [
-        { member: first, directory: '/b', files: { read: ['/b'], write: ['/b'] } },
-        { member: second, directory: '/a', files: { read: '/a', write: '/a' } },
+      places: [
+        place('m1', 0, '/b', { read: ['/b'], write: ['/b'] }),
+        place('m2', 1, '/a', { read: '/a', write: '/a' }),
       ],
+      unanswered: [],
       files: { read: ['/b', '/a'], write: ['/b', '/a'] },
     })
   })
 
-  it('answers unavailable naming the members that did not tell what they give: unread is not none', async () => {
+  it('answers with the others when one did not tell what it gives, or gave a reach that is none, and says which', async () => {
     const w = world()
-    const id = await w.make('/a', '/broken')
-    const answer = await drbDirectoryTargetsOf(() => w.services).roots(asked(id))
-    expect(answer).toEqual({
-      kind: 'unavailable',
-      diagnostic: 'DRB members that did not answer what they give: m2',
-    })
-  })
-
-  it('answers unavailable for a root whose reach is not a file reach', async () => {
-    const w = world()
-    const id = await w.make('/odd')
-    expect(await drbDirectoryTargetsOf(() => w.services).roots(asked(id))).toEqual({
-      kind: 'unavailable',
-      diagnostic: 'the DRB member m1 gave a root whose reach is no file reach',
+    const id = await w.make('/broken', '/a', '/odd')
+    expect(await placesOf(w, id)).toEqual({
+      kind: 'usable',
+      places: [
+        {
+          member: 'm1',
+          name: 'm0',
+          purpose: 'a member',
+          main: true,
+          writable: true,
+          state: 'unread',
+          reason: 'the resource kind "workspace" did not answer: this member cannot tell',
+        },
+        place('m2', 1, '/a', { read: '/a', write: '/a' }),
+        {
+          member: 'm3',
+          name: 'm2',
+          purpose: 'a member',
+          main: false,
+          writable: true,
+          state: 'unread',
+          reason: 'it gave /odd with a file reach that is none',
+        },
+      ],
+      unanswered: [],
+      files: { read: ['/a'], write: ['/a'] },
     })
   })
 
@@ -220,44 +245,99 @@ describe('the DRB target of the step: the roots of the selected DRB now', () => 
     const w = world()
     const id = await w.make('/a')
     await w.release(id)
-    expect(await drbDirectoryTargetsOf(() => w.services).roots(asked(id))).toEqual({
+    expect(await placesOf(w, id)).toEqual({
       kind: 'refused',
       reason: 'this DRB was released: nothing is done through it any more',
     })
-    expect(await drbDirectoryTargetsOf(() => undefined).roots(asked(id))).toEqual({
-      kind: 'unavailable',
-      diagnostic: 'the DRB provider is not installed',
-    })
+    expect(
+      await drbDirectoryTargetsOf(() => undefined).places({ ...asked(id), before: [] }),
+    ).toEqual({ kind: 'unavailable', diagnostic: 'the DRB provider is not installed' })
   })
 })
 
-describe('the reach of several roots together', () => {
-  const cases: readonly (readonly [string, readonly FilesReach[], FilesReach])[] = [
-    ['no root reaches nothing', [], { read: [], write: [] }],
-    [
-      'a side one root leaves unlimited is unlimited',
-      [{ read: '/a', write: '/a' }, { read: '/r' }],
-      { read: ['/a', '/r'] },
-    ],
-    [
-      'both sides limited by every root join in order',
-      [
-        { read: ['/a', '/x'], write: '/a' },
-        { read: '/b', write: ['/b'] },
-      ],
-      { read: ['/a', '/x', '/b'], write: ['/a', '/b'] },
-    ],
-    [
-      'one root given by two members counts once',
-      [
-        { read: '/a', write: '/a' },
-        { read: ['/a'], write: ['/a'] },
-      ],
-      { read: ['/a'], write: ['/a'] },
-    ],
-    ['one root unlimited on both sides is unlimited', [{}, { read: '/a', write: '/a' }], {}],
-  ]
-  it.each(cases)('%s', (_name, reaches, joined) => {
-    expect(joinedReach(reaches)).toEqual(joined)
+describe('the workspaces a DRB has attached', () => {
+  const instance = (n: number) => `wsi_${String(n).padStart(26, '0')}`
+  type Gave = SelectedMember['gave']
+  const LACKS = { state: 'missing', reason: 'it is not checked out' } as const
+  const UNREAD = { state: 'unread', reason: 'its owner is away' } as const
+  const gives = (directory: string, name: string, writable = true): Gave => ({
+    state: 'given',
+    roots: [{ directory, name, writable, scope: {} }],
+  })
+  const member = (n: number, gave: Gave, scope: object = {}): SelectedMember => ({
+    from: ['m1' as never],
+    within: 'drb_00000001' as DrbId,
+    ref: {
+      kind: 'workspace',
+      identity: `w${String(n)}`,
+      scope: { instance: instance(n), ...scope },
+    },
+    role: { name: `role ${String(n)}`, purpose: '' },
+    directory: true,
+    gave,
+  })
+  const at = (n: number, name: string, writable = true) => ({
+    workspace: `w${String(n)}`,
+    instance: instance(n),
+    name,
+    writable,
+  })
+  const usable = (directory: string) => ({ state: 'usable', directory })
+
+  it('are its workspace members in member order, each with the name its kind gives and whether it can be written', () => {
+    const members = [
+      member(2, gives('/srv/shop', 'shop')),
+      member(1, gives('/srv/docs', 'docs')),
+      member(3, gives('/srv/back/src/api', 'api', false), { directory: 'src/api' }),
+    ]
+    expect(attachedBy({ members })).toEqual([
+      { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
+      { workspace: at(1, 'docs'), standing: usable('/srv/docs') },
+      {
+        workspace: { ...at(3, 'api', false), subdirectory: 'src/api' },
+        standing: usable('/srv/back/src/api'),
+      },
+    ])
+  })
+
+  it('keep in its place one that did not answer, marked so, and one that gives nothing now, each named by its role', () => {
+    const members = [member(1, UNREAD), member(2, gives('/srv/shop', 'shop')), member(3, LACKS)]
+    expect(attachedBy({ members })).toEqual([
+      {
+        workspace: { ...at(1, 'role 1'), unread: true },
+        standing: { state: 'unread', reason: 'no-answer' },
+      },
+      { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
+      { workspace: at(3, 'role 3'), standing: { state: 'unusable', reason: 'gives-nothing' } },
+    ])
+  })
+
+  it('are read only where a member marks the place so, answering or not, whichever of two comes first', () => {
+    const marked = { readonly: true }
+    const members = [
+      member(1, UNREAD, marked),
+      member(2, gives('/srv/shop', 'shop')),
+      member(2, gives('/srv/shop', 'shop', false), marked),
+    ]
+    expect(attachedBy({ members })).toEqual([
+      {
+        workspace: { ...at(1, 'role 1', false), unread: true },
+        standing: { state: 'unread', reason: 'no-answer' },
+      },
+      { workspace: at(2, 'shop', false), standing: usable('/srv/shop') },
+    ])
+  })
+
+  it('leave out a member of another kind, and count the same place named twice once', () => {
+    const shop = gives('/srv/shop', 'shop')
+    const members = [
+      { ...member(1, gives('/srv/drive', 'drive')), ref: { kind: 'canvas', identity: 'c' } },
+      member(2, shop),
+      member(2, shop),
+      member(2, shop, { directory: '.' }),
+    ]
+    expect(attachedBy({ members })).toEqual([
+      { workspace: at(2, 'shop'), standing: usable('/srv/shop') },
+    ])
   })
 })

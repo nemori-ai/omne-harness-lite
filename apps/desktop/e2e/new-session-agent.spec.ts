@@ -20,7 +20,7 @@ function sceneWriter(): string {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'scene-writer-')))
   writeFileSync(
     join(folder, 'AGENT.md'),
-    `---\nname: scene-writer\nsummary: ${SUMMARY}\n---\nYou write one scene from the premise you are given.\n`,
+    `---\nname: scene-writer\ntype: master\nsummary: ${SUMMARY}\n---\nYou write one scene from the premise you are given.\n`,
   )
   return folder
 }
@@ -30,7 +30,7 @@ function faxWriter(): string {
   const folder = realpathSync(mkdtempSync(join(tmpdir(), 'fax-writer-')))
   writeFileSync(
     join(folder, 'AGENT.md'),
-    `---\nname: fax-writer\nsummary: Sends what it writes by fax.\nreferences:\n  - { category: tool, name: Fax, resident: true }\n---\nYou write and send it by fax.\n`,
+    `---\nname: fax-writer\ntype: master\nsummary: Sends what it writes by fax.\nreferences:\n  - { category: tool, name: Fax, resident: true }\n---\nYou write and send it by fax.\n`,
   )
   return folder
 }
@@ -69,8 +69,10 @@ test('新建会话时选 Agent：列出发行自带的与租户自己带来的�
 
   await test.step("the menu lists the definitions of the release, the deployment's own marked 默认 and checked; one the tenant has not brought is not there", async () => {
     await picker(page).click({ timeout: 30_000 })
-    await expect(option(page, /^coding/u)).toHaveAttribute('aria-checked', 'true')
-    await expect(option(page, /^coding/u)).toContainText('默认')
+    await expect(option(page, /^general-purpose/u)).toHaveAttribute('aria-checked', 'true')
+    await expect(option(page, /^general-purpose/u)).toContainText('默认')
+    await expect(option(page, /^coding/u)).toHaveAttribute('aria-checked', 'false')
+    await expect(option(page, /^examiner/u)).toHaveCount(0)
     await expect(option(page, '默认')).toHaveCount(0)
     await expect(option(page, /^scene-writer/u)).toHaveCount(0)
     await page.keyboard.press('Escape')
@@ -107,12 +109,12 @@ test('新建会话时选 Agent：列出发行自带的与租户自己带来的�
   await test.step("picking the one marked 默认 again, the row says nothing and the next session is of the deployment's own definition", async () => {
     await picker(page).click()
     await expect(option(page, /^scene-writer/u)).toHaveAttribute('aria-checked', 'true')
-    await option(page, /^coding/u).click()
+    await option(page, /^general-purpose/u).click()
     await expect(said(page)).toHaveCount(0)
     await page.getByRole('button', { name: '新建会话' }).click()
     await expect
       .poll(() => definitionsOf(server, name), { timeout: 30_000 })
-      .toEqual(['coding', 'scene-writer'])
+      .toEqual(['general-purpose', 'scene-writer'])
   })
 
   await publish(assets, tenant, 'AgentDefinition', 'fax-writer', faxWriter())
@@ -125,7 +127,7 @@ test('新建会话时选 Agent：列出发行自带的与租户自己带来的�
     await expect(row).toContainText('the resident tool Fax is not a tool of the trusted release')
     await page.screenshot({ path: test.info().outputPath('unusable-definition.png') })
     await row.click({ force: true })
-    await expect(option(page, /^coding/u)).toHaveAttribute('aria-checked', 'true')
+    await expect(option(page, /^general-purpose/u)).toHaveAttribute('aria-checked', 'true')
     await page.keyboard.press('Escape')
     await expect(said(page)).toHaveCount(0)
   })

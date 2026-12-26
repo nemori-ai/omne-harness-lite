@@ -501,12 +501,14 @@ describe('localOperatorLayer over the bundled distribution', () => {
       'run.call-recorded',
       'intake.routed',
       'session.handed-off',
+      'session.workspace-changed',
       'message.compaction',
     ])
     expect(LOCAL_HISTORY_KINDS).not.toContain('call.bound')
     expect(LOCAL_HISTORY_KINDS).not.toContain('run.call-recorded')
     expect(LOCAL_HISTORY_KINDS).not.toContain('intake.routed')
     expect(LOCAL_HISTORY_KINDS).not.toContain('session.handed-off')
+    expect(LOCAL_HISTORY_KINDS).not.toContain('session.workspace-changed')
     expect(LOCAL_HISTORY_KINDS).not.toContain('message.compaction')
   })
 
@@ -621,7 +623,15 @@ describe('localOperatorLayer over the bundled distribution', () => {
       imageConcurrency: 2,
     })
     expect(configOf(layer, 'tool-records')).not.toHaveProperty('filesRoot')
-    expect(configOf(layer, 'execution-host')).toEqual({ stateDirectory: '/h/state/host-files' })
+    expect(configOf(layer, 'execution-host')).toEqual({
+      stateDirectory: '/h/state/host-files',
+      overwritten: { retainedBytes: 268_435_456, keepMs: 1_209_600_000 },
+    })
+    expect(configOf(layer, 'workspace')).toEqual({
+      node: 'local',
+      mergeDirectory: expect.stringMatching(/workspace-merges$/) as string,
+      sentParts: { heldBytes: 67_108_864, keepMs: 600_000 },
+    })
   })
 
   it('gives the telemetry row its seven budgets and leaves the implementation and the outlet to the release', () => {
@@ -814,7 +824,11 @@ describe('the desktop of the local settings', () => {
 })
 
 describe('external rows of the local settings', () => {
-  const lastRelease = distribution.rows.at(-1)!.id
+  const lastRelease = loadTree(
+    distribution,
+    { ops: [] },
+    distribution.rows.map(row => row.plugin),
+  ).rows.at(-1)!.id
   const ext = [
     { id: 'ext-a', directory: '/versions/a', config: {} },
     { id: 'ext-b', directory: '/versions/b', config: { k: 1 } },

@@ -2,6 +2,7 @@ import type {
   AnsweredCard,
   Criterion,
   GoalCaller,
+  GoalLineId,
   JobAwaited,
   JudgeConfig,
   JudgeModel,
@@ -9,6 +10,7 @@ import type {
   JudgeRequest,
   ObservedCall,
 } from '@omne-harness/goal-contract'
+import type { WorkLine, WorkSession } from './lines-port.ts'
 
 export type GoalAction =
   | 'read'
@@ -27,14 +29,14 @@ export type GoalAction =
   | 'abort'
   | 'settle-by-exit'
   | 'choose-judge'
-export type AuthorityAnswer = 'permitted' | 'denied' | 'unavailable'
+/** `permitted-as-its-work`: it is the work of this session that asks, and it has a goal only while the work goes on there. */
+export type AuthorityAnswer = 'permitted' | 'permitted-as-its-work' | 'denied' | 'unavailable'
 
 export interface GoalAuthority {
   /** Whether this caller may do this to the goal of this session now. Asked on every operation, never cached. */
   decide(caller: GoalCaller, session: string, action: GoalAction): Promise<AuthorityAnswer>
 }
 
-/** Asks the authority; a failure to answer is `unavailable`, never an allowance. */
 export async function ask(
   authority: GoalAuthority,
   caller: GoalCaller,
@@ -51,22 +53,24 @@ export async function ask(
 export type PortRead<T> = Readonly<{ kind: 'read'; value: T }> | Readonly<{ kind: 'unavailable' }>
 
 export interface GoalCards {
-  /** A card of this session as its owner holds it answered, or null when it holds no such answered card. */
   answered(tenant: string, session: string, card: string): Promise<PortRead<AnsweredCard | null>>
 }
 
+export type CitedCall = Readonly<{ given: string; ref: string }>
 export interface GoalCalls {
-  /** Of these references, the ones that name a tool call of this session made since that moment. */
+  /** Of these references, the ones that name a tool call made on this line since that moment. An id alone means a call of the session that goes on with the work. */
   cited(
     tenant: string,
-    session: string,
+    work: WorkLine,
     refs: readonly string[],
     since: string,
-  ): Promise<PortRead<readonly string[]>>
+  ): Promise<PortRead<readonly CitedCall[]>>
 }
 
+/** `line`: whose batch it is, however often the work changed its session. `beside`: the session the work is in now. */
 export type BatchToHand = Readonly<{
-  session: string
+  line: GoalLineId
+  beside: WorkSession
   request: string
   examiner: string | null
   where: string | null
@@ -77,7 +81,7 @@ export type HandAnswer =
   | Readonly<{ kind: 'handed'; examiner: string }>
   | Readonly<{ kind: 'taking' }>
   | Readonly<{ kind: 'unknown' }>
-  | Readonly<{ kind: 'refused' }>
+  | Readonly<{ kind: 'refused'; detail?: string }>
 
 export interface GoalExamining {
   hand(tenant: string, batch: BatchToHand): Promise<HandAnswer>
@@ -88,19 +92,19 @@ export interface GoalExamining {
   ): Promise<PortRead<readonly ObservedCall[]>>
   ended(tenant: string, batch: BatchOut): Promise<'going' | 'ended' | 'unknown'>
   cancel(tenant: string, batch: BatchOut): Promise<void>
-  close(tenant: string, goal: Readonly<{ session: string; examiner: string }>): Promise<void>
+  close(tenant: string, examiner: string): Promise<void>
 }
-export type BatchOut = Readonly<{ session: string; examiner: string | null; request: string }>
+export type BatchOut = Readonly<{ line: GoalLineId; examiner: string | null; request: string }>
 
 export interface GoalHistory {
-  calls(tenant: string, session: string, since: string): Promise<PortRead<readonly ObservedCall[]>>
-  /** What the agent last said since that moment, when it said it after its last tool call; null when it said nothing. */
-  said(tenant: string, session: string, since: string): Promise<PortRead<string | null>>
+  /** The answered tool calls of a line of work since that moment, over every session it went through; what a session did after it handed the work on is none of them. */
+  calls(tenant: string, work: WorkLine, since: string): Promise<PortRead<readonly ObservedCall[]>>
+  said(tenant: string, work: WorkLine, since: string): Promise<PortRead<string | null>>
 }
 
 export type DecisionAsk = Readonly<{
   caller: GoalCaller
-  session: string
+  session: WorkSession
   identity: string
   model: string
   request: JudgeRequest
@@ -121,9 +125,9 @@ export interface Clock {
   now(): string
 }
 
-/** Told after a write of a session's goal stood. Whoever listens reads the goal again: nothing of it is carried here. */
+/** Told after a write of the goal of a line of work stood. Whoever listens reads the goal again: nothing of it is carried here. */
 export interface GoalChanges {
-  changed(tenant: string, session: string): void
+  changed(tenant: string, line: GoalLineId): void
 }
 
 export interface ReconcileHints {

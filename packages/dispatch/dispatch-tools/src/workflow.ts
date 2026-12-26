@@ -117,7 +117,7 @@ const shapes = {
       message: 'give a graph or the name of a workflow definition, one of the two',
     }),
   stop: z.strictObject({
-    dispatch: dispatchIdSchema.describe('The dispatch of the workflow: Agents list shows it.'),
+    dispatch: dispatchIdSchema.describe('The dispatch of the workflow, as run answered it.'),
   }),
 } as const satisfies Record<WorkflowCommandName, z.ZodType>
 
@@ -149,7 +149,7 @@ const guide = [
   'run takes a graph, or the name of a published workflow definition: then its graph is the one that runs, and the input is held to the shape the definition declares.',
   'A graph with an agent node or a workflow node needs two layers of sessions below this one, any other graph one.',
   'run is in the background from the start: give it an intent that says what the workflow does, and do not poll. The outcome wakes you as a reminder.',
-  'To stop a workflow, use stop with its dispatch, or BkgToolCalls terminate on its call: either one stops it the same way. After stop, the outcome of the run call says it was interrupted, by whom, which nodes finished and which were stopped; it comes once every node has its end. After terminate the run call has ended and no outcome follows: stop with its dispatch reads the same facts.',
+  'To stop a workflow, use stop with its dispatch, or, with BkgToolCalls among your tools, terminate on its call: either one stops it the same way. After stop, the outcome of the run call says it was interrupted, by whom, which nodes finished and which were stopped; it comes once every node has its end. After terminate the run call has ended and no outcome follows: stop with its dispatch reads the same facts.',
 ].join('\n')
 
 const menu: CommandTable = {

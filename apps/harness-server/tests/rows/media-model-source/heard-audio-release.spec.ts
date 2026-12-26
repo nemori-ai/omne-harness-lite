@@ -101,7 +101,13 @@ describe('takes a tool gave back, heard one after another (#2380)', () => {
       const exitCode = await onReleaseTree({ script, model: MODEL }, async tree => {
         await setModelSwitches(tree, { [MODEL]: true })
         takes.forEach((take, index) => placed(tree, `take-${String(index)}.wav`, take))
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          MODEL,
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
         const sent = await tree.cli(['send-input', '--session', session, '--text', 'listen'])

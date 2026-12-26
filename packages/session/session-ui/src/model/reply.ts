@@ -130,6 +130,7 @@ export function replyTo(state: State, message: string, taker: Taker): Reading | 
 export function takerFrom(answer: FateAnswer, ended: string): Taker | 'it' | null {
   if (answer.outcome !== 'succeeded') return null
   const fate = answer.body.fate
+  if (fate.kind === 'pending' && fate.continuedBy !== undefined) return null
   if (fate.kind === 'pending') return fate.returnedFrom === ended ? 'it' : NEXT
   const run = 'run' in fate ? fate.run : null
   if (run === null) return null

@@ -79,7 +79,7 @@ it('works as a member of a DRB: shown usable, put-in bound to this pile, nothing
   expect(valueOf(await services.selection.of(ASKER, id))).toEqual({
     state: 'usable',
     revision: 1,
-    unread: [],
+    members: [expect.objectContaining({ gave: { state: 'nothing' } })],
     roots: [],
     layer: [],
   })

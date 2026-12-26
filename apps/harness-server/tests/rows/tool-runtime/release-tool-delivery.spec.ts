@@ -4,7 +4,7 @@ import { resultsReleased, watchReleasedResults } from './release-material-observ
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import * as cordis from '../../../src/cordis.ts'
+import { releasePlugins as cordis } from '../../support/release-plugins.ts'
 import { runServe, type S0Record } from '../../../src/run.ts'
 import { startModelGateway, type GatewayScript } from '../../fixtures/model-gateway.ts'
 import {
@@ -214,7 +214,13 @@ async function turnOnRelease(
     const credential = 'erin-pw-R2D272-5d1a'
     expect((await cli(['register', '--login-identifier', 'erin'], credential)).status).toBe(0)
     expect((await cli(['login', '--login-identifier', 'erin'], credential)).status).toBe(0)
-    const created = await cli(['create-session', '--definition', 'coding'])
+    const created = await cli([
+      'create-session',
+      '--definition',
+      'general-purpose',
+      '--model',
+      'anthropic/claude-sonnet-5.6',
+    ])
     expect(created.status, created.stderr).toBe(0)
     const session = String(bodyOf(created)['session'])
     const sent = await cli(['send-input', '--session', session, '--text', 'list your files'])
@@ -340,7 +346,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
             {
               id: 'help-todo-return',
               name: 'TodoItems',
-              arguments: JSON.stringify({ command: 'help', params: { command: 'add' } }),
+              arguments: JSON.stringify({ command: 'help', params: { name: 'add' } }),
             },
           ],
           requests,
@@ -561,7 +567,7 @@ describe('a Tool result on the release tree reaches the Agent', () => {
       expect(unknown.startsWith('Shell: there is no command "nope".')).toBe(true)
       expect(unknown).toContain('info {} - ')
       const missing = resultText(entries[4])
-      expect(missing).toContain('Shell execute: ')
+      expect(missing).toContain('Shell execute did not run: ')
       expect(missing).toContain(
         'Usage: Shell {"command": "execute", "intent": "<one line: why you make this call>", "params": {script',
       )

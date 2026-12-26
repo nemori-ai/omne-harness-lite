@@ -27,6 +27,7 @@ import {
   type SessionId,
   type SessionModelSelection,
   type WorkSnapshot,
+  type WorkReadAccess,
 } from '@omne-harness/session-contract'
 import type { TenantId } from '@omne-harness/legal-identity'
 import type { JsonValue } from '@omne-harness/sql-contract'
@@ -75,7 +76,7 @@ async function sessionRead<P>(
 
 export async function readWork<P>(
   context: Context<P>,
-  access: SessionAccess<P>,
+  access: WorkReadAccess<P>,
 ): Reply<WorkSnapshot> {
   const decided = await qualify(context, readAccessRequest(access, 'readWork'))
   if ('failure' in decided) return decided
@@ -86,6 +87,7 @@ export async function readWork<P>(
     domain: domain.ok.domain,
     tenant: domain.ok.text,
     session: access.session,
+    opensAtRest: access.opensAtRest === true,
     ...(context.options.workCache === undefined ? {} : { bounds: context.options.workCache }),
   })
   switch (read.kind) {

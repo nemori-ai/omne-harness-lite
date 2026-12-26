@@ -14,6 +14,7 @@ import {
   ROW_LIMIT,
   SOURCES_MIGRATION,
   ADOPTIONS_MIGRATION,
+  CHANGES_MIGRATION,
 } from './schema.ts'
 
 export type WorkspaceSqlMaterials = Readonly<{
@@ -35,6 +36,7 @@ export function workspaceSqlMaterials(): WorkspaceSqlMaterials {
   const migration = file('migration')
   const sources = file('migration-sources')
   const adoptions = file('migration-adoptions')
+  const changes = file('migration-changes')
   const reader = file('read')
   return {
     participants: [
@@ -65,6 +67,12 @@ export function workspaceSqlMaterials(): WorkspaceSqlMaterials {
         checksum: adoptions.digest,
         requires: [SOURCES_MIGRATION],
       },
+      {
+        ...CHANGES_MIGRATION,
+        moduleUrl: changes.moduleUrl,
+        checksum: changes.digest,
+        requires: [ADOPTIONS_MIGRATION],
+      },
     ],
     readHandlers: [
       {
@@ -74,7 +82,7 @@ export function workspaceSqlMaterials(): WorkspaceSqlMaterials {
         codeDigest: reader.digest,
         ordering: 'snapshot',
         readTables: ALL_TABLES,
-        requiresMigrations: [MIGRATION, SOURCES_MIGRATION, ADOPTIONS_MIGRATION],
+        requiresMigrations: [MIGRATION, SOURCES_MIGRATION, ADOPTIONS_MIGRATION, CHANGES_MIGRATION],
         maxRowsRead: 4 * ROW_LIMIT,
         maxOutputBytes: 8 * 1024 * 1024,
       },

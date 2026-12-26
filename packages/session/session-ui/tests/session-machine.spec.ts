@@ -1,3 +1,5 @@
+import { parseInstant } from '@omne-harness/utc-instant'
+import type { CreateAnswer } from '../src/model/session-start.ts'
 import { describe, expect, it } from 'vitest'
 import { conversationItems } from '../src/model/conversation.ts'
 import {
@@ -7,7 +9,6 @@ import {
   type Event,
   type Open,
   type State,
-  type CreateAnswer,
 } from '../src/model/session-machine.ts'
 import { stopFace } from '../src/model/composer.ts'
 import { stepList, UNREAD, type SessionList } from '../src/model/session-list.ts'
@@ -472,6 +473,7 @@ describe('还没收到状态帧：这一轮在不在做还不知道', () => {
   })
   it('不知道到空闲不是一轮结束：不重读列表', () => {
     const before: Workspace = {
+      ...INITIAL_WORKSPACE,
       session: open(),
       list: { kind: 'read', issued: 1, page: listPage([]).body },
     }
@@ -1556,9 +1558,178 @@ describe('L1–L5 会话列表', () => {
   })
 })
 
+describe('按一个工作区列会话：全部会话那一份照旧在', () => {
+  const page = (sessions: Parameters<typeof listPage>[0], workspaces?: readonly object[]) => {
+    const { outcome, body } = listPage(sessions)
+    return { outcome, body: workspaces === undefined ? body : { ...body, workspaces } } as never
+  }
+  const SHOP = { workspace: 'wsp_shop', name: 'shop' }
+  const A = listed('ses_a', '第一个')
+  const B = listed('ses_b', '第二个')
+  const run = (from: Workspace, ...events: Parameters<typeof stepWorkspace>[1][]) =>
+    events.reduce((at, event) => stepWorkspace(at, event).workspace, from)
+  const all = run(
+    INITIAL_WORKSPACE,
+    { kind: 'list-load' },
+    { kind: 'list-read', token: 1, answer: page([A, B], [SHOP]) },
+  )
+
+  it('记下服务端说的在用的工作区；答复里没说时照旧', () => {
+    expect(all.inUse).toEqual({ workspaces: [SHOP], more: false })
+    const again = run(
+      all,
+      { kind: 'list-load' },
+      { kind: 'list-read', token: 2, answer: page([A]) },
+    )
+    expect(again.inUse).toBe(all.inUse)
+  })
+
+  it('选一个：另读那个工作区的，全部那一份不动；再读时两份都读，答复各归各的', () => {
+    const chosen = stepWorkspace(all, { kind: 'list-narrow', workspace: 'wsp_shop' })
+    expect(chosen.effects).toEqual([
+      { kind: 'list-sessions', token: 1, cursor: null, within: 'wsp_shop' },
+    ])
+    expect(chosen.workspace.list).toBe(all.list)
+    const read = { kind: 'list-read', token: 1, answer: page([B]), within: 'wsp_shop' } as const
+    const narrowed = stepWorkspace(chosen.workspace, read).workspace
+    expect(narrowed.narrowed).toMatchObject({ workspace: 'wsp_shop', list: { kind: 'read' } })
+    expect(narrowed.list).toBe(all.list)
+    const back = stepWorkspace(narrowed, { kind: 'list-back' })
+    expect(back.effects).toEqual([
+      { kind: 'list-sessions', token: 2, cursor: null },
+      { kind: 'list-sessions', token: 2, cursor: null, within: 'wsp_shop' },
+    ])
+    const late = { ...read, within: 'wsp_other' }
+    expect(stepWorkspace(narrowed, late)).toEqual({ workspace: narrowed, effects: [] })
+    expect(stepWorkspace(narrowed, { kind: 'list-narrow', workspace: 'wsp_shop' }).effects).toEqual(
+      [],
+    )
+    expect(run(narrowed, { kind: 'list-narrow', workspace: null }).narrowed).toBeNull()
+    expect(stepWorkspace(all, read)).toEqual({ workspace: all, effects: [] })
+  })
+})
+
+describe('按一个工作区列着、已翻到后面几页时后台重读', () => {
+  const instant = (text: string) => {
+    const parsed = parseInstant(text)
+    if (!parsed.ok) throw new Error(text)
+    return parsed.value
+  }
+  const SHOP = 'wsp_shop'
+  const row = (at: number) => ({
+    ...listed(`ses_${String(at)}`, `第 ${String(at)} 个`),
+    lastActivityAt: instant(`2027-01-01T00:00:0${String(9 - at)}Z`),
+  })
+  const page = (from: number, to: number, next: string | null, without: number[] = []) => {
+    const rows = Array.from({ length: to - from }, (_, at) => from + at)
+    const kept = rows.filter(at => !without.includes(at)).map(row)
+    return listPage(kept, next) as never
+  }
+  const within = { within: SHOP } as const
+  const idsOf = ({ narrowed }: Workspace) => {
+    const list = narrowed?.list
+    if (list?.kind !== 'read') throw new Error(String(list?.kind))
+    return list.page.sessions.map(each => each.session)
+  }
+  const twoPages = [
+    { kind: 'list-narrow', workspace: SHOP },
+    { kind: 'list-read', token: 1, answer: page(0, 3, 'c1'), ...within },
+    { kind: 'list-more', ...within },
+    { kind: 'list-read', token: 2, answer: page(3, 6, 'c2'), ...within },
+  ] as const
+  const at = twoPages.reduce(
+    (from: Workspace, event) => stepWorkspace(from, event).workspace,
+    INITIAL_WORKSPACE,
+  )
+
+  it.each(['list-changed', 'list-back'] as const)(
+    '%s：读到原来那么长才换上，换走的不在了，其间照旧画着原来的',
+    kind => {
+      expect(idsOf(at)).toHaveLength(6)
+      const asked = stepWorkspace(at, { kind })
+      expect(asked.effects).toContainEqual({
+        kind: 'list-sessions',
+        token: 3,
+        cursor: null,
+        ...within,
+      })
+      const answer = page(0, 3, 'd1', [])
+      const first = stepWorkspace(asked.workspace, {
+        kind: 'list-read',
+        token: 3,
+        answer,
+        ...within,
+      })
+      expect(first.effects).toEqual([{ kind: 'list-sessions', token: 4, cursor: 'd1', ...within }])
+      expect(first.workspace.narrowed?.list).toMatchObject({ kind: 'reading', unasked: true })
+      expect(first.workspace.narrowed?.list).toMatchObject({ shown: { sessions: { length: 6 } } })
+      const second = stepWorkspace(first.workspace, {
+        kind: 'list-read',
+        token: 4,
+        answer: page(3, 7, 'd2', [4]),
+        ...within,
+      })
+      expect(second.effects).toEqual([])
+      expect(idsOf(second.workspace)).toEqual([
+        'ses_0',
+        'ses_1',
+        'ses_2',
+        'ses_3',
+        'ses_5',
+        'ses_6',
+      ])
+      expect(second.workspace.narrowed?.list).toMatchObject({ page: { next: 'd2' } })
+    },
+  )
+
+  it('换走又换回来：先前没回来的答复不当成这一次的', () => {
+    const [chosen, first] = [twoPages[0], twoPages[1]]
+    const all = { kind: 'list-narrow', workspace: null } as const
+    const going = [chosen, first, twoPages[2], all].reduce(
+      (from: Workspace, event) => stepWorkspace(from, event).workspace,
+      INITIAL_WORKSPACE,
+    )
+    const back = stepWorkspace(going, chosen)
+    expect(back.effects).toEqual([{ kind: 'list-sessions', token: 3, cursor: null, ...within }])
+    for (const late of [first, twoPages[3]])
+      expect(stepWorkspace(back.workspace, late).workspace).toBe(back.workspace)
+    const read = stepWorkspace(back.workspace, { ...first, token: 3, answer: page(0, 2, null) })
+    expect(idsOf(read.workspace)).toEqual(['ses_0', 'ses_1'])
+  })
+
+  it('读到一半又变了：读完这一趟再读一趟；没有更多时短了也换上', () => {
+    const asked = stepWorkspace(at, { kind: 'list-changed' }).workspace
+    const half = stepWorkspace(asked, {
+      kind: 'list-read',
+      token: 3,
+      answer: page(0, 3, 'd1'),
+      ...within,
+    }).workspace
+    const again = stepWorkspace(half, { kind: 'list-changed' }).workspace
+    const done = stepWorkspace(again, {
+      kind: 'list-read',
+      token: 4,
+      answer: page(3, 4, null),
+      ...within,
+    })
+    expect(done.effects).toEqual([{ kind: 'list-sessions', token: 5, cursor: null, ...within }])
+    const last = stepWorkspace(done.workspace, {
+      kind: 'list-read',
+      token: 5,
+      answer: page(0, 2, null),
+      ...within,
+    })
+    expect(idsOf(last.workspace)).toEqual(['ses_0', 'ses_1'])
+  })
+})
+
 describe('活动之后重读列表；列表与会话互不干扰', () => {
   function workspace(state: State): Workspace {
-    return { session: state, list: { kind: 'read', issued: 1, page: listPage([]).body } }
+    return {
+      ...INITIAL_WORKSPACE,
+      session: state,
+      list: { kind: 'read', issued: 1, page: listPage([]).body },
+    }
   }
   const reload = { kind: 'list-sessions', token: 2, cursor: null }
   it('挂上：读第一页', () => {

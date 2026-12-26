@@ -28,7 +28,14 @@ async function ok(tree: ReleaseTree, args: readonly string[]): Promise<Reply> {
 
 async function sessionIn(tree: ReleaseTree, at?: { workspace: string; instance: string }) {
   const where = at === undefined ? [] : ['--workspace', at.workspace, '--instance', at.instance]
-  const created = await ok(tree, ['create-session', '--definition', 'coding', ...where])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+    ...where,
+  ])
   return String(created.body['session'])
 }
 

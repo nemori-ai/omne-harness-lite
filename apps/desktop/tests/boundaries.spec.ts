@@ -126,6 +126,7 @@ describe('边界', () => {
       'main.ts',
       'observe-host.ts',
       'page-candidate.ts',
+      'place-host.ts',
       'preview-browser.ts',
       'preview-host.ts',
       'preview-policy.ts',
@@ -141,11 +142,12 @@ describe('边界', () => {
     ])
   })
 
-  it('只有视觉镜像、网页预览、打印、取回写盘与连接是否已不再重试的窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
+  it('只有视觉镜像、网页预览、打印、取回写盘、找目录与连接是否已不再重试的窄桥经预加载脚本通信，不承载领域请求；桌面应用不启动独立转发进程', () => {
     for (const file of files(join(SRC, 'main'))) {
       const text = readFileSync(file, 'utf8')
       const name = relative(join(SRC, 'main'), file)
-      if (!['main.ts', 'visual-ipc.ts', 'preview-host.ts', 'save-host.ts'].includes(name))
+      const bridged = ['main.ts', 'visual-ipc.ts', 'preview-host.ts', 'save-host.ts']
+      if (![...bridged, 'place-host.ts'].includes(name))
         expect(text, name).not.toMatch(/ipcMain|ipcRenderer|contextBridge/)
       expect(text, name).not.toMatch(/createServer|\.listen\(/)
     }
@@ -168,10 +170,16 @@ describe('边界', () => {
       'SAVE_IPC.discard',
     ])
     expect(save.match(/trusted\(event\)/g)).toHaveLength(saveChannels.length)
+    const place = readFileSync(join(SRC, 'main', 'place-host.ts'), 'utf8')
+    expect([...place.matchAll(/ipc\.handle\(([^,]+),/g)].map(match => match[1])).toEqual([
+      'PLACE_IPC.pickDirectory',
+    ])
+    expect(place.match(/isTrustedSender\(event, window\)/g)).toHaveLength(1)
     const preloads = files(join(SRC, 'preload'))
     expect(preloads.map(file => relative(SRC, file))).toEqual(['preload/preload.ts'])
     expect(imports(preloads[0]!).toSorted()).toEqual([
       '../shared/desktop-bridge.ts',
+      '../shared/place-bridge.ts',
       '../shared/preview-bridge.ts',
       '../shared/save-bridge.ts',
       'electron',

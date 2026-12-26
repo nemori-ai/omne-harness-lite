@@ -243,3 +243,6 @@ export const mediaProtocol = defineProtocol({
   },
 })
 export type MediaProtocol = typeof mediaProtocol
+
+export const CONVERTER_CHOICES_FORMAT = 'media.converter-choices'
+export const CONVERTER_KIND_FACT = '媒体种类'

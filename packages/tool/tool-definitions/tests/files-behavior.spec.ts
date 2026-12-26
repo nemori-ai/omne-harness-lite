@@ -1,7 +1,8 @@
+import type { FileSetAsideFull } from '@omne-harness/execution-environment-contract'
 import { expect, it } from 'vitest'
 import { callFailureText } from '@omne-harness/tool-contract/provider'
 import { createFilesAuthor, type FilesAuthorEnvironment } from '@omne-harness/tool-definitions'
-import { filesConstruction, filesFixture } from './fixtures/files.ts'
+import { digestOf, filesConstruction, filesFixture } from './fixtures/files.ts'
 import { failureOf, run, runForProgram, value } from './run-author.ts'
 
 it('fails the entire list when an older provider omits one entry name', async () => {
@@ -156,6 +157,246 @@ it('reports the original unknown batch with confirmed scope and planned diff wit
   )
   expect(fixture.batches).toHaveLength(1)
 })
+
+it('edits on the condition of the content it read, and of the version where content cannot be checked', async () => {
+  const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const done = await runForProgram(author, 'edit', editing, fixture.environment)
+  expect(done.text).not.toContain('set_aside')
+  expect(fixture.writes).toEqual([{ path: '/a', digest: digestOf('before') }])
+
+  const plain = filesFixture({ '/a': 'before' })
+  plain.withoutContentChecks()
+  await runForProgram(author, 'edit', editing, plain.environment)
+  expect(plain.writes).toEqual([{ path: '/a', expectedVersion: '1' }])
+  expect(plain.text('/a')).toBe('after')
+})
+
+it('patches on the condition of the contents it read, and of the versions where content cannot be checked', async () => {
+  const edits = [
+    { path: '/a', old_text: 'a', new_text: 'A' },
+    { path: '/b', old_text: 'b', new_text: 'B' },
+  ]
+  const fixture = filesFixture({ '/a': 'a', '/b': 'b' })
+  const author = value(createFilesAuthor(fixture.config))
+  fixture.keptOfBatch.push({ path: '/b', kept: { id: 'aside-2' } })
+  fixture.leftoverOfBatch.push({ path: '/a', kept: { id: 'left-1' } })
+  const done = await runForProgram(author, 'patch', { edits }, fixture.environment)
+  expect(fixture.batches).toMatchObject([
+    [
+      { path: '/a', expected: { digest: digestOf('a') } },
+      { path: '/b', expected: { digest: digestOf('b') } },
+    ],
+  ])
+  expect(done.text).toContain('set_aside="aside-2" another program wrote to "/b"')
+  expect(done.text).toContain('leftover="left-1" an earlier change of "/a" was stopped midway')
+  expect(done).toMatchObject({
+    data: {
+      published: ['/a', '/b'],
+      set_aside: [{ path: '/b', id: 'aside-2' }],
+      leftover: [{ path: '/a', id: 'left-1' }],
+    },
+  })
+
+  const plain = filesFixture({ '/a': 'a', '/b': 'b' })
+  plain.withoutContentChecks()
+  expect(await runForProgram(author, 'patch', { edits }, plain.environment)).not.toHaveProperty(
+    'data.set_aside',
+  )
+  expect(plain.batches).toMatchObject([
+    [
+      { path: '/a', expectedVersion: '1' },
+      { path: '/b', expectedVersion: '1' },
+    ],
+  ])
+  expect(plain.text('/b')).toBe('B')
+})
+
+it('says what was set aside of a patch that is not known to have come to its end', async () => {
+  const fixture = filesFixture({ '/a': 'a', '/b': 'b' })
+  const author = value(createFilesAuthor(fixture.config))
+  fixture.unknownBatch()
+  fixture.keptOfBatch.push({ path: '/b', kept: { id: 'aside-2' } })
+  fixture.leftoverOfBatch.push({ path: '/a', kept: { id: 'left-1' } })
+  const edits = [
+    { path: '/a', old_text: 'a', new_text: 'A' },
+    { path: '/b', old_text: 'b', new_text: 'B' },
+  ]
+  expect(await run(author, 'patch', { edits }, fixture.environment)).toBe(
+    'patch: whether every file was changed (changed: "/a"; not confirmed: "/b"; set aside: what another program wrote to "/b" as aside-2, what an earlier change left beside "/a" as left-1) is not known. Look with Files info on each file that is not confirmed before you send it again.',
+  )
+})
+
+it('says of a change refused for want of room whether the disk is full or what was set aside', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const full = { kind: 'rejected', requestId: 'r', reason: 'capacity' } as const
+  const answered = async (answer: typeof full | FileSetAsideFull) => {
+    const files = { ...fixture.environment.files, write: async () => answer }
+    const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+    return run(author, 'edit', editing, { ...fixture.environment, files })
+  }
+  expect(await answered(full)).toBe(
+    'edit did not run: the disk is full, or the space allowed on it is used up. First free some space, or ask the person to. Then send the same call again.',
+  )
+  expect(await answered({ ...full, full: 'setAside', freesAtMs: 86_400_000 })).toBe(
+    'edit did not run: the room this server has for what other programs write to a file while it is changed is full, though the disk is not, and without that room the change could lose their work. First wait until 1970-01-02T00:00:00.000Z, when the oldest in it is let go, or ask the person to give that room more space. Then send the same call again.',
+  )
+  expect(await answered({ ...full, full: 'tooLargeToSetAside', mostBytes: 5 })).toBe(
+    'edit did not run: "/a" is too large for the room this server has for what other programs write to a file while it is changed: it holds files of up to 5 bytes, and without that room the change could lose their work. Sending it again will not help. Instead: write the new text to another file, or ask the person to give that room more space.',
+  )
+})
+
+it('says where that is which another program wrote into an edit that was taken back', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const met = { kind: 'rejected', requestId: 'r', reason: 'conflict', present: null } as const
+  const files = {
+    ...fixture.environment.files,
+    write: async () => ({ ...met, kept: { id: 'aside-1' } }),
+  }
+  const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+  expect(await run(author, 'edit', editing, { ...fixture.environment, files })).toContain(
+    'another program wrote into the new text before it was taken back, and that is not in the file but was set aside as aside-1: tell the person',
+  )
+  const write = async () => ({ kind: 'unknown', requestId: 'r', kept: { id: 'aside-2' } }) as const
+  const unseen = async () => ({ kind: 'rejected', requestId: 'r', reason: 'unavailable' }) as const
+  const environmentOf = (own: Partial<typeof files>) => ({
+    ...fixture.environment,
+    files: { ...files, write, ...own },
+  })
+  const aside =
+    '(what another program wrote to it meanwhile was set aside as aside-2: tell the person)'
+  expect(await run(author, 'edit', editing, environmentOf({}))).toContain(
+    `the file is still at the version it had ${aside}`,
+  )
+  expect(await run(author, 'edit', editing, environmentOf({ stat: unseen }))).toBe(
+    `edit: whether "/a" was written ${aside} is not known. Look with Files info before you send it again.`,
+  )
+})
+
+it('says that nothing guards the very moment of the write where the disk cannot check the text at it', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const { files } = fixture.environment
+  const environment: FilesAuthorEnvironment = {
+    ...fixture.environment,
+    files: {
+      ...files,
+      write: async request =>
+        request.expected === undefined
+          ? files.write(request)
+          : { kind: 'rejected', requestId: 'r', reason: 'unsupported' },
+      commitBatch: async request =>
+        request.entries.some(entry => 'expected' in entry)
+          ? { kind: 'rejected', requestId: 'r', reason: 'unsupported' }
+          : files.commitBatch(request),
+    },
+  }
+  const note = 'unguarded=true this disk cannot check the text at the very moment of the write'
+  const editing = { path: '/a', old_text: 'before', new_text: 'after' }
+  const edited = await runForProgram(author, 'edit', editing, environment)
+  expect(edited).toMatchObject({ data: { unguarded: true } })
+  expect(edited.text).toContain(note)
+  const edits = [{ path: '/a', old_text: 'after', new_text: 'last' }]
+  const patched = await runForProgram(author, 'patch', { edits }, environment)
+  expect(patched).toMatchObject({ data: { unguarded: true } })
+  expect(patched.text).toContain(note)
+  expect(fixture.text('/a')).toBe('last')
+  const guarded = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'last', new_text: 'end' },
+    fixture.environment,
+  )
+  expect(guarded.text).not.toContain('unguarded')
+})
+
+it('does not write over a file that changed after an edit read it', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const { files } = fixture.environment
+  const answer = await run(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    {
+      ...fixture.environment,
+      files: {
+        ...files,
+        read: async request => {
+          const read = await files.read(request)
+          fixture.set('/a', 'theirs')
+          return read
+        },
+      },
+    },
+  )
+  expect(answer).toBe(
+    'edit changed nothing: "/a" changed meanwhile. Now: a file of 6 bytes is there, version "1". Read it again with Files info, then decide.',
+  )
+  expect(fixture.text('/a')).toBe('theirs')
+})
+
+it('says so when what another program wrote during an edit was set aside', async () => {
+  const fixture = filesFixture({ '/a': 'before' })
+  const author = value(createFilesAuthor(fixture.config))
+  const { files } = fixture.environment
+  const answer = await runForProgram(
+    author,
+    'edit',
+    { path: '/a', old_text: 'before', new_text: 'after' },
+    {
+      ...fixture.environment,
+      files: {
+        ...files,
+        write: async request => {
+          const written = await files.write(request)
+          return written.kind === 'done'
+            ? { ...written, value: { ...written.value, kept: { id: 'aside-1' } } }
+            : written
+        },
+      },
+    },
+  )
+  expect(answer.text).toContain('set_aside="aside-1"')
+  expect(answer).toMatchObject({ data: { set_aside: 'aside-1' } })
+})
+
+it.each([
+  ['edit', { old_text: 'before', new_text: 'after' }],
+  ['write', { text: 'after', mode: 'replace' }],
+  ['write', { text: 'after', mode: 'append' }],
+  ['delete', {}],
+] as const)(
+  'says of what a stopped change had left no more than that when %s comes upon it',
+  async (command, args) => {
+    const fixture = filesFixture({ '/a': 'before' })
+    const author = value(createFilesAuthor(fixture.config))
+    const { files } = fixture.environment
+    const cameUpon = <T>(answer: T) => {
+      const done = answer as { value: object }
+      return { ...answer, value: { ...done.value, leftover: { id: 'left-1' } } } as T
+    }
+    const answer = await runForProgram(
+      author,
+      command,
+      { path: '/a', ...args },
+      {
+        ...fixture.environment,
+        files: {
+          ...files,
+          write: async request => cameUpon(await files.write(request)),
+          remove: async request => cameUpon(await files.remove(request)),
+        },
+      },
+    )
+    expect(answer.text).toContain('leftover="left-1" an earlier change of this file was stopped')
+    expect(answer.text).not.toMatch(/set_aside|another program|person/u)
+    if (command === 'edit') expect(answer).toMatchObject({ data: { leftover: 'left-1' } })
+  },
+)
 
 it('says of each way a read or a change can fail what stands now, for a program as for the model', async () => {
   const fixture = filesFixture({ '/a': 'before' })
@@ -567,6 +808,6 @@ it('reports text-decoding refusal and bounded binary evidence without a successf
     },
   }
   expect(await run(author, 'read', { path: '/binary' }, environment)).toBe(
-    'read did not run: "/binary" is not UTF-8 text. Sending it again will not help. Instead: Files open shows a picture, a recording, a PDF or a video; Shell converts other files.',
+    'read did not run: "/binary" is not UTF-8 text. Sending it again will not help. Instead: open shows a picture, a recording, a PDF or a video; with Shell among your tools, convert another file there first.',
   )
 })

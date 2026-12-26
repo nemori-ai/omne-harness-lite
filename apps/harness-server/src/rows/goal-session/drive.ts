@@ -1,4 +1,4 @@
-import type { SessionCalls } from '@omne-harness/goal-session'
+import { HANDED_OFF, type SessionCalls } from '@omne-harness/goal-session'
 import type { SessionConditionsInput } from '@omne-harness/session-adapters/cordis'
 
 type DefaultModes = SessionConditionsInput['defaultModes']
@@ -10,7 +10,7 @@ export type RoundEntry = Readonly<{ id: string; kind: string; payload: unknown }
 
 const UNAVAILABLE = { kind: 'unavailable' } as const
 const RUN_STARTED = 'run.started'
-/** What a round is opened by, and what tells where a round began: read newest first. */
+export const RUN_KINDS = [RUN_STARTED]
 export const ROUND_KINDS = [RUN_STARTED, 'message.user', 'message.system_reminder']
 
 /** Whether a session drives itself, in the order its conditions read it: the last change of the mode,
@@ -63,6 +63,14 @@ export const reminderIn =
     return found?.id ?? 'more'
   }
 
+/** The entries of a session that handed its work on, from there back: what came after is not of that work. */
+export const beforeHandedOn =
+  <T>(found: (entries: readonly RoundEntry[]) => T | 'more') =>
+  (entries: readonly RoundEntry[]): T | 'more' => {
+    const end = entries.findIndex(entry => entry.kind === HANDED_OFF)
+    return end === -1 ? 'more' : found(entries.slice(end + 1))
+  }
+
 export function askedIn(
   entries: readonly RoundEntry[],
 ): Readonly<{ at: string; text: string }> | 'more' {
@@ -79,5 +87,7 @@ export function openedIn(entries: readonly RoundEntry[]): Opened | 'more' {
   const began = entries.findIndex(entry => entry.kind === RUN_STARTED)
   const input =
     began === -1 ? undefined : entries.slice(began + 1).find(e => e.kind !== RUN_STARTED)
-  return input === undefined ? 'more' : { since: input.id, text: wordsOf(input.payload) }
+  const run = entries[began]
+  if (input === undefined || run === undefined) return 'more'
+  return { since: input.id, text: wordsOf(input.payload), run: run.id }
 }

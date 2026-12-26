@@ -3,10 +3,10 @@ import type {
   Outcome,
   MemberView,
   DrbView,
-  NewMember,
   CreateInput,
   DeriveInput,
   Created,
+  Listed,
   ListQuery,
   PortRead,
   Consumer,
@@ -15,14 +15,14 @@ import {
   reachedFrom,
   admit,
   aggregate,
+  changeById,
   canonicalIntent,
   intentKey,
   refusal,
   standingOf,
-  DRB_KIND,
   type Actor,
   type Asker,
-  type Change,
+  type NamedChange,
   type Drb,
   type DrbId,
   type Follow,
@@ -36,8 +36,11 @@ import {
   type SleepPolicy,
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
-import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { adjustRefused, done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
+import { lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { derivedFrom } from './derived.ts'
+import { drbsIn } from '../txn.ts'
+import { placed, unmarkable } from './placed.ts'
 import { pruneAround } from './reach.ts'
 import { recordsOf } from './records.ts'
 import { settlingOf } from './subscriptions.ts'
@@ -96,44 +99,26 @@ async function memberView(asking: Asking, member: Member): Promise<MemberView> {
   }
 }
 
-/** Every member that is to be added must be seen by the asker; the first that is not names itself in the refusal. */
-async function unseen(asking: Asking, members: readonly NewMember[]): Promise<Outcome<null>> {
-  for (const [index, { ref, role }] of members.entries()) {
-    const what = `member ${String(index + 1)} "${role.name}" (${ref.kind})`
-    const written = (asking.kinds() ?? []).find(each => each.kind === ref.kind)
-    if (written === undefined && asking.kinds() !== undefined)
-      return refused(
-        refusal(
-          'unknown-kind',
-          `${what}: no kind of resource is called "${ref.kind}" here`,
-          `use one of: ${(asking.kinds() ?? []).map(each => each.kind).join(', ')}; DRB help create shows how each is written`,
-        ),
-      )
-    const resolved = await asking.resolve(ref)
-    if (resolved.state === 'basis-unavailable')
-      return unavailable(`${what} cannot be checked now: ${resolved.reason}`)
-    if (resolved.state === 'not-found')
-      return refused(
-        refusal(
-          'member-not-found',
-          `${what} is not there, or you may not see it`,
-          written === undefined
-            ? 'name a resource you can see'
-            : `name a resource you can see, written as ${written.reference}`,
-        ),
-      )
-  }
-  return done(null)
-}
-
-const followsOf = (intents: readonly Intent[], drb: DrbId): readonly Follow[] =>
-  intents
-    .filter(intent => intent.drb === drb)
-    .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
-    .map(({ recipient, member, level }) => ({ recipient, member, level }))
+/** Who follows a DRB, a session named as the one at the work now. */
+const followsOf = (
+  deps: DrbDependencies,
+  intents: readonly Intent[],
+  { id, tenant }: Drb,
+): Promise<readonly Follow[]> =>
+  Promise.all(
+    intents
+      .filter(intent => intent.drb === id)
+      .sort((a, b) => (intentKey(a) < intentKey(b) ? -1 : 1))
+      .map(async ({ recipient, member, level }) => {
+        if (recipient.kind === 'person') return { recipient, member, level }
+        const at = await lineOf(deps, tenant, recipient.consumer)
+        const consumer = at.kind === 'read' ? at.value.head : recipient.consumer
+        return { recipient: { kind: 'session', consumer }, member, level }
+      }),
+  )
 
 async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Outcome<DrbView>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [drb.id])
   if (live.kind !== 'done') return live
   const [records, pending, following] = await Promise.all([
     recordsOf(deps.store, asker.tenant, drb.id),
@@ -171,9 +156,12 @@ async function viewOf(deps: DrbDependencies, asker: Asker, drb: Drb): Promise<Ou
         : aggregate(
             members.map(each => ({ member: each.member.id, availability: each.availability })),
           ),
-    users,
+    users:
+      users.kind === 'read'
+        ? { kind: 'read', value: users.value.map(({ ref, idleSince }) => ({ ref, idleSince })) }
+        : users,
     subscribers,
-    follows: followsOf(following.value.intents, drb.id),
+    follows: await followsOf(deps, following.value.intents, drb),
     recorded: records.value.length,
     recent: readIn(recent),
     handoffs: readIn(handed),
@@ -187,7 +175,7 @@ async function made(
   drb: Drb,
   recalled: boolean,
 ): Promise<Outcome<Created>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [drb.id])
   if (live.kind !== 'done') return live
   const members = await Promise.all(
     drb.definition.members.map(member => memberView(live.value.asking, member)),
@@ -202,16 +190,28 @@ async function create(
   input: CreateInput,
   derivedFrom: Readonly<{ drb: DrbId; revision: number }> | null = null,
 ): Promise<Outcome<Created>> {
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, drbsIn(input.members))
   if (live.kind !== 'done') return live
-  const checked = await unseen(live.value.asking, input.members)
-  if (checked.kind !== 'done') return checked
-  const { title, purpose, scope, members, request } = input
+  const members = await placed(live.value.asking, input.members)
+  if (members.kind !== 'done') return members
+  const { title, purpose, scope, request } = input
   const sleep = input.sleep ?? DEFAULT_SLEEP
-  const intent = canonicalIntent({ title, purpose, scope, members, sleep, derivedFrom })
-  const command = { id: deps.mint(), tenant: asker.tenant, title, purpose, scope, members, sleep }
+  const intent = canonicalIntent({
+    title,
+    purpose,
+    scope,
+    members: input.members,
+    sleep,
+    derivedFrom,
+  })
   const answer = await deps.store.create(asker.tenant, {
-    ...command,
+    id: deps.mint(),
+    tenant: asker.tenant,
+    title,
+    purpose,
+    scope,
+    members: members.value,
+    sleep,
     derivedFrom,
     by,
     at: deps.clock.now(),
@@ -223,12 +223,40 @@ async function create(
   return made(deps, asker, answer.value.drb, answer.value.kind === 'recalled')
 }
 
+async function adjust(
+  deps: DrbDependencies,
+  asker: Asker,
+  by: Actor,
+  id: DrbId,
+  expected: number,
+  asked: NamedChange,
+): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
+  const live = await liveOf(deps, asker, [id, ...drbsIn(asked.add ?? [])])
+  if (live.kind !== 'done') return live
+  const { members = [], kept = [] } = live.value.tenant.get(id)?.definition ?? {}
+  const change = changeById([...members, ...kept], asked)
+  const add = await placed(live.value.asking, change.add ?? [])
+  if (add.kind !== 'done') return add
+  for (const { id: marked, readonly } of change.readonly ?? []) {
+    const member = readonly ? members.find(each => each.id === marked) : undefined
+    const unfit = member && (await unmarkable(live.value.asking, member.ref))
+    if (unfit) return refused(unfit)
+  }
+  const wanted = { id, expected, change: { ...change, add: add.value } }
+  const answer = await deps.store.adjust(asker.tenant, { ...wanted, by, at: deps.clock.now() })
+  if (answer.kind !== 'committed') return uncommitted(answer)
+  if (answer.value.kind === 'refused') return adjustRefused(answer.value)
+  await pruneAround(deps, asker, id)
+  await settlingOf(deps).refresh(asker, id)
+  return done({ drb: answer.value.drb, added: answer.value.added })
+}
+
 export function createManage(deps: DrbDependencies) {
-  const { store, clock } = deps
+  const { store } = deps
 
   return {
     async kinds(asker: Asker): Promise<Outcome<readonly KindView[]>> {
-      const live = await liveOf(deps, asker)
+      const live = await liveOf(deps, asker, [])
       if (live.kind !== 'done') return live
       const kinds = live.value.asking.kinds()
       return kinds === undefined
@@ -243,7 +271,7 @@ export function createManage(deps: DrbDependencies) {
       return viewOf(deps, asker, read.value as Drb)
     },
 
-    async list(asker: Asker, query: ListQuery): Promise<Outcome<readonly Drb[]>> {
+    async list(asker: Asker, query: ListQuery): Promise<Outcome<Listed>> {
       const read = await store.list(asker.tenant, query)
       return read.kind === 'unavailable' ? unread(read) : done(read.value)
     },
@@ -251,80 +279,17 @@ export function createManage(deps: DrbDependencies) {
     create: (asker: Asker, by: Actor, input: CreateInput) => create(deps, asker, by, input),
 
     async derive(asker: Asker, by: Actor, input: DeriveInput): Promise<Outcome<Created>> {
-      const read = await store.get(asker.tenant, input.from)
-      if (read.kind === 'unavailable') return unread(read)
-      const source = read.value ?? undefined
-      const admission = admit('derive', standingOf(source))
-      if (admission.kind === 'refused') return refused(admission.refusal)
-      const from = source as Drb
-      const kept: NewMember[] = []
-      for (const { member, ref, role } of input.keep) {
-        const found = from.definition.members.find(each => each.id === member)
-        if (found === undefined)
-          return refused(
-            refusal(
-              'unknown-member',
-              `no member ${member} in the DRB it derives from`,
-              'show lists its members',
-            ),
-          )
-        kept.push({ ref: ref ?? found.ref, role: role ?? found.role })
-      }
-      if (input.reference && from.life.state !== 'open')
-        return refused(
-          refusal(
-            'released',
-            'a released DRB cannot be held as a member',
-            'keep the members you need instead',
-          ),
-        )
-      const whole: NewMember[] = input.reference
-        ? [
-            {
-              ref: { kind: DRB_KIND, identity: from.id },
-              role: { name: from.definition.title, purpose: 'what this was derived from' },
-            },
-          ]
-        : []
-      const { title, purpose, scope, request } = input
+      const derived = await derivedFrom(deps, asker, input)
+      if (derived.kind !== 'done') return derived
+      const { from, members } = derived.value
+      const { title, purpose, scope, request, add } = input
       const sleep = input.sleep ?? from.definition.sleep
-      const members = [...kept, ...whole, ...input.add]
-      const derivedFrom = { drb: from.id, revision: from.definition.revision }
-      return create(
-        deps,
-        asker,
-        by,
-        { title, purpose, scope, members, sleep, request },
-        derivedFrom,
-      )
+      const made = { title, purpose, scope, members: [...members, ...add], sleep, request }
+      return create(deps, asker, by, made, { drb: from.id, revision: from.definition.revision })
     },
 
-    async adjust(
-      asker: Asker,
-      by: Actor,
-      id: DrbId,
-      expected: number,
-      change: Change,
-    ): Promise<Outcome<Readonly<{ drb: Drb; added: readonly MemberId[] }>>> {
-      const live = await liveOf(deps, asker)
-      if (live.kind !== 'done') return live
-      const checked = await unseen(live.value.asking, change.add ?? [])
-      if (checked.kind !== 'done') return checked
-      const command = { id, expected, change, by, at: clock.now() }
-      const answer = await store.adjust(asker.tenant, command)
-      if (answer.kind !== 'committed') return uncommitted(answer)
-      if (answer.value.kind === 'refused') {
-        const { refusal: why, current, through } = answer.value
-        const detail = {
-          ...(current === undefined ? {} : { current }),
-          ...(through === undefined ? {} : { through }),
-        }
-        return refused({ ...why, detail })
-      }
-      await pruneAround(deps, asker, id)
-      await settlingOf(deps).refresh(asker, id)
-      return done({ drb: answer.value.drb, added: answer.value.added })
-    },
+    adjust: (asker: Asker, by: Actor, id: DrbId, expected: number, change: NamedChange) =>
+      adjust(deps, asker, by, id, expected, change),
 
     async history(
       asker: Asker,

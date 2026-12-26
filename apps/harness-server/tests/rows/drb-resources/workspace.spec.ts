@@ -1,26 +1,38 @@
-import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Asker, ResourceRef } from '@omne-harness/drb-contract'
+import {
+  markReadonly,
+  type Asker,
+  type DrbId,
+  type MemberId,
+  type ResourceRef,
+  type SelectedMember,
+} from '@omne-harness/drb-contract'
+import { withinScope } from '@omne-harness/execution-environment-contract'
 import { workspaceCodec } from '@omne-harness/legal-identity'
 import { succeed } from '@omne-harness/operation-result'
 import type { Verification } from '@omne-harness/workspace-contract'
 import { createWorkspaceKind } from '@omne-harness/workspace-drb'
+import type { OutsideFiles } from '@omne-harness/workspace-local'
 import { workspaceMemberPorts } from '../../../src/rows/drb-resources/workspace.ts'
+import { directoriesOf } from '../../../src/rows/drb-session/places.ts'
+import { carriedOn, withheld } from '../../../src/rows/drb-session/held.ts'
 import { drbTenantOf } from '../../../src/rows/drb-session/targets.ts'
 import { fixtureTenant } from '../../entry/support.ts'
 
 const INSTANCE = 'wsi_abcdefghjkmnpqrstvwxyz2345'
 const ASKER: Asker = { tenant: drbTenantOf(fixtureTenant('a'))!, principal: 'work' }
 
-function world() {
+function world(outsideFiles: OutsideFiles = 'none') {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'drb-workspace-')))
   const instance = join(base, 'instance')
   const outside = join(base, 'outside')
   mkdirSync(join(instance, 'docs'), { recursive: true })
   mkdirSync(outside)
   symlinkSync(outside, join(instance, 'away'))
+  symlinkSync('docs', join(instance, 'manual'))
   const workspace = workspaceCodec.parse('wsp_00000000000000000000000001')
   if (!workspace.ok) throw new Error('fixture: workspace')
   const asked: unknown[] = []
@@ -38,7 +50,7 @@ function world() {
         return verified
       },
     }),
-    outsideFiles: () => ({ read: async () => succeed('none' as const) }),
+    outsideFiles: () => ({ read: async () => succeed(outsideFiles) }),
   })
   const text = { value: 'wsp_00000000000000000000000001' }
   const member = (directory?: string): ResourceRef => ({
@@ -54,20 +66,76 @@ describe('the workspace kind of DRB over the workspace row', () => {
     const w = world()
     const given = await w.kind.contributes(w.member('docs'), ASKER)
     const docs = join(w.instance, 'docs')
-    expect(given.roots).toEqual([{ directory: docs, scope: { read: docs, write: docs } }])
+    expect(given.roots).toEqual([
+      {
+        directory: docs,
+        name: 'docs',
+        writable: true,
+        scope: { read: docs, write: docs },
+        within: w.instance,
+      },
+    ])
     expect(w.asked).toEqual([{ workspace: expect.anything(), instance: INSTANCE }])
   })
 
-  it('reads no root for a directory whose link leads outside the instance, and says so', async () => {
+  it.each<OutsideFiles>(['none', 'read', 'read-write'])(
+    'marked for reading only, is read and not written whatever else is attached, with files outside set to %s',
+    async setting => {
+      const w = world(setting)
+      const above = join(w.instance, '..')
+      const held = async (ref: ResourceRef, id: string): Promise<SelectedMember> => ({
+        from: [id as MemberId],
+        within: 'drb_00000001' as DrbId,
+        ref,
+        role: { name: id, purpose: '' },
+        directory: true,
+        gave: { state: 'given', roots: (await w.kind.contributes(ref, ASKER)).roots },
+      })
+      const wide: SelectedMember = {
+        ...(await held(w.member('docs'), 'm2')),
+        gave: {
+          state: 'given',
+          roots: [
+            { directory: above, name: 'm2', writable: true, scope: { read: above, write: above } },
+          ],
+        },
+      }
+      const members = [await held(markReadonly(w.member(), true), 'm1'), wide]
+      for (const each of [members, members.toReversed()]) {
+        const { files: joined } = directoriesOf({ members: each }, [])
+        const [docs] = members
+        const mark = { mark: 'drb_00000001/m1#1', ref: docs!.ref, name: 'm1', attached: true }
+        const given = [{ ...mark, gave: docs!.gave, lets: [] }]
+        const none = { carried: [], moves: [] }
+        const carried = carriedOn(given, none, 'drb_00000001', [])
+        const standing = { files: joined, places: [], writes: [] }
+        const { files } = withheld(standing, carried, 'drb_00000001')
+        const writes = (path: string) =>
+          withinScope(files, 'write', join(w.instance, path), 'posix')
+        expect([writes('a.md'), writes('src/a.md')]).toEqual([false, false])
+        expect(withinScope(files, 'read', join(w.instance, 'src/a.md'), 'posix')).toBe(true)
+      }
+    },
+  )
+
+  it('gives no root by way of a link, leading out of the instance or not, until the directory is there again', async () => {
     const w = world()
-    const away = join(w.instance, 'away')
-    await expect(w.kind.contributes(w.member('away'), ASKER)).rejects.toThrow(
-      `the directory ${away} leads outside its workspace instance ${w.instance}`,
-    )
-    expect(await w.ports.reach(ASKER, away, w.instance)).toEqual({
-      kind: 'unavailable',
-      diagnostic: `the directory ${away} leads outside its workspace instance ${w.instance}`,
+    const [away, manual] = [join(w.instance, 'away'), join(w.instance, 'manual')]
+    expect(await w.ports.place(ASKER, away, w.instance)).toEqual({ kind: 'linked', leads: null })
+    const docs = join(w.instance, 'docs')
+    expect(await w.ports.place(ASKER, manual, w.instance)).toEqual({ kind: 'linked', leads: docs })
+    expect(await w.ports.place(ASKER, join(manual, 'deeper'), w.instance)).toMatchObject({
+      kind: 'linked',
     })
+    for (const name of ['away', 'manual']) {
+      expect((await w.kind.contributes(w.member(name), ASKER)).roots).toEqual([])
+      expect((await w.kind.availability(w.member(name), ASKER)).state).toBe('unavailable')
+    }
+    unlinkSync(manual)
+    mkdirSync(manual)
+    expect((await w.kind.contributes(w.member('manual'), ASKER)).roots).toMatchObject([
+      { directory: manual },
+    ])
   })
 
   it('answers not-permitted for a workspace that is no workspace identity, and unavailable without the row', async () => {

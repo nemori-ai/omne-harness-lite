@@ -16,8 +16,8 @@ import { sessionActions, type SessionActionDeps } from './model/session-actions.
 import type { SessionWorkspaces } from './model/session-workspaces.ts'
 import { CallControlContext, type CallControlSlot } from './view/block-slot.ts'
 import { ComposerKeysContext, type ComposerKeys } from './view/composer.tsx'
+import { MAC } from './view/mac.ts'
 
-const MAC = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform)
 const WAYS: Readonly<Record<string, SendWay>> = {
   'session.send': 'send',
   'session.send-first': 'first',
@@ -30,6 +30,7 @@ export function sessionKeys(
   workspaces: SessionWorkspaces,
   client: ClientOf<SessionProtocol>,
   pages: SessionActionDeps['pages'],
+  places: SessionActionDeps['places'],
 ) {
   const permission = createModelChoiceAsk()
   const handles = new ComposerHandles()
@@ -47,6 +48,7 @@ export function sessionKeys(
     show: page => shell.navigate(page),
     pages,
     permission,
+    places,
   })
   const keymap = () => keymapOf(shell.items('actions'), shell.keyChanges(), MAC)
   const composer: ComposerKeys = {

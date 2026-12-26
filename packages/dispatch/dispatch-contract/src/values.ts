@@ -6,9 +6,12 @@ export const TEXT_CEILING = 200_000
 export const tenantIdSchema = z.string().min(1).max(400).brand<'DispatchTenantId'>()
 export type TenantId = z.infer<typeof tenantIdSchema>
 
-/** The identity of a session, as the session directory gives it. This group does not look inside. */
+/** The identity of a session, and of a line of work, as the session directory gives them. This group does not look inside. */
 export const sessionRefSchema = z.string().min(1).max(200).brand<'DispatchSessionRef'>()
 export type SessionRef = z.infer<typeof sessionRefSchema>
+
+export const lineRefSchema = z.string().min(1).max(200).brand<'DispatchLineRef'>()
+export type LineRef = z.infer<typeof lineRefSchema>
 
 export const dispatchIdSchema = z
   .string()
@@ -144,6 +147,7 @@ export const dispatchSchema = z
     id: dispatchIdSchema,
     tenant: tenantIdSchema,
     dispatcher: sessionRefSchema,
+    line: lineRefSchema,
     /** The reference of the dispatching call, as its host names it. The wait is found by it. */
     call: z.string().min(1).max(400),
     mode: modeSchema,
@@ -153,6 +157,7 @@ export const dispatchSchema = z
     shape: reportShapeSchema.nullable().default(null),
     /** The moment of the dispatcher's conversation a spawn copies, as the owner of the copy names it. */
     context: z.string().min(1).max(400).nullable(),
+    place: text.nullable().default(null),
     session: sessionRefSchema,
     state: stateSchema,
     report: reportSchema.nullable(),

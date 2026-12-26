@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, expect, it, vi } from 'vitest'
+import type { FileSource } from '@omne-harness/file-view-contract'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useContext, useState } from 'react'
 import {
   EMPTY_PREVIEWS,
   closePreview,
+  movePreview,
   openPreview,
   previewKey,
   navigatePreview,
@@ -17,7 +19,7 @@ import { PreviewBoundary, PreviewContext } from '../src/view/preview.tsx'
 import { entryOf } from '../src/model/content.ts'
 import { toPlain } from '../src/model/plain.ts'
 import { messageEntry } from './fixtures/frames.ts'
-import { blockOf, blockSources, testSource } from './fixtures/preview-files.ts'
+import { blockOf, blockSources, testDrafts, testSource } from './fixtures/preview-files.ts'
 import { userMessage } from '@omne-harness/session-protocol'
 import type { BlockSource } from '../src/model/conversation.ts'
 
@@ -112,7 +114,7 @@ function Harness({ session }: { session: string }) {
       openedThrough="1"
       readThrough="1"
       sources={blockSources}
-      viewer={{ draw: ({ source }) => <File name={blockOf(source)} /> }}
+      viewer={{ draw: ({ source }) => <File name={blockOf(source)} />, drafts: testDrafts() }}
       webPreview={({ url, onNavigate }) => (
         <div data-testid="web">
           {url}
@@ -280,7 +282,7 @@ it('a file the person attached is titled by the name its source knows, as it lea
       openedThrough="0"
       readThrough="0"
       sources={{ of: () => ({ source: attachedFile }) }}
-      viewer={{ draw: () => null }}
+      viewer={{ draw: () => null, drafts: testDrafts() }}
     >
       {entry => (
         <>
@@ -308,7 +310,10 @@ it('takes in a file from any other module while a session is open: one tab for o
       entries={[]}
       openedThrough="0"
       readThrough="0"
-      viewer={{ draw: file => (drawn(file), (<p>{file.source.identity}</p>)) }}
+      viewer={{
+        draw: file => (drawn(file), (<p>{file.source.identity}</p>)),
+        drafts: testDrafts(),
+      }}
       door={door}
     >
       {entry => entry?.node}
@@ -354,6 +359,7 @@ it('a link in a file goes on from its tab: another file beside it, or the web wi
       readThrough="1"
       sources={sources}
       viewer={{
+        drafts: testDrafts(),
         draw: ({ source, openWeb }) => (
           <button onClick={() => openWeb('https://example.org/')}>
             {blockOf(source)} 里的网页
@@ -409,4 +415,122 @@ it('says so when nobody makes a source of the file, and when nobody draws one', 
   fireEvent.click(screen.getByText('打开 A'))
   expect(screen.getByRole('tab', { selected: true }).textContent).toBe('A.pdf')
   expect(screen.getByText('这里打不开文件预览。')).toBeTruthy()
+})
+
+describe('an open file with a draft', () => {
+  const dotOf = (name: string) =>
+    within(screen.getByRole('tab', { name: new RegExp(name) })).queryByRole('img', {
+      name: '有没存的改动',
+    })
+
+  function opened(...names: readonly string[]) {
+    const door = new PreviewDoor()
+    const drafts = testDrafts()
+    const moves = new Map<string, (to: FileSource) => void>()
+    render(
+      <PreviewBoundary
+        scope="tenant"
+        session="one"
+        entries={[]}
+        openedThrough="0"
+        readThrough="0"
+        viewer={{
+          draw: ({ source, moved }) => {
+            moves.set(source.identity, moved)
+            return <File name={source.facts().origin} />
+          },
+          drafts,
+        }}
+        door={door}
+      >
+        {entry => entry?.node}
+      </PreviewBoundary>,
+    )
+    const open = (name: string) =>
+      act(() => void door.here()?.({ source: testSource(name, name, `src/${name}`) }))
+    names.forEach(open)
+    return {
+      open,
+      keepUntil: drafts.keepUntil,
+      mark: (marks: Parameters<typeof drafts.mark>[0]) => act(() => drafts.mark(marks)),
+      move: (from: string, to: FileSource) => act(() => moves.get(from)?.(to)),
+    }
+  }
+
+  it('has a dot on its tab as long as the draft is there', () => {
+    const { mark } = opened('a.ts', 'b.ts')
+    expect(dotOf('a.ts')).toBeNull()
+    mark(new Map([['a.ts', 'drafted']]))
+    expect([dotOf('a.ts') === null, dotOf('b.ts')]).toEqual([false, null])
+    mark(new Map())
+    expect(dotOf('a.ts')).toBeNull()
+  })
+
+  it('is closed at once when this device has the draft, and after one question when only this window does', async () => {
+    const { mark } = opened('a.ts', 'b.ts')
+    const close = () =>
+      act(async () => fireEvent.click(screen.getByRole('button', { name: '关闭 a.ts' })))
+    mark(new Map([['a.ts', 'only-here']]))
+    await close()
+    const question = screen.getByRole('alertdialog', { name: '关掉 a.ts' })
+    expect(document.activeElement).toBe(within(question).getByText('先不关'))
+    fireEvent.click(within(question).getByText('先不关'))
+    expect([screen.queryByRole('alertdialog'), screen.getAllByRole('tab').length]).toEqual([
+      null,
+      2,
+    ])
+    await close()
+    fireEvent.click(screen.getByText('关掉标签'))
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['b.ts'])
+    mark(new Map([['b.ts', 'drafted']]))
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: '关闭 b.ts' })))
+    expect(screen.queryByRole('tab')).toBeNull()
+  })
+
+  it('is closed once this device has all that was typed, and asks when it does not take it; tabs opened meanwhile stay', async () => {
+    const { mark, open, keepUntil } = opened('a.ts', 'b.ts')
+    const closeWhile = (name: string) => {
+      const { promise, resolve } = Promise.withResolvers<void>()
+      keepUntil(promise)
+      mark(new Map([[name, 'drafted']]))
+      fireEvent.click(screen.getByRole('button', { name: `关闭 ${name}` }))
+      return () => act(async () => resolve())
+    }
+    const names = () => screen.getAllByRole('tab').map(tab => tab.textContent)
+    const isKept = closeWhile('a.ts')
+    await act(async () => undefined)
+    expect(names()).toEqual(['a.ts', 'b.ts'])
+    open('c.ts')
+    await isKept()
+    expect(names()).toEqual(['b.ts', 'c.ts'])
+    const isOver = closeWhile('b.ts')
+    mark(new Map([['b.ts', 'only-here']]))
+    await isOver()
+    expect(screen.getByRole('alertdialog', { name: '关掉 b.ts' })).toBeTruthy()
+  })
+
+  it('goes by its new name when it moved, and what is drawn of it stays the same', () => {
+    const { mark, move } = opened('a.ts', 'b.ts')
+    fireEvent.click(screen.getByText('src/a.ts page 1'))
+    mark(new Map([['lib/c.ts', 'drafted']]))
+    move('a.ts', testSource('lib/c.ts', 'c.ts', 'lib/c.ts'))
+    expect(screen.getByText('lib/c.ts page 2')).toBeTruthy()
+    expect(dotOf('c.ts')).not.toBeNull()
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['c.ts', 'b.ts'])
+  })
+
+  it('is open once: a tab the file had where it went gives way', () => {
+    const tabOf = (name: string): PreviewTarget => ({
+      kind: 'file',
+      file: { source: testSource(name, name) },
+    })
+    let state = openPreview(openPreview(EMPTY_PREVIEWS, tabOf('a.ts')), tabOf('b.ts'))
+    const [a] = state.tabs
+    state = movePreview(state, a!.key, testSource('b.ts', 'b.ts'))
+    expect([state.tabs.map(({ key }) => key), state.active]).toEqual([[a!.key], a!.key])
+    // What is at the old place now is another file, and opens in a tab of its own.
+    state = openPreview(state, tabOf('a.ts'))
+    expect(new Set(state.tabs.map(({ key }) => key)).size).toBe(2)
+    expect(openPreview(state, tabOf('b.ts')).active).toBe(a!.key)
+  })
 })

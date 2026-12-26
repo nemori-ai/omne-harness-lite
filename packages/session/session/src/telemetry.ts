@@ -43,6 +43,7 @@ const DIAGNOSTIC_REASONS = [
   'not-ready',
   'login-required',
   'not-authorized',
+  'waits',
   'other',
 ] as const
 
@@ -63,7 +64,7 @@ export const sessionDiagnosticEvent = defineEvent({
   version: 1,
   level: 'warn',
   schema: {
-    owner: { kind: 'enum', values: ['S1', 'C2'] },
+    owner: { kind: 'enum', values: ['S1', 'C2', 'handoff'] },
     step: {
       kind: 'enum',
       values: [
@@ -80,6 +81,7 @@ export const sessionDiagnosticEvent = defineEvent({
         'resume',
         'close',
         'release',
+        'hand-on',
       ],
     },
     reason: { kind: 'enum', values: DIAGNOSTIC_REASONS },

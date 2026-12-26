@@ -273,14 +273,14 @@ it('confirms identity on write and a later read returns the written bytes', asyn
     bytes: written,
     mode: 'replace',
   })
-  const current = process.platform === 'win32' ? await hostObjectToken(path) : named
-  if (process.platform === 'win32') expect(current).not.toEqual(named)
+  const current = await hostObjectToken(path)
+  expect(current).not.toEqual(named)
   expect(result).toEqual({
     kind: 'done',
     requestId: 'write',
     value: {
       ...writeValue(current, '1'),
-      ...(process.platform === 'win32' ? { writeEffect: 'replaced' } : {}),
+      writeEffect: 'replaced',
     },
   })
   const again = await files.read(request(path, current, 'reread'))
@@ -570,30 +570,16 @@ it('keeps a write or close unconfirmed when completion cannot be confirmed, but 
     return
   }
 
+  // The new file is written, closed and only then put in place: a close that failed is owed, not the write.
+  const owing = createHostFilesSource()
   await withCloseFailure(async () => {
-    const written = new TextEncoder().encode('new')
-    const write = await files.write({
-      ...request(path, named, 'write-close-fail'),
-      bytes: written,
-      mode: 'replace',
-    })
-    expect(write.kind).toBe('done')
-    if (write.kind !== 'done') return
-
-    const firstClose = await files.close({
-      ...request(path, named, 'close-write-fail'),
-      handle: write.value.handle,
-    })
-    expect(firstClose).toEqual({ kind: 'unknown', requestId: 'close-write-fail' })
+    const write = { ...request(path, named, 'write-close-fail'), bytes: text('new') }
+    expect(await owing.write({ ...write, mode: 'replace' })).toMatchObject({ kind: 'done' })
   })
-
   expect(await readFile(path, 'utf8')).toBe('new')
-
-  const secondClose = await files.close({
-    ...request(path, named, 'close-write-retry'),
-    handle: { object: named, generation: '1' },
-  })
-  expect(secondClose).toMatchObject({ kind: 'done' })
+  expect(__unsafeHostFilesState(owing).pendingCloseCount).toBeGreaterThan(0)
+  await owing.stat(request(path, await hostObjectToken(path), 'drains'))
+  expect(__unsafeHostFilesState(owing).pendingCloseCount).toBe(0)
 })
 
 it('uses the request identity captured at call time even if the request object is mutated', async () => {

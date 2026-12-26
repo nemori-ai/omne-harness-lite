@@ -1,17 +1,20 @@
 // @module-tag slow
-import { writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { tenantCodec } from '@omne-harness/legal-identity'
 import { tenantIdSchema } from '@omne-harness/notification-contract'
 import { notificationInboxKey } from '@omne-harness/notification-cordis-contract/cordis'
+import { goalsKey } from '@omne-harness/goal-cordis-contract/cordis'
 import { identitiesOf } from '@omne-harness/schedule-session'
 import {
   scheduleCarriersKey,
   type ScheduleCarriersService,
 } from '@omne-harness/schedule-cordis-contract/cordis'
+import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { simulatedTime } from '@omne-harness/time-source/simulated'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defineRow } from '../../../src/row.ts'
 import { bodyOf, type CliRun } from '../../r9/support.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
@@ -25,6 +28,7 @@ import {
   type AddedRow,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
+import { drbOfWorkspaces, registeredProject } from '../../support/workspaces.ts'
 import { count, DRAFT, goalsOf, WRITE } from '../goal/journey.ts'
 
 /** The source and type of each notification in the owner's inbox, oldest first. */
@@ -65,7 +69,7 @@ const PUBLICATION: AddedRow = {
 
 const IN_ITS_OWN = {
   mode: 'new',
-  agentDefinitionRef: 'coding',
+  agentDefinitionRef: 'general-purpose',
   modes: {
     permission: 'bypass-permissions',
     environmentAdoptionRef: 'release',
@@ -293,7 +297,7 @@ describe('agent work in a new session on the release tree', () => {
               kind: 'session',
               session,
               account: {
-                definition: { name: 'coding', version: expect.stringMatching(/.+/u) },
+                definition: { name: 'general-purpose', version: expect.stringMatching(/.+/u) },
                 outcome: 'achieved',
                 deliverables: ['CHANGELOG.md'],
                 since: null,
@@ -351,6 +355,68 @@ describe('agent work in a new session on the release tree', () => {
           },
         ],
       )
+    },
+  )
+})
+
+describe('a Job whose session was created and whose goal was not set', () => {
+  it(
+    'takes up that session after a restart, though the workspace of its DRB answers only now: the Job is not failed by its own creation',
+    { tags: ['slow'], timeout: 300_000 },
+    async () => {
+      const base = realpathSync(mkdtempSync(join(tmpdir(), 'omne-job-workspace-')))
+      const chat = toolCallsByRequest(() => [])
+      let schedule = ''
+      try {
+        await onReleaseTreeRuns(
+          {
+            ...TREE,
+            script: answeringDecisions(chat, () => ({ criterion: 'no-evidence' })),
+            time: fastTime(),
+          },
+          [
+            async tree => {
+              const drbRef = await drbOfWorkspaces(tree, [
+                await registeredProject(tree, base, 'shop'),
+              ])
+              const goals = tree.scope.get(goalsKey)
+              if (goals === undefined) throw new Error('no goal service')
+              const untold = vi
+                .spyOn(goals, 'write')
+                .mockRejectedValue(new Error('the answer is lost'))
+              const instances = tree.scope.get(workspaceInstancesKey)
+              if (instances === undefined) throw new Error('no workspace instances')
+              const silent = { kind: 'unavailable', diagnostic: 'not now' } as const
+              vi.spyOn(instances, 'verify').mockResolvedValue(silent)
+              const job = everyMinute()
+              const work = workOf(DRAFT, { ...IN_ITS_OWN, drbRef })
+              const definition = { ...job, purpose: { ...job.purpose, work } }
+              const file = fileOf(tree, 'in-a-drb.json', definition)
+              const asked = ['schedule', 'create', '--definition-file', file, '--create-id', 'r-1']
+              schedule = String(succeeded(await tree.cli(asked))['schedule'])
+              await pollUntil(
+                'the goal to be handed once',
+                async () => untold.mock.calls.length,
+                times => times > 0,
+              )
+            },
+            async tree => {
+              const [job] = await pollUntil(
+                'the Job to start its goal or to end',
+                async () => (await jobsOf(tree, schedule)).map(row => row.job ?? {}),
+                rows =>
+                  rows.some(row => row['state'] === 'running' || row['state'] === 'concluded'),
+              )
+              expect(job).not.toMatchObject({ reason: 'conflict' })
+              const session = String(sessionOf(tree, String(job?.['job']))?.session)
+              const { goals, agent } = await goalsOf(tree, session)
+              expect(await goals.read(agent, session)).toMatchObject({ kind: 'done', value: {} })
+            },
+          ],
+        )
+      } finally {
+        rmSync(base, { recursive: true, force: true })
+      }
     },
   )
 })
@@ -490,7 +556,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const before = succeeded(await tree.cli(['list-sessions']))
             const jobId = await startIn(tree, session, 'e-1')
@@ -538,7 +610,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const archived = String((bodyOf(made) as { session: string }).session)
             await tree.archive(archived)
             const before = succeeded(await tree.cli(['list-sessions']))
@@ -588,7 +666,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const jobId = await startIn(tree, session, 'c-1')
             await jobOf(tree, jobId, job => job['state'] === 'running')
@@ -627,7 +711,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const jobId = await startIn(tree, session, 'a-1')
             await jobOf(tree, jobId, job => job['state'] === 'running')
@@ -668,7 +758,13 @@ describe('agent work in a session that exists, on the release tree', () => {
         },
         [
           async tree => {
-            const made = await tree.cli(['create-session', '--definition', 'coding'])
+            const made = await tree.cli([
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+            ])
             const session = String((bodyOf(made) as { session: string }).session)
             const earlier = await startIn(tree, session, 'g-1')
             await jobOf(tree, earlier, job => job['state'] === 'running')

@@ -53,12 +53,14 @@ export const memoryBackend: BackendFactory = {
       accessCheck,
     })
     const notifiers = new Set<SessionNotifier>()
-    const receiptOf = (value: object): CommitReceipt | null =>
-      'receipt' in value
-        ? (value.receipt as CommitReceipt)
-        : 'recovered' in value
-          ? (value as CommitReceipt)
-          : null
+    const receiptOf = (value: object | null): CommitReceipt | null =>
+      value === null
+        ? null
+        : 'receipt' in value
+          ? (value.receipt as CommitReceipt)
+          : 'recovered' in value
+            ? (value as CommitReceipt)
+            : null
     const told = <C extends SessionTransactionPort<string>['commit']>(commit: C): C =>
       (async input => {
         const answer = await commit(input)

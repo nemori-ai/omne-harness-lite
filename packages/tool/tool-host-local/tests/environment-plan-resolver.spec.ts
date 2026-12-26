@@ -7,7 +7,7 @@ import {
   type Placement,
 } from '@omne-harness/execution-environment-contract'
 import { fail, succeed } from '@omne-harness/operation-result'
-import type { PreparationRecord } from '@omne-harness/tool-contract/provider'
+import type { AdmittedDirectory, PreparationRecord } from '@omne-harness/tool-contract/provider'
 import {
   createLocalEnvironmentPlanResolver,
   type LocalEnvironmentPlanInput,
@@ -61,6 +61,7 @@ function resolver(
     qualified?: Qualified['kind']
     scope?: (typeof fixed)['requesterScope']
     placed?: Placed
+    admitted?: AdmittedDirectory
   }> = {},
 ) {
   let ledgers = 0
@@ -83,6 +84,7 @@ function resolver(
       succeed({
         origin: originRef('caller'),
         scope: changes.scope ?? fixed.requesterScope,
+        ...(changes.admitted === undefined ? {} : { admitted: changes.admitted }),
       }),
     guard: { authorize: async () => 'authorized' as const },
     ledger: async () => {
@@ -123,14 +125,23 @@ describe('the plan of a preparation', () => {
     const bare = { scope: fixed.requesterScope, requirement }
     expect(await r.resolve()).toMatchObject({ ok: { acquire: { placement } } })
     expect(r.asked).toEqual([bare])
-    const rooted = await r.resolve({ path: '/srv/blog', workspace: null })
+    const rooted = await r.resolve({ path: '/srv/blog', roots: [] })
     const filesScope = { read: '/srv/blog', write: '/srv/blog' }
     expect(r.asked.at(-1)).toEqual({ ...bare, filesScope })
     expect(rooted).toMatchObject({ ok: { acquire: { placement: { ...placement, filesScope } } } })
 
     // A scope pinned with the directory is asked for as it is; the setting is not read again here.
-    await r.resolve({ path: '/srv/blog', workspace: null, files: { write: '/srv/blog' } })
+    await r.resolve({ path: '/srv/blog', roots: [], files: { write: '/srv/blog' } })
     expect(r.asked.at(-1)).toEqual({ ...bare, filesScope: { write: '/srv/blog' } })
+  })
+
+  it('asks for what the call was let into, not for what it is pinned to, and hands it on', async () => {
+    const files = { read: ['/srv/blog'], write: [] }
+    const admitted = { directory: { path: '/srv/blog', roots: [], files }, standing: [] }
+    const r = resolver({ admitted })
+    const pinned = { path: '/srv/blog', roots: [], files: { read: ['/srv/blog', '/srv/shop'] } }
+    expect(await r.resolve(pinned)).toMatchObject({ ok: { admitted } })
+    expect(r.asked).toEqual([{ scope: fixed.requesterScope, requirement, filesScope: files }])
   })
 
   it('denies a caller the Tool qualification denies, and is unavailable when it cannot tell', async () => {

@@ -15,6 +15,7 @@ import {
   type PlannedCall,
 } from '../../support/planned-model.ts'
 import {
+  EVERY_TOOL,
   historyOf,
   onReleaseTree,
   pollUntil,
@@ -45,6 +46,7 @@ const callIds = (entry: Entry | undefined): string[] =>
 
 const walker = (mark: string) => `---
 name: walker
+type: master
 summary: Works on what it is told.
 references:
   - { category: tool, name: Files, resident: true }
@@ -56,11 +58,11 @@ const WALKER_DIR = 'agents/walker'
 const publishWalker = (id: string) =>
   extensions('publish', { id, category: 'AgentDefinition', name: 'walker', dir: WALKER_DIR })
 
-/** A session of the definition in a registered workspace; it chooses no loop, so the official loop drives it. */
-async function officialSession(tree: ReleaseTree, project: string, definition = 'coding') {
+/** A session with every official tool in a registered workspace; it chooses no loop, so the official loop drives it. */
+async function officialSession(tree: ReleaseTree, project: string) {
   const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project])).body
   const at = ['--workspace', String(workspace), '--instance', String(instance)]
-  const created = await cliOk(tree, ['create-session', '--definition', definition, ...at])
+  const created = await cliOk(tree, ['create-session', ...EVERY_TOOL, ...at])
   return { session: String(created.body['session']), at }
 }
 

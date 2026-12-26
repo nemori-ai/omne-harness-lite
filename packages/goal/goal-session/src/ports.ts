@@ -3,31 +3,33 @@ import type { TenantId } from '@omne-harness/legal-identity'
 import type {
   RoutedInput,
   SessionFailure,
+  SessionPlace,
   SessionId,
   SessionOperationId,
+  WorkPort,
   WorkSnapshot,
 } from '@omne-harness/session-contract'
 
 export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
-/** The answer of a call of Session. `unknown`: it is not known whether the call was committed. */
 export type Called<T> = Readonly<{ ok: T }> | Readonly<{ failure: SessionFailure }> | 'unknown'
 type At = Readonly<{ tenant: TenantId; session: SessionId }>
+/** The part a session had in the work. `closed`: it handed the work on, and what came after that is not read. */
+type Part = At & Readonly<{ closed: boolean }>
 
-/** The calls of Session a goal makes. `accept` is made as the system principal of goals;
- * `work` as the work principal of the session it reads, which the assembly issues. */
+/** What a goal asks of Session. Its reminders go out as the system principal of goals; a history is read as the session itself. */
 export type SessionCalls = Readonly<{
-  accept(
-    input: At & Readonly<{ operation: SessionOperationId; value: Ordinary }>,
-  ): Promise<Called<unknown>>
-  work(input: At): Promise<PortRead<WorkSnapshot | null>>
+  lines: Pick<WorkPort, 'standing' | 'send'>
   /** The latest entry of the session's history, or null when it has none yet. Read as the session itself. */
   head(input: At): Promise<PortRead<string | null>>
   drives(input: At & Readonly<{ work: WorkSnapshot }>): Promise<PortRead<boolean>>
-  /** The input that opened the round in progress: its words, and its place in the history. Null when the history shows none. */
-  opened(input: At): Promise<PortRead<Readonly<{ since: string; text: string }> | null>>
-  asked(input: At): Promise<PortRead<Readonly<{ at: string; text: string }> | null>>
-  where(input: At): Promise<PortRead<string | null>>
-  /** One page of the tool results of the session after an entry, oldest first; `after` null reads from its beginning; `next` null: the end. */
+  /** The input that opened the latest round: its words, its place in the history, and the entry the round began with. Null when the history shows none. */
+  opened(
+    input: Part,
+  ): Promise<PortRead<Readonly<{ since: string; text: string; run: string }> | null>>
+  firstRun(input: At): Promise<PortRead<string | null>>
+  asked(input: Part): Promise<PortRead<Readonly<{ at: string; text: string }> | null>>
+  where(input: At & Readonly<{ work: WorkSnapshot }>): Promise<PortRead<string | null>>
+  /** One page of the tool results of the session after an entry, oldest first, with the entry it handed the work on by; `after` null reads from its beginning; `next` null: the end. */
   resultsAfter(
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryResults>>
@@ -35,9 +37,16 @@ export type SessionCalls = Readonly<{
     input: At & Readonly<{ after: string | null; cursor: string | null }>,
   ): Promise<PortRead<HistoryResults>>
 }>
+export type PlaceCheck =
+  | Readonly<{ kind: 'usable'; place: SessionPlace }>
+  | Readonly<{ kind: 'unusable'; detail: string }>
 export type ExaminerCalls = Readonly<{
+  /** The place, verified now, with the marks for reading only its session carries at this moment. */
+  checkPlace(
+    input: At & Readonly<{ place: SessionPlace; work: WorkSnapshot }>,
+  ): Promise<PortRead<PlaceCheck>>
   create(
-    input: At & Readonly<{ operation: SessionOperationId; beside: SessionId }>,
+    input: At & Readonly<{ operation: SessionOperationId; place: SessionPlace }>,
   ): Promise<Called<unknown>>
   cancelRun(input: At & Readonly<{ operation: SessionOperationId; run: string }>): Promise<void>
   archive(input: At & Readonly<{ operation: SessionOperationId }>): Promise<void>

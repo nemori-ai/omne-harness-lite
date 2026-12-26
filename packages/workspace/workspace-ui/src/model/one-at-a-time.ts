@@ -1,15 +1,20 @@
-/** Runs one at a time. Asked again while one runs, it runs once more after it, however often it was asked. */
-export function oneAtATime(run: () => Promise<void>): () => void {
-  let state: 'idle' | 'running' | 'asked-again' = 'idle'
-  const go = async (): Promise<void> => {
-    do {
-      state = 'running'
-      await run()
-    } while ((state as string) === 'asked-again')
-    state = 'idle'
+/** Runs one at a time. Asked again while one runs, it runs once more after it, however often it was asked. What it
+ * gives back settles once a run is over that began after the asking. */
+export function oneAtATime(run: () => Promise<void>): () => Promise<void> {
+  let running: Promise<void> | null = null
+  let next: Promise<void> | null = null
+  const start = (): Promise<void> => {
+    running = run().finally(() => {
+      running = null
+    })
+    return running
   }
   return () => {
-    if (state === 'idle') void go()
-    else state = 'asked-again'
+    if (running === null) return start()
+    next ??= running.then(() => {
+      next = null
+      return start()
+    })
+    return next
   }
 }

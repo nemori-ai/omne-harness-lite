@@ -19,31 +19,47 @@ export type {
   FacilityResult,
 } from './facility.ts'
 
+export { fileEffects, segmentsBelow, takesWhole, windowsPathSegments } from './files-scope.ts'
 export {
-  fileEffects,
+  excludedBelow,
+  excludedRoots,
   filesScopeKey,
   scopeRootOf,
   scopeRoots,
-  segmentsBelow,
-  windowsPathSegments,
+  scopeStanding,
   withinScope,
-} from './files-scope.ts'
+} from './scope-standing.ts'
+export type { ScopeStanding } from './scope-standing.ts'
 export type {
+  ExcludedRoot,
   FileEffect,
   FileRoots,
   FilesScope,
+  PathStyle,
   ScopedFileOperation,
   WindowsPathRefusal,
 } from './files-scope.ts'
 
 export { filesFacility, nameGlob } from './facilities/files.ts'
 export type {
+  ContentCheckedChanges,
+  ExpectedContent,
   FileBatchOutcome,
   FileBatchRecognition,
   FileBatchRef,
+  FileContent,
+  FileBatchCondition,
+  FileBatchEntry,
+  FileContentConflict,
+  FileDigest,
   FileEntry,
   FileIdentity,
   FileInformation,
+  FileKeptRef,
+  FileSetAside,
+  FileSetAsideAt,
+  FileSetAsideFull,
+  FileSetAsideRoom,
   FileRequest,
   FileSearchEnd,
   FileSearchHit,
@@ -55,9 +71,11 @@ export type {
   FileSkips,
   FileSystemFacility,
   FileTarget,
+  FileUnsettled,
   FileVersion,
   FileWriteResult,
   HandleGeneration,
+  KeptFile,
   ObjectToken,
 } from './facilities/files.ts'
 
@@ -85,6 +103,7 @@ export type {
 
 export { terminalFacility } from './facilities/terminal.ts'
 export type {
+  AttachedTerminal,
   TerminalFacility,
   TerminalInformation,
   TerminalRef,

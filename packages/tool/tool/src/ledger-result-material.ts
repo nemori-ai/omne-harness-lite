@@ -147,7 +147,9 @@ export function readResultValue<B extends ContentBlock>(
 export function releasedResultValue(value: ResultValue): ResultValue {
   return {
     content: value.original.kind === 'offloaded' ? value.original.summary : [],
+    ...(value.directoryVisits === undefined ? {} : { directoryVisits: value.directoryVisits }),
     ...(value.directoryVisit === undefined ? {} : { directoryVisit: value.directoryVisit }),
+    ...(value.fileTouches === undefined ? {} : { fileTouches: value.fileTouches }),
     ...(value.ephemeralGroup === undefined ? {} : { ephemeralGroup: value.ephemeralGroup }),
     data: value.data,
     original: value.original,

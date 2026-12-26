@@ -22,6 +22,7 @@ import type {
   SessionFailure,
   SessionId,
   WorkSnapshot,
+  WorkReadAccess,
 } from '@omne-harness/session-contract'
 import type { WorkingDirectory } from '@omne-harness/session-adapters'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
@@ -48,18 +49,22 @@ import {
 } from '@omne-harness/tool-contract/provider'
 import { toolCatalogKey } from '@omne-harness/tool-cordis-contract/cordis'
 import { forwardIntentOfCall } from '@omne-harness/tool-host-local'
+import { openedIn } from './opened-in.ts'
 import { sourcedEntriesOf, type SourcedEntries } from './tool-entry-sources.ts'
+import { rootsInDrb } from '../rows/drb-session/call-roots.ts'
 import { currentHeldTool, type CurrentHeldTool } from '../rows/tool-host/held-current.ts'
 import { HELD_TOOL_SETTINGS, ownLayer } from '../rows/tool-host/held-tools.ts'
 import { toolRuntimeHolder } from '../rows/tool-runtime/holder.ts'
 import { RELEASE_REQUEST_CONTEXT, runToolScope } from '../rows/tool-runtime/scope.ts'
 import { verifySessionWork } from '../rows/tool-runtime/session-work.ts'
 import { publishedViewPortsOf, readHeldNeed } from '../rows/session-ad03/published-view.ts'
-import { judgeCallConditions, type SessionInteractionRead } from './meta-capabilities.ts'
+import { judgeCallConditions, type SessionInteractionRead } from './command-conditions.ts'
 import { sessionInteractionOf } from './session-interaction.ts'
 import { modelsCoursesOf, type CallCourses } from '../rows/model-tools/course.ts'
 import { toolSettingReadsOf } from '../rows/tool-host/setting-reads.ts'
 import { domainAnswersOf } from '../rows/tool-companions.ts'
+import { workReadsOf } from '../rows/session-provider/work-port.ts'
+import { handedOn, keepsForTheWork } from '../rows/session-provider/work-voice.ts'
 import { toolLimitsOf, type ToolSettingReads } from './tool-limits.ts'
 import { releaseOf, type ToolRelease } from './tool-release.ts'
 
@@ -74,7 +79,7 @@ export type ToolRequestPorts = ToolSettingReads &
     verifier(): PrincipalVerifier | undefined
     catalog(): ToolCatalog<unknown> | undefined
     readWork(
-      access: SessionAccess<unknown>,
+      access: WorkReadAccess<unknown>,
     ): Promise<Outcome<WorkSnapshot, SessionFailure>> | undefined
     scopeBinding(): ScopeBindingSource | undefined
     release(): ToolRelease
@@ -86,6 +91,10 @@ export type ToolRequestPorts = ToolSettingReads &
     ): Promise<Outcome<WorkingDirectory | null, string>>
     held?(access: Access<unknown>, name: string): Promise<CurrentHeldTool>
     sourced?(): SourcedEntries
+    handedOn?(
+      at: Readonly<{ tenant: TenantId; session: SessionId }>,
+      tool: string,
+    ): Promise<string | null | undefined>
     answeredByDomain?(
       call: Readonly<{ tenant: TenantId; tool: string; command: string | null; params: JsonValue }>,
     ): Promise<string | null>
@@ -296,10 +305,34 @@ async function answeredInstead(
   const { definition } = asked
   const closed = await closedBySession(ports, asked.input, session, { definition, command })
   if ('failure' in closed || closed.ok !== null) return closed
+  const moved = await answeredElsewhere(ports, asked, session, command)
+  if ('failure' in moved || moved.ok !== null) return moved
   return answeredByDomain(ports, asked, command)
 }
 
-function actionOf({ definition, input }: CommandQuestion, command: string | null) {
+async function answeredElsewhere(
+  ports: ToolRequestPorts,
+  asked: CommandQuestion,
+  session: SessionId,
+  command: string | null,
+): Promise<Outcome<ToolCallAnswer | null, Failure>> {
+  const target = await targetOf(ports, asked.release, asked.input, {
+    definition: asked.definition,
+    command,
+  })
+  if (target === null || !keepsForTheWork(target.definition.name) || readsOnly(target))
+    return succeed(null)
+  const { tenant } = asked.input
+  const text = await ports.handedOn?.({ tenant, session }, target.definition.name)
+  if (text === undefined && ports.handedOn !== undefined)
+    return unavailable('who goes on with the work of this session cannot be read')
+  return succeed(text == null ? null : { kind: 'answered', text })
+}
+
+function actionOf(
+  { definition, input }: Pick<CommandQuestion, 'definition' | 'input'>,
+  command: string | null,
+) {
   const effective = input.effectiveArguments
   if (definition.name === 'Tools' && command === 'execute') {
     const call = { original: effective, effective, complete: true }
@@ -453,6 +486,30 @@ const pinned = (directory: ToolCallDirectory | undefined): Pinned =>
 type Placed = Readonly<{ kind: 'pinned' }> & Pinned
 const pinnedTo = (directory: ToolCallDirectory): Placed => ({ kind: 'pinned', directory })
 
+export function directoryInDrb({
+  places,
+  directory,
+  files,
+  selections,
+}: Pick<
+  Extract<WorkingDirectory, { state: 'drb' }>,
+  'places' | 'directory' | 'files' | 'selections'
+>): ToolCallDirectory {
+  const roots = rootsInDrb(places)
+  const generation = selections === undefined ? {} : { generation: selections }
+  if (directory !== undefined) return { path: directory, roots, ...generation, files }
+  const main = places.find(place => place.main)
+  const why = main !== undefined && 'reason' in main ? main.reason : 'it gives no directory'
+  const which = main === undefined ? '' : ` ${main.name}`
+  return {
+    path: null,
+    why: `the main workspace${which} cannot be used now (${why}), and no other one takes its place`,
+    roots,
+    ...generation,
+    files,
+  }
+}
+
 export function pinnedDirectory(
   value: WorkingDirectory | null,
 ): Outcome<Placed | ToolCallAnswer, Failure> {
@@ -461,15 +518,17 @@ export function pinnedDirectory(
     const selected = 'drb' in value ? 'DRB' : 'workspace'
     return succeed({ kind: 'answered', text: unusableDirectory(value.reason, selected) })
   }
-  if (value.state === 'default' || value.state === 'drb')
-    return succeed(pinnedTo({ path: value.directory, workspace: null, files: value.files }))
+  if (value.state === 'drb') return succeed(pinnedTo(directoryInDrb(value)))
+  if (value.state === 'default')
+    return succeed(pinnedTo({ path: value.directory, roots: [], files: value.files }))
   const id = workspaceCodec.parse(value.workspace)
   if (!id.ok) return unavailable('the working directory names a workspace that is not one')
+  const { directory, instance } = value
   return succeed(
     pinnedTo({
-      path: value.directory,
-      workspace: { id: id.value, instance: value.instance },
-      ...(value.generation === undefined ? {} : { generation: value.generation }),
+      path: directory,
+      roots: [{ path: directory, workspace: { id: id.value, instance, root: directory } }],
+      ...(value.selections === undefined ? {} : { generation: value.selections }),
       files: value.files,
     }),
   )
@@ -503,14 +562,16 @@ async function directoryOf(
 
 type Call = Readonly<{ definition: ToolDefinition; command: string | null }>
 
-async function runsBeside(
-  ports: ToolRequestPorts,
+const readsOnly = ({ definition, command }: Call): boolean => isReadOnlyCall(definition, command)
+
+async function targetOf(
+  ports: Pick<ToolRequestPorts, 'catalog'>,
   release: Trusted,
   input: DescribeInput,
-  { definition, command }: Call,
-): Promise<boolean> {
-  if (definition.name !== 'Tools' || command !== 'execute')
-    return isReadOnlyCall(definition, command)
+  call: Call,
+): Promise<Call | null> {
+  const { definition, command } = call
+  if (definition.name !== 'Tools' || command !== 'execute') return call
   const effective = input.effectiveArguments
   const intent = forwardIntentOfCall({
     definition,
@@ -518,7 +579,7 @@ async function runsBeside(
     arguments: { original: effective, effective, complete: true },
   })
   const catalog = ports.catalog()
-  if (intent === null || catalog === undefined) return false
+  if (intent === null || catalog === undefined) return null
   const target = await catalog
     .inspect({
       principal: input.principal,
@@ -528,8 +589,21 @@ async function runsBeside(
       consumer: consumerOf(release),
     })
     .catch(() => undefined)
-  if (target === undefined || 'failure' in target || target.ok.kind !== 'available') return false
-  return isReadOnlyCall(target.ok.definition, intent.command)
+  if (target === undefined || 'failure' in target || target.ok.kind !== 'available') return null
+  return { definition: target.ok.definition, command: intent.command }
+}
+
+async function openedInOf(
+  ports: Pick<ToolRequestPorts, 'catalog'>,
+  release: Trusted,
+  input: DescribeInput,
+  call: Call,
+  directory: ToolCallDirectory | undefined,
+): Promise<ToolCallLabel['openedIn']> {
+  const action = directory === undefined ? null : actionOf({ ...call, input }, call.command)
+  if (action?.params.kind !== 'object') return undefined
+  const target = await targetOf(ports, release, input, call)
+  return target === null ? undefined : openedIn(target.definition, action.params, directory)
 }
 
 export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolRequests {
@@ -549,7 +623,8 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
     if ('failure' in availability) return availability
     if (availability.ok.kind === 'answered') return succeed(availability.ok)
     const { definition } = availability.ok
-    const concurrent = await runsBeside(ports, release.ok, input, availability.ok)
+    const target = await targetOf(ports, release.ok, input, availability.ok)
+    const concurrent = target !== null && readsOnly(target)
     return succeed({ kind: 'tool', definition, concurrent })
   }
 
@@ -592,12 +667,17 @@ export function createReleaseToolRequests(ports: ToolRequestPorts): ReleaseToolR
       entry === undefined
         ? undefined
         : await ports.courseOf?.({ definition, effectiveArguments, settings }, access)
+    const started = await openedInOf(ports, release.ok, input, { definition, command }, directory)
     const request: ToolInvokeRequest = {
       ...(input.releaseTarget === undefined ? {} : { releaseTarget: input.releaseTarget }),
       availability: toolAvailabilityReference(availability),
       command,
       arguments: args,
-      label: course === undefined ? label : { ...label, note: course.note },
+      label: {
+        ...label,
+        ...(course === undefined ? {} : { note: course.note }),
+        ...(started === undefined ? {} : { openedIn: started }),
+      },
       ...(course?.course === undefined ? {} : { course: course.course }),
       settings: entry?.settings ?? HELD_TOOL_SETTINGS,
       context: RELEASE_REQUEST_CONTEXT,
@@ -637,6 +717,7 @@ export function releaseToolRequestsOf(ctx: Context): ReleaseToolRequests {
       if (ports === null) return fail('the Session or Runtime Context services are absent')
       return readHeldNeed(ports, access, workingDirectoryCallBinding)
     },
+    handedOn: (at, tool) => handedOn(workReadsOf(ctx), at, tool),
     held: (access, name) => currentHeldTool(ctx, access, name),
     sourced: () => sourcedEntriesOf(ctx),
     answeredByDomain: domainAnswersOf(ctx),

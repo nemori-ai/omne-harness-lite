@@ -14,8 +14,9 @@ import type {
   SessionFailure,
   SessionId,
   SessionOperationId,
+  WorkPort,
   WorkSnapshot,
-  WorkspaceSelection,
+  SessionPlace,
 } from '@omne-harness/session-contract'
 
 export type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
@@ -33,19 +34,26 @@ export type CreationOfDispatch = Readonly<{
       'fork' | 'initialLoop' | 'closing' | 'once' | 'initialModelSelection' | 'title'
     >
   loopGraph?: JsonValue
-  workspace: WorkspaceSelection | null
+  place: SessionPlace
   /** The whole modes of a child session. Null: the session takes the defaults of its tenant. */
   modes: Modes | null
 }>
 
-/** The calls of Session a dispatch makes. The first three are made as the system principal of dispatch;
+export type PlaceCheck =
+  | Readonly<{ kind: 'usable'; place: SessionPlace }>
+  | Readonly<{ kind: 'unusable'; detail: string }>
+
+/** The calls of Session a dispatch makes. What it creates, sends and asks of an input it does as the system principal of dispatch;
  * the rest as the work principal of the session they read or control, which the assembly issues. */
 export type SessionCalls = Readonly<{
+  lines: Pick<WorkPort, 'lineOf' | 'standing' | 'send'>
   create(input: Write & Readonly<{ creation: CreationOfDispatch }>): Promise<Called<unknown>>
-  accept(input: Write & Readonly<{ value: Ordinary }>): Promise<Called<unknown>>
   fate(input: At & Readonly<{ input: InputId }>): Promise<Called<InputFate>>
   work(input: At): Promise<PortRead<WorkSnapshot | null>>
   modes(input: At): Promise<PortRead<Modes>>
+  checkPlace(
+    input: At & Readonly<{ place: SessionPlace; work: WorkSnapshot }>,
+  ): Promise<PortRead<PlaceCheck>>
   modelSelection(input: At): Promise<PortRead<SavedModelSelection | null>>
   cancelRun(input: Write & Readonly<{ run: RunId }>): Promise<Called<unknown>>
   history(

@@ -1,11 +1,34 @@
 // 规则在共享预设里维护：@omne-harness/repo-config 的 dependency-cruiser.cjs，版本由 pnpm-workspace.yaml 的 catalog 钉住。
 // 这里只加本仓库应用独有的几条：发行的服务端装配不导入模拟时间源（apps/harness-server/SPEC.md HS-50），不导入实验装配与评测装配；换官方行的那一段只由本机的控制口导入（HS-58）。
 // 另把预设的 capability-not-assembly 收窄一处：装配组自己的 Cordis 绑定 assembly-cordis 依赖 assembly（packages/assembly/SPEC.md「总体架构」），它不是业务能力。预设下一版带上这一处之后删掉。
+const { readdirSync, readFileSync } = require('node:fs')
+const { join } = require('node:path')
 const preset = require('@omne-harness/repo-config/dependency-cruiser.cjs')
 
 // 再把 view-module-only-assembly-frontend-and-own-protocol 放宽一处：界面模块认识文件来源的接口（docs/domains/file-views/README.md「协作与依赖」），它是纯数据，不认识任何领域。预设下一版带上之后删掉。
 const FILE_SOURCE = '^packages/file-view/file-view-contract/'
 const ASSEMBLY_GROUP = '^packages/assembly/(assembly|assembly-cordis)/'
+
+// 一个成员是不是一份官方 Plugin 的包，看它的 package.json：运行时依赖 plugin-official 的就是。新增一份不用改这里。
+const PLUGIN_OFFICIAL = '@omne-harness/plugin-official'
+const membersIn = directory =>
+  readdirSync(join(__dirname, directory), { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => `${directory}/${entry.name}`)
+const OFFICIAL_PLUGINS = membersIn('packages')
+  .flatMap(membersIn)
+  .filter(member => {
+    try {
+      const { dependencies = {} } = JSON.parse(
+        readFileSync(join(__dirname, member, 'package.json'), 'utf8'),
+      )
+      return PLUGIN_OFFICIAL in dependencies
+    } catch (error) {
+      if (error.code === 'ENOENT') return false
+      throw error
+    }
+  })
+if (OFFICIAL_PLUGINS.length === 0) throw new Error(`no member depends on ${PLUGIN_OFFICIAL}`)
 
 module.exports = {
   ...preset,
@@ -88,10 +111,21 @@ module.exports = {
     {
       name: 'file-view-contract-is-shape-only',
       comment:
-        'The shape of a file source depends on nothing: no React, no Cordis, no member. packages/file-view/SPEC.md「总体架构」',
+        'The shape of a file source depends on no React, no Cordis and no domain: of this repository only on the shared leaves. packages/file-view/SPEC.md「总体架构」',
       severity: 'error',
       from: { path: '^packages/file-view/file-view-contract/src/' },
-      to: { pathNot: '^packages/file-view/file-view-contract/src/' },
+      to: { pathNot: '^packages/(file-view/file-view-contract/src|common)/' },
+    },
+    {
+      name: 'one-place-lists-official-plugins',
+      comment:
+        'The application names the official Plugins it brings in one place, so one can be taken away: nothing else imports the package of one. packages/plugin/docs/specs/official-plugins.md「一份官方 Plugin 的定义」',
+      severity: 'error',
+      from: {
+        path: '^(packages|apps|tools|benchmarks)/([^/]+/[^/]+)/',
+        pathNot: '^apps/harness-server/src/official-plugins\\.ts$',
+      },
+      to: { path: `^(${OFFICIAL_PLUGINS.join('|')})/`, pathNot: '^$1/$2/' },
     },
     {
       name: 'only-the-control-port-swaps',

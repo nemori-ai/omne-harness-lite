@@ -74,9 +74,9 @@ const utf8 = (text: string) => encoder.encode(text)
 const guide = [
   'dispatch hands one piece of work to another agent, which works in a session of its own. Write the instruction so that it stands alone: the other agent sees only what you write, except with spawn. See targets for the agent definitions and the modes each takes.',
   'delegate: the agent starts from your instruction alone. spawn: it starts from a copy of this conversation up to the message that makes this call, plus your instruction. The session it works in is unattended, so it cannot ask a person. handoff: the work moves to a new main session that a person attends, and there is no report.',
-  'dispatch runs in the background from the start: your turn goes on at once, so you can do other work or dispatch more. Give each dispatch an intent that says what that agent is doing; BkgToolCalls list shows it. When the report comes, it wakes you as a reminder that carries it. Do not poll and do not dispatch the same work again.',
-  'BkgToolCalls terminate only stops waiting for the report: the work goes on and the report still comes, as a reminder. To take the work back, use withdraw before its report. Use show to read a dispatch.',
-  'message sends a note to the agent of another session. It is not a report and ends nothing. list gives the session identities, the same ones the tool Sessions uses.',
+  'dispatch runs in the background from the start: your turn goes on at once, so you can do other work or dispatch more. Give each dispatch an intent that says what that agent is doing: it names the work wherever the call is listed. When the report comes, it wakes you as a reminder that carries it. Do not poll and do not dispatch the same work again.',
+  'With BkgToolCalls among your tools, its terminate only stops waiting for the report: the work goes on and the report still comes, as a reminder. To take the work back, use withdraw before its report. Use show to read a dispatch.',
+  'message sends a note to the agent of another session. It is not a report and ends nothing. list gives the session identities, the ones every tool that takes a session uses.',
   'Every dispatch is a new piece of work, also when its words are the same. After a dispatch whose outcome is not known, look with list first. Give message an id when you may have to send it again: the same id is taken once.',
 ].join('\n\n')
 

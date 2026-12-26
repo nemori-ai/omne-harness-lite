@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runOmne } from '../r9/support.ts'
 import {
@@ -36,6 +36,7 @@ const write = (path: string, text: string): PlannedCall =>
   files('write', { path, text, mode: 'create' })
 const shell = (script: string): PlannedCall => command('Shell', 'execute', { script }, 'test call')
 const switchTo = (target: Record<string, unknown>): PlannedCall => direct('SwitchWorkspace', target)
+const leave = command('DRB', 'leave', {})
 
 const IDENTITY = ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
 const git = (cwd: string, ...args: string[]) =>
@@ -65,7 +66,14 @@ async function registered(tree: ReleaseTree, directory: string) {
 
 async function sessionIn(tree: ReleaseTree, at?: { workspace: string; instance: string }) {
   const where = at === undefined ? [] : ['--workspace', at.workspace, '--instance', at.instance]
-  const created = await ok(tree, ['create-session', '--definition', 'coding', ...where])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+    ...where,
+  ])
   return String(created.body['session'])
 }
 
@@ -149,25 +157,47 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         const instances = await instancesOf(tree, at.workspace)
         expect(instances.map(instance => instance.address).sort()).toEqual([blog, feature])
 
-        // Back to the first instance by its directory, then out of the workspace: nothing is associated again.
+        // Back to the first instance by its directory, then all of them taken away: nothing is associated again.
         const back = await ran(
           tree,
           session,
           2,
           plan(
             [switchTo({ directory: blog })],
-            [write('back.txt', 'b'), switchTo({ none: true })],
+            [write('back.txt', 'b'), leave],
             [write('nowhere.txt', 'n')],
           ),
         )
         expect(back.answers.join('\n')).toContain(
           `done SwitchWorkspace directory=${blog} associated=no`,
         )
-        expect(back.answers.join('\n')).toContain(
-          'done SwitchWorkspace directory=none associated=no',
-        )
+        expect(back.answers.join('\n')).toContain('done DRB leave')
         expect(read(join(blog, 'back.txt'))).toBe('b')
-        expect(read(join(dirname(tree.storageRoot), 'workspace', 'nowhere.txt'))).toBe('n')
+        // With no workspace attached any more, no file is within reach, the default directory neither.
+        const fallback = join(dirname(tree.storageRoot), 'workspace', 'nowhere.txt')
+        expect(existsSync(fallback)).toBe(false)
+        expect(back.answers.at(-1)).toContain('no workspace is attached')
+        expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
+
+        // Two workspaces of one repository: another copy goes to the one the session works in.
+        const [twin, third] = [join(base, 'twin'), join(base, 'third')]
+        for (const copy of [twin, third])
+          git(blog, 'worktree', 'add', '-q', '-b', basename(copy), copy)
+        const own = await registered(tree, twin)
+        expect(own.workspace).not.toBe(at.workspace)
+        const inTwin = await ran(
+          tree,
+          await sessionIn(tree, own),
+          1,
+          plan([switchTo({ directory: third })]),
+        )
+        expect(inTwin.answers.join('\n')).toContain(
+          `done SwitchWorkspace directory=${third} associated=yes`,
+        )
+        expect((await instancesOf(tree, own.workspace)).map(each => each.address).sort()).toEqual([
+          third,
+          twin,
+        ])
         expect(await instancesOf(tree, at.workspace)).toHaveLength(2)
       })
       expect(exitCode).toBe(0)
@@ -199,7 +229,7 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
               switchTo({ workspace: theirs.workspace }),
               switchTo({ directory: shop }),
               switchTo({ directory: plain }),
-              switchTo({ directory: blog, none: true }),
+              switchTo({ directory: blog, workspace: at.workspace }),
             ],
             [write('still-here.txt', 's')],
           ),
@@ -209,7 +239,8 @@ describe('the agent of a session moves the session with SwitchWorkspace', () => 
         expect(
           text.match(/SwitchWorkspace did not run: one thing to correct\. directory: /gu),
         ).toHaveLength(2)
-        expect(text).toContain('give exactly one of directory, workspace, none')
+        expect(text).toContain('only a person can register it')
+        expect(text).toContain('give exactly one of directory, workspace')
         expect(text).not.toContain('done SwitchWorkspace')
         expect(read(join(blog, 'still-here.txt'))).toBe('s')
         expect(reminders(entries)).toEqual([])
@@ -227,17 +258,13 @@ describe('the switch stands under the gate of its tool', () => {
     { tags: ['slow'], timeout: 360_000 },
     async () => {
       const base = realpathSync(mkdtempSync(join(tmpdir(), 'switch-asking-')))
-      const blog = repository(base, 'blog')
+      const [blog, shop] = [repository(base, 'blog'), repository(base, 'shop')]
       const asking = { ...options, permission: 'auto_permission' } as const
       const exitCode = await onReleaseTree(asking, async tree => {
         const session = await sessionIn(tree, await registered(tree, blog))
-        await ok(tree, [
-          'send-input',
-          '--session',
-          session,
-          '--text',
-          plan([switchTo({ none: true })]),
-        ])
+        await registered(tree, shop)
+        const asked = plan([switchTo({ directory: shop })])
+        await ok(tree, ['send-input', '--session', session, '--text', asked])
         const card = await pendingCard(tree, session, 'the switch of the step')
         expect(toolResults(await historyOf(tree, session)).join('\n')).not.toContain(
           'SwitchWorkspace',
@@ -249,7 +276,7 @@ describe('the switch stands under the gate of its tool', () => {
           seen => seen.some(entry => entry.kind === 'run.terminal'),
         )
         expect(toolResults(entries).join('\n')).toContain(
-          'done SwitchWorkspace directory=none associated=no',
+          `done SwitchWorkspace directory=${shop} associated=no`,
         )
         expect(reminders(entries)).toHaveLength(1)
       })

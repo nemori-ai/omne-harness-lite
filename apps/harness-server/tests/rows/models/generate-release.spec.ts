@@ -63,7 +63,13 @@ describe('Models generate on the release tree (C3, C4, C5, C9)', () => {
         extraHistoryKinds: ['message.system_reminder'],
       }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

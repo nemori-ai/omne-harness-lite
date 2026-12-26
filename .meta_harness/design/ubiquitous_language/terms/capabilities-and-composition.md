@@ -338,7 +338,7 @@
 > selects it, each agent execution that starts afterwards pins the version current at its start.
 
 - **形态**：变体（父：[资产](#ul-asset--资产--asset)）
-- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 13）；负责人 2026-11-26、2026-11-28、2026-12-02
+- **出处**：[产品页 可替换的环](../../product/agent-progression/design.md#可替换的环)（rev 14）；负责人 2026-11-26、2026-11-28、2026-12-02
 - **⚠️ 别混 ①**：**它不是 [Agent 定义](#ul-agent-definition--agent-定义--agent-definition)**——
   Agent 定义说这个 agent 是谁、能用什么；环定义说一次执行怎样往前推。同一个 Agent 定义可以跑在不同的环上，
   同一个环可以被几份 Agent 定义用；Agent 定义写缺省的环与许用的范围
@@ -679,7 +679,7 @@
 - **出处**：[PF-004 §4 能力自动继承](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-004-agent-definition-and-assembly/design.md#能力自动继承)（rev 20）
 - **别混**：不是执行权限，也不是父子会话间的历史继承；声明没有独立身份。
 - **注意 ①**：同名不同类别仍是不同能力；MCP 按接入点资产选择，其动作不因此成为独立资产。
-- **注意 ②**：可以继承的是官方层的工具与技能；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 13）
+- **注意 ②**：可以继承的是官方层的工具与技能；别的层与排除项的规则保留为目标，见 [Agent 定义与工作推进：额外能力的选择](../../product/agent-progression/design.md#额外能力的选择)（rev 14）
 
 ### UL-agent-type · agent 类型 · Agent Type
 
@@ -693,7 +693,7 @@
 > provides the definition does not decide it.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 13）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 14）
 - **⚠️ 别混**：**`non-master` 不是[子 agent](interaction-and-dispatch.md#ul-subagent--子-agent--subagent)。**后者说的是它在派发关系里的角色。一份 master 也可以被派发，这时它是子 agent（[C-14](../conflicts.md)）
 - **派发准入**：spawn 与 delegate 可选 master 或 non-master，仍产生子会话；handoff 选 master 并产生独立主会话
 - **注意**：它不决定这个 agent 能做什么，[动作空间](#ul-action-space--动作空间--action-space)只由构成与授权决定
@@ -707,7 +707,7 @@
 > in five kinds that only the product could add. The summary of a definition now says what it is fit for.
 
 - **形态**：属性
-- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 13）
+- **出处**：[Agent 定义与工作推进：产品规则](../../product/agent-progression/design.md#定义与协作身份)（rev 14）
 - **弃用**：~~master 类目~~。现在看 [agent 类型](#ul-agent-type--agent-类型--agent-type)与定义的说明
 
 ## 一份资产的版本
@@ -1493,7 +1493,7 @@
 
 ### UL-drb · DRB · DRB
 
-> **中**：用户为一件事放在一起的几样资源，连同每样在这件事里的用途与范围，作为一个有自己身份的东西。全称 dynamic resource bundle。它属于一个租户；身份由系统分配，不复用，名字不是身份。会话可以选它作[所选资源](scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource)，几个会话可以同时选同一份；没有会话选它时它照样在，只有系统替一个会话放在一起、还没有起名的那一份例外：没有谁再用时由系统释放。它只拥有自己的说明、[成员](#ul-drb-member--drb-成员--drb-member)、生命周期与[经手记录](record-and-context.md#ul-drb-record--drb-经手记录--drb-record)；成员的内容、能做什么、看得见什么，归那样资源的原拥有者。生命周期分在用、已释放、已删除三种，在用的又分醒着与睡着；已释放与已删除都不回到在用。
+> **中**：用户为一件事放在一起的几样资源，连同每样在这件事里的用途与范围，作为一个有自己身份的东西。全称 dynamic resource bundle。它属于一个租户；身份由系统分配，不复用，名字不是身份。会话可以选它作[所选资源](scope-and-resolution.md#ul-selected-resource--所选资源--selected-resource)，几个会话可以同时选同一份；没有会话选它时它照样在，只有系统替一个会话放在一起、还没有起名的那一份例外：没有谁再用时它睡下，不再列出。它只拥有自己的说明、[成员](#ul-drb-member--drb-成员--drb-member)、生命周期与[经手记录](record-and-context.md#ul-drb-record--drb-经手记录--drb-record)；成员的内容、能做什么、看得见什么，归那样资源的原拥有者。生命周期分在用、已释放、已删除三种，在用的又分醒着与睡着；已释放与已删除都不回到在用。
 >
 > **EN**: A set of resources that a user puts together for one piece of work, together with the purpose and scope of each, kept as one thing with its own identity. The full name is dynamic resource bundle. It belongs to one tenant. The system assigns its identity and never reuses it; its title is not its identity. A session can choose it as its selected resource, and several sessions can choose the same DRB at once. It exists when no session has chosen it, except for the one that the system put together for a single session and that has no title yet: the system releases it when nobody uses it any more. It owns only its description, its members, its life and its record. The content of a member, what can be done with it and what can be observed about it stay with the original owner of that resource. Its life is open, released or deleted; an open DRB is awake or asleep. A released or deleted DRB never becomes open again.
 

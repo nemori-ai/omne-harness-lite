@@ -23,7 +23,7 @@ import {
 } from '../host-command.ts'
 import type { SessionReader } from './compile.ts'
 import { domainReference, type DomainIndex } from './domain-index.ts'
-import { killTree } from '../process-tree.ts'
+import { killTree } from '../process-group.ts'
 import { spawnRefusal } from '../start-directory.ts'
 import { macosResidue } from './residue.ts'
 import {

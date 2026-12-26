@@ -64,7 +64,14 @@ export function contributionOf({ member }: Leaf): Contribution {
   const { kind, identity, scope } = member.ref
   if (kind === 'workspace')
     return {
-      roots: [{ directory: `/w/${identity}`, scope: { read: [`/w/${identity}`] } }],
+      roots: [
+        {
+          directory: `/w/${identity}`,
+          name: identity,
+          writable: true,
+          scope: { read: [`/w/${identity}`] },
+        },
+      ],
       layer: [{ key: `ws:${identity}`, source: identity }],
     }
   if (kind === 'asset' && (scope as { as?: string } | undefined)?.as === 'capability')

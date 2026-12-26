@@ -2,6 +2,13 @@ import { defineProtocol, ruleCodec, type Rule, type RuleValue } from '@omne-harn
 import { historyEntryPart, historyPage, readHistory, readHistoryEntry } from './history-rules.ts'
 import { searchHistory, searchInvalid, searchPage } from './search-rules.ts'
 import {
+  listedWorkspaces,
+  refusedResource,
+  resource,
+  resourceSelection,
+  seenSelection,
+} from './resource-rules.ts'
+import {
   anyText,
   boolean,
   instant,
@@ -76,6 +83,11 @@ const backgroundCall = object({
     ),
   },
   lastLine: { rule: nullable(anyText) },
+  openedIn: {
+    rule: nullable(object({ workspace: { rule: text }, instance: { rule: text } })),
+    optional: true,
+    since: 27,
+  },
 })
 const backgroundCalls = object({
   calls: { rule: { kind: 'array', item: backgroundCall } },
@@ -103,17 +115,6 @@ function controlAnswer<const T extends Fields, const R extends Rule>(controlled:
 }
 
 const empty = ruleCodec(object({}))
-const workspaceTarget = object({
-  kind: { rule: literal('workspace') },
-  workspace: { rule: text },
-  instance: { rule: text },
-})
-// What a session selects to work in: an instance of a workspace, or a DRB. Never both.
-const resource = {
-  kind: 'one-of',
-  rules: [workspaceTarget, object({ kind: { rule: literal('drb') }, drb: { rule: text } })],
-} as const
-const drbRoot = object({ member: { rule: text }, directory: { rule: text } })
 const limited = ruleCodec(
   object({
     resource: { rule: literal('pending-inputs', 'input-bytes') },
@@ -132,10 +133,12 @@ const page = {
   attendance: { rule: nullable(attendance), optional: true },
   definition: { rule: nullable(text), optional: true },
   conversations: { rule: boolean, optional: true, since: 17 },
+  workspace: { rule: nullable(text), optional: true, since: 24 },
 } as const
 const listSessions = object({
   ...page,
   pinnedFirst: { rule: boolean, optional: true, since: 23 },
+  withWorkspaces: { rule: boolean, optional: true, since: 24 },
 })
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
 const listArchivedSessions = object({
@@ -155,6 +158,7 @@ const standing = {
   depth: { rule: { kind: 'count' }, optional: true },
   attendance: { rule: attendance, optional: true },
   definition: { rule: text, optional: true },
+  workspaces: { rule: listedWorkspaces, optional: true, since: 24 },
 } as const
 const sessionItem = {
   session: { rule: session },
@@ -166,18 +170,26 @@ const sessionItem = {
   backgroundCalls: { rule: { kind: 'count' }, optional: true, since: 23 },
   ...standing,
 } as const
-const listOf = <const F extends Fields>(item: F) =>
+const listOf = <const F extends Fields, const G extends Fields>(item: F, more: G) =>
   object({
+    ...more,
     sessions: { rule: { kind: 'array', item: object(item) } },
     next: { rule: nullable(text) },
     completeness: { rule: literal('complete', 'partial') },
   })
-const sessionList = listOf(sessionItem)
-const archivedList = listOf({
-  ...sessionItem,
-  archivedAt: { rule: nullable(instant) },
-  archivedBy: { rule: nullable(literal('person', 'auto', 'parent')) },
+// Beside the page: every workspace the listed sessions work in, when it is asked for.
+const sessionList = listOf(sessionItem, {
+  workspaces: { rule: listedWorkspaces, optional: true, since: 24 },
+  moreWorkspaces: { rule: boolean, optional: true, since: 24 },
 })
+const archivedList = listOf(
+  {
+    ...sessionItem,
+    archivedAt: { rule: nullable(instant) },
+    archivedBy: { rule: nullable(literal('person', 'auto', 'parent')) },
+  },
+  {},
+)
 
 // Archiving an archived session, or unarchiving one that is not, answers so; it is not refused.
 const archiveAnswer = {
@@ -283,17 +295,23 @@ const waitingCalls = object({
     },
   },
 })
+const continuedBy = { rule: text, optional: true, since: 25 } as const
 const inputFate = object({
   fate: {
     rule: {
       kind: 'one-of',
       rules: [
-        object({ kind: { rule: literal('pending') }, returnedFrom: { rule: nullable(text) } }),
-        object({ kind: { rule: literal('taken') }, run }),
+        object({
+          kind: { rule: literal('pending') },
+          returnedFrom: { rule: nullable(text) },
+          continuedBy,
+        }),
+        object({ kind: { rule: literal('taken') }, run, continuedBy }),
         object({
           kind: { rule: literal('answered') },
           run,
           terminal: { rule: literal('active', 'completed', 'failed', 'cancelled') },
+          continuedBy,
         }),
         object({
           kind: { rule: literal('settled') },
@@ -382,6 +400,11 @@ export const sessionProtocol = defineProtocol({
         limited,
         invalid: ruleCodec(
           object({
+            definition: {
+              rule: object({ reason: { rule: literal('not-master') } }),
+              optional: true,
+              since: 26,
+            },
             loop: {
               rule: object({ reason: { rule: loopRefusal }, detail: { rule: nullable(anyText) } }),
               optional: true,
@@ -396,6 +419,11 @@ export const sessionProtocol = defineProtocol({
             },
             field: { rule: text, optional: true, since: 15 },
             reason: { rule: anyText, optional: true, since: 15 },
+            resource: {
+              rule: object({ reason: { rule: refusedResource } }),
+              optional: true,
+              since: 24,
+            },
           }),
         ),
         conflict: empty,
@@ -722,22 +750,22 @@ export const sessionProtocol = defineProtocol({
       identity: 'login',
       effect: 'commit',
       limit: 'small',
+      byPerson: true,
       body: ruleCodec(
         object({
           ...target,
           controlId: { rule: text },
           resource: { rule: nullable(resource) },
+          seen: { rule: seenSelection, optional: true, since: 24 },
+          frees: { rule: { kind: 'array', item: text }, optional: true, since: 27 },
+          emptied: { rule: boolean, optional: true, since: 27 },
         }),
       ),
       outcomes: {
         succeeded: ruleCodec(
           object({ controlId: { rule: text }, directory: { rule: nullable(text) } }),
         ),
-        invalid: ruleCodec(
-          object({
-            reason: { rule: literal('not-permitted', 'instance-unavailable', 'not-in-use') },
-          }),
-        ),
+        invalid: ruleCodec(object({ reason: { rule: refusedResource } })),
         archived: empty,
         frozen: empty,
         'not-found': empty,
@@ -751,16 +779,7 @@ export const sessionProtocol = defineProtocol({
       limit: 'small',
       body: ruleCodec(object(target)),
       outcomes: {
-        succeeded: ruleCodec(
-          object({
-            resource: { rule: nullable(resource) },
-            state: { rule: literal('default', 'attached', 'drb', 'unusable') },
-            directory: { rule: nullable(text) },
-            roots: { rule: { kind: 'array', item: drbRoot } },
-            reason: { rule: nullable(text) },
-            revision: { rule: anyText },
-          }),
-        ),
+        succeeded: ruleCodec(resourceSelection),
         'not-found': empty,
       },
       countsAsAccess: true,

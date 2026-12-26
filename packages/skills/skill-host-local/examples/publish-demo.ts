@@ -33,16 +33,15 @@ function print(title: string, journey: PublishJourney): void {
   )
 }
 
-for (const [title, officialImmutable] of [
-  ['the official copy can be replaced: the tenant copy wins', false],
-  ['the official copy declares it cannot be replaced: the tenant copy is out', true],
+for (const [title, brings] of [
+  ['the deployment brings none of this name: the tenant copy is adopted', false],
+  ['the deployment brings one of this name: the tenant copy is out', true],
 ] as const) {
   const stateDir = await mkdtemp(join(tmpdir(), 'skill-publish-demo-'))
   try {
     const journey = await runPublishJourney({
       packageDir,
-      officialDir: await writeOfficialSample(join(stateDir, 'official')),
-      officialImmutable,
+      officialDir: brings ? await writeOfficialSample(join(stateDir, 'official')) : null,
       stateDir,
       reader: { access: access('demo-reader', reader), tenant: reader },
     })

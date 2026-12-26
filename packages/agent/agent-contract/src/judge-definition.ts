@@ -14,6 +14,12 @@ import {
 } from './definition.ts'
 import { refused, type Judgment, type RefusalReason } from './judgment.ts'
 import { definitionLoopsProblem } from './loop-name.ts'
+import {
+  defaultModelProblem,
+  inheritProblem,
+  type DefaultModel,
+  type Inheritance,
+} from './inheritance.ts'
 
 const reference = z.strictObject({
   capability: z.strictObject({
@@ -43,6 +49,9 @@ const definition = z.strictObject({
   permissionBounds: PermissionUpperBoundsSchema.optional(),
   defaultLoop: z.string().optional(),
   allowedLoops: z.array(z.string()).optional(),
+  // The two are judged by their own rules below, which say what is wrong in words.
+  defaultModel: z.unknown().optional(),
+  inherit: z.unknown().optional(),
 })
 
 type Parsed = z.output<typeof definition>
@@ -127,6 +136,38 @@ function copyInstructions(
   }
 }
 
+/** The two fields judged by their own rules, once those have found nothing wrong. */
+function writtenDefaults(parsed: Parsed): Pick<AgentDefinition, 'defaultModel' | 'inherit'> {
+  const defaultModel = parsed.defaultModel as DefaultModel | undefined
+  const inherit = parsed.inherit as Inheritance | undefined
+  return {
+    ...(defaultModel === undefined ? {} : { defaultModel: Object.freeze({ ...defaultModel }) }),
+    ...(inherit === undefined
+      ? {}
+      : {
+          inherit: Object.freeze({
+            ...inherit,
+            categories: Object.freeze([...inherit.categories]),
+          }),
+        }),
+  }
+}
+
+function writtenLoops({ defaultLoop, allowedLoops }: Parsed) {
+  return {
+    ...(defaultLoop === undefined ? {} : { defaultLoop }),
+    ...(allowedLoops === undefined ? {} : { allowedLoops: Object.freeze([...allowedLoops]) }),
+  }
+}
+
+/** What is wrong with what the shape alone does not say, in words. */
+const writtenProblem = (parsed: Parsed): string | undefined =>
+  summaryProblem(parsed.summary) ??
+  (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
+  definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops) ??
+  defaultModelProblem(parsed.defaultModel) ??
+  inheritProblem(parsed.inherit)
+
 function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
   const seen = new Set<string>()
   for (const referenceValue of parsed.references) {
@@ -139,10 +180,7 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
     if (items.has(declaration.item)) return refused('malformed')
     items.add(declaration.item)
   }
-  const problem =
-    summaryProblem(parsed.summary) ??
-    (parsed.instructions === undefined ? undefined : instructionsProblem(parsed.instructions)) ??
-    definitionLoopsProblem(parsed.defaultLoop, parsed.allowedLoops)
+  const problem = writtenProblem(parsed)
   if (problem !== undefined) return refused('malformed', problem)
   const bounds =
     parsed.permissionBounds === undefined
@@ -163,10 +201,8 @@ function acceptDefinition(parsed: Parsed): Judgment<AgentDefinition> {
       ),
       ...copyInstructions(parsed.instructions),
       ...(bounds === undefined ? {} : { permissionBounds: bounds.bounds }),
-      ...(parsed.defaultLoop === undefined ? {} : { defaultLoop: parsed.defaultLoop }),
-      ...(parsed.allowedLoops === undefined
-        ? {}
-        : { allowedLoops: Object.freeze([...parsed.allowedLoops]) }),
+      ...writtenLoops(parsed),
+      ...writtenDefaults(parsed),
     }),
   }
 }

@@ -2,7 +2,7 @@
 // Starts the release tree: an agent writes a loop whose chat node holds its reply to an output schema and whose
 // code node computes on the value; the next run replies with what the program made of it.
 import { describe, expect, it } from 'vitest'
-import { planner, extensions, files, plannedFollowing, tools } from '../../support/planned-model.ts'
+import { planner, extensions, files, plannedFollowing, loops } from '../../support/planned-model.ts'
 import { onReleaseTree, sse, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
 import { models, usable } from '../models/support.ts'
@@ -51,8 +51,6 @@ const graphOf = (llm: string) =>
     },
   })
 
-const loops = (command: string, params: Record<string, unknown> = {}) =>
-  tools('execute', { name: 'Loops', command, arguments: params })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
@@ -80,7 +78,13 @@ describe('a chat node that holds its reply to an output schema, on the release t
       }
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

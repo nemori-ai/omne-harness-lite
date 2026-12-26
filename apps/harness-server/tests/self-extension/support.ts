@@ -93,7 +93,14 @@ export async function workspaceExit(
     async tree => {
       const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project])).body
       const at = ['--workspace', String(workspace), '--instance', String(instance)]
-      const created = await cliOk(tree, ['create-session', '--definition', 'coding', ...at])
+      const created = await cliOk(tree, [
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+        ...at,
+      ])
       const session = String(created.body['session'])
       const send = planner(tree)
       await body((...steps) => send(session, ...steps), tree, project, session)

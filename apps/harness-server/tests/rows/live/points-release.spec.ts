@@ -113,7 +113,7 @@ describe('extensions on the points of the official loop live, on the release tre
           const login = await loginText(tree)
           const legs = legsOf(tree)
 
-          const session = await createSession(tree, 'coding')
+          const session = await createSession(tree, 'general-purpose')
           const given = await legs.offer({ tenant, session, login, request: 'r1', offer: OFFER })
           const leg = (given as { view: LegView }).view.leg
           const mine = follow(legs, tenant, login, leg)
@@ -144,7 +144,7 @@ describe('extensions on the points of the official loop live, on the release tre
           ).toEqual([NOTE])
 
           mode.opener = 'veto'
-          const refused = await createSession(tree, 'coding')
+          const refused = await createSession(tree, 'general-purpose')
           const again = await legs.offer({
             tenant,
             session: refused,

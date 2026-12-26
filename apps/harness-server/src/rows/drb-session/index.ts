@@ -3,7 +3,7 @@ import { z } from 'zod'
 import type { DrbServices } from '@omne-harness/drb-contract'
 import { drbKey, drbPortsKey, type DrbPortsService } from '@omne-harness/drb-cordis-contract/cordis'
 import { scheduleCarriersKey } from '@omne-harness/schedule-cordis-contract/cordis'
-import type { SessionDirectory } from '@omne-harness/session-contract'
+import type { SessionDirectory, WorkPort } from '@omne-harness/session-contract'
 import {
   sessionInputSourcesKey,
   sessionKey,
@@ -13,12 +13,16 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { DRB_PRINCIPAL_KEY } from '../../entry/drb-principal.ts'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
-import { inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
+import { sessionWorkingDirectoryKey } from '../session-ad03/working-directory.ts'
+import { workPortOf } from '../session-provider/work-port.ts'
 import { defineRow } from '../../row.ts'
 import { DRB_COMPONENT } from '../authorization/grants.ts'
 import { installRowGrant } from '../authorization/row-grants.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
-import { sessionConsumers, workFactsOf, type ConsumerReads } from './consumers.ts'
+import { sessionConsumers, type ConsumerReads } from './consumers.ts'
+import { followAttached } from './attached-change.ts'
+import { answerDrbConsumers, sessionSide, type SessionSidePorts } from './session-side.ts'
+import { mayLeave, OUTBOUND_GATE_KEY, outboundGateOf, scopeOfTenant } from '../../outbound-gate.ts'
 import { drbHandoffSource, drbHandoffs } from './handoffs.ts'
 import { DRB_ARCHIVE, drbArchiveCarrier } from './archive.ts'
 import { archiveAuthorOf } from './archive-author.ts'
@@ -32,7 +36,8 @@ import {
 } from './person-calls.ts'
 import { drbProgramCalls } from './program-calls.ts'
 import { followReach } from './reach.ts'
-import { drbDirectoryTargets, drbTargets } from './targets.ts'
+import { drbTargets, ownDirectories } from './targets.ts'
+import { workspaceTargets } from '../session-access/workspace-targets.ts'
 import { releaseOf } from '../../entry/tool-release.ts'
 import { toolSettingReadsOf } from '../tool-host/setting-reads.ts'
 import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
@@ -45,27 +50,43 @@ import {
 
 export const drbSessionConfig = z.strictObject({})
 
-/** Session read the way DRB's consumers port reads it, each service taken at each read. */
-function consumerReads(ctx: Context, system: unknown): ConsumerReads {
-  const reader = ctx.intercept(sessionKey, { caller: 'reader' })
+function sessionPorts(ctx: Context): SessionSidePorts {
   // A selection asked by DRB enters the session as a person's does: through intake.
   const intake = ctx.intercept(sessionKey, { caller: 'intake' })
+  const sessions = () => intake.get(sessionKey, false) as SessionService | undefined
   const readWork = sessionWorkReaderOf(ctx)
+  const pass = outboundGateOf(ctx)
+  return {
+    async principalOf(tenant, session) {
+      if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return undefined
+      return coordinatorPrincipalsOf(ctx)({ tenant, session })
+    },
+    readWork,
+    management: () => sessions()?.management,
+    queryOperation: () => sessions()?.work.queryOperation,
+    held: async ({ principal, tenant }, snapshot) =>
+      ctx.get(sessionWorkingDirectoryKey, false)?.held({ principal, tenant, snapshot }),
+    onDisk: tenant => mayLeave(pass, scopeOfTenant(tenant)),
+  }
+}
+
+/** Session read the way DRB's consumers port reads it, each service taken at each read. */
+function consumerReads(
+  ctx: Context,
+  system: unknown,
+): ConsumerReads & Readonly<{ lines: WorkPort }> {
+  const reader = ctx.intercept(sessionKey, { caller: 'reader' })
+  const ports = sessionPorts(ctx)
   return {
     system,
+    session: sessionSide(ports, answerDrbConsumers(ctx, ports)),
+    lines: workPortOf(ctx, system),
     targets: drbTargets(ctx),
-    management: () => (intake.get(sessionKey, false) as SessionService | undefined)?.management,
+    workspaces: () => workspaceTargets(ctx),
     directory: () =>
       (reader.get(sessionKey, false) as SessionService | undefined)?.directory as
         | SessionDirectory<unknown>
         | undefined,
-    async readWork(tenant, session) {
-      if (ctx.get(sessionWorkPrincipalsKey, false) === undefined) return undefined
-      const issued = await coordinatorPrincipalsOf(ctx)({ tenant, session })
-      if ('failure' in issued) return issued
-      const work = await readWork({ principal: issued.ok, tenant, session })
-      return work === undefined || 'failure' in work ? work : { ok: workFactsOf(work.ok) }
-    },
   }
 }
 
@@ -77,7 +98,7 @@ export const drbSessionRow = defineRow({
   swap: 'implementation',
   manifest: {
     provides: [],
-    injects: [DRB_PRINCIPAL_KEY],
+    injects: [DRB_PRINCIPAL_KEY, OUTBOUND_GATE_KEY],
     sameProviderGroup: null,
   },
   lifecycle: { kind: 'body', phase: 'composition' },
@@ -91,14 +112,17 @@ export const drbSessionRow = defineRow({
     const personPorts: PersonCallPorts = {
       verifier: () => holder.verifier(),
       issue: tenant => holder.personCalls(tenant),
-      roots: input => drbDirectoryTargets(ctx).roots(input),
+      places: input => ownDirectories(ctx, input),
       catalog: () => ctx.get(toolCatalogKey),
       runtime,
       release: () => releaseOf(ctx),
       ...toolSettingReadsOf(ctx),
       arrivals,
     }
-    const calls = drbProgramCalls(() => runtime()?.queries, createPersonCalls(personPorts))
+    const calls = drbProgramCalls(() => runtime()?.queries, {
+      ...createPersonCalls(personPorts),
+      ofTenant: tenant => holder.personCalls(tenant),
+    })
     const archive = drbArchiveCarrier({
       operate: () => (ctx.get(drbKey) as DrbServices | undefined)?.operate,
       authorOf: archiveAuthorOf({
@@ -119,12 +143,9 @@ export const drbSessionRow = defineRow({
     )
     const reads = consumerReads(ctx, ctx.get(DRB_PRINCIPAL_KEY) as unknown)
     const consumers = sessionConsumers(reads)
+    followAttached(ctx, reads)
     followReach(ctx, reads, { kind: 'system', component: DRB_COMPONENT })
-    const handoffs = drbHandoffs({
-      ...reads,
-      accept: sessionsPortDeps(ctx).accept,
-      fate: inputFateRead(ctx),
-    })
+    const handoffs = drbHandoffs(reads.lines)
     ctx.inject([drbPortsKey], child => {
       ;(child.get(drbPortsKey) as DrbPortsService).attach('consumers', consumers)
       ;(child.get(drbPortsKey) as DrbPortsService).attach('programCalls', calls)

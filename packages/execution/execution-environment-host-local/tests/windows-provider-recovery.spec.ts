@@ -66,7 +66,7 @@ it('hands ordinary and retained responsibilities back until stop recording succe
     const retained = value(
       await a.terminal.create({ ...a.call, cwd: f.root, env: f.identity.env, retain: 'scope' }),
     ).terminal
-    const capacity = domainInternals(f.domain)?.windowsCapacity()
+    const capacity = domainInternals(f.domain)?.terminalCapacity()
     expect(capacity?.reading().terminals).toBe(2)
     f.recordStops(false)
     const retired = await f.provider.retire()
@@ -93,7 +93,7 @@ it('stops a zero-attachment retained shell when its Session scope closes', async
     const a = await f.acquire({ ...f.retention, released: released.signal })
     value(await a.terminal.create({ ...a.call, cwd: f.root, env: f.identity.env, retain: 'scope' }))
     expect(await a.lease.release()).toEqual({ kind: 'released' })
-    const capacity = domainInternals(f.domain)?.windowsCapacity()
+    const capacity = domainInternals(f.domain)?.terminalCapacity()
     expect(capacity?.reading().terminals).toBe(1)
     released.abort()
     expect(await f.domain.maintain()).toEqual({ pending: 0 })

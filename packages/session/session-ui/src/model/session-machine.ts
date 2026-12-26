@@ -1,3 +1,11 @@
+import {
+  NOT_KNOWN_TOGETHER,
+  notMade,
+  type CreateChoice,
+  type CreatePlace,
+  type MadeAnswer,
+  type Placeless,
+} from './session-start.ts'
 import type { UserAttachment } from '@omne-harness/session-protocol'
 import type { ClientOf, ObservationEnd as ClientObservationEnd } from '@omne-harness/sdk/core'
 import type { ObserveSessionFrame, SessionProtocol } from '@omne-harness/session-protocol'
@@ -14,7 +22,7 @@ import {
   type Content,
 } from './content.ts'
 import type { SenderSeen } from './composer-assistant.ts'
-import { NOT_SENT, refused, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
+import { NOT_SENT, refused, statedReason, STILL_UNKNOWN, UNKNOWN } from './notices.ts'
 import {
   askOlder,
   NO_OLDER,
@@ -24,7 +32,7 @@ import {
   olderUnread,
   type Older,
 } from './older-pages.ts'
-import { compareDecimal, isRecord, textOf, type Plain } from './plain.ts'
+import { compareDecimal, isRecord, textOf } from './plain.ts'
 import {
   NO_WAITING,
   readWaiting,
@@ -40,7 +48,6 @@ import {
 
 type Client = ClientOf<SessionProtocol>
 type Answer<K extends Exclude<keyof Client, 'observe'>> = Awaited<ReturnType<Client[K]>>
-export type CreateAnswer = Answer<'create-session'>
 export type CreateQueryAnswer = Answer<'query-create-session'>
 export type SendAnswer = Answer<'send-input'>
 export type SendQueryAnswer = Answer<'query-send-input'>
@@ -127,34 +134,28 @@ export type Words = Readonly<{
 
 /** Whom words are said to: a session made for them, or one there is. */
 export type SayTo =
-  | Readonly<{ kind: 'new'; createCallId: string }>
+  | (Readonly<{ kind: 'new'; createCallId: string }> & CreatePlace)
   | Readonly<{ kind: 'session'; session: string }>
 
 export type State =
-  | Readonly<{ kind: 'none'; notice: Notice | null }>
+  | Readonly<{ kind: 'none'; notice: Notice | null; placeless?: Placeless }>
   | Readonly<{
       kind: 'creating'
       createCallId: string
       confirm: 'no' | 'asking' | 'unknown'
+      /** No session was asked for yet: asking again begins with what it starts with. */
+      untold?: true
       notice: Notice | null
       /** The words the session is made for: sent the moment it opens. */
       first: Words | null
+      choice: CreateChoice
     }>
   | Open
   | Readonly<{ kind: 'unavailable'; session: string; notice: Notice; content: Content }>
 
-type CreateBody = Parameters<ClientOf<SessionProtocol>['create-session']>[0]
-
-/** What a new session is created with; a part left out is the definition's own. */
-export type CreateChoice = Readonly<{
-  definition?: string
-  model?: string
-  resource?: NonNullable<CreateBody['resource']>
-}>
-
 export type Event =
-  | (Readonly<{ kind: 'create'; createCallId: string }> & CreateChoice)
-  | Readonly<{ kind: 'create-answered'; createCallId: string; answer: CreateAnswer }>
+  | (Readonly<{ kind: 'create'; createCallId: string; first?: Words | null }> & CreateChoice)
+  | Readonly<{ kind: 'create-answered'; createCallId: string; answer: MadeAnswer }>
   | Readonly<{ kind: 'create-confirm' }>
   | Readonly<{ kind: 'create-confirmed'; createCallId: string; answer: CreateQueryAnswer }>
   | Readonly<{
@@ -388,14 +389,19 @@ function onOpenSession(state: State, session: string): Step {
 
 function onCreate(state: State, event: Extract<Event, { kind: 'create' }>): Step {
   if (state.kind === 'creating') return same(state)
-  const create: Effect = { ...event, kind: 'create-session' }
-  return creating(state, event.createCallId, null, create)
+  const { kind: _, createCallId, first = null, ...choice } = event
+  return creating(state, createCallId, first, choice)
 }
 
-function creating(state: State, createCallId: string, first: Words | null, create: Effect): Step {
+function creating(
+  state: State,
+  createCallId: string,
+  first: Words | null,
+  choice: CreateChoice,
+): Step {
   return {
-    state: { kind: 'creating', createCallId, confirm: 'no', notice: null, first },
-    effects: [...leave(state), create],
+    state: { kind: 'creating', createCallId, confirm: 'no', notice: null, first, choice },
+    effects: [...leave(state), { kind: 'create-session', createCallId, ...choice }],
   }
 }
 
@@ -406,11 +412,10 @@ export function sayBlocked(state: State, to: SayTo): boolean {
 
 function onSay(state: State, to: SayTo, words: Words): Step {
   if (isEmpty(words.text, words.attachments) || sayBlocked(state, to)) return same(state)
-  if (to.kind === 'new')
-    return creating(state, to.createCallId, words, {
-      kind: 'create-session',
-      createCallId: to.createCallId,
-    })
+  if (to.kind === 'new') {
+    const { kind: _, createCallId, ...choice } = to
+    return creating(state, createCallId, words, choice)
+  }
   if (state.kind === 'open' && state.session === to.session)
     return onSend(state, { kind: 'send', ...words })
   const next = opened(to.session, words)
@@ -431,13 +436,10 @@ function onCreateAnswered(state: State, event: Extract<Event, { kind: 'create-an
     case 'unknown':
     case 'uncertain':
       return askCreate(state)
-    case 'unavailable':
-      return same({ kind: 'none', notice: NOT_SENT('建会话的请求') })
+    case 'together-unknown':
+      return same({ ...state, confirm: 'unknown', untold: true, notice: NOT_KNOWN_TOGETHER })
     default:
-      return same({
-        kind: 'none',
-        notice: refused(answer.outcome, '没有建成会话：', reasonOf(answer)),
-      })
+      return same({ kind: 'none', ...notMade(state.choice, state.first, answer) })
   }
 }
 
@@ -451,6 +453,10 @@ function askCreate(state: Creating): Step {
 }
 
 function onCreateConfirm(state: State): Step {
+  if (state.kind === 'creating' && state.untold === true) {
+    const { createCallId, first, choice } = state
+    return creating(state, createCallId, first, choice)
+  }
   return state.kind === 'creating' && state.confirm === 'unknown' ? askCreate(state) : same(state)
 }
 
@@ -510,13 +516,6 @@ function askSend(state: Open, acceptId: string): Step {
   }
 }
 
-function reasonOf(answer: SendAnswer | CreateAnswer): string | undefined {
-  if (answer.outcome !== 'invalid') return undefined
-  const body = 'body' in answer ? (answer.body as Plain) : undefined
-  const reason = isRecord(body) ? body['reason'] : undefined
-  return typeof reason === 'string' ? reason : undefined
-}
-
 function onSendAnswered(state: State, event: Extract<Event, { kind: 'send-answered' }>): Step {
   const open = holding(state, event.session, event.acceptId, 'sending')
   if (open === null) return same(state)
@@ -538,7 +537,7 @@ function onSendAnswered(state: State, event: Extract<Event, { kind: 'send-answer
       return same(
         updateInput(open, event.acceptId, {
           status: 'refused',
-          notice: refused(outcome, '没有发出：', reasonOf(event.answer)),
+          notice: refused(outcome, '没有发出：', statedReason(event.answer)),
         }),
       )
   }

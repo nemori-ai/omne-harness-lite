@@ -1,19 +1,17 @@
 import { posix } from 'node:path'
 import {
   segmentsBelow,
-  withinScope,
   type FileEffect,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
+import { styleOf } from './files-paths.ts'
+import { scopeRefusal, type ScopeRefusal } from './scope-refusal.ts'
+import { writeTargets, type WriteTarget } from './shell-writes.ts'
 
 export type ShellWord =
   | Readonly<{ kind: 'literal'; text: string; position: 'command' | 'argument' }>
   | Readonly<{ kind: 'redirect'; effect: FileEffect; text: string }>
   | Readonly<{ kind: 'opaque' }>
-
-export type PrecheckVerdict =
-  | Readonly<{ kind: 'start' }>
-  | Readonly<{ kind: 'outside'; path: string; effect: FileEffect }>
 
 const SEPARATORS = new Set([';', '\n', '&', '|'])
 const BREAKS = new Set([' ', '\t', ';', '\n', '&', '|', '<', '>', '(', ')'])
@@ -96,8 +94,11 @@ function redirect(script: string, at: number): Redirect | 'none' | undefined {
   return { effect: op === '<' || op === '<&' ? 'read' : 'write', next }
 }
 
+type Simple = Readonly<{ before: string; words: ShellWord[] }>
+
 class Words {
-  readonly list: ShellWord[] = []
+  readonly commands: Simple[] = [{ before: '', words: [] }]
+  #operators = ''
   #atCommand = true
   #pending: FileEffect | 'string' | undefined
 
@@ -111,9 +112,16 @@ class Words {
     return true
   }
 
-  separate(): boolean {
+  separate(operator: string): boolean {
     this.#atCommand = true
+    this.#operators += operator
     return this.done
+  }
+
+  #put(word: ShellWord): void {
+    if (this.#operators !== '') this.commands.push({ before: this.#operators, words: [] })
+    this.#operators = ''
+    this.commands.at(-1)?.words.push(word)
   }
 
   add({ text, opaque }: Word): void {
@@ -121,9 +129,9 @@ class Words {
     this.#pending = undefined
     if (pending === 'string') return
     if (pending !== undefined)
-      this.list.push(opaque ? OPAQUE : { kind: 'redirect', effect: pending, text })
+      this.#put(opaque ? OPAQUE : { kind: 'redirect', effect: pending, text })
     else {
-      this.list.push(
+      this.#put(
         opaque
           ? OPAQUE
           : { kind: 'literal', text, position: this.#atCommand ? 'command' : 'argument' },
@@ -142,21 +150,40 @@ function step(script: string, at: number, words: Words): number | undefined {
   const operator = redirect(script, at)
   if (operator === undefined) return undefined
   if (operator !== 'none') return words.redirect(operator.effect) ? operator.next : undefined
-  if (SEPARATORS.has(char)) return words.separate() ? at + 1 : undefined
+  if (SEPARATORS.has(char)) return words.separate(char) ? at + 1 : undefined
   const scanned = word(script, at)
   if (scanned !== undefined) words.add(scanned.value)
   return scanned?.next
 }
 
-/** The words of a POSIX script, each with where it stands. Undefined: it uses what this does not read. */
-export function shellWords(script: string): readonly ShellWord[] | undefined {
+function simpleCommands(script: string): readonly Simple[] | undefined {
   const words = new Words()
   for (let i: number | undefined = 0; i < script.length;) {
     i = step(script, i, words)
     if (i === undefined) return undefined
   }
-  return words.done ? words.list : undefined
+  return words.done ? words.commands : undefined
 }
+
+/** The words of a POSIX script, each with where it stands. Undefined: it uses what this does not read. */
+export const shellWords = (script: string): readonly ShellWord[] | undefined =>
+  simpleCommands(script)?.flatMap(({ words }) => words)
+
+const LEADING = new Set(['if', 'then', 'elif', 'else', 'while', 'until', 'do', '!', 'time'])
+const isLeading = (word: string | null) =>
+  word !== null && (LEADING.has(word) || /^[A-Za-z_]\w*\+?=/u.test(word))
+
+function writtenIn({ words }: Simple): readonly (string | null)[] {
+  const written = words.flatMap(word =>
+    word.kind === 'redirect' ? [] : [word.kind === 'literal' ? word.text : null],
+  )
+  const start = written.findIndex(word => !isLeading(word))
+  return start < 0 ? [] : written.slice(start)
+}
+
+type Standing = Readonly<{ cwd: string | undefined; isSure: boolean }>
+const UNTOLD: Standing = Object.freeze({ cwd: undefined, isSure: true })
+const MOVES = new Set(['cd', 'pushd', 'popd'])
 
 const DEVICES = new Set([
   '/dev/null',
@@ -168,52 +195,97 @@ const DEVICES = new Set([
 ])
 const device = (path: string) => DEVICES.has(path) || path.startsWith('/dev/fd/')
 
-/** The absolute path a word names from the start directory. Undefined: a home it cannot tell. */
-function resolved(text: string, cwd: string, home: string | undefined): string | undefined {
+function resolved(
+  text: string,
+  cwd: string | undefined,
+  home: string | undefined,
+): string | undefined {
   if (text === '~' || text.startsWith('~/'))
     return home === undefined ? undefined : posix.resolve(home, `.${text.slice(1)}`)
   if (text.startsWith('~')) return undefined
+  if (cwd === undefined) return text.startsWith('/') ? posix.resolve(text) : undefined
   return posix.resolve(cwd, text)
 }
 
-function namesPath(text: string, path: string, cwd: string): boolean {
-  if (text.startsWith('/') || text.startsWith('~')) return true
-  return text.split('/').includes('..') && segmentsBelow(cwd, path) === undefined
+function after(
+  { cwd, isSure }: Standing,
+  command: Simple,
+  next: string,
+  home: string | undefined,
+): Standing {
+  const [name, to = '~', ...more] = writtenIn(command)
+  const goesOn = next.startsWith('&&')
+  if (!MOVES.has(name ?? '')) return isSure || goesOn ? { cwd, isSure } : UNTOLD
+  const isPlain = name === 'cd' && more.length === 0 && to !== null && !to.startsWith('-')
+  const there = isPlain ? resolved(to, cwd, home) : undefined
+  // In a pipe or in the background it moves only itself; what follows `||` runs when it failed.
+  if (there === undefined || (!goesOn && /^[&|]/u.test(next))) return UNTOLD
+  const first = command.words.find(word => word.kind === 'literal')
+  const isAlone = !/&&|\|/u.test(command.before) && first?.text === 'cd'
+  return isAlone || goesOn ? { cwd: there, isSure: isAlone } : UNTOLD
 }
 
-const START: PrecheckVerdict = Object.freeze({ kind: 'start' })
+function namesPath(text: string, path: string, cwd: string | undefined): boolean {
+  if (text.startsWith('/') || text.startsWith('~')) return true
+  if (cwd === undefined) return false
+  return text.split('/').includes('..') && segmentsBelow(cwd, path, styleOf(path)) === undefined
+}
 
-/** Whether a start may go on: its directory and the paths its script names in plain words, by the scope. */
+/** The first of its directory and the paths its script names in plain words that the scope of the call does not let a start use; undefined: it may start. A script sent to a terminal starts nothing in `cwd`: that is where the terminal stands. */
 export function precheck(
   input: Readonly<{
     scope: FilesScope
     cwd: string
+    standsThere?: boolean
     home: string | undefined
     script: string
     posix: boolean
   }>,
-): PrecheckVerdict {
-  const { scope, cwd } = input
-  if (scope.read === undefined && scope.write === undefined) return START
-  if (!withinScope(scope, 'write', cwd)) return { kind: 'outside', path: cwd, effect: 'write' }
-  for (const word of (input.posix ? shellWords(input.script) : undefined) ?? []) {
-    const verdict = judged(word, input)
-    if (verdict !== undefined) return verdict
+): ScopeRefusal | undefined {
+  const { scope, cwd, standsThere = false } = input
+  const start = standsThere
+    ? undefined
+    : scopeRefusal(scope, { path: cwd, effect: 'write', whole: false })
+  if (start !== undefined) return start
+  const commands = (input.posix ? simpleCommands(input.script) : undefined) ?? []
+  let standing: Standing = { cwd, isSure: true }
+  for (const [index, command] of commands.entries()) {
+    const at = { scope, cwd: standing.cwd, home: input.home }
+    const refusal = refusedIn(command, at)
+    if (refusal !== undefined) return refusal
+    standing = after(standing, command, commands[index + 1]?.before ?? '', input.home)
   }
-  return START
+  return undefined
 }
 
-function judged(
-  word: ShellWord,
-  at: Readonly<{ scope: FilesScope; cwd: string; home: string | undefined }>,
-): PrecheckVerdict | undefined {
+type At = Readonly<{ scope: FilesScope; cwd: string | undefined; home: string | undefined }>
+
+function refusedIn(command: Simple, at: At): ScopeRefusal | undefined {
+  for (const target of writeTargets(writtenIn(command))) {
+    const refusal = unwritable(target, at)
+    if (refusal !== undefined) return refusal
+  }
+  for (const word of command.words) {
+    const refusal = judged(word, at)
+    if (refusal !== undefined) return refusal
+  }
+  return undefined
+}
+
+function unwritable({ text, whole }: WriteTarget, at: At): ScopeRefusal | undefined {
+  const path = resolved(text, at.cwd, at.home)
+  if (path === undefined || device(path)) return undefined
+  return scopeRefusal(at.scope, { path, effect: 'write', whole })
+}
+
+function judged(word: ShellWord, at: At): ScopeRefusal | undefined {
   if (word.kind === 'opaque' || (word.kind === 'literal' && word.position === 'command'))
     return undefined
   const path = resolved(word.text, at.cwd, at.home)
   if (path === undefined || device(path)) return undefined
   if (word.kind === 'literal' && !namesPath(word.text, path, at.cwd)) return undefined
   const effect = word.kind === 'redirect' ? word.effect : 'read'
-  return withinScope(at.scope, effect, path) ? undefined : { kind: 'outside', path, effect }
+  return scopeRefusal(at.scope, { path, effect, whole: false })
 }
 
 const POSIX_SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'yash'])

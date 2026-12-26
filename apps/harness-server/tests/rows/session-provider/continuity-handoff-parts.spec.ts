@@ -1,16 +1,25 @@
 import { judgeMessage, type Message } from '@omne-harness/message'
-import type { WorkSnapshot } from '@omne-harness/session-contract'
+import {
+  forwardOperation,
+  type InputId,
+  type SessionId,
+  type WorkSnapshot,
+} from '@omne-harness/session-contract'
+import { sessionKey, sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
 import { describe, expect, it } from 'vitest'
 import type { Context } from '@deepseek-ai/cordis'
+import { fixtureTenant } from '../../entry/support.ts'
+import { definitionMappingsKey } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
+import { sessionModesInstallationKey } from '../../../src/rows/session-ad03/modes.ts'
+import { sessionWorkingDirectoryKey } from '../../../src/rows/session-ad03/working-directory.ts'
 import {
   asReminder,
   chainOf,
   createContinuityHandoffPort,
   graphOf,
   handedExecution,
-  loopOf,
-  placeOf,
   successorCreation,
+  weightOf,
 } from '../../../src/rows/session-provider/continuity-handoff.ts'
 
 const ORIGIN = 'a'.repeat(64)
@@ -45,18 +54,6 @@ describe('what a successor takes from the session it continues', () => {
       FIRST,
       ORIGIN,
     ])
-  })
-
-  it('runs the loop the origin runs: none, a named one by its last change, or a graph by its digest', () => {
-    expect(loopOf(snapshot({}))).toEqual({})
-    const named = { kind: 'loop', name: 'review', authorization: basis }
-    expect(loopOf(snapshot({ changes: [named] }))).toEqual({
-      initialLoop: { name: 'review', basis },
-    })
-    expect(loopOf(snapshot({ creation: { initialLoop: { digest: 'g1', basis } } }))).toEqual({
-      initialLoop: { digest: 'g1', basis },
-    })
-    expect(loopOf(snapshot({ changes: [{ ...named, name: null }] }))).toEqual({})
   })
 
   it('names the execution of the Run that handed off, else of the last terminal Run, else the last one', () => {
@@ -118,20 +115,6 @@ describe('the loop graph a successor reads by its digest', () => {
 
 describe('where and as what the successor starts', () => {
   const workspace = { workspace: 'w1', workspaceAttachment: { kind: 'attached' } }
-  it("works in the origin's workspace with its attachment, in its DRB, or nowhere", () => {
-    expect(placeOf(snapshot({ creation: { workspace: null } }))).toEqual({
-      workspace: null,
-      workspaceAttachment: null,
-    })
-    expect(placeOf(snapshot({ creation: workspace }))).toEqual(workspace)
-    const drb = { drb: 'd1', basis }
-    expect(placeOf(snapshot({ creation: { workspace: null, drb } }))).toEqual({
-      workspace: null,
-      workspaceAttachment: null,
-      drb,
-    })
-  })
-
   it('takes the definition, modes, model, loop and attendance, related to the origin by its chain', () => {
     const initial = {
       kind: 'ordinary',
@@ -144,11 +127,14 @@ describe('where and as what the successor starts', () => {
       definition: { name: 'coder' },
       attendance: 'unattended',
     })
-    const taken = { modes: [] as never, model: undefined, initial, loop: {}, basis }
+    const carried = { title: '查清构建为什么慢', pinned: true } as const
+    const taken = { modes: [] as never, model: undefined, initial, carried, marks: [], basis }
     const created = successorCreation(origin, mapped, taken)
     expect(created).toMatchObject({
       definition: { name: 'coder', candidate: 'cand' },
       purpose: 'continuity-handoff',
+      line: ORIGIN,
+      ...carried,
       workspace: 'w1',
       modes: { kind: 'explicit', value: [] },
       initial,
@@ -156,28 +142,105 @@ describe('where and as what the successor starts', () => {
       relation: { kind: 'handoff', origin: ORIGIN, basis, chain: [ORIGIN] },
     })
     expect(created).not.toHaveProperty('initialModelSelection')
+    expect(created).not.toHaveProperty('carried')
+    const marks = [{ mark: 'root/api/repo#2', name: 'repo' }] as never
+    expect(successorCreation(origin, mapped, { ...taken, marks })).toMatchObject({ carried: marks })
     const model = { name: 'm', basis }
     const loop = { initialLoop: { name: 'review', basis } }
     const plain = snapshot({ creation: workspace, definition: { name: 'coder' } })
-    expect(successorCreation(plain, mapped, { ...taken, model, loop })).toMatchObject({
+    expect(successorCreation(plain, mapped, { ...taken, model, carried: loop })).toMatchObject({
       initialModelSelection: model,
       initialLoop: loop.initialLoop,
     })
     expect(successorCreation(plain, mapped, taken)).not.toHaveProperty('attendance')
+    const later = snapshot({ creation: workspace, definition: { name: 'coder' }, line: FIRST })
+    expect(successorCreation(later, mapped, taken).line).toBe(FIRST)
+  })
+})
+
+describe('creating the successor', () => {
+  const origin = snapshot({
+    creation: { workspace: null, workspaceAttachment: null, emptied: true },
+    definition: { name: 'coder' },
+  })
+  const input = {
+    tenant: fixtureTenant('a'),
+    origin,
+    successor: FIRST,
+    operation: 'sop_make',
+    baton: { text: 'go on' },
+    carried: {},
+    rests: false,
+    basis,
+  } as never
+  /** `there`: what is found under the name of the successor once Session refuses to make it. */
+  function world(there: unknown, marks: unknown = { kind: 'read', value: [] }) {
+    const made: Record<string, unknown>[] = []
+    const session = {
+      management: {
+        create: async (request: Record<string, unknown>) => {
+          made.push(request)
+          return there === undefined ? { ok: null } : { failure: { kind: 'conflict' } }
+        },
+      },
+      work: {
+        readModelSelection: async () => ({ failure: { kind: 'not-ready' } }),
+        readWork: async () => there,
+      },
+    }
+    const services: Record<string, unknown> = {
+      [sessionWorkPrincipalsKey]: { forSession: async () => ({ ok: 'maintainer' }) },
+      [sessionModesInstallationKey]: { readModes: async () => ({ kind: 'read', modes: [] }) },
+      [sessionWorkingDirectoryKey]: { held: async () => marks },
+      [definitionMappingsKey]: {
+        named: async () => ({ kind: 'found', entry: { definition: {}, adoption: {} } }),
+      },
+      [sessionKey]: session,
+    }
+    const get = (key: string) => services[key]
+    const ctx = { root: {}, get, intercept: () => ({ get }) } as unknown as Context
+    const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
+    return { made, create: () => port.create(input) }
+  }
+  const relation = (of: string) => ({ kind: 'handoff', origin: of })
+
+  it('takes along what the origin has for reading only now, and waits while that cannot be told', async () => {
+    const mark = { mark: 'drb_00000001/m1#1', name: 'ref' }
+    const w = world(undefined, { kind: 'read', value: [mark] })
+    expect(await w.create()).toEqual({ kind: 'done' })
+    expect(w.made).toMatchObject([{ session: FIRST, creation: { carried: [mark] } }])
+    const untold = world(undefined, { kind: 'unavailable', diagnostic: 'DRB is away' })
+    expect((await untold.create()).kind).toBe('later')
+    expect(untold.made).toEqual([])
+  })
+
+  it('is done when the one made before is there, though what it takes along has changed since; another session under that name is none', async () => {
+    const line = ORIGIN
+    expect(await world({ ok: { line, relation: relation(ORIGIN) } }).create()).toEqual({
+      kind: 'done',
+    })
+    for (const there of [
+      { ok: { line, relation: relation(FIRST) } },
+      { ok: { line: FIRST, relation: relation(ORIGIN) } },
+      { failure: { kind: 'not-found' } },
+    ])
+      expect((await world(there).create()).kind).toBe('later')
   })
 })
 
 describe('an input the successor is handed that no person spoke', () => {
-  const accepted: unknown[] = []
+  const accepted: Record<string, unknown>[] = []
+  const goesOnAt = new Map<unknown, string>()
   const service = {
     work: {
-      accept: async (input: unknown) => {
+      accept: async (input: Record<string, unknown>) => {
         accepted.push(input)
-        return { ok: {} }
+        const successor = goesOnAt.get(input['session'])
+        return successor === undefined ? { ok: {} } : { failure: { kind: 'continued', successor } }
       },
     },
   }
-  const ctx = { intercept: () => ({ get: () => service }) } as unknown as Context
+  const ctx = { root: {}, intercept: () => ({ get: () => service }) } as unknown as Context
   const value = {
     kind: 'ordinary',
     input: 'in_2',
@@ -185,11 +248,11 @@ describe('an input the successor is handed that no person spoke', () => {
     origin: { ...basis, owner: 'system' },
     source: 'elsewhere',
   } as never
-  const input = { tenant: 'tenant', successor: FIRST, operation: 'op', value } as never
+  const input = { tenant: 'tenant', successor: FIRST, value, rests: false } as never
 
   it('goes on from the system as a reminder from the handoff source', async () => {
     const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
-    expect(await port.forward(input)).toBe('done')
+    expect(await port.forward(input)).toEqual({ kind: 'arrived' })
     expect(accepted).toMatchObject([
       {
         principal: 'system-principal',
@@ -199,7 +262,36 @@ describe('an input the successor is handed that no person spoke', () => {
     ])
   })
 
+  it('goes on to the session that continues the successor when that one handed off in its turn', async () => {
+    accepted.length = 0
+    goesOnAt.set(FIRST, ORIGIN)
+    const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
+    expect(await port.forward(input)).toEqual({ kind: 'arrived' })
+    expect(accepted.map(each => [each['session'], each['operation']])).toEqual([
+      [FIRST, forwardOperation(FIRST as SessionId, 'in_2' as InputId)],
+      [ORIGIN, forwardOperation(ORIGIN as SessionId, 'in_2' as InputId)],
+    ])
+  })
+
+  it('starts nothing by itself when the origin is archived', async () => {
+    accepted.length = 0
+    goesOnAt.clear()
+    const port = createContinuityHandoffPort(ctx, { system: 'system-principal' })
+    await port.forward({ ...(input as object), rests: true } as never)
+    expect(accepted).toMatchObject([{ value: { wake: false } }])
+  })
+
   it('waits while there is no system to send it as', async () => {
-    expect(await createContinuityHandoffPort(ctx).forward(input)).toBe('later')
+    expect((await createContinuityHandoffPort(ctx).forward(input)).kind).toBe('later')
+  })
+})
+
+describe('the weight of a creation', () => {
+  it('is of what its command carries: the first message is kept apart from it', () => {
+    const creation = { definition: { name: 'coder' }, initial: { message: 'x'.repeat(9_000) } }
+    const light = weightOf({ creation } as never)
+    expect(light).toBeLessThan(100)
+    const todos = [{ id: 'a', text: '字'.repeat(1_000) }]
+    expect(weightOf({ creation: { ...creation, todos } } as never)).toBeGreaterThan(light + 3_000)
   })
 })

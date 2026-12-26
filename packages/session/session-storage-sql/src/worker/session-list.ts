@@ -1,38 +1,28 @@
 import {
-  defaultTitle,
+  listedWorkspaces,
+  selectedResource,
+  spokenTitle,
   standingOf,
   type HistoryEntry,
   type SessionCreation,
   type SessionTree,
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
+import type { Message } from '@omne-harness/message'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { decodeValue, plainOf } from '../codec.ts'
 import {
+  DRB_UNKNOWN,
   SessionDirectoryExpectedSchema,
   sessionDirectoryExpectedText,
   type SessionDirectoryOperation,
 } from '../session-projection.ts'
+import { readPlaceState } from './state-rows.ts'
 import { oneRow, text, type Executor } from './support.ts'
 
 export const SESSION_LIST_VERSION = 1n
 const VERSION = SESSION_LIST_VERSION
 const ACTIVITY_KINDS: ReadonlySet<string> = new Set(['intake.routed', 'run.terminal'])
-
-function blocksOf(payload: unknown): readonly unknown[] {
-  const message = (plainOf(payload) as { message?: { blocks?: unknown } } | null)?.message
-  return Array.isArray(message?.blocks) ? (message.blocks as unknown[]) : []
-}
-
-function blockTitle(block: unknown): string | null {
-  const { kind, text, visibility } = (block ?? {}) as {
-    kind?: unknown
-    text?: unknown
-    visibility?: { toHuman?: unknown }
-  }
-  if (kind !== 'text' || typeof text !== 'string' || visibility?.toHuman === false) return null
-  return defaultTitle(text)
-}
 
 export function titleOf(entries: Iterable<HistoryEntry>): string | null {
   for (const entry of entries) {
@@ -41,10 +31,9 @@ export function titleOf(entries: Iterable<HistoryEntry>): string | null {
       if (typeof creation?.title === 'string') return creation.title
     }
     if (entry.kind !== 'message.user') continue
-    for (const block of blocksOf(entry.payload)) {
-      const title = blockTitle(block)
-      if (title !== null) return title
-    }
+    const { message } = plainOf(entry.payload) as { message: Pick<Message, 'blocks'> }
+    const title = spokenTitle(message)
+    if (title !== null) return title
   }
   return null
 }
@@ -130,6 +119,7 @@ export function standingColumns(
 }
 
 type Carried = Readonly<{
+  directory?: Readonly<{ attached: string | null; selected_drb: string }>
   pending: readonly string[]
   scopes: readonly Readonly<{ scope: string; generation: string }>[]
 }>
@@ -149,7 +139,7 @@ function carriedExpectation(state: unknown): Carried {
 }
 
 type Listed = Pick<WorkSnapshot, 'lifecycle' | 'backgroundCalls'> &
-  Partial<Pick<WorkSnapshot, 'definition'>> &
+  Partial<Pick<WorkSnapshot, 'definition' | 'creation' | 'changes'>> &
   Standing
 
 const openCalls = ({ backgroundCalls = [] }: Listed): number =>
@@ -184,10 +174,40 @@ function labelsOf(row: CachedRow, snapshot: Listed, entries: readonly HistoryEnt
   }
 }
 
+function pinAlong(entries: readonly HistoryEntry[]): boolean | undefined {
+  for (const { kind, payload } of entries) {
+    if (kind !== 'session.created' && kind !== 'session.handed-off') continue
+    const { creation, carried } = plainOf(payload) as Readonly<
+      Record<'creation' | 'carried', { pinned?: true } | undefined>
+    >
+    if ((creation ?? carried)?.pinned === true) return kind === 'session.created'
+  }
+  return undefined
+}
+
+function attachedText(standing: Pick<WorkSnapshot, 'creation' | 'changes'>): string | null {
+  const listed = listedWorkspaces(standing)
+  return listed === null ? null : JSON.stringify(listed)
+}
+
+function placeColumns(standing: Pick<WorkSnapshot, 'creation' | 'changes'>) {
+  const selected = selectedResource(standing)
+  return {
+    attached: attachedText(standing),
+    selected_drb: selected.kind === 'drb' ? selected.drb : '',
+  }
+}
+
+export function placeInState(port: Executor, tenant: string, session: string) {
+  const standing = readPlaceState(port, tenant, session)
+  return standing === null ? null : placeColumns(standing)
+}
+
 function pinnedOf(row: CachedRow, entries: readonly HistoryEntry[], at: string | null) {
   const last = lastDeclared(entries, 'pinned')
-  if (last === undefined) return nullable(row?.['pinned_at'] ?? null)
-  return last.value === true ? (at ?? '') : null
+  const pinned = last === undefined ? pinAlong(entries) : last.value === true
+  if (pinned === undefined) return nullable(row?.['pinned_at'] ?? null)
+  return pinned ? (at ?? '') : null
 }
 
 /** The commit time lands here; the tenant's directory row follows as a projection, in its own commit. */
@@ -207,6 +227,7 @@ export function planSessionDirectory(
   }>,
 ): readonly SessionDirectoryOperation[] {
   const { tenant, session, seq, at, previous, snapshot, entries } = batch
+  const { creation, changes } = snapshot
   port.execute('INSERT INTO sl_commit_time (tenant, session, commit_seq, at) VALUES (?, ?, ?, ?)', [
     tenant,
     session,
@@ -227,6 +248,7 @@ export function planSessionDirectory(
     'INSERT OR REPLACE INTO sl_directory_cache (tenant, session, created_at, last_activity_at, title, named_title, definition, pinned_at, seq) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     [tenant, session, created, lastActivityAt, title, named, definition, pinned, seq],
   )
+  const carried = carriedExpectation(row?.['state'])
   const standing = standingColumns(session, snapshot, definition)
   const [relationKind, parent, origin, root, depth, attendance] = standing
   const directory: SessionDirectoryOperation = {
@@ -247,12 +269,17 @@ export function planSessionDirectory(
       depth: Number(depth),
       attendance: String(attendance),
       definition,
+      ...(creation === undefined
+        ? {
+            attached: carried.directory?.attached ?? null,
+            selected_drb: carried.directory?.selected_drb ?? DRB_UNKNOWN,
+          }
+        : placeColumns({ creation, ...(changes === undefined ? {} : { changes }) })),
       pinned_at: pinned,
       background_calls: openCalls(snapshot),
     },
   }
   const archive = archiveOps({ tenant, session }, { previous, snapshot, at }, entries)
-  const carried = carriedExpectation(row?.['state'])
   const expected = sessionDirectoryExpectedText({
     directory: directory.row,
     archive: archive.find(op => op.kind === 'archive')?.row ?? null,

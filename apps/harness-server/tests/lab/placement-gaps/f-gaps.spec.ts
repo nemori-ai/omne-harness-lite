@@ -132,9 +132,11 @@ export function make() {
 const stepWhere = (...texts: string[]): number =>
   SCRIPT.steps.findIndex(step => texts.every(text => step.when.has.includes(text)))
 
+/** The last piece is a line the lab is still writing, or nothing: a request line is long and comes in parts. */
 function stepCountOf(out: string, stepIndex: number): number {
   return out
     .split('\n')
+    .slice(0, -1)
     .filter(line => line.startsWith('{') && line.includes('"kind":"lab-step"'))
     .map(line => JSON.parse(line) as { step?: number | null })
     .filter(record => record.step === stepIndex).length
@@ -356,7 +358,7 @@ describe('group f placement gaps', () => {
       // run and queue; a gate of each worker would see at most the eight of one run, and never says limited.
       const seen = await underBoth(lab!, 'search-gate', async world => {
         const created = await world.omne(
-          ['create-session', '--definition', 'coding'],
+          ['create-session', '--definition', 'general-purpose'],
           world.placement === 'together' ? 1 : 2,
         )
         const third = (created.result?.['body'] as { session?: string } | undefined)?.session

@@ -5,7 +5,10 @@ import {
   goalsKey,
 } from '@omne-harness/goal-cordis-contract/cordis'
 import { independentSettingsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import { agentBodyContract } from '@omne-harness/agent-contract'
+import { agentDefinitionsPoint } from '@omne-harness/agent-cordis-contract/cordis'
 import {
+  OFFICIAL_AGENTS,
   goalJudgeSettings,
   goalPersistenceParticipant,
   goalPolicySchema,
@@ -23,6 +26,7 @@ import {
   tenantDomainLookupKey,
   tenantDomainsKey,
 } from '@omne-harness/sql-contract/cordis'
+import { bringOfficialPackages } from '../../assets/official-packages.ts'
 import { instantTextOf, runTimeOf } from '../../entry/time.ts'
 import { TENANT_DOMAIN_SCANNER_PRINCIPAL_KEY } from '../../entry/tenant-domain-scanner.ts'
 import { defineRow } from '../../row.ts'
@@ -48,6 +52,7 @@ import {
   lateDecisions,
   lateExamining,
   lateHistory,
+  lateLines,
   lateSessions,
 } from './ports.ts'
 import { examinationSettingsFor, releaseJudging } from './judging.ts'
@@ -144,6 +149,7 @@ export function goalRowWith(options: AuthorityOptions) {
             { verifier: () => toolRuntimeHolder(ctx).verifier() },
             options,
           ),
+          lines: lateLines(holder),
           sessions: lateSessions(holder),
           cards: createGoalCards(ctx),
           calls: lateCalls(holder),
@@ -161,6 +167,12 @@ export function goalRowWith(options: AuthorityOptions) {
       await provider.await()
       // Goals declare the setting; the assembly hands it to the independent settings point.
       ctx.plugin(independentSettingsPlugin('goal-judge-settings', goalJudgeSettings))
+      await bringOfficialPackages(
+        ctx,
+        'goal-official-agents',
+        { contract: agentBodyContract(), point: agentDefinitionsPoint.name },
+        OFFICIAL_AGENTS,
+      )
       return {
         async stop() {
           holder.changes = null

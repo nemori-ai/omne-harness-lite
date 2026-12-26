@@ -42,6 +42,7 @@ type Reply = { outcome: string; body: Record<string, unknown> }
 /** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  directory: true,
   reference: 'a directory on this machine by its absolute path',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
@@ -84,7 +85,14 @@ const directoryKind: ResourceKind = {
   }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
-    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
+    roots: [
+      {
+        directory: ref.identity,
+        name: ref.identity,
+        writable: true,
+        scope: { read: [ref.identity], write: [ref.identity] },
+      },
+    ],
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
@@ -120,7 +128,13 @@ describe('an agent works with a DRB through the DRB tool', () => {
         const services = tree.scope.get(drbKey) as DrbServices
         const { tenant, principal } = tree.registrar()
         const asker = { tenant: drbTenantOf(tenant)!, principal }
-        const created = await ok(tree, ['create-session', '--definition', 'coding'])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         const session = String(created.body['session'])
         let runs = 0
         const step = async (...calls: readonly PlannedCall[]) => {
@@ -152,7 +166,7 @@ describe('an agent works with a DRB through the DRB tool', () => {
         expect(made.answers).toContain('done DRB create')
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         const selected = await ok(tree, ['read-resource-selection', '--session', session])
         expect(selected.body['resource']).toEqual({ kind: 'drb', drb: id })
 
@@ -179,14 +193,20 @@ describe('an agent works with a DRB through the DRB tool', () => {
   )
 })
 
-/** A session of the coding definition that made and selected a DRB of one directory, and its steps. */
+/** A session of the general-purpose definition that made and selected a DRB of one directory, and its steps. */
 async function inOwnDrb(
   tree: ReleaseTree,
   directory: string,
   ref: Record<string, unknown> = { kind: KIND, identity: directory },
 ) {
   putResourceKind(tree.scope, KIND, directoryKind)
-  const created = await ok(tree, ['create-session', '--definition', 'coding'])
+  const created = await ok(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   const session = String(created.body['session'])
   let runs = 0
   const send = (calls: readonly PlannedCall[]) =>
@@ -558,7 +578,7 @@ describe('S-DRB10: the gate of an agent releasing a DRB is asked of a person at 
         const asker = { tenant: drbTenantOf(of)!, principal: who }
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         const impact = await services.close.impact(asker, id, 'release')
         if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
         await send([drbCall('release', { drb: id, basis: impact.value.basis })])
@@ -602,7 +622,7 @@ describe('S-DRB11: an operation still running when its DRB is released', () => {
         const asker = { tenant: drbTenantOf(tenant)!, principal }
         const listed = await services.manage.list(asker, { state: 'open', text: '', limit: 10 })
         if (listed.kind !== 'done') throw new Error(JSON.stringify(listed))
-        const id = listed.value[0]!.id
+        const id = listed.value.drbs[0]!.id
         const impact = await services.close.impact(asker, id, 'release')
         if (impact.kind !== 'done') throw new Error(JSON.stringify(impact))
         const person = { kind: 'person', principal: 'owner' } as const

@@ -6,7 +6,6 @@ export {
   OFFICIAL_LOOP_NAME,
   OFFICIAL_LOOP_NAMES,
   checkLoopGraph,
-  isOfficialLoopName,
   decodeLoopDefinition,
   isLoopPointPosition,
   loopDefinitionCategoryDisplay,
@@ -76,6 +75,13 @@ export {
   POWERS,
 } from './extensions.ts'
 export { judgeAgentDefinition } from './judge-definition.ts'
+export {
+  INHERITED_CATEGORIES,
+  adoptedReferences,
+  type DefaultModel,
+  type Inheritance,
+  type InheritedCategory,
+} from './inheritance.ts'
 export { judgeExtensionDeclaration, judgeLoopExtensions } from './judge-extensions.ts'
 export { judgeHandoffPrepare, judgeInputOrigin } from './judge-handoff.ts'
 export {

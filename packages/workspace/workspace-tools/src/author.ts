@@ -54,21 +54,16 @@ const returns = {
 } as const
 
 export const SWITCH_DESCRIPTION =
-  'Change the workspace this session works in. Pass a top-level JSON object (no command wrapper) with exactly one target: directory, workspace, or none. The change takes effect from your next step: every call of this step still runs in the directory it was given, so make the calls that need the new directory in your next step.'
+  'Change the workspace this session works in: relative paths and commands then start in it. It takes the place of the main workspace; the others attached stay. It does not attach one more at the same time. Pass a top-level JSON object (no command wrapper) with exactly one of directory, workspace. The change takes effect from your next step: make the calls that need the new directory then.'
 
 const NEXT_STEP =
-  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given.'
+  'This takes effect from your next step. Calls already made in this step, and any made before it ends, still run in the directory they were given. What the workspace brings, such as a skill or a tool, can be found from the next run on, not in this one.'
 
 const NOT_YOURS =
-  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: DRB create takes its ref'
+  'you have no such workspace or directory; workspace takes the id of a workspace (it starts with wsp_, an instance id is not one) and directory takes a path. A directory that is to be a member of a DRB needs no switch: it is named by its ref where the DRB is made'
 
 const wrong = (target: SwitchTarget, takes: string): CallFailure => {
-  const value =
-    target.kind === 'directory'
-      ? target.directory
-      : target.kind === 'workspace'
-        ? target.workspace
-        : true
+  const value = target.kind === 'directory' ? target.directory : target.workspace
   return { kind: 'invalid', problems: [{ at: target.kind, got: given(value), takes }] }
 }
 const closed = (why: string, instead: string | null): CallFailure => ({
@@ -76,24 +71,23 @@ const closed = (why: string, instead: string | null): CallFailure => ({
   why,
   instead,
 })
-const NOT_ALLOWED: CallFailure = {
-  kind: 'denied',
-  why: 'this session may not switch its workspace',
-  change: null,
-}
+const SHARED = closed(
+  'this session works in a DRB that other sessions use too',
+  'with DRB among your tools, derive with use and no title makes a copy for this session alone, then switch again; without it, ask the person',
+)
 const chosen = (choices: readonly string[] = []) =>
   choices.length === 0 ? '' : `, one of ${choices.join(', ')}`
 
 const NOT_JOINED =
-  'the current workspace cannot take it; ask the person to add it as a workspace of its own'
+  'the workspace cannot take it; ask the person to add it as a workspace of its own'
 /** What is wrong with the directory a call gave, by the word of whoever looked at it. */
 const DIRECTORY_FAULTS: Readonly<Record<string, string>> = {
-  'not-an-instance':
-    'it belongs to no workspace of yours, and this session is in none it could join; ask the person to add it',
+  'not-registered':
+    'it is an instance of no workspace of yours, and no single one could take it; only a person can register it, so ask the person to choose it for this session, or give another working copy of the repository of a workspace you can use, which needs no registering',
   'not-the-same-resource': NOT_JOINED,
   occupied: NOT_JOINED,
   'not-a-working-copy':
-    'it is no working copy of the repository of the current workspace; make one with git worktree add, or ask the person to add it',
+    'it is no working copy of the repository of that workspace; make one with git worktree add, or ask the person to add it',
   'unsupported-ref-format': 'its repository stores its refs in a format that is not supported',
   'not-found': 'there is no such directory; create it first',
   'not-a-directory': 'it is no directory',
@@ -105,10 +99,13 @@ const DIRECTORY_FAULTS: Readonly<Record<string, string>> = {
 }
 
 /** Why the session was not switched, as what the caller can do about it. */
-function refusalOf(target: SwitchTarget, reason: string, choices?: readonly string[]): CallFailure {
+function refusalOf(
+  target: SwitchTarget,
+  { reason, choices, said }: Extract<SwitchAnswer, { kind: 'refused' }>,
+): CallFailure {
   switch (reason) {
     case 'not-permitted':
-      return target.kind === 'none' ? NOT_ALLOWED : wrong(target, NOT_YOURS)
+      return wrong(target, NOT_YOURS)
     case 'no-instance':
       return wrong(
         target,
@@ -120,12 +117,18 @@ function refusalOf(target: SwitchTarget, reason: string, choices?: readonly stri
         `this workspace has several directories; give directory in its place${chosen(choices)}`,
       )
     case 'instance-unavailable':
-      return closed('that directory cannot be worked in now', 'see with Shell whether it is there')
+      return closed(
+        'that directory cannot be worked in now',
+        'choose another, or, with Shell among your tools, see whether it is there',
+      )
+    case 'shared':
+      return SHARED
     case 'archived':
       return closed('this session is archived', null)
     case 'frozen':
       return closed('this session takes no changes now', 'tell the person')
     default: {
+      if (said !== undefined) return closed(said.why, said.next)
       const takes = DIRECTORY_FAULTS[reason]
       return takes === undefined
         ? closed(`the workspace does not take this: ${reason}`, null)
@@ -143,13 +146,18 @@ const silent = (diagnostic: string): CallFailure => ({
 export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
   switch (answer.kind) {
     case 'switched':
-      return `done ${NAME} directory=${answer.directory ?? 'none'} associated=${answer.associated ? 'yes' : 'no'}\n${NEXT_STEP}`
+      return `done ${NAME} directory=${answer.directory ?? 'unknown'} associated=${answer.associated ? 'yes' : 'no'}\n${[NEXT_STEP, ...answer.still, ...answer.unfinished].join(' ')}`
     case 'refused':
-      throw new ToolCallError(refusalOf(target, answer.reason, answer.choices))
+      throw new ToolCallError(refusalOf(target, answer))
     case 'half-done':
       throw new ToolCallError({
         kind: 'reported',
         text: `${NAME}: the directory now belongs to the workspace, but the session was not switched (${answer.reason}). Send the same call again to finish; that it belongs there is not done twice.`,
+      })
+    case 'association-unknown':
+      throw new ToolCallError({
+        kind: 'reported',
+        text: `${NAME}: the session was not switched. Whether the directory now belongs to a workspace is not known. Send the same call again to finish; if it already belongs there, that is found and not done twice.`,
       })
     case 'unavailable':
       throw new ToolCallError(silent(answer.diagnostic))
@@ -157,7 +165,7 @@ export function answerText(target: SwitchTarget, answer: SwitchAnswer): string {
       throw new ToolCallError({
         kind: 'unknown',
         what: 'the session was switched',
-        look: 'Shell pwd in your next step',
+        look: 'the working directory named in your next step',
       })
   }
 }
@@ -256,7 +264,7 @@ export const switchWorkspaceToolModule: ToolImplementationModule<null, ToolMessa
   executor: describedAdoption({
     owner: OWNER,
     name: NAME,
-    revision: '1',
+    revision: '2',
     changes: 'One function over an attached switch port; bounded text.',
   }),
   createAuthor: createSwitchWorkspaceAuthor,

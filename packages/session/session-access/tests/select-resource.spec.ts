@@ -4,6 +4,7 @@ import type { SessionId } from '@omne-harness/session-contract'
 import {
   DEFINITION,
   WORKSPACE,
+  WORKSPACE_ATTACHED,
   WORKSPACE_ATTACHMENT,
   WORKSPACE_BASIS,
   WORKSPACE_DIRECTORY,
@@ -92,6 +93,8 @@ describe('select-resource of a workspace, row by row', () => {
         kind: 'workspace',
         value: WORKSPACE_ID,
         workspaceAttachment: WORKSPACE_ATTACHMENT,
+        attached: [WORKSPACE_ATTACHED],
+        by: { who: 'person', session: 'this' },
         basis: WORKSPACE_BASIS,
       },
     ])
@@ -110,6 +113,8 @@ describe('select-resource of a workspace, row by row', () => {
         kind: 'workspace',
         value: null,
         workspaceAttachment: null,
+        attached: [],
+        by: { who: 'person', session: 'this' },
         basis: {
           owner: 'session-access',
           record: 'select-resource/none',
@@ -117,6 +122,28 @@ describe('select-resource of a workspace, row by row', () => {
           digest: '0'.repeat(64),
         },
       },
+    ])
+  })
+
+  it('letting go of a mark where nothing is attached keeps it so, and only as long as nothing is', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const answer = await ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+      tenant: ALICE.tenant,
+      session,
+      controlId: 'control-1',
+      resource: null,
+      emptied: true,
+      frees: ['drb_1/m1#1'],
+    })
+    expect(answer).toMatchObject({ outcome: 'succeeded', body: { directory: null } })
+    expect(calls(world, 'change').map(call => call.input)).toEqual([
+      expect.objectContaining({
+        value: null,
+        emptied: true,
+        seen: { kind: 'none', emptied: true },
+        frees: [{ mark: 'drb_1/m1#1', allows: null }],
+      }),
     ])
   })
 
@@ -184,6 +211,85 @@ describe('select-resource of a workspace, row by row', () => {
     expect(await select(world, session)).toEqual({ outcome, body: {} })
   })
 
+  it('what the person saw selected goes with the change; a session that stands elsewhere by now is a conflict', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const asked = { tenant: ALICE.tenant, session, resource: TARGET }
+    const seen = [
+      [
+        { resource: null, emptied: true },
+        { kind: 'none', emptied: true },
+      ],
+      [{ resource: TARGET, emptied: false }, TARGET],
+      [
+        { resource: { kind: 'drb', drb: 'drb_1' }, emptied: false },
+        { kind: 'drb', drb: 'drb_1' },
+      ],
+    ] as const
+    for (const [index, [given]] of seen.entries())
+      await ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+        ...asked,
+        controlId: `control-${String(index)}`,
+        seen: given,
+      })
+    expect(calls(world, 'change').map(call => (call.input as { seen?: unknown }).seen)).toEqual(
+      seen.map(([, told]) => told),
+    )
+    world.session.controls.failNext({ kind: 'changed', revision: '9' } as never)
+    expect(await select(world, session)).toEqual({ outcome: 'conflict', body: {} })
+  })
+
+  it('selecting the same DRB again lets go of nothing that is attached in it, and of nothing at all while that cannot be told', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const held = ['drb_1/m1#1', 'drb_1/m2#1'].map((mark, at) => ({
+      mark,
+      name: mark,
+      directories: [],
+      attached: at === 0,
+    }))
+    const at = (drb: string) =>
+      world.holdSelection({
+        kind: 'read',
+        selection: { kind: 'drb', drb, basis: 'b' },
+        directory: { state: 'default', directory: '/srv' },
+        attached: [],
+        held,
+        revision: '1',
+      })
+    const again = (controlId: string) =>
+      ops(world)['select-resource'](as(loginIdentity(ALICE)), {
+        tenant: ALICE.tenant,
+        session,
+        controlId,
+        resource: { kind: 'drb', drb: 'drb_1' },
+        frees: held.map(({ mark }) => mark),
+      })
+    const frees = () =>
+      calls(world, 'change').map(call =>
+        ((call.input as { frees?: { mark: string }[] }).frees ?? []).map(({ mark }) => mark),
+      )
+    at('drb_1')
+    await again('a')
+    at('drb_2')
+    await again('b')
+    expect(frees()).toEqual([['drb_1/m2#1'], ['drb_1/m1#1', 'drb_1/m2#1']])
+    world.holdSelection('throw')
+    expect(await again('c')).toEqual({ outcome: 'basis-unavailable' })
+    expect(frees()).toHaveLength(2)
+  })
+
+  it('the marks the person lets go of go with the change, all of what each keeps', async () => {
+    const world = createWorld()
+    const session = await created(world)
+    const asked = { tenant: ALICE.tenant, session, resource: TARGET, controlId: 'let-go' }
+    const frees = ['drb_1/m1#1', 'drb_1/m2#bars']
+    await ops(world)['select-resource'](as(loginIdentity(ALICE)), { ...asked, frees })
+    await select(world, session)
+    const told = calls(world, 'change').map(call => (call.input as { frees?: unknown }).frees)
+    expect(told).toEqual([frees.map(mark => ({ mark, allows: null })), undefined])
+  })
+
   it('an unconfirmed commit answers unknown; the same control identity is the same operation', async () => {
     const world = createWorld()
     const session = await created(world)
@@ -242,10 +348,13 @@ describe('create-session with a workspace', () => {
     ['instance-unavailable', { kind: 'refused', reason: 'instance-unavailable' }],
   ] as const)(
     'a refused target (%s) fails the creation: no session without the workspace',
-    async (_n, answer) => {
+    async (reason, answer) => {
       const world = createWorld()
       world.workspaces.answer(answer)
-      expect(await create(world, { resource: TARGET })).toEqual({ outcome: 'invalid', body: {} })
+      expect(await create(world, { resource: TARGET })).toEqual({
+        outcome: 'invalid',
+        body: { resource: { reason } },
+      })
       expect(calls(world, 'create')).toEqual([])
     },
   )
@@ -254,7 +363,7 @@ describe('create-session with a workspace', () => {
     const world = createWorld()
     expect(await create(world, { resource: { ...TARGET, workspace: 'nope' } })).toEqual({
       outcome: 'invalid',
-      body: {},
+      body: { resource: { reason: 'not-permitted' } },
     })
     expect(calls(world, 'create')).toEqual([])
   })
@@ -294,16 +403,45 @@ describe('read-resource-selection', () => {
         directory: '/srv/default',
         roots: [],
         reason: null,
+        attached: [],
         revision: '1',
       },
     })
   })
 
+  it.each([
+    ['never', false],
+    ['opted-out', false],
+    ['emptied', true],
+  ] as const)(
+    'says of a session that selects nothing (%s) whether that is because all it had was taken away: %s',
+    async (why, emptied) => {
+      const world = createWorld()
+      const session = await created(world)
+      const directory = { state: 'default', directory: '/srv/default' } as const
+      const selection = { kind: 'none', why } as const
+      world.holdSelection({ kind: 'read', selection, directory, attached: [], revision: '2' })
+      const answer = await read(world, session)
+      expect(answer).toMatchObject({ outcome: 'succeeded', body: { resource: null } })
+      expect('body' in answer && 'emptied' in answer.body).toBe(emptied)
+    },
+  )
+
   it('answers the instance the session stands at, with the state and directory of its step', async () => {
     const world = createWorld()
     const session = await created(world)
     const attached = { state: 'attached', directory: WORKSPACE_DIRECTORY } as const
-    world.holdSelection({ kind: 'read', selection: selected, directory: attached, revision: '7' })
+    const here = {
+      workspace: WORKSPACE_ATTACHED,
+      standing: { state: 'usable', directory: WORKSPACE_DIRECTORY },
+    } as const
+    world.holdSelection({
+      kind: 'read',
+      selection: selected,
+      directory: attached,
+      attached: [here],
+      revision: '7',
+    })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -312,11 +450,26 @@ describe('read-resource-selection', () => {
         directory: WORKSPACE_DIRECTORY,
         roots: [],
         reason: null,
+        attached: [
+          {
+            ...WORKSPACE_ATTACHED,
+            subdirectory: null,
+            state: 'usable',
+            directory: WORKSPACE_DIRECTORY,
+            reason: null,
+          },
+        ],
         revision: '7',
       },
     })
     const unusable = { state: 'unusable', reason: 'not-permitted' } as const
-    world.holdSelection({ kind: 'read', selection: selected, directory: unusable, revision: '8' })
+    world.holdSelection({
+      kind: 'read',
+      selection: selected,
+      directory: unusable,
+      attached: [{ ...here, standing: unusable }],
+      revision: '8',
+    })
     expect(await read(world, session)).toEqual({
       outcome: 'succeeded',
       body: {
@@ -325,6 +478,15 @@ describe('read-resource-selection', () => {
         directory: null,
         roots: [],
         reason: 'not-permitted',
+        attached: [
+          {
+            ...WORKSPACE_ATTACHED,
+            subdirectory: null,
+            state: 'unusable',
+            directory: null,
+            reason: 'not-permitted',
+          },
+        ],
         revision: '8',
       },
     })

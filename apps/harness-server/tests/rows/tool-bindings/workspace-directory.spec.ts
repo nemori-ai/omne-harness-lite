@@ -84,4 +84,17 @@ describe('export writes a package into a workspace directory part by part', () =
     expect(await placeIn(working, 'out', from)).toEqual({ kind: 'written', files: 2, bytes: 6 })
     expect(readFileSync(join(root, 'out', 'dir', 'run.sh'), 'utf8')).toBe('two')
   })
+
+  it('writes nothing into a directory left out of the writes of the call', async () => {
+    const { root, working } = workspace({})
+    const except = { write: [{ root: join(root, 'ref'), below: 'deepest' as const }] }
+    const from: PackageReader = {
+      manifest: async () => {
+        throw new Error('asked for what it would write')
+      },
+      open: async () => ({ failure: 'entry-not-found' }),
+    }
+    for (const files of [{ write: root, except }, { except }])
+      expect(await placeIn({ ...working, files }, 'ref/out', from)).toEqual({ kind: 'outside' })
+  })
 })

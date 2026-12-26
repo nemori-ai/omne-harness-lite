@@ -1,9 +1,8 @@
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import {
   DEFAULT_BUDGET_EXAMINATIONS,
   DEFAULT_BUDGET_ROUNDS,
-  DEFAULT_JUDGE_CONFIG,
-  GOAL_USAGE,
   STALL_LIMIT,
 } from '@omne-harness/goal-contract'
 import { describe, expect, it } from 'vitest'
@@ -11,8 +10,23 @@ import { parentIssues } from '../src/check.ts'
 import { loadParents } from '../src/data.ts'
 import { binomialLowerTail, selectLineLtt, type LttObservation } from '../src/ltt.ts'
 import { casesOf } from '../src/mutate.ts'
-import { buildAnchorVersion, buildCurrentReleaseVersion, loadVersion } from '../src/version.ts'
-import { buildStageDistribution, strangersIn } from '../src/world/version-build.ts'
+import {
+  EXAMINER_FILE,
+  buildAnchorVersion,
+  buildCurrentReleaseVersion,
+  loadVersion,
+  readAgentFile,
+} from '../src/version.ts'
+import {
+  FOREGROUND,
+  examinerDefinition,
+  foregroundDefinition,
+  strangersIn,
+} from '../src/world/version-build.ts'
+
+const REPO = resolve(import.meta.dirname, '../../../../..')
+const versionOf = (id: string) =>
+  loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', `${id}.json`))
 
 describe('version v0 and statistical threshold calibration', () => {
   it('does not take changes of somebody else in the goal packages for its own', () => {
@@ -22,38 +36,38 @@ describe('version v0 and statistical threshold calibration', () => {
     expect(strangersIn('', false)).toEqual([])
   })
 
-  it('mounts drivingSkill as a resident Skill on coding when present in a candidate version', () => {
-    const v2 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v2.json'))
-    const dist = buildStageDistribution(v2, 'openai/gpt-6.2-sol') as {
-      rows: {
-        id: string
-        config?: {
-          mappings?: {
-            name: string
-            definition: {
-              references: { capability: { category: string; name: string }; resident?: boolean }[]
-            }
-          }[]
-        }
-      }[]
-    }
-    const coding = dist.rows
-      .find(row => row.id === 'agent-adoptions')
-      ?.config?.mappings?.find(mapping => mapping.name === 'coding')
-    expect(coding?.definition.references).toContainEqual({
-      capability: { category: 'skill', name: 'goal-driving' },
-      resident: true,
+  it('runs a stage under the default definition of the release, on the model of the panel and with the driving skill of the version resident', () => {
+    const v2 = versionOf('v2')
+    const made = readAgentFile(foregroundDefinition(v2, 'openai/gpt-6.2-sol'))
+    expect(made.fields).toMatchObject({
+      name: FOREGROUND,
+      type: 'master',
+      inherit: { from: 'official' },
+      defaultModel: { name: 'openai/gpt-6.2-sol' },
+      references: [{ category: 'skill', name: 'goal-driving', resident: true }],
     })
+    expect(made.text).toMatch(/^# Role\n/u)
+    const without = readAgentFile(foregroundDefinition(versionOf('v4'), 'openai/gpt-6.2-sol'))
+    expect(without.fields['references']).toEqual([])
   })
-  it('matches the shipped release defaults (adopted v4 prompts + judge reply=noted, preserving GL-18 defaultRounds=50) and keeps v0 anchor frozen', () => {
-    const v0 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v0.json'))
-    expect(v0).toEqual(buildAnchorVersion())
-    const v4 = loadVersion(join(import.meta.dirname, '..', 'configs', 'versions', 'v4.json'))
+
+  it('puts the instructions of a version into the examiner of the release and leaves the rest of its definition', () => {
+    const released = readFileSync(join(REPO, EXAMINER_FILE), 'utf8')
     const release = buildCurrentReleaseVersion()
-    expect(release.usage).toBe(v4.usage)
-    expect(release.notes).toEqual(v4.notes)
-    expect(release.drivingSkill).toBeNull()
-    expect(release.judge).toEqual(v4.judge)
+    const instructions = [
+      { id: 'role', text: '# Role' },
+      { id: 'method', text: 'Look twice.' },
+    ]
+    const changed = { ...release, examiner: { ...release.examiner, instructions } }
+    const made = readAgentFile(examinerDefinition(changed, released))
+    expect(made.text).toBe('# Role\n\nLook twice.')
+    expect(made.fields).toEqual(readAgentFile(released).fields)
+    expect(examinerDefinition(release, released)).toBe(released)
+  })
+
+  it('describes the shipped release as v5, and keeps the v0 anchor frozen', () => {
+    expect(buildCurrentReleaseVersion()).toEqual(versionOf('v5'))
+    expect(versionOf('v0')).toEqual(buildAnchorVersion())
     expect(DEFAULT_BUDGET_ROUNDS).toBe(50)
     expect(STALL_LIMIT).toBe(9)
     expect(DEFAULT_BUDGET_EXAMINATIONS).toBe(3)

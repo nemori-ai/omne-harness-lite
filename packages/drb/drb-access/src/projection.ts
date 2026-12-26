@@ -6,38 +6,44 @@ import {
 } from '@omne-harness/json-text'
 import { tenantCodec, type TenantId as LegalTenantId } from '@omne-harness/legal-identity'
 import { encodeInstant, parseInstant, type Instant } from '@omne-harness/utc-instant'
-import { lastKnownOf, subscriptionsOf, watchingOf } from '@omne-harness/drb-contract'
+import { lastKnownOf, subscriptionsOf, titleOf, watchingOf } from '@omne-harness/drb-contract'
 import type {
   Actor,
+  Attached,
+  AttachedPlace,
   Availability,
-  Change,
   ChangesAnswer,
   Drb,
+  DrbId,
   DrbView,
   ImpactView,
   Instant as DrbInstant,
   Json,
-  MemberId,
   MemberView,
+  NamedChange,
   NewMember,
   RecordRead,
   Refusal,
   ResourceRef,
+  Seen,
   SleepPolicy,
 } from '@omne-harness/drb-contract'
 import type {
+  DrbAttachedBody,
   DrbBody,
   DrbEntryBody,
   DrbRemarkBody,
   DrbWakingBody,
   DrbImpactBody,
   DrbMemberViewBody,
+  DrbPlaceBody,
   DrbRefusalBody,
+  DrbSeenBody,
   DrbViewBody,
 } from '@omne-harness/drb-protocol'
 
 type JsonObject = Extract<JsonValue, { readonly kind: 'object' }>
-type WireRef = DrbBody['definition']['members'][number]['ref']
+export type WireRef = DrbBody['definition']['members'][number]['ref']
 type WireRole = DrbBody['definition']['members'][number]['role']
 
 const SECONDS = '0000-00-00T00:00:00'
@@ -112,7 +118,8 @@ export function drbOf(drb: Drb): DrbBody {
     id: drb.id,
     definition: {
       revision: definition.revision,
-      title: definition.title,
+      title: titleOf(definition),
+      ...(definition.onlyFor === undefined ? {} : { onlyFor: definition.onlyFor }),
       purpose: definition.purpose,
       scope: definition.scope,
       members: definition.members.map(member => ({
@@ -120,6 +127,15 @@ export function drbOf(drb: Drb): DrbBody {
         ref: refOf(member.ref),
         role: roleIn(member.role),
       })),
+      ...(definition.kept === undefined
+        ? {}
+        : {
+            kept: definition.kept.map(({ id, ref, role }) => ({
+              id,
+              ref: refOf(ref),
+              role: roleIn(role),
+            })),
+          }),
       sleep: definition.sleep,
     },
     minted: drb.minted,
@@ -272,13 +288,15 @@ type WireChange = Readonly<{
   add?: readonly Readonly<{ ref: WireRef; role: WireRole; at?: number }>[]
   move?: readonly Readonly<{ id: string; to: number }>[]
   roles?: readonly Readonly<{ id: string; role: WireRole }>[]
+  readonly?: readonly Readonly<{ id: string; readonly: boolean }>[]
 }>
 
-export function changeIn(change: WireChange): Change {
-  const { add, move, roles, remove, ...words } = change
+export function changeIn(change: WireChange): NamedChange {
+  const { add, move, roles, remove, readonly, ...words } = change
   return {
     ...words,
-    ...(remove === undefined ? {} : { remove: remove as readonly MemberId[] }),
+    ...(remove === undefined ? {} : { remove }),
+    ...(readonly === undefined ? {} : { readonly }),
     ...(add === undefined
       ? {}
       : {
@@ -288,9 +306,45 @@ export function changeIn(change: WireChange): Change {
             ...(at === undefined ? {} : { at }),
           })),
         }),
-    ...(move === undefined ? {} : { move: move.map(({ id, to }) => ({ id: id as MemberId, to })) }),
+    ...(move === undefined ? {} : { move }),
     ...(roles === undefined
       ? {}
-      : { roles: roles.map(({ id, role }) => ({ id: id as MemberId, role: roleIn(role) })) }),
+      : { roles: roles.map(({ id, role }) => ({ id, role: roleIn(role) })) }),
   }
 }
+
+const seenOf = (seen: Seen): DrbSeenBody =>
+  seen.kind === 'resource' ? { kind: 'resource', ref: refOf(seen.ref) } : seen
+
+export const seenIn = (seen: DrbSeenBody): Seen => {
+  if (seen.kind === 'resource') return { kind: 'resource', ref: refIn(seen.ref) }
+  return seen.kind === 'drb' ? { ...seen, drb: seen.drb as DrbId } : seen
+}
+
+function placeOf({ ref, role, brought, readonly, gave }: AttachedPlace, at: number): DrbPlaceBody {
+  const root = gave.state === 'given' ? gave.roots[0] : undefined
+  const reason = 'reason' in gave ? gave.reason : 'it gives no directory'
+  const state = gave.state === 'given' || gave.state === 'nothing' ? 'unread' : gave.state
+  return {
+    ref: refOf(ref),
+    name: root?.name ?? role.name,
+    role: roleIn(role),
+    main: at === 0,
+    readonly,
+    writable: !readonly && (root?.writable ?? true),
+    brought,
+    standing:
+      root === undefined ? { state, reason } : { state: 'usable', directory: root.directory },
+  }
+}
+
+export const attachedOf = ({ seen, drb, places, held }: Attached): DrbAttachedBody => ({
+  seen: seenOf(seen),
+  drb,
+  places: places.map(placeOf),
+  held: held.map(({ over: _over, ref, ...each }) => ({
+    ...each,
+    directories: [...each.directories],
+    ...(ref === undefined ? {} : { ref: refOf(ref) }),
+  })),
+})

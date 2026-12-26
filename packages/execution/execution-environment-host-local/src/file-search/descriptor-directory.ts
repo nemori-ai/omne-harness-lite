@@ -1,14 +1,6 @@
-import { constants } from 'node:fs'
-import { lstat, open, readdir, type FileHandle } from 'node:fs/promises'
-import {
-  directoryFlags,
-  errorCode,
-  fdDir,
-  fdPath,
-  tokenOf,
-  typeOf,
-  type CloseHandle,
-} from '../host-paths.ts'
+import type { FileHandle } from 'node:fs/promises'
+import { readFlags, type HeldDirectory } from '../content-swap/held-directory.ts'
+import { errorCode, tokenOf, typeOf, type CloseHandle } from '../host-paths.ts'
 import { byBytes } from './names.ts'
 import type { SearchedDirectory, Unread } from './walk.ts'
 
@@ -16,10 +8,10 @@ const CHUNK = 64 * 1024
 
 export type EntryNames = Readonly<{ names: readonly string[]; undecodable: readonly string[] }>
 
-export async function entryNames(directory: FileHandle): Promise<EntryNames> {
+export async function entryNames(directory: HeldDirectory): Promise<EntryNames> {
   const names: string[] = []
   const undecodable: string[] = []
-  for (const entry of await readdir(fdDir(directory), { encoding: 'buffer' })) {
+  for (const entry of await directory.names()) {
     const text = entry.toString('utf8')
     if (Buffer.from(text, 'utf8').equals(entry)) names.push(text)
     else undecodable.push(text)
@@ -53,13 +45,13 @@ async function readUpTo(
 export type DescriptorSearch = Readonly<{
   close: CloseHandle
   /** Whether files with a second name are left out: one of the names may be outside the root. */
-  rooted: boolean
+  unshared: boolean
   device: bigint
 }>
 
-/** A directory of a search on Linux: everything is asked of the open directory, never of a path. */
+/** A directory of a search: everything is asked of the open directory, never of a path. */
 export function descriptorDirectory(
-  directory: FileHandle,
+  directory: HeldDirectory,
   listed: EntryNames,
   search: DescriptorSearch,
 ): SearchedDirectory {
@@ -68,7 +60,7 @@ export function descriptorDirectory(
     close: () => search.close(directory),
     async look(name) {
       try {
-        const stat = await lstat(fdPath(directory, name), { bigint: true })
+        const stat = await directory.look(name)
         return { object: tokenOf(stat), type: typeOf(stat) }
       } catch (error) {
         return unreadOf(error)
@@ -77,15 +69,14 @@ export function descriptorDirectory(
     async read(name, maxBytes) {
       let file: FileHandle
       try {
-        const flags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-        file = await open(fdPath(directory, name), flags)
+        file = await directory.open(name, readFlags)
       } catch (error) {
         return unreadOf(error)
       }
       try {
         const stat = await file.stat({ bigint: true })
         if (!stat.isFile()) return 'unreadable'
-        if (search.rooted && stat.nlink > 1n) return 'shared'
+        if (search.unshared && stat.nlink > 1n) return 'shared'
         const size = Number(stat.size)
         return size > maxBytes ? 'tooLarge' : await readUpTo(file, size, maxBytes)
       } catch {
@@ -95,14 +86,14 @@ export function descriptorDirectory(
       }
     },
     async enter(name) {
-      let child: FileHandle
+      let child: HeldDirectory
       try {
-        child = await open(fdPath(directory, name), directoryFlags)
+        child = await directory.enter(name)
       } catch (error) {
         return unreadOf(error)
       }
       try {
-        if ((await child.stat({ bigint: true })).dev === search.device)
+        if ((await child.stat()).dev === search.device)
           return descriptorDirectory(child, await entryNames(child), search)
       } catch {
         await search.close(child)

@@ -34,6 +34,7 @@ import {
 } from './working-directory.ts'
 import { workspaceOutsideFilesKey } from '../workspace-outside-files/service.ts'
 import { workspaceTargets } from '../session-access/workspace-targets.ts'
+import { attachedNowOf } from '../drb-session/attached-change.ts'
 import { drbDirectoryTargets } from '../drb-session/targets.ts'
 import { tenantScope } from '../../entry/tenant-scope.ts'
 import { adoptedContextDefinitions } from '../../assembly/context-definitions.ts'
@@ -84,9 +85,7 @@ const plugin: Plugin.Object = {
       coordinator,
       principals: ctx[sessionModesPrincipalsKey],
       verifier: ctx[principalVerifierKey],
-      defaultModes: defaultModesOf(ctx[definitionMappingsKey], name =>
-        ctx[definitionMappingsKey].modesFor(name),
-      ),
+      defaultModes: defaultModesOf(ctx[definitionMappingsKey]),
       closed: sessionClosedCommands(ctx),
       blocks: {
         standing: tenant => points.current(tenant),
@@ -118,13 +117,13 @@ const plugin: Plugin.Object = {
       targets: () =>
         reachingTargets(workspaceTargets(ctx), () => ctx.get(workspaceOutsideFilesKey)),
       drbTargets: () => drbDirectoryTargets(ctx),
+      attachedNow: input => attachedNowOf(ctx, input),
       recover: input => modes.recoverSession(input),
       settle: async ({ tenant, session, scope, snapshot }) => {
-        const { residents, contextScopes, contextRecords } = snapshot
+        const { residents, contextRecords } = snapshot
         if (residents === undefined) return []
-        const scopes = contextScopes === undefined ? {} : { contextScopes }
         const seats = contributedSeats(contextRecords ?? [], scope)
-        return modes.settle(tenant, { session, scope, work: { residents, ...scopes }, seats })
+        return modes.settle(tenant, { session, scope, work: { ...snapshot, residents }, seats })
       },
     })
     await ctx.plugin(bundle.holder)

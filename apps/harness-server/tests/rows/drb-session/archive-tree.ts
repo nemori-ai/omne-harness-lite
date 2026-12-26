@@ -56,7 +56,7 @@ export const archiving = (label: string, drb: string, jobs: number) => ({
       instruction: DRAFT,
       session: {
         mode: 'new',
-        agentDefinitionRef: 'coding',
+        agentDefinitionRef: 'general-purpose',
         modes: {
           permission: 'bypass-permissions',
           environmentAdoptionRef: 'release',
@@ -120,7 +120,13 @@ const working = toolCallsByRequest(asked => {
 
 /** A schedule an agent makes through the tool `Schedules` in a session of its own. */
 export async function scheduledByAgent(tree: ReleaseTree, label: string, drb: string, jobs = 1) {
-  const opened = await tree.cli(['create-session', '--definition', 'coding'])
+  const opened = await tree.cli([
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   const session = String(succeeded(opened)['session'])
   const { binding: _b, calendarOverlay: _c, ...definition } = archiving(label, drb, jobs)
   const create = command('Schedules', 'create', { definition })

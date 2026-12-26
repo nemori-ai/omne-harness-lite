@@ -119,26 +119,6 @@ declare const definitionRead: {
                             };
                         };
                     };
-                    readonly requiredIdentities: {
-                        rule: {
-                            readonly kind: 'array';
-                            readonly item: {
-                                readonly kind: 'object';
-                                readonly fields: {
-                                    readonly capability: {
-                                        rule: {
-                                            readonly kind: 'text';
-                                        };
-                                    };
-                                    readonly name: {
-                                        rule: {
-                                            readonly kind: 'text';
-                                        };
-                                    };
-                                };
-                            };
-                        };
-                    };
                     readonly modes: {
                         rule: {
                             readonly kind: 'json';
@@ -921,10 +901,6 @@ export declare const agentProtocol: {
                         readonly extensions: readonly import("@omne-harness/json-text").JsonValue[];
                         readonly initialModelSelection?: import("@omne-harness/json-text").JsonValue;
                         readonly modes: import("@omne-harness/json-text").JsonValue;
-                        readonly requiredIdentities: readonly {
-                            readonly capability: string;
-                            readonly name: string;
-                        }[];
                     };
                     readonly source: "held" | "official";
                 }>;
@@ -1061,6 +1037,7 @@ export declare const agentProtocol: {
                     readonly unusable?: readonly {
                         readonly name: string;
                         readonly reason: string;
+                        readonly type?: "master" | "non-master";
                     }[];
                 }>;
                 readonly "basis-unavailable": true;

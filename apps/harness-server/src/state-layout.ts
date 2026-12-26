@@ -3,7 +3,7 @@
 import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
-import { sessionDirectoryExpectedText } from '@omne-harness/session-storage-sql'
+import { DRB_UNKNOWN, sessionDirectoryExpectedText } from '@omne-harness/session-storage-sql'
 import {
   sessionDomainOf,
   slotDomainOf,
@@ -219,6 +219,8 @@ function seedExpectation(db: DatabaseSync, tenant: string, session: string): voi
       definition: String(row['definition']),
       pinned_at: null,
       background_calls: 0,
+      attached: null,
+      selected_drb: DRB_UNKNOWN,
     },
     archive:
       archive === undefined

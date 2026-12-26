@@ -1,4 +1,5 @@
 import { posix, win32 } from 'node:path'
+import type { PathStyle } from '@omne-harness/execution-environment-contract'
 import type { FilesAuthorEnvironment } from './environment.ts'
 
 type Files = FilesAuthorEnvironment['files']
@@ -14,6 +15,9 @@ export function workingDirectoryOf(text: string): WorkingDirectory | undefined {
   if (text.startsWith('/')) return { path: text, flavor: posix }
   return undefined
 }
+
+/** How a path is written, by its own text: a tool is told of paths, not of the system they are on. */
+export const styleOf = (path: string): PathStyle => (windowsRoot.test(path) ? 'windows' : 'posix')
 
 function isRelative(path: string, flavor: PathFlavor): boolean {
   return !flavor.isAbsolute(path) && !(flavor === win32 && driveRelative.test(path))
@@ -35,6 +39,20 @@ export function placePath(path: string, directory: WorkingDirectory | undefined)
 
 export function looksRelative(path: string): boolean {
   return isRelative(path, posix) && isRelative(path, win32)
+}
+
+/** Said where a relative path or a start needs a directory and the call has none. */
+export const noPlace = (why: string | undefined): string =>
+  `this call has no working directory${why === undefined ? '' : ` (${why})`}`
+
+/** A path as a receipt says it: as it was given, and where that is when it was relative. */
+export function pathSaid(
+  name: 'path' | 'target',
+  path: string,
+  directory: WorkingDirectory | undefined,
+): string {
+  const resolved = placePath(path, directory)
+  return `${name}=${JSON.stringify(path)}${resolved === path ? '' : ` resolved_${name}=${JSON.stringify(resolved)}`}`
 }
 
 /** The files of a call, with every relative path placed in its working directory. */

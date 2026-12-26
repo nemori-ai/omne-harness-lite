@@ -1,6 +1,8 @@
 import type { Plugin } from '@deepseek-ai/cordis'
+import { OFFICIAL_PLUGIN_LOADERS } from './official-plugins.ts'
 
 export const RELEASE_PLUGIN_LOADERS = {
+  ...OFFICIAL_PLUGIN_LOADERS,
   stubPlugin: () => import('./s0/stub-plugin.ts').then(m => m.createStubPlugin),
   agentAdoptionsRow: () => import('./rows/agent-adoptions/index.ts').then(m => m.agentAdoptionsRow),
   agentLoopsRow: () => import('./rows/agent-loops/index.ts').then(m => m.agentLoopsRow),

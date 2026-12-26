@@ -645,6 +645,16 @@ it('a placement and the request for one may name a files scope: a non-empty root
     { read: ['/srv/blog', '/srv/notes'], write: ['/srv/blog'] },
     { read: [] },
     {},
+    { except: { write: [{ root: '/srv/ref', below: 'deepest' }] } },
+    { except: { write: [{ root: '/srv/ref', below: 'deepest', but: ['/srv/ref/draft'] }] } },
+    { except: { read: [{ root: '/srv/ref', below: 'deepest', why: 'it is not open now' }] } },
+    {
+      write: '/srv',
+      except: {
+        read: [{ root: '/srv/key', below: 'all' }],
+        write: [{ root: '/srv/src', below: 'all', why: 'it is the source', instead: '/srv/copy' }],
+      },
+    },
   ]) {
     expect(await params.validate([access, { ...wanted, filesScope }])).toMatchObject({
       value: [access, { ...wanted, filesScope }],
@@ -662,6 +672,12 @@ it('a placement and the request for one may name a files scope: a non-empty root
     { read: ['/srv', ''] },
     { write: ['/srv', 7] },
     { root: '/srv/blog' },
+    { except: { write: ['/srv/ref'] } },
+    { except: { write: [{ root: '/srv/ref' }] } },
+    { except: { write: [{ root: '', below: 'all' }] } },
+    { except: { write: [{ root: '/srv/ref', below: 'deepest', instead: '/x' }] } },
+    { except: { write: [{ root: '/srv/ref', below: 'deepest', but: [''] }] } },
+    { except: { copy: [] } },
     '/srv/blog',
     null,
   ]) {

@@ -88,7 +88,13 @@ describe('a Models call across a restart of the server, real processes (C7)', ()
         (listed['models'] as { route: string; selectable: boolean }[]).find(item => item.selectable)
           ?.route,
       )
-      const created = await cli(['create-session', '--definition', 'coding'])
+      const created = await cli([
+        'create-session',
+        '--definition',
+        'general-purpose',
+        '--model',
+        'anthropic/claude-sonnet-5.6',
+      ])
       expect(created.status, created.stderr).toBe(0)
       const session = String(bodyOf(created)['session'])
       const mode = bodyOf(await cli(['read-permission-mode', '--session', session]))

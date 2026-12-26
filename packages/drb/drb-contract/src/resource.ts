@@ -4,15 +4,18 @@ import type { DrbId, Json, ResourceRef, Role, TenantId } from './values.ts'
 export type Asker = Readonly<{ tenant: TenantId; principal: unknown }>
 
 export type Resolved =
-  | Readonly<{ state: 'found'; title: string; describe: string }>
+  | Readonly<{ state: 'found'; title: string; describe: string; bars?: true }>
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
-export type Availability =
+/** `unfinished`: one sentence on what is not done in it yet, whatever becomes of the member. In `Resolved`, `bars`: what it gives may keep other directories from being written, which has to be known while it does not answer. */
+export type Availability = (
   | Readonly<{ state: 'ready' }>
   | Readonly<{ state: 'missing'; condition: string; next: string }>
   | Readonly<{ state: 'unavailable'; reason: string }>
   | Readonly<{ state: 'basis-unavailable'; reason: string; lastKnown?: LastKnown }>
+) &
+  Readonly<{ unfinished?: string }>
 export type Supported<T> =
   | Readonly<{ state: 'supported'; value: T }>
   | Readonly<{ state: 'unsupported'; reason: string }>
@@ -47,8 +50,14 @@ export type ChangesAnswer =
   | Readonly<{ state: 'query-only'; how: string }>
   | Readonly<{ state: 'unsupported'; reason: string }>
 
-/** A root the session's working directory takes: the directory and what a file request may read and write under it. */
-export type DirectoryRoot = Readonly<{ directory: string; scope: Json }>
+/** A root the session's working directory takes: the directory, what it is called, whether anything can be written in it, and what a file request may read and write because of it. `within`: the directory of the whole it is a part of. */
+export type DirectoryRoot = Readonly<{
+  directory: string
+  name: string
+  writable: boolean
+  scope: Json
+  within?: string
+}>
 /** A candidate source of the selected resource's layer. Two with the same key are one source. */
 export type LayerSource = Readonly<{ key: string; source: Json }>
 export type Contribution = Readonly<{
@@ -62,10 +71,10 @@ export type Settled =
   | Readonly<{ state: 'done'; verified?: boolean; note?: string }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
-/** One kind of resource on the point `drb.resources`: it answers the six questions of one member. */
 export interface ResourceKind {
   readonly title: string
   readonly reference: string
+  readonly directory?: true
   resolve(ref: ResourceRef, asker: Asker): Promise<Resolved>
   availability(ref: ResourceRef, asker: Asker): Promise<Availability>
   operations(

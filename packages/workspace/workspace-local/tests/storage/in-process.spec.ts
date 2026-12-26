@@ -45,6 +45,34 @@ describe('the tables keep what the scripts rely on', () => {
   })
 })
 
+it('reading on from a position goes to it by the key and stops at the page, however many changes are kept', () => {
+  const { db } = createInProcessStore()
+  const port = portOf(db)
+  const asked: string[] = []
+  reader.read(
+    { read: 'changes', args: ['i', '49999', '30', '5'] },
+    {
+      ...port,
+      execute(sql, params) {
+        asked.push(`${sql} | ${JSON.stringify(params)}`)
+        return port.execute(sql, params)
+      },
+    },
+  )
+  const plans = asked.map(each => {
+    const [sql = '', params = '[]'] = each.split(' | ')
+    const steps = db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...(JSON.parse(params) as never[]))
+    return steps.map(step => String(step['detail'])).join('; ')
+  })
+  expect(plans).toEqual([
+    expect.stringMatching(
+      /^SEARCH ws_file_changes USING INDEX \w+ \(instance=\? AND position>\?\)$/,
+    ),
+    expect.stringMatching(/^SEARCH ws_file_change_heads USING INDEX \w+ \(instance=\?\)$/),
+  ])
+  expect(asked[0]).toContain('LIMIT ?')
+})
+
 describe('what the worker modules refuse', () => {
   it('a script that is not one of the three', () => {
     const { db } = createInProcessStore()

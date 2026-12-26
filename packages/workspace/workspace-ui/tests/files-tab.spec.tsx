@@ -1,16 +1,15 @@
 // @vitest-environment happy-dom
 import type { FileSource } from '@omne-harness/file-view-contract'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { fileReads } from '../src/model/file-reads.ts'
-import { createFileOpener } from '../src/model/open-file.ts'
-import { sharedFileWatch } from '../src/model/shared-watch.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_DRAFTS, type DraftMarks } from '../src/model/file-drafts.ts'
 import { treeMemory } from '../src/model/tree-memory.ts'
 import type { Attached, AttachedReader } from '../src/ports.ts'
 import { FilesTab } from '../src/view/files-tab.tsx'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
 import { fakeFiles, place, TENANT, tenant } from './fixtures/fake-files.ts'
 import { SHOWN_HEIGHT, stubSight } from './fixtures/in-sight.ts'
+import { openerOf } from './fixtures/opener.ts'
 
 let sight: ReturnType<typeof stubSight>
 beforeEach(() => {
@@ -34,14 +33,14 @@ function setup(
   files: Parameters<typeof fakeFiles>[0],
   now: Attached = attachedTo(place()),
   memory = treeMemory(),
+  drafts: DraftMarks = NO_DRAFTS,
 ) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
-  const reads = fileReads(fake.client)
-  const watch = sharedFileWatch(fake.client)
-  const open = createFileOpener({
-    reads,
-    watch,
+  const onShow: (() => void)[] = []
+  const { reads, watch, open, pass, fresh } = openerOf(fake, {
+    drafts,
+    drawBeside: (_ask, tell) => (onShow.push(tell), null),
     place: () => ({
       here:
         () =>
@@ -50,7 +49,7 @@ function setup(
   })
   const listeners = new Set<() => void>()
   let current = now
-  const choose = vi.fn(() => true)
+  const choose = vi.fn((): true | string => true)
   const attached: AttachedReader = {
     read: () => current,
     subscribe: (_tenant, _session, listener) => {
@@ -61,7 +60,7 @@ function setup(
   }
   const view = render(
     <FilesTab
-      kit={{ reads, watch, open, memory }}
+      kit={{ reads, watch, open, drafts, fresh, memory }}
       attached={attached}
       scope={TENANT}
       tenant={tenant}
@@ -73,7 +72,7 @@ function setup(
       current = next
       for (const listener of listeners) listener()
     })
-  return { fake, shown, choose, become, memory, view }
+  return { fake, shown, onShow, choose, become, memory, view, pass }
 }
 
 const rows = () =>
@@ -302,7 +301,7 @@ it('while the connection is lost the tree stays and says it may be old', async (
 })
 
 it('files that change while the connection is lost are seen once it is back by itself, in the tree and in the open file', async () => {
-  const { fake, shown } = setup({ 'src/cart.ts': 'old', 'a.md': 'x' })
+  const { fake, shown, pass } = setup({ 'src/cart.ts': 'old', 'a.md': 'x' })
   await idle()
   fireEvent.click(row('src'))
   await idle()
@@ -322,6 +321,8 @@ it('files that change while the connection is lost are seen once it is back by i
   fake.offline(false)
   await vi.waitFor(() => expect(rows()).toEqual(['src', 'cart.ts', 'tax.ts']), 5_000)
   expect(screen.queryByRole('status')).toBeNull()
+  pass()
+  await idle()
   expect(news).toContainEqual({ kind: 'changed' })
   expect(source!.facts()).not.toHaveProperty('doubt')
   const read = await source!.read()
@@ -369,11 +370,12 @@ it('several workspaces: a row each, the main one first and named so, a read-only
       place({
         instance: 'wsi_3',
         name: 'old',
-        standing: { kind: 'unusable', reason: '目录不在了' },
+        standing: { kind: 'unusable', reason: '目录不在了', path: '/srv/old' },
       }),
     ),
   )
   await idle()
+  expect(screen.getByText('目录不在了').title).toBe('目录不在了。/srv/old')
   expect(document.querySelector('.workspace-files-of')).toBeNull()
   expect(found()).toEqual(['shop主', 'a.md', 'api只读', 'a.md', 'old目录不在了'])
   expect(row('old').hasAttribute('aria-expanded')).toBe(false)
@@ -382,15 +384,15 @@ it('several workspaces: a row each, the main one first and named so, a read-only
   expect(shown.map(source => source.facts().origin)).toEqual(['api · a.md'])
 })
 
-it('nothing attached: it says so and opens the choice; where the choice cannot be opened it says where to go', async () => {
+it('nothing attached: it says so and opens the choice; where the choice cannot be opened it says why', async () => {
   const { choose, become } = setup({ 'a.md': 'x' }, { kind: 'none' })
   expect(screen.getByText('这个会话没有挂工作区。')).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: '选工作区' }))
   expect(choose).toHaveBeenCalledWith(TENANT, 'ses_a')
-  expect(screen.queryByText(/打不开选择/)).toBeNull()
-  choose.mockReturnValue(false)
+  expect(screen.queryByText(/现在选不了/)).toBeNull()
+  choose.mockReturnValue('会话已归档')
   fireEvent.click(screen.getByRole('button', { name: '选工作区' }))
-  expect(screen.getByText('从这里打不开选择，用会话上的「工作区」选。')).toBeTruthy()
+  expect(screen.getByText('现在选不了：会话已归档。')).toBeTruthy()
   become(attachedTo(place()))
   await idle()
   expect(rows()).toEqual(['a.md'])
@@ -405,6 +407,11 @@ it('what is not known yet, cannot be read, or cannot be used is not drawn as an 
   expect(screen.getByRole('alert').textContent).toContain('现在读不到这个会话挂着哪个工作区。')
   become(attachedTo(place({ standing: { kind: 'unusable', reason: '目录不在了' } })))
   expect(screen.getByRole('alert').textContent).toBe('现在看不了它的文件：目录不在了。')
+  const standing = { kind: 'unusable', reason: '目录不在了', path: '/srv/shop' } as const
+  become(attachedTo(place({ standing })))
+  expect(screen.getByRole('alert').textContent).toBe(
+    '现在看不了它的文件：目录不在了。它在 /srv/shop。',
+  )
   expect(document.querySelector('.workspace-files-of')?.textContent).toBe('shop工作区')
   expect(screen.queryByRole('tree')).toBeNull()
 })
@@ -424,4 +431,151 @@ it('a DRB: its workspaces, that it has none, and why it cannot be used', async (
   expect(screen.getByText('结算改版里没有工作区。')).toBeTruthy()
   become(drb([], '这份 DRB 不在用'))
   expect(screen.getByRole('alert').textContent).toBe('结算改版用不了：这份 DRB 不在用。')
+})
+
+describe('files with a draft', () => {
+  const identity = (path: string) => JSON.stringify(['workspace', 'wsp_1', 'wsi_1', path])
+  function marks(...paths: readonly string[]) {
+    const listeners = new Set<() => void>()
+    let now: ReadonlyMap<string, unknown> = new Map(paths.map(path => [identity(path), 'drafted']))
+    const relocate = vi.fn(async (from: string, to: string) => {
+      const next = new Map(now)
+      if (next.delete(from)) next.set(to, 'drafted')
+      now = next
+      for (const listener of listeners) listener()
+    })
+    const watch = (listener: () => void) => {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    }
+    return { read: () => now, watch, relocate }
+  }
+  const drafted = () =>
+    [...document.querySelectorAll('[role=treeitem]')]
+      .filter(each => within(each as HTMLElement).queryByRole('img', { name: '有没存的改动' }))
+      .map(each => each.querySelector('.workspace-file-name')?.textContent)
+
+  it('have a dot, and one that is gone keeps a row that says so and opens', async () => {
+    const drafts = marks('src/cart.ts', 'src/old.ts', 'lib/deep/gone.ts', 'elsewhere/../x')
+    const { shown } = setup({ 'src/cart.ts': 'a', 'src/tax.ts': 'b' }, undefined, undefined, drafts)
+    await idle()
+    fireEvent.click(row('src'))
+    await idle()
+    expect(drafted()).toEqual(['cart.ts', 'old.ts', 'lib/deep/gone.ts', 'elsewhere/../x'])
+    expect(row('old.ts').textContent).toContain('文件没了，草稿还在')
+    fireEvent.click(row('old.ts'))
+    await idle()
+    expect(shown[0]!.facts()).toMatchObject({ name: 'old.ts', origin: 'src/old.ts' })
+    expect(await shown[0]!.read()).toEqual({ kind: 'gone' })
+    expect(row('old.ts').getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('go on having it where they went, and the row chosen and the directory open go along', async () => {
+    const drafts = marks('src/cart.ts')
+    const { fake } = setup({ 'src/cart.ts': 'a' }, undefined, undefined, drafts)
+    await idle()
+    fireEvent.click(row('src'))
+    await idle()
+    fireEvent.click(row('cart.ts'))
+    await idle()
+    fake.remove('src/cart.ts')
+    fake.write('lib/cart.ts', 'a')
+    const moved = [{ from: 'src', to: 'lib' }]
+    act(() =>
+      fake.tell({
+        files: ['src', 'lib'],
+        moved,
+        by: { kind: 'named', name: 'agent', who: 'agent' },
+      }),
+    )
+    await idle()
+    expect(rows()).toEqual(['lib', 'cart.ts'])
+    expect(drafted()).toEqual(['cart.ts'])
+    expect(row('cart.ts').getAttribute('aria-selected')).toBe('true')
+    expect(drafts.relocate).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('files an agent changed', () => {
+  const fresh = () =>
+    [...document.querySelectorAll('[role=treeitem]')]
+      .filter(each => each.querySelector('.workspace-file-fresh')?.textContent === '刚改')
+      .map(each => each.querySelector('.workspace-file-name')?.textContent)
+  /** Its mark comes with a little motion, once: folding and scrolling do not bring that again. */
+  const isNew = (name: string) =>
+    row(name).querySelector('.workspace-file-fresh')?.getAttribute('data-new') === 'true'
+
+  it('say so in the tree, on the directory while it is shut, until the person comes to see the file', async () => {
+    const { fake, onShow } = setup({ 'src/cart.ts': 'a', 'src/tax.ts': 'b', 'a.md': '' })
+    fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
+    fake.record('person', { kind: 'written', path: 'a.md' })
+    await idle()
+    expect(fresh()).toEqual(['src'])
+    expect(isNew('src')).toBe(true)
+    expect(row('src').title).toBe('src：里面有刚改过的')
+    fireEvent.click(row('src'))
+    await idle()
+    expect(fresh()).toEqual(['cart.ts'])
+    expect(isNew('cart.ts')).toBe(false)
+    expect(row('cart.ts').title).toBe('src/cart.ts：刚改过')
+    fireEvent.click(row('cart.ts'))
+    await idle()
+    expect(fresh()).toEqual(['cart.ts'])
+    act(() => onShow[0]!())
+    expect(fresh()).toEqual([])
+    await idle()
+    act(() => fake.record('agent', { kind: 'written', path: 'src/cart.ts' }))
+    await idle()
+    expect(fresh()).toEqual(['cart.ts'])
+    expect(isNew('cart.ts')).toBe(true)
+    act(() => onShow[0]!())
+    await idle()
+    expect(fresh()).toEqual([])
+  })
+
+  const GAP = '有一段改动没有记录，可能还有别的文件变过'
+  const gaps = () =>
+    [...document.querySelectorAll('[data-inline-notice]')].filter(each =>
+      each.textContent?.includes(GAP),
+    )
+
+  it('of which one has no record: that is said above the tree until the person puts it away', async () => {
+    const { fake } = setup({ 'src/cart.ts': 'a', 'a.md': '' })
+    fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
+    await idle()
+    expect(gaps()).toEqual([])
+    act(() => fake.miss())
+    await idle()
+    expect([gaps().length, fresh()]).toEqual([1, ['src']])
+    expect(gaps()[0]!.getAttribute('role')).toBe('status')
+    fireEvent.click(within(gaps()[0] as HTMLElement).getByRole('button', { name: '收掉' }))
+    expect(gaps()).toEqual([])
+    act(() => fake.record('agent', { kind: 'written', path: 'a.md' }))
+    await idle()
+    expect([gaps(), fresh()]).toEqual([[], ['src', 'a.md']])
+    act(() => fake.miss())
+    await idle()
+    expect(gaps()).toHaveLength(1)
+  })
+
+  it('in one of several workspaces: that is said once for all, and put away for all', async () => {
+    const both = attachedTo(place(), { ...place(), instance: 'wsi_2', name: 'docs' })
+    const { fake } = setup({ 'a.md': '' }, both)
+    fake.miss()
+    await idle()
+    expect(gaps()).toHaveLength(1)
+    fireEvent.click(within(gaps()[0] as HTMLElement).getByRole('button', { name: '收掉' }))
+    expect(gaps()).toEqual([])
+  })
+
+  it('while the connection was lost say so once it is back, without the person doing anything', async () => {
+    const { fake } = setup({ 'src/cart.ts': 'a', 'b.md': '' })
+    await idle()
+    act(() => fake.offline(true))
+    fake.record('agent', { kind: 'written', path: 'src/cart.ts' })
+    await idle()
+    expect(fresh()).toEqual([])
+    fake.offline(false)
+    await vi.waitFor(() => expect(fresh()).toEqual(['src']), 5_000)
+  })
 })

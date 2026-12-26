@@ -223,7 +223,7 @@ describe('the lab assembly under the daemon profile', () => {
       const credential = `pw-${randomBytes(8).toString('hex')}`
       for (const step of ['register', 'login'])
         expect((await omne([step, '--login-identifier', 'lab'], credential)).status).toBe(0)
-      const created = await omne(['create-session', '--definition', 'coding'])
+      const created = await omne(['create-session', '--definition', 'general-purpose'])
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
       expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
@@ -337,7 +337,7 @@ describe('the lab assembly under the daemon profile', () => {
         expect((await omne([step, '--login-identifier', 'two-workers'])).status).toBe(0)
       const sessions: string[] = []
       for (let index = 0; index < 4; index += 1) {
-        const created = await omne(['create-session', '--definition', 'coding'])
+        const created = await omne(['create-session', '--definition', 'general-purpose'])
         const session =
           (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
         expect(session, created.stdout + created.stderr).not.toBe('')
@@ -475,7 +475,7 @@ describe('the lab assembly under the daemon profile', () => {
         runOmne({ args, home: join(root, 'omne-unread'), server, cwd: root, credential })
       for (const step of ['register', 'login'])
         expect((await omne([step, '--login-identifier', 'unread'])).status).toBe(0)
-      const created = await omne(['create-session', '--definition', 'coding'])
+      const created = await omne(['create-session', '--definition', 'general-purpose'])
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
       expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
@@ -558,7 +558,7 @@ describe('the lab assembly under the daemon profile', () => {
         runOmne({ args, home: join(root, 'omne-jobs'), server, cwd: root, credential })
       for (const step of ['register', 'login'])
         expect((await omne([step, '--login-identifier', 'jobs'])).status).toBe(0)
-      const created = await omne(['create-session', '--definition', 'coding'])
+      const created = await omne(['create-session', '--definition', 'general-purpose'])
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
 
@@ -713,7 +713,7 @@ describe('the lab assembly under the daemon profile', () => {
         runOmne({ args, home: cli, server, cwd: root, credential })
       for (const step of ['register', 'login'])
         expect((await omne([step, '--login-identifier', 'paused'])).status).toBe(0)
-      const created = await omne(['create-session', '--definition', 'coding'])
+      const created = await omne(['create-session', '--definition', 'general-purpose'])
       const session = (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
       expect(session, created.stdout + created.stderr).not.toBe('')
       expect((await omne(['send-input', '--session', session, '--text', WORDS])).status).toBe(0)
@@ -906,7 +906,7 @@ describe('the lab assembly under the daemon profile', () => {
       }
       const most = elsewhere === 0 ? 3 : 6
       for (let tries = 0; tries < most && (await handed()).one.elsewhere === 0; tries += 1) {
-        const made = await omne(['create-session', '--definition', 'coding'])
+        const made = await omne(['create-session', '--definition', 'general-purpose'])
         const session = (made.result?.['body'] as { session?: string } | undefined)?.session ?? ''
         expect(session, made.stdout + made.stderr).not.toBe('')
         const sent = await omne(['send-input', '--session', session, '--text', '列一下目录'])
@@ -1026,7 +1026,10 @@ describe('the lab assembly under the daemon profile', () => {
         }, 'a worker to hold the tenant')
         const other = holder === 'worker-1' ? 2 : 1
         const door = await doorTo(socketOf(stateRoot, { role: 'worker', slot: other }))
-        const created = await omne(['create-session', '--definition', 'coding'], door.origin)
+        const created = await omne(
+          ['create-session', '--definition', 'general-purpose'],
+          door.origin,
+        )
         door.close()
         const session =
           (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
@@ -1117,7 +1120,7 @@ describe('one tenant on two workers, with every session started at once', () => 
         expect((await omne([step, '--login-identifier', 'burst'])).status).toBe(0)
       const sessions: string[] = []
       for (let made = 0; made < 16; made += 1) {
-        const created = await omne(['create-session', '--definition', 'coding'])
+        const created = await omne(['create-session', '--definition', 'general-purpose'])
         const session =
           (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
         expect(session, created.stdout + created.stderr).not.toBe('')
@@ -1268,7 +1271,7 @@ describe('the Worker slots of the machine, under the daemon profile', () => {
         omne(['read-history', '--session', session], at)
       const sessions: string[] = []
       for (let made = 0; made < 24; made += 1) {
-        const created = await omne(['create-session', '--definition', 'coding'])
+        const created = await omne(['create-session', '--definition', 'general-purpose'])
         const session =
           (created.result?.['body'] as { session?: string } | undefined)?.session ?? ''
         expect(session, created.stdout + created.stderr).not.toBe('')

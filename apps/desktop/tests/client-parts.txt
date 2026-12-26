@@ -100,6 +100,7 @@ mcp.endpoint.connect | 连接 | OAuth 接入点在浏览器里连上、等你同
 mcp.endpoint.permission | 调用权限 | 这个接入点的动作要不要先问你 | mcp.endpoint | tokens style | 这个接入点有权限的设置时 | mcp-ui
 mcp.endpoint.status | 状态 | 这个接入点连上没有，不能用时为什么 | mcp.endpoint | tokens style | 有接入点时 | mcp-ui
 mcp.page | MCP 页 | 资产页里 MCP 这一类的页面 | assets.panel | tokens style | 选中 MCP 页签且读到时 | mcp-ui
+media.converters | 每种媒体用哪一份转换件 | 设置里按媒体种类点转换件的名字 | assets.setting.control | tokens style | 一直在 | media-ui
 media.file | 消息里的文件 | 消息里的语音、PDF 等的一行 | session.transcript | tokens style | 消息里有图以外的附件时 | media-ui
 media.intake | 拖到纸上的文件 | 拖到纸上的文件各传到了哪一步 | canvas.view | tokens style | 有文件拖到纸上时 | media-ui
 media.object | 纸上的媒体 | 纸上的一张图、一个文件或一段语音 | canvas.view | tokens style | 纸上摆着媒体时 | media-ui
@@ -171,12 +172,12 @@ session.companion.figure | 随身入口的形象 | 随身入口长什么样，�
 session.composer | 输入区 | 底部写消息的地方 | – | tokens style render | 打开一段会话时 | session-ui
 session.composer.input | 输入框 | 写消息的框 | session.composer | tokens style | 打开一段会话时 | session-ui
 session.composer.send | 发送按钮 | 发出这条消息；一轮在跑时是停止 | session.composer | tokens style | 打开一段会话时 | session-ui
+session.composer.workspace | 挂着的工作区 | 这段会话在哪个工作区里做，在这里换 | session.composer | tokens style | 打开一段会话时 | session-ui
 session.header | 对话头 | 对话页顶上的一栏 | – | tokens style render | 打开一段会话时 | session-ui
 session.header.model | 模型选择 | 选择会话的模型与推理强度 | session.header | tokens style | 对话头够宽且有模型可选时 | session-ui
 session.header.more | 更多 | 对话头上的「⋯」菜单 | session.header | tokens style | 打开一段会话时 | session-ui
 session.header.permission | 权限处理 | 选动作要不要先问你 | session.header | tokens style | 对话头够宽时 | session-ui
 session.header.title | 会话标题 | 这段会话的名字 | session.header | tokens style | 打开一段会话时 | session-ui
-session.header.workspace | 工作区选择 | 换这段会话的工作区 | session.header | tokens style | 对话头够宽且有工作区可选时 | session-ui
 session.list | 会话列表 | 侧栏里的会话 | shell.sidebar | tokens style | 一直在 | session-ui
 session.list.item | 会话的一行 | 列表里的一段会话 | session.list | tokens style render | 有会话时 | session-ui
 session.list.new | 新建会话 | 开一段新的会话 | session.list | tokens style | 一直在 | session-ui
@@ -195,6 +196,7 @@ session.transcript.failure | 失败的通知 | 一轮失败了，可以重试 | 
 session.transcript.reasoning | 推理行 | Agent 想的过程 | session.transcript | tokens style | 有推理内容时 | session-ui
 session.transcript.tool-call | 工具调用行 | 一次工具调用的过程行 | session.transcript | tokens style | 有工具调用时 | session-ui
 session.transcript.user-message | 你的消息 | 你说的一条话 | session.transcript | tokens style render | 有消息时 | session-ui
+session.workspace-picker | 工作区选择器 | 找一个工作区，让这段会话换过去，或让新会话从它开始 | – | tokens style | 换工作区，或选新会话的工作区时 | session-ui
 shell.app | 整个应用 | 窗口里的一切。换主题、换品牌色，就是给它放令牌。 | – | tokens style (others closed: locked) | 一直在 | DesktopShell
 shell.back | 反面 | 应用翻过来的一面的外框，里面是放在反面的那一样 | shell.app | tokens style (others closed: locked) | 有反面时 | DesktopShell
 shell.figure | 形 | Agent 的形：在窗口里，也在拿出窗口之后的桌面上 | shell.app | tokens style (others closed: speaks-as-system) | 一直在 | DesktopShell
@@ -219,6 +221,7 @@ shell.workspace.page | 一页 | 主区里一个页面的容器 | shell.workspace
 tool.call-children | 子调用 | 一次调用之下每个子调用的一行 | session.side.background-call | tokens style | 调用发起过子调用时 | tool-ui
 tool.call-output | 调用的输出 | 一项后台调用写出的文字 | session.side.background-call | tokens style | 调用有文字输出时 | tool-ui
 tool.code-card | Code 的调用 | 对话里一次 Code 调用：过程行、程序与子调用 | session.transcript | tokens style | 对话里有 Code 的调用时 | tool-ui
+tool.files-call | Files 的调用 | 对话里一次 Files 调用：过程行，与它动的是哪个工作区的哪个文件 | session.transcript | tokens style | 对话里有 Files 的调用时 | tool-ui
 tool.shell-call | Shell 的调用 | 对话里一次跑完的 Shell 调用：过程行、命令、怎样结束与输出 | session.transcript | tokens style | 对话里有跑完的 Shell 调用时 | tool-ui
 usage.card | 用量的卡 | 面板里的一张图或一组数 | usage.panel | tokens style | 面板里有卡时 | usage-ui
 usage.occupancy | 上下文占用 | 这段会话的上下文用了百分之几 | – | tokens style | 读到占用时 | usage-ui
@@ -227,6 +230,7 @@ usage.panel | 用量面板 | 一块用量，页里与会话旁是同一种 | –
 usage.panel.bar | 面板的顶栏 | 时间段与更多 | usage.panel | tokens style | 面板不在对话头上时 | usage-ui
 usage.panel.menu | 面板的更多 | 编辑面板、刷新 | usage.panel.bar | tokens style | 面板不在对话头上时 | usage-ui
 workspace.detail | 工作区的详情 | 一个工作区的实例与授权 | workspace.page | tokens style | 点开一个工作区之后 | workspace-ui
+workspace.elsewhere | 另存到 | 选一个工作区与路径，把没处存的改动放进去 | session.side | tokens style | 打开的文件不在了或存不回去，按「另存到…」之后 | workspace-ui
 workspace.file | 树上的一行 | 一个工作区、一个目录或一个文件 | workspace.files | tokens style | 会话挂着工作区时 | workspace-ui
 workspace.files | 文件 | 这段会话挂着的工作区里的文件：树与搜索 | session.side | tokens style | 打开一段会话时 | workspace-ui
 workspace.instance | 一个实例 | 工作区的一个实例与它能不能用 | workspace.detail | tokens style | 点开一个工作区之后 | workspace-ui

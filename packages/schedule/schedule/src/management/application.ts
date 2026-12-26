@@ -9,11 +9,11 @@ import {
   type ScheduleCallContext,
   type ScheduleCommands,
   type ScheduleDomainError,
+  type ScheduleExecutorAcceptance,
   type ScheduleManagementResult,
   type ScheduleOperationLocator,
   type ScheduleOperationResult,
   type ScheduleOperationView,
-  type ScheduleOwner,
 } from '@omne-harness/schedule-contract'
 import type {
   ManagementDecisionInput,
@@ -38,7 +38,9 @@ import {
 import { createScheduleManagementOperationRef, managementValueEqual } from './references.ts'
 import { managementError } from './errors.ts'
 import { decideScheduleManagement } from './decision.ts'
-import { requestedDefinition, requestedWork } from './definition.ts'
+import { requestCarrying } from './carried.ts'
+import { requestedDefinition, requestedWork, workLetRun } from './definition.ts'
+import { withinReach } from './reach.ts'
 import { workAcceptance } from '../dispatch/carriers.ts'
 
 function unknown(operationRef: OperationIdentity['operationRef']): ScheduleManagementResult {
@@ -154,43 +156,63 @@ async function recover(
   return result === null ? { kind: 'continue', operation } : { kind: 'return', result }
 }
 
-/** Why the work a request would leave cannot be saved: the executor of its path refuses it, or cannot say now. Null when it stands or the request leaves no work. */
-async function workRefusal(
-  dependencies: ScheduleManagementDependencies,
+function refusalOf(
   requestId: string,
-  request: ManagementRequest,
-  current: ScheduleRecord | null,
-  owner: ScheduleOwner,
-): Promise<ScheduleDomainError | null> {
-  const work = requestedWork(request, current)
-  if (work === null) return null
-  const taken = await workAcceptance(dependencies.executor?.(work), work, owner)
+  taken: ScheduleExecutorAcceptance,
+): ScheduleDomainError | null {
   if (taken.kind === 'refused') return managementError(requestId, 'invalid_input', taken.reason)
   return taken.kind === 'unknown'
     ? managementError(requestId, 'dependency_blocked', taken.reason, true)
     : null
 }
 
-async function prepare(
+/** Why the work a request would leave cannot stand: it reaches more than the agent that asks, or the executor of its path refuses it, or one of the two cannot be told now. Null when it stands or the request leaves no work. */
+async function workRefusal(
   dependencies: ScheduleManagementDependencies,
   context: ScheduleCallContext,
   request: ManagementRequest,
+  current: ScheduleRecord | null,
+): Promise<ScheduleDomainError | null> {
+  const { requestId, owner } = context
+  const run = workLetRun(request, current)
+  const wider =
+    run === null ? null : refusalOf(requestId, await withinReach(dependencies.reach, context, run))
+  if (wider !== null) return wider
+  const work = requestedWork(request, current)
+  return work === null
+    ? null
+    : refusalOf(requestId, await workAcceptance(dependencies.executor?.(work), work, owner))
+}
+
+async function prepare(
+  dependencies: ScheduleManagementDependencies,
+  context: ScheduleCallContext,
+  asked: ManagementRequest,
   operation: OperationIdentity,
 ): Promise<ManagementDecisionInput | ScheduleDomainError> {
   let current: ScheduleRecord | null = null
-  if (request.kind === 'execute') {
+  if (asked.kind === 'execute') {
     const read = await dependencies.store.readSchedule({
       owner: context.owner,
-      scheduleId: request.input.scheduleId,
+      scheduleId: asked.input.scheduleId,
     })
     if (read.kind !== 'ok') return readError(read, context.requestId, 'not_found')
     current = read.value.value
     if (
       !managementValueEqual(current.view.owner, context.owner) ||
-      current.view.scheduleId !== request.input.scheduleId
+      current.view.scheduleId !== asked.input.scheduleId
     )
       return managementError(context.requestId, 'not_found', 'Schedule was not found in this scope')
   }
+  const before = current?.view.definition ?? null
+  const request = await requestCarrying(dependencies.marks, context, asked, before)
+  if (request === 'unknown')
+    return managementError(
+      context.requestId,
+      'dependency_blocked',
+      'What the session of the caller keeps for reading only cannot be read now',
+      true,
+    )
   const authorized = await dependencies.authorizer.authorize({
     context,
     request,
@@ -218,7 +240,7 @@ async function prepare(
   const preliminary = decideScheduleManagement(input)
   if (preliminary.kind === 'rejected' && preliminary.error.code !== 'dependency_blocked')
     return preliminary.error
-  const unfit = await workRefusal(dependencies, context.requestId, request, current, context.owner)
+  const unfit = await workRefusal(dependencies, context, request, current)
   if (unfit !== null) return unfit
   const definition = requestedDefinition(request, current)
   let resolved = input.definition

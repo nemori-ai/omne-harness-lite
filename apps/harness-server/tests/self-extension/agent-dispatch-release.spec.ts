@@ -2,11 +2,12 @@
 // Starts the release tree: an agent publishes an Agent definition and hands work to it.
 import { describe, expect, it } from 'vitest'
 import { agents, cliOk, extensions, files, planner, plan } from '../support/planned-model.ts'
-import { history, pollUntil, toolResults } from '../support/release-tree.ts'
+import { EVERY_TOOL, history, pollUntil, toolResults } from '../support/release-tree.ts'
 import { inWorkspace, otherTenant, recordingModel, write } from './support.ts'
 
 const AGENT_MD = `---
 name: reviewer
+type: non-master
 summary: Reviews one file and reports what it found. MARK-SUMMARY
 references:
   - { category: tool, name: Files, resident: true }
@@ -67,7 +68,7 @@ describe('work handed to a definition the tenant published, on the release tree'
 
           // Another tenant does not see the definition among its targets, and cannot hand work to it.
           const other = await otherTenant(tree)
-          const made = await cliOk(other, ['create-session', '--definition', 'coding'])
+          const made = await cliOk(other, ['create-session', ...EVERY_TOOL])
           const theirs = String(made.body['session'])
           const asked = await planner(other)(
             theirs,

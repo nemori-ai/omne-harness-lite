@@ -11,11 +11,20 @@ export const SESSION_DIRECTORY_MIGRATION = Object.freeze({
   owner: SESSION_DIRECTORY,
   id: '001-directory',
 })
-
 export const DIRECTORY_PINNED_MIGRATION = Object.freeze({
   owner: SESSION_DIRECTORY,
   id: '002-directory-pinned',
 })
+export const DIRECTORY_ATTACHED_MIGRATION = Object.freeze({
+  owner: SESSION_DIRECTORY,
+  id: '003-attached',
+})
+export const DIRECTORY_DRB_MIGRATION = Object.freeze({
+  owner: SESSION_DIRECTORY,
+  id: '004-selected-drb',
+})
+
+export const DRB_UNKNOWN = '?'
 
 const text = z.string()
 const nullableText = z.string().nullable()
@@ -36,6 +45,8 @@ const DirectoryRow = z.strictObject({
   depth: z.number().int(),
   attendance: text,
   definition: text,
+  attached: nullableText.default(null),
+  selected_drb: text.default(DRB_UNKNOWN),
   pinned_at: nullableText.default(null),
   background_calls: z.number().int().default(0),
 })

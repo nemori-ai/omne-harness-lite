@@ -9,7 +9,7 @@ import {
   scopeMembers,
   unifiedCgroupDirectory,
   unitPlacement,
-} from '../src/scope-cgroup.ts'
+} from '../src/linux-execution/scope-cgroup.ts'
 
 const unit = 'omne-host-0b9c3a2e-5f0d-4d7e-9c51-2a0e6c1d4b7f.scope'
 const scopePath = `/user.slice/user-1001.slice/user@1001.service/${unit}`
@@ -142,7 +142,9 @@ it(
   'fails when the probe program does not run in the unit it is named for',
   { tags: ['slow'], skip: process.platform !== 'linux' },
   async () => {
-    const program = fileURLToPath(new URL('../dist/scope-probe.js', import.meta.url))
+    const program = fileURLToPath(
+      new URL('../dist/linux-execution/scope-probe.js', import.meta.url),
+    )
     const child = spawn(process.execPath, [program, unit], { stdio: 'ignore' })
     const [code] = await once(child, 'exit')
     const visible = ownUnitPlacement(unit).kind !== 'noUnifiedHierarchy'

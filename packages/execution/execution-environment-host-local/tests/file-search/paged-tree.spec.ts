@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import type { NativeTree } from '../../src/file-search/paged-tree.ts'
 import { directory, done, pagedTree, put, request, searched, standIn } from './trees.ts'
 
-beforeEach(context => context.skip(process.platform !== 'linux'))
+beforeEach(context => context.skip(process.platform === 'win32'))
 
 const entry = { token: '1:1', version: '', size: 0, modified: 0, type: 'file' } as const
 const numbered = (count: number) =>

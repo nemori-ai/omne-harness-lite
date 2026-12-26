@@ -44,12 +44,7 @@ export const initializationKey = (item: Readonly<{ owner: string; item: string }
 export function planItem(value: unknown): InitializationPlanItem {
   const fields = object(value, ['kind', 'owner', 'item', 'protocol', 'originalInput'])
   const kind = fields['kind']
-  if (
-    kind !== 'identity' &&
-    kind !== 'context-registration' &&
-    kind !== 'workspace-load' &&
-    kind !== 'execution-adoption'
-  )
+  if (kind !== 'context-registration' && kind !== 'workspace-load' && kind !== 'execution-adoption')
     throw new InitializationInvalid('unknown initialization plan kind')
   return {
     kind,
@@ -66,11 +61,22 @@ export function tenantText(tenant: TenantId): string {
   return encoded.value
 }
 
-export function creationInput(creation: Pick<SessionCreation, 'workspace'>): JsonValue {
+/** A place as it was asked for: which workspaces it has attached, and by what names, is read while it is verified. */
+export function withoutRead<P extends Pick<SessionCreation, 'attached'>>(place: P) {
+  const { attached: _read, ...asked } = place
+  return asked
+}
+
+export function creationInput(
+  creation: Pick<SessionCreation, 'workspace' | 'attached'>,
+): JsonValue {
   const encoded = creation.workspace === null ? null : workspaceCodec.encode(creation.workspace)
   if (encoded !== null && !encoded.ok)
     throw new InitializationInvalid('workspace is not minted by its codec')
-  return toJsonValue({ ...creation, workspace: encoded === null ? null : encoded.value })
+  return toJsonValue({
+    ...withoutRead(creation),
+    workspace: encoded === null ? null : encoded.value,
+  })
 }
 
 export function initializationRegistrationCommit(
@@ -143,7 +149,6 @@ function sourcePlan(
           execution: creation.execution,
           definition: creation.definition,
           entryContract: creation.entryContract,
-          requiredIdentities: creation.requiredIdentities,
         }),
       }
     default:
@@ -152,23 +157,11 @@ function sourcePlan(
 }
 
 export function initializationPlan(creation: SessionCreation): readonly InitializationPlanItem[] {
-  const identities = list(creation.requiredIdentities, value => {
-    const fields = object(value, ['capability', 'name'])
-    const capability = text(fields['capability'])
-    const name = text(fields['name'])
-    return {
-      kind: 'identity' as const,
-      owner: capability,
-      item: name,
-      protocol: adoption(creation.entryContract),
-      originalInput: toJsonValue({ capability, name }),
-    }
-  })
   const initialization = creation.initialization
   if (initialization !== undefined) object(initialization, ['sources', 'results'])
   const sources = initialization?.sources ?? []
   if (!Array.isArray(sources)) throw new InitializationInvalid('sources must be an array')
-  const plan = [...identities, ...Array.from(sources, source => sourcePlan(source, creation))]
+  const plan = Array.from(sources, source => sourcePlan(source, creation))
   if (new Set(plan.map(initializationKey)).size !== plan.length)
     throw new InitializationInvalid('duplicate initialization owner/item')
   for (const kind of ['workspace-load', 'execution-adoption'])

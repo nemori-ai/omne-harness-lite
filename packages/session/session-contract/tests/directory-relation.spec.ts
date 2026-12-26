@@ -113,3 +113,26 @@ describe('what a session of the directory is to a reference (SW-I23)', () => {
     expect(relationToReference(handedInTree, A1)).toBe('upper')
   })
 })
+
+// `s1` handed its work to `s2`, which handed it to `s3`; both dispatched a child, `s1` a grandchild too, and `s2` handed work to another agent.
+const S1 = row('s1', null, 's1', 0)
+const S2 = row('s2', null, 's2', 0, 's1')
+const S3 = row('s3', null, 's3', 0, 's2')
+const FAMILY: readonly (readonly [DirectoryStanding, RelationToReference])[] = [
+  [S3, 'self'],
+  [S1, 'handed-from'],
+  [S2, 'handed-from'],
+  [row('c1', 's1', 's1', 1), 'child'],
+  [row('c2', 's2', 's2', 1), 'child'],
+  [row('g1', 'c1', 's1', 2), 'lower'],
+  [row('o', null, 'o', 0, 's2'), 'handed-off'],
+  [OTHER, 'unrelated'],
+  [OTHER_CHILD, 'unrelated'],
+]
+
+describe('a reference that goes on with the work of earlier sessions', () => {
+  it.each(FAMILY)('has what was theirs as its own: %j is %s', (member, relation) => {
+    const reference = { ...S3, earlier: [S1.session, S2.session] }
+    expect(relationToReference(member, reference)).toBe(relation)
+  })
+})

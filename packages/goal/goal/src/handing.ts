@@ -3,7 +3,7 @@ import {
   briefFor,
   delivered,
   evidence,
-  sessionOfKey,
+  lineOfKey,
   settleArrived,
   takenBack,
   type Batch,
@@ -12,10 +12,19 @@ import {
 } from '@omne-harness/goal-contract'
 import type { GoalsDependencies } from './goals.ts'
 import { lastWrite } from './judging.ts'
+import { headOf, type WorkLine, type WorkSession } from './lines-port.ts'
 import type { BatchOut, BatchToHand, HandAnswer, PortRead } from './ports.ts'
 
-type Seen = Readonly<{ where: string | null; calls: readonly ObservedCall[] }>
-type Commit = (tenant: string, before: GoalRecord | null, next: GoalRecord) => Promise<unknown>
+type Seen = Readonly<{
+  where: string | null
+  calls: readonly ObservedCall[]
+  beside: WorkSession
+}>
+type Registry = Readonly<{
+  commit(tenant: string, before: GoalRecord | null, next: GoalRecord): Promise<unknown>
+  /** The line of work of a record as it stands now; null while it cannot be told. */
+  workOf(tenant: string, record: GoalRecord): Promise<WorkLine | null>
+}>
 const UNREAD = { kind: 'unavailable' } as const
 const unread = () => UNREAD
 const reading = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
@@ -24,7 +33,7 @@ const reading = <T>(read: () => Promise<PortRead<T>>): Promise<PortRead<T>> =>
 function outOf(record: GoalRecord, batch: Batch): BatchOut {
   const request = batchRequest(record.state.generation, batch.key)
   const { examiner } = record.examination
-  return { session: sessionOfKey(record.session), examiner, request }
+  return { line: lineOfKey(record.session), examiner, request }
 }
 
 function toHand(record: GoalRecord, batch: Batch, seen: Seen): BatchToHand {
@@ -32,30 +41,33 @@ function toHand(record: GoalRecord, batch: Batch, seen: Seen): BatchToHand {
     .filter(entry => batch.criteria.includes(entry.id) && batch.ran[entry.id] === undefined)
     .map(({ id, evidence: by }) => ({ id, evidence: by }))
   const brief = briefFor(record, batch, seen)
-  return { ...outOf(record, batch), where: seen.where, brief, criteria }
+  const { where, beside } = seen
+  return { ...outOf(record, batch), beside, where, brief, criteria }
 }
 
 /** What a goal does with the side that examines for it: hands a batch over, asks whether its round is over, and tells it what a write took from it. */
-export function createHanding(deps: GoalsDependencies, commit: Commit) {
+export function createHanding(deps: GoalsDependencies, { commit, workOf }: Registry) {
   const { store, sessions, examining } = deps
   const quiet = () => undefined
 
   async function seenOf(tenant: string, record: GoalRecord): Promise<Seen | null> {
-    const session = sessionOfKey(record.session)
+    const work = await workOf(tenant, record)
+    if (work === null) return null
     const [facts, made] = await Promise.all([
-      reading(() => sessions.facts(tenant, session)),
-      reading(() => deps.history.calls(tenant, session, record.since)),
+      reading(() => sessions.facts(tenant, work)),
+      reading(() => deps.history.calls(tenant, work, record.since)),
     ])
     if (facts.kind !== 'read' || made.kind !== 'read') return null
-    return { where: facts.value?.where ?? null, calls: made.value }
+    return { where: facts.value?.where ?? null, calls: made.value, beside: headOf(work) }
   }
 
-  /** Where the last write stands and whether a round is going in the session of a goal. Null: not readable now. */
+  /** Where the last write stands and whether a round is going in the session the work is in now. Null: not readable now. */
   async function standingOf(tenant: string, record: GoalRecord) {
-    const session = sessionOfKey(record.session)
+    const work = await workOf(tenant, record)
+    if (work === null) return null
     const [made, running] = await Promise.all([
-      reading(() => deps.history.calls(tenant, session, record.since)),
-      reading(() => sessions.running(tenant, session)),
+      reading(() => deps.history.calls(tenant, work, record.since)),
+      reading(() => sessions.running(tenant, work)),
     ])
     if (made.kind !== 'read' || running.kind !== 'read') return null
     return { written: lastWrite(made.value), running: running.value }
@@ -66,16 +78,22 @@ export function createHanding(deps: GoalsDependencies, commit: Commit) {
     return seen === null ? null : briefFor(record, batch, seen)
   }
 
-  async function untaken(tenant: string, record: GoalRecord, { key }: Batch): Promise<void> {
+  async function untaken(
+    tenant: string,
+    record: GoalRecord,
+    { key }: Batch,
+    untold?: string,
+  ): Promise<void> {
     const standing = await standingOf(tenant, record)
     if (standing === null) return deps.hints.wake(tenant)
-    const step = evidence(record, { key, ...standing, answers: null })
+    const why = untold === undefined ? {} : { untold }
+    const step = evidence(record, { key, ...standing, answers: null, ...why })
     if (step.kind === 'next') await commit(tenant, record, step.record)
   }
 
-  const letGo = (tenant: string, record: GoalRecord, examiner: string) =>
+  const letGo = (tenant: string, examiner: string) =>
     Promise.resolve()
-      .then(() => examining.close(tenant, { session: sessionOfKey(record.session), examiner }))
+      .then(() => examining.close(tenant, examiner))
       .catch(quiet)
 
   /** Writes down what became of handing a batch over: taken by a session, or not known. The session of the examiner before is let go of once the write that names the new one stood. */
@@ -93,7 +111,7 @@ export function createHanding(deps: GoalsDependencies, commit: Commit) {
     const written = await store.commit(tenant, { session, expected, next })
     const stood = written.kind === 'committed' && written.value.kind !== 'stale'
     if (stood) {
-      if (examiner !== null && to !== examiner) await letGo(tenant, record, examiner)
+      if (examiner !== null && to !== examiner) await letGo(tenant, examiner)
       return written.value.record
     }
     return record
@@ -112,7 +130,7 @@ export function createHanding(deps: GoalsDependencies, commit: Commit) {
       .then(() => examining.hand(tenant, toHand(record, batch, seen)))
       .catch(unknown)
     if (answer.kind === 'refused') {
-      await untaken(tenant, record, batch)
+      await untaken(tenant, record, batch, answer.detail)
       return record
     }
     if (answer.kind === 'taking') return record
@@ -140,7 +158,7 @@ export function createHanding(deps: GoalsDependencies, commit: Commit) {
         .then(() => examining.cancel(tenant, outOf(before, back)))
         .catch(quiet)
     const { examiner } = now.examination
-    if (now.state.status === 'settled' && examiner !== null) await letGo(tenant, now, examiner)
+    if (now.state.status === 'settled' && examiner !== null) await letGo(tenant, examiner)
   }
 
   async function settleOwed(tenant: string, record: GoalRecord): Promise<void> {

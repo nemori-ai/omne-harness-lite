@@ -32,6 +32,8 @@ system
           served:connection.server-points#1  [effective]
         desktop.session-titles
           desktop-session-titles#1  [effective]
+        drb.attached
+          drb-ui#1  [effective]
         drb.choices
           drb-ui#1  [effective]
         file-view.viewer
@@ -156,6 +158,8 @@ system
       assets.control  [keyed-one]
         array
           computer-ui#1  [effective]
+        media.converter-choices
+          media-ui#1  [effective]
         object
           web-settings-ui#1  [effective]
       assets.create-form  [keyed-list, v1.2]
@@ -241,6 +245,8 @@ system
       desktop.session-titles  [one, closed: grants-itself]
         desktop-session-titles#1  [effective]
     drb
+      drb.attached  [one, closed: grants-itself]
+        drb-ui#1  [effective]
       drb.choices  [one, closed: grants-itself]
         drb-ui#1  [effective]
     file-view
@@ -361,12 +367,15 @@ system
           tool-ui#1  [effective]
         Code
           tool-ui#1  [effective]
+        Files
+          tool-ui#1  [effective]
         Shell
           tool-ui#1  [effective]
     shell
       shell.actions  [list, v1.2]
         assets.settings  [effective, assets-ui#1]
         session.stop  [effective, session-ui#1]
+        file-view.save  [effective, file-view-ui#1]
         human-intervention.waiting  [effective, human-intervention-ui#1]
         session.force-stop  [effective, session-ui#1]
         session.background  [effective, session-ui#1]
@@ -385,6 +394,7 @@ system
         session.previous  [effective, session-ui#1]
         shell.reset-size  [effective, DesktopShell#1]
         session.search  [effective, session-ui#1]
+        session.workspaces  [effective, session-ui#1]
         session.focus-composer  [effective, session-ui#1]
         shell.sidebar  [effective, DesktopShell#1]
         session.start-command  [effective, session-ui#1]
@@ -624,6 +634,8 @@ system
           mcp-ui#1  [effective]
         mcp.page
           mcp-ui#1  [effective]
+        media.converters
+          media-ui#1  [effective]
         media.file
           media-ui#1  [effective]
         media.intake
@@ -766,6 +778,8 @@ system
           session-ui#1  [effective]
         session.composer.send
           session-ui#1  [effective]
+        session.composer.workspace
+          session-ui#1  [effective]
         session.header
           session-ui#1  [effective]
         session.header.model
@@ -775,8 +789,6 @@ system
         session.header.permission
           session-ui#1  [effective]
         session.header.title
-          session-ui#1  [effective]
-        session.header.workspace
           session-ui#1  [effective]
         session.list
           session-ui#1  [effective]
@@ -813,6 +825,8 @@ system
         session.transcript.tool-call
           session-ui#1  [effective]
         session.transcript.user-message
+          session-ui#1  [effective]
+        session.workspace-picker
           session-ui#1  [effective]
         shell.app
           DesktopShell#1  [effective]
@@ -864,6 +878,8 @@ system
           tool-ui#1  [effective]
         tool.code-card
           tool-ui#1  [effective]
+        tool.files-call
+          tool-ui#1  [effective]
         tool.shell-call
           tool-ui#1  [effective]
         usage.card
@@ -879,6 +895,8 @@ system
         usage.panel.menu
           usage-ui#1  [effective]
         workspace.detail
+          workspace-ui#1  [effective]
+        workspace.elsewhere
           workspace-ui#1  [effective]
         workspace.file
           workspace-ui#1  [effective]

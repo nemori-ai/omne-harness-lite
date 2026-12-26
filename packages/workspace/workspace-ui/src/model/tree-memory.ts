@@ -47,6 +47,7 @@ export function treeMemory(store?: () => TextStore): TreeMemory {
   const places = new Map(store === undefined ? [] : remembered(store))
   let timer: ReturnType<typeof setTimeout> | undefined
   const keep = (): void => {
+    clearTimeout(timer)
     timer = undefined
     try {
       store?.().setItem(KEY, JSON.stringify([...places].slice(-PLACES_KEPT)))
@@ -60,7 +61,9 @@ export function treeMemory(store?: () => TextStore): TreeMemory {
       const next = { ...(places.get(place) ?? NOWHERE), ...now }
       places.delete(place)
       places.set(place, next)
-      timer ??= setTimeout(keep, WRITE_AFTER_MS)
+      // The window may go right after a click; a scroll says too much to be written each time.
+      if (now.expanded !== undefined) keep()
+      else timer ??= setTimeout(keep, WRITE_AFTER_MS)
     },
   }
 }

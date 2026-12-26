@@ -134,8 +134,10 @@ describe('the materials', () => {
     const directory = materials.participants.find(item => item.participant === 'session.directory')
     expect(directory?.ownedTables).toContain('sl_session_archive')
     const read = materials.readHandlers.find(item => item.handler === 'session.list-archived')
-    expect(read?.readTables).toEqual(['sl_session_list', 'sl_session_archive'])
-    expect(read?.requiresMigrations).toEqual([{ owner: 'session.directory', id: '001-directory' }])
+    expect(read?.readTables).toEqual(['sl_session_list', 'sl_session_archive', 'sl_pending_idx'])
+    expect(read?.requiresMigrations).toEqual([
+      { owner: 'session.directory', id: '004-selected-drb' },
+    ])
   })
 })
 
@@ -202,6 +204,7 @@ describe('who archived and when', () => {
             depth: 0,
             attendance: 'attended',
             definition: 'assistant',
+            workspaces: [],
             toReference: null,
           },
         ],

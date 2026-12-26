@@ -21,7 +21,7 @@ import {
   createRetainedProcessIndex,
   type RetainedProcessIndex,
 } from '../src/host-retained-processes.ts'
-import { forceStopScope, readBootId, type ScopeTools } from '../src/host-scope.ts'
+import { forceStopScope, readBootId, type ScopeTools } from '../src/linux-execution/host-scope.ts'
 import { terminalSettings, type HostTerminalOptions } from '../src/host-terminal.ts'
 
 const onLinux = process.platform === 'linux'

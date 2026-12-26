@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { reportInputOf } from '@omne-harness/dispatch'
 import type { SessionRef } from '@omne-harness/dispatch-contract'
 import {
   sourceRequestIdentities,
@@ -122,10 +121,6 @@ describe('a tenant text that is no tenant', () => {
       kind: 'read',
       value: { kind: 'absent' },
     })
-    expect(await sessions.has(OTHER_TENANT, PARENT, 'report/1')).toEqual({
-      kind: 'read',
-      value: false,
-    })
     expect(await sessions.cancelStart(OTHER_TENANT, started)).toEqual(STOPPED)
     expect(
       await sessions.create(OTHER_TENANT, { session: PEER, dispatch, permission: 'never' }),
@@ -146,16 +141,6 @@ describe('a call to Session whose result is not known', () => {
       request,
       ...(session === undefined ? {} : { session: session as never }),
     })
-
-  it.each([
-    ['is thrown', new Error('down')],
-    ['answers unknown', 'unknown'],
-  ])('leaves the input unread when the read of its fate %s', async (_name, answer) => {
-    const { sessions, script } = world()
-    const input = reportInputOf(dispatchOf().id)
-    script.fates.set(identitiesOf('report', input, PARENT).input, answer as never)
-    expect(await sessions.has(TENANT, PARENT, input)).toEqual({ kind: 'unavailable' })
-  })
 
   it.each([
     ['is thrown', new Error('down')],
@@ -260,21 +245,18 @@ describe('a report sent into the dispatching session', () => {
 })
 
 describe('the session a dispatch creates', () => {
-  const created = async (mode: 'delegate' | 'handoff', dispatcher: WorkSnapshot | null) => {
-    const { sessions, script, made } = world()
-    script.works.set(PARENT, { kind: 'read', value: dispatcher })
+  const created = async (mode: 'delegate' | 'handoff') => {
+    const { sessions, made } = world()
     const dispatch = dispatchOf({ mode })
     await sessions.create(TENANT, { session: PEER, dispatch, permission: 'never' })
-    const [call] = made('create') as [
-      { creation: { workspace: unknown; standing: { relation: unknown } } },
-    ]
+    const [call] = made('create') as [{ creation: { standing: { relation: unknown } } }]
     return { dispatch, creation: call.creation }
   }
 
   it.each(['delegate', 'handoff'] as const)(
     'names the dispatch as the basis of the relation of a %s',
     async mode => {
-      const { dispatch, creation } = await created(mode, work(PARENT))
+      const { dispatch, creation } = await created(mode)
       expect(creation.standing.relation).toMatchObject({
         basis: {
           owner: '@omne-harness/dispatch-session',
@@ -286,7 +268,7 @@ describe('the session a dispatch creates', () => {
     },
   )
 
-  it('is there already when Session holds the creation of this dispatch, though what the dispatching session gave it reads otherwise by now', async () => {
+  it('is there already when Session holds the creation of this dispatch, though the modes the dispatching session gave it read otherwise by now', async () => {
     const { sessions, script } = world()
     const create = () =>
       sessions.create(TENANT, { session: PEER, dispatch: dispatchOf(), permission: 'never' })
@@ -294,9 +276,5 @@ describe('the session a dispatch creates', () => {
     expect(await create()).toEqual({ kind: 'unknown' })
     script.create = { failure: { kind: 'conflict', operation: 'sop_the_same' as never } }
     expect(await create()).toEqual({ kind: 'created' })
-  })
-
-  it('creates without a workspace when the dispatching session is not there to give one', async () => {
-    expect((await created('delegate', null)).creation.workspace).toBeNull()
   })
 })

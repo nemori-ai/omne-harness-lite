@@ -17,7 +17,8 @@ export default handler('session.directory-current', (raw, port) => {
   const listed = oneRow(
     port,
     `SELECT tenant, session, created_at, last_activity_at, lifecycle, title, version, seq,
-      relation_kind, parent, origin, root, depth, attendance, definition, pinned_at, background_calls
+      relation_kind, parent, origin, root, depth, attendance, definition, pinned_at, background_calls,
+      attached, selected_drb
       FROM sl_session_list WHERE tenant = ? AND session = ? LIMIT 1`,
     scope,
   )
@@ -65,6 +66,8 @@ export default handler('session.directory-current', (raw, port) => {
             definition: text(listed['definition']),
             pinned_at: nullable(listed['pinned_at']),
             background_calls: Number(listed['background_calls']),
+            attached: nullable(listed['attached']),
+            selected_drb: text(listed['selected_drb']),
           },
     archive:
       archived === undefined

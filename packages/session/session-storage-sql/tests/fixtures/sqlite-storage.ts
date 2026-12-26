@@ -105,6 +105,8 @@ import directoryMigration from '../../src/worker/session-directory-migration.ts'
 import sessionDirectory from '../../src/worker/session-directory.ts'
 import directoryCacheMigration from '../../src/worker/directory-cache-migration.ts'
 import directorySeqMigration from '../../src/worker/directory-seq-migration.ts'
+import directoryAttachedMigration from '../../src/worker/directory-attached-migration.ts'
+import directoryDrbMigration from '../../src/worker/directory-drb-migration.ts'
 import directoryNamedMigration from '../../src/worker/directory-named-migration.ts'
 import cachePinnedMigration from '../../src/worker/cache-pinned-migration.ts'
 import directoryPinnedMigration from '../../src/worker/directory-pinned-migration.ts'
@@ -181,6 +183,8 @@ const MIGRATIONS: readonly MigrationModule[] = [
   sessionArchiveMigration,
   sessionStandingMigration,
   directoryMigration,
+  directoryAttachedMigration,
+  directoryDrbMigration,
   directoryCacheMigration,
   directorySeqMigration,
   directoryNamedMigration,

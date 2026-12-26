@@ -1,5 +1,10 @@
+import { agentsToolModule } from '@omne-harness/dispatch-tools'
+import { drbToolModule } from '@omne-harness/drb-tools'
+import { notificationsToolModule } from '@omne-harness/notification-tools'
+import { schedulesToolModule } from '@omne-harness/schedule-tools'
 import { Service, type Context } from '@deepseek-ai/cordis'
 import { switchWorkspaceToolModule } from '@omne-harness/workspace-tools'
+import { relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { executionScopeBindingKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
 import type { PrincipalIssuer } from '@omne-harness/identity'
@@ -276,6 +281,54 @@ describe('the trusted Tool request source', () => {
     expect(asked).toHaveLength(3)
   })
 
+  it('lets a session that handed its work on read what is kept for the work and change none of it, however the call comes', async () => {
+    const { ports, principalA, fixture, definitions } = await world()
+    const modules = {
+      Schedules: schedulesToolModule,
+      Notifications: notificationsToolModule,
+      Agents: agentsToolModule,
+      DRB: drbToolModule,
+    }
+    for (const [name, module] of Object.entries(modules)) {
+      const { facts } = okOf(module.createAuthor(tree({ resultMaxBytes: 4096 })), name)
+      const derived = deriveDefinition(governanceOf(entryOf(fixture.manifest, name)), facts)
+      definitions.set(name, okOf(judgeToolDefinition(derived), 'definition'))
+    }
+    const asked: unknown[] = []
+    const voice: { says: string | null | undefined } = { says: 'go on in ses-2' }
+    const source = createReleaseToolRequests({
+      ...ports,
+      handedOn: async (_at, tool) => (asked.push(tool), voice.says),
+    })
+    const describeCall = (name: string, args: object) =>
+      source.describe(actionInput(principalA, TENANT_A, name, JSON.stringify(args)))
+    const throughTools = (name: string, command: string) =>
+      describeCall('Tools', { command: 'execute', params: { name, command, arguments: {} } })
+    const answered = { ok: { kind: 'answered', text: 'go on in ses-2' } }
+    const runs = { ok: { kind: 'tool' } }
+    for (const [name, change, read] of [
+      ['Schedules', 'create', 'list'],
+      ['Notifications', 'unsubscribe', 'inbox'],
+      ['Agents', 'withdraw', 'list'],
+      ['DRB', 'adjust', 'show'],
+    ] as const) {
+      expect(await describeCall(name, { command: change, params: {} })).toEqual(answered)
+      expect(await throughTools(name, change)).toEqual(answered)
+      expect(asked.splice(0)).toEqual([name, name])
+      expect(await describeCall(name, { command: read, params: {} })).toMatchObject(runs)
+      expect(await throughTools(name, read)).toMatchObject(runs)
+    }
+    expect(await describeCall('Shell', JSON.parse(EXECUTE))).toMatchObject(runs)
+    expect(asked).toEqual([])
+    voice.says = undefined
+    const change = { command: 'create', params: {} }
+    expect(await describeCall('Schedules', change)).toMatchObject({
+      failure: { kind: 'unavailable' },
+    })
+    voice.says = null
+    expect(await describeCall('Schedules', change)).toMatchObject(runs)
+  })
+
   it('answers an execute without an intent with the usage, and never prepares it (C5)', async () => {
     const { ports, principalA } = await world()
     const source = createReleaseToolRequests(ports)
@@ -427,7 +480,7 @@ describe('the trusted Tool request source', () => {
       requesterScope: SCOPE,
       scope: runToolScope(TENANT_A, actionInput(principalA).consumer),
       workspace: null,
-      directory: { path: '/srv/default', workspace: null, files: {} },
+      directory: { path: '/srv/default', roots: [], files: {} },
       resources: [],
       mode: 'foreground',
       consumer: { owner: '@omne-harness/agent', work: 'exec-1', purpose: 'action' },
@@ -489,13 +542,108 @@ describe('the trusted Tool request source', () => {
     ) as ToolInvokeRequest
     expect(attached.directory).toEqual({
       path: '/srv/blog',
-      workspace: { id: okOf(parsedWorkspace(blog), 'workspace'), instance: 'wsi_blog' },
+      roots: [
+        {
+          path: '/srv/blog',
+          workspace: {
+            id: okOf(parsedWorkspace(blog), 'workspace'),
+            instance: 'wsi_blog',
+            root: '/srv/blog',
+          },
+        },
+      ],
       files: { read: '/srv/blog', write: '/srv/blog' },
     })
     expect(okOf(judgeToolInvokeRequest(attached), 'judge').directory).toEqual(attached.directory)
     // It is read when the call is described, to answer a call that has none, and again to pin it.
     const access = { principal: principalA, tenant: TENANT_A, session: expect.any(String) }
     expect(read).toEqual([access, access])
+  })
+
+  describe('says with the call which workspace of its session it opens in', () => {
+    const [shop, docs] = ['1', '2'].map(n => `wsp_${n.padStart(26, '0')}`) as [string, string]
+    const instanceOf = (workspace: string) => workspace.replace('wsp_', 'wsi_')
+    const placeOf = (workspace: string, name: string, more = {}) => ({
+      member: name,
+      name,
+      purpose: '',
+      main: name === 'shop',
+      writable: true,
+      ref: { kind: 'workspace', identity: workspace, scope: { instance: instanceOf(workspace) } },
+      state: 'usable',
+      directory: `/srv/${name}`,
+      files: { read: `/srv/${name}`, write: `/srv/${name}` },
+      ...more,
+    })
+    const both = {
+      state: 'drb',
+      drb: 'drb_1',
+      directory: '/srv/shop',
+      places: [placeOf(shop, 'shop'), placeOf(docs, 'docs')],
+      files: { read: ['/srv/shop', '/srv/docs'], write: ['/srv/shop', '/srv/docs'] },
+    } as unknown as WorkingDirectory
+    const mainGone = {
+      ...both,
+      directory: undefined,
+      places: [placeOf(shop, 'shop', { state: 'unusable', reason: 'gone' }), placeOf(docs, 'docs')],
+    } as unknown as WorkingDirectory
+    const shell = (params: object) =>
+      JSON.stringify({
+        command: 'execute',
+        intent: 'wait',
+        params: { script: 'sleep 9', ...params },
+      })
+    const forwarded = (params: object) =>
+      JSON.stringify({
+        command: 'execute',
+        params: {
+          name: 'Shell',
+          command: 'execute',
+          intent: 'wait',
+          arguments: { script: 'sleep 9', ...params },
+        },
+      })
+    const openedIn = async (at: WorkingDirectory, name: string, args: string) => {
+      const { ports, principalA } = await world()
+      const source = createReleaseToolRequests({
+        ...ports,
+        workingDirectory: async () => succeed(at),
+      })
+      const input = actionInput(principalA, TENANT_A, name, args)
+      const described = await source.describe(input)
+      if ('failure' in described || described.ok.kind === 'answered') throw new Error('describe')
+      const answer = await source.prepare({
+        ...input,
+        definition: described.ok.definition.adoption,
+      })
+      const request = okOf(answer, 'prepare') as ToolInvokeRequest
+      expect(okOf(judgeToolInvokeRequest(request), 'judge').label).toEqual(request.label)
+      return request.label.openedIn
+    }
+    const inShop = { workspace: shop, instance: instanceOf(shop) }
+    const inDocs = { workspace: docs, instance: instanceOf(docs) }
+
+    it.each<[string, WorkingDirectory, string, string, unknown]>([
+      ['a command, in the main one', both, 'Shell', shell({}), inShop],
+      ['a command that names another', both, 'Shell', shell({ cwd: '/srv/docs/api' }), inDocs],
+      ['one named from the main one', both, 'Shell', shell({ cwd: '../docs' }), inDocs],
+      ['one sent through Tools', both, 'Tools', forwarded({ cwd: '/srv/docs' }), inDocs],
+      ['one that names none, through Tools', both, 'Tools', forwarded({}), inShop],
+      ['one outside all of them', both, 'Shell', shell({ cwd: '/srv' }), undefined],
+      ['one sent to a terminal', both, 'Shell', shell({ terminal: 't-1' }), undefined],
+      ['no main one now', mainGone, 'Shell', shell({ cwd: relative('.', '/srv/docs') }), undefined],
+      [
+        'another while there is no main one',
+        mainGone,
+        'Shell',
+        shell({ cwd: '/srv/docs' }),
+        inDocs,
+      ],
+      ['a call that starts no command', both, 'Files', '{"command":"list","params":{}}', undefined],
+      ['a call in no workspace', both, 'TodoItems', LIST_TODOS, undefined],
+    ])('%s', async (_name, at, tool, args, expected) => {
+      expect(await openedIn(at, tool, args)).toEqual(expected)
+    })
   })
 
   describe('the files a call may read and write, pinned when it is prepared (table two)', () => {
@@ -530,7 +678,7 @@ describe('the trusted Tool request source', () => {
           succeed({ state: 'default', directory: '/srv/default', files: {} }),
       }
       const request = okOf(await prepared(source, principalA), 'prepared') as ToolInvokeRequest
-      expect(request.directory).toEqual({ path: '/srv/default', workspace: null, files: {} })
+      expect(request.directory).toEqual({ path: '/srv/default', roots: [], files: {} })
       expect(pinnedFiles(request.directory!)).toEqual({})
     })
   })
@@ -596,7 +744,7 @@ describe('the trusted Tool request source', () => {
 
   it.each([
     ['the forwarding tool', 'Tools', SEARCH_TOOLS],
-    ['the workspace switch', 'SwitchWorkspace', '{"none":true}'],
+    ['the workspace switch', 'SwitchWorkspace', '{"directory":"/a"}'],
   ])(
     'pins %s when the session has a directory, and never answers or fails it for the lack of one',
     async (_what, tool, call) => {
@@ -615,7 +763,7 @@ describe('the trusted Tool request source', () => {
       const atDefault = { state: 'default', directory: '/srv/default', files: {} } as const
       expect(await directoryFor(succeed(atDefault))).toEqual({
         path: '/srv/default',
-        workspace: null,
+        roots: [],
         files: {},
       })
       const blog = {
@@ -627,7 +775,7 @@ describe('the trusted Tool request source', () => {
       }
       expect(await directoryFor(succeed(blog as WorkingDirectory))).toMatchObject({
         path: '/srv/blog',
-        workspace: { instance: 'wsi_x' },
+        roots: [{ path: '/srv/blog', workspace: { instance: 'wsi_x' } }],
       })
       const unusable = { state: 'unusable', workspace: 'w', instance: 'i', reason: 'not-permitted' }
       for (const none of [succeed(null), succeed(unusable as WorkingDirectory), fail('read: x')])
@@ -855,7 +1003,7 @@ const ASK = JSON.stringify({
     questions: [{ title: 'Which port?', options: [{ label: '8081' }, { label: '3000' }] }],
   },
 })
-describe('the meta-capability host: Ask runs only while the session lets the model ask a person', () => {
+describe('the conditions of a command: Ask runs only while the session lets the model ask a person', () => {
   type Interaction = Readonly<{ humanInteraction: boolean }> | null
   const facts = (value: NonNullable<Interaction>) =>
     ({ attendance: 'attended', child: false, deepest: false, ...value }) as const

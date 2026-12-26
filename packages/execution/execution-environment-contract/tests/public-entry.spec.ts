@@ -58,6 +58,7 @@ it('guards every operation of the three core facilities', () => {
       'mkdir',
       'move',
       'read',
+      'readKept',
       'recoverBatch',
       'remove',
       'search',

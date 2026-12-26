@@ -4,38 +4,25 @@ import type { TenantIndependentSettingsService } from '../../../src/rows/governa
 import { outsideFilesReader } from '../../../src/rows/workspace-outside-files/setting.ts'
 import { TENANT_A } from '../storage/fixtures/tree.ts'
 
-const viewOf = (value: unknown) => ({
-  views: [
-    {
-      definition: workspaceOutsideFilesSettings,
-      state: {
-        sources: [
-          {
-            id: 'tenant',
-            values: [{ itemId: 'access', value: { kind: 'value', value }, locked: false }],
-          },
-        ],
-      },
-    },
-  ],
-})
+type Set = Awaited<ReturnType<TenantIndependentSettingsService['valuesOf']>>
 
-const service = (read: () => Promise<unknown>) => {
+const service = (valuesOf: () => Promise<Set>) => {
   const asked: unknown[] = []
   const settings = {
-    bindingOf: (tenant: string, definition: unknown) => {
-      asked.push([tenant, definition])
-      return { request: { tenant } }
+    valuesOf: async (...of: readonly unknown[]) => {
+      asked.push(of)
+      return valuesOf()
     },
-    read: async () => read(),
   } as unknown as TenantIndependentSettingsService
   return { settings, asked }
 }
 
-it('reads the tenant setting for files outside the workspace through its own declaration', async () => {
-  const { settings, asked } = service(async () => viewOf('read'))
+it('reads what the tenant set for files outside the workspace by a read that commits nothing; the default when it set nothing', async () => {
+  const { settings, asked } = service(async () => ({ access: 'read' }))
   expect(await outsideFilesReader(() => settings)(TENANT_A)).toBe('read')
   expect(asked).toEqual([[expect.any(String), workspaceOutsideFilesSettings]])
+  const none = service(async () => ({}))
+  expect(await outsideFilesReader(() => none.settings)(TENANT_A)).toBe('none')
 })
 
 it('cannot read it without the settings service, from a read that fails, or from one it cannot use', async () => {
@@ -44,6 +31,6 @@ it('cannot read it without the settings service, from a read that fails, or from
     throw new Error('storage down')
   })
   expect(await outsideFilesReader(() => failing.settings)(TENANT_A)).toBeNull()
-  const unusable = service(async () => ({ views: [] }))
-  expect(await outsideFilesReader(() => unusable.settings)(TENANT_A)).toBeNull()
+  const unknown = service(async () => 'unknown')
+  expect(await outsideFilesReader(() => unknown.settings)(TENANT_A)).toBeNull()
 })

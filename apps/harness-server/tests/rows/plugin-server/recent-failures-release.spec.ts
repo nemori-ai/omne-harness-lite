@@ -172,7 +172,9 @@ it(
         const bobCreated = await omne(tree, bobRegistered.home, [
           'create-session',
           '--definition',
-          'coding',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
         ])
         const bobSession = String(bodyOf(bobCreated)['session'])
         const aliceIssued = sessionWorkIssuerOf(tree.env)({ tenant: alice, session })

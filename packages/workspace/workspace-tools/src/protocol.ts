@@ -15,8 +15,8 @@ const OWNER = '@omne-harness/workspace-tools'
 export const switchAdoption = describedAdoption({
   owner: OWNER,
   name: 'switch-workspace-protocol',
-  revision: '1',
-  changes: 'One target of three: a directory, a workspace, or none.',
+  revision: '2',
+  changes: 'One target of two: a directory or a workspace.',
 })
 const vocabulary = describedAdoption({
   owner: OWNER,
@@ -42,9 +42,8 @@ export function tree(value: unknown): JsonValue {
 const text = { type: 'string', minLength: 1, maxLength: 4096 }
 const DESCRIPTIONS = {
   directory:
-    'The absolute path of a directory: the root of an instance of a workspace you can use, or another working copy of the repository of the current workspace. Such a working copy is made an instance of the current workspace first; create it beforehand, for example with git worktree add.',
+    'The absolute path of a directory: the root of an instance of a workspace you can use, or another working copy of the repository of one. Such a working copy is first made an instance of the workspace that takes it, of the current one when several do; create it beforehand, for example with git worktree add.',
   workspace: 'The id of a workspace you can use. It must have exactly one instance.',
-  none: 'true: work in no workspace, in the default directory.',
 }
 
 export const switchContract: ParameterContract = {
@@ -54,7 +53,6 @@ export const switchContract: ParameterContract = {
     properties: {
       directory: { ...text, description: DESCRIPTIONS.directory },
       workspace: { ...text, description: DESCRIPTIONS.workspace },
-      none: { const: true, description: DESCRIPTIONS.none },
     },
   }),
   vocabulary,
@@ -67,20 +65,18 @@ export const switchContract: ParameterContract = {
 const shape = z.strictObject({
   directory: z.string().min(1).max(4096).optional(),
   workspace: z.string().min(1).max(4096).optional(),
-  none: z.literal(true).optional(),
 })
-const ONE = 'give exactly one of directory, workspace, none'
+const ONE = 'give exactly one of directory, workspace'
 
-function targetOf({ directory, workspace, none }: z.infer<typeof shape>): SwitchTarget | null {
-  const given = [directory, workspace, none].filter(value => value !== undefined).length
-  if (given !== 1) return null
-  if (directory !== undefined) return { kind: 'directory', directory }
-  return workspace === undefined ? { kind: 'none' } : { kind: 'workspace', workspace }
+function targetOf({ directory, workspace }: z.infer<typeof shape>): SwitchTarget | null {
+  if (directory !== undefined)
+    return workspace === undefined ? { kind: 'directory', directory } : null
+  return workspace === undefined ? null : { kind: 'workspace', workspace }
 }
 
 const strictJson = createDefaultParameterCodec(limits)
 
-/** Unknown fields, a wrong type, and none or more than one target are invalid. */
+/** Unknown fields, a wrong type, and no target or two are invalid. */
 export function switchParameterCodec(): ParameterCodec<SwitchTarget> {
   if ('failure' in strictJson) throw new TypeError(strictJson.failure.reason)
   const base = strictJson.ok

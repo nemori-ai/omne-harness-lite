@@ -101,6 +101,11 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     const takes = `the new session cannot start on it: ${detail}; name another model or effort, or leave them out`
     return { kind: 'invalid', problems: [{ at, got: valueOf(called, at), takes }] }
   },
+  'place-unusable': (_called, detail) => ({
+    kind: 'needs',
+    why: `new sessions work where this one does, and that place cannot be used now: ${detail}`,
+    first: 'switch to a workspace or a DRB that can be used, or ask the person to',
+  }),
   'media-unreadable': wrong(
     'media',
     detail =>

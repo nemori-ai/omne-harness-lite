@@ -29,6 +29,7 @@ describe('current file authorization', () => {
       copy: vi.fn(),
       commitBatch: vi.fn(),
       recoverBatch: vi.fn(),
+      readKept: vi.fn(),
     }
     const facilities: Partial<EnvironmentFacilities> = { files }
     const lease: EnvironmentLease = {
@@ -64,7 +65,7 @@ describe('current file authorization', () => {
       naming: { name },
       facts: { system: 'fixture', release: '1', architecture: 'fixture', facilities: ['files'] },
       media: () => undefined,
-      directory: { path: '/srv/blog', workspace: null, files: { write: '/srv/blog' } },
+      directory: { path: '/srv/blog', roots: [], files: { write: '/srv/blog' } },
     })
     expect(value.facts.os).toBe('fixture')
     expect(value.facts.system).toBe('fixture')
@@ -79,7 +80,7 @@ describe('current file authorization', () => {
       naming: { name },
       facts: { system: 'fixture', release: '1', architecture: 'fixture', facilities: ['files'] },
       media: () => undefined,
-      directory: { path: '/srv/default', workspace: null },
+      directory: { path: '/srv/default', roots: [] },
     })
     expect(plain.directory).toBe('/srv/default')
     expect('scope' in plain).toBe(false)
@@ -128,6 +129,7 @@ function fixture(
     list: vi.fn(),
     search: vi.fn(),
     mkdir: vi.fn(),
+    readKept: vi.fn(),
     remove: vi.fn(),
     move: vi.fn(),
     copy: vi.fn(),
@@ -281,7 +283,7 @@ it('checks optional terminal attachment capabilities and keeps the current acqui
     async (input: Parameters<EnvironmentFacilities['terminal']['close']>[0]) => ({
       kind: 'done' as const,
       requestId: input.requestId,
-      value: { terminal: input.terminal },
+      value: { terminal: input.terminal, startedIn: '/srv/blog', observedCwd: '/srv/blog' },
     }),
   )
   const detach = vi.fn(

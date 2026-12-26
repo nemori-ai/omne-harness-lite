@@ -41,7 +41,13 @@ it(
       async tree => {
         // GLM 5.2 is the one GLM that takes xhigh; the release starts it off, so the tenant turns it on.
         await setModelSwitches(tree, { [glm52]: true })
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          glm52,
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
         const target = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }
@@ -130,7 +136,13 @@ it(
       },
       async tree => {
         storageRoot = tree.storageRoot
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          glm53,
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
         const target = { tenant: tenantOf(savedTenant(tree.home)), session: sessionRef(session) }

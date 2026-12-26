@@ -86,7 +86,7 @@ type Seen = Readonly<{
 const UNSEEN: Seen = { current: undefined, next: { kind: 'unavailable' }, timezone: undefined }
 const ENDING: ReadonlySet<Activation['command']> = new Set(['pause', 'stop'])
 
-const NO_DEFAULTS: ScheduleSessionDefaults = { current: null, forNew: null }
+export const NO_DEFAULTS: ScheduleSessionDefaults = { current: null, forNew: null }
 
 async function defaultsOf(reads: ScheduleReads): Promise<ScheduleSessionDefaults> {
   const faces = await reads.faces()

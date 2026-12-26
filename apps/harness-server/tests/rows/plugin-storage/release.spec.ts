@@ -62,7 +62,14 @@ async function session(tree: ReleaseTree, project: string): Promise<Ask> {
     const { workspace, instance } = (await cliOk(tree, ['workspace', 'register', project])).body
     at = ['--workspace', String(workspace), '--instance', String(instance)]
   }
-  const created = await cliOk(tree, ['create-session', '--definition', 'coding', ...at])
+  const created = await cliOk(tree, [
+    'create-session',
+    '--definition',
+    'general-purpose',
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+    ...at,
+  ])
   const send = planner(tree)
   return (...steps) => send(String(created.body['session']), ...steps)
 }

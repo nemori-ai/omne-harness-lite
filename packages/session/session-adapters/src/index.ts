@@ -9,13 +9,25 @@ export {
   SESSION_MODES_PUBLICATION,
   SESSION_MODES_PUBLICATION_BEFORE_CLOSED,
 } from './mode-publication-schema.ts'
-export { SESSION_WORKSPACE_GUIDANCE, type WorkspaceGuidance } from './workspace-guidance.ts'
 export {
+  EARLIER_SESSION_WORKSPACE_GUIDANCES,
+  SESSION_WORKSPACE_GUIDANCE,
+  type GuidedWorkspace,
+  type WorkspaceGuidance,
+} from './workspace-guidance.ts'
+export {
+  EARLIER_SESSION_WORKING_DIRECTORIES,
   SESSION_WORKING_DIRECTORY,
-  SESSION_WORKING_DIRECTORY_BEFORE_DRB,
+  filesReachSchema,
   workingDirectorySchema,
 } from './working-directory-schema.ts'
-export type { DrbRoot, FilesReach, WorkingDirectory } from './working-directory-schema.ts'
+export type {
+  CarriedMark,
+  DrbPlace,
+  FilesReach,
+  Unanswered,
+  WorkingDirectory,
+} from './working-directory-schema.ts'
 export type {
   ClosedCommand,
   SessionModesPublication,
@@ -43,6 +55,7 @@ export type {
   SessionRuntimeContextTrustInput,
   StepCommittedBlocks,
 } from './runtime-context-trust.ts'
+export { createFilesTouched, type FilesTouchedInput } from './files-touched.ts'
 export { historySessionOf } from './history-session.ts'
 export { decodeSessionSlotRef, encodeSessionSlotRef } from './slot-ref.ts'
 export type { SessionSlot, SessionSlotRefFailure } from './slot-ref.ts'

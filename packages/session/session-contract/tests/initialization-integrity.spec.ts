@@ -9,6 +9,7 @@ import {
 } from '@omne-harness/session-contract'
 import {
   adoption,
+  testingWorkspace,
   evidence,
   operationId,
   memoryOtherAccess,
@@ -25,6 +26,16 @@ import {
 } from './initialization-scenario.ts'
 import { fromJsonValue, toJsonValue, SESSION_INTERPRETER } from '../src/entries.ts'
 
+const workspace = {
+  kind: 'workspace-load' as const,
+  owner: 'workspace',
+  item: 'load',
+  protocol: adoption('load'),
+}
+const attached = {
+  workspace: testingWorkspace('wsp_c0nf0rmance000000000000000'),
+  workspaceAttachment: { instance: 'worker-a', basis: 'revision-1' },
+}
 const execution = {
   kind: 'execution-adoption' as const,
   owner: 'execution',
@@ -59,7 +70,7 @@ it.each<readonly [string, (facts: InitializationGuardFacts) => unknown]>([
       ...facts,
       requirements: [
         {
-          kind: 'identity',
+          kind: 'workspace-load',
           key: 'missing',
           requirement: evidence('missing'),
           resolution: { kind: 'planned', owner: 'no', item: 'no' },
@@ -457,13 +468,11 @@ describe('interpreter revision and replay evidence', () => {
 })
 
 it('ignores object field order while preserving the ordered creation results', async () => {
-  const results = [ready('login', 'one'), ready('login', 'two')]
+  const results = [ready('workspace', 'load'), ready('execution', 'prepare')]
+  const sources = [workspace, execution]
   const s = initializationScenario({
-    requiredIdentities: [
-      { capability: 'login', name: 'one' },
-      { capability: 'login', name: 'two' },
-    ],
-    initialization: { sources: [], results },
+    ...attached,
+    initialization: { sources, results },
   })
   await s.create()
   const reorderedFields = {
@@ -490,7 +499,7 @@ it('ignores object field order while preserving the ordered creation results', a
       ...s.command.input,
       creation: {
         ...s.command.input.creation,
-        initialization: { sources: [], results: [...results].reverse() },
+        initialization: { sources, results: [...results].reverse() },
       },
     },
   }

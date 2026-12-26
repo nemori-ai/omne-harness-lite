@@ -1,3 +1,4 @@
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { withinScope, type FilesScope } from '@omne-harness/execution-environment-contract'
 import { isPosixShell, precheck, shellWords } from '../src/shell-precheck.ts'
@@ -182,8 +183,13 @@ describe('the precheck of a start (table three)', () => {
     script: string,
     extra: Partial<Parameters<typeof precheck>[0]> = {},
   ) => precheck({ scope, cwd: ws, home: '/home/a', script, posix: true, ...extra })
-  const start = { kind: 'start' }
-  const outside = (path: string, effect: 'read' | 'write') => ({ kind: 'outside', path, effect })
+  const start = undefined
+  const outside = (path: string, effect: 'read' | 'write') => ({
+    path,
+    effect,
+    whole: false,
+    cause: { kind: 'setting' },
+  })
 
   it('row 1: a start directory outside the write scope does not start', () => {
     expect(check(both, 'ls', { cwd: '/tmp' })).toEqual(outside('/tmp', 'write'))
@@ -253,6 +259,136 @@ describe('the precheck of a start (table three)', () => {
     expect(check({}, 'cat /etc/hosts > /etc/x', { cwd: '/tmp' })).toEqual(start)
   })
 
+  it('starts nothing in a root left out of the writes, and writes nothing into it, though reads of it go on', () => {
+    const by = { root: '/srv/blog/ref', below: 'deepest' } as const
+    const excluded = (path: string) => ({
+      ...outside(path, 'write'),
+      cause: { kind: 'excluded', by },
+    })
+    for (const scope of [
+      { ...both, except: { write: [by] } },
+      { except: { write: [by] } },
+    ] as const) {
+      expect(check(scope, 'ls', { cwd: `${ws}/ref/src` })).toEqual(excluded(`${ws}/ref/src`))
+      expect(check(scope, 'echo x > ref/a')).toEqual(excluded(`${ws}/ref/a`))
+      expect(check(scope, `sort b >> ${ws}/ref/a`)).toEqual(excluded(`${ws}/ref/a`))
+      expect(check(scope, `cat ${ws}/ref/a < ref/b > out.txt`)).toEqual(start)
+    }
+    expect(check({ except: { read: [by] } }, `cat ${ws}/ref/a`)).toEqual({
+      ...excluded(`${ws}/ref/a`),
+      effect: 'read',
+    })
+  })
+
+  it('does not judge where a terminal stands, and judges its script from there', () => {
+    const inTerminal = { cwd: '/tmp', standsThere: true }
+    expect(check(both, 'ls', inTerminal)).toEqual(start)
+    expect(check(both, 'cat ../etc/hosts', inTerminal)).toEqual(outside('/etc/hosts', 'read'))
+  })
+
+  const by = { root: `${ws}/ref`, below: 'deepest' } as const
+  const reading: FilesScope = { except: { write: [by] } }
+  const kept = (path: string) => ({
+    path,
+    effect: 'write',
+    whole: expect.any(Boolean) as boolean,
+    cause: { kind: 'excluded', by },
+  })
+
+  it.each([
+    ['rm ref/a', 'ref/a'],
+    ['rm -rf b ref', 'ref'],
+    ['rm -- -x ref/a', 'ref/a'],
+    ['/bin/rm ref/a', 'ref/a'],
+    ['rm -r .', '.'],
+    ['rmdir ref/d', 'ref/d'],
+    ['mkdir -p out ref/d', 'ref/d'],
+    ['mkdir -m 755 ref/d', 'ref/d'],
+    ['touch ref/a', 'ref/a'],
+    ['touch -r b ref/a', 'ref/a'],
+    ['touch -- -r ref/a', 'ref/a'],
+    ['make | tee -a out ref/log', 'ref/log'],
+    ['truncate -s 0 ref/a', 'ref/a'],
+    ['truncate --size=0 ref/a', 'ref/a'],
+    ['mv b ref/b', 'ref/b'],
+    ['mv ref/a b', 'ref/a'],
+    ['mv -t ref b c', 'ref'],
+    ['cp b ref/b', 'ref/b'],
+    ['cp -R b c ref/', 'ref'],
+    ['cp --target-directory=ref b', 'ref'],
+    ['cp "$SRC" ref/b', 'ref/b'],
+    ['ln -s ../b ref/b', 'ref/b'],
+    ['install -m 644 b ref/b', 'ref/b'],
+    ['install -d out ref/d', 'ref/d'],
+    ['chmod +x ref/a', 'ref/a'],
+    ['chmod -w ref/a', 'ref/a'],
+    ['chmod -R 644 ref', 'ref'],
+    ['chown me ref/a', 'ref/a'],
+    ["sed -i 's/a/b/' ref/a", 'ref/a'],
+    ["sed -i '' 's/a/b/' ref/a", 'ref/a'],
+    ["sed -i .bak 's/a/b/' ref/a", 'ref/a'],
+    ["sed -i.bak -e 's/a/b/' b ref/a", 'ref/a'],
+    ["sed -Ei 's/a/b/' ref/a", 'ref/a'],
+    ["sed --in-place 's/a/b/' ref/a", 'ref/a'],
+    ['dd if=b of=ref/a bs=1', 'ref/a'],
+    ['LANG=C rm ref/a', 'ref/a'],
+    ['if test -f ref/a; then rm ref/a; fi', 'ref/a'],
+    ['cd ref && touch a', 'ref/a'],
+    ['cd ref; cat a; touch a', 'ref/a'],
+    ['cd ref && ln -s ../b', 'ref/b'],
+    ['cd ref\necho x > a', 'ref/a'],
+  ])('does not start `%s`: it writes what is for reading only', (script, path) => {
+    expect(check(reading, script)).toEqual(kept(join(ws, path)))
+  })
+
+  it.each([
+    'cat ref/a ref/b',
+    'cp ref/a b',
+    'cp -r ref copy',
+    'cp -t out ref/a',
+    'ln -s ref/a a',
+    'ln -s ref/a',
+    'install -m 644 ref/a b',
+    'touch -r ref/a b',
+    'chmod --reference=ref/a b',
+    'truncate -r ref/a b',
+    "sed -n 's/a/b/p' ref/a",
+    "sed 's/a/b/' ref/a",
+    'sed -i -f ref/script b',
+    'dd if=ref/a of=b',
+    'tee out < ref/a',
+    'tee /dev/stderr',
+    'grep rm ref/a',
+    'echo rm ref/a',
+    'git rm ref/a',
+    'diff ref/a b; rm b',
+    'rm b; $TOOL ref/a',
+    'rm "$DIR/a" ref-notes',
+    'rm ref/*',
+    'rm {ref/a,b}',
+    'cp b "$DEST"',
+    'touch',
+    'cd ref && ls; cd ..; touch a',
+    'cd "$DIR"; touch a',
+    'cd ref || touch a',
+    'cd ref | touch a',
+    'cd ref & touch a',
+    'test -d ref && cd ref; touch a',
+    'if x; then cd ref; fi; touch a',
+    'pushd ref; popd; touch a',
+  ])('starts `%s`: it writes nothing there, or it cannot be told', script => {
+    expect(check(reading, script)).toEqual(start)
+  })
+
+  it('judges what a terminal that stands in a place for reading only writes from there', () => {
+    const inTerminal = { cwd: `${ws}/ref`, standsThere: true }
+    expect(check(reading, 'rm a', inTerminal)).toEqual(kept(`${ws}/ref/a`))
+    expect(check(reading, 'cp a ../a && cat a', inTerminal)).toEqual(start)
+    expect(check(reading, "sed -i '' 's/a/b/' ../a", inTerminal)).toEqual(start)
+    expect(check(reading, 'cd .. && touch a', inTerminal)).toEqual(start)
+    expect(check(reading, `cd ${ws}; echo x > a`, inTerminal)).toEqual(start)
+  })
+
   it('names the first path that is outside, in the order of the script', () => {
     expect(check(both, 'cat /etc/a > /etc/b')).toEqual(outside('/etc/a', 'read'))
   })
@@ -264,6 +400,8 @@ it('judges a path as the files fence does: the same answers on the same paths (C
     { write: '/srv/blog' },
     { read: '/srv' },
     {},
+    { read: '/srv', except: { read: [{ root: '/srv/blog/a', below: 'deepest' }] } },
+    { except: { read: [{ root: '/srv/blog', below: 'all' }] } },
   ]
   const paths = [
     '/srv/blog',
@@ -282,8 +420,8 @@ it('judges a path as the files fence does: the same answers on the same paths (C
         script: `cat ${path}`,
         posix: true,
       })
-      const fenced = !withinScope(scope, 'read', path.replace('/blog/../', '/'))
-      expect(verdict.kind === 'outside', `${JSON.stringify(scope)} ${path}`).toBe(fenced)
+      const fenced = !withinScope(scope, 'read', path.replace('/blog/../', '/'), 'posix')
+      expect(verdict !== undefined, `${JSON.stringify(scope)} ${path}`).toBe(fenced)
     }
 })
 

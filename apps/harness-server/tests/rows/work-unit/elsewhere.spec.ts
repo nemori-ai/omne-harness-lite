@@ -69,8 +69,9 @@ function ownFeed<L>() {
 describe('the change feeds of the access rows', () => {
   it('tell an observer of files what this process heard of the instance, and of a commit to the facts of workspaces elsewhere', () => {
     const own = ownFeed<FileNewsListener>()
-    const t = tree(workspaceContentsKey, { news: { subscribe: own.subscribe } })
     const heard: unknown[] = []
+    const recordedElsewhere = () => void heard.push('reads on')
+    const t = tree(workspaceContentsKey, { news: { subscribe: own.subscribe, recordedElsewhere } })
     const at = { tenant: fixtureTenant('a'), instance: 'wsi_a' as InstanceId }
     const listener = {
       changed: (change: unknown) => void heard.push(change),
@@ -79,10 +80,9 @@ describe('the change feeds of the access rows', () => {
     const stop = workspaceFileChangesOf(t.ctx).subscribe(at, listener)
     const change = { files: [], moved: [], by: null }
     own.state.listener?.changed(change)
-    t.committedElsewhere(B)
     t.committedElsewhere(TENANT_TEXT)
     own.state.listener?.closed()
-    expect(heard).toEqual([change, null, 'closed'])
+    expect(heard).toEqual([change, 'reads on', 'closed'])
     expect(t.sources).toEqual([workspaceStorageDomain])
     stop?.()
     const changes = workspaceFileChangesOf(t.ctx)
@@ -91,7 +91,7 @@ describe('the change feeds of the access rows', () => {
     t.committedElsewhere(TENANT_TEXT)
     both[0]?.()
     t.committedElsewhere(TENANT_TEXT)
-    expect(heard.splice(3)).toEqual([null, null, null])
+    expect(heard.splice(3)).toEqual(['reads on', 'reads on', 'reads on'])
     both[1]?.()
     expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
     expect(workspaceFileChangesOf(new Context()).subscribe(at, listener)).toBeUndefined()
@@ -123,6 +123,21 @@ describe('the change feeds of the access rows', () => {
     expect(heard).toEqual([B, A])
     stop?.()
     expect([own.state.ended, t.elsewhere.size]).toEqual([true, 0])
+  })
+
+  it('tell an observer of DRBs that a session of the tenant selected something else, a workspace by itself too, and not that one turned busy', async () => {
+    const own = ownFeed<(tenant: string) => void>()
+    const t = tree(drbChangesKey, { subscribe: own.subscribe })
+    const heard: string[] = []
+    const stop = drbChangesOf(t.ctx)?.subscribe(tenant => heard.push(tenant))
+    const told = (how: 'moved' | 'busy') =>
+      t.ctx.parallel('drb-cordis-contract/users-changed', A as never, how)
+    await told('busy')
+    await told('moved')
+    expect(heard).toEqual([A])
+    stop?.()
+    await told('moved')
+    expect(heard).toEqual([A])
   })
 
   it('tell an observer of notifications that the inbox of the tenant another process delivered to may have changed', () => {

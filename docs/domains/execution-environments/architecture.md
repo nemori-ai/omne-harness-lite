@@ -4,7 +4,7 @@
 
 ## 事实归属与公开协作
 
-领域独立于 Cordis 建模。本域的工程成员分四段：纯契约 `execution-environment-contract`、唯一 Cordis 服务定义 `execution-environment-cordis-contract`、不含 Cordis 的登记表机制 `execution-environment`、Service 实现与宿主提供者 `execution-environment-host-local`，见[能力组](../../../packages/execution/SPEC.md)；逻辑分工不自动决定服务、进程、线程或存储表数量。
+领域独立于 Cordis 建模。本域有哪些工程成员、各管什么，见能力组的[成员表](../../../packages/execution/SPEC.md#总体架构)；逻辑分工不自动决定服务、进程、线程或存储表数量。
 
 | 拥有者 | 权威事实及责任 | 必要交接 |
 | --- | --- | --- |

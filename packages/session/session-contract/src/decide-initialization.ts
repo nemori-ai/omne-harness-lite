@@ -131,12 +131,7 @@ function successfulFacts(
   scope: ContextScopeBinding | undefined,
 ): readonly EncodedEntry[] {
   const consequence = outcome.consequence
-  if (
-    consequence === null ||
-    consequence.kind === 'identity' ||
-    consequence.kind === 'workspace-load'
-  )
-    return []
+  if (consequence === null || consequence.kind === 'workspace-load') return []
   if (consequence.kind === 'execution-ready') {
     if (consequence.adoption === null) return []
     validateAdoption(consequence.adoption, state.initialAdoption)

@@ -1,16 +1,25 @@
 import type {
   Dispatch,
   DispatchEvent,
+  DispatchQuery,
   DispatchReconciling,
   Dispatching,
   TenantId,
 } from '@omne-harness/dispatch-contract'
 import { there } from './advance.ts'
 import { UNAVAILABLE, done, type Environment } from './answers.ts'
-import type { StoreRead } from './store.ts'
+import type { DispatchRows, StoreRead } from './store.ts'
 
 export function createReading(env: Environment): Pick<Dispatching, 'show' | 'list'> {
-  const { store } = env
+  const { store, sessions } = env
+  /** What a session dispatched is what its line dispatched. Null: its line cannot be read now. */
+  async function rowsOf(tenant: TenantId, query: DispatchQuery): Promise<DispatchRows | null> {
+    const { by } = query
+    if (!('dispatcher' in by)) return query
+    const row = await sessions.row(tenant, by.dispatcher)
+    if (row.kind !== 'read') return null
+    return row.value === null ? query : { ...query, by: { line: row.value.line } }
+  }
   return {
     async show(ctx, id) {
       const blocked = await env.permit(ctx, 'read')
@@ -24,7 +33,9 @@ export function createReading(env: Environment): Pick<Dispatching, 'show' | 'lis
     async list(ctx, query) {
       const blocked = await env.permit(ctx, 'read')
       if (blocked !== null) return blocked
-      const read = await store.list(ctx.tenant, query)
+      const rows = await rowsOf(ctx.tenant, query)
+      if (rows === null) return UNAVAILABLE
+      const read = await store.list(ctx.tenant, rows)
       return read.kind === 'read' ? done(read.value) : UNAVAILABLE
     },
   }
@@ -59,8 +70,12 @@ export function createReconciling(env: Environment): DispatchReconciling {
     reconcile: async tenant =>
       each(await store.unfinished(tenant), item => advance(tenant, item.id)),
     dispatcherArchived: async (tenant, dispatcher) => {
+      const head = await sessions.headRow(tenant, dispatcher)
+      if (head.kind !== 'read') return 'unavailable'
+      if (head.value !== null && head.value.session !== dispatcher) return 'done'
+      const by = head.value === null ? { dispatcher } : { line: head.value.line }
       const states = ['accepted', 'started', 'reported'] as const
-      const found = await store.list(tenant, { by: { dispatcher }, states })
+      const found = await store.list(tenant, { by, states })
       return each(found, item => withdrawOpen(tenant, item))
     },
     callClosed: async (tenant, call, how) => {

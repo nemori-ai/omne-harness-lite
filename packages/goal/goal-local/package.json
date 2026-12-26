@@ -20,7 +20,8 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "agents"
   ],
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json",

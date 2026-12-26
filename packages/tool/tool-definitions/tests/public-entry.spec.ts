@@ -137,7 +137,7 @@ it('creates missing parents before a write only when asked', async () => {
   expect(await write('/d.ts', true)).toContain('done')
   expect(await write('C:/e.ts', true)).toContain('done')
   expect(await write('/refused/f.ts', true)).toBe(
-    'write did not run: "/refused" is a symbolic link or a special file, which Files does not follow. Sending it again will not help. Instead: use the path the link leads to; Shell can show it.',
+    'write did not run: "/refused" is a symbolic link or a special file, which Files does not follow. Sending it again will not help. Instead: use the path the link leads to; with Shell among your tools, it can show that path.',
   )
   expect(fixture.mkdirs).toEqual([
     { path: '/src/lib', parents: true },
@@ -166,7 +166,7 @@ it('edits exactly one match without changing Chinese, CRLF or missing final newl
   expect(result).toContain('--- /a')
   expect(result).toContain('+new\r')
   expect(fixture.text('/a')).toBe('中文\r\nnew\r\n末尾')
-  expect(fixture.writes[0]?.expectedVersion).toBe('1')
+  expect(fixture.writes).toHaveLength(1)
   for (const [old_text, text] of [
     [
       'missing',

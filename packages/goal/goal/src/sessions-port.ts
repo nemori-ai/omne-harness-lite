@@ -1,34 +1,36 @@
 import type { Attendance, Wake } from '@omne-harness/goal-contract'
+import type { WorkLine, WorkSession } from './lines-port.ts'
 import type { PortRead } from './ports.ts'
 
-/** The input that opened the round in progress: its words, and where the history stood at it. */
+/** The input that opened the round in progress: its words, and where the history stood at it. A round the work was handed on in goes on in the first round of the next session. */
 export type Driven = Readonly<{ since: string; text: string }>
-/** `drive`: set while the session drives itself and a round is open; null for any other session. */
 export type SessionFacts = Readonly<{
   attendance: Attendance
   moment: string
   drive: Driven | null
   where?: string | null
 }>
-/** What the person last said in the session in their own words, and where in its history that stands. */
+/** What the person last said on the line in their own words, and where in its history that stands. */
 export type Asked = Readonly<{ at: string; text: string }>
 /** `implied`: the reminder is of the goal the session implies, which no person set and no tool reads. `left`: how many more checks may come no closer before the goal stops. */
-export type WakeToSend = Wake &
+export type WakeToSend = Omit<Wake, 'to'> &
   Readonly<{
-    session: string
+    /** The session it is first sent to; from there it follows the work. */
+    session: WorkSession
     rendered: string
     open: string
     implied: boolean
     left: number
     progress?: string | undefined
   }>
-/** `refused`: the session takes no input any more. `unknown`: sent or not, nobody can tell. */
+/** `refused`: the session the work is in takes no input any more. `unknown`: sent or not, nobody can tell. */
 export type SendAnswer = 'sent' | 'refused' | 'unknown'
 
+/** What a goal reads of the session its work is in now, and what it sends there. While that session is recorded and not created yet every read is `unavailable`. */
 export interface GoalSessions {
-  facts(tenant: string, session: string): Promise<PortRead<SessionFacts | null>>
-  asked(tenant: string, session: string): Promise<PortRead<Asked | null>>
-  /** Sends the reminder a change owes its session. The same request is taken by the session once. */
+  facts(tenant: string, work: WorkLine): Promise<PortRead<SessionFacts | null>>
+  asked(tenant: string, work: WorkLine): Promise<PortRead<Asked | null>>
   wake(tenant: string, wake: WakeToSend): Promise<SendAnswer>
-  running(tenant: string, session: string): Promise<PortRead<boolean>>
+  running(tenant: string, work: WorkLine): Promise<PortRead<boolean>>
+  begins(tenant: string, work: WorkLine): Promise<PortRead<boolean>>
 }

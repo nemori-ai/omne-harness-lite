@@ -98,7 +98,26 @@ function variants<const F extends Fields>(field: string, choices: F): Decoder<Ou
 const literal = <const T extends string>(value: T) => decodeLiteral([value])
 const decodeRoots: Decoder<string | readonly string[]> = (value, path) =>
   Array.isArray(value) ? decodeArray(decodeNonEmpty)(value, path) : decodeNonEmpty(value, path)
-const decodeFilesScope = record({}, { read: decodeRoots, write: decodeRoots })
+const decodeExcluded = decodeArray(
+  variants('below', {
+    deepest: record(
+      { root: decodeNonEmpty, below: literal('deepest') },
+      { but: decodeArray(decodeNonEmpty), why: decodeNonEmpty },
+    ),
+    all: record(
+      { root: decodeNonEmpty, below: literal('all') },
+      { why: decodeNonEmpty, instead: decodeNonEmpty },
+    ),
+  }),
+)
+const decodeFilesScope = record(
+  {},
+  {
+    read: decodeRoots,
+    write: decodeRoots,
+    except: record({}, { read: decodeExcluded, write: decodeExcluded }),
+  },
+)
 const providerIdentity = record({
   name: decodeString,
   generation: decodeString,

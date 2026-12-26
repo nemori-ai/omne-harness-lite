@@ -12,49 +12,45 @@ import {
 } from '../../../src/rows/schedule-session/calls.ts'
 
 const adopted = { owner: 'o', name: 'coding', revision: 'v7', digest: 'sha256:x' }
-const work = (change: Record<string, unknown> = {}) =>
-  ({
-    run: { kind: 'none' },
-    pending: [],
-    backgroundPlaceholders: [],
-    definition: { name: 'coding', adopted },
-    lifecycle: 'dormant',
-    ...change,
-  }) as never as Parameters<typeof standingOf>[0]
+type Work = Parameters<typeof standingOf>[0]
+const standing = (stands: Work['stands'], change: Record<string, unknown> = {}) =>
+  standingOf({
+    kind: 'work',
+    line: 'ses_1',
+    segments: ['ses_1'],
+    session: 'ses_1',
+    stands,
+    work: {
+      run: { kind: 'none' },
+      frozen: null,
+      definition: { name: 'coding', adopted },
+      ...change,
+    },
+  } as never)
 
 describe('where the work of a session stands, as a Job reads it', () => {
-  it('is quiet with no run going, no input waiting and no call in the background; it names the definition adopted', () => {
-    expect(standingOf(work())).toEqual({
+  it('names the work, the definition adopted and the run going', () => {
+    expect(standing('running', { run: { kind: 'active', run: 'run-1' } })).toEqual({
+      line: 'ses_1',
       usable: true,
-      quiet: true,
-      run: null,
+      quiet: false,
+      run: 'run-1',
       adopted: { name: 'coding', version: 'v7' },
     })
-    expect(standingOf(work({ backgroundPlaceholders: undefined })).quiet).toBe(true)
-    expect(standingOf(work({ run: { kind: 'terminal', terminal: {} } }))).toMatchObject({
-      quiet: true,
-      run: null,
-    })
   })
 
   it.each([
-    ['a run going', { run: { kind: 'active', run: 'run-1' } }, 'run-1'],
-    ['an input waiting', { pending: ['in-1'] }, null],
-    ['a call in the background', { backgroundPlaceholders: ['c-1'] }, null],
-  ])('is not quiet with %s', (_, change, run) => {
-    expect(standingOf(work(change))).toMatchObject({ quiet: false, run })
+    ['running', false, true],
+    ['waiting', false, true],
+    ['quiet', true, true],
+    ['archived', true, false],
+  ] as const)('that is %s is quiet: %s, still takes work: %s', (stands, quiet, usable) => {
+    expect(standing(stands)).toMatchObject({ quiet, usable })
   })
-})
 
-describe('whether a session still takes work', () => {
-  it.each([
-    ['initializing', true],
-    ['dormant', true],
-    ['active', true],
-    ['frozen', false],
-    ['archived', false],
-  ])('a session that is %s: %s', (lifecycle, usable) => {
-    expect(standingOf(work({ lifecycle })).usable).toBe(usable)
+  it('takes no work once it is frozen, also while its last run goes on', () => {
+    for (const stands of ['frozen', 'running'] as const)
+      expect(standing(stands, { frozen: {} }).usable).toBe(false)
   })
 })
 

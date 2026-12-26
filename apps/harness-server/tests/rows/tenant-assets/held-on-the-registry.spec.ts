@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { scopeOfLayer, type HeldItem } from '@omne-harness/assets'
-import { officialAssetRef } from '../../../src/assets/official-holdings.ts'
+import { officialAssetRef } from '@omne-harness/assets'
 import { candidates } from '@omne-harness/dynamis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
@@ -111,7 +111,7 @@ describe('what the release brings is on the points of the categories', () => {
           named('model-provider', ['fal', 'openai', 'openrouter']),
         )
         expect(official('AgentDefinition').sort()).toEqual(
-          named('AgentDefinition', ['assistant', 'coding', 'examiner']),
+          named('AgentDefinition', ['coding', 'examiner', 'general-purpose']),
         )
         expect(official('skill').sort()).toEqual(
           named('skill', [

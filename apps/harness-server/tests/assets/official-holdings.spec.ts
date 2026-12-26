@@ -1,15 +1,11 @@
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { officialAssetRef } from '@omne-harness/assets'
 import { parseSecretText, type SettingsHolding } from '@omne-harness/settings'
 import { UNPROTECTED, createSecretVault } from '@omne-harness/settings-local/secrets'
 import { afterEach, describe, expect, it } from 'vitest'
-import {
-  holdingKey,
-  officialAssetRef,
-  officialHolding,
-  toolAsset,
-} from '../../src/assets/official-holdings.ts'
+import { holdingKey, officialHolding, toolAsset } from '../../src/assets/official-holdings.ts'
 import { releaseDefinitions, releaseWebDefinition } from './support.ts'
 
 const directories: string[] = []

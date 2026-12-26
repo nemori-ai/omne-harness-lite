@@ -1,6 +1,9 @@
 import { requestOf } from './author-requests.ts'
+import { attachedTerminals } from './attached-terminals.ts'
 import { boundFiles } from './author-files.ts'
 import { directoryObserver, rememberDirectoryObserver } from './directory-visits.ts'
+import { touchingFiles } from './touching-files.ts'
+import { createFileTouches, rememberFileTouches, type FileTouches } from './file-touches.ts'
 import type {
   CommandFacility,
   CommandRetention,
@@ -19,20 +22,28 @@ import type {
   ProgramFacility,
   ProgramRunRequest,
   TerminalFacility,
+  TerminalRef,
   TerminalRetention,
 } from '@omne-harness/execution-environment-contract'
 import { fail, type Outcome } from '@omne-harness/operation-result'
-import type { ConsumerRef, ToolCallDirectory, ToolFailure } from '@omne-harness/tool-contract'
+import {
+  pinnedFiles,
+  type ConsumerRef,
+  type ToolCallDirectory,
+  type ToolFailure,
+} from '@omne-harness/tool-contract'
 import type {
+  AdmittedDirectory,
   CallAccess,
   ToolMediaReader,
   ToolMediaSink,
   ToolMediaStore,
 } from '@omne-harness/tool-contract/provider'
 
+type Unnamed<E> = E extends unknown ? Omit<E, 'named'> : never
 type BusinessRequest<T> = T extends { readonly entries: readonly (infer E)[] }
   ? Omit<T, keyof FacilityRequest<unknown> | 'entries'> & {
-      readonly entries: readonly Omit<E, 'named'>[]
+      readonly entries: readonly Unnamed<E>[]
     }
   : T extends { readonly target: infer Target }
     ? Omit<T, keyof FacilityRequest<unknown> | 'named' | 'target'> & {
@@ -52,13 +63,14 @@ export type EnvironmentFacts = Readonly<{
   facilities: readonly FacilityKey[]
 }>
 export type ToolEnvironmentValue = Readonly<{
-  files: AuthorFacility<FileSystemFacility<unknown>>
+  files: Omit<AuthorFacility<FileSystemFacility<unknown>>, 'readKept'>
   command: Omit<AuthorFacility<CommandFacility<unknown>>, 'retention' | 'containment'> & {
     readonly retention?: AuthorFacility<CommandRetention<unknown>>
     readonly containment?: Containment
   }
   terminal: Omit<AuthorFacility<TerminalFacility<unknown>>, 'retention'> & {
     readonly retention?: AuthorFacility<TerminalRetention<unknown>>
+    isLost(terminal: TerminalRef): boolean
   }
   facts: EnvironmentFacts & Readonly<{ os: string }>
   media: ToolMediaSink
@@ -74,6 +86,7 @@ export type ToolEnvironmentValue = Readonly<{
   }>
   /** Where the call works by default: the directory pinned in its request. Absent: it has none. */
   directory?: string
+  noDirectory?: string
   /** The files scope pinned with the directory; absent when none was: a session with no workspace. */
   scope?: FilesScope
 }>
@@ -99,20 +112,21 @@ export type AuthorEnvironmentInput<P> = Readonly<{
   /** The provider that stores products, taken anew at each put; absent while none is installed. */
   media: () => ToolMediaStore<P> | undefined
   reader?: (media: ToolMediaSink) => ToolMediaReader
-  reportDirectoryVisits?: boolean
+  observe?: Readonly<{ directories?: boolean; files?: boolean }>
   directory?: ToolCallDirectory
+  standing?: AdmittedDirectory['standing']
 }>
 
 /** The default directory of the author is the directory pinned in the request: one pinned value. */
 export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue {
-  const observer = directoryObserver(
-    input.reportDirectoryVisits && input.lease.placement.binding.kind === 'host_machine'
-      ? input.directory
-      : undefined,
-  )
+  const { observe } = input
+  const pinnedHere =
+    input.lease.placement.binding.kind === 'host_machine' ? input.directory : undefined
+  const observer = directoryObserver(observe?.directories ? pinnedHere : undefined)
+  const touches = createFileTouches(observe?.files ? pinnedHere : undefined)
   const media = productSink(input)
   const value = {
-    ...boundFacilities(input, observer),
+    ...boundFacilities(input, observer, touches),
     media,
     ...(input.reader === undefined ? {} : { reader: input.reader(media) }),
     device: <K extends FacilityKey>(descriptor: FacilityDescriptor<K>) =>
@@ -125,10 +139,11 @@ export function createAuthorEnvironment<P>(input: AuthorEnvironmentInput<P>): To
       ? Object.freeze(value)
       : Object.freeze({
           ...value,
-          directory: pinned.path,
+          ...(pinned.path === null ? { noDirectory: pinned.why } : { directory: pinned.path }),
           ...(pinned.files === undefined ? {} : { scope: pinned.files }),
         })
   rememberDirectoryObserver(environment, observer)
+  rememberFileTouches(environment, touches)
   return environment
 }
 
@@ -231,6 +246,7 @@ function boundProgram<P>(input: AuthorEnvironmentInput<P>): ToolEnvironmentValue
 function boundFacilities<P>(
   input: AuthorEnvironmentInput<P>,
   observer: ReturnType<typeof directoryObserver>,
+  touches: FileTouches,
 ): Omit<ToolEnvironmentValue, 'media' | 'device' | 'program'> {
   const base = () => requestOf(input)
   const absent = (requestId: string): FacilityResult<never> => ({
@@ -238,7 +254,10 @@ function boundFacilities<P>(
     requestId,
     reason: 'unavailable',
   })
-  const files = boundFiles(input, observer)
+  const files = touchingFiles(
+    boundFiles(input, observer, observer.enabled || touches.enabled),
+    touches,
+  )
 
   type RetentionRequest<O extends keyof CommandRetention<unknown>> = BusinessRequest<
     Parameters<NonNullable<CommandRetention<unknown>[O]>>[0]
@@ -292,7 +311,10 @@ function boundFacilities<P>(
       return result
     },
   }
+  const { directory, standing = directory?.roots ?? [] } = input
+  const terminals = attachedTerminals(standing, directory && pinnedFiles(directory))
   const terminal: ToolEnvironmentValue['terminal'] = {
+    isLost: terminals.isLost,
     ...(input.lease.facility('terminal')?.retention === undefined
       ? {}
       : {
@@ -302,9 +324,10 @@ function boundFacilities<P>(
             ) {
               const common = base()
               const retention = input.lease.facility('terminal')?.retention
-              return retention
-                ? retention.attach({ ...request, ...common })
-                : absent(common.requestId)
+              if (!retention) return absent(common.requestId)
+              const answer = await retention.attach({ ...request, ...common })
+              if (answer.kind === 'done') terminals.attached(answer.value)
+              return answer
             },
             async detach(
               request: BusinessRequest<Parameters<TerminalRetention<unknown>['detach']>[0]>,
@@ -321,7 +344,7 @@ function boundFacilities<P>(
       const common = base()
       const facility = input.lease.facility('terminal')
       if (!facility) return absent(common.requestId)
-      const result = await facility.create({ ...request, ...common })
+      const result = await facility.create({ ...request, ...terminals.openedWith, ...common })
       if (result.kind === 'done')
         for (const path of result.verifiedDirectories ?? []) observer.observed(path)
       return result
@@ -330,6 +353,8 @@ function boundFacilities<P>(
       const common = base()
       const facility = input.lease.facility('terminal')
       if (!facility) return absent(common.requestId)
+      if (!terminals.takesCommands(request.terminal))
+        return { kind: 'rejected', requestId: common.requestId, reason: 'notAuthorized' }
       const result = await facility.execute({ ...request, ...common })
       if (result.kind !== 'done') return result
       for (const path of result.verifiedDirectories ?? []) observer.observed(path)

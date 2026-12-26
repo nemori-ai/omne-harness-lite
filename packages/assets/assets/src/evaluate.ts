@@ -1,3 +1,5 @@
+import type { AssetLayer } from './layers.ts'
+
 export type Candidate = {
   readonly asset: string
   readonly version: string
@@ -11,7 +13,13 @@ export type Candidate = {
 export type LayerInput =
   | { readonly layer: string; readonly state: 'not-applicable' }
   | { readonly layer: string; readonly state: 'unavailable' }
-  | { readonly layer: string; readonly state: 'read'; readonly candidates: readonly Candidate[] }
+  | {
+      readonly layer: string
+      readonly state: 'read'
+      readonly candidates: readonly Candidate[]
+      /** A part of the layer could not be read: a candidate that is not here may be in that part. */
+      readonly lacking?: true
+    }
 
 export type Filtered = {
   readonly layer: string
@@ -27,7 +35,7 @@ export type Evaluation =
       readonly candidate: Candidate
       readonly filtered: readonly Filtered[]
     }
-  | { readonly kind: 'none'; readonly filtered: readonly Filtered[] }
+  | { readonly kind: 'none'; readonly filtered: readonly Filtered[]; readonly lacking?: true }
   | { readonly kind: 'unavailable'; readonly layer: string }
 
 export type Eligibility = (candidate: Candidate, layer: string) => 'yes' | 'no' | 'unknown'
@@ -43,7 +51,10 @@ export function evaluate(input: {
   const unread = input.layers.find(layer => layer.state === 'unavailable')
   if (unread !== undefined) return { kind: 'unavailable', layer: unread.layer }
   const screened = screen(input.layers, input.eligible)
-  return 'unknown' in screened ? { kind: 'unavailable', layer: screened.unknown } : choose(screened)
+  if ('unknown' in screened) return { kind: 'unavailable', layer: screened.unknown }
+  const answer = choose(screened)
+  const lacking = input.layers.some(layer => layer.state === 'read' && layer.lacking === true)
+  return answer.kind === 'none' && lacking ? { ...answer, lacking } : answer
 }
 
 function screen(
@@ -85,26 +96,37 @@ function choose(layers: readonly ScreenedLayer[]): Evaluation {
     }
     const first = standing[0]
     if (first !== undefined) winner = { layer, candidate: first }
-    lock ??= lockOf(layer, standing)
+    lock ??= lockOf(layer, candidates, standing)
   }
   return winner === undefined
     ? { kind: 'none', filtered }
     : { kind: 'winner', layer: winner.layer, candidate: winner.candidate, filtered }
 }
 
-type Lock = { readonly layer: string; readonly asset: string }
+/** The one layer whose names nothing below may take, whatever the state of what holds them there. */
+const OFFICIAL: AssetLayer = 'official'
+
+type Lock = { readonly layer: string; readonly assets: readonly string[] }
 
 function blockedBy(
   lock: Lock | undefined,
   layer: string,
   candidate: Candidate,
 ): Filtered | undefined {
-  return lock !== undefined && lock.asset !== candidate.asset
+  return lock !== undefined && !lock.assets.includes(candidate.asset)
     ? { layer, candidate, reason: 'blocked', by: lock.layer }
     : undefined
 }
 
-function lockOf(layer: string, standing: readonly Candidate[]): Lock | undefined {
+function lockOf(
+  layer: string,
+  candidates: readonly Screened[],
+  standing: readonly Candidate[],
+): Lock | undefined {
+  if (layer === OFFICIAL)
+    return candidates.length === 0
+      ? undefined
+      : { layer, assets: candidates.map(({ candidate }) => candidate.asset) }
   const locking = standing.find(candidate => candidate.immutable || candidate.replaceLocked)
-  return locking === undefined ? undefined : { layer, asset: locking.asset }
+  return locking === undefined ? undefined : { layer, assets: [locking.asset] }
 }

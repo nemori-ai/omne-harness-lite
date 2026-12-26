@@ -19,7 +19,7 @@ import {
 import { call, DISPATCHED } from '../dispatch/release-support.ts'
 
 const observed = observedOf('browser/v2')
-const SEND = { mode: 'delegate', agent: 'coding', instruction: 'Look at the check.' }
+const SEND = { mode: 'delegate', agent: 'general-purpose', instruction: 'Look at the check.' }
 const ROOM = { width: 480, height: 640, pixels: 480 }
 const HELD = { holder: 'agent', locked: false }
 

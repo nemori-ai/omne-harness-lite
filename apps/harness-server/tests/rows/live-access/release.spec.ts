@@ -82,7 +82,13 @@ describe('live/v1 on the release tree', () => {
     { tags: ['slow'], timeout: TIMEOUT },
     async () => {
       await onTree(async (tree, upstream) => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(bodyOf(created)['session'])
         const tenant = tenantOf(savedTenant(tree.home))

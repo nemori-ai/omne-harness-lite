@@ -11,6 +11,7 @@ export type CreationOfJob = Readonly<{
   modes: NewSession['modes']
   workspace: NewSession['workspace']
   drb: string | null
+  carried: readonly string[]
   parent: string | null
 }>
 
@@ -19,16 +20,17 @@ export type Created =
   | Readonly<{ kind: 'refused'; recoverable: boolean; reason: string }>
   | Readonly<{ kind: 'unknown' }>
 
-/** Where the work of a session stands. `quiet`: no run going, no input waiting, no call in the background. `usable`: it still takes work. */
+/** Where the work of a session stands. `line` names it, whichever of its sessions was asked about. `quiet`: no run is going and none is to come by itself. `usable`: it still takes work. */
 export type SessionStanding = Readonly<{
+  line: string
   usable: boolean
   quiet: boolean
   run: string | null
   adopted: Readonly<{ name: string; version: string }>
 }>
 
-/** Where work began: the position to read after, null at the start of the history; and the first run begun after it. */
-export type RoundOfWork = Readonly<{ after: string | null; run: string | null }>
+/** Where work began: the session whose history holds it, the position to read after, null at the start of that history, and the first run begun after it. */
+export type RoundOfWork = Readonly<{ session: string; after: string | null; run: string | null }>
 /** The calls of Session and Goal a Job makes as the system principal of schedule: only on the sessions it created, and it owns the goal it sets. */
 export type SessionCalls = Readonly<{
   definition(input: Readonly<{ tenant: string; agent: string }>): Promise<Read<boolean>>
@@ -39,10 +41,10 @@ export type SessionCalls = Readonly<{
   ): Promise<Read<string | null>>
   create(input: At & Readonly<{ operation: string; creation: CreationOfJob }>): Promise<Created>
   standing(input: At): Promise<Read<SessionStanding | null>>
-  cancelRun(
-    input: At & Readonly<{ operation: string; run: string; urgency: 'graceful' | 'forced' }>,
-  ): Promise<'requested' | 'unknown'>
-  roundAfter(input: At & Readonly<{ moment: string }>): Promise<Read<RoundOfWork>>
+  stop(
+    input: At & Readonly<{ request: string; urgency: 'graceful' | 'forced' }>,
+  ): Promise<'stopped' | 'asked' | 'later'>
+  roundAfter(input: Readonly<{ tenant: string; moment: string }>): Promise<Read<RoundOfWork>>
   /** Whether the run going now was opened by the goal's own start reminder of this request; null when no run is going. */
   opened(input: At & Readonly<{ request: string }>): Promise<Read<boolean | null>>
 }>

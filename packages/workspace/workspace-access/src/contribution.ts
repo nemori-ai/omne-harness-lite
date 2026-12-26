@@ -9,6 +9,7 @@ import {
   operationId,
   typeName,
   type Answer,
+  type ClaimedInstance,
   type InstanceId,
   type InstanceView,
   type Json,
@@ -22,11 +23,14 @@ import type {
   WorkspaceProtocol,
   WorkspaceSummaryBody,
 } from '@omne-harness/workspace-protocol'
+import { createChangeHandlers } from './change-handlers.ts'
 import { createFileHandlers } from './file-handlers.ts'
 import { createFileObservation } from './observe-files.ts'
 import type { WorkspaceFaces } from './ports.ts'
+import { createWriteHandlers } from './write-handlers.ts'
 import {
   DENIED,
+  invalid,
   prepare,
   UNAVAILABLE,
   type Login,
@@ -37,7 +41,6 @@ type Handlers = AccessContribution<WorkspaceProtocol>['operations']
 const UNKNOWN = Object.freeze({ outcome: 'unknown' as const })
 const NOT_FOUND = { outcome: 'not-found', body: {} } as const
 const NOT_COMMITTED = { outcome: 'not-committed', body: {} } as const
-const invalid = (reason: string) => ({ outcome: 'invalid', body: { reason } }) as const
 
 type ChangeBody = Readonly<{ tenant: TenantId; operation: string; workspace: string }>
 type Named = Readonly<{ operation: OperationId; workspace: WorkspaceId }>
@@ -46,6 +49,12 @@ function registeredOf(value: RegisteredWorkspace) {
   const workspace = workspaceCodec.encode(value.workspace)
   if (!workspace.ok) throw new TypeError('workspace-access: the workspace identity was not minted')
   return { workspace: workspace.value, instance: value.instance, type: value.type }
+}
+
+function claimedOf({ workspace: claimed, instance, by }: ClaimedInstance) {
+  const workspace = workspaceCodec.encode(claimed)
+  if (!workspace.ok) throw new TypeError('workspace-access: the workspace identity was not minted')
+  return { workspace: workspace.value, instance, by }
 }
 
 function summaryOf(summary: WorkspaceSummary): WorkspaceSummaryBody {
@@ -226,6 +235,23 @@ export function createWorkspaceContribution(
       faces.instances.associate(caller, { ...named, address: body.address }),
     ({ instance }) => ({ instance: instance as string }),
   )
+  const claim: Handlers['claim'] = async (call, body) => {
+    const ready = await prepare(input, call.principal, body.tenant)
+    if (ready.outcome !== null) return ready
+    const operation = operationId(body.operation)
+    if (operation === null) return invalid('invalid-request')
+    try {
+      const { address } = body
+      const answer = await ready.faces.instances.claim(ready.caller, {
+        operation,
+        address,
+        register: true,
+      })
+      return committed(answer, claimedOf)
+    } catch {
+      return UNKNOWN
+    }
+  }
   /** An instance text that is none is refused by the domain as an instance that is not there. */
   const dissociate = changed(
     (faces, caller, named, body: ChangeBody & { instance: string }) =>
@@ -239,6 +265,7 @@ export function createWorkspaceContribution(
       'query-register': queryRegister,
       list,
       describe,
+      claim,
       associate,
       'query-associate': queried('associate', instanceOfValue),
       dissociate,
@@ -256,6 +283,8 @@ export function createWorkspaceContribution(
       destroy: onSelf('destroy'),
       'query-destroy': queried('destroy', nothing),
       ...createFileHandlers(input),
+      ...createWriteHandlers(input),
+      ...createChangeHandlers(input),
     },
     observations: { 'observe-files': createFileObservation(input) },
   }

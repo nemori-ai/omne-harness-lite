@@ -30,6 +30,9 @@ import type {
   RunEnd,
   RunStanding,
   RunTerminal,
+  AttachedWorkspace,
+  FreedMark,
+  WorkspaceChanger,
   SessionCreation,
   ResidentAdoption,
   ResidentSegment,
@@ -48,6 +51,7 @@ import type {
   ExecutionRef,
   BackgroundDisposition,
   AdoptionNote,
+  CarriedState,
   CompactionEnded,
   HandoffBaton,
 } from './values.ts'
@@ -183,6 +187,7 @@ export type SessionEntry =
       frame?: LiveFrameFact
       /** Held back until `run` ends. */
       after?: true
+      stays?: true
     }>
   | Readonly<{
       kind: 'intake.handed-over'
@@ -249,6 +254,12 @@ export type SessionEntry =
       workspace: WorkspaceId | null
       workspaceAttachment: SessionCreation['workspaceAttachment']
       drb?: SessionCreation['drb']
+      emptied?: true
+      attached: readonly AttachedWorkspace[]
+      attachedBefore?: readonly AttachedWorkspace[]
+      frees?: readonly FreedMark[]
+      by: WorkspaceChanger
+      duringRun: boolean
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'session.declaration-adopted'; policy: AutoArchivePolicy }>
@@ -270,6 +281,7 @@ export type SessionEntry =
       createOperation: SessionOperationId
       baton: HandoffBaton
       forwarded: readonly InputId[]
+      carried?: CarriedState
       calledFor: CompactionEnded['calledFor']
       reason: string
     }>

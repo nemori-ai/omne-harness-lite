@@ -65,7 +65,14 @@ describe('OmneExtensions on the release tree', () => {
       const exitCode = await onReleaseTree(options, async tree => {
         const { workspace, instance } = (await ok(tree, ['workspace', 'register', project])).body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const created = await ok(tree, ['create-session', '--definition', 'coding', ...at])
+        const created = await ok(tree, [
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+          ...at,
+        ])
         const session = String(created.body['session'])
         const inSession = planner(tree)
         const ask = (...steps: readonly (readonly PlannedCall[])[]) => inSession(session, ...steps)
@@ -185,7 +192,16 @@ describe('OmneExtensions on the release tree', () => {
           String(second['instance']),
         ]
         const later = String(
-          (await ok(tree, ['create-session', '--definition', 'coding', ...there])).body['session'],
+          (
+            await ok(tree, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+              ...there,
+            ])
+          ).body['session'],
         )
         const edited = await inSession(
           later,

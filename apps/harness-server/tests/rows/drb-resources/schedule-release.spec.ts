@@ -61,13 +61,21 @@ const PUBLICATION: AddedRow = {
 /** A kind for this test only: a member is a directory on this machine, and gives it as its root. */
 const directoryKind: ResourceKind = {
   title: 'Test directory',
+  directory: true,
   reference: 'a test resource by its identity',
   resolve: async ref => ({ state: 'found', title: ref.identity, describe: 'a directory' }),
   availability: async () => ({ state: 'ready' }),
   operations: async () => ({ state: 'unsupported', reason: 'files are worked with Files' }),
   changes: async () => ({ state: 'unsupported', reason: 'not in this test' }),
   contributes: async ref => ({
-    roots: [{ directory: ref.identity, scope: { read: [ref.identity], write: [ref.identity] } }],
+    roots: [
+      {
+        directory: ref.identity,
+        name: ref.identity,
+        writable: true,
+        scope: { read: [ref.identity], write: [ref.identity] },
+      },
+    ],
     layer: [],
   }),
   settle: async () => ({ state: 'done' }),
@@ -241,7 +249,13 @@ describe('S-DRB16 a schedule whose Jobs work in a DRB, on the release tree', () 
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree({ ...TREE, script: plannedModel }, async tree => {
-        const opened = await tree.cli(['create-session', '--definition', 'coding'])
+        const opened = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         const session = (JSON.parse(opened.stdout) as { body: { session: string } }).body.session
         const { binding: _b, calendarOverlay: _c, ...written } = everyMinute({})
         const yearly = {

@@ -15,13 +15,17 @@ import {
   useSyncExternalStore,
   type KeyboardEvent,
 } from 'react'
+import { movedTo, type Move } from '../model/change-names.ts'
+import { moveDrafts, type DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
-import type { FileOpener } from '../model/open-file.ts'
+import type { FreshMarks } from '../model/fresh-marks.ts'
+import type { FileOpener, OpenedFile } from '../model/open-file.ts'
 import type { WatchInstance } from '../model/shared-watch.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import type { WatchedInstance } from '../model/file-watch.ts'
+import { NO_RECORD } from '../model/words.ts'
 import { workspaceFiles } from '../parts.ts'
 import type { Attached, AttachedReader } from '../ports.ts'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
@@ -35,9 +39,14 @@ export type FilesKit = Readonly<{
   reads: FileReads
   watch: WatchInstance
   open: FileOpener
+  drafts: DraftMarks
+  fresh: FreshMarks
   memory: TreeMemory
 }>
 
+/** The kit beside one session. */
+type Kit = Omit<FilesKit, 'open'> &
+  Readonly<{ open: (root: FileRoot, path: string, several: boolean) => Promise<OpenedFile> }>
 type At = Readonly<{ tenant: WatchedInstance['tenant']; session: string }>
 
 /** The files of what a session works in: its tree, and what is looked for in it. */
@@ -53,9 +62,17 @@ export function FilesTab({
     [attached, scope, session],
   )
   const now = useSyncExternalStore(subscribe, () => attached.read(scope, session))
+  const beside = useMemo(
+    () => ({
+      ...kit,
+      open: (root: FileRoot, path: string, several: boolean) =>
+        kit.open(root, path, several, { scope, session }),
+    }),
+    [kit, scope, session],
+  )
   return (
     <section className="workspace-files" {...workspaceFiles.props} aria-label="工作区里的文件">
-      <Now now={now} kit={kit} tenant={tenant} choose={() => attached.choose(scope, session)} />
+      <Now now={now} kit={beside} tenant={tenant} choose={() => attached.choose(scope, session)} />
     </section>
   )
 }
@@ -65,7 +82,7 @@ function Now({
   kit,
   tenant,
   choose,
-}: Readonly<{ now: Attached; kit: FilesKit; tenant: At['tenant']; choose: () => boolean }>) {
+}: Readonly<{ now: Attached; kit: Kit; tenant: At['tenant']; choose: () => true | string }>) {
   switch (now.kind) {
     case 'unread':
       return <LoadingState label="正在读这个会话的工作区…" />
@@ -83,19 +100,23 @@ function Now({
   }
 }
 
-function NoWorkspace({ choose }: Readonly<{ choose: () => boolean }>) {
-  const [shut, setShut] = useState(false)
+function NoWorkspace({ choose }: Readonly<{ choose: () => true | string }>) {
+  const [why, setWhy] = useState<string | null>(null)
+  const ask = () => {
+    const can = choose()
+    setWhy(can === true ? null : can)
+  }
   return (
     <>
       <EmptyState
         icon={FolderIcon}
         title="这个会话没有挂工作区。"
         hint="挂上一个，这里就是它的文件。"
-        action={<Button onClick={() => setShut(!choose())}>选工作区</Button>}
+        action={<Button onClick={ask}>选工作区</Button>}
       />
-      {shut ? (
+      {why !== null ? (
         <InlineNotice tone="neutral">
-          <p>从这里打不开选择，用会话上的「工作区」选。</p>
+          <p>现在选不了：{why}。</p>
         </InlineNotice>
       ) : null}
     </>
@@ -108,7 +129,7 @@ function AttachedFiles({
   tenant,
 }: Readonly<{
   now: Extract<Attached, { kind: 'attached' }>
-  kit: FilesKit
+  kit: Kit
   tenant: At['tenant']
 }>) {
   const { through, places } = now
@@ -159,22 +180,27 @@ function Files({
   kit,
   roots,
   through,
-}: Readonly<{ kit: FilesKit; roots: readonly FileRoot[]; through: string | null }>) {
-  const { reads, watch, memory } = kit
-  const [tree] = useState(() => new FileTree(reads, memory, roots))
+}: Readonly<{ kit: Kit; roots: readonly FileRoot[]; through: string | null }>) {
+  const { reads, watch, drafts, memory } = kit
+  const [tree] = useState(() => new FileTree(kit, roots))
   const [search] = useState(() => new FileSearch(reads, roots))
   const [asked, setAsked] = useState('')
   const [reveal, setReveal] = useState<string | null>(null)
-  const { press: open, opening, selected, said } = useOpening(kit.open, roots.length > 1)
+  const { press: open, opening, selected, said, follow } = useOpening(kit.open, roots.length > 1)
   const [element, seen] = useSeen()
   useEffect(() => {
     if (!seen) return undefined
-    const stops = [tree.watch(watch), search.watch(watch)]
+    const moved = (root: FileRoot, move: Move): void => {
+      follow(root, move)
+      moveDrafts(drafts, root.at, move)
+    }
+    const stops = [tree.watch(watch, moved), search.watch(watch)]
     return () => stops.forEach(stop => stop())
-  }, [tree, search, watch, seen])
+  }, [tree, search, watch, seen, drafts, follow])
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
+  const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
-  const shut = roots.length === 1 ? (roots[0]?.shut ?? null) : null
+  const { shut = null, was = null } = roots.length === 1 ? (roots[0] ?? {}) : {}
   const revealed = useCallback(() => setReveal(null), [])
   const show = (root: FileRoot, path: string): void => {
     setAsked('')
@@ -186,6 +212,11 @@ function Files({
       {shut === null ? (
         <>
           <StaleNotice why={behind} />
+          {hasGap ? (
+            <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
+              <p>{NO_RECORD}</p>
+            </InlineNotice>
+          ) : null}
           {said === null ? null : (
             <InlineNotice tone="caution">
               <p>{said}</p>
@@ -202,6 +233,7 @@ function Files({
           {asked.trim() === '' ? (
             <FileTreeView
               tree={tree}
+              drafts={drafts}
               memory={memory}
               selected={selected}
               opening={opening}
@@ -213,14 +245,14 @@ function Files({
         </>
       ) : (
         <InlineNotice tone="caution">
-          <p>现在看不了它的文件：{shut}。</p>
+          <p>{`现在看不了它的文件：${shut}。${was === null ? '' : `它在 ${was}。`}`}</p>
         </InlineNotice>
       )}
     </div>
   )
 }
 
-function useOpening(opener: FileOpener, several: boolean) {
+function useOpening(opener: Kit['open'], several: boolean) {
   const [opening, setOpening] = useState<OpenedAt | null>(null)
   const [selected, setSelected] = useState<OpenedAt | null>(null)
   const [said, say] = useState<string | null>(null)
@@ -238,7 +270,13 @@ function useOpening(opener: FileOpener, several: boolean) {
     },
     [opener, several],
   )
-  return { press, opening, selected, said }
+  const follow = useCallback((root: FileRoot, move: Move): void => {
+    setSelected(at => {
+      const to = at === null || at.root !== root.key ? null : movedTo(at.path, move)
+      return to === null ? at : { root: root.key, path: to }
+    })
+  }, [])
+  return { press, opening, selected, said, follow }
 }
 
 /** The field above the tree. The focus stays in it: the arrows move through what was found, Enter opens it. */

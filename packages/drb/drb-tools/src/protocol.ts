@@ -19,7 +19,7 @@ import {
 export const drbAdoption = describedAdoption({
   owner: '@omne-harness/drb-tools',
   name: 'drb-protocol',
-  revision: '1',
+  revision: '2',
   changes:
     'One declaration with the command named in the call; a refusal is a value the model reads.',
 })
@@ -105,6 +105,16 @@ const resourceRefSchema = z.strictObject({
 const roleSchema = z.strictObject({ name: z.string(), purpose: z.string() })
 const newMember = z.strictObject({ ref: resourceRefSchema, role: roleSchema })
 const members = z.array(newMember)
+const memberName = z.string().min(1).max(80).describe('Its id, or its role name.')
+const untitled = title
+  .optional()
+  .describe('Leave it out only with use: what is made is then for this session alone.')
+const use = z
+  .boolean()
+  .optional()
+  .describe(
+    'This session works with it from its next step. With no title, the workspace the session has stays first.',
+  )
 
 const shapes = {
   show: z.strictObject({ drb: drb.optional() }),
@@ -118,33 +128,43 @@ const shapes = {
     text: z.string().max(200).optional(),
     state: z.enum(['open', 'released']).optional(),
     limit: z.int().min(1).max(100).optional(),
+    unnamed: z
+      .boolean()
+      .optional()
+      .describe('Also those with no title, each only for one session; left out, they are counted.'),
   }),
   create: z.strictObject({
-    title,
-    purpose,
-    scope,
     members,
     request,
+    title: untitled,
+    purpose: purpose.optional(),
+    scope: scope.optional(),
     sleep,
-    use: z.boolean().optional(),
+    use,
   }),
   use: z.strictObject({ drb }),
   leave: z.strictObject({}),
   adjust: z.strictObject({
-    drb,
-    revision: z.int().min(1),
+    drb: drb.optional().describe('Left out: what is attached to this session.'),
+    revision: z.int().min(1).optional().describe('As show gave it. Needed with drb.'),
     title: title.optional(),
     purpose: purpose.optional(),
     scope: scope.optional(),
     sleep,
-    remove: z.array(memberIdSchema).max(64).optional(),
+    remove: z.array(memberName).max(64).optional(),
     add: z.array(newMember.extend({ at: z.int().min(0).optional() })).optional(),
     move: z
-      .array(z.strictObject({ member: memberIdSchema, to: z.int().min(0) }))
+      .array(z.strictObject({ member: memberName, to: z.int().min(0) }))
       .max(64)
-      .optional(),
+      .optional()
+      .describe('to: 0 makes a workspace the main one.'),
+    readonly: z
+      .array(memberName)
+      .max(64)
+      .optional()
+      .describe('Workspaces to read and not to write from now on. Only a person undoes it.'),
     roles: z
-      .array(z.strictObject({ member: memberIdSchema, role: roleSchema }))
+      .array(z.strictObject({ member: memberName, role: roleSchema }))
       .max(64)
       .optional(),
   }),
@@ -177,10 +197,10 @@ const shapes = {
   delete: z.strictObject({ drb, basis: z.string().min(1).max(200) }),
   derive: z.strictObject({
     from: drb,
-    title,
-    purpose,
-    scope,
     request,
+    title: untitled,
+    purpose: purpose.optional(),
+    scope: scope.optional(),
     keep: z
       .array(
         z.strictObject({
@@ -194,6 +214,7 @@ const shapes = {
     reference: z.boolean().optional(),
     add: members.optional(),
     sleep,
+    use,
   }),
   help: z.strictObject({ name: z.enum(drbCommandNames).optional() }),
 } as const satisfies Record<DrbCommandName, z.ZodType>
@@ -207,10 +228,12 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   show: 'Inspect a DRB (or the one this session uses): purpose, members, operations, subscribers, recent records, and handoffs.',
   do: 'Run one member operation <member>.<operation> (nested: <member>/<member>.<operation>) through its tool and gate.',
   find: 'Search tenant DRBs by text and state (defaults to state="open").',
-  create: 'Create a DRB for a piece of work (set use=true to attach it to this session at once).',
-  use: 'Attach this session to the named DRB.',
-  leave: 'Detach this session from its current DRB and end its subscriptions.',
-  adjust: 'Update members, purpose, scope, or sleep at the observed revision.',
+  create:
+    'Create a DRB for a piece of work. use=true with no title only attaches more workspaces to this session.',
+  use: 'Work with the named DRB in place of what is attached.',
+  leave: 'Take away all that is attached to this session: the files are then out of reach.',
+  adjust:
+    'Change members, words, or sleep of a DRB; without drb, what is attached to this session.',
   subscribe:
     'Subscribe this session to changes of an attached DRB or one member (level: weak=inbox default, strong=immediate delivery).',
   unsubscribe: 'Stop following a DRB or one member.',
@@ -221,7 +244,7 @@ export const drbSummaries: Readonly<Record<DrbCommandName, string>> = {
   release: 'End a DRB using the basis from impact (prompts the person).',
   delete:
     'Delete a DRB and its records using the basis from impact (releases first if open; underlying members stay; prompts the person).',
-  derive: 'Create a new DRB derived from an existing one.',
+  derive: 'Create a DRB from an existing one (use and title as in create).',
   help: 'Read command usage.',
 }
 

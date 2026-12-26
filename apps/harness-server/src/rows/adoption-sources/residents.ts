@@ -35,7 +35,7 @@ import { listedEntry, sourcedEntriesOf } from '../../entry/tool-entry-sources.ts
 import { releaseOf, type ToolRelease } from '../../entry/tool-release.ts'
 import { TOOL_RELEASE_FILE } from '../../entry/tool-release-manifest.ts'
 import type { ResidentReference } from '../agent-adoptions/definition-mappings.ts'
-import { TOOL_CATEGORY } from '../agent-adoptions/table.ts'
+import { TOOL_CATEGORY } from '../agent-adoptions/entry.ts'
 import { ResidentEndpointsService, residentEndpointsKey } from '../mcp/resident-endpoints.ts'
 import { SessionSkillsService, sessionSkillsKey } from '../skills/session-skills.ts'
 import { candidateOfRevision } from '../tenant-assets/layers.ts'

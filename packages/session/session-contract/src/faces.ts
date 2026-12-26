@@ -2,6 +2,7 @@ import type { BackgroundCallResolution, BackgroundCallView } from './background-
 import type { ArchiveCollapse } from './call-control.ts'
 import type { CompactionEnded, ContextScopeBinding } from './values.ts'
 import type { RelationToReference } from './directory-relation.ts'
+import type { ListedWorkspace } from './workspace-selection.ts'
 import type { SessionCallBinding } from './call-settlement.ts'
 import type { TodoMutationReceipt, TodoPage, TodoPageCursor } from './todos.ts'
 import type { OperationRequest, SenderView } from './utterance-resolver.ts'
@@ -26,6 +27,7 @@ import type {
   SessionOperationId,
   SessionRevision,
   TodoItemId,
+  WorkReadAccess,
 } from './identity.ts'
 import type {
   ControlOperationResolution,
@@ -55,6 +57,7 @@ import type {
   ScopeReleaseDisposition,
   SessionCreation,
   SessionWaiting,
+  UndeliveredInput,
   WorkSnapshot,
   Attendance,
 } from './values.ts'
@@ -75,6 +78,7 @@ export type SessionFailure =
   | Readonly<{ kind: 'terminal'; terminal: RunTerminal }>
   | Readonly<{ kind: 'stale-advance'; current: AdvanceRef | null }>
   | Readonly<{ kind: 'frozen'; verdict: FreezeVerdict | null }>
+  | Readonly<{ kind: 'continued'; successor: SessionId }>
   | Readonly<{
       kind:
         | 'archived'
@@ -173,7 +177,7 @@ export interface SessionWork<P> {
   ): Reply<CommitReceipt>
   withdrawInput(input: Mutation<P> & Readonly<{ acceptId: string }>): Reply<InputWithdrawal>
   takeBackInput(input: Mutation<P> & Readonly<{ input: InputId }>): Reply<CommitReceipt>
-  readWork(input: SessionAccess<P>): Reply<WorkSnapshot>
+  readWork(input: WorkReadAccess<P>): Reply<WorkSnapshot>
   readCurrentScope(input: SessionAccess<P>): Reply<ContextScopeBinding | null>
   readWaiting(input: SessionAccess<P>): Reply<SessionWaiting | null>
   /** The calls of the session in the background, each with its state asked of Tool now. */
@@ -325,7 +329,9 @@ export interface SessionManagement<P> {
   completeInitialization(
     input: Mutation<P> & Readonly<{ result: InitializationResult }>,
   ): Reply<CommitReceipt>
-  change(input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>): Reply<CommitReceipt>
+  change(
+    input: Mutation<P> & Readonly<{ declaration: DeclarationChange }>,
+  ): Reply<CommitReceipt | null>
   setResident(input: Mutation<P> & Readonly<{ resident: boolean }>): Reply<CommitReceipt>
   recordCommand(
     input: Mutation<P> & Readonly<{ name: string; args: string; acceptId: string }>,
@@ -370,9 +376,17 @@ export type ProducerFact =
       kind: 'execution'
       producer: ProducerRef
       source: DurableEvidence
+      directoryVisits?: readonly import('./values.ts').WorkspaceDirectoryVisit[]
       directoryVisit?: import('./values.ts').WorkspaceDirectoryVisit
+      fileTouches?: readonly import('./touched-files.ts').SessionFileTouches[]
     }>
   | Readonly<{ kind: 'account'; producer: ProducerRef; source: DurableEvidence }>
+  | Readonly<{
+      kind: 'files-touched'
+      producer: ProducerRef
+      source: DurableEvidence
+      fileTouches: readonly import('./touched-files.ts').SessionFileTouches[]
+    }>
   | Readonly<{
       kind: 'release'
       consumption: ConsumptionId
@@ -396,6 +410,7 @@ export type ProducerFact =
       successor: SessionId
       createOperation: SessionOperationId
       source: DurableEvidence
+      undelivered?: readonly UndeliveredInput[]
     }>
   | Readonly<{
       kind: 'scope-release'
@@ -555,6 +570,8 @@ export type SessionListItem = Readonly<{
   depth: number
   attendance: Attendance
   definition: string
+  workspaces?: readonly ListedWorkspace[]
+  selects?: Readonly<{ drb: string | null; working: boolean }>
   toReference: RelationToReference | null
 }>
 export type SessionListFilter = Readonly<{
@@ -564,12 +581,16 @@ export type SessionListFilter = Readonly<{
   root?: SessionId
   attendance?: Attendance
   definition?: string
+  workspace?: string
+  drbs?: readonly string[] | 'any'
   toReference?: RelationToReference
 }>
 export type SessionListPage = Readonly<{
   items: readonly SessionListItem[]
   next: string | null
   completeness: 'complete' | 'partial'
+  workspaces?: readonly ListedWorkspace[]
+  moreWorkspaces?: true
 }>
 type DirectoryAccess<P> = Readonly<{
   principal: P
@@ -578,13 +599,19 @@ type DirectoryAccess<P> = Readonly<{
   limit: number
   filter?: SessionListFilter
   reference?: SessionId
+  earlier?: readonly SessionId[]
 }>
 export type UnarchivedLifecycle = Exclude<WorkSnapshot['lifecycle'], 'archived'>
 /** A session is in exactly one of the two lists: the ones not archived, or the archived ones. */
 export interface SessionDirectory<P> {
   list(
     input: DirectoryAccess<P> &
-      Readonly<{ lifecycle?: UnarchivedLifecycle; titleContains?: string; pinnedFirst?: true }>,
+      Readonly<{
+        lifecycle?: UnarchivedLifecycle
+        titleContains?: string
+        withWorkspaces?: true
+        pinnedFirst?: true
+      }>,
   ): Reply<SessionListPage>
   listArchived(
     input: DirectoryAccess<P> &

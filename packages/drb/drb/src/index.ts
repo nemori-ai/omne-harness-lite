@@ -1,5 +1,6 @@
 export { askingOf, type Asking } from './asking.ts'
 export { done, refused, unavailable, uncommitted, UNKNOWN } from './outcome.ts'
+export { createAttached } from './services/attached.ts'
 export { createClose } from './services/close.ts'
 export type { DrbDependencies } from './services/context.ts'
 export { createManage } from './services/manage.ts'
@@ -11,7 +12,15 @@ export {
   type SubscriptionCommand,
   type SubscriptionResult,
 } from './transactions/subscribe.ts'
-export type { DrbStore, StoreAnswer, StoreRead } from './store.ts'
+export type { DrbStore, InUse, RecordedUse, StoreAnswer, StoreRead } from './store.ts'
+export {
+  attach,
+  endAttach,
+  type AttachCommand,
+  type AttachEndCommand,
+  type AttachRecord,
+  type AttachResult,
+} from './transactions/attach.ts'
 export {
   closeDrb,
   dropOutbox,
@@ -28,6 +37,7 @@ export {
   type AdjustCommand,
   type CreateCommand,
   type CreateResult,
+  type NewDrb,
   type SleepCommand,
   type SleepResult,
 } from './transactions/manage.ts'
@@ -41,12 +51,21 @@ export {
 } from './transactions/operate.ts'
 export { adoptSelection, type AdoptCommand, type AdoptResult } from './transactions/select.ts'
 export { marksOf, stillUsing, type UseMark } from './use-records.ts'
-export type { AdoptedSelection, DrbTxn, OperationEntry, RequestRecord } from './txn.ts'
+export {
+  drbsIn,
+  graphAround,
+  type AdoptedSelection,
+  type DrbTxn,
+  type OperationEntry,
+  type RequestRecord,
+} from './txn.ts'
 
 import { actorSchema, refusal, type DrbServices, type PortAnswer } from '@omne-harness/drb-contract'
 import { refused } from './outcome.ts'
+import { createAttached } from './services/attached.ts'
 import { createClose } from './services/close.ts'
 import type { DrbDependencies } from './services/context.ts'
+import { selectOwed } from './services/finish.ts'
 import { createManage } from './services/manage.ts'
 import { createOperate } from './services/operate.ts'
 import { createSelection } from './services/selection.ts'
@@ -84,6 +103,7 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
     use: actorChecked(createUse(deps), ['use', 'leave', 'moved', 'handoff']),
     operate: actorChecked(createOperate(deps), ['do']),
     close: actorChecked(createClose(deps), ['release', 'delete', 'sleep', 'wake', 'idle']),
+    attached: actorChecked(createAttached(deps), ['change', 'adjust', 'make', 'forNew']),
     selection: createSelection(deps),
     outbox: {
       async pending(tenant) {
@@ -99,10 +119,10 @@ export function createDrbServices(deps: DrbDependencies): DrbServices {
           ? { kind: 'unknown' }
           : { kind: 'unavailable', reason: 'the DRB storage did not commit' }
       },
-      async settle(tenant, kind): Promise<PortAnswer> {
-        if (kind !== 'subscriptions' && kind !== 'unsubscribe-members') return { kind: 'done' }
-        return settlingOf(deps).owed(tenant, kind)
-      },
+      settle: (tenant, item): Promise<PortAnswer> =>
+        item.kind === 'select'
+          ? selectOwed(deps, { tenant, principal: null }, item)
+          : settlingOf(deps).owed(tenant, item.kind),
     },
   }
 }

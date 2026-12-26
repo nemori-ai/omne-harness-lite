@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { z } from 'zod'
 import type { Context } from '@deepseek-ai/cordis'
 import { calendarTitleOf } from '@omne-harness/calendar'
 import { accessRegistryKey } from '@omne-harness/access-cordis-contract/cordis'
@@ -14,6 +13,7 @@ import {
 import type { ScheduleFaces, SchedulePrincipals } from '@omne-harness/schedule-access'
 import { createScheduleAccessPlugin } from '@omne-harness/schedule-access/cordis'
 import { instantTextOf } from '../../entry/time.ts'
+import { definitionMappingsKey } from '../agent-adoptions/definition-mappings.ts'
 import { defineRow } from '../../row.ts'
 import { personContext } from '../calendar-access/index.ts'
 import { scheduleSessionSide } from '../schedule/session-side.ts'
@@ -40,23 +40,19 @@ function facesOf(ctx: Context): ScheduleFaces | undefined {
     : { commands, queries, jobs }
 }
 
-export const scheduleAccessConfig = z.strictObject({
-  /** The Agent definition a new session takes when a person leaves it out; absent: a person names it. */
-  defaultDefinition: z.string().min(1).optional(),
-})
-type Config = z.infer<typeof scheduleAccessConfig>
-
 /** Built when the row applies, so its clock is the time of this run. */
-const pluginOf = (ctx: Context, config: Config) =>
+const pluginOf = (ctx: Context) =>
   createScheduleAccessPlugin({
     principals: principalsOf,
     faces: facesOf,
     requestId: randomUUID,
     clock: { now: () => ScheduleInstantSchema.parse(instantTextOf(ctx, 'schedule-access')) },
-    newSessionDefaults: scope => async tenant =>
-      config.defaultDefinition === undefined
+    newSessionDefaults: scope => async tenant => {
+      const definition = scope.get(definitionMappingsKey)?.defaultDefinition
+      return definition === undefined
         ? undefined
-        : scheduleSessionSide(scope).ofDefinition?.(tenant, config.defaultDefinition),
+        : scheduleSessionSide(scope).ofDefinition?.(tenant, definition)
+    },
     calendarTitleOf,
   })
 
@@ -73,7 +69,6 @@ export const scheduleAccessRow = defineRow({
   plugin: {
     name: 'schedule-access',
     inject: [accessRegistryKey, principalIssuerKey],
-    Config: scheduleAccessConfig,
-    apply: (ctx: Context, config: Config) => pluginOf(ctx, config).apply(ctx, undefined),
+    apply: (ctx: Context) => pluginOf(ctx).apply(ctx, undefined),
   },
 })

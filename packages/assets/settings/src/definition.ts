@@ -36,6 +36,16 @@ function safeSchema(value: unknown): boolean {
   )
 }
 
+const CONTROL_FORMAT = /^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/u
+
+/** A value schema without the format that names its control, such as `media.converter-choices`: it says nothing of the value. Any other format stays, and is refused, as nothing here checks one. */
+function judging(schema: SettingItem['valueSchema']): SettingItem['valueSchema'] {
+  const { format, ...rest } = schema as Record<string, unknown>
+  return typeof format === 'string' && CONTROL_FORMAT.test(format)
+    ? (rest as SettingItem['valueSchema'])
+    : schema
+}
+
 const KEPT_VALIDATORS = 1024
 const validators = new Map<string, ValidateFunction | undefined>()
 
@@ -47,7 +57,7 @@ function compiled(schema: SettingItem['valueSchema']): ValidateFunction | undefi
       allowUnionTypes: true,
       allErrors: false,
       validateFormats: true,
-    }).compile(schema)
+    }).compile(judging(schema))
   } catch {
     return undefined
   }

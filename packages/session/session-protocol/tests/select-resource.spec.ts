@@ -32,6 +32,22 @@ describe('select-resource', () => {
       expectRoundTrip(select.body, { ...base, resource })
   })
 
+  it('may say what was selected when the change was asked for', () => {
+    const base = { tenant, session, controlId: 'control', resource: workspace }
+    for (const seen of [
+      { resource: drb, emptied: false },
+      { resource: null, emptied: true },
+    ])
+      expectRoundTrip(select.body, { ...base, seen })
+    for (const seen of [null, { resource: drb }, { emptied: true }])
+      expect(readSample(select.body, { ...base, seen }).ok, JSON.stringify(seen)).toBe(false)
+  })
+
+  it('may let go of marks where nothing is attached, and keep it so', () => {
+    const base = { tenant, session, controlId: 'control', resource: null }
+    expectRoundTrip(select.body, { ...base, emptied: true, frees: ['drb_a/m1#1'] })
+  })
+
   it('refuses a resource that is both, half of one, or more than one', () => {
     const base = { tenant, session, controlId: 'control' }
     for (const sample of [
@@ -85,5 +101,10 @@ describe('create-session with a resource', () => {
       { ...base, workspace },
     ])
       expect(readSample(create.body, sample).ok, JSON.stringify(sample)).toBe(false)
+  })
+
+  it('says why a session cannot start in the resource named', () => {
+    expectRoundTrip(create.outcomes.invalid, { resource: { reason: 'instance-unavailable' } })
+    expect(readSample(create.outcomes.invalid, { resource: { reason: 'other' } }).ok).toBe(false)
   })
 })

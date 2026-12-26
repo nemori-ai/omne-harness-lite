@@ -8,6 +8,7 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { Outcome } from '@omne-harness/operation-result'
 import type { ToolCallLabel } from './call-label.ts'
 import type { ToolSchemaIdentity } from './definitions.ts'
+import type { ToolFileTouches } from './file-touches.ts'
 import type {
   Adoption,
   ConsumerRef,
@@ -34,7 +35,10 @@ export type ToolDirectoryVisit = Readonly<{
 }>
 export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
   content: readonly B[]
+  directoryVisits?: readonly ToolDirectoryVisit[]
+  /** The one visit of a result kept before a call could enter several workspaces. */
   directoryVisit?: ToolDirectoryVisit
+  fileTouches?: ToolFileTouches
   ephemeralGroup?: string
   data: ToolResultData
   original:
@@ -46,6 +50,11 @@ export type ToolRenderedResult<B extends ContentBlock> = Readonly<{
       }>
   attachments: readonly Attachment[]
 }>
+export const directoryVisitsOf = ({
+  directoryVisits,
+  directoryVisit,
+}: Pick<ToolRenderedResult<ContentBlock>, 'directoryVisits' | 'directoryVisit'>) =>
+  directoryVisits ?? (directoryVisit === undefined ? [] : [directoryVisit])
 export type ToolBodyRepresentation =
   | Readonly<{ kind: 'text'; codec: Adoption }>
   | Readonly<{ kind: 'json-document'; codec: Adoption; schema: ToolSchemaIdentity }>

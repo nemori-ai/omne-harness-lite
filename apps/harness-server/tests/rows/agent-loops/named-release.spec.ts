@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Asked } from '../../../src/lab/model-gateway/asked.ts'
 import { answeringDecisions, type AskedDecision } from '../../support/decisions-script.ts'
-import { planner, extensions, files, plannedFollowing, tools } from '../../support/planned-model.ts'
+import { planner, extensions, files, plannedFollowing, loops } from '../../support/planned-model.ts'
 import { onReleaseTree, textsOf } from '../../support/release-tree.ts'
 import { settled } from '../dispatch/release-support.ts'
 import { models, usable } from '../models/support.ts'
@@ -52,8 +52,6 @@ const graphOf = (llm: string, decisions: string) =>
     },
   })
 
-const loops = (command: string, params: Record<string, unknown> = {}) =>
-  tools('execute', { name: 'Loops', command, arguments: params })
 const write = (path: string, text: string) =>
   files('write', { path, text, mode: 'create', parents: true })
 
@@ -71,7 +69,13 @@ describe('a loop whose nodes call models by their names, on the release tree (C2
       const script = answeringDecisions(chat, () => ({ criterion: 'holds' }), judged)
       const options = { script, permission: 'bypass-permissions' }
       const exitCode = await onReleaseTree(options, async tree => {
-        const created = await tree.cli(['create-session', '--definition', 'coding'])
+        const created = await tree.cli([
+          'create-session',
+          '--definition',
+          'general-purpose',
+          '--model',
+          'anthropic/claude-sonnet-5.6',
+        ])
         expect(created.status, created.stderr).toBe(0)
         const session = String(
           (JSON.parse(created.stdout) as { body: { session: string } }).body.session,

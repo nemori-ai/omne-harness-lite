@@ -142,41 +142,56 @@ function applied(previous: Snapshot, changes: Changes): Snapshot {
   }
 }
 
+type Projected = Readonly<{
+  projection: Omit<ModelHistoryProjection, 'epoch'>
+  allowed: WorkspaceGuidance
+}>
+const instanceOf = (scope: { workspace: string; instance: string }) =>
+  JSON.stringify([scope.workspace, scope.instance])
+
 async function projectionFor<P>(
   ports: ModelReminderPorts<P>,
   input: ModelReminderInput<P>,
   history: GuidanceHistory,
-  current: Exclude<WorkspaceGuidance, { state: 'unavailable' }>,
-): Promise<Answer<Omit<ModelHistoryProjection, 'epoch'>>> {
-  const required =
-    current.state === 'attached'
-      ? [{ workspace: current.workspace, instance: current.instance, root: current.root }]
-      : []
+  current: WorkspaceGuidance,
+): Promise<Answer<Projected>> {
   if (ports.inspectHistory === undefined) {
     const qualified = await ports.qualifyHistory?.(input, history.index.scopes)
-    return qualified && 'failure' in qualified ? qualified : succeed({ blocks: [] })
+    return qualified && 'failure' in qualified
+      ? qualified
+      : succeed({ projection: { blocks: [] }, allowed: current })
   }
+  const required = current.workspaces.flatMap(each => (each.state === 'lacking' ? [] : [each]))
   const inspected = await ports.inspectHistory(input, [
     ...history.index.scopes,
     ...history.summarizedScopes,
-    ...required,
+    ...required.map(({ workspace, instance, root }) => ({ workspace, instance, root })),
   ])
   if ('failure' in inspected) return inspected
-  const key = (scope: { workspace: string; instance: string }) =>
-    JSON.stringify([scope.workspace, scope.instance])
-  const denied = new Set(inspected.ok.map(key))
-  if (required.some(scope => denied.has(key(scope)))) return fail({ kind: 'denied' })
-  const restore = history.summarizedScopes.some(scope => denied.has(key(scope)))
-  if (restore) {
+  const denied = new Set(inspected.ok.map(instanceOf))
+  const isDenied = (scope: { workspace: string; instance: string }) => denied.has(instanceOf(scope))
+  if (required.length > 0 && required.every(isDenied)) return fail({ kind: 'denied' })
+  const allowed = {
+    workspaces: current.workspaces.filter(each => each.state === 'lacking' || !isDenied(each)),
+  }
+  if (history.summarizedScopes.some(isDenied)) {
     const original = await history.originals?.()
     if (!original) return down('the original guidance records for summary recovery are unavailable')
     if ('failure' in original) return original
-    return succeed({ blocks: [...original.ok.blocks], restoreOriginals: true })
+    const projection = { blocks: [...original.ok.blocks], restoreOriginals: true } as const
+    return succeed({ projection, allowed })
   }
   const blocks = [...history.index.sourceScopes]
-    .filter(([, scope]) => denied.has(key(scope)))
+    .filter(([, whose]) => whose.some(isDenied))
     .map(([id]) => id)
-  return succeed({ blocks })
+  return succeed({ projection: { blocks }, allowed })
+}
+
+function unreadOfTheOnlyOne({ workspaces }: WorkspaceGuidance): Answer<never> | null {
+  const [only, ...rest] = workspaces
+  const unread = only?.state === 'attached' ? only.unread?.[0] : undefined
+  if (unread === undefined || rest.length > 0) return null
+  return down(`workspace guidance ${unread.path} (${unread.reason}): ${unread.diagnostic}`)
 }
 
 async function eligibilityOf<P>(
@@ -259,28 +274,27 @@ export function createModelReminders<P>(ports: ModelReminderPorts<P>): ModelRemi
         let guidance: readonly TextContentBlock[] = []
         let window: GuidanceHistory | undefined
         if (state?.kind === 'value') {
-          const scope = workspaceGuidanceSchema.safeParse(state.value)
-          if (!scope.success) return down('invalid workspace guidance value')
-          if (scope.data.state === 'unavailable')
-            return down(
-              `workspace guidance ${scope.data.path} (${scope.data.reason}): ${scope.data.diagnostic}`,
-            )
+          const read = workspaceGuidanceSchema.safeParse(state.value)
+          if (!read.success) return down('invalid workspace guidance value')
+          const unread = unreadOfTheOnlyOne(read.data)
+          if (unread !== null) return unread
           const history = await ports.history?.(input, key, previous?.window)
           if (history === undefined)
             return down('the current model view for workspace guidance is unavailable')
           if ('failure' in history) return history
-          const projection = await projectionFor(ports, input, history.ok, scope.data)
-          if ('failure' in projection) return projection
-          if (projection.ok.restoreOriginals || projection.ok.blocks.length > 0)
+          const projected = await projectionFor(ports, input, history.ok, read.data)
+          if ('failure' in projected) return projected
+          const { projection } = projected.ok
+          if (projection.restoreOriginals || projection.blocks.length > 0)
             return succeed({
-              projection: { epoch: history.ok.basis.epoch, ...projection.ok },
+              projection: { epoch: history.ok.basis.epoch, ...projection },
               modelView: history.ok.basis,
               messages: [],
               viewRevision: String(snapshot.viewRevision),
               advance() {},
             })
           window = history.ok
-          guidance = missingGuidanceBlocks(scope.data, history.ok.index, key)
+          guidance = missingGuidanceBlocks(projected.ok.allowed, history.ok.index, key)
         }
         return succeed({
           ...(window === undefined ? {} : { modelView: window.basis }),

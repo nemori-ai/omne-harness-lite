@@ -1,0 +1,38 @@
+{
+  "name": "@omne-harness/official-agents",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Agent definitions the release brings, as one official Plugin: general-purpose and coding",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./cordis": {
+      "source": "./src/cordis.ts",
+      "types": "./dist/cordis.d.ts",
+      "import": "./dist/cordis.js"
+    }
+  },
+  "files": [
+    "dist",
+    "agents"
+  ],
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:fast": "vitest run --mode fast",
+    "test:slow": "vitest run --mode slow --typecheck.enabled=false"
+  },
+  "dependencies": {
+    "@omne-harness/agent-contract": "workspace:*",
+    "@omne-harness/agent-cordis-contract": "workspace:*",
+    "@omne-harness/plugin-official": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

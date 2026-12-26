@@ -20,8 +20,9 @@ import {
   hostObjectToken,
   type HostFilesDiagnostic,
 } from '@omne-harness/execution-environment-host-local'
-import { createPrerequisiteProbe, scopeProbeMissing } from '../src/host-probe.ts'
-import { noUnifiedHierarchyExit } from '../src/scope-cgroup.ts'
+import { createPrerequisiteProbe } from '../src/host-probe.ts'
+import { scopeProbeMissing } from '../src/linux-execution/prerequisites.ts'
+import { noUnifiedHierarchyExit } from '../src/linux-execution/scope-cgroup.ts'
 
 const linux = process.platform === 'linux'
 const withUserManager = linux && process.env['OMNE_HOST_COMMAND_LINUX'] === '1'

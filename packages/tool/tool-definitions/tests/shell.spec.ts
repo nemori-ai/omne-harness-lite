@@ -1,3 +1,4 @@
+import type { FilesScope } from '@omne-harness/execution-environment-contract'
 import { expect, it } from 'vitest'
 import { createShellAuthor } from '@omne-harness/tool-definitions'
 import { deriveDefinition, judgeToolDefinition } from '@omne-harness/tool-contract/provider'
@@ -164,6 +165,15 @@ it('starts nothing for a call that has no working directory unless the call name
   expect(await run(author, 'info', {}, bare)).toContain(' cwd=null\n')
   await run(author, 'execute', { script: 'pwd', cwd: '/given' }, bare)
   expect(fixture.starts.map(start => start.cwd)).toEqual(['/given'])
+  const told = { ...bare, noDirectory: 'shop, the main workspace, is offline' }
+  const why = 'this call has no working directory (shop, the main workspace, is offline)'
+  const missing = `cwd: it is missing; ${why}, so cwd must name the one to start in.`
+  expect(await run(author, 'execute', { script: 'rm -r build' }, told)).toContain(missing)
+  expect(await run(author, 'create_session', {}, told)).toContain(missing)
+  expect(await run(author, 'execute', { script: 'pwd', cwd: 'src' }, told)).toBe(
+    `execute did not run: one thing to correct. cwd: it takes an absolute path, because ${why}; you gave "src".`,
+  )
+  expect(fixture.starts.length + fixture.creates.length).toBe(1)
   // A terminal already has a directory of its own: the call needs none.
   const made = await run(author, 'create_session', { cwd: '/given' }, bare)
   const terminal = JSON.parse(made.slice(made.indexOf('terminal=') + 9).split('\n')[0]!)
@@ -242,6 +252,7 @@ it('refuses a missing or denied attachment before execute and never creates a re
       execute: fixture.environment.terminal.execute,
       close: fixture.environment.terminal.close,
       list: fixture.environment.terminal.list,
+      isLost: fixture.environment.terminal.isLost,
     },
   }
   expect(await run(author, 'execute', { terminal, script: 'pwd' }, unavailable)).toBe(
@@ -345,6 +356,108 @@ it('checks a start against the files of the call before it starts, and names the
   expect(await run(other, 'execute', { script: 'pwd', cwd: '/tmp' }, env)).toBe(
     refusal('/tmp', 'write'),
   )
+})
+
+async function openedIn(fixture: ReturnType<typeof shellFixture>, cwd: string) {
+  const author = value(createShellAuthor(fixture.config))
+  const made = await run(author, 'create_session', { cwd }, fixture.environment)
+  const terminal = JSON.parse(made.slice(made.indexOf('terminal=') + 9).split('\n')[0]!) as object
+  const darwin = { ...fixture.environment.facts, os: 'darwin' }
+  return { author, terminal, environment: { ...fixture.environment, facts: darwin } }
+}
+
+it('checks the paths of a script sent to a terminal while the call itself has no working directory, from where the terminal stands', async () => {
+  const fixture = shellFixture()
+  const { author, terminal, environment } = await openedIn(fixture, '/srv/blog')
+  const { directory: _directory, ...bare } = environment
+  const env = {
+    ...bare,
+    noDirectory: 'shop, the main workspace, is offline',
+    scope: { read: '/srv/blog', write: '/srv/blog' },
+  }
+  const into = (script: string) => run(author, 'execute', { terminal, script }, env)
+  expect(await into('echo x > /srv/shop/a')).toContain(
+    '"/srv/shop/a", which this call names, is outside the files of this session',
+  )
+  expect(await into('cat ../shop/a')).toContain('"/srv/shop/a", which this call names,')
+  expect(fixture.executions).toEqual([])
+  await into('cd /srv/blog/src')
+  expect(await into('cat ../a')).not.toContain('did not run')
+  expect(fixture.executions).toHaveLength(2)
+})
+
+it('sends a script to a terminal opened where the call may write, though the call itself starts and the terminal stands where it may only read', async () => {
+  const fixture = shellFixture()
+  const { author, terminal, environment } = await openedIn(fixture, '/srv/blog')
+  const env = {
+    ...environment,
+    directory: '/srv/ref',
+    scope: { except: { write: [{ root: '/srv/ref', below: 'deepest' }] } },
+  } as const
+  const into = (script: string) => run(author, 'execute', { terminal, script }, env)
+  await into('cd /srv/ref')
+  await into('cat a')
+  expect(await into('echo x > a')).toContain(
+    '"/srv/ref/a", which this call names, is in "/srv/ref"',
+  )
+  expect(fixture.executions.map(({ script }) => script)).toEqual(['cd /srv/ref', 'cat a'])
+})
+
+it('sends nothing to a terminal opened where the call may not write any more, says which it is, and closes it all the same', async () => {
+  const fixture = shellFixture()
+  const { author, terminal, environment } = await openedIn(fixture, '/srv/blog')
+  const into = (scope: FilesScope) =>
+    run(author, 'execute', { terminal, script: 'pwd' }, { ...environment, scope })
+  const out = (why?: string): FilesScope => ({
+    except: {
+      write: [{ root: '/srv/blog', below: 'deepest', ...(why === undefined ? {} : { why }) }],
+    },
+  })
+  const opened = 'execute did not run: terminal "session", opened in "/srv/blog",'
+  const another =
+    'No command is sent to it: Shell create_session opens another where this session may work.'
+  expect(await into(out())).toBe(
+    `${opened} is in "/srv/blog": this workspace is attached to this session for reference only. ${another} Read it, and change nothing in it.`,
+  )
+  expect(await into(out('it is not open to this session any more'))).toBe(
+    `${opened} is in "/srv/blog": it is not open to this session any more. ${another}`,
+  )
+  expect(await into({ write: '/srv/shop' })).toContain(
+    `${opened} is outside the files of this session, which may write only under "/srv/shop". ${another}`,
+  )
+  fixture.lost.add('session')
+  const lost =
+    'execute did not run: terminal "session" was opened in "/srv/blog", in a workspace that is not attached to this session any more or is not open to it now. Sending it again will not help. Instead: Shell create_session opens another where this session may work.'
+  expect(await into({ write: '/srv' })).toBe(lost)
+  expect(await into({ write: '/srv/shop' })).toBe(lost)
+  expect(await run(author, 'execute', { terminal, script: 'pwd' }, environment)).toBe(lost)
+  expect(fixture.executions).toEqual([])
+  expect(await run(author, 'close_session', { terminal }, environment)).toContain('confirmed')
+})
+
+it('starts nothing in a workspace attached for reference only, and says where to change its files instead', async () => {
+  const fixture = shellFixture()
+  const { config } = fixture
+  const author = value(createShellAuthor(config))
+  const ref = { root: '/srv/ref', below: 'deepest' } as const
+  const source = { root: '/srv/src', below: 'all', instead: '/srv/copy' } as const
+  const env = {
+    ...fixture.environment,
+    directory: '/srv/ref',
+    scope: { except: { write: [ref, source] } },
+  }
+  const only =
+    'this workspace is attached to this session for reference only. No command starts there: give a cwd outside it. Read it, and change nothing in it.'
+  expect(await run(author, 'execute', { script: 'pwd' }, env)).toBe(
+    `execute did not run: "/srv/ref", which this call names, is in "/srv/ref": ${only}`,
+  )
+  expect(await run(author, 'create_session', {}, env)).toContain(only)
+  expect(await run(author, 'execute', { script: 'pwd', cwd: '/srv/src/lib' }, env)).toBe(
+    'execute did not run: "/srv/src/lib", which this call names, is in "/srv/src": this is the source your copy was made from. No command starts there: give a cwd outside it. In your copy it is "/srv/copy/lib": change it there.',
+  )
+  expect([fixture.starts, fixture.creates]).toEqual([[], []])
+  await run(author, 'execute', { script: 'pwd', cwd: '/srv' }, env)
+  expect(fixture.starts).toHaveLength(1)
 })
 
 it('judges a segment of a retained terminal by the system of its host, not by the one-shot program', async () => {

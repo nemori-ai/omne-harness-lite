@@ -268,7 +268,7 @@ export async function crashSlot1(world: Placed): Promise<void> {
 export async function createSessionOnSlot(world: Placed, slot: number): Promise<string> {
   const created = await world.clients(slot).session['create-session']({
     createCallId: `create-${randomUUID()}`,
-    definition: 'coding',
+    definition: 'general-purpose',
     purpose: 'quota-holder',
   })
   if (created.outcome !== 'succeeded')

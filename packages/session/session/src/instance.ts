@@ -303,6 +303,7 @@ export function createSessionInstance<P>(
       const interrupted = (control || notice.kinds.includes('run.terminal')) && wired.interrupt(ref)
       for (const [kinds, wake] of ENTRY_WAKES)
         if (notice.kinds.some(kind => kinds.has(kind))) wakes[wake](ref)
+      if (notice.kinds.includes('run.terminal')) handingOff.runEnded(ref)
       if (interrupted || notice.kinds.some(kind => ADVANCE_KINDS.has(kind))) wired.trigger(ref)
     },
     changed: () => undefined,

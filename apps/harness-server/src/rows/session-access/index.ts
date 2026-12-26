@@ -6,7 +6,7 @@ import { tenantCodec } from '@omne-harness/legal-identity'
 import { principalIssuerKey } from '@omne-harness/identity/cordis'
 import {
   definitionMappingsKey,
-  mappedDefinitionFor,
+  startableDefinitionFor,
 } from '../agent-adoptions/definition-mappings.ts'
 import {
   openRequestJournal,
@@ -63,7 +63,6 @@ const positive = z.number().int().min(1).max(Number.MAX_SAFE_INTEGER)
 
 export const sessionAccessConfig = z
   .strictObject({
-    defaultDefinition: z.string().min(1).optional(),
     maxPageBytes: positive.default(1048576),
     historyKinds: z.array(z.string().min(1)).default(() => [...LOCAL_CLIENT_HISTORY_KINDS]),
     defaultListLimit: positive.default(50),
@@ -109,8 +108,8 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
   const archivedAt = instantOf(item.archivedAt)
   if (createdAt === undefined || lastActivityAt === undefined || archivedAt === undefined)
     return undefined
-  const { session, lifecycle, title, archivedBy, relation, root, depth, attendance, definition } =
-    item
+  const { session, lifecycle, title, archivedBy, relation, root, depth } = item
+  const { attendance, definition, workspaces } = item
   return {
     session,
     createdAt,
@@ -126,6 +125,7 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
     depth,
     attendance,
     definition,
+    ...(workspaces === undefined ? {} : { workspaces }),
     archivedAt,
     archivedBy,
   }
@@ -133,13 +133,14 @@ function entryOf(item: SessionListItem): SessionListEntry | undefined {
 
 /** The filters of the protocol as the directory reads them: a null one narrows nothing. */
 function filterOf(filters: ListFilters): SessionListFilter {
-  const { relation, parent, attendance, definition } = filters
+  const { relation, parent, attendance, definition, workspace } = filters
   return {
     ...(filters.conversations ? { conversations: true } : {}),
     ...(relation === null ? {} : { kind: relation }),
     ...(parent === null ? {} : { parent: parent as SessionId }),
     ...(attendance === null ? {} : { attendance }),
     ...(definition === null ? {} : { definition }),
+    ...(workspace === null ? {} : { workspace }),
   }
 }
 
@@ -165,7 +166,7 @@ async function pageOf(
     if (entry === undefined) return { refused: 'basis-unavailable' }
     items.push(entry)
   }
-  return { ok: { items, next: result.ok.next, completeness: result.ok.completeness } }
+  return { ok: { ...result.ok, items } }
 }
 
 /** The place of one session, read off its own row of the directory. A session the list does not hold is its own. */
@@ -196,7 +197,14 @@ async function placeOf(
 export function sessionListingOf(directory: SessionDirectory<Principal>): SessionListing {
   return {
     place: input => placeOf(directory, input),
-    list: ({ filter, ...input }) => pageOf(directory.list({ ...input, filter: filterOf(filter) })),
+    list: ({ filter, withWorkspaces, ...input }) =>
+      pageOf(
+        directory.list({
+          ...input,
+          filter: filterOf(filter),
+          ...(withWorkspaces ? { withWorkspaces } : {}),
+        }),
+      ),
     listArchived: async ({ filter, ...input }) => {
       const from = boundOf(input.from)
       const to = boundOf(input.to)
@@ -213,7 +221,7 @@ function definitionsOf(ctx: Context): DefinitionResolver | undefined {
     const tenantRef = tenantCodec.encode(tenant)
     if (tenantRef.ok)
       await (ctx.get(localityKey, false) as Locality | undefined)?.caughtUp(tenantRef.value)
-    return mappedDefinitionFor(mappings, { tenant }, name)
+    return startableDefinitionFor(mappings, { tenant }, name)
   }
 }
 
@@ -245,6 +253,7 @@ export function sessionAccessRowWith(
     principals: targetTenantPrincipals,
     facts: principalFacts,
     definitions: definitionsOf,
+    defaultDefinition: ctx => ctx.get(definitionMappingsKey)?.defaultDefinition,
     listing: sessionListingOf,
     causes: runFailureCauses,
     modelTargets,

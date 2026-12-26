@@ -11,30 +11,13 @@ const search = (query: string) => tools('search', { query, after: null, limit: 1
 const count = (text: string) =>
   tools('execute', { name: 'wordcount', command: null, arguments: { text } })
 
-/** The tools the coding definition of the release keeps resident: what a coding session declares, no more. */
-const CODING_RESIDENTS = (
-  JSON.parse(
-    readFileSync(new URL('../../config/serve.distribution.json', import.meta.url), 'utf8'),
-  ) as {
-    rows: {
-      id: string
-      config?: {
-        mappings?: {
-          definition: {
-            name: string
-            references: { capability: { category: string; name: string }; resident?: boolean }[]
-          }
-        }[]
-      }
-    }[]
+/** Every official tool: what a general-purpose session keeps resident and declares, no more. */
+const OFFICIAL_TOOLS = (
+  JSON.parse(readFileSync(new URL('../../config/tool-release.json', import.meta.url), 'utf8')) as {
+    entries: { asset: { name: string } }[]
   }
-).rows
-  .find(row => row.id === 'agent-adoptions')
-  ?.config?.mappings?.find(mapping => mapping.definition.name === 'coding')
-  ?.definition.references.filter(
-    reference => reference.capability.category === 'tool' && reference.resident !== false,
-  )
-  .map(reference => reference.capability.name)
+).entries
+  .map(entry => entry.asset.name)
   .toSorted()
 
 describe('a tool a tenant published, used in the run that published it, on the release tree', () => {
@@ -73,9 +56,7 @@ describe('a tool a tenant published, used in the run that published it, on the r
           const offered = model.requests.map(asked => asked.tools.map(tool => tool.name).join(','))
           expect(new Set(offered).size).toBe(1)
           expect(offered[0]).not.toContain('wordcount')
-          expect(model.requests[0]?.tools.map(tool => tool.name).toSorted()).toEqual(
-            CODING_RESIDENTS,
-          )
+          expect(model.requests[0]?.tools.map(tool => tool.name).toSorted()).toEqual(OFFICIAL_TOOLS)
 
           // What may start: the version this tenant holds now, for this tenant, also as a record gives it back.
           const { tenant } = tree.registrar()
@@ -94,7 +75,13 @@ describe('a tool a tenant published, used in the run that published it, on the r
 
           // Another tenant neither finds it nor can execute it.
           const other = await otherTenant(tree)
-          const made = await cliOk(other, ['create-session', '--definition', 'coding'])
+          const made = await cliOk(other, [
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+          ])
           const theirs = await planner(other)(
             String(made.body['session']),
             [search('count words')],

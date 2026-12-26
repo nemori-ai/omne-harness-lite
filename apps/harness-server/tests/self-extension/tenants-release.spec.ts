@@ -19,6 +19,7 @@ import { COUNT_PY, inWorkspace, otherTenant, WORDCOUNT, write } from './support.
 
 const agent = (mark: string) => `---
 name: reviewer
+type: master
 summary: Reviews what it is given. ${mark}
 ---
 You review. ${mark}
@@ -61,8 +62,16 @@ describe('two tenants that publish a tool and a definition under the same names,
         const { workspace, instance } = (await cliOk(other, ['workspace', 'register', project]))
           .body
         const at = ['--workspace', String(workspace), '--instance', String(instance)]
-        const session = (await cliOk(other, ['create-session', '--definition', 'coding', ...at]))
-          .body
+        const session = (
+          await cliOk(other, [
+            'create-session',
+            '--definition',
+            'general-purpose',
+            '--model',
+            'anthropic/claude-sonnet-5.6',
+            ...at,
+          ])
+        ).body
         const theirs = await planner(other)(
           String(session['session']),
           made('MARK-BETA', script('BETA-')),

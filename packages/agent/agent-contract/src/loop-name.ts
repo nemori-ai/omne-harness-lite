@@ -13,8 +13,6 @@ export const OFFICIAL_LOOP_NAMES: readonly string[] = Object.freeze([
   LIVE_LOOP_NAME,
 ])
 
-export const isOfficialLoopName = (name: string): boolean => OFFICIAL_LOOP_NAMES.includes(name)
-
 /** What is wrong with the default loop and the allowed loops a definition writes, read as plain values. */
 export function definitionLoopsProblem(
   defaultLoop: unknown,

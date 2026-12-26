@@ -12,12 +12,17 @@ const CHANGES = [...ON_TARGET, ...ON_SELF]
 const ending = { operation: 'op-c', workspace: WORKSPACE }
 const onOther = { ...ending, target: OTHER }
 
+const onInstance = { workspace: WORKSPACE, instance: INSTANCE }
+const named = { id: 'w-1', atMs: 1 }
+const empty = { kind: 'whole', bytes: '' }
+
 /** One body per operation that the protocol reads and the domain takes. */
 const SAMPLES: Record<Name, Record<string, unknown>> = {
   register,
   'query-register': register,
   list: {},
   describe: { workspace: WORKSPACE },
+  claim: { operation: 'c1', address: '/b' },
   associate: { ...ending, address: '/b' },
   'query-associate': { ...ending, address: '/b' },
   dissociate: { ...ending, instance: INSTANCE },
@@ -31,6 +36,19 @@ const SAMPLES: Record<Name, Record<string, unknown>> = {
     path: '.',
     pattern: { by: 'name', name: 'a' },
   },
+  'write-file': { ...onInstance, path: 'a', operation: named, write: { kind: 'make-directory' } },
+  'query-write-file': { ...onInstance, operation: named },
+  'send-file-part': {
+    ...onInstance,
+    operation: named,
+    of: 'content',
+    index: 0,
+    version: `sha256:${'0'.repeat(64)}`,
+    bytes: 'AA==',
+  },
+  'merge-files': { ...onInstance, operation: named, base: empty, left: empty, right: empty },
+  'read-overwritten': { ...onInstance, overwritten: 'aside' },
+  'read-changes': { ...onInstance, after: 0 },
   ...Object.fromEntries(
     ON_TARGET.flatMap(name => [name, `query-${name}`]).map(name => [name, onOther]),
   ),
@@ -410,6 +428,34 @@ describe('associating and dissociating an instance', () => {
     expect(await w.call('dissociate', dissociating, OTHER)).toEqual({ outcome: 'denied' })
   })
 
+  it('claims a directory: a workspace is made for one nobody holds, and asked again with the same body it is the same instance', async () => {
+    const w = world()
+    w.things.put('/new', { kinds: ['plain'], resource: 'new' })
+    const claiming = { operation: 'c1', address: '/new' }
+    const made = (await w.call('claim', claiming)) as { outcome: string; body: object }
+    expect(made).toMatchObject({ outcome: 'succeeded', body: { by: 'registered' } })
+    expect(await w.call('claim', claiming)).toEqual({
+      outcome: 'no-change',
+      body: { ...made.body, by: 'known' },
+    })
+    expect(await w.call('claim', { operation: 'c 2', address: '/new' })).toMatchObject({
+      outcome: 'invalid',
+    })
+    expect(await w.call('claim', { operation: 'c3', address: '/nowhere' })).toMatchObject({
+      outcome: 'invalid',
+    })
+    w.state.faces = {
+      ...w.real,
+      instances: {
+        ...w.real.instances,
+        claim: async () => {
+          throw new Error('down')
+        },
+      },
+    }
+    expect(await w.call('claim', claiming)).toEqual({ outcome: 'unknown' })
+  })
+
   it('a domain that throws is unknown for the commit; the query then says it was not committed', async () => {
     const w = await owned()
     const down = async () => {
@@ -417,7 +463,7 @@ describe('associating and dissociating an instance', () => {
     }
     w.state.faces = {
       ...w.real,
-      instances: { ...w.real.instances, associate: down, dissociate: down },
+      instances: { ...w.real.instances, associate: down, claim: down, dissociate: down },
     }
     expect(await w.call('associate', associating)).toEqual({ outcome: 'unknown' })
     expect(await w.call('dissociate', dissociating)).toEqual({ outcome: 'unknown' })

@@ -88,5 +88,6 @@ export function createToolForwardRuntime<P, B extends ContentBlock, E>(
     presented(parent) {
       source.presented?.(parent)
     },
+    received: given => source.received(given),
   }
 }

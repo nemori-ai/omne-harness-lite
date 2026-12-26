@@ -162,7 +162,7 @@ function credential(facts: Facts): CallFailure {
 }
 
 const REFERENCE =
-  'nothing is kept under this reference: a field is not as it was given to you, or the medium is gone. Copy it whole from the receipt that made it, or open the file again with Files open'
+  'nothing is kept under this reference: a field is not as it was given to you, or the medium is gone. Copy it whole from the receipt that made it, or, with Files among your tools, open the file again'
 
 function inputRejected(facts: Facts): CallFailure {
   const { fault, code, asked } = facts

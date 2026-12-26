@@ -61,6 +61,7 @@ const loopMd = (name: string, summary: string) => `---\nname: ${name}\nsummary: 
 
 const agentMd = (name: string, loops: string) => `---
 name: ${name}
+type: master
 summary: Says back what it is told.
 ${loops}
 references:
@@ -95,7 +96,7 @@ describe('the loop a Run adopts on the release tree', () => {
           String(
             (await ok(tree, ['create-session', '--definition', definition, ...at])).body['session'],
           )
-        const helper = await create('coding')
+        const helper = await create('general-purpose')
         const published = await planner(tree)(
           helper,
           [write('loops/plain/LOOP.md', loopMd('plain', 'Says the input back.'))],
@@ -166,8 +167,18 @@ describe('the loop a Run adopts on the release tree', () => {
 
         // SE-45: a session is created with a loop that fits its definition, and runs on it; one that does not fit is not created, and is not selected later.
         const started = String(
-          (await ok(tree, ['create-session', '--definition', 'coding', '--loop', 'plain', ...at]))
-            .body['session'],
+          (
+            await ok(tree, [
+              'create-session',
+              '--definition',
+              'general-purpose',
+              '--model',
+              'anthropic/claude-sonnet-5.6',
+              '--loop',
+              'plain',
+              ...at,
+            ])
+          ).body['session'],
         )
         expect(await selected(started)).toBe('plain')
         await say(started, 'from the start')

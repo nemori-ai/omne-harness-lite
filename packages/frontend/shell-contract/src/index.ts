@@ -184,6 +184,7 @@ export {
   needPoint,
   needProtocol,
   needStanding,
+  byPersonOf,
   protocolClientOf,
   type BoundOf,
   type Need,

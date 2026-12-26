@@ -35,12 +35,14 @@ export function bodyHeader(fields: BodyHeaderFields): string {
   lines.push(
     `Retention: ${fields.retentionMs} ms from result publication; reads do not renew it.`,
     'The body may already have expired when this result is delivered.',
-    'The preview above omits middle bytes; if the answer is not in the preview above, read omitted pages with:',
+    'The preview above omits middle bytes. They are kept under the reference below.',
+    'With Tools among your tools, read the omitted pages with:',
     formatUsage(
       'Tools',
       'read_result',
       JSON.stringify({ kind: 'body', reference: fields.reference, after: null }),
     ),
+    'Without it, call again for less: a narrower range, a filter, or the output kept in a file and read in parts. Do not repeat a call that changes something.',
   )
   return `${lines.join('\n')}\n`
 }

@@ -39,12 +39,15 @@ export type BackgroundCallResolution = Readonly<{
   settled: 'input' | 'kept' | null
 }>
 
-/** What Tool answers about one call now; Session keeps none of it. */
+export type OpenedIn = Readonly<{ workspace: string; instance: string }>
+
+/** What Tool answers about one call now; Session keeps none of it. `openedIn`: the workspace it started its command in, as told when it was accepted; left out where it cannot be told. */
 export type BackgroundCallState = Readonly<{
   phase: 'queued' | 'running' | 'settled'
   stop: 'pending' | 'accepted' | 'stopped' | null
   lastLine: string | null
   note?: string
+  openedIn?: OpenedIn
 }>
 
 export type BackgroundCallStatus = 'queued' | 'running' | 'ended-pending' | 'stopping' | 'unknown'
@@ -65,6 +68,7 @@ export type BackgroundCallView = Readonly<{
   stop: StopView | null
   lastLine: string | null
   note?: string
+  openedIn?: OpenedIn
 }>
 
 export function shortCallId(ordinal: number): string {
@@ -100,5 +104,6 @@ export function backgroundCallView(
     stop: stopOf(record, state),
     lastLine: state?.lastLine ?? null,
     ...(state?.note === undefined ? {} : { note: state.note }),
+    ...(state?.openedIn === undefined ? {} : { openedIn: state.openedIn }),
   }
 }

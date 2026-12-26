@@ -67,7 +67,13 @@ export function legsOf(tree: ReleaseTree): LiveLegsService {
 }
 
 export async function createSession(tree: ReleaseTree, definition: string): Promise<string> {
-  const created = await tree.cli(['create-session', '--definition', definition])
+  const created = await tree.cli([
+    'create-session',
+    '--definition',
+    definition,
+    '--model',
+    'anthropic/claude-sonnet-5.6',
+  ])
   expect(created.status, created.stderr).toBe(0)
   return String(bodyOf(created)['session'])
 }

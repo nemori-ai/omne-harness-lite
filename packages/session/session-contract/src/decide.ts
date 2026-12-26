@@ -15,6 +15,8 @@ import {
 import { decideTodos } from './decide-todos.ts'
 import { decideAccept } from './decide-accept.ts'
 import { decideDelivery } from './decide-delivery.ts'
+import { continuedAnswer } from './continued.ts'
+import { continuationProblem } from './continuity.ts'
 import { requiredWorkEntries } from './work-entry-state.ts'
 import { decodeEntries } from './entries.ts'
 import { validateFrontierBatch } from './frontier-state.ts'
@@ -77,12 +79,19 @@ import {
 import { decideWithdrawal, ingressGate } from './decide-withdrawal.ts'
 import { decideTakeBack } from './take-back.ts'
 import { judgeSelected } from './judge-selected.ts'
+import { standsAlready } from './session-place.ts'
+import { attachedWorkspaces, selectionIs } from './workspace-selection.ts'
 import { judgeFork, judgeStanding } from './standing.ts'
 import { isTitle } from './title.ts'
 import { closingEntries } from './run-closure.ts'
 import { pendingAfterTerminal } from './input-leases.ts'
 import { digestOf } from './operations.ts'
-import { canonicalInitializationValue, creationInput, tenantText } from './initialization-plan.ts'
+import {
+  canonicalInitializationValue,
+  creationInput,
+  tenantText,
+  withoutRead,
+} from './initialization-plan.ts'
 import { InitializationInvalid } from './initialization-parse.ts'
 
 export const PATH_MUTATIONS = Object.freeze([
@@ -151,12 +160,15 @@ function decideCreate(
     return invalid('creation.entryContract', 'incomplete adoption')
   if (creation.title !== undefined && !isTitle(creation.title))
     return invalid('creation.title', 'not a folded title within the limit')
+  const continued = continuationProblem(creation)
+  if (continued !== null) return invalid(continued.field, continued.reason)
   const initial = initialSelectionsRefusal(creation)
   if (initial !== null) return initial
   const selected = judgeSelected(creation, creation.workspaceAttachment, {
     workspace: 'creation.workspace',
     attachment: 'creation.workspaceAttachment',
     drb: 'creation.drb',
+    none: 'creation',
   })
   if (selected !== null) return selected
   if (creation.modes.kind === 'explicit' && emptyAdoption(creation.modes.value.environment))
@@ -496,6 +508,60 @@ function modeRevisionRefusal(
     : { kind: 'rejected', failure: { kind: 'changed', revision: snapshot.revision } }
 }
 
+function decideWorkspaceChange(
+  snapshot: WorkSnapshot,
+  command: Extract<SessionCommand, { kind: 'change' }>,
+  declaration: Extract<DeclarationChange, { kind: 'workspace' }>,
+): Decision {
+  if (snapshot.lifecycle === 'archived') return rejected({ kind: 'archived' })
+  if (declaration.seen !== undefined && !selectionIs(snapshot, declaration.seen))
+    return rejected({ kind: 'changed', revision: snapshot.revision })
+  const loading = snapshot.creation.initialization?.sources.find(
+    source => source.kind === 'workspace-load',
+  )
+  if (
+    loading !== undefined &&
+    snapshot.tasks.some(
+      task =>
+        task.kind === 'initialization' &&
+        task.owner === loading.owner &&
+        task.item === loading.item,
+    )
+  )
+    return invalid('declaration.value', 'the original workspace-load item is not ready')
+  const { value, workspaceAttachment, drb, emptied, attached, frees = [], by, basis } = declaration
+  const refused = judgeSelected({ ...declaration, workspace: value }, workspaceAttachment, {
+    workspace: 'declaration.value',
+    attachment: 'declaration.workspaceAttachment',
+    drb: 'declaration.drb',
+    none: 'declaration',
+  })
+  if (refused !== null) return refused
+  const optsOut = value === null && drb === undefined && emptied === undefined
+  if (optsOut && by.who !== 'person')
+    return invalid('declaration.by', 'only a person chooses to work without a workspace')
+  if (frees.length > 0 && by.who !== 'person')
+    return invalid('declaration.frees', 'only a person lets go of a mark for reading only')
+  if (standsAlready(snapshot, declaration)) return entries([])
+  const attachedBefore = attachedWorkspaces(snapshot)
+  const entry = {
+    kind: 'session.workspace-changed',
+    workspace: value,
+    workspaceAttachment,
+    ...(drb === undefined ? {} : { drb }),
+    ...(emptied === undefined ? {} : { emptied }),
+    attached,
+    ...(attachedBefore === null ? {} : { attachedBefore }),
+    ...(frees.length === 0 ? {} : { frees }),
+    by,
+    duringRun: snapshot.run.kind === 'active',
+    basis,
+  } as const
+  return entries([
+    encodeEntry(entry, sessionOrigin(commandEvidence(command.input.operation, 'change'))),
+  ])
+}
+
 function decideChange(
   snapshot: WorkSnapshot,
   command: Extract<SessionCommand, { kind: 'change' }>,
@@ -528,45 +594,7 @@ function decideChange(
     (emptyAdoption(declaration.value) || !completeEvidence(declaration.setting))
   )
     return invalid('declaration', 'incomplete environment adoption or setting')
-  if (declaration.kind === 'workspace') {
-    const loading = snapshot.creation.initialization?.sources.find(
-      source => source.kind === 'workspace-load',
-    )
-    if (
-      loading !== undefined &&
-      snapshot.tasks.some(
-        task =>
-          task.kind === 'initialization' &&
-          task.owner === loading.owner &&
-          task.item === loading.item,
-      )
-    )
-      return invalid('declaration.value', 'the original workspace-load item is not ready')
-    const refused = judgeSelected(
-      { workspace: declaration.value, drb: declaration.drb },
-      declaration.workspaceAttachment,
-      {
-        workspace: 'declaration.value',
-        attachment: 'declaration.workspaceAttachment',
-        drb: 'declaration.drb',
-      },
-    )
-    if (refused !== null) return refused
-  }
-  const source = commandEvidence(command.input.operation, 'change')
-  if (declaration.kind === 'workspace')
-    return entries([
-      encodeEntry(
-        {
-          kind: 'session.workspace-changed',
-          workspace: declaration.value,
-          workspaceAttachment: declaration.workspaceAttachment,
-          ...(declaration.drb === undefined ? {} : { drb: declaration.drb }),
-          basis: declaration.basis,
-        },
-        sessionOrigin(source),
-      ),
-    ])
+  if (declaration.kind === 'workspace') return decideWorkspaceChange(snapshot, command, declaration)
   return entries(declaredEntries(snapshot, command.input.operation, declaration))
 }
 
@@ -715,7 +743,7 @@ function decideDerived(
   ])
 }
 
-/** A replay is compared by what its sender brought: the facts an intake adds are not part of it. */
+/** A replay is compared by what its sender brought: the facts an intake adds and what a check read are not part of it. */
 function asBrought(input: Record<string, unknown>): Record<string, unknown> {
   const out = { ...input }
   for (const key of ['value', 'urgent']) {
@@ -723,6 +751,8 @@ function asBrought(input: Record<string, unknown>): Record<string, unknown> {
     if (routed?.kind === 'ordinary' && Array.isArray(routed.message?.blocks))
       out[key] = { ...routed, message: originalContent(routed.message) }
   }
+  const { declaration } = out as { declaration?: DeclarationChange }
+  if (declaration?.kind === 'workspace') out['declaration'] = withoutRead(declaration)
   return out
 }
 
@@ -789,13 +819,15 @@ function decideInterrupt(
     previous.pending.includes(command.input.urgent.input)
   )
     return invalid('urgent', 'empty or duplicate input')
+  const { urgent, decision, operation } = command.input
+  const along = continuedAnswer(previous, { operation, value: urgent }, reads)
+  if (along !== null) return along
   const pending = pendingIntakeCount(previous)
   const admitted = admitInput(command.input.urgent, pending, { reads, limits }, 'urgent')
   if ('kind' in admitted) return admitted
   const verdict = intakeAccessVerdictOf(reads)
   if ('kind' in verdict) return verdict
   const { source } = admitted
-  const { urgent, decision, operation } = command.input
   const run = command.input.run ?? (previous.run.kind === 'active' ? previous.run.run : null)
   if (run === null) {
     const { tenant, session } = command.input

@@ -80,66 +80,20 @@ it('reports concrete point, port, UI part or category names in extension tool de
   expect(check('packages/other/src/index.ts', 'const s = "shell.pages"')).toEqual([])
 })
 
-it('reports concrete names inside the extensions prompt section of serve.distribution.json', () => {
-  const makeDist = (text: string) =>
-    JSON.stringify(
-      {
-        rows: [
-          {
-            id: 'agent-adoptions',
-            config: {
-              mappings: [
-                { name: 'coding', definition: { instructions: [{ id: 'extensions', text }] } },
-              ],
-            },
-          },
-        ],
-      },
-      null,
-      2,
-    )
-
-  expect(
-    check(
-      'apps/harness-server/config/serve.distribution.json',
-      makeDist('Use shell.pages, skill, ports.observe, or PageColumn.'),
-    ),
-  ).toEqual([
-    {
-      rule: 'extension-surface-no-concrete-names',
-      path: 'apps/harness-server/config/serve.distribution.json',
-      line: 12,
-      message: '系统提示词 extensions 段写了具体点名或部位名 shell.pages',
-    },
-    {
-      rule: 'extension-surface-no-concrete-names',
-      path: 'apps/harness-server/config/serve.distribution.json',
-      line: 12,
-      message: '系统提示词 extensions 段写了具体类别名 skill',
-    },
-    {
-      rule: 'extension-surface-no-concrete-names',
-      path: 'apps/harness-server/config/serve.distribution.json',
-      line: 12,
-      message: '系统提示词 extensions 段写了具体口名 ports.observe',
-    },
-    {
-      rule: 'extension-surface-no-concrete-names',
-      path: 'apps/harness-server/config/serve.distribution.json',
-      line: 12,
-      message: '系统提示词 extensions 段写了具体界面件名 PageColumn',
-    },
+it('reports concrete names in the prompt of an official agent', () => {
+  const PROMPT = 'packages/official-agents/official-agents/agents/coding/AGENT.md'
+  const text = '# Role\n\nUse shell.pages, ports.observe, or PageColumn.'
+  const said = (message: string) => ({
+    rule: 'extension-surface-no-concrete-names',
+    path: PROMPT,
+    line: 3,
+    message: `官方 Agent 的提示词写了具体${message}`,
+  })
+  expect(check(PROMPT, text)).toEqual([
+    said('点名或部位名 shell.pages'),
+    said('口名 ports.observe'),
+    said('界面件名 PageColumn'),
   ])
-
-  expect(
-    check(
-      'apps/harness-server/config/serve.distribution.json',
-      makeDist(
-        'Choose the carrier with OmneExtensions categories in session.working-directory and session.workspace-guidance.',
-      ),
-    ),
-  ).toEqual([])
-
-  expect(check('apps/harness-server/config/serve.distribution.json', '{not-json')).toEqual([])
-  expect(check('apps/harness-server/config/serve.distribution.json', '{}')).toEqual([])
+  expect(check(PROMPT, 'Find a tool or a skill for it.')).toEqual([])
+  expect(check('packages/agent/agent-tools/skills/AGENT.md', text)).toEqual([])
 })

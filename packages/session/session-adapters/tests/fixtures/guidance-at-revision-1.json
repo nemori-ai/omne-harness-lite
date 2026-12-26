@@ -1,0 +1,148 @@
+{
+  "definition": {
+    "owner": "@omne-harness/session-adapters",
+    "name": "session.workspace-guidance",
+    "revision": "1",
+    "digest": "sha256:a2d39438415f9c527765c1e83541d16d492a5e5a71fbdbeddb7343bf4c0ba1e7"
+  },
+  "tenant": "{\"organization\":\"org_9kvzrfkz2e9vk60ac601w67z10\",\"account\":\"acc_zcja5yfxercf1dxs4c5t8t88q0\"}",
+  "fact": {
+    "directories": [
+      "/private/tmp/old-shop/shop/src"
+    ],
+    "generation": "0",
+    "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
+    "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",
+    "batch": "[\"run_7ed580786a5f918e1355c77aa4dfebf642faeb4bb6474b6909090eeb340b59f7/execution\",\"step-2\"]"
+  },
+  "blocks": [
+    {
+      "state": "attached",
+      "root": "/private/tmp/old-shop/shop",
+      "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",
+      "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "digest": "sha256:27e6d581038cbbe14781d1fcb03bd29755b763a70f14da919f9e7c25535f59ff",
+          "text": "Shop rules.\n"
+        }
+      ],
+      "absent": []
+    },
+    {
+      "state": "attached",
+      "root": "/private/tmp/old-shop/shop",
+      "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",
+      "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
+      "sources": [
+        {
+          "path": "AGENTS.md",
+          "digest": "sha256:27e6d581038cbbe14781d1fcb03bd29755b763a70f14da919f9e7c25535f59ff",
+          "text": "Shop rules.\n"
+        },
+        {
+          "path": "src/AGENTS.md",
+          "digest": "sha256:a71a75df50cbcfd2005da11d202bcaa7a9ec0cff6b87b6127aae0abc38724e57",
+          "text": "Source rules.\n"
+        }
+      ],
+      "absent": []
+    }
+  ],
+  "reminders": [
+    {
+      "entry": "56",
+      "message": {
+        "id": "msg_yF1pQPMdbTVPzJJ0PrubLTsoKVh6b7FNMICP28xJmWc",
+        "role": "system_reminder",
+        "blocks": [
+          {
+            "kind": "text",
+            "id": "blk_guidance_scope_TkIAzNXcC8d3a9ayNEdysmQIYThAQKu1BLQe9hEtr84",
+            "text": "{\"key\":\"session.workspace-guidance\",\"scope\":{\"workspace\":\"wsp_5fpb7d2h04a016eqg40reanwfh\",\"instance\":\"wsi_wc9sak6fggxgm10td2v8wytpmk\",\"root\":\"/private/tmp/old-shop/shop\"},\"sources\":[{\"path\":\"AGENTS.md\",\"digest\":\"sha256:27e6d581038cbbe14781d1fcb03bd29755b763a70f14da919f9e7c25535f59ff\"}]}",
+            "visibility": {
+              "toModel": true,
+              "toHuman": true
+            }
+          },
+          {
+            "kind": "text",
+            "id": "blk_guidance_source_GiM_wYbBMLjaaPxCslmqQGirYrhKTK3WuX5H6qZyNJc",
+            "text": "{\"key\":\"session.workspace-guidance\",\"scope\":{\"workspace\":\"wsp_5fpb7d2h04a016eqg40reanwfh\",\"instance\":\"wsi_wc9sak6fggxgm10td2v8wytpmk\",\"root\":\"/private/tmp/old-shop/shop\"},\"source\":{\"path\":\"AGENTS.md\",\"digest\":\"sha256:27e6d581038cbbe14781d1fcb03bd29755b763a70f14da919f9e7c25535f59ff\",\"text\":\"Shop rules.\\n\"}}",
+            "visibility": {
+              "toModel": true,
+              "toHuman": true
+            }
+          }
+        ]
+      },
+      "provenance": [
+        {
+          "owner": "@omne-harness/session-adapters/workspace-guidance",
+          "key": "{\"workspace\":\"wsp_5fpb7d2h04a016eqg40reanwfh\",\"instance\":\"wsi_wc9sak6fggxgm10td2v8wytpmk\",\"root\":\"/private/tmp/old-shop/shop\"}",
+          "blocks": [
+            "blk_guidance_scope_TkIAzNXcC8d3a9ayNEdysmQIYThAQKu1BLQe9hEtr84",
+            "blk_guidance_source_GiM_wYbBMLjaaPxCslmqQGirYrhKTK3WuX5H6qZyNJc"
+          ]
+        }
+      ],
+      "source": {
+        "owner": "runtime-context",
+        "record": "session-scope:c231c175572c3eb925f9b3576a86336fd37510e47ecce3a947bb158e6f5b6c37/view/9/at/7",
+        "revision": "9",
+        "digest": "sha256:ef6e42898cd0d46ae76a97914462935291127e6767b138e2aed3687bad483f9e"
+      }
+    },
+    {
+      "entry": "83",
+      "message": {
+        "id": "msg_Lj2fLMd0hY98W2auzBJprAb5T5gHihu32nKIL5zTzAk",
+        "role": "system_reminder",
+        "blocks": [
+          {
+            "kind": "text",
+            "id": "blk_guidance_scope_Biku_9Bc4Trfw8AtR3Zr5-IyyX6TuqzG5lqEqHW93eg",
+            "text": "{\"key\":\"session.workspace-guidance\",\"scope\":{\"workspace\":\"wsp_5fpb7d2h04a016eqg40reanwfh\",\"instance\":\"wsi_wc9sak6fggxgm10td2v8wytpmk\",\"root\":\"/private/tmp/old-shop/shop\"},\"sources\":[{\"path\":\"AGENTS.md\",\"digest\":\"sha256:27e6d581038cbbe14781d1fcb03bd29755b763a70f14da919f9e7c25535f59ff\"},{\"path\":\"src/AGENTS.md\",\"digest\":\"sha256:a71a75df50cbcfd2005da11d202bcaa7a9ec0cff6b87b6127aae0abc38724e57\"}]}",
+            "visibility": {
+              "toModel": true,
+              "toHuman": true
+            }
+          },
+          {
+            "kind": "text",
+            "id": "blk_guidance_source_JfKdKB05caCJETk0YVgJavtV7cJ1E7KQNznJb21kV6E",
+            "text": "{\"key\":\"session.workspace-guidance\",\"scope\":{\"workspace\":\"wsp_5fpb7d2h04a016eqg40reanwfh\",\"instance\":\"wsi_wc9sak6fggxgm10td2v8wytpmk\",\"root\":\"/private/tmp/old-shop/shop\"},\"source\":{\"path\":\"src/AGENTS.md\",\"digest\":\"sha256:a71a75df50cbcfd2005da11d202bcaa7a9ec0cff6b87b6127aae0abc38724e57\",\"text\":\"Source rules.\\n\"}}",
+            "visibility": {
+              "toModel": true,
+              "toHuman": true
+            }
+          }
+        ]
+      },
+      "provenance": [
+        {
+          "owner": "@omne-harness/session-adapters/workspace-guidance",
+          "key": "{\"workspace\":\"wsp_5fpb7d2h04a016eqg40reanwfh\",\"instance\":\"wsi_wc9sak6fggxgm10td2v8wytpmk\",\"root\":\"/private/tmp/old-shop/shop\"}",
+          "blocks": [
+            "blk_guidance_scope_Biku_9Bc4Trfw8AtR3Zr5-IyyX6TuqzG5lqEqHW93eg",
+            "blk_guidance_source_JfKdKB05caCJETk0YVgJavtV7cJ1E7KQNznJb21kV6E"
+          ]
+        }
+      ],
+      "source": {
+        "owner": "runtime-context",
+        "record": "session-scope:c231c175572c3eb925f9b3576a86336fd37510e47ecce3a947bb158e6f5b6c37/view/11/at/23",
+        "revision": "11",
+        "digest": "sha256:e42f9dca867071d03419bdad2ff8e1e2c328e31c7747560cfbe844aad07ceaa2"
+      }
+    }
+  ],
+  "snapshotVisit": {
+    "directories": [],
+    "generation": "0",
+    "instance": "wsi_wc9sak6fggxgm10td2v8wytpmk",
+    "workspace": "wsp_5fpb7d2h04a016eqg40reanwfh",
+    "batch": "[\"run_7ed580786a5f918e1355c77aa4dfebf642faeb4bb6474b6909090eeb340b59f7/execution\",\"step-2\"]"
+  }
+}

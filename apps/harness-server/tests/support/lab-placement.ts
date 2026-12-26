@@ -377,7 +377,7 @@ export async function place(lab: LabDaemon, placement: Placement, name: string):
     async () => (await lab.holderOf(tenant, TENANT_UNIT_DOMAIN)) === worker(slots.tenant),
     `${worker(slots.tenant)} to hold the tenant of ${login}`,
   )
-  const create = ['create-session', '--definition', 'coding']
+  const create = ['create-session', '--definition', 'general-purpose']
   const first = sessionOf(await omne(create, slots.first))
   const second = sessionOf(await omne(create, slots.second))
   const holders = async () => ({

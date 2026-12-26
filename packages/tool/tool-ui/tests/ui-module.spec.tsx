@@ -72,6 +72,7 @@ describe('the tool-ui module (C26)', () => {
       ['tool.call-children', 'session.side.background-call'],
       ['tool.call-output', 'session.side.background-call'],
       ['tool.code-card', 'session.transcript'],
+      ['tool.files-call', 'session.transcript'],
       ['tool.shell-call', 'session.transcript'],
     ])
   })

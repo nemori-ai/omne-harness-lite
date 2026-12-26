@@ -26,7 +26,7 @@ import {
   type FileSystemFacility,
 } from '@omne-harness/execution-environment-contract'
 import { createPagedTree, type NativeTree } from '../../src/file-search/paged-tree.ts'
-import { createHostFilesEngine } from '../../src/host-files.ts'
+import { createHostFilesEngine, hostObjectToken } from '../../src/host-files.ts'
 import { hostFilesLimits, type HostFilesLimits } from '../../src/host-file-tree.ts'
 
 const parsed = tenantCodec.parse(
@@ -151,6 +151,7 @@ type Options = Readonly<{
   limits?: Partial<HostFilesLimits>
   now?: () => number
   native?: NativeTree
+  objectOf?: typeof hostObjectToken
 }>
 
 export function pagedTree(options: Options = {}): Tree {
@@ -158,6 +159,8 @@ export function pagedTree(options: Options = {}): Tree {
   let generation = 0
   return createPagedTree(native, {
     scope,
+    pathStyle: 'posix',
+    objectOf: options.objectOf ?? hostObjectToken,
     limits: hostFilesLimits(options.limits),
     ...(options.now && { now: options.now }),
     issue: object => ({ object, generation: String(++generation) }),

@@ -40,6 +40,14 @@ export type RuntimeAuthorExecution = Pick<
   'scope' | 'settle'
 >
 
+const observedOf = ({
+  directoryVisits,
+  fileTouches,
+}: Parameters<RuntimeAuthorExecution['settle']>[0]) => ({
+  ...(directoryVisits === undefined ? {} : { directoryVisits }),
+  ...(fileTouches === undefined ? {} : { fileTouches }),
+})
+
 function interruption(call: Parameters<RuntimeAuthorExecution['settle']>[0]): ToolTerminal | null {
   if (!call.execution.signal.aborted) return null
   const control: unknown = call.execution.signal.reason
@@ -264,7 +272,7 @@ export function createRuntimeAuthorExecution(
       }))
       const author = call.operation.author
       const failed = (failure: ProgramCallFailure, cause: 'executor' | 'result') => ({
-        result: failedResult(text, call.request, failure),
+        result: failedResult(text, failure),
         terminal: { kind: 'failed', cause, diagnostic: failure.message } satisfies ToolTerminal,
       })
       const unkept = (reason: string) => failed(unkeptResult(call.request, reason), 'result')
@@ -390,7 +398,7 @@ export function createRuntimeAuthorExecution(
             ...final,
             result: {
               ...final.result,
-              ...(call.directoryVisit === undefined ? {} : { directoryVisit: call.directoryVisit }),
+              ...observedOf(call),
             },
             effect: {
               kind: 'unknown',
@@ -442,14 +450,13 @@ const unclosed = (
       : { kind: 'fault', what: reason, effect: 'unknown' },
   )
 
-/** A program reads the failure beside the words; for every other caller the words are all there is. */
+/** Beside the words, what the tool told of its effect: the ledger itself never knows that. */
 function failedResult(
   text: ReturnType<typeof createLocalTextResults>,
-  { invocation }: FixedToolRequest,
   failure: ProgramCallFailure,
 ): ReturnType<typeof defaultResultPolicy.judgeResult> {
   const made = text.text(failure.message)
-  return 'failure' in made || invocation.kind !== 'programmatic'
+  return 'failure' in made
     ? made
     : succeed({ ...made.ok, data: { kind: 'none', failure: programFailureBounded(failure) } })
 }

@@ -28,7 +28,7 @@
 > **EN**: An author's declaration on one command of a tool: the command changes nothing that another call can observe. It writes no file, changes no state and sends no outward request that has an effect. The declaration answers one question only: whether the command may run at the same time as other actions of the same batch. A command without the declaration is treated as a command that has effects.
 
 - **形态**：属性
-- **出处**：[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 18）；[Agent 定义与工作推进：一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)（rev 13）
+- **出处**：[工具执行：工具作者必须说明什么](../../product/tool-execution/design.md#工具作者必须说明什么)（rev 18）；[Agent 定义与工作推进：一次工作怎样推进](../../product/agent-progression/design.md#一次工作怎样推进)（rev 14）
 - **别混**：不是许可，放行判断照常；不是[工具可编程调用许可](#ul-tool-programmability--工具可编程调用许可--tool-programmability)，也不是后台许可。关口的缺省值是放行还是询问，与它无关。
 
 ### UL-tool-programmability · 工具可编程调用许可 · Tool Programmability
@@ -744,7 +744,7 @@
 > **EN**: **The release of a producer's duty to deliver a settled result, where the producer is one model call or one tool execution. It takes effect once the current legitimate consumer has finished processing the result, or has durably saved the content, original identity and processing position that later work needs.** There are two paths: finish processing and save the completion fact, or save the content first and process it later. Reading, displaying, receiving a reference and starting to process are not enough. On the model side the release is the ACK. It also requires the whole call to have truly settled, and it cannot happen while a retry or a retry decision is pending. On the tool side it releases the matching hand-over obligation. Material release follows each component's custody duties and retention period. After the release, continuation proceeds from the data the consumer saved.
 
 - **形态**：过程
-- **出处**：[产品页 模型调用 J-MD06](../../product/model-invocation/design.md#j-md06)（rev 16）；[产品页 工具执行 结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）；[产品页 Agent J-AG06](../../product/agent-progression/design.md#j-ag06)（rev 13）
+- **出处**：[产品页 模型调用 J-MD06](../../product/model-invocation/design.md#j-md06)（rev 16）；[产品页 工具执行 结果保管、卸载与模型采用](../../product/tool-execution/design.md#结果保管卸载与模型采用)（rev 18）；[产品页 Agent J-AG06](../../product/agent-progression/design.md#j-ag06)（rev 14）
 - **别混 ①**：**不是[执行收场](#ul-execution-outcome--执行收场--execution-outcome)**——收场是一次执行的终局，解除发生在收场之后，由消费侧的保管或处理触发
 - **别混 ②**：**不是读取方对事件流的确认**——Agent 契约的 `acknowledge` 只清理满足保留政策且责任已交清的事件，不证明任何结果已处理，也不证明业务终态，见 [Agent 契约的确认](../../../../packages/agent/SPEC.md#事件与读取)
 - **注意**：产品正文与 Model 契约用 ACK 指模型一侧的解除；本词表的正式名是「交付责任解除」，英文 Delivery Release，ACK 是它在模型一侧的通称。工具一侧的两条路径归 [Tool 契约](../../../../packages/tool/SPEC.md#交付与调用状态的寿命)
@@ -764,7 +764,7 @@
 > attempt, a rebuilt instance or a recovery does not change it.
 
 - **形态**：属性
-- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 21）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
+- **出处**：[会话与工作：会话治理工作，三个 runtime 分别承担实际运行](../../product/sessions-and-work/design.md#会话治理工作三个-runtime-分别承担实际运行) · [一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用)（rev 22）；[工具执行：定义、已知能力与一次执行](../../product/tool-execution/design.md#定义已知能力与一次执行)（rev 18）；[模型调用：每次真实发出和失败](../../product/model-invocation/design.md#每次真实发出和失败)（rev 16）
 - **别混**：不是 [Loop 拓展点](agent-runtime-loop.md#ul-loop-extension-point--loop-拓展点--loop-extension-point)。拓展点是设计时穷举的固定位点；消费位置随每次调用产生，指那次调用的接收处
 - **注意**：[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)要求消费侧保存原身份与处理位置，那个处理位置就是消费位置
 
@@ -835,7 +835,7 @@
 > rejection ends that model call normally, and a new model call starts after back-off.
 
 - **形态**：属性
-- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 13）；
+- **出处**：[产品页 模型回复与工具结果](../../product/agent-progression/design.md#模型回复与工具结果)（rev 14）；
   原定义见封存 [PF-012 §5.8 否决按消息是谁产生的分三路](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-012-agent-loop-and-run/design.md#消息落盘之前的否决按消息是谁产生的分三路)（rev 25）
 - **别混**：**不是[试尽](#ul-retry-exhaustion--试尽--retry-exhaustion)**——试尽只管故障；被拒收的回复不是故障，不交给重试挂件，也不算试过一家
 - **弃用**：~~连续否决上限~~ ~~Consecutive Veto Limit~~——现行规则没有这项上限，不另起替代词；已接受系统页 [Agent runtime](../../../../docs/architecture/runtime/agent-runtime.md#回复准入与动作处理) 写法相同
@@ -854,7 +854,7 @@
 > outcome is unknown still counts as open.
 
 - **形态**：视图
-- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 21）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 16）
+- **出处**：[会话与工作：一次工作可以等待、恢复和并行调用](../../product/sessions-and-work/design.md#一次工作可以等待恢复和并行调用) · [管理主子关系和自动归档](../../product/sessions-and-work/design.md#管理主子关系和自动归档)（rev 22）；[运行感知与一次模型请求 §7](../../product/runtime-context/design.md#7-压缩保留历史与未完工作)（rev 16）
 - **别混**：不是[运行等待态](interaction-and-dispatch.md#ul-run-wait-state--运行等待态--run-wait-state)。运行等待态说一次运行此刻停在哪里；未结工作说整个会话还欠着什么，运行终结后仍在执行的后台工具也算
 - **注意**：同一份未结工作供三处判断：运行能否完成、会话是否连续空闲、压缩时哪些历史条目必须留在[保留名单](record-and-context.md#ul-retained-set--保留名单--retained-set)里或覆盖范围之后
 
@@ -1021,7 +1021,7 @@
 > or the session accepts a retry.
 
 - **形态**：过程
-- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 21）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
+- **出处**：[会话与工作：故障后接续原工作，并保留真实结果与成本](../../product/sessions-and-work/design.md#故障后接续原工作并保留真实结果与成本)（rev 22）；[单机部署：多工作进程的协调](../../../../docs/architecture/deployment/single-machine.md#多工作进程的协调)（PanQiWei 2026-12-17 裁定）
 - **别混 ①**：**不是[会话冻结](agent-runtime-loop.md#ul-session-freeze--会话冻结--session-freeze)**——冻结不可逆，不再开始新的运行；暂停之后人重试一次就能接着推进
 - **别混 ②**：**不是[目标判定](agent-runtime-loop.md#ul-goal-judgment--目标判定--goal-judgment)得出的暂停**——那是 agent 按目标决定先停下；单元暂停由工作进程的倒下引起
 - **别混 ③**：**不是[单元隔离](#ul-unit-isolation--单元隔离--unit-isolation)**——暂停挡推进，不挡读；隔离连读也挡
@@ -1194,7 +1194,7 @@
 - **出处**：[DRB：收场](../../product/drb/design.md#收场不用睡眠释放参考新建与删除)（rev 4）
 - **别混 ①**：不是[放行](interaction-and-dispatch.md#ul-release-detail--放行详情--release-detail)，也不是[交付责任解除](#ul-delivery-release--交付责任解除--delivery-release)。英文都带 release，含义各不相同。
 - **别混 ②**：不是不用，也不是睡眠或删除。一个会话不用它只结束这个会话的订阅；睡眠保留在用；删除去掉它自己的说明、配置与记录，删除在用的一份时带上释放的后果。
-- **注意**：系统替一个会话放在一起、还没有起名的那一份，没有谁再用时由系统释放，不问人。
+- **注意**：系统替一个会话放在一起、还没有起名的那一份，没有谁再用时只是睡下，系统不释放它。
 
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

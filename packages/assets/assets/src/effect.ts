@@ -97,6 +97,8 @@ function stood(standing: AssetStanding): readonly [string, string] {
   if (standing.kind === 'unavailable')
     return ['not known', `the ${standing.layer} layer cannot be read now`]
   const { reason, by } = standing
+  if (by === 'official')
+    return ['not in effect', 'the deployment brings one of this name; this one needs another name']
   return ['not in effect', by === undefined ? reason : `${reason} by ${by}`]
 }
 

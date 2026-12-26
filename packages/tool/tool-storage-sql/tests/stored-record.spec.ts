@@ -2,6 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import type { LedgerRecord } from '@omne-harness/tool'
 import { isLasting } from '@omne-harness/canonical-json/record'
+import { toJson } from '../src/json.ts'
 import { bytesOfRecord, stored } from '../src/stored-record.ts'
 
 const record = (value: unknown): LedgerRecord => ({ kind: 'host', host: { key: 'k', value } })
@@ -31,6 +32,19 @@ describe('the record as the ledger keeps it', () => {
       }),
     )
   })
+
+  it.each(['{"a":1,"__proto__":{"x":1}}', '{"__proto__":2,"constructor":null}'])(
+    'keeps a key named __proto__ a key, and lends nothing from it: %s',
+    text => {
+      const value = JSON.parse(text) as Record<string, unknown>
+      const kept = stored(record(value)) as Extract<LedgerRecord, { kind: 'host' }>
+      const held = (kept.host as unknown as { value: Record<string, unknown> }).value
+      for (const copy of [held, toJson(value) as Record<string, unknown>]) {
+        expect(JSON.stringify(copy)).toBe(text)
+        expect(copy['x']).toBeUndefined()
+      }
+    },
+  )
 
   it('refuses what JSON cannot write', () => {
     expect(() => stored(record(1n))).toThrow('Do not know how to serialize a BigInt')

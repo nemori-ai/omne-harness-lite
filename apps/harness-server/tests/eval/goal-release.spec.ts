@@ -23,7 +23,7 @@ describe('the release beside the eval assembly, where nobody attends', () => {
       const asks: Asked[] = []
       const script = toolCallsThenText(asked => (asks.push(asked), [PROPOSE]))
       await onReleaseTree({ script, permission: 'bypass-permissions' }, async tree => {
-        const part = systemPart(tree)
+        const part = await systemPart(tree)
         const session = sessionNamed('eval-goal-release')
         const created = await part.create(session, { attendance: 'unattended', initial: null })
         if (!('ok' in created)) throw new Error(JSON.stringify(created))

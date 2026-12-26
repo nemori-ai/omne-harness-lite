@@ -12,6 +12,7 @@ import {
   LoadingIndicator,
   LoadingState,
   RetryIcon,
+  StatusPill,
 } from '@omne-harness/ui-kit'
 import { defaultRangeExtractor, useVirtualizer } from '@tanstack/react-virtual'
 import {
@@ -25,7 +26,15 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react'
-import { nameOf, type FileRoot, type FileTree, type TreeRow } from '../model/file-tree.ts'
+import type { DraftMarks } from '../model/file-drafts.ts'
+import { identityOf } from '../model/file-identity.ts'
+import {
+  nameOf,
+  type FileRoot,
+  type FileTree,
+  type FreshMark,
+  type TreeRow,
+} from '../model/file-tree.ts'
 import type { TreeMemory } from '../model/tree-memory.ts'
 import { workspaceFile } from '../parts.ts'
 import { useKeptPlace, type TopRow } from './kept-place.ts'
@@ -48,6 +57,8 @@ function textOf(row: TreeRow): string {
       return row.root.name
     case 'entry':
       return nameOf(row.path)
+    case 'left':
+      return row.name
     case 'note':
       return row.note.kind === 'not-read'
         ? `没有读到：${row.note.reason}。点一下再读`
@@ -59,7 +70,7 @@ function textOf(row: TreeRow): string {
 
 function Mark({ row, expanded }: Readonly<{ row: TreeRow; expanded: boolean }>) {
   if (row.kind === 'note') return row.note.kind === 'not-read' ? <RetryIcon aria-hidden /> : null
-  if (row.kind === 'entry' && row.entry.kind !== 'directory')
+  if (row.kind === 'left' || (row.kind === 'entry' && row.entry.kind !== 'directory'))
     return (
       <>
         <span className="workspace-file-turn" />
@@ -76,12 +87,40 @@ function Mark({ row, expanded }: Readonly<{ row: TreeRow; expanded: boolean }>) 
   )
 }
 
-function Aside({ row, busy }: Readonly<{ row: TreeRow; busy: boolean }>): ReactNode {
+/** The mark of a file that has a draft here: the same one its tab has. */
+function DraftDot() {
+  return <span className="workspace-file-draft" role="img" aria-label="有没存的改动" />
+}
+
+function FreshPill({ tree, mark }: Readonly<{ tree: FileTree; mark: FreshMark }>) {
+  const [isNew] = useState(() => tree.isNew(mark))
+  useEffect(() => tree.drawn(mark), [tree, mark])
+  return (
+    <StatusPill tone="good" className="workspace-file-fresh" data-new={isNew}>
+      刚改
+    </StatusPill>
+  )
+}
+
+function Aside({
+  row,
+  busy,
+  drafted,
+}: Readonly<{ row: TreeRow; busy: boolean; drafted: boolean }>): ReactNode {
   if (busy) return <LoadingIndicator size="sm" />
-  if (row.kind === 'root') {
-    const { main, writable, shut } = row.root
+  if (row.kind === 'left')
     return (
-      <span className="workspace-file-aside">
+      <>
+        <span className="workspace-file-aside">文件没了，草稿还在</span>
+        <DraftDot />
+      </>
+    )
+  if (drafted) return <DraftDot />
+  if (row.kind === 'root') {
+    const { main, writable, shut, was } = row.root
+    const hint = shut === null || was === null ? undefined : `${shut}。${was}`
+    return (
+      <span className="workspace-file-aside" title={hint}>
         {[shut, main ? '主' : null, writable ? null : '只读'].filter(Boolean).join(' · ')}
       </span>
     )
@@ -115,6 +154,7 @@ function useRememberedTop(tree: FileTree, memory: TreeMemory) {
 /** The tree: only the rows in sight are drawn. */
 export function FileTreeView({
   tree,
+  drafts,
   memory,
   selected,
   opening,
@@ -123,6 +163,7 @@ export function FileTreeView({
   onOpen,
 }: Readonly<{
   tree: FileTree
+  drafts: DraftMarks
   memory: TreeMemory
   /** The file opened last, and the one on its way. */
   selected: OpenedAt | null
@@ -133,13 +174,16 @@ export function FileTreeView({
   onOpen: (root: FileRoot, path: string) => void
 }>) {
   const version = useSyncExternalStore(tree.told.subscribe, tree.told.count)
+  const fresh = useMemo(() => tree.freshRows(), [tree, version])
+  const drafted = useSyncExternalStore(drafts.watch, drafts.read)
   const scroller = useRef<HTMLDivElement>(null)
   const rowHeight = useRowHeight()
   const [focused, setFocused] = useState<string | null>(null)
   const toRow = useRef<(index: number) => void>(() => undefined)
 
   const press = (row: TreeRow): void => {
-    if (row.kind === 'entry' && row.entry.kind === 'file') onOpen(row.root, row.path)
+    if (row.kind === 'left' || (row.kind === 'entry' && row.entry.kind === 'file'))
+      onOpen(row.root, row.path)
     if (row.kind === 'note' && row.note.kind === 'not-read') tree.retry(row.directory)
   }
   const open: HotkeyConfig<TreeRow> = {
@@ -229,6 +273,9 @@ export function FileTreeView({
               style={{ height: rowHeight, transform: `translateY(${String(start)}px)` }}
               selected={isAt(item.getItemData(), selected)}
               busy={isAt(item.getItemData(), opening)}
+              drafted={hasDraft(item.getItemData(), drafted)}
+              tree={tree}
+              fresh={fresh.get(item.getId())}
             />
           )
         })}
@@ -244,19 +291,31 @@ const isComing = (row: TreeRow): boolean =>
 const indentOf = (level: number): string =>
   `calc(var(--omne-space-inline) + ${String(level)} * var(--omne-space-block))`
 
+const hasDraft = (row: TreeRow, drafted: ReadonlyMap<string, unknown>): boolean =>
+  row.kind === 'entry' && drafted.has(identityOf({ at: row.root.at, path: row.path }))
+
 const isAt = (row: TreeRow, at: OpenedAt | null): boolean =>
-  at !== null && row.kind === 'entry' && row.root.key === at.root && row.path === at.path
+  at !== null &&
+  (row.kind === 'entry' || row.kind === 'left') &&
+  row.root.key === at.root &&
+  row.path === at.path
 
 function Row({
   item,
   style,
   selected,
   busy,
+  drafted,
+  tree,
+  fresh,
 }: Readonly<{
   item: ItemInstance<TreeRow>
   style: CSSProperties
   selected: boolean
   busy: boolean
+  drafted: boolean
+  tree: FileTree
+  fresh: FreshMark | undefined
 }>) {
   const row = item.getItemData()
   const text = textOf(row)
@@ -270,7 +329,7 @@ function Row({
       data-ignored={(row.kind === 'entry' && row.entry.ignored) || undefined}
       className="workspace-file"
       style={{ ...style, paddingInlineStart: indentOf(item.getItemMeta().level) }}
-      title={titleOf(row)}
+      title={titleOf(row, fresh !== undefined)}
     >
       <Mark row={row} expanded={item.isFolder() && item.isExpanded()} />
       {isComing(row) ? (
@@ -278,14 +337,17 @@ function Row({
       ) : (
         <span className="workspace-file-name">{text}</span>
       )}
-      <Aside row={row} busy={busy} />
+      <Aside row={row} busy={busy} drafted={drafted} />
+      {fresh === undefined ? null : <FreshPill tree={tree} mark={fresh} />}
     </div>
   )
 }
 
-function titleOf(row: TreeRow): string | undefined {
-  if (row.kind !== 'entry') return undefined
+function titleOf(row: TreeRow, fresh: boolean): string | undefined {
+  if (row.kind === 'left') return `${row.path}：文件不在了，这台设备上还有它没存的改动`
+  const changed = isFolder(row) ? '里面有刚改过的' : '刚改过'
+  if (row.kind !== 'entry') return fresh ? `${textOf(row)}：${changed}` : undefined
   const { entry, path } = row
   if (entry.kind === 'link') return `${path}：这是一个链接，这里不跟进去`
-  return entry.ignored ? `${path}（被忽略的）` : path
+  return `${path}${entry.ignored ? '（被忽略的）' : ''}${fresh ? `：${changed}` : ''}`
 }

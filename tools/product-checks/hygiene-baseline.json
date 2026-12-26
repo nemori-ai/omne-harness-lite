@@ -70,7 +70,6 @@
       "packages/agent/agent-contract/src/testing-received-conformance.ts": 1055,
       "packages/agent/agent/src/testing/journal.ts": 1677,
       "packages/execution/execution-environment-contract/src/testing/environment-conformance.ts": 1055,
-      "packages/execution/execution-environment/src/registry.ts": 1014,
       "packages/identity/identity/src/testing/governance-contract.ts": 2224,
       "packages/mcp/mcp-contract/src/testing-transport.ts": 2328,
       "packages/model/model/src/commands/commands.ts": 1005,
@@ -79,12 +78,12 @@
       "packages/session/session-adapters/src/cordis/context-input.ts": 1109,
       "packages/session/session-adapters/src/testing/factory.ts": 1107,
       "packages/session/session-adapters/src/testing/journal.ts": 1990,
-      "packages/session/session-adapters/src/testing/session.ts": 1098,
-      "packages/session/session-contract/src/testing-transactions.ts": 2347,
+      "packages/session/session-adapters/src/testing/session.ts": 1096,
+      "packages/session/session-contract/src/testing-transactions.ts": 2312,
       "packages/tool/tool-contract/src/testing-executor-binding.ts": 1022,
       "packages/tool/tool-cordis-contract/src/testing.ts": 1374,
       "packages/tool/tool-host-local/src/start-coordinator.ts": 1037,
-      "packages/tool/tool/src/ledger.ts": 2008,
+      "packages/tool/tool/src/ledger.ts": 2000,
       "tools/repo-toolchain/src/arch/extract.ts": 1098
     },
     "functions": {
@@ -222,7 +221,7 @@
       },
       "packages/execution/execution-environment-contract/src/testing/memory-files.ts": {
         "count": 1,
-        "longest": 262
+        "longest": 258
       },
       "packages/execution/execution-environment-contract/src/testing/scripted-terminal.ts": {
         "count": 1,
@@ -234,23 +233,15 @@
       },
       "packages/execution/execution-environment-host-local/src/host-file-batch.ts": {
         "count": 1,
-        "longest": 319
+        "longest": 243
       },
       "packages/execution/execution-environment-host-local/src/host-file-tree.ts": {
         "count": 1,
-        "longest": 608
-      },
-      "packages/execution/execution-environment-host-local/src/host-files.ts": {
-        "count": 2,
-        "longest": 611
-      },
-      "packages/execution/execution-environment-host-local/src/host-paths.ts": {
-        "count": 2,
-        "longest": 251
+        "longest": 521
       },
       "packages/execution/execution-environment-host-local/src/host-provider.ts": {
         "count": 1,
-        "longest": 419
+        "longest": 345
       },
       "packages/execution/execution-environment-host-local/src/host-retained-processes.ts": {
         "count": 1,
@@ -258,11 +249,11 @@
       },
       "packages/execution/execution-environment-host-local/src/host-retained-terminals.ts": {
         "count": 2,
-        "longest": 366
+        "longest": 356
       },
       "packages/execution/execution-environment-host-local/src/host-terminal.ts": {
         "count": 1,
-        "longest": 402
+        "longest": 401
       },
       "packages/execution/execution-environment-host-local/src/macos-execution/commands.ts": {
         "count": 1,
@@ -298,7 +289,7 @@
       },
       "packages/execution/execution-environment/src/registry.ts": {
         "count": 1,
-        "longest": 781
+        "longest": 779
       },
       "packages/human-intervention/human-intervention-local/src/application.ts": {
         "count": 1,
@@ -470,7 +461,7 @@
       },
       "packages/session/session-adapters/src/testing/session.ts": {
         "count": 2,
-        "longest": 847
+        "longest": 845
       },
       "packages/session/session-contract/src/projection.ts": {
         "count": 1,
@@ -494,7 +485,7 @@
       },
       "packages/session/session-contract/src/testing-transactions.ts": {
         "count": 5,
-        "longest": 810
+        "longest": 773
       },
       "packages/session/session-observation/src/observation.ts": {
         "count": 2,
@@ -590,7 +581,7 @@
       },
       "packages/tool/tool-host-local/src/recovery-scans.ts": {
         "count": 1,
-        "longest": 183
+        "longest": 182
       },
       "packages/tool/tool-host-local/src/result-delivery.ts": {
         "count": 1,
@@ -606,7 +597,7 @@
       },
       "packages/tool/tool-host-local/src/runtime-executor.ts": {
         "count": 1,
-        "longest": 337
+        "longest": 336
       },
       "packages/tool/tool-host-local/src/runtime-publication.ts": {
         "count": 1,
@@ -622,7 +613,7 @@
       },
       "packages/tool/tool-host-local/src/tool-forwarding.ts": {
         "count": 2,
-        "longest": 295
+        "longest": 289
       },
       "packages/tool/tool/src/driver-facts.ts": {
         "count": 1,
@@ -634,7 +625,7 @@
       },
       "packages/tool/tool/src/driver.ts": {
         "count": 1,
-        "longest": 790
+        "longest": 788
       },
       "packages/tool/tool/src/ledger-body-reads.ts": {
         "count": 1,

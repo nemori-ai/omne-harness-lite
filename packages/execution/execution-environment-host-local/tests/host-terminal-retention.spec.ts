@@ -18,8 +18,10 @@ import {
   type RetainedTerminalFactory,
 } from '../src/host-retained-terminals.ts'
 import { createHostTerminals, terminalSettings, type HostTerminals } from '../src/host-terminal.ts'
-import * as hostProbe from '../src/host-probe.ts'
-import * as hostScope from '../src/host-scope.ts'
+import * as hostProbe from '../src/linux-execution/prerequisites.ts'
+import { linuxTerminalPlatform } from '../src/linux-execution/terminals.ts'
+import * as hostScope from '../src/linux-execution/host-scope.ts'
+import { scopeReference } from '../src/supervised-scope.ts'
 
 function scope(ref: string) {
   const result = decodeScopeRef({ ref })
@@ -119,7 +121,12 @@ function fixture() {
         await startWait.current
         if (reservation.closed()) return { kind: 'rejected', requestId: 'op', reason: 'closed' }
         started.push(resource)
-        return { kind: 'done', requestId: 'op', value: { terminal } }
+        return {
+          kind: 'done',
+          requestId: 'op',
+          value: { terminal },
+          verifiedDirectories: ['/tmp'],
+        }
       },
       async execute(q) {
         executed.push(q.script)
@@ -212,6 +219,22 @@ it('retains the shell after acquisition release and never revives the old facade
   })
   expect(await a.facility.list(request)).toMatchObject({ reason: 'closed' })
   expect(f.index.resources(scope('session'))).toHaveLength(1)
+})
+
+it('tells who attaches a terminal where it was opened, where it stands, and what its opener kept with it', async () => {
+  const f = fixture()
+  const a = f.facade()
+  const opened = { ...request, cwd: '/tmp/link', env: {}, retain: 'scope' } as const
+  const plain = value(await a.facility.create(opened)).terminal
+  const kept = value(await a.facility.create({ ...opened, openedWith: 'mine' })).terminal
+  const b = f.facade()
+  const attach = async (terminal: typeof plain) =>
+    b.facility.retention?.attach({ ...request, terminal })
+  expect(await attach(plain)).toMatchObject({
+    value: { terminal: plain, startedIn: '/tmp', observedCwd: '/tmp' },
+  })
+  expect(await attach(plain)).not.toHaveProperty('value.openedWith')
+  expect(await attach(kept)).toHaveProperty('value.openedWith', 'mine')
 })
 
 it('checks retention scope, quota domain, provider generation, instance and terminal generation', async () => {
@@ -434,7 +457,7 @@ it.each(['throw', 'unavailable'] as const)(
     const resource: ManagedResource = {
       key,
       provider: 'host',
-      reference: hostScope.scopeReference(coordinate),
+      reference: scopeReference(coordinate),
     }
     let canRecord = false
     const durable = new Map<string, ManagedResource>()
@@ -462,13 +485,17 @@ it.each(['throw', 'unavailable'] as const)(
       scope: scope('session'),
       settings: terminalSettings(),
       reservation: { resource, coordinate, terminal: { id: key, generation: 'test' } },
-      prerequisites: {
-        facts: () => 'satisfied',
-        ready: async () => ({
-          kind: 'satisfied',
-          tools: { systemctl: 'unused', systemdRun: 'unused', killWhom: '--kill-whom' },
-        }),
-      },
+      platform: linuxTerminalPlatform({
+        scope: scope('session'),
+        settings: terminalSettings(),
+        prerequisites: {
+          facts: () => 'satisfied',
+          ready: async () => ({
+            kind: 'satisfied',
+            tools: { systemctl: 'unused', systemdRun: 'unused', killWhom: '--kill-whom' },
+          }),
+        },
+      }),
       unavailable() {
         throw new Error('unexpected prerequisite rejection')
       },

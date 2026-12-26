@@ -75,7 +75,7 @@ export function exemplarsUsingPoint(exemplars: readonly ParsedExemplar[], point:
     return withPorts.length === 0
       ? []
       : [
-          'exemplars using lent ports (export with OmneExtensions export category=plugin name=<name> dir=<dir>):',
+          'exemplars using lent ports (with OmneExtensions among your tools: export category=plugin name=<name> dir=<dir>):',
           ...withPorts.map(
             each => `  ${each.name} (${[...each.ports].sort().join(', ')}) — ${each.summary}`,
           ),
@@ -85,7 +85,7 @@ export function exemplarsUsingPoint(exemplars: readonly ParsedExemplar[], point:
   return matched.length === 0
     ? []
     : [
-        'exemplars using this point (export with OmneExtensions export category=plugin name=<name> dir=<dir>):',
+        'exemplars using this point (with OmneExtensions among your tools: export category=plugin name=<name> dir=<dir>):',
         ...matched.map(each => `  ${each.name} — ${each.summary}`),
       ]
 }
@@ -98,7 +98,7 @@ export function exemplarsUsingPort(
   return matched.length === 0
     ? []
     : [
-        `exemplars using port ${portKey} (export with OmneExtensions export category=plugin name=<name> dir=<dir>):`,
+        `exemplars using port ${portKey} (with OmneExtensions among your tools: export category=plugin name=<name> dir=<dir>):`,
         ...matched.map(each => `  ${each.name} — ${each.summary}`),
       ]
 }
@@ -110,6 +110,6 @@ export function exemplarShown(one: ParsedExemplar): string[] {
     `files (${String(Object.keys(one.files).length)}): ${Object.keys(one.files).sort().join(', ')}`,
     ...(one.points.size === 0 ? [] : [`points: ${[...one.points].sort().join(', ')}`]),
     ...(one.ports.size === 0 ? [] : [`needs: ${[...one.ports].sort().join(', ')}`]),
-    `to copy into your workspace: OmneExtensions export with category "plugin", name "${one.name}", dir "${one.name}"`,
+    `to copy into your workspace, with OmneExtensions among your tools: export with category "plugin", name "${one.name}", dir "${one.name}"`,
   ]
 }

@@ -4,13 +4,25 @@ import type { ToolExecutionContext, ToolExecutionScope } from '@omne-harness/too
 export type SwitchTarget =
   | Readonly<{ kind: 'directory'; directory: string }>
   | Readonly<{ kind: 'workspace'; workspace: string }>
-  | Readonly<{ kind: 'none' }>
 
-/** `half-done`: the directory was made an instance, and the session was not switched. `unknown`: the switch was sent and nobody knows whether it holds. `choices` are the directories a refusal leaves to pick from. */
+/** `switched`: its `directory` is null when it cannot be told now, and `unfinished` is what is not done yet in the workspace that left. `half-done`: the directory was made an instance, and the session was not switched. `association-unknown`: the session was not switched, and nobody knows whether the directory was made an instance. `unknown`: the switch was sent and nobody knows whether it holds. `choices` are the directories a refusal leaves to pick from; `said` is why and what to do instead, when the one who refused says so. */
 export type SwitchAnswer =
-  | Readonly<{ kind: 'switched'; directory: string | null; associated: boolean }>
-  | Readonly<{ kind: 'refused'; reason: string; choices?: readonly string[] }>
+  | Readonly<{
+      kind: 'switched'
+      directory: string | null
+      associated: boolean
+      unfinished: readonly string[]
+      /** Why nothing may be written there though it is switched to: what keeps each place, in a sentence. */
+      still: readonly string[]
+    }>
+  | Readonly<{
+      kind: 'refused'
+      reason: string
+      choices?: readonly string[]
+      said?: Readonly<{ why: string; next: string }>
+    }>
   | Readonly<{ kind: 'half-done'; associated: string; reason: string }>
+  | Readonly<{ kind: 'association-unknown' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
   | Readonly<{ kind: 'unknown' }>
 

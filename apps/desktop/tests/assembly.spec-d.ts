@@ -1,7 +1,7 @@
 import { expectTypeOf, it } from 'vitest'
 import { assetGovernanceKey, assetsCategoryPage } from '@omne-harness/assets-ui/cordis'
 import { canvasElement, canvasIntake, canvasPicker } from '@omne-harness/canvas-ui/cordis'
-import { createDrbUiModule, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
+import { createDrbUiModule, drbAttachedKey, drbChoicesKey } from '@omne-harness/drb-ui/cordis'
 import { fileViewerKey } from '@omne-harness/file-view-ui/cordis'
 import { createMcpUiModule } from '@omne-harness/mcp-ui/cordis'
 import { modelChoicesKey } from '@omne-harness/model-ui/cordis'
@@ -16,8 +16,10 @@ import {
   sessionComposerIntakeKey,
   sessionPickerKey,
   sessionReadsSourceKey,
+  sessionResourcesKey,
 } from '@omne-harness/session-ui/cordis'
 import { serviceKey } from '@omne-harness/shell-contract'
+import { createToolUiModule } from '@omne-harness/tool-ui/cordis'
 import { workspaceChoicesKey } from '@omne-harness/workspace-ui/cordis'
 
 it('the asset governance key fits the port MCP declares', () => {
@@ -107,6 +109,18 @@ it('the DRBs the DRB interface lists fit what the session interface takes beside
   expectTypeOf(createSessionUiModule).toBeCallableWith({ drbChoices: drbChoicesKey })
   // @ts-expect-error a list of workspaces does not name the title of one DRB
   createSessionUiModule({ drbChoices: workspaceChoicesKey })
+})
+
+it('what the DRB interface tells of the workspaces attached to a session, and changes of them, fit what the session interface takes', () => {
+  expectTypeOf(createSessionUiModule).toBeCallableWith({ attachedPlaces: drbAttachedKey })
+  // @ts-expect-error a list of DRBs changes nothing of what is attached
+  createSessionUiModule({ attachedPlaces: drbChoicesKey })
+})
+
+it('the workspaces a session has, as the session interface tells them, fit what a call of Files is told by', () => {
+  expectTypeOf(createToolUiModule).toBeCallableWith({ places: sessionResourcesKey })
+  // @ts-expect-error a list of sessions does not tell where a workspace is
+  createToolUiModule({ places: sessionPickerKey })
 })
 
 it('the sessions the session interface lists fit what the DRB page picks one from', () => {

@@ -1,8 +1,10 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
+import type { JsonValue } from '@omne-harness/json-text'
 import type { WorkspaceTargets } from '@omne-harness/session-access'
 import {
   createStepDirectory,
   directoryInForce,
+  heldNow,
   type StepDirectory,
   type StepDirectoryInput,
   type StepDirectoryPorts,
@@ -27,19 +29,37 @@ declare module '@deepseek-ai/cordis' {
  */
 export class SessionWorkingDirectory extends Service implements StepDirectory<unknown> {
   readonly refresh: StepDirectory<unknown>['refresh']
+  readonly attachedNow: NonNullable<StepDirectory<unknown>['attachedNow']> | undefined
   readonly inspectHistory: NonNullable<StepDirectory<unknown>['inspectHistory']>
   readonly qualifyHistory: NonNullable<StepDirectory<unknown>['qualifyHistory']>
   /** The directory a step beginning on this snapshot stands at, worked out as the step does. */
   readonly inForce: (input: InForceInput) => ReturnType<typeof directoryInForce<unknown>>
 
+  /** The marks for reading only the session carries at this snapshot. */
+  readonly held: (input: InForceInput) => ReturnType<typeof heldNow<unknown>>
+
   constructor(ctx: Context, sources: StepDirectoryPorts<unknown>) {
     super(ctx, sessionWorkingDirectoryKey)
     const step = createStepDirectory<unknown>(sources)
     this.refresh = step.refresh
+    this.attachedNow = step.attachedNow
     this.qualifyHistory = step.qualifyHistory
     this.inspectHistory = step.inspectHistory
     this.inForce = input => directoryInForce(sources, input)
+    this.held = input => heldNow(sources, input)
   }
+}
+
+/** The marks for reading only a session carries now, for a session that is started from it: what its creation keeps of them. Null: they cannot be told now. */
+export async function marksCarriedBy(
+  ctx: Context,
+  { principal, tenant }: Pick<InForceInput, 'principal' | 'tenant'>,
+  snapshot: InForceInput['snapshot'],
+): Promise<readonly JsonValue[] | null> {
+  const read = await ctx
+    .get(sessionWorkingDirectoryKey, false)
+    ?.held({ principal, tenant, snapshot })
+  return read?.kind === 'read' ? (read.value as readonly unknown[] as readonly JsonValue[]) : null
 }
 
 type Verifying = Readonly<{

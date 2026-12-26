@@ -34,9 +34,10 @@ async function answered(
   reply: readonly string[],
   into?: string,
   whileRunning?: () => Promise<void>,
+  agent?: string,
 ) {
   let session = into
-  if (session === undefined) session = await tree.startSession(`start: echo ${label}`)
+  if (session === undefined) session = await tree.startSession(`start: echo ${label}`, agent)
   else {
     const sent = await tree.cli([
       'send-input',
@@ -199,13 +200,7 @@ it('a release card the person does not release never starts the call, whatever t
 // The admission record lives as long as its execution, so it is read while the slow Shell call runs.
 it.each([
   ['directly', 'Shell', { script: perMessageShell }, false, 'slow-released'],
-  [
-    'through Tools',
-    'TodoItems',
-    { script: perMessageTodoThroughTools, nonresident: ['TodoItems'] },
-    true,
-    'released',
-  ],
+  ['through Tools', 'TodoItems', { script: perMessageTodoThroughTools }, true, 'released'],
 ] as const)(
   'a call made %s and released once runs once, its admission records the consumption, and the next call asks again',
   async (_how, tool, how, asks, label) => {
@@ -234,6 +229,7 @@ it.each([
                 rows => rows.some(row => row.by === 'once'),
               )
           },
+          tool === 'TodoItems' ? 'coding' : undefined,
         )
         expect(released.question).toMatchObject({ kind: 'release', target: { tool } })
         expect(released.result).not.toContain('did not run')

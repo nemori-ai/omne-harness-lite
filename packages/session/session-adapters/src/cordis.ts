@@ -18,9 +18,14 @@ export { heldBlock, type HeldBlock } from './cordis/context-records.ts'
 export {
   createStepDirectory,
   directoryInForce,
+  heldNow,
+  type DrbDirectories,
   type DrbDirectoryTargets,
+  type Standing,
   type StepDirectory,
+  type InstanceStanding,
   type StepDirectoryInput,
+  type AttachedNow,
   type StepDirectoryPorts,
   type StepDirectoryResult,
   type WorkingDirectoryTargets,
@@ -175,3 +180,5 @@ export {
   sessionKeptValuesKey,
   type ReadKeptValue,
 } from './cordis/kept-values.ts'
+export { workingDirectoryCommand } from './cordis/working-directory-commit.ts'
+export type { SinceLastStep } from './cordis/carried-marks.ts'

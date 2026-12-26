@@ -25,16 +25,17 @@ import {
   type HeldSettings,
   type KeptData,
 } from '@omne-harness/assets-tools'
-import { tenantCodec, workspaceCodec, type TenantId } from '@omne-harness/legal-identity'
+import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import type { SessionAccess } from '@omne-harness/session-contract'
 import { workingDirectoryCallBinding } from '@omne-harness/session-adapters/cordis'
 import {
+  mainRootOf,
   pinnedFiles,
+  pinnedRoots,
   type FixedToolRequest,
   type ToolCallDirectory,
 } from '@omne-harness/tool-contract'
 import type { CallAccess, ToolExecutionScope } from '@omne-harness/tool-contract/provider'
-import { workspaceInstancesKey } from '@omne-harness/workspace-cordis-contract/cordis'
 import { tenantActingSettingsKey } from '../governance/tenant-settings-service.ts'
 import { settingsSecretItemsKey } from '../settings/index.ts'
 import { pluginDataKey, type PluginDataService } from '../plugin-storage/service.ts'
@@ -42,7 +43,8 @@ import { publishStandingOf } from '../tenant-assets/held-standing.ts'
 import { pinnedDirectory } from '../../entry/tool-requests.ts'
 import { classify } from '../authorization/principals.ts'
 import { publishedViewReadsOf, readHeldNeed } from '../session-ad03/published-view.ts'
-import { admittedDirectory } from '../tool-runtime/environment.ts'
+import { admittedDirectory, standingSourcesOf } from '../tool-runtime/call-standing.ts'
+import { pinnedRoot } from '../tool-runtime/pinned-root.ts'
 import { heldSettingsOf } from './extension-settings.ts'
 import { extensionRevisionOf } from './extension-points.ts'
 import { directoryIn, placeIn, type Working } from './workspace-directory.ts'
@@ -160,12 +162,13 @@ function packageOfTextFiles(files: Readonly<Record<string, string>>): PackageRea
   }
 }
 
-/** The directory the request pins. The request may be a copy, so the identity of its workspace is read again from its text. */
 function pinnedOf(request: FixedToolRequest): ToolCallDirectory | undefined | null {
   const pinned = request.directory
-  if (pinned === undefined || pinned.workspace === null) return pinned
-  const parsed = workspaceCodec.parse(String((pinned.workspace.id as { text?: unknown }).text))
-  return parsed.ok ? { ...pinned, workspace: { ...pinned.workspace, id: parsed.value } } : null
+  if (pinned === undefined) return pinned
+  const read = pinnedRoots(pinned)
+  if (read.kind === 'not-read') return null
+  const roots = read.roots.map(pinnedRoot)
+  return roots.every(root => root !== null) ? { ...pinned, roots } : null
 }
 
 async function admittedIn(
@@ -175,13 +178,17 @@ async function admittedIn(
 ): ReturnType<ExtensionsPorts['workingDirectory']> {
   if (directory === undefined) return 'absent'
   if (directory === null) return 'unavailable'
-  const admitted = await admittedDirectory(() => ctx.get(workspaceInstancesKey, false), {
+  const admitted = await admittedDirectory(standingSourcesOf(ctx), {
     principal: access.principal,
     tenant: access.tenant,
     request: { directory },
   })
   if (!('ok' in admitted)) return 'unavailable'
-  return admitted.ok == null ? 'absent' : { path: admitted.ok.path, files: pinnedFiles(directory) }
+  const main = mainRootOf(directory)
+  const isLost = main !== undefined && !admitted.ok.standing.some(({ path }) => path === main.path)
+  return directory.path === null || isLost
+    ? 'absent'
+    : { path: directory.path, files: pinnedFiles(admitted.ok.directory) }
 }
 
 function extensionsPortsOf(
@@ -279,14 +286,12 @@ export function attachReleaseExtensions(
     { principal, tenant, tenantText: encoded.value },
     async () => {
       const views = publishedViewReadsOf(ctx)
-      ;(globalThis as any).process.getBuiltinModule('node:fs')
       if (views === null) return 'unavailable'
       const read = await readHeldNeed(
         views,
         { principal, tenant, session },
         workingDirectoryCallBinding,
       )
-      ;(globalThis as any).process.getBuiltinModule('node:fs')
       if ('failure' in read) return 'unavailable'
       const placed = pinnedDirectory(read.ok)
       if ('failure' in placed) return 'unavailable'

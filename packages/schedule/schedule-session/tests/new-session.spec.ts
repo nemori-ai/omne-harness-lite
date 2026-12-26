@@ -257,6 +257,7 @@ describe('start', () => {
           },
           workspace: null,
           drb: null,
+          carried: [],
           parent: null,
         },
       },
@@ -297,6 +298,18 @@ describe('start', () => {
     const job = jobOf({ work: workOf({ session: WITH_DRB }) })
     expect(await w.executor.start(job)).toMatchObject({ kind: 'started' })
     expect(w.made).toMatchObject([{ creation: { workspace: null, drb: 'drb_1' } }])
+  })
+
+  it('hands the marks the work carries to the session', async () => {
+    const w = world()
+    const session = {
+      ...(workOf() as { session: object }).session,
+      carried: ['root/api/repo#2'],
+    }
+    expect(await w.executor.start(jobOf({ work: workOf({ session }) }))).toMatchObject({
+      kind: 'started',
+    })
+    expect(w.made).toMatchObject([{ creation: { carried: ['root/api/repo#2'] } }])
   })
 
   it('is blocked, saying why, when Session refuses the DRB at the start, and creates nothing else', async () => {
@@ -567,6 +580,23 @@ describe('inspect', () => {
   })
 })
 
+describe('a reminder handed over while a Job is read', () => {
+  it('does not abort the goal: the session looked quiet before the reminder reached it, and the goal owes none after', async () => {
+    const w = world()
+    await w.executor.start(jobOf())
+    w.move({ pending: 0 })
+    w.hooks.reading = async () => {
+      delete w.hooks.reading
+      w.move({ pending: 1 })
+    }
+    expect(await w.executor.inspect(jobOf())).toEqual({
+      kind: 'running',
+      executionRef: w.session(),
+    })
+    expect((await w.goal())?.state.status).toBe('active')
+  })
+})
+
 describe('requestStop', () => {
   it('confirms when there is nothing to stop: no tenant, no session, no goal', async () => {
     const w = world()
@@ -592,7 +622,7 @@ describe('requestStop', () => {
       })
       const ids = identitiesOf(jobOf())
       expect(w.stopped).toEqual([
-        { tenant: TENANT, session: ids?.session, operation: ids?.stop, run: 'run-1', urgency },
+        { tenant: TENANT, session: ids?.session, request: ids?.stop, run: 'run-1', urgency },
       ])
     },
   )
@@ -601,32 +631,29 @@ describe('requestStop', () => {
     const w = world()
     await w.executor.start(jobOf())
     w.move({ pending: 0 })
-    expect(await w.executor.requestStop(jobOf(), 'graceful')).toEqual({ kind: 'sent' })
+    expect(await w.executor.requestStop(jobOf(), 'graceful')).toEqual({ kind: 'confirmed' })
     expect(w.stopped).toEqual([])
     expect(await w.executor.inspect(jobOf())).toMatchObject({ kind: 'ended', report: 'stopped' })
     expect(await w.executor.requestStop(jobOf(), 'graceful')).toEqual({ kind: 'confirmed' })
   })
 
-  it('after the goal ended it only asks a run going to stop, and waits for the calls in the background', async () => {
+  it('after the goal ended it only asks a run going to stop, and is asked again while a call in the background may open one', async () => {
     const w = world()
     await w.executor.start(jobOf())
     w.ended({ kind: 'achieved' })
-    w.move({ run: 'run-2' })
+    w.move({ run: 'run-2', pending: 0 })
     expect(await w.executor.requestStop(jobOf(), 'forced')).toEqual({ kind: 'sent' })
     expect(w.stopped).toHaveLength(1)
     w.move({ run: null, background: 1 })
-    expect(await w.executor.requestStop(jobOf(), 'forced')).toEqual({ kind: 'sent' })
+    expect(await w.executor.requestStop(jobOf(), 'forced')).toMatchObject({ kind: 'unknown' })
     expect(w.stopped).toHaveLength(1)
     expect(w.store.rows(TENANT)[0]?.state.status).toBe('active')
   })
 
-  it('answers unknown when the session cannot be read, the cancel may not have stood, or the stop may not have been asked', async () => {
+  it('answers unknown when the cancel may not have stood, or the stop may not have been asked', async () => {
     const w = world()
     await w.executor.start(jobOf())
     w.move({ run: 'run-1' })
-    w.faults.standing = true
-    expect(await w.executor.requestStop(jobOf(), 'graceful')).toMatchObject({ kind: 'unknown' })
-    w.faults.standing = false
     w.store.failNext('unknown-before-commit')
     expect(await w.executor.requestStop(jobOf(), 'graceful')).toMatchObject({ kind: 'unknown' })
     expect(w.stopped).toEqual([])
@@ -646,13 +673,14 @@ describe('describe', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
+      session: w.session(),
       since,
       run: null,
     })
     w.move({ run: 'run-1', pending: 0 })
     w.ran('run-1')
     expect(await w.executor.describe?.(jobOf())).toMatchObject({ since, run: 'run-1' })
-    expect(w.asked.runs.at(-1)).toEqual({ tenant: TENANT, session: w.session(), moment: since })
+    expect(w.asked.runs.at(-1)).toEqual({ tenant: TENANT, moment: since })
     w.faults.runs = true
     expect(await w.executor.describe?.(jobOf())).toMatchObject({ since: null, run: null })
     w.faults.runs = 'throws'
@@ -668,6 +696,7 @@ describe('describe', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: 'exit:X2',
       deliverables: ['report.md'],
+      session: w.session(),
       since,
       run: 'run-1',
     })
@@ -681,6 +710,7 @@ describe('describe', () => {
       adopted: { name: 'coding', version: 'v7' },
       outcome: null,
       deliverables: [],
+      session: w.session(),
       since: null,
       run: null,
     }

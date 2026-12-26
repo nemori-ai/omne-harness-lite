@@ -453,7 +453,7 @@ describe('where the side area opens for the place a session works in', () => {
         listeners.add(listener)
         return () => listeners.delete(listener)
       },
-      choose: () => false,
+      choose: () => '不在这里',
     }
     const become = (next: SessionResource['kind']) =>
       act(() => {

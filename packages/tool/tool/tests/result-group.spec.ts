@@ -30,6 +30,12 @@ describe('ephemeralGroup on tool results', () => {
     })
   })
 
+  it('releasedResultValue keeps the directories a call entered', () => {
+    const visit = { workspace: 'w', instance: 'i', generation: '0', directories: ['/a'] }
+    for (const visited of [{ directoryVisits: [visit] }, { directoryVisit: visit }])
+      expect(releasedResultValue({ ...base, ...visited })).toMatchObject(visited)
+  })
+
   it('releasedResultValue preserves a group and leaves an unset one absent', () => {
     const withGroup = releasedResultValue({ ...base, ephemeralGroup: 'browser:act:1.1' })
     expect(withGroup.ephemeralGroup).toBe('browser:act:1.1')

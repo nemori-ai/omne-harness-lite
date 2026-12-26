@@ -277,7 +277,7 @@ describe('the Loops commands', () => {
     ],
     [
       { kind: 'refused', reason: 'disabled' },
-      'Loops use did not run: the loop planner is disabled. First enable it with OmneExtensions enable, if the person wants it. Then send the same call again.',
+      'Loops use did not run: the loop planner is disabled. First if the person wants it, enable it with OmneExtensions among your tools, or ask them to enable it. Then send the same call again.',
     ],
     [
       { kind: 'unfit', missing: 'the definition references no tool named Shell' },

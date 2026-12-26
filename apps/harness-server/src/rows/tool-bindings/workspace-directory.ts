@@ -10,6 +10,7 @@ import {
   type FileEffect,
   type FilesScope,
 } from '@omne-harness/execution-environment-contract'
+import { excludedOnHost, hostPathStyle } from '@omne-harness/execution-environment-host-local'
 import { nodeFileIo } from '../plugin-access/file-io.ts'
 
 const hidden = (name: string): boolean => name.startsWith('.') && name !== '.omne'
@@ -77,11 +78,19 @@ export type Working = Readonly<{ path: string; files: FilesScope }>
 const named = (path: string): boolean => path !== '' && !path.includes('\0')
 
 async function allowed(scope: FilesScope, effect: FileEffect, real: string): Promise<boolean> {
+  if (
+    (await excludedOnHost(scope, effect, real, {
+      style: hostPathStyle(),
+      follow: true,
+      whole: true,
+    })) !== 'free'
+  )
+    return false
   const roots = scopeRoots(scope, effect)
   if (roots === undefined) return true
   const resolved = await Promise.all(roots.map(root => realpath(root).catch(() => undefined)))
   const inside = resolved.filter(root => root !== undefined)
-  return withinScope({ [effect]: inside }, effect, real)
+  return withinScope({ [effect]: inside }, effect, real, hostPathStyle())
 }
 
 export async function directoryIn(

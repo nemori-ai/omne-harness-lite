@@ -16,6 +16,7 @@ import type { Asked } from '../../harness-server/src/lab/model-gateway/asked.ts'
 import { signUp } from './desk.ts'
 import { expect, REPLY, test as base } from './desktop.ts'
 import { clientsOf, startLiveStack, streamed } from './live-stack.ts'
+import { code, freshRows, rowOf, say, sessionIn, side, sizeWindow, tab } from './workspace-side.ts'
 
 /** Where the shots go when a run names a directory; otherwise into the test's own output. */
 const SHOTS = process.env['OMNE_E2E_WORKSPACE_SHOTS']
@@ -172,37 +173,41 @@ const test = base.extend<{ shop: string }, { server: string; wire: Wire }>({
     { scope: 'worker' },
   ],
   server: [async ({ wire }, provide) => provide(wire.origin), { scope: 'worker' }],
-  // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
-  shop: async ({}, provide) => {
-    const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-files-')))
-    const root = join(above, 'shop')
-    for (const directory of ['src', 'docs', 'assets', 'node_modules/left-pad'])
-      mkdirSync(join(root, directory), { recursive: true })
-    writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
-    writeFileSync(join(root, 'README.md'), '# 小店\n')
-    writeFileSync(
-      join(root, 'node_modules/left-pad/index.js'),
-      'module.exports = coupon => coupon\n',
-    )
-    writeFileSync(join(root, 'src/cart.ts'), CART)
-    writeFileSync(
-      join(root, 'src/coupon.ts'),
-      'export const expired = coupon => coupon.until < now()\n',
-    )
-    writeFileSync(join(root, 'src/index.ts'), "export * from './cart.ts'\n")
-    writeFileSync(join(root, 'docs/index.ts'), `${LINES.join('\n')}\n`)
-    writeFileSync(join(root, 'docs/更新记录.md'), versions(''))
-    writeFileSync(join(root, 'docs/配置.md'), settings(''))
-    writeFileSync(
-      join(root, 'docs/周报.md'),
-      '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
-    )
-    writeFileSync(join(root, 'docs/退货流程.md'), returns(''))
-    for (let at = 0; at < 10_000; at += 1)
-      writeFileSync(join(root, 'assets', `icon-${String(at).padStart(5, '0')}.svg`), '<svg/>')
-    await provide(root)
-    rmSync(above, { recursive: true, force: true })
-  },
+  // Ten thousand files take their own time on a busy disk, none of it from the test's.
+  shop: [
+    // oxlint-disable-next-line no-empty-pattern -- Playwright fixtures destructure their dependencies
+    async ({}, provide) => {
+      const above = realpathSync(mkdtempSync(join(tmpdir(), 'workspace-files-')))
+      const root = join(above, 'shop')
+      for (const directory of ['src', 'docs', 'assets', 'node_modules/left-pad'])
+        mkdirSync(join(root, directory), { recursive: true })
+      writeFileSync(join(root, '.gitignore'), 'node_modules/\n')
+      writeFileSync(join(root, 'README.md'), '# 小店\n')
+      writeFileSync(
+        join(root, 'node_modules/left-pad/index.js'),
+        'module.exports = coupon => coupon\n',
+      )
+      writeFileSync(join(root, 'src/cart.ts'), CART)
+      writeFileSync(
+        join(root, 'src/coupon.ts'),
+        'export const expired = coupon => coupon.until < now()\n',
+      )
+      writeFileSync(join(root, 'src/index.ts'), "export * from './cart.ts'\n")
+      writeFileSync(join(root, 'docs/index.ts'), `${LINES.join('\n')}\n`)
+      writeFileSync(join(root, 'docs/更新记录.md'), versions(''))
+      writeFileSync(join(root, 'docs/配置.md'), settings(''))
+      writeFileSync(
+        join(root, 'docs/周报.md'),
+        '# 周报\n\n结算页加了优惠券，见[购物车](../src/cart.ts)。\n',
+      )
+      writeFileSync(join(root, 'docs/退货流程.md'), returns(''))
+      for (let at = 0; at < 10_000; at += 1)
+        writeFileSync(join(root, 'assets', `icon-${String(at).padStart(5, '0')}.svg`), '<svg/>')
+      await provide(root)
+      rmSync(above, { recursive: true, force: true })
+    },
+    { timeout: 400_000 },
+  ],
 })
 
 type Scrolled = { scrollTop: number; scrollHeight: number }
@@ -214,12 +219,7 @@ type Drawn = {
   querySelectorAll(query: string): Iterable<Drawn>
 }
 
-const side = (page: Page) => page.locator('.omne-session-side')
-const rowOf = (page: Page, name: string) => side(page).getByRole('treeitem', { name, exact: true })
 const field = (page: Page) => side(page).getByRole('combobox', { name: '按名字或内容找' })
-const tab = (page: Page, name: string) =>
-  side(page).getByRole('button', { name, exact: true }).and(page.locator('[data-segment]'))
-const code = (page: Page) => side(page).locator('.omne-preview-pane:not([hidden]) .cm-content')
 
 /** Whether one element of the side area stands whole within the strip that slides it. */
 async function inSight(page: Page, element: string, strip: string): Promise<boolean> {
@@ -247,11 +247,6 @@ const inSightNow = (page: Page) =>
     return [...seen].map(([top, words]) => [words, top])
   })()`)
 
-async function say(page: Page, words: string): Promise<void> {
-  await page.getByRole('textbox', { name: '输入消息' }).fill(words)
-  await page.getByRole('button', { name: '发送' }).click()
-}
-
 test('不离开对话看工作区里的文件：树、搜索、单击打开，agent 改了就在原处跟着变，交付的文件也在同一处', async ({
   launchApp,
   server,
@@ -268,12 +263,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       path: SHOTS === undefined ? testInfo.outputPath(file) : join(SHOTS, file),
     })
   }
-  await app.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows().find(
-      each => !/\/(desk|shot|widget)\.html|^about:blank$/u.test(each.webContents.getURL()),
-    )
-    main?.setContentSize(1440, 900)
-  })
+  await sizeWindow(app)
   await signUp(page)
   const { clients, tenant } = await clientsOf(app, server)
   const registered = await clients.workspace.register({
@@ -297,16 +287,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
   })
 
   await test.step('选上工作区开一个会话', async () => {
-    await page.getByRole('button', { name: '新会话的工作区' }).click()
-    await page.getByRole('menuitemradio', { name: 'shop' }).click()
-    await page.getByRole('button', { name: /新建会话/u }).click()
-    await expect(page.getByRole('heading', { name: '正在建会话' })).toHaveCount(0, {
-      timeout: 90_000,
-    })
-    await say(page, '看看购物车')
-    await expect(page.locator('.omne-message[data-role=assistant]')).toContainText(REPLY, {
-      timeout: 60_000,
-    })
+    await sessionIn(page, 'shop', '看看购物车')
     await page.getByRole('button', { name: 'Agent', exact: true }).click()
   })
 
@@ -384,22 +365,24 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     await scroller.evaluate((element: { scrollTop: number }) => {
       element.scrollTop = 900
     })
-    const firstLine = () =>
-      scroller.evaluate((element: Drawn) => {
-        const topOf = (each: Drawn): number => Math.round(each.getBoundingClientRect().top)
-        const top = topOf(element)
-        const line = [...element.querySelectorAll('.cm-line')].find(each => topOf(each) >= top)
+    const middle = `price${String(Math.floor(LINES.length / 2) - 5)} `
+    /** Where one line in the middle of what is in sight stands on the screen, and its number. */
+    const seenLine = () =>
+      scroller.evaluate((element: Drawn, words: string) => {
+        const topOf = (each: Drawn): number => each.getBoundingClientRect().top
+        const line = [...element.querySelectorAll('.cm-line')].find(each =>
+          each.textContent?.includes(words),
+        )
         const number = [...element.querySelectorAll('.cm-lineNumbers .cm-gutterElement')].find(
-          each => line !== undefined && topOf(each) === topOf(line),
+          each => line !== undefined && Math.abs(topOf(each) - topOf(line)) < 4,
         )
         return {
-          text: line?.textContent,
-          at: line === undefined ? null : topOf(line) - top,
+          at: line === undefined ? null : Math.round(topOf(line)),
           number: Number(number?.textContent),
         }
-      })
-    await expect.poll(async () => (await firstLine()).text, { timeout: 5_000 }).toContain('price')
-    const before = await firstLine()
+      }, middle)
+    await expect.poll(async () => (await seenLine()).at, { timeout: 5_000 }).not.toBeNull()
+    const before = await seenLine()
     await say(page, '过期的优惠券不要算')
     await expect
       .poll(() => readFileSync(join(shop, 'src/cart.ts'), 'utf8').startsWith(EXPIRES), {
@@ -408,14 +391,28 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       .toBe(true)
     // The line that came in at the top moves nothing in sight: the same line is one further down the file.
     await expect
-      .poll(firstLine, { timeout: 15_000 })
-      .toEqual({ ...before, number: before.number + 1 })
+      .poll(seenLine, { timeout: 15_000 })
+      .toEqual({ at: before.at, number: before.number + 1 })
     await shot('changed-in-place')
     await scroller.evaluate((element: { scrollTop: number }) => {
       element.scrollTop = 0
     })
     await expect(code(page)).toContainText('expired', { timeout: 15_000 })
     await shot('changed')
+  })
+
+  await test.step('改的时候正开着：树上仍标「刚改」，换回那个标签就去掉', async () => {
+    await tab(page, '文件').click()
+    await expect(freshRows(page)).toHaveText(['cart.ts'], { timeout: 15_000 })
+    await shot('changed-while-open')
+    await rowOf(page, 'src').click()
+    await expect(freshRows(page)).toHaveText(['src'])
+    await rowOf(page, 'src').click()
+    await tab(page, '预览').click()
+    await expect(code(page)).toContainText('expired')
+    await tab(page, '文件').click()
+    await expect(freshRows(page)).toHaveCount(0)
+    await tab(page, '预览').click()
   })
 
   await test.step('正读着的文件别处变了，眼前的那一段不动：上面加两段、每一版都有的小标题、比窗口还长的代码块、滚到最底时末尾加几行', async () => {
@@ -433,10 +430,21 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
       const was = readFileSync(join(shop, path), 'utf8')
       const scroller = name === 'index.ts' ? pane.locator('.cm-scroller') : pane
       await expect(scroller).toContainText(name === 'index.ts' ? 'price0' : /[^\s]/u)
-      await scroller.evaluate((element: Scrolled, end: boolean) => {
-        element.scrollTop = end ? element.scrollHeight : element.scrollHeight / 2
-      }, name === 'index.ts')
+      await scroller.evaluate((element: Scrolled) => {
+        element.scrollTop = element.scrollHeight / 2
+      })
+      if (name === 'index.ts') {
+        await scroller.evaluate((element: Scrolled) => {
+          element.scrollTop = element.scrollHeight
+        })
+        const lastLine = scroller.locator('.cm-line').last()
+        await expect(lastLine).toBeInViewport()
+        await lastLine.evaluate((element: { scrollIntoView(how: { block: 'end' }): void }) =>
+          element.scrollIntoView({ block: 'end' }),
+        )
+      }
       await page.waitForTimeout(300)
+      await expect(pane.locator('.omne-preview-name strong')).toBeInViewport({ ratio: 1 })
       const before = await inSightNow(page)
       expect(before.length).toBeGreaterThan(8)
       expect(was).toContain(mark.replace(/^#+ /u, ''))
@@ -484,7 +492,7 @@ test('不离开对话看工作区里的文件：树、搜索、单击打开，ag
     writeFileSync(join(shop, 'src/tax.ts'), 'export const tax = 0.13\n')
     renameSync(join(shop, 'src/cart.ts'), join(shop, 'src/basket.ts'))
     await page.evaluate("window.dispatchEvent(new Event('focus'))")
-    await expect(side(page).getByText('这个文件已经不在了，看到的是它最后的样子。')).toBeVisible({
+    await expect(side(page).getByText('这个文件不在了，可能改了名')).toBeVisible({
       timeout: 15_000,
     })
     await shot('gone')

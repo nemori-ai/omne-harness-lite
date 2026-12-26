@@ -3,14 +3,13 @@ import type { Examiner } from '@omne-harness/goal-local'
 import type { ExaminerCalls } from '@omne-harness/goal-session'
 import type { TenantId } from '@omne-harness/legal-identity'
 import {
-  workspaceSelection,
   type Modes,
   type RunId,
   type SessionCreation,
   type SessionFailure,
   type SessionId,
+  type SessionPlace,
   type SessionWorkPrincipals,
-  type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { sessionKey, type SessionService } from '@omne-harness/session-cordis-contract/cordis'
 import { contextInitialization } from '../../assembly/session-context-initialization.ts'
@@ -18,6 +17,7 @@ import {
   definitionMappingsKey,
   mappedDefinitionFor,
 } from '../agent-adoptions/definition-mappings.ts'
+import { checkedPlace } from '../session-access/place.ts'
 
 const OWNER = 'harness-server/goal-session'
 const absent = (what: string): { failure: SessionFailure } => ({
@@ -36,29 +36,28 @@ export type ExaminerCallPorts = Readonly<{
 type Create = Parameters<ExaminerCalls['create']>[0]
 type Resolved = Awaited<ReturnType<typeof mappedDefinitionFor>>
 
-/** What an examining session is created with: nobody attends it, it asks nobody, it does not drive itself, and it is placed where the work it examines is placed now. Undefined: the definition cannot be used now. */
+/** What an examining session is created with: nobody attends it, it asks nobody, it does not drive itself, it hands its work on to no other session, and it works at the place given. Undefined: the definition cannot be used now. */
 export function examinerCreation(
   { definition: agent, model }: Examiner,
   resolved: Resolved,
   fixed: Modes | undefined,
-  work: Pick<WorkSnapshot, 'creation' | 'changes'>,
+  place: SessionPlace,
 ): SessionCreation | undefined {
   if (resolved === undefined || resolved === 'unavailable' || fixed === undefined) return undefined
   const { tenantDefaults: _defaults, initialModelSelection: first, ...mapped } = resolved
-  const placed = workspaceSelection(work)
   return {
     ...mapped,
     ...(first === undefined ? {} : { initialModelSelection: { ...first, name: model } }),
     definition: { name: agent, candidate: resolved.candidate },
     purpose: EXAMINATION_PURPOSE,
-    workspace: placed?.workspace ?? null,
-    workspaceAttachment: placed?.attachment ?? null,
+    ...place,
     modes: {
       kind: 'explicit',
       value: { ...fixed, permission: 'bypass-permissions', collaboration: 'co-work' },
     },
     initial: null,
     attendance: 'unattended',
+    noHandoff: true,
   }
 }
 
@@ -82,22 +81,24 @@ export function examinerCallsOf(
     return { service, at: { principal: issued.ok, tenant, session } }
   }
 
-  async function creationOf({ tenant, beside }: Create): Promise<SessionCreation | string> {
+  async function creationOf({ tenant, place }: Create): Promise<SessionCreation | string> {
     const mappings = ctx.get(definitionMappingsKey)
-    const worker = await asSession(tenant, beside)
-    if (mappings === undefined || worker === undefined) return 'the session of the goal'
-    const work = await worker.service.work.readWork(worker.at)
-    if (!('ok' in work)) return 'the session of the goal'
+    if (mappings === undefined) return 'the Agent definitions'
     const examiner = await ports.examiner(tenant)
     if (examiner === undefined) return 'the settings of examinations'
     const agent = examiner.definition
     const resolved = await mappedDefinitionFor(mappings, { tenant }, agent)
-    const made = examinerCreation(examiner, resolved, mappings.modesFor(agent)?.modes, work.ok)
+    const made = examinerCreation(examiner, resolved, mappings.modesFor(agent)?.modes, place)
     return made ?? `the Agent definition ${agent}`
   }
 
   return {
     reminderWith,
+    async checkPlace({ tenant, session, place, work }) {
+      const worker = await asSession(tenant, session)
+      if (worker === undefined) return { kind: 'unavailable' }
+      return checkedPlace(ctx, worker.at, place, work)
+    },
     async create(input) {
       const service = intake()
       const creation = await creationOf(input)

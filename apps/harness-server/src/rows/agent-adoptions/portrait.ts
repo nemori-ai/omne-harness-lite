@@ -1,5 +1,9 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { definitionListing, type AgentDefinition } from '@omne-harness/agent-contract'
+import {
+  definitionListing,
+  type AgentDefinition,
+  type AssetReference,
+} from '@omne-harness/agent-contract'
 import { definitionPrompt } from '@omne-harness/agent-context'
 import { agentPortrait, type AgentTexts, type HeldReference } from '@omne-harness/agent-host-local'
 import {
@@ -23,7 +27,7 @@ import { SKILLS_SEGMENT } from '../adoption-sources/residents.ts'
 import { sessionSkillsKey } from '../skills/session-skills.ts'
 import { toolThere } from './definition-effect.ts'
 import type { DefinitionReading } from './definition-mappings.ts'
-import { TOOL_CATEGORY } from './table.ts'
+import { TOOL_CATEGORY } from './entry.ts'
 
 const SKILL_CATEGORY = skillBodyContract().category
 const SCOPE = decodeScopeRef({ ref: 'scope:asset-portrait' })
@@ -134,11 +138,12 @@ export function agentPortraitOf(
       const read = await reading.named({ tenant: tenant.value }, name)
       if (read.kind !== 'found') return undefined
       const { definition } = read.side
-      const references: HeldReference[] = definition.references.map(reference => ({
+      const held = (reference: AssetReference): HeldReference => ({
         ...reference,
         state: stateOf(ctx, tenantRef, tenant.value, reference.capability),
-      }))
-      const resident = references.filter(one => one.resident === true)
+      })
+      const references = definition.references.map(held)
+      const resident = read.side.references.filter(one => one.resident === true).map(held)
       const namesOf = (category: string) =>
         resident.filter(one => one.capability.category === category).map(one => one.capability.name)
       const skills = await skillsOf(ctx, tenant.value, namesOf(SKILL_CATEGORY))

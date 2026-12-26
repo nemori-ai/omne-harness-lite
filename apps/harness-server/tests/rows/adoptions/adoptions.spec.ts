@@ -1,17 +1,19 @@
 import type { AdoptionEvidenceCommand } from '@omne-harness/session-contract'
 import { modesAdoptionOf } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { describe, expect, test } from 'vitest'
-import { agentAdoptionsConfig } from '../../../src/rows/agent-adoptions/config.ts'
-import { buildTable } from '../../../src/rows/agent-adoptions/table.ts'
+import {
+  adoptionOf,
+  adoptionsConfig,
+  candidateOf,
+  environment,
+  modesOf,
+  readingOf,
+} from './definitions.ts'
 import {
   access,
-  adoptionOf,
-  candidateOf,
   createCommand,
-  entryConfig,
+  deployed,
   factsOf,
-  mappingConfig,
-  modesOf,
   reloadCommand,
   serveRows,
   startRunCommand,
@@ -40,22 +42,17 @@ function consumers(services: Captured) {
 
 const failureOf = (outcome: object) => ('failure' in outcome ? outcome.failure : undefined)
 
-describe('one table, one content identity', () => {
-  test('the Agent face, the trusted service and the Session source read the same table object', async () => {
-    const { value } = await withLiveTree(mappingConfig(), ({ agent, mappings, source }) => ({
-      identities: [agent.mappings.identity, mappings.identity, source.mappings.identity],
-      sameEntries: [
-        agent.mappings.entries() === source.mappings.entries(),
-        mappings.entries() === source.mappings.entries(),
-      ],
+describe('one reading of the definitions, one content identity', () => {
+  test('the Session source reads what the trusted service gives', async () => {
+    const { value } = await withLiveTree(deployed(), ({ mappings, source }) => ({
+      identities: [mappings.identity, source.mappings.identity],
     }))
     expect(value.identities[0]).toMatch(/^sha256:[0-9a-f]{64}$/)
     expect(new Set(value.identities).size).toBe(1)
-    expect(value.sameEntries).toEqual([true, true])
   })
 
   test('the material of every command names the identity of that table', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async ({ mappings, source }) => {
+    const { value } = await withLiveTree(deployed(), async ({ mappings, source }) => {
       const created = await source.prepare(createCommand('alpha'))
       const started = await source.prepare(startRunCommand(candidateOf('alpha')))
       const reloaded = await source.prepare(reloadCommand(candidateOf('beta')))
@@ -74,62 +71,49 @@ describe('one table, one content identity', () => {
     })
   })
 
-  test('the identity follows the content of the table and not the order of its keys', async () => {
-    const parse = (config: unknown) => buildTable(agentAdoptionsConfig.parse(config))
-    const first = await parse(mappingConfig())
-    const reordered = await parse({
-      mappings: [
-        {
-          ...entryConfig('alpha'),
-          modes: {
-            collaboration: 'co-work',
-            environment: modesOf().environment,
-            permission: 'never',
-          },
-        },
-        entryConfig('beta'),
-      ],
-    })
-    const changed = await parse(
-      mappingConfig(entryConfig('alpha', { modes: modesOf('auto-drive') }), entryConfig('beta')),
+  test('the identity follows what the deployment says of every definition, not the order of its keys', () => {
+    const identity = (config: Parameters<typeof adoptionsConfig>[0]) =>
+      readingOf([], { config: config ?? {} }).identity
+    const { runtime } = adoptionsConfig()
+    const reordered = {
+      modes: { collaboration: 'co-work', environment, permission: 'never' },
+      entryContract: runtime.entryContract,
+      execution: runtime.execution,
+    } as const
+    expect(identity({ runtime: reordered })).toBe(identity({}))
+    expect(identity({ runtime: { ...runtime, modes: modesOf('auto-drive') } })).not.toBe(
+      identity({}),
     )
-    expect(reordered.mappings.identity).toBe(first.mappings.identity)
-    expect(changed.mappings.identity).not.toBe(first.mappings.identity)
   })
 
-  test('changing only the mode default of one definition changes the material of that definition alone', async () => {
-    const materialOf = async (config: unknown) =>
-      (
-        await withLiveTree(config, async ({ mappings, source }) => {
-          const prepare = async (name: string) => {
-            const entry = mappings.byName(name)
-            if (entry === undefined) throw new Error(`${name} is missing`)
-            const prepared = await source.prepare(
-              createCommand(name, {
-                modes: { kind: 'tenant-default', source: modesAdoptionOf(entry) },
-              }),
-            )
-            if (!('ok' in prepared)) throw new Error('expected material')
-            const initial = factsOf(prepared.ok[0]!)['initialAdoption'] as {
-              source: { digest: string }
-            }
-            return initial.source.digest
-          }
-          return { alpha: await prepare('alpha'), beta: await prepare('beta') }
-        })
-      ).value
-    const before = await materialOf(mappingConfig())
-    const after = await materialOf(
-      mappingConfig(entryConfig('alpha', { modes: modesOf('auto-drive') }), entryConfig('beta')),
-    )
-    expect(after.alpha).not.toBe(before.alpha)
-    expect(after.beta).toBe(before.beta)
+  test('changing the modes of the deployment changes the material of a creation in its default modes', async () => {
+    const sourceUnder = async (collaboration: 'co-work' | 'auto-drive') => {
+      const { runtime } = adoptionsConfig()
+      const config = { runtime: { ...runtime, modes: modesOf(collaboration) } }
+      const { value } = await withLiveTree(
+        deployed(),
+        ({ mappings, source }) =>
+          source.prepare(
+            createCommand('alpha', {
+              modes: {
+                kind: 'tenant-default',
+                source: modesAdoptionOf(mappings.modesFor('alpha')),
+              },
+            }),
+          ),
+        { config },
+      )
+      if (!('ok' in value)) throw new Error('expected material')
+      const initial = factsOf(value.ok[0]!)['initialAdoption'] as { source: { digest: string } }
+      return initial.source.digest
+    }
+    expect(await sourceUnder('auto-drive')).not.toBe(await sourceUnder('co-work'))
   })
 })
 
 describe('an unknown definition produces no business write', () => {
   test('an unknown name gets a failure and the Session consumer commits nothing', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async services => {
+    const { value } = await withLiveTree(deployed(), async services => {
       const run = consumers(services)
       const unknown = await run.create(createCommand('missing'))
       const writesAfterUnknown = run.sessionCommits.length
@@ -147,7 +131,7 @@ describe('an unknown definition produces no business write', () => {
   })
 
   test('an unknown name is not answered with the first entry or any default definition', async () => {
-    const { value } = await withLiveTree(mappingConfig(), ({ source }) =>
+    const { value } = await withLiveTree(deployed(), ({ source }) =>
       source.prepare(createCommand('gamma')),
     )
     expect('ok' in value).toBe(false)
@@ -173,11 +157,6 @@ describe('an unknown definition produces no business write', () => {
       'entryContract',
     ],
     [
-      'required identities',
-      createCommand('alpha', { requiredIdentities: [] }),
-      'requiredIdentities',
-    ],
-    [
       'explicit modes',
       createCommand('alpha', { modes: { kind: 'explicit', value: modesOf('auto-drive') } }),
       'modes',
@@ -190,27 +169,25 @@ describe('an unknown definition produces no business write', () => {
       'modes',
     ],
   ])('a creation whose %s differs from its mapping entry is refused', async (_, command, field) => {
-    const { value } = await withLiveTree(mappingConfig(), services =>
+    const { value } = await withLiveTree(deployed(), services =>
       consumers(services).create(command),
     )
     expect(failureOf(value)).toMatchObject({ kind: 'invalid', field })
   })
 
   test('a creation that names the modes adoption of its entry is accepted', async () => {
-    const { value } = await withLiveTree(mappingConfig(), ({ mappings, source }) => {
-      const entry = mappings.byName('alpha')
-      if (entry === undefined) throw new Error('alpha is missing')
-      return source.prepare(
+    const { value } = await withLiveTree(deployed(), ({ mappings, source }) =>
+      source.prepare(
         createCommand('alpha', {
-          modes: { kind: 'tenant-default', source: modesAdoptionOf(entry) },
+          modes: { kind: 'tenant-default', source: modesAdoptionOf(mappings.modesFor('alpha')) },
         }),
-      )
-    })
+      ),
+    )
     expect('ok' in value).toBe(true)
   })
 
   test('a run start or reload with a candidate outside the table is refused', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async ({ source }) => ({
+    const { value } = await withLiveTree(deployed(), async ({ source }) => ({
       started: await source.prepare(startRunCommand(candidateOf('missing'))),
       reloaded: await source.prepare(reloadCommand(candidateOf('missing'))),
       otherRevision: await source.prepare(
@@ -232,7 +209,7 @@ describe('an unknown definition produces no business write', () => {
         digest: 'sha256:d',
       },
     }
-    const { value } = await withLiveTree(mappingConfig(), async ({ source }) => {
+    const { value } = await withLiveTree(deployed(), async ({ source }) => {
       const outcomes = []
       for (const kind of ['completeInitialization', 'change', 'freeze'] as const)
         outcomes.push(
@@ -252,7 +229,7 @@ describe('an unknown definition produces no business write', () => {
   })
 
   test('the Agent face resolves a known adoption and refuses an unknown one without a reservation', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async services => {
+    const { value } = await withLiveTree(deployed(), async services => {
       const run = consumers(services)
       const unknown = await run.reserve(candidateOf('missing'))
       const writesAfterUnknown = run.agentReservations.length
@@ -275,90 +252,34 @@ describe('an unknown definition produces no business write', () => {
   })
 
   test('a malformed adoption is invalid', async () => {
-    const { value } = await withLiveTree(mappingConfig(), async ({ agent }) => ({
+    const { value } = await withLiveTree(deployed(), async ({ agent }) => ({
       malformed: await agent.resolve({ ...access, adoption: { owner: '' } as never }),
     }))
     expect(failureOf(value.malformed)).toMatchObject({ kind: 'invalid', field: 'adoption' })
   })
 })
 
-describe('the mapping is read once from the distribution and checked at the entry', () => {
-  test('a valid mapping starts both rows and nothing else is needed', async () => {
-    const run = await serveRows(mappingConfig())
+describe('what the deployment says of definitions is read once and checked at the entry', () => {
+  test('a valid configuration starts both rows and nothing else is needed', async () => {
+    const run = await serveRows(adoptionsConfig({ defaultDefinition: 'alpha' }))
     expect(run.result.exitCode).toBe(0)
     expect(run.state('agent-adoptions')).toMatchObject({ state: 'ACTIVE' })
     expect(run.state('adoption-sources')).toMatchObject({ state: 'ACTIVE' })
-    expect(run.result.implementations).toMatchObject({ real: 2 })
   })
 
-  const dup = entryConfig('alpha')
-  const withoutMember = (entry: Record<string, unknown>, member: string) =>
-    Object.fromEntries(Object.entries(entry).filter(([key]) => key !== member))
+  const { runtime } = adoptionsConfig()
   test.each([
-    ['no mappings member', {}, 'mappings'],
-    ['an empty mapping', { mappings: [] }, 'mappings'],
-    ['an unknown member of the config', { ...mappingConfig(), extra: 1 }, 'extra'],
-    [
-      'an unknown member of an entry',
-      mappingConfig(entryConfig('alpha', { tenantDefaults: 'x' })),
-      'tenantDefaults',
-    ],
-    [
-      'an entry without modes',
-      mappingConfig(withoutMember(entryConfig('alpha'), 'modes')),
-      'mappings.0.modes',
-    ],
+    ['no runtime', {}, 'runtime'],
+    ['a list of definitions', { ...adoptionsConfig(), mappings: [] }, 'mappings'],
     [
       'a mode value outside the set',
-      mappingConfig(entryConfig('alpha', { modes: { ...modesOf(), permission: 'always' } })),
-      'mappings.0.modes.permission',
+      { runtime: { ...runtime, modes: { ...modesOf(), permission: 'always' } } },
+      'runtime.modes.permission',
     ],
     [
-      'a duplicate definition name',
-      mappingConfig(dup, entryConfig('alpha', { candidate: candidateOf('alpha-2') })),
-      'mappings.1.name',
-    ],
-    [
-      'a duplicate candidate',
-      mappingConfig(dup, entryConfig('beta', { candidate: candidateOf('alpha') })),
-      'mappings.1.candidate',
-    ],
-    [
-      'a definition body that Agent refuses',
-      mappingConfig(
-        entryConfig('alpha', {
-          definition: {
-            category: 'AgentDefinition',
-            type: 'master',
-            summary: 'Works on what the person asks for.',
-            name: 'alpha',
-            references: 'none',
-            attributes: [],
-          },
-        }),
-      ),
-      'mappings.0.definition',
-    ],
-    [
-      'a definition body of another name',
-      mappingConfig(
-        entryConfig('alpha', {
-          definition: {
-            category: 'AgentDefinition',
-            type: 'master',
-            summary: 'Works on what the person asks for.',
-            name: 'beta',
-            references: [],
-            attributes: [],
-          },
-        }),
-      ),
-      'mappings.0.definition.name',
-    ],
-    [
-      'an extension declaration that Agent refuses',
-      mappingConfig(entryConfig('alpha', { extensions: [{}] })),
-      'mappings.0.extensions.0',
+      'an empty default definition',
+      { ...adoptionsConfig(), defaultDefinition: '' },
+      'defaultDefinition',
     ],
   ])(
     '%s fails the row, names the missing or wrong field and blocks its consumer',
@@ -378,9 +299,9 @@ describe('the mapping is read once from the distribution and checked at the entr
 
   test('the rejection names the field and never repeats the rejected value', async () => {
     const marker = 'MARKER-VALUE-4f9a'
-    const run = await serveRows(
-      mappingConfig(entryConfig('alpha', { modes: { ...modesOf(), permission: marker } })),
-    )
+    const run = await serveRows({
+      runtime: { ...runtime, modes: { ...modesOf(), permission: marker } },
+    })
     const output = JSON.stringify([run.records, run.stderr])
     expect(output).toContain('permission')
     expect(output).not.toContain(marker)

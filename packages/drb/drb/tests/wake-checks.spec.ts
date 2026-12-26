@@ -105,8 +105,8 @@ describe('waking a DRB', () => {
     const w = world(['/hidden'], {
       kinds: { thing: thingKind(WAKING) },
       over: real => ({
-        live: tenant =>
-          state.blind ? Promise.resolve({ kind: 'unavailable' }) : real.live(tenant),
+        around: (tenant, ids) =>
+          state.blind ? Promise.resolve({ kind: 'unavailable' }) : real.around(tenant, ids),
         following: tenant =>
           state.blind ? Promise.resolve({ kind: 'unavailable' }) : real.following(tenant),
         pending: (tenant, command) =>

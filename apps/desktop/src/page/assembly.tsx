@@ -39,11 +39,17 @@ import {
 } from '@omne-harness/canvas-ui/cordis'
 import '@omne-harness/computer-ui/computer-ui.css'
 import { createComputerUiModule } from '@omne-harness/computer-ui/cordis'
-import { createDrbUiModule, drbChoicesKey, drbTarget } from '@omne-harness/drb-ui/cordis'
+import {
+  createDrbUiModule,
+  drbAttachedKey,
+  drbChoicesKey,
+  drbTarget,
+} from '@omne-harness/drb-ui/cordis'
 import '@omne-harness/drb-ui/drb-ui.css'
 import '@omne-harness/file-view-ui/file-view-ui.css'
 import {
   createFileViewUiModule,
+  databaseDrafts,
   fileViewerKey,
   type FileViewUiOptions,
 } from '@omne-harness/file-view-ui/cordis'
@@ -153,6 +159,7 @@ import { domainProtocols } from '../shared/protocols.ts'
 import {
   LOOK_KEY,
   NEW_SESSION_AGENT_KEY,
+  PLACES_KEY,
   storedTenantTexts,
   type TenantTexts,
 } from './shell/tenant-text.ts'
@@ -163,15 +170,30 @@ export const USAGE_REFRESH_MS = 60_000
 
 type SessionLister = Pick<ClientOf<SessionProtocol>, 'list-sessions'>
 
+const FILE_DRAFTS_DATABASE = 'omne-file-drafts'
+
 const bridge = () => (typeof window === 'undefined' ? undefined : window.omneDesktop)
 
-function fileViewHost(): FileViewUiOptions {
+function answerAllKept(omneAllKept: () => Promise<boolean>): () => void {
+  Object.assign(globalThis, { omneAllKept })
+  return () => void Reflect.deleteProperty(globalThis, 'omneAllKept')
+}
+
+function fileViewHost(viewing: boolean): FileViewUiOptions {
   const { printPreview, webPreview } = bridge() ?? {}
   return {
     pdfData: PDF_DATA,
+    ...(viewing || typeof indexedDB === 'undefined'
+      ? {}
+      : { drafts: databaseDrafts(indexedDB, FILE_DRAFTS_DATABASE) }),
+    ...(bridge() === undefined ? {} : { leaving: answerAllKept }),
     ...(webPreview ? { runDocument: props => <DesktopDocumentRun {...props} /> } : {}),
     ...(printPreview ? { printDocument: printPreview } : {}),
   }
+}
+function directoryPicker() {
+  const place = typeof window === 'undefined' ? undefined : window.omneDesktop?.place
+  return place === undefined ? {} : { pickDirectory: place.pickDirectory }
 }
 
 function saving() {
@@ -328,6 +350,39 @@ export function pageAssembly(options: PageOptions): Assembly {
 
 const BESIDE = { releaseDetail, sessionSide, sideOpener: sessionSideOpenerKey }
 
+function inspectionModule(view: ReturnType<typeof hostView>) {
+  return createInterfaceUiModule({
+    draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
+      (await view(
+        {
+          tenant,
+          page,
+          ...(subject === undefined ? {} : { subject }),
+          ...mode,
+          ...(part === undefined ? {} : { part }),
+          ...(until === undefined ? {} : { until }),
+          ...(steps === undefined ? {} : { steps }),
+        },
+        signal,
+      )) as InspectionResult,
+    see: {
+      root: () => document,
+      page: () =>
+        document.querySelector('section[data-page]:not([hidden])')?.getAttribute('data-page') ??
+        null,
+      capture: hostShot(),
+      framed: isolatedAt,
+    },
+  })
+}
+
+const BESIDE_SESSION = {
+  side: sessionSide,
+  attached: sessionResourcesKey,
+  place: sessionPreviewKey,
+  viewer: fileViewerKey,
+}
+
 function pageModules(
   { store, looks, viewing }: PageOptions,
   floor: Assembly['floor'],
@@ -344,7 +399,10 @@ function pageModules(
       placeTab: WORKSPACE_FILES_ID,
       definitionChoices: agentDefinitionChoicesKey,
       definitionPicks: storedTenantTexts(store, NEW_SESSION_AGENT_KEY),
+      placeTexts: storedTenantTexts(store, PLACES_KEY),
+      ...directoryPicker(),
       drbChoices: drbChoicesKey,
+      attachedPlaces: drbAttachedKey,
       drbPlace: drbTarget,
       blockReads: sessionReadsSourceKey,
       canvasElement,
@@ -401,7 +459,11 @@ function pageModules(
       target: assetsPageTarget,
     }),
     createAssetReferenceUiModule(WEB_SEARCH_CONTROL),
-    createToolUiModule({ callDetail: sessionCallDetail, toolCall: sessionToolCall }),
+    createToolUiModule({
+      callDetail: sessionCallDetail,
+      toolCall: sessionToolCall,
+      places: sessionResourcesKey,
+    }),
     createModelUiModule({
       runFailure: sessionRunFailure,
       providers: assetsPageTarget(PROVIDER_CATEGORY),
@@ -410,7 +472,7 @@ function pageModules(
       modelChoice: sessionModelChoiceKey,
     }),
     createWorkspaceUiModule({
-      files: { side: sessionSide, attached: sessionResourcesKey, place: sessionPreviewKey },
+      files: BESIDE_SESSION,
       store,
     }),
     createDrbUiModule({
@@ -425,7 +487,7 @@ function pageModules(
       store: storedLayouts(store),
       refreshMs: USAGE_REFRESH_MS,
     }),
-    createFileViewUiModule(fileViewHost()),
+    createFileViewUiModule({ ...fileViewHost(viewing), settings: assetGovernanceKey }),
     createMediaUiModule({
       screen: hostScreen(),
       ...saving(),
@@ -437,6 +499,7 @@ function pageModules(
       canvasElement,
       canvasIntake,
       callMedia: toolCallMedia,
+      settingControl: assetsControl,
     }),
     sessionReadsUiModule,
     createCanvasUiModule({ preferences: storedCanvasPreferences(store) }),
@@ -446,34 +509,7 @@ function pageModules(
       reports: !viewing,
       code: guestCode(),
     }),
-    ...(viewing
-      ? []
-      : [
-          createInterfaceUiModule({
-            draw: async ({ page, subject, mode, part, until, steps }, signal, tenant) =>
-              (await view(
-                {
-                  tenant,
-                  page,
-                  ...(subject === undefined ? {} : { subject }),
-                  ...mode,
-                  ...(part === undefined ? {} : { part }),
-                  ...(until === undefined ? {} : { until }),
-                  ...(steps === undefined ? {} : { steps }),
-                },
-                signal,
-              )) as InspectionResult,
-            see: {
-              root: () => document,
-              page: () =>
-                document
-                  .querySelector('section[data-page]:not([hidden])')
-                  ?.getAttribute('data-page') ?? null,
-              capture: hostShot(),
-              framed: isolatedAt,
-            },
-          }),
-        ]),
+    ...(viewing ? [] : [inspectionModule(view)]),
   ]
 }
 

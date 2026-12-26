@@ -1,194 +1,42 @@
-import type { Outcome, ImpactView, Closed, IdleSweep, PortRead } from '@omne-harness/drb-contract'
-import type { PendingSettle, SettleKey, SettleSweep, Unsettled } from '@omne-harness/drb-contract'
-import { createHash } from 'node:crypto'
 import {
   admit,
-  canonicalImpact,
   decideIdle,
-  DRB_KIND,
+  decideOnlyFor,
   idleDue,
   reachedFrom,
-  refusal,
   standingOf,
+  titleOf,
   type Actor,
   type Asker,
   type Drb,
   type DrbId,
   type IdleFacts,
-  type Impact,
+  type IdleSweep,
+  type ImpactView,
   type Instant,
-  type Member,
-  type MemberCheck,
   type MemberId,
-  type ResourceRef,
-  type Settled,
-  type SettleEvent,
+  type Outcome,
+  type PendingSettle,
+  type SettleKey,
+  type SettleSweep,
   type TenantId,
+  type Unsettled,
 } from '@omne-harness/drb-contract'
-import { done, refused, unavailable, uncommitted, unread } from '../outcome.ts'
-import type { Asking } from '../asking.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
-import { reconcileTenant } from './reach.ts'
-import { recordsOf } from './records.ts'
+import type { InUse } from '../store.ts'
+import { done, refused, unavailable, unread } from '../outcome.ts'
+import { graphOf, liveOf, NO_PORT, UNREAD, type DrbDependencies } from './context.ts'
+import { impactOf } from './impact.ts'
+import { ALREADY, close, settleMember, sleep, type Held } from './life.ts'
+import { reconcileTenant, type Reconciled } from './reach.ts'
 import { settlingOf } from './subscriptions.ts'
-
-const STAYS = ['成员本身：它们指向的东西不动', '各会话的记录，以及经它发出的调用的结局']
-const digest = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
-const ALREADY = (how: string) =>
-  refusal(`already-${how}`, `this DRB is ${how} already`, 'nothing is left to do')
-
-type Operations = Extract<
-  Awaited<ReturnType<DrbDependencies['store']['operations']>>,
-  { kind: 'read' }
->['value']
-
-/** The calls its operations made, and the operations whose call is not known. */
-function tracked(operations: Operations) {
-  const made = operations.flatMap(({ call }) => (call === null || call === 'none' ? [] : [call]))
-  const blind = operations
-    .filter(({ call }) => call === null)
-    .map(({ seq }) => `operation #${String(seq)}`)
-  return { made, blind }
-}
-
-const NOTHING = { kind: 'read' as const, value: [] }
-const UNREAD = 'the DRB storage cannot be read now'
-type Standing = Omit<Impact, 'unsettled'> & Readonly<{ calls: readonly string[] }>
-
-// A port the deployment does not adapt adds nothing; one it adapts and cannot read makes all of this unknown.
-async function standingAt(
-  deps: DrbDependencies,
-  asker: Asker,
-  id: DrbId,
-  made: readonly string[],
-): Promise<PortRead<Standing>> {
-  const { consumers, subscriptions, schedules, programCalls } = deps.ports()
-  const all = await deps.store.live(asker.tenant)
-  if (all.kind === 'unavailable') return { kind: 'unavailable', reason: UNREAD }
-  const reached = reachedFrom(new Map(all.value.map(drb => [drb.id, drb])), id)
-  const [users, subscribers, intending, live] = await Promise.all([
-    consumers?.using(asker.tenant, reached) ?? NOTHING,
-    subscriptions?.of(asker.tenant, id) ?? NOTHING,
-    schedules?.intending(asker.tenant, id) ?? NOTHING,
-    made.length === 0 ? NOTHING : (programCalls?.unsettled(asker, made) ?? NOTHING),
-  ])
-  if (users.kind === 'unavailable') return users
-  if (subscribers.kind === 'unavailable') return subscribers
-  if (intending.kind === 'unavailable') return intending
-  if (live.kind === 'unavailable') return live
-  const value = {
-    users: users.value.map(each => each.ref),
-    subscribers: subscribers.value,
-    schedules: intending.value,
-    calls: live.value,
-  }
-  return { kind: 'read', value }
-}
-
-/** What ends a DRB: the impact with its basis, the release and the delete that hold only on that basis, sleep and wake. */
-async function impactOf(
-  deps: DrbDependencies,
-  asker: Asker,
-  id: DrbId,
-  action: 'release' | 'delete',
-  open: boolean,
-): Promise<Outcome<ImpactView>> {
-  const [operations, records] = await Promise.all([
-    deps.store.operations(asker.tenant, id),
-    recordsOf(deps.store, asker.tenant, id),
-  ])
-  if (operations.kind === 'unavailable') return unread(operations)
-  if (records.kind === 'unavailable') return unread(records)
-  const { made, blind } = tracked(operations.value)
-  const standing = await standingAt(deps, asker, id, made)
-  if (standing.kind === 'unavailable') return unavailable(standing.reason)
-  const { calls, ...rest } = standing.value
-  const impact: Impact = { ...rest, unsettled: [...calls, ...blind] }
-  const basis = digest(`${id}\n${canonicalImpact(action, impact)}`)
-  const seenSeq = records.value.at(-1)?.seq ?? 0
-  return done({ action, open, impact, basis, stays: STAYS, seenSeq, calls })
-}
-
-type Held = Readonly<{ ref: ResourceRef; role: string }>
-
-type Settling = Readonly<{ left: string | null; settled: Settled | undefined }>
-async function settleMember(
-  deps: DrbDependencies,
-  asker: Asker,
-  asking: Asking,
-  key: SettleKey,
-  held: Held,
-  since: Instant,
-): Promise<Settling> {
-  const kind = asking.kind(held.ref)
-  const settled = await (async () => kind?.settle(held.ref, key.event, key.drb, asker))().catch(
-    () => undefined,
-  )
-  if (settled?.state === 'done') {
-    const dropped = await deps.store.pending(asker.tenant, { kind: 'drop', ...key })
-    return {
-      left: dropped.kind === 'committed' ? null : 'the DRB storage did not drop it',
-      settled,
-    }
-  }
-  const reason =
-    kind === null
-      ? `no resource kind "${held.ref.kind}" is there now`
-      : (settled?.reason ?? 'its kind did not answer')
-  const pending = { ...key, since, reason, ref: held.ref, role: held.role }
-  await deps.store.pending(asker.tenant, { kind: 'put', pending })
-  return { left: reason, settled }
-}
-
-function checkOf(member: Member, { left, settled }: Settling): MemberCheck {
-  const head = { member: member.id, role: member.role.name }
-  if (settled?.state !== 'done') return { ...head, verified: false, note: left ?? 'not checked' }
-  if (settled.verified === true) return { ...head, verified: true }
-  const note = settled.note ?? 'its kind does not say whether it checked'
-  return { ...head, verified: false, note }
-}
-
-/** Lets the kind of each member finish what the event asks; what does not finish is kept as pending with the member's ref and role, so a retry finds it after a delete too, and keeps the time it was first kept. */
-async function settle(
-  deps: DrbDependencies,
-  asker: Asker,
-  drb: Drb,
-  event: SettleEvent,
-): Promise<Readonly<{ unfinished: readonly string[]; checks: readonly MemberCheck[] }>> {
-  const live = await liveOf(deps, asker)
-  const members = drb.definition.members.filter(member => member.ref.kind !== DRB_KIND)
-  if (live.kind !== 'done') {
-    const note = 'the DRB storage cannot be read now'
-    return {
-      unfinished: drb.definition.members.map(member => member.role.name),
-      checks: members.map(each => ({
-        member: each.id,
-        role: each.role.name,
-        verified: false,
-        note,
-      })),
-    }
-  }
-  const unfinished: string[] = []
-  const checks: MemberCheck[] = []
-  for (const member of members) {
-    const key = { drb: drb.id, member: member.id, event }
-    const held = { ref: member.ref, role: member.role.name }
-    const done = await settleMember(deps, asker, live.value.asking, key, held, deps.clock.now())
-    if (done.left !== null) unfinished.push(member.role.name)
-    checks.push(checkOf(member, done))
-  }
-  return { unfinished, checks }
-}
+import { tend } from './tend.ts'
 
 async function holdersOf(
   deps: DrbDependencies,
   tenant: TenantId,
   pending: readonly PendingSettle[],
 ): Promise<ReadonlyMap<DrbId, Drb | null> | null> {
-  const live = await deps.store.live(tenant)
-  if (live.kind === 'unavailable') return null
-  const holders = new Map<DrbId, Drb | null>(live.value.map(drb => [drb.id, drb]))
+  const holders = new Map<DrbId, Drb | null>()
   for (const { drb } of pending) {
     if (holders.has(drb)) continue
     const read = await deps.store.get(tenant, drb)
@@ -212,7 +60,7 @@ async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<Settl
   const all = await deps.store.allPending(asker.tenant)
   if (all.kind === 'unavailable') return unread(all)
   if (all.value.length === 0) return done({ settled: [], left: [] })
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [])
   if (live.kind !== 'done') return live
   const holders = await holdersOf(deps, asker.tenant, all.value)
   if (holders === null) return unavailable(UNREAD)
@@ -231,6 +79,9 @@ async function retry(deps: DrbDependencies, asker: Asker): Promise<Outcome<Settl
   }
   return done({ settled, left })
 }
+
+const shownAs = (drb: Drb | null | undefined) =>
+  drb === null || drb === undefined ? '' : titleOf(drb.definition)
 
 async function unsettled(
   deps: DrbDependencies,
@@ -254,156 +105,152 @@ async function unsettled(
   return done(
     [...found].map(([drb, { roles, since }]) => ({
       drb,
-      title: holders.get(drb)?.definition.title || drb,
+      title: shownAs(holders.get(drb)) || drb,
       roles: [...roles],
       since,
     })),
   )
 }
 
-const already = (action: 'release' | 'delete') =>
-  refused(ALREADY(action === 'release' ? 'released' : 'deleted'))
-
-type Admitted = Readonly<{ kind: 'admitted'; before: Drb | null; view: ImpactView | undefined }>
-
-/** The DRB as it stands, and its impact now when it is still open: what the close is judged against. */
-async function admitted(
-  deps: DrbDependencies,
-  action: 'release' | 'delete',
-  asker: Asker,
-  id: DrbId,
-): Promise<Admitted | Outcome<never>> {
-  const before = await deps.store.get(asker.tenant, id)
-  if (before.kind === 'unavailable') return unread(before)
-  const admission = admit(action, standingOf(before.value ?? undefined))
-  if (admission.kind === 'refused') return refused(admission.refusal)
-  if (admission.kind === 'idempotent') return already(action)
-  if (before.value?.life.state !== 'open')
-    return { kind: 'admitted', before: before.value, view: undefined }
-  const now = await impactOf(deps, asker, id, action, true)
-  return now.kind === 'done' ? { kind: 'admitted', before: before.value, view: now.value } : now
+const PASSED = { sleep: 'slept', hide: 'slept', wake: 'woke' } as const
+const saidOf = (answer: Exclude<Outcome<unknown>, { kind: 'done' }>): string => {
+  if (answer.kind === 'refused') return answer.refusal.reason
+  return answer.kind === 'unknown' ? 'it is not known whether it was written' : answer.reason
 }
 
-const UNSEEN = { basis: '', seenSeq: 0, impact: { unsettled: [] as readonly string[] } }
-
-async function close(
-  deps: DrbDependencies,
-  action: 'release' | 'delete',
-  asker: Asker,
-  by: Actor,
-  id: DrbId,
-  confirmed: string,
-): Promise<Outcome<Closed>> {
-  const ready = await admitted(deps, action, asker, id)
-  if (ready.kind !== 'admitted') return ready
-  const { basis, seenSeq, impact } = ready.view ?? UNSEEN
-  const answer = await deps.store.close(asker.tenant, {
-    action,
-    id,
-    confirmed: ready.view === undefined ? '' : confirmed,
-    current: basis,
-    seenSeq,
-    unsettled: impact.unsettled,
-    by,
-    at: deps.clock.now(),
-  })
-  if (answer.kind !== 'committed') return uncommitted(answer)
-  const result = answer.value
-  if (result.kind === 'already') return already(action)
-  if (result.kind === 'refused') {
-    const detail = result.basis === undefined ? {} : { detail: { basis: result.basis } }
-    return refused({ ...result.refusal, ...detail })
+/** Every DRB in use, light. Null: they cannot be read. */
+async function allInUse(
+  { store }: DrbDependencies,
+  tenant: TenantId,
+): Promise<readonly InUse[] | null> {
+  const all: InUse[] = []
+  for (;;) {
+    const page = await store.inUse(tenant, all.at(-1)?.id ?? null)
+    if (page.kind === 'unavailable') return null
+    if (page.value.length === 0) return all
+    all.push(...page.value)
   }
-  const pending = result.wasOpen
-    ? (await settle(deps, asker, result.before, action)).unfinished
-    : []
-  return done({ drb: result.drb, pending })
 }
 
-async function sleep(
+type Using = NonNullable<Reconciled['using']>
+type Step = Readonly<{ moved: 'slept' | 'woke' | null; due: Instant | null; asleep: boolean }>
+
+/** The DRBs only for one consumer that stand otherwise than who uses them asks for, with those selected again that were hidden. */
+async function standingWrong(
+  { ports, store }: DrbDependencies,
+  tenant: TenantId,
+  inUse: readonly InUse[],
+  using: Using,
+): Promise<readonly DrbId[] | string> {
+  const own = inUse.filter(each => each.onlyFor)
+  const listed = new Set(inUse.map(({ id }) => id))
+  const again = [...using.keys()].filter(id => !listed.has(id))
+  const left = own.filter(({ id }) => !using.has(id))
+  if (left.length === 0)
+    return [...own.filter(({ sleeping }) => sleeping).map(({ id }) => id), ...again]
+  const [kept, owing] = [await ports().consumers?.kept(tenant, 'any'), await store.outbox(tenant)]
+  if (kept?.kind !== 'read') return kept?.reason ?? NO_PORT('consumers')
+  if (owing.kind === 'unavailable') return UNREAD
+  const owed = new Set(owing.value.flatMap(item => (item.kind === 'select' ? [item.drb] : [])))
+  const wrong = own.filter(({ id, sleeping }) => {
+    const stands = { works: using.has(id), kept: kept.value.has(id), owed: owed.has(id) }
+    return decideOnlyFor({ ...stands, sleeping, unused: false }) !== 'stay'
+  })
+  return [...wrong.map(({ id }) => id), ...again]
+}
+
+/** Each DRB people named that sleeps when idle, or that sleeps now, takes one step of the idle table. */
+async function idleStep(
   deps: DrbDependencies,
   asker: Asker,
   by: Actor,
-  id: DrbId,
-  to: 'sleeping' | 'awake',
-): Promise<Outcome<Closed>> {
-  const answer = await deps.store.sleep(asker.tenant, { id, to, by, at: deps.clock.now() })
-  if (answer.kind !== 'committed') return uncommitted(answer)
-  if (answer.value.kind === 'refused') return refused(answer.value.refusal)
-  const { drb, kind } = answer.value
-  if (kind !== 'changed') return done({ drb, pending: [] })
-  if (to === 'sleeping')
-    return done({ drb, pending: (await settle(deps, asker, drb, 'sleep')).unfinished })
-  await settlingOf(deps).refresh(asker, id)
-  const { unfinished, checks } = await settle(deps, asker, drb, 'wake')
-  const what = { kind: 'checked', members: checks } as const
-  await deps.store.note(asker.tenant, { drb: id, by, at: deps.clock.now(), what })
-  return done({ drb, pending: unfinished })
-}
-
-type Graph = ReadonlyMap<DrbId, Drb>
-
-async function idleFacts(
-  deps: DrbDependencies,
-  asker: Asker,
-  graph: Graph,
+  graph: ReadonlyMap<DrbId, Drb>,
   drb: Drb,
-): Promise<IdleFacts | string> {
-  const { consumers } = deps.ports()
-  if (consumers === undefined) return NO_PORT('consumers')
-  const [users, touched] = await Promise.all([
-    consumers.using(asker.tenant, reachedFrom(graph, drb.id)),
-    deps.store.touched(asker.tenant, drb.id),
-  ])
-  if (users.kind === 'unavailable') return users.reason
+  using: Using,
+): Promise<Step | string> {
+  const touched = await deps.store.touched(asker.tenant, drb.id)
   if (touched.kind === 'unavailable') return UNREAD
-  return {
+  const users = reachedFrom(graph, drb.id).flatMap(id => using.get(id) ?? [])
+  const facts: IdleFacts = {
     policy: drb.definition.sleep,
     sleeping: standingOf(drb) === 'sleeping',
-    users: users.value.map(each => each.idleSince),
+    users: users.map(each => each.idleSince),
     touched: touched.value ?? drb.createdAt,
     now: deps.clock.now(),
   }
+  const step = decideIdle(facts)
+  if (step === 'stay') return { moved: null, due: idleDue(facts), asleep: facts.sleeping }
+  const sleeping = step === 'sleep'
+  const answer = await sleep(deps, asker, by, drb.id, sleeping ? 'sleeping' : 'awake')
+  if (answer.kind !== 'done') return `the ${step} answered ${answer.kind}`
+  const due = idleDue({ ...facts, sleeping })
+  return { moved: sleeping ? 'slept' : 'woke', due, asleep: sleeping }
 }
 
-/** Each DRB in use that sleeps when idle, or that sleeps now, takes one step of the idle table; what cannot be read is left for the next pass. */
+type Leave = (drb: DrbId, reason: string) => void
+
+/** The steps of the DRBs only for one consumer. */
+async function tendAll(
+  deps: DrbDependencies,
+  asker: Asker,
+  by: Actor,
+  inUse: readonly InUse[],
+  using: Using,
+  leave: Leave,
+): Promise<readonly (readonly [DrbId, 'slept' | 'woke'])[]> {
+  const moved: [DrbId, 'slept' | 'woke'][] = []
+  const wrong = await standingWrong(deps, asker.tenant, inUse, using)
+  if (typeof wrong === 'string') {
+    for (const { id, onlyFor } of inUse) if (onlyFor) leave(id, wrong)
+    return moved
+  }
+  for (const id of wrong) {
+    const read = await deps.store.get(asker.tenant, id)
+    const step =
+      read.kind === 'unavailable'
+        ? unread(read)
+        : read.value === null
+          ? done('stay' as const)
+          : await tend(deps, asker, by, read.value)
+    if (step.kind !== 'done') leave(id, saidOf(step))
+    else if (step.value !== 'stay') moved.push([id, PASSED[step.value]])
+  }
+  return moved
+}
+
+/** One pass over the DRBs in use: each takes the step that who uses it asks for; what cannot be read is left for the next pass. Only those that may take one are read whole. */
 async function idle(deps: DrbDependencies, asker: Asker, by: Actor): Promise<Outcome<IdleSweep>> {
-  const all = await deps.store.live(asker.tenant)
-  if (all.kind === 'unavailable') return unread(all)
-  const graph = new Map(all.value.map(drb => [drb.id, drb]))
-  const swept = {
-    slept: [] as DrbId[],
-    woke: [] as DrbId[],
-    unread: [...(await reconcileTenant(deps, asker, by, all.value))],
-  }
+  const { tenant } = asker
+  const all = await allInUse(deps, tenant)
+  if (all === null) return unavailable(UNREAD)
+  const { unread: left, using } = await reconcileTenant(deps, asker, by, all)
+  const swept = { slept: [] as DrbId[], woke: [] as DrbId[], unread: [...left] }
+  const leave: Leave = (drb, reason) => void swept.unread.push({ drb, reason })
+  const unknown = new Set(left.map(({ drb }) => drb))
+  const inUse = all.filter(({ id }) => using !== null && !unknown.has(id))
+  if (using !== null)
+    for (const [id, how] of await tendAll(deps, asker, by, inUse, using, leave)) swept[how].push(id)
+  const idling = inUse.filter(each => !each.onlyFor && (each.sleeping || each.idles))
+  const ids = idling.map(({ id }) => id)
+  const graph = await graphOf(deps, tenant, ids)
   const dues: Instant[] = []
-  let asleep = 0
-  for (const drb of all.value) {
-    const standing = standingOf(drb)
-    if (standing !== 'sleeping' && (standing !== 'awake' || drb.definition.sleep.kind !== 'idle'))
-      continue
-    const facts = await idleFacts(deps, asker, graph, drb)
-    if (typeof facts === 'string') {
-      if (!swept.unread.some(each => each.drb === drb.id && each.reason === facts))
-        swept.unread.push({ drb: drb.id, reason: facts })
-      continue
-    }
-    const step = decideIdle(facts)
-    const answer =
-      step === 'stay'
-        ? null
-        : await sleep(deps, asker, by, drb.id, step === 'sleep' ? 'sleeping' : 'awake')
-    if (answer !== null && answer.kind !== 'done') {
-      swept.unread.push({ drb: drb.id, reason: `the ${step} answered ${answer.kind}` })
+  let asleep = all.filter(each => !each.onlyFor && each.sleeping && !ids.includes(each.id)).length
+  for (const id of ids) {
+    const drb = graph.kind === 'read' ? graph.value.get(id) : null
+    if (drb === undefined) continue
+    const step =
+      graph.kind === 'unavailable' || drb === null
+        ? UNREAD
+        : await idleStep(deps, asker, by, graph.value, drb, using ?? new Map())
+    if (typeof step === 'string') {
+      leave(id, step)
       continue
     }
-    if (step !== 'stay') (step === 'sleep' ? swept.slept : swept.woke).push(drb.id)
-    const sleeping = step === 'stay' ? facts.sleeping : step === 'sleep'
-    const due = idleDue({ ...facts, sleeping })
-    if (due !== null) dues.push(due)
-    if (sleeping) asleep += 1
+    if (step.moved !== null) swept[step.moved].push(id)
+    if (step.due !== null) dues.push(step.due)
+    if (step.asleep) asleep += 1
   }
-  await settlingOf(deps).settle(asker.tenant)
+  await settlingOf(deps).settle(tenant)
   const due = dues.reduce<Instant | null>(
     (early, each) => (early === null || each < early ? each : early),
     null,

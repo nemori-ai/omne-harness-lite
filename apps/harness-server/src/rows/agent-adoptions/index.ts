@@ -1,13 +1,10 @@
 import type { Context, Plugin } from '@deepseek-ai/cordis'
-import {
-  agentAdoptionsKey,
-  agentDefinitionsPoint,
-} from '@omne-harness/agent-cordis-contract/cordis'
+import { agentAdoptionsKey } from '@omne-harness/agent-cordis-contract/cordis'
 import { agentDefinitionCategory } from '@omne-harness/agent-host-local/cordis'
-import { broughtDefinitionsPlugin } from '@omne-harness/assets-cordis-contract/cordis'
+import { assetCategoriesKey } from '@omne-harness/assets-cordis-contract'
 import { agentDefinitionCatalogKey } from './definition-catalog.ts'
-import { definitionMappingsKey } from './definition-mappings.ts'
-import { officialItem, releaseDocument } from '../../assets/official-holdings.ts'
+import { contentDigest, definitionMappingsKey } from './definition-mappings.ts'
+import { DEFINITION_CATEGORY } from './entry.ts'
 import { defineRow } from '../../row.ts'
 import { agentAdoptionsConfig, type AgentAdoptionsConfig } from './config.ts'
 import { definitionEffectOf } from './definition-effect.ts'
@@ -16,50 +13,37 @@ import { agentPortraitOf } from './portrait.ts'
 import {
   AgentAdoptionsImpl,
   AgentDefinitionCatalogImpl,
-  DEFINITION_CATEGORY,
   definitionLayersOf,
   DefinitionMappingsImpl,
 } from './services.ts'
 import { servedDefinitionsKey } from './served-definitions.ts'
-import { buildTable } from './table.ts'
+import { createOfficialDefinitions } from './official-definitions.ts'
 
 const plugin: Plugin.Object = {
   name: 'agent-adoptions',
   Config: agentAdoptionsConfig,
-  async apply(ctx: Context, config: AgentAdoptionsConfig) {
-    const table = await buildTable(config)
+  apply(ctx: Context, config: AgentAdoptionsConfig) {
     const served = ctx.get(servedDefinitionsKey)
     if (served === undefined)
       throw new Error(
         'the deployment keeps no served definitions: an adopted definition would not outlive its release',
       )
-    await served.keep(config.mappings)
-    const reading = createDefinitionReading({
-      table,
-      custom: config.custom,
-      layers: definitionLayersOf(ctx),
-      served,
-    })
-    ctx.plugin(
-      agentDefinitionCategory(
-        definitionEffectOf(ctx, name => table.mappings.byName(name) !== undefined),
-        agentPortraitOf(ctx, reading),
-      ),
-    )
-    ctx.plugin(
-      broughtDefinitionsPlugin(
-        'agent-definitions-official',
-        agentDefinitionsPoint.name,
-        table.mappings.entries().map(({ name, candidate }) => ({
-          name,
-          item: officialItem(DEFINITION_CATEGORY, name, candidate.digest, true),
-          body: releaseDocument(table.agentSide(candidate)?.definition),
-        })),
-      ),
-    )
-    new AgentAdoptionsImpl(ctx, table, reading)
-    new DefinitionMappingsImpl(ctx, table.mappings, reading)
-    new AgentDefinitionCatalogImpl(ctx, table, reading)
+    const { defaultDefinition } = config
+    const readable = (category: string): boolean => {
+      const listing = ctx.get(assetCategoriesKey)?.view.describe(category, null)
+      return listing !== undefined && 'point' in listing
+    }
+    const brought = () =>
+      readable(DEFINITION_CATEGORY)
+        ? (ctx.get(assetCategoriesKey)?.official() ?? 'unavailable')
+        : 'unavailable'
+    const official = createOfficialDefinitions({ official: brought, served })
+    const layers = definitionLayersOf(ctx)
+    const reading = createDefinitionReading({ config, official, readable, layers, served })
+    ctx.plugin(agentDefinitionCategory(definitionEffectOf(ctx), agentPortraitOf(ctx, reading)))
+    new AgentAdoptionsImpl(ctx, reading)
+    new DefinitionMappingsImpl(ctx, { identity: contentDigest(config), defaultDefinition }, reading)
+    new AgentDefinitionCatalogImpl(ctx, official, reading)
   },
 }
 

@@ -1,5 +1,14 @@
-export type { Called, ExaminerCalls, HistoryResults, Ordinary, SessionCalls } from './ports.ts'
-export { answeredCalls, CITED_PAGE_LIMIT, createGoalCalls, NO_ENTRY } from './calls.ts'
+export type {
+  Called,
+  ExaminerCalls,
+  HistoryResults,
+  Ordinary,
+  PlaceCheck,
+  SessionCalls,
+} from './ports.ts'
+export { answeredCalls, CITED_PAGE_LIMIT, createGoalCalls } from './calls.ts'
+export { decodePosition, encodePosition, type Position } from './positions.ts'
+export { createGoalLines, HANDED_OFF } from './segments.ts'
 export { GOAL_SOURCES, goalInputSources, type GoalSource } from './sources.ts'
 export { continueText, resumeText, startText } from './inputs.ts'
 export {

@@ -28,10 +28,10 @@ import {
 import { findEntries, listEntries } from './files-look.ts'
 import { limitField } from './pictures.ts'
 import { publishFile } from './files-publish.ts'
-import { placedFiles, placePath, workingDirectoryOf, type WorkingDirectory } from './files-paths.ts'
+import { pathSaid, placedFiles, placePath, workingDirectoryOf } from './files-paths.ts'
 import { parseConstruction, type Arguments, type Field } from './protocol.ts'
 import type { Answer } from './program-side.ts'
-import { confirmation, identityText, utf8Length, writeEffectOf } from './text.ts'
+import { confirmation, identityText, leftoverNote, utf8Length, writeEffectOf } from './text.ts'
 
 /** The most one read takes, whatever the call asks: a page always fits the value a program is given. */
 export const READ_PAGE_MAX_BYTES = 1024 * 1024
@@ -67,7 +67,7 @@ export function createFilesAuthor(
       filesCommands,
       ['files'],
       maximum,
-      'Paths are absolute or relative to the working directory of the session, the same directory where Shell starts. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open takes a path or a content reference: a static PNG, JPEG or WebP picture, a WAV or MP3 recording, a PDF document, or an MP4, M4V, MOV or WebM video. A picture, recording or PDF comes back for the model to perceive. A video is kept as it is at that moment; open without an interval answers its length, size and whether it has sound, and with start_seconds and end_seconds it answers a line of JSON with the time of each frame and of the sound, then the frames and the sound of that part. Read a long video in steps: a few frames a second over all of it, then a closer look at what matters. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
+      'Paths are absolute or relative to the working directory of the session; with Shell among your tools, commands start there too. A call with no working directory takes absolute paths only. Resolution grants no access: a path outside the authorized files is still refused. open takes a path or a content reference: a static PNG, JPEG or WebP picture, a WAV or MP3 recording, a PDF document, or an MP4, M4V, MOV or WebM video. A picture, recording or PDF comes back for the model to perceive. A video is kept as it is at that moment; open without an interval answers its length, size and whether it has sound, and with start_seconds and end_seconds it answers a line of JSON with the time of each frame and of the sound, then the frames and the sound of that part. Read a long video in steps: a few frames a second over all of it, then a closer look at what matters. publish stores the current complete file as an immutable downloadable version. Use publish for deliverables, then copy the returned link into the final response. preview also requests that the current session open the published version; it does not confirm a client displayed it. save writes the original bytes of a content reference this tenant keeps, such as a generated image, video or audio, to a file so programs can work on it; publish the result to hand it back. A path in prose does not publish a file. Text is UTF-8 with original line endings. Patch preflight changes nothing. Unknown batches must be recovered by their original identity, never resubmitted. A version is an observation, not authorization. Every final text has resultMaxBytes as its byte bound. Truncation preserves head and tail when the bound can hold its marker.',
       (command, args, environment) => executeFiles(command, args, environment, maximum),
       {
         gates: FILES_GATES,
@@ -122,26 +122,22 @@ export const filesToolModule: ToolImplementationModule<
   executor: describedAdoption({
     owner: '@omne-harness/tool-definitions',
     name: 'Files',
-    revision: '9',
+    revision: '12',
     returns: 'Published raw value, model body and system offloading policy.',
     changes:
-      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match.',
+      'List and find go on after a name or a place instead of an offset, tell what they skipped and why, and find takes a glob for names, a text or an RE2 expression for lines, and gives the line of each match. Edit and patch replace a file only while it holds what was read. They answer set_aside when another program wrote to it meanwhile and that was put aside, and leftover when a copy left by an earlier change that was stopped midway was, and unguarded where the disk cannot check that at the very moment of the write.',
     commands: filesCommands,
   }),
   createAuthor: createFilesAuthor,
 }
 
-type Reach = Pick<FileAsk, 'files' | 'directory' | 'scope'>
+type Reach = Pick<FileAsk, 'files' | 'directory' | 'noDirectory' | 'scope'>
 function reachOf(environment: FilesAuthorEnvironment): Reach {
   // A directory that is not an absolute path resolves nothing: relative paths are refused as with none.
   const directory =
     environment.directory === undefined ? undefined : workingDirectoryOf(environment.directory)
   const files = placedFiles(environment.files, directory)
-  return { files, directory, scope: environment.scope }
-}
-const headerOf = (path: string, directory: WorkingDirectory | undefined): string => {
-  const resolved = placePath(path, directory)
-  return `path=${JSON.stringify(path)}${resolved === path ? '' : ` resolved_path=${JSON.stringify(resolved)}`}`
+  return { files, directory, noDirectory: environment.noDirectory, scope: environment.scope }
 }
 async function openFile(
   args: Arguments,
@@ -158,7 +154,7 @@ async function openFile(
     )
   const { path, fragment } = request
   const reach = reachOf(environment)
-  const header = headerOf(path, reach.directory)
+  const header = pathSaid('path', path, reach.directory)
   const ask = { ...reach, act: 'read', path } as const
   return openedResult(
     await openPath({ ask, header, reach: { media, reader }, limits, signal }, fragment),
@@ -174,7 +170,7 @@ async function publish(
   const reach = reachOf(environment)
   const result = await publishFile({
     ask: { ...reach, act: 'read', path },
-    header: headerOf(path, reach.directory),
+    header: pathSaid('path', path, reach.directory),
     media: environment.media,
     maxBytes,
     command,
@@ -236,7 +232,7 @@ async function readPage(
         kind: 'closed',
         why: `${namedPath(ask.path, ask.directory)} is not UTF-8 text`,
         instead:
-          'Files open shows a picture, a recording, a PDF or a video; Shell converts other files',
+          'open shows a picture, a recording, a PDF or a video; with Shell among your tools, convert another file there first',
       },
     }
   if (content === '' && !eof)
@@ -260,7 +256,7 @@ async function executeFiles(
   const reach = reachOf(environment)
   const { files, directory } = reach
   const path = args.text('path')
-  const header = headerOf(path, directory)
+  const header = pathSaid('path', path, directory)
   const identified = (value: FileIdentity) => ({ version: value.version })
   const expectedVersion = args.optionalText('expected_version')
   const expected = expectedVersion === undefined ? {} : { expectedVersion }
@@ -290,7 +286,8 @@ async function executeFiles(
     return answered(
       await files.write({ path, bytes, mode, ...expected }),
       ask(mode),
-      value => `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}`,
+      value =>
+        `${header} ${identityText(value)} write_effect=${writeEffectOf(value)}${leftoverNote(value.leftover)}`,
       value => ({ version: value.version, effect: writeEffectOf(value), ...more }),
     )
   }
@@ -346,7 +343,8 @@ async function executeFiles(
       return answered(
         await files.remove({ path, recursive, ...expected }),
         ask('remove', { allowed: recursive }),
-        value => `${header} removed=${JSON.stringify(value.removed)}`,
+        value =>
+          `${header} removed=${JSON.stringify(value.removed)}${leftoverNote(value.leftover)}`,
         () => ({ removed: true }),
       )
     },
@@ -360,7 +358,7 @@ async function executeFiles(
       await files[operation]({ path, target: { path: target }, replace, ...expected }),
       ask(operation, { target, allowed: replace }),
       value =>
-        `${header} target=${JSON.stringify(target)} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
+        `${header} ${pathSaid('target', target, directory)} source=${JSON.stringify(value.source)} ${identityText(value.target)}`,
       value => identified(value.target),
     )
   }

@@ -77,9 +77,10 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
   const inSession = jobInSession(calls)
 
   /** Sets the goal of the Job. A round another input opened is not the Job's: the goal just set is cancelled and the Job waits. */
-  async function begin({ ids, work }: Carried, priorContext: string | null) {
+  async function begin({ ids, work }: Carried, { standing }: Facts, priorContext: string | null) {
+    const here = at(ids)
     const set = await goals
-      .set({ ...at(ids), operation: ids.goal, by: ids.by, draft: work.instruction, priorContext })
+      .set({ ...here, operation: ids.goal, by: ids.by, draft: work.instruction, priorContext })
       .catch(() => UNKNOWN)
     if (set.kind === 'refused') {
       const { reason } = set
@@ -91,15 +92,15 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
     const request = `start/${String(state.generation)}/${String(version)}`
     const opened = set.recalled
       ? UNAVAILABLE
-      : await sessions.opened({ ...at(ids), request }).catch(() => UNAVAILABLE)
+      : await sessions.opened({ ...here, request }).catch(() => UNAVAILABLE)
     if (opened.kind === 'read' && opened.value === false) {
-      const cancelled = await goals.command({ ...at(ids), command: 'cancel' }).catch(() => UNKNOWN)
+      const cancelled = await goals.command({ ...here, command: 'cancel' }).catch(() => UNKNOWN)
       return cancelled.kind === 'done'
         ? whenQuiet(BUSY)
         : unknown('whether the goal set in a round of another was cancelled is not known')
     }
     const running = opened.kind === 'read' ? opened.value === true : await inSession.running(ids)
-    return { kind: 'started', executionRef: ids.session, running } as const
+    return { kind: 'started', executionRef: standing.line, running } as const
   }
 
   return {
@@ -130,10 +131,14 @@ export function createExistingSessionExecutor(calls: ExecutorCalls): ScheduleJob
       if (facts === 'unknown') return unknown('the session cannot be read now')
       if (facts === 'no-session') return never(ABSENT)
       if (facts.goal !== null && mine(facts.goal, ids))
-        return { kind: 'started', executionRef: ids.session, running: facts.standing.run !== null }
+        return {
+          kind: 'started',
+          executionRef: facts.standing.line,
+          running: facts.standing.run !== null,
+        }
       if (!facts.standing.usable) return never(CLOSED)
       const block = blockOf(facts)
-      if (block === null) return begin(taken, await readPriorContext(goals, ids.tenant, job))
+      if (block === null) return begin(taken, facts, await readPriorContext(goals, ids.tenant, job))
       return block === BUSY ? whenQuiet(block) : later(block)
     },
 

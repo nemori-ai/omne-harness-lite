@@ -1,12 +1,17 @@
 import { z } from 'zod'
 import {
   directJobId,
+  withinReach,
+  marksFor,
+  type ReadScheduleSessionMarks,
+  type ReadScheduleSessionReach,
   type ScheduleHistoryReader,
   type ScheduleReadAuthorizer,
 } from '@omne-harness/schedule'
 import {
   ScheduleExecutionsPageSchema,
   ScheduleJobDetailSchema,
+  withCarried,
   type ScheduleCallContext,
   type ScheduleJobDetail,
   type ScheduleJobExecutor,
@@ -77,6 +82,8 @@ type Ports = Readonly<{
   dispatcher: JobsDispatcher
   /** The executor registered now for a work's path: asked what an execution in a session left. */
   executor?: (work: ScheduleWork) => ScheduleJobExecutor | undefined
+  reach: ReadScheduleSessionReach
+  marks: ReadScheduleSessionMarks
 }>
 
 /** Reading, cancelling and directly starting Jobs: a Job is seen by whoever sees its schedule; a direct one by any reader of the tenant. */
@@ -109,10 +116,13 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       executionRef: where.sessionRef,
       acceptedAt: detail.job.acceptedAt,
     }
-    const account = await Promise.resolve()
+    const left = await Promise.resolve()
       .then(() => ports.executor?.(work)?.describe?.(job))
       .catch(() => null)
-    return account == null ? detail : { ...detail, executionWhere: { ...where, account } }
+    if (left == null) return detail
+    // It ran in the session that went on with the work then: that session's history holds the position and the run.
+    const { session: sessionRef, ...account } = left
+    return { ...detail, executionWhere: { kind: 'session', sessionRef, account } }
   }
   const visible = async (ctx: ScheduleCallContext, detail: ScheduleJobDetail) => {
     if (detail.scheduleId !== null)
@@ -180,11 +190,28 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
     },
     async start(ctx, input) {
       if (!(await may(ctx))) return fail(ctx, 'not_found')
-      const answer = await ports.dispatcher.startDirect(
-        input.work,
-        input.operationKey,
-        ctx.actor.kind,
-      )
+      const made = await read(directJobId(ports.owner, input.operationKey))
+      if (made === undefined) return fail(ctx, 'provider_failure')
+      const within =
+        made === null
+          ? await withinReach(ports.reach, ctx, input.work)
+          : ({ kind: 'accepted' } as const)
+      if (within.kind !== 'accepted') {
+        const code = within.kind === 'refused' ? 'invalid_input' : 'dependency_blocked'
+        return { kind: 'error', error: domainError(code, ctx.requestId, within.reason) }
+      }
+      // Asked again under its key, a Job is told by the work its caller gave, not by what went along with it.
+      const kept = made?.purpose.kind === 'execution' ? made.purpose.work : null
+      const marks = made === null ? await marksFor(ports.marks, ctx, input.work, null) : []
+      if (marks === 'unknown') {
+        const reason = 'what the session of the caller keeps for reading only cannot be read now'
+        return { kind: 'error', error: domainError('dependency_blocked', ctx.requestId, reason) }
+      }
+      const work =
+        kept !== null && equal(withCarried(kept, []), withCarried(input.work, []))
+          ? kept
+          : withCarried(input.work, marks)
+      const answer = await ports.dispatcher.startDirect(work, input.operationKey, ctx.actor.kind)
       if (answer.kind === 'conflict') return fail(ctx, 'operation_key_conflict')
       if (answer.kind === 'refused')
         return {
@@ -204,7 +231,8 @@ export function createScheduleJobs(ports: Ports): ScheduleJobs {
       if (detail === undefined) return fail(ctx, 'provider_failure')
       if (detail === null) return { kind: 'ok', value: { committed: false, detail: null } }
       const work = detail.purpose.kind === 'execution' ? detail.purpose.work : null
-      if (!equal(work, input.work)) return fail(ctx, 'operation_key_conflict')
+      if (work === null || !equal(withCarried(work, []), withCarried(input.work, [])))
+        return fail(ctx, 'operation_key_conflict')
       return { kind: 'ok', value: { committed: true, detail } }
     },
   }

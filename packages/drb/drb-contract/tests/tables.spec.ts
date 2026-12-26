@@ -12,6 +12,7 @@ import {
   holdersOf,
   innerAvailability,
   leavesOf,
+  membersReached,
   memberAt,
   outersOf,
   pathBetween,
@@ -24,6 +25,7 @@ import {
 } from '../src/index.ts'
 import {
   AT,
+  PERSON,
   contributionOf,
   DELETED,
   drb,
@@ -105,6 +107,7 @@ describe('an adjustment', () => {
       id('a'),
       1,
       { title: 'A', sleep: { kind: 'idle', afterMinutes: 30 } },
+      PERSON,
       AT,
     )
     expect(result.kind === 'adjusted' && result.drb.definition).toEqual({
@@ -125,7 +128,7 @@ describe('an adjustment', () => {
       move: [{ id: m(2), to: 9 }],
       roles: [{ id: m(3), role: { name: 'drafts', purpose: 'what is written' } }],
     }
-    const result = decideAdjust(tenant, id('a'), 1, change, AT)
+    const result = decideAdjust(tenant, id('a'), 1, change, PERSON, AT)
     if (result.kind !== 'adjusted') throw new Error('refused')
     expect(
       result.drb.definition.members.map(member => [
@@ -147,6 +150,7 @@ describe('an adjustment', () => {
       id('a'),
       1,
       { add: [{ ref: workspace('w3'), role: ROLE }] },
+      PERSON,
       AT,
     )
     expect(plain.kind === 'adjusted' && plain.touchesGraph).toBe(false)
@@ -155,20 +159,23 @@ describe('an adjustment', () => {
       { move: [{ id: m(9), to: 0 }] },
       { roles: [{ id: m(9), role: ROLE }] },
     ])
-      expect(decideAdjust(tenant, id('a'), 1, change, AT)).toMatchObject({
+      expect(decideAdjust(tenant, id('a'), 1, change, PERSON, AT)).toMatchObject({
         kind: 'refused',
-        refusal: { code: 'unknown-member', reason: 'no member m9 in this DRB' },
+        refusal: {
+          code: 'unknown-member',
+          reason: 'no member m9 in this DRB, by its id or as the role of one alone',
+        },
       })
   })
 
   it('refuses a DRB as its own member, and says the revision it stands at when the caller is behind', () => {
     expect(
-      decideAdjust(tenant, id('a'), 1, { add: [{ ref: inner('a'), role: ROLE }] }, AT),
+      decideAdjust(tenant, id('a'), 1, { add: [{ ref: inner('a'), role: ROLE }] }, PERSON, AT),
     ).toMatchObject({
       refusal: { code: 'cycle' },
       through: [id('a'), id('a')],
     })
-    expect(decideAdjust(tenant, id('a'), 7, {}, AT)).toMatchObject({
+    expect(decideAdjust(tenant, id('a'), 7, {}, PERSON, AT)).toMatchObject({
       refusal: { code: 'stale-revision' },
       current: 1,
     })
@@ -179,8 +186,10 @@ describe('an adjustment', () => {
       ref: workspace(`x${String(n)}`),
       role: ROLE,
     }))
-    expect(decideAdjust(tenant, id('a'), 1, { add: add.slice(0, 62) }, AT).kind).toBe('adjusted')
-    expect(decideAdjust(tenant, id('a'), 1, { add }, AT)).toMatchObject({
+    expect(decideAdjust(tenant, id('a'), 1, { add: add.slice(0, 62) }, PERSON, AT).kind).toBe(
+      'adjusted',
+    )
+    expect(decideAdjust(tenant, id('a'), 1, { add }, PERSON, AT)).toMatchObject({
       refusal: { code: 'too-many-members' },
     })
   })
@@ -212,8 +221,20 @@ describe('members and what they answer', () => {
     )
     expect(deriveSelection(leavesOf(twice, inner('a')), contributionOf)).toEqual({
       roots: [
-        { directory: '/w/w2', scope: { read: ['/w/w2'] }, from: [m(1), m(1)] },
-        { directory: '/w/w1', scope: { read: ['/w/w1'] }, from: [m(3)] },
+        {
+          directory: '/w/w2',
+          name: 'w2',
+          writable: true,
+          scope: { read: ['/w/w2'] },
+          from: [m(1), m(1)],
+        },
+        {
+          directory: '/w/w1',
+          name: 'w1',
+          writable: true,
+          scope: { read: ['/w/w1'] },
+          from: [m(3)],
+        },
       ],
       layer: [
         { key: 'ws:w2', source: 'w2', from: [m(1), m(1)] },
@@ -225,6 +246,39 @@ describe('members and what they answer', () => {
       layer: [],
     })
     expect(deriveSelection(leavesOf(twice, null), contributionOf)).toEqual({ roots: [], layer: [] })
+  })
+
+  it('keeps in the walk what is written in a released DRB, and the place of one that is gone, and gives nothing from either', () => {
+    const [w1, w2] = [workspace('w1'), workspace('w2')]
+    const holding = tenantOf(
+      drb('a', [inner('shut'), inner('gone'), inner('never'), inner('deep'), w1]),
+      drb('shut', [w2, inner('deep')], RELEASED),
+      drb('gone', [], DELETED),
+      drb('deep', [workspace('w3')]),
+    )
+    const reached = membersReached(holding, id('a'))
+    expect(
+      reached.map(({ path, member, within, state }) => [
+        path.join('/'),
+        member.ref.identity,
+        within,
+        state,
+      ]),
+    ).toEqual([
+      ['m1/m1', 'w2', id('shut'), 'closed'],
+      ['m1/m2/m1', 'w3', id('deep'), 'closed'],
+      ['m2', id('gone'), id('a'), 'gone'],
+      ['m3', id('never'), id('a'), 'gone'],
+      ['m4/m1', 'w3', id('deep'), 'open'],
+      ['m5', 'w1', id('a'), 'open'],
+    ])
+    expect(leavesOf(holding, inner('a')).map(each => each.path)).toEqual([[m(4), m(1)], [m(5)]])
+    expect(membersReached(holding, id('shut')).map(each => each.state)).toEqual([
+      'closed',
+      'closed',
+    ])
+    expect(leavesOf(holding, inner('shut'))).toEqual([])
+    expect(membersReached(holding, id('gone'))).toEqual([])
   })
 
   it('names the DRBs in use that hold one as a direct member', () => {
@@ -287,7 +341,7 @@ describe('members and what they answer', () => {
   it('holds a deleted DRB with its emptied definition, and asks a title of a definition that is given', () => {
     const open = drb('a', [workspace('w1')])
     const emptied = { ...open.definition, title: '', purpose: '', scope: '', members: [] }
-    expect(drbSchema.safeParse({ ...open, definition: emptied }).success).toBe(true)
+    expect(drbSchema.safeParse({ ...open, life: DELETED, definition: emptied }).success).toBe(true)
     expect(definitionSchema.safeParse(emptied).success).toBe(false)
     expect(definitionSchema.safeParse(open.definition).success).toBe(true)
   })
@@ -296,14 +350,14 @@ describe('members and what they answer', () => {
 describe('the refusals say what and what next', () => {
   const tenant = tenantOf(drb('a', [workspace('w1'), workspace('w2')]), drb('b'))
   const refused = (change: Parameters<typeof decideAdjust>[3], at = 1) => {
-    const result = decideAdjust(tenant, id('a'), at, change, AT)
+    const result = decideAdjust(tenant, id('a'), at, change, PERSON, AT)
     return result.kind === 'refused' ? result : undefined
   }
 
   it('says the whole of each refusal of an adjustment', () => {
     expect(refused({ remove: [m(9)] })?.refusal).toEqual({
       code: 'unknown-member',
-      reason: 'no member m9 in this DRB',
+      reason: 'no member m9 in this DRB, by its id or as the role of one alone',
       next: 'show lists the members',
     })
     expect(refused({}, 7)).toEqual({
@@ -321,6 +375,7 @@ describe('the refusals say what and what next', () => {
       id('b'),
       1,
       { add: [{ ref: inner('a'), role: ROLE }] },
+      PERSON,
       AT,
     )
     expect(crossed).toEqual({
@@ -374,6 +429,7 @@ describe('where a member lands', () => {
       id('a'),
       1,
       { add: [{ ref: workspace('x'), role: ROLE, ...(at === undefined ? {} : { at }) }] },
+      PERSON,
       AT,
     )
     return result.kind === 'adjusted'
@@ -396,6 +452,7 @@ describe('where a member lands', () => {
       id('a'),
       1,
       { move: [{ id: m(1), to: 1 }] },
+      PERSON,
       AT,
     )
     expect(

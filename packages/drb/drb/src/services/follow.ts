@@ -20,7 +20,7 @@ import {
 import type { Asking } from '../asking.ts'
 import { done, refused, unavailable, uncommitted } from '../outcome.ts'
 import { pathOf } from './address.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { graphOf, keptRecipient, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { feedsFrom, settlingOf } from './subscriptions.ts'
 
 export const NO_MEMBER = (reason: string) =>
@@ -74,12 +74,13 @@ async function standingOfIntent(
   const { store } = deps
   const settling = settlingOf(deps)
   await settling.settle(asker.tenant)
-  const [live, read] = [await store.live(asker.tenant), await store.following(asker.tenant)]
+  const live = await graphOf(deps, asker.tenant, [intent.drb])
+  const read = await store.following(asker.tenant)
   if (live.kind !== 'read' || read.kind !== 'read') return { following: 0, waiting: ['not read'] }
   const kept = new Map(read.value.feeds.map(each => [feedKey(each.within, each.member), each.feed]))
   const wanted = deriveSubscriptions({
     intents: [intent],
-    tenant: new Map(live.value.map(each => [each.id, each])),
+    tenant: live.value,
     reaches: () => true,
     feedOf: (within, member) => kept.get(feedKey(within, member)),
   })
@@ -108,16 +109,18 @@ export async function subscribeTo(
   }
   const { subscriptions } = deps.ports()
   if (subscriptions === undefined) return unavailable(NO_PORT('subscriptions'))
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [drb])
   if (live.kind !== 'done') return live
   const { tenant, asking } = live.value
   const named = await followedMember(tenant, asking, drb, input.member)
   if ('refusal' in named) return refused(named.refusal)
   const origin = await subscriptions.origin(asker, recipient)
   if (origin.kind !== 'read') return unavailable(origin.reason)
+  const kept = await keptRecipient(deps, asker.tenant, recipient)
+  if (kept.kind !== 'read') return unavailable(kept.reason)
   const intent: Intent = {
     drb,
-    recipient,
+    recipient: kept.value,
     member: named.path,
     level: input.level ?? 'weak',
     origin: origin.value,
@@ -136,12 +139,14 @@ export async function unsubscribeFrom(
   input: FollowInput,
 ): Promise<Outcome<Followed>> {
   const { store, clock } = deps
-  const live = await liveOf(deps, asker)
+  const live = await liveOf(deps, asker, [input.drb])
   if (live.kind !== 'done') return live
   const path =
     input.member === null ? null : pathOf(live.value.tenant, input.drb, input.member.split('/'))
   if (typeof path === 'string') return refused(NO_MEMBER(path))
-  const key = intentKey({ drb: input.drb, recipient: input.recipient, member: path })
+  const kept = await keptRecipient(deps, asker.tenant, input.recipient)
+  if (kept.kind !== 'read') return unavailable(kept.reason)
+  const key = intentKey({ drb: input.drb, recipient: kept.value, member: path })
   const answer = await store.subscription(asker.tenant, {
     kind: 'forget',
     key,

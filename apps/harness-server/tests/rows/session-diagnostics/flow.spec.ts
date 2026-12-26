@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { officialPluginRows } from '../../../src/official-plugins.ts'
 import { resolveLocations } from '../../../src/local/locations.ts'
 import {
   localOperatorLayer,
@@ -254,7 +255,7 @@ describe('session diagnostics over real processes: the two smoke failures', () =
       }
       const worker = workerRecords(records)
       expect(worker.filter(record => record.kind === 'tree').map(record => record['id'])).toEqual(
-        release.rows.map(row => row.id),
+        [...release.rows, ...officialPluginRows].map(row => row.id),
       )
       const states = worker.filter(record => record.kind === 'row-state')
       expect(states.filter(record => record['state'] !== 'ACTIVE')).toEqual([])

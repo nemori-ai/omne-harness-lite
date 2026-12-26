@@ -117,6 +117,12 @@ export function refusalOf(command: GoalCommandName, reason: GoalRefusal): CallFa
         why: 'the card of this call is not there any more, so nothing was set',
         instead: 'propose again',
       }
+    case 'continued':
+      return {
+        kind: 'closed',
+        why: `the work of this session was handed on, and its goal went with it to session ${reason.session}`,
+        instead: 'answer the person here without a goal; the work goes on there',
+      }
     case 'no-such-session':
       return {
         kind: 'fault',

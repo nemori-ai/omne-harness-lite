@@ -67,6 +67,35 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .omne-preview-draft {
+    flex: none;
+    width: calc(var(--spacing) * 1.5);
+    height: calc(var(--spacing) * 1.5);
+    border-radius: var(--omne-radius-pill);
+    background: var(--omne-accent);
+  }
+  .omne-preview-asked {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--omne-space-inline);
+    margin: var(--omne-space-inline);
+    padding: var(--omne-space-inline);
+    border-radius: var(--omne-radius-card);
+    background: var(--omne-caution-fill);
+    color: var(--omne-caution-ink);
+    font-size: var(--omne-text-caption);
+  }
+  .omne-preview-asked > p {
+    flex: 1 1 calc(var(--omne-control-height) * 5);
+    margin: 0;
+  }
+  .omne-preview-asked > div {
+    display: flex;
+    gap: var(--omne-space-inline);
+  }
   .omne-preview-origin {
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-caption);

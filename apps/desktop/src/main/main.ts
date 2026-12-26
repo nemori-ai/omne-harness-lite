@@ -1,4 +1,5 @@
 import { installPreviewHost } from './preview-host.ts'
+import { installPlaceHost } from './place-host.ts'
 import { installSaveHost } from './save-host.ts'
 import { writeSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,6 +17,7 @@ import {
   type WebContents,
 } from 'electron'
 import { CONNECTION_IPC } from '../shared/desktop-bridge.ts'
+import { runsHere } from '../shared/place-bridge.ts'
 import { PAGE_VERSION_EVENT } from '../shared/page-version.ts'
 import { homedir } from 'node:os'
 import { chooseServer } from './local-server.ts'
@@ -52,6 +54,7 @@ import type { DeviceObserve } from './device-observe.ts'
 import { observeParts } from './observe-host.ts'
 import { keptFile, openWidgetHost, type WidgetHostWindow } from './widget-window.ts'
 import { deviceScreenRoute } from './device-screen.ts'
+import { closeWindow, quitInOrder } from './leaving.ts'
 import { createLogger, type Logger } from './log.ts'
 import { tryCandidate } from './page-candidate.ts'
 import { serverOffers } from './page-offers.ts'
@@ -264,7 +267,6 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     .then(() => updates.offer())
     .catch(() => {})
   followPageUpdates(updates, settings, contents)
-
   let window: BrowserWindow | undefined
   const visual = createVisualMirror(app.getPath('userData'), { log })
   const stopLook = followVisualTheme(visual, nativeTheme, () => (window ? [window] : []))
@@ -278,11 +280,10 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
     const opened = openAppWindow(saved, utility, log, updates.onTrial, {
       preload: fileURLToPath(new URL('../preload/preload.cjs', import.meta.url)),
       background: pageBackground(visual.theme(), nativeTheme.shouldUseDarkColors),
+      serverHere: runsHere(server),
     })
-    const stopPreview = installPreviewHost(ipcMain, () => window)
-    opened.once('closed', stopPreview)
-    const stopSave = installSaveHost(ipcMain, () => window)
-    opened.once('closed', stopSave)
+    const hosts = [installPreviewHost, installSaveHost, installPlaceHost]
+    for (const stop of hosts.map(host => host(ipcMain, () => window))) opened.once('closed', stop)
     watchMainWindow(opened, figure)
     watchMainWindow(opened, { ...figure, pageGone: () => watching.observe.pageGone() })
     opened.on('closed', () => {
@@ -302,7 +303,8 @@ async function main(log: Logger, cookieKey: CookieKeyOutcome): Promise<void> {
   checkCookieKey(log, cookieKey)
   developmentHost?.watchPage(builtinRoot, () => window?.webContents.reloadIgnoringCache())
   followAppEvents(() => window, openMain, install)
-  quitCleanly(() => {
+  const close = () => closeWindow(window)
+  quitCleanly(close, () => {
     visual.retryPending()
     widgets?.close()
     stopLook()
@@ -327,14 +329,8 @@ function followAppEvents(
   })
 }
 
-function quitCleanly(putAway: () => Promise<unknown>): void {
-  let quitting = false
-  app.on('before-quit', event => {
-    if (quitting) return
-    quitting = true
-    event.preventDefault()
-    void putAway().finally(() => app.quit())
-  })
+function quitCleanly(close: () => Promise<boolean>, putAway: () => Promise<unknown>): void {
+  app.on('before-quit', quitInOrder({ close, putAway, quit: () => app.quit() }))
 }
 
 function start(): void {

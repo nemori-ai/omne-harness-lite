@@ -39,7 +39,7 @@ function runKeyOf(snapshot: WorkSnapshot, command: StartRun): string | null {
 
 type SelectedDrb = Extract<SelectedResource, { kind: 'drb' }>
 
-/** The DRB records what it gave under the key once; each workspace it gave is adopted under its own key, again harmlessly. */
+/** Why the layer is not there or lacks a part, or null. The DRB records what it gave under the key once; each workspace it gave is adopted under its own key, again harmlessly. */
 async function adoptDrb(
   ports: RunSourcesPorts,
   access: SessionAccess<unknown>,
@@ -55,8 +55,16 @@ async function adoptDrb(
     return `the DRB cannot give its sources: ${answer.reason}`
   if (answer.kind !== 'done') return `the DRB selection answered ${answer.kind}`
   if (answer.value.state === 'unusable') return null
-  const members = membersOf(answer.value.layer)
-  return typeof members === 'string' ? members : adoptMembers(ports, access, members, key)
+  const { layer, lacking } = answer.value
+  const members = membersOf(layer)
+  if (typeof members === 'string') return members
+  const adopted = await adoptMembers(ports, access, members, key)
+  if (adopted.kind === 'failed') return adopted.reason
+  const without = [
+    ...lacking.map(({ name, reason }) => `${name} (${reason})`),
+    ...adopted.lacking.map(source => `${source} (its sources could not be read)`),
+  ]
+  return without.length === 0 ? null : `these gave nothing: ${without.join('; ')}`
 }
 
 export async function adoptWorkspace(
@@ -66,7 +74,7 @@ export async function adoptWorkspace(
   key: string,
 ): Promise<string | null> {
   const selection = selectedResource(work)
-  if (selection === null) return null
+  if (selection.kind === 'none') return null
   if (selection.kind === 'drb') return adoptDrb(ports, access, selection, key)
   const sources = ports.sources()
   const layouts = layoutsNow(ports, tenantText(access.tenant))

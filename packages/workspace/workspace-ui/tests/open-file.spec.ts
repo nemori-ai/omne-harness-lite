@@ -1,12 +1,11 @@
 // @vitest-environment happy-dom
 import type { FileSource, SourceNews } from '@omne-harness/file-view-contract'
 import { expect, it } from 'vitest'
-import { fileReads } from '../src/model/file-reads.ts'
-import { PART_BYTES } from '../src/model/file-source.ts'
+import { PART_BYTES } from '../src/model/file-parts.ts'
 import { rootsOf } from '../src/model/file-tree.ts'
-import { createFileOpener, linkedPath } from '../src/model/open-file.ts'
-import { sharedFileWatch } from '../src/model/shared-watch.ts'
+import { linkedPath } from '../src/model/open-file.ts'
 import { fakeFiles, place, settle, tenant, versionOf } from './fixtures/fake-files.ts'
+import { openerOf } from './fixtures/opener.ts'
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 
@@ -14,9 +13,7 @@ function setup(files: Parameters<typeof fakeFiles>[0]) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
   let session = 1
-  const open = createFileOpener({
-    reads: fileReads(fake.client),
-    watch: sharedFileWatch(fake.client),
+  const { open, pass } = openerOf(fake, {
     place: () => ({
       here: () => {
         const mine = session
@@ -30,7 +27,14 @@ function setup(files: Parameters<typeof fakeFiles>[0]) {
     }),
   })
   const [root] = rootsOf(tenant, [place()])
-  return { fake, shown, open, root: root!, goTo: (next: number) => (session = next) }
+  /** What changed is told, though nobody said who did it. */
+  const tell = async () => {
+    fake.tell()
+    await settle()
+    pass()
+    await settle()
+  }
+  return { fake, shown, open, tell, root: root!, goTo: (next: number) => (session = next) }
 }
 
 async function whole(source: FileSource): Promise<string> {
@@ -38,7 +42,7 @@ async function whole(source: FileSource): Promise<string> {
   return read.kind === 'read' ? text(read.bytes) : read.kind
 }
 
-it('a file is opened with its name and its path, read as it is now, and only to be looked at', async () => {
+it('a file is opened with its name and its path, read as it is now, and can be saved', async () => {
   const { fake, shown, open, root } = setup({ 'src/cart.ts': 'const total = 1' })
   expect(await open(root, 'src/cart.ts', false)).toEqual({ kind: 'opened' })
   const [source] = shown
@@ -49,7 +53,7 @@ it('a file is opened with its name and its path, read as it is now, and only to 
     bytes: 15,
     version: versionOf('const total = 1'),
     scriptsOpen: 'reading',
-    access: { kind: 'read-only', reason: '工作区的文件在这里还只能看，不能改' },
+    access: expect.objectContaining({ kind: 'writable' }),
   })
   expect(await whole(source!)).toBe('const total = 1')
   expect(fake.paths('read-file')).toHaveLength(1)
@@ -70,17 +74,15 @@ it('a long file is read in parts of one version, and any range of it alone', asy
 })
 
 it('an open file follows what is written: it tells of a new version once, and not of the same one', async () => {
-  const { fake, shown, open, root } = setup({ 'a.txt': 'old' })
+  const { fake, shown, open, root, tell } = setup({ 'a.txt': 'old' })
   await open(root, 'a.txt', false)
   const news: SourceNews[] = []
   const stop = shown[0]!.watch(each => news.push(each))
   await settle()
-  fake.tell()
-  await settle()
+  await tell()
   expect(news).toEqual([])
   fake.write('a.txt', 'new words')
-  fake.tell()
-  await settle()
+  await tell()
   expect(news).toEqual([{ kind: 'changed' }])
   expect(shown[0]!.facts()).toMatchObject({ bytes: 9, version: versionOf('new words') })
   expect(await whole(shown[0]!)).toBe('new words')
@@ -107,7 +109,7 @@ it('a file that is gone, cannot be read, or cannot be followed says so and keeps
   fake.tell()
   await settle()
   expect(source!.facts()).toMatchObject({ version: versionOf('kept') })
-  expect(source!.facts().doubt).toBe('这个文件已经不在了，看到的是它最后的样子。')
+  expect(source!.facts().doubt).toBe('这个文件不在了，看到的是它最后的样子。')
   fake.write('a.txt', { refused: 'no-access' })
   fake.tell()
   await settle()
@@ -200,3 +202,69 @@ it('where a link leads', () => {
   for (const [from, href, to] of cases)
     expect([from, href, linkedPath(from, href)]).toEqual([from, href, to])
 })
+
+it('coming to see a tab is looking at the file it shows now, wherever that went', async () => {
+  const fake = fakeFiles({ 'a.ts': 'a', 'b.ts': 'b' })
+  const shown: FileSource[] = []
+  const onShow: (() => void)[] = []
+  const { open, fresh } = openerOf(fake, {
+    place: () => ({
+      here:
+        () =>
+        ({ source }) => (shown.push(source), 'opened'),
+    }),
+    drawBeside: (_ask, tell) => (onShow.push(tell), null),
+  })
+  const [root] = rootsOf(tenant, [place()])
+  const left = async () => {
+    await fresh.readOn(root!.at)
+    return [...fresh.of(root!.at).keys()]
+  }
+  fake.record('agent', { kind: 'written', path: 'a.ts' }, { kind: 'written', path: 'b.ts' })
+  await open(root!, 'a.ts', false)
+  expect(await left()).toEqual(['a.ts', 'b.ts'])
+  const stop = shown[0]!.watch(() => undefined)
+  await settle()
+  fake.remove('a.ts')
+  fake.write('lib/a.ts', 'a')
+  fake.record('agent', { kind: 'moved', from: 'a.ts', path: 'lib/a.ts' })
+  await settle()
+  await settle()
+  onShow[0]!()
+  await settle()
+  await settle()
+  expect(await left()).toEqual(['b.ts'])
+  stop()
+})
+
+it.each(['answered', 'answered only when asked again'] as const)(
+  'saving over what others changed is looking at it, though the tab was not come to since: %s',
+  async how => {
+    const fake = fakeFiles({ 'a.ts': 'theirs' })
+    const shown: FileSource[] = []
+    const { open, fresh } = openerOf(fake, {
+      place: () => ({
+        here:
+          () =>
+          ({ source }) => (shown.push(source), 'opened'),
+      }),
+    })
+    const [root] = rootsOf(tenant, [place()])
+    fake.record('agent', { kind: 'written', path: 'a.ts', version: versionOf('theirs') })
+    await open(root!, 'a.ts', false)
+    await fresh.readOn(root!.at)
+    expect([...fresh.of(root!.at).keys()]).toEqual(['a.ts'])
+    const { access } = shown[0]!.facts()
+    if (access.kind !== 'writable') throw new Error(access.reason)
+    const id = `${access.newSave()}/1`
+    const request = { id, content: 'theirs and mine', expected: versionOf('theirs') }
+    fake.record('person', { kind: 'written', path: 'a.ts', version: versionOf(request.content) })
+    if (how !== 'answered') fake.writing.lose = 'answer'
+    const answer = await access.save(request)
+    const settled = how === 'answered' ? answer : await access.outcomeOf(id)
+    expect(settled.kind).toBe('saved')
+    await settle()
+    await settle()
+    expect([...fresh.of(root!.at).keys()]).toEqual([])
+  },
+)

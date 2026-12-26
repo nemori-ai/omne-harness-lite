@@ -12,7 +12,7 @@ type Campaign = Awaited<ReturnType<typeof campaign>>
 /** The doubles of the ports, open to a test that makes one of them answer otherwise. */
 const portsOf = (w: Campaign) => w.ports.ports() as { subscriptions: any; consumers: any }
 const settle = (w: Campaign, kind: 'subscriptions' | 'unsubscribe-members' = 'subscriptions') =>
-  w.services.outbox.settle(TENANT, kind)
+  w.services.outbox.settle(TENANT, { kind })
 
 describe('what one pass asks of Notification, and what it counts as left', () => {
   it('asks once for what stands: a later pass writes nothing again, not what was theirs before or was refused either', async () => {
@@ -151,7 +151,7 @@ describe('how the DRB stands, and whom it reaches', () => {
 
   it('a session that leaves ends its own intents, not those of another session or of the person', async () => {
     const w = await campaign()
-    valueOf(await w.services.use.use(ASKER, AGENT, 'session-2', w.id, 'u2'))
+    valueOf(await w.services.use.use(ASKER, PERSON, 'session-2', w.id, 'u2'))
     valueOf(await w.services.use.subscribe(ASKER, follow('session-1', w.id, 'zhang')))
     valueOf(await w.services.use.subscribe(ASKER, follow('session-2', w.id, 'zhang')))
     valueOf(await w.services.use.subscribe(ASKER, { recipient: ME, drb: w.id, member: 'zhang' }))

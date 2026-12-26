@@ -29,6 +29,8 @@ import { runInProcess } from './support/in-process.ts'
 const otherSessionId = 'fedcba9876543210'.repeat(4)
 const ownerUnknown = (command: string) =>
   `omne ${command}: the owner tenant of this session is unknown\nAdd --tenant <tenant>.\n`
+const ownerNotTold = (command: string) =>
+  `omne ${command}: the server cannot tell the owner tenant of this session now\nAdd --tenant <tenant>.\n`
 
 let root: string
 let state: string
@@ -86,6 +88,12 @@ async function login(origin: FakeService, identifier: string) {
 }
 
 const recordsFile = () => join(state, 'sessions.json')
+const ASKED = 'read-session-place'
+const sentTo = (origin: FakeService) => origin.seen.filter(seen => seen.operation !== ASKED)
+/** The tenants the server was asked whether they have the session, in order. */
+const askedOf = (origin: FakeService) =>
+  origin.seen.filter(seen => seen.operation === ASKED).map(seen => seen.body['tenant'])
+const place = { conversation: otherSessionId, earlier: sessionId, parent: null }
 const bodyOfLast = (origin: FakeService) => origin.seen.at(-1)?.body as Record<string, unknown>
 
 const existing: readonly (readonly [string, (session: string) => readonly string[]])[] = [
@@ -139,6 +147,21 @@ describe('create-session records the owner of the session', () => {
     },
   )
 
+  it('says why a session cannot be started with a definition that is only handed work, and writes nothing', async () => {
+    const refusal = { outcome: 'invalid', body: { definition: { reason: 'not-master' } } }
+    const origin = await serve(seen =>
+      seen.operation === 'create-session' ? refusal : answerByTenant(seen),
+    )
+    await login(origin, 'alice')
+    const result = await cli(['create-session', '--definition', 'reviewer'])
+    expect(result.code).toBe(3)
+    expect(JSON.parse(result.stdout)).toMatchObject(refusal)
+    expect(result.stderr).toBe(
+      'omne create-session: the Agent definition reviewer is non-master: other sessions hand it work, and a person cannot start a session with it\n',
+    )
+    expect(existsSync(recordsFile())).toBe(false)
+  })
+
   it('prints the result, names the file, and exits 1 when the record cannot be written', async () => {
     const origin = await serve(seen => {
       // The service answers after the command has read the records, so this breaks the write only.
@@ -191,14 +214,43 @@ describe.each(existing)('%s on an existing session', (name, argsFor) => {
     expect(bodyOfLast(origin)['tenant']).toBe(otherTenantText)
   })
 
-  it('answers a usage error and sends nothing when the owner is unknown', async () => {
+  it('asks the server which tenant has a session this machine did not create, the acting tenant first', async () => {
+    const origin = await serve(seen =>
+      seen.operation === ASKED && seen.body['tenant'] === tenantText
+        ? { outcome: 'succeeded', body: place }
+        : answerByTenant(seen),
+    )
+    await login(origin, 'alice')
+    await cli(['create-session', '--definition', 'default'])
+    expect((await cli([name, ...argsFor(otherSessionId)])).code).toBe(0)
+    expect(bodyOfLast(origin)['tenant']).toBe(tenantText)
+    expect(askedOf(origin)).toEqual([tenantText])
+
+    await login(origin, 'bob')
+    expect((await cli([name, ...argsFor(otherSessionId)])).code).toBe(0)
+    expect(bodyOfLast(origin)['tenant']).toBe(tenantText)
+    expect(askedOf(origin)).toEqual([tenantText, otherTenantText, tenantText])
+  })
+
+  it('does not take a server that cannot tell for one that says no', async () => {
+    const origin = await serve(seen =>
+      seen.operation === ASKED ? { outcome: 'basis-unavailable', body: {} } : answerByTenant(seen),
+    )
+    await login(origin, 'alice')
+    const result = await cli([name, ...argsFor(sessionId)])
+    expect(result).toMatchObject({ code: 4, stdout: '', stderr: ownerNotTold(name) })
+    expect(sentTo(origin)).toHaveLength(1)
+  })
+
+  it('answers a usage error and does not send the command when no tenant has the session', async () => {
     const origin = await serve()
     await login(origin, 'alice')
     await cli(['create-session', '--definition', 'default'])
-    const before = origin.seen.length
+    const before = sentTo(origin).length
     const result = await cli([name, ...argsFor(otherSessionId)])
     expect(result).toMatchObject({ code: 2, stdout: '', stderr: ownerUnknown(name) })
-    expect(origin.seen).toHaveLength(before)
+    expect(sentTo(origin)).toHaveLength(before)
+    expect(askedOf(origin)).toEqual([tenantText])
   })
 
   it('answers the same usage error when no session was ever created', async () => {
@@ -206,7 +258,7 @@ describe.each(existing)('%s on an existing session', (name, argsFor) => {
     await login(origin, 'alice')
     const result = await cli([name, ...argsFor(sessionId)])
     expect(result).toMatchObject({ code: 2, stdout: '', stderr: ownerUnknown(name) })
-    expect(origin.seen).toHaveLength(1)
+    expect(sentTo(origin)).toHaveLength(1)
     expect(existsSync(recordsFile())).toBe(false)
   })
 

@@ -15,7 +15,9 @@ import {
   type DefinitionReading,
 } from '../agent-adoptions/definition-mappings.ts'
 import type { DefaultModels } from '../dispatch/holder.ts'
+import { checkedPlace } from '../session-access/place.ts'
 import { sessionModesInstallationKey } from '../session-ad03/modes.ts'
+import { workPortOf } from '../session-provider/work-port.ts'
 import { lastTurnOf, madeFrom, type Turn } from '../tenant-assets/turn.ts'
 import { readForkPointOf } from './fork-point.ts'
 
@@ -83,13 +85,12 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
     const resolved = await mappedDefinitionFor(mappings, asker, input.creation.agent)
     if (resolved === undefined || resolved === 'unavailable') return undefined
     const { tenantDefaults, ...mapped } = resolved
-    const { agent, workspace, modes, standing } = input.creation
+    const { agent, place, modes, standing } = input.creation
     return {
       ...mapped,
       definition: { name: agent, candidate: resolved.candidate },
       purpose: 'dispatch',
-      workspace: workspace?.workspace ?? null,
-      workspaceAttachment: workspace?.attachment ?? null,
+      ...place,
       modes:
         modes === null
           ? { kind: 'tenant-default', source: tenantDefaults }
@@ -99,6 +100,7 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
   }
 
   return {
+    lines: workPortOf(ctx, system),
     async create(input): Promise<Called<unknown>> {
       const service = intake()
       const creation = await creationOf(input)
@@ -114,11 +116,6 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
         ...(loopGraph === undefined ? {} : { loopGraph }),
       })
     },
-    async accept({ tenant, session, operation, value }) {
-      const service = intake()
-      if (service === undefined) return absent('the Session service')
-      return service.work.accept({ principal: system, tenant, session, operation, value })
-    },
     async fate({ tenant, session, input }) {
       const service = intake()
       if (service === undefined) return absent('the Session service')
@@ -129,7 +126,8 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (as === 'none') return { kind: 'read', value: null }
       const service = maintainer()
       if (as === 'unavailable' || service === undefined) return UNAVAILABLE
-      const read = await service.work.readWork({ principal: as.principal, tenant, session })
+      const named = { principal: as.principal, tenant, session, opensAtRest: true }
+      const read = await service.work.readWork(named)
       return 'ok' in read ? { kind: 'read', value: read.ok } : UNAVAILABLE
     },
     async modelSelection({ tenant, session }) {
@@ -151,6 +149,11 @@ export function sessionCallsOf(ctx: Context, ports: SessionCallPorts): SessionCa
       if (typeof as === 'string' || installation === undefined) return UNAVAILABLE
       const read = await installation.readModes({ principal: as.principal, tenant, session })
       return read.kind === 'read' ? { kind: 'read', value: read.modes } : UNAVAILABLE
+    },
+    async checkPlace({ tenant, session, place, work }) {
+      const as = await asSession(tenant, session)
+      if (typeof as === 'string') return UNAVAILABLE
+      return checkedPlace(ctx, { principal: as.principal, tenant }, place, work)
     },
     async cancelRun({ tenant, session, operation, run }) {
       const as = await asSession(tenant, session)

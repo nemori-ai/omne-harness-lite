@@ -15,6 +15,7 @@ import {
 import {
   DEFAULT_DEFINITION,
   DEFINITION,
+  HANDED_DEFINITION,
   INITIAL_MODEL_SELECTION,
   LOOP_BASIS,
   TARGET_BASIS,
@@ -267,6 +268,22 @@ describe('create-session', () => {
       purpose: 'hello',
     })
     expect(answer).toEqual({ outcome: 'invalid', body: {} })
+    expect(world.session.controls.calls()).toEqual([])
+  })
+
+  it('answers invalid to a definition that is no master, before a model, a loop or a resource is judged', async () => {
+    const world = createWorld()
+    const answer = await ops(world)['create-session'](as(world.issue(ALICE)), {
+      createCallId: 'create-1',
+      definition: HANDED_DEFINITION,
+      loop: 'careful',
+      purpose: 'hello',
+    })
+    expect(answer).toEqual({
+      outcome: 'invalid',
+      body: { definition: { reason: 'not-master' } },
+    })
+    expect(world.loops.calls()).toEqual([])
     expect(world.session.controls.calls()).toEqual([])
   })
 
@@ -1036,7 +1053,9 @@ describe('list-sessions', () => {
         attendance: null,
         definition: null,
         conversations: false,
+        workspace: null,
       },
+      withWorkspaces: false,
     })
   })
 

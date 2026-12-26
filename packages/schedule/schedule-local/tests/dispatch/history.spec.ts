@@ -1,6 +1,7 @@
 // @module-tag slow
 import { describe, expect, it } from 'vitest'
-import { ScheduleWorkSchema } from '@omne-harness/schedule-contract'
+import type { ScheduleSessionReach } from '@omne-harness/schedule'
+import { DEFAULT_AGENT_RESULT_POLICY, ScheduleWorkSchema } from '@omne-harness/schedule-contract'
 import type { ScheduleProgram } from '@omne-harness/schedule-local'
 import { context } from '../storage/data.ts'
 import { dispatchWorld, everyMinute, MINUTE, START } from './world.ts'
@@ -187,6 +188,100 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
     }
   })
 
+  it('an agent starts no Job in a session that reaches more files than its own; asked again for a Job it already made, it is told that Job', async () => {
+    const wide = ScheduleWorkSchema.parse({
+      kind: 'agent',
+      instruction: { purpose: '写周报' },
+      session: { mode: 'existing', sessionRef: 'session-free' },
+      materials: [],
+      returnTo: null,
+      resultPolicy: DEFAULT_AGENT_RESULT_POLICY,
+    })
+    const own = { reach: 'attached' as ScheduleSessionReach }
+    const w = await dispatchWorld({
+      reach: async (_owner, session) => (session === 'session-free' ? 'every-file' : own.reach),
+    })
+    try {
+      const dispatcher = w.dispatcher()
+      const jobs = w.facet(dispatcher)
+      const agent = {
+        ...context,
+        actor: { kind: 'agent', actorRef: 'coding' },
+        originatingSessionRef: 'session-own',
+      } as const
+      const request = { work: wide, operationKey: 'wide-1' }
+      const saved = () => w.rows('SELECT job_id FROM sc_jobs')
+      expect(await jobs.start(agent, request)).toMatchObject({
+        error: { code: 'invalid_input', message: expect.stringContaining('reaches every file') },
+      })
+      own.reach = 'unknown'
+      expect(await jobs.start(agent, request)).toMatchObject({
+        error: { code: 'dependency_blocked' },
+      })
+      expect(saved()).toEqual([])
+      own.reach = 'every-file'
+      const made = await jobs.start(agent, request)
+      expect(made).toMatchObject({ kind: 'ok', value: { outcome: 'committed' } })
+      own.reach = 'attached'
+      expect(await jobs.start(agent, request)).toEqual(made)
+      expect(saved()).toHaveLength(1)
+      await dispatcher.close()
+    } finally {
+      await w.close()
+    }
+  })
+
+  it('a direct Job an agent starts keeps what its session has for reading only then, and is the same Job when it is asked again', async () => {
+    const asked = (carried?: string[]) =>
+      ({
+        kind: 'agent',
+        instruction: { purpose: '查一遍' },
+        session: {
+          mode: 'new',
+          agentDefinitionRef: 'coding',
+          modes: {
+            permission: 'never',
+            environmentAdoptionRef: 'env@1',
+            collaboration: 'auto-drive',
+          },
+          workspace: null,
+          drbRef: 'drb_1',
+          ...(carried === undefined ? {} : { carried }),
+        },
+        materials: [],
+        returnTo: null,
+        resultPolicy: DEFAULT_AGENT_RESULT_POLICY,
+      }) as const
+    const now: { marks: string[] | 'unknown' } = { marks: 'unknown' }
+    const w = await dispatchWorld({ marks: async () => now.marks, reach: async () => 'attached' })
+    try {
+      const dispatcher = w.dispatcher()
+      const jobs = w.facet(dispatcher)
+      const agent = {
+        ...context,
+        actor: { kind: 'agent', actorRef: 'coding' },
+        originatingSessionRef: 'session-own',
+      } as const
+      const start = (carried?: string[]) =>
+        jobs.start(agent, { work: asked(carried), operationKey: 'marked-1' } as never)
+      expect(await start()).toMatchObject({ error: { code: 'dependency_blocked' } })
+      now.marks = ['root/api/repo#1']
+      const made = await start(['root/made-up#9'])
+      expect(made).toMatchObject({
+        kind: 'ok',
+        value: { detail: { purpose: { work: { session: { carried: ['root/api/repo#1'] } } } } },
+      })
+      now.marks = ['root/api/repo#1', 'root/api/docs#4']
+      expect(await start()).toEqual(made)
+      now.marks = 'unknown'
+      expect(await start()).toEqual(made)
+      expect(w.rows('SELECT job_id FROM sc_jobs')).toHaveLength(1)
+      await dispatcher.close()
+    } finally {
+      await w.close()
+    }
+  })
+
   it('work the executor of its path refuses is not saved: not as a schedule, not as a direct Job', async () => {
     const asked: unknown[] = []
     const w = await dispatchWorld({
@@ -249,7 +344,8 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
     const placeOf = (job: { work: unknown }) =>
       String((job.work as { instruction: { at?: string } }).instruction.at ?? 'session-9')
     const described: unknown[] = []
-    let answer: typeof account | null | Error = account
+    const left = { ...account, session: 'session-9' }
+    let answer: typeof left | null | Error = left
     const w = await dispatchWorld({
       agent: {
         check: async () => ({ kind: 'ready' }),
@@ -284,6 +380,9 @@ describe('reading, cancelling and starting one Job', { tags: ['slow'], timeout: 
           executionRef: 'session-9',
         },
       ])
+      answer = { ...left, session: 'session-12' }
+      expect(await where()).toEqual({ kind: 'session', sessionRef: 'session-12', account })
+      answer = left
       const other = await jobs.start(context, { work: agentWork, operationKey: 'agent-2' })
       const otherId = (other.kind === 'ok' && other.value.detail?.job.jobId) as never
       await dispatcher.round()

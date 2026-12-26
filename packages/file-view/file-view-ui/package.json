@@ -37,8 +37,10 @@
   "dependencies": {
     "@omne-harness/file-kind": "workspace:*",
     "@omne-harness/file-view-contract": "workspace:*",
+    "@omne-harness/line-changes": "workspace:*",
     "@omne-harness/shell-contract": "workspace:*",
     "@omne-harness/ui-kit": "workspace:*",
+    "@codemirror/commands": "catalog:",
     "@codemirror/language": "catalog:",
     "@codemirror/language-data": "catalog:",
     "@codemirror/search": "catalog:",
@@ -60,13 +62,18 @@
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "catalog:",
+    "@playwright/test": "catalog:",
+    "@tailwindcss/vite": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "typescript": "catalog:",
+    "vite": "catalog:",
     "vitest": "catalog:"
   }
 }

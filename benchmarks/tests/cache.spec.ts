@@ -1101,6 +1101,7 @@ describe('the cache suite', () => {
           'reviewer/AGENT.md': [
             '---',
             'name: reviewer',
+            'type: master',
             'summary: Reviews one file and reports what it found.',
             'references:',
             ...tools.map(tool => `  - { category: tool, name: ${tool}, resident: true }`),
@@ -1180,7 +1181,9 @@ describe('the cache suite', () => {
         name: 'fork under another definition',
         acts: [
           {
-            ...round([[SPAWN.replace('"mode":"spawn",', '"mode":"spawn","agent":"assistant",')]]),
+            ...round([
+              [SPAWN.replace('"mode":"spawn",', '"mode":"spawn","agent":"general-purpose",')],
+            ]),
             children: [{ chain: 'child', event: 'tools-changed' }],
           },
         ],

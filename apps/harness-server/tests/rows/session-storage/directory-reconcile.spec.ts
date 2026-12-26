@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest'
 import type {
   CommitRequestV2,
   DomainRef,
+  ReadOptions,
   ReadRequest,
   SessionDomainLookup,
   SqlStorage,
@@ -13,6 +14,7 @@ import type {
   SessionDirectoryOperation,
   SessionExecutionRow,
 } from '@omne-harness/session-storage-sql'
+import { DRB_UNKNOWN } from '@omne-harness/session-storage-sql'
 import {
   afterFirstSweep,
   createDirectoryReconciler,
@@ -53,6 +55,8 @@ function expectedOf(overrides: Partial<SessionDirectoryExpected> = {}): SessionD
       definition: '',
       pinned_at: null,
       background_calls: 0,
+      attached: '[]',
+      selected_drb: '',
     },
     archive: null,
     pending: [],
@@ -83,6 +87,14 @@ describe('reconcile operations', () => {
     expect(reconcileOps(expectedOf(), currentOf({ directory: null }), [])).toEqual([
       { kind: 'directory', row: expectedOf().directory },
     ])
+  })
+
+  test('a row that names other workspaces than the session has attached is written again', () => {
+    const { directory } = expectedOf()
+    const attached = '[{"workspace":"wsp_1","name":"shop"}]'
+    expect(
+      reconcileOps(expectedOf(), currentOf({ directory: { ...directory, attached } }), []),
+    ).toEqual([{ kind: 'directory', row: directory }])
   })
 
   test('a stale row, pending flags, archives and scopes are each repaired by their own operation', () => {
@@ -218,12 +230,16 @@ function world(
 ) {
   const view = initial
   const commits: readonly SessionDirectoryOperation[][] = []
+  const opened: boolean[] = []
+  const left: string[] = []
   const storage = {
-    read: async (request: ReadRequest) => {
+    read: async (request: ReadRequest, options?: ReadOptions) => {
       if (request.handler === 'session.directory-scan')
         return { kind: 'read', requestKey: request.requestKey, output: { sessions: [SESSION] } }
-      if (request.handler === 'session.directory-expected')
+      if (request.handler === 'session.directory-expected') {
+        opened.push(options?.opensAtRest === true)
         return { kind: 'read', requestKey: request.requestKey, output: expected }
+      }
       if (request.handler === 'session.execution-index-scan')
         return { kind: 'read', requestKey: request.requestKey, output: { executions: indexed } }
       return {
@@ -259,15 +275,37 @@ function world(
     domains,
     sessions,
     tenants: async () => [TENANT],
+    leave: async domain => {
+      left.push(domain.transactionDomain)
+    },
     combination: { combinationVersion: 'test/1', manifestDigest: 'digest' },
     warn: message => {
       throw new Error(message)
     },
   })
-  return { view, commits, reconciler }
+  return { view, commits, reconciler, opened, left }
 }
 
 describe('the periodic sweep', () => {
+  test('a session whose row does not say what it selects is opened once for that and let go; every other is left at rest', async () => {
+    const expected = expectedOf({
+      directory: { ...expectedOf().directory, selected_drb: 'drb_a' },
+    })
+    const run = world(expected, {
+      directory: { ...expected.directory, selected_drb: DRB_UNKNOWN },
+      archive: null,
+      pending: new Set(),
+      scopes: new Map(),
+      executions: new Map(),
+    })
+    await run.reconciler.sweep()
+    expect(run.view.directory?.selected_drb).toBe('drb_a')
+    await run.reconciler.sweep()
+    expect(run.opened).toEqual([true, false])
+    expect(run.left).toEqual(['dom_session'])
+    run.reconciler.close()
+  })
+
   test('a dropped update is written again and the next sweep has nothing left to do', async () => {
     const expected = expectedOf({
       pending: ['tool'],

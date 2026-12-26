@@ -37,8 +37,9 @@ const creation = (id: DrbId, request: string) => ({
 const ADOPTION = {
   drb: A,
   revision: 1,
-  roots: [{ directory: '/w', scope: { read: ['/w'] }, from: ['m1'] }],
+  roots: [{ directory: '/w', name: 'w', writable: true, scope: { read: ['/w'] }, from: ['m1'] }],
   layer: [{ key: 'workspace:w', source: { kind: 'workspace' }, from: ['m1'] }],
+  lacking: [{ from: ['m2'], name: 'docs', reason: 'its disk is away' }],
 }
 
 it('keeps the DRBs, their records, the request keys, what keys adopted and what the outbox owes when the storage is opened again', async () => {
@@ -85,7 +86,8 @@ it('keeps the DRBs, their records, the request keys, what keys adopted and what 
   const again = await openSqlWorld({ root })
   try {
     const { store } = again
-    expect(value(await store.live(T1)).map(drb => [drb.id, drb.life.state])).toEqual([
+    const stored = value(await store.around(T1, [A, B]))
+    expect(stored.map(drb => [drb.id, drb.life.state])).toEqual([
       [A, 'open'],
       [B, 'released'],
     ])

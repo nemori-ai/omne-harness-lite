@@ -157,6 +157,7 @@ export function world() {
         person: PERSON,
       }),
     },
+    sessions: { identityOf: (tenant, call) => `session of ${call} for ${tenant}` },
     faces: () => state.faces,
     changes: () => (state.feed ? feed : undefined),
   })

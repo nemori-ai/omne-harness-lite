@@ -1,4 +1,11 @@
-import type { FacilityResult, FileIdentity } from '@omne-harness/execution-environment-contract'
+import type {
+  FacilityResult,
+  FileContentConflict,
+  FileIdentity,
+  FileKeptRef,
+  FileSetAsideFull,
+  FileUnsettled,
+} from '@omne-harness/execution-environment-contract'
 
 export function writeEffectOf(value: object): string {
   if (!('writeEffect' in value)) return 'unreported'
@@ -108,8 +115,24 @@ export class TextWindow {
 export function identityText(value: FileIdentity): string {
   return `version=${JSON.stringify(value.version)} object=${JSON.stringify(value.object)} handle=${JSON.stringify(value.handle)}`
 }
+export const setAsideNote = (id: string, file: string) =>
+  `\nset_aside=${JSON.stringify(id)} another program wrote to ${file} during the edit; what it wrote is not in the file but was set aside. Tell the person, and read the file again before the next edit.`
+
+/** Not told as the work of another: what a stopped change leaves may be the very text it was replacing. */
+export const leftoverNote = (leftover: FileKeptRef | undefined, file = 'this file') =>
+  leftover === undefined
+    ? ''
+    : `\nleftover=${JSON.stringify(leftover.id)} an earlier change of ${file} was stopped midway; the copy it had left beside the file was set aside. It is not part of this change.`
+
 export type Done<T> = Extract<FacilityResult<T>, { kind: 'done' }>
-export type Undone = Exclude<FacilityResult<unknown>, { kind: 'done' }>
+export const UNGUARDED =
+  '\nunguarded=true this disk cannot check the text at the very moment of the write, only just before it: what another program wrote in between is gone, and nothing says so.'
+
+export type Undone =
+  | Exclude<FacilityResult<unknown>, { kind: 'done' }>
+  | FileContentConflict
+  | FileSetAsideFull
+  | FileUnsettled
 
 export function confirmation<T>(result: Done<T>, render: (value: T) => string): string {
   return `done request=${JSON.stringify(result.requestId)}\n${render(result.value)}`

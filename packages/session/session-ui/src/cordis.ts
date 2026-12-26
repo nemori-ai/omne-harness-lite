@@ -62,6 +62,19 @@ export type {
   DefinitionPicks,
 } from './model/definition-choice.ts'
 export type {
+  AttachedHere,
+  AttachedSource,
+  ChangeAnswer,
+  ChangeAsked,
+  HeldHere,
+  PlaceChange,
+  PlaceHere,
+  PlaceRefusal,
+  Together,
+} from './model/attached-here.ts'
+export type { KeptItem, PlaceTexts } from './model/place-memory.ts'
+export type {
+  ClaimedDirectory,
   DrbChoice,
   DrbChoiceListing,
   DrbChoiceSource,

@@ -2,7 +2,15 @@ import type { JsonValue } from '@omne-harness/json-text'
 import type { FixedToolRequest } from './definitions.ts'
 import type { ToolCapabilityIdentity } from './entry-source.ts'
 import type { ToolActionGate } from './gates.ts'
-import type { Access, Adoption, CallAccess, ToolCallId, ToolOperationId } from './identity.ts'
+import type {
+  Access,
+  Adoption,
+  CallAccess,
+  ConsumerRef,
+  ToolCallId,
+  ToolOperationId,
+  ToolResultVersion,
+} from './identity.ts'
 import type {
   InvocationAccess,
   ToolInvokeRequest,
@@ -12,6 +20,8 @@ import type {
 import type { ToolStartRecord } from './ports.ts'
 import type { Reply } from './results.ts'
 
+export type ToolForwardedResult<P> = InvocationAccess<P> &
+  Readonly<{ consumer: ConsumerRef; result: ToolResultVersion }>
 export type ToolForwardParent<P> = CallAccess<P> &
   Readonly<{
     start: Extract<ToolStartRecord, { kind: 'start' }>
@@ -76,6 +86,8 @@ export interface ToolForwardSource<P> {
   >
   /** The parent brought its target's result back: what it received for the target may go when it ends. */
   presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void
+  /** Whether it is saved there. What the target did with files was told by then. */
+  received(given: ToolForwardedResult<P>): Promise<boolean>
 }
 export interface ToolForwardRuntime<P> {
   invoke(
@@ -84,4 +96,5 @@ export interface ToolForwardRuntime<P> {
   ): Promise<ToolInvokeOutcome>
   resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>
   presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void
+  received(given: ToolForwardedResult<P>): Promise<boolean>
 }

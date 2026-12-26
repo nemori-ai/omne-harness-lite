@@ -1,5 +1,7 @@
 import {
+  newSessionOf,
   ScheduleDefinitionSchema,
+  withCarried,
   type ScheduleCommand,
   type ScheduleDefinition,
   type ScheduleWork,
@@ -19,7 +21,13 @@ export function patchScheduleDefinition(
       return {
         ...definition,
         label: patch.label ?? definition.label,
-        purpose: { ...purpose, work: { ...purpose.work, instruction: patch.instruction } },
+        purpose: {
+          ...purpose,
+          work: withCarried(
+            { ...purpose.work, instruction: patch.instruction },
+            patch.carried ?? newSessionOf(purpose.work)?.carried ?? [],
+          ),
+        },
       }
     case 'reminderContent':
       if (purpose.kind !== 'reminder') return null
@@ -46,6 +54,16 @@ export function requestedDefinition(
     default:
       return null
   }
+}
+
+/** The work a request saves, changes or lets run again; null when it carries none, or the request only quiets it. */
+export function workLetRun(
+  request: ManagementRequest,
+  current: ScheduleRecord | null,
+): ScheduleWork | null {
+  const resumed = request.kind === 'execute' && ['update', 'resume'].includes(request.input.action)
+  const definition = resumed ? current?.view.definition : requestedDefinition(request, current)
+  return definition?.purpose.kind === 'execution' ? definition.purpose.work : null
 }
 
 /** The work a request would leave to be carried out, when the request writes or activates one. */

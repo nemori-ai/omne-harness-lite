@@ -38,7 +38,7 @@ const tenant = testingTenant(`org_${'0'.repeat(26)}`, `acc_${'1'.repeat(26)}`)
 const origin = originRef('code-spec')
 const scope = { ref: 'code-spec-scope' } as ProviderAcquireInput['scope']
 const binding: EnvironmentBinding = { kind: 'stateless_sandbox', scope, origin }
-const provider = createProgramProvider()
+const provider = createProgramProvider({ platform: { os: 'code-spec', release: '1' } })
 let serial = 0
 
 async function environmentOf(): Promise<CodeAuthorEnvironment> {
@@ -857,13 +857,17 @@ describe('Code help', () => {
     expect(text).toContain(
       'Limits: 2 s of computing (waiting for a call does not count), 64 MiB of memory, 50 tool calls with at most 8 at once, 65536 bytes of result, 4096 bytes of program.',
     )
-    expect(text).toContain('Tools search with programmable set to true lists them')
-    expect(text).toContain('Tools inspect with a tool name shows the functions of that tool')
+    expect(text).toContain(
+      'With Tools among your tools, search with programmable set to true lists the tools a program can call with their functions',
+    )
+    expect(text).toContain(
+      'Without it, take the commands and parameters from the usage of the tool',
+    )
     expect(text).toContain(
       'In the background\n- run_in_background set to true starts the program in the background.',
     )
     expect(text).toContain('nothing orders the two')
-    expect(text).toContain('Read them with BkgToolCalls output')
+    expect(text).toContain('With BkgToolCalls among your tools, its output command reads them')
     expect(text).toContain('declare class ToolError extends Error')
     expect(text).not.toContain('declare const Files')
     expect(text).not.toContain('declare function Lookup')
@@ -917,7 +921,7 @@ describe('the tools a program names', () => {
     expect(unknown).toContain('ReferenceError')
     expect(unknown).toContain('Nowhere')
     expect(unknown).toContain(
-      'Tools tells which tools a program can call: search with programmable set to true.',
+      'with Tools among your tools, search with programmable set to true lists the tools a program can call.',
     )
   })
 
@@ -999,7 +1003,7 @@ describe('the tools a program names, when they cannot be read', () => {
     const world = scripted({ 'Files.read': async () => valued({ text: 'hello' }) })
     const failed = (code: string) => settled(execute(code, world.tools))
     const fields =
-      'If a field was not there: Tools inspect with the tool name shows what each function resolves to.'
+      'If a field was not there: return the result whole to see its fields, or, with Tools among your tools, inspect the tool'
     const guessed = 'const file = await Files.read({ path: "a" })\nreturn file.content.length'
     expect(await failed(guessed)).toContain(fields)
     expect(await failed('const name = "Loo" + "kup"\nreturn await tools[name]({})')).not.toContain(
@@ -1063,10 +1067,7 @@ describe('the definition of Code', () => {
     ])
       expect(definition.description).toContain(direct)
     expect(definition.description).toContain(
-      'are told only by Tools. Read them first: Tools {"command":"inspect","params":{"name":"Web"}}',
-    )
-    expect(definition.description).toContain(
-      'Tools search with programmable set to true lists the callable tools.',
+      'are not in its description. Read them before you write a call, unless already known or given: help says where.',
     )
     expect(commandMenu(definition)).toContain('help {} - ')
     const bytes = (text: string) => new TextEncoder().encode(text).length

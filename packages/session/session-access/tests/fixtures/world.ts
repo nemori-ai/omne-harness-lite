@@ -58,6 +58,8 @@ import { createSessionDouble, type SessionDouble } from './session-double.ts'
 export const DEFINITION = 'assistant'
 export const DEFAULT_DEFINITION = 'coding'
 
+/** One that is only handed work: no person starts a session with it. */
+export const HANDED_DEFINITION = 'reviewer'
 export const INITIAL_MODEL_SELECTION = {
   name: 'fixture/model',
   basis: { owner: 'fixture', record: 'model-selection', revision: '1', digest: 'sha256:selection' },
@@ -65,10 +67,10 @@ export const INITIAL_MODEL_SELECTION = {
 
 function definitionOf(name: string): ResolvedDefinition {
   return {
+    type: name === HANDED_DEFINITION ? 'non-master' : 'master',
     candidate: { owner: 'fixture', name: `${name}@1`, revision: '1', digest: `sha256:${name}` },
     execution: { owner: 'fixture', name: 'execution', revision: '1', digest: 'sha256:execution' },
     entryContract: { owner: 'fixture', name: 'entry', revision: '1', digest: 'sha256:entry' },
-    requiredIdentities: [],
     tenantDefaults: {
       owner: 'fixture',
       name: 'defaults',
@@ -80,7 +82,9 @@ function definitionOf(name: string): ResolvedDefinition {
 }
 
 export const resolveDefinition = (name: string) =>
-  name === DEFINITION || name === DEFAULT_DEFINITION ? definitionOf(name) : undefined
+  [DEFINITION, DEFAULT_DEFINITION, HANDED_DEFINITION].includes(name)
+    ? definitionOf(name)
+    : undefined
 
 export type FixtureLogin = Readonly<{
   account: AccountId
@@ -183,6 +187,13 @@ export const WORKSPACE = 'wsp_00000000000000000000000001'
 export const WORKSPACE_INSTANCE = 'wsi_00000000000000000000000001'
 export const WORKSPACE_DIRECTORY = '/srv/blog'
 export const WORKSPACE_ATTACHMENT = { instance: WORKSPACE_INSTANCE, basis: 'unpinned' }
+/** The instance as its owner names it at the check. */
+export const WORKSPACE_ATTACHED = {
+  workspace: WORKSPACE,
+  instance: WORKSPACE_INSTANCE,
+  name: 'blog',
+  writable: true,
+}
 export const WORKSPACE_BASIS = {
   owner: 'workspace',
   record: `${WORKSPACE}/${WORKSPACE_INSTANCE}`,
@@ -192,6 +203,10 @@ export const WORKSPACE_BASIS = {
 export const DRB = 'drb_00000000000000000000000001'
 export const DRB_DIRECTORY = '/srv/drb/repo'
 export const DRB_SELECTED = { drb: DRB, basis: 'drb-revision-3' }
+export const DRB_ATTACHED = [
+  WORKSPACE_ATTACHED,
+  { ...WORKSPACE_ATTACHED, instance: 'wsi_notes', name: 'notes', writable: false },
+]
 export const DRB_BASIS = { owner: 'drb', record: DRB, revision: '3', digest: 'c'.repeat(64) }
 export const TARGET_BASIS = {
   owner: 'model-profiles',
@@ -274,7 +289,10 @@ export type World = Readonly<{
 }>
 
 export function createWorld(
-  settings: Partial<SessionAccessSettings> = {},
+  {
+    defaultDefinition,
+    ...settings
+  }: Partial<SessionAccessSettings> & Readonly<{ defaultDefinition?: string }> = {},
   journal?: RequestJournal,
 ): World {
   const members = new Map<string, Set<string>>()
@@ -418,6 +436,7 @@ export function createWorld(
     kind: 'attachable',
     directory: WORKSPACE_DIRECTORY,
     attachment: WORKSPACE_ATTACHMENT,
+    attached: WORKSPACE_ATTACHED,
     basis: WORKSPACE_BASIS,
   }
   const workspaceTargets: WorkspaceTargets = {
@@ -432,6 +451,7 @@ export function createWorld(
   let drbChecked: DrbScript = {
     kind: 'selectable',
     selected: DRB_SELECTED,
+    attached: DRB_ATTACHED,
     basis: DRB_BASIS,
     directory: DRB_DIRECTORY,
   }
@@ -472,8 +492,9 @@ export function createWorld(
   const selectionCalls: SessionAccess<Principal>[] = []
   let held: SelectionScript = {
     kind: 'read',
-    selection: null,
+    selection: { kind: 'none', why: 'never' },
     directory: { state: 'default', directory: '/srv/default' },
+    attached: [],
     revision: '1',
   }
   const resourceSelections: ResourceSelections = {
@@ -564,6 +585,7 @@ export function createWorld(
       listChanges: () => (removed.has('listChanges') ? undefined : listChanges),
       principals,
       facts,
+      defaultDefinition: () => defaultDefinition,
       settings: complete,
       requests,
     })

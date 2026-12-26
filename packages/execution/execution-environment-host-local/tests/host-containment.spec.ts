@@ -28,8 +28,11 @@ import {
   createHostFilesDomain,
   createHostFilesProvider,
 } from '@omne-harness/execution-environment-host-local'
-import { probeCommandPrerequisites, probeTerminalPrerequisites } from '../src/host-probe.ts'
-import { readScopeReference } from '../src/host-scope.ts'
+import {
+  probeCommandPrerequisites,
+  probeTerminalPrerequisites,
+} from '../src/linux-execution/prerequisites.ts'
+import { readScopeReference } from '../src/linux-execution/host-scope.ts'
 
 const run = promisify(execFile)
 const decoder = new TextDecoder()

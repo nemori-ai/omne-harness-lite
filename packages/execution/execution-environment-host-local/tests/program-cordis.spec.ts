@@ -11,6 +11,7 @@ import {
 } from '@omne-harness/execution-environment-contract'
 import { createMemoryResourceLedger } from '@omne-harness/execution-environment-contract/testing'
 import { executionEnvironmentKey } from '@omne-harness/execution-environment-cordis-contract/cordis'
+import { hostSystem } from '@omne-harness/execution-environment-host-local'
 import { createProgramProvider } from '@omne-harness/execution-environment-program'
 import {
   ExecutionEnvironmentRegistry,
@@ -35,7 +36,9 @@ async function world() {
       name: 'programSandbox',
       inject: { [executionEnvironmentKey]: { caller: 'provider' as const } },
       apply: (inner: Context) =>
-        inner.executionEnvironment.registerProvider(createProgramProvider()),
+        inner.executionEnvironment.registerProvider(
+          createProgramProvider({ platform: hostSystem() }),
+        ),
     })
   const service = ctx.get(executionEnvironmentKey)
   if (service === undefined) throw new Error('service missing')

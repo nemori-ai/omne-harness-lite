@@ -176,7 +176,7 @@ describe('the Usage declaration', () => {
     )
     expect(help).toContain('records {session?, from?, to?, cursor?, limit?}')
     expect(await test.run('help', { name: 'query' })).toContain(
-      'session: A session id, as Sessions gives it. The session this call runs in when omitted.',
+      'session: A session id. The session this call runs in when omitted.',
     )
   })
 
@@ -282,7 +282,7 @@ describe('the Usage reads', () => {
   it.each([
     [
       { kind: 'not-found' },
-      'it did not run: one thing to correct. session: there is no such session; Sessions list gives them; you gave "ses_x".',
+      'it did not run: one thing to correct. session: there is no such session; with Sessions among your tools, list gives them; you gave "ses_x".',
     ],
     [
       { kind: 'denied' },

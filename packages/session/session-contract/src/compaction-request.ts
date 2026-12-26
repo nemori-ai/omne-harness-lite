@@ -9,7 +9,9 @@ import {
   rejected,
 } from './decision-support.ts'
 import { encodeEntry } from './entries.ts'
+import { carriedFrom } from './carried.ts'
 import { compactionInputId, compactionRequestOf } from './compaction-input.ts'
+import { CONTINUITY_HANDOFF_PURPOSE } from './continuity.ts'
 import type { InputId, SessionId, SessionOperationId } from './identity.ts'
 import { admitDerivedOf, type InputSourceName, type IntakeTerms } from './input-sources.ts'
 import { keptFromHandoff } from './intake.ts'
@@ -92,12 +94,21 @@ export function decideCompactionEnd(
 
 type HandoffEnded = Extract<CompactionEnded, { ending: 'handoff-advised' }>
 
+export const mayHandOff = (
+  snapshot: Pick<WorkSnapshot, 'relation' | 'continuedBy' | 'creation' | 'lifecycle' | 'frozen'>,
+): boolean =>
+  snapshot.relation?.kind !== 'child' &&
+  snapshot.continuedBy === undefined &&
+  snapshot.lifecycle === 'active' &&
+  snapshot.frozen === null &&
+  snapshot.creation.noHandoff !== true
+
 export function deriveHandoffSessionId(
   tenant: WorkSnapshot['tenant'],
   session: SessionId,
   operation: SessionOperationId,
 ): SessionId {
-  return digestOf(['continuity-handoff', tenant, session, operation]) as SessionId
+  return digestOf([CONTINUITY_HANDOFF_PURPOSE, tenant, session, operation]) as SessionId
 }
 
 function untakenInputs(snapshot: WorkSnapshot): readonly InputId[] {
@@ -110,20 +121,19 @@ function handedOff(
   command: Extract<SessionCommand, { kind: 'endCompaction' }>,
   ended: HandoffEnded,
 ): Decision {
-  if (snapshot.relation?.kind === 'child')
-    return invalid('ended', 'a child session never hands off')
-  if (snapshot.lifecycle !== 'active' || snapshot.frozen !== null)
-    return invalid('ended', 'only an active session hands off')
+  if (!mayHandOff(snapshot)) return invalid('ended', 'this session does not hand its work on')
   const { tenant, session, operation, completion } = command.input
   const successor = deriveHandoffSessionId(tenant, session, operation)
   const createOperation = deriveSessionOperation({ kind: 'continuity-handoff', session, successor })
   const forwarded = untakenInputs(snapshot)
+  const carried = carriedFrom(snapshot)
   const entry = {
     kind: 'session.handed-off',
     successor,
     createOperation,
     baton: ended.baton,
     forwarded,
+    ...(carried === undefined ? {} : { carried }),
     calledFor: ended.calledFor,
     reason: ended.reason,
   } as const

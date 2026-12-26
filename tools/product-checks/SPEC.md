@@ -130,6 +130,15 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - 报出：展开一份归属再改它的 `holder`、`locked` 或 `operating` 的对象字面量；同一个文件里既造归 agent 的归属、又造归人的归属。
 - 不覆盖：改了名字的变量、经函数拼出来的归属；另起一套字段名的归属。
 
+### 执行环境里认系统的地方
+
+`one-platform-table` 登记在 `REPOSITORY_RULES`，守执行环境规格[宿主提供者](../../packages/execution/SPEC.md#宿主提供者)的后端一条。
+
+- 扫描三个成员的 `src/`：`execution-environment-contract`、`execution-environment-host-local`、`execution-environment-program`。宿主提供者的平台目录（`linux-*/`、`macos-*/`、`windows-*/`）与测试路径不扫。
+- 报出读系统名的写法：`process.platform`（含下标与解构）、`os.platform()`，以及从 `node:os` 导入 `platform` 或 `type`。`host-platform.ts` 是那张表，可以读。
+- 报出形状里带系统名的字段：类型的成员、对象字面量的属性、简写与方法，名字以 `linux`、`mac`、`macos`、`darwin`、`win`、`win32`、`windows` 开头。放过两样：`host-platform.ts` 里表的行，`node:child_process` 自己起的选项名。
+- 不覆盖：经别的模块转手的系统名、`node:os` 换了别的名字的命名空间导入、写成字符串值的系统名、共用的文件导入平台目录、变量与函数的名字。
+
 ### 模型凭据的逐符号守卫
 
 `model-credential-boundary` 登记在 `REPOSITORY_RULES`，只许下列点使用这些能力：
@@ -214,6 +223,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 - `hygiene-baseline.json` 记线（文件行数、函数行数、规格行数、注释）与存量例外：文档、注释、超线文件、超线函数。它只由 `hygiene:baseline` 写，命令从当前树重算并覆盖整份文件。
 - 基线只能收窄。基线里多出不再需要的条目也报出，所以删掉一处例外之后要重新生成基线。
 - 一个成员随包发布的技能包是运行时交给 agent 读的内容，不是约束后来者的文档。白名单放行包根的 `<成员>/skills/<名字>/SKILL.md` 与它 `references/` 下一层的 Markdown，不放行那个目录里别的 Markdown，不记进基线。
+- 一个成员随包发布的 Agent 定义同样是运行时交给 agent 读的内容。白名单放行 `<成员>/agents/<名字>/AGENT.md`，不放行那个目录里别的 Markdown，不记进基线。
 - 一个成员 `examples/loops/` 下的环定义示例是资产正文的数据，不被源码导入，也不约束后来者。白名单放行 `<成员>/examples/loops/<名字>/LOOP.md` 与它下一层子目录里的 `LOOP.md`（一份示例带几个环时），不放行那里别的 Markdown，不记进基线。
 - 规格的形状：`packages/<组>/SPEC.md`、`apps/<名>/SPEC.md` 与 `tools/<名>/SPEC.md` 各有一个一级标题，二级标题恰为总体架构、领域边界、心智模型、应然设计、原则与约束、不变式六个，次序不变，行数不过线。一份规格放不下时，按范畴把应然设计里的一块拆进同目录 `docs/specs/<名字>.md`（名字只用小写字母、数字与连字符）：拆出的一份有一个一级标题，二级标题不限，行数同样不过线，必须被它所属的那份 `SPEC.md` 链接；没有被链接的报 `hygiene-spec-shape`。拆出的一份照样核 `hygiene-spec-content`，也在文档白名单里；`docs/` 下别的 Markdown 不放行。
 - 顶层 `benchmarks/` 是一个成员，它的规格 `benchmarks/SPEC.md` 在白名单里；那个目录下别的 Markdown 不放行。

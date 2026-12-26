@@ -4,12 +4,12 @@ import {
   reach,
   reachedFrom,
   recipientKey,
+  selectedDrb,
   standingOf,
   subscriptionsOf,
   wantedKey,
   DRB_KIND,
   type Asker,
-  type Drb,
   type DrbId,
   type Feed,
   type Followed,
@@ -24,11 +24,12 @@ import {
 } from '@omne-harness/drb-contract'
 import type { Asking } from '../asking.ts'
 import type { DrbStore } from '../store.ts'
-import { liveOf, NO_PORT, type DrbDependencies } from './context.ts'
+import { graphOf, keptRecipient, lineOf, liveOf, NO_PORT, type DrbDependencies } from './context.ts'
 import { serially } from './reach.ts'
 
 export type Left = Readonly<{ writes: number; removals: number }>
 const UNREAD = (what: string): PortAnswer => ({ kind: 'unavailable', reason: what })
+const EVERY = Number.MAX_SAFE_INTEGER
 const STANDS = new Set<Written['state']>(['written', 'theirs', 'refused'])
 
 /** How the changes of the members awake DRBs reach from `from` are subscribed to, as their kinds answer this asker now. A kind that does not answer leaves what was kept. */
@@ -151,74 +152,81 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
   const adopted = new Set<TenantId>()
 
   /** Takes over the whole-DRB subscriptions that stood before intents were recorded, once for a tenant in a process. */
-  async function adopt(
-    subscriptions: Subscriptions,
-    tenant: TenantId,
-    live: readonly Drb[],
-  ): Promise<void> {
-    if (adopted.has(tenant)) return
+  async function adopt(subscriptions: Subscriptions, tenant: TenantId): Promise<boolean> {
+    if (adopted.has(tenant)) return true
     const at = deps.clock.now()
+    const named = await store.list(tenant, { state: 'open', text: '', limit: EVERY })
+    if (named.kind !== 'read') return false
     const intents: Intent[] = []
-    for (const drb of live.filter(each => each.life.state === 'open')) {
+    for (const drb of named.value.drbs) {
       const standing = await subscriptions.standing(tenant, drb.id)
-      if (standing.kind !== 'read') return
-      for (const { consumer, origin } of standing.value)
+      if (standing.kind !== 'read') return true
+      for (const { consumer, origin } of standing.value) {
+        const kept = await keptRecipient(deps, tenant, { kind: 'session', consumer })
+        if (kept.kind !== 'read') return true
         intents.push({
           drb: drb.id,
-          recipient: { kind: 'session', consumer },
+          recipient: kept.value,
           member: null,
           level: 'weak',
           origin,
           at,
         })
+      }
     }
     if (intents.length > 0) {
       const answer = await store.subscription(tenant, { kind: 'adopt', intents })
-      if (answer.kind !== 'committed') return
+      if (answer.kind !== 'committed') return true
     }
     adopted.add(tenant)
+    return true
   }
 
-  async function reaching(tenant: TenantId, graph: Tenant, recipients: readonly Recipient[]) {
+  async function selecting(tenant: TenantId, recipients: readonly Recipient[]) {
     const { consumers } = deps.ports()
-    const reached = new Map<string, ReadonlySet<DrbId> | null>()
+    const selecting = new Map<string, DrbId | null | undefined>()
     for (const recipient of recipients) {
-      if (recipient.kind !== 'session' || reached.has(recipient.consumer)) continue
-      const selected = await consumers?.selected(tenant, recipient.consumer)
-      const from =
-        selected?.kind === 'read' && selected.value !== null
-          ? { kind: DRB_KIND, identity: selected.value }
-          : null
-      reached.set(
-        recipient.consumer,
-        selected?.kind === 'read' ? new Set(reach(graph, from)) : null,
-      )
+      if (recipient.kind !== 'session' || selecting.has(recipient.consumer)) continue
+      const at = await lineOf(deps, tenant, recipient.consumer)
+      const selected =
+        at.kind === 'read' ? await consumers?.selected(tenant, at.value.head) : undefined
+      const drb = selected?.kind === 'read' ? selectedDrb(selected.value) : undefined
+      selecting.set(recipient.consumer, drb)
     }
-    return reached
+    return selecting
   }
 
   async function pass(tenant: TenantId): Promise<Left | null> {
     const { subscriptions } = deps.ports()
-    const live = await store.live(tenant)
-    if (subscriptions === undefined || live.kind !== 'read') return null
-    await adopt(subscriptions, tenant, live.value)
+    if (subscriptions === undefined || !(await adopt(subscriptions, tenant))) return null
     const read = await store.following(tenant)
     if (read.kind !== 'read') return null
     const { intents, feeds, written } = read.value
     if (intents.length === 0 && written.length === 0) return { writes: 0, removals: 0 }
-    const graph = new Map(live.value.map(drb => [drb.id, drb]))
+    const selected = await selecting(
+      tenant,
+      [...intents, ...written].map(each => each.recipient),
+    )
+    const about = await graphOf(deps, tenant, [
+      ...intents.map(({ drb }) => drb),
+      ...written.flatMap(({ target }) => (target.kind === 'drb' ? [target.drb] : [])),
+      ...[...selected.values()].flatMap(drb => drb ?? []),
+    ])
+    if (about.kind !== 'read') return null
+    const graph = about.value
     const kept = new Map(feeds.map(each => [feedKey(each.within, each.member), each.feed]))
     const deriving = {
       tenant: graph,
       feedOf: (w: DrbId, m: Feed['member']) => kept.get(feedKey(w, m)),
     }
-    const reached = await reaching(
-      tenant,
-      graph,
-      [...intents, ...written].map(each => each.recipient),
+    const reached = new Map(
+      [...selected].map(([consumer, drb]) => [
+        consumer,
+        new Set(reach(graph, drb == null ? null : { kind: DRB_KIND, identity: drb })),
+      ]),
     )
     const known = (recipient: Recipient) =>
-      recipient.kind === 'person' || reached.get(recipient.consumer) !== null
+      recipient.kind === 'person' || selected.get(recipient.consumer) !== undefined
     const desired = new Map(
       deriveSubscriptions({
         ...deriving,
@@ -254,7 +262,7 @@ export function createSubscriptionSettling(deps: DrbDependencies) {
     async refresh(asker: Asker, around: DrbId): Promise<void> {
       const following = await store.following(asker.tenant)
       if (following.kind !== 'read' || following.value.intents.length === 0) return
-      const live = await liveOf(deps, asker)
+      const live = await liveOf(deps, asker, [around])
       if (live.kind !== 'done') return
       const { tenant, asking } = live.value
       const feeds: Feed[] = []

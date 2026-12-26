@@ -288,6 +288,7 @@ it('列表项：无标题写「新会话」，标识不在表面，无时刻不�
     tenant: expect.anything(),
     cursor: null,
     conversations: true,
+    withWorkspaces: true,
     pinnedFirst: true,
   })
   first.answer(

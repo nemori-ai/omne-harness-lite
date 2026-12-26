@@ -3,7 +3,11 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { afterEach, describe, expect, it } from 'vitest'
-import { withinScope, type FileEffect } from '@omne-harness/execution-environment-contract'
+import {
+  withinScope,
+  type FileEffect,
+  type FilesScope,
+} from '@omne-harness/execution-environment-contract'
 import { decodeScopeRef } from '@omne-harness/runtime-context-contract'
 import type { ReleaseToolIdentity } from '../../../src/rows/tool-runtime/access.ts'
 import { hostObjectToken } from '@omne-harness/execution-environment-host-local'
@@ -48,7 +52,7 @@ describe('the files scope of the release execution environment', () => {
           expect(
             await confinedToScope(scope, 'files', operations[effect], { path }),
             `${JSON.stringify(scope)} ${effect} ${path}`,
-          ).toBe(withinScope(scope, effect, path))
+          ).toBe(withinScope(scope, effect, path, 'posix'))
   })
 })
 
@@ -64,7 +68,7 @@ describe('a side with several roots: a path is inside when one of them holds it'
         expect(
           await confinedToScope(several, 'files', operations[effect], { path }),
           `${effect} ${path}`,
-        ).toBe(withinScope(several, effect, path))
+        ).toBe(withinScope(several, effect, path, 'posix'))
     const copy = { path: inside, target: { path: join(OTHER, 'copy.txt') } }
     expect(await confinedToScope(several, 'files', 'copy', copy)).toBe(true)
     expect(await confinedToScope(several, 'files', 'move', copy)).toBe(false)
@@ -190,6 +194,38 @@ describe('a host object is named below the root of a side that admits its path',
     })
   })
 
+  it('refuses a write to a root left out of the writes, a start in it, and the way to it through a link', async () => {
+    const t = await tree()
+    const ref = join(t.workspace, 'ref')
+    const draft = join(ref, 'draft')
+    const door = join(t.outside, 'door')
+    await mkdir(draft, { recursive: true })
+    await symlink(ref, door)
+    const except = { write: [{ root: ref, below: 'deepest' as const }] }
+    const write = (scope: FilesScope, path: string) =>
+      confinedToScope(scope, 'files', 'write', { path })
+    const start = (scope: FilesScope, cwd: string) =>
+      confinedToScope(scope, 'command', 'start', { cwd })
+    for (const scope of [{ write: t.workspace, except }, { except }]) {
+      for (const at of [ref, join(ref, 'a'), join(draft, 'a')])
+        expect(await write(scope, at), at).toBe(false)
+      expect(await confinedToScope(scope, 'files', 'read', { path: join(ref, 'a') })).toBe(true)
+      expect(await start(scope, ref)).toBe(false)
+      expect(await write(scope, join(t.workspace, 'a'))).toBe(true)
+      expect(await start(scope, t.workspace)).toBe(true)
+      const target = { path: join(ref, 'a') }
+      const move = { path: join(t.workspace, 'a'), target }
+      expect(await confinedToScope(scope, 'files', 'move', move)).toBe(false)
+      const entries = [{ path: join(t.workspace, 'a') }, { path: join(ref, 'a') }]
+      expect(await confinedToScope(scope, 'files', 'commitBatch', { entries })).toBe(false)
+    }
+    expect(await write({ write: t.workspace, except }, 'ref/a')).toBe(false)
+    expect(await write({ except }, join(door, 'a'))).toBe(false)
+    expect(await start({ except }, door)).toBe(false)
+    expect(await write({ except }, door)).toBe(true)
+    expect(await write({ write: [t.workspace, draft], except }, join(draft, 'a'))).toBe(true)
+  })
+
   it('names a missing object by its nearest ancestor, and answers unavailable only when not even the root can be named', async () => {
     const t = await tree()
     const both = { read: t.workspace, write: t.workspace }
@@ -232,6 +268,7 @@ describe('the binding hands the retained view as both retention ledgers (#1137)'
     const holder = toolRuntimeHolder({ root: {} } as unknown as Context)
     const { input } = createReleaseEnvironment(holder, {} as unknown as ReleaseToolIdentity, {
       workspaces: () => undefined,
+      kinds: () => undefined,
       commitAttempts: 1,
       schemaProvider: () => null,
     })
@@ -272,6 +309,7 @@ describe('the facility guard of a call holds the files pinned when the call was 
     const identity = { caller: async () => caller }
     const { input } = createReleaseEnvironment(holder, identity as unknown as ReleaseToolIdentity, {
       workspaces: () => undefined,
+      kinds: () => undefined,
       commitAttempts: 1,
       schemaProvider: () => null,
     })
@@ -301,21 +339,28 @@ describe('the facility guard of a call holds the files pinned when the call was 
   }
 
   it('lets the call read outside its directory when it was pinned so, and not write there', async () => {
-    const authorize = await bound({ path: ROOT, workspace: null, files: { write: ROOT } })
+    const authorize = await bound({
+      path: ROOT,
+      roots: [{ path: ROOT, workspace: null }],
+      files: { write: ROOT },
+    })
     expect(await authorize('read', outside)).toBe('authorized')
     expect(await authorize('write', outside)).toBe('notAuthorized')
     expect(await authorize('write', inside)).toBe('authorized')
   })
 
   it('keeps a call pinned without files below its directory on both sides', async () => {
-    const authorize = await bound({ path: ROOT, workspace: null })
+    const authorize = await bound({ path: ROOT, roots: [] })
     expect(await authorize('read', outside)).toBe('notAuthorized')
     expect(await authorize('read', inside)).toBe('authorized')
   })
 
   it('holds the call of a person to the files it was pinned to, as it holds a session', async () => {
     const person = { kind: 'person' }
-    const authorize = await bound({ path: ROOT, workspace: null, files: { write: ROOT } }, person)
+    const authorize = await bound(
+      { path: ROOT, roots: [{ path: ROOT, workspace: null }], files: { write: ROOT } },
+      person,
+    )
     const seen = [
       await authorize('read', outside),
       await authorize('write', outside),
@@ -325,7 +370,7 @@ describe('the facility guard of a call holds the files pinned when the call was 
   })
 
   it('authorizes nothing for a principal that is neither a session nor a person', async () => {
-    const authorize = await bound({ path: ROOT, workspace: null }, { kind: 'denied' })
+    const authorize = await bound({ path: ROOT, roots: [] }, { kind: 'denied' })
     expect([await authorize('read', inside), await authorize('write', inside)]).toEqual([
       'notAuthorized',
       'notAuthorized',

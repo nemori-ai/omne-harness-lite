@@ -2,6 +2,7 @@ import { tenantCodec, type TenantId } from '@omne-harness/legal-identity'
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import type {
   SessionFailure,
+  SessionListFilter,
   SessionListPage,
   SessionTransactionPort,
 } from '@omne-harness/session-contract'
@@ -73,17 +74,20 @@ const within = (ms: number, wait: Promise<unknown>): Promise<void> =>
   })
 
 /** A list is read after what this process's sessions of the tenant left for it is written, or after the wait
- *  limit: who archived, unarchived or renamed a session here sees it in the next list. Others follow by notice. */
+ *  limit, and one narrowed to DRBs once the rows of an earlier version say what each session selects: who archived, unarchived or renamed a session here sees it in the next list. Others follow by notice. */
 export function listsAfterOwnProjections<P>(
   port: SessionTransactionPort<P>,
   shown: (tenant: string) => Promise<void>,
-  waitMs: number = LIST_WAIT_MS,
+  { waitMs = LIST_WAIT_MS, filled }: Readonly<{ waitMs?: number; filled?: Promise<unknown> }> = {},
 ): SessionTransactionPort<P> {
   const inner = port.directory
   if (inner === undefined) return port
   const after =
-    <I extends Readonly<{ tenant: TenantId }>, R>(read: (input: I) => Promise<R>) =>
+    <I extends Readonly<{ tenant: TenantId; filter?: SessionListFilter }>, R>(
+      read: (input: I) => Promise<R>,
+    ) =>
     async (input: I): Promise<R> => {
+      if (input.filter?.drbs !== undefined) await filled
       const text = tenantCodec.encode(input.tenant)
       if (text.ok) await within(waitMs, shown(text.value))
       return read(input)
@@ -127,6 +131,7 @@ export function tenantLists<P>(
   port: SessionTransactionPort<P>,
   directory: Standing,
   shown: (tenant: string) => Promise<void>,
+  filled: Promise<unknown> = Promise.resolve(),
 ): SessionTransactionPort<P> {
-  return emptyListWhenUnregistered(listsAfterOwnProjections(port, shown), directory)
+  return emptyListWhenUnregistered(listsAfterOwnProjections(port, shown, { filled }), directory)
 }

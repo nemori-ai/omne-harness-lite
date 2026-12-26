@@ -3,17 +3,21 @@ import {
   scopeRootOf,
   scopeRoots,
   segmentsBelow,
-  withinScope,
+  takesWhole,
   type FacilityReason,
   type FileEffect,
   type FileInformation,
+  type FileKeptRef,
+  type FileUnsettled,
+  type FileSetAsideFull,
   type FilesScope,
   type ScopedFileOperation,
 } from '@omne-harness/execution-environment-contract'
 import { given, type CallFailure } from '@omne-harness/tool-contract/provider'
 import { oneProblem } from './argument-check.ts'
 import type { FilesAuthorEnvironment } from './environment.ts'
-import { looksRelative, placePath, type WorkingDirectory } from './files-paths.ts'
+import { looksRelative, noPlace, placePath, styleOf, type WorkingDirectory } from './files-paths.ts'
+import { scopeFailure, scopeRefusal, type PathUse } from './scope-refusal.ts'
 import type { Undone } from './text.ts'
 
 type Files = FilesAuthorEnvironment['files']
@@ -22,6 +26,7 @@ type Files = FilesAuthorEnvironment['files']
 export type FileAsk = Readonly<{
   files: Files
   directory: WorkingDirectory | undefined
+  noDirectory?: string | undefined
   scope: FilesScope | undefined
   /** What was to be done to the path; `read` changes nothing. */
   act: 'read' | 'list' | 'create' | 'replace' | 'make' | 'remove' | 'move' | 'copy'
@@ -153,41 +158,29 @@ const OPERATIONS: Readonly<Record<FileAsk['act'], ScopedFileOperation>> = {
   move: 'move',
   copy: 'copy',
 }
-type Effect = Readonly<{ path: string; effect: FileEffect }>
-function effectsOf({ act, path, target }: FileAsk): readonly Effect[] {
+function effectsOf({ act, path, target, allowed = false }: FileAsk): readonly PathUse[] {
   const effects: Readonly<{ path: FileEffect; target?: FileEffect }> = fileEffects[OPERATIONS[act]]
-  const source = { path, effect: effects.path }
+  const whole = takesWhole(OPERATIONS[act], act === 'remove' && allowed)
+  const source = { path, effect: effects.path, whole }
   return target === undefined || effects.target === undefined
     ? [source]
-    : [source, { path: target, effect: effects.target }]
-}
-const outside = (ask: FileAsk) => {
-  const { scope, directory } = ask
-  return scope === undefined
-    ? undefined
-    : effectsOf(ask).find(each => !withinScope(scope, each.effect, placePath(each.path, directory)))
+    : [source, { path: target, effect: effects.target, whole: false }]
 }
 const rootsOf = (scope: FilesScope | undefined, effect: FileEffect) =>
   scope === undefined ? [] : [...(scopeRoots(scope, effect) ?? [])]
 
-export function outsideScope(
-  scope: FilesScope | undefined,
-  effect: FileEffect,
-  name: string,
-): CallFailure {
-  const roots = rootsOf(scope, effect)
-  const where = roots.length === 0 ? 'nowhere' : `only under ${roots.map(quote).join(', ')}`
-  return {
-    kind: 'denied',
-    why: `${name} is outside the files of this session, which may ${effect} ${where}`,
-    change:
-      'Use a path there, or ask the person to change the setting for files outside the workspace',
+export function outside({ scope, directory, ...ask }: FileAsk): CallFailure | undefined {
+  if (scope === undefined) return undefined
+  for (const use of effectsOf({ ...ask, scope, directory })) {
+    const refusal = scopeRefusal(scope, { ...use, path: placePath(use.path, directory) })
+    if (refusal !== undefined) return scopeFailure(scope, refusal, namedPath(use.path, directory))
   }
+  return undefined
 }
 
 function notAuthorized(ask: FileAsk): CallFailure {
   const beyond = outside(ask)
-  if (beyond !== undefined) return outsideScope(ask.scope, beyond.effect, nameOf(ask, beyond.path))
+  if (beyond !== undefined) return beyond
   const doing = readsOnly(ask) ? 'read' : 'change'
   return {
     kind: 'denied',
@@ -202,14 +195,20 @@ function acrossRoots(ask: FileAsk): boolean {
   const effects = effectsOf(ask)
   if (scope === undefined || effects.length < 2) return false
   const placed = effects.map(each => placePath(each.path, directory))
-  const held = effects.every(
-    ({ effect }, index) => scopeRootOf(scope, effect, placed[index] ?? '') !== undefined,
-  )
+  const held = effects.every(({ effect }, index) => {
+    const path = placed[index] ?? ''
+    return scopeRootOf(scope, effect, path, styleOf(path)) !== undefined
+  })
   const roots = [...rootsOf(scope, 'read'), ...rootsOf(scope, 'write')]
-  return held && !roots.some(root => placed.every(each => segmentsBelow(root, each) !== undefined))
+  return (
+    held &&
+    !roots.some(root =>
+      placed.every(each => segmentsBelow(root, each, styleOf(each)) !== undefined),
+    )
+  )
 }
 
-const LINK = 'use the path the link leads to; Shell can show it'
+const LINK = 'use the path the link leads to; with Shell among your tools, it can show that path'
 async function unsupported(ask: FileAsk): Promise<CallFailure> {
   const { act, target } = ask
   if (acrossRoots(ask))
@@ -238,14 +237,17 @@ async function invalidInput(ask: FileAsk): Promise<CallFailure> {
   const { limit } = ask
   if (limit !== undefined && (await look(ask)) !== 'invalidInput')
     return { kind: 'invalid', problems: oneProblem('limit', given(limit), LIMIT) }
-  const paths = [ask.path, ...(ask.target === undefined ? [] : [ask.target])]
-  const relative = ask.directory === undefined ? paths.find(looksRelative) : undefined
-  const wrong = relative ?? ask.path
-  const takes =
-    relative === undefined
-      ? `this machine does not take these arguments: the path must name a file or folder on it${ask.act === 'read' ? ', and a page must not be larger than its largest' : ''}`
-      : 'it takes an absolute path, because this call has no working directory'
-  const at = wrong === ask.path ? 'path' : 'target'
+  const takes = `this machine does not take these arguments: the path must name a file or folder on it${ask.act === 'read' ? ', and a page must not be larger than its largest' : ''}`
+  return { kind: 'invalid', problems: oneProblem('path', given(ask.path), takes) }
+}
+
+function unplaced({ directory, noDirectory, path, target }: FileAsk): CallFailure | undefined {
+  if (directory !== undefined) return undefined
+  const [at, wrong] = looksRelative(path)
+    ? (['path', path] as const)
+    : (['target', target] as const)
+  if (wrong === undefined || !looksRelative(wrong)) return undefined
+  const takes = `it takes an absolute path, because ${noPlace(noDirectory)}`
   return { kind: 'invalid', problems: oneProblem(at, given(wrong), takes) }
 }
 
@@ -254,6 +256,23 @@ const NOT_REACHED: CallFailure = {
   what: 'the files of this machine could not be reached',
   effect: 'none',
 }
+
+const LOSABLE = 'and without that room the change could lose their work'
+function noRoomAside(room: FileSetAsideFull, ask: FileAsk): CallFailure {
+  return room.full === 'setAside'
+    ? {
+        kind: 'needs',
+        why: `the room this server has for what other programs write to a file while it is changed is full, though the disk is not, ${LOSABLE}`,
+        first: `wait until ${new Date(room.freesAtMs).toISOString()}, when the oldest in it is let go, or ask the person to give that room more space`,
+      }
+    : closed(
+        `${nameOf(ask)} is too large for the room this server has for what other programs write to a file while it is changed: it holds files of up to ${String(room.mostBytes)} bytes, ${LOSABLE}`,
+        'write the new text to another file, or ask the person to give that room more space',
+      )
+}
+
+const caughtNote = (kept: FileKeptRef) =>
+  `; another program wrote into the new text before it was taken back, and that is not in the file but was set aside as ${kept.id}: tell the person`
 
 const REFUSALS: Readonly<
   Record<FacilityReason, (ask: FileAsk) => CallFailure | Promise<CallFailure>>
@@ -276,10 +295,21 @@ const REFUSALS: Readonly<
   }),
   closed: () => NOT_REACHED,
   unavailable: () => NOT_REACHED,
-  effectUnknown: notKnown,
+  effectUnknown: ask => notKnown(ask),
 }
 
-function notKnown(ask: FileAsk): CallFailure {
+function unsettledNote({ kept, leftover }: FileUnsettled): string {
+  const said = [
+    ...(kept ? [`what another program wrote to it meanwhile was set aside as ${kept.id}`] : []),
+    ...(leftover ? [`what an earlier change left beside it as ${leftover.id}`] : []),
+  ]
+  return said.length === 0 ? '' : ` (${said.join(', ')}: tell the person)`
+}
+
+export const asideNote = (refused: Undone): string =>
+  refused.kind === 'unknown' ? unsettledNote(refused) : ''
+
+function notKnown(ask: FileAsk, aside = ''): CallFailure {
   return readsOnly(ask)
     ? {
         kind: 'fault',
@@ -288,12 +318,17 @@ function notKnown(ask: FileAsk): CallFailure {
       }
     : {
         kind: 'unknown',
-        what: `${nameOf(ask)} was ${DONE_TO[ask.act]}`,
+        what: `${nameOf(ask)} was ${DONE_TO[ask.act]}${aside}`,
         look: 'Files info',
       }
 }
 
 /** Why a request to the files was not done: the refusal, and what stands there now when that tells the next step. */
 export async function fileFailure(refused: Undone, ask: FileAsk): Promise<CallFailure> {
-  return refused.kind === 'unknown' ? notKnown(ask) : REFUSALS[refused.reason](ask)
+  if (refused.kind === 'unknown') return notKnown(ask, asideNote(refused))
+  if ('full' in refused) return noRoomAside(refused, ask)
+  const failure = unplaced(ask) ?? (await REFUSALS[refused.reason](ask))
+  return 'kept' in refused && refused.kept !== undefined && 'why' in failure
+    ? { ...failure, why: `${failure.why}${caughtNote(refused.kept)}` }
+    : failure
 }

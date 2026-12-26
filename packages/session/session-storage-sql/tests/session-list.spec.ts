@@ -38,11 +38,11 @@ describe('the materials', () => {
       { owner: 'session', id: '007-scope-index' },
     ])
     const read = materials.readHandlers.find(item => item.handler === 'session.list')
-    expect(read?.readTables).toEqual(['sl_session_list'])
+    expect(read?.readTables).toEqual(['sl_session_list', 'sl_pending_idx'])
     expect(read?.requiresMigrations).toEqual([
-      { owner: 'session.directory', id: '002-directory-pinned' },
+      { owner: 'session.directory', id: '004-selected-drb' },
     ])
-    expect(read?.maxRowsRead).toBe(1002)
+    expect(read?.maxRowsRead).toBe(2204)
   })
 })
 
@@ -329,6 +329,7 @@ describe('directory.list', () => {
             backgroundCalls: 0,
             attendance: 'attended',
             definition: 'assistant',
+            workspaces: [],
             toReference: null,
           },
         ],

@@ -9,6 +9,7 @@ import {
 import { fail, succeed, type Outcome } from '@omne-harness/operation-result'
 import { describedAdoption } from './adoption.ts'
 import type { ResultPolicy } from './execution.ts'
+import { fileTouches } from './file-touches.ts'
 import { decodeToolBodyId, type Adoption } from './identity.ts'
 import { jsonValue } from './json-tree.ts'
 import type { ToolMessageContentBlock, ToolResult, ToolRenderedResult } from './results.ts'
@@ -178,13 +179,16 @@ const ephemeralGroup = refine(text, (value, at) => {
   if (hasControl(value)) return { field: at, reason: 'control' }
   return undefined
 })
+const directoryVisit = record({
+  workspace: filled,
+  instance: filled,
+  generation: decimal,
+  directories: list(filled),
+})
 const visitFields = {
-  directoryVisit: record({
-    workspace: filled,
-    instance: filled,
-    generation: decimal,
-    directories: list(filled),
-  }),
+  directoryVisits: list(directoryVisit),
+  directoryVisit,
+  fileTouches,
   ephemeralGroup,
 }
 

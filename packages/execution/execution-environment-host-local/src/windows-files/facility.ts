@@ -13,6 +13,7 @@ import {
   type ObjectToken,
   type ProviderFacts,
 } from '@omne-harness/execution-environment-contract'
+import type { ObjectOf } from '../excluded-paths.ts'
 import { createPagedTree, describeMetadata, type NativeTree } from '../file-search/paged-tree.ts'
 import type { HostFilesLimits } from '../host-file-tree.ts'
 import { fail, failed, ok, reject, unknown, type Outcome } from '../host-paths.ts'
@@ -195,7 +196,7 @@ export function createWindowsRootIdentity(
 
 type WindowsIdentity = () => Promise<string | undefined>
 
-export type WindowsRoot = Readonly<{ root: string; windows: WindowsIdentity }>
+export type WindowsRoot = Readonly<{ root: string; identity: WindowsIdentity }>
 
 export type WindowsRoots = Readonly<Record<FileEffect, RootAt<WindowsRoot> | undefined>>
 
@@ -203,6 +204,7 @@ type WindowsFilesOptions = Readonly<{
   roots: WindowsRoots
   limits: HostFilesLimits
   scope: FilesScope
+  objectOf: ObjectOf
   issue(object: ObjectToken): HandleGeneration
 }>
 
@@ -217,7 +219,7 @@ function windowsRequests(options: WindowsFilesOptions) {
     if (found === undefined) return fail('notAuthorized')
     const segments = await windowsSegmentsBelow(found.root, path)
     if (segments === undefined) return fail('notAuthorized')
-    const token = await found.windows()
+    const token = await found.identity()
     return token === undefined
       ? fail('unavailable')
       : ok({ root: found.root, expectedRoot: token, segments, rooted: true })
@@ -296,7 +298,7 @@ export function createWindowsFiles(
     FileSystemFacility<unknown>,
     'read' | 'stat' | 'list' | 'search' | 'mkdir' | 'remove' | 'move' | 'write' | 'copy'
   > = {
-    ...createPagedTree(nativeTree(run), options),
+    ...createPagedTree(nativeTree(run), { ...options, pathStyle: 'windows' }),
     async copy(request) {
       request = {
         ...snapshot(request),

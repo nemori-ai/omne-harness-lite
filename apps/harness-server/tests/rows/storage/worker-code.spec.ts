@@ -15,6 +15,8 @@ import { pathToFileURL } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { afterAll, describe, expect, it } from 'vitest'
 import { sessionStorageMaterials } from '@omne-harness/session-storage-sql'
+import type { SqlMaterialCatalog } from '@omne-harness/sql-contract'
+import { productionStorageCatalog } from '../../../dist/rows/storage/production-catalog.js'
 import { builtWorkerCode, type WorkerCodeRecord } from '../../../dist/rows/storage/worker-code.js'
 
 const roots: string[] = []
@@ -107,7 +109,8 @@ describe('the built file of this release', () => {
     })
     const refused: unknown[] = []
     let seq = 0
-    for (const digest of built) {
+    for (const key of built) {
+      const [codeDigest, told] = key.split('?')
       const answered = once(worker, 'message')
       seq += 1
       worker.postMessage({
@@ -116,7 +119,10 @@ describe('the built file of this release', () => {
         token: 'load',
         request: {
           kind: 'load',
-          handler: { moduleUrl: 'file:///not-there.js', codeDigest: digest },
+          handler: {
+            moduleUrl: `file:///not-there.js${told === undefined ? '' : `?${told}`}`,
+            codeDigest,
+          },
         },
       })
       const [{ reply }] = await answered
@@ -128,6 +134,19 @@ describe('the built file of this release', () => {
     expect(refused).toEqual([])
     expect(JSON.parse(readFileSync(out, 'utf8'))).toEqual([moduleUrl])
   }, 60_000)
+
+  it('tells each module what its address says: a limit or a generation that got lost would read as none', async () => {
+    const { participants } = (await productionStorageCatalog()) as SqlMaterialCatalog
+    const told = participants.flatMap(({ codeDigest, moduleUrl }) => {
+      const { pathname, search } = new URL(moduleUrl)
+      return RECORD.modules.includes(`${codeDigest}${search}`) && search !== ''
+        ? [`${pathname.slice(pathname.indexOf('/dist/') + 1)}${search}`]
+        : []
+    })
+    const text = readFileSync(new URL('../../../dist/storage-worker.js', import.meta.url), 'utf8')
+    expect(told.length).toBeGreaterThan(0)
+    expect(told.filter(address => !text.includes(JSON.stringify(address)))).toEqual([])
+  })
 
   it('holds every module of the domains a session is kept in', () => {
     const { participants, migrations, readHandlers } = sessionStorageMaterials({

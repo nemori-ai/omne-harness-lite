@@ -108,7 +108,7 @@ describe('group a placement gaps (session and agent)', () => {
               const targetSlot = idx % 2 === 0 ? slots.first : slots.second
               return world.clients(targetSlot).session['create-session']({
                 createCallId: `k17-extra-${String(batch)}-${String(idx)}`,
-                definition: 'coding',
+                definition: 'general-purpose',
                 purpose: 'extra',
               })
             }),
@@ -517,7 +517,7 @@ describe('group a placement gaps (session and agent)', () => {
 
         const parentCreated = await world.clients(3).session['create-session']({
           createCallId: `k33-parent-${tag}`,
-          definition: 'coding',
+          definition: 'general-purpose',
           purpose: 'cascade parent',
         })
         if (parentCreated.outcome !== 'succeeded') throw new Error(JSON.stringify(parentCreated))
@@ -642,12 +642,12 @@ describe('group a placement gaps (session and agent)', () => {
       const slot3Client = world.clients(3).session
       const cA = await slot3Client['create-session']({
         createCallId: 'k34-session-a',
-        definition: 'coding',
+        definition: 'general-purpose',
         purpose: 'diag a',
       })
       const cB = await slot3Client['create-session']({
         createCallId: 'k34-session-b',
-        definition: 'coding',
+        definition: 'general-purpose',
         purpose: 'diag b',
       })
       if (cA.outcome !== 'succeeded' || cB.outcome !== 'succeeded')
@@ -732,7 +732,7 @@ describe('group a placement gaps (session and agent)', () => {
         if (sessionA === '') {
           const cA = await slot3Client['create-session']({
             createCallId: 'k61-session-a',
-            definition: 'coding',
+            definition: 'general-purpose',
             purpose: 'queue a',
           })
           if (cA.outcome === 'succeeded') sessionA = cA.body.session
@@ -740,7 +740,7 @@ describe('group a placement gaps (session and agent)', () => {
         if (sessionB === '') {
           const cB = await slot3Client['create-session']({
             createCallId: 'k61-session-b',
-            definition: 'coding',
+            definition: 'general-purpose',
             purpose: 'queue b',
           })
           if (cB.outcome === 'succeeded') sessionB = cB.body.session

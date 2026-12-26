@@ -416,7 +416,7 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
       5,
       'B create-session',
       homes.bob,
-      ['create-session', '--definition', 'assistant'],
+      ['create-session', '--definition', 'coding'],
       ok,
     )
     must()
@@ -476,7 +476,7 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
       7,
       'B create-session',
       homes.bob,
-      ['create-session', '--definition', 'assistant'],
+      ['create-session', '--definition', 'coding'],
       denied,
     )
     await cli(7, 'B query-current-tenant', homes.bob, ['query-current-tenant'], ok, {
@@ -623,7 +623,7 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
       12,
       'B create-session with the revoked login (copy of the home before logout)',
       staleBob,
-      ['create-session', '--definition', 'assistant'],
+      ['create-session', '--definition', 'coding'],
       denied,
     )
     await cli(
@@ -663,7 +663,7 @@ export async function runIdentityFlow(): Promise<FlowRecord> {
       13,
       'C create-session (a successful business access)',
       homes.carol,
-      ['create-session', '--definition', 'assistant'],
+      ['create-session', '--definition', 'coding'],
       ok,
     )
     must()

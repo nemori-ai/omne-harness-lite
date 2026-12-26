@@ -403,9 +403,9 @@ describe('the startup snapshot', () => {
     const snapshot = await loadToolRelease({
       ...input,
       packageRoots: async () => checked,
-      importModules: async given => {
+      importModules: async (given, artifacts) => {
         roots.push(given)
-        return input.importModules(given)
+        return input.importModules(given, artifacts)
       },
     })
     expect(snapshot.kind).toBe('trusted')
@@ -459,8 +459,8 @@ describe('the startup snapshot', () => {
     const input = productionReleaseInput()
     const drifted = await loadToolRelease({
       ...input,
-      importModules: async root => {
-        const modules = await input.importModules(root)
+      importModules: async (root, artifacts) => {
+        const modules = await input.importModules(root, artifacts)
         return {
           ...modules,
           filesToolModule: {

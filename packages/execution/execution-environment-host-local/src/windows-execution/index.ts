@@ -29,7 +29,7 @@ import {
 } from '../host-command.ts'
 import type { PrerequisiteProbe } from '../host-probe.ts'
 import type { RetainedReservation } from '../host-retained-processes.ts'
-import type { StopReading } from '../host-scope.ts'
+import type { StopReading } from '../supervised-scope.ts'
 import { startDirectoryRefusal } from '../start-directory.ts'
 import { deferred, startBridge, within, type BridgeFrame } from './bridge.ts'
 import type { WindowsCommandReading, WindowsPrerequisite } from './prerequisites.ts'

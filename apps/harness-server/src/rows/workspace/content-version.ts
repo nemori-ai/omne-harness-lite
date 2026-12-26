@@ -18,6 +18,12 @@ export function versionDigest() {
   }
 }
 
+export function versionOf(bytes: Uint8Array): ContentVersion {
+  const digest = versionDigest()
+  digest.add(bytes)
+  return digest.version()
+}
+
 /** The versions of the files read last, so that a big file read in parts is not read whole for each. */
 export function createKnownVersions(now: () => number) {
   const known = new Map<string, ContentVersion>()

@@ -170,6 +170,9 @@ function PluginBody({ view, declared, pointAt, go, data, operator }: BodyProps):
                     data-asset-row={row.name}
                     title={row.summary?.title ?? row.name}
                     {...(row.summary !== null && { facts: row.summary.description })}
+                    {...(row.origin === 'official' && {
+                      time: <StatusPill tone="neutral">官方</StatusPill>,
+                    })}
                     {...(!row.enabled && {
                       time: <StatusPill tone="neutral">已禁用</StatusPill>,
                     })}
@@ -418,6 +421,8 @@ const NO_SUBSCRIBE = () => () => undefined
 const READING_DECLARED = { kind: 'reading' } as const
 const NOTHING_READ = () => READING_DECLARED
 
+const OFFICIAL_LINE = '官方：不能禁用或移除'
+
 export type ReadingProps = Readonly<{
   kind: Kind
   facts?: ReactNode
@@ -460,7 +465,6 @@ export function PluginReading({
   const pressed = action.kind === 'submitting' || action.kind === 'unknown' ? action.sent : null
   const busy = pressed !== null
   const heading = useRef<HTMLHeadingElement>(null)
-  const switchId = useId()
   const toggle = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const askedFrom = useRef<HTMLElement | null>(null)
@@ -470,13 +474,8 @@ export function PluginReading({
     setAsking(kind)
   }
   useEffect(() => heading.current?.focus(), [])
-  const leave = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape' || event.defaultPrevented) return
-    event.preventDefault()
-    onBack()
-  }
   return (
-    <section className="plugin-view-reading" aria-label={title} onKeyDown={leave}>
+    <section className="plugin-view-reading" aria-label={title} onKeyDown={onEscape(onBack)}>
       <ReadingToolbar
         name={
           <>
@@ -491,31 +490,33 @@ export function PluginReading({
           </IconButton>
         }
       >
-        <label htmlFor={switchId} className="plugin-view-standing">
-          启用
-        </label>
-        <Switch
-          id={switchId}
-          ref={toggle}
-          checked={row.enabled}
-          aria-label={`启用「${title}」`}
-          aria-busy={pressed !== null && pressed.request.kind !== 'remove'}
-          onCheckedChange={on => {
-            if (busy) return
-            if (!on && quiet) view.setEnabled(row.name, false)
-            else if (!on) ask('disable')
-            else if (told.kind === 'reading' || brings.length > 0) ask('enable')
-            else view.setEnabled(row.name, true)
-          }}
-        />
-        <MoreMenu
-          trigger={more}
-          busy={pressed?.request.kind === 'remove'}
-          asking={row.enabled ? gates : []}
-          allow={keys => view.allowGates(row.name, keys)}
-          clear={() => setClearing(true)}
-          remove={() => ask('remove')}
-        />
+        {row.origin === 'official' ? (
+          <span className="plugin-view-standing">{OFFICIAL_LINE}</span>
+        ) : (
+          <>
+            <EnabledSwitch
+              toggle={toggle}
+              title={title}
+              checked={row.enabled}
+              busy={pressed !== null && pressed.request.kind !== 'remove'}
+              onChange={on => {
+                if (busy) return
+                if (!on && quiet) view.setEnabled(row.name, false)
+                else if (!on) ask('disable')
+                else if (told.kind === 'reading' || brings.length > 0) ask('enable')
+                else view.setEnabled(row.name, true)
+              }}
+            />
+            <MoreMenu
+              trigger={more}
+              busy={pressed?.request.kind === 'remove'}
+              asking={row.enabled ? gates : []}
+              allow={keys => view.allowGates(row.name, keys)}
+              clear={() => setClearing(true)}
+              remove={() => ask('remove')}
+            />
+          </>
+        )}
       </ReadingToolbar>
       <ReadingDocument>
         <h2 ref={heading} className="plugin-view-title" tabIndex={-1} data-initial-focus="">
@@ -527,7 +528,7 @@ export function PluginReading({
         <PublishedBy publisher={publisher} />
         <Reaches hosts={effect?.reaches} />
         {facts}
-        {kind === PLUGIN_KIND && (
+        {kind === PLUGIN_KIND && row.origin !== 'official' && (
           <OperatorSection
             face={operator}
             name={row.name}
@@ -579,6 +580,45 @@ export function PluginReading({
         confirm={allowed => applyAsked(view, row.name, asking, allowed)}
       />
     </section>
+  )
+}
+
+const onEscape =
+  (leave: () => void) =>
+  (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || event.defaultPrevented) return
+    event.preventDefault()
+    leave()
+  }
+
+function EnabledSwitch({
+  toggle,
+  title,
+  checked,
+  busy,
+  onChange,
+}: Readonly<{
+  toggle: RefObject<HTMLButtonElement | null>
+  title: string
+  checked: boolean
+  busy: boolean
+  onChange: (on: boolean) => void
+}>): JSX.Element {
+  const id = useId()
+  return (
+    <>
+      <label htmlFor={id} className="plugin-view-standing">
+        启用
+      </label>
+      <Switch
+        id={id}
+        ref={toggle}
+        checked={checked}
+        aria-label={`启用「${title}」`}
+        aria-busy={busy}
+        onCheckedChange={onChange}
+      />
+    </>
   )
 }
 

@@ -1,6 +1,6 @@
 // Simulated native Windows RPC answers; NOT Windows filesystem/OS evidence.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createHostFileLookup } from '../src/host-file-lookup.ts'
+import { createHostFileLookup } from '../src/host-files.ts'
 import type { NativeReply } from '../src/windows-files/protocol.ts'
 
 const native = vi.hoisted(() => ({ request: vi.fn<(input: unknown) => Promise<unknown>>() }))

@@ -15,6 +15,7 @@ import {
   reportSchema,
   reportTextSchema,
   sessionRefSchema,
+  lineRefSchema,
   stopSchema,
   tenantIdSchema,
 } from '@omne-harness/dispatch-contract'
@@ -44,6 +45,7 @@ const RECORD = {
   id: ID,
   tenant: 'tenant-1',
   dispatcher: 'session-parent',
+  line: 'session-parent',
   call: 'call-1',
   mode: 'delegate',
   agent: 'helper',
@@ -65,6 +67,7 @@ describe('the texts and identities of a dispatch', () => {
   it.each([
     ['a tenant', tenantIdSchema, 400],
     ['a session', sessionRefSchema, 200],
+    ['a line of work', lineRefSchema, 200],
     ['a report text', reportTextSchema, TEXT_CEILING],
   ] as const)('%s is a text of one character up to its ceiling', (_name, schema, ceiling) => {
     expect(takes(schema, 'ab')).toBe(true)
@@ -256,5 +259,11 @@ describe('the loop a dispatch names', () => {
     ).toBe(false)
     const { loop: _loop, ...before } = { ...RECORD, loop: null }
     expect(dispatchSchema.parse(before).loop).toBeNull()
+  })
+
+  it('a record keeps the place its session works at as the owner of sessions wrote it; one written before says none', () => {
+    expect(dispatchSchema.parse({ ...RECORD, place: 'the shop' }).place).toBe('the shop')
+    expect(takes(dispatchSchema, { ...RECORD, place: '' })).toBe(false)
+    expect(dispatchSchema.parse(RECORD).place).toBeNull()
   })
 })

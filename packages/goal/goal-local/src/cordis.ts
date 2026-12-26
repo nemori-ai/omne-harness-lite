@@ -44,11 +44,13 @@ class LocalChecking extends GoalCheckingService {
   readonly observe: GoalChecking['observe']
   readonly reran: GoalChecking['reran']
   readonly compacted: GoalChecking['compacted']
+  readonly begun: GoalChecking['begun']
   constructor(ctx: Context, face: GoalChecking) {
     super(ctx)
     this.observe = face.observe
     this.reran = face.reran
     this.compacted = face.compacted
+    this.begun = face.begun
   }
 }
 

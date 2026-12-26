@@ -93,6 +93,7 @@ const FIRST_BATCH: readonly (readonly [string, string, Where])[] = [
   ['session.pick-model', 'Mod+Alt+/', 'page'],
   ['session.pick-permission', 'Mod+Shift+P', 'page'],
   ['human-intervention.waiting', 'Mod+Shift+A', 'page'],
+  ['file-view.save', 'Mod+S', 'field'],
   ['shell.next-region', 'F6', 'page'],
   ['shell.prev-region', 'Shift+F6', 'page'],
   ['shell.bigger', 'Mod+=', 'page'],

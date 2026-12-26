@@ -1,6 +1,7 @@
 import type {
   AgentDefinition,
   AssetReference,
+  Inheritance,
   InstructionSection,
 } from '@omne-harness/agent-contract'
 import type {
@@ -47,7 +48,7 @@ type Section = PortraitSectionOf<PortraitText>
 
 const USES = {
   master: '可以开主会话，也能被交接、派生、委托',
-  'non-master': '可以开主会话，也能被派生、委托',
+  'non-master': '不能由人直接开会话，能被派生、委托',
 } as const
 
 const text = (value: string): PortraitInline => ({ kind: 'text', text: value })
@@ -90,8 +91,16 @@ function instructionRows(definition: AgentDefinition): Block {
   }
 }
 
+const INHERITED = { tool: '工具', skill: '技能' } as const
+
+const inherited = ({ categories, resident }: Inheritance) => ({
+  name: resident === true ? '另外常驻' : '另外带着',
+  value: [text(`官方的全部${categories.map(each => INHERITED[each]).join('与')}`)],
+})
+
 function recipe(facts: AgentPortraitFacts): Section {
-  const { references, titles } = facts
+  const { definition, references, titles } = facts
+  const { inherit } = definition
   const resident = references.filter(one => one.resident === true)
   const mentioned = references.filter(one => one.resident !== true)
   const categories = [...new Set(resident.map(one => one.capability.category))]
@@ -107,7 +116,10 @@ function recipe(facts: AgentPortraitFacts): Section {
             name: `常驻的${titles[category] ?? category}`,
             value: resident.filter(one => one.capability.category === category).map(link),
           })),
-          ...(resident.length === 0 ? [{ name: '常驻的能力', value: [text('没有')] }] : []),
+          ...(inherit === undefined ? [] : [inherited(inherit)]),
+          ...(resident.length === 0 && inherit?.resident !== true
+            ? [{ name: '常驻的能力', value: [text('没有')] }]
+            : []),
           ...(mentioned.length === 0
             ? []
             : [{ name: '引用了但不常驻', value: mentioned.map(link) }]),

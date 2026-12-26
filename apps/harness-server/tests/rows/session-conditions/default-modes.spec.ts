@@ -2,7 +2,6 @@ import type { Modes } from '@omne-harness/session-contract'
 import {
   modesAdoptionOf,
   type DefinitionMappingEntry,
-  type DefinitionMappings,
 } from '../../../src/rows/agent-adoptions/definition-mappings.ts'
 import { memoryAccess } from '@omne-harness/session-contract/testing'
 import { describe, expect, test } from 'vitest'
@@ -23,24 +22,16 @@ const coding: DefinitionMappingEntry = {
   candidate: adoption('coding@2'),
   execution: adoption('execution'),
   entryContract: adoption('entry'),
-  requiredIdentities: [],
   modes,
 }
 
-function tableOf(entries: readonly DefinitionMappingEntry[]): DefinitionMappings {
-  return {
-    identity: 'table',
-    entries: () => entries,
-    byName: name => entries.find(entry => entry.name === name),
-    byCandidate: candidate =>
-      entries.find(entry => JSON.stringify(entry.candidate) === JSON.stringify(candidate)),
-  }
-}
+/** What a deployment that runs every definition in these modes says of one. */
+const modesIn = (now: Modes) => ({ modesFor: (name: string) => ({ name, modes: now }) })
 
 const tenant = memoryAccess('tester').tenant
 
-const ask = (table: DefinitionMappings, source = modesAdoptionOf(coding), name = 'coding') =>
-  defaultModesOf(table)({
+const ask = (now: Modes, source = modesAdoptionOf(coding), name = 'coding') =>
+  defaultModesOf(modesIn(now))({
     tenant,
     session: 'session-1' as never,
     definition: { name, adopted: coding.candidate },
@@ -48,8 +39,8 @@ const ask = (table: DefinitionMappings, source = modesAdoptionOf(coding), name =
   })
 
 describe('the tenant-default modes of a session', () => {
-  test('the entry that still stands for the named source gives its modes, with the adoption as basis', async () => {
-    const answer = await ask(tableOf([coding]))
+  test('the deployment that still stands for the named source gives its modes, with the adoption as basis', async () => {
+    const answer = await ask(modes)
     const current = modesAdoptionOf(coding)
     expect(answer).toEqual({
       ok: {
@@ -64,18 +55,15 @@ describe('the tenant-default modes of a session', () => {
     })
   })
 
-  test('a definition name with no entry is unavailable', async () => {
-    expect(await ask(tableOf([coding]), modesAdoptionOf(coding), 'assistant')).toMatchObject({
+  test('the source of another definition is not the one of this name', async () => {
+    expect(await ask(modes, modesAdoptionOf(coding), 'reviewer')).toMatchObject({
       failure: { kind: 'unavailable' },
     })
   })
 
   test('a default that changed since the creation is unavailable, not the current default', async () => {
-    const changed: DefinitionMappingEntry = {
-      ...coding,
-      modes: { ...modes, collaboration: 'co-work' },
-    }
-    expect(await ask(tableOf([changed]), modesAdoptionOf(coding))).toMatchObject({
+    const changed: Modes = { ...modes, collaboration: 'co-work' }
+    expect(await ask(changed)).toMatchObject({
       failure: { kind: 'unavailable' },
     })
   })

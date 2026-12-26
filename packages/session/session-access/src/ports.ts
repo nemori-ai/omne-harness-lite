@@ -18,6 +18,9 @@ import type {
   SessionHistory,
   SessionId,
   SessionManagement,
+  AttachedWorkspace,
+  ListedWorkspace,
+  NothingSelected,
   SelectedDrb,
   SelectedResource,
   SessionWork,
@@ -67,13 +70,15 @@ export type SessionListPage = Readonly<{
   items: readonly SessionListEntry[]
   next: string | null
   completeness: 'complete' | 'partial'
+  workspaces?: readonly ListedWorkspace[]
+  moreWorkspaces?: true
 }>
 
 type ArchivedBody = BodyOf<SessionProtocol['operations']['list-archived-sessions']>
 /** What both lists narrow by, as the protocol reads it: each one given, or null for any. */
 export type ListFilters = Readonly<
   {
-    [K in 'relation' | 'parent' | 'attendance' | 'definition']-?: Exclude<
+    [K in 'relation' | 'parent' | 'attendance' | 'definition' | 'workspace']-?: Exclude<
       ArchivedBody[K],
       undefined
     >
@@ -107,7 +112,9 @@ export interface SessionListChanges {
 }
 
 export interface SessionListing {
-  list(input: ListingInput & Readonly<{ pinnedFirst?: true }>): ListingAnswer
+  list(
+    input: ListingInput & Readonly<{ withWorkspaces: boolean; pinnedFirst?: true }>,
+  ): ListingAnswer
   listArchived(input: ListingInput & ArchiveFilters): ListingAnswer
   place(
     input: Readonly<{ principal: Principal; tenant: TenantId; session: SessionId }>,
@@ -154,16 +161,42 @@ export type HeldWorkingDirectory =
   | Readonly<{ state: 'default' | 'attached'; directory: string }>
   | Readonly<{
       state: 'drb'
-      directory: string
+      directory: string | null
       roots: readonly Readonly<{ member: string; directory: string }>[]
+      reason: string | null
     }>
   | Readonly<{ state: 'unusable'; reason: string }>
+  | Readonly<{ state: 'unread'; reason: string }>
+
+export type AttachedNow = Readonly<{
+  workspace: AttachedWorkspace
+  standing:
+    | Readonly<{ state: 'usable'; directory: string }>
+    | Readonly<{ state: 'unusable' | 'unread'; reason: string }>
+}>
+
+export type SilentMember = Readonly<{ member: string; name: string }>
+
+export type HeldReading = Readonly<{
+  mark: string
+  name: string
+  directories: readonly string[]
+  attached: boolean
+}>
+
+export type Unwritable =
+  | Readonly<{ why: 'untold'; name: string }>
+  | Readonly<{ why: 'too-many'; kept: number; most: number }>
 
 export type ResourceSelectionReading =
   | Readonly<{
       kind: 'read'
-      selection: SelectedResource | null
+      selection: SelectedResource | NothingSelected
       directory: HeldWorkingDirectory
+      attached?: readonly AttachedNow[]
+      silent?: readonly SilentMember[]
+      held?: readonly HeldReading[]
+      unwritable?: Unwritable
       revision: string
     }>
   | Readonly<{ kind: 'refused'; failure: SessionFailure }>
@@ -236,10 +269,10 @@ export interface RunFailureCauses {
 }
 
 export type ResolvedDefinition = Readonly<{
+  type: 'master' | 'non-master'
   candidate: Adoption
   execution: Adoption
   entryContract: Adoption
-  requiredIdentities: readonly Readonly<{ capability: string; name: string }>[]
   tenantDefaults: Adoption
   initialModelSelection?: SavedModelSelection
 }>
@@ -250,7 +283,6 @@ export type DefinitionResolver = (
 ) => ResolvedDefinition | undefined | Promise<ResolvedDefinition | undefined | 'unavailable'>
 
 export type SessionAccessSettings = Readonly<{
-  defaultDefinition?: string | undefined
   maxPageBytes: number
   historyKinds: readonly string[]
   defaultListLimit: number
@@ -287,6 +319,7 @@ export type WorkspaceTargetCheck =
       directory: string
       rootIdentity?: string
       attachment: WorkspaceAttachment
+      attached: AttachedWorkspace
       basis: DurableEvidence
     }>
   | Readonly<{ kind: 'refused'; reason: 'not-permitted' | 'instance-unavailable' }>
@@ -307,6 +340,7 @@ export type DrbTargetCheck =
   | Readonly<{
       kind: 'selectable'
       selected: SelectedDrb
+      attached: readonly AttachedWorkspace[]
       basis: DurableEvidence
       directory: string | null
     }>

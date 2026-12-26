@@ -71,17 +71,25 @@ it('works as a member of a DRB: shown usable, an operation bound to the file too
   })
 
   const selection = valueOf(await services.selection.of(ASKER, id))
+  const root = {
+    directory: `${ROOT}/docs`,
+    name: 'docs',
+    writable: true,
+    within: ROOT,
+    scope: { read: ROOT, write: `${ROOT}/docs` },
+  }
   expect(selection).toEqual({
     state: 'usable',
     revision: 1,
-    unread: [],
-    roots: [
-      {
-        directory: `${ROOT}/docs`,
-        scope: { read: ROOT, write: `${ROOT}/docs` },
-        from: [made.drb.definition.members[0]!.id],
-      },
-    ],
+    members: made.drb.definition.members.map(({ id: at, ref, role }) => ({
+      from: [at],
+      within: id,
+      ref,
+      role,
+      directory: true,
+      gave: { state: 'given', roots: [root] },
+    })),
+    roots: [{ ...root, from: [made.drb.definition.members[0]!.id] }],
     layer: [
       {
         key: `workspace:ws-1:${INSTANCE}`,

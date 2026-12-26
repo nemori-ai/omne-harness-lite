@@ -113,9 +113,9 @@ describe('the Schedules tool on the release tree', () => {
     'a call forwarded through Tools takes effect on its own release, not on the carrier',
     { tags: ['slow'], timeout: 300_000 },
     async () => {
-      const exit = await onReleaseTree({ script, nonresident: ['Schedules'] }, async tree => {
+      const exit = await onReleaseTree({ script }, async tree => {
         const hold = holdStart(tree, 'Schedules')
-        const forwarded = await tree.startSession('schedules: forwarded')
+        const forwarded = await tree.startSession('schedules: forwarded', 'coding')
         await pollUntil(
           'the Tool to reach the start',
           async () => hold.held(),

@@ -7,3 +7,5 @@ export {
   createScheduleRecordRef,
 } from './references.ts'
 export { createScheduleManagementApplication } from './application.ts'
+export { marksFor, requestCarrying, type ReadScheduleSessionMarks } from './carried.ts'
+export { withinReach, type ReadScheduleSessionReach, type ScheduleSessionReach } from './reach.ts'

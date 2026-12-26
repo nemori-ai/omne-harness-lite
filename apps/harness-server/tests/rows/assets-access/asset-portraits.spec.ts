@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { AssetPortraitView } from '@omne-harness/assets-protocol'
 import { settledSession } from '../../governance/tenant-settings-support.ts'
@@ -10,22 +9,16 @@ import { COUNT_PY, WORDCOUNT } from '../../self-extension/support.ts'
 
 type Assets = ProtocolClients['assets']
 
-type Reference = Readonly<{ capability: { category: string; name: string }; resident?: boolean }>
-type Mapping = Readonly<{
-  name: string
-  definition: { instructions?: { text: string }[]; references: Reference[] }
-}>
-const release = JSON.parse(
-  readFileSync(join(import.meta.dirname, '../../../config/serve.distribution.json'), 'utf8'),
-) as { rows: { id: string; config: { mappings: Mapping[] } }[] }
-const codingDefinition = (
-  release.rows.find(row => row.id === 'agent-adoptions')?.config.mappings ?? []
-).find(mapping => mapping.name === 'coding')?.definition
-const codingSections = codingDefinition?.instructions
-const residentOf = (category: string) =>
-  (codingDefinition?.references ?? [])
-    .filter(one => one.resident === true && one.capability.category === category)
-    .map(one => one.capability.name)
+/** The text after the frontmatter of the released general-purpose definition. */
+const INSTRUCTIONS = readFileSync(
+  new URL(
+    '../../../../../packages/official-agents/official-agents/agents/general-purpose/AGENT.md',
+    import.meta.url,
+  ),
+  'utf8',
+)
+  .replace(/^---\n[\s\S]*?\n---\n/u, '')
+  .trim()
 
 async function portraitOf(
   assets: Assets,
@@ -73,7 +66,7 @@ async function publishDirectory(
 
 describe('assets/v1 draws the portrait of a held asset on the release tree', () => {
   it(
-    'a release tool, one the tenant publishes and the release coding definition: their sections, who carries a tool resident, what coding carries each round, no run details, and nothing for a tenant the login does not act for',
+    'a release tool, one the tenant publishes and the release general-purpose definition: their sections, who carries a tool resident, what the definition inherits and carries each round, no run details, and nothing for a tenant the login does not act for',
     { tags: ['slow'], timeout: 240_000 },
     async () => {
       const exitCode = await onReleaseTree({ script: toolCallsThenText(() => []) }, async tree => {
@@ -89,58 +82,39 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
         expect(overview.facts[0]).toMatchObject({
           name: '常驻在',
           value: expect.arrayContaining([
-            { kind: 'asset', category: 'AgentDefinition', name: 'coding', state: { kind: 'held' } },
+            {
+              kind: 'asset',
+              category: 'AgentDefinition',
+              name: 'general-purpose',
+              state: { kind: 'held' },
+            },
           ]),
         })
 
-        const coding = await portraitOf(assets, tenant, 'AgentDefinition', 'coding')
-        expect(coding.lead?.text.text).toContain('A coding agent with the full tool set')
-        expect(sectionIds(coding)).toEqual(['round', 'recipe', 'seen', 'agent'])
-        const recipe = coding.sections[1]!.blocks.find(block => block.kind === 'facts')
+        const general = await portraitOf(assets, tenant, 'AgentDefinition', 'general-purpose')
+        expect(general.lead?.text.text).toContain('Works on anything the user brings')
+        expect(sectionIds(general)).toEqual(['round', 'recipe', 'seen', 'agent'])
+        const recipe = general.sections[1]!.blocks.find(block => block.kind === 'facts')
         if (recipe?.kind !== 'facts') throw new Error('recipe')
-        const held = { kind: 'held' }
-        expect(recipe.facts).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              value: expect.arrayContaining([
-                { kind: 'asset', category: 'tool', name: 'Shell', state: held },
-              ]),
-            }),
-            expect.objectContaining({
-              value: residentOf('skill').map(name => ({
-                kind: 'asset',
-                category: 'skill',
-                name,
-                state: held,
-              })),
-            }),
-            {
-              name: '引用了但不常驻',
-              value: ['Loops', 'Usage'].map(name => ({
-                kind: 'asset',
-                category: 'tool',
-                name,
-                state: held,
-              })),
-            },
-          ]),
-        )
-        const [prompt, bars] = coding.sections[3]!.blocks
+        expect(recipe.facts).toEqual([
+          { name: '另外常驻', value: [{ kind: 'text', text: '官方的全部工具与技能' }] },
+        ])
+        const [prompt, bars] = general.sections[3]!.blocks
         if (prompt?.kind !== 'footprint' || bars?.kind !== 'bars') throw new Error('agent')
         const system = prompt.texts[0]!.text
-        const sections = (codingSections ?? []).map(section => section.text).join('\n')
-        expect(sections.startsWith('# Role and goal')).toBe(true)
-        expect(system.startsWith(`${sections}\n## Skills kept at hand\n`)).toBe(true)
+        expect(INSTRUCTIONS.startsWith('# Role\n')).toBe(true)
+        expect(system.startsWith(`${INSTRUCTIONS}\n## Skills kept at hand\n`)).toBe(true)
         expect(system).toContain('\n- skill-authoring: ')
-        expect(system.indexOf('- skill-authoring')).toBeLessThan(
-          system.indexOf('- extending-the-app'),
-        )
-        expect(residentOf('skill')).toEqual(expect.arrayContaining(['skill-authoring']))
-        expect(bars.bars).toHaveLength(residentOf('tool').length)
-        const target = coding.sections[2]!.blocks[0]
+        expect(system).toContain('\n- extending-the-app: ')
+        const release = tree.scope.get('assetCategories')?.official() ?? []
+        if (release === 'unavailable') throw new Error('the official layer is not there')
+        const tools = release.filter(each => each.capability.category === 'tool')
+        expect(tools.length).toBeGreaterThan(20)
+        expect(bars.bars).toHaveLength(tools.length)
+        const target = general.sections[2]!.blocks[0]
         if (target?.kind !== 'footprint') throw new Error('seen')
         expect(JSON.parse(target.texts[0]!.text)).toMatchObject({
-          agent: 'coding',
+          agent: 'general-purpose',
           type: 'master',
           modes: ['spawn', 'delegate', 'handoff'],
         })
@@ -178,7 +152,12 @@ describe('assets/v1 draws the portrait of a held asset on the release tree', () 
         expect(kept.facts[0]).toMatchObject({
           name: '常驻在',
           value: expect.arrayContaining([
-            { kind: 'asset', category: 'AgentDefinition', name: 'coding', state: { kind: 'held' } },
+            {
+              kind: 'asset',
+              category: 'AgentDefinition',
+              name: 'general-purpose',
+              state: { kind: 'held' },
+            },
           ]),
         })
         const moments = authoring.sections[4]!.blocks.flatMap(block =>

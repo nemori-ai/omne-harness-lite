@@ -1,5 +1,5 @@
 declare const Shell: {
-  /** Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (running output is staged automatically for BkgToolCalls output). */
+  /** Execute a script once or in the referenced terminal. For slow one-shot commands while doing independent work in parallel, set run_in_background=true (what it prints meanwhile is kept, and the outcome comes back as a system reminder). */
   execute(params: { script: string; cwd?: string; env?: Record<string, string>; stdin?: string; run_in_background?: boolean }): Promise<{ exit_code: number | null; signal: string | null; stdout: string; stderr: string; duration_ms: number }>
 }
 
@@ -11,9 +11,9 @@ declare const Files: {
   /** Create or replace a file with the original bytes of a content reference (mode defaults to "create"; parents=true creates missing parent directories). */
   save(params: { path: string; ref: { storage: string; key: string; mediaType: string; bytes: string; digest: string }; mode?: "create" | "replace"; parents?: boolean }): Promise<{ version: string; effect: string; media_type: string; bytes: number }>
   /** Replace exactly one original match and return a diff. */
-  edit(params: { path: string; old_text: string; new_text: string }): Promise<{ version: string; effect: string }>
+  edit(params: { path: string; old_text: string; new_text: string }): Promise<{ version: string; effect: string; set_aside?: string; leftover?: string; unguarded?: boolean }>
   /** Preflight all exact edits before one batch submission. */
-  patch(params: { edits: { path: string; old_text: string; new_text: string }[] }): Promise<{ published: string[] }>
+  patch(params: { edits: { path: string; old_text: string; new_text: string }[] }): Promise<{ published: string[]; set_aside?: { path: string; id: string }[]; leftover?: { path: string; id: string }[]; unguarded?: boolean }>
   /** List actual entry names and metadata (relative paths like "." resolve from the working directory). */
   list(params: { path: string; after?: string; limit?: number }): Promise<{ entries: { name: string; type: "file" | "directory" | "symlink"; size_bytes: number }[]; next: string | null; skipped: { why: string; count: number; first: string[] }[] }>
   /** Find entries by name, or lines of files by text or regular expression, and tell what was skipped (match defaults to "name"). */
@@ -40,7 +40,7 @@ declare const Web: {
 declare const Skills: {
   /** Find the Skills you may use by keywords, best match first; an empty query lists every Skill. Returns names and descriptions. */
   search(params: { query?: string; after?: string; limit?: number }): Promise<{ entries: { name: string; description: string | null; disabled: string | null }[]; next: string | null }>
-  /** Read the SKILL.md body of one Skill, with its local directory=<path> when stored on this machine (Skills never executes scripts; run local Skill scripts via Shell). */
+  /** Read the SKILL.md body of one Skill, with its local directory=<path> when stored on this machine (Skills never executes scripts). */
   read(params: { skill: string; offset?: number }): Promise<{ text: string; start: number; end: number; total: number; directory: string | null }>
   /** List the files in the directory of one Skill, with their sizes. */
   list(params: { skill: string }): Promise<{ files: { path: string; size: number; media_type: string | null }[]; directory: string | null }>
@@ -78,7 +78,7 @@ declare const Models: {
   inspect(params: { model: string; kind?: "llm" | "decisions" | "live" | "generation"; values?: string; after?: string; limit?: number }): Promise<Record<string, unknown>>
   /** Generate media (image, video, or speech) with a generation model; runs in the background and shows products to the person. */
   generate(params: { model: string; parameters: Record<string, string | number | boolean | { storage: string; key: string; mediaType: string; bytes: string; digest: string } | { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]> }): Promise<Record<string, unknown>>
-  /** Ask another model one question, without tools; it sees the media you name. */
+  /** Put one question to another model, without tools; it sees the media you name. */
   chat(params: { model: string; prompt: string; system?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; opening?: { text?: string; media?: { storage: string; key: string; mediaType: string; bytes: string; digest: string }[]; again?: boolean }; maxOutputTokens?: number; reasoningEffort?: "low" | "medium" | "high" | "xhigh" | "max"; output?: Record<string, unknown>; run_in_background?: boolean }): Promise<Record<string, unknown>>
   /** Put typed questions about one material to a decision model and take its answers. */
   decide(params: { model: string; ask: { state: string | unknown[] | Record<string, unknown>; questions: Record<string, { type: "noul"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria?: { true?: string | unknown[] | Record<string, unknown> | null; false?: string | unknown[] | Record<string, unknown> | null } } | { type: "choice"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: Record<string, string | unknown[] | Record<string, unknown> | null> } | { type: "score"; instructions?: string | unknown[] | Record<string, unknown> | null; criteria: (string | unknown[] | Record<string, unknown>)[] }> }; run_in_background?: boolean }): Promise<Record<string, unknown>>

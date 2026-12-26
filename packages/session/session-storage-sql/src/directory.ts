@@ -14,7 +14,7 @@ import { open, seal } from './cursor.ts'
 
 type Listing = Parameters<SessionDirectory<unknown>['listArchived']>[0] &
   Parameters<SessionDirectory<unknown>['list']>[0]
-type Common = Pick<Listing, 'tenant' | 'after' | 'limit' | 'filter' | 'reference'>
+type Common = Pick<Listing, 'tenant' | 'after' | 'limit' | 'filter' | 'reference' | 'earlier'>
 type Filters = Readonly<{
   from: string | null
   to: string | null
@@ -98,17 +98,25 @@ async function page<P>(
   extra: Readonly<{
     fields: Readonly<Record<string, unknown>>
     refused: ReturnType<typeof filterFailure>
+    withWorkspaces?: true | undefined
   }>,
 ) {
   const domain = await admit(context, input, extra.refused)
   if ('failure' in domain) return domain
-  const fields = defined({ ...extra.fields, filter: input.filter, reference: input.reference })
+  const { filter, reference, earlier } = input
+  const fields = defined({ ...extra.fields, filter, reference, earlier })
   const under = sha256(JSON.stringify(fields))
   const binding = { kind: list, tenant: domain.ok.text, session: null }
   const after = await resumeAt(context, binding, input.after, under)
   if ('failure' in after) return after
   const handler = list === 'session-list' ? 'session.list' : 'session.list-archived'
-  const query = { tenant: domain.ok.text, after: after.ok, limit: input.limit, ...fields }
+  const query = {
+    tenant: domain.ok.text,
+    after: after.ok,
+    limit: input.limit,
+    ...(extra.withWorkspaces === true ? { withWorkspaces: true } : {}),
+    ...fields,
+  }
   const out = await readHandler(context, domain.ok.domain, handler, query)
   if ('failure' in out) return out
   if (out.ok['reference'] === 'absent') return failure({ kind: 'denied', action: 'directory.list' })
@@ -119,8 +127,12 @@ async function page<P>(
     ...item,
     session: item.session as SessionId,
   }))
-  const completeness = out.ok['completeness'] as SessionListPage['completeness']
-  return succeed({ items, next: token === null ? null : token.ok, completeness })
+  const { completeness, workspaces, moreWorkspaces } = out.ok as unknown as Pick<
+    SessionListPage,
+    'completeness' | 'workspaces' | 'moreWorkspaces'
+  >
+  const used = defined({ workspaces, moreWorkspaces })
+  return succeed({ items, next: token === null ? null : token.ok, completeness, ...used })
 }
 
 export function directoryOf<P>(context: Context<P>): SessionDirectory<P> {
@@ -129,7 +141,11 @@ export function directoryOf<P>(context: Context<P>): SessionDirectory<P> {
       const { lifecycle, titleContains, pinnedFirst } = input
       const fields = { lifecycle, titleContains, pinnedFirst }
       const refused = titleFailure(input.titleContains)
-      return page(context, input, 'session-list', { fields, refused })
+      return page(context, input, 'session-list', {
+        fields,
+        refused,
+        withWorkspaces: input.withWorkspaces,
+      })
     },
     listArchived: input => {
       const fields = {

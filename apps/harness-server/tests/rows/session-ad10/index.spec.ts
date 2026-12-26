@@ -7,7 +7,10 @@ import { rowDeclarationOf, defineRow } from '../../../src/row.ts'
 import { agentAdoptionsRow } from '../../../src/rows/agent-adoptions/index.ts'
 import { adoptionSourcesRow } from '../../../src/rows/adoption-sources/index.ts'
 import { sessionAd10Row } from '../../../src/rows/session-ad10/index.ts'
-import { createCommand, factsOf, mappingConfig } from '../adoptions/support.ts'
+import { assetCategoriesRow } from '../../../src/rows/asset-categories/index.ts'
+import { dynamisRow } from '../../../src/rows/dynamis/index.ts'
+import { adoptionsConfig, officialLayer } from '../adoptions/definitions.ts'
+import { createCommand, definitionsRow, deployed, factsOf } from '../adoptions/support.ts'
 import { declared, loadTree, makeBase, type LoadedTree } from '../session-fixtures/tree.ts'
 
 const PROBE = 'ad10-probe'
@@ -45,7 +48,10 @@ async function start(): Promise<{
   const tree = await loadTree({
     base,
     rows: [
-      declared(agentAdoptionsRow, mappingConfig()),
+      declared(dynamisRow),
+      declared(assetCategoriesRow),
+      declared(definitionsRow(officialLayer(deployed()))),
+      declared(agentAdoptionsRow, adoptionsConfig()),
       declared(adoptionSourcesRow),
       declared(sessionAd10Row),
       probeRow(captured => (bridge = captured)),
@@ -102,7 +108,7 @@ describe('the session-ad10 row: on the adoption source row', () => {
       release.push(() => base.release())
       const tree = await loadTree({
         base,
-        rows: [declared(agentAdoptionsRow, mappingConfig()), declared(sessionAd10Row)],
+        rows: [declared(agentAdoptionsRow, adoptionsConfig()), declared(sessionAd10Row)],
         readinessTimeoutMs: 2000,
       })
       release.push(() => tree.dispose())

@@ -55,8 +55,7 @@ export const toolsCommands = [
         limit: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
         programmable: {
           type: 'boolean',
-          description:
-            'true: only the tools a program run by Code can call now, each with its functions.',
+          description: 'true: only the tools a program can call now, each with its functions.',
         },
       },
       ['query'],

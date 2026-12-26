@@ -900,6 +900,65 @@ it.each(['retry', 'recover'] as const)(
   },
 )
 
+describe('the files a received tool result says were touched', () => {
+  const materialWith = (base: ToolDelivery<ContentBlock>, fileTouches: unknown) => {
+    if (base.kind !== 'result') throw new Error('result delivery required')
+    return toolDeliveryMaterial(access, {
+      ...base,
+      value: { ...base.value, fileTouches } as typeof base.value,
+    })
+  }
+
+  it('come through whole, and with a file that is told wrong nothing does', async () => {
+    const s = await setup()
+    const file = { kind: 'removed', atMs: 1, path: 'a.ts', isDirectory: false, before: null }
+    const span = { start: 0, count: 1 }
+    const written = {
+      kind: 'written',
+      atMs: 2,
+      path: 'b.ts',
+      before: 'absent',
+      version: `sha256:${'a'.repeat(64)}`,
+      stamp: { sizeBytes: 2, modifiedMs: 1.5 },
+      lines: {
+        places: [{ before: span, after: span, text: { removed: [], added: ['b'] } }],
+        more: 0,
+      },
+    }
+    const told = (...files: object[]) => ({
+      instances: [{ workspace: 'w', instance: 'i', files }],
+      isWhole: true,
+    })
+    const touches = told(file, written)
+    expect(
+      decodeAgentToolDeliveryMaterial(materialWith(s.delivery, touches))?.delivery,
+    ).toMatchObject({ value: { fileTouches: touches } })
+    const wrong = told({ ...file, path: '../a.ts' })
+    expect(decodeAgentToolDeliveryMaterial(materialWith(s.delivery, wrong))).toBeNull()
+  })
+})
+
+describe('the directories a received tool result says were entered', () => {
+  it('come through for each workspace, or as the one visit an earlier result has, and not when one is told wrong', async () => {
+    const { delivery } = await setup()
+    if (delivery.kind !== 'result') throw new Error('result delivery required')
+    const read = (more: object) =>
+      decodeAgentToolDeliveryMaterial(
+        toolDeliveryMaterial(access, { ...delivery, value: { ...delivery.value, ...more } }),
+      )?.delivery
+    const visit = { workspace: 'w', instance: 'i', generation: '0', directories: ['/a'] }
+    const visits = [visit, { ...visit, instance: 'j' }]
+    expect(read({ directoryVisits: visits })).toMatchObject({ value: { directoryVisits: visits } })
+    expect(read({ directoryVisit: visit })).toMatchObject({ value: { directoryVisit: visit } })
+    for (const wrong of [
+      { directoryVisits: visit },
+      { directoryVisits: [visit, { ...visit, directories: [''] }] },
+      { directoryVisit: { ...visit, generation: 'x' } },
+    ])
+      expect(read(wrong)).toBeUndefined()
+  })
+})
+
 describe('received tool result ephemeralGroup boundary', () => {
   const materialWithGroup = (base: ToolDelivery<ContentBlock>, group: unknown) => {
     if (base.kind !== 'result') throw new Error('result delivery required')

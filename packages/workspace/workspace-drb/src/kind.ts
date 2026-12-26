@@ -1,3 +1,4 @@
+import { basename } from 'node:path'
 import {
   settledOnWake,
   bindDirectoryPath,
@@ -5,6 +6,7 @@ import {
   type Asker,
   type Availability,
   type Contribution,
+  type DirectoryRoot,
   type Json,
   type Resolved,
   type ResourceKind,
@@ -16,7 +18,7 @@ import {
   type Read,
   type Verification,
 } from '@omne-harness/workspace-contract'
-import { fileOperations } from './operations.ts'
+import { fileOperations, type MemberUse } from './operations.ts'
 
 export const WORKSPACE_KIND = 'workspace'
 
@@ -25,44 +27,54 @@ export type FileReach = Readonly<{
   write?: string | readonly string[]
 }>
 
+export type PlaceAnswer =
+  | Read<Readonly<{ directory: string; files: FileReach }>>
+  | Readonly<{ kind: 'linked'; leads: string | null }>
+
 /** What the workspace kind asks of the workspace domain. Each is asked in the asker's name, now. */
 export type WorkspaceMemberPorts = Readonly<{
   verify(
     asker: Asker,
     at: Readonly<{ workspace: string; instance: InstanceId }>,
   ): Promise<Verification>
-  /** How far the asker's file requests reach when a session works at `root`, a directory under the instance's `instance`. */
-  reach(asker: Asker, root: string, instance: string): Promise<Read<FileReach>>
+  /** Where `root`, a directory under the instance's `instance`, is, and how far the asker's file requests reach when a session works there. `linked`: a link stands on the way to it, which is not followed; `leads`: where it leads, null when that cannot be told or is outside. */
+  place(asker: Asker, root: string, instance: string): Promise<PlaceAnswer>
   /** The instant a version kept now is of. */
   now(): string
 }>
 
-type Target = Readonly<{
+export type WorkspaceMemberTarget = Readonly<{
   workspace: string
   instance: InstanceId
   directory: string | null
-  keeps: boolean
+  use: MemberUse
 }>
 
 type Look =
-  | Readonly<{ state: 'ready'; target: Target; root: string; instance: string }>
-  | Readonly<{ state: 'missing'; target: Target; reason: string }>
+  | Readonly<{ state: 'ready'; target: WorkspaceMemberTarget; root: string; instance: string }>
+  | Readonly<{ state: 'missing'; target: WorkspaceMemberTarget; reason: string }>
   | Readonly<{ state: 'not-found' }>
   | Readonly<{ state: 'basis-unavailable'; reason: string }>
 
 const NOT_FOUND = 'no such workspace instance, or you may not see it'
 const WRITTEN =
-  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root; keeps: true makes it a member that only keeps versions (nothing in it is created or changed any other way): {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
+  'a workspace instance, or one directory under it: identity is the workspace id, scope names the instance and may name a directory relative to its root; readonly: true makes it one to read and not to write, keeps: true one that only keeps versions (nothing in it is created or changed any other way), never both: {"kind":"workspace","identity":"wsp_…","scope":{"instance":"wsi_…","directory":"drafts"}}'
 
-/** The scope is `{ instance, directory?, keeps? }`, `keeps` only as true: anything else names no member. */
-function targetOf(ref: ResourceRef): Target | null {
+function useOf(keeps: Json | undefined, readonly: Json | undefined): MemberUse | null {
+  if (keeps === undefined && readonly === undefined) return 'edits'
+  if (keeps === true && readonly === undefined) return 'keeps'
+  return readonly === true && keeps === undefined ? 'reads' : null
+}
+
+/** The scope is `{ instance, directory?, keeps? | readonly? }`: anything else names no member. */
+export function workspaceMemberTarget(ref: ResourceRef): WorkspaceMemberTarget | null {
   const scope = ref.scope
   if (typeof scope !== 'object' || scope === null || Array.isArray(scope)) return null
-  const { instance, directory, keeps, ...rest } = scope as Readonly<Record<string, Json>>
-  if (Object.keys(rest).length > 0 || (keeps !== undefined && keeps !== true)) return null
+  const { instance, directory, keeps, readonly, ...rest } = scope as Readonly<Record<string, Json>>
+  const use = useOf(keeps, readonly)
   const id = instanceId(instance)
-  if (id === null) return null
-  const head = { workspace: ref.identity, instance: id, keeps: keeps === true }
+  if (Object.keys(rest).length > 0 || use === null || id === null) return null
+  const head = { workspace: ref.identity, instance: id, use }
   if (directory === undefined) return { ...head, directory: null }
   if (typeof directory !== 'string' || !bindDirectoryPath('.', directory).ok) return null
   return { ...head, directory }
@@ -75,18 +87,29 @@ function rootOf(verified: string, directory: string | null): string {
   return bound.path
 }
 
-function scopeOf(reach: FileReach): Json {
-  const sides = (['read', 'write'] as const).flatMap(side =>
-    reach[side] === undefined ? [] : [[side, reach[side]] as const],
-  )
-  return Object.fromEntries(sides)
+function rootFor(
+  written: string,
+  use: MemberUse,
+  directory: string,
+  { read, write }: FileReach,
+): DirectoryRoot {
+  const reads = read === undefined ? {} : { read }
+  const head = { directory, name: basename(written) || written }
+  if (use === 'reads') return { ...head, writable: false, scope: { ...reads, write: [] } }
+  if (write === undefined) return { ...head, writable: true, scope: reads }
+  return { ...head, writable: write.length > 0, scope: { ...reads, write } }
 }
 
 const failed = (error: unknown) =>
   `the workspace could not be asked: ${error instanceof Error ? error.message : 'it threw'}`
 
+const linkedText = (root: string, leads: string | null) =>
+  leads === null
+    ? `${root} goes through a link, which is not followed`
+    : `${root} goes through a link, which is not followed; it leads to ${leads}: attach that one`
+
 async function lookAt(ports: WorkspaceMemberPorts, ref: ResourceRef, asker: Asker): Promise<Look> {
-  const target = targetOf(ref)
+  const target = workspaceMemberTarget(ref)
   if (target === null) return { state: 'not-found' }
   const verified = await ports
     .verify(asker, { workspace: target.workspace, instance: target.instance })
@@ -145,12 +168,23 @@ function usable(look: Look): Extract<Look, { state: 'ready' }> | string {
 
 /** The DRB resource kind `workspace`: an instance of a workspace, or a directory under it. */
 export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
-  const optionsOf = (target: Target) => ({ keeps: target.keeps, now: () => ports.now() })
+  const optionsOf = (target: WorkspaceMemberTarget) => ({
+    use: target.use,
+    now: () => ports.now(),
+  })
   return {
     title: '工作区的目录',
+    directory: true,
     reference: WRITTEN,
     resolve: async (ref, asker) => resolved(await lookAt(ports, ref, asker)),
-    availability: async (ref, asker) => available(await lookAt(ports, ref, asker)),
+    async availability(ref, asker) {
+      const look = await lookAt(ports, ref, asker)
+      if (look.state !== 'ready' || look.target.directory === null) return available(look)
+      const place = await ports.place(asker, look.root, look.instance)
+      return place.kind === 'linked'
+        ? { state: 'unavailable', reason: linkedText(look.root, place.leads) }
+        : available(look)
+    },
     async operations(ref, _role, asker) {
       const look = usable(await lookAt(ports, ref, asker))
       return typeof look === 'string'
@@ -164,11 +198,18 @@ export function createWorkspaceKind(ports: WorkspaceMemberPorts): ResourceKind {
     async contributes(ref, asker): Promise<Contribution> {
       const look = usable(await lookAt(ports, ref, asker))
       if (typeof look === 'string') return NO_CONTRIBUTION
-      const reach = await ports.reach(asker, look.root, look.instance)
-      if (reach.kind !== 'read') throw new Error(reach.diagnostic)
+      const place = await ports.place(asker, look.root, look.instance)
+      if (place.kind === 'linked') return NO_CONTRIBUTION
+      if (place.kind !== 'read') throw new Error(place.diagnostic)
+      const { directory, files } = place.value
       const { workspace, instance } = look.target
       return {
-        roots: [{ directory: look.root, scope: scopeOf(reach.value) }],
+        roots: [
+          {
+            ...rootFor(look.root, look.target.use, directory, files),
+            ...(directory === look.instance ? {} : { within: look.instance }),
+          },
+        ],
         layer: [
           {
             key: `workspace:${workspace}:${instance}`,
