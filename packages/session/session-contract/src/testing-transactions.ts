@@ -796,6 +796,7 @@ export function createMemorySessionTransactionPair<P>(
       }
       stores.set(key.ok, {
         ...publishedLog(store, reduced.snapshot, entries, observation, answer),
+        inputs: withInputs(store.inputs, decision.admitted ?? []),
         left: gone.leftAfter(store, reduced),
       })
       return succeed(answer)
@@ -824,6 +825,9 @@ export function createMemorySessionTransactionPair<P>(
       const next: Cursor = { ...cursor, upper, scanned }
       const token = encodeCursor(next)
       if (!exhausted) issuedCursors.add(token)
+      const earliest = store.entries.indexOf((forward ? taken[0] : taken.at(-1)) as HistoryEntry)
+      const written = store.entries.slice(0, earliest + 1)
+      const segment = 1 + written.filter(entry => entry.kind === 'session.opened').length
       return {
         source: TESTING_OWNER,
         interpreter: SESSION_INTERPRETER,
@@ -832,6 +836,7 @@ export function createMemorySessionTransactionPair<P>(
         scannedThrough: String(scanned),
         next: exhausted ? null : token,
         exhausted,
+        ...(segment === 1 ? {} : { segment }),
         annotations: store.entries.slice(0, upper).filter(entry => {
           const decoded = decodeEntry(entry)
           return (

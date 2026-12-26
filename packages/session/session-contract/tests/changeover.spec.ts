@@ -160,7 +160,7 @@ describe('a call of an earlier session that reports late', () => {
       },
     }
     applyWorkspaceVisit(state as never, 'c' as never, at)
-    return (state as WorkSnapshot).workspaceVisits
+    return (state as unknown as WorkSnapshot).workspaceVisits
   }
 
   it('does not make its directory one the current session worked in', () => {
