@@ -82,6 +82,13 @@ export function permissionOriginsOf(ctx: Context): PermissionOrigins {
         }).qualify(input)
       },
     },
+    running: {
+      async of({ principal, tenant, execution }) {
+        const read = await ctx.get(agentLoopJournalKey)?.loadLoop({ principal, tenant, execution })
+        if (read === undefined) return unavailable()
+        return 'ok' in read ? succeed(read.ok.definition) : read
+      },
+    },
     adoptions: {
       async resolve(input) {
         return ctx.get(agentAdoptionsKey)?.resolve(input) ?? unavailable()

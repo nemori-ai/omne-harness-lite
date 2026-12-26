@@ -150,7 +150,16 @@ const plugin: Plugin.Object = {
     })
     const readPermission = () => (active ? permission : undefined)
     new SystemActionAuthorizationImpl(ctx, ports.systemActions, () => active)
-    new SessionFileReading(ctx, fileReadingOf(ctx, picks, resolution))
+    new SessionFileReading(
+      ctx,
+      fileReadingOf({
+        ...forwarding,
+        rules: actionRules,
+        admission: ports.admission,
+        permission,
+        resolution,
+      }),
+    )
     new SessionAccessCheckImpl(ctx, createSessionAccessCheck(ports))
     new AgentAccessCheckImpl(ctx, createAgentAccessCheck(ports))
     new ActionAdmissionImpl(

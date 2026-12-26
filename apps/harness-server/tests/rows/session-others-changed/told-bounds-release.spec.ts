@@ -114,19 +114,91 @@ it(
         },
         async tree => {
           expect(await goOn(tree)).toHaveLength(1)
+          // The session skips what it would be asked, so its file tool reads and it is told too.
           await setGate(tree, FILES, 'read', 'ask', 'reading-if-asked')
-          expect(await goOn(tree)).toHaveLength(1)
-          await setGate(tree, FILES, 'read', 'auto', 'reading-again')
           const after = await goOn(tree)
           expect(after).toHaveLength(2)
           expect(after[1]).toContain('+ while it may not read')
           expect(after[1]).not.toContain('+ of a person')
+          await setGate(tree, FILES, 'read', 'auto', 'reading-again')
+          expect(await goOn(tree)).toHaveLength(2)
 
           const only = await drbOfWorkspaces(tree, [shop])
           await cliOk(tree, ['select-resource', '--session', session, '--drb', only])
           await saveAsPerson(tree, docs, '# docs\ntaken away\n')
           expect(await goOn(tree)).toHaveLength(2)
           expect(requests.at(-1)).not.toContain('taken away')
+        },
+      ],
+    )
+  },
+)
+
+/** An Agent of the tenant whose definition lets it write files and not read them. */
+async function publishWriter(tree: ReleaseTree) {
+  const { assets } = savedClients(tree.port, tree.home)
+  const tenant = tenantOf(savedTenant(tree.home))
+  const bound = { capabilityId: 'tool.Files', enforcementKey: 'tool.read', allowedSet: ['deny'] }
+  const definition = {
+    name: 'writer',
+    type: 'master',
+    summary: 'Writes files and reads none.',
+    references: ['Files', 'Tools'].map(name => ({ category: 'tool', name, resident: true })),
+    permissionBounds: [bound],
+  }
+  const bytes = new TextEncoder().encode(`---\n${JSON.stringify(definition)}\n---\n\nWrite.\n`)
+  const [upload, path] = ['publish-writer', 'AGENT.md']
+  for (const answer of [
+    await assets['begin-asset-upload']({
+      tenant,
+      operation: upload,
+      category: 'AgentDefinition',
+      name: 'writer',
+      manifest: [{ path, bytes: bytes.length }],
+    }),
+    await assets['append-asset-upload']({ tenant, upload, path, offset: 0, bytes }),
+    await assets['commit-asset-upload']({ tenant, upload }),
+  ])
+    expect(answer).toMatchObject({ outcome: 'succeeded' })
+}
+
+it(
+  'a session whose Agent definition lets it read no file is not told what was changed in one, not even its name; another one is',
+  { tags: ['slow'], timeout: 240_000 },
+  async () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'told-narrowed-')))
+    onTestFinished(() => rmSync(root, { recursive: true, force: true }))
+    const requests: string[] = []
+    await onReleaseTreeRuns(
+      {
+        permission: 'bypass-permissions',
+        extraHistoryKinds: ['message.system_reminder'],
+        script: request => {
+          requests.push(request.asked.transcript)
+          return plannedModel(request)
+        },
+      },
+      [
+        async tree => {
+          const shop = await registeredProject(tree, root, 'shop')
+          await publishWriter(tree)
+          const drb = await drbOfWorkspaces(tree, [shop])
+          const told: number[] = []
+          for (const definition of ['writer', 'coding']) {
+            const created = await cliOk(tree, ['create-session', '--definition', definition])
+            const session = String(created.body['session'])
+            await cliOk(tree, ['select-resource', '--session', session, '--drb', drb])
+            const path = join(shop.directory, 'README.md')
+            const edit = { path, old_text: '# shop', new_text: `# of ${definition}` }
+            const results = await planner(tree)(session, [files('edit', edit)])
+            expect(JSON.stringify(results)).toContain('applied diff')
+            await saveAsPerson(tree, shop, '# shop\nof a person\n')
+            await run(tree, session, 2)
+            const entries = await historyOf(tree, session)
+            told.push(entries.filter(entry => JSON.stringify(entry).includes(HEAD)).length)
+          }
+          expect(told).toEqual([0, 1])
+          expect(requests.filter(request => request.includes(HEAD))).toHaveLength(1)
         },
       ],
     )
