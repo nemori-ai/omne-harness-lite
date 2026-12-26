@@ -24,17 +24,19 @@ it(
         written: string
         unfinished: number
         chosen: string
-        left: number
+        taken: number
       }
     }
     try {
       await sleep(1_000)
       const open = said('open', 'plain')
-      expect(open.left, 'it does take the front').toBeGreaterThan(0)
+      expect(open.taken, 'it does take the front').toBeGreaterThan(0)
       expect(open.written.length, 'and keys go to it unguarded').toBeLessThan(LETTERS.length)
-      expect(said('guarded', 'plain')).toMatchObject({ written: LETTERS, unfinished: 0 })
+      const plain = said('guarded', 'plain')
+      expect(plain).toMatchObject({ written: LETTERS, unfinished: 0 })
+      expect(plain.taken, 'it takes the front all the same').toBeGreaterThan(0)
       const pinyin = said('guarded', 'pinyin')
-      expect(pinyin.left).toBeGreaterThan(0)
+      expect(pinyin.taken, 'it takes the front all the same').toBeGreaterThan(0)
       expect(pinyin.unfinished, 'what is not chosen yet is still open').toBeGreaterThan(0)
       expect(pinyin.chosen).toBe('你好')
     } finally {

@@ -33,8 +33,8 @@ import Carbon
     let page = NSTextView(frame: window.contentView!.bounds)
     page.isAutomaticSpellingCorrectionEnabled = false
     window.contentView!.addSubview(page)
-    var (left, touched) = (0, 0)
-    NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: nil) { _ in left += 1 }
+    // Looked at from outside: what is back within a few milliseconds never hears that it was not in front.
+    var (taken, touched) = (0, 0)
     let (seat, was) = (SeatWatch(NSPasteboard(name: .init("fronted"))) { _ in touched += 1 }, TISCopyCurrentKeyboardInputSource().takeRetainedValue())
     let keys = KeyGuard { seat.whereabouts() }
     seat.guarded = { keys.stood }
@@ -56,8 +56,9 @@ import Carbon
           for _ in 0..<(isPinyin ? 6 : 1) {
             seat.acts(on: agent)
             kill(agent, SIGUSR1)
-            if !isPinyin { for _ in 0..<40 where frontPid() != agent { usleep(500) } } else { usleep(250_000) }
-            if left > 0 { break }
+            if comes(agent, within: isPinyin ? 0.25 : 0.02) { taken += 1 }
+            if isPinyin { usleep(100_000) }
+            if taken > 0 { break }
           }
         }
         // Whoever works holds a key now and then, and clicks in what is theirs.
@@ -74,7 +75,7 @@ import Carbon
       }
       DispatchQueue.main.sync {
         TISSelectInputSource(was)
-        let said: [String: Any] = ["written": written, "unfinished": unfinished, "chosen": page.string, "left": left, "touched": touched]
+        let said: [String: Any] = ["written": written, "unfinished": unfinished, "chosen": page.string, "taken": taken, "touched": touched]
         print(String(decoding: try! JSONSerialization.data(withJSONObject: said, options: .sortedKeys), as: UTF8.self))
         exit(0)
       }
@@ -115,6 +116,14 @@ import Carbon
       exit(0)
     }.start()
     withExtendedLifetime(window) { app.run() }
+  }
+  static func comes(_ pid: pid_t, within seconds: Double) -> Bool {
+    let end = ProcessInfo.processInfo.systemUptime + seconds
+    while frontPid() != pid {
+      guard ProcessInfo.processInfo.systemUptime < end else { return false }
+      usleep(300)
+    }
+    return true
   }
   static let codes = Dictionary(uniqueKeysWithValues: zip("abcdefghijklmnopqrstuvwxyz", [0, 11, 8, 2, 14, 3, 5, 4, 34, 38, 40, 37, 46, 45, 31, 35, 12, 15, 1, 17, 32, 9, 13, 7, 16, 6] as [CGKeyCode]))
   /// Only while one of the two is in front: a key must never reach anything of whoever sits here.
