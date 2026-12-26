@@ -28,22 +28,19 @@ export type SeenFile = Readonly<{
   }> | null
 }>
 
-/** What is in front of the person on a surface: one file, and what they chose in it. */
 export type SurfaceSeen = Readonly<{
   mention: FileMention
   version: string
   chosen: SeenFile['chosen']
 }>
 
-/** A tab that is no file: whoever opens it draws it. Opened again by the same identity, it is the same tab. */
+/** A tab that is no file, drawn by whoever opens it; the same tab when opened by the same identity. `seen.read` answers the same object until something in it changes. */
 export type PreviewSurface = Readonly<{
   identity: string
   title: string
-  /** Where it is from, told when another tab has its title. */
   origin: string
   draw: () => ReactNode
   seen: Readonly<{
-    /** The same object until something in it changes. */
     read: () => SurfaceSeen | null
     watch: (listener: () => void) => () => void
   }>
@@ -92,7 +89,6 @@ export const isSurface = (shown: Previewed): shown is PreviewSurface => 'draw' i
 /** Shows a file, or a surface, in the preview of one session, whoever it is from; not once a person has left that session. */
 export type ShowInSession = (shown: Previewed) => 'opened' | 'left'
 
-/** The way into the session that is open now; null while none is. */
 export type SessionPreview = Readonly<{ here: () => ShowInSession | null }>
 
 export class PreviewDoor implements SessionPreview {

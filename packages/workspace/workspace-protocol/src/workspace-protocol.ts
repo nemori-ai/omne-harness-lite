@@ -579,7 +579,6 @@ export const workspaceProtocol = defineProtocol({
         'not-found': noFile,
       },
     },
-    /** What the directories of an instance are declared to follow, and what those looked at look like. */
     'read-conventions': {
       ...read,
       since: 4,
@@ -590,7 +589,6 @@ export const workspaceProtocol = defineProtocol({
         'not-found': noFile,
       },
     },
-    /** With `install` that plugin is installed first, and without it there nothing is declared. */
     'declare-convention': {
       ...commit,
       since: 4,
@@ -602,7 +600,6 @@ export const workspaceProtocol = defineProtocol({
         invalid: refused,
       },
     },
-    /** Once it says `not-declared`, that declaration is not made later either. */
     'query-declare-convention': {
       ...read,
       since: 4,

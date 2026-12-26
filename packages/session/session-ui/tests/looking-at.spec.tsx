@@ -234,7 +234,7 @@ function surfaceOf(identity: string, title: string, origin = identity) {
     act(() => {
       const mention = { source: 'workspace', identity: path ?? '', shown: path ?? '' }
       now = path === null ? null : { mention, version: 'sha256:1', chosen }
-      for (const listener of [...listeners]) listener()
+      for (const listener of listeners) listener()
     })
   return { surface, see, listeners }
 }

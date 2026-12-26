@@ -2,28 +2,24 @@ import type { WorkspaceFileEntryBody, WorkspaceFileHitBody } from '@omne-harness
 import { defineRenderPoint, type RenderPoint } from '@omne-harness/shell-contract'
 import type { Answered, FilePosition, Skipped } from './model/file-reads.ts'
 
-/** `gone`: there is nothing at the path. A reason is words for a person. */
 export type ConventionRead<T> = Answered<T>
 
 export type ConventionFile = Readonly<{ version: string; size: number; bytes: Uint8Array }>
 
 export type ConventionListing = Readonly<{
   entries: readonly WorkspaceFileEntryBody[]
-  /** Give it as `after` to read on; null when that was all. */
   next: string | null
 }>
 
 export type ConventionFind = Readonly<{
   by: 'name' | 'text'
   wanted: string
-  /** What git ignores is looked through too. */
   everything?: boolean
   after?: FilePosition
   limit?: number
   signal?: AbortSignal
 }>
 
-/** `next`: where to go on when not all was looked through. `skipped`: what was left out, and why. */
 export type ConventionFound = Readonly<{
   hits: readonly WorkspaceFileHitBody[]
   skipped: readonly Skipped[]
@@ -40,7 +36,6 @@ export type ConventionDone =
 /** The files of the one directory. Every path is below it, its segments joined by `/`; the directory itself is `.`. One that leads out of it is not read and not written. */
 export interface ConventionFiles {
   list(directory: string, after?: string | null): Promise<ConventionRead<ConventionListing>>
-  /** The whole file, or the part asked for. */
   read(
     path: string,
     part?: Readonly<{ from: number; to: number }>,
@@ -49,7 +44,6 @@ export interface ConventionFiles {
   /** `over`: the version it was made from; null where no file should be yet. */
   write(path: string, content: string | Uint8Array, over: string | null): Promise<ConventionDone>
   makeDirectory(path: string): Promise<ConventionDone>
-  /** Of a thing as it was listed: what has come in its place since is let be. */
   move(path: string, entry: WorkspaceFileEntryBody, to: string): Promise<ConventionDone>
   remove(path: string, entry: WorkspaceFileEntryBody): Promise<ConventionDone>
 }
@@ -67,22 +61,17 @@ export type ConventionShowing = Readonly<{
   chosen?: Readonly<{ text: string; lines: Readonly<{ from: number; to: number }> }>
 }>
 
-/** What a drawing of a directory by its convention is given. It is one object until the directory, or whether it can be written, is another. */
+/** What a drawing of a directory by its convention is given. It is one object until the directory, or whether it can be written, is another. `keep` answers false for more than 4 KB. */
 export type ConventionViewSubject = Readonly<{
   convention: string
   title: string
-  /** The name of the workspace, and the directory in it: `.` is all of it. */
   workspace: string
   directory: string
   files: ConventionFiles
-  /** Or why the person cannot write here, in words for them. */
   canWrite: true | string
   watch(listener: ConventionListener): () => void
-  /** Where the person was: words of the drawing's own, kept on this device. `keep` answers false for more than 4 KB. */
   place: Readonly<{ was: string | null; keep(words: string): boolean }>
-  /** What the person has in front of them: pointing the agent at something points at this. */
   showing(what: ConventionShowing | null): void
-  /** Opens a file in a tab of its own; or why it was not, in words for the person. */
   open(path: string): Promise<true | string>
 }>
 

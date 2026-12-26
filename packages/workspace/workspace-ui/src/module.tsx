@@ -264,7 +264,6 @@ function filesBesideSession(
   }
 }
 
-/** What a person turned down is that of the one who is signed in, and of nobody once they are not. */
 const followAccount = (
   { login }: Pick<ShellService, 'login'>,
   preferences: Reader<AccountPreferences>,

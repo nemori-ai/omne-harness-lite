@@ -79,7 +79,6 @@ export interface SideOpener {
   open(session: string, side: string): void
 }
 
-/** What is in front of the person on a surface: a file, and what they chose in it. */
 export type SurfaceSeen = Readonly<{
   mention: FileMention
   version: string
@@ -90,7 +89,6 @@ export type SurfaceSeen = Readonly<{
   }> | null
 }>
 
-/** A tab that is drawn by whoever opens it; opened again by the same identity it is the same tab. */
 export type ShownSurface = Readonly<{
   identity: string
   title: string
@@ -102,7 +100,6 @@ export type ShownSurface = Readonly<{
   }>
 }>
 
-/** Draws a surface in a tab beside the session open now; null while none is. */
 export interface SurfacePlace {
   here(): ((surface: ShownSurface) => 'opened' | 'left') | null
 }
@@ -116,7 +113,6 @@ export interface FilePlace {
     | null
 }
 
-/** Keeps what a person set for themselves, on their account. Whoever knows accounts gives it. */
 export type AccountPreferences = Readonly<{
   read(
     name: string,

@@ -91,10 +91,7 @@ const spliced = (text: string, splices: readonly Splice[]): string =>
 const valueAt = (node: Node, name: string): Node | undefined =>
   propertiesOf(node).findLast(([each]) => each === name)?.[1]
 
-/**
- * The text of a settings file once it says that a directory follows a convention: only that is written, and every
- * other byte stays. The same text when it says so already. Throws what reading it would.
- */
+/** The settings once they say that a directory follows a convention: every other byte stays, and all of them when it is said already. Throws what reading would. */
 export function withConvention(
   text: string | null,
   path: RelativePath,

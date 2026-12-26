@@ -30,6 +30,7 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import type { DraftMarks } from '../model/file-drafts.ts'
 import { identityOf } from '../model/file-identity.ts'
@@ -191,6 +192,18 @@ const keysOnRows: FeatureImplementation<TreeRow> = {
   },
 }
 
+const enterPresses = (press: (row: TreeRow) => void): HotkeyConfig<TreeRow> => ({
+  hotkey: 'Enter',
+  preventDefault: true,
+  isEnabled: isOnRow,
+  handler: (_event, instance) => {
+    const item = instance.getFocusedItem()
+    if (!item.isFolder()) press(item.getItemData())
+    else if (item.isExpanded()) item.collapse()
+    else item.expand()
+  },
+})
+
 const isPressOnRow = ({ target, currentTarget }: MouseEvent<Element>): boolean =>
   target instanceof Element &&
   currentTarget.contains(target) &&
@@ -206,10 +219,29 @@ const isFocusElsewhere = (tree: Element | null): boolean => {
 const takesFocus = ({ takesFocus: isTaken = false }: Revealed, tree: Element | null): boolean =>
   isTaken === 'always' || (isTaken && !isFocusElsewhere(tree))
 
-/** A row is as high as a control, and higher only for what is said on lines of its own. */
 function heightOf(element: Element, rowHeight: number): number {
   const { height } = element.getBoundingClientRect()
   return height - rowHeight < 1 ? rowHeight : height
+}
+
+function useMovedByHand(scroller: RefObject<HTMLElement | null>, onMoved: () => void): void {
+  useEffect(() => {
+    const view = scroller.current
+    for (const move of ['wheel', 'pointerdown'])
+      view?.addEventListener(move, onMoved, { passive: true })
+    return () => {
+      for (const move of ['wheel', 'pointerdown']) view?.removeEventListener(move, onMoved)
+    }
+  }, [scroller, onMoved])
+}
+
+function useReadOn(tree: FileTree, inSight: readonly TreeRow[], version: number): void {
+  const next = inSight.flatMap(row =>
+    row.kind === 'note' && row.note.kind === 'more' ? [row.directory] : [],
+  )[0]
+  useEffect(() => {
+    if (next !== undefined) tree.readMore(next)
+  }, [tree, next, version])
 }
 
 /** The tree: only the rows in sight are drawn. */
@@ -249,17 +281,6 @@ export function FileTreeView({
       onOpen(row.root, row.path, apartOf(row))
     if (row.kind === 'note' && row.note.kind === 'not-read') tree.retry(row.directory)
   }
-  const open: HotkeyConfig<TreeRow> = {
-    hotkey: 'Enter',
-    preventDefault: true,
-    isEnabled: isOnRow,
-    handler: (_event, instance) => {
-      const item = instance.getFocusedItem()
-      if (!item.isFolder()) press(item.getItemData())
-      else if (item.isExpanded()) item.collapse()
-      else item.expand()
-    },
-  }
   const instance = useTree<TreeRow>({
     rootItemId: tree.top,
     dataLoader: { getItem: id => tree.row(id), getChildren: id => [...tree.below(id)] },
@@ -270,7 +291,7 @@ export function FileTreeView({
     state: { expandedItems: tree.expanded, focusedItem: focused },
     setExpandedItems: next => tree.expand(typeof next === 'function' ? next(tree.expanded) : next),
     setFocusedItem: setFocused,
-    hotkeys: { customOpen: open },
+    hotkeys: { customOpen: enterPresses(press) },
     features: [syncDataLoaderFeature, hotkeysCoreFeature, keysOnRows],
   })
   useLayoutEffect(() => instance.rebuildTree(), [instance, version])
@@ -326,24 +347,14 @@ export function FileTreeView({
     onRevealed()
   }, [reveal, ids, version, tree, virtual, instance, onRevealed])
 
-  useEffect(() => {
-    const view = scroller.current
-    for (const move of ['wheel', 'pointerdown'])
-      view?.addEventListener(move, onRevealed, { passive: true })
-    return () => {
-      for (const move of ['wheel', 'pointerdown']) view?.removeEventListener(move, onRevealed)
-    }
-  }, [onRevealed])
+  useMovedByHand(scroller, onRevealed)
 
   const drawn = virtual.getVirtualItems()
-  const wanting = drawn.flatMap(({ index }) => {
-    const row = items[index]?.getItemData()
-    return row?.kind === 'note' && row.note.kind === 'more' ? [row.directory] : []
-  })
-  const next = wanting[0]
-  useEffect(() => {
-    if (next !== undefined) tree.readMore(next)
-  }, [tree, next, version])
+  useReadOn(
+    tree,
+    drawn.flatMap(({ index }) => items[index]?.getItemData() ?? []),
+    version,
+  )
 
   return (
     <div ref={scroller} className="workspace-files-rows" onScroll={onScroll}>

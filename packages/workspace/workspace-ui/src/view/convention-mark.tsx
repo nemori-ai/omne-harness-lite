@@ -26,7 +26,6 @@ export type ConventionDoing = Readonly<{
   open: (root: FileRoot, here: ConventionHere) => void
 }>
 
-/** Null where directories are only files. */
 export const ConventionContext = createContext<ConventionDoing | null>(null)
 
 const nowhere = () => () => undefined

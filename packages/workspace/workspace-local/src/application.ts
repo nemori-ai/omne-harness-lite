@@ -59,7 +59,6 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   diagnose: FileWritesDependencies<P>['diagnose']
   /** The management types there for the tenant who asks. */
   types: TypeLookup
-  /** What interprets the conventions of directories: what is there now, and what could be installed. */
   conventions: Pick<ConventionsDependencies<P>, 'interpretations' | 'stock'>
 }>
 

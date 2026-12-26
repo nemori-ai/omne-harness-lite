@@ -108,7 +108,6 @@ export function MakeButton({
   )
 }
 
-/** A workspace has a menu only for what was turned down of it. */
 export function TurnedDownMenu({
   convention,
   name,
@@ -168,7 +167,6 @@ function ActItems({
   arm,
 }: Readonly<{
   acted: Acted
-  /** Null where the menu has its offers already. */
   convention: ConventionAt | null
   begin: (chosen: () => void) => () => void
   ask: RowDoing['ask']

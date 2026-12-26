@@ -16,7 +16,6 @@ const NAME = new RegExp(CONVENTION_NAME, 'u')
 export const conventionName = (text: unknown): ConventionName | null =>
   typeof text === 'string' && NAME.test(text) ? (text as ConventionName) : null
 
-/** What a directory follows that nothing was said of. */
 export const CODE_CONVENTION = 'code' as ConventionName
 
 export type DeclaredConvention = Readonly<{ path: RelativePath; convention: ConventionName }>
@@ -60,7 +59,6 @@ export function readDeclarations(files: SettingsTexts): Declarations {
 const holds = (directory: RelativePath, path: RelativePath): boolean =>
   directory === ROOT_PATH || directory === path || path.startsWith(`${directory}/`)
 
-/** The declaration of the nearest directory over a path, itself included; null when none has one. */
 export function declarationOver(
   declared: readonly DeclaredConvention[],
   path: RelativePath,
@@ -86,7 +84,6 @@ export type ConventionOperation = Readonly<{
   fills: Readonly<{ instance: string; directory: string }>
 }>
 
-/** What a convention is called, how a directory that follows it looks, and what an agent is told of it. */
 export type Interpretation = Readonly<{
   title: string
   says: string
@@ -106,7 +103,6 @@ export type Present =
   | Readonly<{ kind: 'conflict'; by: readonly string[] }>
   | Readonly<{ kind: 'unreadable'; reason: string }>
 
-/** What is said of a directory. `isThere`: there is such a directory now. */
 export type Said =
   | Readonly<{ kind: 'nothing' }>
   | Readonly<{ kind: 'declared'; convention: ConventionName; isThere: boolean }>

@@ -232,7 +232,6 @@ export class FileTree {
     return this.children.get(id) ?? []
   }
 
-  /** The directories of a root that stand open and are in sight. */
   openDirectories(root: FileRoot): readonly string[] {
     return [...this.inSight()].flatMap(id => {
       const at = this.placeOf(id)

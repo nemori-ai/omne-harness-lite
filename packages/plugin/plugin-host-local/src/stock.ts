@@ -34,7 +34,6 @@ export type StockPlace = Readonly<{
   id: string | null
   title: string | null
   code: boolean
-  /** What a member that is data says; null when it is code or a directory. */
   data: JsonValue | null
 }>
 

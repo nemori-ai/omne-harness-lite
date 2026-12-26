@@ -42,26 +42,21 @@ export type Installed =
   | Readonly<{ kind: 'not-installed'; reason: NotInstalledReason; detail: string | null }>
   | Readonly<{ kind: 'unknown' }>
 
-/** The plugins the deployment came with, for the conventions they would bring. Whoever knows plugins gives it. */
 export interface ConventionStock<P> {
   list(access: Access<P>): Promise<StockedConventions>
-  /** Asked again by the same operation, it answers the same install. */
   install(access: Access<P>, operation: string, plugin: PluginNamed): Promise<Installed>
   /** Whether an install of that operation was made; it makes none. */
   installed(access: Access<P>, operation: string, plugin: PluginNamed): Promise<boolean | null>
 }
 
-/** What stands on the point of conventions now, as this tenant sees it. */
 export interface Interpretations {
   presentFor(tenant: TenantId, convention: ConventionName): Present
-  /** Null when the point cannot be read. */
   all(tenant: TenantId): ReadonlyMap<ConventionName, Interpretation> | null
 }
 
 export type ConventionHere = Readonly<{
   path: RelativePath
   standing: Exclude<ConventionStanding, { kind: 'code' | 'undeclared' }>
-  /** The plugin that would interpret it, when nothing here does. */
   stocked: StockedConvention | null
 }>
 
@@ -102,7 +97,6 @@ export type NotDeclaredReason =
 export type DeclareAnswer =
   | Readonly<{ kind: 'declared'; changed: boolean }>
   | Extract<Installed, { kind: 'not-installed' }>
-  /** Nothing was written; what was installed for it stays. */
   | Readonly<{ kind: 'not-declared'; why: NotDeclaredReason; isInstalled: boolean }>
   | Readonly<{ kind: 'unknown'; step: 'install' | 'declare' }>
   | Forgotten
@@ -117,7 +111,6 @@ export type DeclareFate =
   | NotReached
 
 export interface WorkspaceConventions<P> {
-  /** What is declared, and what each of the directories looked at looks like: only what is directly in them counts. */
   read(
     access: Access<P>,
     at: InstanceAt,

@@ -219,7 +219,6 @@ function WorkspaceLine({
   )
 }
 
-/** Asks what the directories that stand open follow and look like, as long as the tree is on show. */
 function useLooking({ conventions, watch }: Kit, tree: FileTree, isSeen: boolean): void {
   useEffect(() => {
     if (!isSeen) return undefined

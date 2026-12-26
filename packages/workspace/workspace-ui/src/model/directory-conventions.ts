@@ -40,12 +40,9 @@ export type Press = Readonly<{ wanted: Wanted; into: DeclaredWhere }> &
   >
 
 export type ConventionsRead = Readonly<{
-  /** False until it was read a first time. */
   isRead: boolean
-  /** By the path of the directory. */
   directories: ReadonlyMap<string, ConventionHere>
   proposed: ReadonlyMap<string, readonly Proposal[]>
-  /** The file that cannot be read, and why; null when both were. */
   unreadable: Readonly<{ file: string; reason: string }> | null
 }>
 
@@ -86,7 +83,6 @@ export type ConventionsGiven = Readonly<{
   client: Client
   names: SaveNames
   turnedDown: TurnedDown
-  /** Whether the service the connection is to now can tell of conventions: an older one cannot. */
   isServed: () => boolean
   after: (ms: number, run: () => void) => () => void
 }>
@@ -108,7 +104,6 @@ export class DirectoryConventions {
   readonly turnedDown: TurnedDown
   readonly #given: ConventionsGiven
   readonly #held = new Map<string, Held>()
-  /** The body a press was sent with last: by it the service knows it again. */
   readonly #asked = new WeakMap<object, Declaration>()
 
   constructor(given: ConventionsGiven) {
@@ -159,7 +154,6 @@ export class DirectoryConventions {
     await this.#settle(held, press, await this.#declare(held, press))
   }
 
-  /** What became of a press is asked again; the answer may be that it was never made. */
   async askAgain(at: WatchedInstance, path: string): Promise<void> {
     const held = this.#held.get(keyOf(at))
     const press = held?.presses.get(path)
@@ -170,7 +164,6 @@ export class DirectoryConventions {
     await this.#settle(held, press, await this.#fateOf(asked, press.wanted))
   }
 
-  /** The person has seen why it stopped. */
   putAway(at: WatchedInstance, path: string): void {
     const held = this.#held.get(keyOf(at))
     if (held?.presses.get(path)?.kind !== 'stopped') return
