@@ -28,7 +28,8 @@ description: "本项目各领域的心智模型与跨领域协调的模型：每
 | 一个领域要让别的领域拓展自己；要不要开一个拓展点、怎样声明；同一个键来了两份怎样答；贡献放上去生没生效；给 agent 看的拓展树 | [references/dynamis.md](references/dynamis.md) |
 | 进程这一层的装配：官方层与租户层、谁能换官方的行、一行怎样在服务不停时换、坏了怎样自恢复或重启、版本目录与指针 | [references/assembly.md](references/assembly.md) |
 | 装上、卸下、替换；在途的工作怎样处置；Cordis 该做什么 | [references/cross-domain.md](references/cross-domain.md)「动态性与 Cordis」 |
-| 在会话这个领域里：输入、Run、生命周期、会话日志 | [references/session.md](references/session.md) |
+| 一样东西归一段对话，还是归其中一个会话；对话交接到下一个会话时什么变、什么不变 | [references/work-thread.md](references/work-thread.md) |
+| 在会话这个领域里：输入、Run、生命周期、会话日志 | [references/session.md](references/session.md)，归属先看上一行 |
 | 在 Agent 这个领域里：环图与图引擎、官方环、拓展点、无人值守、对 Model 和 Tool 的调用 | [references/agent.md](references/agent.md) |
 | 一个 agent 把事交给另一个 agent：派发、报告、撤回；动态工作流、承载会话、中断怎样级联 | [references/dispatch.md](references/dispatch.md) |
 | 发布或读取运行数据 | [references/runtime-context.md](references/runtime-context.md) |

@@ -4,6 +4,7 @@ import { list } from '@omne-harness/dynamis'
 import { DynamisService } from '@omne-harness/dynamis-cordis/cordis'
 import type { TenantId } from '@omne-harness/legal-identity'
 import { describe, expect, it } from 'vitest'
+import { holdListing } from '../../../src/entry/official-listing.ts'
 import {
   SYSTEM_EXTENSIONS_KEY,
   SYSTEM_EXTENSIONS_POINT,
@@ -41,10 +42,18 @@ const contributor = (name: string, contributed: SystemExtensionProvider) => ({
     (ctx.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry).contribute(contributed),
 })
 
-async function registryOf(declared: readonly string[]) {
+async function registryOf(
+  declared: readonly string[],
+  last: readonly string[] = [],
+  official: readonly string[] = [],
+) {
   const root = new Context()
+  holdListing(root, {
+    keysAt: point => (point === SYSTEM_EXTENSIONS_POINT ? official : []),
+    supplies: () => false,
+  })
   await root.plugin(DynamisService)
-  await root.plugin(systemExtensionsRow, { declared })
+  await root.plugin(systemExtensionsRow, { declared, last })
   const registry = root.get(SYSTEM_EXTENSIONS_KEY) as SystemExtensionsRegistry
   return { root, registry }
 }
@@ -55,6 +64,15 @@ describe('the registry of the trusted system extensions', () => {
     const [a, b, c] = [member('a'), member('b'), member('c')]
     registry.contribute(provider('second', c).contributed)
     registry.contribute(provider('first', a, b).contributed)
+    expect(registry.members()).toEqual({ ok: [a, b, c] })
+  })
+
+  it('asks what the official Plugins bring after what is declared and before what is to be last', async () => {
+    const { registry } = await registryOf(['first'], ['last'], ['of a plugin'])
+    const [a, b, c] = [member('a'), member('b'), member('c')]
+    registry.contribute(provider('last', c).contributed)
+    registry.contribute(provider('of a plugin', b).contributed)
+    registry.contribute(provider('first', a).contributed)
     expect(registry.members()).toEqual({ ok: [a, b, c] })
   })
 

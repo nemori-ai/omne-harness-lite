@@ -109,6 +109,7 @@
     "model-tools",
     "model-tools-session",
     "system-extensions",
+    "session-others-changed",
     "canvas",
     "session-canvas",
     "media-canvas",
@@ -602,6 +603,12 @@
         "dispatchPrincipal",
         "principalVerifier",
         "principalIssuer"
+      ]
+    },
+    {
+      "row": "session-others-changed",
+      "names": [
+        "sessionWorkingDirectory"
       ]
     },
     {
@@ -3493,6 +3500,10 @@
     },
     {
       "row": "system-extensions",
+      "states": []
+    },
+    {
+      "row": "session-others-changed",
       "states": []
     },
     {

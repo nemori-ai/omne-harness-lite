@@ -9,11 +9,13 @@ import type { WorkspaceFileChangeBody } from '@omne-harness/workspace-protocol'
 import { authorOf, changeAt, ChangeNames } from './change-names.ts'
 import { identityOf } from './file-identity.ts'
 import { readParts } from './file-parts.ts'
-import { unreadable, type FileAt, type FileReads, type ReadPart } from './file-reads.ts'
+import { unreadable, type FileReads, type ReadPart } from './file-reads.ts'
+import { fileRoad, type RoadGiven } from './file-road.ts'
 import { savingOf, type SavedThere, type SaveTold } from './file-saving.ts'
 import { FileStanding, lookAt, type FirstSeen } from './file-standing.ts'
 import type { FileWrites } from './file-writes.ts'
 import { oneAtATime } from './one-at-a-time.ts'
+import type { SavedHearing } from './saved-hearing.ts'
 import type { WatchInstance } from './shared-watch.ts'
 import { NO_WRITING } from './words.ts'
 
@@ -25,13 +27,14 @@ export type WorkspaceFile = Readonly<{
   writes: FileWrites
   watch: WatchInstance
   after: (ms: number, run: () => void) => () => void
-  file: FileAt
   name: string
   origin: string
   first: FirstSeen
-  /** The same file at another path of its workspace; null when it is not there either. */
-  movedTo: (path: string) => Promise<FileSource | null>
+  hearing: SavedHearing
+  /** Somebody looks at it from now on, until what it gives back is called. */
+  looked: () => () => void
 }> &
+  RoadGiven &
   Required<Pick<FileSource, 'openBeside' | 'saveElsewhere'>> &
   Pick<SaveTold, 'saved'>
 
@@ -57,8 +60,11 @@ function nameWait(after: WorkspaceFile['after']) {
 
 /** A file of a workspace, to be seen as it is now and changed: it is looked at again when the files may have changed. */
 export function workspaceFileSource(given: WorkspaceFile): FileSource {
-  const { reads, writes, watch, file, name, origin, saved } = given
+  const { reads, writes, watch, trails, file, name, origin, hearing } = given
   const listeners = new Set<(news: SourceNews) => void>()
+  const road = fileRoad(given, to => {
+    for (const listener of listeners) listener({ kind: 'moved', to })
+  })
   const names = new ChangeNames()
   const naming = nameWait(given.after)
   let hasUnread = false
@@ -67,7 +73,18 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     {
       name,
       origin,
-      writable: savingOf(file, { reads, writes }, { sending, lookAgain: () => lookAgain(), saved }),
+      writable: savingOf(
+        file,
+        { reads, writes },
+        {
+          sending,
+          lookAgain: () => lookAgain(),
+          saved(version, id) {
+            hearing.saved(id, version)
+            given.saved(version, id)
+          },
+        },
+      ),
     },
     given.first,
   )
@@ -84,7 +101,12 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
   }
 
   const lookAgain = oneAtATime(async () => {
+    if (await road.hasLeft()) return
     const answer = await lookAt(reads, file, 1)
+    if (answer.kind !== 'not-read') {
+      const version = answer.kind === 'read' ? answer.value.part.version : null
+      if (await road.isOther(version, standing)) return
+    }
     if (answer.kind !== 'read') {
       standing.lost = answer
       names.take()
@@ -99,8 +121,14 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     adopt(part, names.take())
   })
 
-  function sending(): (saved: SavedThere) => void {
+  function remark(words: string | null): void {
+    standing.remark = words
+    tell({ kind: 'changed' })
+  }
+
+  function sending(id: string): (saved: SavedThere) => void {
     const nothingWritten = names.saving()
+    hearing.sending(id)
     return ({ written, content, expected }) => {
       if (written.kind !== 'written') nothingWritten()
       else if (standing.seen.version === expected) {
@@ -113,16 +141,11 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     }
   }
 
-  async function moveTo(path: string): Promise<void> {
-    const to = await given.movedTo(path)
-    if (to === null) return void lookAgain()
-    for (const listener of listeners) listener({ kind: 'moved', to })
-  }
   function hear(change: WorkspaceFileChangeBody | null): void {
     if (change === null) return void lookAgain()
     const at = changeAt(change, file.path)
-    if (at.kind === 'elsewhere') return
-    if (at.kind === 'moved') return void moveTo(at.to)
+    // Of a move the trails tell.
+    if (at.kind !== 'touched') return
     names.hear(authorOf(change.by))
     if (names.isNamed) naming.end()
     void lookAgain()
@@ -139,6 +162,7 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     )
     if (read.kind === 'read') return read
     if (read.kind === 'other-version') {
+      if (await road.isOther(read.part.version, standing)) return { kind: 'gone' }
       adopt(read.part)
       return { kind: 'changed' }
     }
@@ -154,13 +178,21 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
     watch(listener) {
       listeners.add(listener)
       if (stop === undefined) {
-        stop = watch(file.at, {
-          heard: hear,
-          behind: why => {
-            standing.behind = why
-            tell({ kind: 'changed' })
-          },
-        })
+        const stops = [
+          given.looked(),
+          watch(file.at, {
+            heard: hear,
+            behind: why => {
+              standing.behind = why
+              tell({ kind: 'changed' })
+            },
+          }),
+          trails.subscribe(() => {
+            if (!road.isHere()) void lookAgain()
+          }),
+          hearing.look(remark),
+        ]
+        stop = () => stops.forEach(each => each())
         void lookAgain()
       }
       return () => {
@@ -168,6 +200,8 @@ export function workspaceFileSource(given: WorkspaceFile): FileSource {
         if (listeners.size > 0) return
         stop?.()
         stop = undefined
+        standing.remark = null
+        standing.settle()
       }
     },
     openBeside: given.openBeside,

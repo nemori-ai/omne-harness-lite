@@ -118,14 +118,14 @@
 
 ### UL-session-sandbox · 会话级沙箱 · Session-Scoped Sandbox
 
-> **中**：效用**活到一次会话**的隔离执行环境：**绑定在一个会话上**，
+> **中**：效用**活到一次会话**的隔离执行环境：**绑定在一段对话上，也就是它的[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)**，接续交接不重建它，
 > 且有**最大连续存活时间**——**到点直接销毁，数据不留存，这是刻意的**；
-> 那个会话下次还要用，**重建一个新的、重新计时**。
+> 那段对话下次还要用，**重建一个新的、重新计时**。
 >
 > **EN**: An isolated execution environment whose effects **live for one session**: it
-> is **bound to a session** and has a **maximum continuous lifetime**. **When that time
+> is **bound to one conversation, that is, to its work thread**, survives a continuity handoff, and has a **maximum continuous lifetime**. **When that time
 > is up it is destroyed outright and nothing is retained — deliberately so**; should
-> the session need one again, **a fresh one is built and the clock starts over**.
+> the conversation need one again, **a fresh one is built and the clock starts over**.
 
 - **形态**：对象
 - **出处**：[PF-005 §5.1 四种执行环境](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#51-四种执行环境)（rev 9） ·
@@ -200,7 +200,7 @@
 > environment**, so when it goes, **all of them go with it**.
 
 - **形态**：对象
-- **出处**：[官方工具：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 36） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
+- **出处**：[官方工具：`Shell()`](../../product/official-tools/design.md#tool-shell)（rev 37） · [PF-005 §6.3](https://github.com/nemori-ai/omne-harness-lite/blob/1bbd0d6d6439441235da873e4a73b174f04fa3a0/.meta_harness/design/product.0.0.1.legacy/PF-005-execution-environments-and-sandboxes/design.md#63-会话级沙箱到点销毁数据不留存)（rev 9）
 - **⚠️ 别混**：**不是[会话](agent-runtime-loop.md#ul-session--会话--session)。**
   两者**毫无关系**——一个是协作的归属边界，一个是执行环境里的一条命令行。
   **`Shell()` 的命令名 `create_session` / `close_session` 不改**（那是接口），
@@ -701,7 +701,8 @@
 
 - **形态**：属性
 - **出处**：[执行环境：图形界面设施](../../product/execution-environments/design.md#图形界面设施)（rev 11）
-- **注意**：人正在用一个窗口，不等于它归人：那时 agent 不拿也不动它，可以看
+- **注意 ①**：人正在用一个窗口，不等于它归人：那时 agent 不拿也不动它，可以看
+- **注意 ②**：归一个会话，说的是归它的[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)，接续交接不改变它
 - **别混**：不是[标签归属](#ul-tab-holder--标签归属--tab-holder)，那说的是 agent 自己浏览器里的标签；人归着标签时 agent 只是不能操作，窗口归人时连看也不行
 
 ### UL-graphical-interface-facility · 图形界面设施 · Graphical-Interface Facility
@@ -739,9 +740,9 @@
 
 ### UL-browser-identity · 浏览器身份 · Browser Identity
 
-> **中**：浏览器设施里的一组登录状态与站点存储。范围是一个会话或一个租户。会话的那一份只在内存里，那个会话的[作用域](scope-and-resolution.md#ul-scope-ref--作用域引用--scope-reference)被释放时销毁；租户的那一份由这个租户的各个会话共用，其中的 cookie 与有界的每源本地存储快照落盘，会话存储与 IndexedDB 不落盘。一个标签在哪一份里，在它打开时定下。两份身份互相读不到对方的登录状态。它的身份是范围加范围里的那个会话或租户。
+> **中**：浏览器设施里的一组登录状态与站点存储。范围是一个会话或一个租户。会话的那一份归它所在的[工作线](agent-runtime-loop.md#ul-work-line--工作线--work-thread)，只在内存里，归档工作线时销毁；租户的那一份由这个租户的各个会话共用，其中的 cookie 与有界的每源本地存储快照落盘，会话存储与 IndexedDB 不落盘。一个标签在哪一份里，在它打开时定下。两份身份互相读不到对方的登录状态。它的身份是范围加范围里的那个会话或租户。
 >
-> **EN**: One set of sign-in state and site storage in the browser facility. Its scope is one session or one tenant. The session one lives in memory only and is destroyed when that session's scope is released. The tenant one is shared by the sessions of that tenant; its cookies and a bounded per-origin local-storage snapshot are kept on disk, while session storage and IndexedDB are not. A tab is in one of them from the moment it opens. Two browser identities cannot read each other's sign-in state. It is identified by its scope and the session or tenant inside that scope.
+> **EN**: One set of sign-in state and site storage in the browser facility. Its scope is one session or one tenant. The session one lives in memory only and belongs to the work thread of that session, and is destroyed when that thread is archived. The tenant one is shared by the sessions of that tenant; its cookies and a bounded per-origin local-storage snapshot are kept on disk, while session storage and IndexedDB are not. A tab is in one of them from the moment it opens. Two browser identities cannot read each other's sign-in state. It is identified by its scope and the session or tenant inside that scope.
 
 - **形态**：对象
 - **出处**：[执行环境：浏览器设施](../../product/execution-environments/design.md#浏览器设施)（rev 11）
@@ -788,7 +789,7 @@
 > **EN**: A lock the person puts on the applications of this machine, at one of three widths: one application window, all windows of one run of an application, or every application. Within the locked range the agent can neither look nor act, and the person uses their applications as usual. Only the person puts it on and takes it off. Locking while the agent holds the window is the breaker. Locking a window the person holds keeps it with them while they are away, so that it does not go back by itself.
 
 - **形态**：属性
-- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 36）
+- **出处**：[官方工具：Computer() 图形界面操作](../../product/official-tools/design.md#tool-computer)（rev 37）
 - **别混**：不是[窗口归属](#ul-window-holder--窗口归属--window-holder)：归属说归谁，锁说 agent 此刻不能碰；也不是[标签锁](#ul-tab-lock--标签锁--tab-lock)，标签锁上之后人也不能操作它；也不是操作系统的锁屏
 
 返回[统一语言入口](../README.md) · [全部词条索引](../index.md)

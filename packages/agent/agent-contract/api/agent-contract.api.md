@@ -186,6 +186,7 @@
 - `Inheritance` · `inheritance.d.ts`
 - `InheritedCategory` · `inheritance.d.ts`
 - `InitialInputs` · `execution.d.ts`
+- `InputArrivals` · `input-arrivals.d.ts`
 - `InputBatch` · `evaluation.d.ts`
 - `InputBatchId` · `identity.d.ts`
 - `InputEntry` · `passages.d.ts`
@@ -2311,6 +2312,7 @@ export type * from './finishing.ts';
 export type * from './identity.ts';
 export type * from './journal.ts';
 export type * from './passages.ts';
+export type * from './input-arrivals.ts';
 export type * from './receiving.ts';
 export type * from './request.ts';
 export { OPENING_INSTRUCTIONS_JOINT, openingInstructions } from './request.ts';
@@ -2355,6 +2357,18 @@ export type DefaultModel = Readonly<{
 export declare function inheritProblem(value: unknown): string | undefined;
 export declare function defaultModelProblem(value: unknown): string | undefined;
 export declare function adoptedReferences(definition: Pick<AgentDefinition, 'references' | 'inherit'>, official: readonly CapabilityRef[]): readonly AssetReference[];
+```
+
+## 声明文件 `input-arrivals.d.ts`
+
+```ts
+import type { Access, AgentExecutionId } from './identity.ts';
+export interface InputArrivals<P> {
+    bringIn(input: Access<P> & Readonly<{
+        execution: AgentExecutionId;
+        signal: AbortSignal;
+    }>): Promise<boolean>;
+}
 ```
 
 ## 声明文件 `journal.d.ts`

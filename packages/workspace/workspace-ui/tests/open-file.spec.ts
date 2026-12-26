@@ -13,7 +13,7 @@ const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes)
 function setup(files: Parameters<typeof fakeFiles>[0]) {
   const fake = fakeFiles(files)
   const shown: FileSource[] = []
-  const mentioned: (() => FileMention)[] = []
+  const mentioned: (() => FileMention | null)[] = []
   let session = 1
   const { open, pass } = openerOf(fake, {
     place: () => ({

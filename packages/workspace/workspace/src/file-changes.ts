@@ -17,14 +17,19 @@ import { createOwedNotes, type OwedNote, type OwedNotesDependencies } from './ow
 import type { WorkspaceStore } from './store.ts'
 import type { RecordChangeCommand } from './transactions/changes.ts'
 import type { ChangeRecord } from './txn.ts'
+import { createUnheard, type UnheardDependencies } from './unheard.ts'
 
 export type FileChangesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  store: Pick<WorkspaceStore, 'recordChange' | 'noteUnrecorded' | 'change' | 'changes'>
+  store: Pick<
+    WorkspaceStore,
+    'recordChange' | 'noteUnrecorded' | 'change' | 'changes' | 'changesFrom'
+  >
   news: Pick<FileNewsFeed, 'recorded'>
   now: () => number
   /** How long the changes made for this tenant are kept. */
   keepMs(tenant: TenantId): Promise<number>
+  contents: UnheardDependencies<P>['contents']
 }> &
   Pick<OwedNotesDependencies, 'after' | 'diagnose'>
 
@@ -86,6 +91,7 @@ const told = (
 export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChanges<P> {
   const { instances, store, news, now } = deps
   const notes = createOwedNotes(deps)
+  const unheard = createUnheard(deps)
   const underWay = new Set<Promise<unknown>>()
   const until = <T>(work: Promise<T>): Promise<T> => {
     const settled = work.finally(() => underWay.delete(settled))
@@ -119,7 +125,8 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
     if (place === null || !isChange(change)) return { kind: 'refused', reason: 'bad-request' }
     const keepMs = await deps.keepMs(tenant).catch(() => null)
     if (keepMs === null) return unavailable('how long the changes are kept')
-    const kept = { atMs: change.atMs, expiresAtMs: now() + keepMs }
+    // A clock may tell a time between two milliseconds; the record holds whole ones.
+    const kept = { atMs: Math.floor(change.atMs), expiresAtMs: Math.ceil(now() + keepMs) }
     let last: ChangeRecorded = NO_INSTANCE
     for (const each of recordsOf(change)) {
       last = await keep(place, { ...place, ...each, ...kept })
@@ -171,6 +178,11 @@ export function createFileChanges<P>(deps: FileChangesDependencies<P>): FileChan
         isAll: position >= latest,
         isWhole: after === null || (after >= forgotten && !notes.owes(at.instance)),
       }
+    },
+
+    async unheard(access, at, asked) {
+      await notes.settle(at.instance)
+      return unheard(access, at, asked)
     },
 
     noteOwed: () => notes.settleAll(),

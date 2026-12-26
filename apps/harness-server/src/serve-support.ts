@@ -7,6 +7,7 @@ import { createStubPlugin as stubPlugin } from './s0/stub-plugin.ts'
 import { hostTime, holdRunTime } from './entry/time.ts'
 import { validateFactoryRows } from './loader.ts'
 import { checkModelRowConsistency } from './model/consistency.ts'
+import { checkRunLength } from './assembly/run-length.ts'
 import { loadTree, type ResolvedTree } from './plugin-tree.ts'
 import { PLACEHOLDER_SWAP, STUB_EXPORT, type Profile } from './profile.ts'
 import { RELEASE_ALLOWLIST, loadReleasePlugins } from './release-plugins.ts'
@@ -214,6 +215,7 @@ export async function assembledTree(
     const tree = loadTree(options.distribution, options.operator, profile.allowlist)
     const official = pluginRows(tree.rows)
     checkModelRowConsistency(official)
+    checkRunLength(official)
     const checked =
       options.role === 'storage'
         ? nothingToPrepare

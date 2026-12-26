@@ -11,6 +11,7 @@ const KINDS = [
   'execution',
   'account',
   'files-touched',
+  'others-changed',
   'release',
   'cascade',
   'routed-input',
@@ -76,6 +77,13 @@ function factOf(kind: Kind, pick: (n: number) => number): { fact: ProducerFact; 
       return {
         fact: { kind, producer, source, fileTouches },
         key: [a, source.record, source.revision],
+      }
+    }
+    case 'others-changed': {
+      const place = { workspace: 'w', instance: 'i', position: b }
+      return {
+        fact: { kind, source, reminder: null, from: [], heard: [place], marks: [], changes: [] },
+        key: [source.record, source.revision],
       }
     }
     case 'release': {

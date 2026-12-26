@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fail, succeed } from '@omne-harness/operation-result'
 import { createFilesAuthor } from '@omne-harness/tool-definitions'
-import { filesConstruction, filesFixture } from './fixtures/files.ts'
+import { digestOf, filesConstruction, filesFixture } from './fixtures/files.ts'
 import { run, runForProgram, value } from './run-author.ts'
 
 const ref = {
@@ -106,7 +106,14 @@ describe('Files save', () => {
     expect(await save(fixture, { path: 'a.mp4', ref, mode: 'create' })).toBe(
       'save changed nothing: "a.mp4" (/work/a.mp4) already exists; mode "replace" writes over it. Now: a file of 1 bytes is there, version "1". Read it again with Files info, then decide.',
     )
-    expect(await save(fixture, { path: 'a.mp4', ref, mode: 'replace' })).toContain('bytes=1')
+    const refused = await save(fixture, { path: 'a.mp4', ref, mode: 'replace' })
+    expect(refused).toContain(
+      'save changed nothing: there is no record here that this session has read',
+    )
+    expect(refused).toContain('send the call again with expected_version="1"')
+    const knowingly = { path: 'a.mp4', ref, mode: 'replace', expected_version: '1' }
+    expect(await save(fixture, knowingly)).toContain('bytes=1')
+    expect(fixture.writes.at(-1)).toMatchObject({ digest: digestOf(new Uint8Array([7])) })
   })
 
   it('takes a reference only with every one of its five fields', async () => {

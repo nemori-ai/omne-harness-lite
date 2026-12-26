@@ -379,10 +379,10 @@ export function guestEntrySource<P>(
       throw typeof failure === 'string' ? new Error(failure) : new ToolCallError(failure)
     }
     if (settled.kind === 'done') {
-      const blocks = contentOf(settled.value)
-      if (blocks !== undefined) {
-        const products = shape.products?.()
-        return shown(await shownBlocks({ blocks, declared: tool.modalities, access, products }))
+      const given = contentOf(settled.value)
+      if (given !== undefined) {
+        const media = { declared: tool.modalities, access, products: shape.products?.() }
+        return { ...shown(await shownBlocks({ ...given, ...media })), ...given.beside }
       }
       const text = JSON.stringify(settled.value ?? null)
       if (text === undefined) throw new Error('it returned a value that is not JSON')

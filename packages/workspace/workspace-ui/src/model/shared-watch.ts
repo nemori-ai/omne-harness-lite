@@ -1,3 +1,4 @@
+import type { Move } from './change-names.ts'
 import {
   watchFiles,
   type FileWatchClient,
@@ -8,18 +9,26 @@ import {
 /** Starts to watch the files of an instance; returns how to stop. */
 export type WatchInstance = (at: WatchedInstance, listener: FileWatchListener) => () => void
 
+type Given = Readonly<{
+  client: FileWatchClient
+  watch: typeof watchFiles
+  /** Hears of a move once, however many look at the files. */
+  moved: (at: WatchedInstance, move: Move) => void
+}>
+
 type Held = Readonly<{
   listeners: Set<FileWatchListener>
   behind: () => string | null
   stop: () => void
 }>
 
-function open(client: FileWatchClient, at: WatchedInstance, watch: typeof watchFiles): Held {
+function open({ client, watch, moved }: Given, at: WatchedInstance): Held {
   const listeners = new Set<FileWatchListener>()
   let behind: string | null = null
   const stop = watch(client, at, {
     heard: change => {
       for (const each of listeners) each.heard(change)
+      for (const move of change?.moved ?? []) moved(at, move)
     },
     behind: now => {
       behind = now
@@ -30,12 +39,17 @@ function open(client: FileWatchClient, at: WatchedInstance, watch: typeof watchF
 }
 
 /** One observation of an instance for however many look at its files. */
-export function sharedFileWatch(client: FileWatchClient, watch = watchFiles): WatchInstance {
+export function sharedFileWatch(
+  client: FileWatchClient,
+  watch = watchFiles,
+  moved: Given['moved'] = () => undefined,
+): WatchInstance {
+  const observing = { client, watch, moved }
   const held = new Map<string, Held>()
   return (at, given) => {
     const key = JSON.stringify([at.tenant, at.workspace, at.instance])
     const listener = { ...given }
-    const mine = held.get(key) ?? open(client, at, watch)
+    const mine = held.get(key) ?? open(observing, at)
     held.set(key, mine)
     mine.listeners.add(listener)
     listener.behind(mine.behind())

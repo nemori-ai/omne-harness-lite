@@ -56,6 +56,7 @@ import { drbTargets } from '../drb-session/targets.ts'
 import { resourceSelections } from './resource-selections.ts'
 import { keptValues } from './kept-values.ts'
 import { loopSelections, loopTargets } from './loops.ts'
+import { openedWork } from './opened-work.ts'
 import { sessionPermissionModes } from './permission-modes.ts'
 import { localityKey, type Locality } from '../../locality/index.ts'
 
@@ -262,6 +263,7 @@ export function sessionAccessRowWith(
     resourceSelections,
     loopTargets,
     loopSelections,
+    openedWork,
     keptValues,
     permissionModes: sessionPermissionModes,
     listChanges: ctx => ctx.get(sessionListChangesKey),

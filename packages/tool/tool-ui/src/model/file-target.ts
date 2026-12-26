@@ -88,3 +88,10 @@ export function filesSaid(files: readonly string[], places: PlacesOfSession): st
   const more = files.length - shown.length
   return `${shown.join('、')}${more > 0 ? ` 等 ${String(files.length)} 个文件` : ''}`
 }
+
+/** The one path a call was given, as it was written; null when it was given several. */
+export function givenFile(given: unknown): string | null {
+  const params = recordOf(given)['params'] ?? given
+  if (textIn(params, 'target').length > 0) return null
+  return textIn(params, 'path')[0] ?? null
+}

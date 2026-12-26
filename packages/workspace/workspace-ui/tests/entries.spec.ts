@@ -21,6 +21,7 @@ it('the Cordis entry gives how the module is made, the page, the tab beside a se
     'WORKSPACE_FILES_ID',
     'createWorkspaceUiModule',
     'workspaceChoicesKey',
+    'workspaceFileOpenerKey',
     'workspaceParts',
   ])
   expect(cordis['workspaceChoicesKey']).toBe('workspace.choices')

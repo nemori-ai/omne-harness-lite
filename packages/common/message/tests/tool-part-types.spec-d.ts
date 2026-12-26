@@ -61,6 +61,7 @@ it('ToolResultPart is a marker without content: it tells how the call ended only
       group?: string
       outcome?: 'failed' | 'stopped' | 'denied' | 'background'
       readOnly?: true
+      brief?: string
     }>
   >()
 })

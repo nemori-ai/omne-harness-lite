@@ -172,7 +172,8 @@ it(
       const [stamp, atMs] = [expect.anything() as unknown, expect.any(Number) as unknown]
       const files = { kind: 'seen', workspace, instance, stamp, atMs }
       expect(work.ok.touchedFiles).toEqual([
-        { ...files, path: 'src/cart.ts', version: sha(after) },
+        // It changed a line of this one, and never read what else is in it.
+        { ...files, path: 'src/cart.ts', version: null },
         { ...files, path: 'readme.md', version: sha('read me\n') },
         { ...files, path: 'new.md', version: sha('new\n') },
       ])

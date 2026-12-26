@@ -549,6 +549,31 @@ describe("Agent's points on a loop execution record", () => {
     const awaited = [ADOPTED, finishing(1), agentPass(1, 'before_terminal', ['m'])]
     expect(breaks([...awaited, finished('complete')])).toEqual({ at: 3, rule: 'obligations-open' })
   })
+
+  it('take a pass before the end as over once that end was vetoed, whatever its members concluded', () => {
+    const point = 'before_terminal' as const
+    const vetoed: LoopRecordEntry = {
+      kind: 'fed',
+      call: 1,
+      answer: { kind: 'inline', value: { veto: 'an input came' } },
+    }
+    const opened = [ADOPTED, finishing(1), agentPass(1, point, ['m', 'n'])]
+    const again = [finishing(2), agentPass(2, point, ['m', 'n'])]
+    const concluded = [
+      agentMember(2, point, 0),
+      agentMember(2, point, 1),
+      agentPassed(2, point),
+      finished('complete'),
+    ]
+    for (const before of [opened, [...opened, agentMember(1, point, 0)]]) {
+      const left = [...before, vetoed]
+      expect(view([...left, ...again, ...concluded]).state.kind).toBe('finished')
+      expect(breaks([...left, ...again, finished('complete')])).toEqual({
+        at: left.length + 2,
+        rule: 'obligations-open',
+      })
+    }
+  })
 })
 
 describe('the responsibilities a loop execution still holds', () => {

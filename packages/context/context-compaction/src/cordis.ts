@@ -12,7 +12,8 @@ export type CompactionHolding = Readonly<{
 
 export type CompactionPluginInput = Readonly<{
   inject: readonly string[]
-  create(ctx: Context): Promise<CompactionProviderOptions<unknown>>
+  Config?: NonNullable<Plugin.Object['Config']>
+  create(ctx: Context, config: unknown): Promise<CompactionProviderOptions<unknown>>
   holding?(ctx: Context): CompactionHolding
   pollMs?: number
   pageSize?: number
@@ -33,8 +34,9 @@ export function createContextCompactionPlugin(input: CompactionPluginInput): Plu
   return {
     name: 'context-compaction',
     inject: [...input.inject],
-    async apply(ctx) {
-      const options = await input.create(ctx)
+    ...(input.Config === undefined ? {} : { Config: input.Config }),
+    async apply(ctx: Context, config: unknown) {
+      const options = await input.create(ctx, config)
       const provider = createContextCompaction(options)
       const holding = input.holding?.(ctx)
       let closed = false

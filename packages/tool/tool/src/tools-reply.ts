@@ -2,7 +2,7 @@ import { fail, succeed } from '@omne-harness/operation-result'
 import type { ResultPage } from '@omne-harness/tool-contract'
 import type { ToolMessageContentBlock } from '@omne-harness/tool-contract/provider'
 import type { ToolsAccess, ToolsOptions, ToolsReadRuntime } from './tools.ts'
-import { budgetFailure, jsonBytes, type MessageResult } from './tools-results.ts'
+import { budgetFailure, jsonBytes, shownBytes, type MessageResult } from './tools-results.ts'
 
 function metadata(page: ResultPage<ToolMessageContentBlock>): string {
   const { value, next: _next, ...facts } = page
@@ -32,14 +32,14 @@ export function replyReader<P>(
       const page = response.ok
       if (
         page.result !== fixed.result ||
-        jsonBytes(page.value) > options.replyMaxBytes ||
+        shownBytes(page.value) > options.replyMaxBytes ||
         (page.next !== null && page.value.content.length === 0)
       )
         return fail(budgetFailure())
       if (first === null) {
         first = structuredClone(page)
         signature = metadata(page)
-        bytes = jsonBytes({ ...page.value, content: [] })
+        bytes = shownBytes({ ...page.value, content: [] })
       } else if (metadata(page) !== signature) return fail(budgetFailure())
       for (const block of page.value.content) {
         bytes += jsonBytes(block) + (content.length === 0 ? 0 : 1)
