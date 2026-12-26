@@ -79,6 +79,9 @@ describe('the point workspace.conventions', () => {
     expect(misfit(keyShape as Shape, key)).toBeNull()
     expect(misfit(item.shape as Shape, data)).toBeNull()
     const wrong = (over: object) => misfit(item.shape as Shape, { ...data, ...over })?.at
+    expect(misfit(item.shape as Shape, { title: '库', says: 'Notes.' })).toBeNull()
+    expect(wrong({ title: undefined })).toEqual(['title'])
+    expect(data).toMatchObject({ signs: ['.recipe-box'] })
     expect(wrong({ title: 3 })).toEqual(['title'])
     expect(wrong({ signs: ['a/b'] })).toEqual(['signs', 0])
     expect(wrong({ signs: ['..'] })).toEqual(['signs', 0])
@@ -139,6 +142,55 @@ describe('the point workspace.conventions', () => {
     await fiber.dispose()
     expect(heard).toEqual(['alice'])
   })
+
+  it('tells of the next generation of a plugin that takes the place of the one before in one step', async () => {
+    const { root, point } = await tree()
+    const heard: unknown[] = []
+    const next = (title: string) => ({
+      name: 'loaded',
+      apply: (ctx: Context) => void ctx.plugin(puts('plugin:vault', vault(title))),
+    })
+    const old = await root.plugin(next('库'))
+    point.watch(ALICE, () => void heard.push(point.presentFor(ALICE, VAULT)))
+    const young = root.plugin(next('新的库'))
+    root.dynamis.succeed(young, old)
+    await young
+    root.dynamis.rollout(young)
+    expect(heard).toEqual([{ kind: 'one', interpretation: vault('新的库') }])
+  })
+
+  it('has for everyone and for a tenant two that differ, whichever is asked and whichever came last', async () => {
+    for (const [first, last] of [
+      [ALICE, []],
+      [[], ALICE],
+    ] as const) {
+      const { root, point } = await tree()
+      await root.plugin(puts('plugin:first', vault('一个'), { scope: [...first] }))
+      let count = 0
+      point.watch(ALICE, () => void (count += 1))
+      await root.plugin(puts('plugin:last', vault('另一个'), { scope: [...last] }))
+      expect(point.presentFor(ALICE, VAULT).kind).toBe('conflict')
+      expect(point.all(ALICE)!.has(VAULT)).toBe(false)
+      expect(count).toBe(1)
+      await root.plugin(puts('plugin:third', vault('又一个')))
+      expect(count).toBe(2)
+    }
+  })
+
+  it('tells once that it cannot be read any more', async () => {
+    const { service, point } = await tree()
+    let count = 0
+    point.watch(ALICE, () => void (count += 1))
+    await service.dispose()
+    expect(count).toBe(1)
+  })
+
+  it('has nothing under a key that names no convention', async () => {
+    const { root, point } = await tree()
+    await root.plugin(puts('plugin:odd', vault('库'), { key: 'Vault' }))
+    expect([...point.all(ALICE)!.keys()]).toEqual(['code'])
+  })
+
   it('cannot be read once the service that owns it is gone, which is not that nothing is there', async () => {
     const { service, point } = await tree()
     await service.dispose()

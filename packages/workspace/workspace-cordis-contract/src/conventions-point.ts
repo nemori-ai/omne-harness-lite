@@ -175,40 +175,51 @@ export interface ConventionsOnPoint {
   watch(scope: Scope, changed: () => void): () => void
 }
 
-function readAs(registry: Registry, scope: Scope): string {
+/** Of every scope: the listing leaves out what a deeper one puts over it, and asked by its name the two differ. */
+function placedFor(registry: Registry, scope: Scope): readonly Placed[] | string {
   const read = list(registry, WORKSPACE_CONVENTIONS_POINT, null, scope)
   if (read.kind !== 'read') return read.reason
-  const digest = ({ key, digest: of, instance }: Placed) => [key, of, instance.fiber] as const
-  return JSON.stringify([
-    read.items.map(({ entry }) => digest(entry)),
-    read.conflicts.map(entries => entries.map(digest)),
-  ])
+  return [...read.items, ...read.filtered].map(({ entry }) => entry).concat(...read.conflicts)
+}
+
+function readAs(registry: Registry, scope: Scope): string {
+  const placed = placedFor(registry, scope)
+  return JSON.stringify(
+    typeof placed === 'string'
+      ? placed
+      : placed.map(({ key, digest, instance }) => [key, digest, instance.fiber]),
+  )
 }
 
 export function conventionsOnPoint(ctx: Context): ConventionsOnPoint {
   const registry = () => (ctx.get(dynamisKey) as DynamisService).registry()
+
+  function presentFor(scope: Scope, convention: ConventionName): Present {
+    const answer = ask<Interpretation>(registry(), WORKSPACE_CONVENTIONS_POINT, convention, scope)
+    switch (answer.kind) {
+      case 'one':
+        return { kind: 'one', interpretation: answer.entry.item }
+      case 'none':
+        return { kind: 'none' }
+      case 'conflict':
+        return { kind: 'conflict', by: answer.entries.map(({ instance }) => instance.fiber) }
+      case 'unavailable':
+        return { kind: 'unreadable', reason: answer.detail }
+    }
+  }
+
   return {
-    presentFor(scope, convention) {
-      const answer = ask<Interpretation>(registry(), WORKSPACE_CONVENTIONS_POINT, convention, scope)
-      switch (answer.kind) {
-        case 'one':
-          return { kind: 'one', interpretation: answer.entry.item }
-        case 'none':
-          return { kind: 'none' }
-        case 'conflict':
-          return { kind: 'conflict', by: answer.entries.map(({ instance }) => instance.fiber) }
-        case 'unavailable':
-          return { kind: 'unreadable', reason: answer.detail }
-      }
-    },
+    presentFor,
     all(scope) {
-      const read = list<Interpretation>(registry(), WORKSPACE_CONVENTIONS_POINT, null, scope)
-      if (read.kind !== 'read') return null
+      const placed = placedFor(registry(), scope)
+      if (typeof placed === 'string') return null
       return new Map(
-        read.items.flatMap(({ entry }) => {
-          const name = conventionName(entry.key)
-          return name === null ? [] : [[name, entry.item] as const]
-        }),
+        placed
+          .flatMap(({ key }) => conventionName(key) ?? [])
+          .flatMap(name => {
+            const present = presentFor(scope, name)
+            return present.kind === 'one' ? [[name, present.interpretation] as const] : []
+          }),
       )
     },
     watch(scope, changed) {
