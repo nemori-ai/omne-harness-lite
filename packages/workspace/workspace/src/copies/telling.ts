@@ -17,10 +17,7 @@ export function createTelling(deps: CopyDeps, places: Places) {
   const { store, copies, contents } = deps
 
   const entriesOf = async (root: Root) => {
-    const listed = await contents.list(
-      { ...root, path: ROOT_PATH },
-      { limit: FILE_PAGES.entries },
-    )
+    const listed = await contents.list({ ...root, path: ROOT_PATH }, { limit: FILE_PAGES.entries })
     return listed.kind === 'read' ? listed.value.entries : []
   }
 
