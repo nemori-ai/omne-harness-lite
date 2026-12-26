@@ -1,5 +1,4 @@
 import { Service, type Context } from '@deepseek-ai/cordis'
-import type { AgentExecutionId } from '@omne-harness/agent-contract'
 import {
   canonicalText,
   effectiveArgumentsOf,
@@ -12,7 +11,11 @@ import { toolCapability } from '../../entry/permission-declarations.ts'
 import { releaseToolConsumer, type ForwardRequestPorts } from '../../entry/tool-forward-requests.ts'
 import { identityOf, judgeStanding, type Judged } from './action-admission.ts'
 import type { ActionRules } from './action-rules.ts'
-import { readingPermissionOperation, type ToolPermissionCheck } from './current-tool-permission.ts'
+import {
+  readingPermissionOperation,
+  type ReadingExecution,
+  type ToolPermissionCheck,
+} from './current-tool-permission.ts'
 
 const FILES = 'Files'
 /** Which file it is makes no difference: `read` stands under one gate, whatever its arguments. */
@@ -21,8 +24,8 @@ const READ = JSON.stringify({ command: 'read', params: { path: '.' } })
 type Asked = Readonly<{
   principal: ActingForTenantPrincipal
   tenant: TenantId
-  /** What the session runs now: its Agent definition may take less than the tenant allows. */
-  execution: AgentExecutionId
+  /** What it runs, or null for the session itself: the Agent definition may take less than the tenant allows. */
+  execution: ReadingExecution
 }>
 
 export type FileReadingPorts = Pick<ForwardRequestPorts, 'release' | 'catalog'> &

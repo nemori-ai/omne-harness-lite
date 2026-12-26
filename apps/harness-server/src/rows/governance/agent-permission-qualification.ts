@@ -3,7 +3,6 @@ import { capturedInquirySchema } from './permission-inquiry.ts'
 import type {
   AgentActionQualification,
   AgentAdoptions,
-  AgentExecutionId,
   Failure,
 } from '@omne-harness/agent-contract'
 import { canonicalText } from '@omne-harness/authorization'
@@ -22,6 +21,7 @@ import {
   declaredPermission,
   readingPermissionOperation,
   toolPermissionRequestMatches,
+  type ReadingExecution,
   type ToolPermissionContext,
 } from '../authorization/current-tool-permission.ts'
 import { agentActionConsumer } from '../authorization/authorization-facts.ts'
@@ -31,10 +31,10 @@ import {
 } from './permission-session-current.ts'
 import { readAgentPermissionConstraint } from './agent-permission-bound.ts'
 
-/** The Agent definition an execution runs by, as the journal of the Agent holds it. */
+/** The Agent definition an execution runs by, as the journal of the Agent holds it; without one, that the session has now. */
 export type RunningDefinitions = Readonly<{
   of(
-    input: Access<ActingForTenantPrincipal> & Readonly<{ execution: AgentExecutionId }>,
+    input: Access<ActingForTenantPrincipal> & Readonly<{ execution: ReadingExecution }>,
   ): Promise<Outcome<Adoption, Failure>>
 }>
 
@@ -155,7 +155,7 @@ async function qualifiedBy(
 async function qualifyReading(
   input: AgentPermissionQualificationInput,
   judged: Judged,
-  execution: AgentExecutionId,
+  execution: ReadingExecution,
 ): Promise<PermissionQualification> {
   const { action, permission, released } = judged
   if (

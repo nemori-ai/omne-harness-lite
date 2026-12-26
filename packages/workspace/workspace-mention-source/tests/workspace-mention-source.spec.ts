@@ -108,6 +108,7 @@ const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
   }),
   attachable: async () => [],
   addressOf: async () => null,
+  mayRead: async () => true,
   withinMs: async () => 1_000,
 })
 const source = workspaceMentionSource(portsOf(files))
@@ -302,6 +303,18 @@ it('one that is on record as moved is gone, with the name it has now', async () 
   expect(await goneTo('again.md')).toEqual({ kind: 'gone' })
   const part = given(root(SHOP, 'shop', { within: 'old', directory: '/home/shop/old' }))
   expect(await goneTo('old/note.md', part)).toEqual({ kind: 'gone' })
+})
+
+it('of a session that may not read files now every file is gone, and its workspaces are there', async () => {
+  const barred = (mayRead: MentionPorts<unknown>['mayRead']) =>
+    workspaceMentionSource({ ...portsOf(files), mayRead })
+  const shut = barred(async () => false)
+  for (const path of ['src/cart.ts', 'docs', 'old/note.md', 'never.ts'])
+    expect(await shut.check(BOTH, at(path))).toEqual({ kind: 'gone' })
+  expect(await shut.check(BOTH, at(null))).toMatchObject({ kind: 'here' })
+  const untold = barred(async () => 'unavailable')
+  expect(await untold.check(BOTH, at('src/cart.ts'))).toMatchObject({ kind: 'unavailable' })
+  expect(await untold.check(BOTH, at(null))).toMatchObject({ kind: 'here' })
 })
 
 it('of one that may not be seen neither the answer nor what is done for it tells that it is there', async () => {

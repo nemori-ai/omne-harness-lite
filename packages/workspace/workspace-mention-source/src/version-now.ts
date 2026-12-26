@@ -6,25 +6,22 @@ import {
   type FilesAnswer,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
-import type { MentionPorts } from './ports.ts'
+import type { Reach } from './reach.ts'
 
 /** Up to here a file is read to tell what version it is. */
 const COMPARED_BYTES = 64 * 1024 * 1024
-const UNREAD = Object.freeze({ kind: 'unavailable' as const, diagnostic: 'it cannot be read now' })
 
 type File = Extract<FileLooked, { kind: 'file' }>
 /** Null: it is too long to read for this, or was written to all the while. */
 export type VersionNow = Readonly<{ version: string | null; lines?: number }>
 
 export async function versionNow<P>(
-  ports: Pick<MentionPorts<P>, 'files' | 'names'>,
+  { files, names }: Reach<P>,
   { signal, ...access }: Access<P> & Readonly<{ signal: AbortSignal }>,
   at: FileAt & Readonly<{ path: RelativePath }>,
   { bytes, version }: File,
   countsLines = false,
 ): Promise<FilesAnswer<VersionNow>> {
-  const [files, names] = [ports.files(), ports.names()]
-  if (files === undefined || names === undefined) return UNREAD
   if (bytes > COMPARED_BYTES) {
     const readable = await names.readable(access, at, [at.path])
     if (readable.kind !== 'read') return readable

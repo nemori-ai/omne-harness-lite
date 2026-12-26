@@ -10,25 +10,23 @@ import {
   type NameMatch,
   type NamesFound,
   type RelativePath,
-  type WorkspaceNames,
 } from '@omne-harness/workspace-contract'
 import { more, placeOf, START, type Place } from './cursor.ts'
 import { identityOf, isOfGit, joined, toldElsewhere, topOf } from './identity.ts'
 import type { Attachable, Looking, MentionPorts } from './ports.ts'
 import { compared, firstOf, keyOf, without, type Candidate } from './ranking.ts'
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
+import type { Reach } from './reach.ts'
 import { fileAt, inTime, PAGE, readableIn, reasonOf } from './shelf.ts'
 import { fileThing, named, workspaceThing } from './things.ts'
 
-type Files<P> = NonNullable<ReturnType<MentionPorts<P>['files']>>
-export type Search<P> = Readonly<{
-  files: Files<P>
-  names: WorkspaceNames<P>
-  attachable: MentionPorts<P>['attachable']
-  given: Looking<P>
-  asked: MentionFinding
-  within: Readonly<{ root: MentionRoot; directory: RelativePath }> | null
-}>
+export type Search<P> = Reach<P> &
+  Readonly<{
+    attachable: MentionPorts<P>['attachable']
+    given: Looking<P>
+    asked: MentionFinding
+    within: Readonly<{ root: MentionRoot; directory: RelativePath }> | null
+  }>
 
 type Missing = Readonly<{ name: string; reason: string }>
 type Read = Readonly<{ root: MentionRoot; index: number; found: NamesFound }>

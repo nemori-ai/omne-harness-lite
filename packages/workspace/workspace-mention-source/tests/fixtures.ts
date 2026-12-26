@@ -171,6 +171,7 @@ export function world(
     changes: () => undefined,
     attachable: async () => attachable,
     addressOf: async () => null,
+    mayRead: async () => true,
     withinMs: async () => 1_000,
   }
 }

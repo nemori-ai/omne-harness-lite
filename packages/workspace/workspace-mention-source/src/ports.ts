@@ -28,6 +28,8 @@ export type MentionPorts<P> = Readonly<{
     access: Access<P>,
     root: Pick<MentionRoot, 'workspace' | 'instance'>,
   ): Promise<string | null>
+  /** Whether the file tools of the session would read for it now, asking nobody. */
+  mayRead(access: Access<P>): Promise<boolean | 'unavailable'>
   /** How long one search may take. */
   withinMs(access: Access<P>): Promise<number>
 }>

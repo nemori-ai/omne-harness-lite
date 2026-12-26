@@ -7,6 +7,9 @@ import {
   type RelativePath,
 } from '@omne-harness/workspace-contract'
 import type { MentionPorts } from './ports.ts'
+import type { Reach } from './reach.ts'
+
+type Changes<P> = ReturnType<MentionPorts<P>['changes']>
 
 const PAGES_READ = 40
 
@@ -25,12 +28,11 @@ function follow(start: string, now: string | null, change: ChangedFile): string 
 
 /** Where the records say it was moved to, if it is there. Only what was moved by a file tool or by hand here is on record. */
 export async function movedFrom<P>(
-  ports: Pick<MentionPorts<P>, 'changes' | 'files'>,
+  { changes, files }: Pick<Reach<P>, 'files'> & Readonly<{ changes: Changes<P> }>,
   given: Access<P> & Readonly<{ signal: AbortSignal }>,
   at: FileAt,
 ): Promise<RelativePath | null> {
-  const [changes, files] = [ports.changes(), ports.files()]
-  if (changes === undefined || files === undefined) return null
+  if (changes === undefined) return null
   let now: string | null = null
   let after = 0
   for (let page = 0; page < PAGES_READ && !given.signal.aborted; page++) {

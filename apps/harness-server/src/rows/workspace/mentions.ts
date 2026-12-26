@@ -12,6 +12,8 @@ import {
 } from '@omne-harness/workspace-local'
 import type { Attachable, MentionPorts } from '@omne-harness/workspace-mention-source'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
+import { sessionFileReadingKey } from '../authorization/file-reading.ts'
+import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { nameOfDirectory } from '../session-access/workspace-targets.ts'
 import { settingReader } from './setting-reader.ts'
 
@@ -50,6 +52,16 @@ async function addressOf(
   return view.value.instances.find(each => each.instance === instance)?.address ?? null
 }
 
+async function mayRead(
+  ctx: Context,
+  { principal, tenant }: Access<unknown>,
+): Promise<boolean | 'unavailable'> {
+  const acting = sessionWorkOf(principal, tenant)?.principal
+  if (acting === undefined) return false
+  const reading = ctx.get(sessionFileReadingKey, false)
+  return (await reading?.mayRead({ principal: acting, tenant, execution: null })) ?? 'unavailable'
+}
+
 export function mentionPorts(ctx: Context): MentionPorts<unknown> {
   const contents = () => ctx.get(workspaceContentsKey, false)
   const withinMs = settingReader(
@@ -64,6 +76,7 @@ export function mentionPorts(ctx: Context): MentionPorts<unknown> {
     changes: () => contents()?.changes,
     attachable: access => attachable(ctx, access),
     addressOf: (access, root) => addressOf(ctx, access, root),
+    mayRead: access => mayRead(ctx, access),
     withinMs: ({ tenant }) => withinMs(tenant),
   }
 }

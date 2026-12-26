@@ -413,6 +413,43 @@ describe('what is not all', () => {
   })
 })
 
+describe('a session that may not read files now', () => {
+  const instances = {
+    'i-shop': { files: files('src/cart.ts') },
+    'i-docs': { files: {} },
+    'i-blog': { files: files('cart.md') },
+  }
+  const blog = { workspace: wsp(4), instance: 'i-blog', name: 'blog', directory: '/home/blog' }
+  const looking = (mayRead: boolean | 'unavailable') => {
+    const ports = { ...world(instances, [blog]), mayRead: async () => mayRead }
+    const source = workspaceMentionSource(ports)
+    return (over: Partial<MentionFinding>) => source.find!(given([SHOP, DOCS]), asking(over))
+  }
+  const used = [{ workspace: blog.workspace, instance: blog.instance }]
+  const recent = [{ identity: identity(1, 'shop', 'src/cart.ts'), why: 'open' as const }]
+
+  it('finds no file or directory, as if there were none, and still its workspaces', async () => {
+    const find = looking(false)
+    for (const words of ['cart', 'src/cart.ts', 'no-such'])
+      expect(await find({ words, used, recent })).toEqual({
+        things: [],
+        unattached: [],
+        missing: [],
+        end: { kind: 'all' },
+      })
+    const names = async (over: Partial<MentionFinding>) =>
+      (await find(over)).things.map(({ name }) => name)
+    expect(await names({ recent })).toEqual(['shop', 'docs'])
+    expect(await names({ words: 'shop' })).toEqual(['shop'])
+    expect(await names({ within: identity(1, 'shop') })).toEqual([])
+    expect((await find({ words: 'blog' })).unattached).toMatchObject([{ holds: null }])
+  })
+
+  it('that cannot be told fails, and does not say that there is nothing', async () => {
+    await expect(looking('unavailable')({ words: 'cart' })).rejects.toThrow()
+  })
+})
+
 describe('workspaces that are not attached', () => {
   const blog = { workspace: wsp(4), instance: 'i-blog', name: 'blog', directory: '/home/blog' }
   const wiki = { workspace: wsp(5), instance: 'i-wiki', name: 'wiki', directory: '/home/wiki' }

@@ -13,14 +13,14 @@ import {
 } from '@omne-harness/workspace-contract'
 import { more, shelfPlaceOf, type ShelfPlace } from './cursor.ts'
 import { at, joined, namedBy, rootOf, topOf } from './identity.ts'
-import type { Looking, MentionPorts } from './ports.ts'
+import type { Looking } from './ports.ts'
+import type { Reach } from './reach.ts'
 import { fileThing, workspaceThing } from './things.ts'
 
 export const PAGE = 50
 const LISTED_AT_ONCE = 500
 
-type Files<P> = NonNullable<ReturnType<MentionPorts<P>['files']>>
-export type Held<P> = Readonly<{ files: Files<P>; names: WorkspaceNames<P> }>
+type Files<P> = Reach<P>['files']
 type Missing = NonNullable<FoundGiven['missing']>[number]
 type Shelf = { things: MentionThing[]; missing: Missing[]; end: NonNullable<FoundGiven['end']> }
 
@@ -60,7 +60,7 @@ export async function readableIn<P>(
 
 /** What is at hand and still there, in the order it was told of. */
 export async function atHand<P>(
-  { files, names }: Held<P>,
+  { files, names }: Reach<P>,
   given: Looking<P>,
   recent: MentionFinding['recent'],
 ): Promise<readonly MentionThing[]> {
@@ -109,12 +109,12 @@ const keyOf = ({ workspace, instance, within }: MentionRoot): string =>
 
 /** With nothing typed: what is at hand, then the workspaces with the directories at their top. */
 export async function shelf<P>(
-  held: Held<P>,
+  reach: Reach<P>,
   given: Looking<P>,
   { recent, after }: MentionFinding,
 ): Promise<Shelf> {
   const place = shelfPlaceOf(after)
-  const things = place === null ? [...(await atHand(held, given, recent))] : []
+  const things = place === null ? [...(await atHand(reach, given, recent))] : []
   const told = new Set(recent.map(({ identity }) => identity))
   const missing: Missing[] = place === null ? [...given.missing] : []
   const most = things.length + PAGE
@@ -130,10 +130,17 @@ export async function shelf<P>(
     if (from === null) put(workspaceThing(root, root.directory))
     const isOther = (directory: string) =>
       roots.some(other => other !== root && other.directory === `${root.directory}/${directory}`)
-    const read = await level(held.files, given, root, topOf(root), from, ({ kind, name }, path) => {
-      if (kind === 'directory' && !isOther(name)) put(fileThing(root, path, kind))
-      return things.length < most
-    })
+    const read = await level(
+      reach.files,
+      given,
+      root,
+      topOf(root),
+      from,
+      ({ kind, name }, path) => {
+        if (kind === 'directory' && !isOther(name)) put(fileThing(root, path, kind))
+        return things.length < most
+      },
+    )
     if (read.missing !== undefined) missing.push({ name: root.name, reason: read.missing })
     if (read.after !== null)
       return {
@@ -147,7 +154,7 @@ export async function shelf<P>(
 
 /** With nothing typed within a directory: what is in it. */
 export async function inside<P>(
-  { files, names }: Held<P>,
+  { files, names }: Reach<P>,
   given: Looking<P>,
   root: MentionRoot,
   directory: RelativePath,

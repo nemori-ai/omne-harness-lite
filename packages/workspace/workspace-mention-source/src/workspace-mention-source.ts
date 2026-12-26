@@ -6,6 +6,7 @@ import { located } from './locating.ts'
 import { movedFrom } from './moved.ts'
 import type { MentionPorts } from './ports.ts'
 import { searched } from './searching.ts'
+import { reachOf } from './reach.ts'
 import { inside, shelf } from './shelf.ts'
 import { versionNow, type VersionNow } from './version-now.ts'
 import type {
@@ -130,18 +131,22 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     const { lines } = mention
     const { workspace, instance } = named
     const path = named.path === null ? null : relativePath(named.path)
-    const reads = ports.files()
-    if (reads === undefined) return { kind: 'unavailable', diagnostic: 'no files can be read now' }
     const parsed = workspaceCodec.parse(workspace)
     if (!parsed.ok || path === null) return GONE
     const access = { principal, tenant }
     const at = { workspace: parsed.value, instance: instance as InstanceId, path }
-    const looked = await reads.look(access, at)
+    const reach = await reachOf(ports, access)
+    if (reach === null) return UNREAD
+    const looked = await reach.files.look(access, at)
     if (looked.kind !== 'read') {
       const answer = missed(looked)
       if (answer.kind !== 'gone') return answer
       // Looked for whatever the reason, so that the time it takes does not tell which it was.
-      const movedTo = await movedFrom(ports, { principal, tenant, signal }, at)
+      const movedTo = await movedFrom(
+        { ...reach, changes: ports.changes() },
+        { principal, tenant, signal },
+        at,
+      )
       const isTold = looked.kind === 'absent' && movedTo !== null
       return isTold && rootOf({ roots }, { ...named, path: movedTo }) !== undefined
         ? { kind: 'gone', movedTo: identityOf(named, movedTo) }
@@ -150,15 +155,15 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
     const file = looked.value
     if (file.kind === 'link') return here(null, { ...UNSURE, noted: LINK })
     if (file.kind === 'directory') return here(null, { noted: DIRECTORY })
-    const now = await versionNow(ports, { ...access, signal }, at, file, lines !== undefined)
+    const now = await versionNow(reach, { ...access, signal }, at, file, lines !== undefined)
     return now.kind === 'read' ? comparedTo(mention, now.value) : missed(now)
   }
   return {
     title: '工作区里的东西',
     icon: 'folder',
     async find(given, asked) {
-      const [files, names] = [ports.files(), ports.names()]
-      if (files === undefined || names === undefined) throw new Error('no files can be read now')
+      const reach = await reachOf(ports, given)
+      if (reach === null) throw new Error('no files can be read now')
       const within = asked.within === null ? null : directoryOf(given, asked.within)
       if (within === undefined) return { things: [] }
       const withinMs = await ports.withinMs(given)
@@ -167,11 +172,11 @@ export function workspaceMentionSource<P>(ports: MentionPorts<P>): MentionSource
         const looking = { ...given, signal, late }
         if (asked.words.trim() !== '') {
           const { attachable } = ports
-          return searched({ files, names, attachable, given: looking, asked, within })
+          return searched({ ...reach, attachable, given: looking, asked, within })
         }
         return within === null
-          ? shelf({ files, names }, looking, asked)
-          : inside({ files, names }, looking, within.root, within.directory, asked.after)
+          ? shelf(reach, looking, asked)
+          : inside(reach, looking, within.root, within.directory, asked.after)
       })
     },
     locate: (given, at) => located(ports, given, at),

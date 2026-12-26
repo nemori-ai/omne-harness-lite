@@ -69,6 +69,15 @@ it('one that may not be read is told as one that is not there', async () => {
   }
 })
 
+it('a session that may not read files now is told of none, and of its workspaces', async () => {
+  const locate = locating(given([SHOP]), { mayRead: async () => false })
+  for (const path of ['src/cart.ts', 'src', 'none.ts'])
+    expect(await locate({ path: `/home/shop/${path}` })).toBeNull()
+  expect(await locate({ path: '/home/shop' })).toMatchObject({ kind: '工作区' })
+  const untold = locating(given([SHOP]), { mayRead: async () => 'unavailable' })
+  await expect(untold({ path: '/home/shop/none.ts' })).rejects.toThrow()
+})
+
 it('one that cannot be told of now is not told as none', async () => {
   const held = { 'i-shop': { files: {}, refused: { kind: 'unavailable', diagnostic: 'x' } } }
   const locate = locating(given([SHOP]), {}, held)
