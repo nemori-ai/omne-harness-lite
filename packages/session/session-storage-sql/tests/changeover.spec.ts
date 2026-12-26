@@ -14,6 +14,7 @@ import {
   driver,
   handOver,
   memoryEnd,
+  readOnAfter,
   SESSION,
   sqlEnd,
   toldBy,
@@ -66,6 +67,18 @@ describe('a work that hands itself on', () => {
     expect(work.segment?.ordinal).toBe(3)
     expect(view.rows).toHaveLength(1)
     expect(inputs).toMatchObject([{ ok: { input: work.goingOn?.input } }])
+  })
+
+  it('is read on after any entry of it, also one before the handoff, as the rest of one log', async () => {
+    const { a, drive } = await both()
+    await drive.accept('input-1')
+    await handOver(drive, a.port)
+    await handOver(drive, a.port)
+    const { history } = await toldBy(a.port)
+    const ids = history.entries.map(({ id }) => id)
+    expect(new Set(history.entries.map(({ segment }) => segment ?? 1))).toEqual(new Set([1, 2, 3]))
+    for (const [at, id] of ids.entries())
+      expect(await readOnAfter(a.port, id)).toEqual(ids.slice(at + 1))
   })
 
   it('opens the next session with any end of the Run, and goes on by itself unless it was stopped', async () => {

@@ -111,7 +111,6 @@ function carrierAfter(input: InputId, entry: SessionEntry, active: RunId | null)
 const FRESH: InputFate = Object.freeze({ kind: 'pending', returnedFrom: null })
 
 type Followed = Readonly<{ input: InputId; fate: InputFate; wentWith: RunId | null }>
-/** An input that a Run took and handed off is where the input is that goes on for it. */
 function handedOn(at: Followed, { after, goesOn }: Entry<'session.opened'>): Followed {
   if (at.fate.kind !== 'taken') return at
   return goesOn === null

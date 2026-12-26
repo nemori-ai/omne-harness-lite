@@ -1,4 +1,5 @@
 import type {
+  EntryId,
   GuardCommand,
   HistoryEntry,
   InputBatch,
@@ -189,6 +190,18 @@ async function historyOf(port: Port) {
   return {
     entries,
     newest: entries.find(row => row.id === earliest)?.segment === newest.ok.segment,
+  }
+}
+
+/** The entries of the session after one of them, page by page. */
+export async function readOnAfter(port: Port, after: EntryId): Promise<readonly EntryId[]> {
+  const told: EntryId[] = []
+  let read = await port.history.since({ ...access, kinds: [], after, pageBytes: 1 })
+  for (;;) {
+    if ('failure' in read) throw new Error(`history: ${JSON.stringify(read.failure)}`)
+    told.push(...read.ok.entries.map(({ id }) => id))
+    if (read.ok.next === null) return told
+    read = await port.history.next({ ...access, cursor: read.ok.next })
   }
 }
 
