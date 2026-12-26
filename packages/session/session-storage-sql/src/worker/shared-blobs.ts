@@ -106,8 +106,12 @@ export function heldShared(port: Executor, tenant: string, digest: string): bool
   return row !== undefined && Number(row['pending']) === 0
 }
 
+// A settled execution holds no blocks: naming the others lets the key of the table find the digest.
+export const DROP_OWN_COPIES = `DELETE FROM er_block WHERE tenant = ? AND digest = ? AND execution IN
+  (SELECT execution FROM er_execution WHERE tenant = ? AND settled IS NULL)`
+
 const dropOwnCopies = (port: Executor, tenant: string, digest: string): void => {
-  port.execute('DELETE FROM er_block WHERE tenant = ? AND digest = ?', [tenant, digest])
+  port.execute(DROP_OWN_COPIES, [tenant, digest, tenant])
 }
 
 export function storeSharedRow(

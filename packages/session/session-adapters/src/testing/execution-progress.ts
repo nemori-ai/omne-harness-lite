@@ -1,4 +1,3 @@
-import { lastingCopy } from '@omne-harness/canonical-json/record'
 import {
   foldLoopRecord,
   type Adoption,
@@ -92,7 +91,7 @@ export function endRefusal(
 export function loopProgressOf(view: ExecutionView, blobs: BlobStore): LoopProgress | null {
   if (view.opened === null || !isLoopRecord(view.opened.schema)) return null
   const ordered = [...view.loop].sort((a, b) => a.index - b.index)
-  const entries = ordered.map(item => lastingCopy(loadedLoopEntry(item.entry, item.values, blobs)))
+  const entries = ordered.map(item => loadedLoopEntry(item.entry, item.values, blobs))
   const folded = foldLoopRecord(entries)
   if (!('ok' in folded))
     throw new TypeError(`the loop record breaks ${folded.failure.rule} at ${folded.failure.at}`)

@@ -3,6 +3,7 @@ import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
   foldLoopRecord,
+  loopRecordFold,
   type InputBatchId,
   type LoopRecordEntry,
   type LoopRecordView,
@@ -49,6 +50,18 @@ describe('folding a record again', () => {
     expect(after.calls).toHaveLength(3)
     expect(after.calls[0]).toBe(before.calls[0])
     expect(after.length).toBe(7)
+  })
+
+  it('keeps a record read in two forms that begin with the same entry, one fold for each form', () => {
+    const record = recordOf(3)
+    const bare = [record[0]!, ...record.slice(1).map(entry => lastingCopy(structuredClone(entry)))]
+    const foldBare = loopRecordFold()
+    const [whole, skeletons] = [viewOf(record.slice(0, 5)), foldBare(bare.slice(0, 5))]
+    if (!('ok' in skeletons)) throw new Error('the record folds')
+    expect(viewOf(record).calls[0]).toBe(whole.calls[0])
+    expect(foldBare(bare)).toMatchObject({ ok: { length: 7 } })
+    const again = foldBare(bare)
+    expect('ok' in again && again.ok.calls[0]).toBe(skeletons.ok.calls[0])
   })
 
   it('says what a fold of a copy says, whichever beginning, continuation or broken end comes next', () => {

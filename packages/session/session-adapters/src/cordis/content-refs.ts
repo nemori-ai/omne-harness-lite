@@ -1,3 +1,4 @@
+import { isLasting } from '@omne-harness/canonical-json/record'
 import { isTable } from '../journal/shared-map.ts'
 import {
   releasedMaterials,
@@ -11,8 +12,25 @@ import type { Prepared } from './journal-publication.ts'
 
 const HEX_DIGEST = /^[0-9a-f]{64}$/
 
+// The blocks a value that can never change names: a record is read whole at every rebuild, what it held names the same.
+const named = new WeakMap<object, readonly string[]>()
+
+function refsOnce(value: object): readonly string[] {
+  const known = named.get(value)
+  if (known !== undefined) return known
+  const refs = [...refsAnew(value, new Set())]
+  named.set(value, refs)
+  return refs
+}
+
 export function refsIn(value: unknown, into = new Set<string>()): Set<string> {
   if (value === null || typeof value !== 'object') return into
+  if (!isLasting(value)) return refsAnew(value, into)
+  for (const digest of refsOnce(value)) into.add(digest)
+  return into
+}
+
+function refsAnew(value: object, into: Set<string>): Set<string> {
   const members = isTable(value) ? value.values() : Array.isArray(value) ? value : null
   if (members !== null) {
     for (const member of members) refsIn(member, into)
