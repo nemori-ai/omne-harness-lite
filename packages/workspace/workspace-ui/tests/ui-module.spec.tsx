@@ -13,6 +13,7 @@ import {
   type FilePlace,
   type MentionOpener,
   type MentionOpenSink,
+  type SideOpener,
   type WorkspaceFileOpener,
 } from '../src/cordis.ts'
 import { stubAnimation } from './fixtures/dom-stubs.ts'
@@ -239,16 +240,20 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
   const mentionOpen: MentionOpenSink = {
     put: (_shell, key, opener) => (openers.set(key, opener), () => undefined),
   }
-  await root.plugin(createWorkspaceUiModule({ files: { side, attached, place, mentionOpen } }))
+  const sideOpener = serviceKey<SideOpener>('test.side-opener')
+  const files = { side, attached, place, mentionOpen, sideOpener }
+  await root.plugin(createWorkspaceUiModule({ files }))
   const shown: string[] = []
+  const turned: string[][] = []
   await provideOn(root, attached, {
-    read: () => ({ kind: 'attached', through: null, places: [placeOf()] }) as never,
+    read: () => ({ kind: 'attached', through: null, places }) as never,
     subscribe: () => () => undefined,
     choose: () => true,
   })
   await provideOn(root, place, {
     here: () => file => (shown.push(file.source.facts().name), 'opened'),
   })
+  let places: readonly object[] = [placeOf()]
   const { workspace, instance } = placeOf()
   const open = (...path: string[]) =>
     openers.get('workspace')?.open({
@@ -258,7 +263,22 @@ it('opens what was pointed at in a message as it is now, and tells one that is g
     })
   expect(await open('src/cart.ts')).toBe('opened')
   expect(await open('src/gone.ts')).toBe('gone')
-  expect(await open()).toBe('cannot')
+  expect(await open('src')).toBe('cannot')
+  await provideOn(root, sideOpener, { open: (...to) => void turned.push(to) })
+  expect(await open('src')).toBe('opened')
+  expect(await open()).toBe('opened')
+  expect(turned).toEqual([
+    ['ses_a', 'workspace.files'],
+    ['ses_a', 'workspace.files'],
+  ])
+  const unusable = { kind: 'unusable', reason: '目录不在了' }
+  for (const now of [[], [placeOf({ standing: unusable })], [placeOf({ subdirectory: 'docs' })]]) {
+    places = now
+    expect(await open('src')).toBe('gone')
+  }
+  places = []
+  expect(await open()).toBe('gone')
+  expect(turned).toHaveLength(2)
   expect(shown).toEqual(['cart.ts'])
   expect(shell.items('attached')).toHaveLength(1)
 })

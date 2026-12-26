@@ -23,6 +23,7 @@ export type {
   FilePlace,
   MentionOpener,
   MentionOpenSink,
+  SideOpener,
   PointedThing,
   Pointing,
 } from './ports.ts'

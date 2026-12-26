@@ -67,6 +67,10 @@ export interface Pointing {
   offer(give: () => readonly PointedThing[]): () => void
 }
 
+export interface SideOpener {
+  open(session: string, side: string): void
+}
+
 /** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
 export interface FilePlace {
   here():

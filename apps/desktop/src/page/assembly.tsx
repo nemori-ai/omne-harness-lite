@@ -404,6 +404,7 @@ const BESIDE_SESSION = {
   hearing: sessionSaveHearingKey,
   pointing: sessionPointingKey,
   mentionOpen: sessionMentionOpen,
+  sideOpener: sessionSideOpenerKey,
 }
 
 function pageModules(

@@ -50,10 +50,10 @@ export const pointedAt = (
   within,
 })
 
-/** The file an identity is of; null when it is of something else. */
+/** The file an identity is of, or the workspace itself at its root; null when it is of something else. */
 export function fileOf(identity: string): Named | null {
   try {
-    const [kind, workspace, instance, path, apart = null] = JSON.parse(
+    const [kind, workspace, instance, path = ROOT, apart = null] = JSON.parse(
       identity,
     ) as readonly unknown[]
     return kind === KIND &&

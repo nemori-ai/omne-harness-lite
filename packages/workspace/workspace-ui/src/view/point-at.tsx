@@ -1,5 +1,5 @@
 import { IconButton, MentionIcon } from '@omne-harness/ui-kit'
-import { createContext, useState } from 'react'
+import { createContext, useContext, useState } from 'react'
 import { pointedAt } from '../model/file-identity.ts'
 import { nameOf, type TreeRow } from '../model/file-tree.ts'
 import type { PointedThing, Pointing } from '../ports.ts'
@@ -21,12 +21,28 @@ export function thingOf(row: TreeRow): PointedThing | null {
     : pointedAt({ at, path }, { kind: entry.kind, name: nameOf(path), within })
 }
 
+/** Points the agent at what a row stands for; `why`: it could not be, the last time. Null where nobody points. */
+export function usePointAt(thing: PointedThing | null) {
+  const pointing = useContext(PointingContext)
+  const [why, say] = useState<string | null>(null)
+  if (pointing === null || thing === null) return null
+  return {
+    thing,
+    pointing,
+    why,
+    point() {
+      const done = pointing.point([thing])
+      say(done === true ? null : done)
+    },
+  }
+}
+
 export function PointAt({
   thing,
-  pointing,
+  why,
+  point,
   tabIndex,
-}: Readonly<{ thing: PointedThing; pointing: Pointing; tabIndex: number }>) {
-  const [why, say] = useState<string | null>(null)
+}: NonNullable<ReturnType<typeof usePointAt>> & Readonly<{ tabIndex: number }>) {
   return (
     <span className="workspace-file-acts">
       {why === null ? null : <span role="status">{why}</span>}
@@ -34,10 +50,7 @@ export function PointAt({
         label={`把「${thing.name}」指给 agent`}
         size="icon-compact"
         tabIndex={tabIndex}
-        onClick={() => {
-          const done = pointing.point([thing])
-          say(done === true ? null : done)
-        }}
+        onClick={point}
       >
         <MentionIcon aria-hidden="true" />
       </IconButton>
