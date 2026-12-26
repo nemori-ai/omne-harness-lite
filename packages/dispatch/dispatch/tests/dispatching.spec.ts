@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DispatchId } from '@omne-harness/dispatch-contract'
 import { reportInputOf } from '@omne-harness/dispatch'
-import { FAKE_LOOP_BASIS, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
+import { FAKE_LOOP_BASIS, lineNamed, sessionNamed, tenantOf } from '@omne-harness/dispatch/testing'
 import { ASKING, PARENT, TENANT, read, started, valueOf, world } from './world.ts'
 
 const ASK = {
@@ -1273,5 +1273,21 @@ describe('the dispatching call closed by a withdrawal or a stop, found by its ca
     const dispatch = await started(w)
     expect(await w.registry.callClosed(TENANT, 'call-elsewhere', 'withdrawn')).toBe('done')
     expect(await read(w, dispatch.id)).toMatchObject({ state: 'started' })
+  })
+})
+
+describe('a dispatch driven from several sides at once', () => {
+  it('is driven once: whoever else asks waits for the creation that goes on', async () => {
+    const w = world()
+    const release = w.sessions.holdCreations()
+    const asked = w.registry.dispatch(w.ctx(), ASK)
+    await vi.waitFor(async () =>
+      expect(await w.store.openOf(TENANT, lineNamed(PARENT))).toEqual({ kind: 'read', value: 1 }),
+    )
+    const others = [w.registry.reconcile(TENANT), w.registry.reconcile(TENANT)]
+    await new Promise(resolve => setTimeout(resolve, 5))
+    expect(release()).toBe(1)
+    expect(valueOf(await asked)).toMatchObject({ state: 'started' })
+    expect(await Promise.all(others)).toEqual(['done', 'done'])
   })
 })

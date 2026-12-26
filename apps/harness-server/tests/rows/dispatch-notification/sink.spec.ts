@@ -3,6 +3,7 @@ import type {
   DispatchFailure,
   DispatchId,
   Instant,
+  Landing,
   LineRef,
   SessionRef,
   TenantId,
@@ -106,5 +107,48 @@ describe('the event of a dispatch as one send of dispatch.reports', () => {
     expect(await sink.told(dispatch({ state: 'reported', report }))).toEqual({
       kind: 'unavailable',
     })
+  })
+})
+
+describe('the event of work in copies of its own (DP-18)', () => {
+  const NONE = { count: 0, first: [] }
+  const part = {
+    source: '/src/shop',
+    copy: 'wsi_1',
+    landed: { count: 3, first: ['a.ts', 'b.ts', 'c.ts'] },
+    left: NONE,
+    checked: { kind: 'passed', command: 'pnpm test' },
+  } as const
+  const REPORT = { text: 'all tests pass', origin: 'report' } as const
+  const told = (landing: Landing) =>
+    dispatchEvent(dispatch({ state: 'reported', name: '运费', report: REPORT, landing }))
+
+  it.each<[Landing, string, string]>([
+    [
+      { kind: 'landed', reason: null, parts: [part] },
+      '运费 交付了',
+      '/src/shop：合进来 3 个文件，检查过了（pnpm test）。',
+    ],
+    [{ kind: 'no-changes', reason: null, parts: [] }, '运费 交付了', '没有改动文件。'],
+    [
+      {
+        kind: 'stopped',
+        reason: 'cart.ts 第 9 行',
+        parts: [{ ...part, landed: NONE, left: part.landed, checked: null }],
+      },
+      '运费 停下了，没合进去',
+      '卡在：cart.ts 第 9 行\n/src/shop：合进来 0 个文件，还有 3 个只在副本里。',
+    ],
+    [
+      {
+        kind: 'stopped',
+        reason: 'b.ts 只读',
+        parts: [{ ...part, left: NONE, checked: { kind: 'unchecked', reason: '命令起不来' } }],
+      },
+      '运费 只写进去一部分',
+      '卡在：b.ts 只读\n/src/shop：合进来 3 个文件，没验过：命令起不来。',
+    ],
+  ])('is titled and begins by the records of landing, then the report', (landing, title, body) => {
+    expect(told(landing)).toMatchObject({ title, body: `${body}\n\nall tests pass` })
   })
 })

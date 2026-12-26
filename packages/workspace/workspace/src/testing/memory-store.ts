@@ -246,7 +246,23 @@ export function createMemoryStore(): MemoryStore {
         const instances = [...facts.instances.values()].filter(
           record => record.workspace === workspace && record.state === 'active',
         )
-        return { ...found, instances }
+        const { copies } = facts.copies
+        const upward = (at: string): readonly string[] => {
+          const copy = copies.get(at)
+          const directory = copy?.directory ?? facts.instances.get(at)?.address
+          const above = copy === undefined ? [] : upward(copy.origin.source)
+          return directory === undefined ? above : [directory, ...above]
+        }
+        return {
+          ...found,
+          instances,
+          copies: instances.flatMap(({ instance }) => {
+            const copy = copies.get(instance)
+            return copy === undefined
+              ? []
+              : [{ copy: copy.copy, directories: upward(copy.origin.source) }]
+          }),
+        }
       }),
     memberships: async tenant =>
       read(() =>

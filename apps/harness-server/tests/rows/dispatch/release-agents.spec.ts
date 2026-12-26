@@ -550,7 +550,7 @@ describe('the Agents tool on the release tree', () => {
           'Agents dispatch did not run: one thing to correct. agent: it is missing; only a spawn may leave it out; Agents targets lists them',
         )
         expect(failed.outcomes).toMatch(
-          /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\|max\}\}/u,
+          /Usage: Agents \{"command": "dispatch", [^\n]*"params": \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\|max, isolated\?, name\?\}\}/u,
         )
         expect(second.results).toContain('done Sessions list sessions=')
         const listed =

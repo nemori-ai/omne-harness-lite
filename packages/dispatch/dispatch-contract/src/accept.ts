@@ -16,6 +16,19 @@ export type AcceptRefusal =
   | 'too-many-open'
   | 'context-unavailable'
   | 'conflict'
+  | 'name-taken'
+  | 'isolation-unsaid'
+  | 'copies-not-laid'
+  | IsolationRefusal
+
+const ISOLATION_REFUSALS = [
+  'isolation-not-here',
+  'main-place-unusable',
+  'nothing-to-copy',
+  'source-not-writable',
+  'asks-a-person',
+] as const
+export type IsolationRefusal = (typeof ISOLATION_REFUSALS)[number]
 
 /** What is known when a dispatch is asked for. Each fact has its own owner; this only judges. */
 export type AcceptFacts = Readonly<{
@@ -33,6 +46,7 @@ export type AcceptFacts = Readonly<{
   loop: 'none' | 'fits' | 'unfit'
   model: 'none' | 'fits' | 'unfit'
   place: 'usable' | 'unusable'
+  isolation: 'none' | 'ready' | IsolationRefusal
   graph: Readonly<{ kind: 'none' }> | GraphFact
   definition:
     | Readonly<{ kind: 'none' | 'absent' }>
@@ -67,6 +81,9 @@ const CHECKS: readonly (readonly [(facts: AcceptFacts) => boolean, AcceptRefusal
   [facts => facts.loop === 'unfit', 'loop-unfit'],
   [facts => facts.model === 'unfit', 'model-unfit'],
   [facts => facts.place === 'unusable', 'place-unusable'],
+  ...ISOLATION_REFUSALS.map(
+    refusal => [(facts: AcceptFacts) => facts.isolation === refusal, refusal] as const,
+  ),
   [facts => facts.open >= facts.maxOpen, 'too-many-open'],
   [facts => facts.mode === 'spawn' && facts.contextCopy === 'none', 'context-unavailable'],
 ]

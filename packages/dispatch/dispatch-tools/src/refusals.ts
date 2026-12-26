@@ -52,6 +52,7 @@ function graphFailure(detail: string): CallFailure {
   return { kind: 'invalid', problems }
 }
 
+const ONE_BY_ONE = 'dispatch the works one at a time, without isolated'
 const NO_MOMENT = 'this conversation has no moment to fork at now'
 
 /** Every refusal of the domain, as what the caller can do about it. */
@@ -105,6 +106,42 @@ const REFUSALS: Readonly<Record<Refusal, Told>> = {
     kind: 'needs',
     why: `new sessions work where this one does, and that place cannot be used now: ${detail}`,
     first: 'switch to a workspace or a DRB that can be used, or ask the person to',
+  }),
+  'name-taken': wrong(
+    'name',
+    () => 'another of your works in a copy has it and is still open; name what this one does',
+  ),
+  'isolation-unsaid': wrong(
+    'isolated',
+    () =>
+      'you have other work open in this place, so say which is meant: true, to change files in a copy of its own; false, to only read, or to change the same files as they do',
+  ),
+  'isolation-not-here': closed('no copies can be laid here', ONE_BY_ONE),
+  'main-place-unusable': (_called, detail) => ({
+    kind: 'needs',
+    why: `a relative path of the work would lead nowhere, because ${detail}`,
+    first: 'attach a main workspace that can be used, or ask the person to',
+  }),
+  'nothing-to-copy': (_called, detail) => ({
+    kind: 'closed',
+    why: detail,
+    instead: 'leave isolated out',
+  }),
+  'source-not-writable': (_called, detail) => ({
+    kind: 'closed',
+    why: `what it changes could not be taken into the source: ${detail}`,
+    instead: null,
+  }),
+  'asks-a-person': (_called, detail) => ({
+    kind: 'needs',
+    why: `nobody attends that session, and it would have to ask a person: ${detail}`,
+    first:
+      'do that once in this session, and when the person allows it for the session, dispatch again; or dispatch the works one at a time without isolated',
+  }),
+  'copies-not-laid': (_called, detail) => ({
+    kind: 'closed',
+    why: `its copy could not be laid, and nothing was started: ${detail}`,
+    instead: ONE_BY_ONE,
   }),
   'media-unreadable': wrong(
     'media',

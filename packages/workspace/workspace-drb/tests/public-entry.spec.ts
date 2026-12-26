@@ -7,6 +7,7 @@ it('exports the constructor of the workspace kind, its key and the reader of wha
   expect(Object.keys(root).sort()).toEqual([
     'WORKSPACE_KIND',
     'createWorkspaceKind',
+    'sourcesKept',
     'workspaceMemberTarget',
   ])
 })

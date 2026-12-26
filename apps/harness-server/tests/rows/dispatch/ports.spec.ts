@@ -418,6 +418,9 @@ describe('the ports the contributing rows mount', () => {
       reports: null,
       turns: null,
       defaultModels: null,
+      workspaces: null,
+      isolatedCopies: null,
+      copyPermissions: null,
     }
     const sessions = lateSessions(holder)
     expect(await sessions.row(T, S)).toEqual({ kind: 'unavailable' })
@@ -439,6 +442,9 @@ describe('the ports the contributing rows mount', () => {
       reports: null,
       turns: null,
       defaultModels: null,
+      workspaces: null,
+      isolatedCopies: null,
+      copyPermissions: null,
     }
     const defaults = lateDefaultModels(holder)
     expect(await defaults(A, 'coding', S)).toEqual(undefined)
@@ -461,6 +467,9 @@ describe('the ports the contributing rows mount', () => {
       reports: null,
       turns: null,
       defaultModels: null,
+      workspaces: null,
+      isolatedCopies: null,
+      copyPermissions: null,
     }
     const sessions = lateSessions(holder)
     const waits = lateWaits(holder)
@@ -488,6 +497,9 @@ describe('the ports the contributing rows mount', () => {
       reports: null,
       turns: null,
       defaultModels: null,
+      workspaces: null,
+      isolatedCopies: null,
+      copyPermissions: null,
     }
     const copies = lateCopies(holder)
     expect(await copies.moment(T, S, 'call-1')).toEqual({ kind: 'unavailable' })

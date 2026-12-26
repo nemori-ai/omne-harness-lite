@@ -59,6 +59,42 @@ describe('a workspace member marked for reading only', () => {
   })
 })
 
+describe('a workspace member that is a copy', () => {
+  const COPY = '/copies/1'
+  const kept = {
+    write: [
+      { root: '/copies/0', below: 'all', instead: COPY },
+      { root: ROOT, below: 'all', instead: COPY },
+    ],
+  }
+  const copied = () => {
+    const world = workspaceWorld()
+    world.verifies(world.attachable(COPY, ['/copies/0', ROOT]))
+    return world
+  }
+
+  it.each<[string, FileReach]>([
+    ['nothing outside', { read: COPY, write: COPY }],
+    ['reading outside', { write: COPY }],
+    ['reading and writing outside', {}],
+  ])(
+    'keeps the directories it comes from out of what may be written with %s allowed, whole or a directory of it, to write or only to read',
+    async (_setting, reach) => {
+      const world = copied()
+      world.reaches({ kind: 'read', value: reach })
+      for (const ref of [WHOLE, DOCS, markReadonly(WHOLE, true)]) {
+        const { roots } = await world.kind.contributes(ref, ASKER)
+        expect(roots.map(({ scope }) => (scope as { except?: unknown }).except)).toEqual([kept])
+      }
+    },
+  )
+
+  it('says that it may keep others from being written; an instance that is no copy does not', async () => {
+    expect(await copied().kind.resolve(WHOLE, ASKER)).toMatchObject({ bars: true })
+    expect(await workspaceWorld().kind.resolve(WHOLE, ASKER)).not.toHaveProperty('bars')
+  })
+})
+
 describe('the root of a workspace member', () => {
   it('has the name of its directory and says whether something can be written in it', async () => {
     const world = workspaceWorld()

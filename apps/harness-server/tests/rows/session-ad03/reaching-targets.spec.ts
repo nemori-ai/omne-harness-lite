@@ -58,6 +58,29 @@ describe('the targets of the action before a step', () => {
     },
   )
 
+  it.each<[OutsideFiles, object]>([
+    ['none', { read: '/copies/1', write: '/copies/1' }],
+    ['read', { write: '/copies/1' }],
+    ['read-write', {}],
+  ])(
+    'keep every directory a copy comes from out of what may be written, with the setting %s, and name the copy instead',
+    async (setting, files) => {
+      const copy = { directory: '/copies/1', copiedFrom: ['/copies/0', '/srv/blog'] }
+      const all = { below: 'all', instead: '/copies/1' }
+      const checked = await reaching({ ...ATTACHABLE, ...copy } as never, setting).check()
+      expect(checked).toMatchObject({ kind: 'attachable', directory: '/copies/1' })
+      expect('files' in checked && checked.files).toEqual({
+        ...files,
+        except: {
+          write: [
+            { root: '/copies/0', ...all },
+            { root: '/srv/blog', ...all },
+          ],
+        },
+      })
+    },
+  )
+
   it('are unavailable, saying why, when the setting cannot be read or its row is not there', async () => {
     expect(await reaching(ATTACHABLE, { unreadable: 'read: missing' }).check()).toEqual({
       kind: 'unavailable',

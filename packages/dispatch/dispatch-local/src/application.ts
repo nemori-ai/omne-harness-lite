@@ -7,6 +7,7 @@ import {
   type DispatchAuthority,
   type DispatchReports,
   type DispatchSessions,
+  type IsolationPorts,
   type ModelChoices,
   type ReportWaits,
 } from '@omne-harness/dispatch'
@@ -31,6 +32,7 @@ export type DispatchLocalOptions = Readonly<{
     definitions: AgentDefinitions
     models: ModelChoices
     reports?: DispatchReports
+    isolation?: () => IsolationPorts | null
     owns?: (tenant: TenantId) => Promise<boolean>
   }>
   clock: Clock

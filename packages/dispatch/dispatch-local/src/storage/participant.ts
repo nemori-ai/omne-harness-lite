@@ -2,6 +2,7 @@ import {
   acceptDispatch,
   applyEvent,
   confirmStop,
+  dropCopies,
   recordDelivery,
   recordNotice,
   type DispatchTxn,
@@ -18,6 +19,7 @@ const RUN: Record<ScriptName, (txn: DispatchTxn, command: never) => unknown> = {
   recordDelivery,
   recordNotice,
   confirmStop,
+  dropCopies,
 }
 
 export default {

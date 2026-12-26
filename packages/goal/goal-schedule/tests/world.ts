@@ -96,6 +96,7 @@ export function jobOf(change: Partial<ScheduleExecutorJob> = {}): ScheduleExecut
 const standingOf = (held: Held): Omit<SessionStanding, 'line'> => ({
   usable: held.usable,
   quiet: held.run === null && held.pending === 0 && held.background === 0,
+  free: held.run === null && held.pending === 0 && held.background === 0,
   run: held.run,
   adopted: { name: 'coding', version: 'v7' },
 })

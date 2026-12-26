@@ -8,6 +8,8 @@ import {
   dispatchIdSchema,
   loopNameSchema,
   sessionRefSchema,
+  SHORT_NAME_CEILING,
+  shortNameSchema,
   TEXT_CEILING,
 } from '@omne-harness/dispatch-contract'
 import { readJsonText, writeJsonText, type JsonValue } from '@omne-harness/json-text'
@@ -93,10 +95,29 @@ const shapes = {
       loop: loopNameSchema.optional(),
       model: z.string().min(1).max(200).optional(),
       effort: z.enum(REASONING_EFFORTS).optional(),
+      isolated: z
+        .boolean()
+        .optional()
+        .describe(
+          'true: the agent changes files in a copy of its own, and the system takes them into yours when it is done. Give it to every one of several works that change files at the same time.',
+        ),
+      name: shortNameSchema
+        .optional()
+        .describe(
+          `What this work does, for the person who watches it, as 运费: at most ${String(SHORT_NAME_CEILING)} characters. Needed with isolated: true, and different for each.`,
+        ),
     })
     .refine(({ mode, agent }) => mode === 'spawn' || agent !== undefined, {
       path: ['agent'],
       message: 'only a spawn may leave it out; Agents targets lists them',
+    })
+    .refine(({ isolated, name }) => isolated !== true || name !== undefined, {
+      path: ['name'],
+      message: `with isolated: true, what this work does, in at most ${String(SHORT_NAME_CEILING)} characters`,
+    })
+    .refine(({ mode, isolated }) => mode !== 'handoff' || isolated === undefined, {
+      path: ['isolated'],
+      message: 'nothing with a handoff: the same work goes on in the same place',
     }),
   show: z.strictObject({ dispatch: dispatchIdSchema }),
   withdraw: z.strictObject({ dispatch: dispatchIdSchema }),

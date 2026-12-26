@@ -80,6 +80,7 @@ export type FakeSessions = DispatchSessions &
     cancelled: readonly SessionRef[]
     /** The next creation answers this instead of creating. `unknown-created` creates and answers unknown. */
     createNext(answer: 'failed' | 'unknown' | 'unknown-created'): void
+    holdCreations(): () => number
     /** The next send answers this; `unknown-sent` also puts the input in the session. `readable(false, only)` fails one kind of read. */
     sendNext(answer: 'unknown' | 'unknown-sent' | 'refused'): void
     counts(): Readonly<{ sends: number }>
@@ -103,6 +104,7 @@ export function fakeSessions(): FakeSessions {
   const sent: Sent[] = []
   const cancelled: SessionRef[] = []
   let nextCreate: 'failed' | 'unknown' | 'unknown-created' | null = null
+  let hold: (() => Promise<void>) | null = null
   let nextSend: 'unknown' | 'unknown-sent' | 'refused' | null = null
   const counted = { sends: 0 }
   let cancelAnswer: CancelAnswer = { kind: 'stopped', nodes: { done: [], stopped: [] } }
@@ -187,7 +189,18 @@ export function fakeSessions(): FakeSessions {
         'places',
         places.get(key(tenant, session)) ?? { kind: 'usable', place: `place-of-${session}` },
       ),
+    holdCreations() {
+      const held = Promise.withResolvers<void>()
+      let asked = 0
+      hold = () => ((asked += 1), held.promise)
+      return () => {
+        hold = null
+        held.resolve()
+        return asked
+      }
+    },
     async create(tenant, creation): Promise<CreateAnswer> {
+      await hold?.()
       const answer = nextCreate
       nextCreate = null
       if (answer === 'failed') return { kind: 'failed', detail: 'the session could not be created' }

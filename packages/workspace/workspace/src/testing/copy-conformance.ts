@@ -239,6 +239,37 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await begin(C, 'bob', nowhere), { kind: 'not-permitted' })
   },
 
+  async 'a copy tells the directories it comes from, up to what is no copy, also once they are no instances'({
+    store,
+    begin,
+    built,
+    lay,
+    close,
+  }) {
+    const told = async () =>
+      new Map(
+        taken(await store.state('alice', 'wsp_1'))!.copies.map(each => [
+          each.copy,
+          each.directories,
+        ]),
+      )
+    assert.deepEqual(await told(), new Map())
+    await lay(A)
+    const origin = {
+      source: A,
+      start: point('0'),
+      base: point('0'),
+      line: 'x' as LineOfWork,
+      name: 'x',
+    }
+    await begin(B, 'alice', { origin })
+    assert.deepEqual(await told(), new Map([[A, ['/shop']]]))
+    await built(B)
+    assert.deepEqual((await told()).get(B), [`/copies/${A}`, '/shop'])
+    assert.equal((await close(A)).kind, 'closed')
+    assert.deepEqual(await told(), new Map([[B, [`/copies/${A}`, '/shop']]]))
+  },
+
   async 'a copy is discarded by its own tenant or who governs, and only once'({
     store,
     lay,

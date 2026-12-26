@@ -16,7 +16,7 @@ type Ordinary = Extract<RoutedInput, { kind: 'ordinary' }>
 export type WorkAt = Readonly<{ tenant: TenantId; session: SessionId }>
 type Unread = Readonly<{ kind: 'none' }> | Readonly<{ kind: 'unavailable' }>
 
-/** How the session that goes on with some work stands. `waiting`: no Run is going, and an input or a call in the background is to open one. */
+/** How the session that goes on with some work stands. `waiting`: no Run is going, and an input or a call in the background is to open one. `quiet`: nothing opens one, unless a person does. */
 export type WorkStands = 'running' | 'waiting' | 'quiet' | 'archived' | 'frozen'
 
 export type WorkStanding =
@@ -99,12 +99,15 @@ export type WorkLinePorts<P> = Readonly<{
   ): Answered
 }>
 
+const callsInBackground = ({ backgroundPlaceholders = [] }: WorkSnapshot): boolean =>
+  backgroundPlaceholders.length > 0
+
 export function standsOf(work: WorkSnapshot): WorkStands {
   if (work.lifecycle === 'archived') return 'archived'
   if (work.run.kind === 'active') return 'running'
   if (work.frozen !== null) return 'frozen'
-  const waits = wakingInputs(work).length > 0 || (work.backgroundPlaceholders ?? []).length > 0
-  return waits ? 'waiting' : 'quiet'
+  if (work.awaitingPerson === true) return 'quiet'
+  return wakingInputs(work).length > 0 || callsInBackground(work) ? 'waiting' : 'quiet'
 }
 
 type Found =
@@ -159,7 +162,7 @@ export function createWorkLines<P>(ports: WorkLinePorts<P>): WorkLines<P> {
     const work = found.kind === 'work' ? found.work : found.from
     if (work.run.kind !== 'active') {
       if (found.kind === 'on-the-way') return 'later'
-      return standsOf(work) === 'waiting' ? 'later' : 'stopped'
+      return standsOf(work) === 'waiting' || callsInBackground(work) ? 'later' : 'stopped'
     }
     const { run } = work.run
     const operation = deriveSessionOperation({

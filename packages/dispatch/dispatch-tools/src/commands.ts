@@ -1,4 +1,4 @@
-import type { Dispatch } from '@omne-harness/dispatch-contract'
+import { landingText, type Dispatch, type DispatchShown } from '@omne-harness/dispatch-contract'
 import type { AgentTarget, BoundAgents, Reached, SessionLine } from './port.ts'
 import type { AgentsCommandName, ArgumentsOf } from './protocol.ts'
 import { fail } from '@omne-harness/operation-result'
@@ -26,13 +26,36 @@ function deliveryOf({ delivery }: Dispatch): string | null {
   return DELIVERIES[delivery.kind === 'delivered' ? delivery.to : delivery.kind]
 }
 
+const STILL_LANDING = 'They are being taken into the source now.'
+const UNREAD = 'How they stand to the source cannot be read now.'
+
+function changesOf({ now }: DispatchShown): string | null {
+  if (now === undefined) return null
+  if (now.kind === 'unread') return UNREAD
+  return now.kind === 'landing' ? STILL_LANDING : landingText(now)
+}
+
+function copiesOf(dispatch: DispatchShown) {
+  const { isolation, state } = dispatch
+  if (isolation === null) return {}
+  const changes = changesOf(dispatch)
+  return {
+    ...(isolation.kept === null || state === 'reported' ? {} : { kept: isolation.kept }),
+    ...(changes === null ? {} : { changes }),
+    ...(isolation.without.length === 0
+      ? {}
+      : { without: isolation.without.map(({ name, reason }) => ({ name, reason })) }),
+  }
+}
+
 /** One dispatch as it is read: only what it has is shown. */
-function shown(dispatch: Dispatch) {
+function shown(dispatch: DispatchShown) {
   const { failure, stop, interrupted } = dispatch
   return {
     dispatch: dispatch.id,
     mode: dispatch.mode,
     agent: dispatch.agent,
+    ...(dispatch.name === null ? {} : { name: dispatch.name }),
     session: dispatch.session,
     dispatcher: dispatch.dispatcher,
     state: dispatch.state,
@@ -40,6 +63,7 @@ function shown(dispatch: Dispatch) {
     ...(failure === null ? {} : { failure }),
     ...(stop === null ? {} : { stop }),
     ...(interrupted === null ? {} : { interrupted }),
+    ...copiesOf(dispatch),
     delivery: deliveryOf(dispatch),
     expectation: dispatch.expectation,
   }
@@ -49,6 +73,8 @@ const WITHDRAWN =
   'The run of the session was asked to stop. That it stopped is confirmed later: see show. The session is not archived, and what it already did is not undone.'
 const REPORTED =
   'The report is handed back. There is one report for this work: you can end your turn.'
+const KEPT =
+  'The report is kept. It is handed back once your changes are in the source, which is done as you end your turn. Until then a new report takes its place.'
 const MODES = { master: ['spawn', 'delegate', 'handoff'], 'non-master': ['spawn', 'delegate'] }
 
 /** One agent definition as `targets` shows it to the model. */
@@ -155,7 +181,10 @@ export const HANDLERS: { [K in Reaching]: Handler<K> } = {
     writing(
       { command: 'report', params },
       () => dispatching.report(context, params.text),
-      (value, recalled) => ({ dispatch: value.id, state: value.state, recalled, note: REPORTED }),
+      (value, recalled) => {
+        const note = value.state === 'started' ? KEPT : REPORTED
+        return { dispatch: value.id, state: value.state, recalled, note }
+      },
     ),
   message: ({ dispatching, context }, params, bound) =>
     writing(

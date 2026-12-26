@@ -324,6 +324,7 @@ export type WorkspaceTargetCheck =
       kind: 'attachable'
       directory: string
       rootIdentity?: string
+      copiedFrom?: readonly string[]
       attachment: WorkspaceAttachment
       attached: AttachedWorkspace
       basis: DurableEvidence

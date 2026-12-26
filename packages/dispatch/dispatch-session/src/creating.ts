@@ -65,6 +65,11 @@ export function sessionOfDispatch(tenant: TenantId, dispatch: DispatchId): Sessi
   return identitiesOf(legal, 'instruction', dispatch).session as unknown as SessionRef
 }
 
+function placeFor({ place, isolation }: SessionToCreate['dispatch']): string | null {
+  if (isolation === null) return place
+  return isolation.copies.kind === 'laid' ? isolation.copies.place : null
+}
+
 export function createCreating(
   calls: SessionCalls,
 ): Pick<DispatchSessions, 'sessionOf' | 'placeOf' | 'create'> {
@@ -82,7 +87,7 @@ export function createCreating(
     const { agent } = dispatch
     const loop = loopOf(dispatch)
     // What the session is for is the work handed to it: its start is the title until a person names it.
-    const title = defaultTitle(dispatch.instruction)
+    const title = dispatch.name ?? defaultTitle(dispatch.instruction)
     const chosen = {
       ...(dispatch.model === null ? {} : { initialModelSelection: dispatch.model }),
       ...(title === null ? {} : { title }),
@@ -140,7 +145,7 @@ export function createCreating(
       const identities = identitiesOf(legal, 'instruction', creation.dispatch.id)
       const fork = forkOf(creation.dispatch)
       if (fork === null) return { kind: 'failed', detail: NO_MOMENT }
-      const place = parsePlace(creation.dispatch.place ?? '')
+      const place = parsePlace(placeFor(creation.dispatch) ?? '')
       if (place === null) return { kind: 'failed', detail: NO_PLACE }
       const built = await creationOf(legal, creation, identities.input, { fork, place })
       if (built === undefined) return { kind: 'unknown' }
