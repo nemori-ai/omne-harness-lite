@@ -598,6 +598,7 @@ describe('输入框的附件区', () => {
       fireEvent.click(screen.getAllByRole('button', { name: '挂上它' })[0]!)
       await settle()
       expect(w.pointed).toEqual(['/srv/docs-site'])
+      expect(w.places).toEqual([{ tenant: TENANT_TEXT, session: 'ses_a', draft: 'draft-1' }])
       expect(w.outside()).toEqual(['「api-client」这个目录没挂上挂上它'])
       cleanup()
       const refused = await world({ attaches: false })
@@ -626,7 +627,10 @@ describe('输入框的附件区', () => {
       const button = screen.getByRole('button', { name: '把 cart.ts 换成点名' })
       fireEvent.click(button)
       await settle()
-      expect(w.exchanged).toEqual([[(done as { id: string }).id, { path: '/srv/shop/cart.ts' }]])
+      const writing = { tenant: TENANT_TEXT, session: 'ses_a', draft: 'draft-1' }
+      expect(w.exchanged).toEqual([
+        [(done as { id: string }).id, { path: '/srv/shop/cart.ts' }, writing],
+      ])
       w.lose()
       fireEvent.click(button)
       await settle()

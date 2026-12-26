@@ -421,6 +421,8 @@ describe('what comes late', () => {
   it.each([
     ['its name typed on', '看 @docs-si', 2, '@docs-si'],
     ['words written after it', '看 @doc，讲讲', 2, '@doc'],
+    ['words that are no part of its name', '看 @docfix it', 2, '@doc'],
+    ['its name typed on, then others', '看 @docs-si再看', 2, '@docs-si'],
     ['words written before it', '先看看 @doc', 4, '@doc'],
   ])('stands in the place it has by then: %s', async (_what, text, from, was) => {
     const w = await attaching()

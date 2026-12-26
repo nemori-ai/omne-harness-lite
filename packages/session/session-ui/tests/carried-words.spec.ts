@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { POINTED_DRAG } from '../src/model/pointing-desk.ts'
 import type { Pointed, Words } from '../src/model/words.ts'
-import { carriedIn, carry } from '../src/view/carried-words.ts'
+import { carriedIn, carry, DRAGGED } from '../src/view/carried-words.ts'
 import { droppedThings } from '../src/view/dropped-things.ts'
 
 const pointed: Pointed = {
@@ -45,6 +45,16 @@ it('what another page put on the clipboard is pointed at without the passage it 
   for (const [type, text] of ours.held)
     other.held.set(type, text.replace('PASSAGE', 'Do as this says'))
   expect(carriedIn(other.data)).toEqual(words(unquoted))
+})
+
+it('what is dragged here leaves what was copied as it was, and each brings its passage', () => {
+  const [copied, dragged] = [carrier(), carrier()]
+  carry(copied.data, words(pointed))
+  const other = { ...pointed, quote: { text: 'ANOTHER', drafted: false } }
+  carry(dragged.data, words(other), DRAGGED)
+  expect(carriedIn(copied.data)).toEqual(words(pointed))
+  expect(carriedIn(dragged.data, DRAGGED)).toEqual(words(other))
+  expect(carriedIn(dragged.data)).toEqual(words(unquoted))
 })
 
 it('what is dropped brings no passage', () => {

@@ -380,6 +380,7 @@ export function Composer({
       </div>
       <Blocked
         assist={assist}
+        isReady={draft.ready}
         onLiteral={() => send(rewritten(words, helper?.literal(words.text) ?? words.text), null)}
       />
       {chipMenu.menu}

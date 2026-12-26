@@ -1,5 +1,5 @@
 import type { ComposerHandles } from './composer-handles.ts'
-import type { DraftDesk } from './draft-desk.ts'
+import type { ComposerDraftStore } from './composer-drafts.ts'
 import { isListedFrozen, wasFrozen } from './frozen.ts'
 import { pointedOfThing } from './mention-list.ts'
 import type { SessionDriver } from './session-driver.ts'
@@ -9,27 +9,29 @@ type AttachDirectory = (session: string, directory: string) => Promise<boolean>
 type Give = () => readonly Pointed[]
 type At = Readonly<{ tenant: string; session: string }>
 
-export type LateTo = At & Readonly<{ names: readonly string[] }>
+/** The words they are for: with `names`, what stood for them among the files of a session, and they go into its words
+ * whether it is on show or not; with a `draft`, only while that is what is written. */
+type Writing = At & Readonly<{ draft: string }>
+export type LateTo = (At & Readonly<{ names: readonly string[] }>) | Writing
 
 export type SessionPointing = Readonly<{
-  /** Puts them where the caret stands and gives the person the caret; or answers why not. Late ones go into the words of
-   * the session they were meant for, on show or not, and take nobody's caret. */
+  /** Puts them where the caret stands and gives the person the caret; or answers why not. Late ones take nobody's. */
   point: (things: readonly Pointed[], late?: LateTo) => true | string
   can: () => true | string
   /** What a file of this device, or what was pointed at, is where the session works; null when it is not known there. */
   locate: (at: string | Pointed, within?: At) => Promise<Pointed | null>
-  exchange: (attached: string, thing: Pointed) => true | string
+  exchange: (attached: string, thing: Pointed, writing?: Writing) => true | string
   /** Has the session work in a directory of this device too; asks which way where others work there. */
   attach: (directory: string) => Promise<boolean>
   /** While the focus stands on something that can be pointed at; the answer takes it back. */
   offer: (give: Give) => () => void
-  /** What a drag carries them under, as JSON, to be pointed at where it is dropped. */
   drag: string
 }>
 
 export const POINTED_DRAG = 'application/x-omne-pointed'
 
 export const NOTHING_TO_POINT_AT = '没有可以指的东西'
+const NOT_WRITTEN = '那一句已经不在写了，没有指给它'
 const FROZEN = '会话已冻结，不能再发消息'
 const NO_FIELD = '没有打开的会话，或这个会话现在不收话'
 
@@ -38,7 +40,7 @@ export class PointingDesk implements SessionPointing {
   readonly #driver: () => SessionDriver | undefined
   readonly #attach: AttachDirectory
   readonly #scope: () => string | undefined
-  readonly #drafts: DraftDesk
+  readonly #drafts: ComposerDraftStore
   #offered: Give | null = null
   #inFront: Give | null = null
 
@@ -47,7 +49,7 @@ export class PointingDesk implements SessionPointing {
     driver: () => SessionDriver | undefined,
     attach: AttachDirectory,
     scope: () => string | undefined,
-    drafts: DraftDesk,
+    drafts: ComposerDraftStore,
   ) {
     this.#drafts = drafts
     this.#scope = scope
@@ -68,12 +70,13 @@ export class PointingDesk implements SessionPointing {
   }
 
   readonly point = (things: readonly Pointed[], late?: LateTo): true | string => {
-    const shown = this.#handles.current()
-    const isElsewhere =
-      late !== undefined && (shown?.session !== late.session || this.#scope() !== late.tenant)
     if (things.length === 0) return NOTHING_TO_POINT_AT
-    if (late !== undefined) this.#drafts.landed(late.tenant, late.session, late.names)
-    if (isElsewhere) return this.#drafts.point(late.tenant, late.session, things)
+    if (late !== undefined && 'draft' in late && !this.#isWriting(late)) return NOT_WRITTEN
+    if (late !== undefined && 'names' in late) {
+      const { desk } = this.#drafts
+      desk.landed(late.tenant, late.session, late.names)
+      if (!this.#isOnShow(late)) return desk.point(late.tenant, late.session, things)
+    }
     const done = this.#put(things, late !== undefined)
     if (done === true) void this.#versions(things)
     return done
@@ -100,7 +103,16 @@ export class PointingDesk implements SessionPointing {
     return typeof at === 'string' ? now : pointedAnew(at, now)
   }
 
-  readonly exchange = (attached: string, thing: Pointed): true | string => {
+  #isOnShow({ tenant, session }: At): boolean {
+    return this.#handles.current()?.session === session && this.#scope() === tenant
+  }
+
+  #isWriting(writing: Writing): boolean {
+    return this.#isOnShow(writing) && this.#drafts.read(writing.session).draft === writing.draft
+  }
+
+  readonly exchange = (attached: string, thing: Pointed, writing?: Writing): true | string => {
+    if (writing !== undefined && !this.#isWriting(writing)) return NOT_WRITTEN
     const done = this.#handles.current()?.exchange(attached, thing) ?? NO_FIELD
     if (done === true) void this.#versions([thing])
     return done
