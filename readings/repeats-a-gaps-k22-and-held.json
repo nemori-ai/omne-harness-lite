@@ -1,0 +1,716 @@
+{
+ "held.2677-run.1": {
+  "checkout": "2677-run",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1],[\"packages/storage/sqlite-provider/domains new Map\",2]]: expected [ [ …(2) ], [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   }
+  ]
+ },
+ "held.2677-run.2": {
+  "checkout": "2677-run",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1],[\"packages/storage/sqlite-provider/domains new Map\",2]]: expected [ [ …(2) ], [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   }
+  ]
+ },
+ "held.2677-run.3": {
+  "checkout": "2677-run",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1]]: expected [ [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   }
+  ]
+ },
+ "held.2678-deploy.1": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1],[\"packages/storage/sqlite-provider/domains new Map\",2]]: expected [ [ …(2) ], [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   }
+  ]
+ },
+ "held.2678-deploy.2": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1],[\"packages/storage/sqlite-provider/domains new Map\",3]]: expected [ [ …(2) ], [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   }
+  ]
+ },
+ "held.2678-deploy.3": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 0,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/held.spec.ts",
+    "status": "failed",
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "a worker holds nothing more for each session whose work is over than what is registered here",
+      "why": "AssertionError: 每多一个会话就多留下的：还掉它，或照横切概念「进程替工作持有的东西」登记。[[\"packages/session/session-adapters/others-changed keptOfLast Map\",1],[\"packages/session/session-adapters/others-changed remember Map\",1],[\"packages/storage/sqlite-provider/domains new Map\",2]]: expected [ [ …(2) ], [ …(2) ], [ …(2) ] ] to deeply equal []"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.2677-base.1": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.10": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.2": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.3": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.4": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.5": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.6": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.7": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.8": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2677-base.9": {
+  "checkout": "2677-base",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2678-deploy.1": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.2678-deploy.10": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.2678-deploy.2": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2678-deploy.3": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2678-deploy.4": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.2678-deploy.5": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2678-deploy.6": {
+  "checkout": "2678-deploy",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.2678-deploy.7": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2678-deploy.8": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.2678-deploy.9": {
+  "checkout": "2678-deploy",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.31fe.1": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.10": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.11": {
+  "checkout": "2678-nogoal",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.31fe.12": {
+  "checkout": "2678-nogoal",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.31fe.13": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.14": {
+  "checkout": "2678-nogoal",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.31fe.15": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.16": {
+  "checkout": "2678-nogoal",
+  "passed": 1,
+  "failed": 0,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "passed",
+    "skipped": 11,
+    "passed": 1
+   }
+  ]
+ },
+ "k22.31fe.2": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.3": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.4": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.5": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.6": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.7": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.8": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ },
+ "k22.31fe.9": {
+  "checkout": "2678-nogoal",
+  "passed": 0,
+  "failed": 1,
+  "skipped": 11,
+  "files": [
+   {
+    "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+    "status": "failed",
+    "skipped": 11,
+    "failed": 1,
+    "failed_cases": [
+     {
+      "name": "group a placement gaps (session and agent) K2-2: tenant holder sees updated session resource selection instead of serving stale work-cache snapshot",
+      "why": "AssertionError: expected { afterUsers: [], …(1) } to deeply equal { afterUsers: [ '<first>' ], …(1) }"
+     }
+    ]
+   }
+  ]
+ }
+}

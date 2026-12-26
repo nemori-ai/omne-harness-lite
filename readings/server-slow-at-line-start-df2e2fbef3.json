@@ -1,0 +1,2822 @@
+{
+ "checkout": "2677-base",
+ "passed": 1190,
+ "failed": 55,
+ "skipped": 134,
+ "files": [
+  {
+   "file": "apps/harness-server/tests/bin-argv.spec.ts",
+   "status": "passed",
+   "passed": 8
+  },
+  {
+   "file": "apps/harness-server/tests/install-root-process.spec.ts",
+   "status": "failed",
+   "passed": 2,
+   "why": "Hook timed out in 10000ms.\nIf this is a long-running hook, pass a timeout value as the last argument or configure it globally with \"hookTimeout\"."
+  },
+  {
+   "file": "apps/harness-server/tests/official-layer-reach.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "发行树：租户与 agent 够不着官方层装着什么（C13、AS-10、HS-58） 以租户的登录调每一个开放的操作、以 agent 的身份调每一个工具的每一条命令：官方的每一行还是原来那一代",
+     "why": "Error: connect ECONNRESET 127.0.0.1:51139"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/process-end.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/restart-same-state.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/s0-process.spec.ts",
+   "status": "passed",
+   "passed": 27
+  },
+  {
+   "file": "apps/harness-server/tests/serve-process.spec.ts",
+   "status": "failed",
+   "failed": 2,
+   "passed": 9,
+   "failed_cases": [
+    {
+     "name": "serve process loads the release tree, waits, stops when stdin closes, exit 0",
+     "why": "AssertionError: expected 3 to be +0 // Object.is equality"
+    },
+    {
+     "name": "serve process a state directory of the layout before is moved at the start, before any row opens it",
+     "why": "AssertionError: daemon: state-layout-migrated: 4 sessions of 2 tenants, 48 rows, 0 shared bodies no session names; the old storage is kept at /private/var/folders/6h/l3mzt6d91c75pd0h34c4c3_r0000gn/T/serve-process-eDu3zr/state-4/backups/state-directory-1"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/supervise-process.spec.ts",
+   "status": "passed",
+   "passed": 9
+  },
+  {
+   "file": "apps/harness-server/tests/swap-groups-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "发行树：每组真换一行（C504） 订阅、带句柄、受信键与 plugin-server 各换一次：照重跑换上，服务不停，实际重跑的等于预演",
+     "why": "AssertionError: notification: expected { kind: 'result', …(3) } to match object { outcome: 'swapped', …(1) }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/e2e-identity/flow.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/entry/run-time.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/entry/tool-requests-session.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/entry/tool-requests.spec.ts",
+   "status": "passed",
+   "skipped": 51
+  },
+  {
+   "file": "apps/harness-server/tests/eval/eval-process.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/eval/goal-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/browser-machine.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/lab-compact-only.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/lab-daemon.spec.ts",
+   "status": "passed",
+   "passed": 12
+  },
+  {
+   "file": "apps/harness-server/tests/lab/lab-model-script.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/lab/lab-process.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/lab-step-readings.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/late-entries-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/on-demand.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-diff.spec.ts",
+   "status": "failed",
+   "passed": 3,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "what a client sees, whichever workers hold the units is the same when a plugin protocol on the tenant holder hands an intake entry into a live call open on another worker",
+     "why": "AssertionError: expected { duplicateAnswer: { …(2) }, …(2) } to deeply equal { duplicateAnswer: { …(2) }, …(2) }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-wire.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/lab/quiet.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/lab/refused-leaves-nothing.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/state-from-single.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/local/daemon-profile.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/local/daemon-workers.spec.ts",
+   "status": "passed",
+   "passed": 19
+  },
+  {
+   "file": "apps/harness-server/tests/local/external-live.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/local/setup-serve-process.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/local/shell-encoding.spec.ts",
+   "status": "passed",
+   "skipped": 9
+  },
+  {
+   "file": "apps/harness-server/tests/local/status.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-d.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "the interruption-and-return matrix, block D: every protocol cell ends as its expectation says",
+     "why": "AssertionError: expected [ { id: 'D-2', …(3) } ] to deeply equal []"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-g.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "the interruption-and-return matrix, block G: every protocol cell ends as its expectation says",
+     "why": "AssertionError: expected [ { id: 'G-1/超时', …(3) } ] to deeply equal []"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-h.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-k.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-q.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-r.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/matrix/matrix-x.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/r9/arrival.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/r9/flow.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/model/public-stream.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/skills/skills-session.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/session/commit-notices.spec.ts",
+   "status": "failed",
+   "failed": 2,
+   "failed_cases": [
+    {
+     "name": "the commit notices of one turn with a tool call every revision of the session log has exactly one notice, with its kinds",
+     "why": "AssertionError: expected [ …(26) ] to deeply equal [ …(21) ]"
+    },
+    {
+     "name": "the commit notices of one turn with a tool call the same commit again is recalled and tells nothing more",
+     "why": "AssertionError: expected [ '30', '31' ] to deeply equal [ '30' ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/session/observation-long-run.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/session/observation-stream.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/session/observation-turn.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/session/observation.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/session/opening-batch.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/session/unarchive.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/adoption-note-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-definition-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "an Agent definition an agent wrote, on the release tree an agent publishes an Agent definition it wrote as a directory with AGENT.md",
+     "why": "AssertionError: expected 'done request=\"03218258-bdf7-4388-95cb…' to contain 'AGENT.md: type is master; a definitio…'"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-dispatch-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-many-references-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-resident-endpoint-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-resident-skill-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-resident-tool-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/agent-session-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/connect-source-gate-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/data-publish-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/effect-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "what is told of a tool and of a definition, on the release tree says before publishing what would be refused or would not work, and after it whether each can be used now",
+     "why": "AssertionError: expected '\\ntool wordcount (not published), pub…' to contain '+ tool.tools / wordcount   → held; To…'"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/loop-help-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/official-names-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/reload-handover-release.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/reload-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/resident-endpoint-later-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/resident-rejudge-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/resident-skill-later-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/run-code-gate-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/skill-authoring-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/skill-catalog-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/skill-needs-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/skill-publish-gate-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/tenants-release.spec.ts",
+   "status": "failed",
+   "passed": 1,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "two tenants that publish a tool and a definition under the same names, on the release tree does not answer that there is none while what a tenant holds cannot be read: the tools do not hold the turn up, a tool of the release runs, and each asking is told the basis cannot be read",
+     "why": "Error: STACK_TRACE_ERROR"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/tool-gate-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/tool-load-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/tool-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/tool-use-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/self-extension/workspace-layer-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/support/release-tree-port.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/long-replies-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-reminders.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-request-interfaces-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/reasoning-carried.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-claude-round.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-compact-request.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-compaction-handoff.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-compaction.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-default-compaction.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-input-delivery.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-switch-compaction.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-switch-model.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-unknown-events.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/release-unused-compaction.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/request-append-only.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/switch-workspace-release.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/two-mib-reply-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "passed": 1,
+   "failed_cases": [
+    {
+     "name": "a reply above 2 MiB on the release tree is decoded, kept in pieces in the log and the tool ledger, its three calls admitted and answered, and sent back whole in the next request",
+     "why": "AssertionError: expected 0 to be greater than 2097152"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/working-directory-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/working-directory-tools-release.spec.ts",
+   "status": "passed",
+   "passed": 11
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-background.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-batch.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-eligibility.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-failure.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-native-prefix-permissions.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-partial-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "C2/C6 partial Files.patch keeps its original receipt on model wire and in Session with real partial disk effects",
+     "why": "TypeError: Cannot read properties of undefined (reading 'filter')"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-process-restart.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-release.spec.ts",
+   "status": "passed",
+   "passed": 9
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-restart.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-summary-recovery.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-guidance-visits.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-skills-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/a-gaps.spec.ts",
+   "status": "passed",
+   "passed": 12
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/b-gaps.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/c-gaps.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/c-plugin-client-members.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/d-gaps.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/e-gaps.spec.ts",
+   "status": "failed",
+   "passed": 7,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "placement gaps: group e (notification, dispatch, goal, schedule, calendar) K4-7: when a worker that already scanned an unheld tenant takes over holding it, Notification still pulls that tenant pull sources on schedule",
+     "why": "AssertionError: expected [ 'before-crash' ] to deeply equal [ 'after-takeover', 'before-crash' ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/f-gaps.spec.ts",
+   "status": "failed",
+   "passed": 8,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "group f placement gaps K5-2 enforces the per-tenant concurrent history search gate across sessions on different workers",
+     "why": "Error: timed out waiting for the run of 1e2086fad44ca482addfa07814099e8d5afc04cebe427da2b13a617688f262a5 to end"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/g-gaps.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/member-removed.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/lab/placement-gaps/workspace-files.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-access/release.spec.ts",
+   "status": "passed",
+   "skipped": 14,
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/adoptions/run-adoption.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/adoption-sources/resident-entries-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-host/index.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "passed": 32,
+   "failed_cases": [
+    {
+     "name": "the agent-host row: declaration and configuration is the real row and equals the table row of the assembly page, in the business phase",
+     "why": "AssertionError: expected { row: 'agent-host', …(7) } to deeply equal { row: 'agent-host', …(6) }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-host/stop.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-host/swap-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "发行树：一轮在跑时换 agent-host（C17） 一个工具调用在等时换：这一轮接手一次之后跑到结束；那个命令只跑了一次；依赖它的行没有重跑；起不来的一版被拒",
+     "why": "AssertionError: expected { kind: 'result', …(3) } to match object { outcome: 'swapped' }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-instances/index.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-journal/cancel.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-journal/index.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-model-selection/release-gone-model.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/adopt-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/agent-node-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/agent-node-spawn-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/cancel-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a loop whose run is cancelled after it dispatched ends cancelled; the dispatched session is not cancelled, and its report is taken afterwards",
+     "why": "AssertionError: expected 'accepted' to be 'started' // Object.is equality"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/code-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/handed-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/live-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/live-walk-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/named-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/official-walk-release.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/opening-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/publish-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/read-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/run-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/select-node-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/select-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/structured-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/tool-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/agent-loops/walk-release.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/asset-categories/every-category-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "every creatable category states all four pieces within 4 KB, non-creatable categories explain why, and every category refuses missing or mistyped required fields naming file and place (C105, C109, C203)",
+     "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/asset-categories/short-body-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser/live-block-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser/rerank-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/assets-access/asset-portraits.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "assets/v1 draws the portrait of a held asset on the release tree a release tool, one the tenant publishes and the release coding definition: their sections, who carries a tool resident, what coding carries each round, no run details, and nothing for a tenant the login does not act for",
+     "why": "AssertionError: expected [ { name: '常驻的工具', …(1) }, …(2) ] to deeply equal ArrayContaining{…}"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/assets-access/assets.spec.ts",
+   "status": "failed",
+   "failed": 2,
+   "passed": 2,
+   "failed_cases": [
+    {
+     "name": "assets/v1 asset operations on the release tree a login uploads a Skill in parts, sees it, disables, enables and removes it, makes the name again as a new holding; an observer follows; another tenant is denied",
+     "why": "AssertionError: expected { Object (outcome, body) } to match object { Object (outcome, body) }"
+    },
+    {
+     "name": "assets/v1 asset operations on the release tree the omne command creates a Skill from a directory, lists, shows, disables and removes it, and makes it again",
+     "why": "AssertionError: expected 'NAME               ENABLED  ORIGIN   …' to match /^NAME +ENABLED +ORIGIN +VERSION +TITL…/"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/assets-access/fixture-categories.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/assets-access/mount.spec.ts",
+   "status": "passed",
+   "skipped": 1,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/assets-access/official-assets.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/assets-access/provider-installation.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-always.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-card-flow.spec.ts",
+   "status": "passed",
+   "passed": 6
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-changed.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-four-steps.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-prefix.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-reads.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-restart.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-session.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/release-system-part.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/session-permission-write-real.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/authorization/undeclared-gate-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/calendar/swap-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-access/release-person.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-access/release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-tool/release-by-site.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-tool/release-handoff.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-tool/release-shared-login.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-tool/release-signin.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/browser-tool/release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/calendar-access/release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "calendar and calendar-access rows answer date questions offline on the release tree with their calendar basis, read the timezone the CLI set, and refuse another tenant and a bad login",
+     "why": "AssertionError: expected [ 'agent/cache-warmth', …(5) ] to deeply equal [ 'calendar/environment', …(3) ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/calendar-access/supply.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/calendar-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/canvas-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/canvas-access/release.spec.ts",
+   "status": "passed",
+   "skipped": 1,
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/code-tool/background.spec.ts",
+   "status": "passed",
+   "passed": 9
+  },
+  {
+   "file": "apps/harness-server/tests/rows/code-tool/release.spec.ts",
+   "status": "passed",
+   "passed": 13
+  },
+  {
+   "file": "apps/harness-server/tests/rows/code-tool/transfer.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/computer/installs-release.spec.ts",
+   "status": "passed",
+   "passed": 8
+  },
+  {
+   "file": "apps/harness-server/tests/rows/computer/real-desktop-release.spec.ts",
+   "status": "passed",
+   "skipped": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/computer/release.spec.ts",
+   "status": "passed",
+   "passed": 9
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-agents.spec.ts",
+   "status": "failed",
+   "passed": 7,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "the Agents tool on the release tree takes back the open dispatch of a session that is archived, and archives the session it dispatched with it",
+     "why": "AssertionError: expected 'completed' to be 'interrupted' // Object.is equality"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-loop.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-messages.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-models.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-removal.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-said.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-service.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-workflow-definition.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-workflow-interrupt.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch/release-workflow.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/dispatch-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-notification/member-subscription-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 8
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-notification/settle-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-notification/wake-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/dispatch-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/guest-kind-misfit-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/keep-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "S-DRB22: keeping a version in a member that only keeps the person keeps a version, the agent keeps another taken from a file of another member, the same again is recalled, a version of that name and time is never replaced, and nothing there can be changed in place",
+     "why": "AssertionError: {\"outcome\":\"unknown\",\"body\":{}}: expected [ false, 1 ] to deeply equal [ true, 1 ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/mcp-freshness-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/mcp-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/media-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-resources/schedule-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-access/independence-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-session/archive-confirm-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-session/archive-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-session/directory-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-session/drb-tool-release.spec.ts",
+   "status": "passed",
+   "passed": 10
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-session/handoff-fate-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/drb-session/reach-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal-access/release.spec.ts",
+   "status": "passed",
+   "skipped": 1,
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-active-unattended.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "an active goal in an attended session on the release tree replaces the loop with its unattended graph, closes Ask while keeping human input and panel controls open, includes progress summary on continue, and restores attended loop once paused",
+     "why": "AssertionError: expected { closed: [ { …(3) }, …(4) ], …(1) } to deeply equal { examining: false, closed: [ …(3) ] }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-examine.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-goal-command.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-goal-compaction.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-implied-goal.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-judge-choice.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-judge-off.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release-rerun.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/external-rows/end-to-end.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "an external row lends a port to the plugin of a tenant, on the release tree the plugin's protocol reaches the external row through the port, the row keeps its caller as a token and reads identity/v1 on it as that caller; a changed token is denied; another tenant's login finds the protocol not mounted",
+     "why": "AssertionError: expected { outcome: 'done', value: { …(4) } } to deeply equal { outcome: 'done', value: { …(4) } }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/external-rows/held-reads-background.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/external-rows/held-reads.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/external-rows/public-gaps.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/external-rows/release.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/goal-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/human-intervention-access/mount.spec.ts",
+   "status": "passed",
+   "skipped": 2,
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/identity/identity-row.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/category-gate-wording.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/category-gates.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a held capability of a gated category has its own gate: asking by default, picked for each capability, withdrawn with the holding, and adopted again after a restart",
+     "why": "AssertionError: expected { outcome: 'basis-unavailable' } to match object { outcome: 'succeeded' }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/governance-adoption.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/open-registered-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/organization-settings-storage.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/permission-basis-read.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/release-provider-installation.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/reopen-growth.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/session-permission-write-mapped.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/session-permission-write-native.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/target-projection.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tenant-independent-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tenant-runtime.spec.ts",
+   "status": "passed",
+   "passed": 45
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tenant-settings-bound.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tenant-settings-effect.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tenant-settings-recall.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tenant-settings-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/governance/tool-installation-assets.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/identity-access/release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/interface-access/app-view-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live-access/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/hangup-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/intake-port-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/intake-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/leg-release.spec.ts",
+   "status": "failed",
+   "passed": 5,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a leg on the release tree (C303) refuses a direct call whose reference names no leg of this process as unavailable, and the upstream makes no session",
+     "why": "AssertionError: expected [ 'session.live-call', …(1) ] to deeply equal [ 'session.live-call', …(1) ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/plugin-before-open-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/plugin-source-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/live/points-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/loop-extension/release-journey.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/loop-extension/release-probes.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp-notification/filter-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp-notification/login-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp/endpoint-flow.spec.ts",
+   "status": "failed",
+   "passed": 16,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "two calls that park on the same bytes are two calls: each answer goes back once, to its own call",
+     "why": "Error: the journey is stuck at: the person answers both: the peer gets two answers, and each call ends with its own"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp/ports-conformance.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp-access/connect.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/mcp-access/mount.spec.ts",
+   "status": "passed",
+   "skipped": 2,
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-converters/release.spec.ts",
+   "status": "passed",
+   "skipped": 2,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-access/release.spec.ts",
+   "status": "passed",
+   "skipped": 6,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-access/removal-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-canvas/release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-canvas/removal-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-engines/release.spec.ts",
+   "status": "passed",
+   "skipped": 3,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-engines/transcription-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-intake/release.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-intake/snapshot-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/file-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/heard-audio-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/reads-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/release.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/switch-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/tool-sounds-over-limit-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-model-source/voice-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-tool-store/publish-journey.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-tool-store/release.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/media-tool-store/save-journey.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "saves the original bytes of a reference this tenant keeps to a new file, and refuses a reference whose digest is not the kept one",
+     "why": "AssertionError: expected 'The tool reported that this call fail…' to contain 'rejected'"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-access/preferences.spec.ts",
+   "status": "failed",
+   "passed": 1,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a tenant chooses which models of the provider are on (C4, C5, C10) a model turned off is not sent a request, and a session cannot select it",
+     "why": "AssertionError: expected 2 to be 1 // Object.is equality"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-access/release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-host/in-call-retry.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-host/restart.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-profiles/output-token-budget-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/model-records/own-provider-key.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/audio-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/avatar-inputs-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/background-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a Models question in the background, on the release tree (C5, C6, C7) goes there as the agent asks, as a person does, for a new message and by the wait the tenant set, and comes back once",
+     "why": "Error: STACK_TRACE_ERROR"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/batch-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a Models chat with the batch interface on, on the release tree (C6, C8, C10) goes to the background and to a normal request by two clocks that do not touch each other, and says what happened",
+     "why": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/calls-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/fal-upload-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/generate-program-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/generate-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/generate-stop-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/image-inputs-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/programs-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/queue-restart-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/restart-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/song-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/stop-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/video-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/models/video-restart-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification-access/release.spec.ts",
+   "status": "passed",
+   "skipped": 1,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification/attention-release.spec.ts",
+   "status": "failed",
+   "passed": 3,
+   "failed": 2,
+   "failed_cases": [
+    {
+     "name": "the attention strategy of a recipient on the release tree scene 11: under a wake ceiling of one an hour an agent is refused strong-at-once with the ceiling named, gets the first strong one at once, and the next ones together at the next allowed wake",
+     "why": "AssertionError: expected 'Notifications strategy did not run: t…' to match /over-ceiling: .*wake ceiling of 1 pe…/u"
+    },
+    {
+     "name": "the attention strategy of a recipient on the release tree scene 15: a notification a person snoozed for an hour is in the inbox and in no reminder until then, and is reminded then",
+     "why": "AssertionError: expected [ …(2) ] to deeply equal [ …(2) ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification/removal-card-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification/removal-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification/standing-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/page-bundle-access/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-access/held-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-access/operator-rows-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-access/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification-session/ask-to-subscribe-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/notification-session/wake-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-notification/arrivals-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-host/release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-outbound/channel-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-outbound/pull-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule/dispatch-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule/features-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule/features-subscribe-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule/system-assign-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/runtime-context/index.spec.ts",
+   "status": "passed",
+   "passed": 9
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/ask-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/c16-members-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/d-copies-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/e-copies-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/every-entry-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "every open server point, lent port and guest form is complete, fits 4 KB on first look, every open point example publishes and loads effectively, and every official contribution is effective (C101, C102, C103, C104, C109, C210)",
+     "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/every-example-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/every-point-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/example-gives-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/f-copies-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/floor-process.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/gaps.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/gates-release.spec.ts",
+   "status": "failed",
+   "passed": 1,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "the tools of one plugin under gates of their own, on the release tree each tool is asked by its own gate: one set to auto runs, one left to ask brings a card titled as declared, a session allowance covers that gate alone, a denied gate runs nothing; a tool that names a gate the plugin does not declare does not load",
+     "why": "AssertionError: expected 'The tool call did not run: a rule or …' to contain 'was denied'"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/geng-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/gui-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/handbook-examples-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/load-misfits-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/older-state-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/optional-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/outbound-settings-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/platform-release.spec.ts",
+   "status": "failed",
+   "failed": 2,
+   "passed": 1,
+   "failed_cases": [
+    {
+     "name": "a platform with several products, each an MCP endpoint, on the release tree held by the tenant: each product has its own credential and permission; one denied leaves the other; a third is one more endpoint; a DRB holds two of them",
+     "why": "AssertionError: expected 'The tool call did not run: a rule or …' to contain 'was denied'"
+    },
+    {
+     "name": "a platform with several products, each an MCP endpoint, on the release tree put by one plugin: each product has its own permission and, when it signs in with a key, its own credential; an agent calls them through those; one denied leaves the others; a third is added and one taken away by the plugin alone; a disabled plugin takes them all away",
+     "why": "AssertionError: expected 'The tool call did not run: a rule or …' to contain 'was denied'"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/plugin-held-members-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/plugin-view-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/protocol-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/recent-failures-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/registry-dump.spec.ts",
+   "status": "passed",
+   "skipped": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/ren-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/shape-covers-fields.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/shapes-hold-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "every point of the server tree declares a shape that is well formed, and a member left short is named at that field",
+     "why": "AssertionError: expected [ Array(1) ] to deeply equal []"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/skills-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/skills-source-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/strikes-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/tools-content-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a tool of a tenant's plugin that gives back a picture, on the release tree (C11) the picture it refers to is in the model next request; inline bytes are refused; a reference of another tenant fails the call naming the block",
+     "why": "AssertionError: expected 'OK: result read\\n## Status\\nreading  …' to contain 'gallery__inline failed: block 2 of it…'"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/tools-in-assets-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/tools-mid-run-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/tools-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/unload-restores.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/waiting-and-drain-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/web-port-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-server/xin-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/plugin-storage/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-access/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-notification/handoff-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-notification/release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-notification/result-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-notification/window-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-session/parity-release.spec.ts",
+   "status": "failed",
+   "passed": 1,
+   "failed": 2,
+   "failed_cases": [
+    {
+     "name": "a person and an agent do the same things with schedules and Jobs starting, reading and cancelling a Job: started by the person or by the agent with the same work, the two Jobs read the same; a session reads the Job it carries out",
+     "why": "SyntaxError: Unexpected non-whitespace character after JSON at position 903 (line 2 column 1)"
+    },
+    {
+     "name": "a person and an agent do the same things with schedules and Jobs from a Job to its round and back: the Job names the position its work began after, an agent reads the session from there, and a person reads the Jobs of a session",
+     "why": "SyntaxError: Unexpected non-whitespace character after JSON at position 833 (line 2 column 1)"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-session/prior-period-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-session/release.spec.ts",
+   "status": "passed",
+   "passed": 12
+  },
+  {
+   "file": "apps/harness-server/tests/rows/schedule-session/results-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/screen-tool/release.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/server-entry/access.spec.ts",
+   "status": "passed",
+   "skipped": 7,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/server-entry/in-process.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/server-entry/registry-provider.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/server-entry/release-hitl.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad03/context-blocks-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad03/recent-tool-calls-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad09/index.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/after-run-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/create-effort-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/mount.spec.ts",
+   "status": "passed",
+   "skipped": 1,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/permission-mode.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/pin-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/read-waiting.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/release-reasoning-effort.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/release-select-by-history.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/rename-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/withdraw-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-access/workspace-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad06/index.spec.ts",
+   "status": "passed",
+   "passed": 6
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad10/index.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad14/index.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-canvas/release.spec.ts",
+   "status": "passed",
+   "skipped": 2,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-ad12/index.spec.ts",
+   "status": "passed",
+   "passed": 6
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-diagnostics/costs.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-diagnostics/flow.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-diagnostics/moments.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-conditions/release-assistant.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-diagnostics-access/mount.spec.ts",
+   "status": "passed",
+   "skipped": 7,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-provider/create-release.spec.ts",
+   "status": "passed",
+   "passed": 8
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-provider/create-storage.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-provider/create.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-provider/real.spec.ts",
+   "status": "passed",
+   "passed": 7
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-provider/unregistered-tenant.spec.ts",
+   "status": "passed",
+   "passed": 6
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-intake-budget/removal-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-search/release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "passed": 3,
+   "failed_cases": [
+    {
+     "name": "the release tree and the history search (C10, C11, C15) builds the index behind the logs once a session has talked, and keeps it at their heads",
+     "why": "AssertionError: expected [ Array(1) ] to deeply equal [ Array(1) ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-storage/release-execution-records.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/session-storage/release-run-start.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/slash-command-access/candidates.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/slash-command-access/catalog.spec.ts",
+   "status": "failed",
+   "passed": 1,
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "slash-command/1 on the release tree with the Skill source row left out the list says it is missing, not empty",
+     "why": "AssertionError: expected [ 'prompt', 'system', 'system', …(5) ] to deeply equal [ 'prompt', 'system', 'system', …(4) ]"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/slash-command-access/intake.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/slash-command-access/official.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/slash-command-access/prompt.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/slash-command-access/system.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/skills/skills-row.spec.ts",
+   "status": "passed",
+   "passed": 18
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/governance-materials.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/journal-bytes.spec.ts",
+   "status": "passed",
+   "skipped": 18,
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/own-record-receipts.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/release-bytes.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "the bytes of the largest commits on the release tree a create with an initial input and the create of a dispatched child stay under 75% of maxCommandBytes and maxRequestBytes",
+     "why": "AssertionError: a create with an initial input: its largest command is 912647 bytes, over the line 786432 of maxCommandBytes. A create carries the definition of every resident tool twice, so it grows with each resident tool. Make the commit smaller before raising the limit.: expected 912647 to be less than or equal to 786432"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/release-depth.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/restart-process.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/storage/session-permission-live.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tenant-assets/drb-layer-order-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tenant-assets/held-on-the-registry.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "passed": 2,
+   "failed_cases": [
+    {
+     "name": "what the release brings is on the points of the categories each official definition is one item of the whole deployment, named as the release names it",
+     "why": "AssertionError: expected [ [ 'Agents', [], …(2) ], …(28) ] to have a length of 28 but got 29"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-access/mount.spec.ts",
+   "status": "passed",
+   "skipped": 1,
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/telemetry/measure.spec.ts",
+   "status": "passed",
+   "passed": 10
+  },
+  {
+   "file": "apps/harness-server/tests/rows/telemetry/serve.spec.ts",
+   "status": "passed",
+   "skipped": 2,
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/calendar-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/canvas-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/entry-source-flow.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/extension-points-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/extensions-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/first-look-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/impact-misfits-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/notifications-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/notifications-subscribe-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/schedules-release.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/sessions-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/shape-shown-release.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/skin-release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "a skin with an image, made by an agent on the release tree the agent reads how a skin is written, publishes one with an image, a client is told of it and reads the image, a false image is refused, and disabling takes it away",
+     "why": "AssertionError: expected 6 to be 7 // Object.is equality"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-bindings/usage-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-ask.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-auto-drive.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-cancel.spec.ts",
+   "status": "failed",
+   "failed": 2,
+   "passed": 3,
+   "failed_cases": [
+    {
+     "name": "a control ends a suspended Ask on the release tree cancel-run while the card waits: the card is closed as cancelled, the call settles interrupted, the entry goes, and a lost invalidation answer is recalled",
+     "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+    },
+    {
+     "name": "a control ends a suspended Ask on the release tree archiving the session while the card waits: the card is closed as cancelled and the call settles interrupted",
+     "why": "AssertionError: expected 5 to be +0 // Object.is equality"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-detail.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-form.spec.ts",
+   "status": "passed",
+   "passed": 2
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-isolation.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-reply.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-restart.spec.ts",
+   "status": "passed",
+   "passed": 6
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-unattended.spec.ts",
+   "status": "passed",
+   "passed": 5
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-hitl/release-walkthrough.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/usage/release-usage.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/usage/rerun-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/cold-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/files-missing-path-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/release-run-scope.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/release-tool-delivery.spec.ts",
+   "status": "failed",
+   "failed": 2,
+   "skipped": 1,
+   "passed": 4,
+   "failed_cases": [
+    {
+     "name": "a Tool result on the release tree reaches the Agent W3-A carries return schemas through native declarations, Tools.inspect and command help into model requests",
+     "why": "AssertionError: expected 'TodoItems help did not run: one thing…' to contain 'Return value schema string-output@1'"
+    },
+    {
+     "name": "a Tool result on the release tree reaches the Agent a call that names no command reads the tool guide, a wrong parameter reads the command guide, and the other call runs",
+     "why": "AssertionError: expected 'Shell execute did not run: one thing …' to contain 'Shell execute: '"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/swap-in-flight-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/web-delivery.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/tool-runtime/web-settings-e2e.spec.ts",
+   "status": "passed",
+   "passed": 6
+  },
+  {
+   "file": "apps/harness-server/tests/rows/usage-access/release.spec.ts",
+   "status": "failed",
+   "failed": 1,
+   "failed_cases": [
+    {
+     "name": "usage/v1 over the release tree, through the command line and a member login after one request the occupancy is known with its moment and model, or unknown when the model leaves the input unknown; the statistics and records of a session and the tenant read (C23, C24, C25)",
+     "why": "AssertionError: expected { status: 3, result: 'response', …(3) } to match object { outcome: 'not-found', body: {} }"
+    }
+   ]
+  },
+  {
+   "file": "apps/harness-server/tests/rows/usage-access/swap-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/web-search/assets-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/web-search/official-direct-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/web-search/plugin-engine-release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/web-search/release-lifecycle.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/web-search/released-destination.spec.ts",
+   "status": "passed",
+   "passed": 3
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace/release.spec.ts",
+   "status": "passed",
+   "passed": 1
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-access/files-release.spec.ts",
+   "status": "passed",
+   "passed": 4
+  },
+  {
+   "file": "apps/harness-server/tests/rows/workspace-access/release.spec.ts",
+   "status": "passed",
+   "passed": 4
+  }
+ ]
+}

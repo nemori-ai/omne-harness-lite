@@ -27,6 +27,7 @@
 | `transcripts/g1-stuck.txt` | 确认之后四分钟没有新的一轮：起点就有的缺陷，补一句话才开工 |
 | `shots/g1-a3.png`、`outputs/ui-a3.txt` | 达成；A3 由系统复跑 `npm test` |
 | `outputs/schedule-jobs.json`、`outputs/CHANGELOG.md` | 带目的的安排准点开始，15 秒后 `succeeded` |
+| `transcripts/j3.txt` | #2677 的 C20 第 ③ 条：装一份带 master 的 Plugin，用它开会话，派给自己的 non-master，收到回报后答复 |
 | `shots/g3-paused.png` | 第三段的目标，暂停着 |
 | `transcripts/*-ng.txt`、`shots/nogoal-g1.png`、`outputs/ui-nogoal.txt` | 去掉目标重启：三段都接得上，目标页签 0 |
 | `outputs/ui-back.txt`、`shots/back-g3*.png` | 装回来：仍是暂停，恢复后达成 |
@@ -42,3 +43,7 @@
 | `stops-*.jsonl` | 每次停服没收完的行，三棵树各 10 次 |
 | `mutation/` | 差分变异。`full1` 是 #2677，`full2` 是 #2678；`mut-*` 第一遍，`re-*` 补用例之后重量，`srv-*` 是 `harness-server` 三块（`srv-root2` 的范围里混有主线别人的 20 处） |
 | `metrics/`、`full*-metrics.log` | 全量结构读数 |
+| `tests-rest-462f83c845.json` | 整程影响面 111 个成员里其余 78 个，快慢两层 |
+| `repeats-a-gaps-k22-and-held.json` | `a-gaps` 的 K2-2：`356c6a567f`（`2677-base`）与 `462f83c845`（`2678-deploy`）各 10 遍，`31fe063246`（`k22.31fe.*`）16 遍；`held` 与轨道头 `a63f231063`（`2677-run`）各 3 遍 |
+| `server-slow-at-line-start-df2e2fbef3.json` | 整条线起点的 `harness-server` 慢层 |
+| `server-slow-with-2711-before-merge.json` | 含 #2711、并入轨道之前的 `harness-server` 慢层 |
