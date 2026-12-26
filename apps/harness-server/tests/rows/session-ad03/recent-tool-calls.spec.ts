@@ -163,10 +163,12 @@ describe('recentToolCallsIn and recentToolCallsOf', () => {
     ctx[sessionKey] = {
       history: {
         begin: async ({ kinds }: { kinds: readonly string[] }) => (
-          asked.push(kinds), page(toolResult('late'), toolResult('new'), call('new'))
+          asked.push(kinds),
+          page(toolResult('late'), toolResult('new'), call('new'))
         ),
         next: async () => (
-          asked.push([]), page(opened, toolResult('old'), call('old'), call('late'))
+          asked.push([]),
+          page(opened, toolResult('old'), call('old'), call('late'))
         ),
       },
     } as never

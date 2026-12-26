@@ -91,7 +91,6 @@ describe('the input that opened the round in progress', () => {
   const CREATED: RoundEntry = { id: '1', kind: 'session.created', payload: {} }
   const ASKED = message('10', 'message.user', text('写进 CHANGELOG'))
   const baton = (id: string) => message(id, 'message.system_reminder', text('BATON'))
-  const goes = (id: string) => message(id, 'message.system_reminder', text('Go on with the work'))
 
   it('is the nearest message before that round began: reminders sent into the round are not it', () => {
     const entries = [

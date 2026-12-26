@@ -246,17 +246,13 @@ describe('external rows on the release tree', () => {
     })
     const run = await serveOnce({
       distribution: release,
-      operator: await layerWith([
-        asking('ext-session', { session: 'session/1' }),
-      ]),
+      operator: await layerWith([asking('ext-session', { session: 'session/1' })]),
       readinessTimeoutMs: 15_000,
       shutdownDeadlineMs: 5000,
     })
     expect(run.result.exitCode).toBe(0)
     expect(
       run.of('external-row').map(record => [record['id'], record['admission'], record['reason']]),
-    ).toEqual([
-      ['ext-session', 'refused', 'not-for-external-rows'],
-    ])
+    ).toEqual([['ext-session', 'refused', 'not-for-external-rows']])
   })
 })

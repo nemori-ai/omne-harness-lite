@@ -117,8 +117,7 @@ export function sessionsPort(
       const asked = sendOf(input, plugin)
       if ('refused' in asked) return { outcome: 'refused', reason: asked.refused }
       const legal = tenantCodec.parse(tenant)
-      if (!legal.ok)
-        return { outcome: 'unavailable', reason: 'Session is not there now' }
+      if (!legal.ok) return { outcome: 'unavailable', reason: 'Session is not there now' }
       const { session, source, request } = asked
       const at = { tenant: legal.value, source, request, session }
       const made = sourceInputOf(`plugin:${plugin}`, asked, sourceRequestIdentities(at).input)

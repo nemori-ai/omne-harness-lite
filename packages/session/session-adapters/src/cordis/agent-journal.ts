@@ -72,7 +72,6 @@ import {
   unreadOf,
   type AdoptedScope,
   type ChoicesRead,
-  type Unread,
 } from './adopted-in.ts'
 import { CHECK_ONLY, sessionCheckOf } from './session-checks.ts'
 import { forwardedWrites } from './journal-writes.ts'

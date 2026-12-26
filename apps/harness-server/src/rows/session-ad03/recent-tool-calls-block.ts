@@ -83,7 +83,10 @@ export const SESSION_RECENT_TOOL_CALLS_BLOCK: Adoption = Object.freeze({
 })
 
 type Block = Readonly<{ kind?: unknown; callId?: unknown; name?: unknown; arguments?: unknown }>
-type Entry = Readonly<{ kind?: unknown; payload?: Readonly<{ message?: Readonly<{ blocks?: readonly Block[] }> }> }>
+type Entry = Readonly<{
+  kind?: unknown
+  payload?: Readonly<{ message?: Readonly<{ blocks?: readonly Block[] }> }>
+}>
 type Summary = Omit<RecentToolCallItem, 'id'>
 
 function clipHead(raw: string): string {
