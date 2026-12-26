@@ -20,6 +20,15 @@ const having = async (sizes: readonly string[], work: (displays: Displays) => Pr
   }
 }
 
+/** The system takes down those of a trial one after another, for a second or two after who held them is gone. */
+const noneIsOn = async (displays: Displays) => {
+  for (let looks = 0; looks < 40; looks += 1) {
+    if (isNone(await displays.look())) return true
+    await sleep(250)
+  }
+  return false
+}
+
 /** What is carried while the last display goes may leave a page still for good: its window hears nothing more, and says so. */
 const WITHOUT_DRAGS = { drags: false }
 
@@ -46,9 +55,7 @@ it(
   { skip: !MAY_ADD_A_SCREEN, timeout: 200_000 },
   async () => {
     await having([], async displays => {
-      expect(isNone(await displays.look()), 'a display is on here, and this cannot be tried').toBe(
-        true,
-      )
+      expect(await noneIsOn(displays), 'a display is on here, and this cannot be tried').toBe(true)
       await displays.add('2560x1440')
       const { seen, wrong } = await works(async () => {
         process.stdout.write(`gone ${JSON.stringify(await displays.drop(1))}\n`)

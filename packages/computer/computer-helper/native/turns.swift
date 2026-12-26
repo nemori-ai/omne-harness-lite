@@ -4,19 +4,35 @@
 import AppKit
 import Carbon
 
+/// While the displays change the system finds other places for what is open: a menu comes to be on the desktop of the person,
+/// and stays there.
+enum DisplaysChange {
+  private static let lock = NSLock()
+  nonisolated(unsafe) private static var until = 0.0
+  static var isOn: Bool { lock.withLock { ProcessInfo.processInfo.systemUptime < until } }
+  /// Told before anything is moved, and once more for each display after it was. Of the main thread.
+  @MainActor static func follow() {
+    CGDisplayRegisterReconfigurationCallback({ _, what, _ in
+      let still = what.contains(.beginConfigurationFlag) ? 5.0 : 1.0
+      DisplaysChange.lock.withLock { DisplaysChange.until = ProcessInfo.processInfo.systemUptime + still }
+    }, nil)
+  }
+}
+
 final class Turn: @unchecked Sendable {
   /// A page that is pressed while another application has a menu open hears no pointer any more, so a press waits as well.
   static let menu = Turn { pid in isUp(.popUpMenuWindow) { $0 != pid } || isPressed(within: answer) }
   /// Where the person writes a password the system lets nobody hear the keys: what takes the keyboard would have them, and no
   /// guard could bring them back.
   private static var isDeaf: Bool { IsSecureEventInputEnabled() }
-  /// Does what has the keyboard, and has it shut the moment the system lets nobody hear the keys any more.
+  private static var isNoTime: Bool { isDeaf || DisplaysChange.isOn }
+  /// Does what has the keyboard, and has it shut the moment the system lets nobody hear the keys any more, or the displays change.
   static func whileHeard(orElse shuts: @escaping @Sendable () -> Void, _ work: (_ isHeard: () -> Bool) throws -> Void) throws {
     let (lock, ended) = (NSLock(), DispatchSemaphore(value: 0))
     nonisolated(unsafe) var (isOver, isHeard) = (false, true)
     Thread.detachNewThread {
       while lock.withLock({ !isOver && isHeard }) {
-        if isDeaf {
+        if isNoTime {
           lock.withLock { isHeard = false }
           shuts()
         }
@@ -104,7 +120,7 @@ final class Turn: @unchecked Sendable {
       if ProcessInfo.processInfo.systemUptime > until { throw Unable.oneAtATime }
     }
     defer { one.signal() }
-    let isFree = { [self] in !(keepsKeys && Self.isDeaf) && !isTaken(pid) }
+    let isFree = { [self] in !(keepsKeys && Self.isNoTime) && !isTaken(pid) }
     while !isFree() {
       try go()
       if ProcessInfo.processInfo.systemUptime > until { throw Unable.oneAtATime }

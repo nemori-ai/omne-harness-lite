@@ -472,9 +472,12 @@ extension Hand {
     }
     /// What the system carries is put down in whatever window is in front at that place, whosesoever it is.
     func staysHere() throws {
-      guard Turn.isCarrying(pid), !isBare(way, of: aim) else { return }
-      sent = false
-      throw Unable.notTheKeyWindow
+      let isCarrying = Turn.isCarrying(pid)
+      // Every window goes elsewhere then, and the pointer stays.
+      let isMoved = DisplaysChange.isOn
+      guard isMoved || isCarrying && !isBare(way, of: aim) else { return }
+      if isCarrying { sent = false }
+      throw isMoved ? Unable.oneAtATime : Unable.notTheKeyWindow
     }
     usleep(30_000)
     func goesThere() throws {

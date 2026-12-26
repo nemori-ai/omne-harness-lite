@@ -80,8 +80,14 @@ export async function works(
         )
         for (let nth = 0; !over(); nth += 1) {
           const before = log.lines().length
-          const ends = [await hover(part('row')), await click(part('keep'))]
-          if (drags) ends.push(await drag(part('card'), part('shelf')))
+          const ends = [await hover(() => part('row')), await click(() => part('keep'))]
+          if (drags)
+            ends.push(
+              await drag(
+                () => part('card'),
+                () => part('shelf'),
+              ),
+            )
           await sleep(500)
           const came = log.lines().slice(before)
           // Beside somebody who writes on and on nothing is dragged, and the step says so.

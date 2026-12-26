@@ -65,6 +65,8 @@ export async function agentIn(desktop: Real, scope: string, app: string, file?: 
 }
 
 type Spot = readonly [number, number]
+/** One that is asked for finds what moved meanwhile. */
+type Place = Spot | (() => Spot)
 type Own = Awaited<ReturnType<typeof agentIn>>
 /** Steps that name places, in points of the window; one that has a log tells there where its parts are. */
 export async function pointing(
@@ -79,28 +81,42 @@ export async function pointing(
     given(await desktop.shot('mine', scope, { allowed, window, scope: null, longSide: 1_400 }))
       .image
   const dense = (await shot()).width / own.opened.window.width
-  const at = ([x, y]: Spot): Spot => [x * dense, y * dense]
+  const at = (place: Place): Spot => {
+    const [x, y] = typeof place === 'function' ? place() : place
+    return [x * dense, y * dense]
+  }
   // Told again whenever they move, as a page does that is made small for a moment.
   const part = (name: string, across = 0): Spot => {
     const line = log?.lines().findLast(each => each.startsWith('{')) ?? '{}'
     const [x, y] = (JSON.parse(line) as Record<string, Spot>)[name]!
     return [x + across, y]
   }
-  const first = async (step: ActStep) => {
-    // Told that somebody has it now, an agent comes again after a while.
+  const first = async (step: () => ActStep) => {
+    let seen = ''
     for (let left = 6; ; left -= 1) {
-      const said = (await own.act(step)).steps[0]!
+      const now = step()
+      const said = (await own.act(now)).steps[0]!
+      // Not known to have come to anything, it is looked at before anything else is done.
+      if (said.end === 'unknown' && left > 0) {
+        await own.read('text')
+        await shot()
+        continue
+      }
       if (said.end !== 'refused') return said.end
-      if (said.why !== 'one-at-a-time' || left === 0) return `refused: ${said.why}`
-      await sleep(2_000)
+      // Told that the window is of another size by now, an agent looks again; that somebody has it, it comes after a while.
+      if (said.why === 'stale' && left > 0) {
+        const { width, height } = await shot()
+        seen = ` ${JSON.stringify(now)} in ${String(width)}x${String(height)}`
+      } else if (said.why === 'one-at-a-time' && left > 0) await sleep(2_000)
+      else return `refused: ${said.why}${seen}`
     }
   }
   return {
     shot,
     part,
-    hover: (place: Spot) => first({ do: 'hover', on: at(place) }),
-    click: (place: Spot) => first({ do: 'click', on: at(place), times: 1, held: [] }),
-    drag: (from: Spot, to: Spot) => first({ do: 'drag', from: at(from), to: at(to) }),
+    hover: (place: Place) => first(() => ({ do: 'hover', on: at(place) })),
+    click: (place: Place) => first(() => ({ do: 'click', on: at(place), times: 1, held: [] })),
+    drag: (from: Place, to: Place) => first(() => ({ do: 'drag', from: at(from), to: at(to) })),
   }
 }
 
@@ -178,8 +194,12 @@ export async function trials(
     if (said !== undefined) person = JSON.parse(said) as Typed
     program?.ends()
     // Others may start something on this machine meanwhile, and the stop in the menu bar is there for the person to see.
-    const shown = all.shown.filter(({ name }) => apps.includes(name))
-    seen = { ...all, shown }
+    const isOurs = (name: string) => apps.includes(name)
+    const shown = all.shown.filter(({ name }) => isOurs(name))
+    const msInFront = Object.fromEntries(
+      Object.entries(all.msInFront).filter(([name]) => isOurs(name)),
+    )
+    seen = { ...all, shown, msInFront }
     process.stdout.write(`${JSON.stringify({ came, seen, person, waysOff }, null, 1)}\n`)
   }
   expect(seen.isBack, 'the person came back: to be run again').toBe(false)

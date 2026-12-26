@@ -301,7 +301,10 @@ let downs = DownBox(argument("box"))
 private let clipboard = trial ? NSPasteboard(name: NSPasteboard.Name("test.computer-testbed")) : .general
 let seat = SeatWatch(clipboard) { channel.send($0) }
 let stage = Stage(seat, argument("box"))
-MainActor.assumeIsolated { Layout.now.follow() }
+MainActor.assumeIsolated {
+  Layout.now.follow()
+  DisplaysChange.follow()
+}
 let helper = MainActor.assumeIsolated { Helper(channel, pictures, stops, box, seat, downs, stage) }
 
 /// Taken on the thread that listens: a stop waits for no answer of an application, and for nothing the main thread does.
