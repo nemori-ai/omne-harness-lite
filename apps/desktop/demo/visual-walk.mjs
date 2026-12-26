@@ -374,6 +374,11 @@ const HELPERS = `
     [...document.querySelectorAll(selector)].find(element =>
       element.textContent.trim() === text || element.getAttribute('aria-label') === text)
   const fill = (element, text) => {
+    if (element.isContentEditable) {
+      element.focus()
+      document.getSelection().selectAllChildren(element)
+      return void document.execCommand('insertText', false, text)
+    }
     const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, text)
     element.dispatchEvent(new Event('input', { bubbles: true }))
@@ -388,13 +393,13 @@ const HELPERS = `
   const transcript = () => document.querySelector('section[data-page=conversation]')?.innerText ?? ''
   const conversation = () => document.querySelector('section[data-page=conversation]:not([hidden])')
   const say = async (text, until) => {
-    fill(await wait('the composer', () => document.querySelector('textarea[aria-label="输入消息"]')), text)
+    fill(await wait('the composer', () => document.querySelector('[role=textbox][aria-label="输入消息"]')), text)
     await press('button[type=submit]', '发送')
     await wait(until, () => transcript().includes(until))
   }
   const fresh = async () => {
     await press('button', '新建会话')
-    await wait('the composer', () => document.querySelector('textarea[aria-label="输入消息"]'))
+    await wait('the composer', () => document.querySelector('[role=textbox][aria-label="输入消息"]'))
   }
   const openSession = async title => {
     const row = await wait('the session ' + title, () =>

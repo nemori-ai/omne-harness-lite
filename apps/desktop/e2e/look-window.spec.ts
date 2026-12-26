@@ -91,14 +91,14 @@ const seen = (page: Page): Promise<unknown> =>
   page.evaluate(`(() => {
     const shown = document.querySelector('section.shell-page:not([hidden])')
     const active = document.activeElement
-    const box = document.querySelector('textarea')
+    const box = document.querySelector('[role=textbox][aria-label="输入消息"]')
     const kept = Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])
     return {
       page: shown?.getAttribute('data-page') ?? null,
       scroll: shown?.scrollTop ?? null,
       focus: active === null ? null : active.tagName + ':' + (active.getAttribute('aria-label') ?? ''),
-      text: box?.value ?? null,
-      selection: box === null ? null : [box.selectionStart, box.selectionEnd],
+      text: box?.innerText ?? null,
+      selection: [document.getSelection().anchorOffset, document.getSelection().focusOffset],
       theme: document.documentElement.dataset.theme ?? null,
       kept,
     }

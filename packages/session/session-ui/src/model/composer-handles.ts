@@ -1,4 +1,5 @@
 import type { SendHow } from './session-machine.ts'
+import type { Pointed } from './words.ts'
 
 /** One way to send what is written: as it comes, before the others, or after this run. */
 export type SendWay = 'send' | SendHow
@@ -9,6 +10,7 @@ export type ComposerHandle = Readonly<{
   reachable: () => boolean
   focus: () => void
   insert: (text: string) => void
+  point: (pointed: readonly Pointed[]) => void
   send: (way: SendWay) => true | string
   /** Puts words at the start of what is written, for the person to go on. */
   write: (text: string) => void

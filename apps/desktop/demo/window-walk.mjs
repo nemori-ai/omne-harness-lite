@@ -45,6 +45,11 @@ const WALK = `(async () => {
   const byText = (selector, text) =>
     [...document.querySelectorAll(selector)].find(element => element.textContent.trim() === text)
   const fill = (element, text) => {
+    if (element.isContentEditable) {
+      element.focus()
+      document.getSelection().selectAllChildren(element)
+      return void document.execCommand('insertText', false, text)
+    }
     const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, text)
     element.dispatchEvent(new Event('input', { bubbles: true }))
@@ -62,7 +67,7 @@ const WALK = `(async () => {
   log('the workspace is shown')
   await wait('an enabled new-session button', () => !byText('button', '新建会话').disabled)
   byText('button', '新建会话').click()
-  const composer = await wait('the composer', () => document.querySelector('textarea[aria-label="输入消息"]'))
+  const composer = await wait('the composer', () => document.querySelector('[role=textbox][aria-label="输入消息"]'))
   log('a session is created')
   fill(composer, 'say hello')
   // The send button draws a glyph; its name is its accessible name.

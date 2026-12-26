@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
+import { type } from './fixtures/words.ts'
 import { providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionModelChoiceKey } from '../src/module.tsx'
 import { BACK_SETTLE_MS } from '../src/model/session-driver.ts'
@@ -233,8 +234,8 @@ it('别处又恢复了：回到前台重读的列表里又有它，再读已归�
 it('发一句被拒为已归档：重读列表，同样换成已归档的那一行（UR-0709）', async () => {
   const fake = createFakeClient()
   await openLong(fake)
-  const box = screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' })
-  fireEvent.change(box, { target: { value: '还在吗' } })
+  const box = screen.getByRole('textbox', { name: '输入消息' })
+  type('还在吗')
   fireEvent.keyDown(box, { key: 'Enter' })
   ;(await fake.next('send-input')).answer({ outcome: 'archived' })
   await settle()

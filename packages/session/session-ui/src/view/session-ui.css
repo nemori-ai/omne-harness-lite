@@ -1648,20 +1648,8 @@
     color: var(--omne-ink-muted);
     font-size: var(--omne-text-ui);
   }
-  .omne-composer:has([data-slot='textarea']:focus-visible) {
+  .omne-composer:has(.cm-content:focus-visible) {
     box-shadow: 0 0 0 1px var(--omne-line-focus);
-  }
-  .omne-composer [data-slot='textarea'] {
-    flex: 0 1 auto;
-    min-height: calc(var(--spacing) * 9.5);
-    padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 0.5) 0;
-    overflow-y: auto;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
-    font-size: var(--omne-text-body);
-    line-height: var(--omne-leading-reading);
-    resize: none;
   }
   .omne-composer-field {
     position: relative;
@@ -1669,42 +1657,48 @@
     flex: 0 1 auto;
     min-height: 0;
   }
-  .omne-composer-field [data-slot='textarea'] {
-    position: relative;
+  .omne-words {
+    display: flex;
+    flex: 1;
+    min-width: 0;
   }
-  .omne-composer-marks {
-    position: absolute;
-    inset: 0;
-    overflow: clip;
-    overflow-clip-margin: var(--omne-ring-room);
-    padding: calc(var(--spacing) * 0.5) calc(var(--spacing) * 0.5) 0;
-    color: transparent;
-    font-size: var(--omne-text-body);
-    line-height: var(--omne-leading-reading);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    pointer-events: none;
+  .omne-words > * {
+    flex: 1;
+    min-width: 0;
+    min-height: calc(var(--spacing) * 9.5);
   }
-  .omne-composer-marks mark {
+  .omne-words [data-ghost]::after {
+    color: var(--omne-ink-faint);
+    content: attr(data-ghost);
+  }
+  .omne-words mark {
     border-radius: var(--omne-radius-mark);
     background: transparent;
-    color: transparent;
+    color: inherit;
   }
-  .omne-composer-marks mark[data-tone='reference'] {
+  .omne-words mark[data-tone='reference'] {
     background: var(--omne-accent-tint);
   }
-  .omne-composer-marks mark[data-tone='command'] {
+  .omne-words mark[data-tone='command'] {
     background: var(--omne-selected);
   }
-  .omne-composer-marks mark[data-tone='refused'] {
+  .omne-words mark[data-tone='refused'] {
     background: var(--omne-caution-fill);
     box-shadow: inset 0 -1px 0 var(--omne-caution-line);
   }
-  .omne-composer-marks mark[data-tone='note'] {
+  .omne-words mark[data-tone='note'] {
     box-shadow: inset 0 -1px 0 var(--omne-ink-faint);
   }
-  .omne-composer-marks [data-ghost] {
-    color: var(--omne-ink-faint);
+  .omne-pointed {
+    border-radius: var(--omne-radius-chip);
+    padding: 0 calc(var(--spacing) * 1);
+    background: var(--omne-accent-tint);
+    color: var(--omne-accent);
+    cursor: default;
+  }
+  .omne-pointed[data-refused] {
+    background: var(--omne-danger-fill);
+    color: var(--omne-danger-ink);
   }
   .omne-composer {
     position: relative;
@@ -1806,13 +1800,6 @@
     margin: 0;
     color: var(--omne-caution-ink);
     font-size: var(--omne-text-caption);
-  }
-  .omne-composer [data-slot='textarea']::placeholder {
-    color: var(--omne-ink-faint);
-  }
-  .omne-composer [data-slot='textarea']:focus-visible {
-    outline: none;
-    box-shadow: none;
   }
   /* The one row under the words: the icon actions at the left when there are any; at the right what other domains
    read out, then the one action (conversation.css `.composer-send-pair`). */

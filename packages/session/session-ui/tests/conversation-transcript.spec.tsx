@@ -20,6 +20,7 @@ import {
   userEntry,
 } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
+import { type } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -267,7 +268,7 @@ it('回复进行中转写什么都不说：没有占位的气泡、没有「正�
 it('没有发出：气泡留着，下一行写原因，词用失败色，没有状态胶囊', async () => {
   const fake = createFakeClient()
   await opened(fake)
-  fireEvent.change(composer(), { target: { value: '在吗' } })
+  type('在吗')
   fireEvent.keyDown(composer(), { key: 'Enter' })
   await settle()
   ;(await fake.next('send-input')).answer({ outcome: 'denied' })
@@ -285,7 +286,7 @@ it('输入框的占位符：「发消息给」加对话头上 Agent 的名字；
   await opened(fake)
   const name = document.querySelector('.omne-session-figure-name')?.textContent
   expect(name).toBe('Agent')
-  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}`)
+  expect(composer().getAttribute('aria-placeholder')).toBe(`发消息给${name}`)
   ;(await fake.next('read-pending')).answer({
     outcome: 'succeeded',
     body: { inputs: [], next: null },
@@ -296,7 +297,7 @@ it('输入框的占位符：「发消息给」加对话头上 Agent 的名字；
     body: { calls: [{ card, action: 'deploy', passage: 'p', position: '5', run: 'run_1' }] },
   })
   await settle()
-  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}，不算回答上面的问题`)
+  expect(composer().getAttribute('aria-placeholder')).toBe(`发消息给${name}，不算回答上面的问题`)
   expect(composer().getAttribute('aria-label')).toBe('输入消息')
   await act(async () => fake.observations[0]!.push(stateFrame(null, '9')))
   await settle()
@@ -306,10 +307,10 @@ it('输入框的占位符：「发消息给」加对话头上 Agent 的名字；
   })
   ;(await fake.next('read-waiting-calls')).answer({ outcome: 'succeeded', body: { calls: [] } })
   await settle()
-  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}`)
+  expect(composer().getAttribute('aria-placeholder')).toBe(`发消息给${name}`)
   await act(async () => fake.observations[0]!.push(stateFrame('run_2', '10')))
   await settle()
-  expect(composer().getAttribute('placeholder')).toBe(`发消息给${name}`)
+  expect(composer().getAttribute('aria-placeholder')).toBe(`发消息给${name}`)
 })
 
 it('从搜索跳来的那一行落定一次（不透明度 .6 到 1），不再找它时不动', () => {
@@ -334,7 +335,7 @@ it('从搜索跳来的那一行落定一次（不透明度 .6 到 1），不再�
 const inputOf = (body: unknown): string => (body as { inputId: string }).inputId
 
 async function sentInto(fake: FakeClient, text: string) {
-  fireEvent.change(composer(), { target: { value: text } })
+  type(text)
   fireEvent.keyDown(composer(), { key: 'Enter' })
   await settle()
   const sent = await fake.next('send-input')

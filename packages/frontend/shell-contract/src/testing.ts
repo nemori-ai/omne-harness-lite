@@ -249,3 +249,37 @@ export async function putExample(
   const drawing = await drawingOf(member, file, given)
   return shell.host('example', inside => inside.putDrawing(point, key, drawing, scope))
 }
+
+type Chosen = Readonly<{
+  anchorNode: unknown
+  anchorOffset: number
+  focusNode: unknown
+  focusOffset: number
+}>
+type Page = {
+  dispatchEvent: (event: Event) => boolean
+  getSelection: () => Chosen | null
+}
+
+export function saySelectionAsBrowsersDo(page: Page): void {
+  const chosen = () => {
+    const now = page.getSelection()
+    return [now?.anchorNode, now?.anchorOffset, now?.focusNode, now?.focusOffset]
+  }
+  const say = page.dispatchEvent.bind(page)
+  let told = chosen()
+  let isTelling = false
+  const tell = (event: Event) => (): void => {
+    isTelling = false
+    const now = chosen()
+    if (now.every((each, at) => each === told[at])) return
+    told = now
+    say(event)
+  }
+  page.dispatchEvent = event => {
+    if (event.type !== 'selectionchange') return say(event)
+    if (!isTelling) setTimeout(tell(new Event(event.type)))
+    isTelling = true
+    return true
+  }
+}

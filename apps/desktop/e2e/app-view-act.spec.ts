@@ -22,12 +22,12 @@ test('界面试用与客户端故障读回（C207, C209, IV-8, IV-9, IV-10）：
     page.evaluate(`(() => {
       const shown = document.querySelector('section.shell-page:not([hidden])')
       const active = document.activeElement
-      const input = document.querySelector('textarea')
+      const input = document.querySelector('[role=textbox][aria-label="输入消息"]')
       const kept = Object.keys(localStorage).sort().map(key => [key, localStorage.getItem(key)])
       return {
         page: shown?.getAttribute('data-page') ?? null,
         focus: active === null ? null : active.tagName + ':' + (active.getAttribute('aria-label') ?? ''),
-        text: input?.value ?? null,
+        text: input?.innerText ?? null,
         kept,
       }
     })()`)

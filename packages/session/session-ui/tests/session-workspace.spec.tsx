@@ -17,6 +17,7 @@ import {
   stateFrame,
   userEntry,
 } from './fixtures/frames.ts'
+import { type, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -69,7 +70,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   await settle()
 
   const input = screen.getByRole('textbox', { name: '输入消息' })
-  fireEvent.change(input, { target: { value: '你好' } })
+  type('你好')
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
   const send = await fake.next('send-input')
@@ -84,7 +85,7 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(bubble()?.querySelector('.omne-message-body')?.textContent).toBe('你好')
   expect(bubble()?.querySelector('.omne-message-note')).toBeNull()
   expect(screen.queryByText('发送中')).toBeNull()
-  expect((input as HTMLTextAreaElement).value).toBe('')
+  expect(written()).toBe('')
   send.answer({ outcome: 'succeeded', body: { recovered: false } })
   await settle()
   expect(bubble()?.getAttribute('data-pending')).toBe('accepted')
@@ -122,8 +123,8 @@ it('主场景：新建会话、发一句话、流式回复、被历史替换、�
   expect(reply()?.querySelector('.omne-message-body')?.textContent).toBe('正在回答你')
   expect(screen.queryByText('正在生成')).toBeNull()
 
-  fireEvent.change(input, { target: { value: '再说一句' } })
-  expect((input as HTMLTextAreaElement).value).toBe('再说一句')
+  type('再说一句')
+  expect(written()).toBe('再说一句')
 
   act(() => observation.push(stateFrame('run_1', '4')))
   await settle()
@@ -164,8 +165,7 @@ it('发送结果未知：认回时不说话，用同一个受理编号认回，�
   })
   await settle()
   ;(await fake.next('read-history')).answer({ outcome: 'succeeded', body: page([], '1') })
-  const input = screen.getByRole('textbox', { name: '输入消息' })
-  fireEvent.change(input, { target: { value: '在吗' } })
+  type('在吗')
   fireEvent.click(screen.getByRole('button', { name: '发送' }))
   await settle()
   const send = await fake.next('send-input')
@@ -351,7 +351,7 @@ it('刷新之后：列表里点一个旧会话，看得到历史，能接着发�
   expect(screen.getByRole('button', { name: '旧会话' }).getAttribute('aria-current')).toBe('true')
 
   const input = screen.getByRole('textbox', { name: '输入消息' })
-  fireEvent.change(input, { target: { value: '接着说' } })
+  type('接着说')
   fireEvent.keyDown(input, { key: 'Enter' })
   await settle()
   const send = await fake.next('send-input')

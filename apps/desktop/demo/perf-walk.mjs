@@ -117,6 +117,11 @@ const HELPERS = `
   const byText = (selector, text) => [...document.querySelectorAll(selector)].find(element =>
     element.textContent.trim() === text || element.getAttribute('aria-label') === text)
   const fill = (element, text) => {
+    if (element.isContentEditable) {
+      element.focus()
+      document.getSelection().selectAllChildren(element)
+      return void document.execCommand('insertText', false, text)
+    }
     const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
     Object.getOwnPropertyDescriptor(prototype, 'value').set.call(element, text)
     element.dispatchEvent(new Event('input', { bubbles: true }))
@@ -125,14 +130,14 @@ const HELPERS = `
     const found = byText(selector, text)
     return found && !found.disabled ? found : undefined
   })).click()
-  const composer = () => wait('the composer', () => document.querySelector('textarea[aria-label="输入消息"]'))
+  const composer = () => wait('the composer', () => document.querySelector('[role=textbox][aria-label="输入消息"]'))
   const page = () => document.querySelector('section[data-page=conversation]:not([hidden])')
   const newSession = async () => {
     for (let tries = 0; tries < 8; tries += 1) {
       await press('button', '新建会话')
       await sleep(100)
       await wait('the new session settled', () => byText('button', '新建会话')?.disabled === false)
-      if (document.querySelector('textarea[aria-label="输入消息"]')) return
+      if (document.querySelector('[role=textbox][aria-label="输入消息"]')) return
       await sleep(3000)
     }
     throw new Error('no session could be made')

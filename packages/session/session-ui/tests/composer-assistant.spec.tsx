@@ -11,6 +11,7 @@ import type {
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule, TAKEN } from './fixtures/shell.tsx'
+import { caret, type, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -79,15 +80,16 @@ const sendButton = () => screen.getByRole('button', { name: '发送' })
 it('opens a helper for the tenant and the session, and tells it the words, the caret and the IME', async () => {
   const { opened: asked, told } = await opened()
   expect(asked).toEqual([`${TENANT} ses_a`])
-  fireEvent.change(box(), { target: { value: '/re' } })
+  type('/re')
   fireEvent.compositionStart(box())
   fireEvent.compositionEnd(box())
-  expect(told).toEqual(['input /re 3', 'composing true', 'input /re 3', 'composing false'])
+  await settle()
+  expect(told).toEqual(['input /re 3', 'composing true', 'composing false'])
 })
 
 it('draws the marks and the menu the helper gives, and takes a row clicked or the key it holds', async () => {
   const { show, answers, told } = await opened()
-  fireEvent.change(box(), { target: { value: '用 /re' } })
+  type('用 /re')
   await show({
     marks: [{ from: 2, to: 5, tone: 'reference', label: '引用 /re' }],
     menu: {
@@ -99,7 +101,7 @@ it('draws the marks and the menu the helper gives, and takes a row clicked or th
       note: '句中：只列能引用的 Skill，共 2 项',
     },
   })
-  const mark = document.querySelector('.omne-composer-marks mark')
+  const mark = document.querySelector('.omne-words mark')
   expect([mark?.textContent, mark?.getAttribute('data-tone')]).toEqual(['/re', 'reference'])
   const rows = screen.getAllByRole('option')
   expect(rows.map(row => row.getAttribute('aria-disabled'))).toEqual(['false', 'true'])
@@ -107,22 +109,22 @@ it('draws the marks and the menu the helper gives, and takes a row clicked or th
   expect(box().getAttribute('aria-expanded')).toBe('true')
   fireEvent.mouseDown(rows[0]!)
   expect(told).toContain('take 0')
-  expect((box() as HTMLTextAreaElement).value).toBe('/review ')
+  expect(written()).toBe('/review ')
   answers.set('tab', { kind: 'edit', text: '/release ', caret: 9 })
   fireEvent.keyDown(box(), { key: 'Tab' })
-  expect((box() as HTMLTextAreaElement).value).toBe('/release ')
+  expect(written()).toBe('/release ')
 })
 
 it('sends what the helper saw with the words, and nothing when it saw nothing', async () => {
   const { fake, show } = await opened()
-  fireEvent.change(box(), { target: { value: '用 /review 看' } })
+  type('用 /review 看')
   await show({ seen: { command: null, references: ['skill:review'] } })
   fireEvent.keyDown(box(), { key: 'Enter' })
   await settle()
   const sent = await fake.next('send-input')
   expect(sent.body).toMatchObject({ seen: { command: null, references: ['skill:review'] } })
   await show({ seen: null })
-  fireEvent.change(box(), { target: { value: '你好' } })
+  type('你好')
   fireEvent.click(sendButton())
   await settle()
   expect((await fake.next('send-input')).body).not.toHaveProperty('seen')
@@ -130,14 +132,14 @@ it('sends what the helper saw with the words, and nothing when it saw nothing', 
 
 it('cannot send a head that would be refused; sending it as it is puts a backslash first and sends no view', async () => {
   const { fake, show } = await opened()
-  fireEvent.change(box(), { target: { value: '/nope' } })
+  type('/nope')
   await show({
     blocked: '没有这个命令：/nope',
     menu: { items: [], selected: 0, note: '开头：命令与 Skill，共 0 项' },
   })
   expect(screen.queryByText('没有这个命令：/nope')).toBeNull()
   expect(sendButton()).toHaveProperty('disabled', true)
-  fireEvent.change(box(), { target: { value: '/nope 做' } })
+  type('/nope 做')
   await show({
     blocked: '没有这个命令：/nope',
     menu: null,
@@ -155,7 +157,7 @@ it('cannot send a head that would be refused; sending it as it is puts a backsla
 
 it('tells the helper once why the server refused an input, and closes it with the composer', async () => {
   const { fake, told, withdraw } = await opened()
-  fireEvent.change(box(), { target: { value: '照 /gone 做' } })
+  type('照 /gone 做')
   fireEvent.keyDown(box(), { key: 'Enter' })
   await settle()
   ;(await fake.next('send-input')).answer({
@@ -171,27 +173,19 @@ it('tells the helper once why the server refused an input, and closes it with th
   expect(told.at(-1)).toBe('close')
 })
 
-it('leaves the caret where the person put it when they type or clear before the taken words are drawn', async () => {
+it('puts the caret after the taken words, and one undo takes the whole of them back', async () => {
   const { answers } = await opened()
-  const field = box() as HTMLTextAreaElement
+  type('/rel')
   answers.set('tab', { kind: 'edit', text: '/release ', caret: 9 })
-  fireEvent.keyDown(field, { key: 'Tab' })
-  fireEvent.change(field, { target: { value: '/release now' } })
-  field.setSelectionRange(12, 12)
-  await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
-  expect([field.value, field.selectionStart]).toEqual(['/release now', 12])
-  fireEvent.keyDown(field, { key: 'Tab' })
-  field.select()
-  await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
-  expect([field.selectionStart, field.selectionEnd]).toEqual([0, 9])
-  fireEvent.change(field, { target: { value: '' } })
-  await act(() => new Promise(resolve => requestAnimationFrame(() => resolve(undefined))))
-  expect([field.value, field.selectionStart]).toEqual(['', 0])
+  fireEvent.keyDown(box(), { key: 'Tab' })
+  expect([written(), caret()]).toEqual(['/release ', [9, 9]])
+  fireEvent.keyDown(box(), { key: 'z', code: 'KeyZ', keyCode: 90, ctrlKey: true })
+  expect(written()).toBe('/rel')
 })
 
 it('names each kind once above its rows, and the field points at the row it stands on', async () => {
   const { show } = await opened()
-  fireEvent.change(box(), { target: { value: '/' } })
+  type('/')
   const item = (id: string, kind: string) =>
     ({ id, label: `/${id}`, title: id, kind, unavailable: null }) as const
   await show({

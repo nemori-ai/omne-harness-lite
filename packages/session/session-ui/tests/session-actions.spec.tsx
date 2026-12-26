@@ -13,6 +13,7 @@ import {
   messageEntry,
 } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
+import { type, written } from './fixtures/words.ts'
 import { providedOn } from '@omne-harness/shell-contract/testing'
 import { sessionComposerKey } from '../src/module.tsx'
 
@@ -59,7 +60,7 @@ async function opened(
   return { fake, action, mounted }
 }
 
-const box = () => screen.getByRole<HTMLTextAreaElement>('textbox', { name: '输入消息' })
+const box = () => screen.getByRole('textbox', { name: '输入消息' })
 
 describe('the controls of the run on show (C14)', () => {
   it('with no run going, stopping is refused with the reason every trigger gives', async () => {
@@ -177,36 +178,36 @@ describe('one command, whatever triggers it (C15)', () => {
   it('what other modules write starts the composer, and what they say goes out as it is', async () => {
     const { fake, mounted } = await opened('run_1')
     const composer = providedOn(mounted.shell, sessionComposerKey)!
-    fireEvent.change(box(), { target: { value: '  旧的话' } })
+    type('  旧的话')
     act(() => void composer.write('/model '))
-    expect(box().value).toBe('/model 旧的话')
+    expect(written()).toBe('/model 旧的话')
     act(() => void composer.say('/archive'))
     expect((await fake.next('send-input')).body).toMatchObject({ session: 'ses_a' })
-    expect(box().value).toBe('/model 旧的话')
+    expect(written()).toBe('/model 旧的话')
   })
 })
 
 describe('the three ways to send (C14)', () => {
-  it('Enter, Mod+Enter and Alt+Enter in the composer send as they come, first, and after this run', async () => {
+  it('Enter, Mod+Enter and Alt+Enter in the composer send as they come, first, and after this run; Shift+Enter starts a line', async () => {
     const { fake } = await opened('run_1')
-    fireEvent.change(box(), { target: { value: '一' } })
+    type('一')
     fireEvent.keyDown(box(), { key: 'Enter' })
     expect((await fake.next('send-input')).body).not.toHaveProperty('afterRun')
-    fireEvent.change(box(), { target: { value: '二' } })
+    type('二')
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter', ...mod })
     expect((await fake.next('interrupt-input')).body).toMatchObject({ session: 'ses_a' })
-    fireEvent.change(box(), { target: { value: '三' } })
+    type('三')
     fireEvent.keyDown(box(), { key: 'Enter', code: 'Enter', altKey: true })
     expect((await fake.next('send-input')).body).toMatchObject({ afterRun: 'yes' })
-    fireEvent.change(box(), { target: { value: '四' } })
+    type('四')
     fireEvent.keyDown(box(), { key: 'Enter', shiftKey: true })
     await settle()
-    expect(box().value).toBe('四')
+    expect(written()).toBe('四\n')
   })
 
   it('while a run goes on, each way and the hard stop are a press away; each way says its key, the hard stop what it costs', async () => {
     const { fake } = await opened('run_1')
-    fireEvent.change(box(), { target: { value: '等一下再说' } })
+    type('等一下再说')
     fireEvent.pointerDown(screen.getByRole('button', { name: '更多发法' }), {
       button: 0,
       ctrlKey: false,
@@ -232,7 +233,7 @@ describe('the three ways to send (C14)', () => {
     await act(
       async () => void expect(() => action('session.send-first').run()).toThrow('没有要发的内容'),
     )
-    fireEvent.change(box(), { target: { value: '先说这句' } })
+    type('先说这句')
     await act(async () => void action('session.send-first').run())
     expect((await fake.next('interrupt-input')).body).toMatchObject({ session: 'ses_a' })
   })
@@ -251,7 +252,7 @@ describe('moving between sessions and to the composer', () => {
     const { action } = await opened(null)
     expect(action('session.start-command').available()).toBe(true)
     await act(async () => void action('session.start-command').run())
-    expect(box().value).toBe('/')
+    expect(written()).toBe('/')
     expect(document.activeElement).toBe(box())
   })
 })
@@ -265,7 +266,7 @@ describe('a control under a folded face is not there (FE-I57)', () => {
       body: { mode: 'never', revision: '1' },
     })
     await settle()
-    fireEvent.change(box(), { target: { value: '草稿' } })
+    type('草稿')
     const face = document.body.firstElementChild
     if (face === null) throw new Error('nothing is drawn')
     face.setAttribute('inert', '')
@@ -299,7 +300,7 @@ describe('a control under a folded face is not there (FE-I57)', () => {
     expect(() => action('session.send-first').run()).toThrow('没有打开的输入框')
     expect(composer.write('/model ')).toBe('没有打开的输入框')
     await settle()
-    expect(box().value).toBe('草稿')
+    expect(written()).toBe('草稿')
     expect(fake.calls.some(call => call.operation === 'interrupt-input')).toBe(false)
     face.removeAttribute('inert')
     expect(action('session.send-first').available()).toBe(true)

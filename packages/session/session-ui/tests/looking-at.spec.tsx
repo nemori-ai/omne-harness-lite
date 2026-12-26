@@ -14,6 +14,7 @@ import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { testDrafts, testSource } from './fixtures/preview-files.ts'
 import { stubRoom } from './fixtures/room.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
+import { type } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -115,9 +116,7 @@ async function opened(
     await settle()
   }
   const say = async (words: string) => {
-    fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), {
-      target: { value: words },
-    })
+    type(words)
     fireEvent.click(screen.getByRole('button', { name: '发送' }))
     await settle()
     return fake.next('send-input')

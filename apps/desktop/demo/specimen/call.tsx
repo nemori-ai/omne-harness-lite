@@ -11,7 +11,6 @@ import {
   IconButton,
   SendIcon,
   StopIcon,
-  Textarea,
 } from '@omne-harness/ui-kit'
 import '@omne-harness/session-ui/session-ui.css'
 import '@omne-harness/live-ui/live-ui.css'
@@ -241,12 +240,17 @@ function Composer({
   return (
     <form className="omne-composer" data-omne-part="session.composer">
       <div className="omne-composer-field">
-        <Textarea
-          data-omne-part="session.composer.input"
-          aria-label="输入消息"
-          placeholder="发消息给Agent"
-          rows={1}
-        />
+        <div className="omne-words">
+          <p
+            data-omne-part="session.composer.input"
+            role="textbox"
+            aria-label="输入消息"
+            tabIndex={0}
+            className="text-body text-ink-faint outline-none"
+          >
+            发消息给Agent
+          </p>
+        </div>
       </div>
       <div className="omne-composer-actions">
         <div className="omne-composer-attachments">

@@ -11,6 +11,7 @@ import type { ComposerDrafts, DraftOffer } from '../src/model/composer-drafts.ts
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
+import { type } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -91,11 +92,9 @@ it('附件没备好时不能发送；备好之后只有附件也能发送，发�
   const { fake, seen, offer } = await opened()
   expect(sendButton()).toHaveProperty('disabled', true)
   await offer(false)
-  fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), {
-    target: { value: '看这张图' },
-  })
+  type('看这张图')
   expect(sendButton()).toHaveProperty('disabled', true)
-  fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), { target: { value: '' } })
+  type('')
   await offer(true)
   expect(sendButton()).toHaveProperty('disabled', false)
   const before = seen.at(-1)?.draft
@@ -111,9 +110,7 @@ it('附件没备好时不能发送；备好之后只有附件也能发送，发�
 it('有文字又有附件时，文字块在前、附件块跟在后面，进同一条用户消息', async () => {
   const { fake, offer } = await opened()
   await offer(true, [PICTURE, { ...PICTURE, ref: { ...PICTURE.ref, key: 'k2' } }])
-  fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), {
-    target: { value: '看这两张图' },
-  })
+  type('看这两张图')
   fireEvent.click(sendButton())
   await settle()
   const sent = await fake.next('send-input')
@@ -123,7 +120,7 @@ it('有文字又有附件时，文字块在前、附件块跟在后面，进同�
 
 it('没有项、没有附件时，输入框照旧：有文字才能发，发出的只有文字块', async () => {
   const { fake } = await opened()
-  fireEvent.change(screen.getByRole('textbox', { name: '输入消息' }), { target: { value: '你好' } })
+  type('你好')
   fireEvent.click(sendButton())
   await settle()
   expect(kindsOf((await fake.next('send-input')).body)).toEqual(['text'])
