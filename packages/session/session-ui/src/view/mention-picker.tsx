@@ -111,7 +111,9 @@ export function selectedRow(id: string, { options, selected }: MentionMenu): str
 function Row({ option }: Readonly<{ option: Option }>) {
   const { icon, name, directory, workspace } = option.thing
   const why = whyHere(option)
-  const where = [workspace, directory].filter(each => each !== null && each !== '' && each !== '.')
+  const where = [workspace === name ? null : workspace, directory].filter(
+    each => each !== null && each !== '' && each !== '.',
+  )
   return (
     <>
       <NamedIcon name={icon} aria-hidden="true" />

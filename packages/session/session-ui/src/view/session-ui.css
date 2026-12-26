@@ -1703,6 +1703,9 @@
     font: inherit;
     cursor: pointer;
   }
+  .omne-message-body[data-role='user'] .omne-pointed {
+    background: var(--omne-surface-overlay);
+  }
   .omne-pointed-said {
     margin-inline-start: var(--spacing);
     color: var(--omne-ink-muted);

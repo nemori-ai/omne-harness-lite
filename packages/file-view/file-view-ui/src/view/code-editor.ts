@@ -73,10 +73,10 @@ const LOOK = EditorView.theme({
     backgroundColor: 'transparent',
     border: 'none',
   },
-  '.cm-selectionBackground, &.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground':
-    {
-      backgroundColor: 'var(--omne-selection)',
-    },
+  '.cm-selectionBackground': { backgroundColor: 'var(--omne-hover)' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': {
+    backgroundColor: 'var(--omne-selection)',
+  },
   '.cm-selectionMatch, .cm-searchMatch': { backgroundColor: 'var(--omne-hover)' },
   '.cm-searchMatch-selected': { backgroundColor: 'var(--omne-selection)' },
   '.cm-panels': {
@@ -84,8 +84,11 @@ const LOOK = EditorView.theme({
     backgroundColor: 'var(--omne-surface-overlay)',
     borderColor: 'var(--omne-line-subtle)',
   },
-  '.cm-activeLine': { backgroundColor: 'transparent' },
-  '&.cm-focused .cm-activeLine': { backgroundColor: 'var(--omne-surface-panel-soft)' },
+  '.cm-activeLine:not(.omne-code-lit)': { backgroundColor: 'transparent' },
+  '.cm-activeLine.omne-code-lit': { backgroundColor: 'var(--omne-good-fill)' },
+  '&.cm-focused:not(.omne-code-chosen) .cm-activeLine:not(.omne-code-lit)': {
+    backgroundColor: 'var(--omne-surface-panel-soft)',
+  },
   '.cm-cursor': {
     borderLeftColor: 'var(--omne-accent)',
     borderLeftWidth: 'var(--omne-rule-width)',
@@ -305,12 +308,17 @@ const PADDING_PX = 4
 const roomOver = (height: number): Extension =>
   EditorView.contentAttributes.of({ style: `padding-top: ${String(PADDING_PX + height)}px` })
 
+const chosenHere = EditorView.editorAttributes.of(({ state }) =>
+  state.selection.main.empty ? null : { class: 'omne-code-chosen' },
+)
+
 const labelled = (name: string): Extension =>
   EditorView.contentAttributes.of({ 'aria-label': name })
 
 const BASE: Extension = [
   numbers,
   drawSelection(),
+  chosenHere,
   codeFolding(),
   foldGutter(),
   search({ top: true }),

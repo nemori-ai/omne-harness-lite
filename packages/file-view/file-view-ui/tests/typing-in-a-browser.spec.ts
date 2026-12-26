@@ -662,3 +662,24 @@ it('stops at the lines it is taken to, lit up for a moment, and again when asked
   await page.evaluate(() => window.lab.goTo(900, 950))
   await expect.poll(() => lineAt(page, 'line 400').isVisible()).toBe(true)
 })
+
+it('lit lines look alike though the caret is in one; what is chosen can be read, also once the person writes elsewhere', async () => {
+  const page = await opened(LONG)
+  const backOf = (selector: string) =>
+    page
+      .locator(selector)
+      .evaluateAll(all => all.map(each => getComputedStyle(each).backgroundColor))
+  await lineAt(page, 'line 4').click()
+  await page.evaluate(() => window.lab.goTo(3, 4))
+  const [first, second] = await backOf('.omne-code-lit')
+  expect([first, first]).not.toEqual([undefined, 'rgba(0, 0, 0, 0)'])
+  expect(second).toBe(first)
+  await expect.poll(() => page.locator('.omne-code-lit').count()).toBe(0)
+  await page.keyboard.press('Home')
+  await page.keyboard.press('Shift+ArrowDown')
+  await page.keyboard.press('Shift+End')
+  expect(await backOf('.cm-activeLine')).toEqual(['rgba(0, 0, 0, 0)'])
+  const here = await backOf('.cm-selectionBackground')
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur())
+  await expect.poll(() => backOf('.cm-selectionBackground')).not.toEqual(here)
+})
