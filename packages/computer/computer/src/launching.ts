@@ -24,6 +24,14 @@ const NOT_STARTED: Readonly<Record<NotStarted | 'changed', Refusal>> = {
   changed: { why: 'no-such-file' },
 }
 
+function onlyNew(windows: readonly SeenWindow[], old: ReadonlySet<string>) {
+  const [one, ...more] = windows.filter(({ id }) => !old.has(id))
+  return more.length === 0 ? one : undefined
+}
+// Those there before never said what they show: neither will a new one.
+const isMute = (windows: readonly SeenWindow[], old: ReadonlySet<string>) =>
+  old.size > 0 && windows.every(({ document }) => document === null)
+
 /** Brings an application to where it can be worked in. */
 export class Launching {
   private readonly parts: Readonly<{
@@ -101,21 +109,18 @@ export class Launching {
   private async shown(run: string, path: string, old: ReadonlySet<string>, call: Call) {
     const { eyes, timers, policy } = this.parts
     const until = timers.now() + policy.fileMs
-    let [lone, since] = ['', timers.now()]
+    let stands: Readonly<{ id: string | undefined; since: number }> = { id: undefined, since: 0 }
     for (;;) {
       const windows = await eyes.windows(run)
       const all = typeof windows === 'string' ? [] : windows
       const shows = all.find(({ document }) => document === path)
       if (shows !== undefined) return shows
-      const [one, ...more] = all.filter(({ id }) => !old.has(id))
-      if (timers.now() >= until || this.parts.stopped(call) !== undefined) {
-        return one !== undefined && more.length === 0 ? one : undefined
-      }
-      // Those there before never said what they show: neither will this one.
-      const isMute = old.size > 0 && all.every(({ document }) => document === null)
-      const now = isMute && more.length === 0 ? (one?.id ?? '') : ''
-      if (now !== lone) [lone, since] = [now, timers.now()]
-      else if (now !== '' && timers.now() - since >= STANDS_MS) return one
+      const lone = onlyNew(all, old)
+      const now = timers.now()
+      if (now >= until || this.parts.stopped(call) !== undefined) return lone
+      const id = isMute(all, old) ? lone?.id : undefined
+      if (id !== stands.id) stands = { id, since: now }
+      else if (id !== undefined && now - stands.since >= STANDS_MS) return lone
       await new Promise<void>(done => void timers.after(FILE_LOOK_MS, done))
     }
   }

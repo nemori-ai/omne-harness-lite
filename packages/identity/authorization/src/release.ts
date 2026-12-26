@@ -77,48 +77,62 @@ export const carriedGrantOf = (decision: ReleaseDecision): GrantRef | null =>
     ? decision.grant
     : null
 
-// The four steps in their fixed order (packages/identity/SPEC.md, 人工决定与询问处理).
-export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
-  const { verdict, session, holders, gate } = facts
-  if (verdict.kind === 'unavailable') return { kind: 'unavailable', missing: 'verdict' }
-  const own = { verdict: verdict.revision, session: null }
-  if (verdict.kind === 'prohibited') return { kind: 'refuse', reason: 'prohibited', basis: own }
-  if (facts.carrier) return { kind: 'release', by: 'carrier', basis: own }
-  if (verdict.kind === 'allowed') {
-    const { layer, revision } = verdict
-    const holder = layer === 'tenant' ? holders.tenant : holders.session
-    const grant = { via: 'verdict', layer, holder, gate, revision } as const
-    return { kind: 'release', by: 'verdict', basis: own, grant }
-  }
-  if (session.kind === 'unavailable') return { kind: 'unavailable', missing: 'session' }
-  const basis = { verdict: verdict.revision, session: session.revision }
-  const holder = holders.session
-  if (session.once !== null)
-    return {
-      kind: 'release',
-      by: 'once',
-      basis,
-      grant: { via: 'once', holder, source: session.once },
+type AskedSession = Extract<SessionFacts, { kind: 'read' }>
+
+function withoutGrant(
+  ceiling: ReleaseFacts['ceiling'],
+  { policy, policySource }: AskedSession,
+  holder: string,
+  basis: ReleaseBasis,
+): ReleaseDecision {
+  switch (policy.onAsk) {
+    case 'deny':
+      return { kind: 'refuse', reason: denialOf(policy), basis }
+    case 'ask-human':
+      return { kind: 'ask', basis }
+    case 'skip-ask': {
+      if (ceiling === 'ask') return { kind: 'ask', basis }
+      const grant = { via: 'skip-ask', holder, source: policySource } as const
+      return { kind: 'release', by: 'skip-ask', basis, grant }
     }
-  const granted = facts.ceiling === 'ask' ? null : session.sessionGrant
-  if (granted !== null && granted.basis === verdict.revision) {
+  }
+}
+
+function askSession(facts: ReleaseFacts, session: AskedSession, revision: string): ReleaseDecision {
+  const { gate, ceiling, dispatcherGrant = null } = facts
+  const holder = facts.holders.session
+  const basis = { verdict: revision, session: session.revision }
+  if (session.once !== null) {
+    const grant = { via: 'once', holder, source: session.once } as const
+    return { kind: 'release', by: 'once', basis, grant }
+  }
+  if (ceiling === 'ask') return withoutGrant(ceiling, session, holder, basis)
+  const granted = session.sessionGrant
+  if (granted?.basis === revision) {
     const { target: _landing, ...whole } = gate
     const held = granted.target === undefined ? whole : { ...whole, target: granted.target }
     const grant = { via: 'session-grant', holder, gate: held, source: granted.source } as const
     return { kind: 'release', by: 'session', basis, grant }
   }
-  const { dispatcherGrant = null } = facts
-  if (dispatcherGrant !== null && facts.ceiling !== 'ask')
+  if (dispatcherGrant !== null)
     return { kind: 'release', by: 'carried', basis, grant: dispatcherGrant }
-  switch (session.policy.onAsk) {
-    case 'deny':
-      return { kind: 'refuse', reason: denialOf(session.policy), basis }
-    case 'ask-human':
-      return { kind: 'ask', basis }
-    case 'skip-ask': {
-      if (facts.ceiling === 'ask') return { kind: 'ask', basis }
-      const grant = { via: 'skip-ask', holder, source: session.policySource } as const
-      return { kind: 'release', by: 'skip-ask', basis, grant }
-    }
+  return withoutGrant(ceiling, session, holder, basis)
+}
+
+// The four steps in their fixed order (packages/identity/SPEC.md, 人工决定与询问处理).
+export function decideRelease(facts: ReleaseFacts): ReleaseDecision {
+  const { verdict, session, holders, gate } = facts
+  if (verdict.kind === 'unavailable') return { kind: 'unavailable', missing: 'verdict' }
+  const { revision } = verdict
+  const basis = { verdict: revision, session: null }
+  if (verdict.kind === 'prohibited') return { kind: 'refuse', reason: 'prohibited', basis }
+  if (facts.carrier) return { kind: 'release', by: 'carrier', basis }
+  if (verdict.kind === 'allowed') {
+    const { layer } = verdict
+    const holder = layer === 'tenant' ? holders.tenant : holders.session
+    const grant = { via: 'verdict', layer, holder, gate, revision } as const
+    return { kind: 'release', by: 'verdict', basis, grant }
   }
+  if (session.kind === 'unavailable') return { kind: 'unavailable', missing: 'session' }
+  return askSession(facts, session, revision)
 }
