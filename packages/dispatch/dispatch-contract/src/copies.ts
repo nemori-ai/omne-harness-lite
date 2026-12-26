@@ -68,7 +68,6 @@ const landedPartSchema = z
   .strictObject({
     source: words,
     copy: words,
-    /** The files that are in the source by it, and those changed in the copy that are not. */
     landed: filesNamedSchema,
     left: filesNamedSchema,
     checked: checkedSchema.nullable(),
@@ -88,12 +87,10 @@ export const landingSchema = z
   .readonly()
 export type Landing = z.infer<typeof landingSchema>
 
-/** `landing`: it goes on, and how it ends is not told yet. */
 export type LandingNow = Landing | Readonly<{ kind: 'landing' }>
 
 export type CameIn = 'all' | 'some' | 'none'
 
-/** How much of the work is in the source. Nothing changed is all of it. */
 export function cameIn({ kind, parts }: Landing): CameIn {
   if (kind === 'landed' || kind === 'no-changes') return 'all'
   return parts.some(({ landed }) => landed.count > 0) ? 'some' : 'none'

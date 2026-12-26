@@ -16,7 +16,7 @@ export type LayAnswer =
   | Readonly<{ kind: 'refused'; reason: string }>
   | Untold
 
-/** The copies of a workspace, for one line of work. What an operation laid is laid once: asked again, it answers the same. */
+/** The copies of a workspace, for one line of work. What an operation laid is laid once: asked again, it answers the same. `landing` counts all the copies of the line, whatever its session selects now. */
 export interface IsolatedCopies {
   /** A copy for each root to write, one for those that lie in another; a root only to read is told of only where it lies in one of them. Refused: what was laid already may be there still. */
   lay(
@@ -30,11 +30,9 @@ export interface IsolatedCopies {
   ): Promise<LayAnswer>
   /** Discards all an operation laid, and keeps it from laying any more. Nothing laid is discarded as well. */
   discard(tenant: TenantId, operation: string): Promise<'discarded' | 'unknown'>
-  /** Over all the copies of the line, whatever its session selects now. */
   landing(tenant: TenantId, line: LineRef): Promise<PortRead<LandingNow>>
 }
 
-/** `lacks`: why it cannot be used now. */
 export type AttachedNow =
   | (AttachedRoot & Readonly<{ main: boolean; lacks: null }>)
   | (Pick<AttachedRoot, 'at' | 'name' | 'writable'> & Readonly<{ main: boolean; lacks: string }>)
@@ -44,7 +42,6 @@ export type PlaceForNew =
   | Readonly<{ kind: 'refused'; reason: string }>
   | Untold
 
-/** The workspaces attached at a place of a session, and the same place for a new one. */
 export interface AttachedWorkspaces {
   at(
     tenant: TenantId,
@@ -73,7 +70,6 @@ export type ForeseenGate = Readonly<{
 }>
 
 export interface CopyPermissions {
-  /** How the dispatching session stands now to every gate work in copies of these roots comes to. */
   foresee(
     ctx: CallContext,
     roots: readonly AttachedRoot[],
