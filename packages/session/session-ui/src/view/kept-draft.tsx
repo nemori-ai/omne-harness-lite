@@ -45,10 +45,10 @@ const NOTHING_SAID: DraftSays = { note: null, lost: [], isKept: true }
 export function DraftNotes({
   says,
   also,
-}: Readonly<{ says: DraftSays | null; also: string | null }>) {
+}: Readonly<{ says: DraftSays | null; also: readonly (string | null)[] }>) {
   const { note, lost, isKept } = says ?? NOTHING_SAID
   const lines = [
-    ...[note, also].filter(each => each !== null),
+    ...[note, ...also].filter(each => each !== null),
     ...(lost.length === 0
       ? []
       : [`${lost.map(name => `「${name}」`).join('、')}还没传完，要重新放一次`]),

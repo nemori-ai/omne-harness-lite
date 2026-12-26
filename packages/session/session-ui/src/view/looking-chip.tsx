@@ -25,7 +25,17 @@ export function useLookingAt(): Readonly<{ desk: LookingDesk | null; now: Lookin
 }
 
 /** What goes along with the message being written because it is on show, and the way to leave it out this once. */
-export function LookingChip({ now, leaveOut }: Readonly<{ now: LookingAt; leaveOut: () => void }>) {
+export function LookingChip({
+  now,
+  isFull,
+  leaveOut,
+}: Readonly<{ now: LookingAt; isFull: boolean; leaveOut: () => void }>) {
+  if (isFull)
+    return (
+      <span className="omne-looking" role="status">
+        指满了，这一句不带正看着的「{now.shown}」
+      </span>
+    )
   return (
     <span className="omne-looking" title={`发出时告诉 Agent 你正看着「${now.shown}」，不带内容`}>
       <span className="omne-looking-name">在看 {now.shown}</span>

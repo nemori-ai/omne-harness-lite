@@ -37,6 +37,7 @@ import { SendWays } from './send-ways.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
 import {
   isBlank,
+  isFull,
   mentionsIn,
   NO_WORDS,
   rewritten,
@@ -211,18 +212,22 @@ function useHelped(assistant: Reader<ComposerAssistant>, scope: string | undefin
   return { helper, assist }
 }
 
-function useAlongside(assist: Assist, { chips }: Words) {
+function useAlongside(assist: Assist, words: Words) {
+  const { chips } = words
   const { desk, now } = useLookingAt()
   const isPointedAt = chips.some(
     ({ pointed }) => pointed.source === now?.source && pointed.identity === now.identity,
   )
   const looking = isPointedAt || isForTheSystem(assist.seen?.command) ? null : now
   return {
-    chip: looking === null ? null : <LookingChip now={looking} leaveOut={() => desk?.leaveOut()} />,
+    chip:
+      looking === null ? null : (
+        <LookingChip now={looking} isFull={isFull(words)} leaveOut={() => desk?.leaveOut()} />
+      ),
     isDrafted: (identity: string) => desk?.isDrafted(identity) ?? false,
     take() {
       desk?.sent()
-      return looking === null ? [] : [mentionOf(looking)]
+      return looking === null || isFull(words) ? [] : [mentionOf(looking)]
     },
   }
 }
@@ -267,6 +272,7 @@ export function Composer({
   const { session } = state
   const running = underWay(state.run)
   const [words, setWords] = useState(NO_WORDS)
+  const [full, sayFull] = useState<string | null>(null)
   const field = useRef<WordsEditor>(null)
   const menuId = useId()
   const draft = useSyncExternalStore(drafts.subscribe, () => drafts.read(session))
@@ -360,6 +366,7 @@ export function Composer({
           }}
           pressed={pressed}
           carried={check}
+          full={sayFull}
           {...chipMenu.hooks}
         />
       </div>
@@ -368,7 +375,10 @@ export function Composer({
         onLiteral={() => send(rewritten(words, helper?.literal(words.text) ?? words.text), null)}
       />
       {chipMenu.menu}
-      <DraftNotes says={says} also={isBlank(words) ? null : chipMenu.said} />
+      <DraftNotes
+        says={says}
+        also={[isBlank(words) ? null : chipMenu.said, isFull(words) ? full : null]}
+      />
       <MovedThings {...{ words, driver, session, field }} />
       <div className="omne-composer-actions">
         {alongside.chip}

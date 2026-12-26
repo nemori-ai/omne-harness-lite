@@ -12,6 +12,7 @@ import {
   APART,
   changeBetween,
   chipsBetween,
+  fitting,
   cutOf,
   isBlank,
   joined,
@@ -20,6 +21,7 @@ import {
   pointedAnew,
   settled,
   toldApart,
+  TOO_MANY,
   NO_WORDS,
   startOf,
   wordsOf,
@@ -40,6 +42,7 @@ export type WordsHooks = Readonly<{
   /** Whether somebody took the key: then it writes nothing. Not asked while an input method composes. */
   pressed: (event: KeyboardEvent) => boolean
   carried?: (pointed: readonly Pointed[]) => void
+  full?: (why: string) => void
   exchanged?: (now: Exchanged) => void
   asked?: (chip: Chip, at: MenuPoint) => void
 }>
@@ -129,8 +132,13 @@ export class WordsEditor {
   ): void {
     const { state } = this.#view
     const changes = state.changes({ from, to, insert: put.text })
-    const placed = put.chips.map(chip => ({ ...chip, from: chip.from + from, to: chip.to + from }))
-    const chips = [...carriedOver(state.field(chipsField), changes), ...placed]
+    const beside = carriedOver(state.field(chipsField), changes)
+    const placed = this.#fitted(put, beside.length).chips.map(chip => ({
+      ...chip,
+      from: chip.from + from,
+      to: chip.to + from,
+    }))
+    const chips = [...beside, ...placed]
     this.#view.dispatch({
       changes,
       effects: [putChips.of(chips.toSorted((one, other) => one.from - other.from)), ...told],
@@ -138,6 +146,12 @@ export class WordsEditor {
       annotations: isolateHistory.of('full'),
       userEvent: 'input.complete',
     })
+  }
+
+  #fitted(words: Words, beside: number): Words {
+    const left = fitting(words, beside)
+    if (left !== words) this.#hooks.full?.(`${TOO_MANY}，多出来的只是字`)
+    return left
   }
 
   rewrite(text: string, caret: number): void {
@@ -256,7 +270,10 @@ export class WordsEditor {
 
   #pointOver(from: number, to: number, pointed: readonly Pointed[]): boolean {
     const { text, chips } = this.read()
-    if (!hasRoomFor(chips, pointed.length)) return false
+    if (!hasRoomFor(chips, pointed.length)) {
+      this.#hooks.full?.(TOO_MANY)
+      return false
+    }
     const told = pointed.map(each => toldApart(each, chips))
     this.replace(from, to, chipsBetween(text.slice(0, from), told, text.slice(to)))
     return true
@@ -307,7 +324,7 @@ export class WordsEditor {
   /** Other words altogether: nothing written before can be undone into them. */
   start(words: Words): void {
     this.#worn = ''
-    this.#view.setState(this.#stateOf(words))
+    this.#view.setState(this.#stateOf(this.#fitted(words, 0)))
     this.#tell()
   }
 

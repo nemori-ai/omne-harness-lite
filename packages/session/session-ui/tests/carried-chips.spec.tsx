@@ -5,8 +5,9 @@ import type { Pointed } from '../src/cordis.ts'
 import { POINTED_DRAG } from '../src/model/pointing-desk.ts'
 import { createFakeClient } from './fixtures/fake-client.ts'
 import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
+import { memoryDrafts } from './fixtures/memory-drafts.ts'
 import { mountModule } from './fixtures/shell.tsx'
-import { field, point, type, written } from './fixtures/words.ts'
+import { field, point, type, typeAtEnd, written } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -51,7 +52,7 @@ const chips = () =>
 
 async function opened() {
   const fake = createFakeClient()
-  await mountModule(fake.client, TENANT, { passages: 'passages' })
+  await mountModule(fake.client, TENANT, { passages: 'passages', drafts: memoryDrafts().device })
   ;(await fake.next('list-sessions')).answer(listPage([listed('ses_a', '甲')]))
   await settle()
   fireEvent.click(screen.getByRole('button', { name: '甲' }))
@@ -67,6 +68,58 @@ const answer = async (fake: Awaited<ReturnType<typeof opened>>, body: unknown) =
   ;(await fake.next('locate-mention')).answer(body)
   await settle()
 }
+
+const many = (count: number, name = 'a'): readonly Pointed[] =>
+  Array.from({ length: count }, (_, at) => {
+    const { lines: _lines, ...whole } = CLAIMED
+    const named = `${name}${String(at)}`
+    return { ...whole, identity: named, name: named, shown: `@${named}` }
+  })
+const notes = () =>
+  [...document.querySelectorAll('.omne-composer-note')].map(note => note.textContent)
+
+describe('one message points at 64 things at most', () => {
+  it('pasted, those past it are plain words, and it says so until there is room', async () => {
+    await opened()
+    point(...many(60))
+    point(...many(6, 'b'))
+    expect(chips()).toHaveLength(64)
+    expect(written()).toContain('@b5')
+    expect(notes()).toEqual(['一句话最多指 64 样，多出来的只是字'])
+    type('')
+    expect(notes()).toEqual([])
+  })
+
+  it('chosen from the list, it is not put in, and it says so', async () => {
+    const fake = await opened()
+    point(...many(64))
+    typeAtEnd('@se')
+    ;(await fake.next('search-mentions')).answer({
+      outcome: 'succeeded',
+      body: {
+        sources: [
+          {
+            source: 'workspace',
+            title: '工作区',
+            icon: 'folder',
+            answer: {
+              kind: 'found',
+              things: [{ ...thing, match: 'name-start' }],
+              unattached: [],
+              missing: [],
+              end: { kind: 'all' },
+            },
+          },
+        ],
+      },
+    })
+    await settle()
+    fireEvent.keyDown(field(), { key: 'Enter' })
+    expect(chips()).toHaveLength(64)
+    expect(written().endsWith('@se')).toBe(true)
+    expect(notes()).toEqual(['一句话最多指 64 样'])
+  })
+})
 
 describe('a thing pointed at that comes in by paste or drop', () => {
   it('shows what its source says it is, whatever it said of itself', async () => {

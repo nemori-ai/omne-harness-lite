@@ -14,7 +14,7 @@ import { assistantEntry, listed, listPage, page } from './fixtures/frames.ts'
 import { testDrafts, testSource } from './fixtures/preview-files.ts'
 import { stubRoom } from './fixtures/room.ts'
 import { mountModule, providerOf, TAKEN } from './fixtures/shell.tsx'
-import { type } from './fixtures/words.ts'
+import { point, type } from './fixtures/words.ts'
 
 const TENANT =
   '{"organization":"org_00000000000000000000000000","account":"acc_00000000000000000000000001"}'
@@ -150,6 +150,27 @@ it('what is on show goes along with the words, at its version and with whether i
   expect(document.querySelector('.omne-message[data-role=user]')?.textContent).toContain(
     '在看 结算流程.excalidraw',
   )
+})
+
+it('with 64 things pointed at there is no room for it: it says so, and does not go along', async () => {
+  const w = await opened()
+  await w.show(fileOf('a.md'))
+  const things = Array.from({ length: 64 }, (_, at) => {
+    const name = `f${String(at)}`
+    return {
+      ...{ source: 'workspace', version: null, kind: '文件', icon: 'file', within: null },
+      ...{ identity: name, name, shown: `@${name}` },
+    }
+  })
+  point(...things.slice(1))
+  expect(chip()).toBe('在看 a.md')
+  point(...things.slice(0, 1))
+  expect(chip()).toBe('指满了，这一句不带正看着的「a.md」')
+  fireEvent.click(screen.getByRole('button', { name: '发送' }))
+  await settle()
+  const { mentions } = (await w.fake.next('send-input')).body as { mentions: { by: string }[] }
+  expect(new Set(mentions.map(({ by }) => by))).toEqual(new Set(['person']))
+  expect(mentions).toHaveLength(64)
 })
 
 it('follows what is looked at, and is not there for what nobody can point at, or once nothing is in front', async () => {

@@ -22,6 +22,14 @@ export type Words = Readonly<{ text: string; chips: readonly Chip[] }>
 export const NO_WORDS: Words = Object.freeze({ text: '', chips: Object.freeze([]) })
 const MOST_POINTED = 64
 export const TOO_MANY = `一句话最多指 ${String(MOST_POINTED)} 样`
+export const isFull = ({ chips }: Words): boolean => chips.length >= MOST_POINTED
+
+/** With no more things in them than there is room for beside these: the rest are plain words. */
+export const fitting = (words: Words, beside: number): Words =>
+  beside + words.chips.length <= MOST_POINTED
+    ? words
+    : { ...words, chips: words.chips.slice(0, Math.max(0, MOST_POINTED - beside)) }
+
 export const hasRoomFor = (chips: readonly Chip[], more: number): boolean =>
   chips.length + more <= MOST_POINTED
 
