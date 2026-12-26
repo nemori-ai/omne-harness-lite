@@ -50,9 +50,11 @@ function addressOf(href: string): Address {
 const portable = (value: unknown): unknown =>
   mapped(value, each => (isHref(each) ? addressOf(each) : undefined))
 
+/** Where the manifest truly is: in a deployed release a package's own dependencies lie beside that place, not beside the link to it. */
 function manifestFrom(name: string, base: string): string | undefined {
   try {
-    return findPackageJSON(name, base)
+    const found = findPackageJSON(name, base)
+    return found === undefined ? undefined : realpathSync(found)
   } catch {
     return undefined
   }
@@ -70,7 +72,7 @@ function installedManifest(name: string): string {
 
 function hrefOf(address: Address): string {
   const manifest = installedManifest(address.package)
-  const url = pathToFileURL(join(dirname(realpathSync(manifest)), address.path))
+  const url = pathToFileURL(join(dirname(manifest), address.path))
   for (const [name, value] of address.query ?? [])
     url.searchParams.set(
       name,
