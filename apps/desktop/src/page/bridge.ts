@@ -172,6 +172,7 @@ function eventQueue(signal: AbortSignal): EventQueue {
   function end(): void {
     if (ended) return
     ended = true
+    signal.removeEventListener('abort', end)
     waiting?.({ done: true, value: undefined })
     waiting = undefined
     for (const callback of endings.splice(0)) callback()

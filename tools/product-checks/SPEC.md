@@ -85,6 +85,7 @@ product-checks 是本仓库的产品规则检查器。规则写死本仓库的�
 | `identity-decision-inputs` | 显式登记或带 JSDoc `@identityDecision` 的准入函数，参数类型里没有登记的物理类型名或品牌 | 未登记也未标注的函数；跨文件的类型别名与继承 |
 | `identity-account-references` | 账号身份包的账号记录直接声明第二个 `AccountId` 字段 | 跨文件、继承或联合形式的记录 |
 | `identity-scope-columns` | 持久记录的直接对象形状里，组织列与租户列成对可空 | 改名的归属字段；跨文件或复合形式的记录 |
+| `long-wait-comes-off` | 产品源码里，挂在取消信号上的监听在同一个最外层函数或同一个类里没有 `removeEventListener`；`Promise.race` 的数组里有一项是所在函数之外的承诺（外层的名字，或 `this` 的成员）。函数自己造的 `AbortController` 的信号不算。只等一次的、与被等的同寿的，登记在 `WAITS_THAT_STAY`，写文件、函数与理由；登记了而不再有的也报出。测试、测试入口、测试台与实验装配豁免 | 经变量传入 `Promise.race` 的数组、`Promise.any` 与 `then` 链留在长寿承诺上的续延；`AbortSignal.any` 合成的信号；监听是不是每条路径都摘下；同一个类里另一个监听的摘除 |
 | `one-loop` | `agent/agent/src/loop/` 下有文件；任何源码里出现现行的环、检查点与求值器的标识符（`AgentCheckpoint`、`AgentEvaluator`、`agentEvaluator`、`agentCheckpointSchema`、`createExecutionCoordinator`、`createResumedCoordinator`）；`POSITIONS` 出现在 agent 与 loop-extension 包组里，或从 `@omne-harness/agent-contract` 导入、重导出 | 字符串与注释里的旧名；别的领域同名的 `POSITIONS`（例如用量看板的布局）；经别名或动态导入取得的旧符号 |
 
 ### 非领域取时的标注

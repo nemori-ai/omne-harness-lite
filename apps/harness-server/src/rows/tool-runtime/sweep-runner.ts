@@ -1,3 +1,4 @@
+import { unlessAborted } from '@omne-harness/time-source'
 import type { ShutdownClock, Timer } from '../../shutdown.ts'
 import type { createBodySweep } from './body-sweep.ts'
 
@@ -19,7 +20,7 @@ export function startSweepRunner(input: SweepRunnerInput) {
   let stopped = false
   let timer: Timer | null = null
   let closing: Promise<void> | null = null
-  const stop = Promise.withResolvers<void>()
+  const stop = new AbortController()
   const done = Promise.resolve().then(async () => {
     while (!stopped) {
       const result = await input.sweep.advance()
@@ -27,7 +28,7 @@ export function startSweepRunner(input: SweepRunnerInput) {
       input.report(result)
       if (stopped) return
       timer = input.clock.after(input.intervalMs)
-      await Promise.race([timer.promise, stop.promise])
+      await unlessAborted(timer.promise, stop.signal)
       timer.cancel()
       timer = null
     }
@@ -37,7 +38,7 @@ export function startSweepRunner(input: SweepRunnerInput) {
     close(): Promise<void> {
       if (closing !== null) return closing
       stopped = true
-      stop.resolve()
+      stop.abort()
       timer?.cancel()
       const completion = Promise.withResolvers<void>()
       closing = completion.promise

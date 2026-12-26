@@ -83,6 +83,11 @@ async function unlessAborted<T>(
   }
 }
 
+async function unlessLeft(left: AbortSignal, read: () => Promise<IteratorResult<Frame>>) {
+  const next = await unlessAborted(left, read)
+  return next === ABORTED ? { done: true as const, value: undefined } : next
+}
+
 type ObservationInput<P> = Readonly<{ ref: unknown; access: Access<P>; signal: AbortSignal }>
 
 function observationInput<P>(request: unknown): ObservationInput<P> | null {
@@ -174,7 +179,7 @@ export function createStreamFacade<P, B extends ContentBlock>(input: {
   const observe: ToolStreamObservation<P>['observe'] = request => ({
     [Symbol.asyncIterator]() {
       const controller = new AbortController()
-      const returning = Promise.withResolvers<IteratorResult<Frame>>()
+      const left = new AbortController()
       let source: AsyncIterator<Frame> | null = null
       let sourceClosed = false
       let returned = false
@@ -266,7 +271,7 @@ export function createStreamFacade<P, B extends ContentBlock>(input: {
           return this
         },
         next() {
-          const result = tail.then(() => Promise.race([read(), returning.promise]))
+          const result = tail.then(() => unlessLeft(left.signal, read))
           tail = result.then(
             () => undefined,
             () => {
@@ -281,7 +286,7 @@ export function createStreamFacade<P, B extends ContentBlock>(input: {
           if (!returned) {
             returned = true
             controller.abort()
-            returning.resolve({ done: true, value: undefined })
+            left.abort()
             detachSource()
           }
           return { done: true, value: undefined }

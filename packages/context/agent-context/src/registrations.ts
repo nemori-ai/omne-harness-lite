@@ -1,8 +1,8 @@
 import type { ContextRegistration, SourceSettlement } from '@omne-harness/request-context-contract'
 import { unavailable, type Answer } from './translate.ts'
 
-/** Twice the sessions a process is meant to have under way: one that works does not lose its place to one at rest. */
-export const HELD_TARGETS = 32
+/** Four times the sessions a process is meant to have under way: in a swarm past that point one that works does not take the place of another. */
+export const HELD_TARGETS = 64
 
 type Held = {
   readonly registered: Promise<Answer<ContextRegistration>>
