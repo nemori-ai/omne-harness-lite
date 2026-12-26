@@ -45,7 +45,6 @@ export type AskToLandCommand = Readonly<{
   tenant: string
   copy: InstanceId
   pass: OperationId
-  /** The identity its landing gets when it has none yet. */
   landing: LandingId
   terms: LandingTerms
   about: string
@@ -132,7 +131,6 @@ type Closing = Readonly<{
   keepMs: number
 }>
 
-/** Null when nothing came to the source: then there is nothing to keep word of. */
 function insertRecord(
   txn: WorkspaceTxn,
   work: WorkInHand | null,
@@ -217,7 +215,6 @@ function endLanding(
 
 export type OfLanding = Readonly<{ source: InstanceId; landing: LandingId; atMs: number }>
 export type Acted = Readonly<{ kind: 'acted' }>
-/** Somebody else has the place now, or nobody. */
 export type NotInPlace = Readonly<{ kind: 'not-in-place' }>
 const ACTED: Acted = { kind: 'acted' }
 const NOT_IN_PLACE: NotInPlace = { kind: 'not-in-place' }
@@ -228,7 +225,6 @@ export type NextTurnResult = Readonly<{
     | Readonly<{ kind: 'landing'; ask: LandingAsk; copy: CopyRecord }>
     | Readonly<{ kind: 'undoing'; ask: UndoAsk }>
     | null
-  /** What is on record goes on where it was, whoever began it. */
   work: WorkInHand | null
 }>
 
@@ -291,7 +287,6 @@ export function waitForSession(
 
 export type RecordWorkCommand = Readonly<{
   work: WorkInHand
-  /** The source as it was taken in; null while undoing. */
   base: CheckpointId | null
   atMs: number
 }>
@@ -384,7 +379,6 @@ export type CallAwayCommand = Readonly<{
   atMs: number
 }>
 
-/** `goes-on`: it is on record, so it is written all the same. */
 export function callAway(
   txn: WorkspaceTxn,
   { tenant, copy, pass, atMs }: CallAwayCommand,
@@ -406,7 +400,6 @@ export function callAway(
 
 export type EndLandingCommand = OfLanding &
   Readonly<{
-    /** Null: all of it is in the source. */
     reason: string | null
     tell: readonly OwedTelling[]
   }>
@@ -431,7 +424,6 @@ export type AskToUndoResult = Readonly<{
   kind: 'waiting' | 'undone-already' | 'kept-no-more' | 'not-permitted' | 'conflict'
 }>
 
-/** Its own tenant may undo a landing, and whoever governs the workspace. */
 export function askForUndoing(txn: WorkspaceTxn, command: AskToUndoCommand): AskToUndoResult {
   const { tenant, operation, of, atMs, ...rest } = command
   const answered = txn.operation(tenant, operation)

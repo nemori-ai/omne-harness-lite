@@ -23,7 +23,6 @@ export type BeginCopyCommand = Named &
     origin: Omit<CopyOrigin, 'tenant'>
     branch: string | null
     directory: string
-    /** How many a tenant may have that are not closed. */
     most: number
     atMs: number
   }>
