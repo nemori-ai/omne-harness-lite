@@ -108,6 +108,19 @@ describe('each question of the port', () => {
       },
     })
     expect((await asked({ answer: 'not-on-screen' }, picture)).answer).toBe('not-on-screen')
+    const larger = (eyes: DesktopEyes) => eyes.picture('w', part, 100)
+    expect((await asked({ answer: 'gone' }, larger)).sent).toEqual([
+      { do: 'picture', window: 'w', under: null, part, longSide: 100 },
+    ])
+  })
+
+  it('glance is how light it is, and nothing for a window that cannot be seen', async () => {
+    const glance = (eyes: DesktopEyes) => eyes.glance('w')
+    expect(await asked({ answer: [1, 2] }, glance)).toEqual({
+      sent: [{ do: 'glance', window: 'w' }],
+      answer: [1, 2],
+    })
+    expect((await asked({ answer: 'not-on-screen' }, glance)).answer).toEqual([])
   })
 })
 

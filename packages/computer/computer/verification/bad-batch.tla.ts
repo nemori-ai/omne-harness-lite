@@ -9,7 +9,7 @@ const careless = (state: BatchState, event: BatchEvent) =>
 const typing = { onUnseen: true, unseenIsFine: true }
 let state: BatchState = batchOf([typing, typing])
 let asked: number[] = []
-let ended: readonly StepEnd[] | undefined
+let ended: readonly StepEnd[] | null = null
 
 function apply(event: BatchEvent) {
   const next = careless(state, event)
@@ -24,4 +24,4 @@ export const doDone = () => apply({ kind: 'answered', step: state.ends.length, o
 export const doLost = () => apply({ kind: 'lost' })
 
 export const invNegativeControlDetectsAKeySentAndSaidNotToBe = () =>
-  ended === undefined || ended.every((end, at) => (end === 'not-done') === !asked.includes(at))
+  ended === null || ended.every((end, at) => (end === 'not-done') === !asked.includes(at))

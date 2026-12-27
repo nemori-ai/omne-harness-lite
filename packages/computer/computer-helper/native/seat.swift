@@ -117,7 +117,8 @@ final class SeatWatch: @unchecked Sendable {
     var hadKeyboard: Bool
     var order: [Shown]
     /// The last step that sent something, and one that began since and sent nothing yet: a thing comes after its cause.
-    var cause: Cause
+    /// None where its windows were only shown.
+    var cause: Cause?
     var next: Cause?
     var told: Cause?
     var until: Double?
@@ -227,6 +228,22 @@ final class SeatWatch: @unchecked Sendable {
     }
   }
 
+  /// Its windows are about to be shown: one that asked for the front while it was hidden is given it then.
+  /// `home`: where the person was, where it has the front already.
+  func shows(_ target: pid_t, for seconds: Double, from home: pid_t? = nil) {
+    if lock.withLock({ all[target] == nil }) {
+      sees {
+        if let home, isIdle { person = home }
+        all[target] = Watched(hadKeyboard: $1 == target && home == nil, order: $0)
+      }
+    }
+    lock.withLock {
+      // Without an end it is watched already, for a step that is under way.
+      guard let one = all[target], one.cause == nil && one.next == nil || one.until != nil else { return }
+      all[target]?.until = max(one.until ?? 0, uptime() + seconds)
+    }
+  }
+
   func opens(_ path: URL, _ pid: pid_t?) {
     if lock.withLock({ opening[path] == nil }) { return sees { order, _ in opening[path] = Opening(pid: pid, order: order) } }
     lock.withLock { opening[path]?.pid = pid }
@@ -240,6 +257,11 @@ final class SeatWatch: @unchecked Sendable {
   }
   /// The person goes somewhere just now without a click in it: they pressed for a window, or a test says that they did.
   func personWent() { lock.withLock { clicked = uptime() } }
+  /// Whether they did anything a moment ago that may have brought an application to the front, a key among others.
+  func isPersonAtIt() -> Bool {
+    let since = min(sincePersonWent(), CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: .keyDown))
+    return since < 1.5 || uptime() - lock.withLock { clicked } < 1.5
+  }
 
   /// The windows a person has before them, or could have.
   private func before() -> [Shown] {
@@ -396,9 +418,10 @@ final class SeatWatch: @unchecked Sendable {
   }
   private func touched(_ target: pid_t, _ what: String, _ now: Double) -> [[String: Any]] {
     guard let one = all[target] else { return [] }
-    all[target]?.told = one.cause
-    if one.until != nil { all[target]?.until = now + 1.5 }
-    if one.told == one.cause { return [] }
-    return [["event": "touched", "batch": one.cause.batch, "number": one.cause.number, "what": what]]
+    if let until = one.until { all[target]?.until = max(until, now + 1.5) }
+    guard let cause = one.cause else { return [] }
+    all[target]?.told = cause
+    if one.told == cause { return [] }
+    return [["event": "touched", "batch": cause.batch, "number": cause.number, "what": what]]
   }
 }

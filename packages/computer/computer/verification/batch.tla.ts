@@ -11,7 +11,8 @@ import {
 
 const typing = { onUnseen: true, unseenIsFine: true }
 const pressing = { onUnseen: false, unseenIsFine: false }
-let state: BatchState = batchOf([typing, typing, pressing])
+const looking = { onUnseen: true, unseenIsFine: true, looks: true } as const
+let state: BatchState = batchOf([typing, typing, pressing, looking])
 /** What the helper was asked, step by step, and what it had said of it by then. */
 let asked: number[] = []
 let said: Outcome[] = []
@@ -35,7 +36,7 @@ function apply(event: BatchEvent) {
   }
 }
 const take = () => {
-  if (steps >= 7) return false
+  if (steps >= 8) return false
   steps += 1
   return true
 }
@@ -43,7 +44,7 @@ const take = () => {
 export const doBegin = () => {
   if (take()) apply({ kind: 'begin' })
 }
-export const doAnswered = (step: 0 | 1 | 2, outcome: Outcome) => {
+export const doAnswered = (step: 0 | 1 | 2 | 3, outcome: Outcome) => {
   if (!asked.includes(step) || !take()) return
   if (step === said.length) said = [...said, outcome]
   apply({ kind: 'answered', step, outcome })
