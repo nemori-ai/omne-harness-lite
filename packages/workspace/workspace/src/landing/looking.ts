@@ -106,7 +106,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     if (taking.rework !== null) {
       const rework = asTaken(taking.rework, came, new Set(left.map(({ path }) => path)))
       if (rework === null) throw new Stop(copyCannotTake(left))
-      await letGoOf(landing, taking.apart ?? [])
+      await letGoOf(landing, taking.toldApart ?? [])
       return sendBack(landing, base, rework, { ...taking, brought })
     }
     await noteBase(commits, landing, base)
@@ -185,7 +185,7 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     const came = brought.filter(({ path }) => !clashed.has(path))
     const whole = await whatCame(deps.store, checkpoints, landing.copy.origin, people, came)
     const bring = async (why: Taking['rework']) => {
-      const told = apart.length > 0 ? { apart: apart.map(({ kept: id }) => id) } : {}
+      const told = apart.length > 0 ? { toldApart: apart.map(({ kept: id }) => id) } : {}
       const taking = { left, into: intoCopy, base: isFrom, rework: why, brought: whole, ...told }
       await commits.noteTaking(landing, taking)
       return take(landing, taking)
