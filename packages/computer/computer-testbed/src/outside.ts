@@ -37,6 +37,7 @@ export type Exposure = Readonly<{
   theirWindows: number
   windowsMoved: number
   displaysMoved: readonly string[]
+  copies: number
 }>
 
 /** Looks on from outside until `ends`, or until the person is back: then `whenBack` is told at once. */

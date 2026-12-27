@@ -40,12 +40,12 @@ function json(text) {
   }
 }
 
-/** One run of the deployment in directory `dir`. */
-export function deployment(dir) {
+/** One run of the deployment in directory `dir`, in a home of its own unless it is given `home`, which it leaves as it is. */
+export function deployment(dir, { home } = {}) {
   const D = resolve(dir)
   for (const each of ['workspace', 'os-home', 'shots'])
     mkdirSync(join(D, each), { recursive: true })
-  prepareKeychain(join(D, 'os-home'))
+  if (home === undefined) prepareKeychain(join(D, 'os-home'))
   const file = name => join(D, name)
   const read = name => (existsSync(file(name)) ? readFileSync(file(name), 'utf8') : '')
   const port = () => read('port').trim()
@@ -65,7 +65,7 @@ export function deployment(dir) {
     delete base.ELECTRON_RUN_AS_NODE
     return {
       ...base,
-      HOME: join(D, 'os-home'),
+      HOME: home ?? join(D, 'os-home'),
       OMNE_SERVER_HOME: join(D, 'os-home', 'server'),
       OMNE_HOME: join(D, 'omne-home'),
       OMNE_SERVER: origin(),
