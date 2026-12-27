@@ -28,7 +28,6 @@ export const BOXES: App = {
   source: 'boxes',
   hidden: false,
 }
-/** Only draws, and tells of nothing that is in its window. */
 export const CANVAS: App = {
   name: 'Trial Canvas',
   bundle: 'test.computer-testbed.canvas',
@@ -50,7 +49,6 @@ export const DESKS: readonly App[] = Array.from({ length: 8 }, (_, at) => ({
   hidden: false,
 }))
 
-/** The same once more, that asks for the front as soon as it is shown, as those do that asked for it while they were hidden. */
 export const EAGER: App = {
   name: 'Trial Eager',
   bundle: 'test.computer-testbed.eager',

@@ -47,12 +47,24 @@ export function partOf(
   }
 }
 
-/** The middle of an element in a picture of its window; undefined where it does not show there. */
-export function middleIn(
+function middleIn(
   { image, part }: Picture,
   element: Picture['part'],
 ): readonly [number, number] | undefined {
   const x = Math.round(((element.x + element.width / 2 - part.x) * image.width) / part.width)
   const y = Math.round(((element.y + element.height / 2 - part.y) * image.height) / part.height)
   return x < 0 || y < 0 || x >= image.width || y >= image.height ? undefined : [x, y]
+}
+
+/** The reports, with the place of the step that was refused; as they were where it does not show. */
+export function withPlace(
+  reports: readonly StepReport[],
+  barred: number,
+  picture: Picture | undefined,
+  element: Picture['part'],
+): readonly StepReport[] {
+  const seenAt = picture && middleIn(picture, element)
+  return reports.map((one, at) =>
+    seenAt !== undefined && at === barred && one.end === 'refused' ? { ...one, seenAt } : one,
+  )
 }

@@ -103,13 +103,11 @@ export interface DesktopEyes {
   whereabouts(): Promise<Whereabouts>
   site(window: string): Promise<string | null>
   look(window: string, under: string | null): Promise<Look>
-  /** Of the whole window, of one element, or of a part of it in its points. */
   picture(
     window: string,
     of: string | ScreenPart | null,
     longSide: number,
   ): Promise<Picture | PictureKept>
-  /** Empty where it cannot be seen now. */
   glance(window: string): Promise<Glance>
   screens(): Promise<readonly DesktopScreen[]>
   shown(): Promise<readonly ShownWindow[]>

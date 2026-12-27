@@ -162,7 +162,7 @@ const ROWS: Rows = {
   scroll: ({ on, by, pages, held }, called) =>
     by === 'view' && on !== null
       ? `滚到看得见 ${called(on)}`
-      : `${on === null ? '' : `在 ${called(on)} 里`}${TOWARDS[by as keyof typeof TOWARDS]}滚 ${String(pages)} 页${held === undefined ? '' : `，按着 ${held.join('、')}`}`,
+      : `${on === null ? '' : `在 ${called(on)} 里`}${TOWARDS[by as keyof typeof TOWARDS]}滚 ${String(pages)} 页${held === undefined ? '' : `，按着 ${heldOf(held)}`}`,
   action: ({ on, name }, called) => `对 ${called(on)} 做 ${quoted(name)}`,
   window: ({ to }) => (to === 'minimized' ? '收起窗口' : `把窗口改成 ${to.join(' × ')}`),
   hover: ({ on }, called) => `把 agent 自己的指针停在 ${called(on)} 上`,

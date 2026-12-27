@@ -41,7 +41,6 @@ function touchesThePerson({ key, held }: Of<'press'>): boolean {
  * nothing but what the hands read back. */
 type Proves = 'itself' | 'elsewhere' | 'kept'
 export type Way = Readonly<{ step: HandStep; at: string | null; proves: Proves }>
-/** What the hands do: to wait is only to look. */
 type Done = Exclude<ActStep, { do: 'wait' }>
 type Of<K extends Done['do']> = Extract<Done, { do: K }>
 type Touched = Readonly<{

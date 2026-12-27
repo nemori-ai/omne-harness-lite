@@ -51,7 +51,6 @@ export interface DesktopFacility<P> {
         allowed: Allowed
         window: WindowRef
         scope: ElementRef | null
-        /** A part of the last picture of the window, in its pixels, to see it larger. */
         region?: ScreenPart | null
         longSide: number
       }

@@ -53,7 +53,6 @@ export type Order = Readonly<{
   spots: readonly (readonly (HandSpot | undefined)[])[]
   look: () => Promise<Sight | 'gone' | 'unread'>
   rested: Rested
-  /** How the window looks, for what it does not tell of. */
   glance: () => Promise<Glance>
 }>
 
@@ -253,13 +252,15 @@ export class Run {
     const { window, steps } = this.order
     this.tools.marks.tell(window, { step: steps[number]!.do, at: { x, y }, end })
   }
-  private async step(number: number): Promise<StepReport> {
+  private step(number: number): Promise<StepReport> {
+    const step = this.order.steps[number]!
+    return step.do === 'wait' ? this.waits(step) : this.does(number, step)
+  }
+  private async does(number: number, step: Exclude<ActStep, WaitStep>): Promise<StepReport> {
     this.place = undefined
     const before = this.sight
     if (before === undefined) return { end: 'refused', why: this.unseen }
-    const asked = this.order.steps[number]!
-    if (asked.do === 'wait') return this.waits(asked)
-    const way = wayOf(asked, this.order.spots[number]!, before.elements)
+    const way = wayOf(step, this.order.spots[number]!, before.elements)
     if (typeof way === 'string') return { end: 'refused', why: way }
     const cell = cellOf(way, before.elements)
     if (this.tools.off.off(this.order.app, cell)) return { end: 'refused', why: 'no-quiet-way' }

@@ -116,7 +116,6 @@ const KEYS: Readonly<Record<string, string>> = {
 type Lasting = Readonly<{ seconds?: number }>
 const LONGEST_HOLD = 10
 const LONGEST_WAIT = 30
-/** How long something is kept down; nothing where nothing is said. */
 function lastingIn(fields: Fields): Lasting | undefined {
   if (!fields.has('seconds')) return {}
   const seconds = numberIn(fields.get('seconds'))
@@ -124,7 +123,6 @@ function lastingIn(fields: Fields): Lasting | undefined {
 }
 const LASTS = `seconds is how long it is kept down, up to ${String(LONGEST_HOLD)}`
 
-/** `Page_Up`, `ArrowLeft` and `left arrow` are those keys as well. */
 function keyOf(word: string): string {
   const key = word.toLowerCase().replaceAll(/(?<=.)[_ ](?=.)/gu, '-')
   const arrow = /^(?:arrow-?)?(left|right|up|down)(?:-?arrow)?$/u.exec(key)
@@ -168,6 +166,11 @@ const SWITCHED: Readonly<Record<string, 'on' | 'off'>> = {
   off: 'off',
   true: 'on',
   false: 'off',
+}
+function pagesIn(fields: Fields): number | undefined {
+  const pages = fields.has('pages') ? numberIn(fields.get('pages')) : 1
+  const isWhole = pages !== undefined && Number.isInteger(pages)
+  return isWhole && pages >= 1 && pages <= MOST_PAGES ? pages : undefined
 }
 const READ: Readonly<Record<ActStep['do'], Read>> = {
   click(fields) {
@@ -236,9 +239,8 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
       return `scroll on is the reference of an element, or [x, y]`
     if (by === undefined || (by === 'view' && typeof on !== 'string'))
       return `scroll by is one of ${SCROLLS.join(', ')}, or view with on`
-    const pages = fields.has('pages') ? numberIn(fields.get('pages')) : 1
-    if (pages === undefined || !Number.isInteger(pages) || pages < 1 || pages > MOST_PAGES)
-      return `scroll pages is 1 to ${String(MOST_PAGES)}`
+    const pages = pagesIn(fields)
+    if (pages === undefined) return `scroll pages is 1 to ${String(MOST_PAGES)}`
     return { do: 'scroll', on, by, pages, ...(held.length > 0 && { held }) }
   },
   action(fields) {
@@ -280,7 +282,6 @@ const READ: Readonly<Record<ActStep['do'], Read>> = {
 }
 const DOES = Object.keys(READ) as readonly ActStep['do'][]
 
-/** What other tools call them. */
 const MEANT: Readonly<Record<string, string>> = {
   type: 'to write text use fill with on and text, for a key press with key',
   key: 'for a key use press with key',

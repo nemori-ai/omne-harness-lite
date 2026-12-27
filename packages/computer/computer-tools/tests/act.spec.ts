@@ -305,6 +305,25 @@ describe('the card of an act', () => {
       { do: 'window', to: [800, 600] },
       { do: 'drag', from: 'W:c', to: [1, 2] },
     ]
+    const more = [
+      { do: 'drag', from: 'W:c', to: [1, 2], via: [[3, 4]] },
+      { do: 'click', on: 'W:c', times: 3 },
+      { do: 'press', key: 'left', seconds: 2 },
+      { do: 'scroll', on: [1, 2], by: 'down', held: ['cmd'] },
+      { do: 'wait', until: 'still' },
+      { do: 'wait', until: 'gone', text: 'Load', seconds: 5 },
+      { do: 'wait', until: 'appears', text: 'Done' },
+    ]
+    const told = (await cardOf(more)).filter(([label]) => String(label).startsWith('步骤'))
+    expect(told.flatMap(([, value]) => value)).toEqual([
+      '从 button "Save" 拖到 图上 (1, 2) 那一处，一笔经过 1 处',
+      '连点三下 button "Save"',
+      '按 left，按住 2 秒',
+      '在 图上 (1, 2) 那一处 里往下滚 1 页，按着 ⌘',
+      '等到画面静下来，最多 10 秒',
+      '等到不见了 "Load"，最多 5 秒',
+      '等到出现 "Done"，最多 10 秒',
+    ])
     const rows = (await cardOf(steps)).filter(([label]) => String(label).startsWith('步骤'))
     expect(rows.flatMap(([, value]) => value)).toEqual([
       '点 图上 (12, 30) 那一处',

@@ -10,7 +10,6 @@ export const SCROLLS = ['down', 'up', 'left', 'right'] as const
 export const AWAITED = ['appears', 'gone', 'still'] as const
 
 export type ActStep =
-  /** `seconds`: how long the button stays down, or the key. */
   | Readonly<{
       do: 'click'
       on: Spot
@@ -42,14 +41,12 @@ export type ActStep =
   | Readonly<{ do: 'action'; on: ElementRef; name: string }>
   | Readonly<{ do: 'window'; to: 'minimized' | readonly [width: number, height: number] }>
   | Readonly<{ do: 'hover'; on: Spot }>
-  /** Looks until these words stand in the window, stand there no more, or nothing in it moves. Nothing is done meanwhile. */
   | Readonly<{
       do: 'wait'
       until: (typeof AWAITED)[number]
       text: string | null
       seconds: number
     }>
-  /** `via`: the places it goes through on the way, in one stroke. */
   | Readonly<{ do: 'drag'; from: Spot; to: Spot; via?: readonly Spot[] }>
 
 export function spotsOf(step: ActStep): readonly Spot[] {
@@ -83,8 +80,7 @@ export type Proof = 'typed' | 'itself' | 'window' | 'elsewhere' | 'already' | 'a
 
 export type StepReport =
   | Readonly<{ end: 'done'; proof: Proof }>
-  /** `has`: some of what there is instead; `more`: how many besides. `seenAt`: where it is in the picture of the report,
-   * when only the way by its reference was refused and the way by its place is open. */
+  /** `has`: some of what there is instead; `more`: how many besides; `seenAt`: where it is in the picture that comes with this. */
   | Readonly<{
       end: 'refused'
       why: StepRefusal
