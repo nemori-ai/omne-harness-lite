@@ -72,7 +72,7 @@ function drbWords({ title, unusable, silent }: Omit<AttachedThrough, 'drb'>) {
   return { words: `${name} · 少了${missing}`, hint: `${missing}没有答出来，暂时读不出` }
 }
 
-const keyIn = ({ workspace, instance, subdirectory }: AttachedPlace): string =>
+export const keyIn = ({ workspace, instance, subdirectory }: AttachedPlace): string =>
   JSON.stringify([workspace, instance, subdirectory])
 
 export function chipsOf(resource: SessionResource): readonly Chip[] {

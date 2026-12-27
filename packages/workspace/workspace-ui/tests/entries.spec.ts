@@ -24,6 +24,7 @@ it('the Cordis entry gives how the module is made, the page, the tab beside a se
     'createWorkspaceUiModule',
     'workspaceChangedFilesKey',
     'workspaceChoicesKey',
+    'workspaceCopiesHereKey',
     'workspaceFileOpenerKey',
     'workspaceParts',
   ])

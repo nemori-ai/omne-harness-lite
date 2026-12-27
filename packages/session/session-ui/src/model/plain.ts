@@ -121,3 +121,11 @@ function linesOf(value: Plain, at: string): string[] {
 export function plainText(value: Plain): string {
   return linesOf(value, '').join('\n')
 }
+
+export const INTENT = 'intent'
+
+/** What the model said a call is for, in the arguments of any call. */
+export function intentOf(value: Plain): string | null {
+  const intent = isRecord(value) ? value[INTENT] : undefined
+  return typeof intent === 'string' && intent.trim() !== '' ? intent : null
+}

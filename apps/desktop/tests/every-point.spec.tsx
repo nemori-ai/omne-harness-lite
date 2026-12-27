@@ -107,7 +107,9 @@ const CLOSED = {
   'session.block-reads-source': 'grants-itself',
   'session.composer': 'grants-itself',
   'session.composer-intake': 'grants-itself',
+  'session.doing': 'grants-itself',
   'session.model-choice': 'grants-itself',
+  'session.opening': 'grants-itself',
   'session.picker': 'grants-itself',
   'session.pointing': 'grants-itself',
   'session.preview': 'grants-itself',
@@ -118,6 +120,7 @@ const CLOSED = {
   'slash-command.composer': 'grants-itself',
   'workspace.changed-files': 'grants-itself',
   'workspace.choices': 'grants-itself',
+  'workspace.copies-here': 'grants-itself',
   'workspace.file-opener': 'grants-itself',
 }
 

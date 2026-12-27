@@ -230,6 +230,8 @@ usage.panel | 用量面板 | 一块用量，页里与会话旁是同一种 | –
 usage.panel.bar | 面板的顶栏 | 时间段与更多 | usage.panel | tokens style | 面板不在对话头上时 | usage-ui
 usage.panel.menu | 面板的更多 | 编辑面板、刷新 | usage.panel.bar | tokens style | 面板不在对话头上时 | usage-ui
 workspace.changes | 改动 | 分出去的几路各到哪了，和合进来的 | workspace.files | tokens style | 有几路在改这个工作区，并切到「改动」时 | workspace-ui
+workspace.copies | 副本 | 这个工作区分出去的每一份，在做什么，和接着做、丢弃、找回 | workspace.detail | tokens style | 这个工作区有副本，或这里做不了副本时 | workspace-ui
+workspace.crew | 分出去的几路 | 一条回复里派出去的几路，一路一行，各到哪了 | session.transcript | tokens style | 一条回复里派出几份各改各的工作时 | workspace-ui
 workspace.detail | 工作区的详情 | 一个工作区的实例与授权 | workspace.page | tokens style | 点开一个工作区之后 | workspace-ui
 workspace.elsewhere | 另存到 | 选一个工作区与路径，把没处存的改动放进去 | session.side | tokens style | 打开的文件不在了或存不回去，按「另存到…」之后 | workspace-ui
 workspace.file | 树上的一行 | 一个工作区、一个目录或一个文件 | workspace.files | tokens style | 会话挂着工作区时 | workspace-ui

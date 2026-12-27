@@ -133,6 +133,11 @@ export class CopiesBook {
     }
   }
 
+  async readCopiesAgain(at: WorkspaceAt): Promise<void> {
+    const held = this.held.get(keyOf(at))
+    if (held !== undefined) await this.readCopies(held)
+  }
+
   async readAgain(at: WorkspaceAt, source: string): Promise<void> {
     const held = this.held.get(keyOf(at))
     if (held !== undefined) await this.readLandings(held, source)

@@ -23,11 +23,12 @@ import type { CallSaid } from '../model/call-controls.ts'
 import { OthersChanged } from './others-changed.tsx'
 import { callPreview } from '../model/call-preview.ts'
 import { callStanding, type CallStanding, type Item, type Part } from '../model/conversation.ts'
-import { isRecord, type Plain } from '../model/plain.ts'
+import { INTENT, intentOf, isRecord, type Plain } from '../model/plain.ts'
 import {
   BlockSlotContext,
   ReplySlotContext,
   CallControlContext,
+  GatheredSlotContext,
   ToolCallSlotContext,
   type ToolCallPart,
 } from './block-slot.ts'
@@ -65,13 +66,6 @@ function Value({ value }: { readonly value: Plain }) {
       {text}
     </span>
   )
-}
-
-const INTENT = 'intent'
-
-function intentOf(value: Plain): string | null {
-  const intent = isRecord(value) ? value[INTENT] : undefined
-  return typeof intent === 'string' && intent.trim() !== '' ? intent : null
 }
 
 function Arguments({ value }: { readonly value: Plain }) {
@@ -302,6 +296,12 @@ function DrawnToolCall({ part }: { readonly part: ToolCallPart }) {
   return slot === null ? generic() : slot(part, generic)
 }
 
+function Gathered({ parts }: { readonly parts: readonly ToolCallPart[] }) {
+  const slot = useContext(GatheredSlotContext)
+  const each = (part: ToolCallPart): ReactNode => <DrawnToolCall key={part.key} part={part} />
+  return slot === null ? parts.map(each) : slot(parts, each)
+}
+
 function Reasoning({ text, live }: { readonly text: string; readonly live: boolean }) {
   return (
     <ProcessLine icon={ProcessIcon} name="推理" live={live} {...sessionTranscriptReasoning.props}>
@@ -423,6 +423,8 @@ function LinePart({ part, live }: { readonly part: Part; readonly live: boolean 
       return <Reasoning text={part.text} live={live} />
     case 'tool-call':
       return <DrawnToolCall part={part} />
+    case 'gathered':
+      return <Gathered parts={part.calls} />
     case 'tool-result':
       return (
         <ProcessLine icon={ProcessIcon} name="工具结果">

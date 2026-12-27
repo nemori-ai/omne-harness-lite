@@ -1,3 +1,4 @@
+import { Listeners } from './listeners.ts'
 import type { TextStore } from './tree-memory.ts'
 
 export type FilesView = 'all' | 'changes'
@@ -21,6 +22,7 @@ function remembered(store: () => TextStore): Kept {
 
 /** Which of the two a person chose above the files, by session. Without a store it is known as long as the page. */
 export class FilesViewChoice {
+  readonly told = new Listeners()
   private readonly chosen: Map<string, FilesView>
   private readonly store: (() => TextStore) | undefined
 
@@ -36,6 +38,7 @@ export class FilesViewChoice {
   choose(session: string, view: FilesView): void {
     this.chosen.delete(session)
     this.chosen.set(session, view)
+    this.told.tell()
     const [oldest] = this.chosen.keys()
     if (this.chosen.size > SESSIONS_KEPT && oldest !== undefined) this.chosen.delete(oldest)
     try {

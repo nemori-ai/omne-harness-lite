@@ -39,6 +39,7 @@ export type Part =
       reference?: string
       writing?: string
     }>
+  | Readonly<{ kind: 'gathered'; key: string; calls: readonly ToolCallView[] }>
   | Readonly<{ kind: 'tool-result'; key: string; callId: string; result: ToolResultView }>
   | Readonly<{
       kind: 'media'

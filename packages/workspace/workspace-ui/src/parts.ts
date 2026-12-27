@@ -106,6 +106,24 @@ export const workspaceLandingChanges = definePart({
   when: '点开「合进来的」里的一条之后',
 })
 
+export const workspaceCrew = definePart({
+  name: 'workspace.crew',
+  label: '分出去的几路',
+  summary: '一条回复里派出去的几路，一路一行，各到哪了',
+  within: 'session.transcript',
+  depths: ['tokens', 'style'],
+  when: '一条回复里派出几份各改各的工作时',
+})
+
+export const workspaceCopies = definePart({
+  name: 'workspace.copies',
+  label: '副本',
+  summary: '这个工作区分出去的每一份，在做什么，和接着做、丢弃、找回',
+  within: 'workspace.detail',
+  depths: ['tokens', 'style'],
+  when: '这个工作区有副本，或这里做不了副本时',
+})
+
 export const workspaceParts = [
   workspacePage,
   workspaceItem,
@@ -119,4 +137,6 @@ export const workspaceParts = [
   workspaceChanges,
   workspaceLanding,
   workspaceLandingChanges,
+  workspaceCrew,
+  workspaceCopies,
 ] as const

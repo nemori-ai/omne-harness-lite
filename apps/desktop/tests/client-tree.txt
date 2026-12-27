@@ -88,9 +88,13 @@ system
           session-ui#1  [effective]
         session.dock
           session-ui#1  [effective]
+        session.doing
+          session-ui#1  [effective]
         session.mention-open
           session-ui#1  [effective]
         session.model-choice
+          session-ui#1  [effective]
+        session.opening
           session-ui#1  [effective]
         session.picker
           session-ui#1  [effective]
@@ -159,6 +163,8 @@ system
         workspace.choices
           workspace-ui#1  [effective]
         workspace.convention-view
+          workspace-ui#1  [effective]
+        workspace.copies-here
           workspace-ui#1  [effective]
         workspace.file-opener
           workspace-ui#1  [effective]
@@ -1018,6 +1024,8 @@ system
       session.dock  [list, v1.2]
         decisions-in-session  [effective, human-intervention-ui#1]
         background-calls  [effective, session-ui#1]
+      session.doing  [one, closed: grants-itself]
+        session-ui#1  [effective]
       session.mention-open  [keyed-one]
         media.delivered
           media-ui#1  [effective]
@@ -1026,6 +1034,8 @@ system
         workspace
           workspace-ui#1  [effective]
       session.model-choice  [one, closed: grants-itself]
+        session-ui#1  [effective]
+      session.opening  [one, closed: grants-itself]
         session-ui#1  [effective]
       session.picker  [one, closed: grants-itself]
         session-ui#1  [effective]
@@ -1052,7 +1062,9 @@ system
       session.status  [list, v1.2]
         usage.occupancy  [effective, usage-ui#1]
         schedule.job-provenance  [effective, schedule-ui#1]
-      session.tool-call  [keyed-one, v1.4]
+      session.tool-call  [keyed-one, v1.5]
+        Agents
+          workspace-ui#1  [effective]
         Ask
           tool-ui#1  [effective]
         Code
@@ -1587,6 +1599,10 @@ system
           usage-ui#1  [effective]
         workspace.changes
           workspace-ui#1  [effective]
+        workspace.copies
+          workspace-ui#1  [effective]
+        workspace.crew
+          workspace-ui#1  [effective]
         workspace.detail
           workspace-ui#1  [effective]
         workspace.elsewhere
@@ -1675,5 +1691,7 @@ system
       workspace.choices  [one, closed: grants-itself]
         workspace-ui#1  [effective]
       workspace.convention-view  [keyed-one]
+      workspace.copies-here  [one, closed: grants-itself]
+        workspace-ui#1  [effective]
       workspace.file-opener  [one, closed: grants-itself]
         workspace-ui#1  [effective]

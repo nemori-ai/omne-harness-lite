@@ -7,6 +7,7 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { WorkspaceProtocol } from '@omne-harness/workspace-protocol'
 import { act, render } from '@testing-library/react'
 import { useEffect, useState } from 'react'
+import { copiesKit } from '../../src/copies-kit.ts'
 import { changesKit } from '../../src/changes-kit.ts'
 import { NO_DRAFTS } from '../../src/model/file-drafts.ts'
 import { treeMemory, type TextStore } from '../../src/model/tree-memory.ts'
@@ -82,15 +83,20 @@ export async function crewBeside(
     },
   }
   const opener = openerOf(files, { place: () => ({ here: () => null }) })
+  const copies = copiesKit({
+    client,
+    isServed: () => !isOld,
+    scope: () => TENANT,
+    opening: always(opening),
+    titles: always(undefined),
+    side: 'workspace.files',
+  })
   const changed = changesKit({
+    copies,
     client,
     reads: opener.reads,
-    isServed: () => !isOld,
     store,
-    scope: () => TENANT,
     doing: always(reader),
-    opening: always(opening),
-    side: 'workspace.files',
     surfaces: always({
       here: () => (given.isLeft === true ? null : surface => (shown.push(surface), 'opened')),
     }),
@@ -114,6 +120,7 @@ export async function crewBeside(
   return {
     fake,
     crew,
+    ports: { attached: always(attached), doing: always(reader), copies },
     changed,
     opened,
     shown,

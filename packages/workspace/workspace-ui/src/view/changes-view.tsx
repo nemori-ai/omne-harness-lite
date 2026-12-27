@@ -119,7 +119,7 @@ function useView(
   isSentOut: boolean,
   body: React.RefObject<HTMLDivElement | null>,
 ): readonly [FilesView, (view: FilesView) => void] {
-  const [chosen, setChosen] = useState(() => choice.of(session))
+  const chosen = useSyncExternalStore(choice.told.subscribe, () => choice.of(session))
   const [shown, show] = useState<FilesView>(chosen ?? 'all')
   const wanted = chosen ?? (isSentOut ? 'changes' : shown)
   useEffect(() => {
@@ -136,7 +136,6 @@ function useView(
   const choose = useCallback(
     (view: FilesView) => {
       choice.choose(session, view)
-      setChosen(view)
       show(view)
     },
     [choice, session],

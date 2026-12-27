@@ -30,7 +30,7 @@ import type {
   WorkspaceSummaryBody,
   WorkspaceViewBody,
 } from '@omne-harness/workspace-protocol'
-import { useEffect, useRef, useState, type JSX } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore, type JSX } from 'react'
 import {
   workspaceDetail,
   workspaceInstance,
@@ -40,6 +40,7 @@ import {
   workspaceRegister,
 } from '../parts.ts'
 import { commit, recheck, type CommitName, type Pending, type Told } from '../model/commits.ts'
+import { CopiesSection, type CopiesDoing } from './copies-section.tsx'
 import { availabilityText, directoryName, readRefusal, standingText } from '../model/words.ts'
 
 type Client = ClientOf<WorkspaceProtocol>
@@ -57,6 +58,8 @@ export const REGISTER_HINT =
 const TITLE = '工作区'
 const DESCRIPTION = '工作区是服务端机器上登记过的目录。'
 const UNREAD = { kind: 'unread' } as const
+const NOT_TOLD = () => () => undefined
+const NONE = () => 0
 
 const answered = <T,>(answer: Answer, pick: (body: unknown) => T): Read<T> =>
   answer.outcome === 'succeeded'
@@ -109,6 +112,7 @@ export type WorkspacesPageProps = Readonly<{
   newId?: () => string
   /** Told after each commit that changed the workspaces, so lists elsewhere are read again. */
   onChange?: () => void
+  copies?: CopiesDoing
 }>
 
 export function WorkspacesPage({
@@ -116,6 +120,7 @@ export function WorkspacesPage({
   tenant,
   newId = () => crypto.randomUUID(),
   onChange = () => {},
+  copies,
 }: WorkspacesPageProps): JSX.Element {
   const owner = readTenantText(tenant)
   if (owner === undefined)
@@ -132,7 +137,14 @@ export function WorkspacesPage({
       </ListReadingPage>
     )
   return (
-    <Workspaces key={tenant} client={client} tenant={owner} newId={newId} onChange={onChange} />
+    <Workspaces
+      key={tenant}
+      client={client}
+      tenant={owner}
+      newId={newId}
+      onChange={onChange}
+      copies={copies}
+    />
   )
 }
 
@@ -164,6 +176,7 @@ type Props = Readonly<{
   tenant: TenantId
   newId: () => string
   onChange: () => void
+  copies: CopiesDoing | undefined
 }>
 
 type Opened =
@@ -171,7 +184,7 @@ type Opened =
   | Readonly<{ kind: 'register' }>
   | Readonly<{ kind: 'workspace'; row: Row }>
 
-function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
+function Workspaces({ client, tenant, newId, onChange, copies }: Props): JSX.Element {
   const [round, reread] = useState(0)
   const [opened, open] = useState<Opened>({ kind: 'none' })
   const changed = () => {
@@ -229,6 +242,7 @@ function Workspaces({ client, tenant, newId, onChange }: Props): JSX.Element {
               changed={changed}
               newId={newId}
               onBack={back}
+              copies={copies}
             />
           )}
         </ListReadingMain>
@@ -359,6 +373,22 @@ function Register({
   )
 }
 
+function instancesIn(
+  { workspace, instances }: WorkspaceViewBody,
+  copies: CopiesDoing | undefined,
+  tenant: TenantId,
+): WorkspaceViewBody['instances'] {
+  const read = copies?.book.copies({ tenant, workspace })
+  const apart = new Set(read?.kind === 'read' ? read.value.copies.map(({ copy }) => copy) : [])
+  return instances.filter(({ instance }) => !apart.has(instance))
+}
+
+function nameOfInstance(view: Read<WorkspaceViewBody>, id: string): string | null {
+  const found =
+    view.kind === 'read' ? view.value.instances.find(each => each.instance === id) : null
+  return found == null ? null : directoryName(found.address)
+}
+
 /** Whether an instance can be worked in, said only when it cannot or is not known. */
 function Availability({
   instance,
@@ -376,6 +406,7 @@ function WorkspaceDetail({
   changed,
   newId,
   onBack,
+  copies,
 }: Readonly<{
   client: Client
   tenant: TenantId
@@ -384,8 +415,10 @@ function WorkspaceDetail({
   changed: () => void
   newId: () => string
   onBack: () => void
+  copies: CopiesDoing | undefined
 }>): JSX.Element {
   const workspace = row.summary.workspace
+  useSyncExternalStore(copies?.book.told.subscribe ?? NOT_TOLD, copies?.book.told.count ?? NONE)
   const [target, setTarget] = useState('')
   const [wrong, setWrong] = useState(false)
   const [asked, ask] = useState(0)
@@ -429,7 +462,7 @@ function WorkspaceDetail({
             ) : null}
             {view.kind === 'read' ? (
               <ul className="workspace-instances">
-                {view.value.instances.map(instance => (
+                {instancesIn(view.value, copies, tenant).map(instance => (
                   <li key={instance.instance} {...workspaceInstance.props}>
                     <span className="workspace-instance-address">{instance.address}</span>
                     <span className="workspace-instance-state">
@@ -440,6 +473,14 @@ function WorkspaceDetail({
               </ul>
             ) : null}
           </Section>
+          {copies === undefined ? null : (
+            <CopiesSection
+              doing={copies}
+              tenant={tenant}
+              workspace={workspace}
+              nameOf={source => nameOfInstance(view, source) ?? nameOf(row)}
+            />
+          )}
           <Section id="workspace-participation" title="参与">
             <div className="workspace-form">
               <Field id="workspace-target" label="对方的租户" hint="授予参与或移除的那个租户">

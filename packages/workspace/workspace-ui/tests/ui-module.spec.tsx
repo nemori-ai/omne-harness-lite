@@ -178,6 +178,8 @@ it('declares its parts', async () => {
   expect(read.kind === 'read' && read.conflicts).toEqual([])
   expect(read.kind === 'read' && read.parts.map(part => [part.name, part.within])).toEqual([
     ['workspace.changes', 'workspace.files'],
+    ['workspace.copies', 'workspace.detail'],
+    ['workspace.crew', 'session.transcript'],
     ['workspace.detail', 'workspace.page'],
     ['workspace.elsewhere', 'session.side'],
     ['workspace.file', 'workspace.files'],
