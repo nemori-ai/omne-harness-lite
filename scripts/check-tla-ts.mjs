@@ -99,7 +99,9 @@ function runModel(modelPath) {
   const violated =
     /Invariant .* is violated/u.test(output) ||
     /The first argument of Assert evaluated to FALSE/u.test(output)
-  const passed = expectFail ? result.status !== 0 && violated : result.status === 0 && !violated
+  // A model that cannot be loaded asserts too, before it has a state.
+  const isRefuted = result.status !== 0 && violated && states !== '0'
+  const passed = expectFail ? isRefuted : result.status === 0 && !violated
   return { rel, expectFail, passed, status: result.status, states, elapsedMs, output }
 }
 
