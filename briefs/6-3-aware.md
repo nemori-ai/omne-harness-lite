@@ -13,6 +13,8 @@
 - 规格：`packages/workspace/docs/specs/contents-and-conventions.md`「告诉 agent」；`packages/assets/docs/specs/experimental-settings.md`。
 - 块里的话用 6.2 熵探测的定稿，没有定稿的句子不写。
 
+- 登记法不用换（做 #2766 的会话 2026-12-27 答复，当时代码还没落，字段名以合入为准）：照 `workspace-before-step` 那几项走 `independentSettingsPlugin(...)`，实验面是声明 `presentation` 之下可选的一栏，三栏是后果、负责人、复核版本；值照旧用 `valuesOf` 读，读不出按缺省。agent 写答被拒、设置页「实验功能」那一组都按这一栏认，不用另接。`panqiwei/workspace-aware` 上那项普通设置加上这一栏就是。
+
 ## 做完的样子
 1. 设置页「实验功能」里有这一项，写着后果（每一步多占多少字、可能更慢更贵、量到过什么好处）、谁负责、哪个版本复核。
 2. 缺省关：没有这一块，也不读声明；用例核「没有去读」。
