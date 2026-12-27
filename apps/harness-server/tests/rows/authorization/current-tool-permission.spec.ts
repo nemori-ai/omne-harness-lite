@@ -1215,7 +1215,7 @@ it('denies an asking gate and says why when the session has nobody to ask', asyn
     category: 'rule',
     reason: 'nobody-to-ask',
     notice:
-      'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need.',
+      'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need. If another agent dispatched this session, nothing it let you use covers this now: it can name this under `allow` when it dispatches again.',
   })
   const refuse = { onAsk: 'deny' } as const
   const never = { ...w.inquiry, inquiry: { ...w.inquiry.inquiry, policy: refuse } }

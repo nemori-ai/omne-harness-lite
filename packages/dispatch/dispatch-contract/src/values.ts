@@ -84,6 +84,12 @@ export type Delivery = z.infer<typeof deliverySchema>
 
 export const loopNameSchema = z.string().regex(/^[A-Za-z][A-Za-z0-9_-]{0,63}$/u)
 const evidence = z.string().min(1).max(400)
+
+/** A gate as whoever judges releases names it, with one release target of it; without a target, the whole of it. */
+export const gateRefSchema = z
+  .strictObject({ capability: evidence, key: evidence, target: text.exactOptional() })
+  .readonly()
+export type GateRef = z.infer<typeof gateRefSchema>
 export const dispatchLoopSchema = z.union([
   z
     .strictObject({
@@ -175,6 +181,8 @@ export const dispatchSchema = z
     context: z.string().min(1).max(400).nullable(),
     place: text.nullable().default(null),
     isolation: isolationSchema.nullable().default(null),
+    /** What its session may do on the permission of the dispatcher, for as long as the dispatcher may itself. */
+    allow: z.array(gateRefSchema).readonly().default([]),
     session: sessionRefSchema,
     state: stateSchema,
     report: reportSchema.nullable(),

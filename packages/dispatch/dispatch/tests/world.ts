@@ -11,6 +11,7 @@ import {
   fakeCopies,
   fakeDefinitions,
   fakeModels,
+  fakePermissions,
   fakeSessions,
   fakeWaits,
   sessionNamed,
@@ -32,6 +33,7 @@ export function world(maxOpen = 4, reports?: DispatchReports, isolation?: Isolat
   const definitions = fakeDefinitions()
   const copies = fakeCopies()
   const models = fakeModels()
+  const permissions = fakePermissions()
   const clock = fakeClock()
   const woken: string[] = []
   const deps = {
@@ -42,6 +44,7 @@ export function world(maxOpen = 4, reports?: DispatchReports, isolation?: Isolat
     copies,
     definitions,
     models,
+    permissions,
     clock,
     limits: { maxOpen },
     hints: { wake: (tenant: string) => void woken.push(tenant) },
@@ -65,6 +68,7 @@ export function world(maxOpen = 4, reports?: DispatchReports, isolation?: Isolat
     authority,
     definitions,
     models,
+    permissions,
     copies,
     clock,
     registry,

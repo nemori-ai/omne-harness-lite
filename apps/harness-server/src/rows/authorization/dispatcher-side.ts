@@ -10,7 +10,7 @@ import {
   type SessionId,
   type SessionWork,
 } from '@omne-harness/session-contract'
-import { sessionWorkPrincipalsKey } from '@omne-harness/session-cordis-contract/cordis'
+import { toolRuntimeHolder } from '../tool-runtime/holder.ts'
 import { sessionWorkOf } from '../tool-runtime/session-work.ts'
 import { readingPermissionOperation, type DispatcherGrant } from './current-tool-permission.ts'
 
@@ -84,8 +84,8 @@ export function dispatcherSideOf(
       )
     },
     async principal(tenant, session) {
-      const issued = await ctx
-        .get(sessionWorkPrincipalsKey, false)
+      const issued = await toolRuntimeHolder(ctx)
+        .workPrincipals()
         ?.forSession({ actor: 'coordinator', tenant, session })
       if (issued === undefined || 'failure' in issued) return null
       const work = sessionWorkOf(issued.ok, tenant)

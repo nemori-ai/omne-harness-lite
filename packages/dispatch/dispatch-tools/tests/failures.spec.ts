@@ -117,6 +117,12 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'Agents dispatch did not run: one thing to correct. effort: the new session cannot start on it: model gpt-x takes no effort xhigh; name another model or effort, or leave them out; you gave "xhigh".',
   ],
   [
+    'dispatch',
+    'allow-unfit',
+    'Computer open is asked about here',
+    'Agents dispatch did not run: one thing to correct. allow: only what you may do unasked yourself: Computer open is asked about here. Get it approved here first, by doing it once and having it approved for this session, or leave it out.',
+  ],
+  [
     'shaped',
     'shape-outside-subset',
     'the root is no object',

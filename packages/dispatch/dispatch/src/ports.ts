@@ -1,11 +1,13 @@
 import type {
   CallContext,
   Dispatch,
+  GateRef,
   GraphFact,
   Instant,
   LoopGraph,
   ModelSelection,
   NamedLoop,
+  PermittedCall,
   ReasoningEffort,
   ReportShape,
   ReportsAnswer,
@@ -94,6 +96,14 @@ export type ModelFitAnswer =
 
 export interface ModelChoices {
   check(ctx: CallContext, asked: ModelAsked): Promise<PortRead<ModelFitAnswer>>
+}
+
+/** `gate`: the one the call comes to; null where it needs no permission. `asks`: a person is asked each time. */
+export type OwnStanding = Readonly<{ gate: GateRef | null; stands: 'allowed' | 'asks' | 'denied' }>
+
+export interface OwnPermissions {
+  /** How a call would stand if the dispatching session made it itself now. Nothing is done, and nobody is asked. */
+  standing(ctx: CallContext, call: PermittedCall): Promise<PortRead<OwnStanding>>
 }
 
 export interface DispatchReports {

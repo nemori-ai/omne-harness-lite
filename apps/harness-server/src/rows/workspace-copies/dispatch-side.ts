@@ -2,13 +2,13 @@ import { join, relative } from 'node:path'
 import type {
   CopyPermissions,
   ForeseenGate,
-  GateRef,
   IsolatedCopies,
   LayAnswer,
 } from '@omne-harness/dispatch'
 import type {
   AttachedRoot,
   CallContext,
+  GateRef,
   LandedPart,
   Landing,
   LandingNow,

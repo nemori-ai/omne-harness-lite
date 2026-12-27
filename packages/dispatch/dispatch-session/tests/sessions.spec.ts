@@ -172,6 +172,20 @@ describe('creating the session of a dispatch', () => {
       expect(text).toContain(part)
   })
 
+  it('is let carry what its dispatch names, by the names Session keeps a gate by', async () => {
+    const { sessions, made } = world()
+    const gate = { capability: 'tool.Computer', key: 'tool.use' }
+    const dispatch = dispatchOf({ allow: [{ ...gate, target: 'com.apple.Notes' }, gate] })
+    const session = startOf(dispatch.id).session as unknown as SessionRef
+    await sessions.create(TENANT, { session, dispatch, permission: 'never' })
+    const [call] = made('create') as [{ creation: { standing: { relation: unknown } } }]
+    const named = { capabilityId: 'tool.Computer', enforcementKey: 'tool.use' }
+    expect(call.creation.standing.relation).toMatchObject({
+      parent: PARENT,
+      carried: [{ ...named, target: 'com.apple.Notes' }, named],
+    })
+  })
+
   it('works in the copies when it has them, under the name of the work, and is not made while they are not laid', async () => {
     const { sessions, made } = world()
     const there = { ...NOWHERE, drb: { drb: 'drb_copies' } } as unknown as SessionPlace

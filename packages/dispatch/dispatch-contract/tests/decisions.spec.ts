@@ -23,6 +23,7 @@ const sound: AcceptFacts = {
   isolation: 'none',
   loop: 'none',
   model: 'none',
+  allow: 'none',
   graph: { kind: 'none' },
   definition: { kind: 'none' },
 }
@@ -64,6 +65,11 @@ describe('a request that does not hold when it is asked for is refused with its 
       'the model or the effort it names is not one the new session may start on (C104)',
       { model: 'unfit' },
       'model-unfit',
+    ],
+    [
+      'what it lets the new session do is not all open to the dispatcher itself (DP-12)',
+      { allow: 'unfit' },
+      'allow-unfit',
     ],
     [
       'the place the dispatching session works in cannot be used now (DP-19)',

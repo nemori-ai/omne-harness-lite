@@ -387,7 +387,7 @@ function sessionFactsOf(
 }
 
 const NOBODY_TO_ASK =
-  'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need.'
+  'This action needs the approval of a person, and no person can be asked here. Continue without it, or stop and report what you need. If another agent dispatched this session, nothing it let you use covers this now: it can name this under `allow` when it dispatches again.'
 
 function releaseDecision(decided: ReleaseDecision, found: Found): ToolPermissionDecision {
   const { evidence, gate } = found

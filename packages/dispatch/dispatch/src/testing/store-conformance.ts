@@ -40,6 +40,7 @@ export function acceptedDispatch(number: number, change: Partial<Dispatch> = {})
     context: null,
     place: null,
     isolation: null,
+    allow: [],
     session: `conformance-child-${number}` as SessionRef,
     state: 'accepted',
     report: null,
