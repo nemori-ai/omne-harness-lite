@@ -158,3 +158,36 @@ it('says that it is not on the disk to all who wait when another keeps it', asyn
   await expect(disk.put('c', 1)).rejects.toBeInstanceOf(NotOnDisk)
   await later()
 })
+
+it('writes nothing of what it only read, and tells nobody once another keeps it', async () => {
+  const { timers, later } = world()
+  const [written, told]: [string[], string[]] = [[], []]
+  const hears = Promise.withResolvers<boolean>()
+  const locks = new AppLocks({
+    account: { lock: async name => (written.push(name), true) },
+    timers,
+    tenure: 't',
+    cut: () => ({ scopes: [], over: Promise.resolve() }),
+    tell: async scope => (told.push(scope), hears.promise),
+    changed: () => undefined,
+  })
+  locks.read({ 'app|r|0.1': ['a', 'b'] })
+  const sides = new Sides({
+    account: { side: async window => (written.push(window), true) },
+    timers,
+    tenure: 't',
+    cut: async () => undefined,
+    ownerOf: () => 's',
+    tell: async () => 'heard',
+    close: async () => true,
+    changed: () => undefined,
+  })
+  const hold = { holder: 'agent', locked: true } as const
+  sides.read({ w: { hold, word: null, interrupted: false, returnAfterMs: null } })
+  await settled()
+  expect([written, told]).toEqual([[], ['a']])
+  locks.end()
+  hears.resolve(true)
+  await later()
+  expect([written, told]).toEqual([[], ['a']])
+})

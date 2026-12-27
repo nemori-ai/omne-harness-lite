@@ -19,8 +19,7 @@ export const keepingOf = (row: string): Keeping => ({
   going: 'nothing',
   sent: row,
 })
-export const isThere = ({ going, disk, wanted }: Keeping): boolean =>
-  going === 'nothing' && disk === wanted
+export const isThere = ({ going }: Keeping): boolean => going === 'nothing'
 
 const next = (state: Keeping): Step =>
   state.disk === state.wanted
@@ -37,11 +36,10 @@ export function stepKeeping(state: Keeping, event: KeepingEvent): Step {
       return state.going === 'nothing' ? next(wants) : { state: wants, effect: null }
     }
     case 'wrote': {
-      if (state.going !== 'write') return { state, effect: null }
       if (event.well) return next({ ...state, disk: state.sent })
       return { state: { ...state, disk: 'not-known', going: 'wait' }, effect: { do: 'wait' } }
     }
     case 'again':
-      return state.going === 'wait' ? next(state) : { state, effect: null }
+      return next(state)
   }
 }
