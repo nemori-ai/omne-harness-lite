@@ -117,8 +117,15 @@ export class DraftKeeping {
     if (spelled !== undefined) this.#trails.found(file.at, { from: file.path, to: spelled })
     if (look.kind === 'gone') await this.#follow(identity, file)
     else if (this.#marks.isOther(file, mark)) await this.#follow(identity, file, mark)
-    else this.#marks.saw(file, mark)
+    else if (await this.#isStillThereByRecord(identity, file)) this.#marks.saw(file, mark)
     this.#marks.keep(file)
+  }
+
+  async #isStillThereByRecord(identity: string, file: FileAt): Promise<boolean> {
+    if (this.#marks.of(file) !== null) return true
+    await this.#trails.readOn(file.at)
+    const where = this.#kept.get(identity)?.where
+    return where?.path === file.path && where.apart === null
   }
 
   async #follow(identity: string, file: FileAt, markThere: string | null = null): Promise<void> {
@@ -219,7 +226,10 @@ export class DraftKeeping {
         this.#become(from, { where: { path: file.path, apart } })
       if (!isThere()) return true
     }
-    if (to === identityOf(goal)) this.#marks.saw(goal, mark)
+    if (to === identityOf(goal)) {
+      this.#marks.forget(goal)
+      this.#marks.saw(goal, mark)
+    }
     this.#arriving.set(to, { seen, isTyped })
     await this.#drafts.relocate(from, to)
     this.#note()
