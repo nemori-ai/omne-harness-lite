@@ -272,5 +272,6 @@ export function fakeWrites(held: Map<string, unknown>) {
       if (!hasRecord) fates.clear()
     },
     partsHeld: () => parts.size,
+    keep: (id: string, text: string) => void aside.set(id, text),
   })
 }

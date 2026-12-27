@@ -235,6 +235,12 @@
     "packages/session/session-ui/src/view/tab-drafts.tsx | 关掉标签": {
       "commit": 1
     },
+    "packages/workspace/workspace-ui/src/view/convention-mark.tsx | {title}": {
+      "name": 1
+    },
+    "packages/workspace/workspace-ui/src/view/convention-mark.tsx | {words}": {
+      "choice": 1
+    },
     "packages/workspace/workspace-ui/src/view/elsewhere-panel.tsx | 不存了": {
       "commit": 1
     },

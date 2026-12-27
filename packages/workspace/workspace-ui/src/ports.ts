@@ -79,6 +79,31 @@ export interface SideOpener {
   open(session: string, side: string): void
 }
 
+export type SurfaceSeen = Readonly<{
+  mention: FileMention
+  version: string
+  chosen: Readonly<{
+    text: string
+    lines?: Readonly<{ from: number; to: number }>
+    isDrafted: boolean
+  }> | null
+}>
+
+export type ShownSurface = Readonly<{
+  identity: string
+  title: string
+  origin: string
+  draw: () => ReactNode
+  seen: Readonly<{
+    read: () => SurfaceSeen | null
+    watch: (listener: () => void) => () => void
+  }>
+}>
+
+export interface SurfacePlace {
+  here(): ((surface: ShownSurface) => 'opened' | 'left') | null
+}
+
 /** Shows a file, and with it what its workspace asks about it, beside the session open now; null while none is. */
 export interface FilePlace {
   here():
@@ -87,3 +112,21 @@ export interface FilePlace {
       ) => 'opened' | 'left')
     | null
 }
+
+export type AccountPreferences = Readonly<{
+  read(
+    name: string,
+  ): Promise<
+    | Readonly<{ kind: 'read'; value: string | null; revision: string }>
+    | Readonly<{ kind: 'failed'; why: string }>
+  >
+  write(
+    name: string,
+    value: string,
+    expected: string,
+  ): Promise<
+    | Readonly<{ kind: 'written' | 'conflict'; revision: string }>
+    | Readonly<{ kind: 'unknown' }>
+    | Readonly<{ kind: 'failed'; why: string }>
+  >
+}>

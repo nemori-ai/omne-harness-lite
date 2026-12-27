@@ -2,7 +2,13 @@ import type { ClientOf } from '@omne-harness/sdk/core'
 import type { SessionProtocol } from '@omne-harness/session-protocol'
 import { pointedFile } from './pointed-file.ts'
 import type { Pointed } from './words.ts'
-import type { DraftMarks, FileViewer, PreviewFile } from './preview-files.ts'
+import {
+  isSurface,
+  type DraftMarks,
+  type FileViewer,
+  type Previewed,
+  type SurfaceSeen,
+} from './preview-files.ts'
 
 export type SentMention = NonNullable<
   Parameters<ClientOf<SessionProtocol>['send-input']>[0]['mentions']
@@ -29,10 +35,12 @@ export const mentionOf = ({ isDrafted, ...looking }: LookingAt): SentMention => 
   drafted: isDrafted,
 })
 
-/** The file on show in the preview, while it is in front and its owner says how to point at it. */
+type Seen = SurfaceSeen & Readonly<{ isDrafted: boolean }>
+
+/** The file on show in the preview, by itself or on a surface, while it is in front and its owner says how to point at it. */
 export class LookingDesk {
   readonly #listeners = new Set<() => void>()
-  #file: PreviewFile | null = null
+  #shown: Previewed | null = null
   #front: FileViewer['front'] | undefined
   #unwatch: () => void = () => undefined
   #now: LookingAt | null = null
@@ -54,24 +62,21 @@ export class LookingDesk {
   }
 
   pointed(): readonly Pointed[] {
-    const front = this.#front?.read() ?? null
-    const named =
-      front !== null && this.#file?.source.identity === front.identity
-        ? (this.#file.mention?.() ?? null)
-        : null
-    return named === null || front === null ? [] : [pointedFile(named, front)]
+    const seen = this.#seen()
+    return seen === null ? [] : [pointedFile(seen.mention, seen)]
   }
 
-  /** `file` is the one of the tab on show, whether or not the preview is. */
-  show(file: PreviewFile | null, viewer: Pick<FileViewer, 'front' | 'drafts'> | undefined): void {
+  /** `shown` is what the tab on show has, whether or not the preview is. */
+  show(shown: Previewed | null, viewer: Pick<FileViewer, 'front' | 'drafts'> | undefined): void {
     const front = viewer?.front
     this.#drafts = viewer?.drafts
-    if (front !== this.#front) {
+    if (front !== this.#front || shown !== this.#shown) {
       this.#unwatch()
       this.#front = front
-      this.#unwatch = front?.watch(() => this.#look()) ?? (() => undefined)
+      this.#shown = shown
+      const from = shown !== null && isSurface(shown) ? shown.seen : front
+      this.#unwatch = from?.watch(() => this.#look()) ?? (() => undefined)
     }
-    this.#file = file
     this.#look()
   }
 
@@ -96,21 +101,34 @@ export class LookingDesk {
     this.show(null, undefined)
   }
 
-  #look(): void {
+  #seen(): Seen | null {
+    const shown = this.#shown
+    if (shown === null) return null
+    if (isSurface(shown)) {
+      const seen = shown.seen.read()
+      return seen === null ? null : { ...seen, isDrafted: this.isDrafted(seen.mention.identity) }
+    }
     const front = this.#front?.read() ?? null
-    const named =
-      front !== null && this.#file?.source.identity === front.identity
-        ? (this.#file.mention?.() ?? null)
+    const mention =
+      front !== null && shown.source.identity === front.identity
+        ? (shown.mention?.() ?? null)
         : null
+    if (mention === null || front === null) return null
+    const { version, chosen, isDrafted } = front
+    return { mention, version, chosen, isDrafted }
+  }
+
+  #look(): void {
+    const seen = this.#seen()
     const next =
-      named === null || front === null
+      seen === null
         ? null
         : {
-            source: named.source,
-            identity: named.identity,
-            shown: named.shown,
-            version: front.version,
-            isDrafted: front.isDrafted,
+            source: seen.mention.source,
+            identity: seen.mention.identity,
+            shown: seen.mention.shown,
+            version: seen.version,
+            isDrafted: seen.isDrafted,
           }
     if (JSON.stringify(next) === JSON.stringify(this.#now)) return
     if (next !== null && next.identity !== this.#leftOut) this.#leftOut = null

@@ -1,5 +1,6 @@
 import type { FileSource } from '@omne-harness/file-view-contract'
 import { useCallback, useSyncExternalStore } from 'react'
+import type { PreviewSurface } from '../model/preview-files.ts'
 import type { PreviewTab } from '../model/preview-tabs.ts'
 
 const sourcesOf = (tabs: readonly PreviewTab[]): readonly FileSource[] =>
@@ -24,11 +25,24 @@ export function FileTitle({
     watch,
     () => sourcesOf(tabs).filter(each => each.facts().name === name).length > 1,
   )
-  return shared ? (
-    <>
-      {name} <small className="omne-preview-origin">{origin}</small>
-    </>
-  ) : (
-    name
+  return shared ? <TitleOf name={name} origin={origin} /> : name
+}
+
+const TitleOf = ({ name, origin }: Readonly<{ name: string; origin: string }>) => (
+  <>
+    {name} <small className="omne-preview-origin">{origin}</small>
+  </>
+)
+
+export function SurfaceTitle({
+  surface: { identity, title, origin },
+  tabs,
+}: Readonly<{ surface: PreviewSurface; tabs: readonly PreviewTab[] }>) {
+  const isShared = tabs.some(
+    ({ target }) =>
+      target.kind === 'surface' &&
+      target.surface.title === title &&
+      target.surface.identity !== identity,
   )
+  return isShared ? <TitleOf name={title} origin={origin} /> : title
 }

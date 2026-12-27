@@ -1,5 +1,8 @@
 export {
   workspaceProtocol,
+  type WorkspaceConventionHereBody,
+  type WorkspaceConventionProposalBody,
+  type WorkspaceConventionsBody,
   type WorkspaceFileChangeBody,
   type WorkspaceFileEntryBody,
   type WorkspaceFileHitBody,

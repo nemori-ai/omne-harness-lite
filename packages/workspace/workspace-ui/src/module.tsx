@@ -1,6 +1,7 @@
 import { readTenantText } from '@omne-harness/public-contract'
 import type { ClientOf } from '@omne-harness/sdk/core'
 import {
+  attachWhile,
   needPoint,
   needProtocol,
   PROTOCOLS_POINT,
@@ -14,6 +15,12 @@ import { workspaceProtocol, type WorkspaceProtocol } from '@omne-harness/workspa
 import { useMemo, useSyncExternalStore } from 'react'
 import { changedFiles, type ChangedFiles } from './model/changed-files.ts'
 import { createWorkspaceChoices, writablePlaces, type WorkspaceChoices } from './model/choices.ts'
+import { conventionView } from './convention-point.ts'
+import { conventionPlaces } from './model/convention-places.ts'
+import { DirectoryConventions } from './model/directory-conventions.ts'
+import { createDirectoryOpener } from './model/open-directory.ts'
+import { TurnedDown } from './model/turned-down.ts'
+import { ConventionTab } from './view/convention-tab.tsx'
 import { draftsOf, type DraftMarks } from './model/file-drafts.ts'
 import { fileReads } from './model/file-reads.ts'
 import { fileWrites } from './model/file-writes.ts'
@@ -29,12 +36,14 @@ import { workspaceParts } from './parts.ts'
 import { KIND } from './model/file-identity.ts'
 import { mentionOpener } from './model/mention-opener.ts'
 import type {
+  AccountPreferences,
   AttachedReader,
   FilePlace,
   MentionOpener,
   MentionOpenSink,
   Pointing,
   SideOpener,
+  SurfacePlace,
 } from './ports.ts'
 import { PointingContext } from './view/point-at.tsx'
 import type { SaveHearing, WorkspaceFileOpener } from './told-ports.ts'
@@ -60,11 +69,13 @@ export type SessionFiles = Readonly<{
   side: PointSink<Readonly<{ session: string }>>
   attached: ServiceKey<AttachedReader>
   place: ServiceKey<FilePlace>
+  surfaces?: ServiceKey<SurfacePlace>
   viewer?: ServiceKey<Readonly<{ drafts: DraftMarks }>>
   hearing?: ServiceKey<SaveHearing>
   pointing?: ServiceKey<Pointing>
   mentionOpen?: MentionOpenSink
   sideOpener?: ServiceKey<SideOpener>
+  preferences?: ServiceKey<AccountPreferences>
 }>
 
 export type WorkspaceUiOptions = Readonly<{
@@ -102,15 +113,16 @@ function FilesOf({
   )
 }
 
+type Later = 'write-file' | 'read-conventions'
 const WORKSPACE_PROTOCOL = `${workspaceProtocol.name}/v${String(workspaceProtocol.major)}`
 
-/** Whether the server the connection is to now changes files; one that tells no revision has the first. */
-function writesFiles(shell: Pick<ShellService, 'registry'>): boolean {
+/** Whether the server the connection is to now offers it; one that tells no revision has the first. */
+function serves(shell: Pick<ShellService, 'registry'>, operation: Later): boolean {
   const served = shell
     .registry()
     .placed.find(({ point, key }) => point === PROTOCOLS_POINT && key === WORKSPACE_PROTOCOL)
   const { peerRevision = 1 } = (served?.item ?? {}) as Readonly<{ peerRevision?: number }>
-  return peerRevision >= workspaceProtocol.operations['write-file'].since
+  return peerRevision >= workspaceProtocol.operations[operation].since
 }
 
 function filesBesideSession(
@@ -120,11 +132,13 @@ function filesBesideSession(
   given: Readonly<{
     attached: Reader<AttachedReader>
     place: Reader<FilePlace>
+    surfaces: Reader<SurfacePlace>
     choices: WorkspaceChoices
     viewer: Reader<Readonly<{ drafts: DraftMarks }>>
     hearing: Reader<SaveHearing>
     pointing: Reader<Pointing>
     sideOpener: Reader<SideOpener>
+    preferences: Reader<AccountPreferences>
     store: WorkspaceUiOptions['store']
   }>,
 ): Readonly<{
@@ -136,7 +150,7 @@ function filesBesideSession(
   const reads = fileReads(client)
   const names = new SaveNames(now)
   const writes = fileWrites(client, names)
-  const changes = treeWrites(client, names, () => writesFiles(shell))
+  const changes = treeWrites(client, names, () => serves(shell, 'write-file'))
   const drafts = draftsOf(given.viewer)
   const { stop, ...followed } = followedFiles({
     client,
@@ -169,7 +183,46 @@ function filesBesideSession(
   const doubts = new TreeDoubts(changes)
   const memory = treeMemory(given.store)
   const shown = new ShownInTree()
-  const kit = { reads, changes, doubts, ...followed, open, drafts, memory, shown }
+  const turnedDown = new TurnedDown(after)
+  const stopFollowing = followAccount(shell, given.preferences, turnedDown)
+  const conventions = new DirectoryConventions({
+    client,
+    names,
+    turnedDown,
+    isServed: () => serves(shell, 'read-conventions'),
+    after,
+  })
+  const seenInTab = {
+    shell,
+    conventions,
+    places: conventionPlaces(given.store),
+    reads,
+    writes,
+    changes,
+    doubts,
+    ...followed,
+    memory,
+    open,
+    attached: given.attached,
+  }
+  const openDirectory = createDirectoryOpener({
+    place: () => given.surfaces.get(),
+    draw: (place, sight, identity) => (
+      <ConventionTab key={identity} kit={seenInTab} place={place} sight={sight} />
+    ),
+  })
+  const kit = {
+    reads,
+    changes,
+    doubts,
+    ...followed,
+    open,
+    drafts,
+    memory,
+    shown,
+    conventions,
+    openDirectory,
+  }
   side.contribute(shell, {
     id: WORKSPACE_FILES_ID,
     order: WORKSPACE_FILES_ORDER,
@@ -199,8 +252,32 @@ function filesBesideSession(
       return true
     },
   })
-  return { open, opener, changed: changedFiles(given.attached, fresh), stop }
+  return {
+    open,
+    opener,
+    changed: changedFiles(given.attached, fresh),
+    stop() {
+      stopFollowing()
+      turnedDown.close()
+      stop()
+    },
+  }
 }
+
+const followAccount = (
+  { login }: Pick<ShellService, 'login'>,
+  preferences: Reader<AccountPreferences>,
+  turnedDown: TurnedDown,
+): (() => void) =>
+  attachWhile(preferences, keeper => {
+    const follow = (): void => turnedDown.follow(login.state() === 'signed-in' ? keeper : null)
+    const stop = login.subscribe(follow)
+    follow()
+    return () => {
+      stop()
+      turnedDown.follow(null)
+    }
+  })
 
 /** The workspaces page, placed always; the list of instances only while `workspace/v1` is served; the files beside
  *  a session where the assembly says there is a place for them. */
@@ -211,13 +288,16 @@ export const createWorkspaceUiModule = ({ files, store }: WorkspaceUiOptions = {
       workspace: needProtocol<ClientOf<WorkspaceProtocol>>(workspaceProtocol),
       attached: needPoint(files?.attached, { optional: true }),
       place: needPoint(files?.place, { optional: true }),
+      surfaces: needPoint(files?.surfaces, { optional: true }),
       viewer: needPoint(files?.viewer, { optional: true }),
       hearing: needPoint(files?.hearing, { optional: true }),
       pointing: needPoint(files?.pointing, { optional: true }),
       sideOpener: needPoint(files?.sideOpener, { optional: true }),
+      preferences: needPoint(files?.preferences, { optional: true }),
     },
     apply(shell, { workspace: client, ...given }, provide) {
       for (const part of workspaceParts) part.declare(shell)
+      conventionView.declare(shell)
       const choices = createWorkspaceChoices(client)
       provide(workspaceChoicesKey, choices)
       shell.contribute('pages', {

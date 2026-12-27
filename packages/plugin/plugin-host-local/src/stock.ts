@@ -10,6 +10,7 @@ import { list, type Contract, type Entry, type Registry } from '@omne-harness/dy
 import {
   judgePackage,
   readManifest,
+  type JsonValue,
   type Member,
   type SideName,
 } from '@omne-harness/plugin-protocol'
@@ -33,6 +34,7 @@ export type StockPlace = Readonly<{
   id: string | null
   title: string | null
   code: boolean
+  data: JsonValue | null
 }>
 
 export type StockedPlugin = Readonly<{
@@ -92,6 +94,7 @@ function stockedOf({ version, manifestText, files, directory }: StockItem): Stoc
       id: member.id ?? null,
       title: member.title ?? null,
       code: isCode(member),
+      data: 'data' in member ? member.data : null,
     }))
   return {
     name: manifest.name,

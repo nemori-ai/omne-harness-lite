@@ -58,7 +58,7 @@ export async function prepare(
 type InstanceReady = Readonly<
   { outcome: null; caller: Access<unknown>; at: InstanceAt } & Pick<
     WorkspaceFaces,
-    'files' | 'record'
+    'files' | 'record' | 'conventions'
   >
 >
 
@@ -73,6 +73,6 @@ export async function prepareInstance(
   const workspace = workspaceCodec.parse(named.workspace)
   if (!workspace.ok) return DENIED
   const at = { workspace: workspace.value, instance: named.instance as InstanceId }
-  const { files, record } = ready.faces
-  return { outcome: null, files, record, caller: ready.caller, at }
+  const { files, record, conventions } = ready.faces
+  return { outcome: null, files, record, conventions, caller: ready.caller, at }
 }

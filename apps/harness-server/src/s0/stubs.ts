@@ -322,6 +322,7 @@ const TABLE: Readonly<Record<string, Entry>> = {
       'workspaceCatalog',
       'workspaceSources',
       'workspaceContents',
+      'workspaceConventions',
       'workspaceCopies',
       'workspaceTypes',
     ],

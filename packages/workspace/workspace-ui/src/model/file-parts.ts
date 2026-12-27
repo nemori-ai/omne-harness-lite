@@ -25,7 +25,7 @@ export async function readParts(
   return { kind: 'read', bytes: joined(parts) }
 }
 
-function joined(parts: readonly Uint8Array[]): Uint8Array {
+export function joined(parts: readonly Uint8Array[]): Uint8Array {
   const [only] = parts
   if (parts.length === 1 && only !== undefined) return only
   const whole = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0))

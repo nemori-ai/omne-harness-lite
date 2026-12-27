@@ -15,6 +15,17 @@ import type {
   WorkspaceSources,
 } from '@omne-harness/workspace-contract'
 
+import type { WorkspaceConventionsService } from './conventions-point.ts'
+
+export {
+  CONVENTION_EXAMPLE,
+  WORKSPACE_CONVENTIONS_POINT,
+  workspaceConventionsKey,
+  WorkspaceConventionsService,
+  conventionsOnPoint,
+  type ConventionsOnPoint,
+} from './conventions-point.ts'
+
 /** @owner packages/workspace/workspace-cordis-contract */
 export abstract class WorkspaceGovernanceService
   extends Service
@@ -276,5 +287,6 @@ declare module '@deepseek-ai/cordis' {
     workspaceContents: WorkspaceContentsService
     workspaceCopies: WorkspaceCopiesService
     workspaceTypes: WorkspaceTypesService
+    workspaceConventions: WorkspaceConventionsService
   }
 }

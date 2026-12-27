@@ -4,7 +4,8 @@ import type { ElsewhereAsk } from '../../src/model/elsewhere-ask.ts'
 import { NO_DRAFTS, type DraftMarks } from '../../src/model/file-drafts.ts'
 import { rootsOf } from '../../src/model/file-tree.ts'
 import { treeMemory, type TextStore } from '../../src/model/tree-memory.ts'
-import type { FileMention, Attached, AttachedReader } from '../../src/ports.ts'
+import type { DirectoryOpener } from '../../src/model/open-directory.ts'
+import type { AccountPreferences, FileMention, Attached, AttachedReader } from '../../src/ports.ts'
 import { FilesTab } from '../../src/view/files-tab.tsx'
 import { fakeFiles, place, TENANT, tenant } from './fake-files.ts'
 import { openerOf } from './opener.ts'
@@ -30,6 +31,8 @@ export async function filesBeside(
     fake?: Fake
     /** What is in the record before anything is read. */
     past?: (fake: Fake) => void
+    account?: AccountPreferences
+    openDirectory?: DirectoryOpener
   }> = {},
 ) {
   const { places = [place()], isOld = false, drafts = NO_DRAFTS, store } = given
@@ -43,6 +46,8 @@ export async function filesBeside(
     drafts,
     drawBeside: ask => (asks.push(ask), null),
     ...(store === undefined ? {} : { store }),
+    ...(given.account === undefined ? {} : { account: given.account }),
+    ...(given.openDirectory === undefined ? {} : { openDirectory: given.openDirectory }),
     place: () => ({
       here:
         () =>

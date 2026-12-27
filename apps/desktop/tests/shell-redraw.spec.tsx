@@ -11,6 +11,7 @@ import {
   SendIcon,
   iconNames,
 } from '@omne-harness/ui-kit'
+import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { iconPoint, piecePoint } from '../src/page/shell/redraw.ts'
 import { settle, setup } from './support/shell-setup.tsx'
@@ -22,6 +23,11 @@ afterEach(cleanup)
 
 function Broken(): never {
   throw new Error('this drawing is broken')
+}
+
+function Counted() {
+  const [count, set] = useState(0)
+  return <button data-mine={String(count)} onClick={() => set(count + 1)} />
 }
 
 let within: HTMLElement = document.body
@@ -131,6 +137,31 @@ describe('the icons of the kit in the desktop shell', () => {
       await settle()
     })
     expect(icons()).toEqual(['mine:weather'])
+  })
+
+  it('a drawing that stands is not made anew when something else is put anywhere, and is when another takes its place', async () => {
+    const t = await shown()
+    const [brand, other] = [await t.module('brand'), await t.module('other')]
+    let take: (() => unknown) | undefined
+    await act(async () => {
+      take = iconPoint.put(brand.shell, 'send', () => <Counted />, tenantScope(ALICE))
+      await settle()
+    })
+    const counted = () => within.querySelector('button')
+    const [first, count] = [counted(), () => act(async () => counted()?.click())]
+    await count()
+    await act(async () => {
+      iconPoint.put(other.shell, 'done', () => <b data-mine="done" />, tenantScope(ALICE))
+      await settle()
+    })
+    expect(icons()).toEqual(['1', 'done'])
+    expect(counted()).toBe(first)
+    await act(async () => {
+      await take?.()
+      iconPoint.put(brand.shell, 'send', () => <Counted />, tenantScope(ALICE))
+      await settle()
+    })
+    expect(icons()).toEqual(['0', 'done'])
   })
 
   it('a drawing that throws leaves that icon as its own glyph and the other icons as they are', async () => {

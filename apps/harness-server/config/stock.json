@@ -6,6 +6,13 @@
       "version": "0.1.1",
       "digest": "sha256:8ed487e7db7a1bdfc4ae978caa4ae6eddf798471c05497afd2e3e1b423029c95",
       "archive": "sha256:786a84fa848672e79ebe62141f0dd855569c063d05f55840d623cc7c35d333df"
+    },
+    {
+      "name": "obsidian-vault",
+      "repository": "nemori-ai/omne-obsidian-vault-plugin",
+      "version": "0.1.1",
+      "digest": "sha256:989ac2222e01b834eb76448b14a847856101e259dc6f7d8ce7147bafb89ba916",
+      "archive": "sha256:e8c825ef5e4f930c3a5b3bab453a08b10e33e2c8e0cd1091fec00bd4daad77d8"
     }
   ]
 }
