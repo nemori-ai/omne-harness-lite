@@ -11,6 +11,7 @@ import {
   stateFrame,
   toolCallBlock,
   messageEntry,
+  plainEntry,
 } from './fixtures/frames.ts'
 import { mountModule } from './fixtures/shell.tsx'
 import { type, written } from './fixtures/words.ts'
@@ -62,6 +63,14 @@ async function opened(
 
 const box = () => screen.getByRole('combobox', { name: '输入消息' })
 
+/** As the log binds a call: by its place among those of the reply before it. */
+const bound = (entry: string, ordinal: number, reference: string) =>
+  plainEntry(entry, entry, 'call.bound', {
+    registration: {
+      binding: { producer: { kind: 'tool', call: reference }, action: `step-0/tool/${ordinal}` },
+    },
+  })
+
 describe('the controls of the run on show (C14)', () => {
   it('with no run going, stopping is refused with the reason every trigger gives', async () => {
     const { action } = await opened(null)
@@ -101,15 +110,15 @@ describe('the controls of the run on show (C14)', () => {
     expect((await fake.next('cancel-run')).body).toMatchObject({ run: 'run_1', urgency: 'force' })
   })
 
-  it('a call the run waits on can go to the background or stop, by its id, from its line too', async () => {
+  it('a call the run waits on can go to the background or stop, by its reference, from its line too', async () => {
     const call = messageEntry('2', '1', 'assistant', [toolCallBlock('call_7', 'shell', {})])
-    const { fake, action } = await opened('run_1', [call])
+    const { fake, action } = await opened('run_1', [call, bound('3', 0, 'ref_7')])
     expect(action('session.background').available()).toBe(true)
     await act(async () => void action('session.background').run())
     const moved = await fake.next('background-call')
     expect(moved.body).toMatchObject({
       session: 'ses_a',
-      producer: { kind: 'tool', call: 'call_7' },
+      producer: { kind: 'tool', call: 'ref_7' },
     })
     const line = document.querySelector<HTMLElement>(
       '[data-omne-part="session.transcript.tool-call"] [aria-expanded]',
@@ -122,8 +131,15 @@ describe('the controls of the run on show (C14)', () => {
     })
     fireEvent.click(await screen.findByRole('menuitem', { name: '停掉这个调用' }))
     const stopped = await fake.next('stop-call')
-    expect(stopped.body).toMatchObject({ producer: { kind: 'tool', call: 'call_7' } })
+    expect(stopped.body).toMatchObject({ producer: { kind: 'tool', call: 'ref_7' } })
   })
+})
+
+it('a call that is not bound yet has nothing to be controlled by', async () => {
+  const call = messageEntry('2', '1', 'assistant', [toolCallBlock('call_7', 'shell', {})])
+  const { action } = await opened('run_1', [call])
+  expect(action('session.stop-call').available()).toBe('没有在等的调用')
+  expect(screen.queryByRole('button', { name: '这个调用' })).toBeNull()
 })
 
 describe('a control on the line of a call (C14)', () => {
@@ -132,14 +148,14 @@ describe('a control on the line of a call (C14)', () => {
       toolCallBlock('call_1', 'Shell', { intent: '第一件' }),
       toolCallBlock('call_2', 'Shell', { intent: '第二件' }),
     ])
-    const { fake } = await opened('run_1', [calls])
+    const { fake } = await opened('run_1', [calls, bound('3', 1, 'ref_2'), bound('4', 0, 'ref_1')])
     const first = screen.getAllByRole('button', { name: '这个调用' })[0]!
     expect(first.closest('.omne-process')?.textContent).toContain('第一件')
     expect(first.closest('[aria-hidden="true"]')).toBeNull()
     fireEvent.pointerDown(first, { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: '转到后台' }))
     const moved = await fake.next('background-call')
-    expect(moved.body).toMatchObject({ producer: { kind: 'tool', call: 'call_1' } })
+    expect(moved.body).toMatchObject({ producer: { kind: 'tool', call: 'ref_1' } })
     moved.answer({ outcome: 'denied' })
     await settle()
     const notes = [...document.querySelectorAll('.omne-process-note[data-tone="danger"]')]

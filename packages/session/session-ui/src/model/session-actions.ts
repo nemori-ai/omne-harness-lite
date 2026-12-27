@@ -51,8 +51,8 @@ export function workingCall(open: Open): string | undefined {
   const calls = items.flatMap(item =>
     item.kind === 'message' || item.kind === 'note'
       ? item.parts.flatMap(part =>
-          part.kind === 'tool-call' && part.callId !== null && callStanding(part) === 'working'
-            ? [part.callId]
+          part.kind === 'tool-call' && callStanding(part) === 'working'
+            ? (part.reference ?? [])
             : [],
         )
       : [],

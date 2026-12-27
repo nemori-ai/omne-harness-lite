@@ -232,8 +232,8 @@ function NamedCall({ part, name }: { readonly part: ToolCallPart; readonly name:
       word={<CallEnd part={part} />}
       live={live}
       end={
-        live && part.callId !== null ? (
-          <CallControls call={part.callId} onSaid={setSaid} />
+        live && part.reference !== undefined ? (
+          <CallControls call={part.reference} onSaid={setSaid} />
         ) : undefined
       }
       note={

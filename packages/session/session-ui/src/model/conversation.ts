@@ -349,13 +349,19 @@ function walkOf({ entries, segments, replies }: Content): Walk {
   }
   const closed: Closed[] = []
   const bound = new Map<string, string>()
+  let asked: readonly string[] = []
   for (const entry of entries) {
     enter(walk, entry)
-    if (entry.kind === 'call.bound') noteBinding(bound, entry.payload)
+    if (entry.kind === 'call.bound') {
+      const made = noteBinding(bound, entry.payload)
+      const call = made === null ? undefined : asked[made.ordinal]
+      if (made !== null && call !== undefined) walk.references.set(call, made.reference)
+    }
     const told = toldBy(entry)
     if (told !== null) walk.toldOf.set(told.input, told.changes)
     noteBrief(walk.briefsOfCalls, entry)
     const message = messageOf(entry)
+    if (entry.kind === 'message.assistant') asked = callsAsked(walk, message)
     noteMessage(walk, entry, message)
     if (entry.kind !== 'message.tool' || message === null) continue
     noteReferences(walk, bound, message)
@@ -437,14 +443,30 @@ const endOf = (block: Plain): string | undefined => {
   return id?.slice(id.lastIndexOf('/') + 1)
 }
 
-function noteBinding(bound: Map<string, string>, payload: Plain): void {
+const callsAsked = (walk: Walk, message: MessageRead | null): readonly string[] =>
+  (message?.blocks ?? []).flatMap(block => {
+    if (!isRecord(block) || !ASKED.has(textOf(block['kind']) ?? '')) return []
+    return [called(walk, textOf(block['callId']) ?? '')]
+  })
+
+const ASKED: ReadonlySet<string> = new Set(['tool_call', 'tool_call_unparsed'])
+const PLACE = /^step-\d+\/tool\/(\d+)$/u
+
+/** A call is bound before it runs: which of the calls of the reply before it, and its reference. */
+function noteBinding(
+  bound: Map<string, string>,
+  payload: Plain,
+): Readonly<{ ordinal: number; reference: string }> | null {
   const registration = isRecord(payload) ? payload['registration'] : undefined
   const binding = isRecord(registration) ? registration['binding'] : undefined
   const producer = isRecord(binding) ? binding['producer'] : undefined
-  if (!isRecord(binding) || !isRecord(producer) || producer['kind'] !== 'tool') return
+  if (!isRecord(binding) || !isRecord(producer) || producer['kind'] !== 'tool') return null
   const action = textOf(binding['action'])
   const reference = textOf(producer['call'])
-  if (action !== undefined && reference !== undefined) bound.set(action, reference)
+  if (action === undefined || reference === undefined) return null
+  bound.set(action, reference)
+  const [, ordinal] = PLACE.exec(action) ?? []
+  return ordinal === undefined ? null : { ordinal: Number(ordinal), reference }
 }
 
 /** An action is named by its place in its round, so a later round binds the same name again: a result is of the last one bound before it. */
