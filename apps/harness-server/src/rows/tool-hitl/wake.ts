@@ -2,12 +2,13 @@ import type { Context } from '@deepseek-ai/cordis'
 import { decodeToolCallId } from '@omne-harness/tool-contract'
 import { toolInstanceHostKey } from '@omne-harness/tool-cordis-contract/cordis'
 import type { ToolInstanceHost } from '@omne-harness/tool-contract/provider'
+import type { CallScheduler } from './call-standing.ts'
 import type { ToolHitlHostInput } from './host.ts'
 
 type Decided = NonNullable<ToolHitlHostInput['decided']>
 
 export function wakeOnDecision(
-  host: () => ToolInstanceHost<unknown> | undefined,
+  host: () => CallScheduler | undefined,
   warn: (text: string) => void = () => undefined,
 ): Decided {
   const missed = (step: string, why: string): void =>

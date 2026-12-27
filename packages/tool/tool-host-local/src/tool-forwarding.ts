@@ -171,6 +171,28 @@ async function settledWithin(
   return current
 }
 
+type Present = (
+  target: ToolInvocationRef,
+  reason: 'waiting',
+  parent: ToolInvocationRef,
+) => Promise<ToolsExecuteAnswer>
+
+async function answering<P>(
+  answer: ToolsExecuteAnswer,
+  forwarding: ToolForwardRuntime<P> | undefined,
+  parent: ToolForwardParent<P>,
+  present: Present | null,
+): Promise<ToolsExecuteAnswer> {
+  let result = answer
+  if (result.kind === 'pending' && present !== null) {
+    const left = await forwarding?.leave?.(parent)
+    if (left === 'told') return { ...result, told: true }
+    if (left === 'received') result = await present(result.reference, 'waiting', result.parent)
+  }
+  if (result.kind === 'completed') forwarding?.presented?.(parent)
+  return result
+}
+
 type Settled = Extract<ToolState, { phase: 'settled' }>
 
 /** What came of a target that was not forwarded is nothing the place it was forwarded from would wait for. */
@@ -382,7 +404,7 @@ export function createLocalToolForwarding<P>(
             })(),
             reference,
           )
-          const result = await bounded(
+          let result = await bounded(
             work,
             () => progress,
             () => {
@@ -391,7 +413,7 @@ export function createLocalToolForwarding<P>(
               return work
             },
           )
-          if (result.kind === 'completed') input.forwarding()?.presented?.(parent)
+          result = await answering(result, input.forwarding(), parent, live() ? present : null)
           if (
             result.kind === 'association-unknown' ||
             (result.kind === 'pending' && result.reason === 'commit-unknown')

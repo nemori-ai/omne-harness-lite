@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { SessionId } from '@omne-harness/session-contract'
 import { queryDigest, type SearchCursor, type SearchQuery } from '../src/index.ts'
 import { literals, queryOf } from './support.ts'
 import { S1, S2, S3, TENANT, keysOf, said, world } from './search-support.ts'
@@ -32,7 +33,6 @@ const foreign = (generation: number): SearchCursor => ({
   frozen: [],
   tail: null,
   before: null,
-  last: null,
 })
 
 describe('a search in each state of the index (SH-1, SH-3)', () => {
@@ -167,12 +167,9 @@ describe('a search in each state of the index (SH-1, SH-3)', () => {
     expect(await w.search(NEEDLE)).toEqual({ failure: 'unavailable' })
   })
 
-  it('cannot read a candidate back, or a tail: unavailable', async () => {
+  it('reads no log for what the index holds, and cannot read a tail: unavailable', async () => {
     const w = filled()
     await w.followAll(w.index.ready())
-    w.log.faults.points = true
-    expect(await w.search(NEEDLE)).toEqual({ failure: 'unavailable' })
-    w.log.faults.points = false
     w.log.faults.entries = true
     expect(await w.search(NEEDLE)).toMatchObject({ ok: { complete: true } })
     w.log.commit(S1, [said('needle late')], 2000)
@@ -234,6 +231,7 @@ describe('one message, one hit (SH-6)', () => {
         segment: 1,
         position: '2',
         kind: 'message.user',
+        part: 'words',
         at: 1234,
         snippet: { before: 'a ', match: 'needle', after: ' with no time' },
       },
@@ -242,6 +240,7 @@ describe('one message, one hit (SH-6)', () => {
         segment: 1,
         position: '1',
         kind: 'message.assistant',
+        part: 'words',
         at: 1234,
         snippet: { before: 'before the ', match: 'needle', after: ' after' },
       },
@@ -307,7 +306,9 @@ describe('the range of a search', () => {
     w.index.reads.asked.length = 0
     await w.page(query, { limits: { candidateBatch: 1 } })
     expect(w.index.reads.asked).toHaveLength(4)
-    expect(w.index.reads.asked.every(asked => asked.sessions === sessions)).toBe(true)
+    expect(w.index.reads.asked.every(asked => asked.sessions?.join() === sessions.join())).toBe(
+      true,
+    )
   })
 
   it('keeps to one session of the thread it names, in the index and in the tail, and says of each hit which it is of', async () => {
@@ -350,13 +351,50 @@ describe('the range of a search', () => {
     expect(keysOf([open]).sort()).toEqual(['session-2#1', 'session-2#2', 'session-2#3'])
   })
 
-  it('reads back only the candidates that can still be hits', async () => {
+  it('keeps to the sessions that have a workspace attached now, and says how many it cannot place (SH-9)', async () => {
     const w = filled()
+    w.log.attach(S1, ['w-1', 'w-2'])
+    w.log.attach(S2, ['w-2'])
+    w.log.attach(S3, null)
+    await w.follow(w.index.ready(), S1)
+    const inside = (workspace: string | null, more = {}) =>
+      queryOf({ content: literals(['needle']), workspace, ...more })
+    const one = await w.page(inside('w-1'))
+    expect(keysOf([one]).sort()).toEqual(['session-1#1', 'session-1#3'])
+    expect(one).toMatchObject({ complete: true, unplaced: 1 })
+    const both = await w.page(inside('w-2'))
+    expect(keysOf([both]).sort()).toEqual(ALL.filter(key => !key.startsWith('session-3')))
+    expect(await w.page(inside('w-3'))).toMatchObject({ hits: [], unplaced: 1 })
+    // One that would not be searched anyway is not told of.
+    expect((await w.page(inside('w-1', { archived: 'archived' }))).unplaced).toBe(0)
+    expect((await w.page(inside(null))).unplaced).toBe(0)
+    // Attached elsewhere since, with not a word said: the next search goes by that.
+    w.log.attach(S1, ['w-3'])
+    w.log.attach(S3, ['w-1'])
+    const moved = await w.page(inside('w-1'))
+    expect(keysOf([moved])).toEqual(['session-3#2'])
+    expect(moved.unplaced).toBe(0)
+  })
+
+  it('asks the index for the few sessions in scope once it knows them, and for all when they are many', async () => {
+    const w = world()
+    for (let at = 0; at < 80; at += 1) {
+      const session = `s-${String(at)}` as SessionId
+      w.log.commit(session, [said('needle')], 1000 + at)
+      w.log.attach(session, at < 2 ? ['rare'] : ['common'])
+    }
     await w.followAll(w.index.ready())
-    w.log.archive(S2, true)
-    w.log.reads.points = 0
-    await w.page(queryOf({ content: literals(['needle']), archived: 'unarchived' }))
-    expect(w.log.reads.points).toBe(3)
+    const asked = async (workspace: string) => {
+      w.index.reads.asked.length = 0
+      const limits = { candidateBatch: 10 }
+      const page = await w.page(queryOf({ content: literals(['needle']), workspace }), {
+        limits,
+        pageSize: 100,
+      })
+      return [page.hits.length, w.index.reads.asked.map(item => item.sessions?.length ?? null)]
+    }
+    expect(await asked('rare')).toEqual([2, [null, 2]])
+    expect(await asked('common')).toEqual([78, Array.from({ length: 9 }, () => null)])
   })
 
   it('counts an entry with no recorded time at the last one before it, tail and index alike', async () => {
@@ -374,35 +412,5 @@ describe('the range of a search', () => {
     expect(keysOf([await w.page(query)]).sort()).toEqual(['session-1#1', 'session-1#2'])
     const late = queryOf({ content: literals(['needle']), from: 3000, to: null })
     expect(keysOf([await w.page(late)]).sort()).toEqual(['session-1#3', 'session-1#4'])
-  })
-
-  it('drops a candidate the log does not bear out', async () => {
-    const w = filled()
-    const generation = w.index.ready()
-    await w.followAll(generation)
-    const document = { visibility: 'model' as const, text: 'needle', markers: ['\u0002ku'] }
-    await w.index.append({
-      tenant: TENANT,
-      generation,
-      session: S1,
-      through: '3' as never,
-      at: 9000,
-      documents: [],
-    })
-    w.log.commit('session-ghost' as never, [said('haystack')], 100)
-    await w.index.append({
-      tenant: TENANT,
-      generation,
-      session: 'session-ghost' as never,
-      through: '1' as never,
-      at: 9000,
-      documents: [
-        { position: '1' as never, revision: '1' as never, at: 9000, document },
-        { position: '7' as never, revision: '1' as never, at: 9000, document },
-      ],
-    })
-    const page = await w.page(NEEDLE)
-    expect(keysOf([page]).sort()).toEqual(ALL)
-    expect(page.complete).toBe(true)
   })
 })

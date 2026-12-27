@@ -108,6 +108,8 @@ describe('the Sessions binding of the release', () => {
       limit: 5,
       filter: {},
     })
+    await bound.list({ ...ANY, archived: false, title: 'trip', cursor: null, limit: 5 })
+    expect(fns.list).toHaveBeenLastCalledWith(expect.objectContaining({ titleContains: 'trip' }))
     await bound.list({ ...ANY, archived: true, title: 'trip', cursor: null, limit: 5 })
     expect(fns.listArchived).toHaveBeenCalledWith(
       expect.objectContaining({ principal: work(A), tenant: A, titleContains: 'trip' }),
@@ -182,6 +184,8 @@ describe('the Sessions binding of the release', () => {
       from: null,
       to: null,
       kinds: [],
+      parts: [],
+      workspace: null,
       cursor: null,
       limit: 20,
     })
@@ -337,6 +341,8 @@ describe('the Sessions binding of the release', () => {
       from: '2026-11-18T00:00:00Z',
       to: null,
       kinds: [],
+      parts: [],
+      workspace: null,
       cursor: null,
       limit: 20,
     })
@@ -396,6 +402,8 @@ describe('the Sessions binding of the release', () => {
         from: null,
         to: null,
         kinds: [],
+        parts: [],
+        workspace: null,
         cursor: null,
         limit: 1,
       }),

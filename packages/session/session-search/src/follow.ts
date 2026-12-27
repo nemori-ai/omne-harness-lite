@@ -30,10 +30,10 @@ export async function appendPage(
   const { entries, exhausted, through } = page
   let at = cover.at
   const documents: IndexedEntry[] = []
-  for (const { position, revision, at: recorded, documents: rows } of entries) {
+  for (const { position, revision, at: recorded, document } of entries) {
     // An entry with no recorded time counts at the last recorded one before it.
     if (recorded !== null) at = recorded
-    for (const document of rows) documents.push({ position, revision, at, document })
+    if (document !== null) documents.push({ position, revision, at, document })
   }
   const appended = await deps.index.append({ tenant, generation, session, through, at, documents })
   if ('failure' in appended) return appended

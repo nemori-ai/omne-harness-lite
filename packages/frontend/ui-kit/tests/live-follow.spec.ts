@@ -14,6 +14,7 @@ function world() {
   const heard: number[] = []
   const links: LiveLink[] = []
   const due: (() => void)[] = []
+  const waits: number[] = []
   let fresh = 0
   const follow = new Follow<string, number>(
     {
@@ -32,12 +33,13 @@ function world() {
       link: link => links.push(link),
       fresh: () => (fresh += 1),
     },
-    (_ms, run) => {
+    (ms, run) => {
+      waits.push(ms)
       due.push(run)
       return () => void due.splice(due.indexOf(run), 1)
     },
   )
-  return { opened, heard, links, due, follow, fresh: () => fresh }
+  return { opened, heard, links, due, waits, follow, fresh: () => fresh }
 }
 
 describe('a stream that is followed', () => {
@@ -79,5 +81,26 @@ describe('a stream that is followed', () => {
     expect([heard, links, fresh()]).toEqual([[2], [], 3])
     follow.again()
     expect(opened).toHaveLength(2)
+  })
+
+  it('is opened ever more seldom while nothing comes, and soon again after a frame or in another room', async () => {
+    const { opened, due, waits, follow } = world()
+    const away = async (frames = 0) => {
+      if (frames > 0) opened.at(-1)!.say(1)
+      await settle()
+      opened.at(-1)!.end({ kind: 'refused', outcome: 'basis-unavailable' })
+      await settle()
+    }
+    follow.look('here')
+    for (let asked = 0; asked < 6; asked += 1) {
+      await away()
+      due.shift()!()
+    }
+    await away(1)
+    due.shift()!()
+    await away()
+    follow.look('there')
+    await away()
+    expect(waits).toEqual([1_000, 2_000, 4_000, 8_000, 16_000, 30_000, 1_000, 2_000, 1_000])
   })
 })

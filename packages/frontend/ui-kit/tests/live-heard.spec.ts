@@ -56,4 +56,38 @@ describe('what is said to have changed', () => {
     await settle()
     expect(server.observed()).toBe(1)
   })
+
+  it('asks ever more seldom while nothing comes, and soon again once something came', async () => {
+    let frames = 0
+    const clock = scheduler()
+    const open = () => streams(frames).open()
+    const watch = new Heard(open, clock.schedule)
+    watch.retain()
+    await settle()
+    const next = async () => {
+      clock.due.at(-1)!.run()
+      await settle()
+    }
+    for (let asked = 0; asked < 4; asked += 1) await next()
+    frames = 1
+    await next()
+    expect(clock.due.map(entry => entry.delayMs)).toEqual([
+      5_000, 10_000, 20_000, 30_000, 30_000, 5_000,
+    ])
+  })
+
+  it('watches at once when it is asked to, and once', async () => {
+    const server = streams(0)
+    const clock = scheduler()
+    const watch = new Heard(server.open, clock.schedule)
+    watch.now()
+    expect(server.observed()).toBe(0)
+    watch.retain()
+    await settle()
+    watch.now()
+    watch.now()
+    await settle()
+    expect(server.observed()).toBe(2)
+    expect(clock.due.map(entry => entry.cancelled)).toEqual([true, false])
+  })
 })

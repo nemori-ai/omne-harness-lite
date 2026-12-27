@@ -88,6 +88,7 @@ import {
   SESSION_ARCHIVE_MIGRATION,
   SESSION_ARCHIVE_TABLES,
   SESSION_STANDING_MIGRATION,
+  TITLED_ROWS,
 } from './worker/schema.ts'
 import {
   COMPACTION_INDEX_MIGRATION,
@@ -461,14 +462,14 @@ export const HANDLERS: readonly Handler[] = [
     file: 'read-session-list',
     tables: ['sl_session_list', 'sl_pending_idx'],
     migrations: [drbMigrationRef],
-    maxRowsRead: 2 * SESSION_LIST_SCAN_ROWS + 4 + LISTED_WORKSPACE_ROWS,
+    maxRowsRead: 2 * SESSION_LIST_SCAN_ROWS + 4 + LISTED_WORKSPACE_ROWS + TITLED_ROWS + 1,
   },
   {
     handler: 'session.list-archived',
     file: 'read-archived-sessions',
     tables: ['sl_session_list', 'sl_session_archive', 'sl_pending_idx'],
     migrations: [drbMigrationRef],
-    maxRowsRead: 2 * SESSION_LIST_SCAN_ROWS + 3,
+    maxRowsRead: 2 * SESSION_LIST_SCAN_ROWS + 3 + TITLED_ROWS + 1,
   },
 
   {

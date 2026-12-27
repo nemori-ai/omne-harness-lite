@@ -1,3 +1,4 @@
+import type { ContentBlock } from '@omne-harness/content-block'
 import { fail, succeed } from '@omne-harness/operation-result'
 import {
   canonicalDigest,
@@ -6,6 +7,7 @@ import {
   type CallRecord,
   type HostRecord,
   type LedgerDomain,
+  type LedgerRecord,
   type ToolLedgerStore,
   type ToolSourceGuard,
 } from '@omne-harness/tool'
@@ -20,7 +22,9 @@ import {
   type Reply,
   type ToolCallFields,
   type ToolCallId,
+  type ToolDelivery,
   type ToolForwardIntent,
+  type ToolTerminal,
 } from '@omne-harness/tool-contract'
 import {
   commandArguments,
@@ -31,12 +35,15 @@ import {
   toolInvokeRequestOf,
   type ToolForwardBinding,
   type ToolForwardedResult,
+  type ToolForwardLeft,
   type ToolForwardParent,
   type ToolForwardSource,
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import type { LocalInvocationSourceInput, PrincipalJson } from './invocation-source.ts'
 import { argumentLimitsOf } from './ledger-guards.ts'
+import { leavingOf, type AskerEnd } from './late-outcome-judgments.ts'
+import { endOf, isOriginal, leftRecord, tellOutcome } from './late-outcomes.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
 import { createParentChecks } from './source-parent.ts'
 
@@ -258,6 +265,80 @@ async function isReceived<P>(
   const record = hostKey(receivedCopyKey(consumer, key))
   const read = await store.readRecord(sourceDomain(tenant, consumer), record).catch(() => null)
   return read?.kind === 'complete' && read.record !== null
+}
+
+const outcomeIn = (consumer: ConsumerRef) => (row: LedgerRecord) => {
+  if (row.kind !== 'host' || !isReceivedCopyKey(consumer, row.host.key)) return []
+  const { value } = row.host
+  if (!isObject(value) || !isObject(value.payload)) return []
+  const payload = value.payload as unknown as ToolDelivery<ContentBlock>
+  return isOriginal(payload) ? [payload] : []
+}
+
+type Ended = Readonly<{ terminal?: ToolTerminal }>
+type Asker = Pick<ToolForwardParent<unknown>, 'tenant' | 'call'>
+type Leaving =
+  | Readonly<{ kind: 'left' | 'unavailable' }>
+  | Readonly<{ kind: 'saved'; delivery: Extract<ToolDelivery<ContentBlock>, { kind: 'result' }> }>
+
+async function leavingAt(
+  { store, commitAttempts }: Pick<LocalInvocationSourceInput<unknown>, 'store' | 'commitAttempts'>,
+  { tenant, call }: Asker,
+  end: AskerEnd,
+): Promise<Leaving> {
+  const consumer = forwardingConsumer(call)
+  const domain = sourceDomain(tenant, consumer)
+  const mark = leftRecord(consumer, end)
+  for (let attempt = 0; attempt < commitAttempts; attempt++) {
+    const read = await store.read(domain)
+    if (read.kind !== 'complete') return { kind: 'unavailable' }
+    const [delivery] = read.records.flatMap(outcomeIn(consumer))
+    const marked = read.records.some(row => recordKey(row) === recordKey(mark))
+    const leaving = leavingOf({ saved: delivery !== undefined, marked })
+    if (delivery !== undefined && leaving === 'bring-it-back') return { kind: 'saved', delivery }
+    if (leaving === 'left') return { kind: 'left' }
+    const committed = await store.commit({
+      domain,
+      expected: read.revision,
+      revision: nextSourceRevision(read.revision),
+      writes: [{ kind: 'put', record: mark }],
+    })
+    if (committed.kind === 'committed') return { kind: 'left' }
+    if (committed.kind === 'unavailable' || committed.kind === 'rejected') break
+  }
+  return { kind: 'unavailable' }
+}
+
+async function leave<P>(
+  input: LocalInvocationSourceInput<P>,
+  asker: Asker,
+): Promise<ToolForwardLeft> {
+  if (input.outcomes?.() === undefined) return 'untold'
+  const { kind } = await leavingAt(input, asker, 'answered')
+  if (kind === 'unavailable') return 'untold'
+  return kind === 'left' ? 'told' : 'received'
+}
+
+async function brokeOff<P>(
+  input: LocalInvocationSourceInput<P>,
+  asker: Asker,
+  terminal: ToolTerminal | undefined,
+): Promise<'released' | 'unavailable'> {
+  const tell = input.outcomes?.()
+  const end = terminal === undefined ? 'answered' : endOf(terminal)
+  if (tell === undefined || end === 'answered') return 'released'
+  const { tenant } = asker
+  const found = await readIssued(input.store, tenant, forwardingConsumer(asker.call), 'forwarded')
+  if ('failure' in found) return 'unavailable'
+  const { stored } = found.ok
+  if (stored === null) return 'released'
+  const leaving = await leavingAt(input, asker, end)
+  if (leaving.kind !== 'saved') return leaving.kind === 'left' ? 'released' : 'unavailable'
+  const principal = input.principalCodec.decode(stored.principal)
+  if ('failure' in principal) return 'unavailable'
+  const outcome = { delivery: leaving.delivery, stored, asker: end }
+  const told = await tellOutcome(input.store, tell, { principal: principal.ok, tenant }, outcome)
+  return told ? 'released' : 'unavailable'
 }
 
 type Alone = 'stands' | 'not-alone' | 'denied' | 'unknown'
@@ -588,8 +669,14 @@ export function createInvocationForwarding<P>(
       ...forwards.source,
       lookup: standingLookup(args[0], forwards.source.lookup, forwards.storedOf),
       presented: parent => void presented.add(keyOf(parent)),
+      leave: parent => leave(args[0], parent).catch(() => 'untold' as const),
     },
-    async releaseReceivedCopies(given) {
+    async releaseReceivedCopies(
+      given: Parameters<typeof forwards.releaseReceivedCopies>[0] & Ended,
+    ) {
+      const isAsker = args[0].forwarding?.isParent(given.request) === true
+      if (isAsker && !presented.has(keyOf(given)))
+        return brokeOff(args[0], given, given.terminal).catch(() => 'unavailable' as const)
       if (!presented.has(keyOf(given))) return 'released'
       const released = await forwards.releaseReceivedCopies(given)
       if (released === 'released') presented.delete(keyOf(given))

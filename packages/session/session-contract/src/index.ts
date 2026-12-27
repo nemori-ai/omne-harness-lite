@@ -369,6 +369,7 @@ export type {
   RunExecution,
   ContextScopeBinding,
 } from './values.ts'
+export { RUNTIME_CONTEXT_EVIDENCE_OWNER } from './values.ts'
 export {
   INITIALIZATION_PROTOCOL,
   initializationCommandInput,

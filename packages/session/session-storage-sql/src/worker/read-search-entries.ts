@@ -1,15 +1,14 @@
-import { createJudge, documentsOf, type Judge, type JudgeSpec } from '@omne-harness/session-search'
+import { createJudges, documentOf, type JudgeSpec } from '@omne-harness/session-search'
 import type { JsonValue } from '@omne-harness/sql-contract'
 import type { ReadPort } from '@omne-harness/sql-contract/worker'
-import { segmentAt } from './segments.ts'
+import { segmentsAlong } from './segments.ts'
 import { readSharedEntry } from './shared-messages.ts'
 import { big, handler, oneRow, packed, rowsOf, text, type Row } from './support.ts'
 
-// What the history search reads: whole commits of a session after a revision, or single entries,
-// each judged against a query or turned into index rows here; only that outcome leaves the thread.
-type As = Readonly<{ kind: 'judged'; spec: JudgeSpec }> | Readonly<{ kind: 'rows' }>
+// What the history search reads: whole commits of a session after a revision, each entry judged
+// against a query or turned into a document of the index here; only that outcome leaves the thread.
+type As = Readonly<{ kind: 'judged'; spec: JudgeSpec }> | Readonly<{ kind: 'documents' }>
 type Range = Readonly<{
-  mode: 'range'
   tenant: string
   session: string
   after: string
@@ -17,15 +16,7 @@ type Range = Readonly<{
   maxBytes: number
   as: As
 }>
-type Points = Readonly<{
-  mode: 'points'
-  tenant: string
-  points: Readonly<{ session: string; position: string }>[]
-  as: As
-}>
-
 const PAGE_ROWS = 400
-const MAX_POINTS = 256
 const MAX_KINDS = 16
 const COLUMNS = 'position, revision, entry, bytes'
 
@@ -43,30 +34,18 @@ function timeOf(port: ReadPort, tenant: string, session: string, revision: bigin
   return at === null || at === undefined ? null : text(at)
 }
 
-const JUDGES = 8
-const judges = new Map<string, Judge>()
+const judgeOf = createJudges()
 
-function judgeOf(spec: JudgeSpec): Judge {
-  const key = JSON.stringify(spec)
-  const held = judges.get(key)
-  if (held !== undefined) return held
-  const judge = createJudge(spec)
-  if (judge === null) throw new Error('invalid input')
-  if (judges.size >= JUDGES) judges.delete(judges.keys().next().value!)
-  judges.set(key, judge)
-  return judge
-}
+type Show = (row: Row) => JsonValue
 
-type Show = (session: string, row: Row) => JsonValue
-
-function showing(port: ReadPort, tenant: string, as: As): Show {
+function showing(port: ReadPort, { tenant, session, as }: Range): Show {
   const judge = as?.kind === 'judged' ? judgeOf(as.spec) : null
-  if (judge === null && as?.kind !== 'rows') throw new Error('invalid input')
-  return (session, row) => {
+  if (judge === null && as?.kind !== 'documents') throw new Error('invalid input')
+  const segmentOf = segmentsAlong(port, { tenant, session })
+  return row => {
     const entry = readSharedEntry(port, tenant, packed(row['entry']))
-    const segmentOf = () => segmentAt(port, { tenant, session }, big(row['position']))?.ordinal ?? 1
-    const outcome =
-      judge === null ? { documents: documentsOf(entry) } : { match: judge(entry, segmentOf) }
+    const document = documentOf(entry, () => segmentOf(big(row['position'])))
+    const outcome = judge === null ? { document } : { match: document && judge(document) }
     return {
       position: String(row['position']),
       revision: String(row['revision']),
@@ -131,7 +110,7 @@ function fitting(
 function range(port: ReadPort, input: Range) {
   if (!validRange(input)) throw new Error('invalid input')
   const scope = [input.tenant, input.session] as const
-  const show = showing(port, input.tenant, input.as)
+  const show = showing(port, input)
   const journal = oneRow(
     port,
     'SELECT tail FROM sl_journal WHERE tenant = ? AND session = ? LIMIT 1',
@@ -153,7 +132,7 @@ function range(port: ReadPort, input: Range) {
   if (taken === rows.length)
     return {
       kind: 'page',
-      entries: rows.map(row => show(input.session, row)),
+      entries: rows.map(row => show(row)),
       through: tail,
       exhausted: true,
       bytes,
@@ -161,10 +140,10 @@ function range(port: ReadPort, input: Range) {
   // The page ends inside the log: keep whole commits only, and say how far they reach.
   const cut = big(rows[taken]!['revision'])
   const whole = rows.slice(0, taken).filter(row => big(row['revision']) < cut)
-  if (whole.length === 0) return oneCommit(show, input.session, rows, { cut, tail })
+  if (whole.length === 0) return oneCommit(show, rows, { cut, tail })
   return {
     kind: 'page',
-    entries: whole.map(row => show(input.session, row)),
+    entries: whole.map(row => show(row)),
     through: String(cut - 1n),
     exhausted: false,
     bytes: sizeOf(whole),
@@ -172,47 +151,22 @@ function range(port: ReadPort, input: Range) {
 }
 
 // One commit that alone is more than a page asked for: it is given whole, or said to be too large.
-function oneCommit(
-  show: Show,
-  session: string,
-  rows: readonly Row[],
-  at: Readonly<{ cut: bigint; tail: string }>,
-) {
+function oneCommit(show: Show, rows: readonly Row[], at: Readonly<{ cut: bigint; tail: string }>) {
   const own = rows.filter(row => big(row['revision']) === at.cut)
   if (own.length === rows.length && rows.length > PAGE_ROWS)
     return { kind: 'oversized', revision: String(at.cut) }
   const exhausted = own.length === rows.length
   return {
     kind: 'page',
-    entries: own.map(row => show(session, row)),
+    entries: own.map(row => show(row)),
     through: exhausted ? at.tail : String(at.cut),
     exhausted,
     bytes: sizeOf(own),
   }
 }
 
-function points(port: ReadPort, input: Points) {
-  if (!Array.isArray(input.points) || input.points.length > MAX_POINTS)
-    throw new Error('invalid input')
-  const show = showing(port, input.tenant, input.as)
-  return {
-    kind: 'points',
-    entries: input.points.map(point => {
-      if (!named(point?.session) || !named(point.position)) throw new Error('invalid input')
-      const row = oneRow(
-        port,
-        `SELECT ${COLUMNS} FROM sl_entry WHERE tenant = ? AND session = ? AND position = ? LIMIT 1`,
-        [input.tenant, point.session, BigInt(point.position)],
-      )
-      return row === undefined ? null : show(point.session, row)
-    }),
-  }
-}
-
 export default handler('session.search-entries', (raw, port) => {
-  const input = raw as unknown as Range | Points
+  const input = raw as unknown as Range
   if (!named(input.tenant)) throw new Error('invalid input')
-  if (input.mode === 'range') return range(port, input)
-  if (input.mode === 'points') return points(port, input)
-  throw new Error('invalid input')
+  return range(port, input)
 })

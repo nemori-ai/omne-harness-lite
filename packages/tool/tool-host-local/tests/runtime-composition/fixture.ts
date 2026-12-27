@@ -1,3 +1,4 @@
+import type { LateOutcome } from '../../src/late-outcomes.ts'
 import { createMemoryToolBodies } from '@omne-harness/tool/testing'
 import { ordinaryReturnFixture } from '@omne-harness/tool-contract/testing'
 import { catalogSearch, catalogView } from '../catalog-view-fixture.ts'
@@ -169,6 +170,7 @@ export async function fixture(
   const signals = new Map<string, AbortSignal>()
   let launches = 0
   const forwarded: ToolsExecuteAnswer[] = []
+  const outcomes: LateOutcome<unknown>[] = []
   const forwardIntent: ToolForwardIntent = {
     name: 'read_file',
     command: null,
@@ -210,6 +212,10 @@ export async function fixture(
     store,
     ...(enableForwarding
       ? {
+          outcomes: () => async (outcome: LateOutcome<unknown>) => {
+            outcomes.push(outcome)
+            return true
+          },
           forwarding: {
             results: { access: access.guard, policy: defaultResultPolicy, pageBytes: 4096 },
             authority: () => root.get('toolStartAuthority'),
@@ -777,6 +783,7 @@ export async function fixture(
     leaseRelease,
     launches: () => launches,
     forwarded,
+    outcomes,
     forwarding,
     forwardInvocation(value: string) {
       if (toolsLoaded === null) throw new Error('Forwarding fixture is disabled')

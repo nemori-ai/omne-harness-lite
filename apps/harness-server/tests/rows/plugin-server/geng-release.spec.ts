@@ -16,7 +16,7 @@ import {
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
-import { lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
+import { lastResult, recoveryOf, toolsCall, UNHURRIED_MS } from '../../support/tools-flow.ts'
 import {
   answerCard,
   endedRuns,
@@ -108,7 +108,7 @@ describe("a block a tenant's plugin places, on the release tree", () => {
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree(
-        { script, permission: 'auto_permission' },
+        { script, permission: 'auto_permission', toolsAttemptMs: UNHURRIED_MS },
         async tree => {
           if (!FOREIGN.ok) throw new Error('invalid test identity')
           const other = FOREIGN.value

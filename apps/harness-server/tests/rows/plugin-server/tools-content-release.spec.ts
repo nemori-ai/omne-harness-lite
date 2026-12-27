@@ -8,7 +8,7 @@ import { uploadPlugin } from '../../support/plugin-packages.ts'
 import { tenantOf } from '../../support/protocol-clients.ts'
 import { onReleaseTree, toolCallsByRequest } from '../../support/release-tree.ts'
 import { expectSameSize, sentPictures } from '../../support/sent-pictures.ts'
-import { lastResult, recoveryOf, toolsCall } from '../../support/tools-flow.ts'
+import { lastResult, recoveryOf, toolsCall, UNHURRIED_MS } from '../../support/tools-flow.ts'
 import { endedRuns, sendInput } from '../authorization/release-flow-support.ts'
 import { mediaClientOf, noisePng, stranger } from '../media-access/support.ts'
 import { uploaded } from '../media-intake/support.ts'
@@ -75,7 +75,7 @@ describe("a tool of a tenant's plugin that gives back a picture, on the release 
     { tags: ['slow'], timeout: 300_000 },
     async () => {
       const exitCode = await onReleaseTree(
-        { script, permission: 'bypass-permissions' },
+        { script, permission: 'bypass-permissions', toolsAttemptMs: UNHURRIED_MS },
         async tree => {
           const alice = tenantOf(savedTenant(tree.home))
           const mine = mediaClientOf(tree.port, tree.home)

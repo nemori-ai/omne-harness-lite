@@ -89,5 +89,6 @@ export function createToolForwardRuntime<P, B extends ContentBlock, E>(
       source.presented?.(parent)
     },
     received: given => source.received(given),
+    leave: async parent => (await source.leave?.(parent)) ?? 'untold',
   }
 }

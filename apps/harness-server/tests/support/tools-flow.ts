@@ -1,7 +1,15 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { expect } from 'vitest'
 import type { Asked, Said } from '../../src/lab/model-gateway/asked.ts'
 import { endedRuns } from '../rows/authorization/release-flow-support.ts'
-import { toolResults, type ReleaseTree } from './release-tree.ts'
+import {
+  historyOf,
+  pollUntil,
+  textsOf,
+  toolResults,
+  type Entry,
+  type ReleaseTree,
+} from './release-tree.ts'
 
 /** One call of Tools, as a scripted model writes it. */
 export const toolsCall = (id: string, command: string, params: unknown) => ({
@@ -147,6 +155,34 @@ export async function journey(
 
 export const lastResult = async (tree: ReleaseTree, session: string, runs: number) =>
   toolResults(await endedRuns(tree, session, runs)).at(-1) ?? ''
+
+const toldIn = (entries: readonly Entry[]) =>
+  entries
+    .filter(entry => entry.kind === 'message.system_reminder')
+    .map(entry => textsOf(entry.payload).join('\n'))
+    .filter(text => /^The .+ call you made through Tools has ended\./u.test(text))
+
+/** What calls through Tools that ended after they had answered told the session on their own, once it has ended that many Runs. The tree has to read `message.system_reminder`. */
+export const toldOutcomes = async (tree: ReleaseTree, session: string, runs: number) =>
+  toldIn(await endedRuns(tree, session, runs))
+
+/** The session has the outcome of a call through Tools and is at rest: brought back within its turn, or told, in that turn or in one it opened; told at most once. */
+export async function outcomeCame(tree: ReleaseTree, session: string, words: string) {
+  const has = (texts: readonly string[]) => texts.filter(text => text.includes(words)).length
+  const count = (entries: readonly Entry[], kind: string) =>
+    entries.filter(entry => entry.kind === kind).length
+  const entries = await pollUntil(
+    `the session to have "${words}"`,
+    () => historyOf(tree, session),
+    found =>
+      has([...toolResults(found), ...toldIn(found)]) > 0 &&
+      count(found, 'run.started') === count(found, 'run.terminal'),
+  )
+  expect(has(toldIn(entries))).toBeLessThanOrEqual(1)
+}
+
+/** Long enough for a spec that is not about calls answered as pending. */
+export const UNHURRIED_MS = 60_000
 
 type FoundTool = Readonly<{
   name: string

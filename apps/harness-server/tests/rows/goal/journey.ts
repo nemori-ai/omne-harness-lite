@@ -77,8 +77,8 @@ export async function judgingRecords(tree: ReleaseTree): Promise<readonly UsageR
 }
 
 /** A person types /goal in a settled session, the agent proposes, and the card of the proposal is up. */
-export async function proposed(tree: ReleaseTree) {
-  const session = await settledSession(tree, 'hello')
+export async function proposed(tree: ReleaseTree, definition?: string) {
+  const session = await settledSession(tree, 'hello', definition)
   const sent = await tree.clients.session['send-input']({
     tenant: tenantOf(savedTenant(tree.home)),
     session: sessionRef(session),

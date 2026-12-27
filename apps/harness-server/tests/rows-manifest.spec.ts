@@ -20,7 +20,7 @@ describe('rows memory-state manifest (W3-4, C3)', () => {
       locality?: readonly RowLocality[]
     }
     const releaseIds = dist.rows.map(r => r.id)
-    expect(releaseIds).toHaveLength(149)
+    expect(releaseIds).toHaveLength(150)
     expect(aaRows.locality).toBeDefined()
     const registeredIds = (aaRows.locality ?? []).map(entry => entry.row)
     expect(registeredIds).toEqual(releaseIds)

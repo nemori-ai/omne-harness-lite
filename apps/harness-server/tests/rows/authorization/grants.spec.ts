@@ -71,6 +71,7 @@ describe('the release grant table', () => {
       'schedule',
       'sessionPrincipals.maintainer',
       'tenant-domain-scanner',
+      'tool-outcomes',
       'toolResidencyPrincipal',
       'workspace',
     ])
@@ -113,6 +114,10 @@ describe('the release grant table', () => {
 
   it('gives Models handing a session the result of a call no call waits for any more, and nothing else', () => {
     expect(MAINTENANCE_GRANTS['model-tools'].purposes).toEqual(['session-input'])
+  })
+
+  it('gives the late outcomes of forwarded tool calls reaching their session, and nothing else', () => {
+    expect(MAINTENANCE_GRANTS['tool-outcomes'].purposes).toEqual(['session-input'])
   })
 
   it('gives the workspace telling a session what came of its landing, and nothing else', () => {

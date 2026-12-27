@@ -655,11 +655,11 @@
 ### UL-history-index · 历史索引 · History Index
 
 > **中**：**为[搜历史](#ul-history-search--搜历史--history-search)加速的那份索引。**
-> 它从各条工作线与各个会话的日志算出，丢了能重算，可以落后于日志。它只帮着缩小要看的范围：一条消息算不算命中，以日志里的原文为准。
+> 它从各条工作线与各个会话的日志算出，丢了能重算，可以落后于日志。它缩小要看的范围，并带着从日志抄来的原文：一条消息算不算命中，以这条消息写进日志时的原文为准。
 >
 > **EN**: **The index that speeds up history search.** It is computed from the work thread logs and the session logs, can be
-> rebuilt when lost, and may lag behind the logs. It only narrows what has to be looked at: whether a
-> message is a hit is decided by the original text in the log.
+> rebuilt when lost, and may lag behind the logs. It narrows what has to be looked at and carries the original text
+> copied from the log: whether a message is a hit is decided by the text it was written to the log with.
 
 - **形态**：视图
 - **出处**：[会话与工作「在全部会话里找到说过的话」](../../product/sessions-and-work/design.md#在全部会话里找到说过的话)（rev 24）

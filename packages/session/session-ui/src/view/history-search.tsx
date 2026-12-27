@@ -19,13 +19,14 @@ import {
   useAgeClock,
 } from '@omne-harness/ui-kit'
 import { encodeInstant } from '@omne-harness/utc-instant'
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useSyncExternalStore, type ReactNode } from 'react'
 import {
-  contentOf,
+  groupsOf,
   incompleteText,
   indexText,
+  unplacedText,
   type HistorySearchStore,
-  type SearchAsk,
+  type HitGroup,
   type SearchHit,
   type SearchView,
 } from '../model/history-search.ts'
@@ -33,8 +34,12 @@ import type { ArchivedDirectory } from '../model/paper.ts'
 import { readableSnippet } from '../model/search-snippet.ts'
 import { sessionName, shownBy } from '../model/session-list.ts'
 import type { SessionWorkspaces } from '../model/session-workspaces.ts'
+import type { Titled, TitledView, TitleSearchStore } from '../model/title-search.ts'
+import type { WorkspaceSelectionStore } from '../model/workspace-selection.ts'
 import { ReadOnEnd } from './read-on-end.tsx'
+import { ListWorkspace } from './session-list-workspace.tsx'
 import { AGENT_NAME } from './side-frame.tsx'
+import { useSearchForm } from './use-search-form.ts'
 import { useSession } from './use-session.ts'
 import type { SessionDriver } from '../model/session-driver.ts'
 import { sessionSearch, sessionSearchHit } from '../parts.ts'
@@ -45,10 +50,12 @@ export type Named = Readonly<{ name: string; archived: boolean }>
 
 type Props = Readonly<{
   store: HistorySearchStore
+  titles: TitleSearchStore
   tenant: string
-  /** The name of a session the open or the archived list knows. */
   nameOf: (session: string) => Named | null
   onOpen: (hit: SearchHit) => void
+  onOpenSession: (session: string) => void
+  workspaceChoice?: (chosen: string | null, choose: (to: string | null) => void) => ReactNode
   shown?: boolean
 }>
 
@@ -65,19 +72,14 @@ const MODES = [
   { value: 'regex', label: '正则' },
 ] as const
 const CLEAR = '清除搜索'
-const NOTHING_ASKED: SearchAsk = { text: '', mode: 'words', caseSensitive: false, onlyMine: false }
+const FIRST = 3
 
-function HitRow({
-  hit,
-  name,
-  now,
-  onOpen,
-}: {
-  hit: SearchHit
-  name: Named | null
-  now: number
-  onOpen: () => void
-}) {
+const whoOf = ({ kind, part }: SearchHit): string => {
+  if (part === 'thinking') return '想的'
+  return part === 'call' ? '调用工具' : KIND[kind]
+}
+
+function HitRow({ hit, now, onOpen }: { hit: SearchHit; now: number; onOpen: () => void }) {
   const { before, match, after } = readableSnippet(hit.snippet)
   return (
     <li>
@@ -93,16 +95,13 @@ function HitRow({
         }
         facts={
           <>
-            {KIND[hit.kind]}
-            {' · '}
-            {name?.name ?? hit.session.slice(0, 8)}
+            {whoOf(hit)}
             {hit.at === null ? null : (
               <>
                 {' · '}
                 <Ago at={encodeInstant(hit.at)} now={now} />
               </>
             )}
-            {name?.archived === true ? ' · 已归档' : null}
           </>
         }
         onSelect={onOpen}
@@ -111,13 +110,93 @@ function HitRow({
   )
 }
 
+type RowsProps = Readonly<{ now: number; onOpen: (hit: SearchHit) => void }>
+
+function HitRows({ hits, now, onOpen }: RowsProps & { hits: readonly SearchHit[] }) {
+  return (
+    <ul className="omne-search-hits">
+      {hits.map(hit => (
+        <HitRow key={hit.position} hit={hit} now={now} onOpen={() => onOpen(hit)} />
+      ))}
+    </ul>
+  )
+}
+
+function SessionHits({
+  group: { session, hits },
+  name,
+  ...rows
+}: RowsProps & { group: HitGroup; name: Named | null }) {
+  const rest = hits.slice(FIRST)
+  const called = name?.name ?? session.slice(0, 8)
+  return (
+    <section aria-label={called}>
+      <h2 className="omne-search-session">
+        {called}
+        {name?.archived === true ? ' · 已归档' : null}
+      </h2>
+      <HitRows hits={hits.slice(0, FIRST)} {...rows} />
+      {rest.length === 0 ? null : (
+        <Disclosure label={`还有 ${String(rest.length)} 处`} className="omne-search-detail">
+          <HitRows hits={rest} {...rows} />
+        </Disclosure>
+      )}
+    </section>
+  )
+}
+
+function TitledSessions({
+  view,
+  now,
+  onOpen,
+}: {
+  view: TitledView
+  now: number
+  onOpen: (session: string) => void
+}) {
+  if (view.kind === 'none') return null
+  if (view.kind === 'unreadable') return <p className="omne-search-note">标题暂时搜不了。</p>
+  if (view.sessions.length === 0) return null
+  const factsOf = ({ archived, lastActivityAt }: Titled) => (
+    <>
+      标题
+      {lastActivityAt === null ? null : (
+        <>
+          {' · '}
+          <Ago at={encodeInstant(lastActivityAt)} now={now} />
+        </>
+      )}
+      {archived ? ' · 已归档' : null}
+    </>
+  )
+  return (
+    <section aria-label="标题对上的会话">
+      <ul className="omne-search-hits">
+        {view.sessions.map(item => (
+          <li key={item.session}>
+            <ListReadingRow
+              {...sessionSearchHit.props}
+              mark={<ConversationIcon aria-hidden="true" />}
+              title={sessionName(item)}
+              facts={factsOf(item)}
+              onSelect={() => onOpen(item.session)}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 /** The end of a page: none found says so as a list does, with 清除搜索; one not through says why, then 接着搜. */
 function ListedEnd({
   listed,
+  titled,
   more,
   clear,
 }: {
   listed: Listed
+  titled: boolean
   more: () => void
   clear: () => void
 }) {
@@ -125,7 +204,7 @@ function ListedEnd({
   if (incomplete === null)
     return (
       <>
-        {listed.hits.length > 0 ? null : (
+        {listed.hits.length > 0 || titled ? null : (
           <EmptyState
             icon={SearchIcon}
             title={`没有匹配「${listed.ask.text.trim()}」的记录。`}
@@ -157,54 +236,36 @@ function ListedEnd({
   )
 }
 
-/** The search over the history of every session, newest first: a list column on the reading measure. */
-export function HistorySearchPage({ store, tenant, nameOf, onOpen, shown = false }: Props) {
+/** The search over every session: those with the words in their title, then what was said, thought and done in each, the newest first. */
+export function HistorySearchPage({
+  store,
+  titles,
+  tenant,
+  nameOf,
+  onOpen,
+  onOpenSession,
+  workspaceChoice,
+  shown = false,
+}: Props) {
   const subscribe = useCallback(
     (listener: () => void) => store.subscribe(tenant, listener),
     [store, tenant],
   )
   const view = useSyncExternalStore(subscribe, () => store.read(tenant))
-  const [ask, setAsk] = useState<SearchAsk>(() => (view.kind === 'idle' ? NOTHING_ASKED : view.ask))
-  // Each change builds on the form as it is now: two of them may come before the next render.
-  const latest = useRef(ask)
-  const form = useRef<HTMLFormElement>(null)
-  useEffect(() => {
-    const field = shown ? form.current?.querySelector('input') : null
-    field?.focus()
-    field?.select()
-  }, [shown])
-  const change = (part: Partial<SearchAsk>): SearchAsk => {
-    latest.current = { ...latest.current, ...part }
-    setAsk(latest.current)
-    return latest.current
-  }
-  const write = (text: string) => {
-    const now = change({ text })
-    if (text === '') void store.search(tenant, now)
-  }
-  const choose = (part: Partial<SearchAsk>) => {
-    const now = change(part)
-    if (contentOf(now) !== null) void store.search(tenant, now)
-  }
-  const clear = () => {
-    write('')
-    form.current?.querySelector('input')?.focus()
-  }
+  const titled = useSyncExternalStore(
+    useCallback((listener: () => void) => titles.subscribe(tenant, listener), [titles, tenant]),
+    () => titles.read(tenant),
+  )
+  const { ask, write, choose, clear, form } = useSearchForm({ store, titles, tenant, shown })
   const hits = view.kind === 'idle' ? [] : view.hits
-  const now = useAgeClock(hits.length > 0)
+  const byTitle = titled.kind === 'listed' && titled.sessions.length > 0
+  const now = useAgeClock(hits.length > 0 || byTitle)
   const listed = view.kind === 'listed' ? view : null
   return (
     <PageColumn className="omne-search" {...sessionSearch.props}>
       <PageHeader title="搜索" />
       <div className="omne-search-column">
-        <form
-          ref={form}
-          className="omne-search-form"
-          onSubmit={event => {
-            event.preventDefault()
-            void store.search(tenant, latest.current)
-          }}
-        >
+        <form className="omne-search-form" {...form}>
           <DirectorySearch
             label={ask.mode === 'regex' ? '一条正则' : '一个或几个词，用空格分开'}
             clearLabel={CLEAR}
@@ -233,27 +294,33 @@ export function HistorySearchPage({ store, tenant, nameOf, onOpen, shown = false
               />
               区分大小写
             </label>
+            {workspaceChoice?.(ask.workspace, workspace => choose({ workspace }))}
           </div>
           {view.kind === 'refused' ? <InlineNotice tone="neutral">{view.text}</InlineNotice> : null}
         </form>
         {view.kind === 'searching' ? <LoadingState label="正在搜……" /> : null}
-        {hits.length === 0 ? null : (
-          <GlideMenu>
-            <ul className="omne-search-hits">
-              {hits.map(hit => (
-                <HitRow
-                  key={`${hit.session}#${hit.position}`}
-                  hit={hit}
-                  name={nameOf(hit.session)}
-                  now={now}
-                  onOpen={() => onOpen(hit)}
-                />
-              ))}
-            </ul>
-          </GlideMenu>
-        )}
+        <GlideMenu>
+          <TitledSessions view={titled} now={now} onOpen={onOpenSession} />
+          {groupsOf(hits).map(group => (
+            <SessionHits
+              key={group.session}
+              group={group}
+              name={nameOf(group.session)}
+              now={now}
+              onOpen={onOpen}
+            />
+          ))}
+        </GlideMenu>
         {listed === null ? null : (
-          <ListedEnd listed={listed} more={() => void store.more(tenant)} clear={clear} />
+          <ListedEnd
+            listed={listed}
+            titled={byTitle}
+            more={() => void store.more(tenant)}
+            clear={clear}
+          />
+        )}
+        {listed === null || listed.unplaced === 0 ? null : (
+          <p className="omne-search-note">{unplacedText(listed.unplaced)}</p>
         )}
       </div>
     </PageColumn>
@@ -264,12 +331,14 @@ type Shown = Readonly<{ get(): boolean; subscribe(listener: () => void): () => v
 
 type HostProps = Readonly<{
   store: HistorySearchStore
+  titles: TitleSearchStore
+  places: WorkspaceSelectionStore
   workspaces: SessionWorkspaces
   archived: ArchivedDirectory
   shown: Shown
   scope: string | undefined
-  /** Called after the session of a hit was opened, with the entry to show in it. */
-  onShow: (session: string, entry: string) => void
+  /** Called after the session of a hit was opened, with the entry to show in it; null: where it stands. */
+  onShow: (session: string, entry: string | null) => void
 }>
 
 function useNames(
@@ -306,12 +375,15 @@ function useNames(
 function Hosted({
   driver,
   store,
+  titles,
+  places,
   archived,
   shown,
   tenant,
   onShow,
 }: HostProps & { driver: SessionDriver; tenant: string }) {
   const nameOf = useNames(driver, store, archived, tenant)
+  const { inUse } = useSyncExternalStore(driver.subscribe, driver.getState)
   const onScreen = useSyncExternalStore(
     useCallback((listener: () => void) => shown.subscribe(listener), [shown]),
     () => shown.get(),
@@ -319,6 +391,7 @@ function Hosted({
   return (
     <HistorySearchPage
       store={store}
+      titles={titles}
       tenant={tenant}
       nameOf={nameOf}
       shown={onScreen}
@@ -326,11 +399,24 @@ function Hosted({
         driver.openSession(hit.session)
         onShow(hit.session, hit.position)
       }}
+      onOpenSession={session => {
+        driver.openSession(session)
+        onShow(session, null)
+      }}
+      workspaceChoice={(narrowed, onNarrow) => (
+        <ListWorkspace
+          store={places}
+          tenant={tenant}
+          inUse={inUse}
+          narrowed={narrowed}
+          onNarrow={onNarrow}
+          label="搜哪个工作区的会话"
+        />
+      )}
     />
   )
 }
 
-/** The search page as the shell mounts it: it opens the session of a hit through the workspace. */
 export function HistorySearch(props: HostProps) {
   const handle = useSession(props.workspaces, props.scope)
   if (handle.kind !== 'ready' || props.scope === undefined) return <div className="omne-search" />

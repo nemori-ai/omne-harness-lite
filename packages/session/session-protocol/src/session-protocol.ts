@@ -137,6 +137,7 @@ const listSessions = object({
   ...page,
   pinnedFirst: { rule: boolean, optional: true, since: 23 },
   withWorkspaces: { rule: boolean, optional: true, since: 24 },
+  titleContains: { rule: nullable(anyText), optional: true, since: 34 },
 })
 // The archived list narrows by archive time (from inclusive, to exclusive), by how, by title text.
 const listArchivedSessions = object({

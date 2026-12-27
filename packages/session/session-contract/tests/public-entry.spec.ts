@@ -27,6 +27,7 @@ it('exports exactly the declared root runtime surface', () => {
     'PENDING_PAGE_LIMIT',
     'PENDING_PREVIEW_CHARS',
     'RELATIONS_TO_REFERENCE',
+    'RUNTIME_CONTEXT_EVIDENCE_OWNER',
     'SESSION_ENTRY_KINDS',
     'TAKE_BACK_KINDS',
     'TITLE_CHARACTERS',

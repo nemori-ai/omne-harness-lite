@@ -2,6 +2,8 @@
 
 @layer omne-builtin {
 .goal-panel {
+  container: goal-panel / inline-size;
+  font-size: var(--omne-text-ui);
   display: flex;
   flex-direction: column;
   gap: var(--omne-space-block);
@@ -54,6 +56,43 @@
 }
 .goal-gap td.goal-gap-reading {
   width: 36%;
+}
+@container goal-panel (inline-size < 36em) {
+.goal-gap,
+.goal-gap tbody {
+  display: block;
+}
+.goal-gap thead {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.goal-gap tr {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: var(--omne-space-inline);
+  row-gap: calc(var(--omne-space-inline) / 2);
+  padding-block: var(--omne-space-inline);
+}
+.goal-gap td {
+  padding: 0;
+  grid-column: 2 / -1;
+}
+.goal-gap td:empty {
+  display: none;
+}
+.goal-gap td.goal-gap-id {
+  grid-column: 1;
+}
+.goal-gap td.goal-gap-reading {
+  grid-column: 2;
+  inline-size: auto;
+}
+.goal-gap td.goal-gap-source {
+  grid-column: 3;
+}
 }
 .goal-gap-id {
   font-variant-numeric: tabular-nums;

@@ -69,8 +69,8 @@ function takeEntries(tails: Tails, session: SessionId, entries: readonly Judged[
     const match = inWindow(query.window, scan.carried) ? judged.match : null
     if (match === null) continue
     const when = scan.carried === 0 ? null : scan.carried
-    const { kind, segment, snippet } = match
-    const hit = { session, segment, position: judged.position, kind, at: when, snippet }
+    const { kind, part, segment, snippet } = match
+    const hit = { session, segment, position: judged.position, kind, part, at: when, snippet }
     found.push({ hit, when: scan.carried })
     if (found.length >= pageSize) return true
   }

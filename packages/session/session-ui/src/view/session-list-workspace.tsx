@@ -59,12 +59,14 @@ export function ListWorkspace({
   inUse,
   narrowed,
   onNarrow,
+  label = '列出哪个工作区的会话',
 }: {
   readonly store: WorkspaceSelectionStore
   readonly tenant: string
   readonly inUse: WorkspacesInUse
   readonly narrowed: string | null
   readonly onNarrow: (workspace: string | null) => void
+  readonly label?: string
 }) {
   const named = useNamed(store, tenant, inUse.workspaces)
   const kept = useRef<Named | null>(null)
@@ -78,7 +80,7 @@ export function ListWorkspace({
         value={narrowed ?? ALL}
         onValueChange={value => onNarrow(value === ALL ? null : value)}
       >
-        <SelectTrigger aria-label="列出哪个工作区的会话" size="sm">
+        <SelectTrigger aria-label={label} size="sm">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
