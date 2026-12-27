@@ -2,6 +2,7 @@
 //   each task proves in a guest of its own that what is right passes and what is wrong does not; no model, no money
 // node rig/run.ts run   ... --model <route> [--effort high] [--script <file>] [--limit <usd> --most <usd> --ledger <file>]
 //   each task is done by omne in a guest of its own. With a script no model is asked and nothing is spent
+//   --hands own | <file with { name, command }>   by an agent that has only these hands, for a comparison of hands
 // COMPUTER_BENCH_TART, COMPUTER_BENCH_MAC27 and COMPUTER_BENCH_OMNI15 name tart and the bases.
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -11,7 +12,7 @@ import { parseArgs } from 'node:util'
 import { LackingSchema, TaskSchema, type Lacking, type Task } from '../src/task.ts'
 import { Guest } from './guest.ts'
 import { startMeter, type Meter } from './meter.ts'
-import { isDisturbed, does, proves, readTask } from './one.ts'
+import { isDisturbed, does, proves, readTask, type Hands } from './one.ts'
 
 const BASES = {
   mac27: process.env['COMPUTER_BENCH_MAC27'] ?? 'bench',
@@ -27,6 +28,7 @@ const { positionals, values } = parseArgs({
     model: { type: 'string', default: 'anthropic/claude-haiku-5.5' },
     effort: { type: 'string' },
     script: { type: 'string' },
+    hands: { type: 'string' },
     limit: { type: 'string', default: '0' },
     most: { type: 'string', default: '0.5' },
     ledger: { type: 'string' },
@@ -69,14 +71,15 @@ function key(): string {
   return found[1]!.trim().replaceAll(/^["']|["']$/gu, '')
 }
 
-const script =
-  values.script === undefined
-    ? undefined
-    : (JSON.parse(readFileSync(values.script, 'utf8')) as unknown)
+const said = (file: string | undefined): unknown =>
+  file === undefined ? undefined : JSON.parse(readFileSync(file, 'utf8'))
+const script = said(values.script)
+const hands = values.hands === 'own' ? 'own' : (said(values.hands) as Hands | undefined)
 const model = {
   model: values.model,
   ...(values.effort && { effort: values.effort }),
   ...(script !== undefined && { script }),
+  ...(hands !== undefined && { hands }),
 }
 
 /** One for all of them: the limit holds for the whole, however many are done beside each other. */

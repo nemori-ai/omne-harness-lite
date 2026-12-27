@@ -93,20 +93,22 @@ export async function proves(guest: Guest, task: Task, from: string): Promise<Pr
   }
 }
 
-export type Agent = Readonly<{ model: string; effort?: string; script?: unknown }>
+/** `own` are the ones of omne; the others are a server of tools started in the guest by `command`. */
+export type Hands = 'own' | Readonly<{ name: string; command: readonly string[] }>
+export type Agent = Readonly<{ model: string; effort?: string; script?: unknown; hands?: Hands }>
 
 /** The head the base was made from, and what the task came to. */
 export async function does(
   guest: Guest,
   task: Task,
   from: string,
-  { model, effort, script }: Agent,
+  { model, effort, script, hands }: Agent,
   meter: Meter,
   out: string,
 ) {
   mkdirSync(out, { recursive: true })
   const start = await laid(guest, task, from)
-  for (const name of ['to-meter.mjs', 'omne.mjs'])
+  for (const name of ['to-meter.mjs', 'omne.mjs', 'hands.mjs', 'bridge.mjs'])
     await guest.put(join(IN_GUEST, name), `bench/${name}`)
   const { minutes, ask: words } = task
   const asked = { words, minutes, model, meter: meter.url, token: meter.opens(task.id) }
@@ -114,6 +116,7 @@ export async function does(
     ...asked,
     ...(effort && { effort }),
     ...(script === undefined ? {} : { script }),
+    ...(hands === undefined ? {} : { hands }),
   })
   const { seen } = await watched(guest, async () => {
     const seconds = minutes * 60 + 600
@@ -122,7 +125,7 @@ export async function does(
   meter.closes(task.id)
   const end = await facts(guest, task)
   await guest.takes(
-    `cd ~/bench && tar -czf - omne.log seen ${process.env['COMPUTER_BENCH_ALSO'] ?? ''} ${['result.json', 'history.json', 'forwarded.jsonl', 'serve.out', 'serve.err', 'setup.log'].map(name => quoted(`run/${name}`)).join(' ')} 2>/dev/null; true`,
+    `cd ~/bench && tar -czf - omne.log seen ${process.env['COMPUTER_BENCH_ALSO'] ?? ''} ${['result.json', 'history.json', 'forwarded.jsonl', 'serve.out', 'serve.err', 'setup.log', 'hands.log'].map(name => quoted(`run/${name}`)).join(' ')} 2>/dev/null; true`,
     join(out, 'left.tgz'),
   )
   const result = JSON.parse(await guest.must('cat ~/bench/run/result.json')) as Readonly<{

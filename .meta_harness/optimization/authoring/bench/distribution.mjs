@@ -23,12 +23,12 @@ export function benchDistribution(install, workers, model) {
   return { ...bundled, rows, ...(workers === undefined ? {} : { workers }) }
 }
 
-/** Opens session `name` of the deployment in the agent a person has who chooses none, on `model` or, without one, on what its definition names. */
-export function openSession(d, name, place, model) {
+/** Opens session `name` of the deployment in the agent a person has who chooses none or in `definition`, on `model` or, without one, on what its definition names. */
+export function openSession(d, name, place, model, definition = 'general-purpose') {
   const made = d.omne([
     'create-session',
     '--definition',
-    'general-purpose',
+    definition,
     '--workspace',
     place.workspace,
     '--instance',

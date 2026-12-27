@@ -1,6 +1,7 @@
-// In the guest: one task put to a real deployment of omne, in the agent a person has who chooses none. What it is to do
-// comes as JSON on standard input: { words, minutes, model, effort, token, meter, script? }. What came of it is left in
-// ~/bench/run: result.json, history.json, forwarded.jsonl and the logs of the server.
+// In the guest: one task put to a real deployment of omne, in the agent a person has who chooses none or, given `hands`,
+// in one that has only those. What it is to do comes as JSON on standard input: { words, minutes, model, effort, token,
+// meter, script?, hands? }. What came of it is left in ~/bench/run: result.json, history.json, forwarded.jsonl and the
+// logs of the server.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -15,6 +16,7 @@ const { deployment } = await import(join(TREE, 'apps/harness-server/tests/journe
 const { benchDistribution, openSession } = await import(
   join(TREE, '.meta_harness/optimization/authoring/bench/distribution.mjs')
 )
+const { agentWith } = await import('./hands.mjs')
 const sleep = ms => new Promise(done => setTimeout(done, ms))
 const dir = join(BENCH, 'run')
 mkdirSync(dir, { recursive: true })
@@ -66,7 +68,9 @@ try {
       '--value',
       JSON.stringify({ [given.model]: given.effort }),
     ])
-  const session = openSession(d, 'task', place, given.model)
+  const definition =
+    given.hands && (await agentWith(given.hands, { d, install: INSTALL, model: given.model }))
+  const session = openSession(d, 'task', place, given.model, definition)
   const { revision } = asked(['read-permission-mode', '--session', session])
   asked([
     'change-permission-mode',
