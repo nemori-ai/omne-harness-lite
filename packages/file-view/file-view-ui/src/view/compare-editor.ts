@@ -12,6 +12,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view'
+import { isWithin } from '../model/changed-ranges.ts'
 import { BASE, editing, FINDING, labelled, loadLanguage, WHOLE } from './code-editor.ts'
 
 export type TwoTexts = Readonly<{
@@ -70,22 +71,15 @@ const sideOf = (word: string, sign: string): Side => ({
   sign: new Sign(sign),
   said: Decoration.widget({ widget: new Said(word), side: -1 }),
 })
+const OF_BEFORE = { from: 'fromA', to: 'toA' } as const
+const OF_AFTER = { from: 'fromB', to: 'toB' } as const
 const PUT_IN = sideOf('加', '+')
 const TAKEN_OUT = sideOf('删', '−')
 
-/** The lines of this side that changed, by where each begins. */
-function changedStarts(state: EditorState): ReadonlySet<number> {
+/** Whether the line of this side that begins here changed. */
+function isChanged(state: EditorState, line: number): boolean {
   const found = getChunks(state)
-  const starts = new Set<number>()
-  for (const chunk of found?.chunks ?? []) {
-    const [from, to] = found?.side === 'a' ? [chunk.fromA, chunk.toA] : [chunk.fromB, chunk.toB]
-    for (let at = from; at < to && at <= state.doc.length;) {
-      const line = state.doc.lineAt(at)
-      starts.add(line.from)
-      at = line.to + 1
-    }
-  }
-  return starts
+  return found !== null && isWithin(found.chunks, found.side === 'a' ? OF_BEFORE : OF_AFTER, line)
 }
 
 const COLLAPSED = '.cm-collapsedLines'
@@ -148,11 +142,10 @@ const LOOK = EditorView.theme({
 function told({ sign, said }: Side): Extension {
   const words = (view: EditorView): DecorationSet => {
     const all = new RangeSetBuilder<Decoration>()
-    const starts = changedStarts(view.state)
     for (const { from, to } of view.visibleRanges)
       for (let at = from; at <= to;) {
         const line = view.state.doc.lineAt(at)
-        if (starts.has(line.from)) all.add(line.from, line.from, said)
+        if (isChanged(view.state, line.from)) all.add(line.from, line.from, said)
         at = line.to + 1
       }
     return all.finish()
@@ -160,7 +153,7 @@ function told({ sign, said }: Side): Extension {
   return [
     gutter({
       class: 'omne-compare-signs',
-      lineMarker: (view, line) => (changedStarts(view.state).has(line.from) ? sign : null),
+      lineMarker: (view, line) => (isChanged(view.state, line.from) ? sign : null),
       lineMarkerChange: () => true,
     }),
     ViewPlugin.fromClass(

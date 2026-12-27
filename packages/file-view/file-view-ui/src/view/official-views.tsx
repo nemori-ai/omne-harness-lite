@@ -77,7 +77,7 @@ export const OFFICIAL_VIEWS: readonly PlacedViews[] = [
     keys: words(
       '.png .jpg .jpeg .webp .gif .svg type:image/png type:image/jpeg type:image/webp type:image/gif type:image/svg+xml',
     ),
-    view: whole('image', '图片', ImagePreview),
+    view: { ...whole('image', '图片', ImagePreview), compares: true },
   },
   {
     keys: words('.wav .mp3 .m4a .aac .ogg .oga .opus .flac type:audio/*'),

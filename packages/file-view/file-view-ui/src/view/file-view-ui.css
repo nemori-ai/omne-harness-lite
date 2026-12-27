@@ -50,6 +50,9 @@
   .omne-compare-apart[data-beside] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .omne-compare-picture {
+    max-width: 100%;
+  }
   .omne-compare-side > h5 {
     margin: 0;
     color: var(--omne-ink-muted);

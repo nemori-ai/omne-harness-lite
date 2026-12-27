@@ -7,22 +7,15 @@ import {
   type SourceRead,
   type ViewName,
 } from '@omne-harness/file-view-contract'
-import { InlineNotice, LoadingState, RetryIcon, useSizeFactor } from '@omne-harness/ui-kit'
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react'
+import { InlineNotice, LoadingState, RetryIcon } from '@omne-harness/ui-kit'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { FileViewHost } from '../host.ts'
-import { compareWay } from '../model/compare-way.ts'
+import { compareWay, type CompareWay } from '../model/compare-way.ts'
 import { FileDesk } from '../model/file-desk.ts'
 import { sizeWords } from '../model/size-words.ts'
 import { offeredOf, type ViewOffer, type WayToDraw } from '../model/view-offer.ts'
 import type { FileViewGiven, SeenFile } from '../view-point.ts'
+import { CompareSides, useIsWide } from './compare-sides.tsx'
 import { CompareText } from './compare-text.tsx'
 import { VIEW_MAX_BYTES } from './file-view.tsx'
 import { knownByName, UNKNOWN_TYPE } from './given-to-view.ts'
@@ -46,7 +39,6 @@ type Both =
   | Readonly<{ kind: 'failed'; reason: string }>
   | Readonly<{ kind: 'read'; before: Side; after: Side }>
 
-const BESIDE_FROM = 768
 const NOTHING = new Uint8Array()
 const NO_HOST: FileViewHost = {}
 const keyOf = ({ by, id }: ViewName): string => `${by} ${id}`
@@ -80,58 +72,10 @@ function useBoth({ before, after }: ComparedFiles, isWanted: boolean): readonly 
   return [both, () => again(count => count + 1)]
 }
 
-function useIsWide(): readonly [React.RefObject<HTMLDivElement | null>, boolean] {
-  const place = useRef<HTMLDivElement>(null)
-  const [isWide, setWide] = useState(false)
-  const factor = useSizeFactor()
-  useEffect(() => {
-    if (place.current === null || typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(([entry]) => {
-      const width = entry?.contentRect.width ?? 0
-      if (width > 0) setWide(width >= BESIDE_FROM * factor)
-    })
-    observer.observe(place.current)
-    return () => observer.disconnect()
-  }, [factor])
-  return [place, isWide]
-}
-
 function seenOf(source: FileSource): SeenFile {
   const { name, origin, bytes, version, scriptsOpen, mediaType } = source.facts()
   const type = knownByName(name) ?? mediaType ?? UNKNOWN_TYPE
   return { identity: source.identity, name, origin, bytes, version, scriptsOpen, mediaType: type }
-}
-
-function Apart({
-  sides,
-  view,
-  offer,
-  host,
-}: Readonly<{
-  sides: readonly Readonly<{ label: string; absent: string; side: Side }>[]
-  view: WayToDraw
-  offer: ViewOffer
-  host: FileViewHost
-}>) {
-  return sides.map(({ label, absent, side }) => (
-    <Pane key={label} label={label}>
-      {side === null ? (
-        <p role="status">{absent}</p>
-      ) : (
-        <Drawn view={view} offer={offer} host={host} side={side} before={null} />
-      )}
-    </Pane>
-  ))
-}
-
-function Pane({ label, children }: Readonly<{ label: string; children: ReactNode }>) {
-  const id = useId()
-  return (
-    <section className="omne-compare-side" aria-labelledby={id}>
-      <h5 id={id}>{label}</h5>
-      {children}
-    </section>
-  )
 }
 
 function Drawn({
@@ -174,6 +118,94 @@ function Drawn({
   return offer.draw(view, given, () => <p role="status">这一版画不出来。</p>)
 }
 
+type Texts = Readonly<{ before: string; after: string }>
+
+/** Both as text; null when one of them is none. */
+function textsOf(both: Both): Texts | null {
+  if (both.kind !== 'read') return null
+  const [one, other] = [both.before, both.after].map(side => contentOf(side?.bytes ?? NOTHING))
+  return typeof one === 'string' && typeof other === 'string' && !`${one}${other}`.includes('\0')
+    ? { before: one, after: other }
+    : null
+}
+
+function NotRead({ reason, again }: Readonly<{ reason: string; again: () => void }>) {
+  return (
+    <InlineNotice
+      tone="neutral"
+      role="status"
+      action={{ label: '再读一次', icon: RetryIcon, onClick: again }}
+    >
+      <p>{reason === '' ? '现在读不到前后两版。' : `现在读不到前后两版：${reason}。`}</p>
+    </InlineNotice>
+  )
+}
+
+type DrawnWith = Readonly<{ offer: ViewOffer; host: FileViewHost }>
+
+const isAloneAndEmpty = (before: Side, after: Side): boolean =>
+  (before === null || after === null) && (before ?? after)?.bytes.length === 0
+
+/** Both versions, drawn in one of the ways. One that is there alone and is empty has nothing to be compared. */
+function Versions({
+  both: { before, after },
+  texts,
+  way,
+  name,
+  isWide,
+  ...drawn
+}: DrawnWith &
+  Readonly<{
+    both: Extract<Both, { kind: 'read' }>
+    texts: Texts | null
+    way: CompareWay
+    name: string
+    isWide: boolean
+  }>) {
+  if (isAloneAndEmpty(before, after)) return <p role="status">它是空文件。</p>
+  if (way.kind === 'none') return <p role="status">这种文件看不出改了哪里，只知道它换过了。</p>
+  if (way.kind === 'text')
+    return texts && <CompareText {...texts} name={name} language="" isBeside={isWide} />
+  if (way.kind === 'one' && before !== null && after !== null)
+    return <Drawn view={way.view} side={after} before={before} {...drawn} />
+  const alone = (side: Side): ReactNode =>
+    side && <Drawn view={way.view} side={side} before={null} {...drawn} />
+  return <CompareSides before={alone(before)} after={alone(after)} />
+}
+
+/** Which way the two are compared in, and the others there are. What a person picked is kept for its kind. */
+function useWay(
+  { name, before, after }: ComparedFiles,
+  { offer, desk, areTexts }: Readonly<{ offer: ViewOffer; desk: FileDesk; areTexts: boolean }>,
+) {
+  const mediaType = (after ?? before)?.facts().mediaType
+  const keys = useMemo(
+    () => viewKeysOf({ name, ...(mediaType !== undefined && { mediaType }) }),
+    [name, mediaType],
+  )
+  const offered = useSyncExternalStore(offer.watch, () => offer.on(keys))
+  const { ways } = useMemo(() => offeredOf(offered, keys), [offered, keys])
+  const [picked, setPicked] = useState<ViewName | null>(() => desk.comparePicks.of({ name }))
+  const pick = (view: ViewName) => (): void => {
+    desk.comparePicks.keep({ name }, new Set(ways.map(({ key }) => key)), view)
+    setPicked(view)
+  }
+  const way = compareWay(ways, { picked, areTexts })
+  const others: readonly WayOffered[] = [
+    ...(areTexts ? [{ key: 'text', title: '加的与删的', pick: pick(AS_TEXT) }] : []),
+    ...ways
+      .filter(view => !sameView(view, AS_TEXT))
+      .map(view => ({ key: keyOf(view), title: view.title, pick: pick(view) })),
+  ]
+  const now = way.kind === 'text' ? 'text' : way.kind === 'none' ? null : keyOf(way.view)
+  return { way, others, now }
+}
+
+const ONE_SIDE = {
+  added: '之前没有这个文件，整份都是新加的。',
+  removed: '这个文件整份删掉了。',
+} as const
+
 /** The change between two versions of a file: as one text where it is text, else in a way that can draw it. */
 export function FileCompare({
   host = NO_HOST,
@@ -186,37 +218,12 @@ export function FileCompare({
   const [desk] = useState(() => lent ?? new FileDesk())
   const [tools, setTools] = useState<HTMLElement | null>(null)
   const [place, isWide] = useIsWide()
-  const bytes = Math.max(before?.facts().bytes ?? 0, after?.facts().bytes ?? 0)
+  const bytes = Math.max(...[before, after].map(side => side?.facts().bytes ?? 0))
   const isOver = bytes > maxBytes
   const [both, readAgain] = useBoth(two, !isOver)
-  const mediaType = (after ?? before)?.facts().mediaType
-  const keys = useMemo(
-    () => viewKeysOf({ name, ...(mediaType !== undefined && { mediaType }) }),
-    [name, mediaType],
-  )
-  const offered = useSyncExternalStore(offer.watch, () => offer.on(keys))
-  const { ways } = useMemo(() => offeredOf(offered, keys), [offered, keys])
-  const [picked, setPicked] = useState<ViewName | null>(() => desk.comparePicks.of({ name }))
-  const texts = useMemo(() => {
-    if (both.kind !== 'read') return null
-    const [one, other] = [both.before, both.after].map(side => contentOf(side?.bytes ?? NOTHING))
-    return typeof one === 'string' && typeof other === 'string' && !`${one}${other}`.includes('\0')
-      ? { before: one, after: other }
-      : null
-  }, [both])
-
-  const pick = (view: ViewName) => (): void => {
-    desk.comparePicks.keep({ name }, new Set(ways.map(({ key }) => key)), view)
-    setPicked(view)
-  }
-  const way = compareWay(ways, { picked, areTexts: texts !== null })
-  const others: readonly WayOffered[] = [
-    ...(texts === null ? [] : [{ key: 'text', title: '加的与删的', pick: pick(AS_TEXT) }]),
-    ...ways
-      .filter(view => !sameView(view, AS_TEXT))
-      .map(view => ({ key: keyOf(view), title: view.title, pick: pick(view) })),
-  ]
-  const nowKey = way.kind === 'text' ? 'text' : way.kind === 'none' ? null : keyOf(way.view)
+  const texts = useMemo(() => textsOf(both), [both])
+  const { way, others, now } = useWay(two, { offer, desk, areTexts: texts !== null })
+  const side = before === null ? 'added' : after === null ? 'removed' : null
 
   function body(): ReactNode {
     if (isOver)
@@ -224,48 +231,16 @@ export function FileCompare({
         <p role="status">{`它有 ${sizeWords(bytes)}，超过能比较的上限 ${sizeWords(maxBytes)}。`}</p>
       )
     if (both.kind === 'reading') return <LoadingState label="正在读前后两版…" />
-    if (both.kind === 'failed')
-      return (
-        <InlineNotice
-          tone="neutral"
-          role="status"
-          action={{ label: '再读一次', icon: RetryIcon, onClick: readAgain }}
-        >
-          <p>
-            {both.reason === '' ? '现在读不到前后两版。' : `现在读不到前后两版：${both.reason}。`}
-          </p>
-        </InlineNotice>
-      )
-    if (way.kind === 'none') return <p role="status">这种文件看不出改了哪里，只知道它换过了。</p>
-    if (way.kind === 'text')
-      return texts && <CompareText {...texts} name={name} language="" isBeside={isWide} />
-    if (way.kind === 'one' && both.after !== null)
-      return (
-        <Drawn view={way.view} offer={offer} host={host} side={both.after} before={both.before} />
-      )
-    return (
-      <div className="omne-compare-apart" data-beside={isWide || undefined}>
-        <Apart
-          sides={[
-            { label: '之前', absent: '之前没有', side: both.before },
-            { label: '之后', absent: '已删除', side: both.after },
-          ]}
-          view={way.view}
-          offer={offer}
-          host={host}
-        />
-      </div>
-    )
+    if (both.kind === 'failed') return <NotRead reason={both.reason} again={readAgain} />
+    return <Versions {...{ both, texts, way, name, isWide, offer, host }} />
   }
 
   return (
     <div ref={place} className="omne-compare-file">
       <div className="omne-compare-head">
-        {before === null || after === null ? (
-          <p>{before === null ? '之前没有这个文件，整份都是新加的。' : '这个文件整份删掉了。'}</p>
-        ) : null}
+        {side === null ? null : <p>{ONE_SIDE[side]}</p>}
         <div ref={setTools} className="omne-preview-actions" />
-        <OpenWith ways={others} now={nowKey} label="换一种样子比较" />
+        <OpenWith ways={others} now={now} label="换一种样子比较" />
       </div>
       <PreviewBarContext.Provider value={tools}>{body()}</PreviewBarContext.Provider>
     </div>

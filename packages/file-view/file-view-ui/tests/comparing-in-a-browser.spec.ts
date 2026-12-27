@@ -74,3 +74,22 @@ it('what did not change is folded away, and the keys alone reach it and open it'
   await page.locator('.cm-line', { hasText: 'const line3 = 3' }).waitFor()
   expect(await fold.count()).toBe(0)
 })
+
+it.each([360, 1_000])('two versions of a picture stand at one scale, %d wide', async width => {
+  const page = await stand.page({}, width)
+  await page.evaluate(() => window.lab.comparePictures(1_600, 400))
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll('.omne-compare-picture[style] .aimd-image[data-status="ready"]')
+        .length === 2,
+  )
+  const widths = await page
+    .locator('.omne-compare-picture img')
+    .evaluateAll(each => each.map(image => image.getBoundingClientRect().width))
+  expect(widths[0]! / widths[1]!).toBeCloseTo(4, 1)
+  expect(widths[0]).toBeLessThanOrEqual(width)
+  const boxes = await page
+    .locator('.omne-compare-side')
+    .evaluateAll(each => each.map(side => side.getBoundingClientRect().left))
+  expect(boxes[0] === boxes[1]).toBe(width < 768)
+})

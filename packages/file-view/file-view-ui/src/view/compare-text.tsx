@@ -9,15 +9,24 @@ export type TwoTextsShown = Readonly<{
 }>
 
 const withoutLastEnd = (text: string): string => text.replace(/\r?\n$/u, '')
+const withPlainEnds = (text: string): string => text.replace(/\r\n?/gu, '\n')
+
+/** What two texts differ in that nobody would see by looking at them; null when it can be seen. */
+function unseen(before: string, after: string): string | null {
+  if (before === after) return '两边一样。'
+  const [old, now] = [withPlainEnds(before), withPlainEnds(after)]
+  if (old === now) return '只有换行符不一样。'
+  if (withoutLastEnd(before) === withoutLastEnd(after)) return '只有末尾的换行不一样。'
+  return withoutLastEnd(old) === withoutLastEnd(now) ? '只有换行符和末尾的换行不一样。' : null
+}
 
 /** Two versions of a text as one: what was put in and what was taken out. */
 export function CompareText({ before, after, ...rest }: TwoTextsShown) {
-  if (before === after) return <p role="status">两边一样。</p>
-  const [old, now] = [withoutLastEnd(before), withoutLastEnd(after)]
-  return old === now ? (
-    <p role="status">只有末尾的换行不一样。</p>
+  const said = unseen(before, after)
+  return said === null ? (
+    <Compared before={withoutLastEnd(before)} after={withoutLastEnd(after)} {...rest} />
   ) : (
-    <Compared before={old} after={now} {...rest} />
+    <p role="status">{said}</p>
   )
 }
 

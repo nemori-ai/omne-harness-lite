@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import type { FileSource } from '@omne-harness/file-view-contract'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { Text } from '@codemirror/state'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { FileDesk } from '../src/model/file-desk.ts'
 import { offerOnly } from '../src/model/view-offer.ts'
 import type { FileView } from '../src/view-point.ts'
@@ -65,6 +66,42 @@ it('a change that cannot be seen is told', async () => {
   cleanup()
   await compare(text('one'), text('one'))
   expect(screen.getByText('两边一样。')).toBeTruthy()
+  cleanup()
+  await compare(text('one\ntwo\n'), text('one\r\ntwo\r\n'))
+  expect(screen.getByText('只有换行符不一样。')).toBeTruthy()
+  cleanup()
+  await compare(text('one\ntwo'), text('one\r\ntwo\r\n'))
+  expect(screen.getByText('只有换行符和末尾的换行不一样。')).toBeTruthy()
+})
+
+it.each([
+  ['added', null, '', '之前没有这个文件，整份都是新加的。'],
+  ['removed', '', null, '这个文件整份删掉了。'],
+] as const)(
+  'an empty file that was %s is said to be empty, not to be the same',
+  async (_, one, other, said) => {
+    await compare(one === null ? null : text(one), other === null ? null : text(other))
+    expect(screen.getByText(said)).toBeTruthy()
+    expect(screen.getByText('它是空文件。')).toBeTruthy()
+    expect(screen.queryByText('两边一样。')).toBeNull()
+  },
+)
+
+it('a large new file: what it takes to draw it does not grow with its lines', async () => {
+  const looked = vi.spyOn(Text.prototype, 'lineAt')
+  const taken = async (count: number) => {
+    looked.mockClear()
+    await compare(null, text('one\n'.repeat(count)))
+    await waitFor(() => expect(document.querySelector('.cm-changedLine')).not.toBeNull(), {
+      timeout: 10_000,
+    })
+    cleanup()
+    return looked.mock.calls.length
+  }
+  await taken(500)
+  const [few, many] = [await taken(500), await taken(8_000)]
+  looked.mockRestore()
+  expect(many).toBeLessThan(few * 2)
 })
 
 it('what is no text is drawn once for each version, and a side without it says so', async () => {

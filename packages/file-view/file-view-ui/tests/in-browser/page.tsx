@@ -44,6 +44,18 @@ const lab = {
   },
   compare: async (origin: string, before: string, after: string) =>
     put([await LivingFile.of(origin, before), await LivingFile.of(origin, after)]),
+  /** Two pictures of these widths, each half as high. */
+  comparePictures: async (...widths: readonly [number, number]) => {
+    const [before, after] = await Promise.all(
+      widths.map(async width => {
+        const canvas = new OffscreenCanvas(width, width / 2)
+        canvas.getContext('2d')!.fillRect(0, 0, width, width / 2)
+        const png = await (await canvas.convertToBlob()).arrayBuffer()
+        return await LivingFile.of('logo.png', new Uint8Array(png))
+      }),
+    )
+    put([before!, after!])
+  },
   write: (text: string, by?: string) => living.write(text, by),
   disk: () => textOf(living.disk),
   file: () => living,
@@ -62,7 +74,13 @@ function Page() {
   put = setTwo
   const sides = useMemo(() => two?.map(each => each.source()) ?? null, [two])
   if (sides !== null)
-    return <FileCompare name="cart.ts" before={sides[0] ?? null} after={sides[1] ?? null} />
+    return (
+      <FileCompare
+        name={two?.[0].source().facts().name ?? ''}
+        before={sides[0] ?? null}
+        after={sides[1] ?? null}
+      />
+    )
   return Array.from({ length: Number(asked.get('places') ?? 1) }, (_, place) => (
     <div className="pane" key={place}>
       {shown === null ? null : (
