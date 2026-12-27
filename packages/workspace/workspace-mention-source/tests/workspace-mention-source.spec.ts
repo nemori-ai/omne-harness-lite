@@ -92,6 +92,7 @@ const portsOf = (held: object | undefined): MentionPorts<unknown> => ({
         value: new Set(paths.filter(path => !path.includes('twice'))),
       }),
     }) as never,
+  landed: () => undefined,
   changes: () => ({
     since: async (_access, _at, after) => {
       looksAtMoves++

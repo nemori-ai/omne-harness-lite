@@ -3,6 +3,7 @@ import type { MentionGiven, MentionRoot } from '@omne-harness/session-cordis-con
 import type {
   WorkspaceFileChanges,
   WorkspaceFiles,
+  WorkspaceLanded,
   WorkspaceNames,
 } from '@omne-harness/workspace-contract'
 
@@ -20,6 +21,7 @@ export type Attachable = Readonly<{
 export type MentionPorts<P> = Readonly<{
   files(): Pick<WorkspaceFiles<P>, 'look' | 'read' | 'list'> | undefined
   names(): WorkspaceNames<P> | undefined
+  landed(): Pick<WorkspaceLanded<P>, 'told'> | undefined
   changes(): Pick<WorkspaceFileChanges<P>, 'since'> | undefined
   /** Those that can be used now, and may be told of only where `canAttach` holds too. Null: they cannot be told. */
   attachable(access: Access<P>, signal: AbortSignal): Promise<readonly Attachable[] | null>
