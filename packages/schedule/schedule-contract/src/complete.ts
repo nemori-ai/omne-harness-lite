@@ -21,6 +21,8 @@ export type ScheduleSessionDefaults = Readonly<{
     /** The DRB the session of the caller selects, in place of a workspace. */
     drbRef?: string
     emptied?: true
+    /** One of what that DRB holds is a copy, which goes with the work it was made for. */
+    holdsCopy?: true
   }> | null
 }>
 
@@ -32,6 +34,8 @@ export type CompletedDefinition = Readonly<{ kind: 'completed'; definition: unkn
 const CURRENT = 'current'
 const NOWHERE =
   'session.workspace: the session of the caller has no workspace attached any more; name the workspace or the DRB the new session is to work in'
+const COPIES =
+  'session.drbRef: the session of the caller works in an isolated copy, which is gone once its work is over; name the workspace or the DRB the new session is to work in'
 const NEW_SESSION = ['agentDefinitionRef', 'modes', 'workspace'] as const
 const record = (value: unknown): Json | null =>
   typeof value === 'object' && value !== null ? (value as Json) : null
@@ -54,11 +58,12 @@ function sessionOf(session: Json, defaults: ScheduleSessionDefaults): Json | Sto
   }
   if (NEW_SESSION.every(name => name in session)) return session
   if (defaults.forNew === null) return { kind: 'basis-unavailable' }
-  const { workspace, drbRef, emptied, ...taken } = defaults.forNew
+  const { workspace, drbRef, emptied, holdsCopy, ...taken } = defaults.forNew
   // The resource a session leaves out is the one the caller's session selects; one it writes stands alone.
   if ('drbRef' in session || 'workspace' in session)
     return { ...taken, workspace: null, ...session }
   if (emptied === true) return { kind: 'refused', reason: NOWHERE }
+  if (holdsCopy === true) return { kind: 'refused', reason: COPIES }
   return { ...taken, workspace, ...(drbRef === undefined ? {} : { drbRef }), ...session }
 }
 
