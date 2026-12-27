@@ -41,7 +41,9 @@
   "devDependencies": {
     "@omne-harness/dynamis-cordis": "workspace:*",
     "@omne-harness/sqlite-provider": "workspace:*",
+    "@omne-harness/workspace-copies-git": "workspace:*",
     "@omne-harness/workspace-filesystem": "workspace:*",
+    "@omne-harness/workspace-git": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -13,6 +13,7 @@ import {
   type WorkSnapshot,
 } from '@omne-harness/session-contract'
 import { ABORTED, unlessAborted } from '@omne-harness/time-source'
+import { untilHandedIn } from './handed-in.ts'
 import {
   keyOf,
   othersChangedFact,
@@ -79,7 +80,6 @@ const NOT_ASKED: Brought = { answer: 'not-asked' }
 /** With nothing to tell, how far it has read stands only here; so far past the place in the log, it is put there too. */
 const PLACE_BEHIND = 200
 const SESSIONS_REMEMBERED = 1_000
-const HANDED_CHECK_MS = 10
 const LIMIT_LEAST_MS = 1_000
 const LIMIT_NOT_READ_MS = 3_000
 
@@ -123,22 +123,6 @@ function attachedNow<P, H extends AttachedInstance>(
       if (attached === null) throw new Error('what is attached cannot be told now')
       return attached
     }))
-}
-
-/** An input goes into a running execution after it is in the log: until then a step would not take it. */
-async function handedIn<P, H extends AttachedInstance>(
-  ports: Ports<P, H>,
-  at: At<P>,
-  input: string,
-  signal: AbortSignal,
-): Promise<void> {
-  while (!signal.aborted) {
-    const work = await ports.readWork(at)
-    if ('failure' in work || work.ok.run.kind !== 'active') return
-    const { pending, handed } = work.ok
-    if (handed.some(each => each === input) || !pending.some(each => each === input)) return
-    await ports.pause(HANDED_CHECK_MS, signal)
-  }
 }
 
 /** No tenant can set less than the least: the setting is read only by an ask that took this long, for that read may wait for the disk too. */
@@ -266,7 +250,11 @@ export function createOthersChanged<P, H extends AttachedInstance = AttachedInst
     }
     remember(session, read)
     if (fact.reminder === null) return NOTHING
-    await handedIn(ports, at, fact.source.record, signal)
+    await untilHandedIn(
+      { readWork: () => ports.readWork(at), pause: ports.pause },
+      fact.source.record,
+      signal,
+    )
     const changes = told.flatMap(({ at: place, news }) =>
       news.changes.map(change => ({ place, ...change })),
     )

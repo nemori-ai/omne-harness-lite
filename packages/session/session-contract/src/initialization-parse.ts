@@ -1,8 +1,19 @@
 import { judgeJsonValue, type JsonValue } from '@omne-harness/json-text'
 import type { Adoption, DurableEvidence } from './identity.ts'
+import type { SessionOperationId } from './identity.ts'
 import type { ContextMaterial, InitializationResult } from './values.ts'
 
 export class InitializationInvalid extends Error {}
+
+/** The session was created already, with another first adoption than the one a creation asked again brings. */
+export class OtherInitialAdoption extends Error {
+  readonly operation: SessionOperationId
+
+  constructor(operation: SessionOperationId) {
+    super('the session was created with another initial adoption')
+    this.operation = operation
+  }
+}
 
 export function object(value: unknown, keys: readonly string[]): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value))

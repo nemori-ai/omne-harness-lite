@@ -27,6 +27,7 @@ it('root entry exports the pure functions that have landed', () => {
     'historySessionOf',
     'projectSessionCollaborationMode',
     'projectSessionPermissionMode',
+    'untilHandedIn',
     'workingDirectorySchema',
   ])
   expect(typeof root['createSessionRuntimeContextTrust']).toBe('function')

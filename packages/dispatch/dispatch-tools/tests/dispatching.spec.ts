@@ -94,6 +94,21 @@ describe('the dispatch command: the first segment', () => {
     ])
   })
 
+  it('asks for copies of its own by the name the call gives, and tells apart what the call does not say', async () => {
+    const asked = async (params: object) => {
+      const w = world({ dispatch: async () => done(dispatchOf()) })
+      const args = { ...ARGS, params: { ...ARGS.params, ...params } }
+      await dispatchExecutor.initial(args, null, segment(w))
+      return w.made('dispatch')[0]?.[1]
+    }
+    expect(await asked({ isolated: true, name: '运费' })).toMatchObject({
+      isolated: true,
+      name: '运费',
+    })
+    expect(await asked({ isolated: false })).toMatchObject({ isolated: false })
+    expect(await asked({ name: '运费' })).not.toHaveProperty('isolated')
+  })
+
   it('suspends the same way on a dispatch that is recalled', async () => {
     const w = world({ dispatch: async () => done(dispatchOf({ state: 'reported' }), true) })
     const first = await dispatchExecutor.initial(ARGS, null, segment(w))
@@ -158,6 +173,32 @@ describe('the dispatch command: the segment after the wait', () => {
     const w = world({ dispatch: async () => done(dispatchOf()) })
     await dispatchExecutor.initial({ ...ARGS, params: { ...ARGS.params, shape } }, null, segment(w))
     expect(w.made('dispatch')).toMatchObject([[CONTEXT, { shape }]])
+  })
+
+  it('tells what became of the changes beside the report, by the records of landing, and how to go on when there is none', async () => {
+    const isolation = {
+      roots: [],
+      without: [{ at: 'docs', name: 'docs', reason: 'the disk is away' }],
+      notes: [],
+      copies: { kind: 'dropped' },
+      kept: null,
+    } as const
+    const landing = { kind: 'stopped', reason: 'cart.ts overlaps', parts: [] } as const
+    const report = { text: 'all merged', origin: 'report' } as const
+    const reported = dispatchOf({ state: 'reported', report, isolation, landing })
+    const result = await resume(answered(reported))
+    if (!('ok' in result) || result.ok.kind !== 'completed') throw new Error(JSON.stringify(result))
+    expect(JSON.parse(result.ok.value.slice(result.ok.value.indexOf('\n')))).toMatchObject({
+      report: 'all merged',
+      changes: 'Its changes were not taken into the source: cart.ts overlaps.',
+      without: [{ name: 'docs', reason: 'the disk is away' }],
+    })
+    const failure = { cause: 'run-failed', detail: 'no answer' } as const
+    const failed = await resume(
+      answered(dispatchOf({ state: 'failed', failure, isolation, landing })),
+    )
+    expect(JSON.stringify(failed)).toContain('cart.ts overlaps')
+    expect(JSON.stringify(failed)).toContain('write to that session with Agents message')
   })
 
   it('says when the report is the last reply of the run, and when it was cut', async () => {

@@ -3,7 +3,16 @@ import type { Dispatch, TenantId, WaitAnswer } from '@omne-harness/dispatch-cont
 /** The outcome handed to the wait of the dispatching call. */
 export type WaitOutcome = Pick<
   Dispatch,
-  'id' | 'state' | 'session' | 'report' | 'failure' | 'expectation' | 'shape' | 'interrupted'
+  | 'id'
+  | 'state'
+  | 'session'
+  | 'report'
+  | 'failure'
+  | 'expectation'
+  | 'shape'
+  | 'interrupted'
+  | 'isolation'
+  | 'landing'
 >
 
 export interface ReportWaits {

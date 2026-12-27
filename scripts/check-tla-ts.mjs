@@ -81,7 +81,8 @@ function runModel(modelPath) {
   const rel = relative(ROOT, modelPath)
   const expectFail = rel.includes('/bad-') || rel.endsWith('.bad.tla.ts')
   const start = Date.now()
-  const result = spawnSync(TLA_BIN, [modelPath], {
+  // With several workers tla 0.0.22 counts states twice, and now and then stands still or crashes.
+  const result = spawnSync(TLA_BIN, ['-workers', '1', modelPath], {
     cwd: ROOT,
     encoding: 'utf8',
     timeout: 60_000,

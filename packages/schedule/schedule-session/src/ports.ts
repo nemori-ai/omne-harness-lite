@@ -19,10 +19,11 @@ export type Created =
   | Readonly<{ kind: 'refused'; recoverable: boolean; reason: string }>
   | Readonly<{ kind: 'unknown' }>
 
-/** Where the work of a session stands. `quiet`: no run is going and none is to come by itself. `usable`: it still takes work. */
+/** Where the work of a session stands. `quiet`: no run is going and none is to come by itself. `free`: it is quiet, and a round opened in it takes along no input that waited. `usable`: it still takes work. */
 export type SessionStanding = Readonly<{
   usable: boolean
   quiet: boolean
+  free: boolean
   run: string | null
   adopted: Readonly<{ name: string; version: string }>
 }>

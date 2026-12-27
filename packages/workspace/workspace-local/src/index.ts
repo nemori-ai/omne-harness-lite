@@ -13,6 +13,7 @@ export { createDomainBinding, type DomainBindingPorts } from './storage/binding.
 export { createMinting } from './minting.ts'
 export {
   createWorkspaceLocalApplication,
+  type CopiesOptions,
   type WorkspaceLocalApplication,
   type WorkspaceLocalOptions,
 } from './application.ts'
@@ -26,6 +27,7 @@ export {
   DEFAULT_CHANGE_KEEP_MS,
   workspaceChangeKeepingSettings,
 } from './change-keeping.ts'
+export { copyTermsIn, workspaceCopiesSettings } from './copy-terms.ts'
 export {
   DEFAULT_MENTION_SEARCH_MS,
   mentionSearchMsOf,

@@ -11,6 +11,7 @@ import {
   type ModelChoices,
   type ReconcileHints,
 } from './ports.ts'
+import type { IsolationPorts } from './copies-port.ts'
 import type { DispatchSessions } from './session-port.ts'
 import type { DispatchStore } from './store.ts'
 import type { ReportWaits } from './wait-port.ts'
@@ -34,6 +35,8 @@ export type DispatchingDependencies = Readonly<{
   hints?: ReconcileHints
   /** Where a report or a failure is told. Absent: the events stay owed. */
   reports?: DispatchReports
+  /** Asked at each use. None: no copies are laid here, and work that asks for its own is refused. */
+  isolation?: () => IsolationPorts | null
 }>
 
 export const UNAVAILABLE = { kind: 'basis-unavailable' } as const

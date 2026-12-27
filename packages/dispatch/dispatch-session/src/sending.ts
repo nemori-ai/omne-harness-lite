@@ -47,7 +47,10 @@ function wordsOf(
       ? messageText(input.from, relation, input.text)
       : failure === undefined
         ? reportText(input.from, input.text)
-        : unreportedText(input.from, input.dispatch ?? 'unknown', failure)
+        : [
+            unreportedText(input.from, input.dispatch ?? 'unknown', failure),
+            ...(input.text === '' ? [] : [input.text]),
+          ].join('\n\n')
   const said: Said = {
     from: input.from.session,
     agent: input.from.agent ?? 'unknown',

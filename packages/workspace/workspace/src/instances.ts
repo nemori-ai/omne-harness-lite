@@ -200,10 +200,12 @@ export function createInstances<P>(deps: WorkspaceDependencies<P>): WorkspaceIns
       if ('refused' in inspection)
         return { kind: 'instance-unavailable', reason: inspection.refused }
       const { directory, basis, rootIdentity } = inspection.ok
+      const copiedFrom = found.state.copies.find(({ copy }) => copy === instance)?.directories
       return {
         kind: 'attachable',
         directory,
         ...(rootIdentity === undefined ? {} : { rootIdentity }),
+        ...(copiedFrom === undefined ? {} : { copiedFrom }),
         attachment: { instance, basis },
         evidence: {
           owner: 'workspace',

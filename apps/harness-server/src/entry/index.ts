@@ -32,6 +32,7 @@ import { toolResidencyPrincipal } from './tool-residency-principal.ts'
 import { tenantDomainScannerPrincipal } from './tenant-domain-scanner.ts'
 import { tenantScopePrincipals } from './tenant-scope-principals.ts'
 import { transcriptionPrincipals } from './transcription-principals.ts'
+import { workspacePrincipal } from './workspace-principal.ts'
 import { toolClock, toolPublicationAuthority } from './tool-runtime-objects.ts'
 
 export const entryObjects: readonly EntryObjectModule[] = [
@@ -47,6 +48,7 @@ export const entryObjects: readonly EntryObjectModule[] = [
   schedulePrincipal,
   notificationPrincipal,
   modelToolsPrincipal,
+  workspacePrincipal,
   livePrincipal,
   browserPrincipal,
   computerPrincipal,

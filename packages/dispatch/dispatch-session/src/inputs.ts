@@ -9,10 +9,35 @@ import type { InputId, RelationToReference } from '@omne-harness/session-contrac
 import type { Ordinary } from './ports.ts'
 import { DISPATCH_SOURCES, type DispatchSource } from './sources.ts'
 
-type Work = Pick<Dispatch, 'id' | 'mode' | 'dispatcher' | 'instruction' | 'expectation'>
+type Work = Pick<
+  Dispatch,
+  'id' | 'mode' | 'dispatcher' | 'instruction' | 'expectation' | 'isolation'
+>
 
 const hope = (expectation: string | null): string =>
   expectation === null ? '' : `\n\nThe shape the dispatcher hopes the report has:\n${expectation}`
+
+function ownCopies(isolation: Dispatch['isolation']): readonly string[] {
+  if (isolation?.copies.kind !== 'laid') return []
+  const { without, notes, copies } = isolation
+  const roots = copies.roots.map(({ source, root }) => `- ${source} is ${root}`)
+  const absent = without.map(({ name, reason }) => `- ${name}: ${reason}`)
+  return [
+    [
+      'You change files in copies of your own. Where the work names a path of the source, change the same place in the copy:',
+      ...roots,
+    ].join('\n'),
+    ...(absent.length === 0
+      ? []
+      : [
+          [
+            'The dispatching session has these too, but this one goes without them:',
+            ...absent,
+          ].join('\n'),
+        ]),
+    ...(notes.length === 0 ? [] : [notes.join('\n')]),
+  ]
+}
 
 const FORKED =
   'This session is forked from the dispatching session: the conversation above is what its agent saw up to the moment it dispatched this work. From here on you are another agent. The tool calls in that conversation are finished and not yours to go on with, and what that session does after the dispatch you do not see.'
@@ -32,6 +57,7 @@ export function instructionText(work: Work): string {
     `Dispatching session: ${work.dispatcher}\nDispatch: ${work.id}`,
     ...(work.mode === 'spawn' ? [FORKED] : []),
     `Work:\n${work.instruction}${hope(work.expectation)}`,
+    ...ownCopies(work.isolation),
   ].join('\n\n')
 }
 

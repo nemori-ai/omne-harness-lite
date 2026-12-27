@@ -5,56 +5,12 @@ import {
   transition,
   type Dispatch,
   type DispatchEvent,
-  type DispatchId,
   type DispatchState,
-  type Instant,
-  type SessionRef,
-  type TenantId,
 } from '@omne-harness/dispatch-contract'
-
-const T0 = '2026-11-20T00:00:00.000Z' as Instant
-const T1 = '2026-11-20T00:00:01.000Z' as Instant
-const PENDING = { kind: 'pending' }
-
-/** A dispatch as the registry holds it in each state, with the facts that state carries. */
-function dispatchIn(state: DispatchState, mode: Dispatch['mode'] = 'delegate'): Dispatch {
-  const carried: Partial<Dispatch> = {
-    reported: { report: { text: 'the first report', origin: 'report' }, delivery: PENDING },
-    failed: { failure: { cause: 'run-failed', detail: 'the model refused' }, delivery: PENDING },
-    withdrawn: { stop: 'requested', delivery: PENDING },
-    'handed-off': { delivery: PENDING },
-    accepted: {},
-    started: {},
-  }[state] as Partial<Dispatch>
-  return {
-    id: `dsp_${'a'.repeat(64)}` as DispatchId,
-    tenant: 'tenant-1' as TenantId,
-    dispatcher: 'session-parent' as SessionRef,
-    call: 'call-1',
-    mode: state === 'handed-off' ? 'handoff' : mode,
-    agent: 'helper',
-    instruction: 'look into it',
-    expectation: null,
-    shape: null,
-    context: null,
-    place: null,
-    session: 'session-child' as SessionRef,
-    state,
-    report: null,
-    failure: null,
-    stop: null,
-    delivery: null,
-    notice: null,
-    loop: null,
-    model: null,
-    interrupted: null,
-    acceptedAt: T0,
-    changedAt: T0,
-    ...carried,
-  }
-}
+import { AT as T1, dispatchIn, PENDING, T0 } from './cells.ts'
 
 const EVENTS: Readonly<Record<DispatchEvent['kind'], DispatchEvent>> = {
+  'copies-laid': { kind: 'copies-laid', roots: [], place: 'in the copy' },
   'session-created': { kind: 'session-created' },
   'session-failed': { kind: 'session-failed', detail: 'no such definition' },
   report: { kind: 'report', text: 'another report' },
@@ -70,6 +26,14 @@ const EVENTS: Readonly<Record<DispatchEvent['kind'], DispatchEvent>> = {
  * state, or `=` for a recall, `.` for no change, `!reason` for a refusal.
  */
 const TABLE: Readonly<Record<DispatchEvent['kind'], Readonly<Record<DispatchState, string>>>> = {
+  'copies-laid': {
+    accepted: '!unreachable',
+    started: '=',
+    reported: '!unreachable',
+    failed: '.',
+    withdrawn: '.',
+    'handed-off': '!unreachable',
+  },
   'session-created': {
     accepted: 'started',
     started: '=',
@@ -146,7 +110,7 @@ const cells = Object.entries(TABLE).flatMap(([event, row]) =>
 
 describe('the table of the specification, cell by cell', () => {
   it('has a cell for every event in every state', () => {
-    expect(cells).toHaveLength(8 * 6)
+    expect(cells).toHaveLength(9 * 6)
   })
 
   it.each(cells)('$event in $state: $cell', ({ event, state, cell }) => {

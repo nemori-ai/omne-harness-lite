@@ -20,6 +20,7 @@ const sound: AcceptFacts = {
   maxOpen: 4,
   contextCopy: 'given',
   place: 'usable',
+  isolation: 'none',
   loop: 'none',
   model: 'none',
   graph: { kind: 'none' },
@@ -42,6 +43,9 @@ describe('a request that does not hold when it is asked for is refused with its 
   })
 
   it.each([
+    ['no copies are laid here', { isolation: 'isolation-not-here' }, 'isolation-not-here'],
+    ['nothing is to be copied', { isolation: 'nothing-to-copy' }, 'nothing-to-copy'],
+    ['a gate asks a person', { isolation: 'asks-a-person' }, 'asks-a-person'],
     ['the principal may not dispatch now', { permitted: false }, 'not-permitted'],
     [
       'the dispatching session is archived',

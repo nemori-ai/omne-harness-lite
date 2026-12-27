@@ -4,7 +4,7 @@ import {
   ROOT_PATH,
   type ContentRole,
   type ContentsWrite,
-  type CopyStore,
+  type FileMerger,
   type FilesToMerge,
   type FileWrite,
   type InstanceAt,
@@ -28,7 +28,7 @@ import {
 
 export type FileWritesDependencies<P> = Readonly<{
   instances: Pick<WorkspaceInstances<P>, 'verify'>
-  copies: CopyStore
+  copies: FileMerger
   parts: PartsOptions
 }> &
   WriteTellingDependencies<P>

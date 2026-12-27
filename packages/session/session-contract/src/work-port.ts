@@ -58,12 +58,15 @@ export type WorkPorts = Readonly<{
   ): Answered
 }>
 
+const callsInBackground = ({ backgroundPlaceholders = [] }: WorkSnapshot): boolean =>
+  backgroundPlaceholders.length > 0
+
 export function standsOf(work: WorkSnapshot): WorkStands {
   if (work.lifecycle === 'archived') return 'archived'
   if (work.run.kind === 'active') return 'running'
   if (work.frozen !== null) return 'frozen'
-  const waits = wakingInputs(work).length > 0 || (work.backgroundPlaceholders ?? []).length > 0
-  return waits ? 'waiting' : 'quiet'
+  if (work.awaitingPerson === true) return 'quiet'
+  return wakingInputs(work).length > 0 || callsInBackground(work) ? 'waiting' : 'quiet'
 }
 
 // What a stop names: the Run that is going, or while the work is between two, the last one.
@@ -116,7 +119,8 @@ export function createWorkPort(ports: WorkPorts): WorkPort {
       if (work === 'none') return 'stopped'
       if (work === 'unavailable') return 'later'
       const run = goingRun(work)
-      if (run === null) return standsOf(work) === 'waiting' ? 'later' : 'stopped'
+      if (run === null)
+        return standsOf(work) === 'waiting' || callsInBackground(work) ? 'later' : 'stopped'
       const operation = deriveSessionOperation({ kind: 'work-stop', session, run, request })
       const answer = await ports
         .cancelRun({ tenant, session, operation, run, urgency })

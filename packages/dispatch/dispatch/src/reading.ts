@@ -2,24 +2,31 @@ import type {
   Dispatch,
   DispatchEvent,
   DispatchReconciling,
+  DispatchShown,
   Dispatching,
   TenantId,
 } from '@omne-harness/dispatch-contract'
 import { there } from './advance.ts'
 import { UNAVAILABLE, done, type Environment } from './answers.ts'
+import { landingOf } from './isolating.ts'
 import type { StoreRead } from './store.ts'
 
 export function createReading(env: Environment): Pick<Dispatching, 'show' | 'list'> {
   const { store } = env
+  /** How the changes stand now, from the records of landing: they may have come in after the dispatch ended. */
+  async function withLanding(dispatch: Dispatch): Promise<DispatchShown> {
+    if (dispatch.isolation?.copies.kind !== 'laid' || dispatch.state === 'accepted') return dispatch
+    const now = await landingOf(env.isolation?.() ?? null, dispatch).catch(() => null)
+    return { ...dispatch, now: now ?? { kind: 'unread' } }
+  }
   return {
     async show(ctx, id) {
       const blocked = await env.permit(ctx, 'read')
       if (blocked !== null) return blocked
       const known = await store.dispatch(ctx.tenant, id)
       if (known.kind !== 'read') return UNAVAILABLE
-      return known.value === null
-        ? { kind: 'refused', reason: 'no-such-dispatch' }
-        : done(known.value)
+      if (known.value === null) return { kind: 'refused', reason: 'no-such-dispatch' }
+      return done(await withLanding(known.value))
     },
     async list(ctx, query) {
       const blocked = await env.permit(ctx, 'read')

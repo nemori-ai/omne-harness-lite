@@ -1,5 +1,9 @@
 import type { CallContext, Dispatch, Outcome } from '@omne-harness/dispatch-contract'
-import { createDispatching, type DispatchReports } from '@omne-harness/dispatch'
+import {
+  createDispatching,
+  type DispatchReports,
+  type IsolationPorts,
+} from '@omne-harness/dispatch'
 import {
   createMemoryDispatchStore,
   fakeAuthority,
@@ -20,7 +24,7 @@ export const TENANT = tenantOf('1')
 export const PARENT = sessionNamed('parent')
 
 /** One tenant with one main session, every port a fake, and the registry over the memory store. */
-export function world(maxOpen = 4, reports?: DispatchReports) {
+export function world(maxOpen = 4, reports?: DispatchReports, isolation?: IsolationPorts) {
   const store = createMemoryDispatchStore()
   const sessions = fakeSessions()
   const waits = fakeWaits()
@@ -42,6 +46,7 @@ export function world(maxOpen = 4, reports?: DispatchReports) {
     limits: { maxOpen },
     hints: { wake: (tenant: string) => void woken.push(tenant) },
     ...(reports === undefined ? {} : { reports }),
+    ...(isolation === undefined ? {} : { isolation: () => isolation }),
   }
   sessions.seat(TENANT, { session: PARENT })
   const registry = createDispatching(deps)

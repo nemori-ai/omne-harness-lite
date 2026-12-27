@@ -62,6 +62,8 @@ export function dissociateInstance(
     const instance = txn.instance(command.instance)
     if (instance === null || instance.workspace !== command.workspace)
       return { kind: 'not-permitted' }
+    if (txn.copy(command.instance) !== null)
+      return { kind: 'not-performed', reason: reason('discard-copy-instead') }
     if (instance.state === 'dissociated') return { kind: 'done', value: null, changed: false }
     txn.setInstanceState(command.instance, 'dissociated')
     txn.setRevision(command.workspace, record.revision + 1)

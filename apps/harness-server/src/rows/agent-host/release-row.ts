@@ -1,5 +1,6 @@
 import { releaseLoopCallSources } from '../../entry/named-calls.ts'
 import { sessionOthersChangedKey } from '../session-others-changed/service.ts'
+import { sessionCopiesKey } from '../workspace-copies/service.ts'
 import { systemExtensionsOf } from '../system-extensions/index.ts'
 import { enabledExtensionsOf } from './enabled-extensions.ts'
 import { createAgentHostRow, type AgentHostRowInput } from './index.ts'
@@ -10,9 +11,11 @@ export const releaseAgentHost = Object.freeze({
   enabledExtensionsOf,
   systemExtensionsOf,
   inputArrivalsOf: ctx => ({
-    bringIn: async ({ principal, tenant, signal }) =>
-      (await ctx.get(sessionOthersChangedKey, false)?.bringIn({ principal, tenant, signal })) ===
-      'told',
+    async bringIn({ principal, tenant, signal }) {
+      await ctx.get(sessionCopiesKey, false)?.beforeStep({ principal, tenant })
+      const told = ctx.get(sessionOthersChangedKey, false)?.bringIn({ principal, tenant, signal })
+      return (await told) === 'told'
+    },
   }),
 }) satisfies AgentHostRowInput
 

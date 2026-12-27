@@ -123,7 +123,7 @@ describe('the Agents declaration', () => {
     const menu = commandMenu(definition).split('\n')
     const line = (name: string) => menu.find(item => item.startsWith(`${name} `))
     expect(line('dispatch')).toMatch(
-      /^dispatch \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\|max\} - /,
+      /^dispatch \{mode=spawn\|delegate\|handoff, agent\?, instruction, expectation\?, shape\?, loop\?, model\?, effort\?=low\|medium\|high\|xhigh\|max, isolated\?, name\?\} - /,
     )
     expect(line('message')).toMatch(/^message \{to, text, id\?, media\?\} - /)
     expect(line('report')).toMatch(/^report \{text\} - /)
@@ -147,6 +147,8 @@ describe('the Agents declaration', () => {
       'loop',
       'model',
       'effort',
+      'isolated',
+      'name',
     ])
     expect(fields('report')).toEqual(['text'])
     expect(fields('message')).toEqual(['to', 'text', 'id', 'media'])

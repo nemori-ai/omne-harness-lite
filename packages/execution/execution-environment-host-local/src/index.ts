@@ -21,5 +21,6 @@ export type { HostCommandPrerequisite } from './linux-execution/prerequisites.ts
 export type { CommandPrerequisite } from './execution-backend.ts'
 export type { MacosPrerequisite } from './macos-execution/commands.ts'
 export type { HostTerminalPrerequisite } from './linux-execution/prerequisites.ts'
+export { anyWorkingBelow } from './working-directories.ts'
 export { killTree, spawnTree, watchLifeline } from './process-tree.ts'
 export type { ReapOutcome, Tree, TreeSpec } from './process-tree.ts'

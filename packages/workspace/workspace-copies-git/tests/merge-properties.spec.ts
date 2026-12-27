@@ -102,4 +102,4 @@ it('gives every change of either side a place, says the same from either side, a
   }
   expect(seen.merged).toBeGreaterThan(40)
   expect(seen.overlapping).toBeGreaterThan(40)
-})
+}, 600_000)

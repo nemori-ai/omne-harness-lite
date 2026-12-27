@@ -31,6 +31,29 @@ describe('the starting input of a dispatched session', () => {
     )
   })
 
+  it('says after the work where each root of the source is in its copy, what it goes without, and what is not allowed', () => {
+    const isolation = {
+      roots: [],
+      without: [{ at: 'docs', name: 'docs', reason: 'the disk is away' }],
+      notes: ['Running the check of the project (pnpm test) is not allowed.'],
+      copies: {
+        kind: 'laid',
+        roots: [{ at: 'main', source: '/src/shop', root: '/copies/1', copy: 'wsi_1' }],
+        place: 'in the copy',
+      },
+      kept: null,
+    } as const
+    const plain = instructionText(work)
+    expect(instructionText({ ...work, isolation })).toBe(
+      [
+        plain,
+        'You change files in copies of your own. Where the work names a path of the source, change the same place in the copy:\n- /src/shop is /copies/1',
+        'The dispatching session has these too, but this one goes without them:\n- docs: the disk is away',
+        'Running the check of the project (pnpm test) is not allowed.',
+      ].join('\n\n'),
+    )
+  })
+
   it('leaves the hoped shape out when the dispatcher gave none', () => {
     const text = instructionText({ ...work, mode: 'spawn', expectation: null })
     expect(text.endsWith('Work:\nCount the files.')).toBe(true)

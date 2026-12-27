@@ -4,9 +4,11 @@ import { expect, it } from 'vitest'
 import { TOOL_RELEASE_TENANT, loadProductionRelease } from '../../../src/entry/tool-release.ts'
 import type { ToolPermissionDecision } from '../../../src/rows/authorization/current-tool-permission.ts'
 import {
-  fileReadingOf,
-  type FileReadingPorts,
-} from '../../../src/rows/authorization/file-reading.ts'
+  actionStandingOf,
+  type ActionStandingPorts,
+} from '../../../src/rows/authorization/action-standing.ts'
+import { fileReadingOf } from '../../../src/rows/authorization/file-reading.ts'
+import { releasedDeclaration } from '../../../src/entry/permission-declarations.ts'
 import { okOf } from '../../entry/support.ts'
 import { VERDICT_RELEASE } from '../../support/permission-release.ts'
 
@@ -25,11 +27,9 @@ const gate = { id: 'read', title: '读', default: 'auto' } as const
 const rule = { id: 'files', effect: 'allow', tool: 'Files' } as const
 
 const asked: unknown[] = []
-const mayRead = (
-  decision: ToolPermissionDecision,
-  over: Partial<Readonly<Record<keyof FileReadingPorts, unknown>>> = {},
-) =>
-  fileReadingOf({
+type Over = Partial<Readonly<Record<keyof ActionStandingPorts, unknown>>>
+const standing = (decision: ToolPermissionDecision, over: Over = {}) =>
+  actionStandingOf({
     release: () => release,
     catalog: () => ({
       inspect: async () => ({
@@ -51,8 +51,11 @@ const mayRead = (
       permits: null,
     }),
     permission: { check: async (input: unknown) => (asked.push(input), decision) },
+    declarations: () => [],
     ...over,
-  } as unknown as FileReadingPorts)({ principal, tenant, execution: 'exec_1' as never })
+  } as unknown as ActionStandingPorts)
+const who = { principal, tenant, execution: 'exec_1' as never }
+const mayRead = (...given: Parameters<typeof standing>) => fileReadingOf(standing(...given))(who)
 
 const allow = { kind: 'allow', evidence, release: VERDICT_RELEASE } as const
 
@@ -99,4 +102,17 @@ it('cannot tell while what it goes by is away, and does not take that for a no',
   expect(await mayRead(allow, { catalog: () => undefined })).toBe('unavailable')
   const failing = { resolve: async () => ({ failure: { kind: 'unavailable' } }) }
   expect(await mayRead(allow, { resolution: failing })).toBe('unavailable')
+})
+
+it('tells how any call of a tool would stand, and by which declared gate', async () => {
+  const declarations = () => release.manifest.entries.map(releasedDeclaration)
+  const write = { tool: 'Files', command: 'write', params: { path: 'a.md' } }
+  const of = (decision: ToolPermissionDecision) => standing(decision, { declarations })(who, write)
+  const named = { capability: expect.stringContaining('Files'), key: 'tool.read' }
+  expect(await of(allow)).toEqual({ stands: 'allowed', gate: named })
+  expect(await of({ kind: 'ask', evidence })).toEqual({ stands: 'asks', gate: named })
+  expect(asked.at(-1)).toMatchObject({
+    effectiveArguments: JSON.stringify({ command: 'write', params: { path: 'a.md' } }),
+  })
+  expect(await standing(allow)(who, write)).toEqual({ stands: 'allowed', gate: null })
 })

@@ -9,12 +9,12 @@ import type {
   SourcePackage,
   TypeName,
 } from '@omne-harness/workspace-contract'
+import type { CopyTxn } from './copy-txn.ts'
 
 /** Facts cross to the storage worker as plain data: a workspace and a tenant are their text here. */
 export type WorkspaceRecord = Readonly<{
   workspace: string
   type: TypeName
-  /** Counts every change to the workspace's relations and instances. */
   revision: number
 }>
 
@@ -70,9 +70,11 @@ export type ChangeRecord = Readonly<{
 export type ChangeHead = Readonly<{ latest: number; forgotten: number }>
 
 /** One storage transaction. Synchronous: a script runs to completion in the storage worker. */
-export interface WorkspaceTxn {
+export interface WorkspaceTxn extends CopyTxn {
   operation(tenant: string, operation: string): OperationRecord | null
   insertOperation(record: OperationRecord): void
+  /** What gave this value was not done after all: the same name does it anew. */
+  forgetOperation(tenant: string, kind: OperationKind, value: Json): void
 
   workspace(workspace: string): WorkspaceRecord | null
   insertWorkspace(record: WorkspaceRecord): void

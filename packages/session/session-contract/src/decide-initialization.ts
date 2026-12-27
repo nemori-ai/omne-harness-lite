@@ -14,7 +14,7 @@ import {
   residentEntries,
   sourceOf,
 } from './decision-support.ts'
-import { InitializationInvalid } from './initialization-parse.ts'
+import { InitializationInvalid, OtherInitialAdoption } from './initialization-parse.ts'
 import {
   initializationKey,
   sameInitializationValue as same,
@@ -44,6 +44,8 @@ function withInitialization(action: () => Decision): Decision {
     return action()
   } catch (error) {
     if (error instanceof InitializationRefusal) return rejected(error.failure)
+    if (error instanceof OtherInitialAdoption)
+      return rejected({ kind: 'conflict', operation: error.operation })
     if (error instanceof InitializationInvalid || error instanceof TypeError)
       return invalid('initialization', error.message)
     throw error
