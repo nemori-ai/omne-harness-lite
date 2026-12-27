@@ -110,7 +110,7 @@ function creationMismatch(
   const expected =
     modes.kind === 'tenant-default'
       ? same(modes.source, modesAdoptionOf(entry))
-      : same(modes.value, entry.modes)
+      : same(modes.value.environment, entry.modes.environment)
   return expected ? undefined : 'modes'
 }
 

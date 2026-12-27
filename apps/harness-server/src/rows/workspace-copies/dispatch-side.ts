@@ -27,6 +27,7 @@ import {
   operationId,
   type CopyNotBuilt,
   type CopyStands,
+  type CopyWhy,
   type FilesNamed,
   type LineOfWork,
   type RootOfWork,
@@ -198,13 +199,30 @@ export function landingNow(copies: readonly CopyStands[]): LandingNow {
     const parted = [why === null ? unread : whyText(why), own].filter(text => text !== null)
     const said = parted.length === 0 ? null : parted.join('; ')
     const unseen = held.landed.isUnseen ? UNSEEN : ''
-    const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST)
-    return { kind: heldBy(held)!, reason, parts }
+    const reason = said === null ? null : `${said}${unseen}${told}`.slice(0, REASON_MOST - 300)
+    const isTheirs = why !== null && reason !== null && isForPeople(why)
+    const next = isTheirs ? `${reason.endsWith('.') ? '' : '.'} ${LEAVE_IT}` : ''
+    return { kind: heldBy(held)!, reason: reason && `${reason}${next}`, parts }
   }
   const isLanded = parts.some(({ landed }) => landed.count > 0)
   return { kind: isLanded ? 'landed' : 'no-changes', reason: null, parts }
 }
 
+function isForPeople(why: CopyWhy): boolean {
+  switch (why.kind) {
+    case 'other-branch':
+    case 'under-way':
+    case 'not-permitted':
+      return true
+    case 'cannot-write':
+      return why.files.some(({ why: each }) => each === 'read-only' || each === 'not-allowed')
+    default:
+      return false
+  }
+}
+
+const LEAVE_IT =
+  'Do not bring them into the source yourself, nor change what keeps them out: that is for the person, so tell them. Once it is out of the way, send that session a message to go on, and its changes are taken in.'
 const OWN =
   'repositories made in the copy stay there and are never taken into the source, so copy out by hand what is needed of them'
 const UNSEEN = '. How far the writing came could not be seen, so some of its files may not be there'

@@ -48,6 +48,8 @@ const stands = (
     putAside,
   }) as never
 const OPEN = { kind: 'open' }
+const LEAVE_IT =
+  'Do not bring them into the source yourself, nor change what keeps them out: that is for the person, so tell them. Once it is out of the way, send that session a message to go on, and its changes are taken in.'
 
 it('says of a line that it lands, that all is in, or that nothing changed', () => {
   expect(landingNow([stands(OPEN), stands({ kind: 'landing' })])).toEqual({ kind: 'landing' })
@@ -81,7 +83,7 @@ it('names what keeps a line from being landed by the first copy that has somethi
   const cannot = { kind: 'cannot-write', files: [{ path: 'fee.ts', why: 'read-only' }], count: 1 }
   expect(landingNow([stands(OPEN, { left, why: cannot })])).toMatchObject({
     kind: 'stopped',
-    reason: 'these cannot be written in the source: fee.ts (read-only)',
+    reason: `these cannot be written in the source: fee.ts (read-only). ${LEAVE_IT}`,
   })
   const brought = { ...cannot, kind: 'copy-cannot-take', files: [{ path: 'a', why: 'changing' }] }
   const putAside = { landing: 'l1', files: left }
@@ -95,7 +97,7 @@ it('names what keeps a line from being landed by the first copy that has somethi
   const was = 'a'.repeat(40)
   const other = { kind: 'other-branch', now: 'main', was }
   expect(landingNow([stands(OPEN, { left, why: other })])).toMatchObject({
-    reason: `the source is on main now, and the copy is from the commit ${was.slice(0, 12)}`,
+    reason: `the source is on main now, and the copy is from the commit ${was.slice(0, 12)}. ${LEAVE_IT}`,
   })
   expect(landingNow([stands(OPEN, { left })])).toMatchObject({ kind: 'open', reason: null })
   const closed = { kind: 'closed', keptUntilMs: 1 }
