@@ -24,8 +24,8 @@ export const declaring = (conventions: Readonly<Record<string, string>>): string
 
 export type Given = Readonly<{
   declared?: string
-  pinned?: readonly PinnedInstance[]
-  held?: readonly (typeof HERE)[] | null
+  pinned?: readonly (PinnedInstance & Readonly<{ root?: string }>)[]
+  held?: readonly (typeof HERE)[] | 'one-away' | null
   call?: string | null
   interpreters?: Readonly<Record<string, string>> | null
   texts?: Readonly<Record<string, string | Uint8Array | ContentsAnswer<FilePart>>>
@@ -52,30 +52,36 @@ export function portOf({
               kind: 'read',
               value: [{ workspace: WORKSPACE, type: 'directory' as never, standing: 'owner' }],
             },
-      describe: async () => ({
-        kind: 'read',
-        value: {
-          workspace: WORKSPACE,
-          type: 'directory' as never,
-          standing: 'owner',
-          instances: (held ?? []).map((instance, at) => ({
-            instance,
-            address: `/work/place-${String(at)}`,
-            availability: { kind: 'unknown', diagnostic: '' },
-          })),
-        },
-      }),
+      describe: async () => {
+        if (typeof held === 'string') return { kind: 'unavailable', diagnostic: 'x' }
+        return {
+          kind: 'read',
+          value: {
+            workspace: WORKSPACE,
+            type: 'directory' as never,
+            standing: 'owner',
+            instances: (held ?? []).map((instance, at) => ({
+              instance,
+              address: `/work/place-${String(at)}`,
+              availability: { kind: 'unknown', diagnostic: '' },
+            })),
+          },
+        }
+      },
     }),
     instances: () => ({
       verify: async (_, { instance }) =>
         ({ kind: 'attachable', directory: `/work/${instance}`, rootIdentity: '1:2' }) as never,
     }),
-    pinned: (_, reference) => (reference === 'call-1' ? pinned : undefined),
+    pinned: (_, reference) =>
+      reference === 'call-1' ? { instances: pinned, files: {} } : undefined,
     interpreterOf(_, convention) {
       if (interpreters === null) throw new Error('away')
       return interpreters[convention] ?? null
     },
+    mayRead: async () => true,
     contents: {
+      spelled: async ({ path }) => ({ kind: 'read', value: path }),
       async list({ root, path }, page) {
         asked.push([root, path, page])
         return { kind: 'read', value: { entries: [], skipped: [], next: 'z' } }

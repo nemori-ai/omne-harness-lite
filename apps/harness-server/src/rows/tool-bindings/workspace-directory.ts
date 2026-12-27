@@ -77,12 +77,17 @@ export type Working = Readonly<{ path: string; files: FilesScope }>
 
 const named = (path: string): boolean => path !== '' && !path.includes('\0')
 
-async function allowed(scope: FilesScope, effect: FileEffect, real: string): Promise<boolean> {
+export async function allowed(
+  scope: FilesScope,
+  effect: FileEffect,
+  real: string,
+  taking: 'with all below it' | 'itself' = 'with all below it',
+): Promise<boolean> {
   if (
     (await excludedOnHost(scope, effect, real, {
       style: hostPathStyle(),
       follow: true,
-      whole: true,
+      whole: taking === 'with all below it',
     })) !== 'free'
   )
     return false

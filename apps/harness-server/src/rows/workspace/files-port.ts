@@ -3,10 +3,12 @@ import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-pro
 import type { Shape } from '@omne-harness/shape'
 import {
   FILE_PAGES,
+  pathBelow,
   relativePath,
   type FileRange,
   type ContentsAnswer,
   type FilesPattern,
+  type FilesSkipped,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
 import {
@@ -36,7 +38,7 @@ const given = <K extends string, T>(key: K, value: T | undefined) =>
 function outside({ directories }: PluginReach, path: string): PortAnswer {
   const where =
     directories.length === 0
-      ? 'no directory of this workspace is declared as a convention that this plugin interprets'
+      ? 'there is no directory of this workspace that is declared so and that this call may read'
       : `this plugin may read ${directories.join(', ')}`
   return refused(`outside: ${path} is not in what this plugin interprets; ${where}`) as PortAnswer
 }
@@ -60,18 +62,40 @@ function withoutContent<T>(
   }
 }
 
+/** What was left out, named only where it may be named; how many there were is told of all. */
+const toldOf = (reach: PluginReach, skipped: readonly FilesSkipped[]) =>
+  Promise.all(
+    skipped.map(async each => {
+      const isGiven = await Promise.all(each.first.map(path => reach.holds(path as RelativePath)))
+      return { ...each, first: each.first.filter((_, at) => isGiven[at]) }
+    }),
+  )
+
+/** Null when it is none of what this plugin may read. */
+const pathIn = async (reach: PluginReach, written: string) => {
+  const path = relativePath(written)
+  return path === null ? null : reach.named(path)
+}
+
 const entryOf = (path: RelativePath): PortData => ({ name: path, kind: 'directory' })
 
 async function list(contents: Contents, reach: PluginReach, fields: Fields): Promise<PortAnswer> {
   const written = text(fields['path'])
   if (written === undefined)
     return done({ entries: reach.directories.map(entryOf), skipped: [], next: null })
-  const path = relativePath(written)
-  if (path === null || !reach.holds(path)) return outside(reach, written)
+  const path = await pathIn(reach, written)
+  if (path === null) return outside(reach, written)
+  if (typeof path !== 'string') return path
   const page = { ...given('after', text(fields['after'])), limit: FILE_PAGES.entries }
   const answer = await contents.list({ ...reach.root, path }, page)
-  const nothing = withoutContent(path, answer)
-  return nothing ?? done((answer as Extract<typeof answer, { kind: 'read' }>).value as PortData)
+  if (answer.kind !== 'read') return withoutContent(path, answer)!
+  const { entries, skipped, next } = answer.value
+  const isGiven = await Promise.all(entries.map(({ name }) => reach.mayTell(pathBelow(path, name))))
+  return done({
+    entries: entries.filter((_, at) => isGiven[at]),
+    skipped: await toldOf(reach, skipped),
+    next,
+  } as unknown as PortData)
 }
 
 type ReadOne = Readonly<{ path: string; bytes: number }> &
@@ -96,7 +120,7 @@ function decoded(bytes: Uint8Array): string | null {
 
 async function readOne(
   contents: Contents,
-  { root, holds }: PluginReach,
+  reach: PluginReach,
   written: string,
   from: number,
 ): Promise<ReadOne> {
@@ -105,10 +129,11 @@ async function readOne(
     bytes: 0,
     answer: { path: written, kind, ...given('reason', reason) },
   })
-  const path = relativePath(written)
-  if (path === null || !holds(path)) return none('refused', 'outside')
+  const path = await pathIn(reach, written)
+  if (path === null) return none('refused', 'outside')
+  if (typeof path !== 'string') return none('unread', path.reason)
   const range: FileRange = { from, bytes: FILE_PAGES.partBytes }
-  const read = await contents.read({ ...root, path }, range)
+  const read = await contents.read({ ...reach.root, path }, range)
   if (read.kind === 'absent') return none('gone')
   if (read.kind === 'refused') return none('refused', read.reason)
   if (read.kind !== 'read') {
@@ -161,8 +186,9 @@ function patternOf(fields: Fields): FilesPattern | null {
 
 async function find(contents: Contents, reach: PluginReach, fields: Fields): Promise<PortAnswer> {
   const written = text(fields['path'])!
-  const path = relativePath(written)
-  if (path === null || !reach.holds(path)) return outside(reach, written)
+  const path = await pathIn(reach, written)
+  if (path === null) return outside(reach, written)
+  if (typeof path !== 'string') return path
   const pattern = patternOf(fields)
   if (pattern === null) return refused('invalid: write exactly one of name, text and regex')
   const after = fields['after'] as Readonly<{ path: string; line?: number }> | undefined
@@ -178,9 +204,10 @@ async function find(contents: Contents, reach: PluginReach, fields: Fields): Pro
   const answer = await contents.find({ ...reach.root, path }, asked)
   if (answer.kind !== 'read') return withoutContent(path, answer)!
   const { hits, skipped, end } = answer.value
+  const isGiven = await Promise.all(hits.map(hit => reach.holds(hit.path)))
   return done({
-    hits: hits.filter(hit => reach.holds(hit.path)),
-    skipped,
+    hits: hits.filter((_, at) => isGiven[at]),
+    skipped: await toldOf(reach, skipped),
     next: end.kind === 'more' ? end.after : null,
   } as unknown as PortData)
 }
@@ -207,14 +234,14 @@ const FLAG = { kind: 'boolean' } as const satisfies Shape
 const INSTANCE = {
   shape: TEXT,
   optional: true,
-  says: 'the instance to read in; left out, the one the tool call this is made in was pinned to',
+  says: 'the instance to read in: of a tool call, one its session worked in when it was made, and left out when that was one',
 } as const
 const inside = (says: string) => ({
   shape: TEXT,
   says: `${says}, from the root of the workspace, in a directory this plugin interprets`,
 })
 const REFUSALS =
-  'refused with outside (it is not in a directory whose convention this plugin alone interprets; the reason names those), which-instance (write instance; the reason names them), not-permitted, absent or invalid; unavailable with the reason when the workspace or what is declared there cannot be read now, which does not mean that there is nothing'
+  'refused with outside (it is not in a directory whose convention this plugin alone interprets; the reason names those), which-instance (write instance; the reason names them), not-attached (the session of the call does not work there), not-permitted, absent or invalid; unavailable with the reason when the workspace or what is declared there cannot be read now, which does not mean that there is nothing'
 
 export const workspaceFilesPortEntry = (ports: PluginReachPorts) => ({
   point: PORTS_POINT,

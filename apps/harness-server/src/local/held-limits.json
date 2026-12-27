@@ -626,6 +626,15 @@
       "returned": "留满 LOCAL_OVERWRITTEN.keepMs 之后，下一次要存或要改时清掉 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#if (expired(Number(keptAtMs)))`；没写完就停下的那一份照同样的期限清，所以进程中途退出也归还",
       "whenFull": "不开始新的按内容改与删，答 capacity（`packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#{ full: 'setAside', freesAtMs: oldestMs + limits.overwrittenKeepMs }`），写明是这个租户的另存满了而不是磁盘满了、最早的那一份什么时候清掉；单个文件太大的在换上之前就答 `packages/execution/execution-environment-host-local/src/content-swap/kept-files.ts#{ full: 'tooLargeToSetAside', mostBytes }`，写明最大能另存多大。两种都让文件不变；不先清没到期的，别的租户照样能改。已经换上之后才发现的那一份照样存",
       "guard": "`packages/execution/execution-environment-host-local/tests/content-swap/changes.spec.ts#stops new changes at the bound of what is set aside, and goes on when it has been cleared`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PLUGIN_READS.maxConcurrent",
+      "holds": "全部租户合起来，替 Plugin 的代码正在做的读：列一页、读一份、找一次或认一个名字，从轮到它到答复占一个",
+      "taken": "没满时 `apps/harness-server/src/rows/workspace/reading-turns.ts#running += 1`；满着时由前一个让出来，直接交给最早在等的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#left()`：有人在等就交给他，没有才减一；进程退出时随进程清空",
+      "whenFull": "排队，先来先得（`apps/harness-server/src/rows/workspace/reading-turns.ts#waiting.add(goOn)`）；等满 waitMs 的不再等，答不可用并写明请再问一次（`apps/harness-server/src/rows/workspace/reading-turns.ts#waiting.delete(goOn)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#reads at most so many at once, lets the next in when one ends however it ends, and is empty again`"
     }
   ]
 }

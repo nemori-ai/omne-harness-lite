@@ -26,7 +26,7 @@ async function attachable(
 ): Promise<readonly Attachable[] | null> {
   const held = await heldInstances(ctx.get(workspaceCatalogKey, false), access, signal)
   if (held === null) return null
-  return held.flatMap(({ workspace, instance, availability }) => {
+  return held.found.flatMap(({ workspace, instance, availability }) => {
     const text = workspaceCodec.encode(workspace)
     if (!text.ok || availability.kind !== 'available') return []
     const { directory } = availability

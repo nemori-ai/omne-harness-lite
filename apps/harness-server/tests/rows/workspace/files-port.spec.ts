@@ -20,31 +20,52 @@ describe('where a plugin reads', () => {
     expect(asked).toEqual([[`/work/${HERE}`, 'docs/sub', { after: 'm', limit: 500 }]])
   })
 
-  it('is the one that is written, when the tenant takes part in it', async () => {
+  it('is, of a tool call, only one that it was pinned to, whatever the tenant has', async () => {
     const { ask, asked } = portOf()
-    await ask('list', { path: 'docs', instance: THERE })
-    expect(asked).toMatchObject([[`/work/${THERE}`, 'docs', {}]])
-    const other = `wsi_${'c'.repeat(26)}`
-    expect(await ask('list', { path: 'docs', instance: other })).toEqual(refusedAs('not-permitted'))
+    expect(await ask('list', { path: 'docs', instance: THERE })).toEqual(refusedAs('not-attached'))
+    expect(asked).toEqual([])
+    const both = portOf({ pinned: [HELD, { ...HELD, instance: THERE }] })
+    await both.ask('list', { path: 'docs', instance: THERE })
+    expect(both.asked).toMatchObject([[`/work/${THERE}`, 'docs', {}]])
   })
 
   it.each<[string, Given]>([
-    ['none', { pinned: [] }],
-    ['two', { pinned: [HELD, { ...HELD, instance: THERE }] }],
-    ['no tool call at all', { call: null }],
-    ['a call that is over', { call: 'call-0' }],
-  ])('has to be written for %s, and is told which there are', async (_, given) => {
-    const answer = await portOf(given).ask('list', { path: 'docs' })
+    ['to none', { pinned: [] }],
+    ['once and is over', { call: 'call-0' }],
+  ])(
+    'is nowhere for a tool call that was pinned %s, and says what to do first',
+    async (_, given) => {
+      const answer = await portOf(given).ask('list', { path: 'docs' })
+      expect(answer).toEqual(refusedAs('not-attached'))
+      expect(JSON.stringify(answer)).toContain('attach that workspace to the session first')
+    },
+  )
+
+  it('has to be written for a call that was pinned to two, and is told which', async () => {
+    const pinned = [HELD, { ...HELD, instance: THERE, root: '/work/notes' }]
+    const answer = await portOf({ pinned }).ask('list', { path: 'docs' })
     expect(answer).toEqual(refusedAs('which-instance'))
-    expect(JSON.stringify(answer)).toContain(`${HERE} (place-0), ${THERE} (place-1)`)
+    expect(JSON.stringify(answer)).toContain(`${HERE}, ${THERE} (notes)`)
   })
 
-  it('says so when there is no workspace, and that it cannot tell when it cannot', async () => {
-    const none = await portOf({ pinned: [], held: [] }).ask('list', {})
+  it('has to be written, among those of the tenant, for what is no tool call', async () => {
+    const { ask, asked } = portOf({ call: null })
+    const answer = await ask('list', { path: 'docs' })
+    expect(answer).toEqual(refusedAs('which-instance'))
+    expect(JSON.stringify(answer)).toContain(`${HERE} (place-0), ${THERE} (place-1)`)
+    const other = `wsi_${'c'.repeat(26)}`
+    expect(await ask('list', { path: 'docs', instance: other })).toEqual(refusedAs('not-permitted'))
+    await ask('list', { path: 'docs', instance: THERE })
+    expect(asked).toMatchObject([[`/work/${THERE}`, 'docs', {}]])
+  })
+
+  it('says so when there is no workspace, and that it cannot tell when one of them cannot be read', async () => {
+    const none = await portOf({ call: null, held: [] }).ask('list', {})
     expect(none).toEqual({ outcome: 'refused', reason: expect.stringContaining('no workspace') })
-    expect(await portOf({ pinned: [], held: null }).ask('list', {})).toMatchObject({
-      outcome: 'unavailable',
-    })
+    for (const given of [{ held: null }, { held: 'one-away' as const }])
+      expect(await portOf({ call: null, ...given }).ask('list', {})).toMatchObject({
+        outcome: 'unavailable',
+      })
   })
 })
 

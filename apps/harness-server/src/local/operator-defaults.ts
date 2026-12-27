@@ -733,6 +733,8 @@ const WEB_ELSEWHERE = {
 
 const LOCAL_SENT_PARTS = { heldBytes: 64 * 1024 * 1024, keepMs: 10 * 60 * 1000 }
 
+const LOCAL_PLUGIN_READS = { maxConcurrent: 32, waitMs: 15_000 }
+
 const LOCAL_OVERWRITTEN = { retainedBytes: 256 * 1024 * 1024, keepMs: 14 * 24 * 60 * 60 * 1000 }
 
 const workspaceRow = (
@@ -744,6 +746,7 @@ const workspaceRow = (
   checkpointsDirectory: path.join(storageRoot, 'workspace-checkpoints'),
   copiesDirectory: path.join(storageRoot, 'workspace-copies'),
   sentParts: LOCAL_SENT_PARTS,
+  pluginReads: LOCAL_PLUGIN_READS,
 })
 
 const executionHost = (

@@ -24,6 +24,7 @@ import {
   type ToolInstantClock,
 } from '@omne-harness/tool-contract/provider'
 import type { TenantId } from '@omne-harness/legal-identity'
+import type { FilesScope } from '@omne-harness/execution-environment-contract'
 import type { PinnedInstance } from '@omne-harness/tool-contract'
 import type { SessionWorkPrincipals } from '@omne-harness/session-contract'
 import type { SchemaProvider } from '@omne-harness/schema-provider'
@@ -46,6 +47,12 @@ export type ToolSqlPorts = Readonly<{
 
 type Witnessed = { execution: string; sources: Set<string> }
 
+/** What a call was pinned to when it was accepted. */
+export type PinnedPlace = Readonly<{
+  instances: readonly (PinnedInstance & Readonly<{ root?: string }>)[]
+  files: FilesScope
+}>
+
 export type ToolRuntimeHolder = {
   /** Late forwarding work is drained by the business shutdown before the runtime closes. */
   toolsForwarding: LocalToolForwarding<unknown> | null
@@ -65,7 +72,7 @@ export type ToolRuntimeHolder = {
   readonly resolve: (bundle: ToolRuntimeBundle) => void
   readonly witnessed: Map<string, Witnessed>
   readonly settled: Set<(call: string) => void>
-  pinned: (tenant: TenantId, call: string) => readonly PinnedInstance[] | undefined
+  pinned: (tenant: TenantId, call: string) => PinnedPlace | undefined
   readonly residents: Map<string, () => number>
   readonly bodyDue: DueTenants
 }

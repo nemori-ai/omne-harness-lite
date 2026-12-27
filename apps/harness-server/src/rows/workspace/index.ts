@@ -56,6 +56,7 @@ import { conventionsBlockOf, WORKSPACE_CONVENTIONS_BLOCK } from './conventions-b
 import { recipeBoxExemplar } from './exemplar.ts'
 import { workspaceFilesPortEntry } from './files-port.ts'
 import { pluginReachPorts } from './plugin-reach-ports.ts'
+import { readingInTurn } from './reading-turns.ts'
 import { mentionPorts } from './mentions.ts'
 import { settingReader } from './setting-reader.ts'
 import { createHostContents } from './contents.ts'
@@ -77,6 +78,7 @@ export const workspaceConfig = z.strictObject({
   copiesDirectory: absolutePath,
   /** The parts of files still being sent: how many bytes at once, and how long after the last of a file. */
   sentParts: z.strictObject({ heldBytes: amount, keepMs: amount }),
+  pluginReads: z.strictObject({ maxConcurrent: amount, waitMs: amount }),
 })
 
 /** The storage combination of the workspace participant, from the catalogue of the running code. */
@@ -110,7 +112,7 @@ export const workspaceRow = defineRow({
   lifecycle: { kind: 'body', phase: 'composition' },
   Config: workspaceConfig,
   async body(ctx, raw) {
-    const { node, sentParts, ...places } = workspaceConfig.parse(raw)
+    const { node, sentParts, pluginReads, ...places } = workspaceConfig.parse(raw)
     const { mergeDirectory } = places
     await clearStoppedMerges(mergeDirectory)
     const time = runTimeOf(ctx)
@@ -159,7 +161,7 @@ export const workspaceRow = defineRow({
     offerFileNews(ctx)
     ;(ctx.get(dynamisKey) as DynamisService).put([
       recipeBoxExemplar,
-      workspaceFilesPortEntry(pluginReachPorts(ctx, contents)),
+      workspaceFilesPortEntry(pluginReachPorts(ctx, readingInTurn(contents, pluginReads, time))),
     ])
     // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(
