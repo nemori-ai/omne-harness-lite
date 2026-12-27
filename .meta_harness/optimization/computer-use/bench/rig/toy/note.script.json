@@ -1,0 +1,116 @@
+{
+  "steps": [
+    {
+      "when": {
+        "has": [
+          "toy_3"
+        ],
+        "lacks": [
+          "toy_4"
+        ]
+      },
+      "call": [
+        {
+          "id": "toy_4",
+          "tool": "Computer",
+          "arguments": {
+            "command": "done",
+            "params": {}
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "has": [
+          "toy_2"
+        ],
+        "lacks": [
+          "toy_3"
+        ]
+      },
+      "call": [
+        {
+          "id": "toy_3",
+          "tool": "Shell",
+          "arguments": {
+            "command": "execute", "intent": "see what the file says now",
+            "params": {
+              "script": "cat ~/Documents/list.txt"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "has": [
+          "toy_1"
+        ],
+        "lacks": [
+          "toy_2"
+        ]
+      },
+      "captures": {
+        "window": "window=(w[^\\s\"\\\\]+)",
+        "area": "text area [^\\n]*?ref=([^\\s\"\\\\]+)"
+      },
+      "call": [
+        {
+          "id": "toy_2",
+          "tool": "Computer",
+          "arguments": {
+            "command": "act",
+            "params": {
+              "app": "TextEdit",
+              "window": "{{window}}",
+              "steps": [
+                {
+                  "do": "fill",
+                  "on": "{{area}}",
+                  "text": "milk",
+                  "where": "all",
+                  "finish": "stay"
+                },
+                {
+                  "do": "press",
+                  "key": "cmd+s"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "when": {
+        "has": [
+          "toy_4"
+        ],
+        "lacks": []
+      },
+      "say": "The file says milk now."
+    },
+    {
+      "when": {
+        "has": [],
+        "lacks": [
+          "toy_1"
+        ]
+      },
+      "call": [
+        {
+          "id": "toy_1",
+          "tool": "Computer",
+          "arguments": {
+            "command": "open",
+            "params": {
+              "app": "TextEdit",
+              "file": "/Users/admin/Documents/list.txt"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
