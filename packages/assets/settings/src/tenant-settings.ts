@@ -5,7 +5,12 @@ import { valueValidator } from './definition.ts'
 import { evaluateSettings, type SettingResolution } from './evaluation.ts'
 import type { SettingsFailure, SettingsReadPort, SettingsTargetView } from './ports.ts'
 import type { SettingsPreparedCommitResult } from './preparation.ts'
-import { SettingsIdSchema, type SettingItem, type SettingPresence } from './schema.ts'
+import {
+  SettingsIdSchema,
+  type SettingExperiment,
+  type SettingItem,
+  type SettingPresence,
+} from './schema.ts'
 
 export type SettingJson = z.infer<ReturnType<typeof z.json>>
 export type TenantSettingsAssetQuery = Readonly<{ category?: string; name: string }>
@@ -88,6 +93,7 @@ export type SettingView = Readonly<{
         editable: Editable
         enumLabels?: readonly Readonly<{ value: SettingJson; title: string; description: string }>[]
         unit?: string
+        experiment?: SettingExperiment
       }>
     | (Readonly<{ kind: 'permission' }> &
         Omit<PermissionItemView, 'title' | 'purpose' | 'appliesAt'>)
@@ -360,8 +366,9 @@ function ordinaryViewOf(entry: Entry, head: ViewHead, declaration: ViewDeclarati
   }
 }
 
-function presentationOf({ enumLabels, unit }: SettingItem['presentation']) {
+function presentationOf({ enumLabels, unit, experiment }: SettingItem['presentation']) {
   return {
+    ...(experiment === undefined ? {} : { experiment }),
     ...(enumLabels === undefined ? {} : { enumLabels: enumLabels.map(label => ({ ...label })) }),
     ...(unit === undefined ? {} : { unit }),
   }

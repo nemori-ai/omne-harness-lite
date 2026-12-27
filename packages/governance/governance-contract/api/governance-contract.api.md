@@ -301,6 +301,11 @@ export declare const GovernanceDefinitionBundleSchema: z.ZodObject<{
                 }>;
                 localizationKey: z.ZodOptional<z.ZodString>;
                 unit: z.ZodOptional<z.ZodString>;
+                experiment: z.ZodOptional<z.ZodObject<{
+                    consequence: z.ZodString;
+                    owner: z.ZodString;
+                    review: z.ZodString;
+                }, z.core.$strict>>;
                 enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                     value: z.ZodJSONSchema;
                     title: z.ZodString;
@@ -498,6 +503,11 @@ export declare const GovernanceContributionCommandSchema: z.ZodObject<{
                     }>;
                     localizationKey: z.ZodOptional<z.ZodString>;
                     unit: z.ZodOptional<z.ZodString>;
+                    experiment: z.ZodOptional<z.ZodObject<{
+                        consequence: z.ZodString;
+                        owner: z.ZodString;
+                        review: z.ZodString;
+                    }, z.core.$strict>>;
                     enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                         value: z.ZodJSONSchema;
                         title: z.ZodString;
@@ -979,6 +989,11 @@ export declare const GovernanceDefinitionReadSchema: z.ZodDiscriminatedUnion<[
                         }>;
                         localizationKey: z.ZodOptional<z.ZodString>;
                         unit: z.ZodOptional<z.ZodString>;
+                        experiment: z.ZodOptional<z.ZodObject<{
+                            consequence: z.ZodString;
+                            owner: z.ZodString;
+                            review: z.ZodString;
+                        }, z.core.$strict>>;
                         enumLabels: z.ZodOptional<z.ZodArray<z.ZodObject<{
                             value: z.ZodJSONSchema;
                             title: z.ZodString;

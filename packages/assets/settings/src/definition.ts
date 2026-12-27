@@ -87,7 +87,13 @@ function enumMetadata(item: SettingItem): boolean {
   )
 }
 
+/** A person opts in to an experiment: it is an open item, and what holds without a word of theirs is written down. */
+const experimentHolds = ({ presentation, sensitivity, category, ...item }: SettingItem): boolean =>
+  presentation.experiment === undefined ||
+  (sensitivity === 'ordinary' && category !== 'governance' && item.default.kind === 'value')
+
 function semanticMetadata(item: SettingItem): boolean {
+  if (!experimentHolds(item)) return false
   const schema = item.valueSchema
   const types = Array.isArray(schema['type']) ? schema['type'] : [schema['type']]
   if ((types.includes('number') || types.includes('integer')) && !item.presentation.unit)

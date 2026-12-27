@@ -20,6 +20,12 @@ export const SettingGroupSchema = z.strictObject({
   description: text,
   order: z.number().int().min(-10000).max(10000),
 })
+/** What makes an item an experiment: for people and for the upkeep of the release, never for what a value means. */
+export const SettingExperimentSchema = z.strictObject({
+  consequence: text,
+  owner: text,
+  review: z.string().regex(/^(0|[1-9]\d{0,5})(\.(0|[1-9]\d{0,5})){2}$/),
+})
 export const SettingPresentationSchema = z.strictObject({
   title: text,
   description: text,
@@ -28,6 +34,7 @@ export const SettingPresentationSchema = z.strictObject({
   adoption: z.enum(['next-read', 'next-boundary', 'reload', 'creation']),
   localizationKey: SettingsIdSchema.optional(),
   unit: text.optional(),
+  experiment: SettingExperimentSchema.optional(),
   enumLabels: z
     .array(z.strictObject({ value: z.json(), title: text, description: text }))
     .max(256)
@@ -69,6 +76,7 @@ export const SettingsEvaluationSchema = z.strictObject({
 })
 export type SettingDefinitions = z.infer<typeof SettingDefinitionsSchema>
 export type SettingItem = z.infer<typeof SettingItemSchema>
+export type SettingExperiment = z.infer<typeof SettingExperimentSchema>
 export type SettingPresence = z.infer<typeof SettingPresenceSchema>
 export type SettingSource = z.infer<typeof SettingSourceSchema>
 export type SettingsEvaluation = z.infer<typeof SettingsEvaluationSchema>
