@@ -8,6 +8,8 @@ import {
   lookedAfterStop,
   peopleHave,
   relativePath,
+  respelled,
+  respellingsIn,
   roundsOf,
   startRound,
   roundsToTake,
@@ -184,7 +186,6 @@ describe('in which order it is written', () => {
   it.each([
     ['a directory comes where it was', 'x', 'x/y'],
     ['it was in a directory where a file comes', 'x/y', 'x'],
-    ['its name is only spelled otherwise', 'Read.md', 'READ.md'],
     ['a directory above is only spelled otherwise', 'Lib', 'lib/y'],
   ])('but what is in the way: %s', (_, going, coming) => {
     expect(orderOf(goes(going), comes(coming), goes('a'), comes('z'), changes('b'))).toEqual([
@@ -219,6 +220,36 @@ describe('in which order it is written', () => {
         .flat()
         .map(({ path }) => path),
     ).toEqual(['b', 'x', 'x/y'])
+  })
+
+  it('what goes waits as well when somebody wrote in the instant the one that comes was written', () => {
+    const work = startRound(NO_WORK, [goes('a'), comes('c')])
+    const met = fileCame(work, at('c'), { kind: 'written', theirs: 'theirs' })
+    expect(met.files.map(({ path, came }) => [path, came])).toEqual([
+      ['c', 'written'],
+      ['a', 'elsewhere'],
+    ])
+    expect(endOfRound(met)).toMatchObject({ kind: 'again' })
+  })
+
+  it('a name that is only spelled otherwise is given first, and a stop after that is known by what is there', () => {
+    const work = startRound(NO_WORK, [goes('Read.md'), comes('READ.md'), goes('a')])
+    const [pair, ...more] = respellingsIn(work)
+    expect([pair!.from.path, pair!.to.path, more]).toEqual(['Read.md', 'READ.md', []])
+    const given = respelled(work, pair!)
+    const holds = (path: string) => ({ 'READ.md': 'Read.md old', a: 'a old' })[path] ?? null
+    expect(lookedAfterStop(work, holds)).toEqual(given)
+    expect(respellingsIn(given)).toEqual([])
+    const done = fileCame(fileCame(given, at('READ.md'), written), at('a'), written)
+    expect(roundsOf(done).flat()).toEqual([
+      { path: 'READ.md', before: null, after: 'READ.md new' },
+      { path: 'Read.md', before: 'Read.md old', after: null },
+      { path: 'a', before: 'a old', after: null },
+    ])
+    const theirs = fileCame(given, at('READ.md'), { kind: 'written', theirs: 'theirs' })
+    expect(theirs.aside).toMatchObject([
+      { written: { now: 'Read.md old', people: 'Read.md old', into: 'READ.md new' } },
+    ])
   })
 
   it('what was taken away before a stop is on record, whatever another wrote since at the new name', () => {

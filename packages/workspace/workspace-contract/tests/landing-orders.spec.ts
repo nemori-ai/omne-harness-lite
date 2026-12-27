@@ -6,6 +6,7 @@ import {
   RACED_TWICE,
   REDONE,
   RENAMED,
+  RESPELLED,
   TWICE_IN_ONE,
   TWO_BREAK,
   TWO_CLASH,
@@ -96,6 +97,7 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
     ['REDONE', REDONE, [3, 8]],
     ['RENAMED', RENAMED, [3, 9, 10]],
+    ['RESPELLED', RESPELLED, [3, 9]],
   ] as const)('%s', (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
@@ -120,6 +122,7 @@ describe('each part of the design is needed', () => {
     ['halfForgotten', 'what an undoing took out is not on record'],
     ['redoneOver', 'an undoing took more'],
     ['takenAwayFirst', 'the source lost an edit'],
+    ['respelledLate', 'the source lost an edit'],
     ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'a part is in the source and not on record'],
   ] as const)('%s: %s', (name, what) => {

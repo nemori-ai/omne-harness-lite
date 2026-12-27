@@ -322,17 +322,21 @@ describe('one that later changes hang together with', () => {
   })
 
   it('met midway: what is out by then has a record of its own, and the rest is for somebody to take out by hand', async () => {
-    await put(fee.directory, { 'src/a.ts': 'fee\n', 'src/cart.ts': withLine(5, 'fee') })
+    const ours = { 'src/a.ts': 'fee\n', 'src/cart.ts': withLine(5, 'fee') }
+    await put(fee.directory, { ...ours, 'src/price.ts': 'price of fee\n' })
     const id = await landed('fee')
     shop.inInstantOf('src/cart.ts', withLine(5, 'a person'))
     await moved(id)
-    expect(await filesOf(root)).toMatchObject({ 'src/cart.ts': withLine(5, 'a person') })
-    expect(await filesOf(root)).not.toHaveProperty(['src/a.ts'])
+    expect(await filesOf(root)).toMatchObject({
+      'src/cart.ts': withLine(5, 'a person'),
+      'src/price.ts': 'price\n',
+      'src/a.ts': 'fee\n',
+    })
     const standing = await standingOf(id)
     expect(standing).toMatchObject({
       kind: 'entangled',
       places: [{ path: 'src/cart.ts' }],
-      moved: { count: 1, first: ['src/a.ts'] },
+      moved: { count: 1, first: ['src/price.ts'] },
     })
     expect(await words()).toEqual([['entangled', 'fee']])
   })
@@ -412,7 +416,7 @@ it('an agent takes out only what it might write there itself, and is told which 
   expect(await standingOf(id)).toMatchObject({ kind: 'out' })
 })
 
-describe('whatever stops it midway, whoever takes over takes all of it out, and nobody loses a word', () => {
+describe('whatever stops it midway, whoever takes over tells what is out by then, and nobody loses a word', () => {
   it.each(Array.from({ length: 14 }, (_, nth) => nth + 1))('at the effect number %i', async nth => {
     await put(fee.directory, DONE)
     const before = await filesOf(root)
@@ -427,8 +431,13 @@ describe('whatever stops it midway, whoever takes over takes all of it out, and 
     await lines.work(at)
     const now = await filesOf(root)
     expect(now).toMatchObject({ 'src/cart.ts': before['src/cart.ts'], 'src/price.ts': 'price\n' })
-    expect(now).not.toHaveProperty(['src/fee/new.ts'])
-    expect(['out', 'entangled']).toContain((await standingOf(id)).kind)
+    const standing = await standingOf(id)
+    expect(['out', 'entangled']).toContain(standing.kind)
+    const isTold =
+      standing.kind === 'entangled' &&
+      !standing.moved.first.some(path => path === ('src/fee/new.ts' as never))
+    expect('src/fee/new.ts' in now).toBe(isTold)
+    expect(Object.values(now)).toContain('written meanwhile\n')
     expect(await words()).toHaveLength(1)
   })
 })

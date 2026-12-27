@@ -14,7 +14,7 @@ export type FileAhead = Readonly<{
 
 export type FileWritten = 'left' | 'written' | 'elsewhere'
 
-export type FileToWrite = FileAhead & Readonly<{ came: FileWritten }>
+export type FileToWrite = FileAhead & Readonly<{ came: FileWritten; peopleHadBefore?: FileState }>
 
 const isWritten = ({ came }: FileToWrite): boolean => came === 'written'
 
@@ -71,8 +71,29 @@ function hasNoPlaceBeside(those: readonly Ahead[]): (file: Ahead) => boolean {
     path.split('/').map((_, at, all) => all.slice(0, at + 1).join('/'))
   const names = new Set(those.map(({ path }) => foldedPath(path)))
   const directories = new Set([...names].flatMap(above))
-  return ({ path }) =>
-    directories.has(foldedPath(path)) || above(foldedPath(path)).some(name => names.has(name))
+  return ({ path }) => {
+    const name = foldedPath(path)
+    return !names.has(name) && (directories.has(name) || above(name).some(each => names.has(each)))
+  }
+}
+
+export type Respelling = Readonly<{ from: FileToWrite; to: FileToWrite }>
+
+export function respellingsIn({ files }: LandingWork): readonly Respelling[] {
+  const left = files.filter(({ came }) => came === 'left')
+  const coming = new Map(left.filter(comes).map(file => [foldedPath(file.path), file]))
+  return left.filter(goes).flatMap(from => {
+    const to = coming.get(foldedPath(from.path))
+    return to === undefined || from.now === null ? [] : [{ from, to }]
+  })
+}
+
+export function respelled(work: LandingWork, { from, to }: Respelling): LandingWork {
+  const files = work.files.map(file =>
+    file === to ? { ...file, now: from.now, peopleHadBefore: from.people } : file,
+  )
+  const moved = fileCame({ ...work, files }, from.path, { kind: 'written', theirs: null })
+  return from.now === to.into ? fileCame(moved, to.path, { kind: 'written', theirs: null }) : moved
 }
 
 /** What goes from one file to another is in both before it is in one, wherever the writing stops: so all that can be is written before anything is taken away, and nothing is while some of it could not be. */
@@ -109,15 +130,21 @@ export function fileCame(
 ): LandingWork {
   const file = work.files.find(each => each.path === path)
   if (file?.came !== 'left') return work
-  const { came: _left, ...written } = file
-  const isMissed = answer.kind === 'elsewhere' && file.into !== null
+  const { came: _left, peopleHadBefore = file.people, ...ahead } = file
+  const written: FileAhead = { ...ahead, people: peopleHadBefore }
+  const isMet = answer.kind === 'elsewhere' || answer.theirs !== null
+  const isMissed = isMet && file.into !== null
   const makesRoom = isMissed ? hasNoPlaceBeside(work.files.filter(comes)) : null
   const waits = (each: FileToWrite) =>
     makesRoom !== null && each.came === 'left' && goes(each) && !makesRoom(each)
   const noted: LandingWork = {
     ...work,
     files: work.files.map(each =>
-      each === file || waits(each) ? { ...each, came: answer.kind } : each,
+      each === file
+        ? { ...each, came: answer.kind }
+        : waits(each)
+          ? { ...each, came: 'elsewhere' }
+          : each,
     ),
   }
   if (answer.kind === 'elsewhere') return noted
@@ -130,11 +157,11 @@ export function fileCame(
 export function alsoAside(work: LandingWork, path: RelativePath, theirs: string): LandingWork {
   const file = work.files.find(each => each.path === path)
   if (file === undefined || file.came === 'left') return work
-  const { came, ...ahead } = file
+  const { came, peopleHadBefore = file.people, ...ahead } = file
   const last = work.rounds.flat().findLast(each => each.path === path)
   const written: FileAhead =
     came === 'written'
-      ? ahead
+      ? { ...ahead, people: peopleHadBefore }
       : {
           path,
           now: ahead.into,
@@ -149,6 +176,10 @@ export const lookedAfterStop = (
   work: LandingWork,
   holds: (path: RelativePath) => FileState,
 ): LandingWork => {
+  const [one] = respellingsIn(work).filter(
+    ({ from, to }) => holds(from.path) === null && holds(to.path) === from.now,
+  )
+  if (one !== undefined) return lookedAfterStop(respelled(work, one), holds)
   const isThere = ({ path, into }: FileToWrite) => holds(path) === into
   const isOther = (file: FileToWrite) => !isThere(file) && holds(file.path) !== file.now
   const written = work.files

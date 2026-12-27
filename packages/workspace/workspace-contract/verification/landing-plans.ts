@@ -1,4 +1,4 @@
-import { RULES, squeezed, type Plan } from './landing-world.ts'
+import { pathOf, RULES, squeezed, type Plan, type Rules } from './landing-world.ts'
 
 const settles = { a1: 'a1x', b1: 'b1x', a2: 'a2x' }
 
@@ -140,7 +140,16 @@ export const RENAMED: Plan = {
   redoes: true,
 }
 
+/** The same where the disk takes both names for one, and a person goes on under the one it has. */
+export const RESPELLED: Plan = { ...RENAMED, clashes: [['m1', 'm2']], folds: true }
+
 const goneFirst = ({ into }: Readonly<{ into: string | null }>) => Number(into !== null)
+const GOES_FIRST: Partial<Rules> = {
+  start: (work, now, people, into) => {
+    const { files, ...rest } = RULES.start(work, now, people, into)
+    return { ...rest, files: files.toSorted((one, other) => goneFirst(one) - goneFirst(other)) }
+  },
+}
 
 /** Each lacks one thing the design asks for. */
 export const BROKEN = {
@@ -180,13 +189,10 @@ export const BROKEN = {
   /** A file that goes is taken away before the one that comes is there. */
   takenAwayFirst: {
     ...RENAMED,
-    rules: {
-      start: (work, now, people, into) => {
-        const { files, ...rest } = RULES.start(work, now, people, into)
-        return { ...rest, files: files.toSorted((one, other) => goneFirst(one) - goneFirst(other)) }
-      },
-    },
+    rules: GOES_FIRST,
   },
+  /** What only gets another name is taken away under the first one and written anew under the other. */
+  respelledLate: { ...RESPELLED, respellsLate: true, rules: GOES_FIRST },
   /** It is taken away though the other one could not be written yet. */
   waitsForNone: {
     ...RENAMED,
@@ -194,7 +200,7 @@ export const BROKEN = {
       came: (work, at, theirs) => {
         const next = RULES.came(work, at, theirs)
         const files = next.files.map(file =>
-          file.path === `${at}` ? file : work.files.find(({ path }) => path === file.path)!,
+          file.path === pathOf(at) ? file : work.files.find(({ path }) => path === file.path)!,
         )
         return { ...next, files }
       },

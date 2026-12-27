@@ -1,7 +1,14 @@
-import { foldedPath, pathSegments, type RelativePath } from '@omne-harness/workspace-contract'
+import {
+  foldedPath,
+  pathSegments,
+  type Checkpoints,
+  type RelativePath,
+  type Respelling,
+} from '@omne-harness/workspace-contract'
+import { versionOf } from '../content-parts.ts'
 import type { Root } from '../instance-place.ts'
-import type { FileWriting } from './file-writing.ts'
-import type { FileBetween } from './trees.ts'
+import { cameOf, type FileCame, type FileWriting } from './file-writing.ts'
+import { eachContent, type FileBetween } from './trees.ts'
 
 const directoriesOf = (path: RelativePath): readonly RelativePath[] =>
   pathSegments(path)
@@ -26,4 +33,26 @@ export async function respellDirectories(
     // Where they are two directories the name is taken, and both stay as they are.
     await contents.write({ ...root, path: was }, { kind: 'move', to, seen })
   }
+}
+
+/** Where the disk takes both names for one, a file gets its new one before anything is written, so what was in it is there all the while. */
+export async function respellFiles(
+  {
+    contents,
+    checkpoints,
+  }: Readonly<{ contents: FileWriting; checkpoints: Pick<Checkpoints, 'contents' | 'sizes'> }>,
+  root: Root,
+  pairs: readonly Respelling[],
+): Promise<readonly Readonly<{ pair: Respelling; answer: FileCame }>[]> {
+  const done: { pair: Respelling; answer: FileCame }[] = []
+  const asked = pairs.map(pair => ({ pair, states: [pair.from.now] }))
+  await eachContent(checkpoints, asked, async ({ pair }, [bytes = null]) => {
+    const { from, to } = pair
+    const there = await contents.stat({ ...root, path: to.path })
+    if (bytes === null || there.kind !== 'read') return
+    const seen = { kind: 'file' as const, version: versionOf(bytes) }
+    const move = { kind: 'move' as const, to: to.path, seen }
+    done.push({ pair, answer: cameOf(await contents.write({ ...root, path: from.path }, move)) })
+  })
+  return done
 }

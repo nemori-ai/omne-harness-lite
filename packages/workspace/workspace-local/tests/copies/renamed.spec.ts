@@ -1,4 +1,4 @@
-import { readdir, readFile, rename, rm } from 'node:fs/promises'
+import { appendFile, readdir, readFile, rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt, LandingId, Toward } from '@omne-harness/workspace-contract'
@@ -42,52 +42,55 @@ async function isAnywhere(directory: string, text: string): Promise<boolean> {
   )
 }
 
-describe.each(['a/price.ts', 'z/price.ts'])('a file of a person that gets the name %s', name => {
-  it('is in the source at every instant, wherever its landing or its undoing stops', async () => {
-    let stops = 0
-    for (const toward of ['land', 'out', 'in'] as const) {
-      for (let nth = 1; ; nth += 1) {
-        await put(fee.directory, named(name))
-        const before = await filesOf(root)
-        const ready = toward === 'land' ? null : await landed()
-        const after = await filesOf(root)
-        if (toward === 'in') {
-          await ask(ready!, 'out')
+describe.each(['a/price.ts', 'z/price.ts', 'src/PRICE.ts'])(
+  'a file of a person that gets the name %s',
+  name => {
+    it('is in the source at every instant, wherever its landing or its undoing stops', async () => {
+      let stops = 0
+      for (const toward of ['land', 'out', 'in'] as const) {
+        for (let nth = 1; ; nth += 1) {
+          await put(fee.directory, named(name))
+          const before = await filesOf(root)
+          const ready = toward === 'land' ? null : await landed()
+          const after = await filesOf(root)
+          if (toward === 'in') {
+            await ask(ready!, 'out')
+            await lines.work(at)
+          }
+          if (ready === null) await lines.finish('fee', 'one')
+          else await ask(ready, toward === 'land' ? 'out' : toward)
+          const dying = dyingAt(here, nth, true)
+          await lines.work(at, dying.landings)
+          expect([toward, nth, await isAnywhere(root, 'price')]).toEqual([toward, nth, true])
           await lines.work(at)
+          const whole = { ...before, 'src/price.ts': undefined, [name]: 'price\nand fee\n' }
+          expect(await filesOf(root)).toEqual(
+            JSON.parse(JSON.stringify(toward === 'out' ? before : ready === null ? whole : after)),
+          )
+          await here.clear()
+          shop = await smallShop()
+          ;({ here, lines, root, at, fee } = shop)
+          if (!dying.isDead()) break
+          stops += 1
         }
-        if (ready === null) await lines.finish('fee', 'one')
-        else await ask(ready, toward === 'land' ? 'out' : toward)
-        const dying = dyingAt(here, nth, true)
-        await lines.work(at, dying.landings)
-        expect([toward, nth, await isAnywhere(root, 'price')]).toEqual([toward, nth, true])
-        await lines.work(at)
-        const whole = { ...before, 'src/price.ts': undefined, [name]: 'price\nand fee\n' }
-        expect(await filesOf(root)).toEqual(
-          JSON.parse(JSON.stringify(toward === 'out' ? before : ready === null ? whole : after)),
-        )
-        await here.clear()
-        shop = await smallShop()
-        ;({ here, lines, root, at, fee } = shop)
-        if (!dying.isDead()) break
-        stops += 1
       }
-    }
-    expect(stops).toBeGreaterThan(12)
-  }, 240_000)
+      expect(stops).toBeGreaterThan(12)
+    }, 240_000)
 
-  it('is in one place or the other when the source goes away in the middle of its undoing', async () => {
-    await put(fee.directory, named(name))
-    const landing = await landed()
-    await ask(landing, 'out')
-    here.disk.hooks.after = async () => {
-      delete here.disk.hooks.after
-      await rename(root, `${root}-away`)
-    }
-    await lines.work(at)
-    await rename(`${root}-away`, root)
-    expect(await isAnywhere(root, 'price')).toBe(true)
-  })
-})
+    it('is in one place or the other when the source goes away in the middle of its undoing', async () => {
+      await put(fee.directory, named(name))
+      const landing = await landed()
+      await ask(landing, 'out')
+      here.disk.hooks.after = async () => {
+        delete here.disk.hooks.after
+        await rename(root, `${root}-away`)
+      }
+      await lines.work(at)
+      await rename(`${root}-away`, root)
+      expect(await isAnywhere(root, 'price')).toBe(true)
+    })
+  },
+)
 
 it('a file keeps its first name until what a person wrote at the new one is in the copy too', async () => {
   await put(fee.directory, named('z/price.ts'))
@@ -121,3 +124,24 @@ it('a directory comes where a file was, and as long as it is there the file does
     value: { landing: { standing: { kind: 'in', couldNot: { why: { kind: 'cannot-write' } } } } },
   })
 })
+
+it.each(['z/price.ts', 'src/PRICE.ts'])(
+  'what a person writes at %s in the very instant it is brought in again takes nothing of the file away',
+  async name => {
+    await put(fee.directory, named(name))
+    const landing = await landed()
+    await ask(landing, 'out')
+    await lines.work(at)
+    let isMet = false
+    here.disk.hooks.between = async instant => {
+      if (isMet || instant.path !== name) return
+      isMet = true
+      await appendFile(instant.file, 'a person\n')
+    }
+    await ask(landing, 'in')
+    await lines.work(at)
+    expect(isMet).toBe(true)
+    expect(await isAnywhere(root, 'price')).toBe(true)
+    expect(await isAnywhere(root, 'a person')).toBe(true)
+  },
+)
