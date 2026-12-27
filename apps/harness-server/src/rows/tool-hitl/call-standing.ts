@@ -18,7 +18,6 @@ export const TOOL_CALL_STANDING_TOPIC = 'tool-hitl.call-standing'
 const STANDINGS = ['in-progress', 'ended', 'absent', 'unknown'] as const
 /** Absent: the ledger asked keeps no such call, or keeps it as over. */
 export type CallStanding = (typeof STANDINGS)[number]
-/** One wait of a call, or the call itself when no wait is named. */
 export type StandingQuestion = Readonly<{ tenant: string; call: string; wait?: string }>
 export type CallStandings = (question: StandingQuestion) => Promise<CallStanding>
 export type CallScheduler = Pick<ToolInstanceHost<unknown>, 'schedule'>
@@ -26,7 +25,6 @@ export type CallScheduler = Pick<ToolInstanceHost<unknown>, 'schedule'>
 const WAIT = { open: 'in-progress', closed: 'ended', absent: 'absent', unknown: 'unknown' } as const
 const CALL = { going: 'in-progress', ended: 'absent', unknown: 'unknown' } as const
 
-/** What the ledger of the slot of this process says. */
 export function callStandingsHere(
   storage: Pick<SqlStorage, 'read'>,
   slots: () => TenantDomainLookup | undefined,
@@ -80,11 +78,7 @@ async function driven(host: CallScheduler | undefined, question: StandingQuestio
   return 'ok' in (await host.schedule({ tenant: tenant.value, call: call.ok }))
 }
 
-/**
- * The call a card belongs to is kept by the slot that ran it, and the person may answer in another
- * worker: each slot is asked, and one that cannot be asked leaves the answer unknown, never ended.
- * What is scheduled is driven on by the slot that keeps it.
- */
+/** Asks every slot, and schedules on the one that keeps the call; one that cannot be asked leaves the answer unknown. */
 export function callsOnSlots(
   ctx: Context,
   here: CallStandings,
