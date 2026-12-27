@@ -71,6 +71,19 @@ const call: fc.Arbitrary<Script> = fc
     }
   })
 
+const unparsed: fc.Arbitrary<Script> = fc
+  .record({ raw: wellFormed, at: fc.option(cuts, { nil: null }) })
+  .map(({ raw, at }) => ({
+    block: blockOf({
+      kind: 'tool_call_unparsed',
+      id: 'blk_unparsed',
+      callId: 'call_2',
+      name: 'Files',
+      raw,
+    }),
+    pieces: at === null ? null : cut(raw, at),
+  }))
+
 const state: fc.Arbitrary<Script> = wellFormed.map(value => ({
   block: blockOf({
     kind: 'reasoning_state',
@@ -81,7 +94,7 @@ const state: fc.Arbitrary<Script> = wellFormed.map(value => ({
   pieces: null,
 }))
 
-const scripts = fc.array(fc.oneof(textual('text'), textual('thinking'), call, state), {
+const scripts = fc.array(fc.oneof(textual('text'), textual('thinking'), call, unparsed, state), {
   minLength: 1,
   maxLength: 4,
 })
@@ -102,7 +115,7 @@ function historyOf(list: readonly Script[], order: readonly number[]): VisibleBl
       const growing = { kind: 'growing', index: String(index), mode: 'append' } as const
       const value = pieces.slice(0, at).join('')
       return [
-        block.kind === 'tool_call'
+        block.kind === 'tool_call' || block.kind === 'tool_call_unparsed'
           ? { ...growing, content: 'tool-arguments', tool: block.name, value }
           : { ...growing, content: block.kind === 'thinking' ? 'thinking' : 'text', value },
       ]
