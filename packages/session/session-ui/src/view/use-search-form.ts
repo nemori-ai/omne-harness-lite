@@ -66,10 +66,7 @@ export function useSearchForm({ store, titles, tenant, shown }: Given) {
     if (text === '') search(now)
     else searchAtRest()
   }
-  const choose = (part: Partial<SearchAsk>) => {
-    const now = change(part)
-    if (contentOf(now) !== null) search(now)
-  }
+  const choose = (part: Partial<SearchAsk>) => search(change(part))
   const clear = () => {
     write('')
     box.current?.querySelector('input')?.focus()

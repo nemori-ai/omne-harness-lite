@@ -108,6 +108,17 @@ describe('what a search asks for', () => {
     expect(contentOf({ ...WORDS, text: '', mode: 'regex' })).toBeNull()
   })
 
+  it('shows no titles found for words that are no longer asked for', async () => {
+    const given = Promise.withResolvers<unknown>()
+    const { titles, list } = titlesWith()
+    list.mockReturnValue(given.promise as never)
+    const searched = titles.search(TENANT, WORDS)
+    await titles.search(TENANT, { ...WORDS, text: '' })
+    given.resolve({ outcome: 'succeeded', body: { sessions: [listed('ses_t', '受理设计')] } })
+    await searched
+    expect(titles.read(TENANT)).toEqual({ kind: 'none' })
+  })
+
   it('tells whether two asks are for the same thing, and which words are looked for in titles', () => {
     expect(sameAsk(WORDS, { ...WORDS, text: ' 受理 ' })).toBe(true)
     for (const other of [

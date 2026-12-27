@@ -43,6 +43,8 @@ describe('a value cut to fit (C9)', () => {
   it('leaves a text alone that cutting would not make shorter', () => {
     const value = ['short', 'y'.repeat(2000), 'z'.repeat(28)]
     expect(clipToFit(value, 90)).toEqual(['short', expect.stringContaining('left out'), value[2]])
+    const beside = ['m'.repeat(100), 'y'.repeat(2000)]
+    expect(clipToFit(beside, 320)).toEqual([beside[0], expect.stringContaining('left out')])
   })
 
   it('may still not fit when it is not its texts that are long', () => {
