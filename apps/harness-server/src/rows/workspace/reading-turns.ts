@@ -111,7 +111,7 @@ export function readingInTurn(
     let stopped: Stopped | null = null
     const stop = (why: Stopped) => {
       stopped ??= why
-      for (const waiter of [...waiting]) turns.giveUp(reader, waiter)
+      for (const waiter of waiting) turns.giveUp(reader, waiter)
     }
     const entered = () =>
       new Promise<boolean>(resolve => {

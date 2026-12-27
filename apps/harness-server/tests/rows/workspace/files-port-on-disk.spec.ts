@@ -404,6 +404,14 @@ describe('of the directory the call it is made in was made for', () => {
     expect(names.map(({ name }) => name)).toEqual(wanted ?? ['docs'])
   })
 
+  it('and says which are declared when that one is not', async () => {
+    const { ask } = portOn(madeOf(files, declared), undefined, lookingIn('src'))
+    expect(await ask('list', { path: 'src' })).toEqual({
+      outcome: 'refused',
+      reason: 'outside: src is not in what this plugin interprets; this plugin may read docs',
+    })
+  })
+
   it('and is in no other instance than the one it was made for', async () => {
     const { ask } = portOn(madeOf(files, declared), undefined, lookingIn('docs/rules'))
     expect(await ask('list', { path: 'docs/rules', instance: 'wsi_other' })).toEqual({

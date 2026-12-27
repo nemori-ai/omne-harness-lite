@@ -34,7 +34,6 @@ export interface WorkspaceContents {
   stat(at: ContentsAt): Promise<ContentsAnswer<FileThing & Readonly<{ isBarred?: boolean }>>>
   /** The path as the disk has it, which may take several spellings for one name. What is not there, or is a link, keeps the name it was asked by below the last directory that is. */
   spelled(at: ContentsAt): Promise<ContentsAnswer<RelativePath>>
-  /** Reading stops once `signal` is aborted, and then answers unavailable. */
   read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
   /** `without`: directories that are not looked in, for one who is not to know of what is there; what is kept of git is left out as well then, `everything` or not. */
   find(

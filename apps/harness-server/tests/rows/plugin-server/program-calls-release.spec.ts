@@ -10,6 +10,7 @@ import { onReleaseTree } from '../../support/release-tree.ts'
 import { letProgramsCall, vaultPluginRuns } from '../../support/vault-plugin.ts'
 import { registeredProject } from '../../support/workspaces.ts'
 import { plannedSession } from '../drb-resources/mail-tree.ts'
+import { answerCard, pendingCard } from '../authorization/release-flow-support.ts'
 import { stranger } from '../media-access/support.ts'
 
 let base = ''
@@ -48,7 +49,7 @@ it(
         place(`docs/a-folder-of-notes/note-${String(at)}.md`, 'See [[prices]].')
       await vaultPluginRuns(tree)
 
-      const { step, settled } = await plannedSession(tree, shop.at)
+      const { step, send, ended, session, settled } = await plannedSession(tree, shop.at)
       const said = () => settled(step(asking))
       const refusal = `ReferenceError: ${TOOL} is not defined`
       expect(await said()).toContain(refusal)
@@ -59,9 +60,10 @@ it(
 
       const itself = { id: 'c-1', category: 'plugin', name: 'obsidian-vault' }
       const turnsItOn = { ...itself, item: 'tools.program-calls', value: true }
-      expect(await settled(step(extensions('configure', turnsItOn)))).toContain(
-        'it is for a person to set, on the settings page',
-      )
+      await send([extensions('configure', turnsItOn)])
+      const card = await pendingCard(tree, session, 'the change of the setting')
+      await answerCard(tree, card, ['--option', 'allow-once'], 'allow-once')
+      expect(await settled(ended())).toContain('it is for a person to set, on the settings page')
       expect(await said()).toContain(refusal)
 
       await letProgramsCall(tree, true)

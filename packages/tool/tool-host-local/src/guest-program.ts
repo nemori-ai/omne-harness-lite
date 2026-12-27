@@ -73,7 +73,6 @@ export function shownBesideData(text: string): string {
   return bytes <= SHOWN_BYTES ? text : `${String(bytes)} bytes of JSON went to the program whole`
 }
 
-/** Said under what is shown of a result that gives a program something else than it shows. */
 export const givenBesides = (value: unknown): string =>
   `Besides this, ${String(Buffer.byteLength(JSON.stringify(value) ?? ''))} bytes of JSON went to the program.`
 

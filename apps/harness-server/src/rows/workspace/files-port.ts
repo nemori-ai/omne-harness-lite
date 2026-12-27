@@ -42,7 +42,7 @@ const given = <K extends string, T>(key: K, value: T | undefined) =>
   (value === undefined ? {} : { [key]: value }) as Readonly<Partial<Record<K, T>>>
 
 function outside({ directories, only }: PluginReach, path: string): PortAnswer {
-  if (only !== null)
+  if (only !== null && !directoryHolds(only, path as RelativePath))
     return refused(`outside: ${path} is not in ${only}, which this call was made for`)
   const where =
     directories.length === 0

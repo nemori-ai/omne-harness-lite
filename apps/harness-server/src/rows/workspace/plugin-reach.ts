@@ -25,6 +25,7 @@ import { askedPlace, type AskedPlace } from './asked-place.ts'
 import { heldInstances } from './held-instances.ts'
 import { scopeLines, type ScopeLines } from './scope-lines.ts'
 import type { PortContents } from './reading-turns.ts'
+import { outermost, startsIn, type Searched } from './search-starts.ts'
 
 export type PluginReachPorts = Readonly<{
   catalog(): WorkspaceCatalog<unknown> | undefined
@@ -39,16 +40,10 @@ export type PluginReachPorts = Readonly<{
 }>
 
 type NoReach = Extract<PortAnswer, { outcome: 'refused' | 'unavailable' }>
-/** `partOf`: the directory that is declared, of which the call may read this part and not all. */
 export type ReachedDirectory = Readonly<{ path: RelativePath; partOf?: RelativePath }>
-/** Where a search goes in, each place a way in to what the ones before it do not come to, and the directories it leaves out. */
-export type Searched = Readonly<{
-  starts: readonly RelativePath[]
-  without: readonly RelativePath[]
-}>
 export type PluginReach = Readonly<{
   root: Root
-  /** What this plugin interprets, by the path from the root of the instance: of a call made for one directory, the one that is declared over it. */
+  /** What this plugin interprets, by the path from the root of the instance: of a call made for one directory, the one that is declared over it. Where the call may read a part of one, that part, and `partOf` which. */
   directories: readonly ReachedDirectory[]
   only: RelativePath | null
   /** The path as the disk has it, when what is declared nearest over that directory is one of these and the call may read it. */
@@ -186,29 +181,6 @@ async function onlyIn(
 }
 
 const NO_LINES: ScopeLines = { opens: [], shuts: [] }
-
-const depthOf = (path: RelativePath): number => pathSegments(path).length
-const outermost = (paths: readonly RelativePath[]): readonly RelativePath[] =>
-  [...new Set(paths)].filter(
-    path => !paths.some(other => other !== path && directoryHolds(other, path)),
-  )
-const deepestOver = (all: readonly RelativePath[], path: RelativePath): number =>
-  Math.max(-1, ...all.filter(each => directoryHolds(each, path)).map(depthOf))
-
-/** From a start all is come to that no directory left out stands before: what lies open behind one is a start of its own. */
-function startsIn(
-  path: RelativePath,
-  ways: readonly RelativePath[],
-  without: readonly RelativePath[],
-): readonly RelativePath[] {
-  const starts = [path]
-  const below = [...new Set(ways)].filter(way => way !== path && directoryHolds(path, way))
-  for (const way of below.sort(
-    (one, other) => depthOf(one) - depthOf(other) || (one < other ? -1 : 1),
-  ))
-    if (deepestOver(without, way) > deepestOver(starts, way)) starts.push(way)
-  return starts
-}
 
 async function reachOver(
   ports: PluginReachPorts,
