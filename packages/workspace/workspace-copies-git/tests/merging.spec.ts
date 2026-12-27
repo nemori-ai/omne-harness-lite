@@ -319,9 +319,21 @@ describe('a name that one side only spells otherwise', () => {
     })
   })
 
-  it('is spelled as on the right where both do it, and is gone where the other side removed it', async () => {
-    const other = { 'LIB/a': five('A', 'e') }
-    expect(await merged(await merge(base, respelled, other))).toEqual({ 'LIB/a': 'A|b|c|d|e|' })
+  it('is spelled as on the right where both do it', async () => {
+    const other = { 'LIB/a': five('A', 'e'), 'READ.md': 'r\n' }
+    expect(await merged(await merge(base, respelled, other))).toEqual({
+      'LIB/a': 'A|b|c|d|e|',
+      'Read.md': 'r|',
+    })
+  })
+
+  it('stays where the other side has none of it, for that may be half way to the new name', async () => {
+    const without = { 'Lib/a': five('a', 'e') }
+    for (const [left, right] of [
+      [respelled, without],
+      [without, respelled],
+    ] as const)
+      expect(await merged(await merge(base, left, right))).toMatchObject({ 'Read.md': 'r|' })
   })
 
   it('clashes as one file in the same lines', async () => {

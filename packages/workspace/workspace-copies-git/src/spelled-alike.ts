@@ -17,7 +17,7 @@ function respelledIn(changes: Changes): ReadonlyMap<string, string> {
   return found
 }
 
-/** A name that a side only spells otherwise is one file of all three, spelled as on that side: on the right, if on both. Null: there is none. */
+/** A name that a side only spells otherwise is one file of all three, spelled as on that side: on the right, if on both. Where another side has none of it, it is no such file: half way through spelling it otherwise there is none for an instant. Null: there is none. */
 export async function spelledAlike(
   repository: PrivateRepository,
   { base, left, right }: Sides,
@@ -28,8 +28,12 @@ export async function spelledAlike(
   const spelled = new Map([...inLeft, ...inRight])
   const isItsOwn = (changes: Changes, own: ReadonlyMap<string, string>, was: string, now: string) =>
     changes.get(now)?.from === null && own.get(was) !== now
-  for (const [was, now] of spelled)
-    if (isItsOwn(mine, inLeft, was, now) || isItsOwn(theirs, inRight, was, now)) spelled.delete(was)
+  const isGone = (changes: Changes, own: ReadonlyMap<string, string>, was: string) =>
+    changes.get(was)?.to === null && !own.has(was)
+  for (const [was, now] of spelled) {
+    const isApart = isItsOwn(mine, inLeft, was, now) || isItsOwn(theirs, inRight, was, now)
+    if (isApart || isGone(mine, inLeft, was) || isGone(theirs, inRight, was)) spelled.delete(was)
+  }
   if (spelled.size === 0) return null
 
   const as = async (side: Sides['base'], changes: Changes, own: ReadonlyMap<string, string>) => {

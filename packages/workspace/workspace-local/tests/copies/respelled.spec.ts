@@ -1,5 +1,6 @@
 import { rename } from 'node:fs/promises'
 import { join } from 'node:path'
+import { createCopies } from '@omne-harness/workspace'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { InstanceAt, Toward } from '@omne-harness/workspace-contract'
 import { linesOf } from './lines.ts'
@@ -60,7 +61,34 @@ it('what a person spelled otherwise in the source comes into the copy, with what
   await put(fee.directory, { 'Lib/one.ts': 'one\nand fee\n' })
   await here.service.takeIn(ALICE, line('fee'), fee.copy, new AbortController().signal)
   expect(await ofThese(fee.directory)).toEqual(AFTER)
+  await lines.land('fee', at)
   await landed()
   expect(await ofThese(root)).toEqual(AFTER)
   expect(await filesOf(root)).toMatchObject({ 'lib/one.ts': 'one\nand fee\n' })
+})
+
+it('is not lost where what brings the new name into the copy stops between the old and the new one', async () => {
+  await rename(join(root, 'README.md'), join(root, 'Readme.md'))
+  const { contents } = here.deps
+  const dying = createCopies({
+    ...here.deps,
+    contents: {
+      ...contents,
+      write: async (at, asked) => {
+        if (asked.kind === 'put') throw new Error('dead')
+        return contents.write(at, asked)
+      },
+    },
+  })
+  const never = new AbortController().signal
+  expect(await dying.takeIn(ALICE, line('fee'), fee.copy, never)).toMatchObject({
+    kind: 'unavailable',
+  })
+  expect(Object.keys(await filesOf(fee.directory))).not.toContain('Readme.md')
+  await here.service.discard(ALICE, fee.copy)
+  await here.service.bringBack(ALICE, fee.copy)
+  await put(fee.directory, { 'src/mine.ts': 'mine\n' })
+  await lines.land('fee', at)
+  await lines.land('fee', at)
+  expect(await filesOf(root)).toMatchObject({ 'Readme.md': 'read\nme\n', 'src/mine.ts': 'mine\n' })
 })
