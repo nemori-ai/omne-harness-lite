@@ -6,6 +6,8 @@ const refusedAs = (kind: string) => ({
   reason: expect.stringMatching(new RegExp(`^${kind}: `, 'u')),
 })
 
+const nextOf = (answer: unknown): string => (answer as { value: { next: string } }).value.next
+
 describe('where a plugin reads', () => {
   it('is the instance its tool call was pinned to, in the directories only it interprets', async () => {
     const { ask, asked } = portOf()
@@ -13,11 +15,12 @@ describe('where a plugin reads', () => {
       outcome: 'done',
       value: { entries: [{ name: 'docs', kind: 'directory' }], skipped: [], next: null },
     })
-    expect(await ask('list', { path: 'docs/sub', after: 'm' })).toMatchObject({
-      outcome: 'done',
-      value: { next: 'z' },
-    })
-    expect(asked).toEqual([[`/work/${HERE}`, 'docs/sub', { after: 'm', limit: 500 }]])
+    const first = await ask('list', { path: 'docs/sub' })
+    await ask('list', { path: 'docs/sub', after: nextOf(first) })
+    expect(asked).toEqual([
+      [`/work/${HERE}`, 'docs/sub', { limit: 500 }],
+      [`/work/${HERE}`, 'docs/sub', { after: 'z', limit: 500 }],
+    ])
   })
 
   it('is, of a tool call, only one that it was pinned to, whatever the tenant has', async () => {
@@ -103,7 +106,7 @@ describe('what a plugin does not read (INV-WS33)', () => {
       value: {
         hits: [{ path: 'docs/a.md', kind: 'file', line: null }],
         skipped: [],
-        next: { path: 'docs/b.md', line: 3 },
+        next: expect.stringMatching(/^[\w-]+$/u),
       },
     })
   })
@@ -167,6 +170,29 @@ describe('what a plugin reads of files', () => {
     ).value
     expect([...files.map(({ path }) => path), ...rest]).toEqual(names)
     expect(files.length).toBe(16)
+  })
+
+  it('goes on where a page ended, only by what that page gave', async () => {
+    const { ask, asked } = portOf()
+    const page = { path: 'docs', name: '*' }
+    const next = nextOf(await ask('find', page))
+    await ask('find', { ...page, after: next })
+    expect(asked.at(-1)).toMatchObject([
+      '/work/' + HERE,
+      'docs',
+      { after: { path: 'docs/b.md', line: 3 } },
+    ])
+    const elsewhere = nextOf(await portOf().ask('find', page))
+    const changed = `${next.slice(0, -2)}AA`
+    for (const after of [
+      'docs/b.md',
+      '',
+      elsewhere,
+      changed,
+      nextOf(await ask('list', { path: 'docs' })),
+    ])
+      expect(await ask('find', { ...page, after }), after).toEqual(refusedAs('invalid'))
+    expect(await ask('list', { path: 'docs', after: 'm' })).toEqual(refusedAs('invalid'))
   })
 
   it('refuses what cannot be asked', async () => {

@@ -631,10 +631,28 @@
       "file": "apps/harness-server/src/local/operator-defaults.ts",
       "field": "LOCAL_PLUGIN_READS.maxConcurrent",
       "holds": "全部租户合起来，替 Plugin 的代码正在做的读：列一页、读一份、找一次或认一个名字，从轮到它到答复占一个",
-      "taken": "没满时 `apps/harness-server/src/rows/workspace/reading-turns.ts#running += 1`；满着时由前一个让出来，直接交给最早在等的",
-      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#left()`：有人在等就交给他，没有才减一；进程退出时随进程清空",
-      "whenFull": "排队，先来先得（`apps/harness-server/src/rows/workspace/reading-turns.ts#waiting.add(goOn)`）；等满 waitMs 的不再等，答不可用并写明请再问一次（`apps/harness-server/src/rows/workspace/reading-turns.ts#waiting.delete(goOn)`）",
-      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#reads at most so many at once, lets the next in when one ends however it ends, and is empty again`"
+      "taken": "轮到它时，三处一起加一：全进程的 `apps/harness-server/src/rows/workspace/reading-turns.ts#this.#running += 1`、这个租户的与这次调用的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
+      "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are so many at once, one goes to the next when one ends however it ends, and are all free again`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PLUGIN_READS.perTenant",
+      "holds": "一个租户的 Plugin 代码正在做的读，占法同上",
+      "taken": "轮到它时，三处一起加一：全进程的 `apps/harness-server/src/rows/workspace/reading-turns.ts#this.#running += 1`、这个租户的与这次调用的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
+      "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are only so many of one tenant and of one call: another tenant gets one at once, however much waits`"
+    },
+    {
+      "file": "apps/harness-server/src/local/operator-defaults.ts",
+      "field": "LOCAL_PLUGIN_READS.perCall",
+      "holds": "一次调用（一次工具调用，或人在界面上发起的一次）里正在做的读，占法同上",
+      "taken": "轮到它时，三处一起加一：全进程的 `apps/harness-server/src/rows/workspace/reading-turns.ts#this.#running += 1`、这个租户的与这次调用的",
+      "returned": "读答复、失败或抛出之后，都在 finally 里 `apps/harness-server/src/rows/workspace/reading-turns.ts#turns.leave(reader)`：三处一起减一，再让下一个进来；进程退出时随进程清空",
+      "whenFull": "排队（`apps/harness-server/src/rows/workspace/reading-turns.ts#call.queue.add(waiter)`）：租户轮着来，一个租户的几次调用也轮着来，到了自己上限的先跳过。一次口调用从开始算满 waitMs，它还在等的都不再等，答不可用并写明请再问一次；这次调用结束时，它排着的当场撤掉（`apps/harness-server/src/rows/workspace/reading-turns.ts#turns.giveUp(reader, waiter)`）",
+      "guard": "`apps/harness-server/tests/rows/workspace/reading-turns.spec.ts#are only so many of one tenant and of one call: another tenant gets one at once, however much waits`"
     }
   ]
 }

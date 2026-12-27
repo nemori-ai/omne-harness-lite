@@ -607,7 +607,7 @@ export function operatorLayer(options: {
           checkpointsDirectory: join(options.storageRoot, 'workspace-checkpoints'),
           copiesDirectory: join(options.storageRoot, 'workspace-copies'),
           sentParts: { heldBytes: 64 * 1024 * 1024, keepMs: 600_000 },
-          pluginReads: { maxConcurrent: 32, waitMs: 15_000 },
+          pluginReads: { maxConcurrent: 32, perTenant: 16, perCall: 8, waitMs: 15_000 },
         },
       },
       {

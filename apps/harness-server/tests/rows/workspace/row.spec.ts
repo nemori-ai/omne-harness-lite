@@ -70,7 +70,7 @@ describe('the workspace row', () => {
       checkpointsDirectory: '/state/checkpoints',
       copiesDirectory: '/state/copies',
       sentParts: { heldBytes: 1, keepMs: 1 },
-      pluginReads: { maxConcurrent: 1, waitMs: 1 },
+      pluginReads: { maxConcurrent: 1, perTenant: 1, perCall: 1, waitMs: 1 },
     }
     expect(workspaceConfig.parse(whole)).toEqual(whole)
     for (const config of [
@@ -80,7 +80,7 @@ describe('the workspace row', () => {
       { ...whole, more: 1 },
       { ...whole, mergeDirectory: 'merges' },
       { ...whole, sentParts: { heldBytes: 0, keepMs: 1 } },
-      { ...whole, pluginReads: { maxConcurrent: 0, waitMs: 1 } },
+      { ...whole, pluginReads: { maxConcurrent: 1, perTenant: 0, perCall: 1, waitMs: 1 } },
     ])
       expect(workspaceConfig.safeParse(config).success).toBe(false)
   })

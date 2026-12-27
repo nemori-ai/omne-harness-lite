@@ -36,9 +36,10 @@ export interface WorkspaceContents {
   spelled(at: ContentsAt): Promise<ContentsAnswer<RelativePath>>
   /** Reading stops once `signal` is aborted, and then answers unavailable. */
   read(at: ContentsAt, range: FileRange, signal?: AbortSignal): Promise<ContentsAnswer<FilePart>>
+  /** `without`: directories that are not looked in, for one who is not to know of what is there; what is kept of git is left out as well then, `everything` or not. */
   find(
     at: ContentsAt,
-    asked: FilesFindAsked & Readonly<{ limit: number }>,
+    asked: FilesFindAsked & Readonly<{ limit: number; without?: readonly RelativePath[] }>,
   ): Promise<ContentsAnswer<FilesFound>>
   write(at: ContentsAt, asked: ContentsWrite): Promise<ContentsWritten>
   /** What was put aside of the files below the root from that moment on, whoever wrote over it, the earliest first. */

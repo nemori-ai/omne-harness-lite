@@ -23,13 +23,9 @@ export const conventionInterpreter =
     return pluginOfFiber(answer.entry.instance.fiber) ?? null
   }
 
-export const pluginReachPorts = (
-  ctx: Context,
-  contents: PluginReachPorts['contents'],
-): PluginReachPorts => {
+export const pluginReachPorts = (ctx: Context): Omit<PluginReachPorts, 'contents'> => {
   const interpreterOf = conventionInterpreter(ctx)
   return {
-    contents,
     catalog: () => ctx.get(workspaceCatalogKey, false) ?? undefined,
     instances: () => ctx.get(workspaceInstancesKey, false) ?? undefined,
     mayRead: (scope, real) => allowed(scope, 'read', real, 'itself'),

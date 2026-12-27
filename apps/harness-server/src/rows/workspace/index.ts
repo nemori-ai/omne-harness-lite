@@ -74,7 +74,12 @@ export const workspaceConfig = z.strictObject({
   copiesDirectory: absolutePath,
   /** The parts of files still being sent: how many bytes at once, and how long after the last of a file. */
   sentParts: z.strictObject({ heldBytes: amount, keepMs: amount }),
-  pluginReads: z.strictObject({ maxConcurrent: amount, waitMs: amount }),
+  pluginReads: z.strictObject({
+    maxConcurrent: amount,
+    perTenant: amount,
+    perCall: amount,
+    waitMs: amount,
+  }),
 })
 
 /** The storage combination of the workspace participant, from the catalogue of the running code. */
@@ -157,7 +162,10 @@ export const workspaceRow = defineRow({
     offerFileNews(ctx)
     ;(ctx.get(dynamisKey) as DynamisService).put([
       recipeBoxExemplar,
-      workspaceFilesPortEntry(pluginReachPorts(ctx, readingInTurn(contents, pluginReads, time))),
+      workspaceFilesPortEntry({
+        ...pluginReachPorts(ctx),
+        reading: readingInTurn(contents, pluginReads, time),
+      }),
     ])
     // Whoever has a setting declares it; the assembly hands it to the independent settings point.
     ctx.plugin(

@@ -69,7 +69,12 @@ const madeFor = (args: object, tool = operation.tool) => ({
 })
 const lookingIn = (vault: string) => madeFor({ instance: PINNED.instance, vault })
 
-function portOn(root: string, files: FilesScope = { read: [root] }, asked?: PortCaller['asked']) {
+function portOn(
+  root: string,
+  files: FilesScope = { read: [root] },
+  asked?: PortCaller['asked'],
+  operations: readonly ConventionOperation[] = [operation],
+) {
   const { dev, ino } = lstatSync(root, { bigint: true })
   const port = workspaceFilesPort({
     catalog: () => undefined,
@@ -77,11 +82,11 @@ function portOn(root: string, files: FilesScope = { read: [root] }, asked?: Port
       verify: async () =>
         ({ kind: 'attachable', directory: root, rootIdentity: `${dev}:${ino}` }) as never,
     }),
-    contents: createHostContents({ now: () => 0 }),
+    reading: (_, ask) => ask(createHostContents({ now: () => 0 })),
     mayRead: (scope, real) => allowed(scope, 'read', real, 'itself'),
     pinned: () => ({ instances: [PINNED], files }),
     interpreterOf: (_, convention) => (convention === 'vault' ? 'notes' : null),
-    operationsOf: () => [operation],
+    operationsOf: () => operations,
   })
   const caller = {
     principal: 'alice',
@@ -210,9 +215,145 @@ it('what was left out is named only where it may be', async () => {
   linkSync(join(root, 'docs/private/x'), join(root, 'docs/private/salary-of-bob.md'))
   linkSync(join(root, 'docs/a.md'), join(root, 'docs/b.md'))
   const answer = await portOn(root).ask('find', { path: 'docs', text: 'none' })
-  expect(answer).toMatchObject({ value: { skipped: [{ why: 'shared', count: 4 }] } })
+  expect(answer).toMatchObject({
+    value: {
+      skipped: [
+        { why: 'shared', count: 2 },
+        { why: 'outsideScope', count: 1, first: [] },
+      ],
+    },
+  })
   expect(JSON.stringify(answer)).not.toContain('salary')
   expect(JSON.stringify(answer)).toContain('docs/b.md')
+})
+
+describe('a search tells nothing of what it may not read', () => {
+  type Page = { value: { hits: { path: string }[]; next: string | null } }
+  const all = async (port: ReturnType<typeof portOn>, asked: Record<string, PortData>) => {
+    const pages: Page['value'][] = []
+    do {
+      const after = pages.at(-1)?.next
+      const page = await port.ask('find', { ...asked, ...(after ? { after } : {}) })
+      pages.push((page as unknown as Page).value)
+    } while (pages.at(-1)!.next !== null)
+    return pages
+  }
+  const many = (prefix: string, text: string) =>
+    Object.fromEntries(Array.from({ length: 250 }, (_, n) => [`${prefix}${String(n + 100)}`, text]))
+
+  it('neither by where it ends nor by going on: words that are only there and words that are nowhere come to the same', async () => {
+    const files = {
+      'docs/a.md': 'mine',
+      ...many('docs/private/salary-', 'needle'),
+      'docs/z.md': 'mine',
+    }
+    const port = portOn(madeOf(files, { docs: 'vault', 'docs/private': 'code' }))
+    for (const everything of [true, false]) {
+      const [there, nowhere] = await Promise.all(
+        ['needle', 'noodle'].map(text => port.ask('find', { path: 'docs', text, everything })),
+      )
+      expect(there).toEqual(nowhere)
+      expect(there).toMatchObject({ outcome: 'done', value: { hits: [], next: null } })
+    }
+  })
+
+  it('nor of what is kept of git, asked for everything or not', async () => {
+    const files = { 'a.md': 'x', ...many('.git/o', 'token'), ...many('sub/.git/o', 'token') }
+    const port = portOn(madeOf(files, { '.': 'vault' }))
+    const there = await port.ask('find', { path: '.', text: 'token', everything: true })
+    expect(there).toEqual(await port.ask('find', { path: '.', text: 'other', everything: true }))
+    expect(there).toMatchObject({ value: { hits: [], next: null } })
+  })
+
+  it('and where a page has to end at a name of theirs, that name is not in it', async () => {
+    const files = { ...many('docs/a-', 'word'), 'docs/b-secret/x.md': 'word', 'docs/c.md': 'word' }
+    const port = portOn(madeOf(files, { docs: 'vault', 'docs/b-secret': 'code' }))
+    const pages = await all(port, { path: 'docs', text: 'word' })
+    expect(pages.flatMap(({ hits }) => hits)).toHaveLength(251)
+    for (const { next } of pages)
+      expect(Buffer.from(next ?? '', 'base64url').toString('latin1')).not.toContain('secret')
+  })
+
+  it('comes to what is its own behind what is not, each file once', async () => {
+    const files = {
+      'docs/a.md': 'word',
+      'docs/code/x.ts': 'word',
+      'docs/code/notes/n.md': 'word',
+      'docs/code/notes/deep/d.md': 'word',
+      'docs/code/notes/deep/own/o.md': 'word',
+      'docs/z.md': 'word',
+    }
+    const conventions = {
+      docs: 'vault',
+      'docs/code': 'code',
+      'docs/code/notes': 'vault',
+      'docs/code/notes/deep': 'code',
+      'docs/code/notes/deep/own': 'vault',
+    }
+    const pages = await all(portOn(madeOf(files, conventions)), { path: 'docs', text: 'word' })
+    expect(pages.flatMap(({ hits }) => hits.map(({ path }) => path))).toEqual([
+      'docs/a.md',
+      'docs/z.md',
+      'docs/code/notes/n.md',
+      'docs/code/notes/deep/own/o.md',
+    ])
+  })
+})
+
+describe('of a directory of which the call may read a part', () => {
+  const files = {
+    'docs/home.md': 'home',
+    'docs/api/x.md': 'x',
+    'docs/api/v1/y.md': 'y',
+    'docs/ops/o.md': 'o',
+    'src/c.md': 'c',
+  }
+  const partsOf = async (parts: readonly string[], conventions: Record<string, string>) => {
+    const root = madeOf(files, conventions)
+    const port = portOn(root, { read: parts.map(part => join(root, part)) })
+    return { port, listed: await port.ask('list', {}) }
+  }
+
+  it('it is told those parts, and of what each is one', async () => {
+    const { port, listed } = await partsOf(['docs/api', 'docs/api/v1', 'docs/ops', 'src'], {
+      docs: 'vault',
+    })
+    expect(listed).toMatchObject({
+      value: {
+        entries: [
+          { name: 'docs/api', kind: 'directory', partOf: 'docs' },
+          { name: 'docs/ops', kind: 'directory', partOf: 'docs' },
+        ],
+      },
+    })
+    expect(await port.read('docs/api/v1/y.md', 'docs/home.md')).toEqual(['y', 'refused'])
+    expect(JSON.stringify(await port.ask('list', { path: 'docs' }))).toContain(
+      'may read docs/api, docs/ops',
+    )
+  })
+
+  it('and not a part that is of another convention, nor that it is one when it may read all', async () => {
+    const said = { '.': 'vault', 'docs/api': 'code' }
+    expect((await partsOf(['docs/api', 'docs/ops'], said)).listed).toMatchObject({
+      value: { entries: [{ name: 'docs/ops', partOf: '.' }] },
+    })
+    const { listed } = await partsOf(['docs'], { docs: 'vault' })
+    expect(listed).toEqual({
+      outcome: 'done',
+      value: { entries: [{ name: 'docs', kind: 'directory' }], skipped: [], next: null },
+    })
+  })
+})
+
+it('more directories declared than are read are not looked for at all', async () => {
+  const conventions = Object.fromEntries(
+    Array.from({ length: 1_001 }, (_, n) => [`gone/${String(n)}`, 'code']),
+  )
+  const { ask } = portOn(madeOf({ 'docs/a.md': 'x' }, { ...conventions, docs: 'vault' }))
+  expect(await ask('list', {})).toEqual({
+    outcome: 'unavailable',
+    reason: expect.stringContaining('more than 1000 directories are declared'),
+  })
 })
 
 describe('of the directory the call it is made in was made for', () => {
@@ -281,11 +422,43 @@ describe('of the directory the call it is made in was made for', () => {
 
   it.each([
     ['its tool is no operation of a convention', madeFor({}, 'vault__other')],
-    ['it does not say in which instance', madeFor({ vault: 'docs/rules' })],
     ['it does not say which directory', madeFor({ instance: PINNED.instance })],
-    ['what it says is no path', lookingIn('../docs')],
   ])('or all that is declared when %s', async (_, asked) => {
     const { read } = portOn(madeOf(files, declared), undefined, asked)
     expect(await read(...paths)).toEqual(['home', 'a rule', 'an old rule', 'refused'])
+  })
+
+  it('whichever instance it is in, when it only says which directory', async () => {
+    const { read } = portOn(madeOf(files, declared), undefined, madeFor({ vault: 'docs/rules/' }))
+    expect(await read(...paths)).toEqual(['refused', 'a rule', 'refused', 'refused'])
+  })
+
+  const twin = { ...operation, name: 'other', fills: { instance: 'inst', directory: 'dir' } }
+  const inst = PINNED.instance
+  it.each<[string, readonly ConventionOperation[]]>([
+    ['the second', [operation, twin]],
+    ['the first', [twin, operation]],
+  ])('though it is made as %s of two operations of one tool', async (_, operations) => {
+    const asked = madeFor({ inst, dir: 'docs/rules' })
+    const { read } = portOn(madeOf(files, declared), undefined, asked, operations)
+    expect(await read(...paths)).toEqual(['refused', 'a rule', 'refused', 'refused'])
+  })
+
+  it.each([
+    ['is no path', { instance: inst, vault: '../docs' }],
+    ['is no text', { instance: inst, vault: ['docs'] }],
+    ['is in an instance that is no text', { instance: 1, vault: 'docs' }],
+    ['is said twice, and not the same', { instance: inst, vault: 'docs', inst, dir: 'docs/rules' }],
+  ])('and nothing at all when what it says %s', async (_, args) => {
+    const { ask } = portOn(madeOf(files, declared), undefined, madeFor(args), [operation, twin])
+    for (const [method, input] of [
+      ['list', {}],
+      ['read', { paths: [...paths] }],
+      ['find', { path: 'docs', text: 'rule' }],
+    ] as const)
+      expect(await ask(method, input)).toEqual({
+        outcome: 'refused',
+        reason: 'outside: which directory this call was made for cannot be told by its arguments',
+      })
   })
 })

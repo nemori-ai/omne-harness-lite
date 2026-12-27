@@ -4,6 +4,7 @@ import { access as asking, tenantCodec, type Access } from '@omne-harness/legal-
 import type { PortCaller } from '@omne-harness/plugin-host-local'
 import type { PortAnswer } from '@omne-harness/plugin-protocol'
 import {
+  CONVENTION_BOUNDS,
   declarationOver,
   directoryHolds,
   instanceId,
@@ -22,6 +23,7 @@ import { nameOfDirectory } from '../session-access/workspace-targets.ts'
 import type { PinnedPlace } from '../tool-runtime/holder.ts'
 import { askedPlace, type AskedPlace } from './asked-place.ts'
 import { heldInstances } from './held-instances.ts'
+import { scopeLines, type ScopeLines } from './scope-lines.ts'
 import type { PortContents } from './reading-turns.ts'
 
 export type PluginReachPorts = Readonly<{
@@ -37,16 +39,24 @@ export type PluginReachPorts = Readonly<{
 }>
 
 type NoReach = Extract<PortAnswer, { outcome: 'refused' | 'unavailable' }>
+/** `partOf`: the directory that is declared, of which the call may read this part and not all. */
+export type ReachedDirectory = Readonly<{ path: RelativePath; partOf?: RelativePath }>
+/** Where a search goes in, each place a way in to what the ones before it do not come to, and the directories it leaves out. */
+export type Searched = Readonly<{
+  starts: readonly RelativePath[]
+  without: readonly RelativePath[]
+}>
 export type PluginReach = Readonly<{
   root: Root
   /** What this plugin interprets, by the path from the root of the instance: of a call made for one directory, the one that is declared over it. */
-  directories: readonly RelativePath[]
+  directories: readonly ReachedDirectory[]
   only: RelativePath | null
   /** The path as the disk has it, when what is declared nearest over that directory is one of these and the call may read it. */
   named(path: RelativePath): Promise<RelativePath | NoReach | null>
   holds(path: RelativePath): Promise<boolean>
   /** Whether a name in a directory that is read may be told of, whatever is declared over it. */
   mayTell(path: RelativePath): Promise<boolean>
+  searched(path: RelativePath): Promise<Searched>
 }>
 
 export const refused = (reason: string): NoReach => ({ outcome: 'refused', reason })
@@ -149,7 +159,7 @@ async function saidIn(
   if (place.kind === 'not-permitted') return NOT_PERMITTED
   if (place.kind !== 'root') return cannotTell(place)
   const { root } = place
-  const said = await readDeclared(ports.contents, root)
+  const said = await readDeclared(ports.contents, root, CONVENTION_BOUNDS.declared)
   if (said.kind === 'unreadable') return unavailable(`${said.file} cannot be read: ${said.reason}`)
   if (said.kind === 'file-refused')
     return unavailable(`${said.file} cannot be read: ${said.refused}`)
@@ -175,6 +185,31 @@ async function onlyIn(
     : refused(`outside: ${asked.directory} cannot be looked in`)
 }
 
+const NO_LINES: ScopeLines = { opens: [], shuts: [] }
+
+const depthOf = (path: RelativePath): number => pathSegments(path).length
+const outermost = (paths: readonly RelativePath[]): readonly RelativePath[] =>
+  [...new Set(paths)].filter(
+    path => !paths.some(other => other !== path && directoryHolds(other, path)),
+  )
+const deepestOver = (all: readonly RelativePath[], path: RelativePath): number =>
+  Math.max(-1, ...all.filter(each => directoryHolds(each, path)).map(depthOf))
+
+/** From a start all is come to that no directory left out stands before: what lies open behind one is a start of its own. */
+function startsIn(
+  path: RelativePath,
+  ways: readonly RelativePath[],
+  without: readonly RelativePath[],
+): readonly RelativePath[] {
+  const starts = [path]
+  const below = [...new Set(ways)].filter(way => way !== path && directoryHolds(path, way))
+  for (const way of below.sort(
+    (one, other) => depthOf(one) - depthOf(other) || (one < other ? -1 : 1),
+  ))
+    if (deepestOver(without, way) > deepestOver(starts, way)) starts.push(way)
+  return starts
+}
+
 async function reachOver(
   ports: PluginReachPorts,
   files: FilesScope,
@@ -191,13 +226,29 @@ async function reachOver(
   const holds = async (path: RelativePath): Promise<boolean> =>
     directoryHolds(only ?? ROOT_PATH, path) && mineOver(path) !== null && mayRead(path)
   const over = only === null ? null : mineOver(only)
-  const readable = await Promise.all(mine.map(mayRead))
+  const lines = isUnbound ? NO_LINES : await scopeLines(root.root, files)
+  const opened = async (directory: RelativePath): Promise<readonly ReachedDirectory[]> => {
+    if (await mayRead(directory)) return [{ path: directory }]
+    const inIt = lines.opens.filter(each => mineOver(each) === directory)
+    const isOpen = await Promise.all(inIt.map(mayRead))
+    return outermost(inIt.filter((_, at) => isOpen[at])).map(path => ({ path, partOf: directory }))
+  }
   return {
     root,
-    directories: over === null ? mine.filter((_, at) => readable[at]) : [over],
+    directories: over === null ? (await Promise.all(mine.map(opened))).flat() : [{ path: over }],
     only,
     holds,
     mayTell: mayRead,
+    async searched(path) {
+      const shut = await Promise.all(lines.shuts.map(holds))
+      const without = [
+        ...declared.flatMap(each => (mine.includes(each.path) ? [] : [each.path])),
+        ...lines.shuts.filter((_, at) => !shut[at]),
+      ]
+      const open = await Promise.all([...mine, ...lines.opens].map(holds))
+      const ways = [...mine, ...lines.opens].filter((_, at) => open[at])
+      return { starts: startsIn(path, ways, without), without }
+    },
     async named(path) {
       const name = await ports.contents.spelled({ ...root, path })
       if (name.kind === 'read') return (await holds(name.value)) ? name.value : null
@@ -220,7 +271,11 @@ export async function pluginReach(
   )
   if (isNoReach(operations)) return operations
   const asked = askedPlace(caller.asked, operations.told)
-  if (asked !== null && (written ?? asked.instance) !== asked.instance)
+  if (asked === 'unclear')
+    return refused(
+      'outside: which directory this call was made for cannot be told by its arguments',
+    )
+  if (asked?.instance !== undefined && (written ?? asked.instance) !== asked.instance)
     return refused(`outside: this call was made for the instance ${asked.instance}`)
   const within = await instanceFor(ports, access, caller, asked?.instance ?? written)
   if (isNoReach(within)) return within

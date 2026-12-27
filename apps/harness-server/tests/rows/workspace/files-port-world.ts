@@ -10,7 +10,8 @@ import {
   type ContentsAnswer,
 } from '@omne-harness/workspace-contract'
 import { workspaceFilesPort } from '../../../src/rows/workspace/files-port.ts'
-import type { PluginReachPorts } from '../../../src/rows/workspace/plugin-reach.ts'
+import type { FilesPortPorts } from '../../../src/rows/workspace/files-port.ts'
+import type { PortContents } from '../../../src/rows/workspace/reading-turns.ts'
 
 const TENANT =
   '{"organization":"org_0123456789abcdefghjkmnpqrs","account":"acc_0123456789abcdefghjkmnpqrs"}'
@@ -49,7 +50,44 @@ export function portOf({
   texts = {},
 }: Given = {}) {
   const asked: unknown[] = []
-  const ports: PluginReachPorts = {
+  const contents: PortContents = {
+    spelled: async ({ path }) => ({ kind: 'read', value: path }),
+    async list({ root, path }, page) {
+      asked.push([root, path, page])
+      return { kind: 'read', value: { entries: [], skipped: [], next: 'z' } }
+    },
+    async read({ path }, range) {
+      const found = path === SETTINGS ? declared : texts[path]
+      if (found === undefined) return { kind: 'absent' }
+      if (typeof found === 'object' && 'kind' in found) return found
+      const whole = typeof found === 'string' ? new TextEncoder().encode(found) : found
+      const { from } = range
+      const part = whole.subarray(from, from + range.bytes)
+      return { kind: 'read', value: { version: 'sha256:0', bytes: whole.length, from, part } }
+    },
+    async find({ root, path }, page) {
+      asked.push([root, path, page])
+      const hit = (path: string) => ({
+        path: relativePath(path)!,
+        kind: 'file' as const,
+        line: null,
+      })
+      return {
+        kind: 'read',
+        value: {
+          hits: [hit('docs/a.md'), hit('docs/code/x.ts')],
+          skipped: [],
+          end: {
+            kind: 'more',
+            after: { path: relativePath('docs/b.md')!, line: 3 },
+            stopped: 'hits',
+          },
+        },
+      }
+    },
+  }
+  const ports: FilesPortPorts = {
+    reading: (_, ask) => ask(contents),
     catalog: () => ({
       list: async () =>
         held === null
@@ -90,42 +128,6 @@ export function portOf({
       return operations
     },
     mayRead: async () => true,
-    contents: {
-      spelled: async ({ path }) => ({ kind: 'read', value: path }),
-      async list({ root, path }, page) {
-        asked.push([root, path, page])
-        return { kind: 'read', value: { entries: [], skipped: [], next: 'z' } }
-      },
-      async read({ path }, range) {
-        const found = path === SETTINGS ? declared : texts[path]
-        if (found === undefined) return { kind: 'absent' }
-        if (typeof found === 'object' && 'kind' in found) return found
-        const whole = typeof found === 'string' ? new TextEncoder().encode(found) : found
-        const { from } = range
-        const part = whole.subarray(from, from + range.bytes)
-        return { kind: 'read', value: { version: 'sha256:0', bytes: whole.length, from, part } }
-      },
-      async find({ root, path }, page) {
-        asked.push([root, path, page])
-        const hit = (path: string) => ({
-          path: relativePath(path)!,
-          kind: 'file' as const,
-          line: null,
-        })
-        return {
-          kind: 'read',
-          value: {
-            hits: [hit('docs/a.md'), hit('docs/code/x.ts')],
-            skipped: [],
-            end: {
-              kind: 'more',
-              after: { path: relativePath('docs/b.md')!, line: 3 },
-              stopped: 'hits',
-            },
-          },
-        }
-      },
-    },
   }
   const caller = {
     principal: 'alice',
@@ -134,7 +136,8 @@ export function portOf({
     ...(call === null ? {} : { call }),
     ...(made === undefined ? {} : { asked: made }),
   }
-  const { ports: lent } = bindPorts({ files: () => workspaceFilesPort(ports) }, caller)
+  const port = workspaceFilesPort(ports)
+  const { ports: lent } = bindPorts({ files: () => port }, caller)
   const ask = (method: string, input: PortData): Promise<PortAnswer> =>
     lent['files']![method]!(input)
   return { ask, asked }

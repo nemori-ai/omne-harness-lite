@@ -42,7 +42,7 @@ async function interpreterAmong(...plugins: readonly (readonly [string, string])
     registry = made.registry
   }
   const ctx = { get: (key: string) => (key === dynamisKey ? { registry: () => registry } : null) }
-  const ports = pluginReachPorts(ctx as unknown as Context, {} as never)
+  const ports = pluginReachPorts(ctx as unknown as Context)
   return ports.interpreterOf(access<unknown>('someone', TENANT), VAULT)
 }
 

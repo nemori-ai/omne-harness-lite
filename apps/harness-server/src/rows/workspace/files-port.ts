@@ -2,12 +2,14 @@ import { PORTS_POINT, type PortCaller, type PortItem } from '@omne-harness/plugi
 import type { PortAnswer, PortData, PortFactory } from '@omne-harness/plugin-protocol'
 import type { Shape } from '@omne-harness/shape'
 import {
+  directoryHolds,
   FILE_PAGES,
   pathBelow,
   relativePath,
   type FileRange,
   type ContentsAnswer,
   type FilesPattern,
+  type FilesPosition,
   type FilesSkipped,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
@@ -16,9 +18,12 @@ import {
   pluginReach,
   refused,
   unavailable,
+  type ReachedDirectory,
   type PluginReach,
   type PluginReachPorts,
 } from './plugin-reach.ts'
+import { pageTokens, type PageTokens } from './page-token.ts'
+import type { ReadingTurns } from './reading-turns.ts'
 
 export const WORKSPACE_FILES_PORT = 'workspace-files'
 const MOST_PATHS = 100
@@ -27,7 +32,8 @@ const AT_ONCE = 16
 
 type Contents = PluginReachPorts['contents']
 type Fields = Readonly<Record<string, PortData>>
-type Method = (contents: Contents, reach: PluginReach, fields: Fields) => Promise<PortAnswer>
+type At = Readonly<{ contents: Contents; reach: PluginReach; tokens: PageTokens }>
+type Method = (at: At, fields: Fields) => Promise<PortAnswer>
 
 const done = (value: PortData): PortAnswer => ({ outcome: 'done', value })
 const text = (value: PortData | undefined): string | undefined =>
@@ -41,7 +47,7 @@ function outside({ directories, only }: PluginReach, path: string): PortAnswer {
   const where =
     directories.length === 0
       ? 'there is no directory of this workspace that is declared so and that this call may read'
-      : `this plugin may read ${directories.join(', ')}`
+      : `this plugin may read ${directories.map(each => each.path).join(', ')}`
   return refused(`outside: ${path} is not in what this plugin interprets; ${where}`) as PortAnswer
 }
 
@@ -79,16 +85,26 @@ const pathIn = async (reach: PluginReach, written: string) => {
   return path === null ? null : reach.named(path)
 }
 
-const entryOf = (path: RelativePath): PortData => ({ name: path, kind: 'directory' })
+const entryOf = ({ path, partOf }: ReachedDirectory): PortData => ({
+  name: path,
+  kind: 'directory',
+  ...given('partOf', partOf),
+})
+const NOT_A_PAGE = refused(
+  'invalid: after is the next of the page before, as it was given; it holds while the server that gave it runs',
+)
 
-async function list(contents: Contents, reach: PluginReach, fields: Fields): Promise<PortAnswer> {
+async function list({ contents, reach, tokens }: At, fields: Fields): Promise<PortAnswer> {
   const written = text(fields['path'])
   if (written === undefined)
     return done({ entries: reach.directories.map(entryOf), skipped: [], next: null })
   const path = await pathIn(reach, written)
   if (path === null) return outside(reach, written)
   if (typeof path !== 'string') return path
-  const page = { ...given('after', text(fields['after'])), limit: FILE_PAGES.entries }
+  const token = text(fields['after'])
+  const after = token === undefined ? undefined : tokens.open(token)
+  if (token !== undefined && typeof after !== 'string') return NOT_A_PAGE
+  const page = { ...given('after', after as string | undefined), limit: FILE_PAGES.entries }
   const answer = await contents.list({ ...reach.root, path }, page)
   if (answer.kind !== 'read') return withoutContent(path, answer)!
   const { entries, skipped, next } = answer.value
@@ -96,7 +112,7 @@ async function list(contents: Contents, reach: PluginReach, fields: Fields): Pro
   return done({
     entries: entries.filter((_, at) => isGiven[at]),
     skipped: await toldOf(reach, skipped),
-    next,
+    next: next === null ? null : tokens.seal(next),
   } as unknown as PortData)
 }
 
@@ -156,7 +172,7 @@ async function readOne(
   }
 }
 
-async function read(contents: Contents, reach: PluginReach, fields: Fields): Promise<PortAnswer> {
+async function read({ contents, reach }: At, fields: Fields): Promise<PortAnswer> {
   const paths = fields['paths'] as readonly string[]
   const from = (fields['from'] as number | undefined) ?? 0
   if (paths.length === 0) return refused('invalid: paths names at least one file')
@@ -186,50 +202,76 @@ function patternOf(fields: Fields): FilesPattern | null {
   return written.length === 1 ? written[0]! : null
 }
 
-async function find(contents: Contents, reach: PluginReach, fields: Fields): Promise<PortAnswer> {
+type Stopped = Readonly<{ start: RelativePath; after?: FilesPosition }>
+
+/** One start of a search after the other: what this plugin may not read is not looked in, so neither where a page ends nor that there is another tells of it. */
+async function find({ contents, reach, tokens }: At, fields: Fields): Promise<PortAnswer> {
   const written = text(fields['path'])!
   const path = await pathIn(reach, written)
   if (path === null) return outside(reach, written)
   if (typeof path !== 'string') return path
   const pattern = patternOf(fields)
   if (pattern === null) return refused('invalid: write exactly one of name, text and regex')
-  const after = fields['after'] as Readonly<{ path: string; line?: number }> | undefined
-  const place = after === undefined ? undefined : relativePath(after.path)
-  if (place === null) return refused('invalid: after is the next of the page before')
+  const { starts, without } = await reach.searched(path)
+  const token = text(fields['after'])
+  const stopped =
+    token === undefined ? { start: path } : (tokens.open(token) as Stopped | undefined)
+  const nth = starts.findIndex(each => each === stopped?.start)
+  if (stopped === undefined || nth < 0) return NOT_A_PAGE
+  const { start, after } = stopped
   const asked = {
     pattern,
     ...given('ignoreCase', fields['ignoreCase'] as boolean | undefined),
     ...given('everything', fields['everything'] as boolean | undefined),
-    ...(place === undefined ? {} : { after: { ...given('line', after?.line), path: place } }),
+    ...given('after', after),
+    without: without.filter(each => each !== start && directoryHolds(start, each)),
     limit: FILE_PAGES.hits,
   }
-  const answer = await contents.find({ ...reach.root, path }, asked)
-  if (answer.kind !== 'read') return withoutContent(path, answer)!
+  const answer = await contents.find({ ...reach.root, path: start }, asked)
+  if (answer.kind !== 'read') return withoutContent(start, answer)!
   const { hits, skipped, end } = answer.value
   const isGiven = await Promise.all(hits.map(hit => reach.holds(hit.path)))
+  const further = starts[nth + 1]
+  const next: Stopped | null =
+    end.kind === 'more'
+      ? { start, after: end.after }
+      : further === undefined
+        ? null
+        : { start: further }
   return done({
     hits: hits.filter((_, at) => isGiven[at]),
     skipped: await toldOf(reach, skipped),
-    next: end.kind === 'more' ? end.after : null,
+    next: next === null ? null : tokens.seal(next),
   } as unknown as PortData)
 }
 
 const METHODS: Readonly<Record<'list' | 'read' | 'find', Method>> = { list, read, find }
 
+export type FilesPortPorts = Omit<PluginReachPorts, 'contents'> &
+  Readonly<{ reading: ReadingTurns }>
+
 /** The port `workspace-files`: the code of a plugin reads the directories it interprets, in the instance its call was pinned to or the one it writes. */
-export const workspaceFilesPort =
-  (ports: PluginReachPorts): PortFactory<PortCaller> =>
-  caller =>
+export function workspaceFilesPort(ports: FilesPortPorts): PortFactory<PortCaller> {
+  const tokens = pageTokens()
+  return (caller, ended = new AbortController().signal) =>
     Object.fromEntries(
       Object.entries(METHODS).map(([name, method]) => [
         name,
         async (input: PortData): Promise<PortAnswer> => {
           const fields = (input ?? {}) as Fields
-          const reach = await pluginReach(ports, caller, text(fields['instance']))
-          return isNoReach(reach) ? reach : method(ports.contents, reach, fields)
+          const answer = await ports.reading(
+            { tenant: caller.tenant, call: ended },
+            async contents => {
+              const instance = text(fields['instance'])
+              const reach = await pluginReach({ ...ports, contents }, caller, instance)
+              return isNoReach(reach) ? reach : method({ contents, reach, tokens }, fields)
+            },
+          )
+          return ended.aborted ? { outcome: 'closed' } : answer
         },
       ]),
     )
+}
 
 const TEXT = { kind: 'text' } as const satisfies Shape
 const FLAG = { kind: 'boolean' } as const satisfies Shape
@@ -245,7 +287,7 @@ const inside = (says: string) => ({
 const REFUSALS =
   'refused with outside (it is not in a directory whose convention this plugin alone interprets; the reason names those), which-instance (write instance; the reason names them), not-attached (the session of the call does not work there), not-permitted, absent or invalid; unavailable with the reason when the workspace or what is declared there cannot be read now, which does not mean that there is nothing'
 
-export const workspaceFilesPortEntry = (ports: PluginReachPorts) => ({
+export const workspaceFilesPortEntry = (ports: FilesPortPorts) => ({
   point: PORTS_POINT,
   key: WORKSPACE_FILES_PORT,
   id: '',
@@ -268,7 +310,7 @@ export const workspaceFilesPortEntry = (ports: PluginReachPorts) => ({
             instance: INSTANCE,
           },
         },
-        answers: `done with { entries: [{ name, kind: file | directory | link, bytes?, modifiedMs?, ignored }], skipped: [{ why, count, first }], next }: at most ${String(FILE_PAGES.entries)} by the order of names, next the name to list after or null at the end. Without path, the directories this plugin may read, each by its whole path. ${REFUSALS}`,
+        answers: `done with { entries: [{ name, kind: file | directory | link, bytes?, modifiedMs?, ignored }], skipped: [{ why, count, first }], next }: at most ${String(FILE_PAGES.entries)} by the order of names, next what to give as after for the next page or null at the end. Without path, the directories this plugin may read, each by its whole path: { name, kind: directory, partOf? }, with partOf when the call may read only this part of partOf, the directory that is declared. ${REFUSALS}`,
       },
       read: {
         takes: {
@@ -298,21 +340,11 @@ export const workspaceFilesPortEntry = (ports: PluginReachPorts) => ({
             regex: { shape: TEXT, optional: true, says: 'an RE2 expression for a line' },
             ignoreCase: { shape: FLAG, optional: true },
             everything: { shape: FLAG, optional: true, says: 'what is ignored as well' },
-            after: {
-              shape: {
-                kind: 'object',
-                fields: {
-                  path: { shape: TEXT },
-                  line: { shape: { kind: 'integer' }, optional: true },
-                },
-              },
-              optional: true,
-              says: 'the next of the page before',
-            },
+            after: { shape: TEXT, optional: true, says: 'the next of the page before' },
             instance: INSTANCE,
           },
         },
-        answers: `done with { hits: [{ path, kind, line: { number, excerpt } | null }], skipped: [{ why, count, first }], next }: exactly one of name, text and regex is written; next is where to look on or null when it looked everywhere. ${REFUSALS}`,
+        answers: `done with { hits: [{ path, kind, line: { number, excerpt } | null }], skipped: [{ why, count, first }], next }: exactly one of name, text and regex is written; next is what to give as after to look on, though a page may have no hits, or null when it looked everywhere it may. ${REFUSALS}`,
       },
     },
     example: '{"port": "workspace-files", "method": "list", "input": {}}',

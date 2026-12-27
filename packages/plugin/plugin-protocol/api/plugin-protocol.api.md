@@ -1697,7 +1697,7 @@ export type PortAnswer = Readonly<{
     outcome: 'closed';
 }>;
 export type Port = Readonly<Record<string, (input: PortData) => Promise<PortAnswer>>>;
-export type PortFactory<Caller> = (caller: Caller) => Port;
+export type PortFactory<Caller> = (caller: Caller, ended?: AbortSignal) => Port;
 export type Bound = Readonly<{
     ports: Readonly<Record<string, Port>>;
     close(): void;

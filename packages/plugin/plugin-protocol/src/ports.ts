@@ -20,8 +20,8 @@ export type PortAnswer =
 /** One port: each method takes one piece of data and answers one. There is no place for a tenant, a principal or a function. */
 export type Port = Readonly<Record<string, (input: PortData) => Promise<PortAnswer>>>
 
-/** What the owner of a port places: given the caller of one call, the port that acts as that caller. Only the loader calls it. */
-export type PortFactory<Caller> = (caller: Caller) => Port
+/** What the owner of a port places: given the caller of one call, the port that acts as that caller, and `ended`, aborted once that call is over. Only the loader calls it. */
+export type PortFactory<Caller> = (caller: Caller, ended?: AbortSignal) => Port
 
 export type Bound = Readonly<{ ports: Readonly<Record<string, Port>>; close(): void }>
 
@@ -98,14 +98,14 @@ export function bindPorts<Caller>(
   caller: Caller,
   callGuard?: PortCallGuard,
 ): Bound {
-  let open = true
+  const ended = new AbortController()
   const portOf = (name: string, factory: () => PortFactory<Caller> | undefined): Port =>
     new Proxy(Object.freeze({}), {
       get: (_target, method) =>
         typeof method !== 'string' || method === 'then'
           ? undefined
           : async (input: unknown): Promise<PortAnswer> => {
-              if (!open) return { outcome: 'closed' }
+              if (ended.signal.aborted) return { outcome: 'closed' }
               const data = copyOf(input)
               if (data === undefined) return { outcome: 'refused', reason: 'the input is not data' }
               const refused = guardedRefusal(callGuard, name, method, data)
@@ -114,7 +114,7 @@ export function bindPorts<Caller>(
               if (made === undefined)
                 return { outcome: 'unavailable', reason: `${name} is not there now` }
               try {
-                const call = made(caller)[String(method)]
+                const call = made(caller, ended.signal)[String(method)]
                 if (call === undefined)
                   return { outcome: 'refused', reason: `${name} has no method ${String(method)}` }
                 return answerOf(name, await call(data))
@@ -127,5 +127,5 @@ export function bindPorts<Caller>(
     Object.fromEntries(Object.entries(factories).map(([name, made]) => [name, portOf(name, made)])),
   )
   opened.add(ports)
-  return { ports, close: () => void (open = false) }
+  return { ports, close: () => ended.abort() }
 }

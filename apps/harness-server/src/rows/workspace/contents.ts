@@ -1,6 +1,6 @@
 import { constants, type BigIntStats } from 'node:fs'
 import { access } from 'node:fs/promises'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import type {
   FileInformation,
   FileSearchPattern,
@@ -45,6 +45,11 @@ import { readSetAside, setAsideSince, writeContents } from './contents-writing.t
 const RULES = '.gitignore'
 const RULES_MOST_BYTES = 256 * 1024
 const GIT = '.git'
+/** As a disk may have it that takes every case for one name. */
+const GIT_NAMES = ['.', 'gG', 'iI', 'tT'].reduce<readonly string[]>(
+  (made, letters) => made.flatMap(each => [...letters].map(letter => each + letter)),
+  [''],
+)
 
 const thingOf = (type: FileInformation['type'], bytes: number, modifiedMs: number): FileThing => {
   switch (type) {
@@ -166,16 +171,22 @@ async function searchBelow(
 ): Promise<Attempt<FilesFound>> {
   const after = asked.after === undefined ? undefined : positionBelow(at.path, asked.after)
   if (after === null) return refused('bad-request')
+  const { without } = asked
   const everything = asked.everything ?? false
+  const git = without !== undefined ? GIT_NAMES : everything ? [] : [GIT]
   const rules =
     everything || at.path === ROOT_PATH ? [] : await rulesDownTo(ways, at, parentOf(at.path))
-  const { files, request } = await reach(ways, at, met.path)
+  const { request } = await reach(ways, at, met.path)
+  const files = ways.files(
+    at,
+    without?.map(path => join(at.root, path)),
+  )
   const found = await files.search({
     ...request,
     pattern: patternOf(asked.pattern),
     ignoreCase: asked.ignoreCase ?? false,
     recursive: true,
-    excludeDirectories: everything ? [] : [GIT],
+    excludeDirectories: git,
     ignoreFiles: everything ? [] : [RULES],
     ignoreAbove: rules.map(({ directory, text }) => ({
       start: directory === '' ? at.path : at.path.slice(directory.length + 1),
@@ -195,7 +206,7 @@ async function searchBelow(
   const { hits, skipped, end } = found.value
   const value: FilesFound = {
     hits: hits
-      .filter(({ path }) => everything || !path.endsWith(`/${GIT}`))
+      .filter(({ path }) => !git.some(name => path.endsWith(`/${name}`)))
       .map(({ path, type, line }) => ({
         path: place(path),
         kind: type === 'symlink' ? 'link' : type,

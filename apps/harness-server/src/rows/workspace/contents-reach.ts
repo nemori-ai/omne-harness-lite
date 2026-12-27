@@ -73,7 +73,7 @@ export type Root = Omit<ContentsAt, 'path'>
 
 /** `files` gives a facility for one operation, fenced into the root by its identity, that leaves nothing to give back. */
 export type HostWays = Readonly<{
-  files(root: Root): ReturnType<typeof createHostFiles>
+  files(root: Root, without?: readonly string[]): ReturnType<typeof createHostFiles>
   /** Whose place for what is written over it is, is not there now: whether a file can be changed cannot be told. */
   isHostAway(): boolean
   known: KnownVersions
@@ -91,10 +91,12 @@ export const createHostWays = (
   known: KnownVersions,
   { setAside, diagnose }: SetAsideHere,
 ): HostWays => ({
-  files({ tenant, root, rootIdentity }) {
+  files({ tenant, root, rootIdentity }, without = []) {
     const place = setAside?.()
     const kept = place && { ...place, tenant, ...(diagnose && { diagnose }) }
-    return createHostFiles({ read: root, write: root }, rootIdentity, kept)
+    const out = without.map(each => ({ root: each, below: 'all' as const }))
+    const except = out.length === 0 ? {} : { except: { read: out } }
+    return createHostFiles({ read: root, write: root, ...except }, rootIdentity, kept)
   },
   isHostAway: () => setAside !== undefined && setAside() === undefined,
   known,

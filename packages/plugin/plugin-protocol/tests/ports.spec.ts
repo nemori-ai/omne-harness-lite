@@ -40,6 +40,24 @@ describe('the ports of one call', () => {
     expect(seen).toEqual([])
   })
 
+  it('tells the port that the call is over, so that it stops what it does for it', async () => {
+    const told: (AbortSignal | undefined)[] = []
+    const factory: PortFactory<Caller> = (_, ended) => ({
+      wait: () => {
+        told.push(ended)
+        return new Promise(resolve =>
+          ended?.addEventListener('abort', () => resolve({ outcome: 'closed' })),
+        )
+      },
+    })
+    const bound = bindPorts({ slow: () => factory }, CALLER)
+    const waiting = [bound.ports['slow']?.['wait']?.({}), bound.ports['slow']?.['wait']?.({})]
+    expect(told.map(signal => signal?.aborted)).toEqual([false, false])
+    expect(told[0]).toBe(told[1])
+    bound.close()
+    expect(await Promise.all(waiting)).toEqual([{ outcome: 'closed' }, { outcome: 'closed' }])
+  })
+
   it('a port whose owner is not there now answers unavailable, and the binding stays open', async () => {
     let there = false
     const seen: unknown[] = []

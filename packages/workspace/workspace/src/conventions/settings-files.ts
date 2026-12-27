@@ -85,10 +85,11 @@ export type BothSaid = Readonly<{
   spelled: Spelled
 }>
 
-/** Both files, and the directory each path in them names on the disk. */
+/** Both files, and the directory each path in them names on the disk. Of more than `most` paths none is looked for: they are not read. */
 export async function readBothSaid(
   contents: Pick<WorkspaceContents, 'read' | 'spelled'>,
   root: Root,
+  most = Infinity,
 ): Promise<BothSaid | Unread> {
   const read = await readBothSettings(contents, root)
   if (read.kind !== 'both') return read
@@ -96,6 +97,12 @@ export async function readBothSaid(
   const written = new Set<RelativePath>()
   const said = readDeclarations(texts, path => (written.add(path), path))
   if (said.kind === 'unreadable') return said
+  if (written.size > most)
+    return {
+      kind: 'unreadable',
+      file: SHARED_SETTINGS,
+      reason: `more than ${String(most)} directories are declared, with those in ${LOCAL_SETTINGS}`,
+    }
   const names = new Map<RelativePath, RelativePath>()
   const inTurn = turns(NAMES_AT_ONCE)
   const found = await Promise.all(
@@ -116,7 +123,8 @@ export async function readBothSaid(
 export async function readDeclared(
   contents: Pick<WorkspaceContents, 'read' | 'spelled'>,
   root: Root,
+  most?: number,
 ): Promise<Declarations | Exclude<Unread, UnreadableSettings>> {
-  const said = await readBothSaid(contents, root)
+  const said = await readBothSaid(contents, root, most)
   return said.kind === 'said' ? readDeclarations(said.texts, said.spelled) : said
 }
