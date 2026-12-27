@@ -183,7 +183,7 @@ describe('a landing whose writes are not answered any more', () => {
   }
 
   it('says that nothing was written where nothing was', async () => {
-    awayBefore('src/cart.ts')
+    awayBefore('src/fee.ts')
     expect(await ended()).toMatchObject({
       end: { kind: 'stopped', stop: { kind: 'source-away', reason: 'asleep' }, landing: null },
     })
@@ -199,28 +199,28 @@ describe('a landing whose writes are not answered any more', () => {
   })
 
   it('tells those that were written, though what others wrote cannot be asked about', async () => {
-    awayBefore('src/fee.ts')
+    awayBefore('src/one.ts')
     await ended()
     expect(await shop.landings()).toMatchObject([
-      { isPartly: true, files: { count: 1, first: ['src/cart.ts'] } },
+      { isPartly: true, files: { count: 1, first: ['src/fee.ts'] } },
     ])
     expect(await stands()).toMatchObject({
       copy: { state: { kind: 'unfinished' } },
       landed: { files: { count: 1 }, isUnseen: false },
-      left: { count: 2, first: ['src/fee.ts', 'src/one.ts'] },
+      left: { count: 2, first: ['src/cart.ts', 'src/one.ts'] },
     })
     isAway = false
     delete here.disk.hooks.before
-    await put(root, { 'src/cart.ts': withLine(2, 'back to what it was') })
+    await put(root, { 'src/fee.ts': 'as somebody wants it\n' })
     await lines.land('fee', at)
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
-    expect((await filesOf(root))['src/cart.ts']).toBe(withLine(2, 'back to what it was'))
+    expect((await filesOf(root))['src/fee.ts']).toBe('as somebody wants it\n')
   })
 
   it('has landed where only the last answer was missing', async () => {
     isAway = false
     here.disk.hooks.after = async ({ path }) => {
-      if (path !== 'src/one.ts') return
+      if (path !== 'src/cart.ts') return
       isAway = true
       throw new Error('lost')
     }

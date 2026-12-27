@@ -62,6 +62,8 @@ describe('a copy of a plain directory', () => {
     for (const directory of [
       elsewhere,
       join(here.base, 'copies'),
+      join(here.base, 'copies', 'x'),
+      join(here.base, 'copies', 'x', 'y', 'z'),
       join(here.base, 'copies', '..', 'elsewhere', 'x'),
       join(here.base, 'copies', 'through', 'x'),
     ]) {
@@ -279,7 +281,7 @@ esac
       await Promise.all(all.map(directory => slow.checkpoints.takeDown(directory)))
       const turns = (await readFile(said, 'utf8')).trim().split('\n')
       expect(turns).toEqual(turns.map((_, index) => (index % 2 === 0 ? 'in' : 'out')))
-      expect(turns.length).toBeGreaterThanOrEqual(18)
+      expect(turns.length).toBe(6)
     } finally {
       await slow.clear()
     }
@@ -295,7 +297,7 @@ describe('two that lay one out for the same place at once', () => {
 
   it('leave one working copy, that of whoever was there last, and none once it is taken down', async () => {
     const checkpoint = await recordShop()
-    const directory = join(here.copyAt('fee'), 'shop')
+    const directory = here.copyAt('fee')
     const [first, second] = [
       await laidBeside(checkpoint, directory, 'one'),
       await laidBeside(checkpoint, directory, 'two'),
@@ -312,17 +314,59 @@ describe('two that lay one out for the same place at once', () => {
     expect(await worktrees()).toHaveLength(1)
   })
 
+  it('and whoever is slow to take the first one away touches nothing of the one that came', async () => {
+    const checkpoint = await recordShop()
+    const directory = here.copyAt('fee')
+    const isWhole = async () => {
+      await put(directory, { 'secret.env': 'KEY=1\n' })
+      const { checkpoint: now } = await here.record(directory, 'copy', 'working-copy')
+      const read = await here.checkpoints.read(now, 'secret.env' as never, 10)
+      const commit = await git(directory, 'rev-parse', '--verify', 'HEAD')
+      return { inCheckpoint: read.kind, commit, registered: (await worktrees()).length - 1 }
+    }
+    const laidOut = async (token: string) => {
+      const beside = await laidBeside(checkpoint, directory, token)
+      const paths = ['secret.env' as never]
+      done(await here.checkpoints.leaveOut({ directory: beside, as: 'working-copy', paths }))
+      return beside
+    }
+    const comes = async (beside: string) => {
+      while (done(await here.checkpoints.moveIn({ beside, directory })).kind !== 'moved');
+    }
+    await comes(await laidOut('0'))
+    const commit = await git(here.source, 'rev-parse', 'HEAD')
+    const whole = { inCheckpoint: 'absent', commit, registered: 1 }
+    for (let nth = 1; nth <= 8; nth += 1) {
+      const seen = { ...done(await here.checkpoints.standingAt(directory)), beside: [] }
+      const next = await laidOut(`${nth}`)
+      const slow = Array.from({ length: 1 + (nth % 3) }, () =>
+        here.checkpoints.takeDown(directory, seen),
+      )
+      await Promise.all([comes(next), ...slow])
+      expect([nth, await isWhole()]).toEqual([nth, whole])
+    }
+    done(await here.checkpoints.takeDown(directory))
+    expect(await readdir(join(here.base, 'copies'))).toEqual([])
+    expect(await worktrees()).toHaveLength(1)
+  })
+
   it('are both forgotten though the first one went without a word', async () => {
     const checkpoint = await recordShop()
-    const directory = join(here.copyAt('fee'), 'shop')
+    const directory = here.copyAt('fee')
     const [first, second] = [
       await laidBeside(checkpoint, directory, 'one'),
       await laidBeside(checkpoint, directory, 'two'),
     ]
     done(await here.checkpoints.moveIn({ beside: first, directory }))
     await rm(directory, { recursive: true })
+    expect(await here.checkpoints.moveIn({ beside: second, directory })).toEqual({
+      kind: 'occupied',
+    })
+    const seen = { identity: null, beside: [] }
+    done(await here.checkpoints.takeDown(directory, seen))
+    expect(await worktrees()).toHaveLength(2)
     done(await here.checkpoints.moveIn({ beside: second, directory }))
-    expect(await worktrees()).toHaveLength(3)
+    expect(await git(directory, 'log', '--format=%s')).toBe('start')
     done(await here.checkpoints.takeDown(directory))
     expect(await worktrees()).toHaveLength(1)
   })

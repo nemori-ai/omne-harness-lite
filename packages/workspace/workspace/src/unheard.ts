@@ -27,6 +27,7 @@ import {
 } from './file-finding.ts'
 import { INSTANCE_REPLACED, rootOf } from './instance-place.ts'
 import type { ChangeRecord } from './txn.ts'
+import { isByLine } from './landing/change-names.ts'
 
 export type UnheardDependencies<P> = FileFindingDependencies &
   Readonly<{ instances: Pick<WorkspaceInstances<P>, 'verify'> }>
@@ -130,7 +131,13 @@ async function onRecord(
     }
     if (files.length === 0) continue
     const by: UnheardChange['by'] =
-      change.tenant === tenant ? { kind: 'named', ...change.by } : { kind: 'another-participant' }
+      change.tenant === tenant
+        ? {
+            kind: 'named',
+            ...change.by,
+            ...(isByLine(change.id) && { isLandedLine: true as const }),
+          }
+        : { kind: 'another-participant' }
     said.push({
       id: change.id,
       by,

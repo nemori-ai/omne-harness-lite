@@ -127,7 +127,7 @@ describe('a copy that was half brought back when the process stopped', () => {
         'src/price.ts': 'price, not committed\n',
       })
       expect((await git(root, 'worktree', 'list')).split('\n')).toHaveLength(2)
-      expect(await readdir(join(fee.directory, '..'))).toEqual(['shop'])
+      expect(await readdir(join(here.base, 'copies'))).toEqual([fee.copy])
     },
   )
 

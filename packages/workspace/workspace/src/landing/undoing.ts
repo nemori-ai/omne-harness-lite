@@ -32,7 +32,8 @@ const MORE: LandingStep = { kind: 'more' }
 const MOST_ROUNDS = 20
 const PLACES_TOLD = 30
 
-type Undoing = Placing & Readonly<{ ask: UndoAsk; root: LandingRecord; rounds: Rounds }>
+type Undoing = Placing &
+  Readonly<{ ask: UndoAsk; root: LandingRecord; rounds: Rounds; isUndoing: true }>
 type Rounds = LandingRecord['rounds']
 type Placed = Undoing & Readonly<{ source: Place }>
 type Entangled = Pick<Tangle, 'with' | 'places' | 'seen'>
@@ -264,6 +265,7 @@ export function createUndoing(
       return MORE
     }
     const undoing: Undoing = {
+      isUndoing: true,
       ask,
       root,
       rounds,

@@ -5,6 +5,8 @@ import {
   ONE_CLASHES,
   RACED_TWICE,
   REDONE,
+  RENAMED,
+  RESPELLED,
   TWICE_IN_ONE,
   TWO_BREAK,
   TWO_CLASH,
@@ -36,7 +38,7 @@ function everyOrder(plan: Plan) {
         step(`written over ${plan.edits[at]!.id}`, world => model.writeWhilePersonDoes(world, at)),
       ]),
       ...COPIES.flatMap(who =>
-        (['take in early', 'finish', 'begin', 'rework'] as const).map(act =>
+        (['take in early', 'rename', 'finish', 'begin', 'rework'] as const).map(act =>
           step(`${act} ${who}`, world => model.inCopy(world, who, act)),
         ),
       ),
@@ -77,6 +79,11 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
     !all(src).includes('a1'),
   'brought in again beside what a person wrote since': ({ log, src }) =>
     log.length === 3 && ['a1', 'a2', 'm1'].every(id => all(src).includes(id)),
+  'a file has its other name': ({ src }) => src.p === '' && all(src).includes('m1'),
+  'it has the first one again': ({ log, src }) =>
+    log.some(({ of }) => of !== null) && src.p === 'm1' && !src.q.includes('m1'),
+  'stopped with a part in the source, and it has both names': ({ copy, src }) =>
+    copy.a.kind === 'unfinished' && src.p.includes('m1') && src.q.includes('m1'),
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -89,6 +96,8 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['GOES_BACK', GOES_BACK, [5]],
     ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
     ['REDONE', REDONE, [3, 8]],
+    ['RENAMED', RENAMED, [3, 9, 10]],
+    ['RESPELLED', RESPELLED, [3, 9]],
   ] as const)('%s', (_name, plan, endings) => {
     const { states, broken, way } = everyOrder(plan)
     expect({ broken, way }).toEqual({ broken: null, way: [] })
@@ -112,6 +121,9 @@ describe('each part of the design is needed', () => {
     ['oneRound', 'an undoing took more'],
     ['halfForgotten', 'what an undoing took out is not on record'],
     ['redoneOver', 'an undoing took more'],
+    ['takenAwayFirst', 'the source lost an edit'],
+    ['respelledLate', 'the source lost an edit'],
+    ['waitsForNone', 'the source lost an edit'],
     ['blindAfterStop', 'a part is in the source and not on record'],
   ] as const)('%s: %s', (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)

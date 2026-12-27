@@ -12,7 +12,7 @@ export type NewsFile = Readonly<{
 }>
 
 export type NewsAuthor =
-  | Readonly<{ kind: 'named'; reference: string; name: string }>
+  | Readonly<{ kind: 'named'; reference: string; name: string; isLandedLine?: true }>
   | Readonly<{ kind: 'another-participant' }>
   | Readonly<{ kind: 'unknown' }>
 

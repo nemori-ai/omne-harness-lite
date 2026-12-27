@@ -264,7 +264,7 @@ export function commitsModel(plan: Plan) {
         if (check == null || check.end !== null || waiting.pass === null) return world
         const { id } = check
         const end = { kind: 'passed' } as const
-        const of = { tenant: TENANT, copy: copyOf(who), id, end, isPrepared: false }
+        const of = { tenant: TENANT, copy: copyOf(who), id, end, isPrepared: false, atMs: 0 }
         return run(world, 'check-ended', of)[0]
       }
       case 'takes in before a step':

@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readdir, rename, rm, utimes } from 'node:fs/promises'
+import { readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt } from '@omne-harness/workspace-contract'
@@ -215,13 +215,39 @@ it('what a copy given up left registered in a repository goes with the next copy
   const registered = async () => (await git(root, 'worktree', 'list')).trim().split('\n').length
   expect(await registered()).toBe(2)
 
-  const kept = join(here.base, 'kept')
-  for (const name of await readdir(kept)) {
-    const notes = join(kept, name, 'registrations')
-    if (!existsSync(notes)) continue
-    for (const note of await readdir(notes)) await utimes(join(notes, note), 1, 1)
-  }
   const { copy: next } = await here.copyOf('coupon', at)
   await here.service.discard(ALICE, next)
   expect(await registered()).toBe(1)
 })
+
+it.each<[string, (list: string) => Promise<void>]>([
+  ['is gone', list => rm(list)],
+  ['is broken', list => writeFile(list, '{')],
+])(
+  'a copy whose list of what must not leave it %s lands nothing, says why, and keeps its work where it is',
+  async (_, happens) => {
+    const { root, at } = await here.shop()
+    await put(root, { '.omne/workspace.json': JSON.stringify({ copies: { bring: ['.env'] } }) })
+    await put(root, { '.gitignore': '.env\n', '.env': 'KEY=a-secret\n' })
+    const { copy, directory } = await here.copyOf('fee', at)
+    expect(await filesOf(directory)).toHaveProperty(['.env'])
+    await put(directory, { '.gitignore': '', 'src/fee.ts': 'fee\n' })
+    const before = await filesOf(root)
+    await happens(join(directory, '..', '.omne-left-out'))
+
+    const stop = { kind: 'unsupported', reason: 'left-out-not-known' }
+    expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'stopped', stop } })
+    expect(await filesOf(root)).toEqual(before)
+    expect(await here.service.discard(ALICE, copy)).toMatchObject({ kind: 'closed' })
+    expect(await here.service.tidy()).toMatchObject({ owed: 1 })
+    expect((await here.recordOf(copy)).last).toBeNull()
+    expect(await here.service.bringBack(ALICE, copy)).toMatchObject({ kind: 'open' })
+    expect(await filesOf(directory)).toMatchObject({ 'src/fee.ts': 'fee\n' })
+    const kept = join(here.base, 'kept')
+    for (const name of (await readdir(kept)).filter(each => each !== 'home')) {
+      const store = join(kept, name, 'store.git')
+      const all = await git(store, 'cat-file', '--batch-all-objects', '--batch')
+      expect(all).not.toContain('a-secret')
+    }
+  },
+)

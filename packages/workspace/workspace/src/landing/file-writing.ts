@@ -46,7 +46,7 @@ export const whyRefused = (reason: WriteRefusal | FileRefusal): CannotWrite =>
 const roomIn = (room: NoRoom): FileCame =>
   room.what === 'too-large-to-keep' ? { kind: 'cannot', why: 'too-large' } : { kind: 'no-room' }
 
-function cameOf(written: ContentsWritten): FileCame {
+export function cameOf(written: ContentsWritten): FileCame {
   switch (written.kind) {
     case 'written':
     case 'unknown':

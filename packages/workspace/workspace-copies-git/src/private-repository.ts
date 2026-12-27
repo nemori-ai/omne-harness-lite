@@ -52,6 +52,7 @@ const NOBODY = {
 
 export type RepositoryOptions = Readonly<{
   repositoriesDirectory: string
+  copiesDirectory: string
   git?: string
   timeoutMs: number
 }>
@@ -61,6 +62,7 @@ type Asked = Omit<GitRequest, 'args' | 'directory' | 'timeoutMs'> &
 
 export type PrivateRepository = Readonly<{
   place: string
+  copiesDirectory: string
   git(args: readonly string[], asked?: Asked): Promise<GitRun>
   ask(args: readonly string[], asked?: Asked): Promise<GitRun>
   askTheirs(
@@ -151,6 +153,7 @@ export async function openRepository(
 
   return {
     place,
+    copiesDirectory: options.copiesDirectory,
     ask,
     git: async (args, asked) => succeeded(await ask(args, asked), args),
     askTheirs,

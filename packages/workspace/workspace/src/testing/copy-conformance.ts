@@ -225,12 +225,12 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
       into: point('7'),
       base: point('2'),
       rework: null,
-      brought: { files: MARKED, by: [] },
+      brought: { files: { ...MARKED, count: 2 }, by: [] },
     }
-    const begin = (from: string) =>
-      act('take-in', { copy: A, from: point(from), taking, notTaken: [], atMs: 5 })
+    const CAME = { files: MARKED, by: [] }
+    const begin = (from: string) => act('take-in', { copy: A, from: point(from), taking, atMs: 5 })
     const end = (from: string) =>
-      act('took-in', { copy: A, from: point(from), base: point('2'), atMs: 6 })
+      act('took-in', { copy: A, from: point(from), base: point('2'), brought: CAME, atMs: 6 })
     assert.deepEqual(await end('0'), { kind: 'stale' })
     assert.deepEqual(await begin('3'), { kind: 'stale' })
     assert.deepEqual(await begin('0'), { kind: 'begun' })
@@ -239,7 +239,9 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await end('0'), { kind: 'changed' })
     const { origin, more } = await copy(A)
     assert.deepEqual([origin.base, more.taking], [point('2'), null])
-    assert.deepEqual(more.marks, [{ kind: 'took', atMs: 5, files: MARKED, by: [], notTaken: [] }])
+    assert.deepEqual(more.marks, [
+      { kind: 'took', atMs: 6, files: CAME.files, by: [], notTaken: [] },
+    ])
     await ask(A, '1')
     assert.deepEqual(await begin('2'), { kind: 'stale' })
   },

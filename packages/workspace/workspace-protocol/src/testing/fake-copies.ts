@@ -303,9 +303,13 @@ function commitsOf(world: World, moves: 'at-once' | 'held') {
     if (landing.row.kind !== 'own' && !landing.row.mayUndo) return DENIED
     const { standing } = landing.row
     if (standing.kind === toward) return unchanged({})
-    if (standing.kind === 'going' || standing.kind === 'entangled') return invalid(standing.kind)
-    if (standing.untilMs === null || standing.untilMs <= now()) return invalid('kept-no-more')
-    const { untilMs } = standing
+    const isSorted = standing.kind === 'entangled' && standing.sorting.kind === 'sorted'
+    if (standing.kind === 'going' || (standing.kind === 'entangled' && !isSorted))
+      return invalid(standing.kind)
+    if (isSorted) hanging.delete(id)
+    const { untilMs } =
+      standing.kind === 'entangled' ? { untilMs: now() + KEPT_LANDING_MS } : standing
+    if (untilMs === null || untilMs <= now()) return invalid('kept-no-more')
     const knot = hanging.get(id)
     const end: WorkspaceLandingStandingBody =
       knot !== undefined

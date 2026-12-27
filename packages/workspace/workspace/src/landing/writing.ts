@@ -2,6 +2,8 @@ import {
   alsoAside,
   fileCame,
   lookedAfterStop,
+  respelled,
+  respellingsIn,
   startRound,
   type CheckpointId,
   type FileState,
@@ -15,12 +17,12 @@ import type { AsideKept, WorkInHand } from '../copy-txn.ts'
 import type { Place } from '../copies/places.ts'
 import { recordSide, type LandingDeps, type Placing } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
-import { respellDirectories } from './respelling.ts'
+import { respellDirectories, respellFiles } from './respelling.ts'
 import { asideSince, theirsAside } from './put-aside.ts'
-import { composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
+import { asItIs, composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
 import { between, eachContent, stateOf } from './trees.ts'
 
-export type Writing = Placing & Readonly<{ source: Place; work: WorkInHand }>
+export type Writing = Placing & Readonly<{ source: Place; work: WorkInHand; isUndoing?: true }>
 type AsideNoted = Pick<WorkInHand, 'aside' | 'lookedAt'>
 export type RoundDone = AsideNoted & Readonly<{ work: LandingWork; stop: LandingStop | null }>
 
@@ -48,7 +50,7 @@ export function createRound(
     lookedAt: [...lookedAt],
   })
   const leftNow = () => doing.files.filter(({ came }) => came === 'left')
-  const fileAt = (path: RelativePath) => files.get(path)!
+  const fileAt = (path: RelativePath) => asItIs(files, doing, path)
 
   async function theirsAmong(path: RelativePath, ids: readonly string[]): Promise<Set<string>> {
     const found = new Set<string>()
@@ -121,14 +123,19 @@ export function createRound(
   return {
     /** After a stop: what each file holds tells how far it came. */
     async goOn(untold?: (error: unknown) => void): Promise<void> {
-      const known = work.aside.filter(
-        ({ path, written: by }) =>
-          files.has(path) &&
-          by.now === stateOf(fileAt(path).from) &&
-          by.into === stateOf(fileAt(path).to),
-      )
+      const pairs = respellingsIn(doing)
+      const isRespelled = ({ path, written: by }: AsideKept) =>
+        pairs.some(({ from, to }) => to.path === path && from.now === by.now)
+      const known = work.aside.filter(each => {
+        const { from = null, to = null } = files.get(each.path) ?? {}
+        const isSeen = each.written.now === stateOf(from) || isRespelled(each)
+        return files.has(each.path) && isSeen && each.written.into === stateOf(to)
+      })
       const earlierAside = work.aside.filter(each => !known.includes(each))
       doing = startRound({ files: [], aside: earlierAside, rounds: earlier }, ahead)
+      for (const pair of respellingsIn(doing))
+        if (known.some(each => each.path === pair.to.path && isRespelled(each)))
+          doing = respelled(doing, pair)
       for (const [index, { path, theirs }] of known.entries())
         doing = known.slice(0, index).some(each => each.path === path)
           ? alsoAside(doing, path, theirs)
@@ -146,11 +153,22 @@ export function createRound(
     },
 
     async write(signal?: AbortSignal): Promise<void> {
+      await respellDirectories(
+        contents,
+        source.root,
+        leftNow().map(({ path }) => fileAt(path)),
+      )
+      for (const { pair, answer } of await respellFiles(
+        { contents, checkpoints },
+        source.root,
+        respellingsIn(doing),
+      ))
+        if (answer.kind === 'written') doing = respelled(doing, pair)
+        else if (answer.kind !== 'cannot') await came(pair.from.path, answer)
       const left = leftNow().map(({ path, now, into }) => ({ path, states: [now, into] }))
-      const files = left.map(({ path }) => fileAt(path))
-      await respellDirectories(contents, source.root, files)
       await eachContent(checkpoints, left, async ({ path }, [from = null, to = null]) => {
         if (signal?.aborted === true) throw new Hindered('now', 'stopping')
+        if (!leftNow().some(file => file.path === path)) return true
         await came(path, await write({ file: fileAt(path), from, to }))
         return stop === null
       })

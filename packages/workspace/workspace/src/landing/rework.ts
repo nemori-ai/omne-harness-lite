@@ -176,7 +176,7 @@ export async function withWhatWasRemoved(
 /** The same without what did not get into the copy after all. Null: then there is nothing in it to look at. */
 export function asTaken(
   { cause, asked: rework }: Asked,
-  brought: readonly FileBetween[],
+  came: readonly FileBetween[],
   left: ReadonlySet<RelativePath>,
 ): Asked | null {
   if (rework.kind === 'clashing') {
@@ -186,6 +186,16 @@ export function asTaken(
     return { cause, asked: { ...rework, clashes } }
   }
   if (rework.kind !== 'brought-in') return { cause, asked: rework }
-  const files = brought.map(({ path }) => path).filter(path => !left.has(path))
-  return files.length === 0 ? null : { cause, asked: { ...rework, files: named(files) } }
+  if (came.length === 0) return null
+  return { cause, asked: { ...rework, files: named(came.map(({ path }) => path)) } }
+}
+
+export function broughtByNow(
+  { brought, rework }: Pick<Taking, 'brought' | 'rework'>,
+  came: readonly FileBetween[],
+): Brought | null {
+  const { asked } = rework ?? {}
+  const clashed = asked?.kind === 'clashing' ? asked.clashes.map(({ path }) => path) : []
+  const paths = came.map(({ path }) => path).filter(path => !clashed.includes(path))
+  return brought === null || paths.length === 0 ? null : { ...brought, files: named(paths) }
 }

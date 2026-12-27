@@ -45,7 +45,11 @@ const byOf = (by: NewsAuthor): HeardChange['by'] => {
     case 'named': {
       if (by.reference === 'person') return { kind: 'person' }
       const [kind, session] = by.reference.split(':', 2)
-      return { kind: 'agent', session: kind === 'session' ? (session ?? null) : null }
+      return {
+        kind: 'agent',
+        session: kind === 'session' ? (session ?? null) : null,
+        ...(by.isLandedLine === true && { landedLine: by.name }),
+      }
     }
   }
 }

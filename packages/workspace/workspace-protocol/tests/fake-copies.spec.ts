@@ -120,6 +120,26 @@ describe('what a person does', () => {
     const given = { ...at, landing, operation: 'op-2', session: 'ses_9' }
     expect(await fake.calls['sort-out-landing'](given)).toMatchObject({ outcome: 'succeeded' })
     expect(fake.standing(landing)).toMatchObject({ sorting: { kind: 'asked', session: 'ses_9' } })
+    const again = { ...at, landing, operation: 'op-3' }
+    expect(await fake.calls['undo-landing'](again)).toMatchObject({ outcome: 'invalid' })
+  })
+
+  it('once it was taken out by hand it can be called out, and be brought in again', async () => {
+    const { fake, landing } = landedOnce('at-once')
+    fake.stand(landing, {
+      kind: 'entangled',
+      toward: 'out',
+      with: [],
+      places: [],
+      moved: { count: 0, first: [] },
+      sorting: { kind: 'sorted', session: 'ses_9', atMs: 1, landing: null },
+    })
+    const undo = { ...at, landing, operation: 'op-1' }
+    expect(await fake.calls['undo-landing'](undo)).toMatchObject({ outcome: 'succeeded' })
+    expect(fake.standing(landing)).toMatchObject({ kind: 'out' })
+    const redo = { ...at, landing, operation: 'op-2' }
+    expect(await fake.calls['redo-landing'](redo)).toMatchObject({ outcome: 'succeeded' })
+    expect(fake.standing(landing)).toMatchObject({ kind: 'in' })
   })
 
   it('is out where a file it made has another name since, and names that file', async () => {

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { rm } from 'node:fs/promises'
+import { chmod, readFile, rm } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { InstanceAt, TakenEarly } from '@omne-harness/workspace-contract'
 import { linesOf } from './lines.ts'
@@ -92,6 +92,32 @@ describe('what the source has since comes into a copy before a step', () => {
       marks: [{ kind: 'took', files: { count: 2 } }],
     })
     expect(await take()).toEqual({ kind: 'nothing' })
+  })
+
+  it('and of all that one author changed, however often they did, it is told once and of every file', async () => {
+    await written({ 'src/one.ts': '1\n' }, 'coupon', 'first')
+    await written({ 'src/two.ts': '2\n' }, 'coupon', 'second')
+    await take()
+    expect(await changesIn()).toEqual([{ by: 'coupon', files: ['src/one.ts', 'src/two.ts'] }])
+  })
+
+  it('but what cannot be written there is told by nobody as in it, until it is', async () => {
+    const price = join(fee.directory, 'src/price.ts')
+    await written({ 'src/price.ts': 'theirs\n', 'src/coupon.ts': 'coupon\n' })
+    await chmod(price, 0o444)
+    const coupon = { files: { count: 1, first: ['src/coupon.ts'] }, by: [] }
+    expect(await take()).toEqual({ kind: 'took', brought: coupon, notTaken: [] })
+    expect(await take()).toEqual({ kind: 'nothing' })
+    expect(await changesIn()).toEqual([{ by: 'coupon', files: ['src/coupon.ts'] }])
+    const { more } = await here.recordOf(fee.copy)
+    expect(more).toMatchObject({ taking: null, unlooked: coupon, marks: [coupon] })
+    expect(await readFile(price, 'utf8')).toBe('price\n')
+    await chmod(price, 0o644)
+    await written({ 'src/coupon.ts': 'coupon, again\n' }, 'coupon', 'later')
+    expect(await take()).toMatchObject({
+      brought: { files: { first: ['src/coupon.ts', 'src/price.ts'] } },
+    })
+    expect(await readFile(price, 'utf8')).toBe('theirs\n')
   })
 
   it('but not what clashes: no mark comes into the file, it is told once, and it is still to come', async () => {
