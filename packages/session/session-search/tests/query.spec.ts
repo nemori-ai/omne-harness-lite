@@ -5,6 +5,7 @@ import {
   ANY,
   compileQuery,
   createJudge,
+  createJudges,
   documentRow,
   documentOf,
   MODEL_MARKER,
@@ -229,6 +230,16 @@ describe('what a query is refused for', () => {
       'a window that is not a time',
       queryOf({ content: literals(['abc']), from: -1 }),
       'window-invalid',
+    ],
+    [
+      'a part no message has',
+      queryOf({ content: literals(['abc']), parts: ['words', 'title'] as never }),
+      'part-unknown',
+    ],
+    [
+      'a workspace with no name',
+      queryOf({ content: literals(['abc']), workspace: '' }),
+      'workspace-invalid',
     ],
   ] as const)('%s', (_label, query, refusal) => {
     expect(compileQuery(query, LIMITS)).toBe(refusal)
@@ -464,6 +475,23 @@ describe('a judge built from the spec of a compiled query', () => {
     const judge = createJudge(specOf({ content }))!
     expect(judge(entry('message.user', 'a neeedle7'))?.snippet.match).toBe('neeedle7')
     expect(judge(entry('message.user', 'a NEEDLE7'))).toBeNull()
+  })
+
+  it('is made once for the last few specs asked for, and refuses one no query compiles to', () => {
+    const judgeOf = createJudges(2)
+    const [one, two, three] = ['one', 'two', 'three'].map(text =>
+      specOf({ content: literal(text) }),
+    )
+    const first = judgeOf(one!)
+    expect(judgeOf({ ...one! })).toBe(first)
+    expect(first(entry('message.user', 'one'))?.snippet.match).toBe('one')
+    const second = judgeOf(two!)
+    expect(judgeOf(one!)).toBe(first)
+    judgeOf(three!)
+    expect(judgeOf(two!)).toBe(second)
+    expect(judgeOf(one!)).not.toBe(first)
+    const none = { kind: 'literals', all: [], caseSensitive: false } as const
+    expect(() => judgeOf({ ...one!, content: none })).toThrow('invalid input')
   })
 
   it('is null for a spec no query compiles to', () => {

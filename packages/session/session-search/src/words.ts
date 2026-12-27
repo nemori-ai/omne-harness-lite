@@ -32,10 +32,12 @@ export function placeOfWords(text: string, words: readonly string[]): Span | nul
     if (wide < width) [closest, width] = [spans, wide]
     // The word that stands first goes on to where it is nearest to the one after it, or past that.
     const after = Math.min(...spans.map(span => (span.start === start ? Infinity : span.start)))
-    const nearest = (word: string) => (after === Infinity ? -1 : text.lastIndexOf(word, after))
-    place = spans.map((span, at) =>
-      span.start === start ? find(words[at]!, Math.max(start + 1, nearest(words[at]!))) : span,
-    )
+    place = spans.map((span, at) => {
+      const word = words[at]!
+      return span.start === start
+        ? find(word, Math.max(start + 1, text.lastIndexOf(word, after)))
+        : span
+    })
   }
   return closest === null ? null : together(text, closest)
 }

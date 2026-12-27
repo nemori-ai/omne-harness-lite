@@ -215,7 +215,7 @@ const READS: { readonly [K in Exclude<SessionsArguments['kind'], 'help'>]: Read<
     if ('failure' in read) return refuse(read.failure, args)
     const { entries, exhausted, next, from } = read.ok
     const material = entries.map(({ position, kind, payload, segment }) => {
-      const shown = clipToFit(payload, maximum - AROUND_ITEM) ?? payload
+      const shown = clipToFit(payload, maximum - AROUND_ITEM)
       return {
         session: from ?? args.session,
         ...(segment === undefined ? {} : { session_number: segment }),
