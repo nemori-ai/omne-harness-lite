@@ -12,23 +12,26 @@ export function useKeptPlace(
     scroller: RefObject<HTMLElement | null>
     ids: readonly string[]
     rowHeight: number
+    /** Where a row begins, and the row that is at a place: not all are as high. */
+    startOf: (index: number) => number
+    rowAt: (offset: number) => Readonly<{ index: number; start: number }>
     remembered: TopRow | null
     remember: (top: TopRow | null) => void
   }>,
 ): (event: UIEvent<HTMLElement>) => void {
-  const { scroller, ids, rowHeight, remembered, remember } = given
+  const { scroller, ids, rowHeight, startOf, rowAt, remembered, remember } = given
   const top = useRef(remembered)
   const waiting = useRef(remembered !== null)
-  const height = useRef(rowHeight)
-  const latest = useRef({ ids, remember })
+  const latest = useRef({ ids, remember, rowAt })
   useLayoutEffect(() => {
-    latest.current = { ids, remember }
-    height.current = rowHeight
+    latest.current = { ids, remember, rowAt }
+  })
+  useLayoutEffect(() => {
     const view = scroller.current
     const at = top.current === null ? -1 : ids.indexOf(top.current.id)
     if (view === null || top.current === null || at === -1) return
     waiting.current = false
-    const to = at * rowHeight + top.current.below
+    const to = startOf(at) + top.current.below
     if (view.scrollTop !== to) view.scrollTop = to
   }, [scroller, ids, rowHeight, remember])
   useLayoutEffect(() => {
@@ -42,9 +45,9 @@ export function useKeptPlace(
   return useCallback(event => {
     if (waiting.current || event.currentTarget.clientHeight === 0) return
     const { scrollTop } = event.currentTarget
-    const id = latest.current.ids[Math.floor(scrollTop / height.current)]
-    top.current =
-      scrollTop <= 0 || id === undefined ? null : { id, below: scrollTop % height.current }
+    const { index, start } = latest.current.rowAt(scrollTop)
+    const id = latest.current.ids[index]
+    top.current = scrollTop <= 0 || id === undefined ? null : { id, below: scrollTop - start }
     latest.current.remember(top.current)
   }, [])
 }

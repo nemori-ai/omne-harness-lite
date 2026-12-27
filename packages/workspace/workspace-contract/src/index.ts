@@ -11,7 +11,16 @@ export * from './file-changes.ts'
 export * from './unheard.ts'
 export * from './copies.ts'
 export * from './copy-values.ts'
+export {
+  LOCAL_SETTINGS,
+  SHARED_SETTINGS,
+  type RefusedSettings,
+  type SettingsTexts,
+  type UnreadableSettings,
+} from './workspace-settings.ts'
 export * from './copy-settings.ts'
+export * from './conventions.ts'
+export * from './declaring.ts'
 export * from './copy-states.ts'
 export type * from './copy-ports.ts'
 export type * from './copy-service.ts'
@@ -20,3 +29,4 @@ export type * from './landing-service.ts'
 export * from './landing-queue.ts'
 export * from './landing-work.ts'
 export * from './names.ts'
+export * from './convention-service.ts'

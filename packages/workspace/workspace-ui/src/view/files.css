@@ -2,6 +2,12 @@
 
 @layer omne-builtin {
   .workspace-files,
+  .workspace-convention {
+    container: workspace-files / inline-size;
+  }
+  .workspace-files,
+  .workspace-convention,
+  .workspace-convention-plain,
   .workspace-files-of-session {
     display: flex;
     flex-direction: column;
@@ -210,7 +216,7 @@
   }
   .workspace-file-aside + .workspace-file-acts,
   .workspace-file-fresh + .workspace-file-acts,
-  .workspace-files-of > button {
+  .workspace-file-acts + .workspace-file-acts {
     margin-inline-start: 0;
   }
   @media (hover: hover) {
@@ -221,6 +227,117 @@
   }
   .workspace-file:has([data-armed='true']) > :is(.workspace-file-aside, .workspace-file-fresh) {
     display: none;
+  }
+  .workspace-files-of-acts {
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+  }
+  .workspace-convention-plain {
+    padding: var(--omne-ring-room);
+  }
+  .workspace-convention-body {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .workspace-file-badge {
+    flex: 0 1 auto;
+    min-width: calc(var(--omne-control-height) * 2);
+    color: var(--omne-accent);
+    font-size: var(--omne-text-caption);
+  }
+  .workspace-file-badge[data-in-effect='false'] {
+    color: var(--omne-ink-muted);
+  }
+  /* What is said of a directory stands behind its name, and where the tree is too narrow, or it is long, on lines of its
+     own under it: the row is as high as it takes. */
+  .workspace-file-line {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+  }
+  .workspace-file-line button {
+    font-size: var(--omne-text-caption);
+  }
+  .workspace-file-words {
+    min-width: 0;
+    line-height: var(--omne-leading-ui);
+  }
+  .workspace-file-words > small {
+    display: block;
+    color: var(--omne-ink-faint);
+    font-size: inherit;
+  }
+  .workspace-file:has(> .workspace-file-line[data-line='long']),
+  .workspace-files-of:has(> .workspace-file-line[data-line='long']) {
+    flex-wrap: wrap;
+  }
+  .workspace-file-line[data-line='long'] {
+    flex: 1 0 100%;
+    order: 1;
+    padding-inline-start: calc(var(--omne-icon-label) + var(--omne-space-inline));
+    padding-block-end: var(--spacing);
+  }
+  .workspace-file-line[data-line='long'] > .workspace-file-words {
+    flex: 1 1 0;
+  }
+  .workspace-file-line[data-line='long']:has(> .workspace-file-kept, > [role='status']) {
+    flex-wrap: wrap;
+  }
+  .workspace-file-kept {
+    display: flex;
+    flex: 1 0 100%;
+    align-items: flex-start;
+    gap: var(--omne-space-inline);
+    min-width: 0;
+    cursor: auto;
+  }
+  .workspace-file-kept > pre {
+    flex: 1 1 0;
+    max-height: calc(8lh);
+    margin: 0;
+    padding: var(--spacing) var(--omne-space-inline);
+    border-radius: var(--omne-radius-chip);
+    overflow: auto;
+    color: var(--omne-code-ink);
+    background: var(--omne-surface-panel);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: var(--omne-leading-wrapped);
+  }
+  .workspace-file-above {
+    max-width: calc(var(--omne-control-height) * 8);
+    overflow-wrap: anywhere;
+    color: var(--omne-ink-muted);
+    font-size: var(--omne-text-caption);
+    font-weight: var(--omne-weight-regular);
+  }
+  .workspace-file:has(> .workspace-file-line) > .workspace-file-name {
+    flex: 0 1 auto;
+  }
+  @container workspace-files (max-width: 32rem) {
+    .workspace-file:has(> .workspace-file-line),
+    .workspace-files-of:has(> .workspace-file-line) {
+      flex-wrap: wrap;
+    }
+    .workspace-file-line {
+      flex: 1 0 100%;
+      order: 1;
+      padding-inline-start: calc(var(--omne-icon-label) + var(--omne-space-inline));
+      padding-block-end: var(--spacing);
+    }
+    .workspace-file-line > .workspace-file-words {
+      flex: 0 1 auto;
+    }
+    .workspace-file:has(> .workspace-file-line) > .workspace-file-name {
+      flex: 1 1 0;
+    }
   }
   .workspace-file-of {
     margin: 0;

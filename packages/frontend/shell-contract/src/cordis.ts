@@ -94,6 +94,8 @@ import {
   type PartRender,
 } from './part.ts'
 import {
+  keptDrawings,
+  sameNames,
   standingDrawing,
   type DrawingItem,
   type DrawingSource,
@@ -135,8 +137,6 @@ const reasonOf = (error: unknown): string =>
 
 /** What a drawing threw while it drew. */
 export type Thrown = Readonly<{ error: unknown }>
-const sameScope = (left: Scope, right: Scope): boolean =>
-  left.length === right.length && left.every((each, at) => each === right[at])
 type Withdrawing = Readonly<{ withdraw(owner: object): void }>
 
 const NO_PAGE = { get: () => undefined, subscribe: () => () => undefined }
@@ -248,10 +248,10 @@ export abstract class ShellService extends Service implements ShellSlots {
       }>
     | undefined
   private adopted: Readonly<{ registry: Registry; of: Map<string, Adoption> }> | undefined
-  /** What stands on each key a point was asked for, while the registry is the one it was read from. */
   private drawings:
     | Readonly<{ registry: Registry; of: Map<string, StandingDrawing | undefined> }>
     | undefined
+  private readonly asItStood = keptDrawings()
 
   constructor(ctx: Context) {
     super(ctx, ShellService.provide)
@@ -601,7 +601,7 @@ export abstract class ShellService extends Service implements ShellSlots {
       stood => {
         const current = tenant()
         const plugin =
-          current !== undefined && current !== '' && sameScope(stood.scope, tenantScope(current))
+          current !== undefined && current !== '' && sameNames(stood.scope, tenantScope(current))
             ? guestPluginName(stood.by[0])
             : undefined
         return frame(
@@ -695,7 +695,7 @@ export abstract class ShellService extends Service implements ShellSlots {
     const stood = this.changes().standing.find(
       each => each.point === RENDER_POINT && each.key === part,
     )
-    if (stood === undefined || !sameScope(stood.scope, tenantScope(tenant))) return undefined
+    if (stood === undefined || !sameNames(stood.scope, tenantScope(tenant))) return undefined
     return guestPluginName(stood.by[0])
   }
 
@@ -705,7 +705,7 @@ export abstract class ShellService extends Service implements ShellSlots {
     const wanted = tenantScope(tenant)
     const matches = this.registry().placed.filter(
       each =>
-        each.point === point && each.key === key && each.id === id && sameScope(each.scope, wanted),
+        each.point === point && each.key === key && each.id === id && sameNames(each.scope, wanted),
     )
     return guestPluginName(matches.at(-1)?.instance.fiber)
   }
@@ -716,7 +716,7 @@ export abstract class ShellService extends Service implements ShellSlots {
     const known = JSON.stringify([point, key, asker])
     const { of } = this.drawings
     if (of.has(known)) return of.get(known)
-    const found = standingDrawing(registry, point, key, asker)
+    const found = this.asItStood(standingDrawing(registry, point, key, asker))
     of.set(known, found)
     return found
   }

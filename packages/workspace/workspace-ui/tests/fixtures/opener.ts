@@ -15,7 +15,10 @@ import type { TextStore } from '../../src/model/tree-memory.ts'
 import { ShownInTree } from '../../src/model/shown-in-tree.ts'
 import { TreeDoubts } from '../../src/model/tree-doubts.ts'
 import { treeWrites } from '../../src/model/tree-writes.ts'
-import type { FilePlace } from '../../src/ports.ts'
+import { DirectoryConventions } from '../../src/model/directory-conventions.ts'
+import { createDirectoryOpener, type DirectoryOpener } from '../../src/model/open-directory.ts'
+import { TurnedDown } from '../../src/model/turned-down.ts'
+import type { AccountPreferences, FilePlace } from '../../src/ports.ts'
 import { TENANT, tenant, type fakeFiles } from './fake-files.ts'
 
 const BESIDE: SessionAt = { scope: TENANT, session: 'ses_a' }
@@ -34,6 +37,8 @@ export function openerOf(
     store?: () => TextStore
     /** An older service, that changes nothing in the tree. */
     isOld?: boolean
+    account?: AccountPreferences
+    openDirectory?: DirectoryOpener
   }>,
 ) {
   const clock = { now: 1_000 }
@@ -45,15 +50,25 @@ export function openerOf(
   const { drafts = NO_DRAFTS, store } = given
   const followed = followedFiles({ client, reads, drafts, store, tenant: () => tenant })
   const { fresh } = followed
+  const after = (_ms: number, run: () => void) => {
+    waiting.add(run)
+    return () => waiting.delete(run)
+  }
+  const turnedDown = new TurnedDown(after)
+  turnedDown.follow(given.account ?? null)
+  const conventions = new DirectoryConventions({
+    client,
+    names,
+    turnedDown,
+    isServed: () => given.isOld !== true,
+    after,
+  })
   const opener = createFileOpener({
     reads,
     writes,
     ...followed,
     place: given.place,
-    after(_ms, run) {
-      waiting.add(run)
-      return () => waiting.delete(run)
-    },
+    after,
     choices: async () => given.choices ?? [],
     drawBeside: given.drawBeside ?? (() => null),
     seen: file => void fresh.look(file),
@@ -65,6 +80,10 @@ export function openerOf(
     opener(root, path, several, from, apart)
   return {
     open,
+    conventions,
+    turnedDown,
+    openDirectory:
+      given.openDirectory ?? createDirectoryOpener({ place: () => undefined, draw: () => null }),
     reads,
     writes,
     changes,

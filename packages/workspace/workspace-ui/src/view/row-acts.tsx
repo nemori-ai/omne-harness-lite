@@ -13,6 +13,7 @@ import {
   type MenuPoint,
 } from '@omne-harness/ui-kit'
 import { useRef, useState, type FocusEvent, type ReactNode } from 'react'
+import { conventionItems, type ConventionAt } from './convention-mark.tsx'
 import { nameOf, type FileRoot, type TreeRow } from '../model/file-tree.ts'
 import type { ActedEntry, ActKind, Asked, TreeActs } from '../model/tree-acts.ts'
 
@@ -107,6 +108,25 @@ export function MakeButton({
   )
 }
 
+export function ConventionMenu({
+  convention,
+  name,
+  tabIndex,
+}: Readonly<{ convention: ConventionAt | null; name: string; tabIndex?: number }>) {
+  const items = conventionItems(convention, chosen => chosen)
+  if (items.length === 0) return null
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label={`「${name}」还能怎么看`} size="icon-compact" tabIndex={tabIndex}>
+          <MoreIcon aria-hidden="true" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">{items}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
 export function MenuAt({
   at,
   name,
@@ -140,11 +160,13 @@ export function MenuAt({
 
 function ActItems({
   acted: { root, path, entry },
+  convention,
   begin,
   ask,
   arm,
 }: Readonly<{
   acted: Acted
+  convention: ConventionAt | null
   begin: (chosen: () => void) => () => void
   ask: RowDoing['ask']
   arm: () => void
@@ -152,6 +174,7 @@ function ActItems({
   const choose = (kind: ActKind) => begin(() => ask(kind, root, path, entry))
   return (
     <>
+      {conventionItems(convention, begin)}
       {entry === null || entry.kind === 'directory' ? (
         <DropdownMenuItem onSelect={choose('make')}>新建目录</DropdownMenuItem>
       ) : null}
@@ -186,7 +209,14 @@ export function RowActs({
   tabIndex,
   doing,
   askedAt,
-}: Readonly<{ acted: Acted; tabIndex: number; doing: RowDoing; askedAt: AskedAt | null }>) {
+  convention,
+}: Readonly<{
+  acted: Acted
+  tabIndex: number
+  doing: RowDoing
+  askedAt: AskedAt | null
+  convention: ConventionAt | null
+}>) {
   const { root, path, entry } = acted
   const { acts, ask, go } = doing
   const more = useRef<HTMLButtonElement>(null)
@@ -212,7 +242,9 @@ export function RowActs({
         {next => (
           <>
             {askedAt.first?.(next)}
-            {isBusy ? null : <ActItems acted={acted} begin={next} ask={ask} arm={arm} />}
+            {isBusy ? null : (
+              <ActItems acted={acted} convention={null} begin={next} ask={ask} arm={arm} />
+            )}
           </>
         )}
       </MenuAt>
@@ -225,6 +257,7 @@ export function RowActs({
     >
       {entry === null ? (
         <>
+          <ConventionMenu convention={convention} name={root.name} tabIndex={tabIndex} />
           <MakeButton root={root} path={path} tabIndex={tabIndex} doing={doing} />
           {menuAt(() => undefined)}
         </>
@@ -262,7 +295,13 @@ export function RowActs({
                     chosen.current = null
                   }}
                 >
-                  <ActItems acted={acted} begin={begin} ask={ask} arm={arm} />
+                  <ActItems
+                    acted={acted}
+                    convention={convention}
+                    begin={begin}
+                    ask={ask}
+                    arm={arm}
+                  />
                 </DropdownMenuContent>
               </DropdownMenu>
             </>

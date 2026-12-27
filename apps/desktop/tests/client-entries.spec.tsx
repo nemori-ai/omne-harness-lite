@@ -24,6 +24,7 @@ import { createShellState } from '../src/page/shell/state.ts'
 import { scopeStore, widgetShellPlugin } from '../src/page/widgets/shell.ts'
 import { assetStudioExemplar } from '../../harness-server/src/rows/asset-categories/exemplar.ts'
 import { canvasDrbCardsExemplar } from '../../harness-server/src/rows/canvas/exemplar.ts'
+import { recipeBoxExemplar } from '../../harness-server/src/rows/workspace/exemplar.ts'
 import { liveScreenHelperExemplar } from '../../harness-server/src/rows/live/exemplar.ts'
 import { pictureDropboxExemplar } from '../../harness-server/src/rows/media/exemplar.ts'
 import { outboundNotifierExemplar } from '../../harness-server/src/rows/notification/exemplar.ts'
@@ -93,6 +94,7 @@ const EXEMPLARS = [
   liveScreenHelperExemplar,
   outboundNotifierExemplar,
   canvasDrbCardsExemplar,
+  recipeBoxExemplar,
   assetStudioExemplar,
   scheduledDigestExemplar,
 ] as const

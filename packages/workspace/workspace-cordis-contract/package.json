@@ -36,6 +36,7 @@
     "@omne-harness/workspace-contract": "workspace:*"
   },
   "devDependencies": {
+    "@omne-harness/shape": "workspace:*",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

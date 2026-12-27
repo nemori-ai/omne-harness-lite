@@ -243,6 +243,110 @@ const span = object({ start: { rule: count }, count: { rule: count } })
 const spans = { base: { rule: span }, left: { rule: span }, right: { rule: span } } as const
 const by = { rule: literal('left', 'right', 'both') } as const
 
+const boolean = { kind: 'boolean' } as const
+const pluginNamed = { plugin: { rule: text }, version: { rule: text } } as const
+const stocked = object({
+  ...pluginNamed,
+  title: { rule: string },
+  standing: { rule: literal('absent', 'held', 'disabled', 'other') },
+})
+const conventionStanding = oneOf(
+  object({ kind: kind('in-effect'), isThere: { rule: boolean }, title: { rule: string } }),
+  object({
+    kind: kind('not-installed'),
+    isThere: { rule: boolean },
+    stocked: { rule: nullable(stocked) },
+  }),
+  object({ kind: kind('conflict'), by: { rule: array(text) } }),
+  object({ kind: kind('uninterpreted'), reason: { rule: string } }),
+)
+const conventionHere = object({
+  path: { rule: string },
+  convention: { rule: text },
+  writtenIn: { rule: literal('shared', 'local') },
+  standing: { rule: conventionStanding },
+})
+const unreadableFile = {
+  kind: kind('unreadable'),
+  file: { rule: string },
+  reason: { rule: string },
+} as const
+const refusedFile = {
+  kind: kind('file-refused'),
+  file: { rule: string },
+  refused: { rule: text },
+} as const
+const proposal = object({
+  path: { rule: string },
+  convention: { rule: text },
+  title: { rule: string },
+  offer: { rule: string },
+  from: { rule: nullable(object(pluginNamed)) },
+})
+const conventionsHere = object({
+  declared: {
+    rule: oneOf(
+      object({
+        kind: kind('read'),
+        directories: { rule: array(conventionHere) },
+        total: { rule: count },
+      }),
+      object(unreadableFile),
+      object(refusedFile),
+    ),
+  },
+  proposed: { rule: array(proposal) },
+})
+const declaration = ruleCodec(
+  object({
+    ...ofFile,
+    ...writeName,
+    act: { rule: literal('follow', 'withdraw', 'not-here') },
+    convention: { rule: text },
+    into: { rule: literal('shared', 'local') },
+    install: { rule: nullable(object(pluginNamed)) },
+  }),
+)
+const aside = {
+  aside: {
+    rule: array(object({ what: { rule: literal('overwritten', 'leftover') }, id: { rule: text } })),
+  },
+} as const
+const notDeclared = oneOf(
+  object({
+    why: kind('not-installed'),
+    reason: {
+      rule: literal(
+        'disabled',
+        'held-other',
+        'other-version',
+        'not-stocked',
+        'denied',
+        'refused',
+        'unavailable',
+      ),
+    },
+    detail: { rule: nullable(string) },
+  }),
+  object({
+    why: kind('not-declared'),
+    isInstalled: { rule: boolean },
+    because: {
+      rule: oneOf(
+        object({ kind: { rule: literal('conflict', 'overridden', 'unavailable') } }),
+        object(unreadableFile),
+        object(refusedFile),
+        object({ kind: kind('not-editable'), file: { rule: string } }),
+        object({ kind: kind('refused'), reason: { rule: text } }),
+        object({ kind: kind('full'), room: { rule: noRoom } }),
+      ),
+    },
+    ...aside,
+  }),
+  object({ why: kind('forgotten'), ...forgotten }),
+  object({ why: kind('ahead'), nowMs: { rule: count } }),
+)
+
 /** A commit names itself with `operation`: after `unknown`, the query with the same body says what was done; `claim` has none, for it asked again with the same body answers the same instance. */
 export const workspaceProtocol = defineProtocol({
   name: 'workspace',
@@ -495,6 +599,48 @@ export const workspaceProtocol = defineProtocol({
         'not-found': noFile,
       },
     },
+    'read-conventions': {
+      ...read,
+      since: 4,
+      limit: 'input',
+      body: ruleCodec(object({ ...ofInstance, lookedAt: { rule: array(string) } })),
+      outcomes: {
+        succeeded: ruleCodec(conventionsHere),
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
+    'declare-convention': {
+      ...commit,
+      since: 4,
+      body: declaration,
+      outcomes: {
+        succeeded: ruleCodec(object({ changed: { rule: boolean }, ...aside })),
+        'not-committed': ruleCodec(notDeclared),
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
+    'query-declare-convention': {
+      ...read,
+      since: 4,
+      body: declaration,
+      outcomes: {
+        succeeded: ruleCodec(
+          oneOf(
+            object({ kind: kind('declared'), ...aside }),
+            object({ kind: kind('unknown') }),
+            object({
+              kind: kind('not-declared'),
+              isInstalled: { rule: nullable(boolean) },
+              ...aside,
+            }),
+          ),
+        ),
+        'not-found': noFile,
+        invalid: refused,
+      },
+    },
   },
   observations: {
     /** A frame says files of the instance may have changed, and which when that is known. The observer reads again. */
@@ -517,3 +663,6 @@ export type WorkspaceFileEntryBody = RuleValue<typeof fileEntry>
 export type WorkspaceFileHitBody = RuleValue<typeof hit>
 export type WorkspaceFileChangeBody = RuleValue<typeof change>
 export type WorkspaceRecordedChangeBody = RuleValue<typeof recorded>
+export type WorkspaceConventionHereBody = RuleValue<typeof conventionHere>
+export type WorkspaceConventionProposalBody = RuleValue<typeof proposal>
+export type WorkspaceConventionsBody = RuleValue<typeof conventionsHere>

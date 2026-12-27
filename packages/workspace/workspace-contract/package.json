@@ -28,10 +28,12 @@
     "@omne-harness/exchange-refs": "workspace:*",
     "@omne-harness/legal-identity": "workspace:*",
     "@omne-harness/text-search": "workspace:*",
-    "@omne-harness/line-changes": "workspace:*"
+    "@omne-harness/line-changes": "workspace:*",
+    "jsonc-parser": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "fast-check": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

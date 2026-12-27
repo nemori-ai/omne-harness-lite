@@ -33,3 +33,5 @@ export {
 export { createFileWrites, type FileWrites, type FileWritesDependencies } from './file-writes.ts'
 export { forgetting } from './name-forgetting.ts'
 export { createNameIndex, type NameIndex, type NameIndexDependencies } from './name-index.ts'
+export { createConventions } from './conventions/service.ts'
+export type { ConventionsDependencies } from './conventions/dependencies.ts'

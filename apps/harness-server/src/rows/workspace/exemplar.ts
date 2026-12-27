@@ -1,0 +1,100 @@
+import { exemplarEntry } from '../plugin-server/exemplar-entry.ts'
+
+const MANIFEST = JSON.stringify(
+  {
+    schema: 1,
+    name: 'recipe-box',
+    summary: 'Shows a directory of recipes, one Markdown file a dish, as a box to leaf through.',
+    server: {
+      members: [
+        {
+          point: 'workspace.conventions',
+          key: 'recipe-box',
+          title: '菜谱这种目录',
+          data: {
+            title: '菜谱',
+            says: 'One Markdown file per dish: the ingredients first, then the steps.',
+            signs: ['.recipe-box'],
+            offer: '按菜谱看',
+          },
+        },
+      ],
+    },
+    client: {
+      members: [
+        {
+          point: 'workspace.convention-view',
+          key: 'recipe-box',
+          title: '菜谱的样子',
+          module: 'recipes.js',
+          export: 'recipes',
+        },
+      ],
+    },
+  },
+  null,
+  2,
+)
+
+const RECIPES_JS = [
+  'export const recipes = ({ React, ui }) => {',
+  '  const h = React.createElement',
+  '  const isDish = ({ kind, name }) => kind === "file" && name.endsWith(".md")',
+  '',
+  '  function Recipes({ files, directory, place, watch, showing, canWrite }) {',
+  '    const [dishes, setDishes] = React.useState([])',
+  '    const [open, setOpen] = React.useState(place.was)',
+  '    const [dish, setDish] = React.useState(null)',
+  '    const [turn, setTurn] = React.useState(0)',
+  '    React.useEffect(() => watch({',
+  '      changed: () => setTurn(now => now + 1),',
+  '      moved: (from, to) => setOpen(now => (now === from ? to : now)),',
+  '    }), [watch])',
+  '    React.useEffect(() => {',
+  '      let isLive = true',
+  '      void files.list(".").then(read => {',
+  '        if (!isLive || read.kind !== "read") return',
+  '        const names = read.value.entries.filter(isDish).map(({ name }) => name)',
+  '        setDishes(names)',
+  '        setOpen(now => now ?? names[0] ?? null)',
+  '      })',
+  '      return () => void (isLive = false)',
+  '    }, [files, turn])',
+  '    React.useEffect(() => {',
+  '      if (open === null) return undefined',
+  '      let isLive = true',
+  '      void files.read(open).then(read => {',
+  '        if (!isLive) return',
+  '        if (read.kind !== "read") {',
+  '          setDish({ lost: read.kind === "gone" ? "It was renamed or moved away." : read.reason })',
+  '          return showing(null)',
+  '        }',
+  '        const { bytes, version } = read.value',
+  '        setDish({ text: new TextDecoder().decode(bytes) })',
+  '        place.keep(open)',
+  '        showing({ path: open, version })',
+  '      })',
+  '      return () => void (isLive = false)',
+  '    }, [files, open, turn])',
+  '    return h("article", { style: { display: "grid", gap: 12, padding: 4 } },',
+  '      h("header", null,',
+  '        h("strong", null, open === null ? "No recipe yet" : open.replace(/[.]md$/u, "")),',
+  '        h("div", null, h("small", null,',
+  '          [directory === "." ? open : `${directory}/${open ?? ""}`, canWrite === true ? null : canWrite]',
+  '            .filter(Boolean).join(" · ")))),',
+  '      h("pre", { style: { whiteSpace: "pre-wrap", margin: 0, font: "inherit" } }, dish?.lost ?? dish?.text ?? ""),',
+  '      h("nav", { "aria-label": "Recipes", style: { display: "flex", flexWrap: "wrap", gap: 8 } },',
+  '        dishes.map(name => h(ui.Button, {',
+  '          key: name, variant: "outline", size: "compact", "aria-pressed": name === open, onClick: () => setOpen(name),',
+  '        }, name.replace(/[.]md$/u, "")))))',
+  '  }',
+  '  return ({ subject }) => h(Recipes, subject)',
+  '}',
+].join('\n')
+
+export const recipeBoxExemplar = exemplarEntry('recipe-box', 'workspace', {
+  title: 'A directory seen by its convention',
+  summary:
+    'Says how a directory of recipes is recognised and what an agent is told of it, and draws one beside a session from the files in it.',
+  files: { 'plugin.json': MANIFEST, 'recipes.js': RECIPES_JS },
+})

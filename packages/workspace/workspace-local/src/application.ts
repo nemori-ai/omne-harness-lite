@@ -1,5 +1,6 @@
 import {
   createCatalog,
+  createConventions,
   createCopies,
   createFileChanges,
   createFileNews,
@@ -11,6 +12,7 @@ import {
   createNameIndex,
   forgetting,
   createSources,
+  type ConventionsDependencies,
   createUpkeep,
   type CopiesDependencies,
   type FileChangesDependencies,
@@ -30,6 +32,7 @@ import type {
   SourceFiles,
   WorkspaceCatalog,
   WorkspaceContents,
+  WorkspaceConventions,
   WorkspaceCopies,
   WorkspaceFileChanges,
   WorkspaceFileWrites,
@@ -72,6 +75,7 @@ export type WorkspaceLocalOptions<P> = Readonly<{
   diagnose: FileWritesDependencies<P>['diagnose']
   /** The management types there for the tenant who asks. */
   types: TypeLookup
+  conventions: Pick<ConventionsDependencies<P>, 'interpretations' | 'stock'>
 }>
 
 export type WorkspaceLocalApplication<P> = Readonly<{
@@ -83,6 +87,7 @@ export type WorkspaceLocalApplication<P> = Readonly<{
   fileNews: FileNewsFeed
   fileChanges: WorkspaceFileChanges<P>
   names: WorkspaceNames<P>
+  conventions: WorkspaceConventions<P>
   copies: Readonly<{ service: WorkspaceCopies<P>; upkeep: CopyUpkeep }> | null
   close(): Promise<void>
 }>
@@ -142,6 +147,7 @@ export function createWorkspaceLocalApplication<P>(
     now: clock.now,
     mostBytes: NAMES_MOST_BYTES,
   })
+  const writesHere = atHolder(writes)
   const copiesOf = ({ store: copies, checks, permits, ...rest }: CopiesOptions) => {
     const own = { ...deps, ...rest, copies, contents, now: clock.now, diagnose: options.diagnose }
     const service = createCopies<P>(own)
@@ -152,7 +158,13 @@ export function createWorkspaceLocalApplication<P>(
     ...forgetting(names, { governance: createGovernance(deps), instances }),
     catalog: createCatalog(deps),
     sources: createSources({ ...deps, ...options.sources }),
-    files: createFiles({ instances, contents, writes: atHolder(writes) }),
+    files: createFiles({ instances, contents, writes: writesHere }),
+    conventions: createConventions({
+      instances,
+      contents,
+      writes: writesHere,
+      ...options.conventions,
+    }),
     fileNews,
     fileChanges,
     names,

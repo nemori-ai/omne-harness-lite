@@ -132,6 +132,12 @@ export type {
   RunReads,
 } from './model/block-reads.ts'
 
-export type { FileSources, FileViewer, PreviewFile, SessionPreview } from './model/preview-files.ts'
+export type {
+  FileSources,
+  FileViewer,
+  PreviewFile,
+  PreviewSurface,
+  SessionPreview,
+} from './model/preview-files.ts'
 export type { WebPreviewProps } from './view/preview.tsx'
 export { sessionPointingKey } from './pointing-module.tsx'

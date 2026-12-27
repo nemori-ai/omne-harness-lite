@@ -17,10 +17,14 @@ import {
   type KeyboardEvent,
 } from 'react'
 import { isIn, movedTo, type Move } from '../model/change-names.ts'
+import { tooManyWords, unreadableWords } from '../model/convention-words.ts'
+import type { ConventionHere, DirectoryConventions } from '../model/directory-conventions.ts'
+import type { DirectoryOpener } from '../model/open-directory.ts'
 import type { DraftKeeping } from '../model/draft-keeping.ts'
 import { directoryOf, ROOT } from '../model/file-identity.ts'
 import type { DraftMarks } from '../model/file-drafts.ts'
 import type { FileReads } from '../model/file-reads.ts'
+import { asideText } from '../model/file-saving.ts'
 import { FileSearch } from '../model/file-search.ts'
 import { FileTree, rootsOf, type FileRoot } from '../model/file-tree.ts'
 import type { FileTrails } from '../model/file-trails.ts'
@@ -39,7 +43,8 @@ import type { Attached, AttachedReader } from '../ports.ts'
 import { FileFoundView, foundRows, nextRow, rowId, type FoundRow } from './file-found-view.tsx'
 import { FileTreeView, type OpenedAt, type Revealed } from './file-tree-view.tsx'
 import { MovePanel } from './move-panel.tsx'
-import { MakeButton, SAID_ID, type RowDoing } from './row-acts.tsx'
+import { ConventionContext, ConventionMark, useConvention } from './convention-mark.tsx'
+import { MakeButton, SAID_ID, ConventionMenu, type RowDoing } from './row-acts.tsx'
 import { StaleNotice } from './stale-notice.tsx'
 import { useSeen } from './use-seen.ts'
 
@@ -57,9 +62,11 @@ export type FilesKit = Readonly<{
   fresh: FreshMarks
   memory: TreeMemory
   shown: ShownInTree
+  conventions: DirectoryConventions
+  openDirectory: DirectoryOpener
 }>
 
-type Kit = Omit<FilesKit, 'open'> &
+type Kit = Omit<FilesKit, 'open' | 'openDirectory'> &
   Readonly<{
     session: string
     open: (
@@ -68,6 +75,7 @@ type Kit = Omit<FilesKit, 'open'> &
       several: boolean,
       apart: string | null,
     ) => Promise<OpenedFile>
+    openDirectory: (root: FileRoot, here: ConventionHere, several: boolean) => boolean
   }>
 type At = Readonly<{ tenant: WatchedInstance['tenant']; session: string }>
 
@@ -90,6 +98,8 @@ export function FilesTab({
       session,
       open: (root: FileRoot, path: string, several: boolean, apart: string | null) =>
         kit.open(root, path, several, { scope, session }, apart),
+      openDirectory: (root: FileRoot, here: ConventionHere, several: boolean) =>
+        kit.openDirectory(root, here, several, { scope, session }),
     }),
     [kit, scope, session],
   )
@@ -187,20 +197,64 @@ function WorkspaceLine({
   const [only, ...others] = roots
   const several = only === undefined || others.length > 0
   const name = several ? through : only.name
+  const convention = useConvention(
+    several || only.shut !== null ? null : { root: only, path: only.path },
+  )
   if (name === null) return null
   const said = several
     ? ['DRB']
     : [through === null ? '工作区' : `在 ${through} 里`, ...(only.writable ? [] : ['只读'])]
   return (
-    <p className="workspace-files-of">
+    <div className="workspace-files-of">
       <FolderIcon aria-hidden />
       <strong>{name}</strong>
       <span className="workspace-file-aside">{said.join(' · ')}</span>
-      {!several && doing.acts.isOffered(only) ? (
-        <MakeButton root={only} path={only.path} doing={doing} />
-      ) : null}
-    </p>
+      {convention === null ? null : <ConventionMark convention={convention} />}
+      <span className="workspace-files-of-acts">
+        <ConventionMenu convention={convention} name={name} />
+        {!several && doing.acts.isOffered(only) ? (
+          <MakeButton root={only} path={only.path} doing={doing} />
+        ) : null}
+      </span>
+    </div>
   )
+}
+
+function useLooking({ conventions, watch }: Kit, tree: FileTree, isSeen: boolean): void {
+  useEffect(() => {
+    if (!isSeen) return undefined
+    const stops = tree.roots.flatMap(root => {
+      if (root.shut !== null) return []
+      const looking = conventions.look(root.at)
+      const look = (): void => looking.at(tree.openDirectories(root))
+      look()
+      const told = tree.told.subscribe(look)
+      const heard = watch(root.at, {
+        heard: () => void conventions.readAgain(root.at),
+        behind: () => undefined,
+      })
+      return [told, heard, looking.stop]
+    })
+    return () => stops.forEach(stop => stop())
+  }, [conventions, watch, tree, isSeen])
+}
+
+function Unreadable({
+  conventions,
+  roots,
+}: Readonly<{ conventions: DirectoryConventions; roots: readonly FileRoot[] }>) {
+  useSyncExternalStore(conventions.told.subscribe, conventions.told.count)
+  return roots.flatMap(({ key, at, name }) => {
+    const { unreadable, untold } = conventions.of(at)
+    if (unreadable === null && untold === 0) return []
+    const words = unreadable === null ? tooManyWords(untold) : unreadableWords(unreadable)
+    const detail = unreadable?.kind === 'unreadable' ? { detail: unreadable.reason } : {}
+    return [
+      <InlineNotice key={key} tone="caution" {...detail}>
+        <p>{`${roots.length > 1 ? `${name} 的 ` : ''}${words}`}</p>
+      </InlineNotice>,
+    ]
+  })
 }
 
 /** Why the rows of a workspace that can only be read have nothing to do on them. */
@@ -308,6 +362,17 @@ function Files({
     return () => stops.forEach(stop => stop())
   }, [tree, search, watch, seen])
   useFollowing(trails, roots, follow)
+  useLooking(kit, tree, seen)
+  const { conventions, openDirectory } = kit
+  const seenAs = useMemo(
+    () => ({
+      conventions,
+      open: (root: FileRoot, here: ConventionHere) =>
+        void openDirectory(root, here, roots.length > 1),
+      readAside: (at: WatchedInstance, id: string) => asideText(reads, at, id),
+    }),
+    [conventions, openDirectory, reads, roots],
+  )
   const behind = useSyncExternalStore(tree.told.subscribe, () => tree.behind)
   const hasGap = useSyncExternalStore(tree.told.subscribe, () => tree.hasGap)
 
@@ -323,57 +388,60 @@ function Files({
     setReveal({ id: id === tree.top ? null : id, takesFocus: 'always' })
   })
   return (
-    <div ref={element} className="workspace-files-of-session">
-      <WorkspaceLine roots={roots} through={through} doing={doing} />
-      {shut === null ? (
-        <>
-          <OnlyRead roots={roots} />
-          <StaleNotice why={behind} />
-          {hasGap ? (
-            <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
-              <p>{NO_RECORD}</p>
-            </InlineNotice>
-          ) : null}
-          {said === null ? null : (
-            <InlineNotice tone="caution">
-              <p>{said}</p>
-            </InlineNotice>
-          )}
-          {acts.asked?.kind === 'move' ? <MovePanel asked={acts.asked} doing={doing} /> : null}
-          {acts.said === null ? null : (
-            <InlineNotice tone="caution">
-              <p id={SAID_ID}>{acts.said}</p>
-            </InlineNotice>
-          )}
-          <Doubts doubts={acts.doubts} roots={roots} doing={doing} />
-          <Finding
-            search={search}
-            asked={asked}
-            several={roots.length > 1}
-            onAsk={setAsked}
-            onOpen={open}
-            onShow={show}
-          />
-          {asked.trim() === '' ? (
-            <FileTreeView
-              tree={tree}
-              drafts={drafts}
-              memory={memory}
-              selected={selected}
-              opening={opening}
-              reveal={reveal}
-              onRevealed={revealed}
+    <ConventionContext.Provider value={seenAs}>
+      <div ref={element} className="workspace-files-of-session">
+        <WorkspaceLine roots={roots} through={through} doing={doing} />
+        {shut === null ? (
+          <>
+            <OnlyRead roots={roots} />
+            <StaleNotice why={behind} />
+            <Unreadable conventions={conventions} roots={roots} />
+            {hasGap ? (
+              <InlineNotice tone="neutral" dismissLabel="收掉" onDismiss={() => tree.putGapAway()}>
+                <p>{NO_RECORD}</p>
+              </InlineNotice>
+            ) : null}
+            {said === null ? null : (
+              <InlineNotice tone="caution">
+                <p>{said}</p>
+              </InlineNotice>
+            )}
+            {acts.asked?.kind === 'move' ? <MovePanel asked={acts.asked} doing={doing} /> : null}
+            {acts.said === null ? null : (
+              <InlineNotice tone="caution">
+                <p id={SAID_ID}>{acts.said}</p>
+              </InlineNotice>
+            )}
+            <Doubts doubts={acts.doubts} roots={roots} doing={doing} />
+            <Finding
+              search={search}
+              asked={asked}
+              several={roots.length > 1}
+              onAsk={setAsked}
               onOpen={open}
-              doing={doing}
+              onShow={show}
             />
-          ) : null}
-        </>
-      ) : (
-        <InlineNotice tone="caution">
-          <p>{`现在看不了它的文件：${shut}。${was === null ? '' : `它在 ${was}。`}`}</p>
-        </InlineNotice>
-      )}
-    </div>
+            {asked.trim() === '' ? (
+              <FileTreeView
+                tree={tree}
+                drafts={drafts}
+                memory={memory}
+                selected={selected}
+                opening={opening}
+                reveal={reveal}
+                onRevealed={revealed}
+                onOpen={open}
+                doing={doing}
+              />
+            ) : null}
+          </>
+        ) : (
+          <InlineNotice tone="caution">
+            <p>{`现在看不了它的文件：${shut}。${was === null ? '' : `它在 ${was}。`}`}</p>
+          </InlineNotice>
+        )}
+      </div>
+    </ConventionContext.Provider>
   )
 }
 

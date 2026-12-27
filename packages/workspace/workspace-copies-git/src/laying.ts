@@ -194,7 +194,9 @@ async function givenUp(repository: PrivateRepository, identity: string) {
       readFile(note, 'utf8').catch(missing),
       stat(note).catch(missing),
     ])
-    if (text === null || about === null || Date.now() - about.mtimeMs < GIVEN_UP_MS) continue
+    if (text === null || about === null) continue
+    const now = /* wall-clock: operation-timing -- How long ago the file was written. */ Date.now()
+    if (now - about.mtimeMs < GIVEN_UP_MS) continue
     const { directory, identity: theirs } = JSON.parse(text) as Registration
     if (theirs === identity && !(await isThere(directory))) found.push({ note, directory })
   }

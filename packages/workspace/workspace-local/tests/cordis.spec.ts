@@ -12,6 +12,7 @@ import { operationId } from '@omne-harness/workspace-contract'
 import {
   workspaceCatalogKey,
   workspaceContentsKey,
+  workspaceConventionsKey,
   workspaceGovernanceKey,
   workspaceInstancesKey,
   workspaceSourcesKey,
@@ -45,6 +46,7 @@ const KEYS = [
   workspaceCatalogKey,
   workspaceSourcesKey,
   workspaceContentsKey,
+  workspaceConventionsKey,
 ]
 const sources = {
   files: localSourceFiles,
@@ -79,6 +81,14 @@ const writing = {
   parts: { heldBytes: 1, keepMs: 1 },
   keepChangesMs: async () => 1,
   diagnose: () => undefined,
+  conventions: {
+    interpretations: { presentFor: () => ({ kind: 'none' }) as const, all: () => new Map() },
+    stock: {
+      list: async () => ({ kind: 'read', stocked: [] }) as const,
+      install: async () => ({ kind: 'unknown' }) as const,
+      installed: async () => null,
+    },
+  },
 }
 const ALICE = fakeAccess(1)
 
@@ -178,6 +188,7 @@ it('refuses an empty node name', async () => {
   const world = await openSqlWorld()
   const ctx = new Context()
   try {
+    await ctx.plugin(DynamisService)
     await ctx.plugin(FixtureStorage, world.storage).await()
     const local = ctx.plugin(createWorkspaceLocalPlugin(), {
       sql: { bind: world.bind },

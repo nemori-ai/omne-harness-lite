@@ -10,6 +10,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import type { Root } from './instance-place.ts'
 import { NameTree, parentOf, seenFrom } from './name-tree.ts'
+import { turns } from './turns.ts'
 
 const RULES = '.gitignore'
 const WALK_PAGE = 1_000
@@ -93,23 +94,6 @@ export async function inBatches<T>(
     for (const item of left) await run(item)
   }
   await Promise.all(Array.from({ length: LOOKS_AT_ONCE }, work))
-}
-
-/** Runs at most so many at once, the others after them in the order they came. */
-function turns(atOnce: number) {
-  const waiting: (() => void)[] = []
-  let running = 0
-  return async (run: () => Promise<void>): Promise<void> => {
-    if (running < atOnce) running += 1
-    else await new Promise<void>(resolve => waiting.push(resolve))
-    try {
-      await run()
-    } finally {
-      const next = waiting.shift()
-      if (next === undefined) running -= 1
-      else next()
-    }
-  }
 }
 
 export type NameReadingDependencies = Readonly<{
