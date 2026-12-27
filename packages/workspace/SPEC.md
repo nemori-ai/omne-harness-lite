@@ -21,7 +21,7 @@ Workspace 包组回答一个问题：加在一份物理资源上的这层逻辑�
 | `workspace-contract` | 纯契约：公开的值、管理类型的接口、来源面、约定、内容操作与副本的值与接口、每种答复的含义，以及纯决定（治理策略、约定的归属、副本的状态）。不依赖 Cordis 与存储 |
 | `workspace` | 领域实现：治理、实例关联与附着核验、目录、来源读取、约定、内容操作、改动的记录、副本与合入、管理类型登记面，以及仓储的端口与事务脚本。只依赖契约 |
 | `workspace-cordis-contract` | 服务定义：服务面与变化源在 Cordis 里叫什么；声明拓展点 `workspace.types` 与 `workspace.conventions`，和读它们的服务 |
-| `workspace-local` | 本地提供者：SQL 仓储、变化的告知、生命周期；「工作区之外的文件」这组独立设置的声明；块 `session.workspace-conventions` 与 `session.workspace-copy` 的供值 |
+| `workspace-local` | 本地提供者：SQL 仓储、变化的告知、生命周期；「工作区之外的文件」这组独立设置的声明；块 `session.workspace-copy` 的供值 |
 | `workspace-filesystem` | 文件系统型：校验目录地址、给出物理描述、现看可用性、指出来源根 |
 | `workspace-git` | Git 型：拓展文件系统型，读仓库身份与当前提交，判断两个工作副本是不是同一个仓库 |
 | `workspace-copies-git` | 检查点怎样存、副本怎样铺出：端口 `CopyStore` 用 `git` 命令的实现 |

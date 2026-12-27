@@ -1,4 +1,4 @@
-// What an agent does to a note of a vault, seen beside the session: it is told what docs is, looks first, renames, and the note on show follows.
+// What an agent does to a note of a vault, seen beside the session: it reads the Skill, looks first, renames, and the note on show follows.
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -55,12 +55,10 @@ const STEPS: readonly (readonly [tool: string, args: object])[] = [
 ]
 
 let answers: readonly string[] = []
-let isTold = false
 function scripted(asked: Asked) {
   const { model, said } = asked
   const at = said.findLastIndex(each => each.from === 'person')
   if (said[at]?.text.includes('改名叫') !== true) return saying(model, '好。')
-  isTold ||= asked.by('reminder').some(each => each.text.includes('"convention":"obsidian-vault"'))
   answers = said
     .slice(at + 1)
     .filter(each => each.from === 'tool')
@@ -84,7 +82,7 @@ test.afterAll(async () => {
   rmSync(join(shop, '..'), { recursive: true, force: true })
 })
 
-test('让它给一篇笔记改名：它知道这里是笔记库，先查再动手，不出卡片；右边开着的那一篇跟到新名字，链接是通的', async () => {
+test('让它给一篇笔记改名：它先读 Skill、先查再动手，不出卡片；右边开着的那一篇跟到新名字，链接是通的', async () => {
   const { page, context } = await stand.signedIn('renaming')
   const { clients, tenant } = await stand.clientsOf(context)
   const registered = await clients.workspace.register({ tenant, operation: 'shop', address: shop })
@@ -118,7 +116,6 @@ test('让它给一篇笔记改名：它知道这里是笔记库，先查再动�
       '改好了',
       { timeout: 90_000 },
     )
-    expect(isTold).toBe(true)
     expect(answers[0]).toContain('Working in an Obsidian vault')
     expect(answers[1]).toContain(`2 notes link to docs/${OLD}.md. Every one of the 3 notes`)
     expect(answers[4]).toContain('and no link to that name. Every one of the 3 notes')

@@ -37,10 +37,7 @@ import {
   workspaceOutsideFilesSettings,
 } from '@omne-harness/workspace-local'
 import { createWorkspaceLocalPlugin } from '@omne-harness/workspace-local/cordis'
-import {
-  sessionContextBlocksKey,
-  sessionMentionSourcesKey,
-} from '@omne-harness/session-cordis-contract/cordis'
+import { sessionMentionSourcesKey } from '@omne-harness/session-cordis-contract/cordis'
 import {
   WORKSPACE_MENTION_SOURCE,
   workspaceMentionSource,
@@ -52,7 +49,6 @@ import { productionStorageCatalog } from '../storage/production-catalog.ts'
 import { createWorkspaceAuthority } from './authority.ts'
 import { tenantIndependentSettingsKey } from '../governance/independent-settings-service.ts'
 import { conventionPorts } from './conventions.ts'
-import { conventionsBlockOf, WORKSPACE_CONVENTIONS_BLOCK } from './conventions-block.ts'
 import { recipeBoxExemplar } from './exemplar.ts'
 import { workspaceFilesPortEntry } from './files-port.ts'
 import { pluginReachPorts } from './plugin-reach-ports.ts'
@@ -193,12 +189,6 @@ export const workspaceRow = defineRow({
       child.sessionMentionSources.register(
         WORKSPACE_MENTION_SOURCE,
         workspaceMentionSource(mentionPorts(child)),
-      )
-    })
-    ctx.inject([sessionContextBlocksKey], child => {
-      child[sessionContextBlocksKey].register(
-        WORKSPACE_CONVENTIONS_BLOCK,
-        conventionsBlockOf(child),
       )
     })
     ctx.inject([workspaceTypesKey], child => {
