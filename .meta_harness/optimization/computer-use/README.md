@@ -42,7 +42,7 @@ anchor: 还没有；量起点成绩的那一版定为锚点
 | `public-short` 公开短任务 | 103，用 75 | 10 | 32 | 61，用 33 | 4 |
 | `public-long` 公开长任务 | 48，用 44 | 0 | 18 | 30，用 26 | 4 |
 
-公开任务里 75 道能跑，44 道没法跑，各写着缺什么：多数缺 Numbers、Pages、Keynote，要在来宾机里登苹果账号才装得上。`bench tasks` 逐道列出。
+公开任务里 74 道能跑，45 道没法跑，各写着缺什么：多数缺 Numbers、Pages、Keynote，要在来宾机里登苹果账号才装得上。`bench tasks` 逐道列出。
 
 语言：`route`、`careful`、`together` 七种都有；`undisturbed` 六种，缺俄语；`ground` 有中、英、法、西、荷、意、德。难度还没有测。新鲜集还没有造。
 
