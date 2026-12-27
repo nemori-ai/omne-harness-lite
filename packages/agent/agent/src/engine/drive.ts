@@ -78,7 +78,6 @@ import { NamedSteps } from './named-steps.ts'
 import { MemberSteps } from './member-steps.ts'
 import { NestedSteps } from './nested-steps.ts'
 import { ownResult } from './own-result.ts'
-import type { NestedRequest } from '../nested.ts'
 import type { DriveFor } from './drive-for.ts'
 import {
   Handover,
