@@ -117,33 +117,40 @@ describe('the members of another DRB like one that is there', () => {
   })
 
   it('let be written what they let before, where that is now, and no more', () => {
-    const [shop, docs, sub] = ['/src/0', '/src/1', '/src/1/sub'].map(identity => ({
-      kind: 'workspace',
-      identity,
-    }))
-    const read = { ...memberOf({ place: 1, readonly: true }, 1), ref: markReadonly(docs!, true) }
-    const added = { ...memberOf({ place: 2, readonly: false }, 2), ref: sub! }
-    const drb = drbOf(0, { released: false, members: [{ place: 0, readonly: false }] })
+    const at = (identity: string) => ({ kind: 'workspace', identity })
+    const held = [
+      { place: 0, readonly: false },
+      { place: 1, readonly: true },
+      { place: 2, readonly: false },
+      { place: 3, readonly: true },
+    ]
+    const { mark: _mark, ...unmarked } = memberOf(held[3]!, 3)
+    const drb = drbOf(0, { released: false, members: held })
+    const members = [...drb.definition.members.slice(0, 3), unmarked]
+    const tenant = new Map([[idOf(0), { ...drb, definition: { members } } as unknown as Drb]])
+    const letsWith = (...put: readonly (readonly [string, string])[]) => {
+      const puts = put.map(([id, to]) => ({
+        at: [id as MemberId],
+        ref: at(to),
+        directory: true as const,
+      }))
+      const made = membersOfAnother(tenant, idOf(0), puts, [])
+      return made.kind === 'members' && made.members.map(({ mark }) => mark?.lets.map(placeOf))
+    }
+    const [source, copy] = ['/src/0', '/copy/0'].map(each => placeOf(at(each)))
+    expect(letsWith(['m1', '/copy/0'])).toEqual([undefined, [copy], undefined, []])
+    expect(letsWith(['m2', '/copy/1'])).toEqual([undefined, [source], undefined, []])
+  })
+
+  it('keep whole a DRB in it that has none of what was taken, and one that is gone', () => {
+    const held = [{ place: 0, readonly: false }, { inner: 1 }, { inner: 4 }]
     const tenant = new Map([
-      [
-        idOf(0),
-        {
-          ...drb,
-          definition: { members: [...drb.definition.members, read, added] },
-        } as unknown as Drb,
-      ],
-    ]) as Tenant
-    const copy = { kind: 'workspace', identity: '/copy/0' }
-    const made = membersOfAnother(
-      tenant,
-      idOf(0),
-      [{ at: ['m1' as MemberId], ref: copy, directory: true }],
-      [],
-    )
-    const marks =
-      made.kind === 'members' ? made.members.map(({ mark }) => mark?.lets.map(placeOf)) : []
-    expect(marks).toEqual([undefined, [placeOf(copy)], undefined])
-    expect(placeOf(shop!)).not.toBe(placeOf(copy))
+      [idOf(0), drbOf(0, { released: false, members: held })],
+      [idOf(1), drbOf(1, { released: false, members: [{ place: 1, readonly: false }] })],
+    ])
+    const inner = [1, 4].map(n => ({ ref: { kind: DRB_KIND, identity: idOf(n) } }))
+    const made = membersOfAnother(tenant, idOf(0), [], [['m1' as MemberId]])
+    expect(made).toMatchObject({ kind: 'members', members: inner })
   })
 
   it('are not told when a path names nothing in use', () => {
@@ -154,6 +161,8 @@ describe('the members of another DRB like one that is there', () => {
     const at = ['m1', 'm1'] as MemberId[]
     const ref = { kind: 'workspace', identity: '/copy/0' }
     expect(membersOfAnother(tenant, idOf(0), [{ at, ref }], [])).toEqual({ kind: 'unnamed', at })
+    const nowhere = { at: ['m9' as MemberId], ref }
+    expect(membersOfAnother(tenant, idOf(0), [nowhere], [])).toMatchObject({ at: ['m9'] })
     expect(membersOfAnother(tenant, idOf(0), [], [['m9' as MemberId]])).toMatchObject({
       kind: 'unnamed',
     })
