@@ -20,8 +20,15 @@ const TREE = resolve(process.env.L_TREE ?? join(here, '../../../../..'))
 const serverDir = join(TREE, 'apps/harness-server')
 
 // 构造参数读产品发布检查用的那一份：发行加了工具而那里没跟上，`tool-release check` 先红，这里不会单独断。
+// 官方 Plugin 带来的工具，构造参数由 Plugin 自己声明，照发布检查的办法并进来。
 const { PROBES } = await import(pathToFileURL(join(serverDir, 'scripts/tool-probes.mjs')).href)
-const CONSTRUCTIONS = PROBES.at(-1)
+const { officialTools } = await import(
+  pathToFileURL(join(serverDir, 'dist/official-declared.js')).href
+)
+const CONSTRUCTIONS = {
+  ...Object.fromEntries(officialTools().map(({ name, construction }) => [name, construction])),
+  ...PROBES.at(-1),
+}
 
 // 严禁出现在官方工具声明或 guide 中的评测集/任务世界专有词（场景无关编译门）
 const FORBIDDEN_SCENARIO_LITERALS = [
@@ -231,6 +238,23 @@ async function main() {
       totalSchemaBytes: stats.reduce((s, x) => s + x.schemaBytes, 0),
       stats,
       tools,
+      // 每个工具的用法，键是命令名，空键是总览；量具拿它当真实的 help 回执。
+      guides: Object.fromEntries(
+        [...ctx.loaded.values()]
+          .filter(x => x.definition.kind === 'commands')
+          .map(x => [
+            x.name,
+            {
+              '': ctx.provider.commandGuide(x.definition),
+              ...Object.fromEntries(
+                x.definition.commands.map(c => [
+                  c.name,
+                  ctx.provider.commandGuide(x.definition, c.name),
+                ]),
+              ),
+            },
+          ]),
+      ),
     }
     if (outPath) writeFileSync(outPath, `${JSON.stringify(payload, null, 2)}\n`)
     console.log(

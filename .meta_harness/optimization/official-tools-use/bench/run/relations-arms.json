@@ -1,0 +1,107 @@
+{
+  "now": {},
+  "no-shell-hint": {
+    "why": "正对照：拿掉 Shell 里那句，考卷应当测得出退步",
+    "tools": {
+      "Shell": {
+        "prose": "Run shell commands and manage persistent terminals. One-shot commands and new terminals start in the session working directory by default."
+      }
+    }
+  },
+  "named": {
+    "why": "#2703 之前的旧句子，点名别的工具，违反现行规矩，只作参照",
+    "tools": {
+      "Web": {
+        "append": "When Code is one of your tools, do not call fetch directly for a page you need only a part of, or for several pages: call Web.fetch inside one Code program and return only the lines you need. Call fetch directly for one page that you must read whole."
+      },
+      "Skills": {
+        "prose": "Find and read Skills: folders of instructions, references and scripts for kinds of tasks. Read-only; run a Skill's scripts with Shell by the absolute directory that read gives."
+      },
+      "Code": {
+        "append": "Functions and result fields are told only by Tools. Read them first: Tools {\"command\":\"inspect\",\"params\":{\"name\":\"Web\"}} (unless already known or given)."
+      }
+    }
+  },
+  "kinds": {
+    "why": "只说工具的种类，不点名，并说为什么",
+    "tools": {
+      "Web": {
+        "append": "fetch puts the whole page in the conversation. When a tool that runs programs is among yours, and you need only a part of a page or something from each of several pages, call fetch inside one program and return only that; call it directly for a page you must read whole."
+      },
+      "Skills": {
+        "append": "When a tool that runs commands is among yours, run them with it, from the absolute directory that read gives."
+      },
+      "Browser": {
+        "append": "For a page that needs its scripts, a click, typing, or a look at how it appears; when a tool that fetches pages is among yours, plain reading costs less there. The tabs and sign-ins of the person's own browser are not in it."
+      },
+      "Computer": {
+        "append": "For what is only in a window: an application with no other way in, unsaved work, what the person has open. When another of your tools reaches the same thing, such as a file on disk, a connected service or a web page, use that one."
+      }
+    }
+  },
+  "own-side": {
+    "why": "每件只写自己的边界，不提还有别的",
+    "tools": {
+      "Web": {
+        "append": "fetch puts the whole page in the conversation, however little of it you need."
+      },
+      "Skills": {
+        "append": "Scripts are run from the absolute directory that read gives."
+      },
+      "Browser": {
+        "append": "For a page that needs its scripts, a click, typing, or a look at how it appears. The tabs and sign-ins of the person's own browser are not in it."
+      },
+      "Computer": {
+        "append": "For what is only in a window: an application with no other way in, unsaved work, what the person has open. Not for files on disk, connected services or web pages."
+      }
+    }
+  },
+  "kinds-index": {
+    "why": "kinds 再加一句：还能搜到哪几类能力",
+    "tools": {
+      "Web": {
+        "append": "fetch puts the whole page in the conversation. When a tool that runs programs is among yours, and you need only a part of a page or something from each of several pages, call fetch inside one program and return only that; call it directly for a page you must read whole."
+      },
+      "Skills": {
+        "append": "When a tool that runs commands is among yours, run them with it, from the absolute directory that read gives."
+      },
+      "Browser": {
+        "append": "For a page that needs its scripts, a click, typing, or a look at how it appears; when a tool that fetches pages is among yours, plain reading costs less there. The tabs and sign-ins of the person's own browser are not in it."
+      },
+      "Computer": {
+        "append": "For what is only in a window: an application with no other way in, unsaved work, what the person has open. When another of your tools reaches the same thing, such as a file on disk, a connected service or a web page, use that one."
+      },
+      "Tools": {
+        "append": "Among what search can find: schedules and reminders, the calendar, notifications, goals, earlier sessions, other models and making pictures, video or speech, canvases, changes to this app itself, and the services the person connected."
+      }
+    }
+  },
+  "web-only": {
+    "why": "消融：只在 Web 上说种类",
+    "tools": {
+      "Web": {
+        "append": "fetch puts the whole page in the conversation. When a tool that runs programs is among yours, and you need only a part of a page or something from each of several pages, call fetch inside one program and return only that; call it directly for a page you must read whole."
+      }
+    }
+  },
+  "kinds-bulk": {
+    "why": "kinds 再给 Shell 那句划一条边：成批的文件操作和跑程序归命令",
+    "tools": {
+      "Web": {
+        "append": "fetch puts the whole page in the conversation. When a tool that runs programs is among yours, and you need only a part of a page or something from each of several pages, call fetch inside one program and return only that; call it directly for a page you must read whole."
+      },
+      "Skills": {
+        "append": "When a tool that runs commands is among yours, run them with it, from the absolute directory that read gives."
+      },
+      "Browser": {
+        "append": "For a page that needs its scripts, a click, typing, or a look at how it appears; when a tool that fetches pages is among yours, plain reading costs less there. The tabs and sign-ins of the person's own browser are not in it."
+      },
+      "Computer": {
+        "append": "For what is only in a window: an application with no other way in, unsaved work, what the person has open. When another of your tools reaches the same thing, such as a file on disk, a connected service or a web page, use that one."
+      },
+      "Shell": {
+        "append": "One step over many files at once, such as renaming them all, and running programs are for commands."
+      }
+    }
+  }
+}
