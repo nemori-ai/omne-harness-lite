@@ -2,8 +2,10 @@ import {
   actingIn,
   aheadOf,
   type CopyLandings,
+  type CopyMark,
   type CopyUpkeep,
   type LandingFigures,
+  type LandingId,
   type LandingWord,
   type WordTaken,
 } from '@omne-harness/workspace-contract'
@@ -15,7 +17,24 @@ import { committed, kept, readIn } from './trouble.ts'
 
 const FORGOTTEN_AT_ONCE = 100
 
+/** What it was sent back for since the landing before that one, or before now. */
+function sentBackFor(
+  marks: readonly CopyMark[],
+  landing: LandingId | null,
+): LandingFigures['sentBackFor'] {
+  const at = marks.findIndex(mark => mark.kind === 'landed' && mark.landing === landing)
+  const before = at === -1 ? marks : marks.slice(0, at)
+  const since = before.slice(before.findLastIndex(({ kind }) => kind === 'landed') + 1)
+  const why = since.flatMap(mark => (mark.kind === 'sent-back' ? [mark.why] : []))
+  return Object.fromEntries(
+    [...Map.groupBy(why, each => each)].map(([kind, all]) => [kind, all.length]),
+  )
+}
+
 const figuresOf = (record: LandingRecord): LandingFigures['written'] => ({
+  queuedMs: Math.max(0, (record.spent?.turnAtMs ?? record.askedAtMs) - record.askedAtMs),
+  takingInMs: record.spent?.takingInMs ?? 0,
+  checkingMs: record.spent?.checkingMs ?? 0,
   files: record.files.count,
   rounds: record.rounds.length,
   checked: record.checked.kind,
@@ -124,6 +143,7 @@ export function createUpkeep(
       return {
         tenant,
         timesSentBack: landed?.timesSentBack ?? turn?.timesSentBack ?? 0,
+        sentBackFor: sentBackFor(record.more.marks, landing),
         written: landed === null ? null : figuresOf(landed),
       }
     },

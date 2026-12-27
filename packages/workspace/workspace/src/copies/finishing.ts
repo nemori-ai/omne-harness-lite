@@ -174,7 +174,9 @@ export function createFinishing(deps: CopyDeps, places: Places) {
       // Held before it is said to be how the copy was prepared: later ones are looked at beside it.
       if (of.isPrepared && ask?.check != null)
         kept(await checkpoints.hold(lineOf.copy(copy), [ask.check.checkpoint]))
-      const answer = committed(await store.onCopies('check-ended', { tenant, copy, ...of }))
+      const answer = committed(
+        await store.onCopies('check-ended', { tenant, copy, ...of, atMs: deps.now() }),
+      )
       if (answer.kind === 'taken') deps.landingAsked?.(record.origin.source)
     },
 

@@ -118,6 +118,13 @@ export type Taking = Readonly<{
   brought: Brought | null
 }>
 
+/** What an attempt took so far, by the clock: `turnAtMs` is when it had the place first. */
+export type LandingSpent = Readonly<{
+  turnAtMs: number | null
+  takingInMs: number
+  checkingMs: number
+}>
+
 export type LandingAsk = Readonly<{
   copy: InstanceId
   landing: LandingId
@@ -128,6 +135,7 @@ export type LandingAsk = Readonly<{
   askedAtMs: number
   taking: Taking | null
   check?: CheckAsked | null
+  spent?: LandingSpent
 }>
 
 export type CheckAsked = Readonly<{
@@ -205,6 +213,7 @@ export type WorkInHand = Readonly<{
 }>
 
 export type LandingRecord = Readonly<{
+  spent?: LandingSpent
   landing: LandingId
   workspace: string
   source: InstanceId

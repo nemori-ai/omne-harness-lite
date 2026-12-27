@@ -274,6 +274,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await ask(B, '1'), { kind: 'conflict' })
     const record = taken(await store.landing('landing-1'))
     assert.deepEqual(record, {
+      spent: { turnAtMs: 10, takingInMs: 0, checkingMs: 0 },
       landing: 'landing-1',
       workspace: 'wsp_1',
       source: SOURCE,
