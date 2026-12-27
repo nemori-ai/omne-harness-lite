@@ -42,8 +42,7 @@ export async function readRegistration(
   }
 }
 
-/** Whether the directory says that this is what its repository keeps of it. */
-async function names(directory: string, admin: string): Promise<boolean> {
+async function isAdminNamedIn(directory: string, admin: string): Promise<boolean> {
   const text = await readFile(join(directory, '.git'), 'utf8').catch(() => '')
   const [, named] = /^gitdir: (.+?)\n?$/u.exec(text) ?? []
   if (named === undefined) return false
@@ -66,7 +65,7 @@ async function forgetThoseGone({ common, copy }: Registration, copiesDirectory: 
     if (why!.trim() !== OURS || dirname(room) !== root || copyIn(room) !== copy) continue
     // One that is being laid out moves in with its room: it is looked for beside first, and then there.
     if (!isAtItsPlace(room) && (await isThere(room))) continue
-    if (await names(join(root, copy, basename(directory)), admin)) continue
+    if (await isAdminNamedIn(join(root, copy, basename(directory)), admin)) continue
     await rm(admin, { recursive: true, force: true, maxRetries: 3 })
   }
   await rmdir(all).catch(() => undefined)

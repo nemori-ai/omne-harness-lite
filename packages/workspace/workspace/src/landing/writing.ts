@@ -1,7 +1,6 @@
 import {
   alsoAside,
   fileCame,
-  foldedPath,
   lookedAfterStop,
   respelled,
   respellingsIn,
@@ -21,7 +20,7 @@ import { fileWriterIn, type FileCame } from './file-writing.ts'
 import { respellDirectories, respellFiles } from './respelling.ts'
 import { asideSince, theirsAside } from './put-aside.ts'
 import { asItIs, composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
-import { between, eachContent, stateOf, type FileBetween } from './trees.ts'
+import { between, eachContent, stateOf } from './trees.ts'
 
 export type Writing = Placing & Readonly<{ source: Place; work: WorkInHand; isUndoing?: true }>
 type AsideNoted = Pick<WorkInHand, 'aside' | 'lookedAt'>
