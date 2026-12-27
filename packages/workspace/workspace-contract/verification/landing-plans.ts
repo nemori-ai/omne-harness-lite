@@ -226,6 +226,16 @@ export const RENAMED: Plan = {
   redoes: true,
 }
 
+/** The new name is in the source when it can be written no more, and that is taken out again: the file keeps the first one. */
+export const RENAMED_HALF: Plan = {
+  ...RENAMED,
+  races: 0,
+  stops: 0,
+  undoings: 1,
+  landings: 3,
+  cannot: 1,
+}
+
 /** The same where the disk takes both names for one, and a person goes on under the one it has. */
 export const RESPELLED: Plan = { ...RENAMED, clashes: [['m1', 'm2']], folds: true }
 
@@ -290,6 +300,10 @@ export const BROKEN = {
     ...RENAMED,
     rules: GOES_FIRST,
   },
+  /** Taken out again halfway, a file goes under its first name as well. */
+  losesBothNames: { ...RENAMED_HALF, keepsFirstName: 'never' },
+  /** Where somebody wrote at the new name since, it is not seen to have been taken out. */
+  newNameTakenForOld: { ...RENAMED_HALF, keepsFirstName: 'while nobody writes at the new one' },
   /** What only gets another name is taken away under the first one and written anew under the other. */
   respelledLate: { ...RESPELLED, respellsLate: true, rules: GOES_FIRST },
   /** It is taken away though the other one could not be written yet. */

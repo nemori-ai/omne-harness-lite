@@ -44,6 +44,12 @@ export type CopyRecord = Readonly<{
   more: CopyMore
 }>
 
+export type Renamed = Readonly<{
+  from: RelativePath
+  to: RelativePath
+  landing: LandingId
+}>
+
 export type ClashHeld = Readonly<{
   clashes: readonly ClashMet[]
   own: CheckpointId
@@ -106,6 +112,7 @@ export type CopyMore = Readonly<{
   /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
   notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]
+  renamedHalfway?: readonly Renamed[]
   /** What came in while its line was at work. Where no check says whether it goes together, the line looks at it once, before it lands. */
   unlooked?: Brought | null
   marks: readonly CopyMark[]
@@ -137,8 +144,15 @@ export type Taking = Readonly<{
   brought: Brought | null
   notTaken?: readonly ClashMet[]
   toldApart?: readonly string[]
+  renamedHalfway?: readonly Renamed[]
   by?: LandingId
 }>
+
+export const withoutTaking = ({ taking, ...more }: CopyMore): CopyMore => ({
+  ...more,
+  taking: null,
+  renamedHalfway: taking?.renamedHalfway ?? more.renamedHalfway ?? [],
+})
 
 const CLASHES_KEPT = 30
 export const alsoClashing = (
@@ -256,6 +270,7 @@ export type WorkInHand = Readonly<{
   isGivingBack?: true
   baseIfStopped: CheckpointId | null
   files: FilesNamed
+  renames?: readonly Renamed[]
   checked: CheckedBy
   recordedAtMs: number
 }>

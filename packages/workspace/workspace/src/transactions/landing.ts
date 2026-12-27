@@ -30,6 +30,7 @@ import {
   alsoClashing,
   clashingWith,
   isHalfIn,
+  withoutTaking,
   withUntold,
   type Brought,
   type CheckAsked,
@@ -40,6 +41,7 @@ import {
   type LandingSpent,
   type LandingTerms,
   type OwedTelling,
+  type Renamed,
   type SourceStanding,
   type Taking,
   type TakingNamed,
@@ -275,13 +277,21 @@ const unfinished = (
 function afterLanding(
   more: CopyMore,
   exit: LandingExit,
+  renamedHalfway: readonly Renamed[],
   landing: LandingId | null,
   atMs: number,
 ): CopyMore {
   const left =
     exit === 'landed'
-      ? { ...more, clash: null, isClashUntold: false, settling: [], unlooked: null }
-      : more
+      ? {
+          ...more,
+          clash: null,
+          isClashUntold: false,
+          settling: [],
+          renamedHalfway: [],
+          unlooked: null,
+        }
+      : { ...more, renamedHalfway }
   return landing === null ? left : withMark(left, { kind: 'landed', atMs, landing })
 }
 
@@ -320,7 +330,8 @@ function endLanding(
   putStandingOf(txn, withoutCopy(standing, copy))
   const wasPartly = work === null && isPartlyThere(copy)
   const base = exit === 'landed' ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
-  const more = afterLanding(copy.more, exit, landed, atMs)
+  const { renames = copy.more.renamedHalfway ?? [] } = isPartly && work !== null ? work : {}
+  const more = afterLanding(copy.more, exit, renames, landed, atMs)
   setCopy(txn, copy, {
     state: copyAfterLanding(exit, isPartly || wasPartly),
     why: stop,
@@ -500,7 +511,7 @@ export function takenIn(
   setCopy(txn, found.copy, {
     origin: { ...found.copy.origin, base },
     changedAtMs: atMs,
-    more: withTaken({ ...withUntold(found.copy.more, clash), taking: null }, brought, [], atMs),
+    more: withTaken(withUntold(withoutTaking(found.copy.more), clash), brought, [], atMs),
   })
   countRounds(txn, source)
   return ACTED
@@ -579,8 +590,7 @@ export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): Se
     rework.kind === 'clashing' ? alsoClashing(known.settling, rework.clashes) : known.settling
   const more = withTaken(
     {
-      ...known,
-      taking: null,
+      ...withoutTaking(known),
       clash,
       isClashUntold: false,
       settling,
