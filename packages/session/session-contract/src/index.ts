@@ -653,6 +653,7 @@ export {
   type ChangedBy,
   type HeardChange,
   type HeardFile,
+  type HeardLanding,
   type HeardPlace,
   type OthersChanges,
 } from './others-changes.ts'

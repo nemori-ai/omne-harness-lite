@@ -137,4 +137,25 @@ describe('a copy whose repository cannot be asked any more', () => {
     expect(repositoriesLeftOut).toEqual(['empty', 'sub'])
     expect(await changedIn(checkpoint)).toEqual(['added b'])
   })
+
+  it('goes again where the source has it in a checkpoint, and is not left out then', async () => {
+    const { source, checkpoints } = here
+    await put(source, { new: 'by a person\n' })
+    await put(copy, { new: 'by a person\n' })
+    const asked = { directory: source, as: 'working-copy', line: 'source' } as const
+    const { checkpoint: unlessIn } = done(await checkpoints.record(asked))
+    const leaving = { directory: copy, as: 'working-copy', unlessIn } as const
+    done(await checkpoints.leaveOut({ ...leaving, paths: [...paths, 'new' as never] }))
+    expect(await readdir(copy)).not.toContain('new')
+    await put(copy, { new: 'by its agent\n' })
+    expect(await changedIn((await recorded()).checkpoint)).toEqual(['added new'])
+  })
+
+  it('is told once it is gone, by the directory that went with it', async () => {
+    const gone = async () => done(await here.checkpoints.leftOutGone(copy)).paths
+    expect(await gone()).toEqual([])
+    await rm(join(copy, 'secrets/deep'), { recursive: true })
+    await rm(join(copy, '.env'))
+    expect([...(await gone())].toSorted()).toEqual(['.env', 'secrets/deep'])
+  })
 })

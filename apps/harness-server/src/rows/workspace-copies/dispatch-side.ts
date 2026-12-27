@@ -226,7 +226,7 @@ function isForPeople(why: CopyWhy): boolean {
 }
 
 const LEAVE_IT =
-  'Do not bring them into the source yourself, nor change what keeps them out: that is for the person, so tell them. Once it is out of the way, send that session a message to go on, and its changes are taken in.'
+  'Do not bring them in yourself, nor change what keeps them out: tell the person. Once it is out of the way, message that session to go on, and they are taken in.'
 const OWN =
   'repositories made in the copy stay there and are never taken into the source, so copy out by hand what is needed of them'
 const UNSEEN = '. How far the writing came could not be seen, so some of its files may not be there'

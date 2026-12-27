@@ -1,4 +1,5 @@
 import {
+  foldedPath,
   pathSegments,
   ROOT_PATH,
   type CannotWrite,
@@ -64,6 +65,7 @@ export async function notWritable(
   files: readonly FileBetween[],
 ): Promise<readonly FileNotWritten[]> {
   const removed = new Set(files.filter(({ to }) => to === null).map(({ path }) => path))
+  const respelled = new Set([...removed].map(foldedPath))
   const look = (path: RelativePath) => contents.look({ ...root, path })
 
   async function whyNotBelow(path: RelativePath): Promise<CannotWrite | null> {
@@ -90,7 +92,10 @@ export async function notWritable(
     const looked = await look(path)
     if (looked.kind === 'replaced' || looked.kind === 'unavailable')
       throw new Hindered('now', looked.kind)
-    if (from === null) return looked.kind === 'read' ? 'in-the-way' : whyNotIn(parentOf(path))
+    if (from === null) {
+      if (looked.kind !== 'read') return whyNotIn(parentOf(path))
+      return respelled.has(foldedPath(path)) ? null : 'in-the-way'
+    }
     // Gone or changed since it was seen: the condition of the write finds it out.
     if (looked.kind === 'absent') return null
     if (looked.kind === 'refused') return whyRefused(looked.reason)

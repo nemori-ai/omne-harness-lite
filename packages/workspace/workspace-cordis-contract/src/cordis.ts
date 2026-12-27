@@ -134,7 +134,7 @@ export abstract class WorkspaceCopiesService extends Service implements Workspac
   abstract readonly mayLook: WorkspaceCopies<unknown>['mayLook']
   abstract readonly news: WorkspaceCopies<unknown>['news']
   abstract readonly bringBack: WorkspaceCopies<unknown>['bringBack']
-  abstract readonly reopen: WorkspaceCopies<unknown>['reopen']
+  abstract readonly beginRound: WorkspaceCopies<unknown>['beginRound']
   abstract readonly goBack: WorkspaceCopies<unknown>['goBack']
   abstract readonly continueWith: WorkspaceCopies<unknown>['continueWith']
   abstract readonly wasAsked: WorkspaceCopies<unknown>['wasAsked']

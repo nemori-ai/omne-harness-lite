@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises'
+import { rename, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type {
@@ -169,6 +169,47 @@ describe('one that landed is taken out again', () => {
     await moved(id)
     expect((await standingOf(id)).kind).toBe('out')
   })
+
+  it('leaves a file it made that a person gave another name, and says which was not in its place', async () => {
+    const made = {
+      'src/fee.ts': 'fee\n',
+      'src/rate.ts': 'rate\n',
+      'src/cart.ts': withLine(2, 'fee'),
+    }
+    await put(fee.directory, made)
+    const id = await landed('fee')
+    await rename(join(root, 'src/fee.ts'), join(root, 'src/shipping.ts'))
+    await moved(id)
+    const files = await filesOf(root)
+    expect(files).toMatchObject({ 'src/shipping.ts': 'fee\n', 'src/cart.ts': CART })
+    expect(files).not.toHaveProperty(['src/rate.ts'])
+    expect(await standingOf(id)).toMatchObject({
+      kind: 'out',
+      notThere: { count: 1, first: ['src/fee.ts'] },
+    })
+    await moved(id, 'in')
+    expect(await standingOf(id)).not.toHaveProperty('notThere')
+    await moved(id)
+    expect(await standingOf(id)).toMatchObject({ notThere: { count: 1, first: ['src/fee.ts'] } })
+  })
+
+  it.each([2, 4, 6, 8])(
+    'says so as well after a stop at the effect number %i, and says it of nothing it took out itself',
+    async nth => {
+      await put(fee.directory, { 'src/fee.ts': 'fee\n', 'src/rate.ts': 'rate\n' })
+      const id = await landed('fee')
+      await rename(join(root, 'src/fee.ts'), join(root, 'src/shipping.ts'))
+      expect(await move(id)).toBe('accepted')
+      const dying = dyingAt(here, nth)
+      for (let step = 0; step < 30 && !dying.isDead(); step += 1)
+        if ((await dying.landings.step(at.instance)).kind === 'idle') break
+      await lines.work(at)
+      expect(await standingOf(id)).toMatchObject({
+        kind: 'out',
+        notThere: { count: 1, first: ['src/fee.ts'] },
+      })
+    },
+  )
 })
 
 describe('one that later changes hang together with', () => {
@@ -179,6 +220,14 @@ describe('one that later changes hang together with', () => {
     await put(coupon.directory, { 'src/cart.ts': withLine(5, 'fee and coupon') })
     await landed('coupon')
     return first
+  }
+
+  const tellTo = async (of: string) => {
+    const owed = await here.store.tellingsOwed(1)
+    if (owed.kind !== 'read') throw new Error(owed.kind)
+    const { telling } = owed.value[0]!
+    await here.store.onCopies('word-going', { telling, line: line(of) })
+    await here.store.onCopies('word-taken', { telling, taken: { kind: 'told', line: line(of) } })
   }
 
   it('is not taken out: the source keeps every byte, and it is told what hangs together, and with whom', async () => {
@@ -218,9 +267,58 @@ describe('one that later changes hang together with', () => {
     })
     const again = { operation: op('hand'), landing: id, line: line('third') }
     expect(await of.sortOut(ALICE, again)).toEqual({ kind: 'accepted' })
+    expect(await of.sorted(ALICE, line('third'), said)).toBe('nothing')
+    await tellTo('third')
     await put(root, { 'src/cart.ts': withLine(5, 'coupon') })
     expect(await of.sorted(ALICE, line('third'), said)).toBe('noted')
+    expect(await standingOf(id)).toMatchObject({ sorting: { kind: 'not-sorted', line: 'third' } })
+    await put(root, { 'src/fee.ts': null })
+    expect(await of.sorted(ALICE, line('third'), said)).toBe('noted')
     expect(await standingOf(id)).toMatchObject({ sorting: { kind: 'sorted', line: 'third' } })
+  })
+
+  it('is not told as taken out where only a person went on in the same file', async () => {
+    const id = await entangled()
+    await moved(id)
+    await tellTo('fee')
+    await put(root, { 'src/cart.ts': `${withLine(5, 'fee and coupon')}a person went on\n` })
+    await here.service.landed.sorted(ALICE, line('fee'), { landed: null, said: 'I could not' })
+    expect(await standingOf(id)).toMatchObject({
+      sorting: { kind: 'not-sorted', reason: 'I could not' },
+    })
+    expect(await move(id)).toBe('accepted')
+  })
+
+  it('once taken out by hand it can be called out, and brought in again with all it had', async () => {
+    const id = await entangled()
+    await moved(id)
+    await tellTo('fee')
+    await put(root, { 'src/cart.ts': withLine(5, 'coupon'), 'src/fee.ts': null })
+    await here.service.landed.sorted(ALICE, line('fee'), { landed: null, said: '' })
+    await moved(id)
+    expect(await standingOf(id)).toMatchObject({ kind: 'out' })
+    await put(root, { 'src/cart.ts': CART })
+    await moved(id, 'in')
+    expect(await standingOf(id)).toMatchObject({ kind: 'in' })
+    expect(await filesOf(root)).toMatchObject({
+      'src/cart.ts': withLine(5, 'fee'),
+      'src/fee.ts': 'fee\n',
+    })
+  })
+
+  it('stays with whom a person named, though the word of before is settled only then', async () => {
+    const id = await entangled()
+    await moved(id)
+    const first = await here.store.tellingsOwed(1)
+    if (first.kind !== 'read') throw new Error(first.kind)
+    const { landed: of } = here.service
+    await of.sortOut(ALICE, { operation: op('to-bee'), landing: id, line: line('bee') })
+    await here.store.onCopies('word-taken', {
+      telling: first.value[0]!.telling,
+      taken: { kind: 'nobody' },
+    })
+    expect(await standingOf(id)).toMatchObject({ sorting: { kind: 'asked', line: 'bee' } })
+    expect(await words()).toEqual([['entangled', 'bee']])
   })
 
   it('met midway: what is out by then has a record of its own, and the rest is for somebody to take out by hand', async () => {
@@ -250,6 +348,68 @@ it('that a source cannot be written is told, and nothing of it is out', async ()
     couldNot: { toward: 'out', why: { kind: 'source-gone' } },
   })
   expect(await words()).toEqual([])
+})
+
+it('that half of it is out, and nobody can read how far, is told as that, and an agent is to look', async () => {
+  await put(fee.directory, { 'src/a.ts': 'a\n', 'src/b.ts': 'b\n', 'src/c.ts': 'c\n' })
+  const id = await landed('fee')
+  expect(await move(id)).toBe('accepted')
+  let writes = 0
+  const { contents } = here.deps
+  const away = here.landings({
+    contents: {
+      ...contents,
+      write: async (...given) => {
+        writes += 1
+        if (writes === 2) await rename(root, `${root}.away`)
+        return writes < 2
+          ? contents.write(...given)
+          : { kind: 'unavailable', diagnostic: 'the disk went away' }
+      },
+    },
+  })
+  for (let step = 0; step < 12; step += 1) {
+    const { kind } = await away.step(at.instance)
+    if (kind === 'idle') break
+    if (kind === 'hindered') here.clock.now += TERMS.awayMs
+  }
+  await rename(`${root}.away`, root)
+  expect(await standingOf(id)).toMatchObject({
+    kind: 'entangled',
+    isUnseen: true,
+    moved: { count: 3 },
+    why: { kind: 'source-gone' },
+  })
+  expect(await words()).toEqual([['entangled', 'fee']])
+})
+
+it('an agent takes out only what it might write there itself, and is told which files; a person is not held to that', async () => {
+  await put(fee.directory, { 'src/a.ts': 'a\n', 'src/b.ts': 'b\n' })
+  const id = await landed('fee')
+  const asked: unknown[] = []
+  const kept = here.landings({
+    permits: {
+      mayWrite: async ({ line: of, paths }) => {
+        asked.push([of, [...paths].toSorted()])
+        return { kind: 'denied', paths: paths.filter(path => path.endsWith('a.ts')) }
+      },
+    },
+  })
+  const before = await filesOf(root)
+  expect(await move(id, 'out', 'other')).toBe('accepted')
+  await lines.work(at, kept)
+  expect(asked).toEqual([['other', ['src/a.ts', 'src/b.ts']]])
+  expect(await filesOf(root)).toEqual(before)
+  expect(await standingOf(id)).toMatchObject({
+    kind: 'in',
+    couldNot: {
+      why: { kind: 'cannot-write', files: [{ path: 'src/a.ts', why: 'not-allowed' }] },
+    },
+  })
+  expect(await move(id)).toBe('accepted')
+  await lines.work(at, kept)
+  expect(asked).toHaveLength(1)
+  expect(await standingOf(id)).toMatchObject({ kind: 'out' })
 })
 
 describe('whatever stops it midway, whoever takes over takes all of it out, and nobody loses a word', () => {

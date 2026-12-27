@@ -4,7 +4,6 @@ import type {
   EntangledAt,
   CopyInTheWay,
   CopyMark,
-  Sorting,
   Toward,
   CheckpointId,
   ClashMet,
@@ -13,6 +12,7 @@ import type {
   CopyWhy,
   DirectoryKind,
   FilesNamed,
+  Handing,
   InstanceId,
   LandedChecked,
   LandedThere,
@@ -21,6 +21,7 @@ import type {
   LandingQueue,
   LandingSaying,
   LandingStop,
+  Lodging,
   LineOfWork,
   OperationId,
   RelativePath,
@@ -52,6 +53,20 @@ export type ClashHeld = Readonly<{
 export type SaidOfLanding = LandingSaying & Readonly<{ atMs: number }>
 
 export type Brought = Readonly<{ files: FilesNamed; by: readonly LandedThere[] }>
+
+export function alsoBrought(
+  one: Brought | null | undefined,
+  other: Brought | null,
+): Brought | null {
+  if (one == null || other === null) return one ?? other
+  const first = [...new Set([...one.files.first, ...other.files.first])]
+  const untold = [one, other].reduce((sum, { files }) => sum + files.count - files.first.length, 0)
+  const by = new Map([...one.by, ...other.by].map(each => [JSON.stringify(each), each]))
+  return {
+    files: { count: first.length + untold, first: first.slice(0, 20) },
+    by: [...by.values()],
+  }
+}
 
 const MARKS_KEPT = 50
 export const withMark = ({ marks, ...more }: CopyMore, mark: CopyMark): CopyMore => ({
@@ -85,9 +100,13 @@ export type CopyMore = Readonly<{
   taking: Taking | null
   said: SaidOfLanding | null
   wentBack: Readonly<{ checkpoint: CheckpointId; base: CheckpointId }> | null
-  goingAtMs: number | null
-  backAtMs: number | null
+  lodging: Lodging
+  run?: string
+  /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
+  notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]
+  /** What came in while its line was at work. Where no check says whether it goes together, the line looks at it once, before it lands. */
+  unlooked?: Brought | null
   marks: readonly CopyMark[]
 }>
 
@@ -108,7 +127,6 @@ export const heldBy = ({ origin, last, more }: CopyRecord): ReadonlySet<Checkpoi
 export type LandingTerms = LandingLimits &
   Readonly<{ checkMs: number; keepMs: number; awayMs: number }>
 
-/** What the source brought is on its way into the copy: from how the copy was, to how it is to be. After a stop it goes on from here. */
 export type Taking = Readonly<{
   left: CheckpointId
   into: CheckpointId
@@ -116,6 +134,12 @@ export type Taking = Readonly<{
   rework: Readonly<{ cause: string; asked: Rework }> | null
   sinceMs?: number
   brought: Brought | null
+}>
+
+export type LandingSpent = Readonly<{
+  turnAtMs: number | null
+  takingInMs: number
+  checkingMs: number
 }>
 
 export type LandingAsk = Readonly<{
@@ -128,6 +152,7 @@ export type LandingAsk = Readonly<{
   askedAtMs: number
   taking: Taking | null
   check?: CheckAsked | null
+  spent?: LandingSpent
 }>
 
 export type CheckAsked = Readonly<{
@@ -164,9 +189,9 @@ export type Tangle = Readonly<{
   why: LandingStop | null
   moved: FilesNamed
   seen: CheckpointId | null
-  sorting: Sorting
-}>
-/** What a landing worked out is held in the store of the checkpoints until whoever does the landings has let go of it. */
+  isUnseen?: true
+}> &
+  Handing
 export type LandingOver = Readonly<{ landing: LandingId; workspace: string }>
 
 export type SourceStanding = Readonly<{
@@ -205,6 +230,7 @@ export type WorkInHand = Readonly<{
 }>
 
 export type LandingRecord = Readonly<{
+  spent?: LandingSpent
   landing: LandingId
   workspace: string
   source: InstanceId
@@ -217,7 +243,13 @@ export type LandingRecord = Readonly<{
   branch: string | null
   undoes: LandingId | null
   root: LandingId | null
-  now: Readonly<{ by: LandingId; isOut: boolean; atMs: number; keptUntilMs: number }> | null
+  now: Readonly<{
+    by: LandingId
+    isOut: boolean
+    atMs: number
+    keptUntilMs: number
+    notThere?: FilesNamed
+  }> | null
   tangle: Tangle | null
   couldNot: CouldNot | null
   isPartly: boolean

@@ -51,12 +51,7 @@ const GATE_OF: Readonly<Record<CopiesCommandName, string>> = {
   bring_back: 'copy',
 }
 
-const guide = [
-  'Work that is done side by side is done in copies of the workspace: each changes files in its own, and the system takes them into the source when the round ends. You do not copy, commit or merge for that. A copy keeps files apart and nothing else: ports, databases and requests that were sent are shared.',
-  'When it does not land you are told why in the same round: put that right in your copy and end the round again. put_off is for work that is not to be in the source yet, such as one half of a change; land_unchecked is only for a check that cannot be run here, never for one that failed.',
-  'undo takes the files of one landing out of the source and leaves what others did, before and after. Where later changes hang together with it, nothing of the source is changed and you are told the places: take it out there by hand. When a person undid it, that was meant: do not bring it back.',
-  'undo and go_back change files alone: requests that were sent, services that were started and changes in a database stay.',
-].join('\n\n')
+const guide = 'undo and go_back change files alone.'
 
 const text = {
   kind: 'ordinary',
@@ -207,7 +202,7 @@ export function createIsolatedCopiesAuthor(
     gates: GATES,
     implementation: {
       description:
-        'See and steer the copies of the workspace that you and the work you dispatched change files in: how far each is, put a landing off, take a landing out of the source again, put a copy back to an earlier step, discard it or bring it back.',
+        'The copies of the workspace that you and the work you dispatched change files in: see how far each is, hold one back, take what landed out again, restore one.',
       backgroundAllowed: false,
       declarations: {
         adoption: copiesAdoption,

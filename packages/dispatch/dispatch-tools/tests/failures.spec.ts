@@ -258,7 +258,7 @@ const REFUSED: readonly (readonly [Asked, string, string | undefined, string])[]
     'nameAlone',
     'isolation-unsaid',
     undefined,
-    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches: it does so in a copy of its own, and the system takes that into yours; false, when it changes no file, or must work on what the others have not finished.',
+    'Agents dispatch did not run: one thing to correct. isolated: you have other work open in this place, so say which is meant: true, when it changes any file, also one that no other work touches; false, when it changes none, or must work on what the others have not finished.',
   ],
   [
     'dispatch',

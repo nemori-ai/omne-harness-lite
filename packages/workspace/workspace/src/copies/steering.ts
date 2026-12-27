@@ -4,10 +4,11 @@ import { NOT_PERMITTED, tenantText, unavailable } from '../gate.ts'
 import { answering } from './landed-asking.ts'
 import type { CopyClosing } from './closing.ts'
 import type { createComingBack } from './coming-back.ts'
-import type { CopiesDependencies } from './dependencies.ts'
+import type { GoingBack } from './going-back.ts'
+import { lineOf, type CopiesDependencies } from './dependencies.ts'
 import { tenantOf } from './places.ts'
 import { seen } from './seen.ts'
-import { readIn } from './trouble.ts'
+import { committed, kept, readIn } from './trouble.ts'
 import { viewOf } from './view.ts'
 
 const LATEST = 50
@@ -15,21 +16,32 @@ const LATEST = 50
 /** What a landing that ended half done left in the source. */
 async function leftInSource(
   { store }: Pick<CopiesDependencies<unknown>, 'store'>,
-  { state, origin }: CopyRecord,
+  { copy, state, origin }: CopyRecord,
 ) {
   if (state.kind !== 'unfinished') return null
   const landings = readIn(await store.landings(origin.source, null, LATEST))
-  return landings.find(({ line, isPartly }) => isPartly && line === origin.line)?.files ?? null
+  return landings.find(each => each.isPartly && each.copy === copy)?.files ?? null
+}
+
+/** Only what is done in one round is gone back on, so only of that one is it kept how each step found the copy. */
+async function beginIn(
+  { store, copies, now }: Pick<CopiesDependencies<unknown>, 'store' | 'copies' | 'now'>,
+  { copy, workspace, state, more }: CopyRecord,
+  run: string,
+): Promise<void> {
+  if (state.kind === 'closed' || more.run === run) return
+  kept(await copies.checkpointsOf(workspace).release(lineOf.steps(copy)))
+  committed(await store.onCopies('round-begins', { copy, run, atMs: now() }))
 }
 
 /** A copy is discarded, brought back, gone back on or handed to another line, by whoever may. */
 export function createSteering<P>(
   deps: CopiesDependencies<P>,
   closing: CopyClosing,
-  coming: ReturnType<typeof createComingBack>,
+  coming: ReturnType<typeof createComingBack> & Readonly<{ goBack: GoingBack }>,
 ): Pick<
   WorkspaceCopies<P>,
-  'discard' | 'bringBack' | 'reopen' | 'goBack' | 'continueWith' | 'wasAsked'
+  'discard' | 'bringBack' | 'beginRound' | 'goBack' | 'continueWith' | 'wasAsked'
 > {
   const { store } = deps
   return {
@@ -67,10 +79,13 @@ export function createSteering<P>(
         return coming.bringBack(record, tenant, terms, operation ?? null)
       }),
 
-    async reopen(access, line) {
+    async beginRound(access, line, run) {
       const tenant = tenantText(access)
       if (tenant === null) return 'none'
       const done = await answering(async () => {
+        const all = readIn(await store.copiesFor(tenant, line))
+        await Promise.all(all.map(record => beginIn(deps, record, run)))
+        // One may have closed by itself until then, and none that is this round's does from here on.
         const closed = readIn(await store.copiesFor(tenant, line)).filter(
           ({ state, why }) => state.kind === 'closed' && why?.kind === 'all-landed',
         )

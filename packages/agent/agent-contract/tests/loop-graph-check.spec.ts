@@ -498,6 +498,11 @@ describe('what the check refuses in the shape of a graph', () => {
       expect('failure' in parsed && parsed.failure.map(problem => problem.reason)).toEqual([
         'agent: agent is required unless mode is spawn',
       ])
+      const copied = { kind: 'agent', agent: "'coder'", instruction, exits }
+      expect(placed({ ...copied, isolated: true, name: 'item' })).toEqual([])
+      expect(placed({ ...copied, isolated: false })).toEqual([])
+      expect(placed({ ...copied, isolated: true })).toEqual([missing])
+      expect(placed({ ...copied, isolated: 'yes', name: 'item' })).toEqual([wrong('invalid-field')])
       expect(placed({ kind: 'agent', mode: 'fork', instruction, exits })).toEqual([
         wrong('invalid-field'),
       ])

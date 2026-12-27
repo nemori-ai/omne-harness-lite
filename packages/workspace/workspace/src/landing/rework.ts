@@ -156,6 +156,9 @@ export const broughtIn = (files: readonly FileBetween[], { by }: Brought): Asked
     files.map(({ path, to }) => [path, to?.state ?? null]),
   )
 
+export const lookAt = (brought: Brought): Asked =>
+  asked({ kind: 'brought-in', ...brought }, brought)
+
 /** What the line removed and another changed is there again to be looked at: once it is removed again, that was seen. */
 export async function withWhatWasRemoved(
   trees: Trees,

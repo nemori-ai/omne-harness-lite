@@ -15,6 +15,7 @@ import type { AsideKept, WorkInHand } from '../copy-txn.ts'
 import type { Place } from '../copies/places.ts'
 import { recordSide, type LandingDeps, type Placing } from './dependencies.ts'
 import { fileWriterIn, type FileCame } from './file-writing.ts'
+import { respellDirectories } from './respelling.ts'
 import { asideSince, theirsAside } from './put-aside.ts'
 import { composed, placed, statesIn, type RoundAhead, type Trees } from './rounds.ts'
 import { between, eachContent, stateOf } from './trees.ts'
@@ -146,6 +147,8 @@ export function createRound(
 
     async write(signal?: AbortSignal): Promise<void> {
       const left = leftNow().map(({ path, now, into }) => ({ path, states: [now, into] }))
+      const files = left.map(({ path }) => fileAt(path))
+      await respellDirectories(contents, source.root, files)
       await eachContent(checkpoints, left, async ({ path }, [from = null, to = null]) => {
         if (signal?.aborted === true) throw new Hindered('now', 'stopping')
         await came(path, await write({ file: fileAt(path), from, to }))

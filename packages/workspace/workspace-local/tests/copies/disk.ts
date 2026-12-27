@@ -105,7 +105,15 @@ export function createDisk(now: () => number = () => 0) {
       await mkdir(file)
       return { kind: 'written', version: null, overwritten: null, leftover: null }
     }
-    if (asked.kind === 'move') throw new Error('nothing is moved here')
+    if (asked.kind === 'move') {
+      const [one, other] = await Promise.all(
+        [file, join(at.root, asked.to)].map(path => stat(path).catch(missing)),
+      )
+      if (one == null) return { kind: 'absent' }
+      if (other != null && other.ino !== one.ino) return { kind: 'refused', reason: 'name-taken' }
+      await rename(file, join(at.root, asked.to))
+      return { kind: 'written', version: null, overwritten: null, leftover: null }
+    }
     const thing = await thingAt(file)
     if (thing?.kind === 'link') return { kind: 'refused', reason: 'is-link' }
     const leftover = await tidied(file)

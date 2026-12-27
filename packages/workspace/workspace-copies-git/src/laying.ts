@@ -1,5 +1,7 @@
-import { because } from '@omne-harness/workspace-contract'
+import { because, foldedPath } from '@omne-harness/workspace-contract'
+import { randomUUID } from 'node:crypto'
 import {
+  lstat,
   mkdir,
   readFile,
   readdir,
@@ -10,12 +12,13 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type {
   CheckpointId,
   CopyLaid,
   CopyTakenDown,
   RelativePath,
+  SeenAt,
 } from '@omne-harness/workspace-contract'
 import { entriesAt, indexEntries, isOtherRepository, treeEntries } from './index-entries.ts'
 import {
@@ -27,14 +30,15 @@ import {
   unsupported,
   type PrivateRepository,
 } from './private-repository.ts'
-import { forgetLeftOut } from './left-out.ts'
+import { forgetLeftOut, moveLeftOut } from './left-out.ts'
 import { indexOf, namingHere, foldsCase } from './recording.ts'
 import { takingTurnsBy } from './taking-turns.ts'
 
 /** Written before the directory is registered and taken away after it no longer is: an old one without its directory is of a copy given up while the repository was away. */
 type Registration = Readonly<{ of: string; common: string; identity: string; directory: string }>
 
-const LOCK = ['--lock', '--reason', 'an isolated copy of omne: it is taken away there']
+const OURS = 'an isolated copy of omne: it is taken away there'
+const LOCK = ['--lock', '--reason', OURS]
 
 /** Git reads every registration of a repository to write one, and fails on one that is half written. */
 const registering = takingTurnsBy()
@@ -43,6 +47,7 @@ const notesOf = ({ place }: PrivateRepository): string => join(place, 'registrat
 const noteOf = (repository: PrivateRepository, directory: string): string =>
   join(notesOf(repository), nameOf(directory))
 const GIVEN_UP_MS = 60 * 60_000
+const OCCUPIED: ReadonlySet<string> = new Set(['ENOTEMPTY', 'EEXIST', 'EPERM', 'ENOTDIR'])
 
 /** Only below the directory the copies are in: nothing else is ever made or removed here. */
 async function expectOurs(copiesDirectory: string, directory: string): Promise<void> {
@@ -58,7 +63,6 @@ async function expectOurs(copiesDirectory: string, directory: string): Promise<v
     throw unsupported(because('not-a-place', directory))
 }
 
-/** Two names of the checkpoint may be one name here: one of the files would be written over the other. */
 async function expectDistinct(
   repository: PrivateRepository,
   checkpoint: CheckpointId,
@@ -67,7 +71,7 @@ async function expectDistinct(
   if (!(await foldsCase(dirname(directory)))) return
   const seen = new Map<string, string>()
   for (const { path } of await treeEntries(repository, checkpoint)) {
-    const folded = path.normalize('NFC').toLowerCase()
+    const folded = foldedPath(path)
     const other = seen.get(folded)
     if (other !== undefined) throw unsupported(because('same-name-on-disk', `${other}, ${path}`))
     seen.set(folded, path)
@@ -204,23 +208,67 @@ async function givenUp(repository: PrivateRepository, identity: string) {
   return found
 }
 
-/** Without `git`, for half a copy as well. The lock goes with the registration. */
-export async function takeDown(
+const GOING = '.going-'
+const COMING = '.coming-'
+
+const identityOf = async (directory: string): Promise<string | null> => {
+  const found = await lstat(directory, { bigint: true }).catch(missing)
+  return found === null ? null : `${found.dev}:${found.ino}`
+}
+
+export const besideOf = (directory: string, token: string): string =>
+  join(dirname(directory), `${COMING}${token}`, basename(directory))
+
+export async function standingAt(copiesDirectory: string, directory: string): Promise<SeenAt> {
+  await expectOurs(copiesDirectory, directory)
+  const names = (await readdir(dirname(directory)).catch(missing)) ?? []
+  return {
+    identity: await identityOf(directory),
+    beside:
+      dirname(directory) === copiesDirectory
+        ? []
+        : names.filter(name => name.startsWith(GOING) || name.startsWith(COMING)),
+  }
+}
+
+async function adminOf(directory: string): Promise<string | null> {
+  const text = await readFile(join(directory, '.git'), 'utf8').catch(() => null)
+  const [, admin] = /^gitdir: (.+?)\n?$/u.exec(text ?? '') ?? []
+  return admin === undefined ? null : resolve(directory, admin)
+}
+
+/** Git finds a working copy by its place alone, and where two were at one place it finds neither. */
+async function forget(admin: string, place: string): Promise<void> {
+  const at = await readFile(join(admin, 'gitdir'), 'utf8').catch(() => null)
+  if (at === null || resolve(admin, at.trim()) !== join(place, '.git')) return
+  const why = await readFile(join(admin, 'locked'), 'utf8').catch(() => '')
+  if (why.trim() !== OURS || basename(dirname(admin)) !== 'worktrees') return
+  await rm(admin, { recursive: true, force: true, maxRetries: 3 })
+}
+
+async function inTurn(admin: string, work: () => Promise<void>): Promise<void> {
+  const common = await stat(dirname(dirname(admin)), { bigint: true }).catch(missing)
+  if (common !== null) await registering(`${common.dev}:${common.ino}`, work)
+}
+
+async function forgetAllAt(common: string, place: string): Promise<void> {
+  const all = join(common, 'worktrees')
+  for (const name of (await readdir(all).catch(missing)) ?? []) await forget(join(all, name), place)
+}
+
+async function unregister(
   repository: PrivateRepository,
   copiesDirectory: string,
   directory: string,
-): Promise<CopyTakenDown> {
-  await expectOurs(copiesDirectory, directory)
-  await rm(directory, { recursive: true, force: true, maxRetries: 3 })
-  if (dirname(directory) !== copiesDirectory) await rmdir(dirname(directory)).catch(() => undefined)
+) {
   await rm(indexOf(repository, directory), { force: true })
   await forgetLeftOut(repository, directory)
   const note = noteOf(repository, directory)
   const text = await readFile(note, 'utf8').catch(missing)
-  if (text === null) return { kind: 'taken-down', registration: 'none' }
+  if (text === null) return 'none'
   const { of, identity } = JSON.parse(text) as Registration
   const theirs = await repositoryOf(repository, of)
-  if (theirs?.identity !== identity) return { kind: 'taken-down', registration: 'held' }
+  if (theirs?.identity !== identity) return 'held'
   const gone = [{ note, directory }, ...(await givenUp(repository, identity))]
   const root = await realpath(copiesDirectory)
   const places = new Set(
@@ -231,9 +279,74 @@ export async function takeDown(
     const listed = lines(stdout).flatMap(line =>
       line.startsWith('worktree ') ? [line.slice(9)] : [],
     )
-    for (const each of listed.filter(place => places.has(place)))
-      await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
+    for (const each of new Set(listed.filter(place => places.has(place))))
+      if (listed.filter(place => place === each).length > 1) await forgetAllAt(theirs.common, each)
+      else await repository.theirs(of, ['worktree', 'remove', '--force', '--force', each])
   })
   for (const each of gone) await rm(each.note, { force: true })
-  return { kind: 'taken-down', registration: 'none' }
+  return 'none'
+}
+
+/** Without `git`, for half a copy as well. The lock goes with the registration. */
+export async function takeDown(
+  repository: PrivateRepository,
+  copiesDirectory: string,
+  directory: string,
+  seen?: SeenAt,
+): Promise<CopyTakenDown> {
+  const { identity, beside } = seen ?? (await standingAt(copiesDirectory, directory))
+  await expectOurs(copiesDirectory, directory)
+  const parent = dirname(directory)
+  const going = `${GOING}${randomUUID()}`
+  const isThere = await identityOf(directory)
+  const admin = isThere !== null && isThere === identity ? await adminOf(directory) : null
+  if (isThere !== null && isThere === identity) await rename(directory, join(parent, going))
+  for (const name of new Set([...beside, going]))
+    await rm(join(parent, name), { recursive: true, force: true, maxRetries: 3 })
+  if (parent !== copiesDirectory) await rmdir(parent).catch(() => undefined)
+  const left = beside
+    .filter(name => name.startsWith(COMING))
+    .map(name => join(parent, name, basename(directory)))
+  for (const each of left) await unregister(repository, copiesDirectory, each)
+  if ((await identityOf(directory)) !== null) {
+    if (admin !== null) await inTurn(admin, () => forget(admin, directory))
+    return { kind: 'taken-down', registration: 'none' }
+  }
+  return {
+    kind: 'taken-down',
+    registration: await unregister(repository, copiesDirectory, directory),
+  }
+}
+
+export async function moveIn(
+  repository: PrivateRepository,
+  copiesDirectory: string,
+  { beside, directory }: Readonly<{ beside: string; directory: string }>,
+): Promise<Readonly<{ kind: 'moved' | 'occupied' }>> {
+  await expectOurs(copiesDirectory, directory)
+  await expectOurs(copiesDirectory, beside)
+  if ((await identityOf(directory)) !== null) return { kind: 'occupied' }
+  const isOccupied = await rename(beside, directory).then(
+    () => false,
+    error => {
+      if (OCCUPIED.has((error as NodeJS.ErrnoException).code ?? '')) return true
+      throw error
+    },
+  )
+  if (isOccupied) return { kind: 'occupied' }
+  await rename(indexOf(repository, beside), indexOf(repository, directory))
+  await moveLeftOut(repository, beside, directory)
+  const text = await readFile(noteOf(repository, beside), 'utf8').catch(missing)
+  if (text !== null) {
+    const registration = JSON.parse(text) as Registration
+    await writeFile(noteOf(repository, directory), JSON.stringify({ ...registration, directory }), {
+      flush: true,
+    })
+    await registering(registration.identity, () =>
+      repository.theirs(registration.of, ['worktree', 'repair', directory]),
+    )
+    await rm(noteOf(repository, beside), { force: true })
+  }
+  await rmdir(dirname(beside)).catch(() => undefined)
+  return { kind: 'moved' }
 }

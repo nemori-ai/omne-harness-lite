@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { InstanceId, LineOfWork } from '@omne-harness/workspace-contract'
+import { LAID_WITHIN_MS, type InstanceId, type LineOfWork } from '@omne-harness/workspace-contract'
 import {
   A,
   B,
@@ -274,6 +274,7 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await ask(B, '1'), { kind: 'conflict' })
     const record = taken(await store.landing('landing-1'))
     assert.deepEqual(record, {
+      spent: { turnAtMs: 10, takingInMs: 0, checkingMs: 0 },
       landing: 'landing-1',
       workspace: 'wsp_1',
       source: SOURCE,
@@ -450,26 +451,100 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
   async 'the directory of a copy is owed until it is cleared'({ store, act, lay, close, copy }) {
     await lay(A)
     await lay(B)
-    const clear = () => act('copy-cleared', { copy: A, atMs: 30 })
+    const went = (token = 'later') => act('copy-went', { copy: A, token })
     const laidOut = async (limit = 5) =>
       taken(await store.copiesLaidOut(limit)).map(each => each.copy)
-    assert.deepEqual(await clear(), { kind: 'not-closed' })
+    assert.deepEqual(await went(), { kind: 'not-closed' })
     const why = {
       kind: 'discarded',
       repositoriesNotKept: { count: 1, first: ['sub' as never] },
     } as const
-    const last = () => act('copy-last', { copy: A, last: point('8'), why, atMs: 29 })
-    assert.deepEqual(await last(), { kind: 'not-closed' })
+    const go = (checkpoint: string, asOfMs?: number, token = 'later') =>
+      copy(A).then(({ changedAtMs, more }) =>
+        act('copy-going', {
+          copy: A,
+          token,
+          seen: more.lodging,
+          last: point(checkpoint),
+          why,
+          notBrought: [],
+          asOfMs: asOfMs ?? changedAtMs,
+          sinceMs: 29,
+        }),
+      )
+    assert.deepEqual(await go('8'), { kind: 'not-closed' })
     await close(A)
-    assert.deepEqual(await last(), { kind: 'noted' })
+    assert.deepEqual(await went(), { kind: 'superseded' })
+    assert.deepEqual(await go('8', 1), { kind: 'changed-since' })
+    assert.deepEqual(await go('8', undefined, 'first'), { kind: 'going' })
+    assert.deepEqual(await go('9'), { kind: 'going' })
+    assert.deepEqual(await went('first'), { kind: 'superseded' })
     assert.equal((await copy(A)).last, point('8'))
     assert.deepEqual((await copy(A)).why, why)
     assert.deepEqual(await laidOut(), [A, B])
     assert.deepEqual(await laidOut(1), [A])
-    assert.deepEqual(await clear(), { kind: 'cleared' })
-    assert.deepEqual(await clear(), { kind: 'cleared' })
-    assert.deepEqual(await last(), { kind: 'cleared' })
+    assert.deepEqual(await went(), { kind: 'cleared' })
+    assert.deepEqual(await went(), { kind: 'cleared' })
+    assert.deepEqual(await go('9'), { kind: 'gone' })
     assert.deepEqual(await laidOut(), [B])
+  },
+
+  async 'a copy that comes back is one again by whoever asked last, and counts as none on the way'({
+    store,
+    act,
+    lay,
+    close,
+    copy,
+  }) {
+    await lay(A)
+    await close(A)
+    const asRead = async () => {
+      const { more, changedAtMs: asOfMs } = await copy(A)
+      return { copy: A, seen: more.lodging, asOfMs }
+    }
+    const by = { tenant: 'alice', most: 9, operation: null }
+    const back = async (token: string | null, atMs = 40) =>
+      act('bring-back', { ...(await asRead()), ...by, token, atMs })
+    const came = (token: string) =>
+      act('came-back', {
+        copy: A,
+        tenant: 'alice',
+        token,
+        occupancy: '/a',
+        material: { root: '/a' },
+        operation: null,
+        atMs: 41,
+      })
+    const go = async (sinceMs: number) =>
+      act('copy-going', {
+        ...(await asRead()),
+        token: 'away',
+        last: point('9'),
+        why: null,
+        notBrought: [],
+        sinceMs,
+      })
+    const { last } = await copy(A)
+    const early = { ...(await asRead()), ...by, token: 'early', atMs: 40 }
+    assert.deepEqual(await back('one'), { kind: 'begun' })
+    assert.deepEqual(await back(null), { kind: 'not-there' })
+    assert.deepEqual(await go(41), { kind: 'coming-back' })
+    assert.deepEqual(await act('copy-went', { copy: A, token: 'away' }), { kind: 'superseded' })
+    assert.deepEqual(await back('two'), { kind: 'begun' })
+    assert.deepEqual(await act('bring-back', early), { kind: 'not-there' })
+    assert.deepEqual(await came('one'), { kind: 'superseded' })
+    assert.equal((await copy(A)).state.kind, 'closed')
+    assert.deepEqual(await go(40 + LAID_WITHIN_MS), { kind: 'going' })
+    assert.equal((await copy(A)).last, last)
+    assert.deepEqual(await came('two'), { kind: 'superseded' })
+    assert.deepEqual(await back('three'), { kind: 'begun' })
+    assert.deepEqual(await came('three'), { kind: 'open' })
+    const { state, why, more } = await copy(A)
+    assert.deepEqual([state, why, more.lodging], [{ kind: 'open' }, null, { kind: 'whole' }])
+    assert.deepEqual(await back('four'), { kind: 'not-discarded' })
+    await close(A)
+    assert.deepEqual(await back(null), { kind: 'open' })
+    assert.equal(taken(await store.copiesLaidOut(5)).length, 1)
   },
 
   async 'one that is sent back for the same again is stopped and says so'({

@@ -170,7 +170,7 @@ export declare const copyOperations: {
                             readonly brief: string | null;
                             readonly command: string;
                             readonly kind: "check-failed";
-                            readonly said: string;
+                            readonly said: string | null;
                         } | {
                             readonly command: string;
                             readonly kind: "unchecked";
@@ -246,7 +246,7 @@ export declare const copyOperations: {
                                 readonly brief: string | null;
                                 readonly command: string;
                                 readonly kind: "check-failed";
-                                readonly said: string;
+                                readonly said: string | null;
                             } | {
                                 readonly command: string;
                                 readonly kind: "unchecked";
@@ -424,7 +424,7 @@ export declare const copyOperations: {
                             readonly brief: string | null;
                             readonly command: string;
                             readonly kind: "check-failed";
-                            readonly said: string;
+                            readonly said: string | null;
                         } | {
                             readonly command: string;
                             readonly kind: "unchecked";
@@ -500,7 +500,7 @@ export declare const copyOperations: {
                                 readonly brief: string | null;
                                 readonly command: string;
                                 readonly kind: "check-failed";
-                                readonly said: string;
+                                readonly said: string | null;
                             } | {
                                 readonly command: string;
                                 readonly kind: "unchecked";
@@ -847,7 +847,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -929,7 +929,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -942,6 +942,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -954,6 +958,7 @@ export declare const copyOperations: {
                             readonly kind: "another-participant";
                         } | null;
                     } | {
+                        readonly isUnseen?: boolean;
                         readonly kind: "entangled";
                         readonly moved: {
                             readonly count: number;
@@ -1066,7 +1071,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -1148,7 +1153,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -1161,6 +1166,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -1173,6 +1182,7 @@ export declare const copyOperations: {
                             readonly kind: "another-participant";
                         } | null;
                     } | {
+                        readonly isUnseen?: boolean;
                         readonly kind: "entangled";
                         readonly moved: {
                             readonly count: number;
@@ -1330,7 +1340,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -1412,7 +1422,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -1425,6 +1435,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -1437,6 +1451,7 @@ export declare const copyOperations: {
                             readonly kind: "another-participant";
                         } | null;
                     } | {
+                        readonly isUnseen?: boolean;
                         readonly kind: "entangled";
                         readonly moved: {
                             readonly count: number;
@@ -1549,7 +1564,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -1631,7 +1646,7 @@ export declare const copyOperations: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -1644,6 +1659,10 @@ export declare const copyOperations: {
                             };
                         };
                         readonly kind: "out";
+                        readonly notThere?: {
+                            readonly count: number;
+                            readonly first: readonly string[];
+                        };
                         readonly untilMs: number | null;
                     } | {
                         readonly kind: "going";
@@ -1656,6 +1675,7 @@ export declare const copyOperations: {
                             readonly kind: "another-participant";
                         } | null;
                     } | {
+                        readonly isUnseen?: boolean;
                         readonly kind: "entangled";
                         readonly moved: {
                             readonly count: number;
@@ -2282,7 +2302,15 @@ declare const rework: {
                 };
                 readonly said: {
                     rule: {
-                        readonly kind: 'string';
+                        readonly kind: 'one-of';
+                        readonly rules: readonly [
+                            {
+                                readonly kind: 'string';
+                            },
+                            {
+                                readonly kind: 'null';
+                            }
+                        ];
                     };
                 };
             };
@@ -2776,7 +2804,15 @@ declare const stop: {
                                     };
                                     readonly said: {
                                         rule: {
-                                            readonly kind: 'string';
+                                            readonly kind: 'one-of';
+                                            readonly rules: readonly [
+                                                {
+                                                    readonly kind: 'string';
+                                                },
+                                                {
+                                                    readonly kind: 'null';
+                                                }
+                                            ];
                                         };
                                     };
                                 };
@@ -3186,7 +3222,15 @@ declare const stage: {
                                     };
                                     readonly said: {
                                         rule: {
-                                            readonly kind: 'string';
+                                            readonly kind: 'one-of';
+                                            readonly rules: readonly [
+                                                {
+                                                    readonly kind: 'string';
+                                                },
+                                                {
+                                                    readonly kind: 'null';
+                                                }
+                                            ];
                                         };
                                     };
                                 };
@@ -3705,7 +3749,15 @@ declare const stage: {
                                                         };
                                                         readonly said: {
                                                             rule: {
-                                                                readonly kind: 'string';
+                                                                readonly kind: 'one-of';
+                                                                readonly rules: readonly [
+                                                                    {
+                                                                        readonly kind: 'string';
+                                                                    },
+                                                                    {
+                                                                        readonly kind: 'null';
+                                                                    }
+                                                                ];
                                                             };
                                                         };
                                                     };
@@ -4564,7 +4616,15 @@ export declare const copy: {
                                                         };
                                                         readonly said: {
                                                             rule: {
-                                                                readonly kind: 'string';
+                                                                readonly kind: 'one-of';
+                                                                readonly rules: readonly [
+                                                                    {
+                                                                        readonly kind: 'string';
+                                                                    },
+                                                                    {
+                                                                        readonly kind: 'null';
+                                                                    }
+                                                                ];
                                                             };
                                                         };
                                                     };
@@ -5083,7 +5143,15 @@ export declare const copy: {
                                                                             };
                                                                             readonly said: {
                                                                                 rule: {
-                                                                                    readonly kind: 'string';
+                                                                                    readonly kind: 'one-of';
+                                                                                    readonly rules: readonly [
+                                                                                        {
+                                                                                            readonly kind: 'string';
+                                                                                        },
+                                                                                        {
+                                                                                            readonly kind: 'null';
+                                                                                        }
+                                                                                    ];
                                                                                 };
                                                                             };
                                                                         };
@@ -6217,7 +6285,15 @@ export declare const copyLooked: {
                                                                     };
                                                                     readonly said: {
                                                                         rule: {
-                                                                            readonly kind: 'string';
+                                                                            readonly kind: 'one-of';
+                                                                            readonly rules: readonly [
+                                                                                {
+                                                                                    readonly kind: 'string';
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'null';
+                                                                                }
+                                                                            ];
                                                                         };
                                                                     };
                                                                 };
@@ -6736,7 +6812,15 @@ export declare const copyLooked: {
                                                                                         };
                                                                                         readonly said: {
                                                                                             rule: {
-                                                                                                readonly kind: 'string';
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'string';
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'null';
+                                                                                                    }
+                                                                                                ];
                                                                                             };
                                                                                         };
                                                                                     };
@@ -8080,7 +8164,15 @@ declare const landingStanding: {
                                                                     };
                                                                     readonly said: {
                                                                         rule: {
-                                                                            readonly kind: 'string';
+                                                                            readonly kind: 'one-of';
+                                                                            readonly rules: readonly [
+                                                                                {
+                                                                                    readonly kind: 'string';
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'null';
+                                                                                }
+                                                                            ];
                                                                         };
                                                                     };
                                                                 };
@@ -8634,7 +8726,15 @@ declare const landingStanding: {
                                                                     };
                                                                     readonly said: {
                                                                         rule: {
-                                                                            readonly kind: 'string';
+                                                                            readonly kind: 'one-of';
+                                                                            readonly rules: readonly [
+                                                                                {
+                                                                                    readonly kind: 'string';
+                                                                                },
+                                                                                {
+                                                                                    readonly kind: 'null';
+                                                                                }
+                                                                            ];
                                                                         };
                                                                     };
                                                                 };
@@ -8691,6 +8791,27 @@ declare const landingStanding: {
                                             };
                                         }
                                     ];
+                                };
+                            };
+                        };
+                    };
+                    readonly optional: true;
+                };
+                readonly notThere: {
+                    readonly rule: {
+                        readonly kind: 'object';
+                        readonly fields: {
+                            readonly count: {
+                                rule: {
+                                    readonly kind: 'count';
+                                };
+                            };
+                            readonly first: {
+                                rule: {
+                                    readonly kind: 'array';
+                                    readonly item: {
+                                        readonly kind: 'string';
+                                    };
                                 };
                             };
                         };
@@ -8880,6 +9001,12 @@ declare const landingStanding: {
                             };
                         };
                     };
+                };
+                readonly isUnseen: {
+                    readonly rule: {
+                        readonly kind: 'boolean';
+                    };
+                    readonly optional: true;
                 };
                 readonly sorting: {
                     rule: {
@@ -9516,7 +9643,15 @@ export declare const landing: {
                                                                                         };
                                                                                         readonly said: {
                                                                                             rule: {
-                                                                                                readonly kind: 'string';
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'string';
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'null';
+                                                                                                    }
+                                                                                                ];
                                                                                             };
                                                                                         };
                                                                                     };
@@ -10070,7 +10205,15 @@ export declare const landing: {
                                                                                         };
                                                                                         readonly said: {
                                                                                             rule: {
-                                                                                                readonly kind: 'string';
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'string';
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'null';
+                                                                                                    }
+                                                                                                ];
                                                                                             };
                                                                                         };
                                                                                     };
@@ -10127,6 +10270,27 @@ export declare const landing: {
                                                                 };
                                                             }
                                                         ];
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly optional: true;
+                                    };
+                                    readonly notThere: {
+                                        readonly rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly count: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly first: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'string';
+                                                        };
                                                     };
                                                 };
                                             };
@@ -10316,6 +10480,12 @@ export declare const landing: {
                                                 };
                                             };
                                         };
+                                    };
+                                    readonly isUnseen: {
+                                        readonly rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                        readonly optional: true;
                                     };
                                     readonly sorting: {
                                         rule: {
@@ -11056,7 +11226,15 @@ export declare const landing: {
                                                                                         };
                                                                                         readonly said: {
                                                                                             rule: {
-                                                                                                readonly kind: 'string';
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'string';
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'null';
+                                                                                                    }
+                                                                                                ];
                                                                                             };
                                                                                         };
                                                                                     };
@@ -11610,7 +11788,15 @@ export declare const landing: {
                                                                                         };
                                                                                         readonly said: {
                                                                                             rule: {
-                                                                                                readonly kind: 'string';
+                                                                                                readonly kind: 'one-of';
+                                                                                                readonly rules: readonly [
+                                                                                                    {
+                                                                                                        readonly kind: 'string';
+                                                                                                    },
+                                                                                                    {
+                                                                                                        readonly kind: 'null';
+                                                                                                    }
+                                                                                                ];
                                                                                             };
                                                                                         };
                                                                                     };
@@ -11667,6 +11853,27 @@ export declare const landing: {
                                                                 };
                                                             }
                                                         ];
+                                                    };
+                                                };
+                                            };
+                                        };
+                                        readonly optional: true;
+                                    };
+                                    readonly notThere: {
+                                        readonly rule: {
+                                            readonly kind: 'object';
+                                            readonly fields: {
+                                                readonly count: {
+                                                    rule: {
+                                                        readonly kind: 'count';
+                                                    };
+                                                };
+                                                readonly first: {
+                                                    rule: {
+                                                        readonly kind: 'array';
+                                                        readonly item: {
+                                                            readonly kind: 'string';
+                                                        };
                                                     };
                                                 };
                                             };
@@ -11856,6 +12063,12 @@ export declare const landing: {
                                                 };
                                             };
                                         };
+                                    };
+                                    readonly isUnseen: {
+                                        readonly rule: {
+                                            readonly kind: 'boolean';
+                                        };
+                                        readonly optional: true;
                                     };
                                     readonly sorting: {
                                         rule: {
@@ -12582,7 +12795,15 @@ export declare const landingRead: {
                                                                                                     };
                                                                                                     readonly said: {
                                                                                                         rule: {
-                                                                                                            readonly kind: 'string';
+                                                                                                            readonly kind: 'one-of';
+                                                                                                            readonly rules: readonly [
+                                                                                                                {
+                                                                                                                    readonly kind: 'string';
+                                                                                                                },
+                                                                                                                {
+                                                                                                                    readonly kind: 'null';
+                                                                                                                }
+                                                                                                            ];
                                                                                                         };
                                                                                                     };
                                                                                                 };
@@ -13136,7 +13357,15 @@ export declare const landingRead: {
                                                                                                     };
                                                                                                     readonly said: {
                                                                                                         rule: {
-                                                                                                            readonly kind: 'string';
+                                                                                                            readonly kind: 'one-of';
+                                                                                                            readonly rules: readonly [
+                                                                                                                {
+                                                                                                                    readonly kind: 'string';
+                                                                                                                },
+                                                                                                                {
+                                                                                                                    readonly kind: 'null';
+                                                                                                                }
+                                                                                                            ];
                                                                                                         };
                                                                                                     };
                                                                                                 };
@@ -13193,6 +13422,27 @@ export declare const landingRead: {
                                                                             };
                                                                         }
                                                                     ];
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                    readonly optional: true;
+                                                };
+                                                readonly notThere: {
+                                                    readonly rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly count: {
+                                                                rule: {
+                                                                    readonly kind: 'count';
+                                                                };
+                                                            };
+                                                            readonly first: {
+                                                                rule: {
+                                                                    readonly kind: 'array';
+                                                                    readonly item: {
+                                                                        readonly kind: 'string';
+                                                                    };
                                                                 };
                                                             };
                                                         };
@@ -13382,6 +13632,12 @@ export declare const landingRead: {
                                                             };
                                                         };
                                                     };
+                                                };
+                                                readonly isUnseen: {
+                                                    readonly rule: {
+                                                        readonly kind: 'boolean';
+                                                    };
+                                                    readonly optional: true;
                                                 };
                                                 readonly sorting: {
                                                     rule: {
@@ -14122,7 +14378,15 @@ export declare const landingRead: {
                                                                                                     };
                                                                                                     readonly said: {
                                                                                                         rule: {
-                                                                                                            readonly kind: 'string';
+                                                                                                            readonly kind: 'one-of';
+                                                                                                            readonly rules: readonly [
+                                                                                                                {
+                                                                                                                    readonly kind: 'string';
+                                                                                                                },
+                                                                                                                {
+                                                                                                                    readonly kind: 'null';
+                                                                                                                }
+                                                                                                            ];
                                                                                                         };
                                                                                                     };
                                                                                                 };
@@ -14676,7 +14940,15 @@ export declare const landingRead: {
                                                                                                     };
                                                                                                     readonly said: {
                                                                                                         rule: {
-                                                                                                            readonly kind: 'string';
+                                                                                                            readonly kind: 'one-of';
+                                                                                                            readonly rules: readonly [
+                                                                                                                {
+                                                                                                                    readonly kind: 'string';
+                                                                                                                },
+                                                                                                                {
+                                                                                                                    readonly kind: 'null';
+                                                                                                                }
+                                                                                                            ];
                                                                                                         };
                                                                                                     };
                                                                                                 };
@@ -14733,6 +15005,27 @@ export declare const landingRead: {
                                                                             };
                                                                         }
                                                                     ];
+                                                                };
+                                                            };
+                                                        };
+                                                    };
+                                                    readonly optional: true;
+                                                };
+                                                readonly notThere: {
+                                                    readonly rule: {
+                                                        readonly kind: 'object';
+                                                        readonly fields: {
+                                                            readonly count: {
+                                                                rule: {
+                                                                    readonly kind: 'count';
+                                                                };
+                                                            };
+                                                            readonly first: {
+                                                                rule: {
+                                                                    readonly kind: 'array';
+                                                                    readonly item: {
+                                                                        readonly kind: 'string';
+                                                                    };
                                                                 };
                                                             };
                                                         };
@@ -14922,6 +15215,12 @@ export declare const landingRead: {
                                                             };
                                                         };
                                                     };
+                                                };
+                                                readonly isUnseen: {
+                                                    readonly rule: {
+                                                        readonly kind: 'boolean';
+                                                    };
+                                                    readonly optional: true;
                                                 };
                                                 readonly sorting: {
                                                     rule: {
@@ -15462,7 +15761,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 readonly brief: string | null;
                 readonly command: string;
                 readonly kind: "check-failed";
-                readonly said: string;
+                readonly said: string | null;
             } | {
                 readonly command: string;
                 readonly kind: "unchecked";
@@ -15538,7 +15837,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                     readonly brief: string | null;
                     readonly command: string;
                     readonly kind: "check-failed";
-                    readonly said: string;
+                    readonly said: string | null;
                 } | {
                     readonly command: string;
                     readonly kind: "unchecked";
@@ -15680,7 +15979,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                         readonly brief: string | null;
                         readonly command: string;
                         readonly kind: "check-failed";
-                        readonly said: string;
+                        readonly said: string | null;
                     } | {
                         readonly command: string;
                         readonly kind: "unchecked";
@@ -15762,7 +16061,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                         readonly brief: string | null;
                         readonly command: string;
                         readonly kind: "check-failed";
-                        readonly said: string;
+                        readonly said: string | null;
                     } | {
                         readonly command: string;
                         readonly kind: "unchecked";
@@ -15775,6 +16074,10 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 };
             };
             readonly kind: "out";
+            readonly notThere?: {
+                readonly count: number;
+                readonly first: readonly string[];
+            };
             readonly untilMs: number | null;
         } | {
             readonly kind: "going";
@@ -15787,6 +16090,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 readonly kind: "another-participant";
             } | null;
         } | {
+            readonly isUnseen?: boolean;
             readonly kind: "entangled";
             readonly moved: {
                 readonly count: number;
@@ -15899,7 +16203,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                         readonly brief: string | null;
                         readonly command: string;
                         readonly kind: "check-failed";
-                        readonly said: string;
+                        readonly said: string | null;
                     } | {
                         readonly command: string;
                         readonly kind: "unchecked";
@@ -15981,7 +16285,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                         readonly brief: string | null;
                         readonly command: string;
                         readonly kind: "check-failed";
-                        readonly said: string;
+                        readonly said: string | null;
                     } | {
                         readonly command: string;
                         readonly kind: "unchecked";
@@ -15994,6 +16298,10 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 };
             };
             readonly kind: "out";
+            readonly notThere?: {
+                readonly count: number;
+                readonly first: readonly string[];
+            };
             readonly untilMs: number | null;
         } | {
             readonly kind: "going";
@@ -16006,6 +16314,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                 readonly kind: "another-participant";
             } | null;
         } | {
+            readonly isUnseen?: boolean;
             readonly kind: "entangled";
             readonly moved: {
                 readonly count: number;
@@ -16107,7 +16416,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                     readonly brief: string | null;
                     readonly command: string;
                     readonly kind: "check-failed";
-                    readonly said: string;
+                    readonly said: string | null;
                 } | {
                     readonly command: string;
                     readonly kind: "unchecked";
@@ -16189,7 +16498,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
                     readonly brief: string | null;
                     readonly command: string;
                     readonly kind: "check-failed";
-                    readonly said: string;
+                    readonly said: string | null;
                 } | {
                     readonly command: string;
                     readonly kind: "unchecked";
@@ -16202,6 +16511,10 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
             };
         };
         readonly kind: "out";
+        readonly notThere?: {
+            readonly count: number;
+            readonly first: readonly string[];
+        };
         readonly untilMs: number | null;
     } | {
         readonly kind: "going";
@@ -16214,6 +16527,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
             readonly kind: "another-participant";
         } | null;
     } | {
+        readonly isUnseen?: boolean;
         readonly kind: "entangled";
         readonly moved: {
             readonly count: number;
@@ -16248,6 +16562,7 @@ export declare function fakeCopies(options?: FakeCopiesOptions): {
         })[];
     };
     entangle: (landing: string, knot: Omit<Entangled, 'kind' | 'toward'>) => undefined;
+    renamedSince: (landing: string, ...paths: readonly string[]) => undefined;
     settle(): void;
     stand: (id: string, standing: WorkspaceLandingStandingBody) => void;
     calls: CopyCalls;
@@ -17634,7 +17949,7 @@ export declare const workspaceProtocol: {
                                 readonly brief: string | null;
                                 readonly command: string;
                                 readonly kind: "check-failed";
-                                readonly said: string;
+                                readonly said: string | null;
                             } | {
                                 readonly command: string;
                                 readonly kind: "unchecked";
@@ -17710,7 +18025,7 @@ export declare const workspaceProtocol: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -17893,7 +18208,7 @@ export declare const workspaceProtocol: {
                                 readonly brief: string | null;
                                 readonly command: string;
                                 readonly kind: "check-failed";
-                                readonly said: string;
+                                readonly said: string | null;
                             } | {
                                 readonly command: string;
                                 readonly kind: "unchecked";
@@ -17969,7 +18284,7 @@ export declare const workspaceProtocol: {
                                     readonly brief: string | null;
                                     readonly command: string;
                                     readonly kind: "check-failed";
-                                    readonly said: string;
+                                    readonly said: string | null;
                                 } | {
                                     readonly command: string;
                                     readonly kind: "unchecked";
@@ -18338,7 +18653,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -18420,7 +18735,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -18433,6 +18748,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -18445,6 +18764,7 @@ export declare const workspaceProtocol: {
                                 readonly kind: "another-participant";
                             } | null;
                         } | {
+                            readonly isUnseen?: boolean;
                             readonly kind: "entangled";
                             readonly moved: {
                                 readonly count: number;
@@ -18557,7 +18877,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -18639,7 +18959,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -18652,6 +18972,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -18664,6 +18988,7 @@ export declare const workspaceProtocol: {
                                 readonly kind: "another-participant";
                             } | null;
                         } | {
+                            readonly isUnseen?: boolean;
                             readonly kind: "entangled";
                             readonly moved: {
                                 readonly count: number;
@@ -18826,7 +19151,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -18908,7 +19233,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -18921,6 +19246,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -18933,6 +19262,7 @@ export declare const workspaceProtocol: {
                                 readonly kind: "another-participant";
                             } | null;
                         } | {
+                            readonly isUnseen?: boolean;
                             readonly kind: "entangled";
                             readonly moved: {
                                 readonly count: number;
@@ -19045,7 +19375,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -19127,7 +19457,7 @@ export declare const workspaceProtocol: {
                                         readonly brief: string | null;
                                         readonly command: string;
                                         readonly kind: "check-failed";
-                                        readonly said: string;
+                                        readonly said: string | null;
                                     } | {
                                         readonly command: string;
                                         readonly kind: "unchecked";
@@ -19140,6 +19470,10 @@ export declare const workspaceProtocol: {
                                 };
                             };
                             readonly kind: "out";
+                            readonly notThere?: {
+                                readonly count: number;
+                                readonly first: readonly string[];
+                            };
                             readonly untilMs: number | null;
                         } | {
                             readonly kind: "going";
@@ -19152,6 +19486,7 @@ export declare const workspaceProtocol: {
                                 readonly kind: "another-participant";
                             } | null;
                         } | {
+                            readonly isUnseen?: boolean;
                             readonly kind: "entangled";
                             readonly moved: {
                                 readonly count: number;

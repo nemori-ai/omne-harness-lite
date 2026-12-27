@@ -153,7 +153,7 @@ class LocalCopies extends WorkspaceCopiesService {
   readonly mayLook: WorkspaceCopies<unknown>['mayLook']
   readonly news: WorkspaceCopies<unknown>['news']
   readonly bringBack: WorkspaceCopies<unknown>['bringBack']
-  readonly reopen: WorkspaceCopies<unknown>['reopen']
+  readonly beginRound: WorkspaceCopies<unknown>['beginRound']
   readonly goBack: WorkspaceCopies<unknown>['goBack']
   readonly continueWith: WorkspaceCopies<unknown>['continueWith']
   readonly wasAsked: WorkspaceCopies<unknown>['wasAsked']
@@ -177,7 +177,7 @@ class LocalCopies extends WorkspaceCopiesService {
     this.mayLook = service.mayLook
     this.news = service.news
     this.bringBack = service.bringBack
-    this.reopen = service.reopen
+    this.beginRound = service.beginRound
     this.goBack = service.goBack
     this.continueWith = service.continueWith
     this.wasAsked = service.wasAsked

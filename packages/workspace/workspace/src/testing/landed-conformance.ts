@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import type { InstanceId, LineOfWork, Sorting } from '@omne-harness/workspace-contract'
+import type { InstanceId, LineOfWork } from '@omne-harness/workspace-contract'
 import {
   A,
   B,
@@ -100,19 +100,39 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     assert.equal(taken(await store.landing('undoing-u1')), null)
 
     const line = `line-${A}` as LineOfWork
-    const sort = (sorting: Sorting) => act('sorting', { landing: landing('landing-1'), sorting })
+    const over = (of: LineOfWork, isLeft: boolean, atMs = 32) =>
+      act('sorted-out', {
+        landing: landing('landing-1'),
+        line: of,
+        isLeft,
+        by: null,
+        said: 'it needs it',
+        atMs,
+      })
     const sorted = async (of: string = line, tenant = 'alice') =>
       taken(await store.landingsSorted(tenant, of)).map(each => each.landing)
     const word = { telling: 'undoing-u1:entangled', taken: { kind: 'told', line } } as const
+    const going = (telling: string, of: LineOfWork) => act('word-going', { telling, line: of })
     assert.deepEqual(await sorted(), [])
+    assert.deepEqual(await over(line, false), { kind: 'not-theirs' })
+    assert.deepEqual(await going(word.telling, line), { kind: 'going' })
+    assert.deepEqual((await root()).tangle?.sorting, { kind: 'asked', line })
+    assert.deepEqual(await going('of another', line), { kind: 'superseded' })
     await act('word-taken', word)
+    assert.deepEqual(await going(word.telling, line), { kind: 'superseded' })
     assert.deepEqual((await root()).tangle?.sorting, { kind: 'asked', line })
     assert.deepEqual(
       [await sorted(), await sorted('x'), await sorted(line, 'bob')],
       [['landing-1'], [], []],
     )
     assert.deepEqual(await undo('u2'), { kind: 'entangled' })
-    await sort({ kind: 'not-sorted', line, reason: 'it needs it' })
+    assert.deepEqual(await over(line, true), { kind: 'noted' })
+    assert.deepEqual((await root()).tangle?.sorting, {
+      kind: 'not-sorted',
+      line,
+      reason: 'it needs it',
+    })
+    assert.deepEqual(await sorted(), ['landing-1'])
     assert.deepEqual(await undo('u2'), { kind: 'accepted' })
     await next(32)
     await act('end-undoing', {
@@ -153,8 +173,20 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     assert.deepEqual(await sorted(other), ['landing-1'])
     const owed = taken(await store.tellingsOwed(9)).filter(each => each.to === other)
     assert.equal(owed.length, 1)
-    await sort({ kind: 'sorted', line: other, atMs: 36, landing: null })
+    // The word of before was for nobody in particular: with one named, nobody else hears of it.
+    const first = 'undoing-u3:entangled'
+    assert.deepEqual(await going(first, line), { kind: 'superseded' })
+    await act('word-taken', { telling: first, taken: { kind: 'nobody' } })
+    assert.deepEqual((await root()).tangle?.sorting, { kind: 'asked', line: other })
+    assert.deepEqual(await going(owed[0]!.telling, other), { kind: 'going' })
+    await over(other, false, 36)
+    await act('word-taken', { telling: owed[0]!.telling, taken: { kind: 'told', line: other } })
+    const { tangle: through } = await root()
+    assert.deepEqual(through?.sorting, { kind: 'sorted', line: other, atMs: 36, landing: null })
+    assert.equal(through?.word, null)
+    assert.deepEqual(await sorted(other), [])
     assert.deepEqual(await hand('s3'), { kind: 'not-entangled' })
+    assert.deepEqual(await undo('u4'), { kind: 'accepted' })
   },
 
   async 'word is owed until it was taken, and none to a session of another tenant'(all) {
@@ -218,6 +250,12 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     await letGo(again)
     assert.equal(taken(await store.landing(landing('landing-1'))), null)
 
+    const cleared = async (of: InstanceId) => {
+      const { changedAtMs: asOfMs, more } = taken(await store.copy(of))!
+      const as = { copy: of, token: 't', seen: more.lodging, asOfMs }
+      await act('copy-going', { ...as, last: null, why: null, notBrought: [], sinceMs: 21 })
+      await act('copy-went', { copy: of, token: 't' })
+    }
     const line = 'x' as LineOfWork
     const origin = { source: A, start: point('0'), base: point('0'), line, name: 'x' }
     await begin(B, 'alice', { origin })
@@ -225,10 +263,10 @@ export const LANDED_CASES: Readonly<Record<string, (shop: Shop) => Promise<void>
     await close(A)
     await letGo(1_000, [A])
     assert.ok(taken(await store.copy(A)))
-    await act('copy-cleared', { copy: A, atMs: 21 })
+    await cleared(A)
     assert.deepEqual(await over(1_000), [[], [], null])
     await close(B)
-    await act('copy-cleared', { copy: B, atMs: 21 })
+    await cleared(B)
     assert.deepEqual(await over(69), [[], [], 70])
     assert.deepEqual(await over(70), [[], [B], null])
     await letGo(69, [B])

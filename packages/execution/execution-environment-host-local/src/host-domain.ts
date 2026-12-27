@@ -126,6 +126,7 @@ export type DomainInternals = Readonly<{
   joinEngine(
     settings: HostFilesSettings,
     diagnose: ((diagnostic: HostFileDiagnostic) => void) | undefined,
+    roots?: readonly string[],
   ): EngineMembership
   quota(tenant: TenantId): ProviderQuota | undefined
   elsewhere(tenant: TenantId): Promise<Elsewhere>
@@ -296,12 +297,13 @@ function deliver(sinks: ReadonlySet<DiagnosticSink>, diagnostic: HostFileDiagnos
 
 function createEngineRegistry(): DomainInternals['joinEngine'] {
   const engines = new Map<string, SharedEngine>()
-  return (settings, diagnose) => {
+  return (settings, diagnose, roots = []) => {
     const limits = hostFilesLimits(settings.limits)
     const key = JSON.stringify([
       filesScopeKey(settings.scope ?? {}),
       settings.stateDirectory ?? null,
       limits,
+      roots,
     ])
     let shared = engines.get(key)
     if (shared === undefined) {

@@ -366,6 +366,23 @@ describe('what landed', () => {
     expect(await sortingBy({ ...running, isArchived: true })).toEqual({ kind: 'nobody' })
   })
 
+  it('is out with the files it had made that were not in their place, where there are any', async () => {
+    const out = { kind: 'out', atMs: 3, untilMs: 90, couldNot: null } as const
+    const left = { count: 1, first: [cart] }
+    const landings = [landingOf({ ...out, notThere: left }), landingOf(out)]
+    const w = copiesWorld({
+      landed: { list: async () => ({ kind: 'read', landings, next: null }) },
+    })
+    expect(await w.call('list-landings', { ...at, source: SOURCE })).toMatchObject({
+      body: {
+        landings: [
+          { standing: { kind: 'out', atMs: 3, untilMs: 90, notThere: left } },
+          { standing: { kind: 'out', atMs: 3, untilMs: 90 } },
+        ],
+      },
+    })
+  })
+
   it('is taken out and in again by a person, each told apart from one that cannot be', async () => {
     const asked: unknown[] = []
     const kinds = ['accepted', 'no-change', 'going', 'entangled', 'kept-no-more', 'conflict']

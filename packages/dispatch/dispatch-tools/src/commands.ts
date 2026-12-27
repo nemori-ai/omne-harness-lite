@@ -74,7 +74,7 @@ const WITHDRAWN =
 const REPORTED =
   'The report is handed back. There is one report for this work: you can end your turn.'
 const KEPT =
-  'The report is kept. It is handed back once your changes are in the source, which is done as you end your turn. Until then a new report takes its place.'
+  'The report is kept. It is handed back once your changes are in the source, as your turn ends.'
 const MODES = { master: ['spawn', 'delegate', 'handoff'], 'non-master': ['spawn', 'delegate'] }
 
 /** One agent definition as `targets` shows it to the model. */

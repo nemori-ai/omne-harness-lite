@@ -1,5 +1,6 @@
 import { rename, rm } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { createUpkeep } from '@omne-harness/workspace'
 import type {
   CheckEnd,
   CheckWanted,
@@ -55,6 +56,14 @@ describe('a landing with a check', () => {
     expect(await filesOf(root)).toMatchObject({ ...FEE, 'src/other.ts': 'other\n' })
   })
 
+  it('is not sent back to look at what came in while its agent worked: the check says it', async () => {
+    await put(root, { 'src/other.ts': 'other\n' })
+    const { signal } = new AbortController()
+    const took = await here.service.takeIn(ALICE, line('fee'), fee.copy, signal)
+    expect(took).toMatchObject({ kind: 'took' })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+  })
+
   it('has what is written on this machine alone decide first', async () => {
     const local = { copies: { check: 'make check' } }
     await put(root, { '.omne.local/workspace.json': JSON.stringify(local) })
@@ -93,6 +102,41 @@ describe('a landing with a check', () => {
     })
     expect((await here.recordOf(fee.copy)).state).toEqual({ kind: 'open' })
     expect(await filesOf(root)).not.toMatchObject(FEE)
+  })
+
+  it('tells how long it waited for its turn and was checked, and what it was sent back for since the landing before', async () => {
+    const takes = (ms: number, end: CheckEnd) => async () => {
+      here.clock.now += ms
+      return end
+    }
+    const figures = async () => {
+      const { figuresOf } = createUpkeep(here.deps, {
+        landings: here.landings(),
+        closing: here.service,
+        landed: here.service.landed,
+      })
+      const latest = (await shop.landings()).at(-1)!
+      return figuresOf(fee.copy, latest.landing)
+    }
+    await lines.finish('fee', 'one')
+    here.clock.now += 40
+    answer = takes(300, { kind: 'failed', brief: null, said: '1 failed' })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'sent-back' })
+    answer = takes(200, { kind: 'passed' })
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee, put right') })
+    await lines.land('fee', at)
+    expect(await figures()).toMatchObject({
+      timesSentBack: 1,
+      sentBackFor: { 'check-failed': 1 },
+      written: { queuedMs: 40, checkingMs: 500 },
+    })
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee, once more') })
+    await lines.land('fee', at)
+    expect(await figures()).toMatchObject({
+      timesSentBack: 0,
+      sentBackFor: {},
+      written: { queuedMs: 0, checkingMs: 200 },
+    })
   })
 
   it('is run anew on what would be written now: an answer on anything else is not taken for it', async () => {

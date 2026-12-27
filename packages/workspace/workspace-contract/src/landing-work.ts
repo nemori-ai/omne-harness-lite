@@ -1,9 +1,9 @@
 import type { RelativePath } from './files.ts'
+import type { Toward } from './landed-service.ts'
 
 /** What a place in a directory holds, as the store of the copies names it; null: no file. */
 export type FileState = string | null
 
-/** One file as the source was looked at (`now`) and as it is to become (`into`). `people` is what it would hold without this landing. */
 export type FileAhead = Readonly<{
   path: RelativePath
   now: FileState
@@ -146,10 +146,21 @@ export function endOfRound(work: LandingWork): RoundEnd {
     : { kind: 'again', work: { files: [], aside: work.aside, rounds } }
 }
 
-export const undoingOf = (
-  rounds: readonly LandingRound[],
-): readonly Readonly<{ base: LandingRound; to: LandingRound }>[] =>
-  rounds.toReversed().map(round => ({
-    base: round,
-    to: round.map(({ path, before, after }) => ({ path, before: after, after: before })),
-  }))
+type Round<T> = Readonly<{ before: T; after: T }>
+
+export const undoingOf = <T>(
+  rounds: readonly Round<T>[],
+): readonly Readonly<{ base: T; toward: T }>[] =>
+  rounds.toReversed().map(({ before, after }) => ({ base: after, toward: before }))
+
+/** What is to be taken out of the source for that, as if it had come by these rounds. Where the last to move it wrote nothing, for it was so by then, it is what the landing itself wrote. */
+export function roundsToTake<T>(
+  landed: readonly Round<T>[],
+  latest: readonly Round<T>[],
+  toward: Toward,
+): readonly Round<T>[] {
+  if (latest.length > 0) return latest
+  return toward === 'out'
+    ? landed
+    : landed.toReversed().map(({ before, after }) => ({ before: after, after: before }))
+}

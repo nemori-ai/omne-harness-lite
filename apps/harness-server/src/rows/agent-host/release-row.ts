@@ -13,12 +13,12 @@ export const releaseAgentHost = Object.freeze({
   enabledExtensionsOf,
   systemExtensionsOf,
   inputArrivalsOf: ctx => ({
-    async bringIn({ principal, tenant, signal }) {
+    async bringIn({ principal, tenant, execution, signal }) {
       const { within, done } = stepLimit(stepLimitPorts(ctx), tenant, signal)
       try {
         const stood = await ctx
           .get(sessionCopiesKey, false)
-          ?.beforeStep({ principal, tenant, within })
+          ?.beforeStep({ principal, tenant, execution, within })
         const told = await ctx
           .get(sessionOthersChangedKey, false)
           ?.bringIn({ principal, tenant, signal, within })

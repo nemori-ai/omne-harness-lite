@@ -139,16 +139,27 @@ export function createDetails(store: Pick<WorkspaceStore, 'sourceAt' | 'landing'
   }
 }
 
+/** Of the copy of another tenant only where it is, and how many lines. */
+const withoutText = ({ line, lines, more }: Piece): Piece => ({
+  line,
+  lines: [],
+  more: lines.length + more,
+})
+
 /** Where a copy that was sent back clashes, with both sides as they were before they met in it. */
 export async function placesOfClash(
   { more, state }: CopyRecord,
   checkpoints: Pick<Checkpoints, 'read'>,
+  isOwn: boolean,
 ): Promise<readonly CopyPlace[]> {
   const { clash } = more
   if (clash === null || state.kind === 'closed') return []
   const { clashes, own, source } = clash
   const places: CopyPlace[] = []
-  for (const { path, kind, lines, with: others, inCopy } of clashes) {
+  const pieceAt = (lines: readonly string[], span: LineSpan) =>
+    isOwn ? pieceOf(lines, span) : withoutText(pieceOf(lines, span))
+  for (const { path, kind, lines, with: named, inCopy } of clashes) {
+    const others = isOwn ? named : named.map(() => ({ kind: 'another-participant' as const }))
     const at = { path, kind, with: others, inCopy }
     const [mine, theirs] =
       lines === null || lines.length === 0
@@ -158,7 +169,7 @@ export async function placesOfClash(
       places.push({ ...at, sides: null })
     else
       for (const { left, right } of lines)
-        places.push({ ...at, sides: { own: pieceOf(mine, left), theirs: pieceOf(theirs, right) } })
+        places.push({ ...at, sides: { own: pieceAt(mine, left), theirs: pieceAt(theirs, right) } })
   }
   return places
 }

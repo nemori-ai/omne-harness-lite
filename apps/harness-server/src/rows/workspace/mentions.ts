@@ -4,6 +4,7 @@ import type { InstanceId } from '@omne-harness/workspace-contract'
 import {
   workspaceCatalogKey,
   workspaceContentsKey,
+  workspaceCopiesKey,
   workspaceInstancesKey,
 } from '@omne-harness/workspace-cordis-contract/cordis'
 import {
@@ -91,6 +92,7 @@ export function mentionPorts(ctx: Context): MentionPorts<unknown> {
     files: contents,
     names: () => contents()?.names,
     changes: () => contents()?.changes,
+    landed: () => ctx.get(workspaceCopiesKey, false)?.landed,
     attachable: (access, signal) => attachable(ctx, access, signal),
     canAttach: (access, one) => canAttach(ctx, access, one),
     addressOf: (access, root) => addressOf(ctx, access, root),

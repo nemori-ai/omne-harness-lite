@@ -116,6 +116,7 @@
 - `HandoffBaton` · 包 `@omne-harness/session-contract`
 - `HeardChange` · 包 `@omne-harness/session-contract`
 - `HeardFile` · 包 `@omne-harness/session-contract`
+- `HeardLanding` · 包 `@omne-harness/session-contract`
 - `HeardPlace` · 包 `@omne-harness/session-contract`
 - `HeldMention` · 包 `@omne-harness/session-contract`
 - `HeldOperation` · 包 `@omne-harness/session-contract`

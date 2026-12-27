@@ -117,11 +117,15 @@ export function undone(
     return rounds.flat().reduce((all, file) => {
       return { ...all, [sayPath(file.path)]: text(file.before) }
     }, tree)
-  for (const { base, to } of undoingOf(rounds))
-    for (const [index, { path: at, after }] of base.entries()) {
-      const [here, left] = [sayPath(at), text(to[index]!.after)]
-      if (clashing(pairs, text(after), tree[here], left).length > 0) return null
-      tree = { ...tree, [here]: merged(text(after), tree[here], left) }
+  const sides = rounds.map(round => ({
+    before: round.map(({ path, before }) => ({ path, state: before })),
+    after: round.map(({ path, after }) => ({ path, state: after })),
+  }))
+  for (const { base, toward } of undoingOf(sides))
+    for (const [index, { path: at, state: was }] of base.entries()) {
+      const [here, left] = [sayPath(at), text(toward[index]!.state)]
+      if (clashing(pairs, text(was), tree[here], left).length > 0) return null
+      tree = { ...tree, [here]: merged(text(was), tree[here], left) }
     }
   return tree
 }

@@ -17,7 +17,7 @@ import {
 import { expectBranch, expectWritable } from './expecting.ts'
 import { peopleIn } from './people-files.ts'
 import { asideSince } from './put-aside.ts'
-import { asked, asTaken, broughtIn, named, whatCame, type Asked } from './rework.ts'
+import { asked, asTaken, broughtIn, lookAt, named, whatCame, type Asked } from './rework.ts'
 import { countedFrom, mergedNow, namesIn, type Sides } from './merging-sides.ts'
 import { createEarly } from './early.ts'
 import { takeIn } from './taking-in.ts'
@@ -181,12 +181,14 @@ export function createLooking(deps: LandingDeps, places: Places, commits: Commit
     }
     if (rework !== null) return bring(rework)
     const settings = await checking.settings(landing, into)
+    const isForAgent = settings.kind === 'read' && settings.settings.check === null
     if (whole !== null) {
       const stop = await stopComing(deps, landing, brought, counted)
       if (stop !== null) throw new Stop(stop)
-      const isForAgent = settings.kind === 'read' && settings.settings.check === null
       return bring(isForAgent ? broughtIn(brought, whole) : null)
     }
+    const { unlooked = null } = landing.copy.more
+    if (unlooked !== null && isForAgent) return sendBack(landing, people, lookAt(unlooked))
 
     const checked = await checking.check(landing, into, settings)
     switch (checked.kind) {

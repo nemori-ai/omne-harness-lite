@@ -11,6 +11,7 @@ const line = (of: string) => of as LineOfWork
 const OUT: LandingStanding = { kind: 'out', atMs: 5, untilMs: 9, couldNot: null }
 const word = (over: Partial<LandingWord> = {}, standing: LandingStanding = OUT): LandingWord => ({
   telling: 'l1:undone',
+  workspace: 'wsp_1',
   tenant: tenant.value,
   line: line('worker'),
   askedBy: null,
@@ -42,10 +43,11 @@ function side(
     dispatched?: DispatchedAs | null | 'unavailable'
     stands?: WorkStands | 'none' | 'unavailable'
     isAway?: boolean
+    mayTell?: boolean
   }> = {},
 ) {
-  const { dispatched = null, stands = 'quiet', isAway = false } = options
-  const said: { session: string; request: string; text: string }[] = []
+  const { dispatched = null, stands = 'quiet', isAway = false, mayTell = true } = options
+  const said: { session: string; request: string; text: string; heard: unknown }[] = []
   const tell = createWordSide({
     lines: {
       standing: async (): Promise<WorkStanding> =>
@@ -54,9 +56,10 @@ function side(
           : { kind: 'work', stands, work: {} as never },
     },
     dispatched: async () => dispatched,
-    async say({ session }, request, text) {
+    mayTell: async () => mayTell,
+    async say({ session }, request, text, heard) {
       if (isAway) return null
-      said.push({ session, request, text })
+      said.push({ session, request, text, heard })
       return 'in_1'
     },
   })
@@ -97,6 +100,49 @@ it('does not wake the one who asked for it, who has the answer, and tells the on
   expect(asked.said).toEqual([])
   const chosen = side({ dispatched: PARENT })
   expect(await chosen.tell(word({ to: line('third') }))).toEqual({ kind: 'told', line: 'third' })
+})
+
+it('tells with it who did what to which landing, for whoever draws it', async () => {
+  const change = {
+    id: 'l1:undone',
+    workspace: 'wsp_1',
+    instance: 'wsi_1',
+    by: { kind: 'person' },
+    name: null,
+    files: [{ path: 'src/fee.ts', how: 'changed', lines: null }],
+    landing: { landing: 'l1', name: 'fee', toward: 'out', is: 'done', count: 1 },
+  }
+  const heardOf = async (...given: Parameters<typeof word>) => {
+    const { tell, said } = side()
+    await tell(word(...given))
+    return said[0]?.heard
+  }
+  expect(await heardOf()).toEqual([change])
+  expect(await heardOf({ what: 'redone', askedBy: line('other') })).toEqual([
+    {
+      ...change,
+      by: { kind: 'agent', session: 'other' },
+      landing: { ...change.landing, toward: 'in' },
+    },
+  ])
+  const entangled = {
+    kind: 'entangled',
+    toward: 'in',
+    with: [],
+    places: [],
+    why: null,
+    moved: { count: 0, first: [] },
+    sorting: { kind: 'nobody' },
+  } as const
+  expect(await heardOf({ what: 'entangled' }, entangled)).toEqual([
+    { ...change, landing: { ...change.landing, toward: 'in', is: 'asked' } },
+  ])
+})
+
+it('says nothing once another was named, though the word was read before', async () => {
+  const late = side({ mayTell: false })
+  expect(await late.tell(word({ what: 'entangled' }))).toEqual({ kind: 'nobody' })
+  expect(late.said).toEqual([])
 })
 
 it('tells of a landing that stopped half done only where the end of the dispatch did not tell it', async () => {

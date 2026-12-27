@@ -44,7 +44,7 @@ const rework = oneOf(
     kind: kind('check-failed'),
     command: { rule: string },
     brief: { rule: nullable(string) },
-    said: { rule: string },
+    said: { rule: nullable(string) },
   }),
   object({ kind: kind('unchecked'), command: { rule: string }, reason: { rule: string } }),
   object({ kind: kind('settings-unreadable'), file: { rule: string }, reason: { rule: string } }),
@@ -226,7 +226,7 @@ export const copyLooked = object({
 })
 
 const toward = { rule: literal('out', 'in') } as const
-/** `untilMs`: it can be undone, or done again, until then; null: no more. `couldNot`: it was last asked to go the other way, and nothing of it did. `waitsFor`: who is written first. `entangled`: what came later hangs together with it, and `moved` were through before that was met. */
+/** `untilMs`: it can be undone, or done again, until then; null: no more. `couldNot`: it was last asked to go the other way, and nothing of it did. `notThere`: files it had made that were not in their place any more, and may be there by another name. `waitsFor`: who is written first. `entangled`: what came later hangs together with it, and `moved` were through before that was met, or may be, where that `isUnseen`. */
 const couldNot = {
   rule: object({ toward, atMs: { rule: count }, why: { rule: stop } }),
   optional: true,
@@ -238,6 +238,7 @@ const landingStanding = oneOf(
     atMs: { rule: count },
     untilMs: { rule: nullable(count) },
     couldNot,
+    notThere: { rule: filesNamed, optional: true },
   }),
   object({ kind: kind('going'), toward, waitsFor: { rule: nullable(whose) } }),
   object({
@@ -246,6 +247,7 @@ const landingStanding = oneOf(
     with: byWhom,
     places: { rule: array(object({ path: { rule: string }, lines: { rule: array(count) } })) },
     moved: { rule: filesNamed },
+    isUnseen: { rule: boolean, optional: true },
     sorting: {
       rule: oneOf(
         object({ kind: kind('asked'), session: { rule: text } }),

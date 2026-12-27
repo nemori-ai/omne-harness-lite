@@ -64,7 +64,7 @@ function world(
       return answer
     },
     callAway: async () => void (seen.away += 1),
-    reopen: async () => ((seen.reopened += 1), 'none'),
+    beginRound: async () => ((seen.reopened += 1), 'none'),
     checked: async (_access: unknown, _line: unknown, of: object) => {
       seen.checked.push(of)
       return 'taken'
@@ -109,7 +109,8 @@ function world(
         : { kind: result.kind, ...('act' in result && { act: result.act }) }
     },
     endOf: () => side.endOf('ses_1'),
-    step: () => side.beforeStep({ principal, tenant, within: signal }),
+    step: (execution = 'exec_1') =>
+      side.beforeStep({ principal, tenant, execution, within: signal }),
   }
 }
 
@@ -185,6 +186,12 @@ it('does not say that a copy is kept which is not there', async () => {
   const stopped = { kind: 'ended', end: { kind: 'stopped', stop, landing: null } } as never
   const text = JSON.stringify((await world({ finishing: [of(stopped)] }).end()).message)
   expect(text).toContain('the copy is not there: absent')
+  const files = [{ path: 'src/a.ts', why: 'read-only' }]
+  const shut = { kind: 'cannot-write', files, count: 1 }
+  const kept = { kind: 'ended', end: { kind: 'stopped', stop: shut, landing: null } } as never
+  expect(JSON.stringify((await world({ finishing: [of(kept)] }).end()).message)).toContain(
+    'Do not undo that change to get the rest in',
+  )
   expect(text).not.toContain('is kept')
 })
 
@@ -243,6 +250,19 @@ it('a step calls away what still waits to land, once for as long as the session 
   expect(seen.away).toBe(2)
 })
 
+it('has its copies open again before the first step of each round, whether the one before it ended or was cut short', async () => {
+  const { end, step, seen } = world({ finishing: [of(LANDED)] })
+  await step()
+  await end()
+  await step()
+  expect(seen.reopened).toBe(1)
+  await step('exec_2')
+  await step('exec_2')
+  expect(seen.reopened).toBe(2)
+  await step('exec_3')
+  expect(seen.reopened).toBe(3)
+})
+
 it('has the check run by the session, tells what came of it once, and then waits for the landing', async () => {
   const check = {
     id: 'run-1',
@@ -274,7 +294,7 @@ it.each([
   [{ kind: 'check-failed', command: 'npm test', brief: '1 of 2 passed', said: 'no fee' }, 'no fee'],
   [{ kind: 'unchecked', command: 'npm test', reason: 'no such command' }, 'no such command'],
   [{ kind: 'markers-left', files: FEE }, 'src/fee.ts'],
-  [{ kind: 'still-changing', files: FEE }, 'background'],
+  [{ kind: 'still-changing', files: FEE }, 'still writes in the copy'],
   [{ kind: 'settings-unreadable', file: '.omne/workspace.json', reason: 'no JSON' }, 'no JSON'],
 ])('has the agent go on in the same round after %o', async (rework, told) => {
   const { end, seen } = world({ finishing: [of(sentBack(rework))] })

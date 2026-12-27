@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -732,6 +732,33 @@ it('gives providers of one files configuration one engine, and another configura
   expect(await under(both, 'one-rooted')).toBe(rooted)
   expect(await under(undefined, 'one-plain')).toBe(plain)
   expect(await under(both, 'one-rooted-again')).toBe(rooted)
+})
+
+it('holds a lease to the directory its root was, and gives the next one the directory that is there by then', async () => {
+  const provider = createSourceProvider({ domain: createSourceDomain() })
+  const state = await realpath(await mkdtemp(join(tmpdir(), 'omne-host-laid-anew-')))
+  roots.push(state)
+  const root = join(state, 'copy')
+  await mkdir(root)
+  const lookingIn = async (key: string) => {
+    const bare = inputFor(provider, key)
+    const filesScope = { read: root, write: root }
+    const placement = { ...bare.placement, filesScope }
+    const { files } = await leaseOf(provider, { ...bare, placement })
+    return async () => {
+      const named = await hostObjectToken(root)
+      const asked = { requestId: key, origin: bare.origin, path: root, named }
+      const answer = await files.list({ ...asked, binding: placement.binding } as never)
+      return answer.kind === 'rejected' ? answer.reason : answer.kind
+    }
+  }
+  const first = await lookingIn('first')
+  expect(await first()).toBe('done')
+  await rename(root, join(state, 'gone'))
+  await mkdir(root)
+  expect(await first()).toBe('notAuthorized')
+  expect(await (await lookingIn('second'))()).toBe('done')
+  expect(await first()).toBe('notAuthorized')
 })
 
 it('joins the engine of a files scope once, hears its diagnostics, and leaves every engine when it retires', async () => {

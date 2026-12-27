@@ -1,10 +1,11 @@
 import type { CheckpointId, FileClash, RelativePath } from '@omne-harness/workspace-contract'
 import { stateOf, withFiles } from './index-entries.ts'
 import { commitOf, lines, type PrivateRepository } from './private-repository.ts'
+import { spelledAlike } from './spelled-alike.ts'
 
 export type Sides = Readonly<{ base: CheckpointId; left: CheckpointId; right: CheckpointId }>
 type State = string | null
-type Change = Readonly<{ from: State; to: State }>
+export type Change = Readonly<{ from: State; to: State }>
 
 const NONE = '000000'
 
@@ -24,15 +25,17 @@ async function changesOf(repository: PrivateRepository, from: string, to: string
 const directoriesOf = (path: string): readonly string[] =>
   path.split('/').flatMap((_, at, parts) => (at === 0 ? [] : [parts.slice(0, at).join('/')]))
 
-/** A file that is gone on one side, or that meets a directory, git may take for one of another name, or give one: it is given all three sides without them. */
+/** `whole`: the three as they are merged. A file that is gone on one side, or that meets a directory, git may take for one of another name, or give one: it is given all three sides without them. */
 export async function judged(
   repository: PrivateRepository,
   given: Sides,
-): Promise<Readonly<{ sides: Sides; clashes: readonly FileClash[] }>> {
+): Promise<Readonly<{ whole: Sides; sides: Sides; clashes: readonly FileClash[] }>> {
   const { base, left, right } = given
   const [mine, theirs] = await Promise.all(
     [left, right].map(side => changesOf(repository, base, side)),
   )
+  const alike = await spelledAlike(repository, given, mine!, theirs!)
+  if (alike !== null) return judged(repository, alike)
   const files = new Map(
     [...new Set([...mine!.keys(), ...theirs!.keys()])].map(path => {
       const [one, other] = [mine!.get(path), theirs!.get(path)]
@@ -61,12 +64,13 @@ export async function judged(
     const kind = met ? 'file-and-directory' : 'gone-and-changed'
     if (met || stays) clashes.push({ path: path as RelativePath, kind, lines: null })
   }
-  if (taken.length === 0) return { sides: given, clashes }
+  if (taken.length === 0) return { whole: given, sides: given, clashes }
   const without = async (side: CheckpointId) => {
     const none = taken.map(path => ({ path, state: null }))
     return commitOf(repository, await withFiles(repository, side, none))
   }
   return {
+    whole: given,
     sides: { base: await without(base), left: await without(left), right: await without(right) },
     clashes,
   }

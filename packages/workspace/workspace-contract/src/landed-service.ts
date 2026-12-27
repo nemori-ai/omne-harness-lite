@@ -27,10 +27,16 @@ export type EntangledAt = Readonly<{
 
 export type CouldNot = Readonly<{ toward: Toward; atMs: number; why: LandingStop }>
 
-/** `untilMs`: it can be taken out, or in again, until then; null: no more. `waitsFor`: whose work is written first. */
+/** `untilMs`: it can be taken out, or in again, until then; null: no more. `notThere`: files it had made that were not in their place any more, and may be there by another name. `waitsFor`: whose work is written first. */
 export type LandingStanding =
   | Readonly<{ kind: 'in'; untilMs: number | null; couldNot: CouldNot | null }>
-  | Readonly<{ kind: 'out'; atMs: number; untilMs: number | null; couldNot: CouldNot | null }>
+  | Readonly<{
+      kind: 'out'
+      atMs: number
+      untilMs: number | null
+      couldNot: CouldNot | null
+      notThere?: FilesNamed
+    }>
   | Readonly<{ kind: 'going'; toward: Toward; waitsFor: LandedThere | null }>
   | Readonly<{
       kind: 'entangled'
@@ -39,6 +45,7 @@ export type LandingStanding =
       places: readonly EntangledAt[]
       why: LandingStop | null
       moved: FilesNamed
+      isUnseen?: true
       sorting: Sorting
     }>
 
@@ -151,6 +158,7 @@ export interface WorkspaceLanded<P> {
 /** Word that is owed to a session. `askedBy`: who asked for it hears of it by the answer. */
 export type LandingWord = Readonly<{
   telling: string
+  workspace: string
   tenant: string
   line: LineOfWork
   askedBy: LineOfWork | null

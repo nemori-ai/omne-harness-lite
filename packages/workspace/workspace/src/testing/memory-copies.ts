@@ -146,7 +146,9 @@ export function copyReads(
       read(() =>
         [...now().landings.values()].filter(
           ({ tenant: of, tangle }) =>
-            of === tenant && tangle?.sorting.kind === 'asked' && tangle.sorting.line === line,
+            of === tenant &&
+            (tangle?.sorting.kind === 'asked' || tangle?.sorting.kind === 'not-sorted') &&
+            tangle.sorting.line === line,
         ),
       ),
     tellingsOwed: async limit =>

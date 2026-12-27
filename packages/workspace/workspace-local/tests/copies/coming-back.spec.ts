@@ -95,7 +95,7 @@ it('one that went by itself is there again once its line works on, and one that 
   here.clock.now += 1
   await here.service.tidy()
   expect(await stateOf()).toBe('closed')
-  const reopen = () => service().reopen(ALICE, line('fee'))
+  const reopen = () => service().beginRound(ALICE, line('fee'), 'round')
   expect(await reopen()).toBe('reopened')
   expect(await filesOf(fee.directory)).toMatchObject(WHOLE)
   expect(await reopen()).toBe('none')
@@ -137,6 +137,44 @@ describe('a copy goes back to a checkpoint', () => {
     })
   })
 
+  it('to a step of this round alone, and on that also later: nothing else of a round before is kept', async () => {
+    const { workspace } = await here.recordOf(fee.copy)
+    const checkpoints = here.copies.checkpointsOf(workspace)
+    const isKept = async (checkpoint: Awaited<ReturnType<typeof stood>>['checkpoint']) =>
+      (await checkpoints.read(checkpoint, 'src/cart.ts' as never, 10_000)).kind === 'file'
+    const begin = (run: string) => service().beginRound(ALICE, line('fee'), run)
+    await begin('one')
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+    const first = await stood()
+    await put(fee.directory, { 'src/cart.ts': withLine(3, 'second') })
+    const second = await stood()
+    await begin('one')
+    expect([await isKept(first.checkpoint), await isKept(second.checkpoint)]).toEqual([true, true])
+    await service().goBack(ALICE, fee.copy, first)
+    await begin('two')
+    await here.collect()
+    expect(await isKept(first.checkpoint)).toBe(false)
+    expect(await service().goBack(ALICE, fee.copy, 'before-it-went-back')).toMatchObject({
+      kind: 'gone-back',
+    })
+    expect(await filesOf(fee.directory)).toMatchObject({ 'src/cart.ts': withLine(3, 'second') })
+  })
+
+  it('says that it is on its way where a file cannot be written, and is there before the next step', async () => {
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+    const first = await stood()
+    await put(fee.directory, { 'src/cart.ts': withLine(3, 'later') })
+    const { contents } = here.deps
+    const away = { kind: 'unavailable', diagnostic: 'busy' } as const
+    const hindered = createCopies({
+      ...here.deps,
+      contents: { ...contents, write: async () => away },
+    })
+    expect(await hindered.goBack(ALICE, fee.copy, first)).toMatchObject({ kind: 'going-back' })
+    await service().takeIn(ALICE, line('fee'), fee.copy, new AbortController().signal)
+    expect(await filesOf(fee.directory)).toMatchObject({ 'src/cart.ts': withLine(2, 'fee') })
+  })
+
   it('out of a clash as well, and not while it lands', async () => {
     await put(fee.directory, { 'src/cart.ts': withLine(5, 'fee') })
     const before = await stood()
@@ -154,6 +192,16 @@ describe('a copy goes back to a checkpoint', () => {
       reason: 'landing',
     })
   })
+})
+
+it('what landed from a copy is told of it, whichever line works in it by then', async () => {
+  await put(fee.directory, { 'src/fee.ts': 'fee\n' })
+  await lines.land('fee', at)
+  await service().continueWith(ALICE, fee.copy, line('second'))
+  await put(fee.directory, { 'src/second.ts': 'second\n' })
+  await lines.land('second', at)
+  const stands = await service().stands(ALICE, line('second'))
+  expect(stands).toMatchObject({ copies: [{ landed: { files: { count: 2 } } }] })
 })
 
 it('another line goes on in a copy, and lands what is in it; the first one does no more', async () => {

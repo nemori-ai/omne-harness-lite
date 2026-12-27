@@ -2,12 +2,12 @@ import type { CopyScriptName, CopyScripts } from '../copy-store.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import {
   beginCopy,
-  clearedCopy,
   closeCopy,
+  copyGoing,
+  copyWent,
   copyBuilt,
-  goingCopy,
-  lastOfCopy,
   letGo,
+  roundBegins,
   takeInEarly,
   tookIn,
 } from './copies.ts'
@@ -27,7 +27,14 @@ import {
   takenIn,
   wantCheck,
 } from './landing.ts'
-import { askForUndoing, endOfUndoing, noteSorting, sortOut, wordTaken } from './undoing.ts'
+import {
+  askForUndoing,
+  endOfUndoing,
+  noteSortedOut,
+  sortOut,
+  wordGoing,
+  wordTaken,
+} from './undoing.ts'
 
 export const COPY_SCRIPTS: {
   readonly [N in CopyScriptName]: (
@@ -38,13 +45,13 @@ export const COPY_SCRIPTS: {
   'begin-copy': beginCopy,
   'copy-built': copyBuilt,
   'close-copy': closeCopy,
-  'copy-last': lastOfCopy,
-  'copy-cleared': clearedCopy,
-  'copy-going': goingCopy,
+  'copy-going': copyGoing,
+  'copy-went': copyWent,
   'bring-back': bringBack,
   'came-back': cameBack,
   'go-back': goBack,
   'continue-copy': continueCopy,
+  'round-begins': roundBegins,
   'take-in': takeInEarly,
   'took-in': tookIn,
   'ask-to-land': askForLanding,
@@ -62,8 +69,9 @@ export const COPY_SCRIPTS: {
   'end-landing': endOfLanding,
   'ask-to-undo': askForUndoing,
   'end-undoing': endOfUndoing,
-  sorting: noteSorting,
+  'sorted-out': noteSortedOut,
   'let-go': letGo,
   'sort-out': sortOut,
+  'word-going': wordGoing,
   'word-taken': wordTaken,
 }

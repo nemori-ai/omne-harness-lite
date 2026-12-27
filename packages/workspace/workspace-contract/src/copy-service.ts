@@ -88,7 +88,7 @@ export type CheckWanted = Readonly<{
 }>
 export type CheckEnd =
   | Readonly<{ kind: 'passed' }>
-  | Readonly<{ kind: 'failed'; brief: string | null; said: string }>
+  | Readonly<{ kind: 'failed'; brief: string | null; said: string | null }>
   | Readonly<{ kind: 'unchecked'; reason: string }>
 
 export type CopyFinished =
@@ -135,7 +135,9 @@ export type CopyBroughtBack =
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
 export type CopyGoneBack =
-  | Readonly<{ kind: 'gone-back'; was: StepStood }>
+  /** `going-back`: that is on record, and not every file is as it was then. The rest is done before the next step in it. */
+  | Readonly<{ kind: 'gone-back' | 'going-back'; was: StepStood }>
+  | Readonly<{ kind: 'unknown' }>
   | Readonly<{
       kind: 'refused'
       reason: 'not-built' | 'landing' | 'partly-in-source' | 'closed' | 'never-went-back'
@@ -161,7 +163,6 @@ export type CopyClosed =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** `repositories`: made in it, and never taken into the source. `changes`: null where it cannot be read, with why. */
 export type CopyLooked =
   | Readonly<{
       kind: 'read'
@@ -193,7 +194,6 @@ export type LineStands =
   | Readonly<{ kind: 'not-permitted' }>
   | Readonly<{ kind: 'unavailable'; diagnostic: string }>
 
-/** What whoever works in a copy is to know of it. `notHere`: ignored in the source, and not taken along. */
 export type CopyTold = Readonly<{
   copy: InstanceId
   workspace: WorkspaceId
@@ -270,7 +270,12 @@ export interface WorkspaceCopies<P> {
 
   discard(access: Access<P>, copy: InstanceId, operation?: OperationId): Promise<CopyClosed>
   bringBack(access: Access<P>, copy: InstanceId, operation?: OperationId): Promise<CopyBroughtBack>
-  reopen(access: Access<P>, line: LineOfWork): Promise<'none' | 'reopened' | 'unavailable'>
+  /** Asked before the first thing it does in that round: a copy that closed by itself is there again, and how its copies were in the round before is kept no more. */
+  beginRound(
+    access: Access<P>,
+    line: LineOfWork,
+    run: string,
+  ): Promise<'none' | 'reopened' | 'unavailable'>
   goBack(
     access: Access<P>,
     copy: InstanceId,

@@ -35,6 +35,9 @@ export type CopyTrouble =
 
 export type HoldingLine = string
 
+/** `identity`: of the directory itself, whatever is in it. `beside`: what an earlier laying out or taking away left there. */
+export type SeenAt = Readonly<{ identity: string | null; beside: readonly string[] }>
+
 export type DirectoryKind = 'plain' | 'working-copy'
 
 export type Recorded = Readonly<{
@@ -103,7 +106,6 @@ export type CheckpointRead =
   | Readonly<{ kind: 'absent' }>
   | Readonly<{ kind: 'too-large'; bytes: number }>
 
-/** The checkpoints of one workspace. Nothing here changes a repository of the user, but for the list of its working copies. */
 export interface Checkpoints {
   record(
     asked: Readonly<{
@@ -123,16 +125,25 @@ export interface Checkpoints {
       of: string | null
     }>,
   ): Promise<CopyLaid | CopyTrouble>
-  /** From then on no checkpoint of that directory has these files, whatever is ignored there. Nor has one that is recorded `leftOutLike` it. */
+  /** From then on no checkpoint of that directory has these files, whatever is ignored there. Nor has one that is recorded `leftOutLike` it. Those that are in `unlessIn` come by a checkpoint or not at all: they go from there again, and are not left out. */
   leaveOut(
     asked: Readonly<{
       directory: string
       as: DirectoryKind
       paths: readonly RelativePath[]
+      unlessIn?: CheckpointId
     }>,
   ): Promise<Readonly<{ kind: 'left-out' }> | CopyTrouble>
-  /** Taking down what is not there, or only half, is done as well. Asked again, it tries the registration again. */
-  takeDown(directory: string): Promise<CopyTakenDown | CopyTrouble>
+  leftOutGone(
+    directory: string,
+  ): Promise<Readonly<{ kind: 'told'; paths: readonly RelativePath[] }> | CopyTrouble>
+  standingAt(directory: string): Promise<(Readonly<{ kind: 'seen' }> & SeenAt) | CopyTrouble>
+  /** Taking down what is not there, or only half, is done as well. Asked again, it tries the registration again. Nothing goes but what was `seen`, which is moved out of the way before the first file of it does; without it, what is there now. */
+  takeDown(directory: string, seen?: SeenAt): Promise<CopyTakenDown | CopyTrouble>
+  besideOf(directory: string, token: string): string
+  moveIn(
+    asked: Readonly<{ beside: string; directory: string }>,
+  ): Promise<Readonly<{ kind: 'moved' | 'occupied' }> | CopyTrouble>
   compare(
     from: CheckpointId,
     to: CheckpointId,

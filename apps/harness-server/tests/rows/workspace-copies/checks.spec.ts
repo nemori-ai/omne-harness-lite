@@ -56,6 +56,21 @@ it('a check that ended with another code did not pass, with its short result and
     end: { kind: 'failed', brief: '2 of 3 passed', said: 'ran 3\noh' },
     isPrepared: false,
   })
+  const text = [
+    'done process={"id":"6f96"} output_mode=separate stop=not-requested',
+    'completed exit={"kind":"code","code":1} duration_ms=16\nresidue=none',
+    'stdout observed_bytes=27 facility_discarded_bytes=0',
+    'stdout facility_gaps=none discarded_observed_bytes=0\n甲 过\n4 条里 1 条没过\n\n',
+  ].join('\n')
+  expect(goOnWithCheck(wanted, [did('check', ended(1, { data: null, text }))])).toMatchObject({
+    end: { kind: 'failed', brief: '4 条里 1 条没过', said: '甲 过\n4 条里 1 条没过' },
+  })
+  const [head] = text.split('stdout')
+  expect(goOnWithCheck(wanted, [did('check', ended(1, { data: null, text: head }))])).toMatchObject(
+    {
+      end: { kind: 'failed', brief: null, said: null },
+    },
+  )
   const long = ended(1, {
     data: null,
     text: `${ended(1).kind === 'ran' ? 'completed exit={"kind":"code","code":1}' : ''}\n${'x'.repeat(9_000)}`,
