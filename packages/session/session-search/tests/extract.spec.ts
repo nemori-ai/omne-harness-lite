@@ -2,16 +2,25 @@ import { describe, expect, it } from 'vitest'
 import {
   BLOCK_SEPARATOR,
   DEFAULT_SEARCH_KINDS,
+  MODEL_MARKER,
   SEARCHABLE_KINDS,
-  blocksOf,
+  SEARCH_PARTS,
+  documentOf,
   documentRow,
-  documentsOf,
   foldText,
   kindMarker,
-  searchableKindOf,
-  visibilityMarker,
+  partMarker,
 } from '../src/index.ts'
 import { ALPHABET, entryOf, random, randomText, tree } from './support.ts'
+
+type Entry = ReturnType<typeof entryOf>
+const documentIn = (entry: Entry) => documentOf(entry, () => 1)
+const textsOf = (entry: Entry, visibility: 'only' | 'any'): readonly string[] =>
+  (documentIn(entry)?.blocks ?? [])
+    .filter(block => visibility === 'any' || block.toModel)
+    .map(block => block.text)
+const kindIn = (entry: Entry) => documentIn(entry)?.kind ?? null
+const rowOf = (entry: Entry) => documentRow(documentIn(entry)!)
 
 const indexed = (block: string): string =>
   ['\u0002', '\u0003', '\u0004'].reduce(
@@ -32,10 +41,10 @@ describe('the searchable text of a log entry', () => {
       ],
     }
     const entry = { ...entryOf('message.user', []), payload: tree({ message }) }
-    expect(blocksOf(entry, 'any')).toEqual(['帮我用 /review 看一下', '先读改动再说哪里不对'])
+    expect(textsOf(entry, 'any')).toEqual(['帮我用 /review 看一下', '先读改动再说哪里不对'])
   })
 
-  it('gives the index and the verification the same blocks, for any entry (SH-1)', () => {
+  it('puts every text of an entry in its one row, and marks what the row holds (SH-1, SH-7)', () => {
     const seed = 20261119
     const rng = random(seed)
     for (let round = 0; round < 400; round += 1) {
@@ -46,123 +55,158 @@ describe('the searchable text of a log entry', () => {
         kind: rng.pick(['text', 'thinking', 'text']),
       }))
       const entry = entryOf(kind, blocks)
-      const documents = documentsOf(entry)
+      const document = documentIn(entry)
       const where = `seed ${String(seed)} round ${String(round)}`
-      const model = documents.find(document => document.visibility === 'model')
-      const other = documents.find(document => document.visibility === 'other')
-      const only = blocksOf(entry, 'only')
-      const any = blocksOf(entry, 'any')
-      expect(model?.text ?? null, where).toBe(
-        only.length === 0 ? null : only.map(indexed).join(BLOCK_SEPARATOR),
+      const given = blocks.filter(block => block.text !== '')
+      if (!kind.startsWith('message.') || kind === 'message.delivered' || given.length === 0) {
+        expect(document, where).toBeNull()
+        continue
+      }
+      expect(textsOf(entry, 'any'), where).toEqual(given.map(block => block.text))
+      const row = rowOf(entry)
+      const texts = given.map(block => indexed(block.text)).join(BLOCK_SEPARATOR)
+      expect(row.startsWith(texts + BLOCK_SEPARATOR), where).toBe(true)
+      expect(row.includes(MODEL_MARKER), where).toBe(given.some(block => block.toModel))
+      expect(row.includes(partMarker('thinking')), where).toBe(
+        given.some(block => block.kind === 'thinking'),
       )
-      const rest = any.filter(
-        block => !only.includes(block) || countOf(any, block) > countOf(only, block),
+      expect(row.includes(partMarker('words')), where).toBe(
+        given.some(block => block.kind === 'text'),
       )
-      expect(other === undefined, where).toBe(any.length === only.length)
-      expect(documents.length, where).toBeLessThanOrEqual(2)
-      if (other !== undefined) expect(rest.length, where).toBeGreaterThan(0)
-      const indexedBlocks = documents.flatMap(document => document.text.split(BLOCK_SEPARATOR))
-      for (const block of any)
-        for (const part of indexed(block).split(BLOCK_SEPARATOR))
-          expect(indexedBlocks, where).toContain(part)
     }
   })
 
   it('makes no document of an entry that is not a searchable message', () => {
     const blocks = [{ text: 'hello' }]
-    expect(documentsOf(entryOf('message.delivered', blocks))).toEqual([])
-    expect(blocksOf(entryOf('message.delivered', blocks), 'any')).toEqual([])
-    expect(searchableKindOf(entryOf('message.delivered', blocks))).toBeNull()
-    expect(documentsOf(entryOf('run.started', blocks))).toEqual([])
-    expect(documentsOf(entryOf('message.user', []))).toEqual([])
-    expect(searchableKindOf(entryOf('message.user', blocks))).toBe('message.user')
+    expect(documentIn(entryOf('message.delivered', blocks))).toBeNull()
+    expect(textsOf(entryOf('message.delivered', blocks), 'any')).toEqual([])
+    expect(kindIn(entryOf('message.delivered', blocks))).toBeNull()
+    expect(documentIn(entryOf('run.started', blocks))).toBeNull()
+    expect(documentIn(entryOf('message.user', []))).toBeNull()
+    expect(kindIn(entryOf('message.user', blocks))).toBe('message.user')
   })
 
   it('reads nothing out of a payload that is not a message with blocks', () => {
     const entry = entryOf('message.user', [{ text: 'hello' }])
     const of = (plain: unknown) => ({ ...entry, payload: tree(plain) })
     for (const plain of [null, 'text', [], {}, { message: null }, { message: { blocks: 'x' } }])
-      expect(documentsOf(of(plain))).toEqual([])
+      expect(documentIn(of(plain))).toBeNull()
     for (const plain of [
       [{ message: { blocks: [{ text: 'x' }] } }],
       { message: [{ blocks: [{ text: 'x' }] }] },
     ])
-      expect(documentsOf(of(plain))).toEqual([])
+      expect(documentIn(of(plain))).toBeNull()
     const arrayBlock = of({
       message: { blocks: [[{ text: 'x' }], { text: 'kept', visibility: [true] }] },
     })
-    expect(blocksOf(arrayBlock, 'any')).toEqual(['kept'])
-    expect(blocksOf(arrayBlock, 'only')).toEqual([])
+    expect(textsOf(arrayBlock, 'any')).toEqual(['kept'])
+    expect(textsOf(arrayBlock, 'only')).toEqual([])
     const odd = of({
       message: { blocks: [null, 7, { text: 9 }, { text: '' }, { transcript: 'said' }] },
     })
-    expect(blocksOf(odd, 'any')).toEqual(['said'])
-    expect(blocksOf(odd, 'only')).toEqual([])
+    expect(textsOf(odd, 'any')).toEqual(['said'])
+    expect(textsOf(odd, 'only')).toEqual([])
   })
 
   it('reads the payload as the JSON tree the log stores, not as plain data', () => {
     const entry = entryOf('message.user', [{ text: 'hello' }])
     const plain = { message: { blocks: [{ text: 'plain', visibility: { toModel: true } }] } }
-    expect(documentsOf({ ...entry, payload: plain } as never)).toEqual([])
-    expect(blocksOf({ ...entry, payload: tree(plain) }, 'only')).toEqual(['plain'])
+    expect(documentIn({ ...entry, payload: plain } as never)).toBeNull()
+    expect(textsOf({ ...entry, payload: tree(plain) }, 'only')).toEqual(['plain'])
     const stated = { message: { blocks: [{ text: 'x', visibility: { toModel: 'yes' } }] } }
-    expect(blocksOf({ ...entry, payload: tree(stated) }, 'only')).toEqual([])
-    expect(blocksOf({ ...entry, payload: tree(stated) }, 'any')).toEqual(['x'])
+    expect(textsOf({ ...entry, payload: tree(stated) }, 'only')).toEqual([])
+    expect(textsOf({ ...entry, payload: tree(stated) }, 'any')).toEqual(['x'])
   })
 
-  it('splits an entry by what the model can read: at most one document of each', () => {
+  it('tells what was said from what was thought and from what went into a tool call (SH-7)', () => {
+    const script = 'echo "hi"\nls -la C:\\tmp'
     const entry = entryOf('message.assistant', [
       { text: 'Seen One' },
-      { text: 'hidden', toModel: false },
-      { text: 'Seen Two' },
-    ])
-    expect(documentsOf(entry)).toEqual([
+      { kind: 'thinking', text: 'hidden', toModel: false },
       {
-        visibility: 'model',
-        text: `seen one${BLOCK_SEPARATOR}seen two`,
-        markers: [kindMarker('message.assistant'), visibilityMarker('model')],
-      },
-      {
-        visibility: 'other',
-        text: 'hidden',
-        markers: [kindMarker('message.assistant'), visibilityMarker('other')],
+        kind: 'tool_call',
+        name: 'Shell',
+        arguments: { command: 'execute', params: { script, tries: [2, true, null], none: {} } },
       },
     ])
-    expect(blocksOf(entry, 'only')).toEqual(['Seen One', 'Seen Two'])
-    expect(blocksOf(entry, 'any')).toEqual(['Seen One', 'hidden', 'Seen Two'])
+    expect(documentOf(entry, () => 4)).toEqual({
+      kind: 'message.assistant',
+      segment: 4,
+      blocks: [
+        { part: 'words', text: 'Seen One', toModel: true },
+        { part: 'thinking', text: 'hidden', toModel: false },
+        {
+          part: 'call',
+          toModel: true,
+          text: [
+            'Shell',
+            'command: execute',
+            `params.script: ${script}`,
+            'params.tries[0]: 2',
+            'params.tries[1]: true',
+            'params.tries[2]: null',
+          ].join('\n'),
+        },
+      ],
+    })
+  })
+
+  it('takes a call that could not be read as it came, and one with a bare value or none', () => {
+    const call = (more: object) =>
+      textsOf(
+        {
+          ...entryOf('message.assistant', []),
+          payload: tree({ message: { blocks: [{ kind: 'tool_call', ...more }] } }),
+        },
+        'any',
+      )
+    expect(
+      textsOf(
+        {
+          ...entryOf('message.assistant', []),
+          payload: tree({
+            message: {
+              blocks: [{ kind: 'tool_call_unparsed', name: 'Files', raw: '{"path": "a' }],
+            },
+          }),
+        },
+        'any',
+      ),
+    ).toEqual(['Files\n{"path": "a'])
+    expect(call({ name: 'Files', arguments: { kind: 'string', value: 'bare' } })).toEqual([
+      'Files\nbare',
+    ])
+    expect(call({ name: 'Files' })).toEqual(['Files'])
+    expect(call({ arguments: { kind: 'string', value: 'no tool' } })).toEqual([])
   })
 
   it('files a continuity handoff baton under compaction, so default search never hits it', () => {
     const baton = '[OMNE_CONTINUITY_BATON_V1]\n[OMNE_WZ_SPINE_V3]\nledger text'
     for (const kind of ['message.system_reminder', 'message.user'] as const) {
       const entry = entryOf(kind, [{ text: baton }])
-      expect(searchableKindOf(entry), kind).toBe('message.compaction')
-      expect(documentsOf(entry).map(document => document.markers)).toEqual([
-        [kindMarker('message.compaction'), visibilityMarker('model')],
-      ])
+      expect(kindIn(entry), kind).toBe('message.compaction')
+      expect(rowOf(entry)).toContain(kindMarker('message.compaction'))
+      expect(rowOf(entry)).not.toContain(kindMarker(kind))
     }
     expect(DEFAULT_SEARCH_KINDS).not.toContain('message.compaction')
     const ordinary = entryOf('message.system_reminder', [{ text: 'a reminder, no baton here' }])
-    expect(searchableKindOf(ordinary)).toBe('message.system_reminder')
+    expect(kindIn(ordinary)).toBe('message.system_reminder')
     const quoted = entryOf('message.user', [{ text: 'please explain [OMNE_CONTINUITY_BATON_V1]' }])
-    expect(searchableKindOf(quoted)).toBe('message.user')
+    expect(kindIn(quoted)).toBe('message.user')
   })
 
-  it('keeps the text of a document free of what marks a row, and gives each kind its own marker', () => {
-    const [document] = documentsOf(entryOf('message.tool', [{ text: 'a\u0002kub\u0003c\u0004d' }]))
-    expect(document!.text).toBe('a\u0001kub\u0001c\u0001d')
-    const markers = SEARCHABLE_KINDS.map(kindMarker)
-    expect(new Set(markers).size).toBe(SEARCHABLE_KINDS.length)
-    expect(visibilityMarker('model')).toBe('\u0002m1')
-    expect(visibilityMarker('other')).toBe('\u0002m0')
-    expect(documentRow(document!)).toBe(`${document!.text}\u0001${markers[2]!}\u0003\u0002m1\u0003`)
-    for (const marker of [...markers, visibilityMarker('model'), visibilityMarker('other')]) {
-      expect(Array.from(marker)).toHaveLength(3)
-      expect(document!.text).not.toContain(marker)
-    }
-    expect(documentRow(document!, ['\u0004ab'])).toBe(
-      `${document!.text}\u0001${markers[2]!}\u0003${visibilityMarker('model')}\u0003\u0004ab\u0003`,
-    )
+  it('keeps the text of a row free of what marks it, and gives each mark one trigram of its own', () => {
+    const entry = entryOf('message.tool', [{ text: 'a\u0002kub\u0003c\u0004d' }])
+    const kinds = SEARCHABLE_KINDS.map(kindMarker)
+    const parts = SEARCH_PARTS.map(partMarker)
+    const marks = [...kinds, ...parts, MODEL_MARKER]
+    expect(new Set(marks).size).toBe(marks.length)
+    for (const marker of marks) expect(Array.from(marker)).toHaveLength(3)
+    const text = 'a\u0001kub\u0001c\u0001d'
+    const own = [kindMarker('message.tool'), partMarker('words'), MODEL_MARKER]
+    const row = `${text}\u0001${own.map(marker => `${marker}\u0003`).join('')}`
+    expect(rowOf(entry)).toBe(row)
+    expect(documentRow(documentIn(entry)!, ['\u0004ab'])).toBe(`${row}\u0004ab\u0003`)
   })
 
   it('has symbols in its test alphabet that the rules above have to cope with', () => {
@@ -170,7 +214,3 @@ describe('the searchable text of a log entry', () => {
     expect(ALPHABET).toContain('😀')
   })
 })
-
-function countOf(items: readonly string[], item: string): number {
-  return items.filter(other => other === item).length
-}

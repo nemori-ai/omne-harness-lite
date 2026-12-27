@@ -2,7 +2,7 @@
 // numbers whole at the head of each list, so they are kept small; the exact time is a column.
 export const SERIALS = 1n << 20n
 /** The layout of the file; a file written in another one is rebuilt. */
-export const LAYOUT = 2
+export const LAYOUT = 3
 const DAY_MS = 86_400_000
 const FIRST_DAY = 18_262
 

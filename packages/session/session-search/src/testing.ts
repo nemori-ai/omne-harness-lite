@@ -6,7 +6,14 @@ import type {
   SessionId,
   SessionRevision,
 } from '@omne-harness/session-contract'
-import { SEARCHABLE_KINDS, documentRow, documentsOf, isSearchableKind } from './extract.ts'
+import {
+  SEARCHABLE_KINDS,
+  SEARCH_PARTS,
+  documentOf,
+  documentRow,
+  isSearchableKind,
+  type IndexDocument,
+} from './extract.ts'
 import { followSession } from './follow.ts'
 import type {
   CandidateRequest,
@@ -19,13 +26,27 @@ import type {
 } from './index-port.ts'
 import type { HistoryLogReader, LogPage, LogRange, LoggedSession } from './log-port.ts'
 import { planAdmits } from './plan.ts'
-import { createJudge, matchEntry, type CompiledQuery, type SearchQuery } from './query.ts'
+import {
+  createJudge,
+  judgeWith,
+  type CompiledQuery,
+  type Judge,
+  type SearchQuery,
+  type Verdict,
+} from './query.ts'
 import { headsOf, sameStamp } from './search-memo.ts'
 import { inWindow } from './search-run.ts'
 
 // Testing only: doubles for the two ports of the history search, and the scan it is checked against.
 
-export type TestBlock = Readonly<{ text: string; toModel?: boolean; kind?: string }>
+export type TestBlock = Readonly<{
+  text?: string
+  toModel?: boolean
+  kind?: string
+  /** A tool call: its tool, and its arguments as plain data. */
+  name?: string
+  arguments?: unknown
+}>
 export type TestMessage = Readonly<{ kind: string; blocks: readonly TestBlock[] }>
 
 export function tree(plain: unknown): HistoryEntry['payload'] {
@@ -46,7 +67,9 @@ export function testEntry(message: TestMessage, id: string, revision: string): H
       kind: block.kind ?? 'text',
       id: `b${String(at)}`,
       visibility: { toHuman: true, toModel: block.toModel ?? true },
-      text: block.text,
+      ...(block.text === undefined ? {} : { text: block.text }),
+      // A call carries its arguments as a JSON value in tagged form, which the log keeps as data.
+      ...(block.name === undefined ? {} : { name: block.name, arguments: tree(block.arguments) }),
     })),
   }
   return {
@@ -60,17 +83,24 @@ export function testEntry(message: TestMessage, id: string, revision: string): H
 }
 
 type Commit = Readonly<{ revision: bigint; at: number | null; entries: readonly HistoryEntry[] }>
-type Logged = { commits: Commit[]; archived: boolean; entries: number }
+type Logged = {
+  commits: Commit[]
+  archived: boolean
+  workspaces: readonly string[] | null
+  entries: number
+}
 
 export type MemoryLog = Readonly<{
   reader: HistoryLogReader
   commit(session: SessionId, messages: readonly TestMessage[], at: number | null): SessionRevision
   archive(session: SessionId, archived: boolean): void
+  /** Attaches these workspaces in a commit of its own, or leaves unknown which there are. */
+  attach(session: SessionId, workspaces: readonly string[] | null): void
   sessions(): readonly SessionId[]
   tail(session: SessionId): SessionRevision
   scan(query: CompiledQuery): readonly string[]
-  faults: { sessions: boolean; entries: boolean; points: boolean; stamps: boolean }
-  reads: { entries: number; points: number; sessions: number; stamps: number }
+  faults: { sessions: boolean; entries: boolean; stamps: boolean }
+  reads: { entries: number; sessions: number; stamps: number }
 }>
 
 const sizeOf = (entry: HistoryEntry): number => JSON.stringify(entry.payload).length
@@ -78,13 +108,14 @@ const revisionOf = (value: bigint): SessionRevision => String(value) as SessionR
 
 export function createMemoryLog(): MemoryLog {
   const logs = new Map<SessionId, Logged>()
-  const faults = { sessions: false, entries: false, points: false, stamps: false }
-  const reads = { entries: 0, points: 0, sessions: 0, stamps: 0 }
+  const faults = { sessions: false, entries: false, stamps: false }
+  const reads = { entries: 0, sessions: 0, stamps: 0 }
   const listed = (): LoggedSession[] =>
     [...logs].map(([session, log]) => ({
       session,
       tail: revisionOf(BigInt(log.commits.length)),
       archived: log.archived,
+      workspaces: log.workspaces,
     }))
   const unavailable = () => fail('unavailable' as const)
   const segmentAt = (session: SessionId, position: string): number =>
@@ -92,6 +123,13 @@ export function createMemoryLog(): MemoryLog {
       .flatMap(commit => commit.entries)
       .filter(({ id, kind }) => kind === 'session.opened' && BigInt(id) <= BigInt(position))
       .length + 1
+
+  const documentIn = (session: SessionId, entry: HistoryEntry): IndexDocument | null =>
+    documentOf(entry, () => segmentAt(session, entry.id))
+  const judged = (judge: Judge, session: SessionId, entry: HistoryEntry): Verdict | null => {
+    const document = documentIn(session, entry)
+    return document && judge(document)
+  }
 
   type Read = Readonly<{ entry: HistoryEntry; at: number | null }>
   const pageOf = (input: LogRange): LogPage<Read> | null => {
@@ -134,7 +172,7 @@ export function createMemoryLog(): MemoryLog {
         position: entry.id,
         revision: entry.revision,
         at,
-        match: judge(entry, () => segmentAt(input.session, entry.id)),
+        match: judged(judge, input.session, entry),
       }))
       return succeed({ ...page, entries })
     },
@@ -145,29 +183,9 @@ export function createMemoryLog(): MemoryLog {
         position: entry.id,
         revision: entry.revision,
         at,
-        documents: documentsOf(entry),
+        document: documentIn(input.session, entry),
       }))
       return succeed({ ...page, entries })
-    },
-    async judgeAt(input) {
-      reads.points += input.points.length
-      const judge = createJudge(input.spec)
-      if (faults.points || judge === null) return unavailable()
-      return succeed(
-        input.points.map(point => {
-          for (const commit of logs.get(point.session)?.commits ?? []) {
-            const entry = commit.entries.find(item => item.id === point.position)
-            if (entry !== undefined)
-              return {
-                position: entry.id,
-                revision: entry.revision,
-                at: commit.at,
-                match: judge(entry, () => segmentAt(point.session, entry.id)),
-              }
-          }
-          return null
-        }),
-      )
     },
   }
 
@@ -176,7 +194,7 @@ export function createMemoryLog(): MemoryLog {
     faults,
     reads,
     commit(session, messages, at) {
-      const log = logs.get(session) ?? { commits: [], archived: false, entries: 0 }
+      const log = logs.get(session) ?? { commits: [], archived: false, workspaces: [], entries: 0 }
       logs.set(session, log)
       const revision = BigInt(log.commits.length + 1)
       const entries = messages.map(message => {
@@ -190,22 +208,28 @@ export function createMemoryLog(): MemoryLog {
       const log = logs.get(session)
       if (log !== undefined) log.archived = archived
     },
+    attach(session, workspaces) {
+      const log = logs.get(session)
+      if (log === undefined) return
+      log.workspaces = workspaces
+      log.commits.push({ revision: BigInt(log.commits.length + 1), at: null, entries: [] })
+    },
     sessions: () => [...logs.keys()],
     tail: session => revisionOf(BigInt(logs.get(session)?.commits.length ?? 0)),
     scan(query) {
       const named = query.scope.kind === 'sessions' ? query.scope.sessions : null
-      const { segment } = query.spec
+      const judge = judgeWith(query)
       const keys: string[] = []
       for (const [session, log] of logs) {
         if (named !== null && !named.includes(session)) continue
         if (query.archived !== 'all' && log.archived !== (query.archived === 'archived')) continue
+        if (query.workspace !== null && log.workspaces?.includes(query.workspace) !== true) continue
         let when = 0
         for (const commit of log.commits)
           for (const entry of commit.entries) {
             if (!isSearchableKind(entry.kind)) continue
             if (commit.at !== null) when = commit.at
-            if (segment !== null && segmentAt(session, entry.id) !== segment) continue
-            if (inWindow(query.window, when) && matchEntry(query, entry) !== null)
+            if (inWindow(query.window, when) && judged(judge, session, entry) !== null)
               keys.push(`${session}#${entry.id}`)
           }
       }
@@ -214,7 +238,14 @@ export function createMemoryLog(): MemoryLog {
   }
 }
 
-type Row = Readonly<{ doc: bigint; session: SessionId; position: EntryId; text: string }>
+type Row = Readonly<{
+  doc: bigint
+  session: SessionId
+  position: EntryId
+  revision: SessionRevision
+  document: IndexDocument
+  text: string
+}>
 type Generation = { covered: Map<SessionId, Cover>; rows: Row[]; serial: bigint }
 
 export type MemoryIndex = HistoryIndex &
@@ -301,13 +332,14 @@ export function createMemoryIndex(): MemoryIndex {
       const generation = generations.get(input.generation)
       if (faults.failing !== null) return fail(faults.failing)
       if (generation === undefined) return fail('generation-gone')
+      const looked = () => lookedAt(rowsOf(generation, input), input)
       let found: Candidates
       if (faults.coverAfterRows) {
-        const rows = rowsOf(generation, input)
+        const rows = looked()
         await faults.duringCandidates?.()
-        found = { ...coversFor(generation, input), rows: rows.map(shown) }
+        found = { ...coversFor(generation, input), ...rows }
       } else {
-        found = { ...coversFor(generation, input), rows: rowsOf(generation, input).map(shown) }
+        found = { ...coversFor(generation, input), ...looked() }
         await faults.duringCandidates?.()
       }
       return succeed(found)
@@ -332,6 +364,8 @@ export function createMemoryIndex(): MemoryIndex {
           doc: BigInt(item.at) * SERIALS + generation.serial,
           session: input.session,
           position: item.position,
+          revision: item.revision,
+          document: item.document,
           text: documentRow(item.document),
         })
       }
@@ -356,7 +390,20 @@ export function createMemoryIndex(): MemoryIndex {
   }
 }
 
-const shown = (row: Row) => ({ doc: String(row.doc), session: row.session, position: row.position })
+function lookedAt(
+  rows: readonly Row[],
+  { spec, limit }: CandidateRequest,
+): Pick<Candidates, 'rows' | 'examined' | 'end'> {
+  const judge = createJudge(spec)!
+  return {
+    rows: rows.flatMap(({ doc, session, position, revision, document }) => {
+      const match = judge(document)
+      return match === null ? [] : [{ doc: String(doc), session, position, revision, match }]
+    }),
+    examined: rows.length,
+    end: rows.length < limit ? null : String(rows.at(-1)!.doc),
+  }
+}
 
 export async function indexThrough(
   deps: Readonly<{ index: HistoryIndex; log: HistoryLogReader }>,
@@ -401,6 +448,8 @@ export const ALPHABET = [
   '\u0001',
   '\u0002',
   '\u0003',
+  ...'ＡｂＢ１',
+  '\u3000',
   'u',
   'm',
   '1',
@@ -417,6 +466,14 @@ export type Rng = ReturnType<typeof random>
 const RANDOM_KINDS = [...SEARCHABLE_KINDS, 'message.delivered', 'run.started'] as const
 const RANDOM_PATTERNS = ['a+b', '[ab]{2}', '受.', 'k|s', '\\s', '^a', 'B$', '(a|b)(A|B)', '.']
 
+function randomBlock(rng: Rng): TestBlock {
+  const toModel = rng.below(3) > 0
+  const kind = rng.pick(['text', 'text', 'thinking', 'tool_call'] as const)
+  if (kind !== 'tool_call') return { kind, toModel, text: randomText(rng, 12) }
+  const values = [randomText(rng, 8), { b: [randomText(rng, 6), 1, true, null] }] as const
+  return { kind, toModel, name: rng.pick(['ab', 'Bk']), arguments: { a: rng.pick(values) } }
+}
+
 export function randomCommit(
   log: MemoryLog,
   rng: Rng,
@@ -425,11 +482,10 @@ export function randomCommit(
 ): void {
   const messages = Array.from({ length: 1 + rng.below(3) }, () => ({
     kind: rng.pick(RANDOM_KINDS) as string,
-    blocks: Array.from({ length: rng.below(4) }, () => ({
-      text: randomText(rng, 12),
-      toModel: rng.below(3) > 0,
-    })),
+    blocks: Array.from({ length: rng.below(4) }, () => randomBlock(rng)),
   }))
+  if (rng.below(8) === 0)
+    log.attach(rng.pick(sessions), rng.pick([null, [], ['w-1'], ['w-1', 'w-2'], ['w-2']]))
   if (rng.below(6) === 0) messages.splice(rng.below(2), 0, { kind: 'session.opened', blocks: [] })
   clock.at += rng.below(3) * 50
   log.commit(rng.pick(sessions), messages, rng.below(4) === 0 ? null : clock.at)
@@ -457,10 +513,12 @@ export function randomQuery(rng: Rng, top: number, sessions: readonly SessionId[
   return {
     content,
     kinds: SEARCHABLE_KINDS.filter(() => rng.below(3) === 0),
+    parts: SEARCH_PARTS.filter(() => rng.below(3) === 0),
     from,
     to: rng.below(4) === 0 ? (from ?? 0) + rng.below(top + 1) : null,
     modelReadable: rng.below(3) === 0 ? 'only' : 'any',
     archived: rng.pick(['all', 'all', 'archived', 'unarchived'] as const),
+    workspace: rng.pick([null, null, 'w-1', 'w-2']),
     scope: scope(),
   }
 }

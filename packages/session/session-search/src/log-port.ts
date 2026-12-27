@@ -8,6 +8,8 @@ export type LoggedSession = Readonly<{
   session: SessionId
   tail: SessionRevision
   archived: boolean
+  /** The workspaces attached now; null: it was not written down which. */
+  workspaces: readonly string[] | null
 }>
 
 /** Log heads of a tenant only move on: two reads with one stamp read the same sessions. */
@@ -25,7 +27,7 @@ export type Extracted = Readonly<{
   position: EntryId
   revision: SessionRevision
   at: number | null
-  documents: readonly IndexDocument[]
+  document: IndexDocument | null
 }>
 
 /** Whole commits in log order, up to `through`; `bytes` is the stored size of what was read. */
@@ -36,8 +38,6 @@ export type LogPage<T> = Readonly<{
   bytes: number
 }>
 
-export type LogPoint = Readonly<{ session: SessionId; position: EntryId }>
-
 export type LogRange = Readonly<{
   tenant: TenantId
   session: SessionId
@@ -45,8 +45,8 @@ export type LogRange = Readonly<{
   maxBytes: number
 }>
 
-// How the search reads the log. The log stays the authority and the index only names candidates;
-// entries are judged and turned into rows where their bytes are read, and only the outcome travels.
+// How the search reads the log: what the index has not reached. Entries are judged and turned into
+// documents where their bytes are read, and only the outcome travels.
 export interface HistoryLogReader {
   stamp(tenant: TenantId): Promise<Outcome<LogStamp, 'unavailable'>>
   sessions(tenant: TenantId): Promise<Outcome<readonly LoggedSession[], 'unavailable'>>
@@ -54,9 +54,6 @@ export interface HistoryLogReader {
   judge(
     input: LogRange & Readonly<{ spec: JudgeSpec }>,
   ): Promise<Outcome<LogPage<Judged>, 'unavailable'>>
-  judgeAt(
-    input: Readonly<{ tenant: TenantId; points: readonly LogPoint[]; spec: JudgeSpec }>,
-  ): Promise<Outcome<readonly (Judged | null)[], 'unavailable'>>
   extract(input: LogRange): Promise<Outcome<LogPage<Extracted>, 'unavailable'>>
   settle?(): Promise<void>
 }

@@ -36,7 +36,9 @@ const SCHEMA = [
   `CREATE VIRTUAL TABLE grams USING fts5(row, tokenize = 'trigram case_sensitive 1', detail = none, content = '', columnsize = 0)`,
   `CREATE VIRTUAL TABLE vocab USING fts5vocab(grams, 'row')`,
   `CREATE TABLE session (ordinal INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, covered INTEGER NOT NULL, last_at INTEGER NOT NULL) STRICT`,
-  `CREATE TABLE doc (id INTEGER PRIMARY KEY, session INTEGER NOT NULL, position INTEGER NOT NULL, at INTEGER NOT NULL) STRICT`,
+  `CREATE TABLE doc (id INTEGER PRIMARY KEY, session INTEGER NOT NULL, position INTEGER NOT NULL, revision INTEGER NOT NULL, at INTEGER NOT NULL) STRICT`,
+  // Apart from `doc`, which is walked in bulk: a text is read only for a row that is judged.
+  `CREATE TABLE text (id INTEGER PRIMARY KEY, document TEXT NOT NULL) STRICT`,
   `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT`,
   // Merging is done in small steps by `compact`, not inside whichever append trips over it.
   `INSERT INTO grams(grams, rank) VALUES ('automerge', 0)`,
@@ -58,7 +60,10 @@ function writeBatch(
   const marker = sessionMarker(ordinal)
   const next = new Map<bigint, bigint>()
   const top = prepare('SELECT max(id) AS top FROM doc WHERE id >= ? AND id < ?')
-  const addDoc = prepare('INSERT INTO doc (id, session, position, at) VALUES (?, ?, ?, ?)')
+  const addDoc = prepare(
+    'INSERT INTO doc (id, session, position, revision, at) VALUES (?, ?, ?, ?, ?)',
+  )
+  const addText = prepare('INSERT INTO text (id, document) VALUES (?, ?)')
   const addRow = prepare('INSERT INTO grams (rowid, row) VALUES (?, ?)')
   const serialIn = (base: bigint): bigint => {
     const taken = top.get(base, base + SERIALS)?.['top'] as bigint | null | undefined
@@ -71,7 +76,9 @@ function writeBatch(
     const serial = next.get(base) ?? serialIn(base)
     if (serial >= SERIALS) throw new RangeError('a day has no row number left')
     next.set(base, serial + 1n)
-    addDoc.run(base + serial, ordinal, BigInt(item.position), BigInt(item.at))
+    const [position, revision] = [BigInt(item.position), BigInt(item.revision)]
+    addDoc.run(base + serial, ordinal, position, revision, BigInt(item.at))
+    addText.run(base + serial, JSON.stringify(item.document))
     addRow.run(base + serial, documentRow(item.document, [marker]))
   }
   faults.afterRows?.()

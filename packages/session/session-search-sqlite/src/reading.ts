@@ -1,5 +1,11 @@
 import { existsSync } from 'node:fs'
-import type { GramPlan } from '@omne-harness/session-search'
+import {
+  createJudges,
+  type GramPlan,
+  type IndexDocument,
+  type JudgeSpec,
+  type Verdict,
+} from '@omne-harness/session-search'
 import { buildingOf, directoryOf, fileOf, pointerOf } from './files.ts'
 import type { Handle, Handles } from './handles.ts'
 import { ALL, matchOf } from './match.ts'
@@ -30,12 +36,21 @@ export type StoreStamp = Readonly<{ sessions: number; total: string }>
 export type StoreCandidates = Readonly<{
   stamp: StoreStamp
   covered: readonly Readonly<{ session: string; through: string; at: number }>[] | null
-  rows: readonly Readonly<{ doc: string; session: string; position: string }>[]
+  rows: readonly Readonly<{
+    doc: string
+    session: string
+    position: string
+    revision: string
+    match: Verdict
+  }>[]
+  examined: number
+  end: string | null
 }>
 export type StoreCandidateRequest = Readonly<{
   tenant: string
   generation: number
   plan: GramPlan
+  spec: JudgeSpec
   sessions: readonly string[] | null
   window: Readonly<{ from: number | null; to: number | null }>
   before: string | null
@@ -91,7 +106,8 @@ export function stateOf(context: ReadContext, tenant: string): StoreState {
 
 type Scope = readonly number[] | null
 
-const ROW = 'd.id AS id, d.at AS at, d.position AS position, s.id AS session'
+const ROW =
+  'd.id AS id, d.at AS at, d.position AS position, d.revision AS revision, s.id AS session'
 const FROM_DOC = 'doc d JOIN session s ON s.ordinal = d.session'
 const INSIDE =
   'd.at >= ? AND d.at <= ? AND (d.at < ? OR (d.at = ? AND d.id < ?)) ORDER BY d.at DESC, d.id DESC LIMIT ?'
@@ -106,11 +122,7 @@ const MATCH = {
 }
 
 type Found = Readonly<Record<string, unknown>>
-const shownRow = (row: Found): StoreCandidates['rows'][number] => ({
-  doc: docOf(row['at'] as bigint, row['id'] as bigint),
-  session: String(row['session']),
-  position: String(row['position']),
-})
+const docIn = (row: Found): string => docOf(row['at'] as bigint, row['id'] as bigint)
 
 type Bounds = Readonly<{ low: bigint; high: bigint; beforeAt: bigint; beforeId: bigint }>
 
@@ -169,7 +181,7 @@ function rowsOf(
   handle: Handle,
   request: StoreCandidateRequest,
   scope: Scope,
-): StoreCandidates['rows'] {
+): readonly Found[] {
   const asked = askedOf(context, handle, request, scope)
   if (asked === null) return []
   const [sql, narrowed] = asked
@@ -177,7 +189,7 @@ function rowsOf(
   const bounds = boundsOf(request)
   const { low, high, beforeAt, beforeId } = bounds
   const floor = dayOf(low) * SERIALS
-  const rows: StoreCandidates['rows'][number][] = []
+  const rows: Found[] = []
   let ceiling = (dayOf(high < beforeAt ? high : beforeAt) + 1n) * SERIALS
   while (rows.length < request.limit) {
     const want = request.limit - rows.length
@@ -192,15 +204,39 @@ function rowsOf(
       const row = statement(ONE).get(id)
       return row !== undefined && inside(bounds, row) ? [row] : []
     })
-    for (const row of found.sort(newestFirst)) rows.push(shownRow(row))
+    rows.push(...found.sort(newestFirst))
     const { open } = cut
     if (open === null) break
     const left = request.limit - rows.length
     const args = [...narrowed, open, open + SERIALS, low, high, beforeAt, beforeAt, beforeId, left]
-    if (left > 0) for (const row of statement(sql.day).all(...args)) rows.push(shownRow(row))
+    if (left > 0) rows.push(...statement(sql.day).all(...args))
     ceiling = open
   }
   return rows
+}
+
+const judgeOf = createJudges()
+
+// A row is judged on the text it was written with: the entry it came from never changes.
+function judged(
+  { handles }: ReadContext,
+  handle: Handle,
+  { spec, limit }: StoreCandidateRequest,
+  rows: readonly Found[],
+): Pick<StoreCandidates, 'rows' | 'examined' | 'end'> {
+  const judge = judgeOf(spec)
+  const text = handles.statement(handle, 'SELECT document FROM text WHERE id = ?')
+  const matched = rows.flatMap(row => {
+    const held = text.get(row['id'] as bigint)?.['document']
+    const match = judge(JSON.parse(String(held)) as IndexDocument)
+    if (match === null) return []
+    const [session, position, revision] = [row['session'], row['position'], row['revision']].map(
+      String,
+    ) as [string, string, string]
+    return [{ doc: docIn(row), session, position, revision, match }]
+  })
+  const end = rows.length < limit ? null : docIn(rows.at(-1)!)
+  return { rows: matched, examined: rows.length, end }
 }
 
 type CoverRow = NonNullable<StoreCandidates['covered']>[number]
@@ -255,7 +291,7 @@ function readCandidates(
     }) ?? null
   faults.betweenReads?.()
   const rows = rowsOf(context, handle, request, scope)
-  return { stamp, covered, rows }
+  return { stamp, covered, ...judged(context, handle, request, rows) }
 }
 
 export function candidatesOf(

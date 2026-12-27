@@ -254,6 +254,7 @@ test('list-sessions has a body and a success body of its own, and `invalid` is e
     readonly workspace?: string | null
     readonly withWorkspaces?: boolean
     readonly pinnedFirst?: boolean
+    readonly titleContains?: string | null
   }>()
   expectTypeOf<ResultBody<'list-sessions', 'succeeded'>>().toEqualTypeOf<{
     readonly sessions: readonly {

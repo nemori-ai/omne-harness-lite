@@ -8,9 +8,8 @@ import type { CompiledQuery } from './query.ts'
 import type { SearchMemo } from './search-memo.ts'
 
 export type SearchLimits = Readonly<{
-  /** Rows asked of the index at a time, and entries read back in one log read. */
+  /** Rows the index looks at in one call. */
   candidateBatch: number
-  verifyBatch: number
   /** What one page may spend before it says it is not through: time, candidates, tail bytes. */
   timeBudgetMs: number
   maxCandidates: number
@@ -42,10 +41,11 @@ export type Run = Readonly<{
   deps: SearchDeps
   input: SearchInput
   hits: SearchHit[]
-  seen: Set<string>
   spent: { bytes: number }
   started: number
   inScope(session: SessionId): boolean
+  /** The sessions in scope when they are few enough to ask the index for; null: it is not told. */
+  only: readonly SessionId[] | null
 }>
 
 export const pageFull = (run: Run): boolean => run.hits.length >= run.input.pageSize
@@ -64,14 +64,18 @@ export function candidatesAsk(
   generation: number,
   before: DocId | null,
   known: CoverStamp | null,
+  examined = 0,
+  only: Run['only'] = null,
 ): CandidateRequest {
   const { query, tenant } = input
-  const sessions = query.scope.kind === 'sessions' ? query.scope.sessions : null
-  const limit = input.limits.candidateBatch
+  const sessions = only ?? (query.scope.kind === 'sessions' ? query.scope.sessions : null)
+  const { candidateBatch, maxCandidates } = input.limits
+  const limit = Math.max(1, Math.min(candidateBatch, maxCandidates - examined))
   return {
     tenant,
     generation,
     plan: query.plan,
+    spec: query.spec,
     sessions,
     window: query.window,
     before,

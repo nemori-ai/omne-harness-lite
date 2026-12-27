@@ -11,8 +11,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { GramPlan, IndexDocument } from '@omne-harness/session-search'
+import type { GramPlan } from '@omne-harness/session-search'
 import { createStore, type Store, type StoreCandidateRequest } from '../src/store.ts'
+import { EVERYTHING, document } from './support.ts'
 
 const roots: string[] = []
 const stores: Store[] = []
@@ -37,11 +38,6 @@ const TENANT = 'tenant-a'
 const directoryIn = (root: string): string => join(root, readdirSync(root)[0]!)
 const gram = (text: string): GramPlan => ({ kind: 'gram', gram: text })
 const ANY: GramPlan = { kind: 'any' }
-const document = (text: string, kind = 'u'): IndexDocument => ({
-  visibility: 'model',
-  text,
-  markers: [`\u0002k${kind}`, '\u0002m1'],
-})
 const item = (position: number, text: string, at = 1000 + position) => ({
   position: String(position),
   revision: String(position),
@@ -53,6 +49,7 @@ const ask = (generation: number, plan: GramPlan, over: Partial<StoreCandidateReq
     tenant: TENANT,
     generation,
     plan,
+    spec: EVERYTHING,
     sessions: null,
     window: { from: null, to: null },
     before: null,
@@ -295,6 +292,45 @@ describe('the candidates of a plan', () => {
     expect(joined.covered).toHaveLength(3)
   })
 
+  it('are judged on the text the row was written with: what the plan names too much is looked at and not given', () => {
+    const store = storeOf(rootOf())
+    const generation = ready(store)
+    const batch = { tenant: TENANT, generation, session: 's1', through: '3', at: 1003 }
+    const documents = [item(1, 'a Needle'), item(2, 'nee dle'), item(3, 'NEEDLE\ud800')]
+    expect(store.append({ ...batch, documents })).toBeNull()
+    const content = { kind: 'literals', all: ['needle'], caseSensitive: false } as const
+    const asked = ask(generation, gram('nee'), { spec: { ...EVERYTHING, content }, limit: 3 })
+    const answer = found(store, asked)
+    expect(answer.rows.map(({ doc: _doc, ...row }) => row)).toEqual([
+      {
+        session: 's1',
+        position: '3',
+        revision: '3',
+        match: {
+          kind: 'message.user',
+          part: 'words',
+          segment: 1,
+          snippet: { before: '', match: 'NEEDLE', after: '\ud800' },
+        },
+      },
+      {
+        session: 's1',
+        position: '1',
+        revision: '1',
+        match: {
+          kind: 'message.user',
+          part: 'words',
+          segment: 1,
+          snippet: { before: 'a ', match: 'Needle', after: '' },
+        },
+      },
+    ])
+    expect(answer.examined).toBe(3)
+    // As many as were asked for: there may be more below the last one looked at.
+    expect(answer.end).toBe(answer.rows[1]!.doc)
+    expect(found(store, { ...asked, limit: 4 }).end).toBeNull()
+  })
+
   it('go on after a document, a page at a time', () => {
     const { store, generation } = filled()
     const first = found(store, ask(generation, gram('nee'), { limit: 2 }))
@@ -391,8 +427,8 @@ describe('the candidates of a plan', () => {
       through: '2',
       at: 1002,
       documents: [
-        { position: '1', revision: '1', at: 1, document: document('needle', 'u') },
-        { position: '2', revision: '2', at: 2, document: document('needle', 'a') },
+        { position: '1', revision: '1', at: 1, document: document('needle') },
+        { position: '2', revision: '2', at: 2, document: document('needle', 'message.assistant') },
       ],
     })
     const plan: GramPlan = { kind: 'and', of: [gram('nee'), gram('\u0002ka')] }
@@ -647,6 +683,8 @@ describe('a batch of documents and the cover of its session (SH-2)', () => {
       stamp: { sessions: 1, total: '9' },
       covered: [{ session: 's1', through: '9', at: expect.any(Number) }],
       rows: [],
+      examined: 0,
+      end: null,
     })
   })
 
@@ -886,7 +924,9 @@ describe('the number of a row in the file: its day, then a serial', () => {
     const file = fileIn(root, generation)
     const last = Number(file.prepare('SELECT max(id) AS id FROM doc').get()!['id'])
     const full = Math.floor(last / 2 ** 20) * 2 ** 20 + 2 ** 20 - 1
-    file.prepare('INSERT INTO doc (id, session, position, at) VALUES (?, 1, 99, ?)').run(full, T)
+    file
+      .prepare('INSERT INTO doc (id, session, position, revision, at) VALUES (?, 1, 99, 99, ?)')
+      .run(full, T)
     file.close()
     const more = (at: number) =>
       store.append({

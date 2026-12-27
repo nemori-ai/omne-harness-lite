@@ -6,8 +6,10 @@ import {
   type SessionId,
   type SessionListItem,
 } from '@omne-harness/session-contract'
+import { foldText } from '@omne-harness/session-search/fold'
 import type { SqlValue } from '@omne-harness/sql-contract/worker'
 import { DRB_UNKNOWN } from '../session-projection.ts'
+import { TITLED_ROWS } from './schema.ts'
 import { big, oneRow, rowsOf, text, type Executor, type Row } from './support.ts'
 
 export const STANDING_COLUMN_NAMES = [
@@ -134,6 +136,26 @@ export function standingClauses(
   if (filter.toReference !== undefined && reference !== null)
     clauses.push(TO_REFERENCE[filter.toReference](reference, alias))
   return clauses
+}
+
+/** The sessions whose title of now holds these words, case and width aside, as one clause. */
+export function titledClause(
+  port: Executor,
+  tenant: string,
+  words: string | null | undefined,
+  alias = '',
+): readonly Clause[] {
+  const wanted = foldText(words ?? '')
+  if (wanted === '') return []
+  const rows = rowsOf(
+    port,
+    'SELECT session, title FROM sl_session_list WHERE tenant = ? AND title IS NOT NULL LIMIT ?',
+    [tenant, BigInt(TITLED_ROWS + 1)],
+  )
+  if (rows.length > TITLED_ROWS) throw new Error('more sessions than a search by title reads')
+  const found = rows.filter(row => foldText(text(row['title'])).includes(wanted))
+  const names = JSON.stringify(found.map(row => text(row['session'])))
+  return [[`${alias}session IN (SELECT value FROM json_each(?))`, [names]]]
 }
 
 export const listedOf = (row: Row): readonly ListedWorkspace[] | null =>

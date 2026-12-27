@@ -4,6 +4,8 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { describe, expect, it } from 'vitest'
 import type { SessionId } from '@omne-harness/session-contract'
+import { compileQuery } from '@omne-harness/session-search'
+import { LOCAL_HISTORY_SEARCH } from '../../../src/local/operator-defaults.ts'
 import {
   historyOf,
   onReleaseTree,
@@ -99,10 +101,26 @@ describe('the release tree and the history search (C10, C11, C15)', () => {
           },
           reached => reached,
         )
+        const compiled = compileQuery(
+          {
+            scope: { kind: 'tenant' },
+            archived: 'all',
+            workspace: null,
+            from: null,
+            to: null,
+            kinds: [],
+            parts: [],
+            modelReadable: 'only',
+            content: { kind: 'literals', all: [WORD], caseSensitive: false },
+          },
+          LOCAL_HISTORY_SEARCH.policy.query,
+        )
+        if (typeof compiled === 'string') throw new Error(compiled)
         const found = await index.candidates({
           tenant,
           generation: 1,
           plan: { kind: 'gram', gram: WORD.slice(0, 3) },
+          spec: compiled.spec,
           sessions: null,
           window: { from: null, to: null },
           before: null,

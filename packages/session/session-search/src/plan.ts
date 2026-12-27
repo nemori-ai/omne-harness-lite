@@ -19,8 +19,9 @@ export type PlanLimits = Readonly<{
 /** Every text that contains the literal satisfies the plan: a superset, never a subset. */
 export function planLiteral(literal: string, limits: PlanLimits): GramPlan {
   const points = Array.from(foldText(literal))
-  if (points.length < 2) return ANY
-  if (points.length === 2) {
+  if (points.length === 0) return ANY
+  // A row ends in a separator and markers, so one or two code points always begin some trigram.
+  if (points.length <= 2) {
     const prefix = points.join('')
     return isTextGram(prefix) ? { kind: 'short', prefix } : ANY
   }

@@ -625,6 +625,7 @@ function listFilters(values: Option): (ListFilters & { given: TenantId | undefin
       parent: values.get('--parent'),
       attendance: attendance ?? undefined,
       definition: values.get('--definition'),
+      titleContains: values.get('--title'),
     }),
   }
 }
@@ -638,13 +639,13 @@ function archivedFilters(
   const by = values.get('--by') ?? null
   if (page === undefined || from === undefined || to === undefined) return undefined
   if (by !== null && !BY.includes(by as (typeof BY)[number])) return undefined
-  return { ...page, from, to, by: by as By | null, titleContains: values.get('--title') ?? null }
+  return { ...page, from, to, by: by as By | null, titleContains: page.titleContains ?? null }
 }
 
 const listSessions: TenantCommand<NonNullable<ReturnType<typeof listFilters>>> = {
   kind: 'tenant',
   name: 'list-sessions',
-  accepted: [...PAGE_OPTIONS, serverOption],
+  accepted: [...PAGE_OPTIONS, '--title', serverOption],
   required: [],
   parse: listFilters,
   tenant: parsed => parsed.given,
@@ -954,14 +955,14 @@ export const productionCommands: readonly CommandSpec[] = [
   },
   {
     name: 'list-sessions',
-    usage: RELATION_USAGE,
+    usage: `${RELATION_USAGE} [--title <text>]`,
     summary:
       'List the sessions that are not archived, each with its relation (main, child or handoff) and who attends it (attended or unattended).',
     run: (args, output, environment) => runSession(listSessions, args, output, environment),
   },
   {
     name: 'list-archived-sessions',
-    usage: '[--since <instant>] [--before <instant>] [--by person|auto|parent] [--title <text>]',
+    usage: '[--since <instant>] [--before <instant>] [--by person|auto|parent]',
     summary:
       'List the archived sessions, the latest archived first. It takes the filters of list-sessions too.',
     run: (args, output, environment) => runSession(listArchivedSessions, args, output, environment),

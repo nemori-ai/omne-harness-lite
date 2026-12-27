@@ -133,6 +133,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
             segment: 2,
             position: 'e-7',
             kind: 'message.assistant',
+            part: 'call',
             at: '2026-11-18T10:00:00.000Z',
             snippet: { before: 'the code is ', match: 'Q7-PELICAN', after: '.' },
           },
@@ -140,6 +141,7 @@ function reads(overrides: Partial<Record<keyof BoundSessions, unknown>> = {}) {
         next: null,
         complete: true,
         incomplete: null,
+        unplaced: 0,
       },
     })),
     ...overrides,
@@ -261,6 +263,8 @@ describe('the Sessions reads', () => {
       from: null,
       to: null,
       kinds: [],
+      parts: [],
+      workspace: null,
       cursor: null,
       limit: 20,
     })
@@ -269,6 +273,7 @@ describe('the Sessions reads', () => {
       session: 'ses_b',
       session_number: 2,
       position: 'e-7',
+      part: 'call',
       snippet: { match: 'Q7-PELICAN' },
     })
     await fixture().run('search', { text: 'Q7-PELICAN' }, sessions)
@@ -340,12 +345,31 @@ describe('the Sessions reads', () => {
   it('says why a search is not complete', async () => {
     const { sessions } = reads({
       search: async () => ({
-        ok: { hits: [], next: 'n-1', complete: false, incomplete: 'budget' },
+        ok: { hits: [], next: 'n-1', complete: false, incomplete: 'budget', unplaced: 0 },
       }),
     })
     expect(await fixture().run('search', { text: ['x'] }, sessions)).toMatch(
       /^done Sessions search hits=0 complete=false incomplete=budget next=n-1\n\[\]$/,
     )
+  })
+
+  it('searches the tool calls made in one workspace, and says how many sessions it could not place (C8)', async () => {
+    const { sessions, calls } = reads({
+      search: vi.fn(async () => ({
+        ok: { hits: [], next: null, complete: true, incomplete: null, unplaced: 3 },
+      })),
+    })
+    const asked = { text: 'pnpm run', parts: ['call'], workspace: 'wsp_shop' }
+    expect(await fixture().run('search', asked, sessions)).toBe(
+      'done Sessions search hits=0 complete=true not_searched=3 next=none\n[]',
+    )
+    expect(calls.search).toHaveBeenLastCalledWith(
+      expect.objectContaining({ parts: ['call'], workspace: 'wsp_shop' }),
+    )
+    for (const bad of [{ parts: ['title'] }, { parts: [] }, { workspace: '' }])
+      expect(fixture().decode('search', { ...asked, ...bad }).parsed).toMatchObject({
+        failure: { kind: 'invalid' },
+      })
   })
 
   it('reads the conversation a forked session started from under the session each item is of', async () => {

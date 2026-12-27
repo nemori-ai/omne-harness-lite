@@ -68,7 +68,6 @@ describe.each(['partial', 'rebuilding'] as const)(
         const atStart = w.scan(query)
         const limits = {
           candidateBatch: 1 + rng.below(5),
-          verifyBatch: 1 + rng.below(4),
           maxCandidates: 1 + rng.below(12),
           scanBytes: 100 + rng.below(1500),
           tailPageBytes: 1 + rng.below(600),

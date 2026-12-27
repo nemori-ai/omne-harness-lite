@@ -1,8 +1,9 @@
 import type { HistoryEntry } from '@omne-harness/session-contract'
+import { callText } from './call-text.ts'
 import { foldText } from './fold.ts'
 
 /** Bump when what an entry contributes changes: an index of another version is stale. */
-export const EXTRACTION_VERSION = 2
+export const EXTRACTION_VERSION = 3
 
 export const SEARCHABLE_KINDS = [
   'message.user',
@@ -25,6 +26,11 @@ const KIND_CODES: Readonly<Record<SearchableKind, string>> = {
   'message.compaction': 'c',
 }
 
+/** What a piece of text is in its message: said, thought, or written into a tool call. */
+export const SEARCH_PARTS = ['words', 'thinking', 'call'] as const
+export type SearchPart = (typeof SEARCH_PARTS)[number]
+const PART_CODES: Readonly<Record<SearchPart, string>> = { words: 'w', thinking: 't', call: 'c' }
+
 // Reserved code points separate and mark inside an index row and never stand in its text.
 // A marker is one trigram, so a filter is one more term of the index query.
 export const BLOCK_SEPARATOR = '\u0001'
@@ -33,22 +39,21 @@ const MARKER_END = '\u0003'
 const RESERVED = ['\u0001', '\u0002', '\u0003', '\u0004'] as const
 
 export const kindMarker = (kind: SearchableKind): string => `${MARKER_START}k${KIND_CODES[kind]}`
-export const visibilityMarker = (visibility: DocumentVisibility): string =>
-  `${MARKER_START}m${visibility === 'model' ? '1' : '0'}`
+export const partMarker = (part: SearchPart): string => `${MARKER_START}p${PART_CODES[part]}`
+export const MODEL_MARKER = `${MARKER_START}m1`
 
 export function isSearchableKind(kind: string): kind is SearchableKind {
   return Object.hasOwn(KIND_CODES, kind)
 }
 
-export type DocumentVisibility = 'model' | 'other'
+export type SearchBlock = Readonly<{ part: SearchPart; text: string; toModel: boolean }>
+/** What one entry gives to the search: its texts as they were written, and where it stands. */
 export type IndexDocument = Readonly<{
-  visibility: DocumentVisibility
-  text: string
-  markers: readonly string[]
+  kind: SearchableKind
+  /** Which session of the work thread it was said in, the first being 1. */
+  segment: number
+  blocks: readonly SearchBlock[]
 }>
-
-type Block = Readonly<{ text: string; toModel: boolean }>
-type Searchable = Readonly<{ kind: SearchableKind; blocks: readonly Block[] }>
 
 type Tree = HistoryEntry['payload']
 
@@ -57,32 +62,39 @@ function member(tree: Tree | undefined, key: string): Tree | undefined {
   return tree.entries.find(entry => entry.key === key)?.value
 }
 
-function blockOf(tree: Tree): Block | null {
+const PARTS: Readonly<Record<string, SearchPart>> = {
+  thinking: 'thinking',
+  tool_call: 'call',
+  tool_call_unparsed: 'call',
+}
+
+function textOf(tree: Tree, part: SearchPart): string | null {
+  if (part === 'call') return callText(tree)
   const stated = member(tree, 'text') ?? member(tree, 'transcript')
-  if (stated?.kind !== 'string' || stated.value === '') return null
+  return stated?.kind === 'string' ? stated.value : null
+}
+
+function blockOf(tree: Tree): SearchBlock | null {
+  const kind = member(tree, 'kind')
+  const part = (kind?.kind === 'string' ? PARTS[kind.value] : undefined) ?? 'words'
+  const text = textOf(tree, part)
+  if (text === null || text === '') return null
   const toModel = member(member(tree, 'visibility'), 'toModel')
-  return { text: stated.value, toModel: toModel?.kind === 'boolean' && toModel.value }
+  return { part, text, toModel: toModel?.kind === 'boolean' && toModel.value }
 }
 
 const BATON_HEADER = '[OMNE_CONTINUITY_BATON_V1]'
 
-function searchableOf(entry: HistoryEntry): Searchable | null {
+/** What an entry contributes to the search, or null: its kind has nothing to find, or no text. */
+export function documentOf(entry: HistoryEntry, segmentOf: () => number): IndexDocument | null {
   if (!isSearchableKind(entry.kind)) return null
   const blocks = member(member(entry.payload, 'message'), 'blocks')
   if (blocks?.kind !== 'array') return null
   const found = blocks.items.map(blockOf).filter(block => block !== null)
   if (found.length === 0) return null
   const baton = found.some(block => block.text.trimStart().startsWith(BATON_HEADER))
-  return { kind: baton ? 'message.compaction' : entry.kind, blocks: found }
-}
-
-export function searchableKindOf(entry: HistoryEntry): SearchableKind | null {
-  return searchableOf(entry)?.kind ?? null
-}
-
-export function blocksOf(entry: HistoryEntry, visibility: 'only' | 'any'): readonly string[] {
-  const blocks = searchableOf(entry)?.blocks ?? []
-  return blocks.filter(block => visibility === 'any' || block.toModel).map(block => block.text)
+  const kind = baton ? 'message.compaction' : entry.kind
+  return { kind, segment: segmentOf(), blocks: found }
 }
 
 export function indexedText(block: string): string {
@@ -91,29 +103,18 @@ export function indexedText(block: string): string {
   return text
 }
 
-/** What an entry contributes to the index: at most one document per visibility. */
-export function documentsOf(entry: HistoryEntry): readonly IndexDocument[] {
-  const searchable = searchableOf(entry)
-  if (searchable === null) return []
-  const documents: IndexDocument[] = []
-  for (const visibility of ['model', 'other'] as const) {
-    const texts = searchable.blocks
-      .filter(block => block.toModel === (visibility === 'model'))
-      .map(block => indexedText(block.text))
-    if (texts.length === 0) continue
-    documents.push({
-      visibility,
-      text: texts.join(BLOCK_SEPARATOR),
-      markers: [kindMarker(searchable.kind), visibilityMarker(visibility)],
-    })
-  }
-  return documents
-}
-
-/** The text of one index row: the document, then its markers, each closed. */
+/** The text of one index row: the texts of the document, then its markers, each closed. */
 export function documentRow(document: IndexDocument, more: readonly string[] = []): string {
-  const markers = [...document.markers, ...more].map(marker => marker + MARKER_END).join('')
-  return document.text + BLOCK_SEPARATOR + markers
+  const { kind, blocks } = document
+  const parts = new Set(blocks.map(block => block.part))
+  const markers = [
+    kindMarker(kind),
+    ...[...parts].map(partMarker),
+    ...(blocks.some(block => block.toModel) ? [MODEL_MARKER] : []),
+    ...more,
+  ]
+  const text = blocks.map(block => indexedText(block.text)).join(BLOCK_SEPARATOR)
+  return text + BLOCK_SEPARATOR + markers.map(marker => marker + MARKER_END).join('')
 }
 
 export function isTextGram(gram: string): boolean {

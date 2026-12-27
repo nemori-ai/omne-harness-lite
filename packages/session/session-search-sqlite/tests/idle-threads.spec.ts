@@ -6,6 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import type { SessionId, SessionRevision, EntryId } from '@omne-harness/session-contract'
 import { testingTenant } from '@omne-harness/session-contract/testing'
 import { createSqliteHistoryIndex, type SqliteHistoryIndex } from '../src/index.ts'
+import { document } from './support.ts'
 
 const live = vi.hoisted(() => ({ threads: 0 }))
 vi.mock('node:worker_threads', async original => {
@@ -48,7 +49,7 @@ it('lets both threads leave once nothing is in flight for the idle time, and sta
         position: '1' as EntryId,
         revision: '1' as SessionRevision,
         at: 1001,
-        document: { visibility: 'model', text: 'needle', markers: [] },
+        document: document('needle'),
       },
     ],
   })

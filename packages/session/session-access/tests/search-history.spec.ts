@@ -26,6 +26,7 @@ const hit = {
   segment: 2,
   position: '7' as never,
   kind: 'message.user' as const,
+  part: 'thinking' as const,
   at: Date.parse('2026-11-19T01:02:03.004Z'),
   snippet: { before: 'a ', match: 'needle', after: ' here' },
 }
@@ -46,9 +47,11 @@ describe('search-history', () => {
         query: {
           scope: { kind: 'tenant' },
           archived: 'all',
+          workspace: null,
           from: null,
           to: null,
           kinds: [],
+          parts: [],
           modelReadable: 'only',
           content: literals,
         },
@@ -66,6 +69,8 @@ describe('search-history', () => {
       from: instant('2026-11-01T00:00:00Z'),
       to: instant('2026-11-02T00:00:00.5Z'),
       kinds: ['message.user'],
+      parts: ['call'],
+      workspace: 'wsp_1',
       modelReadable: 'any',
       content: pattern,
       cursor: 'sealed',
@@ -80,6 +85,8 @@ describe('search-history', () => {
         from: Date.parse('2026-11-01T00:00:00Z'),
         to: Date.parse('2026-11-02T00:00:00.500Z'),
         kinds: ['message.user'],
+        parts: ['call'],
+        workspace: 'wsp_1',
         modelReadable: 'any',
         content: pattern,
       },
@@ -92,7 +99,13 @@ describe('search-history', () => {
     const world = createWorld()
     const incomplete = { reason: 'tail-budget', behind: 2, progress: null } as const
     world.searching.answer({
-      ok: { hits: [hit, { ...hit, at: null }], next: 'sealed', complete: false, incomplete },
+      ok: {
+        hits: [hit, { ...hit, at: null }],
+        next: 'sealed',
+        complete: false,
+        incomplete,
+        unplaced: 3,
+      },
     })
     expect(await search(world)).toEqual({
       outcome: 'succeeded',
@@ -104,6 +117,7 @@ describe('search-history', () => {
         next: 'sealed',
         complete: false,
         incomplete,
+        unplaced: 3,
       },
     })
   })
@@ -135,7 +149,13 @@ describe('search-history', () => {
     world.searching.answer('throw')
     expect(await search(world)).toEqual({ outcome: 'basis-unavailable' })
     world.searching.answer({
-      ok: { hits: [{ ...hit, at: 8.7e15 }], next: null, complete: true, incomplete: null },
+      ok: {
+        hits: [{ ...hit, at: 8.7e15 }],
+        next: null,
+        complete: true,
+        incomplete: null,
+        unplaced: 0,
+      },
     })
     expect(await search(world)).toEqual({ outcome: 'basis-unavailable' })
     world.remove('searching')

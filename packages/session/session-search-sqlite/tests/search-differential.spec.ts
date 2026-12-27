@@ -40,7 +40,6 @@ const QUERY_LIMITS = {
 }
 const ROOMY: SearchLimits = {
   candidateBatch: 4,
-  verifyBatch: 3,
   timeBudgetMs: 1_000_000,
   maxCandidates: 1_000_000,
   scanBytes: 1_000_000_000,
@@ -141,7 +140,6 @@ describe.each([false, true])('a search on the SQLite index, rebuilding: %s (SH-1
       const limits = {
         ...ROOMY,
         candidateBatch: 1 + w.rng.below(5),
-        verifyBatch: 1 + w.rng.below(4),
         maxCandidates: 1 + w.rng.below(12),
         scanBytes: 100 + w.rng.below(1500),
         tailPageBytes: 1 + w.rng.below(600),

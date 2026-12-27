@@ -39,9 +39,11 @@ function queryOf(body: Body<'search-history'>): SearchQuery {
             ...(body.segment === undefined ? {} : { segment: body.segment }),
           },
     archived: body.archived ?? 'all',
+    workspace: body.workspace ?? null,
     from: millisOf(body.from),
     to: millisOf(body.to),
     kinds: body.kinds ?? [],
+    parts: body.parts ?? [],
     // What the model can read is what a search is for unless it says otherwise.
     modelReadable: body.modelReadable ?? 'only',
     content: body.content,
@@ -83,6 +85,7 @@ export async function searchHistory(
     if (at === undefined) return UNAVAILABLE
     hits.push({ ...hit, at })
   }
-  const { next, complete, incomplete } = result.ok
-  return { outcome: 'succeeded', body: { hits, next, complete, incomplete } }
+  const { next, complete, incomplete, unplaced } = result.ok
+  const left = unplaced === 0 ? {} : { unplaced }
+  return { outcome: 'succeeded', body: { hits, next, complete, incomplete, ...left } }
 }

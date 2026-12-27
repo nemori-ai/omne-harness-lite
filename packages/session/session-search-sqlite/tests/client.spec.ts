@@ -7,15 +7,15 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { EntryId, SessionId, SessionRevision } from '@omne-harness/session-contract'
 import { testingTenant } from '@omne-harness/session-contract/testing'
-import type { GramPlan, IndexDocument } from '@omne-harness/session-search'
+import type { GramPlan } from '@omne-harness/session-search'
 import { createSqliteHistoryIndex, type SqliteHistoryIndex } from '../src/index.ts'
 import { createStore } from '../src/store.ts'
+import { EVERYTHING, document } from './support.ts'
 
 const TENANT = testingTenant('org_h1st0ry1ndex00000000000000', 'acc_h1st0ry1ndex00000000000000')
 const OTHER = testingTenant('org_h1st0ry1ndex0ther000000000', 'acc_h1st0ry1ndex0ther000000000')
 const S1 = 'session-one' as SessionId
 const gram = (text: string): GramPlan => ({ kind: 'gram', gram: text })
-const document = (text: string): IndexDocument => ({ visibility: 'model', text, markers: [] })
 const at = (position: number, text: string) => ({
   position: String(position) as EntryId,
   revision: String(position) as SessionRevision,
@@ -40,6 +40,7 @@ const request = (generation: number, plan: GramPlan) => ({
   tenant: TENANT,
   generation,
   plan,
+  spec: EVERYTHING,
   sessions: null,
   window: { from: null, to: null },
   before: null,
@@ -173,7 +174,7 @@ describe('a process killed between the rows of a batch and its cover (SH-2)', ()
     const script = `
       import { createStore } from ${JSON.stringify(store)}
       const store = createStore({ root: ${JSON.stringify(root)}, extraction: 1, readOnly: false, vocabularyLimit: 8 })
-      const doc = (position) => ({ position: String(position), revision: String(position), at: 1000 + position, document: { visibility: 'model', text: 'needle', markers: [] } })
+      const doc = (position) => ({ position: String(position), revision: String(position), at: 1000 + position, document: ${JSON.stringify(document('needle'))} })
       const { generation } = store.beginRebuild('t', 0)
       store.adopt('t', generation)
       store.append({ tenant: 't', generation, session: 's', through: '1', at: 1001, documents: [doc(1)] })
@@ -192,6 +193,7 @@ describe('a process killed between the rows of a batch and its cover (SH-2)', ()
         tenant: 't',
         generation: 1,
         plan: gram('nee'),
+        spec: EVERYTHING,
         sessions: null,
         window: { from: null, to: null },
         before: null,
