@@ -19,6 +19,7 @@ import type {
   Goals,
 } from '@omne-harness/goal-contract'
 import { parsePolicy } from './policy.ts'
+import { staysQuiet, type FoundQuiet } from './quiet.ts'
 import { createSqlGoalStore, type GoalSqlOptions } from './storage/store.ts'
 
 export type Timers = Readonly<{ after(delayMs: number, fire: () => void): () => void }>
@@ -139,16 +140,14 @@ export async function createGoalLocalApplication(
     if (await owns(tenant)) await settle(tenant)
   }
 
-  const quiet = new Set<string>()
-  let still = lifetime.changes
+  const quiet = new Map<string, FoundQuiet>()
 
   async function pass(tenant: string): Promise<void> {
-    if (still !== lifetime.changes) quiet.clear()
-    still = lifetime.changes
-    if (quiet.has(tenant)) return
+    const { changes } = lifetime
+    if (staysQuiet(quiet.get(tenant), changes)) return
     const owing = await store.owing(tenant)
     if (owing.kind === 'unavailable' || owing.value.length > 0) return reconcile(tenant)
-    quiet.add(tenant)
+    quiet.set(tenant, changes)
   }
 
   async function scan(): Promise<void> {

@@ -141,6 +141,10 @@ describe('Web author: declaration and help', () => {
       }),
     ])
     expect(test.implementation.facts.description).not.toContain('{"command"')
+    // Without this every request carries, models fetch many pages one by one into the conversation.
+    expect(test.implementation.facts.description).toMatch(
+      /do not call fetch directly for a page you need only a part of, or for several pages/u,
+    )
     const help = await test.run('help', {})
     expect(help).toBe(`done Web help\n${commandGuide(test.definition)}`)
     expect(help).toContain('\nsearch {query, limit?} - ')

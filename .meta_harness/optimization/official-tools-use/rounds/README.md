@@ -19,6 +19,7 @@
 | reopen-r6 | 2026-12-15 | `v6`（`5ac72e35bd`）：同步轨道头 `117f4d4714`（26 工具：`Files.open` 合入视频、`Ask.form` + `secret-ref:`）、修复 `pi-ai-kimi` 四档映射、`minLength` 与必填小结构体保留 + L0 前置/缺省自包含 | 见 [prereg/reopen-r6](../prereg/reopen-r6.md) | **全五档（`16k` 上限）一致跃升并转入同构收敛**：Dataset v7 调优集五档 `88.57%/86.55%/85.38%/83.87%/82.18%` → **`94.62%/93.11%/92.44%/91.09%/90.25%`**（`+6.05pp` 至 `+8.07pp`），定位出 50 个顶层可选字符串被丢弃的残余探路根因 | `pi-ai-kimi` 四档映射 + `minLength`/必填小结构体保留 + L0 前置缺省自包含 | [reopen-r6](reopen-r6/README.md) |
 | reopen-r7 | 2026-12-15 | `v7`（`b4b49cc5a4`）：消除 25 个 `wrapped` 工具 L0 菜单与 `params.anyOf` 之间的 50 处可选字符串字段缺口（`50 → 0`）+ 卸载正文预览条件化 | 见 [prereg/reopen-r7](../prereg/reopen-r7.md) | **五档探路砍半、三次 `opus` 盲审 `0 OVERFIT`，检出题库天花板饱和**：五档达 **`95.63%/94.29%/92.77%/92.44%/91.43%`**（`max` `+9.25pp`，探路率砍半），裸提示词 `medium→high` 零退化（`83.04%→83.04%`）；60% 题目已满分，转 `r8` 扩充高难度挑战集 | L0 菜单与 `params.anyOf` 100% 顶层字段同构 + 预览提示客观条件化 | [reopen-r7](reopen-r7/README.md) |
 | reopen-r8 | 2026-12-15 | Dataset v8/v9 扩充 47 道高难题（`hard-*`）与 34 道七语种多轮 OOD 新鲜题 + **`v8`（`f2b70ec374`）：`command-call.ts` 标量联合（`scalarUnion`）与一层叶子结构体（`smallLeafStruct`）同构保留 + 工具契约自包含** | 见 [prereg/reopen-r8](../prereg/reopen-r8.md) 与 [prereg/reopen-r8-holdout-fresh](../prereg/reopen-r8-holdout-fresh.md) | **正式采纳 `v8`**：四次 `opus` 盲审 **`0 OVERFIT`**（151 处 `GENUINE_CONTRACT`）；高难调优五档回撤 $D_{\max}$ 从 `16.39pp` 砍半至 **`7.56pp`**；**封存留出（View 2/5，42 题）五档 `+11.56pp ~ +15.65pp`（`88.10% → 88.44% → 85.71% → 84.01% → 80.61%`），全新 OOD 新鲜集（View 1/1，34 题）五档 `+16.81pp ~ +23.53pp`（`89.08% → 87.82% → 86.55% → 85.71% → 81.09%`），10/10 分布外五档格全部 95% `better`，7/7 家族与 7/7 语种零退化，七家族全错题 `15 → 0`** | `scalarUnion` + `smallLeafStruct` 同构保留 + `Jobs`/`Screen`/`TodoItems`/`Skills`/`Tools` 契约自包含 | [reopen-r8](reopen-r8/README.md) |
+| relations-r01 | 2026-12-27 | 工具之间怎样挑：`Web` 与 `Shell` 的说明各加一句；加 `relations` 子集与四样读数 | 见 [prereg/relations-r01](../prereg/relations-r01.md) | **采纳两句**：多页各取一点的题留出集 27% → 55%，全部题 +1.4（−0.4 到 +3.3），旧考卷相当；大页面真部署省 63%，小页面贵 6% | 7 种写法里只有说得直接的有效，点不点名没有差别 | [relations-r01](relations-r01/README.md) |
 
 量具自检（不是一轮）：[r00-instrument](r00-instrument/README.md)——ρ 的区分度与七家的单价时延，2026-12-10，花费约 1.13 美元。
 
@@ -40,6 +41,7 @@
 | 2026-12-10 | 第 6 节分界细一层：调用约定留，用法指导去 | 实测：漏掉调用约定时两臂 ρ 全读 0，见 [r00](r00-instrument/README.md) |
 | 2026-12-14 | 新增 1.7「推理强度单调不退化」与 4.6 三项单调性/探路率读数；覆盖规格同步 `Files.open`（替代已删除的 `Video`）、`Ask.form` + `secret-ref:` 协议与 7b `effort_role` 标签 | 负责人定：随推理档位提升，有爬升空间的题应爬升、至少不退化，并沉淀为课题长期指导方向；同时同步最新联调轨道头 `117f4d4714` 的 26 个官方工具变化 |
 | 2026-12-15 | 扩充 Dataset v8 高难度挑战集（新增 47 道 `hard-*` 考题：深层嵌套领域契约、未知结局幂等/槽位恢复、近翻转点阈值边界与同轮多工具并行接力，`2867397ac9`），并给 `bench_a.py` 增加目标工作树实时 `commandGuide` 回执物化与同轮多调用联合判据 | 负责人指出原 85 道调优题难度不够（`v7` 下 60.0% 题目已达 35/35 满分）；按被解决性原则先扩充高质量高难度挑战集，再驱动 `v7 → v8` 结构优化 |
+| 2026-12-27 | 新增 4.7「工具关系的读数」；覆盖规格加 3g | 考卷让全部工具常驻，量不出「两件都够得着时挑谁」；#2703 改了一批说明之后没有东西能发现退步 |
 
 ## 留出预算
 
@@ -50,6 +52,7 @@
 | `bench-a.holdout`（第五版 `8fb97027d1`，27 工具 27 题） | 1 / 5 | `reopen-r5`（2026-12-14，二次独立 `opus` 审计确认 `0 OVERFIT` 后一次性解封；后续四档线级诊断扫未用于调优故不增读次） | `v0`（`a6c219afb4`）vs 锁定候选 `v5`（`05fdf54d90`），7 大模型家族 × `medium`/`high` 双档 |
 | `bench-a.holdout`（第九版 `229ddf96a3`，26 工具 42 题，含 13 道 `hard-hold-*` 高难题） | 2 / 5 | `reopen-r8`（2026-12-15，四轮独立 `opus` 审计确认 `0 OVERFIT` 并预先登记 `prereg/reopen-r8-holdout-fresh.md` 锁定 SHA 后一次性解封） | `mainline-v0`（`117f4d4714`）vs 锁定候选 `v8`（`f2b70ec374`），7 大模型家族 × 全 5 档推理（`low..max`，`16k` 上限） |
 | `bench-a.fresh`（第九版 `229ddf96a3`，26 工具 × 七语种 34 道全新 OOD 多轮盲区题） | 1 / 1 | `reopen-r8`（2026-12-15，预先登记 `prereg/reopen-r8-holdout-fresh.md` 锁定 `v8` SHA 后造题并一次性盲测） | `mainline-v0`（`117f4d4714`）vs 锁定候选 `v8`（`f2b70ec374`），7 大模型家族 × 全 5 档推理（`low..max`，`16k` 上限） |
+| `relations.holdout`（第十版，30 个场景 76 题） | 1 / 5 | `relations-r01`（2026-12-27）。同一次采纳里跑了三批型号，候选没有改过 | 现状（`4bb32eb670`）vs 定稿（`926e94e31f`） |
 
 ## 被解决性
 
