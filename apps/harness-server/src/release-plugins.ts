@@ -95,6 +95,8 @@ export const RELEASE_PLUGIN_LOADERS = {
   modelToolsRow: () => import('./rows/model-tools/index.ts').then(m => m.modelToolsRow),
   modelToolsSessionRow: () =>
     import('./rows/model-tools-session/index.ts').then(m => m.modelToolsSessionRow),
+  toolOutcomesSessionRow: () =>
+    import('./rows/tool-outcomes-session/index.ts').then(m => m.toolOutcomesSessionRow),
   notificationSessionRow: () =>
     import('./rows/notification-session/index.ts').then(m => m.notificationSessionRow),
   scheduleSessionRow: () =>

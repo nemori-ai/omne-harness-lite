@@ -1,0 +1,308 @@
+import type { ContentBlock } from '@omne-harness/content-block'
+import { hostKey, type CallRecord, type LedgerWrite } from '@omne-harness/tool'
+import {
+  decodeToolOperationId,
+  encodeToolInvocationRef,
+  type ToolDelivery,
+} from '@omne-harness/tool-contract'
+import {
+  decodeToolDeliveryId,
+  decodeToolResultVersion,
+  decodeToolRevision,
+  decodeToolWaitId,
+} from '@omne-harness/tool-contract/provider'
+import { createLocalInvocationSource, type LateOutcome } from '@omne-harness/tool-host-local'
+import { describe, expect, it } from 'vitest'
+import { forwardingConsumer, sourceDomain } from '../src/invocation-forwarding.ts'
+import { leftKey } from '../src/late-outcomes.ts'
+import { createLocalTextResults } from '../src/text-results.ts'
+import { evidence } from './coordinator-values.ts'
+import { forwardingFixture, ok } from './forwarding-values.ts'
+
+type Result = Extract<ToolDelivery<ContentBlock>, { kind: 'result' }>
+const control = {
+  kind: 'interrupted',
+  cause: { kind: 'control', operation: ok(decodeToolOperationId('stop-1')), withdrawn: true },
+} as const
+const lost = { kind: 'failed', cause: 'runtime-lost', diagnostic: 'gone' } as const
+
+/** A target forwarded by a parent, whose outcome is pushed as the runtime does it. */
+async function lateFixture() {
+  const f = await forwardingFixture({ durableDeclaration: true })
+  const told: LateOutcome<string>[] = []
+  const teller = { present: true, answers: [] as (boolean | 'throws')[] }
+  const source = createLocalInvocationSource({
+    ...f.input,
+    outcomes: () =>
+      teller.present
+        ? async outcome => {
+            told.push(outcome)
+            const answer = teller.answers.shift() ?? true
+            if (answer === 'throws') throw new Error('offline')
+            return answer
+          }
+        : undefined,
+  })
+  const target = await source.forwarding.resolve({
+    ...f.parent,
+    intent: f.intent,
+    target: f.target,
+  })
+  if (target.kind !== 'bound') throw new Error(JSON.stringify(target))
+  const { tenant } = f.parent
+  const reference = ok(
+    encodeToolInvocationRef({ tenant, call: target.call, admission: target.admission }),
+  )
+  const payload: Result = {
+    kind: 'result',
+    key: {
+      kind: 'result',
+      producer: 'tool',
+      reference,
+      result: ok(decodeToolResultVersion('result-1')),
+    },
+    consumer: target.request.consumer,
+    delivery: ok(decodeToolDeliveryId('delivery-1')),
+    relation: 'original',
+    terminal: { kind: 'completed' },
+    actualTerminal: null,
+    effect: { kind: 'not-started' },
+    source: evidence('target'),
+    value: ok(createLocalTextResults().text('the person said yes')),
+    account: null,
+  }
+  const push = (delivery: ToolDelivery<ContentBlock> = payload) =>
+    source.receiver.push({ access: f.parent, delivery, signal: new AbortController().signal })
+  const write = async (
+    domain: Parameters<typeof f.memory.commit>[0]['domain'],
+    put: LedgerWrite,
+  ) => {
+    const read = await f.memory.read(domain)
+    if (read.kind !== 'complete') throw new Error('fixture read')
+    const committed = await f.memory.commit({
+      domain,
+      expected: read.revision,
+      revision: ok(decodeToolRevision(String(BigInt(read.revision) + 1n))),
+      writes: [put],
+    })
+    expect(committed.kind).toBe('committed')
+  }
+  /** The parent as its own call now stands. */
+  const parentIs = (state: Partial<CallRecord['state']>) =>
+    write(
+      { kind: 'call', tenant, call: f.parent.call },
+      {
+        kind: 'put',
+        record: {
+          kind: 'call',
+          call: { ...f.call, state: { ...f.call.state, ...state } as CallRecord['state'] },
+        },
+      },
+    )
+  /** A wait of the target that got its answer. */
+  const answered = () => {
+    const wait = ok(decodeToolWaitId('wait-1'))
+    const record = {
+      kind: 'wait',
+      wait: {
+        record: {
+          intent: { kind: 'ask', wait },
+          phase: 'closed',
+          cause: 'continued',
+          evidence: evidence('yes'),
+        },
+        fact: evidence('fact'),
+        suspension: ok(decodeToolOperationId('suspend-1')),
+      },
+    }
+    return write(
+      { kind: 'call', tenant, call: target.call },
+      { kind: 'put', record: record as never },
+    )
+  }
+  const leave = () => source.forwarding.leave!(f.parent)
+  const marked = async () => {
+    const consumer = forwardingConsumer(f.parent.call)
+    const read = await f.memory.readRecord(
+      sourceDomain(tenant, consumer),
+      hostKey(leftKey(consumer)),
+    )
+    return read.kind === 'complete' && read.record !== null
+  }
+  return { ...f, source, told, teller, target, payload, push, parentIs, answered, leave, marked }
+}
+const RUNNING = { phase: 'running' } as unknown as Partial<CallRecord['state']>
+
+describe('what comes of a forwarded call goes one way: its parent brings it back, or it is told', () => {
+  it('saved before the parent leaves: the parent is told to bring it back, and nobody else is told', async () => {
+    const f = await lateFixture()
+    await f.parentIs(RUNNING)
+    ok(await f.push())
+    expect(await f.leave()).toBe('received')
+    expect(await f.marked()).toBe(false)
+    await f.parentIs({ phase: 'settled' })
+    ok(await f.push())
+    expect(f.told).toEqual([])
+  })
+
+  it('comes after the parent left, settled or not yet: it is told once and wakes, and only then it is saved', async () => {
+    const f = await lateFixture()
+    await f.parentIs(RUNNING)
+    expect(await f.leave()).toBe('told')
+    expect(await f.leave()).toBe('told')
+    f.teller.answers = [false, 'throws']
+    for (let nth = 0; nth < 2; nth++)
+      expect(await f.push()).toEqual({
+        failure: { kind: 'unavailable', dependency: 'late-outcomes' },
+      })
+    const { principal, tenant } = f.parent
+    const { reference, result } = f.payload.key
+    const received = () =>
+      f.source.forwarding.received({
+        principal,
+        tenant,
+        reference,
+        result,
+        consumer: f.payload.consumer,
+      })
+    expect(await received()).toBe(false)
+    ok(await f.push())
+    expect(await received()).toBe(true)
+    ok(await f.push())
+    expect(f.told).toHaveLength(3)
+    expect(new Set(f.told.map(({ request }) => request)).size).toBe(1)
+    expect(f.told[2]).toMatchObject({ parent: f.parent.call, wake: true })
+    expect(f.told[2]!.text).toBe(
+      'The read_file call you made through Tools has ended. What came of it:\nthe person said yes',
+    )
+  })
+
+  it('a mark written while the outcome is being saved is seen: the save is tried again and the outcome is told', async () => {
+    const f = await lateFixture()
+    await f.parentIs(RUNNING)
+    const { readRecord } = f.memory
+    let left: Promise<unknown> | undefined
+    f.memory.readRecord = async (domain, key) => {
+      const read = await readRecord.call(f.memory, domain, key)
+      if (key === hostKey(leftKey(f.payload.consumer)) && left === undefined) {
+        left = f.leave()
+        await left
+      }
+      return read
+    }
+    ok(await f.push())
+    expect(await left).toBe('told')
+    expect(f.told).toHaveLength(1)
+  })
+
+  it.each([
+    ['the parent broke off with its process', { terminal: lost }, false, true],
+    ['the parent was stopped and nobody answered the target', { terminal: control }, false, false],
+    [
+      'the parent was stopped and a person answered the target since',
+      { terminal: control },
+      true,
+      true,
+    ],
+  ] as const)('%s, without a mark: it is told', async (_, state, isAnswered, wake) => {
+    const f = await lateFixture()
+    await f.parentIs(state)
+    if (isAnswered) await f.answered()
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake }])
+  })
+
+  it('the records of the parent are gone: it is told and wakes', async () => {
+    const f = await lateFixture()
+    f.deleteParent()
+    ok(await f.push())
+    expect(f.told).toMatchObject([{ wake: true }])
+  })
+
+  it('a target that was stopped itself is told without waking', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    ok(await f.push({ ...f.payload, terminal: control }))
+    expect(f.told).toMatchObject([{ wake: false }])
+  })
+
+  it('a parent that ended with no mark brought its outcome back or promised nothing: nobody is told', async () => {
+    const f = await lateFixture()
+    ok(await f.push())
+    expect(f.told).toEqual([])
+  })
+
+  it('only the original outcome is told: a later version of it is saved and not told', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    ok(await f.push({ ...f.payload, relation: 'late' }))
+    expect(f.told).toEqual([])
+  })
+
+  it('while a record cannot be read it is neither saved nor told', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    f.blind('record', 2)
+    expect(await f.push()).toMatchObject({ failure: { kind: 'unavailable' } })
+    expect(f.sighted()).toBe(false)
+    expect(f.told).toEqual([])
+  })
+})
+
+describe('with nobody to tell', () => {
+  it('a parent leaves no mark and is promised nothing; the outcome is saved for a read', async () => {
+    const f = await lateFixture()
+    f.teller.present = false
+    expect(await f.leave()).toBe('untold')
+    expect(await f.marked()).toBe(false)
+    await f.parentIs({ terminal: lost })
+    ok(await f.push())
+    expect(f.told).toEqual([])
+  })
+
+  it('an outcome that was promised waits until someone can tell it', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    f.teller.present = false
+    expect(await f.push()).toMatchObject({ failure: { dependency: 'late-outcomes' } })
+    f.teller.present = true
+    ok(await f.push())
+    expect(f.told).toHaveLength(1)
+  })
+
+  it.each(['unavailable', 'rejected'] as const)(
+    'a mark the store answers %s to promises nothing',
+    async fault => {
+      const f = await lateFixture()
+      f.arm(fault)
+      expect(await f.leave()).toBe('untold')
+      expect(await f.marked()).toBe(false)
+    },
+  )
+
+  it.each(['lost', 'unwritten'] as const)(
+    'a mark whose answer is %s is asked for again',
+    async fault => {
+      const f = await lateFixture()
+      f.arm(fault)
+      expect(await f.leave()).toBe('told')
+      expect(await f.marked()).toBe(true)
+    },
+  )
+})
+
+describe('the words an outcome is told in', () => {
+  it('says how to read the whole when it is cut, on a whole character', async () => {
+    const f = await lateFixture()
+    await f.leave()
+    const value = ok(createLocalTextResults().text('字'.repeat(20_000)))
+    ok(await f.push({ ...f.payload, value }))
+    const [{ text }] = f.told as [LateOutcome<string>]
+    expect(text).not.toContain('\uFFFD')
+    expect(text.split('\n')[1]).toBe('字'.repeat(10_922))
+    expect(text).toContain(
+      'This is not all of it: read the whole with Tools {"command":"read_result"',
+    )
+    expect(text).toContain(JSON.stringify(f.payload.key.reference))
+  })
+})

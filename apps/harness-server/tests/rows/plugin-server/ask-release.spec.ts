@@ -9,6 +9,7 @@ import { tenantOf } from '../../support/protocol-clients.ts'
 import {
   onReleaseTree,
   onReleaseTreeRuns,
+  textsOf,
   toolCallsByRequest,
   type ReleaseTree,
 } from '../../support/release-tree.ts'
@@ -62,7 +63,9 @@ export function tools() {
 }
 `
 
-// Each user message asks for one call of Tools; a pending answer is read once, and again when the person says so.
+const DAY_TOLD = 'The desk__book run call you made through Tools has ended. What came of it:'
+
+// Each user message asks for one call of Tools; a pending answer is read once, and what comes of it later is not asked for.
 const script = toolCallsByRequest(asked => {
   const last = asked.last
   const recovery = recoveryOf(last)
@@ -70,10 +73,6 @@ const script = toolCallsByRequest(asked => {
   if (recovery !== undefined) return [toolsCall(`read_${stamp}`, recovery.command, recovery.params)]
   if (last?.from !== 'person') return []
   const said = last.text
-  if (said.includes('read again')) {
-    const next = asked.said.map(recoveryOf).findLast(found => found !== undefined)
-    return next === undefined ? [] : [toolsCall(`again_${stamp}`, next.command, next.params)]
-  }
   const room = /book room ([a-z]+)/u.exec(said)?.[1]
   return room === undefined
     ? []
@@ -86,7 +85,11 @@ const script = toolCallsByRequest(asked => {
       ]
 })
 
-const OPTIONS = { script, permission: 'auto_permission' }
+const OPTIONS = {
+  script,
+  permission: 'auto_permission',
+  extraHistoryKinds: ['message.system_reminder'],
+}
 const HELD = { kind: 'asset', category: 'plugin', name: 'desk' } as const
 
 /** The plugin held by the tenant, with the gate of its tools set as the case needs it. */
@@ -117,6 +120,13 @@ async function desk(tree: ReleaseTree, pick: 'ask' | 'auto') {
   return tenant
 }
 
+/** What the ended calls told the session on their own, once it has ended that many Runs. */
+const toldBy = async (tree: ReleaseTree, session: string, runs: number) =>
+  (await endedRuns(tree, session, runs))
+    .filter(entry => entry.kind === 'message.system_reminder')
+    .map(entry => textsOf(entry.payload).join('\n'))
+    .filter(text => text.startsWith(DAY_TOLD))
+
 const questionOf = async (tree: ReleaseTree, session: string, what: string) => {
   const card = await pendingCard(tree, session, what)
   return { card, text: JSON.stringify(card.question) }
@@ -144,19 +154,18 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
         expect(await lastResult(tree, session, 1)).toContain('"reason":"suspended"')
 
         await answerCard(tree, asked.card, ['--text', 'Tuesday'], 'reply-day')
-        await sendInput(tree, session, 'read again')
-        const done = await lastResult(tree, session, 2)
-        expect(done).toContain('done desk__book')
-        expect(done).toContain('{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}')
+        const done = await toldBy(tree, session, 2)
+        expect(done).toHaveLength(1)
+        expect(done[0]).toContain('done desk__book')
+        expect(done[0]).toContain('{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}')
 
         await sendInput(tree, session, 'book room b')
         const second = await questionOf(tree, session, 'the second question of desk')
         await endedRuns(tree, session, 3)
         await answerCard(tree, second.card, ['--decline'], 'decline-day')
-        await sendInput(tree, session, 'read again')
-        expect(await lastResult(tree, session, 4)).toContain(
-          '{"booked":false,"why":"declined","runs":2,"resumes":2}',
-        )
+        const declined = await toldBy(tree, session, 4)
+        expect(declined).toHaveLength(2)
+        expect(declined[1]).toContain('{"booked":false,"why":"declined","runs":2,"resumes":2}')
 
         // What the plugin keeps is its own two counters; the records of the host are not among them.
         const kept = tree.scope.get(pluginDataKey) as PluginDataService
@@ -193,10 +202,9 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
         expect(third.card.question).toMatchObject({ kind: 'question' })
         await endedRuns(tree, session, 5)
         await answerCard(tree, third.card, ['--text', 'Friday'], 'reply-c')
-        await sendInput(tree, session, 'read again')
-        expect(await lastResult(tree, session, 6)).toContain(
-          '{"booked":"c on Friday","same":true,"runs":3,"resumes":3}',
-        )
+        const booked = await toldBy(tree, session, 6)
+        expect(booked).toHaveLength(3)
+        expect(booked[2]).toContain('{"booked":"c on Friday","same":true,"runs":3,"resumes":3}')
       })
       expect(exit).toBe(0)
     },
@@ -229,10 +237,9 @@ describe('a tool of a plugin that asks the person, on the release tree', () => {
           expect(asked.text).toContain('Plugin desk 问：Which day for the room?')
           expect(await once(tree, 'probe')).toBe('already')
           await answerCard(tree, asked.card, ['--text', 'Tuesday'], 'reply-day')
-          await sendInput(tree, parked, 'read again')
-          expect(await lastResult(tree, parked, 2)).toContain(
-            '{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}',
-          )
+          const told = await toldBy(tree, parked, 2)
+          expect(told).toHaveLength(1)
+          expect(told[0]).toContain('{"booked":"a on Tuesday","same":true,"runs":1,"resumes":1}')
         },
       ])
       expect(exits).toEqual([0, 0])

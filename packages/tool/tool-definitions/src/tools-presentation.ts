@@ -136,6 +136,21 @@ export function presentInspection(view: ToolUsageView): ToolResult<ToolMessageCo
   )
 }
 
+const WAITS =
+  "The target waits at a checkpoint: for the person's answer on a card in 待你决定, or for work it started elsewhere. Tell the person it waits"
+
+// commit-unknown keeps the way to recover it: whether the target was taken is not known.
+function pendingNote({ reason, told }: Extract<ToolsExecuteAnswer, { kind: 'pending' }>): string {
+  const comes = told === true && reason !== 'commit-unknown'
+  if (reason === 'suspended')
+    return comes
+      ? `${WAITS}. What comes of it reaches you as a system reminder, also after you end your turn: do not wait for it or call it again.`
+      : `${WAITS}, and read it again later.`
+  return comes
+    ? 'The target goes on. What comes of it reaches you as a system reminder, also after you end your turn: do not call it again.'
+    : 'Ending observation does not stop the target.'
+}
+
 type Unfinished = Exclude<ToolsExecuteAnswer, { kind: 'completed' | 'rejected' }>
 export function presentUnfinished(answer: Unfinished): ToolResult<ToolMessageContentBlock> {
   switch (answer.kind) {
@@ -166,10 +181,7 @@ export function presentUnfinished(answer: Unfinished): ToolResult<ToolMessageCon
               after: null,
             },
           },
-          note:
-            answer.reason === 'suspended'
-              ? "This is not target completion. The target waits at a checkpoint: for the person's answer on a card in 待你决定, or for work it started elsewhere. Tell the person it waits, and read it again later."
-              : 'This is not target completion. Ending observation does not stop the target.',
+          note: `This is not target completion. ${pendingNote(answer)}`,
         }),
       )
   }

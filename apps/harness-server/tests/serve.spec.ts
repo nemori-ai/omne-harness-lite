@@ -204,6 +204,7 @@ describe('serve: the release tree of doubles', () => {
         'notification-session:real',
         'model-tools:real',
         'model-tools-session:real',
+        'tool-outcomes-session:real',
         'system-extensions:real',
         'session-others-changed:real',
         'workspace-copies:real',

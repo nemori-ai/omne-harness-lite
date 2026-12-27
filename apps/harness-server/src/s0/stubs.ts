@@ -118,6 +118,11 @@ const TABLE: Readonly<Record<string, Entry>> = {
     injects: ['modelToolsPrincipal'],
     phase: 'composition',
   },
+  'tool-outcomes-session': {
+    provides: [],
+    injects: ['toolOutcomesPrincipal'],
+    phase: 'composition',
+  },
   'schedule-session': {
     provides: [],
     injects: [

@@ -74,6 +74,7 @@ export type ToolForwardSourceOutcome =
   | Readonly<{ kind: 'issuance-unknown'; call: ToolCallId; admission: ToolOperationId }>
   | Readonly<{ kind: 'association-unknown' }>
   | Readonly<{ kind: 'rejected'; failure: ToolDefiniteFailure }>
+export type ToolForwardLeft = 'told' | 'received' | 'untold'
 export interface ToolForwardSource<P> {
   resolve(
     input: ToolForwardParent<P> &
@@ -88,6 +89,7 @@ export interface ToolForwardSource<P> {
   presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void
   /** Whether it is saved there. What the target did with files was told by then. */
   received(given: ToolForwardedResult<P>): Promise<boolean>
+  leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>
 }
 export interface ToolForwardRuntime<P> {
   invoke(
@@ -97,4 +99,5 @@ export interface ToolForwardRuntime<P> {
   resume(input: InvocationAccess<P>): Promise<ToolInvokeOutcome>
   presented?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): void
   received(given: ToolForwardedResult<P>): Promise<boolean>
+  leave?(parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>): Promise<ToolForwardLeft>
 }

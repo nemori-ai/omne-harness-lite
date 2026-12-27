@@ -108,6 +108,7 @@
     "notification-session",
     "model-tools",
     "model-tools-session",
+    "tool-outcomes-session",
     "system-extensions",
     "session-others-changed",
     "workspace-copies",
@@ -635,6 +636,12 @@
       "row": "model-tools-session",
       "names": [
         "modelToolsPrincipal"
+      ]
+    },
+    {
+      "row": "tool-outcomes-session",
+      "names": [
+        "toolOutcomesPrincipal"
       ]
     },
     {
@@ -3512,6 +3519,10 @@
     },
     {
       "row": "model-tools-session",
+      "states": []
+    },
+    {
+      "row": "tool-outcomes-session",
       "states": []
     },
     {

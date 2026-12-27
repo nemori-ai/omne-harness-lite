@@ -6,6 +6,7 @@ import {
   type CallRecord,
   type HostRecord,
   type LedgerDomain,
+  type LedgerRecord,
   type ToolLedgerStore,
   type ToolSourceGuard,
 } from '@omne-harness/tool'
@@ -31,12 +32,14 @@ import {
   toolInvokeRequestOf,
   type ToolForwardBinding,
   type ToolForwardedResult,
+  type ToolForwardLeft,
   type ToolForwardParent,
   type ToolForwardSource,
 } from '@omne-harness/tool-contract/provider'
 import type { ResolveDefinition } from './definition-resolution.ts'
 import type { LocalInvocationSourceInput, PrincipalJson } from './invocation-source.ts'
 import { argumentLimitsOf } from './ledger-guards.ts'
+import { leftRecord } from './late-outcomes.ts'
 import { isReceivedCopyKey, receivedCopyKey, sourceDomain, sourceKey } from './source-identities.ts'
 import { createParentChecks } from './source-parent.ts'
 
@@ -258,6 +261,38 @@ async function isReceived<P>(
   const record = hostKey(receivedCopyKey(consumer, key))
   const read = await store.readRecord(sourceDomain(tenant, consumer), record).catch(() => null)
   return read?.kind === 'complete' && read.record !== null
+}
+
+const holdsOutcome = (consumer: ConsumerRef) => (row: LedgerRecord) =>
+  row.kind === 'host' &&
+  isReceivedCopyKey(consumer, row.host.key) &&
+  isObject(row.host.value) &&
+  isObject(row.host.value.payload) &&
+  row.host.value.payload.kind === 'result'
+
+async function leave<P>(
+  { store, outcomes, commitAttempts }: LocalInvocationSourceInput<P>,
+  parent: Pick<ToolForwardParent<P>, 'tenant' | 'call'>,
+): Promise<ToolForwardLeft> {
+  if (outcomes?.() === undefined) return 'untold'
+  const consumer = forwardingConsumer(parent.call)
+  const domain = sourceDomain(parent.tenant, consumer)
+  const mark = leftRecord(consumer)
+  for (let attempt = 0; attempt < commitAttempts; attempt++) {
+    const read = await store.read(domain)
+    if (read.kind !== 'complete') return 'untold'
+    if (read.records.some(holdsOutcome(consumer))) return 'received'
+    if (read.records.some(row => recordKey(row) === recordKey(mark))) return 'told'
+    const committed = await store.commit({
+      domain,
+      expected: read.revision,
+      revision: nextSourceRevision(read.revision),
+      writes: [{ kind: 'put', record: mark }],
+    })
+    if (committed.kind === 'committed') return 'told'
+    if (committed.kind === 'unavailable' || committed.kind === 'rejected') return 'untold'
+  }
+  return 'untold'
 }
 
 type Alone = 'stands' | 'not-alone' | 'denied' | 'unknown'
@@ -588,6 +623,7 @@ export function createInvocationForwarding<P>(
       ...forwards.source,
       lookup: standingLookup(args[0], forwards.source.lookup, forwards.storedOf),
       presented: parent => void presented.add(keyOf(parent)),
+      leave: parent => leave(args[0], parent).catch(() => 'untold' as const),
     },
     async releaseReceivedCopies(given) {
       if (!presented.has(keyOf(given))) return 'released'

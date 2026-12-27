@@ -536,6 +536,11 @@
       "config": {}
     },
     {
+      "id": "tool-outcomes-session",
+      "plugin": "stubPlugin",
+      "config": {}
+    },
+    {
       "id": "system-extensions",
       "plugin": "stubPlugin",
       "config": {}

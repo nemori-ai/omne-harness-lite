@@ -24,6 +24,8 @@ export type ToolsExecuteAnswer =
       reference: ToolInvocationRef
       parent: ToolInvocationRef
       reason: 'waiting' | 'suspended' | 'background' | 'commit-unknown'
+      /** What comes of the target is handed on when it ends: nobody has to read it again. */
+      told?: true
     }>
   | Readonly<{ kind: 'association-unknown'; parent: ToolInvocationRef }>
   | Readonly<{ kind: 'rejected'; failure: ToolDefiniteFailure }>

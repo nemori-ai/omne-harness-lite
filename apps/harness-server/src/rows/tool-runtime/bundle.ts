@@ -133,6 +133,7 @@ function inputFor(
     definitions: releaseCurrentDefinitions(root),
     commitAttempts: config.configuration.ledgerCommitAttempts,
     filesTouched: filesTouchedBySession(root),
+    outcomes: () => holder.outcomes ?? undefined,
     forwarding: {
       authority: () => root.get(toolStartAuthorityKey, false),
       isParent: request => isReleaseToolsRequest(releaseOf(root), request),
