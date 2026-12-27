@@ -45,6 +45,12 @@ import { defineRow } from '../../row.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
 import { sessionClosedCommands } from './closed-commands.ts'
 import { recentToolCallsSessionBlock } from './recent-tool-calls-block.ts'
+import {
+  BACKGROUND_CALLS_BLOCK,
+  backgroundCallsBlock,
+  LINEAGE_BLOCK,
+  lineageBlock,
+} from './thread-blocks.ts'
 import { outputTokenBudgetSessionBlock } from '../model-profiles/output-token-budget-block.ts'
 import { browserLiveSessionBlock } from '../browser/live-block.ts'
 
@@ -82,6 +88,8 @@ const plugin: Plugin.Object = {
       browserLiveSessionBlock(ctx),
     ])
       points.register(block.born.key, block)
+    points.register(LINEAGE_BLOCK, lineageBlock(ctx))
+    points.register(BACKGROUND_CALLS_BLOCK, backgroundCallsBlock(ctx))
     const modes = new SessionModesInstallation(ctx, {
       coordinator,
       principals: ctx[sessionModesPrincipalsKey],

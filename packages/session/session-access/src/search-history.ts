@@ -33,7 +33,11 @@ function queryOf(body: Body<'search-history'>): SearchQuery {
     scope:
       sessions === null
         ? { kind: 'tenant' }
-        : { kind: 'sessions', sessions: sessions as readonly string[] as readonly SessionId[] },
+        : {
+            kind: 'sessions',
+            sessions: sessions as readonly string[] as readonly SessionId[],
+            ...(body.segment === undefined ? {} : { segment: body.segment }),
+          },
     archived: body.archived ?? 'all',
     from: millisOf(body.from),
     to: millisOf(body.to),

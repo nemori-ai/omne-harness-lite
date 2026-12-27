@@ -58,6 +58,7 @@ export type SessionsArguments =
       backward: boolean
       inherited: boolean
       after: string | null
+      segment: number | null
     }>
   | Readonly<{ kind: 'search'; input: SessionsSearchInput }>
 
@@ -65,6 +66,7 @@ const PAGE = 20
 const cursor = z.string().min(1).optional()
 const limit = z.int().min(1).max(50).optional()
 const session = z.string().min(1).max(256)
+const nth = z.int().min(1).optional()
 const instant = z.iso.datetime({ offset: true }).optional()
 const PARSERS = {
   help: z.strictObject({ name: z.enum(sessionsCommandNames).optional() }),
@@ -86,6 +88,7 @@ const PARSERS = {
       backward: z.boolean().optional(),
       inherited: z.boolean().optional(),
       after: z.string().min(1).max(256).optional(),
+      session_number: nth,
     })
     .refine(
       ({ after, cursor: next, backward, inherited }) =>
@@ -94,13 +97,17 @@ const PARSERS = {
         message:
           'after starts a reading at a position: give it without cursor, backward and inherited',
       },
-    ),
+    )
+    .refine(params => params.session_number === undefined || params.inherited !== true, {
+      message: 'session_number names a session of this conversation: give it without inherited',
+    }),
   search: z
     .strictObject({
       text: z.union([z.string().min(1), z.array(z.string().min(1)).min(1).max(8)]).optional(),
       regex: z.string().min(1).optional(),
       case_sensitive: z.boolean().default(false),
       sessions: z.array(session).min(1).max(64).optional(),
+      session_number: nth,
       archived: z.enum(['unarchived', 'archived', 'all']).default('all'),
       from: instant,
       to: instant,
@@ -110,6 +117,9 @@ const PARSERS = {
     })
     .refine(params => (params.text === undefined) !== (params.regex === undefined), {
       message: 'give exactly one of text and regex',
+    })
+    .refine(params => params.session_number === undefined || params.sessions?.length === 1, {
+      message: 'session_number is a session of one conversation: give that one in sessions',
     }),
 } as const
 
@@ -146,12 +156,14 @@ const BUILD: { readonly [N in SessionsCommandName]: (params: Params<N>) => Sessi
     backward: params.backward ?? false,
     inherited: params.inherited ?? false,
     after: params.after ?? null,
+    segment: params.session_number ?? null,
   }),
   search: params => ({
     kind: 'search',
     input: {
       content: contentOf(params),
       sessions: params.sessions ?? null,
+      segment: params.session_number ?? null,
       archived: params.archived,
       from: params.from ?? null,
       to: params.to ?? null,
@@ -163,6 +175,8 @@ const BUILD: { readonly [N in SessionsCommandName]: (params: Params<N>) => Sessi
 }
 
 const SESSION = 'A session id, as list, show or a search hit gives it.'
+const NTH =
+  'Only this session of the conversation, the first being 1. A conversation goes on under one id when its context is handed over to a new session; one that never was has only session 1.'
 const CURSOR = 'The next value of the previous page; omit for the first page.'
 const LIMIT = 'At most this many items, 1 to 50; 20 when omitted.'
 type Command = Readonly<{
@@ -173,6 +187,7 @@ type Command = Readonly<{
   descriptions: Readonly<Record<string, string>>
 }>
 const text = { type: 'string' }
+const ordinal = { type: 'integer', minimum: 1 }
 const page = { type: 'integer', minimum: 1, maximum: 50 }
 
 export const sessionsCommands: readonly Command[] = [
@@ -216,6 +231,7 @@ export const sessionsCommands: readonly Command[] = [
       regex: text,
       case_sensitive: { type: 'boolean' },
       sessions: { type: 'array', items: text, minItems: 1, maxItems: 64 },
+      session_number: ordinal,
       archived: { type: 'string', enum: ['unarchived', 'archived', 'all'] },
       from: text,
       to: text,
@@ -229,6 +245,7 @@ export const sessionsCommands: readonly Command[] = [
       regex: 'A regular expression one message must match.',
       case_sensitive: 'Match case exactly; false when omitted.',
       sessions: 'Search only these sessions; all of them when omitted.',
+      session_number: `${NTH} Give the conversation as the only one in sessions.`,
       archived: 'unarchived, archived or all; all when omitted.',
       from: 'Only messages at or after this instant, as 2026-11-19T08:00:00Z.',
       to: 'Only messages at or before this instant.',
@@ -253,6 +270,7 @@ export const sessionsCommands: readonly Command[] = [
       backward: { type: 'boolean' },
       inherited: { type: 'boolean' },
       after: text,
+      session_number: ordinal,
     },
     required: ['session'],
     descriptions: {
@@ -264,6 +282,7 @@ export const sessionsCommands: readonly Command[] = [
         'true starts at the newest message and goes back; false or omitted starts at the first.',
       inherited:
         'true, for a session forked from another (a spawned agent): first the conversation it started from, each item under the session it is of; not with backward.',
+      session_number: `${NTH} Keep it when you go on with after; cursor goes on in it by itself.`,
     },
   },
 ]

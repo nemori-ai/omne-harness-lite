@@ -4,6 +4,8 @@ import type { Snippet } from './snippet.ts'
 
 export type SearchHit = Readonly<{
   session: SessionId
+  /** Which session of the work thread it was said in, the first being 1. */
+  segment: number
   /** The entry of the message: a start for reading the history around it. */
   position: EntryId
   kind: SearchableKind

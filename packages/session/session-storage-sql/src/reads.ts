@@ -11,6 +11,7 @@ import {
   type InputId,
   type ModelViewBasis,
   type ModelViewRead,
+  NO_SUCH_SEGMENT,
   type PendingReason,
   type ProducerRef,
   readAccessRequest,
@@ -19,6 +20,7 @@ import {
   type ResidentReference,
   type RoutedInput,
   type SavedModelSelection,
+  segmentRefusal,
   type SessionAccess,
   type SessionCall,
   type SessionCallBinding,
@@ -201,6 +203,7 @@ function page(out: HandlerOutput, next: string | null): Outcome<HistoryPage, Ses
 type HistoryState = Readonly<{
   edge: string
   upper: string
+  above?: string
   direction: 'forward' | 'backward'
   kinds: readonly string[]
   pageBytes: number
@@ -271,16 +274,16 @@ async function historyRead<P>(
   if ('failure' in read) return read
   const out = read.ok.out
   if (out['kind'] === 'invalid')
-    return failure({
-      kind: 'invalid',
-      field: String(out['field']),
-      reason: 'not an entry of this session',
-    })
-  const nextState = out['next'] as {
-    edge: string
-    upper: string
-    direction: 'forward' | 'backward'
-  } | null
+    return failure(
+      out['field'] === 'segment'
+        ? NO_SUCH_SEGMENT
+        : {
+            kind: 'invalid',
+            field: String(out['field']),
+            reason: 'not an entry of this session',
+          },
+    )
+  const nextState = out['next'] as Omit<HistoryState, 'kinds' | 'pageBytes' | 'inherited'> | null
   if (nextState === null) return page(out, null)
   const token = await seal(
     context.cursor,
@@ -296,9 +299,11 @@ async function beginHistory<P>(
   context: Context<P>,
   input: Parameters<SessionHistory<P>['begin']>[0],
 ): Reply<HistoryPage> {
-  const { kinds, direction, pageBytes, from } = input
+  const { kinds, direction, pageBytes, from, segment } = input
+  const wrong = segmentRefusal(input)
+  if (wrong !== null) return failure(wrong)
   if (input.inherited !== true) {
-    const begin = { mode: 'begin', from }
+    const begin = { mode: 'begin', from, ...(segment === undefined ? {} : { segment }) }
     return historyRead(context, input, 'history.begin', begin, kinds, direction, pageBytes)
   }
   if (from !== null || direction !== 'forward')
@@ -447,7 +452,12 @@ export function historyFace<P>(context: Context<P>): SessionHistory<P> {
         context,
         input,
         'history.next',
-        { mode: 'next', edge: state.ok.edge, upper: state.ok.upper },
+        {
+          mode: 'next',
+          edge: state.ok.edge,
+          upper: state.ok.upper,
+          ...(state.ok.above === undefined ? {} : { above: state.ok.above }),
+        },
         state.ok.kinds,
         state.ok.direction,
         state.ok.pageBytes,

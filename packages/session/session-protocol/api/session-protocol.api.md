@@ -1090,6 +1090,13 @@ export declare const searchHistory: {
             };
             readonly optional: true;
         };
+        readonly segment: {
+            readonly rule: {
+                readonly kind: "positive-integer";
+            };
+            readonly optional: true;
+            readonly since: 32;
+        };
         readonly archived: {
             readonly rule: {
                 readonly kind: 'literal';
@@ -1249,6 +1256,13 @@ export declare const searchPage: {
                             rule: {
                                 readonly kind: 'session';
                             };
+                        };
+                        readonly segment: {
+                            readonly rule: {
+                                readonly kind: "positive-integer";
+                            };
+                            readonly optional: true;
+                            readonly since: 32;
                         };
                         readonly position: {
                             rule: {
@@ -2329,6 +2343,7 @@ export declare const sessionProtocol: {
                         readonly at: import("@omne-harness/utc-instant").Instant | null;
                         readonly kind: "message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user";
                         readonly position: string;
+                        readonly segment?: number;
                         readonly session: string;
                         readonly snippet: {
                             readonly after: string;
@@ -2374,6 +2389,7 @@ export declare const sessionProtocol: {
                 readonly kinds?: readonly ("message.assistant" | "message.compaction" | "message.system_reminder" | "message.tool" | "message.tool_internal" | "message.user")[];
                 readonly limit?: number;
                 readonly modelReadable?: "any" | "only";
+                readonly segment?: number;
                 readonly sessions?: readonly string[] | null;
                 readonly tenant: import("@omne-harness/legal-identity").TenantId;
                 readonly to?: import("@omne-harness/utc-instant").Instant | null;

@@ -47,13 +47,14 @@ export type ScheduleDeliveryContent = Readonly<{
   executionRef: string | null
 }>
 
-/** One delivery as its carrier is handed it. `target`: the master session of a return, the target of an archive, none for a publication. `author`: who made the schedule, null for a Job of none. */
+/** One delivery as its carrier is handed it. `target`: the master session of a return, the target of an archive, none for a publication. `author`: who made the schedule, null for a Job of none. `asked`: what the work was to be done for, in the words it was arranged with; null for a program. */
 export type ScheduleDelivery = Readonly<{
   owner: ScheduleOwner
   author: ScheduleAuthor | null
   jobId: ScheduleJobId
   scheduleId: ScheduleId | null
   label: string | null
+  asked: string | null
   item: ScheduleDeliveryItem
   carrier: ScheduleResultCarrier
   target: string | null

@@ -60,6 +60,7 @@ function deliveryOf(
     target: over.target === undefined ? TARGET : over.target,
     operationKey: 'op-1',
     outcome: over.outcome ?? 'succeeded',
+    asked: null,
     reason: null,
     executionRef: 'ses-9',
     result: { ref: IDENTITY, seriesId: 'series-1', scheduledAt: ScheduleInstantSchema.parse(DUE) },

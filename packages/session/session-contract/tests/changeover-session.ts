@@ -10,7 +10,9 @@ import {
   type InputId,
   type IntakeSubject,
   type RoutedInput,
+  type RunId,
   type SessionCommand,
+  type SessionEntriesInterpretation,
   type SessionFailure,
   type SessionInputAdmission,
   type SessionInputScope,
@@ -19,9 +21,11 @@ import {
   type SessionOperationId,
   type WorkSnapshot,
 } from '../src/index.ts'
+import { projectSessionEntries } from '../src/entries-interpretation.ts'
 import { ingressReads } from '../src/decide-withdrawal.ts'
 import { decodeEntries, encodeEntry, type SessionEntry } from '../src/entries.ts'
 import {
+  prepareEntriesTerms,
   prepareIntakeTerms,
   prepareLogTerms,
   withIntakeTerms,
@@ -60,6 +64,8 @@ export type Session = Readonly<{
   log: readonly SessionEntry[]
   admissions: readonly Readonly<{ input: InputId; admission: SessionInputAdmission }>[]
   observations: readonly SessionLogObservation[]
+  /** The Run that started the call in the background: what comes of it is told by the log of that one. */
+  caller?: Readonly<{ run: RunId; execution: string }>
 }>
 
 export type Answer =
@@ -174,6 +180,12 @@ function guardsOf(command: SessionCommand, previous: WorkSnapshot | null, sender
   )
 }
 
+function callsOf(command: SessionCommand) {
+  if (command.kind !== 'stopCall') return {}
+  const { producer } = command.input
+  return { calls: [{ kind: 'bound' as const, producer, bound: evidence('call'), terminal: null }] }
+}
+
 function runsOf(snapshot: WorkSnapshot, command: SessionCommand) {
   if (command.kind !== 'cancelRun') return {}
   const { run } = command.input
@@ -196,6 +208,7 @@ export function commit(
     compaction: null,
     ...ingressReads(command, undefined, rows),
     ...runsOf(snapshot, command),
+    ...callsOf(command),
     ...(material === undefined ? {} : { history: material.reads }),
   })
   return written(session, read, decision, material)
@@ -342,4 +355,89 @@ export function append(session: Session, entry: SessionEntry): Session {
   const reduced = session.core.reduce(snapshot, { revision, entries: [row] })
   if (reduced.kind !== 'reduced') throw new Error(reduced.diagnostic)
   return recorded(session, reduced.snapshot, [row], [entry])
+}
+
+const LABEL = { intent: 'build', tool: 'Shell', command: 'execute', preview: 'pnpm build' }
+export const CALL = { kind: 'tool', call: 'call-bg' } as const
+
+/** The Run going on starts the one call of a history. */
+export function bindCall(session: Session): Answer | null {
+  const { run, revision } = session.snapshot
+  if (run.kind !== 'active' || session.caller !== undefined) return null
+  const { execution } = run.execution
+  return commit(
+    { ...session, caller: { run: run.run, execution } },
+    {
+      kind: 'bindExternalCall',
+      input: {
+        ...base,
+        operation: operationId('bind-call'),
+        expected: revision,
+        qualification: evidence('qualified'),
+        binding: {
+          producer: CALL,
+          action: 'action',
+          consumer: { owner: 'agent', work: execution, position: 'at-call', purpose: 'action' },
+          request: evidence('request-call'),
+          initiatingAttempt: null,
+        },
+      },
+    },
+  )
+}
+
+const saidOfCall = (what: 'placeholder' | string): readonly SessionEntriesInterpretation[] => {
+  const source = evidence(`tool/${what}`)
+  if (what === 'placeholder')
+    return [{ kind: 'backgrounded', producer: CALL, source, label: LABEL, how: 'launched' }]
+  const reminder = { ...ordinaryInput('outcome').message, role: 'system_reminder' }
+  return [
+    { kind: 'execution', producer: CALL, source },
+    {
+      kind: 'background-outcome',
+      producer: CALL,
+      result: what,
+      ended: 'completed',
+      reminder: reminder as never,
+      source,
+    },
+  ]
+}
+
+/** What Tool handed the caller of the call, read into the session: that it moved to the background, or one result of it. */
+export function hearOfCall(session: Session, what: 'placeholder' | string): Answer | null {
+  const { snapshot, caller } = session
+  if (caller === undefined) return null
+  const { run, execution } = caller
+  const progress = snapshot.entriesProgress?.find(item => item.execution === execution)
+  const after = progress?.position ?? '0'
+  const through = String(Number(after) + 1)
+  const channel = 'tool-received' as const
+  const fact = evidence(`agent/entry/${through}`)
+  const decision = projectSessionEntries(snapshot, {
+    observation: {
+      ...base,
+      run,
+      execution,
+      channel,
+      operation: operationId(`hear-${what}`),
+      after,
+      through,
+      position: through,
+      boundary: {
+        execution,
+        channel,
+        revision: through,
+        executionEvidence: evidence(`agent/head/${through}`),
+        count: through,
+      },
+      items: [{ ordinal: through, key: what, fact, interpretation: saidOfCall(what) }],
+    },
+    start: progress === undefined ? { kind: 'initial' } : { kind: 'saved', progress },
+    saved: snapshot.entriesProgress ?? [],
+    record: null,
+    derived: prepareEntriesTerms(DERIVED),
+  })
+  if (decision.kind === 'recovered') return null
+  return written(session, snapshot, decision, undefined)
 }

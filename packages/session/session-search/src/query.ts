@@ -16,7 +16,7 @@ import { snippetOf, type Snippet } from './snippet.ts'
 
 export type SearchScope =
   | Readonly<{ kind: 'tenant' }>
-  | Readonly<{ kind: 'sessions'; sessions: readonly SessionId[] }>
+  | Readonly<{ kind: 'sessions'; sessions: readonly SessionId[]; segment?: number }>
 
 export type SearchContent =
   | Readonly<{ kind: 'literals'; all: readonly string[]; caseSensitive: boolean }>
@@ -41,6 +41,7 @@ export type QueryRefusal =
   | 'pattern-invalid'
   | 'pattern-too-large'
   | 'too-many-sessions'
+  | 'segment-invalid'
   | 'kind-unknown'
   | 'window-invalid'
 
@@ -58,6 +59,7 @@ export type JudgeSpec = Readonly<{
   content: SearchContent
   kinds: readonly SearchableKind[]
   modelReadable: 'only' | 'any'
+  segment: number | null
   limits: QueryLimits
 }>
 
@@ -119,6 +121,11 @@ function validWindow(query: SearchQuery): boolean {
   )
 }
 
+function validSegment({ scope }: SearchQuery): boolean {
+  if (scope.kind === 'tenant' || scope.segment === undefined) return true
+  return scope.sessions.length === 1 && Number.isSafeInteger(scope.segment) && scope.segment >= 1
+}
+
 function filterPlan(
   kinds: ReadonlySet<SearchableKind>,
   modelReadable: 'only' | 'any',
@@ -144,19 +151,21 @@ export function compileQuery(
   if (!validWindow(query)) return 'window-invalid'
   if (query.scope.kind === 'sessions' && query.scope.sessions.length > limits.maxScopeSessions)
     return 'too-many-sessions'
+  if (!validSegment(query)) return 'segment-invalid'
   const matcher =
     query.content.kind === 'literals'
       ? literalMatcher(query.content, limits)
       : regexMatcher(query.content, limits)
   if (typeof matcher === 'string') return matcher
   const kinds = new Set(query.kinds.length === 0 ? DEFAULT_SEARCH_KINDS : query.kinds)
-  const { content, modelReadable } = query
+  const { content, modelReadable, scope } = query
+  const segment = scope.kind === 'sessions' ? (scope.segment ?? null) : null
   return {
-    spec: { content, kinds: [...kinds], modelReadable, limits },
+    spec: { content, kinds: [...kinds], modelReadable, segment, limits },
     plan: and([matcher.plan, filterPlan(kinds, query.modelReadable, limits)]),
     kinds,
     modelReadable: query.modelReadable,
-    scope: query.scope,
+    scope,
     archived: query.archived,
     window: { from: query.from, to: query.to },
     matches: matcher.matches,
@@ -176,12 +185,13 @@ export function matchEntry(query: CompiledQuery, entry: HistoryEntry): BlockMatc
   return null
 }
 
-export type Verdict = Readonly<{ kind: SearchableKind; snippet: Snippet }>
+export type Verdict = Readonly<{ kind: SearchableKind; segment: number; snippet: Snippet }>
+export type Judge = (entry: HistoryEntry, segmentOf: () => number) => Verdict | null
 
 // Judges entries as the search does, from a spec alone: built where the entries are read, so
 // that only verdicts travel. Null: the spec is not one a query compiles to.
-export function createJudge(spec: JudgeSpec): ((entry: HistoryEntry) => Verdict | null) | null {
-  const { content, kinds, modelReadable, limits } = spec
+export function createJudge(spec: JudgeSpec): Judge | null {
+  const { content, kinds, modelReadable, segment, limits } = spec
   const query = compileQuery(
     {
       scope: { kind: 'tenant' },
@@ -195,8 +205,10 @@ export function createJudge(spec: JudgeSpec): ((entry: HistoryEntry) => Verdict 
     limits,
   )
   if (typeof query === 'string') return null
-  return entry => {
+  return (entry, segmentOf) => {
+    if (segment !== null && segmentOf() !== segment) return null
     const match = matchEntry(query, entry)
-    return match === null ? null : { kind: match.kind, snippet: snippetOf(match) }
+    if (match === null) return null
+    return { kind: match.kind, segment: segment ?? segmentOf(), snippet: snippetOf(match) }
   }
 }

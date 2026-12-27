@@ -12,6 +12,10 @@ import {
 } from '@omne-harness/session-cordis-contract/cordis'
 import { sessionWorkReaderOf } from '../../entry/tool-requests.ts'
 import { coordinatorPrincipalsOf } from '../session-adapters/coordinator.ts'
+import {
+  decodeToolInvocationRef,
+  readToolInvocationRef,
+} from '@omne-harness/tool-contract/provider'
 import { cancelRunOf, inputFateRead, sessionsPortDeps } from '../session-input-sources/port.ts'
 
 const AWAY: Readonly<{ failure: SessionFailure }> = Object.freeze({
@@ -30,8 +34,15 @@ async function recordOf(ctx: Context, at: WorkAt): Promise<WorkRead> {
   return work === undefined || 'failure' in work ? 'unavailable' : work.ok
 }
 
+/** The id Tool has for the call a reference names. */
+function toolCallOf(reference: string): string | null {
+  const read = decodeToolInvocationRef(reference)
+  return 'ok' in read ? readToolInvocationRef(read.ok).call : null
+}
+
 const portOf = (ctx: Context, principal: unknown): WorkPort =>
   createWorkPort({
+    callOf: toolCallOf,
     read: at => recordOf(ctx, at),
     accept: async input => sessionsPortDeps(ctx).accept()?.({ principal, ...input }) ?? AWAY,
     fate: async input => inputFateRead(ctx)()?.({ principal, ...input }) ?? AWAY,

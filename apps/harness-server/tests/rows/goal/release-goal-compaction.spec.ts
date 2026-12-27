@@ -16,9 +16,9 @@ const call = (id: string, name: string, args: string): Delta => ({
 
 /**
  * The scripted agent: it proposes the goal when asked for one; once the goal stands it fills its
- * context with long replies and a call each, until the context was compacted; then it stops.
+ * context with long replies and a call each, until a request tells it that the context was compacted; then it stops.
  */
-function agentScript(main: Asked[], summaries: Asked[], compacted: () => boolean): GatewayScript {
+function agentScript(main: Asked[], summaries: Asked[]): GatewayScript {
   return ({ asked }) => {
     const serving = { model: asked.model }
     const reply = (deltas: readonly Delta[], finish: string) => ({
@@ -35,7 +35,8 @@ function agentScript(main: Asked[], summaries: Asked[], compacted: () => boolean
     }
     main.push(asked)
     if (main.length > 30) throw new Error('the long conversation did not trigger compaction')
-    if (compacted() || !asked.mentions(ASKED)) return reply([{ content: 'done' }], 'stop')
+    if (asked.mentions(COMPACTED) || !asked.mentions(ASKED))
+      return reply([{ content: 'done' }], 'stop')
     if (!asked.mentions(PROPOSE.id))
       return reply([call(PROPOSE.id, PROPOSE.tool, PROPOSE.arguments)], 'tool_calls')
     const step = `call_pad_${String(main.length)}`
@@ -54,9 +55,8 @@ it(
     const main: Asked[] = []
     const summaries: Asked[] = []
     const judged: AskedDecision[] = []
-    let compacted = false
     const script = answeringDecisions(
-      agentScript(main, summaries, () => compacted),
+      agentScript(main, summaries),
       () => ({ criterion: 'holds' }),
       judged,
     )
@@ -70,9 +70,7 @@ it(
     }
     await onReleaseTree(options, async tree => {
       const { session, card, agent, goals } = await proposed(tree)
-      const entries = await confirmedToTheEnd(tree, session, card, found => {
-        if (found.some(entry => entry.kind === 'message.compaction')) compacted = true
-      })
+      const entries = await confirmedToTheEnd(tree, session, card)
       expect(summaries).toHaveLength(0)
       expect(entries.filter(entry => entry.kind === 'message.compaction')).toHaveLength(1)
 

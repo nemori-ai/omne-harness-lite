@@ -379,6 +379,8 @@ describe('the cursor as data', () => {
       { ...base, kinds: ['message.user'] as const },
       { ...base, scope: { kind: 'tenant' as const } },
       { ...base, scope: { kind: 'sessions' as const, sessions: [S1] } },
+      { ...base, scope: { kind: 'sessions' as const, sessions: [S1], segment: 1 } },
+      { ...base, scope: { kind: 'sessions' as const, sessions: [S1], segment: 2 } },
       { ...base, content: { kind: 'regex' as const, pattern: 'b', caseSensitive: false } },
       { ...base, content: { kind: 'regex' as const, pattern: 'a', caseSensitive: true } },
       { ...base, archived: 'archived' as const },

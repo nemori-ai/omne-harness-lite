@@ -60,7 +60,9 @@ export function backgroundReminder(
   const { value } = delivery
   const notes: string[] = []
   if (value.original.kind === 'offloaded')
-    notes.push(`The full output of call ${call} is kept with its result and is not shown here.`)
+    notes.push(
+      `The full output of call ${call} is kept with its result and is not shown here: BkgToolCalls output reads it, by the short id above.`,
+    )
   if (value.attachments.length > 0)
     notes.push(
       `${value.attachments.length} attachment(s) of call ${call} are kept with its result and are not shown here.`,

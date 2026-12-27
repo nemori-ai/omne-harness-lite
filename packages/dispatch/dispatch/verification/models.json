@@ -55,8 +55,15 @@
     {
       "name": "no-input-after-closed-wait",
       "base": "two-tries",
-      "old": "CanSendInput == state = \"reported\" /\\ delivery = \"pending\" /\\ WaitGone /\\ ~archived",
+      "old": "CanSendInput == Owed /\\ delivery = \"pending\" /\\ WaitGone /\\ ~archived",
       "new": "CanSendInput == FALSE",
+      "invariant": "NoStrandedReport"
+    },
+    {
+      "name": "no-word-after-a-failure",
+      "base": "two-tries",
+      "old": "CanSendInput == Owed /\\ delivery",
+      "new": "CanSendInput == state = \"reported\" /\\ delivery",
       "invariant": "NoStrandedReport"
     },
     {
