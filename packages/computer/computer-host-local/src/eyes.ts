@@ -78,8 +78,14 @@ export function helperEyes(helper: Helper, waits: HelperWaits = DEFAULT_HELPER_W
       const seen = answer as Look | Exclude<Look['kind'], 'seen'>
       return typeof seen === 'string' ? { kind: seen } : seen
     },
-    async picture(window, under, longSide) {
-      const asked = { window, under, longSide }
+    async glance(window) {
+      const { answer } = await askApp('glance', { window }, waits.lookMs)
+      return Array.isArray(answer) ? (answer as number[]) : []
+    },
+    async picture(window, of, longSide) {
+      const under = typeof of === 'string' ? of : null
+      const part = typeof of === 'object' && of !== null && { part: of }
+      const asked = { window, under, longSide, ...part }
       const { answer, bytes } = await askApp('picture', asked, waits.lookMs)
       if (bytes === undefined) return answer as PictureKept
       const { width, height, ...rest } = answer as Pick<Picture, 'part' | 'window'> &

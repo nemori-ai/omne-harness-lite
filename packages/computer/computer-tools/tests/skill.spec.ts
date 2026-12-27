@@ -22,7 +22,19 @@ it('names no command, step or application that there is not, and no other tool',
   ))
     expect(text, step).toContain(`\`${step}\``)
   const quoted = [...text.matchAll(/`([a-z]+)`/gu)].map(([, word]) => word!)
-  const words = ['file', 'scope', 'cursor', 'role', 'on', 'sent', 'unknown', 'refused']
+  const words = [
+    'file',
+    'scope',
+    'region',
+    'cursor',
+    'role',
+    'on',
+    'via',
+    'seconds',
+    'sent',
+    'unknown',
+    'refused',
+  ]
   for (const word of quoted) expect([...known, ...words], word).toContain(word)
   expect(text).not.toMatch(
     /\b(?:Browser|Screen|Shell|Files|Web|Code|Numbers|Safari|Chrome|Excel|Finder)\b/u,

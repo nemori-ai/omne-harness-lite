@@ -29,6 +29,53 @@ private final class HoverLine: NSView {
   override func mouseEntered(with _: NSEvent) { button.isHidden = false; says("over") }
   override func mouseExited(with _: NSEvent) { button.isHidden = true; says("off") }
 }
+/// A sheet of cells that is only drawn, as in many applications for tables: it tells of its cells, and none of them takes a
+/// text that is put there. One is chosen by a press, and what is written goes to the one chosen.
+private final class Grid: NSView {
+  private var (chosen, written) = (0, "")
+  private var cells = [String](repeating: "", count: 6)
+  private let (wide, high) = (CGFloat(60), CGFloat(22))
+  override var isFlipped: Bool { true }
+  override var acceptsFirstResponder: Bool { true }
+  private func box(_ at: Int) -> NSRect { NSRect(x: CGFloat(at % 3) * wide, y: CGFloat(at / 3) * high, width: wide, height: high) }
+  private func name(_ at: Int) -> String { "\(["A", "B", "C"][at % 3])\(at / 3 + 1)" }
+  override func draw(_: NSRect) {
+    for at in cells.indices {
+      NSColor.gray.setStroke()
+      NSBezierPath(rect: box(at)).stroke()
+      let shown = at == chosen && !written.isEmpty ? written : cells[at]
+      (shown as NSString).draw(in: box(at).insetBy(dx: 4, dy: 3), withAttributes: [.font: NSFont.systemFont(ofSize: 12)])
+    }
+  }
+  override func mouseDown(with event: NSEvent) {
+    let at = convert(event.locationInWindow, from: nil)
+    chosen = cells.indices.first { box($0).contains(at) } ?? chosen
+    window?.makeFirstResponder(self)
+    needsDisplay = true
+  }
+  override func keyDown(with event: NSEvent) {
+    if event.keyCode == 36 {
+      (cells[chosen], written) = (written, "")
+      says("cell \(name(chosen))=\(cells[chosen])")
+    } else {
+      written += event.characters ?? ""
+    }
+    needsDisplay = true
+  }
+  override func isAccessibilityElement() -> Bool { false }
+  /// The same ones whenever it is asked, as an application keeps them.
+  private lazy var told: [NSAccessibilityElement] = cells.indices.map { at in
+    let one = NSAccessibilityElement()
+    one.setAccessibilityRole(.cell)
+    one.setAccessibilityLabel(name(at))
+    one.setAccessibilityParent(self)
+    return one
+  }
+  override func accessibilityChildren() -> [Any]? {
+    for (at, one) in told.enumerated() { one.setAccessibilityFrame(window!.convertToScreen(convert(box(at), to: nil))) }
+    return told
+  }
+}
 /// Where a card can be put.
 private final class Shelf: NSView {
   override init(frame: NSRect) { super.init(frame: frame); registerForDraggedTypes([.string]) }
@@ -62,6 +109,7 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     stack.orientation = .vertical
     let does: [(String, Selector)] = [
       ("Ask", #selector(ask)), ("Panel", #selector(panel)), ("New", #selector(new)), ("Front", #selector(front)), ("Sheet", #selector(sheet)),
+      ("Rename", #selector(rename)), ("Store", #selector(save)),
     ]
     for (title, action) in does { stack.addArrangedSubview(NSButton(title: title, target: self, action: action)) }
     let few = NSPopUpButton(title: "Few", target: self, action: #selector(picks))
@@ -96,8 +144,11 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
     }
     let across = NSStackView(views: [card, shelf])
     across.spacing = 60
-    for one in [few, ends, here, line, text, slide, across] as [NSView] { stack.addArrangedSubview(one) }
-    window.setContentSize(NSSize(width: 420, height: 530))
+    let grid = Grid()
+    grid.widthAnchor.constraint(equalToConstant: 180).isActive = true
+    grid.heightAnchor.constraint(equalToConstant: 44).isActive = true
+    for one in [few, ends, here, line, text, slide, across, grid] as [NSView] { stack.addArrangedSubview(one) }
+    window.setContentSize(NSSize(width: 420, height: 650))
     window.contentView = stack
     window.makeKeyAndOrderFront(nil)
     // Where the middle of each is, from the upper left corner of the window.
@@ -142,6 +193,27 @@ private final class Boxes: NSObject, NSApplicationDelegate, NSTextViewDelegate, 
   @objc private func front() {
     NSApp.activate(ignoringOtherApps: true)
     says("front")
+  }
+  /// Hangs on its window, and what is written in it is no window's but its own.
+  @objc private func rename() {
+    let (box, name) = (NSAlert(), NSTextField(frame: NSRect(x: 0, y: 0, width: 200, height: 24)))
+    box.messageText = "Which name?"
+    name.setAccessibilityLabel("Name")
+    box.accessoryView = name
+    for title in ["Rename", "Leave"] { box.addButton(withTitle: title) }
+    box.window.initialFirstResponder = name
+    box.beginSheetModal(for: all[0]) { says("named \($0 == .alertFirstButtonReturn ? name.stringValue : "nothing")") }
+  }
+  /// The panel of the system, drawn by a program of its own.
+  @objc private func save() {
+    let panel = NSSavePanel()
+    panel.directoryURL = Bundle.main.bundleURL.deletingLastPathComponent()
+    panel.nameFieldStringValue = "draft.txt"
+    panel.beginSheetModal(for: all[0]) { answer in
+      guard answer == .OK, let place = panel.url else { return says("kept nowhere") }
+      try? Data("draft".utf8).write(to: place)
+      says("kept \(place.path)")
+    }
   }
   @objc private func sheet() {
     let box = NSAlert()
