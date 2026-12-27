@@ -106,7 +106,7 @@ function GapTable({ goal, told }: { readonly goal: GoalView; readonly told: Told
                   <span className="goal-how">{row.short}</span>
                 )}
               </TableCell>
-              <TableCell className="goal-quiet goal-gap-how">{howOf(row)}</TableCell>
+              <TableCell className="goal-quiet">{howOf(row)}</TableCell>
               <TableCell className="goal-gap-reading">
                 {readingOf(row)}
                 {said === undefined || saidText(said) === '' ? null : (

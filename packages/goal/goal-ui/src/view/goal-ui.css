@@ -86,15 +86,12 @@
     .goal-gap td.goal-gap-id {
       grid-column: 1;
     }
-    .goal-gap td.goal-gap-how {
+    .goal-gap td.goal-gap-reading {
       grid-column: 2;
+      inline-size: auto;
     }
     .goal-gap td.goal-gap-source {
       grid-column: 3;
-      grid-row: 2;
-    }
-    .goal-gap td.goal-gap-reading {
-      inline-size: auto;
     }
   }
   .goal-gap-id {
