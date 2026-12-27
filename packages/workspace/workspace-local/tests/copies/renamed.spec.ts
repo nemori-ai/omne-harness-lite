@@ -145,3 +145,34 @@ it.each(['z/price.ts', 'src/PRICE.ts'])(
     expect(await isAnywhere(root, 'a person')).toBe(true)
   },
 )
+
+/** As the environment does by itself: what a stop left beside a file is put with what was written over. */
+async function clearsUp(): Promise<void> {
+  const directory = join(root, 'src')
+  for (const name of await readdir(directory)) {
+    if (!name.startsWith('.omne-held-0-')) continue
+    const [held, file] = [name, name.slice('.omne-held-0-'.length)].map(each =>
+      join(directory, each),
+    )
+    here.disk.kept.set('left', { path: file!, bytes: await readFile(held!), atMs: here.clock.now })
+    await rm(held!)
+  }
+}
+
+it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+  'a name that is only spelled otherwise is on record as taken away, though it stops at %i',
+  async nth => {
+    await put(fee.directory, named('src/PRICE.ts'))
+    await lines.finish('fee', 'one')
+    await lines.work(at, dyingAt(here, nth, true).landings)
+    await clearsUp()
+    await lines.work(at)
+    const { copies } = await lines.finish('fee', 'one')
+    expect(copies[0]?.finished).toMatchObject({ end: { kind: 'landed' } })
+    const [record] = await shop.landings()
+    expect(record!.files.first.toSorted()).toEqual(['src/PRICE.ts', 'src/price.ts'])
+    expect(record!.putAside).toEqual([])
+    const names = Object.keys(await shop.takenBack()).filter(path => /price/iu.test(path))
+    expect(names).toEqual(['src/price.ts'])
+  },
+)

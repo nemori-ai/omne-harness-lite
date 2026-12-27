@@ -15,7 +15,7 @@ import type { AsideKept, Brought, LandingRecord, Taking } from '../copy-txn.ts'
 import { digestOf } from '../gate.ts'
 import type { WorkspaceStore } from '../store.ts'
 import { composed, statesIn, type Trees } from './rounds.ts'
-import type { FileBetween } from './trees.ts'
+import { areAmong, type FileBetween } from './trees.ts'
 
 const NAMED = 20
 const CLASHES_TOLD = 30
@@ -190,12 +190,14 @@ export function asTaken(
   return { cause, asked: { ...rework, files: named(came.map(({ path }) => path)) } }
 }
 
+export const clashingIn = (rework: Taking['rework']): readonly RelativePath[] =>
+  rework?.asked.kind === 'clashing' ? rework.asked.clashes.map(({ path }) => path) : []
+
 export function broughtByNow(
   { brought, rework }: Pick<Taking, 'brought' | 'rework'>,
   came: readonly FileBetween[],
 ): Brought | null {
-  const { asked } = rework ?? {}
-  const clashed = asked?.kind === 'clashing' ? asked.clashes.map(({ path }) => path) : []
-  const paths = came.map(({ path }) => path).filter(path => !clashed.includes(path))
+  const isClashing = areAmong(clashingIn(rework))
+  const paths = came.filter(file => !isClashing(file)).map(({ path }) => path)
   return brought === null || paths.length === 0 ? null : { ...brought, files: named(paths) }
 }

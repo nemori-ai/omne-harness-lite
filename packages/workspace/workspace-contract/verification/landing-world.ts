@@ -8,6 +8,7 @@ import {
   roundsOf,
   startRound,
   undoingOf,
+  namesKnownAfterStop,
   respelled,
   respellingsIn,
   type FileAhead,
@@ -76,6 +77,7 @@ export const pathOf = (at: Path) => NAMES[at] as RelativePath
 const sayPath = (at: RelativePath): Path => (at === pathOf('p') ? 'p' : 'q')
 
 /** The decisions of the source, over the words of the model. A broken variant replaces one of them. */
+type Leftover = Readonly<{ at: Path; text: string }> | null
 export const RULES = {
   people(work: LandingWork, at: Path, now: string): string {
     const aside = work.aside.find(each => sayPath(each.path) === at)
@@ -112,8 +114,38 @@ export const RULES = {
       theirs === 'elsewhere' ? { kind: 'elsewhere' } : { kind: 'written', theirs },
     ),
   end: endOfRound,
-  stopped: (work: LandingWork, src: Tree): LandingWork =>
-    lookedAfterStop(work, at => state(src[sayPath(at)])),
+  /** `leftover`: what was in the file until then, which the stop left beside it. If the system did not know it, somebody wrote it in that instant. */
+  stopped(
+    begun: LandingWork,
+    src: Tree,
+    leftover: Leftover,
+    {
+      noted,
+      since,
+      isOne,
+    }: Readonly<{
+      noted: LandingWork['aside']
+      since: readonly RelativePath[]
+      isOne: boolean
+    }>,
+    isAskedFirst = false,
+  ): LandingWork {
+    const holds = (at: RelativePath) => state(src[sayPath(at)])
+    const first = isAskedFirst || !isOne ? begun : namesKnownAfterStop(begun, holds)
+    const written = since.reduce(
+      (sofar, path) => fileCame(sofar, path, { kind: 'written', theirs: null }),
+      first,
+    )
+    const known = noted.reduce(
+      (sofar, { path, theirs }) => fileCame(sofar, path, { kind: 'written', theirs }),
+      written,
+    )
+    if (leftover === null) return lookedAfterStop(known, holds)
+    const [at, theirs] = [pathOf(leftover.at), leftover.text]
+    const isOurs = text(known.files.find(file => file.path === at)?.now ?? null) === theirs
+    const found = isOurs ? known : fileCame(known, at, { kind: 'written', theirs })
+    return lookedAfterStop(found, holds)
+  },
   rounds: roundsOf,
   hasWritten,
 }
@@ -177,6 +209,14 @@ export type Plan = Readonly<{
   stops: number
   landings: number
   goesBack?: boolean
+  /** The source goes into the copy one file after the other, and so often it is gone meanwhile and the landing ends. */
+  goesAway?: number
+  /** With the landing goes what was known of that. */
+  forgetsHalf?: true
+  /** Before a step of its agent, a copy of which a part is in the source takes in what is there. */
+  takesInMidway?: true
+  /** After a stop it is asked first what is nobody's, and then what is known. */
+  asksFirst?: true
   /** What was set aside is let go before it is on record that somebody is told of it. */
   letsGoFirst?: true
   /** The agent gives the file `p` the name `q`. */
@@ -202,6 +242,8 @@ type Doing = Readonly<
     at: 'look' | 'write' | 'wait'
     work: LandingWork
     into: Tree
+    /** The round as it was begun: that is on record, and how far it came is not. */
+    begun?: LandingWork
     /** What does not go into the file any more, and the agent is to be told of. */
     telling?: readonly string[]
   } & ({ kind: 'landing'; who: CopyName } | { kind: 'undoing'; of: number; isGivingBack?: true })
@@ -214,6 +256,9 @@ export type World = Readonly<{
   base: Each<Tree>
   copy: Each<CopyState>
   mark: Readonly<{ dir: Tree; base: Tree }> | null
+  /** What is on its way into a copy, and which files of it are there. */
+  half: Each<Readonly<{ left: Tree; into: Tree; base: Tree; done: readonly Path[] }> | null>
+  away: number
   doing: Doing | null
   log: readonly Landed[]
   made: readonly string[]
@@ -224,6 +269,9 @@ export type World = Readonly<{
   isRenamed: boolean
   races: number
   stops: number
+  leftover: Leftover
+  /** The names the system took away since it began. */
+  gone: readonly Path[]
   /** The first promise a step broke. */
   broken: string
 }>
@@ -235,6 +283,8 @@ export const START: World = {
   base: { a: EMPTY, b: EMPTY },
   copy: { a: OPEN, b: OPEN },
   mark: null,
+  half: { a: null, b: null },
+  away: 0,
   doing: null,
   log: [],
   made: [],
@@ -245,6 +295,8 @@ export const START: World = {
   isRenamed: false,
   races: 0,
   stops: 0,
+  leftover: null,
+  gone: [],
   broken: '',
 }
 
@@ -261,7 +313,17 @@ const breaks = (world: World, what: string): World =>
   world.broken ? world : { ...world, broken: what }
 
 export type InCopy = 'take in early' | 'rename' | 'finish' | 'begin' | 'rework'
-export type InSource = 'settle' | 'close' | 'stop' | 'stop waiting'
+export type InSource =
+  | 'settle'
+  | 'bring p'
+  | 'bring q'
+  | 'is gone'
+  | 'close'
+  | 'stop'
+  | 'stop waiting'
+
+const started = (into: Tree, work: LandingWork) =>
+  ({ at: 'write', into, work, begun: work }) as const
 
 export function landingModel(plan: Plan) {
   const rules: Rules = { ...RULES, ...plan.rules }
@@ -303,7 +365,9 @@ export function landingModel(plan: Plan) {
   }
 
   function takeInEarly(world: World, who: CopyName): World {
-    if (world.copy[who].kind !== 'open' || moved(world.copy[who], 'take-in') === null) return world
+    const isTaken = plan.takesInMidway === true && world.copy[who].kind === 'rework'
+    if (!isTaken && moved(world.copy[who], 'take-in') === null) return world
+    if (world.half[who] !== null) return world
     const { src } = world
     const [dir, base] = [world.dir[who], world.base[who]]
     const isClean = (at: Path) => isMerged(base[at], dir[at], src[at])
@@ -337,7 +401,11 @@ export function landingModel(plan: Plan) {
   function begin(world: World, who: CopyName): World {
     if (world.doing !== null || world.copy[who].kind !== 'landing') return world
     if (world.log.length >= plan.landings) return world
-    return { ...world, doing: { kind: 'landing', who, at: 'look', work: NO_WORK, into: EMPTY } }
+    return {
+      ...world,
+      gone: [],
+      doing: { kind: 'landing', who, at: 'look', work: NO_WORK, into: EMPTY },
+    }
   }
 
   const isRecorded = (doing: Doing) => doing.at !== 'look' || rules.hasWritten(doing.work)
@@ -349,7 +417,11 @@ export function landingModel(plan: Plan) {
       return world
     const undoings = world.log.filter(each => each.of !== null)
     if (undoings.length >= plan.undoings || undoings.some(each => each.of === of)) return world
-    return { ...world, doing: { kind: 'undoing', of, at: 'look', work: NO_WORK, into: EMPTY } }
+    return {
+      ...world,
+      gone: [],
+      doing: { kind: 'undoing', of, at: 'look', work: NO_WORK, into: EMPTY },
+    }
   }
 
   /** Two people wrote at one place: no merge has both. */
@@ -360,6 +432,7 @@ export function landingModel(plan: Plan) {
 
   function settleLanding(world: World, doing: Extract<Doing, { kind: 'landing' }>): World {
     const { who } = doing
+    if (world.half[who] !== null) return world
     const apart = doing.work.aside.filter(each => isApart(each, world.src[sayPath(each.path)]))
     const work = { ...doing.work, aside: doing.work.aside.filter(each => !apart.includes(each)) }
     const telling = apart.flatMap(({ theirs }) => edits(theirs))
@@ -384,10 +457,15 @@ export function landingModel(plan: Plan) {
       dir: { ...world.dir, [who]: into },
       base: { ...world.base, [who]: people },
     }
+    const isNew = PATHS.some(at => people[at] !== base[at])
+    if (isClean && plan.goesAway !== undefined && isNew) {
+      const half = { left: dir, into, base: people, done: [] }
+      return { ...world, half: { ...world.half, [who]: half } }
+    }
     if (isClean && (plan.isChecked === false || !doesBreak(into)))
       return {
         ...next,
-        doing: { ...doing, at: 'write', into, work: rules.start(work, world.src, people, into) },
+        doing: { ...doing, ...started(into, rules.start(work, world.src, people, into)) },
       }
     const isPartly = rules.hasWritten(work)
     const { telling: _told, ...rest } = doing
@@ -397,6 +475,35 @@ export function landingModel(plan: Plan) {
       copy: { ...world.copy, [who]: copyAfterLanding('sent-back', isPartly) },
       doing: isPartly ? { ...rest, work, at: 'wait' } : null,
     }
+  }
+
+  /** Whoever writes there meanwhile, that is merged. */
+  function bring(world: World, at: Path): World {
+    const { doing } = world
+    const half = doing?.kind === 'landing' ? world.half[doing.who] : null
+    if (doing?.kind !== 'landing' || half === null || half.done.includes(at)) return world
+    const { who } = doing
+    const now = world.dir[who]
+    const dir = { ...now, [at]: merged(half.left[at], now[at], half.into[at]) }
+    const done = PATHS.filter(path => path === at || half.done.includes(path))
+    const isAll = done.length === PATHS.length
+    return {
+      ...world,
+      dir: { ...world.dir, [who]: dir },
+      base: isAll ? { ...world.base, [who]: half.base } : world.base,
+      half: { ...world.half, [who]: isAll ? null : { ...half, done } },
+    }
+  }
+
+  function isGone(world: World): World {
+    const { doing } = world
+    if (doing?.kind !== 'landing' || doing.at !== 'look' || rules.hasWritten(doing.work))
+      return world
+    if (world.away >= (plan.goesAway ?? 0)) return world
+    const { who } = doing
+    const half = plan.forgetsHalf === true ? { ...world.half, [who]: null } : world.half
+    const copy = { ...world.copy, [who]: copyAfterLanding('stopped', false) }
+    return { ...world, away: world.away + 1, doing: null, half, copy }
   }
 
   function settleUndoing(world: World, doing: Extract<Doing, { kind: 'undoing' }>): World {
@@ -411,13 +518,13 @@ export function landingModel(plan: Plan) {
       const given = rules.start(work, world.src, people, people)
       return {
         ...world,
-        doing: { ...doing, isGivingBack: true, at: 'write', into: people, work: given },
+        doing: { ...doing, isGivingBack: true, ...started(people, given) },
       }
     }
     return {
       ...world,
       undone: add(world.undone, brought(world.log[of]!.rounds)),
-      doing: { ...doing, at: 'write', into, work: rules.start(work, world.src, people, into) },
+      doing: { ...doing, ...started(into, rules.start(work, world.src, people, into)) },
     }
   }
 
@@ -479,7 +586,11 @@ export function landingModel(plan: Plan) {
   /** What the step took out of the source has to be its to take. */
   function writing(world: World, doing: Doing, at: Path, was: string): World {
     const into = rules.writes(doing.work, at)
-    const next = { ...world, src: { ...world.src, [at]: into } }
+    const next = {
+      ...world,
+      src: { ...world.src, [at]: into },
+      gone: goneAfter(world, { [at]: into }),
+    }
     const gone = edits(was).filter(id => !edits(into).includes(id))
     const { rounds: undone = [] } = doing.kind === 'undoing' ? world.log[doing.of]! : {}
     const itsOwn = doing.kind === 'undoing' && doing.isGivingBack === true ? tookOut(undone) : []
@@ -498,6 +609,14 @@ export function landingModel(plan: Plan) {
     )
   }
 
+  const goneAfter = ({ gone, src }: World, put: Partial<Tree>): readonly Path[] =>
+    PATHS.filter(at => {
+      const now = put[at]
+      return now === undefined
+        ? gone.includes(at)
+        : now === '' && (src[at] !== '' || gone.includes(at))
+    })
+
   function respell(world: World, doing: Doing, pair: Respelling, isStopped: boolean): World {
     const [from, to] = [sayPath(pair.from.path), sayPath(pair.to.path)]
     const isMet = world.src[from] !== pair.from.now
@@ -505,8 +624,9 @@ export function landingModel(plan: Plan) {
     if (isMet)
       return { ...world, doing: { ...doing, work: rules.came(doing.work, from, 'elsewhere') } }
     const src = { ...world.src, [from]: '', [to]: world.src[from] }
+    const gone = goneAfter(world, { [from]: '', [to]: world.src[from] })
     const work = isStopped ? doing.work : respelled(doing.work, pair)
-    return { ...world, src, doing: { ...doing, work } }
+    return { ...world, src, gone, doing: { ...doing, work } }
   }
 
   function write(world: World, at: Path, racing: number | null, isStopped: boolean): World {
@@ -523,7 +643,7 @@ export function landingModel(plan: Plan) {
         return { ...world, doing: { ...doing, work: rules.came(doing.work, at, 'elsewhere') } }
       const next = writing(world, doing, at, world.src[at])
       return isStopped
-        ? next
+        ? { ...next, leftover: { at, text: world.src[at] } }
         : { ...next, doing: { ...doing, work: rules.came(doing.work, at, null) } }
     }
     const theirs = plan.edits[racing]
@@ -532,13 +652,16 @@ export function landingModel(plan: Plan) {
     if (world.made.includes(theirs.id) || world.races >= plan.races) return world
     if (world.src[at] !== expected) return world
     const next = writing(world, doing, at, world.src[at])
-    return {
+    const put = plus(world.src[at], theirs.id)
+    const raced = {
       ...next,
       made: add(world.made, [theirs.id]),
       kept: add(world.kept, [theirs.id]),
       races: world.races + 1,
-      doing: { ...doing, work: rules.came(doing.work, at, plus(world.src[at], theirs.id)) },
     }
+    return isStopped
+      ? { ...raced, leftover: { at, text: put } }
+      : { ...raced, doing: { ...doing, work: rules.came(doing.work, at, put) } }
   }
 
   function close(world: World): World {
@@ -547,6 +670,10 @@ export function landingModel(plan: Plan) {
     const end = rules.end(doing.work)
     if (end.kind === 'writing') return world
     if (end.kind === 'again') return { ...world, doing: { ...doing, at: 'look', work: end.work } }
+    const told = end.rounds.flat().filter(({ after }) => after === null)
+    const isTold = (at: Path) => told.some(({ path }) => path === pathOf(at))
+    if (world.gone.some(at => world.src[at] === '' && !isTold(at)))
+      return breaks(world, 'a name went and that is not on record')
     if (doing.kind === 'undoing' && doing.isGivingBack === true) {
       const { isGivingBack: _done, ...rest } = doing
       return { ...world, doing: { ...rest, at: 'look', work: { ...NO_WORK, rounds: end.rounds } } }
@@ -578,10 +705,21 @@ export function landingModel(plan: Plan) {
   function stop(world: World): World {
     const { doing } = world
     if (doing === null || world.stops >= plan.stops) return world
-    const next = { ...world, stops: world.stops + 1 }
+    const { leftover } = world
+    const next = { ...world, stops: world.stops + 1, leftover: null }
     if (plan.isRecorded === false || !isRecorded(doing)) return { ...next, doing: null }
     if (doing.at !== 'write') return next
-    return { ...next, doing: { ...doing, work: rules.stopped(doing.work, world.src) } }
+    const { begun = doing.work, work } = doing
+    const noted = work.aside.filter(each => !begun.aside.includes(each))
+    // Not so in the product: what a person changed after it was written, and before anybody looks again, is told as nobody's.
+    const changedSince = work.files.filter(
+      ({ came, path, into }) => came === 'written' && text(into) !== world.src[sayPath(path)],
+    )
+    const isKnown = (at: RelativePath) => noted.some(({ path }) => path === at)
+    const since = changedSince.filter(({ path }) => !isKnown(path)).map(({ path }) => path)
+    const told = { noted, since, isOne: plan.folds === true }
+    const stopped = rules.stopped(begun, world.src, leftover, told, plan.asksFirst)
+    return { ...next, doing: { ...doing, work: stopped } }
   }
 
   const markCopy = (world: World): World =>
@@ -642,9 +780,16 @@ export function landingModel(plan: Plan) {
       const written = write(world, at, null, how === 'and stop')
       return how === 'and stop' && written !== world ? stop(written) : written
     },
-    writeWhilePersonDoes: (world: World, index: number): World => {
+    writeWhilePersonDoes: (
+      world: World,
+      index: number,
+      how: 'alone' | 'and stop' = 'alone',
+    ): World => {
       const at = plan.edits[index]?.path
-      return at === undefined ? world : write(world, at, index, false)
+      if (at === undefined) return world
+      const there = nameIn(world.src, at)
+      const written = write(world, there, index, how === 'and stop')
+      return how === 'and stop' && written !== world ? stop(written) : written
     },
     inCopy: (world: World, who: CopyName, act: InCopy): World => {
       if (act === 'take in early') return takeInEarly(world, who)
@@ -654,6 +799,8 @@ export function landingModel(plan: Plan) {
     },
     inSource: (world: World, act: InSource): World => {
       if (act === 'settle') return settle(world)
+      if (act === 'is gone') return isGone(world)
+      if (act === 'bring p' || act === 'bring q') return bring(world, act === 'bring p' ? 'p' : 'q')
       if (act === 'close') return close(world)
       return act === 'stop' ? stop(world) : stopWaiting(world)
     },

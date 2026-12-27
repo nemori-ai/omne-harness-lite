@@ -313,12 +313,14 @@ function endLanding(
   putStandingOf(txn, withoutCopy(standing, copy))
   const wasPartly = work === null && isPartlyThere(copy)
   const base = exit === 'landed' ? (work?.into ?? null) : (work?.baseIfStopped ?? null)
+  const more = afterLanding(copy.more, exit, landed, atMs)
+  const stillHalfInCopy = ask.taking
   setCopy(txn, copy, {
     state: copyAfterLanding(exit, isPartly || wasPartly),
     why: stop,
     changedAtMs: atMs,
     ...(base !== null && { origin: { ...copy.origin, base } }),
-    more: afterLanding(copy.more, exit, landed, atMs),
+    more: { ...more, taking: more.taking ?? stillHalfInCopy },
   })
   return landed
 }

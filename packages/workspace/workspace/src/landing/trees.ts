@@ -1,9 +1,10 @@
-import type {
-  CheckpointFile,
-  CheckpointId,
-  Checkpoints,
-  FileState,
-  RelativePath,
+import {
+  foldedPath,
+  type CheckpointFile,
+  type CheckpointId,
+  type Checkpoints,
+  type FileState,
+  type RelativePath,
 } from '@omne-harness/workspace-contract'
 import { kept } from '../copies/trouble.ts'
 
@@ -38,6 +39,16 @@ export async function between(
       }
     })
     .toSorted((one, other) => (one.path < other.path ? -1 : 1))
+}
+
+/** Whether a file is one of these. A name that comes or goes is so as well where the disk may take the two for one: both of a file that is only spelled otherwise, or neither. */
+export function areAmong(
+  paths: Iterable<RelativePath>,
+): (file: Pick<FileBetween, 'path' | 'from' | 'to'>) => boolean {
+  const all = new Set(paths)
+  const folded = new Set([...all].map(foldedPath))
+  return ({ path, from, to }) =>
+    all.has(path) || ((from === null || to === null) && folded.has(foldedPath(path)))
 }
 
 export const stateOf = (file: CheckpointFile | null): FileState => file?.state ?? null

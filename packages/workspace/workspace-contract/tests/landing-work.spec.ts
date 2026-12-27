@@ -4,6 +4,7 @@ import {
   endOfRound,
   alsoAside,
   fileCame,
+  namesKnownAfterStop,
   hasWritten,
   lookedAfterStop,
   peopleHave,
@@ -238,7 +239,10 @@ describe('in which order it is written', () => {
     expect([pair!.from.path, pair!.to.path, more]).toEqual(['Read.md', 'READ.md', []])
     const given = respelled(work, pair!)
     const holds = (path: string) => ({ 'READ.md': 'Read.md old', a: 'a old' })[path] ?? null
-    expect(lookedAfterStop(work, holds)).toEqual(given)
+    expect(lookedAfterStop(namesKnownAfterStop(work, holds), holds)).toEqual(given)
+    const isWritten = (path: string) => (path === 'READ.md' ? 'READ.md new' : holds(path))
+    expect(namesKnownAfterStop(work, isWritten)).toEqual(given)
+    expect(namesKnownAfterStop(work, () => 'x')).toBe(work)
     expect(respellingsIn(given)).toEqual([])
     const done = fileCame(fileCame(given, at('READ.md'), written), at('a'), written)
     expect(roundsOf(done).flat()).toEqual([

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BROKEN,
   GOES_BACK,
+  HALF_TAKEN,
   ONE_CLASHES,
   RACED_TWICE,
   REDONE,
@@ -36,16 +37,20 @@ function everyOrder(plan: Plan) {
     [
       ...upTo(plan.edits.length).flatMap(at => [
         step(`edit ${plan.edits[at]!.id}`, world => model.edit(world, at)),
-        step(`written over ${plan.edits[at]!.id}`, world => model.writeWhilePersonDoes(world, at)),
+        ...(['alone', 'and stop'] as const).map(how =>
+          step(`written over ${plan.edits[at]!.id} ${how}`, world =>
+            model.writeWhilePersonDoes(world, at, how),
+          ),
+        ),
       ]),
       ...COPIES.flatMap(who =>
         (['take in early', 'rename', 'finish', 'begin', 'rework'] as const).map(act =>
           step(`${act} ${who}`, world => model.inCopy(world, who, act)),
         ),
       ),
-      ...(['settle', 'close', 'stop', 'stop waiting'] as const).map(act =>
-        step(act, world => model.inSource(world, act)),
-      ),
+      ...(
+        ['settle', 'bring p', 'bring q', 'is gone', 'close', 'stop', 'stop waiting'] as const
+      ).map(act => step(act, world => model.inSource(world, act))),
       ...PATHS.flatMap(at =>
         (['alone', 'and stop'] as const).map(how =>
           step(`write ${at} ${how}`, world => model.write(world, at, how)),
@@ -87,6 +92,10 @@ const ENDINGS: Readonly<Record<string, (world: World) => boolean>> = {
     copy.a.kind === 'unfinished' && src.p.includes('m1') && src.q.includes('m1'),
   'what does not go into the file is told': ({ safe, src }) =>
     safe.includes('m1') && !src.p.includes('m1') && src.p.includes('m2'),
+  'landed again after it was gone midway, with what was brought in again in the source': world =>
+    world.away === 1 &&
+    world.log.map(({ of }) => of === null).join() === 'true,false,false,true' &&
+    all(world.src).includes('a1'),
 }
 
 describe('no order of landing, writing between, stopping and undoing loses anything', () => {
@@ -97,6 +106,7 @@ describe('no order of landing, writing between, stopping and undoing loses anyth
     ['TWICE_IN_ONE', TWICE_IN_ONE, [0, 1, 2, 6]],
     ['RACED_TWICE', RACED_TWICE, [3]],
     ['SET_APART', SET_APART, [12]],
+    ['HALF_TAKEN', HALF_TAKEN, [13]],
     ['GOES_BACK', GOES_BACK, [5]],
     ['UNDONE_HALF', UNDONE_HALF, [3, 7]],
     ['REDONE', REDONE, [3, 8]],
@@ -119,6 +129,9 @@ describe('each part of the design is needed', () => {
     ['unchecked', 'the source does not work'],
     ['clashTakenIn', 'the source lost an edit'],
     ['baseStays', 'the source lost an edit'],
+    ['halfForgottenInCopy', 'the source lost an edit'],
+    ['ownTakenForTheirs', 'a name went and that is not on record'],
+    ['takenInMidway', 'the source lost an edit'],
     ['letGoFirst', 'what was set aside is forgotten'],
     ['asideForgotten', 'what was set aside is forgotten'],
     ['asideForAll', 'the source lost an edit'],
@@ -129,7 +142,7 @@ describe('each part of the design is needed', () => {
     ['takenAwayFirst', 'the source lost an edit'],
     ['respelledLate', 'the source lost an edit'],
     ['waitsForNone', 'the source lost an edit'],
-    ['blindAfterStop', 'a part is in the source and not on record'],
+    ['blindAfterStop', 'what was set aside is forgotten'],
   ] as const)('%s: %s', (name, what) => {
     expect(everyOrder(BROKEN[name]).broken).toBe(what)
   })

@@ -1,4 +1,9 @@
-import type { CheckpointId, CheckpointMerge, FileClash } from '@omne-harness/workspace-contract'
+import {
+  foldedPath,
+  type CheckpointId,
+  type CheckpointMerge,
+  type RelativePath,
+} from '@omne-harness/workspace-contract'
 import { SIDES } from '../copies/dependencies.ts'
 import { kept } from '../copies/trouble.ts'
 import type { AsideKept, CopyRecord } from '../copy-txn.ts'
@@ -7,6 +12,7 @@ import { recordCopy, recordSide, type WithCopy } from './dependencies.ts'
 import { peopleIn } from './people-files.ts'
 import { clashing, withWhatWasRemoved, type Asked } from './rework.ts'
 import { composed, placed, statesIn, type Trees } from './rounds.ts'
+import { between, stateOf } from './trees.ts'
 
 export type Sides = Readonly<{ from: CheckpointId; people: CheckpointId; into: CheckpointId }>
 export type MergedNow = Readonly<{
@@ -21,13 +27,17 @@ export type MergedNow = Readonly<{
 type Counted = Readonly<{ base: CheckpointId; people: CheckpointId }>
 
 /** Of what did not come into the copy it has only its own, so that is counted from where it was, and is still to come. */
-export const countedWithout = async (
+export async function countedWithout(
   trees: Trees,
   { base, people }: Counted,
-  clashes: readonly FileClash[],
-): Promise<CheckpointId> => {
-  const paths = clashes.map(({ path }) => path)
-  return composed(trees, people, await statesIn(trees, base, paths))
+  paths: readonly RelativePath[],
+): Promise<CheckpointId> {
+  // Of a file that one side only spells otherwise, the other name is told as well.
+  const names = new Set(paths.map(foldedPath))
+  const still = (await between(trees.checkpoints, base, people)).filter(({ path }) =>
+    names.has(foldedPath(path)),
+  )
+  return composed(trees, people, new Map(still.map(({ path, from }) => [path, stateOf(from)])))
 }
 
 /** What the copy is counted from once it has what came of the two. Of a file and a directory by one name it has only its own: they meet again until one of them has another name. */
@@ -38,7 +48,11 @@ export async function countedFrom(
 ): Promise<CheckpointId> {
   const clashes = merge.kind === 'merged' ? [] : merge.clashes
   const met = clashes.filter(({ kind }) => kind === 'file-and-directory')
-  return countedWithout(trees, counted, met)
+  return countedWithout(
+    trees,
+    counted,
+    met.map(({ path }) => path),
+  )
 }
 
 export const namesIn = ({ origin }: CopyRecord) => ({

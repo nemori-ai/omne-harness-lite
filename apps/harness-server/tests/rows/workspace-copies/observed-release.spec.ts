@@ -94,6 +94,9 @@ it.each([7])(
         await acts[did]!().catch(() => undefined)
         const now = (await atRest())!
         answers.add(now)
+        // Without a frame it is never read again, however long one waits.
+        for (let waits = 0; waits < 60 && shown !== now; waits += 1)
+          await new Promise(resolve => setTimeout(resolve, 200))
         expect({ after: did, shown }).toEqual({ after: did, shown: now })
       }
       stop.abort()

@@ -246,6 +246,33 @@ const CASES: Readonly<Record<string, (shop: Shop) => Promise<void>>> = {
     assert.deepEqual(await begin('2'), { kind: 'stale' })
   },
 
+  async 'what goes into a copy while it lands stays on record with the copy when that landing ends on the way'({
+    act,
+    lay,
+    ask,
+    next,
+    copy,
+  }) {
+    await lay(A)
+    await ask(A, '1')
+    await next()
+    const taking = {
+      left: point('6'),
+      into: point('7'),
+      base: point('2'),
+      rework: null,
+      brought: null,
+    }
+    await act('note-taking', { ...of('landing-1'), taking })
+    const stop = { kind: 'source-gone', reason: 'gone' } as const
+    await act('end-landing', { ...of('landing-1'), stop, commits: 0 })
+    assert.deepEqual((await copy(A)).more.taking, taking)
+    const end = { copy: A, from: point('0'), base: point('2'), brought: null, atMs: 9 }
+    assert.deepEqual(await act('took-in', end), { kind: 'changed' })
+    const { origin, more } = await copy(A)
+    assert.deepEqual([origin.base, more.taking], [point('2'), null])
+  },
+
   async 'one lands at a time, in the order they asked, and what landed is on record'(all) {
     const { store, act, lay, ask, next, copy } = all
     await lay(A)

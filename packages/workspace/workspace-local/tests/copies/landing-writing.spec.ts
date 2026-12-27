@@ -5,7 +5,7 @@ import type { InstanceAt, RelativePath } from '@omne-harness/workspace-contract'
 import type { Instant } from './disk.ts'
 import { dyingAt, linesOf } from './lines.ts'
 import { DONE, smallShop, WHOLE, withLine, type SmallShop } from './small-shop.ts'
-import { filesOf, git, put, world, type World } from './world.ts'
+import { ALICE, filesOf, git, line, put, world, type World } from './world.ts'
 
 let here: World
 let lines: SmallShop['lines']
@@ -58,7 +58,16 @@ describe('a person writes in the instant the system writes the same file', () =>
       },
     })
     expect((await filesOf(fee.directory))['src/gone.ts']).toBe('still needed\n')
+    expect(await filesOf(root)).not.toHaveProperty(['src/gone.ts'])
+    const left = { count: 1, first: ['src/gone.ts'] }
+    expect(await here.service.stands(ALICE, line('fee'))).toMatchObject({ copies: [{ left }] })
+    expect(await here.service.look(ALICE, fee.copy)).toMatchObject({
+      changes: [{ path: 'src/gone.ts', kind: 'added' }],
+    })
     expect(await settled()).toMatchObject({ kind: 'landed' })
+    expect(await here.service.stands(ALICE, line('fee'))).toMatchObject({
+      copies: [{ left: { count: 0 } }],
+    })
     expect(await filesOf(root)).toEqual({ ...WHOLE, 'src/gone.ts': 'still needed\n' })
   })
 

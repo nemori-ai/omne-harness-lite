@@ -94,6 +94,21 @@ export const SET_APART: Plan = {
   landings: 2,
 }
 
+/** The source goes away while it goes into the copy: what is out of the copy by then was not taken out by its agent, and what is brought in again in the source stays there. */
+export const HALF_TAKEN: Plan = {
+  edits: [
+    { id: 'a1', by: 'a', path: 'p' },
+    { id: 'a2', by: 'a', path: 'q' },
+  ],
+  again: {},
+  undoings: 2,
+  races: 0,
+  stops: 0,
+  landings: 4,
+  redoes: true,
+  goesAway: 1,
+}
+
 /** A copy taken back to a checkpoint takes its base back too, so that what it lands next takes nothing of others. */
 export const GOES_BACK: Plan = {
   edits: [
@@ -178,6 +193,10 @@ export const BROKEN = {
   clashTakenIn: { ...ONE_CLASHES, clashIsTakenIn: true },
   /** A copy goes back to a checkpoint and its base does not. */
   baseStays: { ...GOES_BACK, baseStays: true },
+  /** A landing that ends takes with it what was known of what is half in the copy. */
+  halfForgottenInCopy: { ...HALF_TAKEN, forgetsHalf: true },
+  /** What is in the source counts as seen by a copy, also what the landing of that copy put over the words of a person. */
+  takenInMidway: { ...ONE_CLASHES, takesInMidway: true },
   /** It is let go in one commit, and in the next one somebody is told of it. */
   letGoFirst: { ...SET_APART, letsGoFirst: true },
   /** What another wrote in the same instant is let go. */
@@ -225,4 +244,6 @@ export const BROKEN = {
   },
   /** After a stop it writes on without looking how far it came. */
   blindAfterStop: { ...ONE_CLASHES, rules: { stopped: work => work } },
+  /** What the system had there under the first name counts as written by somebody else. */
+  ownTakenForTheirs: { ...RESPELLED, asksFirst: true },
 } as const satisfies Record<string, Plan>
