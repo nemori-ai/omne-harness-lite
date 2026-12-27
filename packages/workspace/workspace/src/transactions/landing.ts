@@ -26,6 +26,7 @@ import {
 } from '@omne-harness/workspace-contract'
 import {
   withMark,
+  alsoBrought,
   withTaken,
   type Brought,
   type CheckAsked,
@@ -273,7 +274,7 @@ function afterLanding(
   landing: LandingId | null,
   atMs: number,
 ): CopyMore {
-  const left = exit === 'landed' ? { ...more, clash: null, settling: [] } : more
+  const left = exit === 'landed' ? { ...more, clash: null, settling: [], unlooked: null } : more
   return landing === null ? left : withMark(left, { kind: 'landed', atMs, landing })
 }
 
@@ -549,15 +550,24 @@ export type SendBackCommand = OfLanding &
 export type SendBackResult = Readonly<{ kind: 'sent-back'; end: LandingEnd }> | NotInPlace
 
 export function sendBackToAgent(txn: WorkspaceTxn, command: SendBackCommand): SendBackResult {
-  const { source, landing, cause, rework, base, clash, brought, atMs } = command
+  const { source, landing, cause, base, clash, atMs } = command
   const found = landingInPlace(txn, source, landing)
   if (found === null) return NOT_IN_PLACE
   const { standing, ask } = found
   const { tenant } = found.copy.origin
   const { origin, more: known } = found.copy
+  const isToLook = command.rework.kind === 'brought-in'
+  const brought = isToLook ? alsoBrought(known.unlooked, command.brought) : command.brought
+  const rework: Rework =
+    isToLook && brought !== null ? { kind: 'brought-in', ...brought } : command.rework
   const settling =
     rework.kind === 'clashing' ? alsoClashing(known.settling, rework.clashes) : known.settling
-  const more = withTaken({ ...known, clash, settling }, brought, [], atMs)
+  const more = withTaken(
+    { ...known, clash, settling, ...(isToLook && { unlooked: null }) },
+    brought,
+    [],
+    atMs,
+  )
   const copy: CopyRecord = { ...found.copy, more, origin: { ...origin, base: base ?? origin.base } }
   if (base !== null) countRounds(txn, source)
   const work = txn.workInHand(source)

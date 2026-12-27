@@ -56,6 +56,14 @@ describe('a landing with a check', () => {
     expect(await filesOf(root)).toMatchObject({ ...FEE, 'src/other.ts': 'other\n' })
   })
 
+  it('is not sent back to look at what came in while its agent worked: the check says it', async () => {
+    await put(root, { 'src/other.ts': 'other\n' })
+    const { signal } = new AbortController()
+    const took = await here.service.takeIn(ALICE, line('fee'), fee.copy, signal)
+    expect(took).toMatchObject({ kind: 'took' })
+    expect(endOf(await lines.land('fee', at))).toMatchObject({ kind: 'landed' })
+  })
+
   it('has what is written on this machine alone decide first', async () => {
     const local = { copies: { check: 'make check' } }
     await put(root, { '.omne.local/workspace.json': JSON.stringify(local) })

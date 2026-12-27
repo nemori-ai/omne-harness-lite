@@ -55,6 +55,21 @@ export type SaidOfLanding = LandingSaying & Readonly<{ atMs: number }>
 
 export type Brought = Readonly<{ files: FilesNamed; by: readonly LandedThere[] }>
 
+/** Both, each file and each landing told once. */
+export function alsoBrought(
+  one: Brought | null | undefined,
+  other: Brought | null,
+): Brought | null {
+  if (one == null || other === null) return one ?? other
+  const first = [...new Set([...one.files.first, ...other.files.first])]
+  const untold = [one, other].reduce((sum, { files }) => sum + files.count - files.first.length, 0)
+  const by = new Map([...one.by, ...other.by].map(each => [JSON.stringify(each), each]))
+  return {
+    files: { count: first.length + untold, first: first.slice(0, 20) },
+    by: [...by.values()],
+  }
+}
+
 const MARKS_KEPT = 50
 export const withMark = ({ marks, ...more }: CopyMore, mark: CopyMark): CopyMore => ({
   ...more,
@@ -91,6 +106,8 @@ export type CopyMore = Readonly<{
   /** What came with it beside its checkpoint, and its agent removed: it does not come again. */
   notBrought?: readonly RelativePath[]
   settling: readonly ClashMet[]
+  /** What came in while its line was at work. Where no check says whether it goes together, the line looks at it once, before it lands. */
+  unlooked?: Brought | null
   marks: readonly CopyMark[]
 }>
 

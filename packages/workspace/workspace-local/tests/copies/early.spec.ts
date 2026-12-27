@@ -117,6 +117,7 @@ describe('what the source has since comes into a copy before a step', () => {
       end: { rework: { kind: 'clashing', clashes: [{ path: 'src/cart.ts' }] } },
     })
     await put(fee.directory, { 'src/cart.ts': withLine(5, 'fee and coupon') })
+    expect(await lines.land('fee', at)).toMatchObject({ end: { rework: { kind: 'brought-in' } } })
     expect(await lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
     expect(await filesOf(root)).toMatchObject({
       'src/cart.ts': withLine(5, 'fee and coupon'),
@@ -171,9 +172,11 @@ it.each(['takes it in again', 'lands'])(
     })
     expect((await here.recordOf(fee.copy)).more.taking).not.toBeNull()
     await put(fee.directory, { 'src/mine.ts': 'written meanwhile\n' })
-    if (who === 'lands')
-      expect(await linesOf(here).land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
-    else expect(await take()).toMatchObject({ kind: 'nothing' })
+    if (who === 'lands') {
+      const { land } = linesOf(here)
+      expect(await land('fee', at)).toMatchObject({ end: { rework: { kind: 'brought-in' } } })
+      expect(await land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
+    } else expect(await take()).toMatchObject({ kind: 'nothing' })
     expect((await here.recordOf(fee.copy)).more.taking).toBeNull()
     expect(await filesOf(fee.directory)).toMatchObject({
       'src/cart.ts': withLine(8, 'coupon', withLine(2, 'fee')),
@@ -182,3 +185,35 @@ it.each(['takes it in again', 'lands'])(
     })
   },
 )
+
+describe('what came in while its agent worked, once it lands', () => {
+  const both = async () => {
+    await put(fee.directory, { 'src/cart.ts': withLine(2, 'fee') })
+    await written({ 'src/price.ts': 'coupon\n' })
+    await take()
+    await written({ 'src/tax.ts': 'tax\n' }, 'tax')
+    await take()
+  }
+
+  it('is looked at once, all of it together, where no check says whether it goes together', async () => {
+    await both()
+    here.clock.now += 5
+    expect(await shop.lines.land('fee', at)).toMatchObject({
+      end: {
+        kind: 'sent-back',
+        rework: {
+          kind: 'brought-in',
+          files: { count: 2, first: ['src/price.ts', 'src/tax.ts'] },
+        },
+      },
+    })
+    const { marks } = (await here.recordOf(fee.copy)).more
+    expect(marks.findLast(({ kind }) => kind === 'took')).toMatchObject({
+      atMs: here.clock.now,
+      files: { count: 2 },
+    })
+    expect(await shop.lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
+    await put(fee.directory, { 'src/more.ts': 'more\n' })
+    expect(await shop.lines.land('fee', at)).toMatchObject({ end: { kind: 'landed' } })
+  })
+})

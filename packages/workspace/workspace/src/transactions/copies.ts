@@ -20,7 +20,7 @@ import {
   type OperationKind,
   type RelativePath,
 } from '@omne-harness/workspace-contract'
-import { landingDueMs, withTaken, type CopyRecord, type Taking } from '../copy-txn.ts'
+import { alsoBrought, landingDueMs, withTaken, type CopyRecord, type Taking } from '../copy-txn.ts'
 import type { WorkspaceTxn } from '../txn.ts'
 import { putStandingOf, withoutCopy } from './landing-standing.ts'
 import { once, type Named, type ScriptResult } from './script.ts'
@@ -214,7 +214,8 @@ export function takeInEarly(txn: WorkspaceTxn, command: TakeInCommand): TakeInRe
     return { kind: 'stale' }
   if (onCopy(record.state, 'take-in', factsAt(atMs, 0)).kind !== 'do') return { kind: 'stale' }
   const more = withTaken(record.more, taking.brought, notTaken, atMs)
-  txn.updateCopy({ ...record, more: { ...more, taking } })
+  const unlooked = alsoBrought(more.unlooked, taking.brought)
+  txn.updateCopy({ ...record, more: { ...more, taking, unlooked } })
   return { kind: 'begun' }
 }
 
